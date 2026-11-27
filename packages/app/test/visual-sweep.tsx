@@ -89,6 +89,32 @@ const screens: Screen[] = [
     },
     ready: 'id:detail-scroll',
   },
+  {
+    // The largest business component and the one TV viewing conditions affect most: the picture
+    // carries the frame, the controls sit over it, and the episode panel is a separate layer.
+    name: 'player',
+    open: async (app) => {
+      await section(app, 'nav-home');
+      await openFromHome(app, 'id:home-poster-123', 'id:detail-scroll');
+      await app.press('id:detail-start');
+      await app.waitFor('id:player-controls-back', { timeout: 10_000 });
+    },
+    ready: 'id:player-controls-back',
+  },
+  {
+    name: 'player-episodes',
+    open: async (app) => {
+      await section(app, 'nav-home');
+      await openFromHome(app, 'id:home-poster-123', 'id:detail-scroll');
+      await app.press('id:detail-start');
+      await app.waitFor('id:player-episode-panel', { timeout: 10_000 });
+      await app.press('id:player-episode-panel');
+      // The panel's own close action is the stable proof it opened; which episode page it shows
+      // depends on the resume position, so an episode id is not a fixed expectation.
+      await app.waitFor('label:关闭选集', { timeout: 10_000 });
+    },
+    ready: 'label:关闭选集',
+  },
 ];
 
 /**

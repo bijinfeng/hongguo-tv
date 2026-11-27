@@ -80,7 +80,10 @@ await rm(artifacts, { recursive: true, force: true });
 await mkdir(artifacts, { recursive: true });
 await mkdir(project, { recursive: true });
 
-const browsing = await browsingFixture({ feed: false });
+// `feed` publishes the play routes and the two sample clips, so the matrix can reach the player
+// and its episode panel. It does not change the recommendation channel the home catalog reads, so
+// the existing screens keep their content.
+const browsing = await browsingFixture({ feed: true });
 const calendar = await calendarFixture();
 const radar = await radarFixture();
 
