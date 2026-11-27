@@ -130,7 +130,11 @@ export function Detail(props: {
           ? '开始观看'
           : saved()
             ? `${resume()?.completed ? '重新观看' : '继续'}第 ${saved()!.index} 集`
-            : `从第 ${startEpisode()?.index ?? 1} 集开始`;
+            : // Without a playable episode the button is disabled, so naming "第 1 集" here would
+              // state a number the list does not contain.
+              startEpisode()
+              ? `从第 ${startEpisode()!.index} 集开始`
+              : '开始观看';
   const meta = () => {
     const count = episodes().length || current().episode_count;
     const availability = seasons.availability();
