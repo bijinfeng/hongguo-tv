@@ -105,7 +105,11 @@ export function Search(props: { store: Store }) {
             class="flex-row flex-wrap items-center justify-between"
             style={{ gap: space('xs') }}
           >
-            <UiText role="page">{tv ? '搜索' : '找剧'}</UiText>
+            {/* The page opens search, so it says so. Naming it 找剧 made the title, the crumb and
+                the rail read the same word three times, and the back entry — which resolves to the
+                找剧 destination this page came from — said 返回找剧 while the reader was already
+                looking at a page called 找剧. TV already said 搜索. */}
+            <UiText role="page">搜索</UiText>
             <If when={props.store.query()}>
               <Button
                 testID="clear-query"

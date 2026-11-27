@@ -2,6 +2,7 @@ import { List, View, signal, effect, cleanup, fontScale, type ListRef, type View
 import { CardControls, PosterCard, textLineHeight, space, type ProductTarget } from '@hongguo/ui';
 import type { Drama } from '@hongguo/core-client';
 import { tvColumns } from './shell/tv-layout';
+import { POSTER_GAP, posterGrid } from './shell/poster-grid';
 import { collectionTargetVisible } from './collection-visibility';
 
 export interface PosterCollectionProps {
@@ -37,11 +38,16 @@ function Collection(props: PosterCollectionProps) {
   const width = signal(0);
   const height = signal(0);
   const shelf = () => props.layout === 'shelf';
+  // Desktop takes the page grid's own column count and card width, so a search result lands in the
+  // same column as the home and 找剧 grids it sits one click away from. It used to hard-code four
+  // columns here, which made the same poster 27% wider and shifted both edges.
   const columns = () =>
-    props.target === 'tv' ? tvColumns(props.density ?? 'collection', width() - 12) : 4;
+    props.target === 'tv' ? tvColumns(props.density ?? 'collection', width() - 12) : grid().columns;
+  const grid = () => posterGrid(props.target);
   const cardWidth = () => {
-    const gap = props.target === 'tv' ? 16 : 28;
-    const padding = props.target === 'tv' ? 12 : 16;
+    if (props.target !== 'tv') return grid().cardWidth;
+    const gap = 16;
+    const padding = 12;
     return Math.max(1, (width() - padding - gap * Math.max(0, columns() - 1)) / columns());
   };
   const rowSize = () => (shelf() ? 1 : columns());
@@ -203,14 +209,15 @@ function Collection(props: PosterCollectionProps) {
       estimatedItemSize={shelf() ? cardWidth() + 16 : cardWidth() * 1.35 + 52}
       class={shelf() ? 'shrink-0' : 'flex-1'}
       style={{
-        ...(props.target === 'desktop'
-          ? { width: '100%', maxWidth: 1100 }
-          : { marginHorizontal: -6 }),
+        // Desktop fills the page column the caller already inset, so the list's own edges match the
+        // heading above it. The 1100 cap this used to carry pulled the grid 8 units inboard of every
+        // other page and left its right edge short of the column it claimed to fill.
+        ...(props.target === 'desktop' ? { width: '100%' } : { marginHorizontal: -6 }),
         ...(shelf() ? { height: shelfHeight() } : {}),
       }}
       contentStyle={{
-        gap: shelf() ? 16 : 12,
-        paddingHorizontal: props.target === 'tv' ? 6 : 8,
+        gap: shelf() ? 16 : POSTER_GAP,
+        paddingHorizontal: props.target === 'tv' ? 6 : 0,
         paddingVertical: props.target === 'tv' ? 4 : 0,
       }}
     >

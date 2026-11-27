@@ -190,16 +190,20 @@ export function LibraryStatus(props: {
         </If>
         <If when={empty()}>
           <Notice message={favorites() ? '收藏的短剧会保存在这里。' : '看过的短剧会保存在这里。'} />
-          <Button
-            label="去找剧"
-            testID="history-empty-discover"
-            buttonRef={props.emptyRef}
-            primary
-            onPress={() => {
-              props.store.navigate('discover');
-              props.store.restoreFocus();
-            }}
-          />
+          {/* The empty state's column stretches its children, so without `self-start` this one
+              action became an 876-point bar on TV — every sibling action elsewhere is content-wide. */}
+          <View class="self-start">
+            <Button
+              label="去找剧"
+              testID="history-empty-discover"
+              buttonRef={props.emptyRef}
+              primary
+              onPress={() => {
+                props.store.navigate('discover');
+                props.store.restoreFocus();
+              }}
+            />
+          </View>
         </If>
       </View>
     </If>

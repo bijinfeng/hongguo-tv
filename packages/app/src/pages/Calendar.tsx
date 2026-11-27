@@ -38,6 +38,7 @@ import {
 } from '../calendar';
 import { ReservationAction, ReservationNotice, type ReservationStore } from '../ReservationAction';
 import { tvColumns } from '../shell/tv-layout';
+import { POSTER_GAP, posterGrid } from '../shell/poster-grid';
 import { desktopContentFrame } from '../shell/ContentColumn';
 import { collectionTargetVisible } from '../collection-visibility';
 
@@ -81,8 +82,16 @@ export function Calendar(props: {
   let disposed = false;
   let positionRevision = 0;
   let previous = calendar.key();
-  const columns = () => (props.target === 'tv' ? tvColumns('collection', width() - 12) : 4);
-  const cardWidth = () => Math.max(1, (width() - 12 - 16 * (columns() - 1)) / columns());
+  // The desktop grid takes the shared page geometry, so a release lands in the same column as the
+  // home and 找剧 grids. Four hard-coded columns made these posters 31% wider than the same card
+  // elsewhere and shifted both edges.
+  const grid = () => posterGrid(props.target);
+  const columns = () =>
+    props.target === 'tv' ? tvColumns('collection', width() - 12) : grid().columns;
+  const cardWidth = () =>
+    props.target === 'tv'
+      ? Math.max(1, (width() - 12 - 16 * (columns() - 1)) / columns())
+      : grid().cardWidth;
   /** The announcement row's cover, shared by its real and pending frames so neither jumps. */
   const coverSize = () =>
     props.target === 'tv' ? { width: 50, height: 70 } : { width: 80, height: 112 };
@@ -584,13 +593,11 @@ export function Calendar(props: {
               items: items().slice(index * columns(), (index + 1) * columns()),
             }))}
             keyExtractor={(row) => row.id}
-            estimatedItemSize={
-              props.target === 'tv' ? cardWidth() * 1.35 + 84 : ((width() - 84) / 4) * 1.35 + 84
-            }
-            style={props.target === 'desktop' ? { width: '100%', maxWidth: 1100 } : undefined}
+            estimatedItemSize={cardWidth() * 1.35 + 84}
+            style={props.target === 'desktop' ? { width: '100%' } : undefined}
             contentStyle={{
-              gap: props.target === 'tv' ? 6 : 12,
-              paddingHorizontal: props.target === 'tv' ? 0 : 8,
+              gap: props.target === 'tv' ? 6 : POSTER_GAP,
+              paddingHorizontal: 0,
               paddingVertical: props.target === 'tv' ? 4 : 0,
             }}
           >
@@ -634,9 +641,7 @@ export function Calendar(props: {
                                   props.target === 'tv' ? undefined : Math.max(0, height() - 32)
                                 }
                                 width={
-                                  props.target === 'tv'
-                                    ? Math.min(132, cardWidth())
-                                    : (width() - 84) / 4 - 4
+                                  props.target === 'tv' ? Math.min(132, cardWidth()) : cardWidth()
                                 }
                                 fit={props.target === 'tv' ? 'contain' : undefined}
                                 buttonRef={(node) => {
