@@ -257,7 +257,7 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     });
     await app.press('id:nav-search');
     await app.type('id:search-input', '追更');
-    await app.press('id:search-submit');
+    await app.submit('id:search-input');
     await app.waitFor('id:drama-123');
     await app.press('id:drama-123');
     await app.waitUntil(() => app.enabled('id:detail-follow'));

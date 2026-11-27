@@ -105,7 +105,7 @@ export function registerLibraryFavoritesTests(target: 'desktop' | 'tv', entry: s
     });
     if (target === 'tv') await app.press('id:nav-search');
     await app.type('id:search-input', '合成收藏');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.waitFor('合成收藏作品123');
     await app.press('id:drama-123');
     await app.waitFor('id:detail-favorite');

@@ -40,7 +40,10 @@ export function SearchInput(props: SearchInputProps) {
         fontSize: size().fontSize,
         lineHeight: size().lineHeight,
         paddingHorizontal: props.embedded ? space('xxs') : size().paddingHorizontal,
-        paddingVertical: size().paddingVertical,
+        // An embedded field lives inside a frame that already owns the control height and its
+        // inset, so it contributes neither: its own vertical padding stacked on the frame's centre
+        // line and pushed the field past the bar's available height.
+        paddingVertical: props.embedded ? 0 : size().paddingVertical,
         // The host placeholder default is too dim on the dark surface; use the shared muted tone.
         placeholderColor: token('muted-foreground'),
         outlineWidth: props.embedded ? 0 : ringed() ? focusRing : border,

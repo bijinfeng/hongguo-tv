@@ -112,7 +112,7 @@ export function registerPlayerMediaHost(
     const displayedTime = () => app.texts().find((text) => /^\d{2}:\d{2} \/ /.test(text)) ?? '';
     if (target === 'android') await app.press('id:nav-search');
     await app.type('id:search-input', '自制');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.press('id:drama-123');
     await app.waitFor('开始观看');
     await app.waitUntil(() => app.enabled('开始观看'));
