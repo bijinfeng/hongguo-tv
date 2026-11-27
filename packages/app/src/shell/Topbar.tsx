@@ -1,6 +1,6 @@
 import { View, type ImageAsset } from 'nsh';
 import { Button, Controls, Logo, UiText, space } from '@hongguo/ui';
-import { Monitor, Moon, Sun } from 'nsh-icon-lucide';
+import { Moon, Sun } from 'nsh-icon-lucide';
 import { SearchForm } from '../SearchForm';
 import { sectionLabels } from '../sections';
 import type { Section, Store } from '../store';
@@ -32,12 +32,13 @@ export function Topbar(props: { store: Store; logoMark: ImageAsset }) {
     const section = sections.find((name) => props.store.activePage(name));
     return section ? sectionLabels[section] : '';
   };
-  // The toggle names what pressing it does, which depends on where the theme is now. `system` has
-  // no single "next", so it offers the dark reading first — the one the draft shows.
+  // The icon and the name both describe the press, not the state, so a reader can tell what will
+  // happen before pressing. `system` resolves against the host, which the toggle cannot read, so it
+  // offers the dark reading first — the one the draft shows and the one most viewing happens in.
   const theme = () => props.store.settings.theme();
-  const nextTheme = () => (theme() === 'dark' ? 'light' : 'dark');
-  const themeIcon = () => (theme() === 'dark' ? Sun : theme() === 'light' ? Moon : Monitor);
-  const themeLabel = () => (theme() === 'dark' ? '切换到浅色' : '切换到深色');
+  const goingDark = () => theme() === 'light' || theme() === 'system';
+  const themeIcon = () => (goingDark() ? Moon : Sun);
+  const themeLabel = () => (goingDark() ? '切换到深色' : '切换到浅色');
   return (
     <View class="w-full flex-row items-center" style={{ gap: space('md') }}>
       <View class="flex-row items-center" style={{ gap: space('sm') }}>
@@ -60,7 +61,7 @@ export function Topbar(props: { store: Store; logoMark: ImageAsset }) {
           iconOnly
           variant="quiet"
           label={themeLabel()}
-          onPress={() => props.store.settings.setTheme(nextTheme())}
+          onPress={() => props.store.settings.setTheme(goingDark() ? 'dark' : 'light')}
         />
         <AccountButton store={props.store} testID="topbar-account" />
       </Controls>

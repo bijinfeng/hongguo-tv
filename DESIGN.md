@@ -621,16 +621,16 @@ controls:
 
 TV 行为用显式 props，不从 size 推导：
 
-| 组件             | TV 行为                                        | 默认                  |
-| ---------------- | ---------------------------------------------- | --------------------- |
-| `TextInput`      | `activation="confirm"`，`onCommit`／`onCancel` | `activation="direct"` |
-| `Slider`         | `activation="confirm"`，确认提交／返回回滚     | `activation="direct"` |
-| `RadarTable`     | `focusMode="row"`                              | 单元格／指针          |
-| `Tooltip`        | `disabled`                                     | 可用                  |
-| `KeyHint`        | `remote` 取 `remoteLabel`，不用等宽字体        | `keyLabel`            |
-| `CinemaControls` | `variant="overlay"`                            | 内联控制条            |
-| `Button`（导航） | `align="start"`                                | 居中                  |
-| `FilterChoices`  | `variant="select"`                             | `variant="chips"`     |
+| 组件             | TV 行为                                                          | 默认                  |
+| ---------------- | ---------------------------------------------------------------- | --------------------- |
+| `TextInput`      | `activation="confirm"`，`onCommit`／`onCancel`                   | `activation="direct"` |
+| `Slider`         | `activation="confirm"`，确认提交／返回回滚                       | `activation="direct"` |
+| `RadarTable`     | `focusMode="row"`                                                | 单元格／指针          |
+| `Tooltip`        | `disabled`                                                       | 可用                  |
+| `KeyHint`        | `remote` 取 `remoteLabel`，不用等宽字体；省略 `label` 时只出键帽 | `keyLabel`            |
+| `CinemaControls` | `variant="overlay"`                                              | 内联控制条            |
+| `Button`（导航） | `align="start"`                                                  | 居中                  |
+| `FilterChoices`  | `variant="select"`                                               | `variant="chips"`     |
 
 ### 标签列表
 

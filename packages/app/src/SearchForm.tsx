@@ -12,6 +12,7 @@ import {
 } from 'nsh';
 import {
   Button,
+  KeyHint,
   RemoteKeyboard,
   SearchInput,
   SearchPicker,
@@ -234,18 +235,7 @@ export function SearchForm(props: { store: Store }) {
         <If when={props.store.target === 'desktop'}>
           <If when={!props.store.draft().trim()}>
             <View accessibilityElementsHidden>
-              <Text
-                class="border border-border text-muted-foreground font-mono"
-                style={{
-                  fontSize: textSize('caption'),
-                  lineHeight: textLineHeight('caption'),
-                  borderRadius: radius('sm'),
-                  paddingHorizontal: space('xxs'),
-                  paddingVertical: 2,
-                }}
-              >
-                {keymap.label('mod+k')}
-              </Text>
+              <KeyHint keyLabel={keymap.label('mod+k')} remoteLabel="确认" />
             </View>
           </If>
         </If>
