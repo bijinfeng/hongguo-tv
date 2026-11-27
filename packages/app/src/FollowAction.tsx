@@ -15,14 +15,15 @@ export function FollowAction(props: {
 }) {
   const follow = props.store.follow;
   const signedIn = () => props.store.account()?.logged_in === true;
+  // Membership is only known while the list is current. `observed` reads the raw snapshot, which
+  // survives a refresh and after an owner change, so a stale list would still paint 已追更.
   const membership = () => (props.drama ? follow.membership(props.drama.series_id) : undefined);
-  const observed = () =>
-    follow.snapshot()?.items.some((item) => item.series_id === props.drama?.series_id) === true;
   const ended = () => props.drama?.series_status === 'ended' && membership() !== true;
   const pending = () =>
     follow.mutation()?.series_id === props.drama?.series_id &&
     follow.mutation()?.state === 'pending';
-  const label = () => (observed() ? '已追更' : signedIn() && ended() ? '已完结' : '追更');
+  const label = () =>
+    membership() === true ? '已追更' : signedIn() && ended() ? '已完结' : '追更';
   const blocked = () =>
     !props.active ||
     !props.drama ||
@@ -49,7 +50,7 @@ export function FollowAction(props: {
           displayLabel={label()}
           icon={Bell}
           buttonRef={props.buttonRef}
-          selected={observed()}
+          selected={membership() === true}
           pending={pending()}
           disabled={blocked()}
           onPress={press}
@@ -61,7 +62,7 @@ export function FollowAction(props: {
         label={label()}
         icon={Bell}
         buttonRef={props.buttonRef}
-        selected={observed()}
+        selected={membership() === true}
         pending={pending()}
         disabled={blocked()}
         onPress={press}

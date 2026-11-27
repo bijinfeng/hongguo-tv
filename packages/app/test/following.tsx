@@ -314,6 +314,22 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     await app.waitUntil(() => app.enabled('id:following-cancel-123'));
     expect(f.writes).toEqual([]);
   });
+  test('a stale follow list stops the detail button claiming the series is followed', async () => {
+    // The label used to read the raw snapshot, which survives a failed refresh and an owner change.
+    // A stale list is not a known membership: claiming 已追更 there states a fact the app no longer
+    // has, and the button is disabled anyway, so the label was the only thing still asserting it.
+    const f = fixture();
+    const app = await start(f);
+    await app.waitFor('id:following-open-123');
+    f.fail(true);
+    await app.press('id:following-refresh');
+    await app.waitFor('id:following-state');
+    await app.press('id:following-open-123');
+    await app.waitFor('id:detail-follow');
+    expect(app.shows('id:detail-follow >> text:已追更')).toBe(false);
+    expect(app.shows('id:detail-follow >> text:追更')).toBe(true);
+    app.dispose();
+  });
   test('a delayed follow cancellation cannot steal focus from a newer detail visit and return', async () => {
     const f = fixture(true, [
       { series_id: '123', drama: drama('123') },
