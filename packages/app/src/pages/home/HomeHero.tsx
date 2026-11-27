@@ -216,7 +216,7 @@ export function HomeHero(props: { store: Store }) {
     return [kind, count].filter(Boolean).join(' · ');
   };
   // The intro is body copy, not fine print: the shared meta role sets its size on both hosts.
-  const introWidth = () => (tv() ? undefined : 392);
+  const introWidth = () => 392;
   const copyStyle = () => {
     return tv()
       ? { flex: 1, paddingBottom: space('xxs') }
@@ -267,9 +267,11 @@ export function HomeHero(props: { store: Store }) {
                 <UiText role="meta">{meta()}</UiText>
               </View>
             </If>
+            {/* Desktop only: the TV band keeps its 128dp height for title, meta and the two
+                actions, so an intro here would push the actions below the fold. */}
             <If when={!tv() && drama().intro}>
-              <View style={{ marginBottom: tv() ? 16 : 25, maxWidth: introWidth() }}>
-                <UiText role={tv() ? 'body' : 'meta'} tone="muted" lines={2}>
+              <View style={{ marginBottom: 25, maxWidth: introWidth() }}>
+                <UiText role="meta" tone="muted" lines={2}>
                   {drama().intro}
                 </UiText>
               </View>
