@@ -25,6 +25,7 @@ import type { Store } from '../store';
 import { ReservationNotice, sameReservationTarget } from '../ReservationAction';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowGap, rowTextGap } from '../business-row';
+import { SignedOut } from '../SignedOut';
 import { RefreshCw } from 'nsh-icon-lucide';
 
 type Mode = 'upcoming' | 'online';
@@ -301,18 +302,12 @@ export function Reservations(props: { store: Store }) {
         </Each>
       </CardControls>
       <If when={!signedIn()}>
-        <Notice message="登录后查看预约。" />
-        <View class="self-start">
-          <Button
-            label="登录账号"
-            testID="reservations-login"
-            onPress={() => {
-              props.store.noteFocusIntent();
-              props.store.accountPage();
-              props.store.restoreFocus();
-            }}
-          />
-        </View>
+        <SignedOut
+          store={props.store}
+          testID="reservations-login"
+          subject="预约"
+          benefit="在未上线的剧集上点「预约」，上线时会提醒你。"
+        />
       </If>
       <ReservationNotice store={props.store} active={active()} testID="reservations-state" />
       {/* First load: the row geometry it is about to replace, so nothing jumps when data lands. */}

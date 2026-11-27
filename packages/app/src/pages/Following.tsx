@@ -13,6 +13,7 @@ import {
 import type { FollowItem } from '@hongguo/core-client';
 import type { Store } from '../store';
 import { FollowNotice } from '../FollowAction';
+import { SignedOut } from '../SignedOut';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowTextGap } from '../business-row';
 import { RefreshCw } from 'nsh-icon-lucide';
@@ -251,42 +252,39 @@ export function Following(props: { store: Store }) {
         style={{ gap: props.store.target === 'tv' ? space('xs') : space('md') }}
       >
         <UiText role="page">追更</UiText>
-        <Button
-          label="刷新"
-          testID="following-refresh"
-          icon={RefreshCw}
-          pending={follow.loading()}
-          disabled={!signedIn() || !active() || follow.mutation()?.state === 'pending'}
-          buttonRef={(ref) => {
-            refreshRef = ref;
-            if (props.store.target === 'tv') props.store.primaryRef('following', ref);
-          }}
-          onPress={() => {
-            if (active()) {
-              props.store.noteFocusIntent();
-              void follow.refresh().catch(() => {});
-            }
-          }}
-        />
-      </View>
-      <If when={!signedIn()}>
-        <Notice message="登录后查看追更。" />
-        <View class="self-start">
+        {/* Refresh exists to re-read the follow list; signed out there is nothing to re-read, and a
+            permanently disabled button next to the page's one real action only competes with it. */}
+        <If when={signedIn()}>
           <Button
-            label="登录账号"
-            testID="following-login"
-            primary
+            label="刷新"
+            testID="following-refresh"
+            icon={RefreshCw}
+            pending={follow.loading()}
+            disabled={!active() || follow.mutation()?.state === 'pending'}
             buttonRef={(ref) => {
-              loginRef = ref;
+              refreshRef = ref;
               if (props.store.target === 'tv') props.store.primaryRef('following', ref);
             }}
             onPress={() => {
-              props.store.noteFocusIntent();
-              props.store.accountPage();
-              props.store.restoreFocus();
+              if (active()) {
+                props.store.noteFocusIntent();
+                void follow.refresh().catch(() => {});
+              }
             }}
           />
-        </View>
+        </If>
+      </View>
+      <If when={!signedIn()}>
+        <SignedOut
+          store={props.store}
+          testID="following-login"
+          subject="追更"
+          benefit="在详情页点「追更」，这部剧有新集时就会出现在这里。"
+          buttonRef={(ref) => {
+            loginRef = ref;
+            if (props.store.target === 'tv') props.store.primaryRef('following', ref);
+          }}
+        />
       </If>
       <FollowNotice store={props.store} active={active()} testID="following-state" />
       {/* First load: the row geometry it is about to replace, so nothing jumps when data lands.

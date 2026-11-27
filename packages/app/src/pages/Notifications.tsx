@@ -14,6 +14,7 @@ import type { NotificationItem } from '@hongguo/core-client';
 import type { Store } from '../store';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowGap } from '../business-row';
+import { SignedOut } from '../SignedOut';
 import { RefreshCw } from 'nsh-icon-lucide';
 
 export function notificationLabel(item: NotificationItem): string {
@@ -164,40 +165,37 @@ export function Notifications(props: { store: Store }) {
             />
           </If>
         </View>
-        <Button
-          label="刷新"
-          icon={RefreshCw}
-          testID="notifications-refresh"
-          pending={notifications.loading()}
-          disabled={!signedIn() || !active() || notifications.mutation()?.state === 'pending'}
-          buttonRef={(ref) => {
-            refreshRef = ref;
-            // Signed out or empty, re-reading is the only thing left, so refresh keeps the target.
-            // With rows, the first row's action claims it as it registers.
-            if (props.store.target === 'tv' && signedIn() && !items().length)
-              props.store.primaryRef('notifications', ref);
-          }}
-          onPress={refresh}
-        />
-      </View>
-      <If when={!signedIn()}>
-        <Notice message="登录后查看更新提醒。" />
-        <View class="self-start">
+        {/* Signed out there is nothing to re-read, and a permanently disabled button beside the
+            page's one real action only competes with it. */}
+        <If when={signedIn()}>
           <Button
-            label="登录账号"
-            testID="notifications-login"
-            primary
+            label="刷新"
+            icon={RefreshCw}
+            testID="notifications-refresh"
+            pending={notifications.loading()}
+            disabled={!active() || notifications.mutation()?.state === 'pending'}
             buttonRef={(ref) => {
-              if (props.store.target === 'tv' && !signedIn())
+              refreshRef = ref;
+              // Empty, re-reading is the only thing left, so refresh keeps the target. With rows,
+              // the first row's action claims it as it registers.
+              if (props.store.target === 'tv' && !items().length)
                 props.store.primaryRef('notifications', ref);
             }}
-            onPress={() => {
-              props.store.noteFocusIntent();
-              props.store.accountPage();
-              props.store.restoreFocus();
-            }}
+            onPress={refresh}
           />
-        </View>
+        </If>
+      </View>
+      <If when={!signedIn()}>
+        <SignedOut
+          store={props.store}
+          testID="notifications-login"
+          subject="更新提醒"
+          benefit="追更的剧有新集时，会在 App 内提醒你一次。"
+          buttonRef={(ref) => {
+            if (props.store.target === 'tv' && !signedIn())
+              props.store.primaryRef('notifications', ref);
+          }}
+        />
       </If>
       <If when={signedIn() && notifications.error()}>
         <Notice
