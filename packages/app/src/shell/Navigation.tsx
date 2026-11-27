@@ -88,7 +88,11 @@ const tvRail: NavItem[] = [
     name: 'discover',
     label: '找剧',
     testID: 'nav-discover',
-    selected: (store) => store.activePage('discover') || store.activePage('calendar'),
+    // Search is opened from this destination's header, so it stays inside 找剧 — the desktop rail
+    // already reads it that way. Without `search` here the TV header painted no current pill at
+    // all on the search page, leaving the viewer with no location at 3m.
+    selected: (store) =>
+      store.activePage('discover') || store.activePage('calendar') || store.activePage('search'),
   },
   {
     name: 'rankings',
