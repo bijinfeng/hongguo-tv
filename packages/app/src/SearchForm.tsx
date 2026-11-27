@@ -175,10 +175,12 @@ export function SearchForm(props: { store: Store }) {
         }
       >
         <If when={props.store.target === 'desktop'}>
+          {/* The action navigates to the search page; the visible label is the icon's name, so the
+              accessible name has to say where it goes rather than name a records list. */}
           <Button
             testID="nav-search"
             buttonRef={(ref) => props.store.primaryRef('search', ref)}
-            label="搜索记录"
+            label="打开搜索"
             icon={Search}
             iconOnly
             compact
