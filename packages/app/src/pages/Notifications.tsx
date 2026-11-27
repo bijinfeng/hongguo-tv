@@ -142,11 +142,11 @@ export function Notifications(props: { store: Store }) {
       target={props.store.target}
       testID="notifications-page"
       top={24}
-      gap={props.store.target === 'tv' ? 8 : 16}
+      gap={props.store.target === 'tv' ? space('xs') : space('md')}
     >
       <View
         class="flex-row flex-wrap items-center justify-between"
-        style={{ gap: props.store.target === 'tv' ? 8 : 16 }}
+        style={{ gap: props.store.target === 'tv' ? space('xs') : space('md') }}
       >
         <View class="flex-row items-center" style={{ gap: props.store.target === 'tv' ? 6 : 12 }}>
           <UiText role="page">更新提醒</UiText>

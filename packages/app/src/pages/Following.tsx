@@ -243,12 +243,12 @@ export function Following(props: { store: Store }) {
       target={props.store.target}
       testID="following-page"
       top={24}
-      gap={props.store.target === 'tv' ? 8 : 16}
+      gap={props.store.target === 'tv' ? space('xs') : space('md')}
       onScrollSettled={capture}
     >
       <View
         class="flex-row flex-wrap items-center justify-between"
-        style={{ gap: props.store.target === 'tv' ? 8 : 16 }}
+        style={{ gap: props.store.target === 'tv' ? space('xs') : space('md') }}
       >
         <UiText role="page">追更</UiText>
         <Button

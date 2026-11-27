@@ -83,6 +83,9 @@ export function Calendar(props: {
   let previous = calendar.key();
   const columns = () => (props.target === 'tv' ? tvColumns('collection', width() - 12) : 4);
   const cardWidth = () => Math.max(1, (width() - 12 - 16 * (columns() - 1)) / columns());
+  /** The announcement row's cover, shared by its real and pending frames so neither jumps. */
+  const coverSize = () =>
+    props.target === 'tv' ? { width: 50, height: 70 } : { width: 80, height: 112 };
   const items = () => calendar.data()?.items ?? [];
   const restorePosition = (key: string, source?: string) => {
     if (disposed || !props.active || key !== calendar.key()) return;
@@ -443,12 +446,7 @@ export function Calendar(props: {
                 }}
               >
                 <View class="flex-row gap-5 items-start">
-                  <View
-                    style={{
-                      width: props.target === 'tv' ? 50 : 80,
-                      height: props.target === 'tv' ? 70 : 112,
-                    }}
-                  >
+                  <View style={coverSize()}>
                     <Cover src={cover(item())} title={title(item())} class="w-full h-full" />
                   </View>
                   <View class="flex-1 gap-2">
@@ -519,11 +517,7 @@ export function Calendar(props: {
                 class="flex-row items-center"
                 style={{ gap: space('lg'), paddingVertical: space('sm') }}
               >
-                <SkeletonBlock
-                  width={props.target === 'tv' ? 50 : 80}
-                  height={props.target === 'tv' ? 70 : 112}
-                  radius={8}
-                />
+                <SkeletonBlock {...coverSize()} radius={8} />
                 <View class="flex-1" style={{ gap: space('xs') }}>
                   <SkeletonBlock width="45%" height={20} radius={4} />
                   <SkeletonBlock width="30%" height={14} radius={4} />
