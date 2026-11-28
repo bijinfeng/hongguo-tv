@@ -143,8 +143,10 @@ try {
         ]);
       throw new Error(`${appearance} business acceptance failed`);
     }
+    // The category suite no longer captures a popup: TV lays its filters on the row, so the row
+    // itself is the evidence and there is no popup to photograph.
     for (const screen of suite === 'category'
-      ? ['category', 'category-popup', 'category-return', 'category-error', 'category-empty']
+      ? ['category', 'category-return', 'category-error', 'category-empty']
       : suite === 'player'
         ? ['paused', 'preview', 'settings']
         : suite === 'suggestions'

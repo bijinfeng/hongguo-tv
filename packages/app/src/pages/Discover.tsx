@@ -71,36 +71,38 @@ export function Discover(props: { store: Store }) {
    * reader who comes back to the page still knows what each row changes, and a remote chooses in
    * one press instead of opening a list it must then walk.
    *
-   * TV packs the two three-option dimensions onto one line and gives the theme row its own. Three
-   * stacked rows cost 156 of the 540-point canvas, which leaves the six-column grid less than a
-   * poster's own height — the design asks for six columns, so the filters are what give way. A
-   * service theme row can still run to 128 options; that row scrolls inside its own ceiling
+   * TV gives each dimension an equal third of the width instead of the width its own words need.
+   * The remote scores candidates by squared distance, so a short chip row loses to the header from
+   * every poster column past its right edge — Up from the fifth or sixth column reached 我的 rather
+   * than the filters. Three equal columns put a filter above every poster column, so Up means one
+   * thing across the row. Three stacked full-width rows were the alternative and they cost 156 of
+   * the 540-point canvas, leaving the six-column grid less than a poster's own height.
+   *
+   * A service theme row can still run to 128 options; that column scrolls inside its own ceiling
    * instead of pushing the grid off the page.
    */
   const TV_FILTER_LINE = 52;
   const filterGroup = (keys: CategoryDimension[]) => (
-    <View class="flex-row items-start flex-wrap" style={{ gap: space('md') }}>
-      <Each of={keys} key={(key) => key}>
-        {(key) => {
-          const dimension = dimensions.find((item) => item.key === key())!;
-          return (
-            <LabeledChoiceList
-              title={dimension.label}
-              onSource={props.store.categorySource}
-              onNavigate={props.store.noteFocusIntent}
-              label={dimension.label}
-              testID={`filter-${dimension.key}`}
-              value={category.selection()[dimension.key]}
-              items={category.choices(dimension.key)}
-              onChange={(value) => {
-                props.store.noteFocusIntent();
-                category.change(dimension.key, value);
-              }}
-            />
-          );
-        }}
-      </Each>
-    </View>
+    <Each of={keys} key={(key) => key}>
+      {(key) => {
+        const dimension = dimensions.find((item) => item.key === key())!;
+        return (
+          <LabeledChoiceList
+            title={dimension.label}
+            onSource={props.store.categorySource}
+            onNavigate={props.store.noteFocusIntent}
+            label={dimension.label}
+            testID={`filter-${dimension.key}`}
+            value={category.selection()[dimension.key]}
+            items={category.choices(dimension.key)}
+            onChange={(value) => {
+              props.store.noteFocusIntent();
+              category.change(dimension.key, value);
+            }}
+          />
+        );
+      }}
+    </Each>
   );
   const filterRows = () => (
     <If
@@ -129,19 +131,27 @@ export function Discover(props: { store: Store }) {
     >
       {/*
         The grid below runs edge to edge of the content column: `PosterCollection` cancels its own
-        6-unit inset with a -6 margin. The filter block has no such inset, so it is given the same
-        negative margin — otherwise it starts 6 units inboard and ends early, and a remote's Up
-        from the poster columns past that edge skips the filters for the header instead.
+        6-unit inset with a -6 margin, so the filter block takes the same negative margin and the
+        two share one left edge.
+
+        Three equal thirds, so a filter sits above every poster column. The theme column is the one
+        that can outgrow its third; it scrolls in place rather than widening over its neighbours.
       */}
-      <View style={{ gap: space('xs'), marginHorizontal: -RING_RESERVE }}>
-        {filterGroup(['genre', 'sort'])}
-        <Scroll
-          testID="discover-theme-filters"
-          style={{ height: TV_FILTER_LINE, flexGrow: 0 }}
-          contentStyle={{ padding: RING_RESERVE }}
-        >
-          {filterGroup(['category_dim_theme'])}
-        </Scroll>
+      <View
+        class="flex-row items-start"
+        style={{ gap: space('md'), marginHorizontal: -RING_RESERVE }}
+      >
+        <View class="flex-1 min-w-0">{filterGroup(['genre'])}</View>
+        <View class="flex-1 min-w-0">{filterGroup(['sort'])}</View>
+        <View class="flex-1 min-w-0">
+          <Scroll
+            testID="discover-theme-filters"
+            style={{ height: TV_FILTER_LINE, flexGrow: 0 }}
+            contentStyle={{ padding: RING_RESERVE }}
+          >
+            {filterGroup(['category_dim_theme'])}
+          </Scroll>
+        </View>
       </View>
     </If>
   );

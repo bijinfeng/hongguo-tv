@@ -219,7 +219,9 @@ export function HomeHero(props: { store: Store }) {
   const introWidth = () => 392;
   const copyStyle = () => {
     return tv()
-      ? { flex: 1, paddingBottom: space('xxs') }
+      ? // The copy column takes the space its own content needs, so the cover can sit beside it
+        // instead of being pushed to the far edge by a column that claims the whole row.
+        { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' as const, paddingBottom: space('xxs') }
       : { flex: 5, paddingTop: 36, paddingBottom: 36, paddingLeft: desktopHero().padLeft };
   };
   return (
@@ -245,7 +247,11 @@ export function HomeHero(props: { store: Store }) {
             flexDirection: 'row',
             gap: tv() ? 24 : 0,
             alignItems: tv() ? 'center' : 'stretch',
-            justifyContent: tv() ? 'center' : undefined,
+            // TV's hero is a compact row, not a band with two justified ends: centring it pushed
+            // the 84-wide cover to the far edge and left ~600 units of nothing between it and the
+            // copy it belongs to, so the cover read as a stray thumbnail rather than this title's
+            // art. It now sits beside its own title.
+            justifyContent: tv() ? 'flex-start' : undefined,
             minHeight: tv() ? 128 : desktopHero().minHeight,
             marginBottom: tv() ? 12 : 0,
           }}
