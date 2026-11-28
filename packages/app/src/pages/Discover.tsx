@@ -127,7 +127,13 @@ export function Discover(props: { store: Store }) {
         </View>
       }
     >
-      <View style={{ gap: space('xs') }}>
+      {/*
+        The grid below runs edge to edge of the content column: `PosterCollection` cancels its own
+        6-unit inset with a -6 margin. The filter block has no such inset, so it is given the same
+        negative margin — otherwise it starts 6 units inboard and ends early, and a remote's Up
+        from the poster columns past that edge skips the filters for the header instead.
+      */}
+      <View style={{ gap: space('xs'), marginHorizontal: -RING_RESERVE }}>
         {filterGroup(['genre', 'sort'])}
         <Scroll
           testID="discover-theme-filters"
