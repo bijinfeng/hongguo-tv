@@ -303,8 +303,7 @@ export function Reservations(props: { store: Store }) {
       </CardControls>
       <If when={!signedIn()}>
         <SignedOut
-          store={props.store}
-          testID="reservations-login"
+          testID="reservations-signed-out"
           subject="reservations"
           benefit="在未上线的剧集上点「预约」，上线时会提醒你。"
         />

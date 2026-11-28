@@ -430,7 +430,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.waitFor('正在加载作品…');
     await app.waitFor('作品未能加载');
     await app.press('重试');
-    await app.waitFor('暂时没有可展示的作品');
+    await app.waitFor('这位演员还没有可播放的作品');
     expect(actorReads).toBe(2);
     await app.back();
     await app.waitFor('id:suggestion-actor:42');
@@ -439,7 +439,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.back();
     await app.wait(600);
     expect(app.shows('id:actor-works')).toBe(false);
-    expect(app.shows('暂时没有可展示的作品')).toBe(false);
+    expect(app.shows('这位演员还没有可播放的作品')).toBe(false);
     expect(writes).toEqual([]);
   });
   test('newer pointer, keyboard or host focus intent cancels returns and subscriptions dispose', async () => {
@@ -811,7 +811,10 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.press('id:search-more');
     await app.waitFor('加载失败：服务暂时不可用，请稍后重试');
     expect(app.shows('id:drama-123')).toBe(true);
-    await app.press('重试');
+    // The failure is stated beside the action that retries the same cursor: the button itself
+    // says 重试加载更多, and no second retry entry sits above it.
+    await app.waitFor('重试加载更多');
+    await app.press('id:search-more');
     await app.waitFor('id:drama-124');
     expect(pages).toBe(2);
     expect(app.count('id:drama-123')).toBe(1);
@@ -850,7 +853,8 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.waitFor('加载失败：搜索分页数据无效，请重试');
     expect(app.shows('id:drama-123')).toBe(true);
     expect(pages).toBe(1);
-    await app.press('重试');
+    await app.waitFor('重试加载更多');
+    await app.press('id:search-more');
     await app.waitFor('加载失败：搜索分页数据无效，请重试');
     expect(pages).toBe(2);
   });
@@ -1086,7 +1090,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await openHistory(app, target);
     await app.waitFor('记录加载失败：服务暂时不可用，请稍后重试');
     expect(app.shows('重生之后 · 第 2 集 · 00:15')).toBe(true);
-    expect(app.shows('看过的短剧会保存在这里。')).toBe(false);
+    expect(app.shows('还没有观看记录')).toBe(false);
     await app.press('id:nav-search');
     expect(app.value('id:search-input')).toBe(' 重生 ');
     expect(app.shows('id:drama-123')).toBe(true);

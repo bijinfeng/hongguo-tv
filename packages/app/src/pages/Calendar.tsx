@@ -36,6 +36,7 @@ import {
   calendarPublishLabel,
   type ReleaseCalendar,
 } from '../calendar';
+import { LoadMore } from '../LoadMore';
 import { ReservationAction, ReservationNotice, type ReservationStore } from '../ReservationAction';
 import { tvColumns } from '../shell/tv-layout';
 import { POSTER_GAP, posterGrid } from '../shell/poster-grid';
@@ -173,6 +174,41 @@ export function Calendar(props: {
       if (calendar.data()?.has_more) more?.focus();
       else focusPrimary();
     });
+  /** One press, one cursor: the same day either appends its next page or retries the failed one. */
+  const page = (load: () => void) => {
+    props.onNavigate();
+    more?.focus();
+    moreSource();
+    moreIntent = { key: calendar.key(), owns: props.focusGuard() };
+    load();
+  };
+  const append = () => page(() => calendar.loadMore());
+  const retryMore = () => page(() => calendar.retry());
+  // The paging action is the list's own tail: it scrolls with the rows, and an open announcement
+  // owns the pane instead of leaving a reachable retry behind it.
+  const moreSlot = () => (
+    <If when={calendar.data()?.has_more && !announcement()}>
+      <LoadMore
+        testID="calendar-more"
+        style={{ paddingVertical: space('sm') }}
+        buttonRef={(ref) => {
+          more = ref;
+        }}
+        onFocus={moreSource}
+        pending={calendar.loading()}
+        error={calendar.error()}
+        onLoadMore={append}
+        onRetry={retryMore}
+        onFocusedRemoval={
+          platform.os === 'macos'
+            ? () => {
+                if (!calendar.data()?.has_more && !calendar.error()) focusPrimary();
+              }
+            : undefined
+        }
+      />
+    </If>
+  );
   effect(() => {
     const key = calendar.key();
     positionRevision++;
@@ -547,12 +583,10 @@ export function Calendar(props: {
           }
         />
       </If>
-      <If when={calendar.error()}>
-        <Notice
-          error
-          message={calendar.error()}
-          retry={!calendar.data() ? calendar.retry : undefined}
-        />
+      {/* A first load owns this notice and its retry. A continuation keeps the list and states its
+          failure next to the action that retries the same cursor, inside the list's footer. */}
+      <If when={calendar.error() && !calendar.data()}>
+        <Notice error message={calendar.error()} retry={calendar.retry} />
       </If>
       <If when={calendar.data()}>
         <View
@@ -600,6 +634,7 @@ export function Calendar(props: {
               paddingHorizontal: 0,
               paddingVertical: props.target === 'tv' ? 4 : 0,
             }}
+            footer={moreSlot()}
           >
             {(row) => (
               <View
@@ -681,37 +716,6 @@ export function Calendar(props: {
               </View>
             )}
           </List>
-        </View>
-      </If>
-      <If when={calendar.data()?.has_more && !announcement()}>
-        <View class="items-start">
-          <Button
-            label={
-              calendar.loading() ? '正在加载…' : calendar.error() ? '重试加载更多' : '加载更多'
-            }
-            pending={calendar.loading()}
-            displayLabel={calendar.loading() ? '正在加载…' : undefined}
-            testID="calendar-more"
-            buttonRef={(ref) => {
-              more = ref;
-            }}
-            onFocus={moreSource}
-            onPress={() => {
-              if (calendar.loading()) return;
-              props.onNavigate();
-              more?.focus();
-              moreSource();
-              moreIntent = { key: calendar.key(), owns: props.focusGuard() };
-              calendar.loadMore();
-            }}
-            onFocusedRemoval={
-              platform.os === 'macos'
-                ? () => {
-                    if (!calendar.data()?.has_more && !calendar.error()) focusPrimary();
-                  }
-                : undefined
-            }
-          />
         </View>
       </If>
     </View>

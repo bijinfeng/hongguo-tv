@@ -1,4 +1,4 @@
-import { Text, View, platform, type ViewRef } from 'nsh';
+import { Text, View, cleanup, effect, platform, type ViewRef } from 'nsh';
 import {
   Button,
   FilterChoices,
@@ -10,10 +10,11 @@ import {
   textLineHeight,
   textSize,
 } from '@hongguo/ui';
+import { LoadMore } from '../LoadMore';
 import { PosterPage } from './PosterPage';
 import type { Store } from '../store';
 import type { CategoryDimension } from '../category';
-import { CalendarDays, ChevronRight } from 'nsh-icon-lucide';
+import { CalendarDays } from 'nsh-icon-lucide';
 
 const dimensions: { key: CategoryDimension; label: string }[] = [
   { key: 'genre', label: '类型' },
@@ -33,6 +34,32 @@ export function Discover(props: { store: Store }) {
     if (props.store.activePage('discover') && !category.data()?.has_more && !category.error())
       props.store.focusPrimary();
   };
+  let moreFrame = 0;
+  let moreIntent: { key: string; owns: () => boolean } | undefined;
+  effect(() => {
+    // A pending append takes the button's focus; once the page lands, the intent set on the press
+    // decides whether the reader keeps paging or is done with this filter.
+    if (category.loading()) return;
+    const intent = moreIntent;
+    moreIntent = undefined;
+    if (!intent) return;
+    cancelAnimationFrame(moreFrame);
+    moreFrame = requestAnimationFrame(() => {
+      if (!props.store.activePage('discover') || intent.key !== category.key() || !intent.owns())
+        return;
+      if (category.data()?.has_more) more?.focus();
+      else props.store.focusPrimary();
+    });
+  });
+  cleanup(() => cancelAnimationFrame(moreFrame));
+  /** One press, one cursor: the same filter appends its next page or retries the failed one. */
+  const page = (load: () => void) => {
+    moreSource();
+    moreIntent = { key: category.key(), owns: props.store.focusGuard() };
+    load();
+  };
+  const append = () => page(() => category.loadMore());
+  const retryMore = () => page(() => category.retry());
   const header = () => (
     <View style={{ gap: props.store.target === 'tv' ? 14 : 28 }}>
       <View class="flex-row items-center justify-between">
@@ -127,42 +154,30 @@ export function Discover(props: { store: Store }) {
           </If>
         </View>
       </If>
-      <If when={category.error()}>
+      {/* A first load and a failed filter change own this notice and its retry. A continuation
+          keeps the grid and states its failure next to the action that retries the same cursor. */}
+      <If when={category.error() && (!category.data() || category.stale())}>
         <Notice error message={category.error()} retry={category.retry} />
       </If>
     </View>
   );
   const footer = () => (
-    <View style={{ gap: space('sm') }}>
-      {/* Paging belongs to the page that owns the cursor: while a new filter is pending or has
-          failed, this button would merge old-filter cards into the new answer. The trailing edge
-          matches the home catalog's 查看更多: one load-more pattern on every page. */}
-      <If when={category.data()?.has_more && !category.stale()}>
-        <View class="items-end">
-          <Button
-            buttonRef={(ref) => {
-              more = ref;
-            }}
-            onFocus={moreSource}
-            testID="category-more"
-            label={
-              category.loading() ? '正在加载…' : category.error() ? '重试加载更多' : '加载更多'
-            }
-            displayLabel={category.loading() ? '正在加载…' : undefined}
-            pending={category.loading()}
-            variant="quiet"
-            size="sm"
-            icon={ChevronRight}
-            disabled={category.loading()}
-            onPress={() => {
-              moreSource();
-              category.loadMore();
-            }}
-            onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
-          />
-        </View>
-      </If>
-    </View>
+    // Paging belongs to the page that owns the cursor: while a new filter is pending or has
+    // failed, this button would merge old-filter cards into the new answer.
+    <If when={category.data()?.has_more && !category.stale()}>
+      <LoadMore
+        testID="category-more"
+        buttonRef={(ref) => {
+          more = ref;
+        }}
+        onFocus={moreSource}
+        pending={category.loading()}
+        error={category.error()}
+        onLoadMore={append}
+        onRetry={retryMore}
+        onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
+      />
+    </If>
   );
   return (
     <PosterPage

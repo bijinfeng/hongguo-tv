@@ -1,4 +1,14 @@
-import { List, View, signal, effect, cleanup, fontScale, type ListRef, type ViewRef } from 'nsh';
+import {
+  List,
+  View,
+  signal,
+  effect,
+  cleanup,
+  fontScale,
+  type JSX,
+  type ListRef,
+  type ViewRef,
+} from 'nsh';
 import { CardControls, PosterCard, textLineHeight, space, type ProductTarget } from '@hongguo/ui';
 import type { Drama } from '@hongguo/core-client';
 import { tvColumns } from './shell/tv-layout';
@@ -22,6 +32,8 @@ export interface PosterCollectionProps {
   onOpen: (drama: Drama, restore: () => void) => void;
   onSource?: (restore: () => void) => void;
   onEmptyFocus?: () => void;
+  /** Content after the rows that scrolls with them: the paging action is the grid's own tail. */
+  footer?: () => JSX.Element;
 }
 
 /** A different collection owns a fresh viewport; the same collection retains its return anchor. */
@@ -206,6 +218,9 @@ function Collection(props: PosterCollectionProps) {
         items: props.items.slice(i * rowSize(), (i + 1) * rowSize()),
       }))}
       keyExtractor={(row) => row.id}
+      // The paging action is the grid's own tail: it scrolls with the rows instead of sitting in a
+      // fixed band under a window that scrolls on its own.
+      footer={props.footer}
       estimatedItemSize={shelf() ? cardWidth() + 16 : cardWidth() * 1.35 + 52}
       class={shelf() ? 'shrink-0' : 'flex-1'}
       style={{

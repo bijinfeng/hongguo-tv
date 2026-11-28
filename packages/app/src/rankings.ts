@@ -237,7 +237,9 @@ export function createRankings(request: ReturnType<typeof captureRequest>, activ
       });
     },
     retry() {
-      void read(!!data());
+      // A failed continuation retries the same cursor; a failed selection change re-reads the
+      // first page of the new one instead of paging from the board it replaced.
+      void read(data() !== undefined && dataKey() === key());
     },
     loadMore() {
       void read(true);

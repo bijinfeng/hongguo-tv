@@ -724,6 +724,7 @@ components:
 - 深色内容区的辅助操作使用已有 `CinemaButton`；普通页面使用 `Button`。TV 精选区使用当前页面的配对与主观看动作，影院色仅用于实际播放层；播放主动作仍使用 primary。
 - 影院语境内的**选中态**同样只读影院与品牌配对，不读页面 `accent`。选集栅格与 `CinemaChips` 的当前值统一为 `primary` 实底配 `primary-foreground`，与影院滑杆已用的品牌配对一致。原因：`accent`／`accent-foreground` 会随页面浅深主题换值，同一个 `#212323` 轨道里的选中集会在浅色下变成米色、深色下变成深褐，影院就不再独立于页面外观。外壳承载面同理：进入影院时外壳铺 `cinema`，`TitleBar` 的透明拖拽条才不会露出页面底色。
 - Button 外观优先级为：disabled／pending → selected → variant 的默认／hover／pressed。选中背景、文字和图标必须成对使用 accent／accent-foreground；不能保留 primary-foreground。禁用／等待覆盖选中外观但保留调用方的选中值；可用性恢复后仍显示原选择。
+- 追加下一页只有一个共用组合 `LoadMore`（`packages/app/src/LoadMore.tsx`）：`Button quiet sm` 带尾随 `ChevronRight`，等待时可见文字换成「正在加载…」而名称仍是动作本身，失败后名称变为「重试加载更多」并重试同一个游标；原因 `Notice` 紧贴按钮上方且不再自带重试，页头 `Notice` 只负责首屏失败与换筛选失败。它随所属内容移动：页面滚动的卡片页放在网格之后的页尾，自带滚动的列表放进 `List` 的 `footer`；换筛选／换榜期间不渲染，避免用旧游标把旧结果并进新答案。焦点由页面在按下时记录：追加落回按钮，终页交给该页主控件，`onFocusedRemoval` 只在 macOS 键盘下补充。
 - focus 是独立轮廓，可与以上状态并存，不替代选择、不改变尺寸。选中项的 hover／pressed 不覆盖选中配对；危险操作始终通过动作名称表达后果，选中不能成为执行危险动作的确认。
 - 选中与可用性切换即时更新；未选中按钮沿用 100ms 颜色反馈；焦点即时；减少动态效果时去掉颜色过渡。层级调整不增加入场、位移、缩放或新状态机。
 
@@ -803,7 +804,7 @@ components:
 - 骨架只画几何，不做 shimmer、脉冲、入场或逐条错峰；骨架换真实内容不叠加 `ContentArrival`。
 - 每个加载区域只播报一次“正在加载…”，区域提供可访问忙碌语义；占位块退出无障碍遍历与焦点。错误与完成状态按无障碍规则播报，不抢焦点。
 - 骨架块使用 `skeleton` token，承载骨架的表面（如精选区图版）使用 `skeleton-surface`；不以 `muted`／`border` 拼骨架。
-- 区块标题保留；网格计数更新时显示“正在更新…”。分页使用 `Button` 的 pending 与 displayLabel，不另造 Spinner。
+- 区块标题保留；网格计数更新时显示“正在更新…”。分页统一走 `LoadMore`，由 `Button` 的 pending 与 displayLabel 表达等待并只留一个重试入口，不另造 Spinner。
 - 桌面与 TV 共用同一状态模型；TV 骨架不进入遥控焦点。策展区（首页精选）跟随目录数据：目录失败或确认空时不显示空壳。
 
 ### 统一图标
