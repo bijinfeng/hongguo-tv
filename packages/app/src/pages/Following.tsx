@@ -278,7 +278,7 @@ export function Following(props: { store: Store }) {
         <SignedOut
           store={props.store}
           testID="following-login"
-          subject="追更"
+          subject="following"
           benefit="在详情页点「追更」，这部剧有新集时就会出现在这里。"
           buttonRef={(ref) => {
             loginRef = ref;

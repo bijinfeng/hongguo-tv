@@ -189,7 +189,7 @@ export function Notifications(props: { store: Store }) {
         <SignedOut
           store={props.store}
           testID="notifications-login"
-          subject="更新提醒"
+          subject="notifications"
           benefit="追更的剧有新集时，会在 App 内提醒你一次。"
           buttonRef={(ref) => {
             if (props.store.target === 'tv' && !signedIn())
