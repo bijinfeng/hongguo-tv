@@ -12,12 +12,12 @@ import {
 } from '@hongguo/ui';
 import { SearchX } from 'nsh-icon-lucide';
 import { LoadMore } from '../LoadMore';
+import { PageScroll } from '../shell/PageScroll';
 import { PosterCollection } from '../PosterCollection';
 import { type Store } from '../store';
 import { SearchForm, SearchKeyboard } from '../SearchForm';
 import { SearchHistory } from './search/SearchHistory';
 import { errorMessage } from '../error-messages';
-import { desktopContentFrame } from '../shell/ContentColumn';
 
 export function Search(props: { store: Store }) {
   const discoveries = () => {
@@ -52,6 +52,9 @@ export function Search(props: { store: Store }) {
     return short && comic ? '热门短剧与漫剧' : comic ? '热门漫剧' : '热门短剧';
   };
   let more: ViewRef | undefined;
+  /** The grid's own anchor capture. The desktop page scroll owns the gesture, so this page calls
+   * it when that scroll settles; TV keeps the grid's own scroll, which captures itself. */
+  let captureGrid: (() => void) | undefined;
   let moreFrame = 0;
   let moreIntent: { query: string; owns: () => boolean } | undefined;
   effect(() => {
@@ -90,15 +93,8 @@ export function Search(props: { store: Store }) {
     void props.store.loadMore();
   };
   const tv = props.store.target === 'tv';
-  return (
-    <View
-      class="flex-1 min-h-0"
-      style={
-        tv
-          ? { gap: space('md') }
-          : { ...desktopContentFrame({ top: 24 }), gap: props.store.query() ? 28 : 16 }
-      }
-    >
+  const body = () => (
+    <>
       <If when={props.store.searchFromCategory()}>
         <BackButton
           testID="search-back"
@@ -106,7 +102,9 @@ export function Search(props: { store: Store }) {
           onPress={props.store.back}
         />
       </If>
-      <View class={tv ? 'flex-1 min-h-0 flex-row' : 'flex-1 min-h-0'} style={{ gap: tv ? 24 : 16 }}>
+      {/* Desktop sits inside the page's Scroll, where the row grows with its content; TV keeps the
+          bounded pane whose lane scrolls on its own. */}
+      <View class={tv ? 'flex-1 min-h-0 flex-row' : 'w-full'} style={{ gap: tv ? 24 : 16 }}>
         <If when={tv}>
           <View
             class="min-h-0"
@@ -123,7 +121,10 @@ export function Search(props: { store: Store }) {
             </Scroll>
           </View>
         </If>
-        <View class="flex-1 min-w-0 min-h-0" style={{ gap: tv ? 12 : 16 }}>
+        <View
+          class={tv ? 'flex-1 min-w-0 min-h-0' : 'flex-1 min-w-0'}
+          style={{ gap: tv ? 12 : 16 }}
+        >
           <View
             class="flex-row flex-wrap items-center justify-between"
             style={{ gap: space('xs') }}
@@ -238,7 +239,15 @@ export function Search(props: { store: Store }) {
             density="search"
             target={props.store.target}
             active={props.store.activePage('search')}
-            testID="results"
+            // The page's Scroll owns `results`; the grid measures itself without it, and two
+            // views may not share one name. Desktop lays the grid out in that page scroll.
+            // Desktop's page Scroll owns `results`; TV has no page scroll, so the list is the
+            // scroll view that name points at. Never both at once.
+            testID={tv ? 'results' : 'results-grid'}
+            viewport={tv ? 'own' : 'parent'}
+            onCapture={(capture) => {
+              captureGrid = capture;
+            }}
             collection={props.store.query()}
             items={items()}
             label={props.store.query() ? '搜索结果' : discoveryTitle()}
@@ -290,6 +299,27 @@ export function Search(props: { store: Store }) {
           />
         </View>
       </View>
-    </View>
+    </>
+  );
+  // Desktop scrolls the whole page, so the heading, the group label and the paging action all
+  // travel with the cards (DESIGN.md:373). TV keeps its bounded pane: the remote moves between
+  // the editor column and the results, and the results lane scrolls inside its own frame.
+  if (tv)
+    return (
+      <View class="flex-1 min-h-0" style={{ gap: space('md') }}>
+        {body()}
+      </View>
+    );
+  return (
+    <PageScroll
+      target={props.store.target}
+      testID="results"
+      top={24}
+      gap={props.store.query() ? 28 : 16}
+      // Only a gesture that stopped costs a layout read, the same way the grid's own scroll does.
+      onScrollSettled={() => captureGrid?.()}
+    >
+      {body()}
+    </PageScroll>
   );
 }
