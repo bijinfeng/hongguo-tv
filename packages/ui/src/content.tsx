@@ -139,7 +139,11 @@ export function PosterCard(props: {
         class={`w-full group-hover:opacity-95 group-active:opacity-85 ${reduceMotion() ? '' : 'transition-opacity duration-100'}`}
         height={
           // The cover always keeps the 2:2.7 ratio of its column width. A viewport cap may only
-          // shrink that height, never stretch a narrow column into a landscape band.
+          // shrink that height, never stretch a narrow column into a landscape band — and a cap
+          // that shrinks the height while the width stays put letterboxes a real portrait cover
+          // between two bars, which reads as a broken image. The TV grid therefore gives its
+          // cards the room their ratio needs (see the filter block's budget), rather than
+          // squashing them here.
           Math.max(
             POSTER_MIN_HEIGHT,
             Math.min(
@@ -194,12 +198,59 @@ export function EpisodeRange(props: {
   pageSize: number;
   /** Cinema pairing for the dark player rail; the light page keeps the default trigger. */
   cinema?: boolean;
+  /**
+   * Lay the ranges on the row instead of behind a trigger. TV passes this: every range is one
+   * press away, and the current range stays readable after a choice. A 75-episode season is four
+   * ranges, so the row is short; a season long enough to wrap is still cheaper than a popup a
+   * remote must enter, walk and leave.
+   */
+  inline?: boolean;
   onChange: (value: number) => void;
 }) {
   const open = signal(false);
   registerModalPopup(open, () => open.set(false));
   const title = () =>
     `${props.value * props.pageSize + 1}–${Math.min((props.value + 1) * props.pageSize, props.count)} 集`;
+  const rangeTitle = (index: number) =>
+    `${index * props.pageSize + 1}–${Math.min((index + 1) * props.pageSize, props.count)} 集`;
+  const ranges = Array.from({ length: Math.ceil(props.count / props.pageSize) }, (_, i) => i);
+  if (props.inline)
+    return (
+      <View
+        testID="episode-range-inline"
+        accessibilityLabel="集数区间"
+        class="flex-row flex-wrap items-center"
+        style={{ gap: space('xs') }}
+      >
+        <Each of={ranges} key={(index) => String(index)}>
+          {(index) => (
+            <If
+              when={props.cinema}
+              else={
+                <Button
+                  testID={`episode-range-${index()}`}
+                  label={rangeTitle(index())}
+                  selected={props.value === index()}
+                  onPress={() => {
+                    if (props.value !== index()) props.onChange(index());
+                  }}
+                />
+              }
+            >
+              <CinemaButton
+                testID={`episode-range-${index()}`}
+                label={rangeTitle(index())}
+                selected={props.value === index()}
+                selectedTone="brand"
+                onPress={() => {
+                  if (props.value !== index()) props.onChange(index());
+                }}
+              />
+            </If>
+          )}
+        </Each>
+      </View>
+    );
   return (
     <BaseSelect
       testID="episode-range"
@@ -207,9 +258,9 @@ export function EpisodeRange(props: {
       value={String(props.value)}
       open={open()}
       onOpenChange={({ open: value }) => open.set(value)}
-      items={Array.from({ length: Math.ceil(props.count / props.pageSize) }, (_, i) => ({
+      items={ranges.map((i) => ({
         value: String(i),
-        title: `${i * props.pageSize + 1}–${Math.min((i + 1) * props.pageSize, props.count)} 集`,
+        title: rangeTitle(i),
       }))}
       onChange={({ value }) => {
         if (value !== null) props.onChange(Number(value));

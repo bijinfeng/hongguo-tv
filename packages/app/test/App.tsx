@@ -74,6 +74,12 @@ function fixture(request: StubRequest): StubResponse {
 }
 
 export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entry = './App.tsx') {
+  /**
+   * The detail page's episode paging control by target: desktop keeps the compact range trigger,
+   * TV lays the ranges on the row. A test that only waited for the trigger asserted a control the
+   * TV page no longer draws, and would have passed while the page showed nothing paging at all.
+   */
+  const episodeRange = () => (target === 'tv' ? 'id:episode-range-0' : 'id:episode-range-trigger');
   registerLibraryFavoritesTests(target, entry);
   registerFollowingTests(target, entry);
   registerReservationTests(target, entry);
@@ -293,13 +299,13 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.waitFor('id:drama-124');
     expect(app.shows('公开简介')).toBe(true);
     await app.press('id:drama-124');
-    await app.waitFor('id:episode-range-trigger');
+    await app.waitFor(episodeRange());
     expect(app.shows('第二部作品')).toBe(true);
     await app.back();
     await app.waitFor('id:drama-124');
     await app.wait(100);
     await app.keyboard.press('enter');
-    await app.waitFor('id:episode-range-trigger');
+    await app.waitFor(episodeRange());
     expect(app.shows('第二部作品')).toBe(true);
     await app.back();
     await app.waitFor('id:actor-works');
@@ -308,7 +314,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.wait(100);
     await app.keyboard.press('down');
     await app.keyboard.press('enter');
-    await app.waitFor('id:episode-range-trigger');
+    await app.waitFor(episodeRange());
     expect(app.shows('id:actor-works')).toBe(false);
     await app.back();
     await app.waitFor('id:suggestion-query:' + '词'.repeat(81));
@@ -640,12 +646,12 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.waitFor('id:drama-123');
     await app.keyboard.press('tab');
     await app.press('id:drama-123');
-    await app.waitFor('id:episode-range-trigger');
+    await app.waitFor(episodeRange());
     await app.back();
     await app.waitFor('id:drama-123');
     await app.clock!.runFor(70);
     await app.keyboard.press('enter');
-    await app.waitFor('id:episode-range-trigger');
+    await app.waitFor(episodeRange());
     expect(
       app.requests().filter((r) => r.method === 'POST' && !r.url.includes('/search/history'))
         .length,
@@ -1136,8 +1142,13 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.waitFor('继续第 59 集');
     expect(app.shows('id:episode-1058')).toBe(true);
     expect(app.enabled('第 60 集 · 未开放')).toBe(false);
-    await app.press('id:episode-range-trigger');
-    await app.press('1–24 集');
+    // TV reaches the first range in one press; desktop opens the range list and picks it.
+    if (target === 'tv') {
+      await app.press('id:episode-range-0');
+    } else {
+      await app.press('id:episode-range-trigger');
+      await app.press('1–24 集');
+    }
     expect(app.shows('id:episode-1000')).toBe(true);
     expect(app.shows('id:episode-1024')).toBe(false);
     await app.press('继续第 59 集');

@@ -241,8 +241,11 @@ function Collection(props: PosterCollectionProps) {
       footer={props.footer}
       estimatedItemSize={shelf() ? cardWidth() + 16 : cardWidth() * 1.35 + 52}
       // A parent-viewport list takes its full content height in the page scroll, so it must not
-      // also claim the leftover height of a flex column: that pair collapses it to nothing.
-      class={shelf() ? 'shrink-0' : parent() ? 'w-full' : 'flex-1'}
+      // also claim the leftover height of a flex column: that pair collapses it to nothing. The
+      // own-viewport (TV) lane is the opposite case: `flex-1` without `min-h-0` lets a tall card
+      // push the list past its parent instead of scrolling inside it, which is how the filter
+      // rows above it started clipping the first poster row.
+      class={shelf() ? 'shrink-0' : parent() ? 'w-full' : 'flex-1 min-h-0'}
       style={{
         // Desktop fills the page column the caller already inset, so the list's own edges match the
         // heading above it. The 1100 cap this used to carry pulled the grid 8 units inboard of every

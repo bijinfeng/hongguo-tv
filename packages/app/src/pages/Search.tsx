@@ -116,8 +116,11 @@ export function Search(props: { store: Store }) {
               testID="search-editor-scroll"
               contentStyle={{ gap: space('lg'), padding: space('xxs') }}
             >
-              <SearchKeyboard store={props.store} />
+              {/* Recent searches first: re-running one is a single press, while the on-screen pad
+                  is a fallback for entering new text beside the host's own IME. The pad used to sit
+                  above this list, which pushed it off the first screen on every standard text size. */}
               <SearchHistory store={props.store} />
+              <SearchKeyboard store={props.store} />
             </Scroll>
           </View>
         </If>

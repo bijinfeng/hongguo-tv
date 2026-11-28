@@ -20,7 +20,7 @@ import {
   Cover,
   DateChoice,
   ExpandableText,
-  FilterChoices,
+  LabeledChoiceList,
   Notice,
   SkeletonBlock,
   SkeletonRegion,
@@ -369,11 +369,12 @@ export function Calendar(props: {
       <If
         when={calendar.mode() === 'calendar'}
         else={
-          <FilterChoices
-            variant={props.target === 'tv' ? 'select' : 'chips'}
+          /* Three options: every one belongs on the row, on both targets. A remote that opens a
+             list for three values pays a modal scope and a reopen to change its mind. */
+          <LabeledChoiceList
+            title="人群"
             label="人群"
             testID="calendar-gender"
-            active={props.active}
             value={calendar.gender()}
             items={[
               { value: '0', title: '全部' },

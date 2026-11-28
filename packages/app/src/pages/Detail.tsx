@@ -352,17 +352,25 @@ export function Detail(props: {
             <Notice message="这一季暂时无法观看。" />
           </If>
           <If when={episodes().length}>
-            <View class="flex-row items-center justify-between">
+            {/* TV lays the ranges on the row: on a remote, one press beats opening a list that
+                covers the episode grid it is meant to page. Desktop keeps the compact trigger. */}
+            <View
+              class={
+                props.store.target === 'tv' ? 'gap-3' : 'flex-row items-center justify-between'
+              }
+            >
               <EpisodeRange
                 value={segment()}
                 count={episodes().length}
                 pageSize={pageSize}
+                inline={props.store.target === 'tv'}
                 onChange={segment.set}
               />
               <Button
                 variant="quiet"
                 label="定位当前集"
                 compact
+                style={props.store.target === 'tv' ? { alignSelf: 'flex-start' } : undefined}
                 // With no saved position there is no current episode to locate, and pressing used
                 // to jump to the first segment under a label that promised something else.
                 disabled={!resume()}

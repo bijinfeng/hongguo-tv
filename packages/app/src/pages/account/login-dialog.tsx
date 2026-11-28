@@ -4,6 +4,7 @@ import {
   ContentArrival,
   Dialog,
   Field,
+  LabeledChoiceList,
   Notice,
   Select,
   Tabs,
@@ -44,6 +45,7 @@ export function LoginDialog(props: {
 }) {
   let qrRef: ViewRef | undefined;
   let countryRef: ViewRef | undefined;
+  let phoneRef: ViewRef | undefined;
   const login = () => props.view.login;
   /** A field-tagged error belongs beside its input; everything else stays at the dialog foot. */
   const phoneError = () => (props.view.errorField === 'phone' ? props.view.error : '');
@@ -56,7 +58,10 @@ export function LoginDialog(props: {
       closeButton
       onOpenChange={({ open }) => props.onOpenChange(open)}
       initialFocus={() => {
+        // TV shows the regions as a labelled row, which owns its own focus order, so the phone
+        // field is the entry stop there; desktops still land on the country trigger.
         if (props.view.method === 'qr') qrRef?.focus();
+        else if (props.tv) phoneRef?.focus();
         else countryRef?.focus();
       }}
       returnFocus={props.returnFocus}
@@ -131,21 +136,44 @@ export function LoginDialog(props: {
         </If>
         <If when={props.view.method === 'phone'}>
           <View class="gap-4">
-            <Field label="国家或地区">
-              <Select
+            {/* Fourteen regions behind a trigger is the worst case a remote can meet: opening it,
+                walking past thirteen rows and confirming is the only path, and the dialog body
+                already scrolls, so TV puts them on the rows themselves. Desktops keep the compact
+                anchored select. */}
+            <If
+              when={props.tv}
+              else={
+                <Field label="国家或地区">
+                  <Select
+                    label="国家或地区"
+                    value={props.view.country}
+                    options={accountCountries}
+                    disabled={props.blocked}
+                    onChange={({ value }) => {
+                      if (value) props.flow.setCountry(value);
+                    }}
+                    selectRef={(ref) => {
+                      countryRef = ref;
+                    }}
+                    testID="account-country"
+                  />
+                </Field>
+              }
+            >
+              <LabeledChoiceList
+                title="地区"
                 label="国家或地区"
                 value={props.view.country}
-                options={accountCountries}
-                disabled={props.blocked}
-                onChange={({ value }) => {
-                  if (value) props.flow.setCountry(value);
-                }}
-                selectRef={(ref) => {
-                  countryRef = ref;
+                items={accountCountries.map((country) => ({
+                  value: country.value,
+                  title: country.label,
+                }))}
+                onChange={(value) => {
+                  if (!props.blocked) props.flow.setCountry(value);
                 }}
                 testID="account-country"
               />
-            </Field>
+            </If>
             {/* A validation error stays on the field that has to change, not at the dialog foot. */}
             <Field label="手机号" error={phoneError()}>
               <TextInput
@@ -159,6 +187,9 @@ export function LoginDialog(props: {
                 invalid={!!phoneError()}
                 description={phoneError()}
                 onChange={({ value }) => props.flow.setPhone(value)}
+                inputRef={(ref) => {
+                  phoneRef = ref;
+                }}
                 testID="account-phone"
               />
             </Field>

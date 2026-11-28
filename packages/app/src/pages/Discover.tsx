@@ -1,7 +1,8 @@
-import { Text, View, cleanup, effect, platform, type ViewRef } from 'nsh';
+import { Scroll, Text, View, cleanup, effect, platform, type ViewRef } from 'nsh';
 import {
   Button,
   FilterChoices,
+  LabeledChoiceList,
   Notice,
   SkeletonBlock,
   SkeletonRegion,
@@ -21,6 +22,11 @@ const dimensions: { key: CategoryDimension; label: string }[] = [
   { key: 'category_dim_theme', label: '题材' },
   { key: 'sort', label: '排序' },
 ];
+
+/**
+ * Room for an option's focus outline: 2 units wide at a 4-unit offset.
+ */
+const RING_RESERVE = 6;
 
 export function Discover(props: { store: Store }) {
   const category = props.store.category;
@@ -60,6 +66,79 @@ export function Discover(props: { store: Store }) {
   };
   const append = () => page(() => category.loadMore());
   const retryMore = () => page(() => category.retry());
+  /**
+   * One labelled row per dimension on both targets. The name column stays after a choice, so a
+   * reader who comes back to the page still knows what each row changes, and a remote chooses in
+   * one press instead of opening a list it must then walk.
+   *
+   * TV packs the two three-option dimensions onto one line and gives the theme row its own. Three
+   * stacked rows cost 156 of the 540-point canvas, which leaves the six-column grid less than a
+   * poster's own height — the design asks for six columns, so the filters are what give way. A
+   * service theme row can still run to 128 options; that row scrolls inside its own ceiling
+   * instead of pushing the grid off the page.
+   */
+  const TV_FILTER_LINE = 52;
+  const filterGroup = (keys: CategoryDimension[]) => (
+    <View class="flex-row items-start flex-wrap" style={{ gap: space('md') }}>
+      <Each of={keys} key={(key) => key}>
+        {(key) => {
+          const dimension = dimensions.find((item) => item.key === key())!;
+          return (
+            <LabeledChoiceList
+              title={dimension.label}
+              onSource={props.store.categorySource}
+              onNavigate={props.store.noteFocusIntent}
+              label={dimension.label}
+              testID={`filter-${dimension.key}`}
+              value={category.selection()[dimension.key]}
+              items={category.choices(dimension.key)}
+              onChange={(value) => {
+                props.store.noteFocusIntent();
+                category.change(dimension.key, value);
+              }}
+            />
+          );
+        }}
+      </Each>
+    </View>
+  );
+  const filterRows = () => (
+    <If
+      when={props.store.target === 'tv'}
+      else={
+        <View style={{ gap: space('lg') }}>
+          <Each of={dimensions} key={(dimension) => dimension.key}>
+            {(dimension) => (
+              <FilterChoices
+                onSource={props.store.categorySource}
+                onNavigate={props.store.noteFocusIntent}
+                label={dimension().label}
+                active={props.store.activePage('discover')}
+                testID={`filter-${dimension().key}`}
+                value={category.selection()[dimension().key]}
+                items={category.choices(dimension().key)}
+                onChange={(value) => {
+                  props.store.noteFocusIntent();
+                  category.change(dimension().key, value);
+                }}
+              />
+            )}
+          </Each>
+        </View>
+      }
+    >
+      <View style={{ gap: space('xs') }}>
+        {filterGroup(['genre', 'sort'])}
+        <Scroll
+          testID="discover-theme-filters"
+          style={{ height: TV_FILTER_LINE, flexGrow: 0 }}
+          contentStyle={{ padding: RING_RESERVE }}
+        >
+          {filterGroup(['category_dim_theme'])}
+        </Scroll>
+      </View>
+    </If>
+  );
   const header = () => (
     <View style={{ gap: props.store.target === 'tv' ? 14 : 28 }}>
       <View class="flex-row items-center justify-between">
@@ -75,41 +154,22 @@ export function Discover(props: { store: Store }) {
           />
         </If>
       </View>
-      <View class={props.store.target === 'tv' ? 'flex-row gap-4' : 'gap-3'}>
-        <Each of={dimensions} key={(dimension) => dimension.key}>
-          {(dimension) => (
-            <FilterChoices
-              variant={props.store.target === 'tv' ? 'select' : 'chips'}
-              onSource={props.store.categorySource}
-              onNavigate={props.store.noteFocusIntent}
-              label={dimension().label}
-              active={props.store.activePage('discover')}
-              testID={`filter-${dimension().key}`}
-              value={category.selection()[dimension().key]}
-              items={category.choices(dimension().key)}
-              onChange={(value) => {
-                props.store.noteFocusIntent();
-                category.change(dimension().key, value);
-              }}
-            />
-          )}
-        </Each>
-        {/* Stated beside the filters that caused it, so the kept grid never shifts down a row.
-            A live region announces the swap on TV and screen readers. */}
-        <If when={category.stale()}>
-          <Text
-            class="text-muted-foreground"
-            android={{ accessibilityLiveRegion: 'polite' }}
-            style={{
-              fontSize: textSize('meta'),
-              lineHeight: textLineHeight('meta'),
-              alignSelf: 'center',
-            }}
-          >
-            {category.error() ? '筛选未生效，仍是上一次的结果' : '正在套用新筛选…'}
-          </Text>
-        </If>
-      </View>
+      {filterRows()}
+      {/* Stated beside the filters that caused it, so the kept grid never shifts down a row.
+          A live region announces the swap on TV and screen readers. */}
+      <If when={category.stale()}>
+        <Text
+          class="text-muted-foreground"
+          android={{ accessibilityLiveRegion: 'polite' }}
+          style={{
+            fontSize: textSize('meta'),
+            lineHeight: textLineHeight('meta'),
+            alignSelf: 'center',
+          }}
+        >
+          {category.error() ? '筛选未生效，仍是上一次的结果' : '正在套用新筛选…'}
+        </Text>
+      </If>
       <If when={category.loading() && !category.data()}>
         {/* Same grid geometry as the results it stands in for, so the page does not reflow. */}
         <SkeletonRegion
