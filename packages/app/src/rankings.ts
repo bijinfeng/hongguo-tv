@@ -113,6 +113,10 @@ export function createRankings(request: ReturnType<typeof captureRequest>, activ
   };
   const read = async (more = false) => {
     if (!enabled() || loading() || (more && !data()?.has_more)) return;
+    // A continuation pages from the page it started with. When the visible board answers an older
+    // selection, paging from its cursor would merge the old board's rows into the new answer — the
+    // same guard the category feed keeps, so the page's own `!stale()` is not the only barrier.
+    if (more && data() !== undefined && dataKey() !== key()) return;
     const prior = more ? data() : undefined;
     const offset = prior?.next_offset ?? 0;
     if (more && (!Number.isInteger(offset) || offset < 1 || offset > 100000)) {
