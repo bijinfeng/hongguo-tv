@@ -240,13 +240,13 @@ export function registerReservationTests(target: 'desktop' | 'tv', entry: string
       }),
     ).toBe('预计春节上线');
   });
-  test('guest reservation entrance uses account login without account reservation reads or writes', async () => {
+  test('guest reservation page states why it is empty without account reads or writes', async () => {
     const f = fixture(false);
     const app = await start(f);
-    await app.waitFor('id:reservations-login');
-    expect(f.reads()).toBe(0);
-    await app.press('id:reservations-login');
-    await app.waitFor('id:account-login-open');
+    // The empty state explains the page and stops there; the account entry is the rail's own, so
+    // nothing here reads the reservation list before the reader signs in.
+    await app.waitFor('id:reservations-signed-out');
+    expect(app.shows('预约需要登录')).toBe(true);
     expect(f.reads()).toBe(0);
     expect(f.writes).toEqual([]);
   });

@@ -235,15 +235,15 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     expect(app.shows('id:following-pending')).toBe(false);
     app.dispose();
   });
-  test('guest follow entrance uses the existing account flow without reads or automatic writes', async () => {
+  test('guest follow page states why it is empty without reads or writes', async () => {
     const f = fixture(false);
     const app = await start(f);
-    await app.waitFor('id:following-login');
+    // The page states its subject and what signing in adds; it offers no action of its own, so the
+    // account entry in the rail's footer stays the one way into the flow.
+    await app.waitFor('id:following-signed-out');
+    expect(app.shows('登录后才有追更') || app.shows('追更需要登录')).toBe(true);
     expect(f.reads()).toBe(0);
-    await app.press('id:following-login');
-    await app.waitFor('id:account-login-open');
     expect(f.writes).toEqual([]);
-    expect(f.reads()).toBe(0);
   });
   test('guest detail follow requires login and a new explicit exact-series intent after returning', async () => {
     const f = fixture(false, []);
@@ -288,7 +288,7 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     await app.waitFor('id:following-row-9007199254740992', { state: 'gone' });
     await app.wait(80);
     await app.keyboard.press('enter');
-    await app.waitFor('暂时没有追更。');
+    await app.waitFor('还没有追更的剧');
     expect(f.writes.map(({ series_id, enabled }) => [series_id, enabled])).toEqual([
       ['9007199254740992', false],
       ['123', false],
@@ -308,7 +308,7 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     await app.waitFor('id:following-state');
     expect(app.shows('id:following-open-123')).toBe(true);
     expect(app.enabled('id:following-cancel-123')).toBe(false);
-    expect(app.shows('暂时没有追更。')).toBe(false);
+    expect(app.shows('还没有追更的剧')).toBe(false);
     f.fail(false);
     await app.press('id:following-state >> role:button[刷新状态]');
     await app.waitUntil(() => app.enabled('id:following-cancel-123'));
@@ -364,7 +364,7 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     f.fail(true);
     const app = await start(f);
     await app.waitFor('id:following-state');
-    expect(app.shows('暂时没有追更。')).toBe(false);
+    expect(app.shows('还没有追更的剧')).toBe(false);
     expect(app.shows('id:following-empty-discover')).toBe(false);
     expect(app.shows('id:following-list')).toBe(false);
     f.fail(false);
@@ -384,7 +384,7 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     expect(f.writes.length).toBe(1);
     f.lose(false);
     await app.press('id:following-state-retry');
-    await app.waitFor('暂时没有追更。');
+    await app.waitFor('还没有追更的剧');
     expect(f.writes.map(({ series_id, enabled }) => [series_id, enabled])).toEqual([
       ['123', false],
       ['123', false],

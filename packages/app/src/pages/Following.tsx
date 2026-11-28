@@ -4,7 +4,7 @@ import {
   CardControls,
   ContentArrival,
   Cover,
-  Notice,
+  Empty,
   SkeletonBlock,
   SkeletonRegion,
   UiText,
@@ -16,7 +16,7 @@ import { FollowNotice } from '../FollowAction';
 import { SignedOut } from '../SignedOut';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowTextGap } from '../business-row';
-import { RefreshCw } from 'nsh-icon-lucide';
+import { Bell, RefreshCw } from 'nsh-icon-lucide';
 
 /** These labels are remote observations, never local playback checkpoints or inferred schedules. */
 export function followCaption(item: FollowItem): string {
@@ -42,7 +42,6 @@ export function Following(props: { store: Store }) {
   let frame = 0;
   let list: ListRef | undefined;
   let refreshRef: ViewRef | undefined;
-  let loginRef: ViewRef | undefined;
   let emptyRef: ViewRef | undefined;
   let anchor: { id: string; offset: number } | undefined;
   const refs = new Map<string, Set<ViewRef>>();
@@ -194,7 +193,8 @@ export function Following(props: { store: Store }) {
   };
   let previousScope = scope();
   let wasActive = false;
-  /** Entry focus: the first row's own action, or the single recovery action when there are none. */
+  /** Entry focus: the first row's own action, or the empty state's recovery action. Signed out
+   * the page holds nothing focusable, so the rail entry keeps the focus it already had. */
   effect(() => {
     if (props.store.target !== 'tv' || !active()) return;
     if (follow.loading() || follow.mutation()?.state === 'pending') return;
@@ -202,9 +202,8 @@ export function Following(props: { store: Store }) {
       claimEntry();
       return;
     }
-    const fallback = signedIn() ? emptyRef : loginRef;
-    if (!fallback) return;
-    props.store.primaryRef('following', fallback);
+    if (!signedIn() || !emptyRef) return;
+    props.store.primaryRef('following', emptyRef);
     props.store.primaryReady('following');
   });
   effect(() => {
@@ -276,14 +275,9 @@ export function Following(props: { store: Store }) {
       </View>
       <If when={!signedIn()}>
         <SignedOut
-          store={props.store}
-          testID="following-login"
+          testID="following-signed-out"
           subject="following"
           benefit="在详情页点「追更」，这部剧有新集时就会出现在这里。"
-          buttonRef={(ref) => {
-            loginRef = ref;
-            if (props.store.target === 'tv') props.store.primaryRef('following', ref);
-          }}
         />
       </If>
       <FollowNotice store={props.store} active={active()} testID="following-state" />
@@ -317,21 +311,24 @@ export function Following(props: { store: Store }) {
         </SkeletonRegion>
       </If>
       <If when={signedIn() && follow.snapshot() && !items().length}>
-        <Notice message={follow.stale() ? '上次读取时没有追更。' : '暂时没有追更。'} />
-        <View class="self-start">
-          <Button
-            label="去找剧"
-            testID="following-empty-discover"
-            buttonRef={(ref) => {
+        <Empty
+          testID="following-empty"
+          icon={Bell}
+          title={follow.stale() ? '上次读取时没有追更' : '还没有追更的剧'}
+          description="在详情页点「追更」，这部剧有新集时就会出现在这里。"
+          action={{
+            label: '去找剧',
+            testID: 'following-empty-discover',
+            buttonRef: (ref) => {
               emptyRef = ref;
-            }}
-            onPress={() => {
+            },
+            onPress: () => {
               props.store.noteFocusIntent();
               props.store.navigate('discover');
               props.store.restoreFocus();
-            }}
-          />
-        </View>
+            },
+          }}
+        />
       </If>
       <If when={signedIn() && follow.snapshot()}>
         <ContentArrival class="flex-1">

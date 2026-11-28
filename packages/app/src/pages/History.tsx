@@ -5,6 +5,7 @@ import {
   Checkbox,
   ConfirmDialog,
   Cover,
+  Empty,
   Notice,
   Progress,
   ResultCard,
@@ -15,6 +16,7 @@ import {
   Tabs,
   UiText,
 } from '@hongguo/ui';
+import { Heart, History as HistoryIcon } from 'nsh-icon-lucide';
 import type { FavoriteEntry, Library, LibraryKind } from '@hongguo/core-client';
 import type { Store } from '../store';
 import { historyProgress, playbackTime } from '../format';
@@ -189,21 +191,25 @@ export function LibraryStatus(props: {
           />
         </If>
         <If when={empty()}>
-          <Notice message={favorites() ? '收藏的短剧会保存在这里。' : '看过的短剧会保存在这里。'} />
-          {/* The empty state's column stretches its children, so without `self-start` this one
-              action became an 876-point bar on TV — every sibling action elsewhere is content-wide. */}
-          <View class="self-start">
-            <Button
-              label="去找剧"
-              testID="history-empty-discover"
-              buttonRef={props.emptyRef}
-              primary
-              onPress={() => {
+          <Empty
+            testID="library-empty"
+            icon={favorites() ? Heart : HistoryIcon}
+            title={favorites() ? '还没有收藏的短剧' : '还没有观看记录'}
+            description={
+              favorites()
+                ? '在详情页点「收藏」，这部剧就会保存在这里。'
+                : '看过的短剧会保存在这里，下次可以从上次的位置接着看。'
+            }
+            action={{
+              label: '去找剧',
+              testID: 'history-empty-discover',
+              buttonRef: props.emptyRef,
+              onPress: () => {
                 props.store.navigate('discover');
                 props.store.restoreFocus();
-              }}
-            />
-          </View>
+              },
+            }}
+          />
         </If>
       </View>
     </If>

@@ -1,4 +1,4 @@
-import { Bookmark, Lock, Play } from 'nsh-icon-lucide';
+import { Bookmark, Clapperboard, Lock, Play } from 'nsh-icon-lucide';
 import { Scroll, Text, View, cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
 import type { Drama, Episode } from '@hongguo/core-client';
 import type { Store } from '../store';
@@ -7,6 +7,7 @@ import {
   Button,
   CinemaButton,
   Cover,
+  Empty,
   EpisodeRange,
   ExpandableText,
   Notice,
@@ -416,7 +417,12 @@ export function Detail(props: {
           </View>
         </View>
         <If when={browse.drama() && !episodes().length}>
-          <Notice message="暂时没有可观看的选集。" />
+          <Empty
+            testID="detail-empty-episodes"
+            icon={Clapperboard}
+            title="暂时没有可观看的选集"
+            description="这一季还没上线，或者片源还没准备好。"
+          />
         </If>
         {/* The extras block is at the page's end, so its own loading state belongs here. */}
         <If when={browse.loading() && !!episodes().length}>

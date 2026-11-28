@@ -4,6 +4,7 @@ import {
   Button,
   ContentArrival,
   Cover,
+  Empty,
   Notice,
   SkeletonBlock,
   SkeletonRegion,
@@ -15,7 +16,7 @@ import type { Store } from '../store';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowGap } from '../business-row';
 import { SignedOut } from '../SignedOut';
-import { RefreshCw } from 'nsh-icon-lucide';
+import { BellRing, RefreshCw } from 'nsh-icon-lucide';
 
 export function notificationLabel(item: NotificationItem): string {
   return item.kind === 'reservation_online' ? '预约已上线' : '追更有更新';
@@ -187,14 +188,9 @@ export function Notifications(props: { store: Store }) {
       </View>
       <If when={!signedIn()}>
         <SignedOut
-          store={props.store}
-          testID="notifications-login"
+          testID="notifications-signed-out"
           subject="notifications"
           benefit="追更的剧有新集时，会在 App 内提醒你一次。"
-          buttonRef={(ref) => {
-            if (props.store.target === 'tv' && !signedIn())
-              props.store.primaryRef('notifications', ref);
-          }}
         />
       </If>
       <If when={signedIn() && notifications.error()}>
@@ -241,7 +237,12 @@ export function Notifications(props: { store: Store }) {
       <If
         when={signedIn() && notifications.snapshot() && !items().length && !notifications.loading()}
       >
-        <Notice message="暂无更新提醒。" />
+        <Empty
+          testID="notifications-empty"
+          icon={BellRing}
+          title="还没有更新提醒"
+          description="追更的剧有新集时，会在这里提醒你一次。"
+        />
       </If>
       <If when={signedIn() && notifications.snapshot()}>
         <If when={items().some((item) => !item.read)}>

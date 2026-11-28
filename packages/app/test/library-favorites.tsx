@@ -151,7 +151,7 @@ export function registerLibraryFavoritesTests(target: 'desktop' | 'tv', entry: s
     await app.press('id:history-clear');
     await app.waitFor('仅清空本机收藏，不取消账号云端收藏；观看记录保留。');
     await app.press('id:history-confirm-confirm');
-    await app.waitFor('收藏的短剧会保存在这里。');
+    await app.waitFor('还没有收藏的短剧');
     expect(f.writes.at(-1)?.change).toEqual({
       action: 'clear',
       kind: 'favorites',
