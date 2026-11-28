@@ -40,7 +40,7 @@ import { LoadMore } from '../LoadMore';
 import { ReservationAction, ReservationNotice, type ReservationStore } from '../ReservationAction';
 import { tvColumns } from '../shell/tv-layout';
 import { POSTER_GAP, posterGrid } from '../shell/poster-grid';
-import { desktopContentFrame } from '../shell/ContentColumn';
+import { PageScroll } from '../shell/PageScroll';
 import { collectionTargetVisible } from '../collection-visibility';
 
 /** Approved shared release browsing. The parent owns navigation and the controller lifetime. */
@@ -97,6 +97,25 @@ export function Calendar(props: {
   const coverSize = () =>
     props.target === 'tv' ? { width: 50, height: 70 } : { width: 80, height: 112 };
   const items = () => calendar.data()?.items ?? [];
+  /** Where the reader is, read once per settled gesture. A parent-viewport grid hands the gesture
+   * to the page, so the page calls this; TV keeps its own scroll and calls it from there. */
+  const capturePosition = () => {
+    if (!props.active || disposed) return;
+    const key = calendar.key();
+    const revision = positionRevision;
+    void list?.measureScrollPosition().then((position) => {
+      if (
+        !disposed &&
+        props.active &&
+        revision === positionRevision &&
+        key === calendar.key() &&
+        position
+      ) {
+        const item = items()[position.index * columns()];
+        if (item) anchors.set(key, { id: calendarItemId(item), offset: position.offset });
+      }
+    });
+  };
   const restorePosition = (key: string, source?: string) => {
     if (disposed || !props.active || key !== calendar.key()) return;
     const anchor = anchors.get(key);
@@ -133,6 +152,13 @@ export function Calendar(props: {
       const ref = refs.get(intent.id);
       if (!ref) {
         restorePosition(intent.key, intent.id);
+        return;
+      }
+      // A parent-viewport list has no viewport of its own to measure: it is laid out at full
+      // length inside the page scroll, so the reading position was already restored above and the
+      // card is reachable. Only the bounded TV lane has to prove the card sits inside it.
+      if (props.target !== 'tv') {
+        ref.focus();
         return;
       }
       void Promise.all([ref.measure(), list?.measure()]).then(([card, viewport]) => {
@@ -297,16 +323,8 @@ export function Calendar(props: {
       ? `${calendarPublishLabel(item)} · 查看安排`
       : item.publish_text ||
         (item.entry.drama.episode_count ? `${item.entry.drama.episode_count} 集` : '已上线');
-  return (
-    <View
-      testID="release-calendar"
-      class="flex-1"
-      style={
-        props.target === 'tv'
-          ? { paddingTop: space('md'), gap: space('sm') }
-          : desktopContentFrame({ top: space('lg'), gap: space('lg') })
-      }
-    >
+  const body = () => (
+    <>
       {/* One name for one destination: the rail and crumb say 上新日历, so this page does too. */}
       <View
         class={
@@ -599,29 +617,19 @@ export function Calendar(props: {
               list = ref;
             }}
             testID="calendar-results"
-            class="flex-1"
+            // Desktop lays the grid out at full length inside the page scroll, so the heading, the
+            // date strip and the paging action travel with the cards. TV keeps the bounded lane
+            // its remote walks.
+            viewport={props.target === 'tv' ? 'own' : 'parent'}
+            class={props.target === 'tv' ? 'flex-1' : 'w-full'}
             onLayout={({ bounds }) => {
               if (bounds.size.width > 0) width.set(bounds.size.width);
               if (bounds.size.height > 0) height.set(bounds.size.height);
               if (cardIntent) restoreCard();
             }}
-            onScroll={() => {
-              if (!props.active) return;
-              const key = calendar.key();
-              const revision = positionRevision;
-              void list?.measureScrollPosition().then((position) => {
-                if (
-                  !disposed &&
-                  props.active &&
-                  revision === positionRevision &&
-                  key === calendar.key() &&
-                  position
-                ) {
-                  const item = items()[position.index * columns()];
-                  if (item) anchors.set(key, { id: calendarItemId(item), offset: position.offset });
-                }
-              });
-            }}
+            // A parent-viewport list is scrolled by the page around it and hears no scroll of its
+            // own; the page's settled scroll calls `capturePosition` instead.
+            onScroll={props.target === 'tv' ? capturePosition : undefined}
             each={Array.from({ length: Math.ceil(items().length / columns()) }, (_, index) => ({
               id: calendarItemId(items()[index * columns()]),
               items: items().slice(index * columns(), (index + 1) * columns()),
@@ -672,9 +680,8 @@ export function Calendar(props: {
                                 caption={caption(item())}
                                 testID={`calendar-${calendarItemId(item())}`}
                                 selected={calendar.selected() === calendarItemId(item())}
-                                availableHeight={
-                                  props.target === 'tv' ? undefined : Math.max(0, height() - 32)
-                                }
+                                // A page scroll never caps a cover; only the bounded TV lane does.
+                                availableHeight={undefined}
                                 width={
                                   props.target === 'tv' ? Math.min(132, cardWidth()) : cardWidth()
                                 }
@@ -718,6 +725,29 @@ export function Calendar(props: {
           </List>
         </View>
       </If>
-    </View>
+    </>
+  );
+  // Desktop scrolls the whole page: the heading, the date strip and the paging action travel
+  // with the cards (DESIGN.md:373). TV keeps its bounded lane, which the remote walks.
+  if (props.target === 'tv')
+    return (
+      <View
+        testID="release-calendar"
+        class="flex-1"
+        style={{ paddingTop: space('md'), gap: space('sm') }}
+      >
+        {body()}
+      </View>
+    );
+  return (
+    <PageScroll
+      target={props.target}
+      testID="release-calendar"
+      top={space('lg')}
+      gap={space('lg')}
+      onScrollSettled={capturePosition}
+    >
+      {body()}
+    </PageScroll>
   );
 }
