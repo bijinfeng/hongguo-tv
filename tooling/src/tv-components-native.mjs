@@ -2,18 +2,21 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { nsh, output, root, run } from './process.mjs';
-import { packageTvHost, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { packageTvHost, tvAbi, tvApiLevel, tvAvdName, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 
 const env = tvHostEnvironment();
 const adb = resolve(env.ANDROID_HOME, 'platform-tools/adb');
+const abi = tvAbi();
+const api = tvApiLevel();
+const avd = tvAvdName();
 const { device } = tvEmulator({
   adb,
-  message: 'Requires the pinned hongguo-tv-api34-arm64 test AVD.',
-  avd: 'hongguo-tv-api34-arm64',
+  message: `Requires the pinned ${avd} test AVD.`,
+  avd,
 });
-if (device(['shell', 'getprop', 'ro.build.version.sdk']) !== '34')
-  throw new Error('Requires API 34.');
+if (device(['shell', 'getprop', 'ro.build.version.sdk']) !== api)
+  throw new Error(`Requires API ${api}.`);
 const artifacts = resolve(root, 'artifacts/ui-components/native-tv');
 await mkdir(artifacts, { recursive: true });
 const runtimePath = resolve(root, 'apps/tv/runtime.generated.json');
@@ -60,7 +63,7 @@ try {
     '--target',
     'android',
     '--abi',
-    'arm64-v8a',
+    abi,
   ]);
   await packageTvHost();
   const apk = resolve(root, 'apps/tv/.nsh/out/红果.apk');

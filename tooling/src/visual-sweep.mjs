@@ -6,7 +6,7 @@ import { browsingFixture } from './browsing-fixture.mjs';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { radarFixture } from './radar-fixture.mjs';
 import { executable, output, root, run, rustEnvironment } from './process.mjs';
-import { tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { tvAvdName, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 /**
  * One visual pass for the whole product, in one command and one app.
@@ -39,9 +39,9 @@ if (adb) {
   });
   if (
     displayProfiles &&
-    output(adb, ['emu', 'avd', 'name']).split('\n')[0].trim() !== 'hongguo-tv-api34-arm64'
+    output(adb, ['emu', 'avd', 'name']).split('\n')[0].trim() !== tvAvdName()
   )
-    throw new Error('Display overrides are limited to the hongguo-tv-api34-arm64 test AVD.');
+    throw new Error(`Display overrides are limited to the ${tvAvdName()} test AVD.`);
 }
 
 /** What the sweep proves on each host, kept beside the images it describes. */

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
-import { tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { tvAbi, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 // One isolated package, production Java adapter sources, no Cargo or production APK replacement.
 const mode = process.argv[2] || 'prepare';
@@ -23,6 +23,8 @@ const artifacts = resolve(
 const productionHost = resolve(root, 'apps/tv/android');
 const embedded = resolve(root, 'apps/tv/.nsh/android-host');
 const toolchain = JSON.parse(await readFile(resolve(root, 'tooling/tv-toolchain.json'), 'utf8'));
+// HONGGUO_TV_ABI selects x86_64 for a workstation that cannot run an arm64 emulator.
+const abi = tvAbi();
 if (toolchain.nsh.version !== nshVersion) throw new Error('TV embedding toolchain version differs');
 const release = JSON.parse(await readFile(resolve(root, 'tooling/release-policy.json'), 'utf8'));
 const quote = (path) => `'${path.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
@@ -58,7 +60,7 @@ android {
   versionName '0.0.0-acceptance'
   testInstrumentationRunner 'dev.hongguo.tv.CalendarAcceptance'
   buildConfigField 'String', 'UPDATE_CERTIFICATE_SHA256', ${quote(JSON.stringify(release.tv.signingCertificateSha256))}
-  ndk { abiFilters 'arm64-v8a' }
+  ndk { abiFilters '${abi}' }
  }
  sourceSets.main {
   manifest.srcFile ${quote(resolve(app, 'AndroidManifest.xml'))}
@@ -223,7 +225,7 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
           'apps/tv/focus.ts',
           'apps/tv/android/app/src/main/java/dev/hongguo/tv/MainActivity.java',
           'apps/tv/android/app/src/main/java/dev/hongguo/tv/TvRemote.java',
-          'apps/tv/.nsh/android-host/jni/arm64-v8a/libnsh.so',
+          `apps/tv/.nsh/android-host/jni/${abi}/libnsh.so`,
           'apps/tv/.nsh/android-host/nsh-classes.jar',
         ].map(async (path) => [path, hash(await readFile(resolve(root, path)))]),
       ),

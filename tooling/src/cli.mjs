@@ -27,7 +27,7 @@ import { codegen } from './codegen.mjs';
 import { designTokens } from './design-tokens.mjs';
 import { dev } from './dev.mjs';
 import { fixtureDev } from './fixture-dev.mjs';
-import { packageTvHost, tvHostEnvironment } from './tv-host.mjs';
+import { packageTvHost, tvAbi, tvHostEnvironment } from './tv-host.mjs';
 
 const tvToolchain = JSON.parse(readFileSync(resolve(root, 'tooling/tv-toolchain.json'), 'utf8'));
 
@@ -397,7 +397,7 @@ try {
           ...entry,
           '--target',
           nativeTarget(target),
-          ...(target === 'tv' ? ['--abi', 'arm64-v8a'] : []),
+          ...(target === 'tv' ? ['--abi', tvAbi()] : []),
         ]);
       }
       if (target === 'tv') await packageTvHost();
