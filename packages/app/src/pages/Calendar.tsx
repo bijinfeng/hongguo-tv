@@ -679,6 +679,13 @@ export function Calendar(props: {
                                 title={title(item())}
                                 cover={cover(item())}
                                 caption={caption(item())}
+                                // One caption line on TV keeps a row's cards the same height. A
+                                // second line on only some cards made the row taller than the
+                                // list measured, and the paging control that follows the rows
+                                // ended 18 points past the lane's bottom edge — clipped, and out
+                                // of reach of the remote. The full text stays in the accessible
+                                // description.
+                                captionLines={props.target === 'tv' ? 1 : 2}
                                 testID={`calendar-${calendarItemId(item())}`}
                                 selected={calendar.selected() === calendarItemId(item())}
                                 // A page scroll never caps a cover; only the bounded TV lane does.

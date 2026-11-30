@@ -107,6 +107,16 @@ export function PosterCard(props: {
   density?: 'regular' | 'compact';
   width?: number;
   caption?: string;
+  /**
+   * How many lines the caption may take, two by default.
+   *
+   * A caption that wraps to a second line only on some cards makes those cards taller than their
+   * neighbours, and a list measures a row by what it actually laid out. On the TV calendar that
+   * pushed the paging control 18 points past the lane's bottom edge, where it was clipped and
+   * could not be scrolled into view. One line keeps a row's cards equal; the full text stays in
+   * the card's accessible description.
+   */
+  captionLines?: 1 | 2;
   onPress: () => void;
   onFocus?: () => void;
   onBlur?: () => void;
@@ -182,7 +192,7 @@ export function PosterCard(props: {
               fontWeight: textWeight('meta'),
               color: token('muted-foreground'),
             }}
-            class="line-clamp-2"
+            class={props.captionLines === 1 ? 'line-clamp-1' : 'line-clamp-2'}
           >
             {props.caption}
           </Text>

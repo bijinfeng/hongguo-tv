@@ -12,6 +12,8 @@ type Screen = {
   open: (app: App) => Promise<void>;
   /** A stable element proving the screen finished loading. */
   ready: string;
+  /** The paging control this screen draws, which must not be clipped by the lane holding it. */
+  paging?: string;
 };
 
 /** Screens the remote reaches from the TV shell, in the order this sweep walks them. */
@@ -51,6 +53,7 @@ const screens: Screen[] = [
       await app.press('id:ranking-view-official');
     },
     ready: 'id:ranking-results',
+    paging: 'ranking-more',
   },
   { name: 'radar', open: (app) => app.press('id:ranking-view-radar'), ready: 'id:radar-page' },
   { name: 'mine', open: (app) => mine(app), ready: 'id:mine-scroll' },
@@ -86,6 +89,7 @@ const screens: Screen[] = [
       await app.press('id:discover-calendar');
     },
     ready: 'id:release-calendar',
+    paging: 'calendar-more',
   },
   {
     name: 'search',
@@ -213,6 +217,17 @@ export function registerVisualSweep(
           await app.wait(400);
           if (artifacts) await app.screenshot(`${artifacts}/tv-${screen.name}-${scheme}.png`);
           expect(app.shows(screen.ready)).toBe(true);
+          // A screen whose paging action is cut by its own lane is broken in a way no screenshot
+          // review caught for weeks: the calendar's "加载更多" showed 5 of its 14 rows of ink, and
+          // scrolling could not bring it back because the row it followed was taller than the row
+          // the list measured. The list reports clipping itself, so assert it instead of trusting
+          // the eye. One caption line per card keeps a row's cards equal; without that, the taller
+          // card pushed the control 18 points past the lane's bottom edge.
+          if (screen.paging) {
+            const paging = app.layout(`id:${screen.paging}`);
+            expect(paging).not.toBeNull();
+            expect(paging!.clipped).toBe(false);
+          }
         }
         await section(app, 'nav-home');
         // The flat gallery needs one tall surface; the product shell keeps its own size after.
