@@ -12,7 +12,7 @@ const adb = resolve(
   'platform-tools',
   process.platform === 'win32' ? 'adb.exe' : 'adb',
 );
-const { device } = tvEmulator({
+const { serial, device } = tvEmulator({
   adb,
   message: 'Start exactly one Android TV emulator; disconnect other adb targets.',
 });

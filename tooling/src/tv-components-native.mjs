@@ -10,7 +10,7 @@ const adb = resolve(env.ANDROID_HOME, 'platform-tools/adb');
 const abi = tvAbi();
 const api = tvApiLevel();
 const avd = tvAvdName();
-const { device } = tvEmulator({
+const { serial, device } = tvEmulator({
   adb,
   message: `Requires the pinned ${avd} test AVD.`,
   avd,
