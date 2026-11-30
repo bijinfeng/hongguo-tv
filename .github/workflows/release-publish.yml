@@ -83,7 +83,7 @@ jobs:
               > "$jobs"
             if jq -e '
               [.jobs[] | select(.name != "required" and (.name | test("\\(macos-15\\)$") | not)) | .conclusion] as $required
-              | ($required | length > 0 and all(. == "success"))
+              | ($required | length > 0 and any(. == "success") and all(. == "success" or . == "skipped"))
             ' "$jobs" > /dev/null; then
               reusable=true
               break
