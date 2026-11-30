@@ -310,6 +310,8 @@ flowchart LR
   Draft --> Publish[受保护环境发布]
 ```
 
+正式发布的 quality job 先查询同一源码 SHA 的成功 CI 记录并复用其门禁结果，避免在 macOS 上重复完整 `pnpm verify`；没有可复用记录时才执行完整验证。CI 查询失败会阻断发布，不能把网络错误当成验证通过。
+
 桌面/TV 完整产物链接匹配的 Rust 核心。用户不需要 Node、Rust 编译器、NSH CLI 或本地开发服务。干净构建与发行环境不安装 Go；验收宿主与 `services/core-api` 只在本机运行，不构成发行物。
 
 macOS 使用 Developer ID 签名/公证，Windows 使用 Authenticode，Android 使用受保护 keystore；Linux 发布校验摘要及适用的签名。NSH 更新清单签名、平台代码签名、供应链来源证明分别验证，互不替代。MVP 的发行验收在 macOS 真机与 Android TV 模拟器上完成；Windows／Linux 产物按未签名预览归档继续产出，其签名、安装与 N-1 升级不阻塞 MVP，但也不得标成正式发行或已支持。
