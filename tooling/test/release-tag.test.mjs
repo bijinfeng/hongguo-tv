@@ -80,6 +80,7 @@ if (args.includes('--method')) {
 });
 
 test('release quality reuses exact-source CI before falling back to verify', () => {
+  assert.match(workflow, /quality:[\s\S]*runs-on: ubuntu-24\.04/);
   assert.match(workflow, /permissions:\n  actions: read\n  contents: read/);
   assert.match(workflow, /actions\/runs\?head_sha=\$SOURCE_SHA&per_page=100/);
   assert.match(workflow, /\.name == "CI"[\s\S]*\.conclusion == "success"/);
