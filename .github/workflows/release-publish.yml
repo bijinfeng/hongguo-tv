@@ -23,10 +23,9 @@ concurrency:
 jobs:
   quality:
     name: Verify or reuse exact release source
-    runs-on: macos-15
-    # A cold macOS runner must compile the Rust workspace and all NSH targets. Keep one
-    # complete verify as the release gate, but do not spend the budget running setup's
-    # per-target `nsh check` before verify runs the same check again.
+    runs-on: ubuntu-24.04
+    # Reuse the exact-source CI result on a general runner. A fallback verify stays available
+    # for manually selected or older SHAs; platform-specific release builds remain below.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -83,6 +82,12 @@ jobs:
             echo "reuse=false" >> "$GITHUB_OUTPUT"
             echo "::notice::No successful CI run for $SOURCE_SHA; running full release verification"
           fi
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        name: Install the Linux engine's GTK baseline for fallback verify
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes libgtk-4-dev clang \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
       - if: steps.ci-evidence.outputs.reuse != 'true'
         run: pnpm verify
 
