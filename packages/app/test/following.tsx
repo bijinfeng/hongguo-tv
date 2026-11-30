@@ -235,15 +235,15 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     expect(app.shows('id:following-pending')).toBe(false);
     app.dispose();
   });
-  test('guest follow entrance uses the existing account flow without reads or automatic writes', async () => {
+  test('guest follow page states why it is empty without reads or writes', async () => {
     const f = fixture(false);
     const app = await start(f);
-    await app.waitFor('id:following-login');
+    // The page states its subject and what signing in adds; it offers no action of its own, so the
+    // account entry in the rail's footer stays the one way into the flow.
+    await app.waitFor('id:following-signed-out');
+    expect(app.shows('登录后才有追更') || app.shows('追更需要登录')).toBe(true);
     expect(f.reads()).toBe(0);
-    await app.press('id:following-login');
-    await app.waitFor('id:account-login-open');
     expect(f.writes).toEqual([]);
-    expect(f.reads()).toBe(0);
   });
   test('guest detail follow requires login and a new explicit exact-series intent after returning', async () => {
     const f = fixture(false, []);
@@ -257,7 +257,7 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     });
     await app.press('id:nav-search');
     await app.type('id:search-input', '追更');
-    await app.press('id:search-submit');
+    await app.submit('id:search-input');
     await app.waitFor('id:drama-123');
     await app.press('id:drama-123');
     await app.waitUntil(() => app.enabled('id:detail-follow'));
@@ -288,7 +288,7 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     await app.waitFor('id:following-row-9007199254740992', { state: 'gone' });
     await app.wait(80);
     await app.keyboard.press('enter');
-    await app.waitFor('暂时没有追更。');
+    await app.waitFor('还没有追更的剧');
     expect(f.writes.map(({ series_id, enabled }) => [series_id, enabled])).toEqual([
       ['9007199254740992', false],
       ['123', false],
@@ -296,8 +296,9 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     expect(app.requests().some(({ url }) => url.includes('/series/detail'))).toBe(false);
     await app.wait(80);
     await app.keyboard.press('enter');
-    // One destination, one name on every host.
-    await app.waitFor('role:header[找剧]');
+    // Back on 找剧, the destination this page was opened from. Its grid is the anchor that holds
+    // on both hosts now that TV carries no page heading.
+    await app.waitFor('id:category-results');
   });
   test('failed follow refresh retains the previous list as stale and retry reads without posting', async () => {
     const f = fixture();
@@ -308,11 +309,27 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     await app.waitFor('id:following-state');
     expect(app.shows('id:following-open-123')).toBe(true);
     expect(app.enabled('id:following-cancel-123')).toBe(false);
-    expect(app.shows('暂时没有追更。')).toBe(false);
+    expect(app.shows('还没有追更的剧')).toBe(false);
     f.fail(false);
     await app.press('id:following-state >> role:button[刷新状态]');
     await app.waitUntil(() => app.enabled('id:following-cancel-123'));
     expect(f.writes).toEqual([]);
+  });
+  test('a stale follow list stops the detail button claiming the series is followed', async () => {
+    // The label used to read the raw snapshot, which survives a failed refresh and an owner change.
+    // A stale list is not a known membership: claiming 已追更 there states a fact the app no longer
+    // has, and the button is disabled anyway, so the label was the only thing still asserting it.
+    const f = fixture();
+    const app = await start(f);
+    await app.waitFor('id:following-open-123');
+    f.fail(true);
+    await app.press('id:following-refresh');
+    await app.waitFor('id:following-state');
+    await app.press('id:following-open-123');
+    await app.waitFor('id:detail-follow');
+    expect(app.shows('id:detail-follow >> text:已追更')).toBe(false);
+    expect(app.shows('id:detail-follow >> text:追更')).toBe(true);
+    app.dispose();
   });
   test('a delayed follow cancellation cannot steal focus from a newer detail visit and return', async () => {
     const f = fixture(true, [
@@ -348,7 +365,7 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     f.fail(true);
     const app = await start(f);
     await app.waitFor('id:following-state');
-    expect(app.shows('暂时没有追更。')).toBe(false);
+    expect(app.shows('还没有追更的剧')).toBe(false);
     expect(app.shows('id:following-empty-discover')).toBe(false);
     expect(app.shows('id:following-list')).toBe(false);
     f.fail(false);
@@ -368,7 +385,7 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     expect(f.writes.length).toBe(1);
     f.lose(false);
     await app.press('id:following-state-retry');
-    await app.waitFor('暂时没有追更。');
+    await app.waitFor('还没有追更的剧');
     expect(f.writes.map(({ series_id, enabled }) => [series_id, enabled])).toEqual([
       ['123', false],
       ['123', false],

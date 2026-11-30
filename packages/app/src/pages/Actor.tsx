@@ -1,5 +1,6 @@
 import { Image, Text, View, resource, signal, effect, lifecycle, type ViewRef } from 'nsh';
-import { BackButton, Notice, UiText, space } from '@hongguo/ui';
+import { BackButton, Empty, Notice, UiText, space } from '@hongguo/ui';
+import { Clapperboard } from 'nsh-icon-lucide';
 import { captureRequest, type ActorWorksResult } from '@hongguo/core-client';
 import type { Store } from '../store';
 import { PosterPage } from './PosterPage';
@@ -59,7 +60,12 @@ export function Actor(props: { store: Store; actorId: string; title: string; act
         <Notice error message="作品未能加载" retry={result.refetch} />
       </If>
       <If when={data() && !data()!.items.length}>
-        <Notice message="暂时没有可展示的作品" />
+        <Empty
+          testID="actor-empty"
+          icon={Clapperboard}
+          title="这位演员还没有可播放的作品"
+          description="作品上线后会出现在这里。"
+        />
       </If>
     </View>
   );

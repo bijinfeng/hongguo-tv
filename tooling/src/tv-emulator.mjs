@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { nsh, output, root, run } from './process.mjs';
-import { tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { tvAbi, tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 const env = tvHostEnvironment();
+const abi = tvAbi();
+const api = tvApiLevel();
 const adb = resolve(
   env.ANDROID_HOME,
   'platform-tools',
@@ -16,10 +18,12 @@ const { device } = tvEmulator({
 });
 if (
   !device(['shell', 'pm', 'list', 'features']).includes('android.software.leanback_only') ||
-  device(['shell', 'getprop', 'ro.build.version.sdk']) !== '34' ||
-  device(['shell', 'getprop', 'ro.product.cpu.abi']) !== 'arm64-v8a'
+  device(['shell', 'getprop', 'ro.build.version.sdk']) !== api ||
+  device(['shell', 'getprop', 'ro.product.cpu.abi']) !== abi
 )
-  throw new Error('This gate requires the pinned Android TV API 34 arm64 emulator.');
+  throw new Error(
+    `This gate requires the pinned Android TV API ${api} ${abi} emulator (HONGGUO_TV_ABI selects it).`,
+  );
 
 const runtime = JSON.parse(await readFile(resolve(root, 'apps/tv/runtime.generated.json'), 'utf8'));
 if (runtime.mode !== 't0')
@@ -114,8 +118,8 @@ await writeFile(
       apk,
       sha256: digest,
       serial,
-      api: 34,
-      abi: 'arm64-v8a',
+      api,
+      abi,
       reverseRules: device(['reverse', '--list']),
       result: 'light 13/13; dark 13/13; bridge headless 1/1',
     },

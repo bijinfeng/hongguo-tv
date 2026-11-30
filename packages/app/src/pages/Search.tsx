@@ -1,20 +1,23 @@
-import { Text, View, Scroll, fontScale, type ViewRef } from 'nsh';
+import { Text, View, Scroll, cleanup, effect, fontScale, platform, type ViewRef } from 'nsh';
 import {
   BackButton,
   Button,
   Controls,
+  Empty,
   Notice,
   UiText,
   space,
   textLineHeight,
   textSize,
 } from '@hongguo/ui';
+import { SearchX } from 'nsh-icon-lucide';
+import { LoadMore } from '../LoadMore';
+import { PageScroll } from '../shell/PageScroll';
 import { PosterCollection } from '../PosterCollection';
 import { type Store } from '../store';
 import { SearchForm, SearchKeyboard } from '../SearchForm';
 import { SearchHistory } from './search/SearchHistory';
 import { errorMessage } from '../error-messages';
-import { desktopContentFrame } from '../shell/ContentColumn';
 
 export function Search(props: { store: Store }) {
   const discoveries = () => {
@@ -49,33 +52,49 @@ export function Search(props: { store: Store }) {
     return short && comic ? '热门短剧与漫剧' : comic ? '热门漫剧' : '热门短剧';
   };
   let more: ViewRef | undefined;
-  let continuationQuery = '';
-  const loadMore = () => {
-    continuationQuery = props.store.query();
-    more?.focus();
-    void props.store.loadMore();
-  };
-
-  const restoreTerminalFocus = () => {
+  /** The grid's own anchor capture. The desktop page scroll owns the gesture, so this page calls
+   * it when that scroll settles; TV keeps the grid's own scroll, which captures itself. */
+  let captureGrid: (() => void) | undefined;
+  let moreFrame = 0;
+  let moreIntent: { query: string; owns: () => boolean } | undefined;
+  effect(() => {
+    // A pending append takes the button's focus away; once the page lands, the intent set on the
+    // press decides whether the reader keeps paging or is done. A newer query or a newer input
+    // epoch drops it, so a late page never pulls the reader back.
+    if (props.store.loadingMore()) return;
+    const intent = moreIntent;
+    moreIntent = undefined;
+    if (!intent) return;
+    cancelAnimationFrame(moreFrame);
+    moreFrame = requestAnimationFrame(() => {
+      if (
+        !props.store.activePage('search') ||
+        intent.query !== props.store.query() ||
+        !intent.owns()
+      )
+        return;
+      if (props.store.catalog()?.has_more) more?.focus();
+      else props.store.focusSearchInput();
+    });
+  });
+  cleanup(() => cancelAnimationFrame(moreFrame));
+  // The page opens search, so its main control is the field: a terminal page hands back to it.
+  const terminalFocus = () => {
     if (
       props.store.activePage('search') &&
-      props.store.query() === continuationQuery &&
       props.store.results.state() === 'ready' &&
       props.store.catalog()?.has_more === false &&
       !props.store.moreError()
     )
       props.store.focusSearchInput();
   };
+  const append = () => {
+    moreIntent = { query: props.store.query(), owns: props.store.focusGuard() };
+    void props.store.loadMore();
+  };
   const tv = props.store.target === 'tv';
-  return (
-    <View
-      class="flex-1 min-h-0"
-      style={
-        tv
-          ? { gap: space('md') }
-          : { ...desktopContentFrame({ top: 24 }), gap: props.store.query() ? 28 : 16 }
-      }
-    >
+  const body = () => (
+    <>
       <If when={props.store.searchFromCategory()}>
         <BackButton
           testID="search-back"
@@ -83,7 +102,9 @@ export function Search(props: { store: Store }) {
           onPress={props.store.back}
         />
       </If>
-      <View class={tv ? 'flex-1 min-h-0 flex-row' : 'flex-1 min-h-0'} style={{ gap: tv ? 24 : 16 }}>
+      {/* Desktop sits inside the page's Scroll, where the row grows with its content; TV keeps the
+          bounded pane whose lane scrolls on its own. */}
+      <View class={tv ? 'flex-1 min-h-0 flex-row' : 'w-full'} style={{ gap: tv ? 24 : 16 }}>
         <If when={tv}>
           <View
             class="min-h-0"
@@ -95,17 +116,31 @@ export function Search(props: { store: Store }) {
               testID="search-editor-scroll"
               contentStyle={{ gap: space('lg'), padding: space('xxs') }}
             >
-              <SearchKeyboard store={props.store} />
+              {/* Recent searches first: re-running one is a single press, while the on-screen pad
+                  is a fallback for entering new text beside the host's own IME. The pad used to sit
+                  above this list, which pushed it off the first screen on every standard text size. */}
               <SearchHistory store={props.store} />
+              <SearchKeyboard store={props.store} />
             </Scroll>
           </View>
         </If>
-        <View class="flex-1 min-w-0 min-h-0" style={{ gap: tv ? 12 : 16 }}>
+        <View
+          class={tv ? 'flex-1 min-w-0 min-h-0' : 'flex-1 min-w-0'}
+          style={{ gap: tv ? 12 : 16 }}
+        >
           <View
             class="flex-row flex-wrap items-center justify-between"
             style={{ gap: space('xs') }}
           >
-            <UiText role="page">{tv ? '搜索' : '找剧'}</UiText>
+            {/* The page opens search, so it says so. Naming it 找剧 made the title, the crumb and
+                the rail read the same word three times, and the back entry — which resolves to the
+                找剧 destination this page came from — said 返回找剧 while the reader was already
+                looking at a page called 找剧. TV drops the heading: its header bar lights 找剧 for
+                this destination, and the editor column beside the results already opens on a
+                search field, so the page announces itself. */}
+            <If when={!tv}>
+              <UiText role="page">搜索</UiText>
+            </If>
             <If when={props.store.query()}>
               <Button
                 testID="clear-query"
@@ -149,7 +184,12 @@ export function Search(props: { store: Store }) {
           <If
             when={props.store.query() && props.store.results.state() === 'ready' && !items().length}
           >
-            <Notice message="没有找到，试试其他关键词。" />
+            <Empty
+              testID="search-empty"
+              icon={SearchX}
+              title="没有找到相关的短剧"
+              description="换个关键词试试，或者只搜剧名的一部分。"
+            />
           </If>
           <If when={!props.store.query()}>
             <If when={suggestions().length || discoveries().length}>
@@ -206,7 +246,15 @@ export function Search(props: { store: Store }) {
             density="search"
             target={props.store.target}
             active={props.store.activePage('search')}
-            testID="results"
+            // The page's Scroll owns `results`; the grid measures itself without it, and two
+            // views may not share one name. Desktop lays the grid out in that page scroll.
+            // Desktop's page Scroll owns `results`; TV has no page scroll, so the list is the
+            // scroll view that name points at. Never both at once.
+            testID={tv ? 'results' : 'results-grid'}
+            viewport={tv ? 'own' : 'parent'}
+            onCapture={(capture) => {
+              captureGrid = capture;
+            }}
             collection={props.store.query()}
             items={items()}
             label={props.store.query() ? '搜索结果' : discoveryTitle()}
@@ -223,33 +271,62 @@ export function Search(props: { store: Store }) {
               props.store.searchSelection.set(drama.series_id);
               props.store.open(drama, restore);
             }}
-          />
-
-          <If when={props.store.moreError()}>
-            <Notice error message={props.store.moreError()} />
-          </If>
-          <If when={props.store.query() && props.store.catalog()?.has_more}>
-            <View class="items-start">
-              <Button
-                buttonRef={(ref) => {
-                  more = ref;
-                }}
-                testID="search-more"
-                label={
-                  props.store.loadingMore()
-                    ? '正在加载…'
-                    : props.store.moreError()
-                      ? '重试'
-                      : '加载更多'
+            footer={() => (
+              // Paging belongs to the answer on screen: while a new keyword is still loading, the
+              // kept page answers the old one, and its cursor would merge old cards into the new
+              // answer. The action travels at the grid's tail instead of a fixed band below it.
+              <If
+                when={
+                  props.store.query() &&
+                  props.store.catalog()?.has_more &&
+                  !props.store.resultsStale()
                 }
-                disabled={props.store.results.state() !== 'ready'}
-                onPress={loadMore}
-                onFocusedRemoval={restoreTerminalFocus}
-              />
-            </View>
-          </If>
+              >
+                <LoadMore
+                  testID="search-more"
+                  buttonRef={(ref) => {
+                    more = ref;
+                  }}
+                  onFocus={() =>
+                    props.store.rememberSource(() => {
+                      if (props.store.activePage('search')) more?.focus();
+                    })
+                  }
+                  pending={props.store.loadingMore()}
+                  // The store requires a ready first page; say so on the control instead of
+                  // letting a press be swallowed while the answer is replaced.
+                  disabled={props.store.results.state() !== 'ready'}
+                  error={props.store.moreError()}
+                  onLoadMore={append}
+                  onRetry={append}
+                  onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
+                />
+              </If>
+            )}
+          />
         </View>
       </View>
-    </View>
+    </>
+  );
+  // Desktop scrolls the whole page, so the heading, the group label and the paging action all
+  // travel with the cards (DESIGN.md:373). TV keeps its bounded pane: the remote moves between
+  // the editor column and the results, and the results lane scrolls inside its own frame.
+  if (tv)
+    return (
+      <View class="flex-1 min-h-0" style={{ gap: space('md') }}>
+        {body()}
+      </View>
+    );
+  return (
+    <PageScroll
+      target={props.store.target}
+      testID="results"
+      top={24}
+      gap={props.store.query() ? 28 : 16}
+      // Only a gesture that stopped costs a layout read, the same way the grid's own scroll does.
+      onScrollSettled={() => captureGrid?.()}
+    >
+      {body()}
+    </PageScroll>
   );
 }

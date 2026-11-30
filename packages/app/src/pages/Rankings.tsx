@@ -20,6 +20,7 @@ import {
   type ProductTarget,
 } from '@hongguo/ui';
 import type { Drama } from '@hongguo/core-client';
+import { LoadMore } from '../LoadMore';
 import type { RankingsController } from '../rankings';
 import type { RadarController } from '../radar';
 import { Radar } from './Radar';
@@ -27,6 +28,7 @@ import { RankingsHero, RankingsHeroSkeleton } from './rankings/RankingsHero';
 import { RankingsPending, RankingsList } from './rankings/RankingsList';
 import { RankingsToolbar, RankingsToolbarSkeleton } from './rankings/RankingsToolbar';
 import { rankingBandInset } from './rankings/layout';
+import { TV_TOP } from '../shell/PageScroll';
 
 export type RankingsProps = {
   rankings: RankingsController;
@@ -195,6 +197,16 @@ function OfficialRankings(props: OfficialProps) {
       else primary?.focus();
     });
   };
+  /** One press, one cursor: the same board appends its next page or retries the failed one. */
+  const page = (load: () => void) => {
+    props.onNavigate();
+    more?.focus();
+    moreSource();
+    moreIntent = { key: props.rankings.key(), owns: props.focusGuard() };
+    load();
+  };
+  const append = () => page(() => props.rankings.loadMore());
+  const retryMore = () => page(() => props.rankings.retry());
   return (
     <View
       testID="rankings-page"
@@ -220,7 +232,12 @@ function OfficialRankings(props: OfficialProps) {
       <If when={!props.hero && unknown()}>
         <RankingsHeroSkeleton target={props.target} />
       </If>
-      <If when={!props.hero && !unknown()}>
+      {/* TV drops the heading. The name it showed is the selected board's, and the selector
+          column beside the list already paints that board as chosen — the page also lights 榜单 in
+          the header bar. Showing it three times in one screen (bar, selector, heading) was what
+          made this page read as stacked labels. Desktop keeps the heading, where it stands in for
+          the hero the shorter checked window sizes drop. */}
+      <If when={!props.hero && !unknown() && props.target !== 'tv'}>
         <UiText role="page">{rankLabel()}</UiText>
       </If>
       <View
@@ -298,6 +315,7 @@ function OfficialRankings(props: OfficialProps) {
               </UiText>
               <Button
                 label="换个榜单"
+                variant="quiet"
                 testID="ranking-empty-switch"
                 onPress={() => {
                   props.onNavigate();
@@ -319,42 +337,23 @@ function OfficialRankings(props: OfficialProps) {
                 onNavigate={props.onNavigate}
                 focusGuard={props.focusGuard}
                 footer={
-                  <If when={props.rankings.data()?.has_more}>
-                    <View
-                      class="items-start"
-                      style={{ paddingVertical: space('sm'), gap: space('sm') }}
-                    >
-                      {/* A failed continuation is stated next to the button that retries it, so the
-                      notice never splits a half-drawn row from its retry entry. */}
-                      <If when={props.rankings.error()}>
-                        <Notice error message={props.rankings.error()} />
-                      </If>
-                      <Button
-                        buttonRef={(ref) => {
-                          more = ref;
-                        }}
-                        onFocus={moreSource}
-                        testID="ranking-more"
-                        label={
-                          props.rankings.loading()
-                            ? '正在加载…'
-                            : props.rankings.error()
-                              ? '重试加载更多'
-                              : '加载更多'
-                        }
-                        pending={props.rankings.loading()}
-                        displayLabel={props.rankings.loading() ? '正在加载…' : undefined}
-                        onPress={() => {
-                          if (props.rankings.loading()) return;
-                          props.onNavigate();
-                          more?.focus();
-                          moreSource();
-                          moreIntent = { key: props.rankings.key(), owns: props.focusGuard() };
-                          props.rankings.loadMore();
-                        }}
-                        onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
-                      />
-                    </View>
+                  // A board or sub-board change keeps the previous rows on screen; its cursor
+                  // belongs to that list, so paging stays closed until the new one answers. The
+                  // page-level notice above owns that failure.
+                  <If when={props.rankings.data()?.has_more && !props.rankings.stale()}>
+                    <LoadMore
+                      testID="ranking-more"
+                      style={{ paddingVertical: space('sm') }}
+                      buttonRef={(ref) => {
+                        more = ref;
+                      }}
+                      onFocus={moreSource}
+                      pending={props.rankings.loading()}
+                      error={props.rankings.error()}
+                      onLoadMore={append}
+                      onRetry={retryMore}
+                      onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
+                    />
                   </If>
                 }
               />
@@ -397,8 +396,8 @@ export function Rankings(props: RankingsProps) {
       class="flex-1 min-h-0"
       style={
         props.target === 'tv'
-          ? // SafeFrame owns the TV content insets.
-            { paddingTop: space('sm'), gap: space('sm') }
+          ? // SafeFrame owns the TV content insets; the page top is the shared one.
+            { paddingTop: TV_TOP, gap: space('sm') }
           : {
               width: '100%',
               // The column includes its own side inset, so the hero, the toolbar and the list

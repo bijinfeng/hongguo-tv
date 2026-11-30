@@ -47,8 +47,8 @@ export function CinemaButton(props: {
   disabled?: boolean;
   pending?: boolean;
   selected?: boolean;
-  /** What a selected segment reads as: the muted `active` band (default) or the brand `accent`. */
-  selectedTone?: 'active' | 'accent';
+  /** What a selected segment reads as: the muted `active` band (default) or the brand solid. */
+  selectedTone?: 'active' | 'brand';
   /** Bounded visible label; the accessible name stays `label`. */
   displayLabel?: string;
   /** A list trigger: the chevron trails the label instead of leading it. */
@@ -59,7 +59,7 @@ export function CinemaButton(props: {
 }) {
   const enabled = CinemaEnabled();
   const blocked = () => props.disabled || props.pending || !enabled();
-  const selectedAccent = !!props.selected && props.selectedTone === 'accent';
+  const selectedAccent = !!props.selected && props.selectedTone === 'brand';
   return (
     <Button
       ref={(ref) => props.buttonRef?.(ref)}
@@ -83,8 +83,8 @@ export function CinemaButton(props: {
       }}
       // Disabled keeps the control's own surface and only dims its content, so a blocked row
       // still reads as one family instead of three different treatments. A selected segment in
-      // the brand accent reads as "this is the current value", not as a pressed state.
-      class={`flex-row items-center justify-center border border-transparent ${props.quiet ? 'bg-transparent' : 'bg-cinema-control'} ${props.quiet || blocked() ? '' : 'hover:bg-cinema-hover active:bg-cinema-active'} ${focusRingClass(4, 'cinema-focus')} ${selectedAccent ? 'selected:bg-accent' : 'selected:bg-cinema-active'} ${reduceMotion() || blocked() ? '' : 'transition-colors duration-100'}`}
+      // the brand solid reads as "this is the current value", not as a pressed state.
+      class={`flex-row items-center justify-center border border-transparent ${props.quiet ? 'bg-transparent' : 'bg-cinema-control'} ${props.quiet || blocked() ? '' : 'hover:bg-cinema-hover active:bg-cinema-active'} ${focusRingClass(4, 'cinema-focus')} ${selectedAccent ? 'selected:bg-primary' : 'selected:bg-cinema-active'} ${reduceMotion() || blocked() ? '' : 'transition-colors duration-100'}`}
     >
       <If when={props.icon && !props.dropdown}>
         <Icon
@@ -102,7 +102,7 @@ export function CinemaButton(props: {
             blocked()
               ? 'text-cinema-muted'
               : selectedAccent
-                ? 'text-accent-foreground'
+                ? 'text-primary-foreground'
                 : 'text-cinema-foreground'
           }
         >
@@ -140,7 +140,7 @@ export function CinemaChips(props: {
             testID={props.testID ? `${props.testID}-${item().value}` : undefined}
             label={item().title}
             selected={props.value === item().value}
-            selectedTone="accent"
+            selectedTone="brand"
             disabled={props.disabled}
             onPress={() => {
               if (props.value !== item().value) props.onChange(item().value);
@@ -493,8 +493,11 @@ export function CinemaEpisodeButton(props: {
 }) {
   const enabled = CinemaEnabled();
   const blocked = () => !!props.disabled || !!props.locked || !enabled();
+  // Selection inside the cinema is a cinema state: it reads the same in light and dark pages, so
+  // it pairs the brand solid with its own foreground — the same pairing the cinema slider's range
+  // already uses. Page `accent` made one chip cream in light and brown in dark inside one rail.
   const tone = () =>
-    blocked() ? 'cinema-muted' : props.selected ? 'accent-foreground' : 'cinema-foreground';
+    blocked() ? 'cinema-muted' : props.selected ? 'primary-foreground' : 'cinema-foreground';
   return (
     <Button
       testID={props.testID}
@@ -513,7 +516,7 @@ export function CinemaEpisodeButton(props: {
       }}
       class={`flex-row items-center justify-center border ${focusRingClass(4, 'cinema-focus')} ${reduceMotion() ? '' : 'transition-colors duration-100'} ${
         props.selected
-          ? 'bg-accent border-transparent'
+          ? 'bg-primary border-transparent'
           : blocked()
             ? 'bg-transparent border-cinema-track'
             : 'bg-cinema-control border-cinema-track hover:bg-cinema-hover active:bg-cinema-active'

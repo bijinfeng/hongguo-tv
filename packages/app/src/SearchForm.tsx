@@ -12,10 +12,12 @@ import {
 } from 'nsh';
 import {
   Button,
+  KeyHint,
   RemoteKeyboard,
   SearchInput,
   SearchPicker,
   SearchSuggestionRow,
+  controlMetrics,
   radius,
   space,
   textLineHeight,
@@ -78,6 +80,16 @@ export function SearchForm(props: { store: Store }) {
   const submit = () => {
     if (props.store.submit()) input?.blur();
   };
+  // `mod+k` reaches the field from anywhere on the page, which is what the hint inside the field
+  // promises. Inside an `effect` it is registered once and released on disposal; at the top level
+  // of the render body it would rebind on every render.
+  effect(() => {
+    const unbind = keymap.bind('mod+k', () => {
+      props.store.noteFocusIntent();
+      focusInput();
+    });
+    cleanup(unbind);
+  });
   effect(() => {
     if (!editing() || suggestions.composing()) return;
     const unbind = keymap.bind(
@@ -165,20 +177,27 @@ export function SearchForm(props: { store: Store }) {
         style={
           props.store.target === 'desktop'
             ? {
-                minHeight: 44,
+                // The desktop control height, not the 44 touch target: the draft's 44 came from a
+                // mobile-sized figure, and in a 48-point bar it leaves 2 points above and below —
+                // visibly cramped. The button inside is `md` too, so the field and its entry agree.
+                minHeight: controlMetrics('md').height,
                 paddingHorizontal: space('sm'),
                 borderWidth: 1,
                 borderRadius: radius('lg'),
-                borderColor: token(focused() ? 'ring' : 'border'),
+                // A field boundary, not a divider: `input` is the token inputs, selects and
+                // buttons share, and it reads at 1.63:1 where the decorative `border` sits at 1.16.
+                borderColor: token(focused() ? 'ring' : 'input'),
               }
             : undefined
         }
       >
         <If when={props.store.target === 'desktop'}>
+          {/* The action opens the search page. The visible label is the icon, so the accessible name
+              has to say where it goes rather than name a records list. */}
           <Button
             testID="nav-search"
             buttonRef={(ref) => props.store.primaryRef('search', ref)}
-            label="搜索记录"
+            label="打开搜索"
             icon={Search}
             iconOnly
             compact
@@ -206,15 +225,20 @@ export function SearchForm(props: { store: Store }) {
           invalid={!!props.store.searchError()}
           description={props.store.searchError() || undefined}
         />
-        <Button
-          testID="search-submit"
-          label="搜索"
-          primary={props.store.target === 'tv'}
-          variant={props.store.target === 'desktop' ? 'quiet' : undefined}
-          compact={props.store.target === 'desktop'}
-          disabled={!props.store.draft().trim()}
-          onPress={submit}
-        />
+        {/* Desktop has no submit button: Enter, the IME's own confirm, and the shortcut all submit,
+            and the keycap says so. A button beside the keycap repeated the same instruction twice
+            and sat disabled in an empty field. The TV remote needs a visible target, so that field
+            keeps one. */}
+        <If when={props.store.target !== 'desktop'}>
+          <Button testID="search-submit" label="搜索" primary onPress={submit} />
+        </If>
+        <If when={props.store.target === 'desktop'}>
+          <If when={!props.store.draft().trim()}>
+            <View accessibilityElementsHidden>
+              <KeyHint keyLabel={keymap.label('mod+k')} remoteLabel="确认" />
+            </View>
+          </If>
+        </If>
       </View>
       <If when={props.store.searchError()}>
         <Text

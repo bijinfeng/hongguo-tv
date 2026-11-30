@@ -407,7 +407,7 @@ export function registerHistoryManagementTests(
     await app.press('id:history-clear');
     await app.waitFor('仅清空本机收藏，不取消账号云端收藏；观看记录保留。');
     await app.press('id:history-confirm-confirm');
-    await app.waitFor('收藏的短剧会保存在这里。');
+    await app.waitFor('还没有收藏的短剧');
     expect(
       app.texts().some((text) => text.startsWith(`calls:favorites:clear:${first},${second}`)),
     ).toBe(true);

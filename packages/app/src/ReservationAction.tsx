@@ -37,15 +37,8 @@ export function ReservationAction(props: {
     props.buttonRef?.(ref);
   };
   const signedIn = () => props.store.account()?.logged_in === true;
-  const observed = () =>
-    !!props.target &&
-    reservations
-      .snapshot()
-      ?.items.some((item) =>
-        props.target!.kind === 'item'
-          ? item.reservation_id === props.target!.id
-          : item.series_id === props.target!.id,
-      ) === true;
+  // `membership()` returns undefined once the list is stale; the raw snapshot does not, so reading
+  // it here would keep painting 已预约 after a failed refresh the controller no longer trusts.
   const membership = () => (props.target ? reservations.membership(props.target) : undefined);
   const blocked = () =>
     !reservations.snapshot() ||
@@ -55,7 +48,7 @@ export function ReservationAction(props: {
   const pending = () =>
     sameReservationTarget(reservations.mutation()?.target, props.target) &&
     reservations.mutation()?.state === 'pending';
-  const label = () => (!props.target ? '尚未开放预约' : observed() ? '已预约' : '预约');
+  const label = () => (!props.target ? '尚未开放预约' : membership() === true ? '已预约' : '预约');
   const focusReturnedAction = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
@@ -113,7 +106,7 @@ export function ReservationAction(props: {
           testID={props.testID}
           label={label()}
           icon={CalendarDays}
-          selected={observed()}
+          selected={membership() === true}
           pending={pending()}
           buttonRef={setActionRef}
           disabled={!props.active || !props.target || (signedIn() && blocked())}
@@ -125,7 +118,7 @@ export function ReservationAction(props: {
         testID={props.testID}
         label={label()}
         icon={CalendarDays}
-        selected={observed()}
+        selected={membership() === true}
         pending={pending()}
         buttonRef={setActionRef}
         disabled={!props.active || !props.target || (signedIn() && blocked())}

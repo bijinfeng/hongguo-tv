@@ -6,7 +6,7 @@ import { browsingFixture } from './browsing-fixture.mjs';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { radarFixture } from './radar-fixture.mjs';
 import { executable, output, root, run, rustEnvironment } from './process.mjs';
-import { tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { tvAvdName, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 /**
  * One visual pass for the whole product, in one command and one app.
@@ -37,11 +37,8 @@ if (adb) {
     message:
       'Start the pinned Android TV API34 emulator (adb devices must list exactly one) before --android.',
   });
-  if (
-    displayProfiles &&
-    output(adb, ['emu', 'avd', 'name']).split('\n')[0].trim() !== 'hongguo-tv-api34-arm64'
-  )
-    throw new Error('Display overrides are limited to the hongguo-tv-api34-arm64 test AVD.');
+  if (displayProfiles && output(adb, ['emu', 'avd', 'name']).split('\n')[0].trim() !== tvAvdName())
+    throw new Error(`Display overrides are limited to the ${tvAvdName()} test AVD.`);
 }
 
 /** What the sweep proves on each host, kept beside the images it describes. */
@@ -80,7 +77,10 @@ await rm(artifacts, { recursive: true, force: true });
 await mkdir(artifacts, { recursive: true });
 await mkdir(project, { recursive: true });
 
-const browsing = await browsingFixture({ feed: false });
+// `feed` publishes the play routes and the two sample clips, so the matrix can reach the player
+// and its episode panel. It does not change the recommendation channel the home catalog reads, so
+// the existing screens keep their content.
+const browsing = await browsingFixture({ feed: true });
 const calendar = await calendarFixture();
 const radar = await radarFixture();
 

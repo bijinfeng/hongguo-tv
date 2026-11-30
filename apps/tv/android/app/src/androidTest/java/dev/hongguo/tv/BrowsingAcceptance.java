@@ -235,21 +235,25 @@ final class BrowsingAcceptance {
             check("category production entry", () -> has("精选") && has("找剧"));
             key(KeyEvent.KEYCODE_DPAD_RIGHT); confirm();
             check("real category summaries and three named selectors", () -> has("重生之后") && has("类型") && has("题材") && has("排序"));
+            // Every choice sits on the row on TV, so the row is what the remote meets: no popup,
+            // no modal scope, no walking a list. The old assertions opened a Spinner and pressed
+            // Down into it; these name the option itself and expect one press to choose it.
+            check("topic choices are on the row, not behind a trigger",
+                    () -> has("悬疑") && has("古装穿越重生复仇")
+                            && findId(root(), "filter-category_dim_theme-cate_165") != null);
             screenshot("category");
-            focusAndConfirm("filter-category_dim_theme-trigger");
-            check("topic popup has real choices", () -> has("悬疑") && has("很长的题材选项仍然可以完整阅读"));
-            screenshot("category-popup");
-            key(KeyEvent.KEYCODE_DPAD_DOWN); confirm();
-            check("remote topic selects exact service id", () -> has("重生之后 51") && has("悬疑"));
-            check("topic popup returns trigger focus", () -> focused("悬疑"));
-            focusAndConfirm("filter-sort-trigger");
-            check("sort has honest latest and popularity", () -> has("最新") && has("热度") && !has("最高收藏"));
-            key(KeyEvent.KEYCODE_DPAD_DOWN); confirm();
-            check("latest selection restores trigger", () -> focusedId("filter-sort-trigger") && has("最新") && has("重生之后 51"));
-            focusAndConfirm("filter-sort-trigger"); key(KeyEvent.KEYCODE_BACK);
-            check("remote Back dismisses selector to trigger", () -> focusedId("filter-sort-trigger") && !has("综合"));
-            key(KeyEvent.KEYCODE_DPAD_LEFT); confirm(); key(KeyEvent.KEYCODE_BACK);
-            check("newer remote target survives subsequent popup layout", () -> focusedId("filter-category_dim_theme-trigger"));
+            focusAndConfirm("filter-category_dim_theme-cate_165");
+            check("remote topic selects exact service id", () -> has("重生之后 51"));
+            check("topic choice keeps focus on the chosen option",
+                    () -> focusedId("filter-category_dim_theme-cate_165"));
+            check("sort offers exactly its honest choices",
+                    () -> has("最新") && has("热度") && !has("最高收藏")
+                            && findId(root(), "filter-sort-online_time") != null);
+            focusAndConfirm("filter-sort-online_time");
+            check("latest selection keeps its own focus",
+                    () -> focusedId("filter-sort-online_time") && has("重生之后 51"));
+            key(KeyEvent.KEYCODE_BACK);
+            check("Back over the filters changes no choice", () -> has("悬疑") && has("最新"));
             focusAndConfirm("drama-173");
             check("category card opens exact detail", () -> has("第 1 集") && has("重生之后 51"));
             key(KeyEvent.KEYCODE_BACK);

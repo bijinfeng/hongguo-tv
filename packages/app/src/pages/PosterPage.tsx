@@ -12,7 +12,7 @@ import {
 import { CardControls, PosterCard, space, type ProductTarget } from '@hongguo/ui';
 import type { Drama } from '@hongguo/core-client';
 import { POSTER_GAP, posterGrid } from '../shell/poster-grid';
-import { PageScroll } from '../shell/PageScroll';
+import { PageScroll, TV_TOP } from '../shell/PageScroll';
 import { PosterCollection } from '../PosterCollection';
 
 /**
@@ -239,7 +239,7 @@ export function PosterPage(props: {
       testID={props.pageTestID ?? props.testID}
       class="flex-1"
       style={{
-        paddingTop: props.tvFrame?.top ?? 16,
+        paddingTop: props.tvFrame?.top ?? TV_TOP,
         paddingBottom: props.tvFrame?.bottom ?? 0,
         gap: props.tvFrame?.gap ?? 14,
       }}

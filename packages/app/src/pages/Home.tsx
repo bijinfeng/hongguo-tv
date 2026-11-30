@@ -19,18 +19,12 @@ export function Home(props: { store: Store }) {
           <UiText role="page">把今晚，留给好故事。</UiText>
         </If>
         <HomeHero store={props.store} />
-        <If
-          when={tv()}
-          else={
-            <>
-              <ContinueSection store={props.store} />
-              <CatalogSection store={props.store} />
-            </>
-          }
-        >
-          <CatalogSection store={props.store} />
-          <ContinueSection store={props.store} />
-        </If>
+        {/* Featured, then what the viewer came back to finish, then the poster row. TV had the
+            catalogue first, so the episode most likely to be resumed sat below a full shelf; the
+            draft's order (docs/design/tv-redesign.md#页面与状态) puts 紧凑续播 before the row, and
+            desktop already read that way. Both targets now share one order. */}
+        <ContinueSection store={props.store} />
+        <CatalogSection store={props.store} />
       </ContentColumn>
     </Scroll>
   );

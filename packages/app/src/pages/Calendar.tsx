@@ -20,7 +20,7 @@ import {
   Cover,
   DateChoice,
   ExpandableText,
-  FilterChoices,
+  LabeledChoiceList,
   Notice,
   SkeletonBlock,
   SkeletonRegion,
@@ -36,9 +36,11 @@ import {
   calendarPublishLabel,
   type ReleaseCalendar,
 } from '../calendar';
+import { LoadMore } from '../LoadMore';
 import { ReservationAction, ReservationNotice, type ReservationStore } from '../ReservationAction';
 import { tvColumns } from '../shell/tv-layout';
-import { desktopContentFrame } from '../shell/ContentColumn';
+import { POSTER_GAP, posterGrid } from '../shell/poster-grid';
+import { PageScroll } from '../shell/PageScroll';
 import { collectionTargetVisible } from '../collection-visibility';
 
 /** Approved shared release browsing. The parent owns navigation and the controller lifetime. */
@@ -81,9 +83,39 @@ export function Calendar(props: {
   let disposed = false;
   let positionRevision = 0;
   let previous = calendar.key();
-  const columns = () => (props.target === 'tv' ? tvColumns('collection', width() - 12) : 4);
-  const cardWidth = () => Math.max(1, (width() - 12 - 16 * (columns() - 1)) / columns());
+  // The desktop grid takes the shared page geometry, so a release lands in the same column as the
+  // home and 找剧 grids. Four hard-coded columns made these posters 31% wider than the same card
+  // elsewhere and shifted both edges.
+  const grid = () => posterGrid(props.target);
+  const columns = () =>
+    props.target === 'tv' ? tvColumns('collection', width() - 12) : grid().columns;
+  const cardWidth = () =>
+    props.target === 'tv'
+      ? Math.max(1, (width() - 12 - 16 * (columns() - 1)) / columns())
+      : grid().cardWidth;
+  /** The announcement row's cover, shared by its real and pending frames so neither jumps. */
+  const coverSize = () =>
+    props.target === 'tv' ? { width: 50, height: 70 } : { width: 80, height: 112 };
   const items = () => calendar.data()?.items ?? [];
+  /** Where the reader is, read once per settled gesture. A parent-viewport grid hands the gesture
+   * to the page, so the page calls this; TV keeps its own scroll and calls it from there. */
+  const capturePosition = () => {
+    if (!props.active || disposed) return;
+    const key = calendar.key();
+    const revision = positionRevision;
+    void list?.measureScrollPosition().then((position) => {
+      if (
+        !disposed &&
+        props.active &&
+        revision === positionRevision &&
+        key === calendar.key() &&
+        position
+      ) {
+        const item = items()[position.index * columns()];
+        if (item) anchors.set(key, { id: calendarItemId(item), offset: position.offset });
+      }
+    });
+  };
   const restorePosition = (key: string, source?: string) => {
     if (disposed || !props.active || key !== calendar.key()) return;
     const anchor = anchors.get(key);
@@ -120,6 +152,13 @@ export function Calendar(props: {
       const ref = refs.get(intent.id);
       if (!ref) {
         restorePosition(intent.key, intent.id);
+        return;
+      }
+      // A parent-viewport list has no viewport of its own to measure: it is laid out at full
+      // length inside the page scroll, so the reading position was already restored above and the
+      // card is reachable. Only the bounded TV lane has to prove the card sits inside it.
+      if (props.target !== 'tv') {
+        ref.focus();
         return;
       }
       void Promise.all([ref.measure(), list?.measure()]).then(([card, viewport]) => {
@@ -161,6 +200,41 @@ export function Calendar(props: {
       if (calendar.data()?.has_more) more?.focus();
       else focusPrimary();
     });
+  /** One press, one cursor: the same day either appends its next page or retries the failed one. */
+  const page = (load: () => void) => {
+    props.onNavigate();
+    more?.focus();
+    moreSource();
+    moreIntent = { key: calendar.key(), owns: props.focusGuard() };
+    load();
+  };
+  const append = () => page(() => calendar.loadMore());
+  const retryMore = () => page(() => calendar.retry());
+  // The paging action is the list's own tail: it scrolls with the rows, and an open announcement
+  // owns the pane instead of leaving a reachable retry behind it.
+  const moreSlot = () => (
+    <If when={calendar.data()?.has_more && !announcement()}>
+      <LoadMore
+        testID="calendar-more"
+        style={{ paddingVertical: space('sm') }}
+        buttonRef={(ref) => {
+          more = ref;
+        }}
+        onFocus={moreSource}
+        pending={calendar.loading()}
+        error={calendar.error()}
+        onLoadMore={append}
+        onRetry={retryMore}
+        onFocusedRemoval={
+          platform.os === 'macos'
+            ? () => {
+                if (!calendar.data()?.has_more && !calendar.error()) focusPrimary();
+              }
+            : undefined
+        }
+      />
+    </If>
+  );
   effect(() => {
     const key = calendar.key();
     positionRevision++;
@@ -246,26 +320,28 @@ export function Calendar(props: {
   };
   const caption = (item: CalendarItem) =>
     item.entry.kind === 'upcoming'
-      ? `${calendarPublishLabel(item)} · 查看安排`
+      ? // `· 查看安排` is a pointer affordance: on the web it tells a mouse user the card opens a
+        // schedule. On TV the card is the focus target itself — a remote user pressing it expects
+        // that — so the suffix only consumed the caption's single line and pushed the publish time
+        // into an ellipsis. The accessible name keeps it.
+        props.target === 'tv'
+        ? calendarPublishLabel(item)
+        : `${calendarPublishLabel(item)} · 查看安排`
       : item.publish_text ||
         (item.entry.drama.episode_count ? `${item.entry.drama.episode_count} 集` : '已上线');
-  return (
-    <View
-      testID="release-calendar"
-      class="flex-1"
-      style={
-        props.target === 'tv'
-          ? { paddingTop: space('md'), gap: space('sm') }
-          : desktopContentFrame({ top: space('lg'), gap: space('lg') })
-      }
-    >
-      {/* One name for one destination: the rail and crumb say 上新日历, so this page does too. */}
+  const body = () => (
+    <>
+      {/* TV drops the page heading: the header bar already lights 找剧, this page is reached from
+          it, and the mode control below names 上新日历 twice over. Desktop keeps the heading, where
+          the rail, the crumb and the column give it a job. */}
       <View
         class={
-          props.target === 'tv' ? 'flex-row flex-wrap items-center justify-between gap-3' : 'gap-6'
+          props.target === 'tv' ? 'flex-row flex-wrap items-center justify-end gap-3' : 'gap-6'
         }
       >
-        <UiText role="page">上新日历</UiText>
+        <If when={props.target !== 'tv'}>
+          <UiText role="page">上新日历</UiText>
+        </If>
         <CardControls label="上新日历视图" onNavigate={props.onNavigate} class="gap-3">
           <Button
             label="上新日历"
@@ -303,11 +379,12 @@ export function Calendar(props: {
       <If
         when={calendar.mode() === 'calendar'}
         else={
-          <FilterChoices
-            variant={props.target === 'tv' ? 'select' : 'chips'}
+          /* Three options: every one belongs on the row, on both targets. A remote that opens a
+             list for three values pays a modal scope and a reopen to change its mind. */
+          <LabeledChoiceList
+            title="人群"
             label="人群"
             testID="calendar-gender"
-            active={props.active}
             value={calendar.gender()}
             items={[
               { value: '0', title: '全部' },
@@ -443,12 +520,7 @@ export function Calendar(props: {
                 }}
               >
                 <View class="flex-row gap-5 items-start">
-                  <View
-                    style={{
-                      width: props.target === 'tv' ? 50 : 80,
-                      height: props.target === 'tv' ? 70 : 112,
-                    }}
-                  >
+                  <View style={coverSize()}>
                     <Cover src={cover(item())} title={title(item())} class="w-full h-full" />
                   </View>
                   <View class="flex-1 gap-2">
@@ -519,11 +591,7 @@ export function Calendar(props: {
                 class="flex-row items-center"
                 style={{ gap: space('lg'), paddingVertical: space('sm') }}
               >
-                <SkeletonBlock
-                  width={props.target === 'tv' ? 50 : 80}
-                  height={props.target === 'tv' ? 70 : 112}
-                  radius={8}
-                />
+                <SkeletonBlock {...coverSize()} radius={8} />
                 <View class="flex-1" style={{ gap: space('xs') }}>
                   <SkeletonBlock width="45%" height={20} radius={4} />
                   <SkeletonBlock width="30%" height={14} radius={4} />
@@ -544,12 +612,10 @@ export function Calendar(props: {
           }
         />
       </If>
-      <If when={calendar.error()}>
-        <Notice
-          error
-          message={calendar.error()}
-          retry={!calendar.data() ? calendar.retry : undefined}
-        />
+      {/* A first load owns this notice and its retry. A continuation keeps the list and states its
+          failure next to the action that retries the same cursor, inside the list's footer. */}
+      <If when={calendar.error() && !calendar.data()}>
+        <Notice error message={calendar.error()} retry={calendar.retry} />
       </If>
       <If when={calendar.data()}>
         <View
@@ -562,43 +628,32 @@ export function Calendar(props: {
               list = ref;
             }}
             testID="calendar-results"
-            class="flex-1"
+            // Desktop lays the grid out at full length inside the page scroll, so the heading, the
+            // date strip and the paging action travel with the cards. TV keeps the bounded lane
+            // its remote walks.
+            viewport={props.target === 'tv' ? 'own' : 'parent'}
+            class={props.target === 'tv' ? 'flex-1' : 'w-full'}
             onLayout={({ bounds }) => {
               if (bounds.size.width > 0) width.set(bounds.size.width);
               if (bounds.size.height > 0) height.set(bounds.size.height);
               if (cardIntent) restoreCard();
             }}
-            onScroll={() => {
-              if (!props.active) return;
-              const key = calendar.key();
-              const revision = positionRevision;
-              void list?.measureScrollPosition().then((position) => {
-                if (
-                  !disposed &&
-                  props.active &&
-                  revision === positionRevision &&
-                  key === calendar.key() &&
-                  position
-                ) {
-                  const item = items()[position.index * columns()];
-                  if (item) anchors.set(key, { id: calendarItemId(item), offset: position.offset });
-                }
-              });
-            }}
+            // A parent-viewport list is scrolled by the page around it and hears no scroll of its
+            // own; the page's settled scroll calls `capturePosition` instead.
+            onScroll={props.target === 'tv' ? capturePosition : undefined}
             each={Array.from({ length: Math.ceil(items().length / columns()) }, (_, index) => ({
               id: calendarItemId(items()[index * columns()]),
               items: items().slice(index * columns(), (index + 1) * columns()),
             }))}
             keyExtractor={(row) => row.id}
-            estimatedItemSize={
-              props.target === 'tv' ? cardWidth() * 1.35 + 84 : ((width() - 84) / 4) * 1.35 + 84
-            }
-            style={props.target === 'desktop' ? { width: '100%', maxWidth: 1100 } : undefined}
+            estimatedItemSize={cardWidth() * 1.35 + 84}
+            style={props.target === 'desktop' ? { width: '100%' } : undefined}
             contentStyle={{
-              gap: props.target === 'tv' ? 6 : 12,
-              paddingHorizontal: props.target === 'tv' ? 0 : 8,
+              gap: props.target === 'tv' ? 6 : POSTER_GAP,
+              paddingHorizontal: 0,
               paddingVertical: props.target === 'tv' ? 4 : 0,
             }}
+            footer={moreSlot()}
           >
             {(row) => (
               <View
@@ -634,15 +689,19 @@ export function Calendar(props: {
                                 title={title(item())}
                                 cover={cover(item())}
                                 caption={caption(item())}
+                                // One line on TV keeps a row's cards the same height: a second
+                                // line on only some cards made the row taller than the list
+                                // measured, and the paging control that follows the rows ended 18
+                                // points past the lane's bottom edge — clipped, and out of reach of
+                                // the remote. The caption itself is short enough for one line on TV
+                                // because it no longer carries the pointer-only 查看安排 suffix.
+                                captionLines={props.target === 'tv' ? 1 : 2}
                                 testID={`calendar-${calendarItemId(item())}`}
                                 selected={calendar.selected() === calendarItemId(item())}
-                                availableHeight={
-                                  props.target === 'tv' ? undefined : Math.max(0, height() - 32)
-                                }
+                                // A page scroll never caps a cover; only the bounded TV lane does.
+                                availableHeight={undefined}
                                 width={
-                                  props.target === 'tv'
-                                    ? Math.min(132, cardWidth())
-                                    : (width() - 84) / 4 - 4
+                                  props.target === 'tv' ? Math.min(132, cardWidth()) : cardWidth()
                                 }
                                 fit={props.target === 'tv' ? 'contain' : undefined}
                                 buttonRef={(node) => {
@@ -684,37 +743,29 @@ export function Calendar(props: {
           </List>
         </View>
       </If>
-      <If when={calendar.data()?.has_more && !announcement()}>
-        <View class="items-start">
-          <Button
-            label={
-              calendar.loading() ? '正在加载…' : calendar.error() ? '重试加载更多' : '加载更多'
-            }
-            pending={calendar.loading()}
-            displayLabel={calendar.loading() ? '正在加载…' : undefined}
-            testID="calendar-more"
-            buttonRef={(ref) => {
-              more = ref;
-            }}
-            onFocus={moreSource}
-            onPress={() => {
-              if (calendar.loading()) return;
-              props.onNavigate();
-              more?.focus();
-              moreSource();
-              moreIntent = { key: calendar.key(), owns: props.focusGuard() };
-              calendar.loadMore();
-            }}
-            onFocusedRemoval={
-              platform.os === 'macos'
-                ? () => {
-                    if (!calendar.data()?.has_more && !calendar.error()) focusPrimary();
-                  }
-                : undefined
-            }
-          />
-        </View>
-      </If>
-    </View>
+    </>
+  );
+  // Desktop scrolls the whole page: the heading, the date strip and the paging action travel
+  // with the cards (DESIGN.md:373). TV keeps its bounded lane, which the remote walks.
+  if (props.target === 'tv')
+    return (
+      <View
+        testID="release-calendar"
+        class="flex-1"
+        style={{ paddingTop: space('md'), gap: space('sm') }}
+      >
+        {body()}
+      </View>
+    );
+  return (
+    <PageScroll
+      target={props.target}
+      testID="release-calendar"
+      top={space('lg')}
+      gap={space('lg')}
+      onScrollSettled={capturePosition}
+    >
+      {body()}
+    </PageScroll>
   );
 }
