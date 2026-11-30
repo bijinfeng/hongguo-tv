@@ -111,6 +111,11 @@ test('a fast process run rejects heavy gates that ran unexpectedly', async () =>
   assert.notEqual(run(gate, { results, selection: fast }).status, 0);
 });
 
+test('CI reports required checks for merge queue groups', async () => {
+  const workflow = await readFile(resolve(root, '.github/workflows/ci.yml'), 'utf8');
+  assert.match(workflow, /\n\s+merge_group:\s*\n/);
+});
+
 test('an undecided scope fails the run', async () => {
   const gate = await script();
   assert.notEqual(

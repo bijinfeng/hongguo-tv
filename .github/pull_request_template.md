@@ -1,5 +1,7 @@
 > 合并策略：默认使用 Squash merge；合并后删除短期功能分支。后续工作从最新 `master` 新建分支。
 
+> 协作策略：多人并行时将 PR 加入 merge queue；队列不可用时，确认 base 已是最新且 required checks 对当前 head 通过后再合并。
+
 ## 问题与目标
 
 - 关联 Issue / OpenSpec：
