@@ -28,6 +28,7 @@ import { RankingsHero, RankingsHeroSkeleton } from './rankings/RankingsHero';
 import { RankingsPending, RankingsList } from './rankings/RankingsList';
 import { RankingsToolbar, RankingsToolbarSkeleton } from './rankings/RankingsToolbar';
 import { rankingBandInset } from './rankings/layout';
+import { TV_TOP } from '../shell/PageScroll';
 
 export type RankingsProps = {
   rankings: RankingsController;
@@ -390,8 +391,8 @@ export function Rankings(props: RankingsProps) {
       class="flex-1 min-h-0"
       style={
         props.target === 'tv'
-          ? // SafeFrame owns the TV content insets.
-            { paddingTop: space('sm'), gap: space('sm') }
+          ? // SafeFrame owns the TV content insets; the page top is the shared one.
+            { paddingTop: TV_TOP, gap: space('sm') }
           : {
               width: '100%',
               // The column includes its own side inset, so the hero, the toolbar and the list

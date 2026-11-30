@@ -39,7 +39,11 @@ const screens: Screen[] = [
     },
     ready: 'id:home-scroll',
   },
-  { name: 'discover', open: (app) => section(app, 'nav-discover'), ready: 'id:category-results' },
+  {
+    name: 'discover',
+    open: (app) => section(app, 'nav-discover'),
+    ready: 'id:category-results',
+  },
   {
     name: 'rankings',
     open: async (app) => {
@@ -50,10 +54,26 @@ const screens: Screen[] = [
   },
   { name: 'radar', open: (app) => app.press('id:ranking-view-radar'), ready: 'id:radar-page' },
   { name: 'mine', open: (app) => mine(app), ready: 'id:mine-scroll' },
-  { name: 'history', open: (app) => mine(app, 'history'), ready: 'id:history-page' },
-  { name: 'favorites', open: (app) => mine(app, 'favorites'), ready: 'id:history-page' },
-  { name: 'following', open: (app) => mine(app, 'following'), ready: 'id:following-page' },
-  { name: 'reservations', open: (app) => mine(app, 'reservations'), ready: 'id:reservations-page' },
+  {
+    name: 'history',
+    open: (app) => mine(app, 'history'),
+    ready: 'id:history-page',
+  },
+  {
+    name: 'favorites',
+    open: (app) => mine(app, 'favorites'),
+    ready: 'id:history-page',
+  },
+  {
+    name: 'following',
+    open: (app) => mine(app, 'following'),
+    ready: 'id:following-page',
+  },
+  {
+    name: 'reservations',
+    open: (app) => mine(app, 'reservations'),
+    ready: 'id:reservations-page',
+  },
   {
     name: 'notifications',
     open: (app) => mine(app, 'notifications'),
@@ -67,9 +87,21 @@ const screens: Screen[] = [
     },
     ready: 'id:release-calendar',
   },
-  { name: 'search', open: (app) => section(app, 'nav-search'), ready: 'id:results' },
-  { name: 'account', open: (app) => mine(app, 'account'), ready: 'id:account-scroll' },
-  { name: 'settings', open: (app) => settings(app, 'appearance'), ready: 'id:settings-theme-row' },
+  {
+    name: 'search',
+    open: (app) => section(app, 'nav-search'),
+    ready: 'id:results',
+  },
+  {
+    name: 'account',
+    open: (app) => mine(app, 'account'),
+    ready: 'id:account-scroll',
+  },
+  {
+    name: 'settings',
+    open: (app) => settings(app, 'appearance'),
+    ready: 'id:settings-theme-row',
+  },
   {
     name: 'settings-playback',
     open: (app) => settings(app, 'playback'),
@@ -80,7 +112,11 @@ const screens: Screen[] = [
     open: (app) => settings(app, 'local-data'),
     ready: 'id:settings-local-data-row',
   },
-  { name: 'about', open: (app) => settings(app, 'about'), ready: 'id:settings-about' },
+  {
+    name: 'about',
+    open: (app) => settings(app, 'about'),
+    ready: 'id:settings-about',
+  },
   {
     name: 'detail',
     open: async (app) => {
@@ -152,17 +188,23 @@ export function registerVisualSweep(
   const schemes = android ? ([options.scheme ?? 'light'] as const) : (['light', 'dark'] as const);
   test('visual sweep: every TV screen and the whole gallery in one app', async () => {
     // DESIGN.md: a TV surface is 960x540dp whether the panel is 1080p or 4K.
-    const app = await open(entry, {
-      ...(android
-        ? {}
-        : { width: 960, height: 540, colorScheme: 'light' as const, reducedMotion: true }),
-      network: 'live',
+    const optionsForApp = (scheme: 'light' | 'dark' | undefined) => ({
+      ...(android ? {} : { width: 960, height: 540, reducedMotion: true }),
+      ...(android || !scheme ? {} : { colorScheme: scheme }),
+      network: 'live' as const,
       safeArea: options.safeArea,
     });
-    try {
-      await app.waitFor(screens[0].ready, { timeout: 20_000 });
-      for (const scheme of schemes) {
-        if (!android) await app.setColorScheme(scheme);
+
+    for (const scheme of schemes) {
+      // A pass per scheme, each in a freshly opened app. A browse section stays mounted while
+      // another section is shown, so one long-lived app carried a section's scroll position into
+      // the second pass: the dark home capture began 170 points down, with its hero out of frame,
+      // and every scrollable screen was suspect. A new app opens each screen at its own start, so
+      // the two schemes photograph the same view. `setColorScheme` still covers the gallery, which
+      // owns no reading position.
+      const app = await open(entry, optionsForApp(android ? undefined : scheme));
+      try {
+        await app.waitFor(screens[0].ready, { timeout: 20_000 });
         for (const screen of screens) {
           console.log('TV_VISUAL_SCREEN', scheme, screen.name);
           await screen.open(app);
@@ -172,36 +214,32 @@ export function registerVisualSweep(
           if (artifacts) await app.screenshot(`${artifacts}/tv-${screen.name}-${scheme}.png`);
           expect(app.shows(screen.ready)).toBe(true);
         }
-      }
-
-      await section(app, 'nav-home');
-      // The flat gallery needs one tall surface; the product shell keeps its own size after.
-      await app.host.send('view', 'gallery');
-      if (!android) await app.setViewport(1920, 4400);
-      await app.waitFor('id:gallery-host-metrics');
-      if (options.safeArea) {
-        const area = options.safeArea;
-        expect(
-          app
-            .texts()
-            .some((text) =>
-              text.includes(
-                `insets ${area.top ?? 0}/${area.right ?? 0}/${area.bottom ?? 0}/${area.left ?? 0}`,
+        await section(app, 'nav-home');
+        // The flat gallery needs one tall surface; the product shell keeps its own size after.
+        await app.host.send('view', 'gallery');
+        if (!android) await app.setViewport(1920, 4400);
+        await app.waitFor('id:gallery-host-metrics');
+        if (options.safeArea) {
+          const area = options.safeArea;
+          expect(
+            app
+              .texts()
+              .some((text) =>
+                text.includes(
+                  `insets ${area.top ?? 0}/${area.right ?? 0}/${area.bottom ?? 0}/${area.left ?? 0}`,
+                ),
               ),
-            ),
-        ).toBe(true);
-      }
-      if (options.textScale !== undefined)
-        await app.waitUntil(() =>
-          app.texts().some((text) => text.includes(`· text ${options.textScale} ·`)),
+          ).toBe(true);
+        }
+        if (options.textScale !== undefined)
+          await app.waitUntil(() =>
+            app.texts().some((text) => text.includes(`· text ${options.textScale} ·`)),
+          );
+        console.log(
+          'TV_HOST_METRICS',
+          app.texts().filter((text) => text.startsWith('window ')),
         );
-      console.log(
-        'TV_HOST_METRICS',
-        app.texts().filter((text) => text.startsWith('window ')),
-      );
-      await app.waitFor('id:gallery-scroll', { timeout: 20_000 });
-      for (const scheme of schemes) {
-        if (!android) await app.setColorScheme(scheme);
+        await app.waitFor('id:gallery-scroll', { timeout: 20_000 });
         await app.wait(600);
         if (android) {
           for (const group of [
@@ -223,12 +261,9 @@ export function registerVisualSweep(
           expect(app.shows('text:更新下载进度')).toBe(true);
           if (artifacts) await app.screenshot(`${artifacts}/components-tv-all-${scheme}.png`);
         }
+      } finally {
+        app.dispose();
       }
-      await app.host.send('view', 'app');
-      if (!android) await app.setViewport(960, 540);
-      await app.waitFor('id:home-scroll', { timeout: 20_000 });
-    } finally {
-      app.dispose();
     }
   }, 300_000);
 }

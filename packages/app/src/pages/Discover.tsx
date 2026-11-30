@@ -269,7 +269,8 @@ export function Discover(props: { store: Store }) {
       onSource={props.store.categorySource}
       focusGuard={props.store.focusGuard}
       frame={{ top: space('lg'), gap: space('xl') }}
-      tvFrame={{ top: space('md'), gap: space('md') }}
+      // The top is the shared TV page inset; only the lane gap is this page's own.
+      tvFrame={{ gap: space('md') }}
       caption={(drama) => (drama.episode_count ? `${drama.episode_count} 集` : undefined)}
       onOpen={(drama, restore) => {
         category.selected.set(drama.series_id);
