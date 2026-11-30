@@ -1,6 +1,9 @@
 name: CI
 on:
   pull_request:
+  # Merge queues test the PR merge result against the current base branch. Required checks must
+  # be reported for this event too, otherwise GitHub cannot dequeue the PR.
+  merge_group:
   push:
     branches: [main, master]
   workflow_dispatch:
