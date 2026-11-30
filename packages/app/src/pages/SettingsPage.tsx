@@ -39,14 +39,19 @@ export function SettingsPage(props: { store: Store; updates?: Updates; tv: boole
       class="flex-1 min-h-0"
       style={{ gap: space('md'), padding: props.tv ? 0 : space('lg') }}
     >
-      <View class="flex-row flex-wrap items-center" style={{ gap: space('md') }}>
-        <BackButton
-          testID="settings-back"
-          label={props.store.backLabel()}
-          onPress={props.store.back}
-        />
+      {/* The back entry keeps its own row and the heading follows it, as on detail and account.
+          Sharing one row made settings the only page in the product whose title sat beside a
+          control, so its heading began 12 points higher than every other page's and read as a
+          label for the button rather than as the page's name. TV drops the heading: its category
+          column opens on the current panel and the back entry names where it returns to. */}
+      <BackButton
+        testID="settings-back"
+        label={props.store.backLabel()}
+        onPress={props.store.back}
+      />
+      <If when={!props.tv}>
         <UiText role="page">设置</UiText>
-      </View>
+      </If>
       <If when={props.store.settings.error() && !props.store.settings.failedKey()}>
         <Notice
           error

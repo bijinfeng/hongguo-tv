@@ -3,8 +3,8 @@ import { Scroll, Text, View, effect, signal, untracked } from 'nsh';
 import type { Drama, Episode } from '@hongguo/core-client';
 import {
   Button,
+  CinemaChips,
   CinemaEpisodeButton,
-  CinemaSelect,
   EpisodeRange,
   Notice,
   space,
@@ -36,8 +36,9 @@ function RailSeasons(props: {
 }
 
 /**
- * Season switcher drawn for the dark rail: one trigger, no page-level chrome. A single season
- * still shows its own label row, so the season identity stays addressable without a dropdown.
+ * Season switcher drawn for the dark rail: the seasons laid out on the row itself, so a remote
+ * chooses one in a single press. A popup here would be a second overlay inside the 选集 sheet;
+ * a single season still shows its own label row.
  */
 function CinemaSeasons(props: {
   seasons: SeasonsController;
@@ -50,7 +51,7 @@ function CinemaSeasons(props: {
     row.label ?? (row.season_index ? `第 ${row.season_index} 季` : row.drama.title);
   return (
     <If when={rows().length > 1} else={<CinemaSeasonLabel {...props} />}>
-      <CinemaSelect
+      <CinemaChips
         label="当前季"
         value={props.seasons.selectedId()}
         items={rows().map((row) => ({ value: row.drama.series_id, title: title(row) }))}
@@ -121,6 +122,8 @@ export function Episodes(props: {
         count={episodes().length}
         pageSize={size}
         cinema={props.cinema}
+        // TV never opens a range list inside the 选集 sheet: the ranges sit on the row.
+        inline={props.target === 'tv'}
         onChange={segment.set}
       />
       {/* `items-start` keeps the trigger at its own width; the grid keeps the lane's and scrolls. */}

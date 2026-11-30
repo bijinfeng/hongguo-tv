@@ -1,6 +1,6 @@
-import { ChevronDown, ChevronRight } from 'nsh-icon-lucide';
+import { ChevronDown } from 'nsh-icon-lucide';
 import { Select } from 'nsh/base';
-import { View, signal, windowSize } from 'nsh';
+import { View, cleanup, effect, platform, signal, windowSize, type ViewRef } from 'nsh';
 import {
   Button,
   ChoiceList,
@@ -17,6 +17,7 @@ import {
 } from '@hongguo/ui';
 import type { Store } from '../../store';
 import { tvColumns, tvInsets } from '../../shell/tv-layout';
+import { LoadMore } from '../../LoadMore';
 import { PosterCollection } from '../../PosterCollection';
 
 import { POSTER_GAP, posterGrid } from '../../shell/poster-grid';
@@ -189,6 +190,38 @@ export function CatalogSection(props: { store: Store }) {
   const blank = () => unresolved() || (catalog.stale() && items().length === 0);
   const counting = () => !failed() && items().length > 0;
   const upToDate = () => !blank() && !failed();
+  let more: ViewRef | undefined;
+  let moreFrame = 0;
+  let moreIntent: { key: string; owns: () => boolean } | undefined;
+  effect(() => {
+    // A pending append takes the button's focus; once the page lands, the intent set on the press
+    // decides whether the reader keeps paging or is done with this shelf.
+    if (catalog.loading()) return;
+    const intent = moreIntent;
+    moreIntent = undefined;
+    if (!intent) return;
+    cancelAnimationFrame(moreFrame);
+    moreFrame = requestAnimationFrame(() => {
+      if (!props.store.activePage('home') || intent.key !== catalog.key() || !intent.owns()) return;
+      if (catalog.data()?.has_more) more?.focus();
+      else props.store.focusPrimary();
+    });
+  });
+  cleanup(() => cancelAnimationFrame(moreFrame));
+  const terminalFocus = () => {
+    if (props.store.activePage('home') && !catalog.data()?.has_more && !catalog.error())
+      props.store.focusPrimary();
+  };
+  /** One press, one cursor: the same shelf appends its next page or retries the failed one. */
+  const page = (load: () => void) => {
+    props.store.rememberSource(() => {
+      if (props.store.activePage('home')) more?.focus();
+    });
+    moreIntent = { key: catalog.key(), owns: props.store.focusGuard() };
+    load();
+  };
+  const append = () => page(() => catalog.loadMore());
+  const retryMore = () => page(() => catalog.retry());
   return (
     <View>
       <View class="flex-row items-center justify-between" style={{ marginBottom: tv() ? 4 : 16 }}>
@@ -219,7 +252,7 @@ export function CatalogSection(props: { store: Store }) {
           when={tv()}
           else={
             <View class="flex-row flex-wrap" style={{ gap: tv() ? 16 : columnGap }}>
-              {/* All loaded pages are rendered: the header counts them and 查看更多 appends to them. */}
+              {/* All loaded pages are rendered: the header counts them and 加载更多 appends to them. */}
               <Each of={items()} key={(drama) => drama.series_id}>
                 {(drama) => (
                   <View style={{ width: cardWidth(props.store) }}>
@@ -258,39 +291,28 @@ export function CatalogSection(props: { store: Store }) {
           />
         </If>
       </If>
-      {/* The cause comes first, then the action that retries the same cursor. */}
-      <If when={!!catalog.error() && !!data() && !catalog.stale()}>
-        <View style={{ marginTop: space('md') }}>
-          <Notice error message={catalog.error()} testID="home-catalog-more-error" />
-        </View>
-      </If>
-      <If when={!tv() && data()?.has_more && !catalog.stale()}>
-        <View class="items-end" style={{ marginTop: space('md') }}>
-          <Button
-            label={catalog.error() ? '重试加载更多' : '查看更多'}
-            displayLabel={catalog.loading() ? '正在加载…' : undefined}
-            pending={catalog.loading()}
-            variant="quiet"
-            size="sm"
-            icon={ChevronRight}
-            testID="home-catalog-more"
-            onPress={() => (catalog.error() ? catalog.retry() : catalog.loadMore())}
-          />
-        </View>
-      </If>
-      <If when={tv()}>
-        <View class="items-end" style={{ marginTop: space('lg') }}>
-          <Button
-            label="查看全部"
-            icon={ChevronRight}
-            variant="quiet"
-            testID="home-catalog-all"
-            onPress={() => {
-              props.store.navigate('discover');
-              props.store.restoreFocus();
-            }}
-          />
-        </View>
+      {/* One page over: the same action on both targets appends the next page of this shelf,
+          instead of a TV-only hop to the catalog that promises more than it can show. The cause
+          comes first, then the action that retries the same cursor. */}
+      <If when={!!data()?.has_more && !catalog.stale()}>
+        <LoadMore
+          testID="home-catalog-more"
+          noticeTestID="home-catalog-more-error"
+          style={{ marginTop: space('md') }}
+          buttonRef={(ref) => {
+            more = ref;
+          }}
+          onFocus={() =>
+            props.store.rememberSource(() => {
+              if (props.store.activePage('home')) more?.focus();
+            })
+          }
+          pending={catalog.loading()}
+          error={catalog.error()}
+          onLoadMore={append}
+          onRetry={retryMore}
+          onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
+        />
       </If>
     </View>
   );

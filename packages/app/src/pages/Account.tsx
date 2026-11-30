@@ -93,7 +93,11 @@ export function Account(props: {
             label={props.store.backLabel()}
             onPress={() => props.store.back()}
           />
-          <UiText role="page">账号</UiText>
+          {/* TV drops the heading: the back entry names where this returns to, and the account
+              card below opens on the identity it would describe. */}
+          <If when={!props.tv}>
+            <UiText role="page">账号</UiText>
+          </If>
           <View
             class="flex-wrap"
             style={

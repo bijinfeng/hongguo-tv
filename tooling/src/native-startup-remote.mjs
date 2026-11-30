@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { nsh, root, run } from './process.mjs';
-import { packageTvHost, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { packageTvHost, tvAbi, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 // The real TV adapter with a synthetic failed open; never independent-business evidence.
 const env = tvHostEnvironment();
@@ -61,7 +61,7 @@ const errors = [];
 try {
   await rm(resolve(root, 'apps/tv/.nsh/out'), { recursive: true, force: true });
   await nsh('build', 'tv', [entry]);
-  await nsh('package', 'tv', [entry, '--target', 'android', '--abi', 'arm64-v8a']);
+  await nsh('package', 'tv', [entry, '--target', 'android', '--abi', tvAbi()]);
   await packageTvHost();
   await run(adb, ['-s', serial, 'install', '-r', resolve(root, 'apps/tv/.nsh/out/红果.apk')]);
   for (const [name, night, scale] of [

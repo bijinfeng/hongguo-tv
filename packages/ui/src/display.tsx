@@ -10,6 +10,7 @@ import {
   type ImageAsset,
   type JSX,
   type ViewProps,
+  type ViewRef,
 } from 'nsh';
 import { Avatar as BaseAvatar, Progress as BaseProgress } from 'nsh/base';
 import { Button } from './button';
@@ -409,13 +410,25 @@ export function Notice(props: NoticeProps) {
 export interface EmptyProps {
   title: string;
   description?: string;
+  /** An icon constant from `nsh-icon-lucide`. It sits in a ring at the block's head, so an empty
+   * region names its own subject instead of reading as a failed one. */
+  icon?: string;
   error?: boolean;
-  action?: { label: string; onPress: () => void };
+  action?: {
+    label: string;
+    onPress: () => void;
+    /** The action's own selector and focus handle, for a page that has to restore focus to it. */
+    testID?: string;
+    buttonRef?: (ref: ViewRef) => void;
+  };
   testID?: string;
 }
 
 /** Explains what is missing and, when available, offers one recovery action. */
 export function Empty(props: EmptyProps) {
+  // The ring is the same mark the signed-out pages use, so "nothing here yet" looks the same
+  // wherever a reader meets it, whether the cause is a filter, an account or a new library.
+  const markSide = () => controlMetrics().height + space('lg');
   return (
     <View
       testID={props.testID}
@@ -430,6 +443,14 @@ export function Empty(props: EmptyProps) {
       <If when={props.error}>
         <Icon icon={CircleAlert} tone="muted-foreground" />
       </If>
+      <If when={!!props.icon && !props.error}>
+        <View
+          class="rounded-full border border-border items-center justify-center shrink-0"
+          style={{ width: markSide(), height: markSide() }}
+        >
+          <Icon icon={props.icon!} tone="muted-foreground" size="lg" />
+        </View>
+      </If>
       <UiText role="body" align="center">
         {props.title}
       </UiText>
@@ -439,7 +460,12 @@ export function Empty(props: EmptyProps) {
         </UiText>
       </If>
       <If when={props.action}>
-        <Button label={props.action!.label} onPress={() => props.action?.onPress()} />
+        <Button
+          label={props.action!.label}
+          testID={props.action!.testID}
+          buttonRef={props.action!.buttonRef}
+          onPress={() => props.action?.onPress()}
+        />
       </If>
     </View>
   );

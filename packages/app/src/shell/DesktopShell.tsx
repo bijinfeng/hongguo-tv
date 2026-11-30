@@ -20,7 +20,10 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
   const quiet = () => props.store.playing() && !!props.store.settings.quietWatching();
   const cinema = () => props.store.playing() && (fullScreen() || quiet());
   return (
-    <View class="flex-1 flex-col">
+    // The shell owns the surface behind the window bar. In the cinema the bar keeps a transparent
+    // drag strip, so without this the strip showed the page `background` — a white 48-point band
+    // above a black picture in the light theme.
+    <View class={`flex-1 flex-col ${cinema() ? 'bg-cinema' : 'bg-background'}`}>
       {/* Full screen drops the bar outright; quiet watching keeps a transparent strip so the window
           can still be dragged and the system's controls still work. */}
       <If when={!fullScreen()}>

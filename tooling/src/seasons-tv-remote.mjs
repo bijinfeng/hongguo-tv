@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { seasonsFixture } from './seasons-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
-import { prepareTvBranding, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { prepareTvBranding, tvAbi, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 /** Server evidence is required in addition to the real adapter's native assertions. */
 export function verifySeasonRequests(fixture, suite) {
@@ -148,6 +148,8 @@ async function main() {
   assert(sentryDependency, 'Production host must declare its diagnostics dependency');
   const embedded = resolve(root, 'apps/tv/.nsh/android-host');
   const toolchain = JSON.parse(await readFile(resolve(root, 'tooling/tv-toolchain.json'), 'utf8'));
+  // HONGGUO_TV_ABI selects x86_64 for a workstation that cannot run an arm64 emulator.
+  const abi = tvAbi();
   if (toolchain.nsh.version !== nshVersion)
     throw new Error('TV embedding toolchain version differs');
   const release = JSON.parse(await readFile(resolve(root, 'tooling/release-policy.json'), 'utf8'));
@@ -190,7 +192,7 @@ android {
   testInstrumentationRunner 'dev.hongguo.tv.SeasonsAcceptance'
   buildConfigField 'String', 'UPDATE_CERTIFICATE_SHA256', ${quote(JSON.stringify(release.tv.signingCertificateSha256))}
   buildConfigField 'String', 'SENTRY_DSN', '""'
-  ndk { abiFilters 'arm64-v8a' }
+  ndk { abiFilters '${abi}' }
  }
  sourceSets.main {
   manifest.srcFile ${quote(resolve(app, 'AndroidManifest.xml'))}
@@ -377,7 +379,7 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
             'apps/tv/focus.ts',
             'apps/tv/android/app/src/main/java/dev/hongguo/tv/MainActivity.java',
             'apps/tv/android/app/src/main/java/dev/hongguo/tv/TvRemote.java',
-            'apps/tv/.nsh/android-host/jni/arm64-v8a/libnsh.so',
+            `apps/tv/.nsh/android-host/jni/${abi}/libnsh.so`,
             'apps/tv/.nsh/android-host/nsh-classes.jar',
           ].map(async (path) => [path, hash(await readFile(resolve(root, path)))]),
         ),

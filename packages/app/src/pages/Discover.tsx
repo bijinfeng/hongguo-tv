@@ -1,7 +1,8 @@
-import { Text, View, platform, type ViewRef } from 'nsh';
+import { Scroll, Text, View, cleanup, effect, platform, type ViewRef } from 'nsh';
 import {
   Button,
   FilterChoices,
+  LabeledChoiceList,
   Notice,
   SkeletonBlock,
   SkeletonRegion,
@@ -10,16 +11,22 @@ import {
   textLineHeight,
   textSize,
 } from '@hongguo/ui';
+import { LoadMore } from '../LoadMore';
 import { PosterPage } from './PosterPage';
 import type { Store } from '../store';
 import type { CategoryDimension } from '../category';
-import { CalendarDays, ChevronRight } from 'nsh-icon-lucide';
+import { CalendarDays } from 'nsh-icon-lucide';
 
 const dimensions: { key: CategoryDimension; label: string }[] = [
   { key: 'genre', label: '类型' },
   { key: 'category_dim_theme', label: '题材' },
   { key: 'sort', label: '排序' },
 ];
+
+/**
+ * Room for an option's focus outline: 2 units wide at a 4-unit offset.
+ */
+const RING_RESERVE = 6;
 
 export function Discover(props: { store: Store }) {
   const category = props.store.category;
@@ -33,12 +40,136 @@ export function Discover(props: { store: Store }) {
     if (props.store.activePage('discover') && !category.data()?.has_more && !category.error())
       props.store.focusPrimary();
   };
+  let moreFrame = 0;
+  let moreIntent: { key: string; owns: () => boolean } | undefined;
+  effect(() => {
+    // A pending append takes the button's focus; once the page lands, the intent set on the press
+    // decides whether the reader keeps paging or is done with this filter.
+    if (category.loading()) return;
+    const intent = moreIntent;
+    moreIntent = undefined;
+    if (!intent) return;
+    cancelAnimationFrame(moreFrame);
+    moreFrame = requestAnimationFrame(() => {
+      if (!props.store.activePage('discover') || intent.key !== category.key() || !intent.owns())
+        return;
+      if (category.data()?.has_more) more?.focus();
+      else props.store.focusPrimary();
+    });
+  });
+  cleanup(() => cancelAnimationFrame(moreFrame));
+  /** One press, one cursor: the same filter appends its next page or retries the failed one. */
+  const page = (load: () => void) => {
+    moreSource();
+    moreIntent = { key: category.key(), owns: props.store.focusGuard() };
+    load();
+  };
+  const append = () => page(() => category.loadMore());
+  const retryMore = () => page(() => category.retry());
+  /**
+   * One labelled row per dimension on both targets. The name column stays after a choice, so a
+   * reader who comes back to the page still knows what each row changes, and a remote chooses in
+   * one press instead of opening a list it must then walk.
+   *
+   * TV gives each dimension an equal third of the width instead of the width its own words need.
+   * The remote scores candidates by squared distance, so a short chip row loses to the header from
+   * every poster column past its right edge — Up from the fifth or sixth column reached 我的 rather
+   * than the filters. Three equal columns put a filter above every poster column, so Up means one
+   * thing across the row. Three stacked full-width rows were the alternative and they cost 156 of
+   * the 540-point canvas, leaving the six-column grid less than a poster's own height.
+   *
+   * A service theme row can still run to 128 options; that column scrolls inside its own ceiling
+   * instead of pushing the grid off the page.
+   */
+  const TV_FILTER_LINE = 52;
+  const filterGroup = (keys: CategoryDimension[]) => (
+    <Each of={keys} key={(key) => key}>
+      {(key) => {
+        const dimension = dimensions.find((item) => item.key === key())!;
+        return (
+          <LabeledChoiceList
+            title={dimension.label}
+            onSource={props.store.categorySource}
+            onNavigate={props.store.noteFocusIntent}
+            label={dimension.label}
+            testID={`filter-${dimension.key}`}
+            value={category.selection()[dimension.key]}
+            items={category.choices(dimension.key)}
+            onChange={(value) => {
+              props.store.noteFocusIntent();
+              category.change(dimension.key, value);
+            }}
+          />
+        );
+      }}
+    </Each>
+  );
+  const filterRows = () => (
+    <If
+      when={props.store.target === 'tv'}
+      else={
+        <View style={{ gap: space('lg') }}>
+          <Each of={dimensions} key={(dimension) => dimension.key}>
+            {(dimension) => (
+              <FilterChoices
+                onSource={props.store.categorySource}
+                onNavigate={props.store.noteFocusIntent}
+                label={dimension().label}
+                active={props.store.activePage('discover')}
+                testID={`filter-${dimension().key}`}
+                value={category.selection()[dimension().key]}
+                items={category.choices(dimension().key)}
+                onChange={(value) => {
+                  props.store.noteFocusIntent();
+                  category.change(dimension().key, value);
+                }}
+              />
+            )}
+          </Each>
+        </View>
+      }
+    >
+      {/*
+        The grid below runs edge to edge of the content column: `PosterCollection` cancels its own
+        6-unit inset with a -6 margin, so the filter block takes the same negative margin and the
+        two share one left edge.
+
+        Three equal thirds, so a filter sits above every poster column. The theme column is the one
+        that can outgrow its third; it scrolls in place rather than widening over its neighbours.
+      */}
+      <View
+        class="flex-row items-start"
+        style={{ gap: space('md'), marginHorizontal: -RING_RESERVE }}
+      >
+        <View class="flex-1 min-w-0">{filterGroup(['genre'])}</View>
+        <View class="flex-1 min-w-0">{filterGroup(['sort'])}</View>
+        <View class="flex-1 min-w-0">
+          <Scroll
+            testID="discover-theme-filters"
+            style={{ height: TV_FILTER_LINE, flexGrow: 0 }}
+            contentStyle={{ padding: RING_RESERVE }}
+          >
+            {filterGroup(['category_dim_theme'])}
+          </Scroll>
+        </View>
+      </View>
+    </If>
+  );
   const header = () => (
     <View style={{ gap: props.store.target === 'tv' ? 14 : 28 }}>
-      <View class="flex-row items-center justify-between">
-        {/* One destination, one name: the rail, the crumb and this heading all say 找剧. */}
-        <UiText role="page">找剧</UiText>
-        <If when={props.store.target === 'tv'}>
+      {/* TV names the destination in the header bar and lights it up there; repeating the word
+          as a 22-point heading under it cost 43 points of a 540-point canvas and said the same
+          thing twice on one screen. The reference clients do not do it either: 飞牛's library puts
+          the path inside its nav row and starts the grid, and 小电视's channel page opens on the
+          channel strip. Desktop keeps its heading — a sidebar, a crumb and a 1660-wide column
+          give that word a job there. */}
+      <If when={props.store.target !== 'tv'}>
+        <View class="flex-row items-center justify-between">
+          <UiText role="page">找剧</UiText>
+        </View>
+      </If>
+      <If when={props.store.target === 'tv'}>
+        <View class="flex-row items-center justify-end">
           <Button
             testID="discover-calendar"
             label="新剧"
@@ -46,43 +177,24 @@ export function Discover(props: { store: Store }) {
             variant="quiet"
             onPress={() => props.store.navigate('calendar')}
           />
-        </If>
-      </View>
-      <View class={props.store.target === 'tv' ? 'flex-row gap-4' : 'gap-3'}>
-        <Each of={dimensions} key={(dimension) => dimension.key}>
-          {(dimension) => (
-            <FilterChoices
-              variant={props.store.target === 'tv' ? 'select' : 'chips'}
-              onSource={props.store.categorySource}
-              onNavigate={props.store.noteFocusIntent}
-              label={dimension().label}
-              active={props.store.activePage('discover')}
-              testID={`filter-${dimension().key}`}
-              value={category.selection()[dimension().key]}
-              items={category.choices(dimension().key)}
-              onChange={(value) => {
-                props.store.noteFocusIntent();
-                category.change(dimension().key, value);
-              }}
-            />
-          )}
-        </Each>
-        {/* Stated beside the filters that caused it, so the kept grid never shifts down a row.
-            A live region announces the swap on TV and screen readers. */}
-        <If when={category.stale()}>
-          <Text
-            class="text-muted-foreground"
-            android={{ accessibilityLiveRegion: 'polite' }}
-            style={{
-              fontSize: textSize('meta'),
-              lineHeight: textLineHeight('meta'),
-              alignSelf: 'center',
-            }}
-          >
-            {category.error() ? '筛选未生效，仍是上一次的结果' : '正在套用新筛选…'}
-          </Text>
-        </If>
-      </View>
+        </View>
+      </If>
+      {filterRows()}
+      {/* Stated beside the filters that caused it, so the kept grid never shifts down a row.
+          A live region announces the swap on TV and screen readers. */}
+      <If when={category.stale()}>
+        <Text
+          class="text-muted-foreground"
+          android={{ accessibilityLiveRegion: 'polite' }}
+          style={{
+            fontSize: textSize('meta'),
+            lineHeight: textLineHeight('meta'),
+            alignSelf: 'center',
+          }}
+        >
+          {category.error() ? '筛选未生效，仍是上一次的结果' : '正在套用新筛选…'}
+        </Text>
+      </If>
       <If when={category.loading() && !category.data()}>
         {/* Same grid geometry as the results it stands in for, so the page does not reflow. */}
         <SkeletonRegion
@@ -127,42 +239,30 @@ export function Discover(props: { store: Store }) {
           </If>
         </View>
       </If>
-      <If when={category.error()}>
+      {/* A first load and a failed filter change own this notice and its retry. A continuation
+          keeps the grid and states its failure next to the action that retries the same cursor. */}
+      <If when={category.error() && (!category.data() || category.stale())}>
         <Notice error message={category.error()} retry={category.retry} />
       </If>
     </View>
   );
   const footer = () => (
-    <View style={{ gap: space('sm') }}>
-      {/* Paging belongs to the page that owns the cursor: while a new filter is pending or has
-          failed, this button would merge old-filter cards into the new answer. The trailing edge
-          matches the home catalog's 查看更多: one load-more pattern on every page. */}
-      <If when={category.data()?.has_more && !category.stale()}>
-        <View class="items-end">
-          <Button
-            buttonRef={(ref) => {
-              more = ref;
-            }}
-            onFocus={moreSource}
-            testID="category-more"
-            label={
-              category.loading() ? '正在加载…' : category.error() ? '重试加载更多' : '加载更多'
-            }
-            displayLabel={category.loading() ? '正在加载…' : undefined}
-            pending={category.loading()}
-            variant="quiet"
-            size="sm"
-            icon={ChevronRight}
-            disabled={category.loading()}
-            onPress={() => {
-              moreSource();
-              category.loadMore();
-            }}
-            onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
-          />
-        </View>
-      </If>
-    </View>
+    // Paging belongs to the page that owns the cursor: while a new filter is pending or has
+    // failed, this button would merge old-filter cards into the new answer.
+    <If when={category.data()?.has_more && !category.stale()}>
+      <LoadMore
+        testID="category-more"
+        buttonRef={(ref) => {
+          more = ref;
+        }}
+        onFocus={moreSource}
+        pending={category.loading()}
+        error={category.error()}
+        onLoadMore={append}
+        onRetry={retryMore}
+        onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
+      />
+    </If>
   );
   return (
     <PosterPage
@@ -178,7 +278,8 @@ export function Discover(props: { store: Store }) {
       onSource={props.store.categorySource}
       focusGuard={props.store.focusGuard}
       frame={{ top: space('lg'), gap: space('xl') }}
-      tvFrame={{ top: space('md'), gap: space('md') }}
+      // The top is the shared TV page inset; only the lane gap is this page's own.
+      tvFrame={{ gap: space('md') }}
       caption={(drama) => (drama.episode_count ? `${drama.episode_count} 集` : undefined)}
       onOpen={(drama, restore) => {
         category.selected.set(drama.series_id);

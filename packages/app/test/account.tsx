@@ -543,10 +543,10 @@ export function registerAccountTests(
     await app.waitFor('关闭');
     await app.press('id:account-import-cancel');
     await app.press('id:account-favorites');
-    await app.waitFor('收藏的短剧会保存在这里。');
+    await app.waitFor('还没有收藏的短剧');
     await app.wait(600);
     await app.keyboard.press('enter');
-    expect(app.shows('收藏的短剧会保存在这里。')).toBe(true);
+    expect(app.shows('还没有收藏的短剧')).toBe(true);
     expect(app.shows('id:account-import')).toBe(false);
     expect(fixture.commands.length).toBe(1);
   });

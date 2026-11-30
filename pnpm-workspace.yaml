@@ -5,3 +5,5 @@ packages:
 
 strictDepBuilds: true
 onlyBuiltDependencies: []
+allowBuilds:
+  lefthook: true

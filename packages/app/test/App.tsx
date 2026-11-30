@@ -74,6 +74,12 @@ function fixture(request: StubRequest): StubResponse {
 }
 
 export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entry = './App.tsx') {
+  /**
+   * The detail page's episode paging control by target: desktop keeps the compact range trigger,
+   * TV lays the ranges on the row. A test that only waited for the trigger asserted a control the
+   * TV page no longer draws, and would have passed while the page showed nothing paging at all.
+   */
+  const episodeRange = () => (target === 'tv' ? 'id:episode-range-0' : 'id:episode-range-trigger');
   registerLibraryFavoritesTests(target, entry);
   registerFollowingTests(target, entry);
   registerReservationTests(target, entry);
@@ -293,13 +299,13 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.waitFor('id:drama-124');
     expect(app.shows('公开简介')).toBe(true);
     await app.press('id:drama-124');
-    await app.waitFor('id:episode-range-trigger');
+    await app.waitFor(episodeRange());
     expect(app.shows('第二部作品')).toBe(true);
     await app.back();
     await app.waitFor('id:drama-124');
     await app.wait(100);
     await app.keyboard.press('enter');
-    await app.waitFor('id:episode-range-trigger');
+    await app.waitFor(episodeRange());
     expect(app.shows('第二部作品')).toBe(true);
     await app.back();
     await app.waitFor('id:actor-works');
@@ -308,7 +314,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.wait(100);
     await app.keyboard.press('down');
     await app.keyboard.press('enter');
-    await app.waitFor('id:episode-range-trigger');
+    await app.waitFor(episodeRange());
     expect(app.shows('id:actor-works')).toBe(false);
     await app.back();
     await app.waitFor('id:suggestion-query:' + '词'.repeat(81));
@@ -358,14 +364,17 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
       expect(app.value('id:search-input')).toBe('查x');
       await app.keyboard.press('escape');
       expect(app.shows('id:search-suggestions')).toBe(false);
-      // The TV header keeps the same 找剧 entry name; only the empty-discovery copy differs,
-      // which this step does not assert.
-      expect(app.shows('找剧')).toBe(true);
+      // The rail keeps 找剧 as the destination's name; the page itself is 搜索, and its back entry
+      // names 找剧 as where it came from. Address the rail entry by id so the crumb and the title
+      // no longer have to share that word for this to pass.
+      expect(app.shows('id:nav-discover')).toBe(true);
       await app.type('id:search-input', '新查');
       await app.waitFor('id:search-suggestions');
       await app.keyboard.press('tab');
       expect(app.shows('id:search-suggestions')).toBe(false);
-      await app.keyboard.press('enter');
+      // Tab moved the caret off the field, so the commit is addressed to the field itself rather
+      // than to whatever holds focus now.
+      await app.submit('id:search-input');
       await app.waitFor('id:drama-123');
       await app.type('id:search-input', '再查');
       await app.waitFor('id:search-suggestions');
@@ -427,7 +436,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.waitFor('正在加载作品…');
     await app.waitFor('作品未能加载');
     await app.press('重试');
-    await app.waitFor('暂时没有可展示的作品');
+    await app.waitFor('这位演员还没有可播放的作品');
     expect(actorReads).toBe(2);
     await app.back();
     await app.waitFor('id:suggestion-actor:42');
@@ -436,7 +445,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.back();
     await app.wait(600);
     expect(app.shows('id:actor-works')).toBe(false);
-    expect(app.shows('暂时没有可展示的作品')).toBe(false);
+    expect(app.shows('这位演员还没有可播放的作品')).toBe(false);
     expect(writes).toEqual([]);
   });
   test('newer pointer, keyboard or host focus intent cancels returns and subscriptions dispose', async () => {
@@ -637,12 +646,12 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.waitFor('id:drama-123');
     await app.keyboard.press('tab');
     await app.press('id:drama-123');
-    await app.waitFor('id:episode-range-trigger');
+    await app.waitFor(episodeRange());
     await app.back();
     await app.waitFor('id:drama-123');
     await app.clock!.runFor(70);
     await app.keyboard.press('enter');
-    await app.waitFor('id:episode-range-trigger');
+    await app.waitFor(episodeRange());
     expect(
       app.requests().filter((r) => r.method === 'POST' && !r.url.includes('/search/history'))
         .length,
@@ -803,12 +812,15 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     });
     if (target === 'tv') await app.press('id:nav-search');
     await app.type('id:search-input', '重生');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.waitFor('id:drama-123');
     await app.press('id:search-more');
     await app.waitFor('加载失败：服务暂时不可用，请稍后重试');
     expect(app.shows('id:drama-123')).toBe(true);
-    await app.press('重试');
+    // The failure is stated beside the action that retries the same cursor: the button itself
+    // says 重试加载更多, and no second retry entry sits above it.
+    await app.waitFor('重试加载更多');
+    await app.press('id:search-more');
     await app.waitFor('id:drama-124');
     expect(pages).toBe(2);
     expect(app.count('id:drama-123')).toBe(1);
@@ -841,13 +853,14 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     });
     if (target === 'tv') await app.press('id:nav-search');
     await app.type('id:search-input', '重生');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.waitFor('id:search-more');
     await app.press('id:search-more');
     await app.waitFor('加载失败：搜索分页数据无效，请重试');
     expect(app.shows('id:drama-123')).toBe(true);
     expect(pages).toBe(1);
-    await app.press('重试');
+    await app.waitFor('重试加载更多');
+    await app.press('id:search-more');
     await app.waitFor('加载失败：搜索分页数据无效，请重试');
     expect(pages).toBe(2);
   });
@@ -899,9 +912,15 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     });
     if (target === 'tv') await app.press('id:nav-search');
     await app.type('id:search-input', '长列表');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.waitFor('id:drama-10000');
-    await app.scroll('id:results', target === 'tv' ? 30000 : 10000);
+    // Scroll until the last item is on screen rather than a fixed distance: the desktop grid's
+    // column count follows the shared page geometry, so a hard-coded offset stops short whenever
+    // that geometry changes (it went from four columns to five, halving the row count).
+    for (let attempt = 0; attempt < 8 && !app.shows('id:drama-10119'); attempt++) {
+      await app.scroll('id:results', target === 'tv' ? 30000 : 4000);
+      await app.wait(120);
+    }
     await app.waitFor('id:drama-10119');
     await app.press('id:drama-10119');
     await app.waitFor('回收列表短剧 120');
@@ -1006,7 +1025,11 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     expect(app.shows('第 3 集 · 本集已看完')).toBe(true);
     expect(app.shows('第 1 集 · 看到 00:09')).toBe(true);
     expect(app.shows('第 3 集 · 看到 01:00')).toBe(false);
-    expect(app.shows('role:header[观看记录]')).toBe(true);
+    // TV dropped the page heading, so the tab row is what names the view: the history tab is
+    // selected and the home greeting is nowhere. Desktop keeps the `page` heading, and its tab
+    // says the same thing.
+    if (target === 'tv') expect(app.shows('id:library-tabs-history')).toBe(true);
+    else expect(app.shows('role:header[观看记录]')).toBe(true);
     expect(app.shows('role:header[首页]')).toBe(false);
     await app.press('id:history-123');
     await app.waitFor('原观看集已不可用，可选择其他已开放集数从头观看。');
@@ -1055,11 +1078,13 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.waitFor(target === 'tv' ? '选集与详情' : '重生之后 · 第 2 集 · 00:15');
     if (target === 'tv') await app.press('id:nav-search');
     await app.type('id:search-input', '   ');
-    expect(app.enabled('搜索')).toBe(false);
+    // Whitespace is not a commitment. There is no submit button to inspect any more, so the
+    // assertion is the behaviour: the return key does not turn blanks into a request.
+    await app.submit('id:search-input');
     expect(app.requests().some((r) => r.url.includes('/search?'))).toBe(false);
     await app.clear('id:search-input');
     await app.type('id:search-input', ' 重生 ');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.waitFor('id:drama-123');
     expect(
       app
@@ -1068,14 +1093,14 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
         ?.url.includes('q=%E9%87%8D%E7%94%9F'),
     ).toBe(true);
     failSearch = true;
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.waitFor('搜索失败：服务暂时不可用，请稍后重试');
     expect(app.shows('id:drama-123')).toBe(true);
     failLibrary = true;
     await openHistory(app, target);
     await app.waitFor('记录加载失败：服务暂时不可用，请稍后重试');
     expect(app.shows('重生之后 · 第 2 集 · 00:15')).toBe(true);
-    expect(app.shows('看过的短剧会保存在这里。')).toBe(false);
+    expect(app.shows('还没有观看记录')).toBe(false);
     await app.press('id:nav-search');
     expect(app.value('id:search-input')).toBe(' 重生 ');
     expect(app.shows('id:drama-123')).toBe(true);
@@ -1121,8 +1146,13 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.waitFor('继续第 59 集');
     expect(app.shows('id:episode-1058')).toBe(true);
     expect(app.enabled('第 60 集 · 未开放')).toBe(false);
-    await app.press('id:episode-range-trigger');
-    await app.press('1–24 集');
+    // TV reaches the first range in one press; desktop opens the range list and picks it.
+    if (target === 'tv') {
+      await app.press('id:episode-range-0');
+    } else {
+      await app.press('id:episode-range-trigger');
+      await app.press('1–24 集');
+    }
     expect(app.shows('id:episode-1000')).toBe(true);
     expect(app.shows('id:episode-1024')).toBe(false);
     await app.press('继续第 59 集');
@@ -1154,7 +1184,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     expect(first.shows(`id:app-${target}`)).toBe(true);
     if (target === 'tv') await first.press('id:nav-search');
     await first.type('id:search-input', '重生');
-    await first.press('搜索');
+    await first.submit('id:search-input');
     await first.waitFor('id:drama-123');
     await first.press('id:drama-123');
     await first.waitFor('开始观看');
@@ -1169,7 +1199,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     if (target === 'tv') await next.press('id:nav-search');
     expect(next.value('id:search-input')).toBe('');
     await next.type('id:search-input', '另一个查询');
-    await next.press('搜索');
+    await next.submit('id:search-input');
     await next.press('id:nav-home');
     await next.press('id:nav-search');
     expect(next.value('id:search-input')).toBe('另一个查询');
@@ -1228,7 +1258,7 @@ export function registerApplicationTests(
         network: { '*': fixture, 'POST *': fixture },
       });
       await app.type('id:search-input', '重生');
-      await app.press('搜索');
+      await app.submit('id:search-input');
       await app.press('id:drama-123');
       await app.waitUntil(() => app.enabled('开始观看'));
       await app.press('开始观看');
@@ -1257,7 +1287,7 @@ export function registerApplicationTests(
       await app.host.send('player-command', 'next');
       await app.press('id:nav-search');
       await app.type('id:search-input', '重生');
-      await app.press('搜索');
+      await app.submit('id:search-input');
       await app.press('id:drama-123');
       await app.waitUntil(() => app.enabled('开始观看'));
       await app.press('开始观看');
@@ -1328,7 +1358,7 @@ export function registerApplicationTests(
     };
     if (target === 'tv') await app.press('id:nav-search');
     await app.type('id:search-input', '重生');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.press('id:drama-123');
     await app.waitUntil(() => app.enabled('开始观看'));
     await app.press('开始观看');
@@ -1357,7 +1387,7 @@ export function registerApplicationTests(
     });
     if (target === 'tv') await app.press('id:nav-search');
     await app.type('id:search-input', '重生');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.press('id:drama-123');
     await app.waitFor('开始观看');
     await app.waitUntil(() => app.enabled('开始观看'));
@@ -1389,11 +1419,13 @@ export function registerApplicationTests(
       network: { '*': fixture, 'POST *': fixture },
     });
     if (target === 'tv') await app.press('id:nav-search');
-    expect(app.enabled('搜索')).toBe(false);
+    // An empty query submits nothing, whatever the field looks like; the return key is the only
+    // commit path left on desktop now that the bar has no submit button.
+    await app.submit('id:search-input');
     expect(app.requests().some((r) => r.url.includes('/search?'))).toBe(false);
     if (target === 'tv' && !app.shows('id:search-input')) await app.press('id:nav-search');
     await app.type('id:search-input', '重生');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.waitFor('重生之后');
     await app.press('重生之后');
     await app.waitFor('开始观看');
@@ -1438,17 +1470,17 @@ export function registerApplicationTests(
     });
     if (target === 'tv' && !app.shows('id:search-input')) await app.press('id:nav-search');
     await app.type('id:search-input', '重生');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.waitFor('搜索失败：服务暂时不可用，请稍后重试');
     await app.press('重试');
     await app.waitFor('重生之后');
     await app.clear('id:search-input');
     await app.type('id:search-input', 'slow');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.clear('id:search-input');
     if (target === 'tv' && !app.shows('id:search-input')) await app.press('id:nav-search');
     await app.type('id:search-input', '重生');
-    await app.press('搜索');
+    await app.submit('id:search-input');
     await app.waitFor('重生之后');
     await app.wait(500);
     expect(app.shows('过时结果')).toBe(false);

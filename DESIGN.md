@@ -504,7 +504,7 @@ rounded:
 
 有差异的是**控件档位自带的圆角**：`control-sm/md/lg-radius` 在桌面是 8／12／12，在 TV 三档统一 6。TV 按钮不随档位改圆角，因为远距离下 8 与 6 读不出差别，统一反而减少噪声；`radius()` 的尺度档位仍按元素面积使用，两端一致。
 
-实测有三处越界：`HomeHero` 的 `borderRadius: 3`、`SearchForm` 与 `ContinueSection` 的 `8`、`RadarTable` 的 `0`。它们分别是骨架内元素、搜索框内层和表格单元格——都有合理的就地理由，但应按「骨架内元素取 `sm`／表头不取圆角」写进所属组件的配方，而不是在页面里写裸数字。本规范把它们记为待收敛项，不追认成新档位。
+实测有一处越界：`HomeHero` 的 `3`（现经 `SkeletonBlock radius={3}` 表达）属骨架内元素，应按所属组件配方取 `sm`，不在页面写裸数字；本规范把它记为待收敛项，不追认成新档位。`RadarTable` 的 `0` 是表格单元格必须直角，归该组件配方。`SearchForm` 与 `ContinueSection` 原先的 `borderRadius: 8` 已改为 `radius('lg')`，销案。
 
 ## Motion & Micro-interaction
 
@@ -621,20 +621,25 @@ controls:
 
 TV 行为用显式 props，不从 size 推导：
 
-| 组件             | TV 行为                                        | 默认                  |
-| ---------------- | ---------------------------------------------- | --------------------- |
-| `TextInput`      | `activation="confirm"`，`onCommit`／`onCancel` | `activation="direct"` |
-| `Slider`         | `activation="confirm"`，确认提交／返回回滚     | `activation="direct"` |
-| `RadarTable`     | `focusMode="row"`                              | 单元格／指针          |
-| `Tooltip`        | `disabled`                                     | 可用                  |
-| `KeyHint`        | `remote` 取 `remoteLabel`，不用等宽字体        | `keyLabel`            |
-| `CinemaControls` | `variant="overlay"`                            | 内联控制条            |
-| `Button`（导航） | `align="start"`                                | 居中                  |
-| `FilterChoices`  | `variant="select"`                             | `variant="chips"`     |
+| 组件             | TV 行为                                                          | 默认                  |
+| ---------------- | ---------------------------------------------------------------- | --------------------- |
+| `TextInput`      | `activation="confirm"`，`onCommit`／`onCancel`                   | `activation="direct"` |
+| `Slider`         | `activation="confirm"`，确认提交／返回回滚                       | `activation="direct"` |
+| `RadarTable`     | `focusMode="row"`                                                | 单元格／指针          |
+| `Tooltip`        | `disabled`                                                       | 可用                  |
+| `KeyHint`        | `remote` 取 `remoteLabel`，不用等宽字体；省略 `label` 时只出键帽 | `keyLabel`            |
+| `CinemaControls` | `variant="overlay"`                                              | 内联控制条            |
+| `Button`（导航） | `align="start"`                                                  | 居中                  |
+| `EpisodeRange`   | `inline`：区间铺在行上，每段一次按键                             | 锚定触发器            |
 
 ### 标签列表
 
 筛选标签只有两个组件：`ChoiceList`（纯标签行）与 `LabeledChoiceList`（同一行加名称列）。首页、找剧、排行榜、上新日历与榜单雷达全部由这两者构成，页面只提供值与回调，不写自己的圆角、最小宽、间距或换行策略。
+
+**两端共用标签行，TV 不设下拉变体。** 用遥控器打开一个下拉，代价是：确认一次把焦点关进列表，再一行一行按到目标，确认一次回填，最后才能关掉；列表本身还盖住半屏，连「我刚从哪来」都看不见。选项超过一屏时（题材上限 128 项）这条路径根本不成立。因此 `FilterChoices` 的 `variant="select"` 只服务于指针场景，**TV 页面不得传入**；TV 一律传 `target` 或直接使用 `LabeledChoiceList`，让维度名留在行首——选完之后触发按钮只剩值、不再说明自己筛的是什么，这是下拉在电视上第二个不可接受的代价。
+
+- 极短集合（3 项以内、且是同一维度的顺序取值，如倍速）可用 `Segmented` 或 `CinemaChips`：它们仍把全部选项放在行内，一次按键选定。
+- 服务端返回超长集合时，TV 用带标题与可见关闭的独立面板分组呈现，`全部` 固定在首位；不把 128 个词塞进一个无标题的滚动列表。
 
 - 选项取 `Button sm quiet`：32 高、圆角 8、间距 8，选中用 `accent` 配对，未选正文色，禁用 `muted-foreground`。不设最小宽，宽度由文字决定；页面不覆盖这些值。
 - 选项**换行**而非横向滚动：横滚会把大部分选项藏在不可见边缘之后，读者既不知道有多少项，也不知道还能往哪滚。行内为焦点轮廓预留上下各 6（2 轮廓 + 4 offset），不再靠固定 56 容器留位。
@@ -722,7 +727,9 @@ components:
 - `primary` 属于当前决策区的默认观看或提交动作，不因操作常用、只有一个按钮或位于卡片内就使用红色。全局搜索为普通／轻量操作；独立搜索页的搜索提交可为 primary。重复续播卡使用普通按钮，详情／TV 推荐主区保留主要观看动作；不要求每页必须有红色按钮。
 - 页面级返回统一使用 `BackButton`：前导箭头加目的地名（“返回发现”“返回详情”），静止态无表面与边界，悬停／按下沿用 `Button quiet` 的 `muted`／`border` 底色；箭头本身对齐页面文字轴，不另加左侧内距，也不在页面上方单开一条带内距的返回栏。它位于页面内容列的第一行，随该页滚动；影院语境用 `tone="cinema"`，底色改为影院配对。标签由目标决定，不用泛化“返回”掩盖去向。
 - 深色内容区的辅助操作使用已有 `CinemaButton`；普通页面使用 `Button`。TV 精选区使用当前页面的配对与主观看动作，影院色仅用于实际播放层；播放主动作仍使用 primary。
+- 影院语境内的**选中态**同样只读影院与品牌配对，不读页面 `accent`。选集栅格与 `CinemaChips` 的当前值统一为 `primary` 实底配 `primary-foreground`，与影院滑杆已用的品牌配对一致。原因：`accent`／`accent-foreground` 会随页面浅深主题换值，同一个 `#212323` 轨道里的选中集会在浅色下变成米色、深色下变成深褐，影院就不再独立于页面外观。外壳承载面同理：进入影院时外壳铺 `cinema`，`TitleBar` 的透明拖拽条才不会露出页面底色。
 - Button 外观优先级为：disabled／pending → selected → variant 的默认／hover／pressed。选中背景、文字和图标必须成对使用 accent／accent-foreground；不能保留 primary-foreground。禁用／等待覆盖选中外观但保留调用方的选中值；可用性恢复后仍显示原选择。
+- 追加下一页只有一个共用组合 `LoadMore`（`packages/app/src/LoadMore.tsx`）：`Button quiet sm` 带尾随 `ChevronRight`，等待时可见文字换成「正在加载…」而名称仍是动作本身，失败后名称变为「重试加载更多」并重试同一个游标；原因 `Notice` 紧贴按钮上方且不再自带重试，页头 `Notice` 只负责首屏失败与换筛选失败。它随所属内容移动：页面滚动的卡片页放在网格之后的页尾，自带滚动的列表放进 `List` 的 `footer`；换筛选／换榜期间不渲染，避免用旧游标把旧结果并进新答案。焦点由页面在按下时记录：追加落回按钮，终页交给该页主控件，`onFocusedRemoval` 只在 macOS 键盘下补充。
 - focus 是独立轮廓，可与以上状态并存，不替代选择、不改变尺寸。选中项的 hover／pressed 不覆盖选中配对；危险操作始终通过动作名称表达后果，选中不能成为执行危险动作的确认。
 - 选中与可用性切换即时更新；未选中按钮沿用 100ms 颜色反馈；焦点即时；减少动态效果时去掉颜色过渡。层级调整不增加入场、位移、缩放或新状态机。
 
@@ -802,7 +809,7 @@ components:
 - 骨架只画几何，不做 shimmer、脉冲、入场或逐条错峰；骨架换真实内容不叠加 `ContentArrival`。
 - 每个加载区域只播报一次“正在加载…”，区域提供可访问忙碌语义；占位块退出无障碍遍历与焦点。错误与完成状态按无障碍规则播报，不抢焦点。
 - 骨架块使用 `skeleton` token，承载骨架的表面（如精选区图版）使用 `skeleton-surface`；不以 `muted`／`border` 拼骨架。
-- 区块标题保留；网格计数更新时显示“正在更新…”。分页使用 `Button` 的 pending 与 displayLabel，不另造 Spinner。
+- 区块标题保留；网格计数更新时显示“正在更新…”。分页统一走 `LoadMore`，由 `Button` 的 pending 与 displayLabel 表达等待并只留一个重试入口，不另造 Spinner。
 - 桌面与 TV 共用同一状态模型；TV 骨架不进入遥控焦点。策展区（首页精选）跟随目录数据：目录失败或确认空时不显示空壳。
 
 ### 统一图标

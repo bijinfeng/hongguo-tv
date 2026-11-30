@@ -204,13 +204,19 @@ final class PlayerAcceptance {
             key(KeyEvent.KEYCODE_DPAD_LEFT);
             check("DPAD adjusts the semantic volume range", () -> volume() >= 0 && volume() < beforeVolume);
             key(KeyEvent.KEYCODE_DPAD_RIGHT);
-            navigateTo("播放速度", KeyEvent.KEYCODE_DPAD_UP); confirm();
+            // Rate and quality are chips on the panel row now: every value is focusable where it
+            // is drawn, one press chooses it, and neither opens a nested popup. The old assertions
+            // walked into a Spinner and expected it to close the panel on choice.
+            navigateTo("播放速度", KeyEvent.KEYCODE_DPAD_UP);
+            check("rate choices are on the panel row", () -> has("0.75×") && has("1.5×") && has("2×"));
             navigateTo("1.5×", KeyEvent.KEYCODE_DPAD_DOWN); confirm();
-            check("DPAD selects playback speed", () -> has("1.5×") && !has("0.75×") && has("播放设置"));
-            key(KeyEvent.KEYCODE_DPAD_DOWN); confirm();
-            check("DPAD opens the nested quality selector", () -> has("720P"));
-            key(KeyEvent.KEYCODE_BACK);
-            check("Back closes only the nested selector", () -> has("播放设置") && !has("720P"));
+            check("DPAD selects playback speed in one press",
+                    () -> focused("1.5×") && has("播放设置"));
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+            check("quality choices are on the panel row too", () -> has("自动") && has("720P"));
+            navigateTo("720P", KeyEvent.KEYCODE_DPAD_DOWN); confirm();
+            check("choosing a quality keeps the panel open and its focus",
+                    () -> has("播放设置") && focused("720P"));
             screenshot("settings");
             key(KeyEvent.KEYCODE_MEDIA_NEXT); key(KeyEvent.KEYCODE_ESCAPE);
             check("Escape closes settings and restores trigger", () -> !has("播放设置") && focused("更多") && has("自制媒体验收 · 第 1 集"));

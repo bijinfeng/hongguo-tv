@@ -5,7 +5,7 @@ import { connect } from 'node:net';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { root } from './process.mjs';
-import { tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 
 const env = tvHostEnvironment();
@@ -13,9 +13,9 @@ const adb = resolve(env.ANDROID_HOME, 'platform-tools/adb');
 const { serial, device } = tvEmulator({ adb });
 if (
   !device(['shell', 'pm', 'list', 'features']).includes('android.software.leanback_only') ||
-  device(['shell', 'getprop', 'ro.build.version.sdk']) !== '34'
+  device(['shell', 'getprop', 'ro.build.version.sdk']) !== tvApiLevel()
 )
-  throw new Error('Requires the pinned TV API 34 emulator.');
+  throw new Error(`Requires the pinned TV API ${tvApiLevel()} emulator.`);
 const artifacts = resolve(root, 'artifacts/playback/native-business-tv');
 await mkdir(artifacts, { recursive: true });
 const runtime = resolve(root, 'apps/tv/runtime.generated.json');

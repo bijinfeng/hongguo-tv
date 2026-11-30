@@ -29,6 +29,7 @@ import {
   Notice,
   Controls,
   CinemaButton,
+  CinemaChips,
   CinemaSlider,
   CinemaSelect,
   CinemaControls,
@@ -760,6 +761,11 @@ export function Player(props: { drama: Drama; episode: Episode; store: Store; ac
                           buffering.set(false);
                           paused.set(true);
                           layer.set('controls');
+                          // The failure card is the only recovery there is, and it sits on the
+                          // stage the sheet covers. Leaving 选集 or 播放设置 open hides the retry
+                          // and 返回详情 behind a modal panel the error did not come from.
+                          panel.set(false);
+                          more.set(false);
                         }}
                         onEnd={() => {
                           if (
@@ -1085,19 +1091,19 @@ export function Player(props: { drama: Drama; episode: Episode; store: Store; ac
           <CinemaButton label="关闭播放设置" icon={X} iconOnly onPress={closeMore} />
         </View>
         <CinemaSettingRow label="倍速">
-          <CinemaSelect
+          {/* Five rates, all on the row: the panel is already an overlay, so a popup here would be
+              a second overlay a remote has to enter, walk and leave. 清晰度 no longer closes the
+              panel on choice either, so both rows behave the same way. */}
+          <CinemaChips
             label="播放速度"
             value={rate()}
-            items={PLAYBACK_RATES.map((value) => ({
-              value,
-              title: `${value}×`,
-            }))}
+            items={PLAYBACK_RATES.map((value) => ({ value, title: `${value}×` }))}
             disabled={!enabled()}
             onChange={(value) => rate.set(value as PlaybackRate)}
           />
         </CinemaSettingRow>
         <CinemaSettingRow label="清晰度">
-          <CinemaSelect
+          <CinemaChips
             label="清晰度"
             value={quality()}
             items={[
@@ -1107,7 +1113,6 @@ export function Player(props: { drama: Drama; episode: Episode; store: Store; ac
             disabled={!enabled()}
             onChange={(value) => {
               quality.set(value);
-              closeMore();
               refresh();
             }}
           />

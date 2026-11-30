@@ -35,6 +35,42 @@ export function tvBuildType(env = process.env) {
   return buildType;
 }
 
+/**
+ * The ABIs this build carries. The release record ships arm64-v8a; an x86_64 workstation cannot
+ * run an arm64 emulator at all (the Android emulator refuses cross-architecture guests), so a
+ * local run needs an x86_64 build. `HONGGUO_TV_ABI` selects one without touching the committed
+ * release policy, which is why this is an override rather than a second abis entry.
+ */
+export function tvAbi(env = process.env) {
+  const abi = env.HONGGUO_TV_ABI;
+  if (abi === undefined || abi === '') return 'arm64-v8a';
+  if (!['arm64-v8a', 'x86_64'].includes(abi))
+    throw new Error('HONGGUO_TV_ABI must be arm64-v8a or x86_64');
+  return abi;
+}
+
+/** Every ABI the generated Android host stages, in build order. */
+export function tvAbis() {
+  return [tvAbi()];
+}
+
+/**
+ * The Android API the acceptance host expects. The release host is API 34; x86_64 workstations
+ * only get a 64-bit TV image at API 36, so a local x86_64 run declares that instead of pretending
+ * to be 34. Set together with `HONGGUO_TV_ABI`, never on its own.
+ */
+export function tvApiLevel(env = process.env) {
+  const api = env.HONGGUO_TV_API;
+  if (api === undefined || api === '') return tvAbi(env) === 'x86_64' ? '36' : '34';
+  if (!['34', '36'].includes(api)) throw new Error('HONGGUO_TV_API must be 34 or 36');
+  return api;
+}
+
+/** The AVD the acceptance suites expect for the ABI this build selected. */
+export function tvAvdName(env = process.env) {
+  return tvAbi(env) === 'x86_64' ? 'hongguo-tv-api36-x86_64' : 'hongguo-tv-api34-arm64';
+}
+
 // The upstream AAR is immutable and checked before extracting its embedding classes.
 const archiveHash = '89d0c979d1a457b57118b32b5f8312e45c856377501816b37069ad9d36c77033';
 
@@ -110,7 +146,10 @@ export async function packageTvHost() {
   await cp(resolve(generated, 'classes.jar'), resolve(generated, 'nsh-classes.jar'));
   const apk = resolve(root, `apps/tv/.nsh/out/${metadata.name}.apk`);
   await rm(resolve(generated, 'assets'), { recursive: true, force: true });
-  await run('unzip', ['-oq', apk, 'lib/arm64-v8a/libnsh.so', '-d', generated]);
+  // The host APKs the ABIs the toolchain declares. The release ABI is arm64; an x86_64 host can
+  // only run an x86_64 emulator, so the same builder has to carry whichever the caller packaged.
+  const abis = tvAbis();
+  for (const abi of abis) await run('unzip', ['-oq', apk, `lib/${abi}/libnsh.so`, '-d', generated]);
   // NSH package can reuse an older release bundle. The custom host must use this build's entry.
   const fresh = resolve(root, 'apps/tv/.nsh/out');
   const assets = resolve(generated, 'assets/nsh');
@@ -120,11 +159,13 @@ export async function packageTvHost() {
   for (const file of bundleFiles) await cp(resolve(fresh, file), resolve(assets, file));
   if (existsSync(resolve(fresh, 'assets')))
     await cp(resolve(fresh, 'assets'), resolve(assets, 'assets'), { recursive: true });
-  await mkdir(resolve(generated, 'jni/arm64-v8a'), { recursive: true });
-  await cp(
-    resolve(generated, 'lib/arm64-v8a/libnsh.so'),
-    resolve(generated, 'jni/arm64-v8a/libnsh.so'),
-  );
+  for (const abi of abis) {
+    await mkdir(resolve(generated, 'jni', abi), { recursive: true });
+    await cp(
+      resolve(generated, `lib/${abi}/libnsh.so`),
+      resolve(generated, 'jni', abi, 'libnsh.so'),
+    );
+  }
   const theme = JSON.parse(await readFile(resolve(root, 'apps/tv', metadata.theme), 'utf8'));
   for (const [mode, folder] of [
     ['light', 'values'],

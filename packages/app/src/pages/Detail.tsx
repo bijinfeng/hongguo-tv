@@ -1,4 +1,4 @@
-import { Bookmark, Lock, Play } from 'nsh-icon-lucide';
+import { Bookmark, Clapperboard, Lock, Play } from 'nsh-icon-lucide';
 import { Scroll, Text, View, cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
 import type { Drama, Episode } from '@hongguo/core-client';
 import type { Store } from '../store';
@@ -7,6 +7,7 @@ import {
   Button,
   CinemaButton,
   Cover,
+  Empty,
   EpisodeRange,
   ExpandableText,
   Notice,
@@ -130,7 +131,11 @@ export function Detail(props: {
           ? '开始观看'
           : saved()
             ? `${resume()?.completed ? '重新观看' : '继续'}第 ${saved()!.index} 集`
-            : `从第 ${startEpisode()?.index ?? 1} 集开始`;
+            : // Without a playable episode the button is disabled, so naming "第 1 集" here would
+              // state a number the list does not contain.
+              startEpisode()
+              ? `从第 ${startEpisode()!.index} 集开始`
+              : '开始观看';
   const meta = () => {
     const count = episodes().length || current().episode_count;
     const availability = seasons.availability();
@@ -347,17 +352,25 @@ export function Detail(props: {
             <Notice message="这一季暂时无法观看。" />
           </If>
           <If when={episodes().length}>
-            <View class="flex-row items-center justify-between">
+            {/* TV lays the ranges on the row: on a remote, one press beats opening a list that
+                covers the episode grid it is meant to page. Desktop keeps the compact trigger. */}
+            <View
+              class={
+                props.store.target === 'tv' ? 'gap-3' : 'flex-row items-center justify-between'
+              }
+            >
               <EpisodeRange
                 value={segment()}
                 count={episodes().length}
                 pageSize={pageSize}
+                inline={props.store.target === 'tv'}
                 onChange={segment.set}
               />
               <Button
                 variant="quiet"
                 label="定位当前集"
                 compact
+                style={props.store.target === 'tv' ? { alignSelf: 'flex-start' } : undefined}
                 // With no saved position there is no current episode to locate, and pressing used
                 // to jump to the first segment under a label that promised something else.
                 disabled={!resume()}
@@ -412,7 +425,12 @@ export function Detail(props: {
           </View>
         </View>
         <If when={browse.drama() && !episodes().length}>
-          <Notice message="暂时没有可观看的选集。" />
+          <Empty
+            testID="detail-empty-episodes"
+            icon={Clapperboard}
+            title="暂时没有可观看的选集"
+            description="这一季还没上线，或者片源还没准备好。"
+          />
         </If>
         {/* The extras block is at the page's end, so its own loading state belongs here. */}
         <If when={browse.loading() && !!episodes().length}>

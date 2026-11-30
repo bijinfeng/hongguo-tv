@@ -997,8 +997,9 @@ export interface KeyHintProps {
   remoteLabel: string;
   /** Shows the remote wording and drops the keycap monospace treatment. */
   remote?: boolean;
-  /** The existing command's short meaning. */
-  label: string;
+  /** The existing command's short meaning. Omit it where only the keycap fits, such as inside a
+   * search field whose own placeholder already says what the key does. */
+  label?: string;
   /** Stable selector. */
   testID?: string;
 }
@@ -1007,29 +1008,33 @@ export interface KeyHintProps {
 export function KeyHint(props: KeyHintProps) {
   return (
     <View testID={props.testID} class="flex-row items-center" style={{ gap: space('xs') }}>
+      {/* The keycap is an outline, not a filled chip: a filled block at this size reads as a
+          disabled button sitting inside whatever control it annotates. */}
       <Text
-        class={`bg-muted text-foreground ${props.remote ? '' : 'font-mono'}`}
+        class={`border border-border text-muted-foreground ${props.remote ? '' : 'font-mono'}`}
         style={{
-          fontSize: textSize('meta'),
-          lineHeight: textLineHeight('meta'),
-          fontWeight: textWeight('meta'),
+          fontSize: textSize('caption'),
+          lineHeight: textLineHeight('caption'),
+          fontWeight: textWeight('caption'),
           borderRadius: radius('sm'),
-          paddingHorizontal: space('xs'),
-          paddingVertical: space('xxs'),
+          paddingHorizontal: space('xxs'),
+          paddingVertical: 2,
         }}
       >
         {props.remote ? props.remoteLabel : props.keyLabel}
       </Text>
-      <Text
-        class="text-muted-foreground"
-        style={{
-          fontSize: textSize('meta'),
-          lineHeight: textLineHeight('meta'),
-          fontWeight: textWeight('meta'),
-        }}
-      >
-        {props.label}
-      </Text>
+      <If when={!!props.label}>
+        <Text
+          class="text-muted-foreground"
+          style={{
+            fontSize: textSize('meta'),
+            lineHeight: textLineHeight('meta'),
+            fontWeight: textWeight('meta'),
+          }}
+        >
+          {props.label}
+        </Text>
+      </If>
     </View>
   );
 }

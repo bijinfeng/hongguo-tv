@@ -2,6 +2,7 @@ import { View, token, type JSX } from 'nsh';
 import { TitleBar as NativeTitleBar } from 'nsh/base';
 import { isAvailable, titleBar, windowState } from 'nsh/desktop';
 import { space } from '@hongguo/ui';
+import { contentGutter } from './ContentColumn';
 
 /**
  * The window's own title bar height. `apps/desktop/nsh.json` sets the same value as the window's
@@ -50,6 +51,10 @@ export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean })
         style={{
           minHeight: TITLE_BAR_HEIGHT,
           height: TITLE_BAR_HEIGHT,
+          // No system controls to step aside from, so the bar supplies the gutter the native branch
+          // gets from `controlInset`. Without it the brand would sit against the window edge.
+          paddingLeft: contentGutter(),
+          paddingRight: contentGutter(),
           backgroundColor: props.collapsed ? undefined : token('card'),
         }}
       >

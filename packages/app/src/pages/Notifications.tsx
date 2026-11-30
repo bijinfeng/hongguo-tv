@@ -4,6 +4,7 @@ import {
   Button,
   ContentArrival,
   Cover,
+  Empty,
   Notice,
   SkeletonBlock,
   SkeletonRegion,
@@ -14,7 +15,8 @@ import type { NotificationItem } from '@hongguo/core-client';
 import type { Store } from '../store';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowGap } from '../business-row';
-import { RefreshCw } from 'nsh-icon-lucide';
+import { SignedOut } from '../SignedOut';
+import { BellRing, RefreshCw } from 'nsh-icon-lucide';
 
 export function notificationLabel(item: NotificationItem): string {
   return item.kind === 'reservation_online' ? '预约已上线' : '追更有更新';
@@ -142,14 +144,16 @@ export function Notifications(props: { store: Store }) {
       target={props.store.target}
       testID="notifications-page"
       top={24}
-      gap={props.store.target === 'tv' ? 8 : 16}
+      gap={props.store.target === 'tv' ? space('xs') : space('md')}
     >
       <View
         class="flex-row flex-wrap items-center justify-between"
-        style={{ gap: props.store.target === 'tv' ? 8 : 16 }}
+        style={{ gap: props.store.target === 'tv' ? space('xs') : space('md') }}
       >
         <View class="flex-row items-center" style={{ gap: props.store.target === 'tv' ? 6 : 12 }}>
-          <UiText role="page">更新提醒</UiText>
+          <If when={props.store.target !== 'tv'}>
+            <UiText role="page">更新提醒</UiText>
+          </If>
           <If
             when={
               signedIn() &&
@@ -164,40 +168,32 @@ export function Notifications(props: { store: Store }) {
             />
           </If>
         </View>
-        <Button
-          label="刷新"
-          icon={RefreshCw}
-          testID="notifications-refresh"
-          pending={notifications.loading()}
-          disabled={!signedIn() || !active() || notifications.mutation()?.state === 'pending'}
-          buttonRef={(ref) => {
-            refreshRef = ref;
-            // Signed out or empty, re-reading is the only thing left, so refresh keeps the target.
-            // With rows, the first row's action claims it as it registers.
-            if (props.store.target === 'tv' && signedIn() && !items().length)
-              props.store.primaryRef('notifications', ref);
-          }}
-          onPress={refresh}
-        />
-      </View>
-      <If when={!signedIn()}>
-        <Notice message="登录后查看更新提醒。" />
-        <View class="self-start">
+        {/* Signed out there is nothing to re-read, and a permanently disabled button beside the
+            page's one real action only competes with it. */}
+        <If when={signedIn()}>
           <Button
-            label="登录账号"
-            testID="notifications-login"
-            primary
+            label="刷新"
+            icon={RefreshCw}
+            testID="notifications-refresh"
+            pending={notifications.loading()}
+            disabled={!active() || notifications.mutation()?.state === 'pending'}
             buttonRef={(ref) => {
-              if (props.store.target === 'tv' && !signedIn())
+              refreshRef = ref;
+              // Empty, re-reading is the only thing left, so refresh keeps the target. With rows,
+              // the first row's action claims it as it registers.
+              if (props.store.target === 'tv' && !items().length)
                 props.store.primaryRef('notifications', ref);
             }}
-            onPress={() => {
-              props.store.noteFocusIntent();
-              props.store.accountPage();
-              props.store.restoreFocus();
-            }}
+            onPress={refresh}
           />
-        </View>
+        </If>
+      </View>
+      <If when={!signedIn()}>
+        <SignedOut
+          testID="notifications-signed-out"
+          subject="notifications"
+          benefit="追更的剧有新集时，会在 App 内提醒你一次。"
+        />
       </If>
       <If when={signedIn() && notifications.error()}>
         <Notice
@@ -243,7 +239,12 @@ export function Notifications(props: { store: Store }) {
       <If
         when={signedIn() && notifications.snapshot() && !items().length && !notifications.loading()}
       >
-        <Notice message="暂无更新提醒。" />
+        <Empty
+          testID="notifications-empty"
+          icon={BellRing}
+          title="还没有更新提醒"
+          description="追更的剧有新集时，会在这里提醒你一次。"
+        />
       </If>
       <If when={signedIn() && notifications.snapshot()}>
         <If when={items().some((item) => !item.read)}>

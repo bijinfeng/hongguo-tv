@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { browsingFixture } from './browsing-fixture.mjs';
 import { playerFixture } from './player-fixture.mjs';
 import { root, run } from './process.mjs';
-import { tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 const env = tvHostEnvironment();
 const suite = process.argv[2] || 'browsing';
@@ -37,9 +37,9 @@ const instrument = (args) =>
   });
 if (
   !device(['shell', 'pm', 'list', 'features']).includes('android.software.leanback_only') ||
-  device(['shell', 'getprop', 'ro.build.version.sdk']) !== '34'
+  device(['shell', 'getprop', 'ro.build.version.sdk']) !== tvApiLevel()
 )
-  throw new Error('Requires the pinned TV API 34 emulator.');
+  throw new Error(`Requires the pinned TV API ${tvApiLevel()} emulator.`);
 const artifacts = resolve(
   root,
   suite === 'category'
@@ -143,8 +143,10 @@ try {
         ]);
       throw new Error(`${appearance} business acceptance failed`);
     }
+    // The category suite no longer captures a popup: TV lays its filters on the row, so the row
+    // itself is the evidence and there is no popup to photograph.
     for (const screen of suite === 'category'
-      ? ['category', 'category-popup', 'category-return', 'category-error', 'category-empty']
+      ? ['category', 'category-return', 'category-error', 'category-empty']
       : suite === 'player'
         ? ['paused', 'preview', 'settings']
         : suite === 'suggestions'

@@ -2,6 +2,9 @@ import { Scroll, View, cleanup, type JSX, type ScrollRef } from 'nsh';
 import type { ProductTarget } from '@hongguo/ui';
 import { contentInset } from './poster-grid';
 
+/** Where a TV page's first line begins under the shell header; one value for every page. */
+export const TV_TOP = 16;
+
 /**
  * The scroll body of a content page.
  *
@@ -19,6 +22,15 @@ import { contentInset } from './poster-grid';
 export function PageScroll(props: {
   target: ProductTarget;
   testID?: string;
+  /**
+   * First line's distance from the top, desktop only.
+   *
+   * The two targets start their content differently: a desktop page begins inside its own window,
+   * while a TV page begins under the shell's header, which already carries the safe inset. One
+   * `top` served both, so the four pages that pass 24 for desktop also pinned TV at 24 and the
+   * other browse pages sat at the 16 default — the same heading height differed by 8 points
+   * between pages a remote moves between in one press. TV has one value, so it is not a parameter.
+   */
   top?: number;
   bottom?: number;
   gap?: number;
@@ -31,7 +43,7 @@ export function PageScroll(props: {
       <View
         testID={props.testID}
         class="flex-1"
-        style={{ paddingTop: props.top ?? 16, gap: props.gap ?? 12 }}
+        style={{ paddingTop: TV_TOP, gap: props.gap ?? 12 }}
       >
         {props.children}
       </View>

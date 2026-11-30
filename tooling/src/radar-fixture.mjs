@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { closeFixtureServer, listenLoopback } from './fixture-server.mjs';
 import { rankingsFixture } from './rankings-fixture.mjs';
 
 /** Synthetic read-only source, with the existing application destinations behind the same origin. */
