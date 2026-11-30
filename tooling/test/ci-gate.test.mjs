@@ -51,6 +51,8 @@ const docs = {
   entry: JSON.stringify({ include: [] }),
 };
 
+const fast = docs;
+
 test('a full matrix that passed is accepted', async () => {
   const gate = await script();
   assert.equal(run(gate, { results: passed, selection: full }).status, 0);
@@ -58,8 +60,15 @@ test('a full matrix that passed is accepted', async () => {
 
 test('a documentation-only run that skipped every build is accepted', async () => {
   const gate = await script();
-  const results = { ...passed, rust: 'skipped', entry: 'skipped' };
+  const results = {
+    ...passed,
+    rust: 'skipped',
+    workspace: 'skipped',
+    entry: 'skipped',
+    security: 'skipped',
+  };
   assert.equal(run(gate, { results, selection: docs }).status, 0);
+  assert.equal(run(gate, { results, selection: fast }).status, 0);
 });
 
 test('a gate that was needed but did not run fails the run', async () => {
@@ -94,6 +103,12 @@ test('a failed gate fails the run', async () => {
       JSON.stringify(failed),
     );
   }
+});
+
+test('a fast process run rejects heavy gates that ran unexpectedly', async () => {
+  const gate = await script();
+  const results = { ...passed, rust: 'skipped', entry: 'skipped' };
+  assert.notEqual(run(gate, { results, selection: fast }).status, 0);
 });
 
 test('an undecided scope fails the run', async () => {
