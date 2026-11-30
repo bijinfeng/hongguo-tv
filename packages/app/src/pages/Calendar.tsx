@@ -320,7 +320,13 @@ export function Calendar(props: {
   };
   const caption = (item: CalendarItem) =>
     item.entry.kind === 'upcoming'
-      ? `${calendarPublishLabel(item)} · 查看安排`
+      ? // `· 查看安排` is a pointer affordance: on the web it tells a mouse user the card opens a
+        // schedule. On TV the card is the focus target itself — a remote user pressing it expects
+        // that — so the suffix only consumed the caption's single line and pushed the publish time
+        // into an ellipsis. The accessible name keeps it.
+        props.target === 'tv'
+        ? calendarPublishLabel(item)
+        : `${calendarPublishLabel(item)} · 查看安排`
       : item.publish_text ||
         (item.entry.drama.episode_count ? `${item.entry.drama.episode_count} 集` : '已上线');
   const body = () => (
@@ -679,12 +685,12 @@ export function Calendar(props: {
                                 title={title(item())}
                                 cover={cover(item())}
                                 caption={caption(item())}
-                                // One caption line on TV keeps a row's cards the same height. A
-                                // second line on only some cards made the row taller than the
-                                // list measured, and the paging control that follows the rows
-                                // ended 18 points past the lane's bottom edge — clipped, and out
-                                // of reach of the remote. The full text stays in the accessible
-                                // description.
+                                // One line on TV keeps a row's cards the same height: a second
+                                // line on only some cards made the row taller than the list
+                                // measured, and the paging control that follows the rows ended 18
+                                // points past the lane's bottom edge — clipped, and out of reach of
+                                // the remote. The caption itself is short enough for one line on TV
+                                // because it no longer carries the pointer-only 查看安排 suffix.
                                 captionLines={props.target === 'tv' ? 1 : 2}
                                 testID={`calendar-${calendarItemId(item())}`}
                                 selected={calendar.selected() === calendarItemId(item())}
