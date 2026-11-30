@@ -856,6 +856,51 @@ export function History(props: { store: Store }) {
     refs.clear();
     rowRefs.clear();
   });
+  const tabs = () => (
+    <Tabs
+      label="片库"
+      testID="library-tabs"
+      value={category()}
+      options={[
+        { value: 'history', label: '观看记录' },
+        { value: 'favorites', label: '收藏' },
+      ]}
+      onChange={(event) => {
+        if (event.value === category()) return;
+        props.store.noteFocusIntent();
+        props.store.libraryKind.set(event.value === 'favorites' ? 'favorites' : 'history');
+      }}
+    />
+  );
+  const actions = () => (
+    <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
+      {/* The heading names the page, and the tab switches it: a fixed 观看记录 would mislabel the
+          收藏 view, and would repeat the crumb and the tab a third time. TV drops it outright —
+          the tab row already says which view this is, and the header bar lights 我的. */}
+      <If when={props.store.target !== 'tv'}>
+        <UiText role="page">{favorites() ? '收藏' : '观看记录'}</UiText>
+      </If>
+      <View class="flex-row flex-wrap" style={{ gap: space('xs') }}>
+        <Button
+          testID="history-statistics"
+          label={statisticsOpen() ? '收起统计' : '观看统计'}
+          buttonRef={(ref) => (statisticsRef = ref)}
+          onPress={() => {
+            props.store.noteFocusIntent();
+            if (statisticsOpen()) closeStatistics();
+            else statisticsOpen.set(true);
+          }}
+        />
+        <Button
+          testID="history-manage"
+          label={managing() ? '完成' : '管理'}
+          buttonRef={(ref) => register('manage', ref)}
+          disabled={!enabled() || (!managing() && !entries().length)}
+          onPress={() => void toggleManaging()}
+        />
+      </View>
+    </View>
+  );
   return (
     <PageScroll
       target={props.store.target}
@@ -864,44 +909,18 @@ export function History(props: { store: Store }) {
       gap={space('md')}
       onScrollSettled={captureAnchor}
     >
-      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
-        {/* The heading names the page, and the tab below switches it: a fixed 观看记录 would
-            mislabel the 收藏 view, and would repeat the crumb and the tab a third time. */}
-        <UiText role="page">{favorites() ? '收藏' : '观看记录'}</UiText>
-        <View class="flex-row flex-wrap" style={{ gap: space('xs') }}>
-          <Button
-            testID="history-statistics"
-            label={statisticsOpen() ? '收起统计' : '观看统计'}
-            buttonRef={(ref) => (statisticsRef = ref)}
-            onPress={() => {
-              props.store.noteFocusIntent();
-              if (statisticsOpen()) closeStatistics();
-              else statisticsOpen.set(true);
-            }}
-          />
-          <Button
-            testID="history-manage"
-            label={managing() ? '完成' : '管理'}
-            buttonRef={(ref) => register('manage', ref)}
-            disabled={!enabled() || (!managing() && !entries().length)}
-            onPress={() => void toggleManaging()}
-          />
-        </View>
-      </View>
-      <Tabs
-        label="片库"
-        testID="library-tabs"
-        value={category()}
-        options={[
-          { value: 'history', label: '观看记录' },
-          { value: 'favorites', label: '收藏' },
-        ]}
-        onChange={(event) => {
-          if (event.value === category()) return;
-          props.store.noteFocusIntent();
-          props.store.libraryKind.set(event.value === 'favorites' ? 'favorites' : 'history');
-        }}
-      />
+      {/* TV has no heading here, so the tab row takes its place at the top of the page and the
+          two row actions follow it: leaving the actions first put "观看统计/管理" above the control
+          that says what they act on. Desktop keeps the heading with the actions beside it and the
+          tabs below, where the heading has a rail and a crumb to belong to. */}
+      <If when={props.store.target === 'tv'}>
+        {tabs()}
+        {actions()}
+      </If>
+      <If when={props.store.target !== 'tv'}>
+        {actions()}
+        {tabs()}
+      </If>
       <WatchStatisticsPanel store={props.store} open={statisticsOpen()} onClose={closeStatistics} />
       <LibrarySyncNotice store={props.store} active={present()} testID="history-library-sync" />
       <If when={managing()}>

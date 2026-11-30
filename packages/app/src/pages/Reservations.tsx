@@ -265,7 +265,9 @@ export function Reservations(props: { store: Store }) {
         class="flex-row flex-wrap items-center justify-between"
         style={{ gap: props.store.target === 'tv' ? 8 : 16 }}
       >
-        <UiText role="page">预约</UiText>
+        <If when={props.store.target !== 'tv'}>
+          <UiText role="page">预约</UiText>
+        </If>
         <Button
           label="刷新"
           icon={RefreshCw}

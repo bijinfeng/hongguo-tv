@@ -331,13 +331,17 @@ export function Calendar(props: {
         (item.entry.drama.episode_count ? `${item.entry.drama.episode_count} 集` : '已上线');
   const body = () => (
     <>
-      {/* One name for one destination: the rail and crumb say 上新日历, so this page does too. */}
+      {/* TV drops the page heading: the header bar already lights 找剧, this page is reached from
+          it, and the mode control below names 上新日历 twice over. Desktop keeps the heading, where
+          the rail, the crumb and the column give it a job. */}
       <View
         class={
-          props.target === 'tv' ? 'flex-row flex-wrap items-center justify-between gap-3' : 'gap-6'
+          props.target === 'tv' ? 'flex-row flex-wrap items-center justify-end gap-3' : 'gap-6'
         }
       >
-        <UiText role="page">上新日历</UiText>
+        <If when={props.target !== 'tv'}>
+          <UiText role="page">上新日历</UiText>
+        </If>
         <CardControls label="上新日历视图" onNavigate={props.onNavigate} class="gap-3">
           <Button
             label="上新日历"

@@ -151,7 +151,9 @@ export function Notifications(props: { store: Store }) {
         style={{ gap: props.store.target === 'tv' ? space('xs') : space('md') }}
       >
         <View class="flex-row items-center" style={{ gap: props.store.target === 'tv' ? 6 : 12 }}>
-          <UiText role="page">更新提醒</UiText>
+          <If when={props.store.target !== 'tv'}>
+            <UiText role="page">更新提醒</UiText>
+          </If>
           <If
             when={
               signedIn() &&

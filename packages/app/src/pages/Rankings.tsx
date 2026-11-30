@@ -232,7 +232,12 @@ function OfficialRankings(props: OfficialProps) {
       <If when={!props.hero && unknown()}>
         <RankingsHeroSkeleton target={props.target} />
       </If>
-      <If when={!props.hero && !unknown()}>
+      {/* TV drops the heading. The name it showed is the selected board's, and the selector
+          column beside the list already paints that board as chosen — the page also lights 榜单 in
+          the header bar. Showing it three times in one screen (bar, selector, heading) was what
+          made this page read as stacked labels. Desktop keeps the heading, where it stands in for
+          the hero the shorter checked window sizes drop. */}
+      <If when={!props.hero && !unknown() && props.target !== 'tv'}>
         <UiText role="page">{rankLabel()}</UiText>
       </If>
       <View

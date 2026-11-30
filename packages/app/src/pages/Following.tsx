@@ -250,7 +250,9 @@ export function Following(props: { store: Store }) {
         class="flex-row flex-wrap items-center justify-between"
         style={{ gap: props.store.target === 'tv' ? space('xs') : space('md') }}
       >
-        <UiText role="page">追更</UiText>
+        <If when={props.store.target !== 'tv'}>
+          <UiText role="page">追更</UiText>
+        </If>
         {/* Refresh exists to re-read the follow list; signed out there is nothing to re-read, and a
             permanently disabled button next to the page's one real action only competes with it. */}
         <If when={signedIn()}>

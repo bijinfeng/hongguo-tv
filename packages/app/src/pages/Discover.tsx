@@ -157,10 +157,19 @@ export function Discover(props: { store: Store }) {
   );
   const header = () => (
     <View style={{ gap: props.store.target === 'tv' ? 14 : 28 }}>
-      <View class="flex-row items-center justify-between">
-        {/* One destination, one name: the rail, the crumb and this heading all say 找剧. */}
-        <UiText role="page">找剧</UiText>
-        <If when={props.store.target === 'tv'}>
+      {/* TV names the destination in the header bar and lights it up there; repeating the word
+          as a 22-point heading under it cost 43 points of a 540-point canvas and said the same
+          thing twice on one screen. The reference clients do not do it either: 飞牛's library puts
+          the path inside its nav row and starts the grid, and 小电视's channel page opens on the
+          channel strip. Desktop keeps its heading — a sidebar, a crumb and a 1660-wide column
+          give that word a job there. */}
+      <If when={props.store.target !== 'tv'}>
+        <View class="flex-row items-center justify-between">
+          <UiText role="page">找剧</UiText>
+        </View>
+      </If>
+      <If when={props.store.target === 'tv'}>
+        <View class="flex-row items-center justify-end">
           <Button
             testID="discover-calendar"
             label="新剧"
@@ -168,8 +177,8 @@ export function Discover(props: { store: Store }) {
             variant="quiet"
             onPress={() => props.store.navigate('calendar')}
           />
-        </If>
-      </View>
+        </View>
+      </If>
       {filterRows()}
       {/* Stated beside the filters that caused it, so the kept grid never shifts down a row.
           A live region announces the swap on TV and screen readers. */}

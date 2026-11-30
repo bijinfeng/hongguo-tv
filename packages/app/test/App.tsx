@@ -1025,7 +1025,11 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     expect(app.shows('第 3 集 · 本集已看完')).toBe(true);
     expect(app.shows('第 1 集 · 看到 00:09')).toBe(true);
     expect(app.shows('第 3 集 · 看到 01:00')).toBe(false);
-    expect(app.shows('role:header[观看记录]')).toBe(true);
+    // TV dropped the page heading, so the tab row is what names the view: the history tab is
+    // selected and the home greeting is nowhere. Desktop keeps the `page` heading, and its tab
+    // says the same thing.
+    if (target === 'tv') expect(app.shows('id:library-tabs-history')).toBe(true);
+    else expect(app.shows('role:header[观看记录]')).toBe(true);
     expect(app.shows('role:header[首页]')).toBe(false);
     await app.press('id:history-123');
     await app.waitFor('原观看集已不可用，可选择其他已开放集数从头观看。');

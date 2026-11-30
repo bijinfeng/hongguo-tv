@@ -296,8 +296,9 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     expect(app.requests().some(({ url }) => url.includes('/series/detail'))).toBe(false);
     await app.wait(80);
     await app.keyboard.press('enter');
-    // One destination, one name on every host.
-    await app.waitFor('role:header[找剧]');
+    // Back on 找剧, the destination this page was opened from. Its grid is the anchor that holds
+    // on both hosts now that TV carries no page heading.
+    await app.waitFor('id:category-results');
   });
   test('failed follow refresh retains the previous list as stale and retry reads without posting', async () => {
     const f = fixture();

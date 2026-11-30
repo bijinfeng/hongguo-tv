@@ -135,8 +135,12 @@ export function Search(props: { store: Store }) {
             {/* The page opens search, so it says so. Naming it 找剧 made the title, the crumb and
                 the rail read the same word three times, and the back entry — which resolves to the
                 找剧 destination this page came from — said 返回找剧 while the reader was already
-                looking at a page called 找剧. TV already said 搜索. */}
-            <UiText role="page">搜索</UiText>
+                looking at a page called 找剧. TV drops the heading: its header bar lights 找剧 for
+                this destination, and the editor column beside the results already opens on a
+                search field, so the page announces itself. */}
+            <If when={!tv}>
+              <UiText role="page">搜索</UiText>
+            </If>
             <If when={props.store.query()}>
               <Button
                 testID="clear-query"
