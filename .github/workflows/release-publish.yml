@@ -221,7 +221,9 @@ jobs:
               # NSH writes <name>.zip beside the runner directory with the archivable
               # metadata (icon, entry); that is the archive the updater expects.
               archive="$release_dir/hongguo-desktop-${version}-windows-x86_64.zip"
-              cp "$out"/*.zip "$archive"
+              zip=$(find "$out" -maxdepth 1 -name '*windows-x86_64.zip' -print -quit)
+              test -n "$zip"
+              cp "$zip" "$archive"
               ;;
             linux-x86_64)
               archive="$release_dir/hongguo-desktop-${version}-linux-x86_64.tar.gz"
