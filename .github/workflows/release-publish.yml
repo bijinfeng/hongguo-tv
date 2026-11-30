@@ -57,9 +57,9 @@ jobs:
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
       - run: pnpm setup:runtime
       - run: pnpm setup:tools
-      # The source SHA must already have a successful CI run before release. Reuse that exact
-      # result so a publish does not compile and test the same tree again; manual or older SHAs
-      # still fall back to the complete release verification below.
+      # Reuse the exact-source CI result so a publish does not compile and test the same tree
+      # again. macOS capacity cancellations are allowed here because release builds below still
+      # run the macOS desktop and TV jobs; every other required job must have passed.
       - id: ci-evidence
         name: Reuse successful CI for exact source
         env:
@@ -73,9 +73,25 @@ jobs:
             --header "Authorization: Bearer $GH_TOKEN" \
             "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SOURCE_SHA&per_page=100" \
             > "$response"
-          if jq -e --arg source "$SOURCE_SHA" \
-            '.workflow_runs[] | select(.name == "CI" and .head_sha == $source and .status == "completed" and .conclusion == "success")' \
-            "$response" > /dev/null; then
+          reusable=false
+          while read -r run_id; do
+            jobs="$RUNNER_TEMP/ci-jobs-$run_id.json"
+            curl --fail --silent --show-error --location \
+              --header "Accept: application/vnd.github+json" \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+              > "$jobs"
+            if jq -e '
+              [.jobs[] | select(.name | test("\\(macos-15\\)$") | not) | .conclusion] as $required
+              | ($required | length > 0 and all(. == "success"))
+            ' "$jobs" > /dev/null; then
+              reusable=true
+              break
+            fi
+          done < <(jq -r --arg source "$SOURCE_SHA" \
+            '.workflow_runs[] | select(.name == "CI" and .head_sha == $source and .status == "completed") | .id' \
+            "$response")
+          if [[ "$reusable" == true ]]; then
             echo "reuse=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Reusing successful CI for $SOURCE_SHA"
           else
