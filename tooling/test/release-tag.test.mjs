@@ -78,3 +78,10 @@ if (args.includes('--method')) {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('release quality reuses exact-source CI before falling back to verify', () => {
+  assert.match(workflow, /permissions:\n  actions: read\n  contents: read/);
+  assert.match(workflow, /actions\/runs\?head_sha=\$SOURCE_SHA&per_page=100/);
+  assert.match(workflow, /\.name == "CI"[\s\S]*\.conclusion == "success"/);
+  assert.match(workflow, /if: steps\.ci-evidence\.outputs\.reuse != 'true'/);
+});

@@ -13,6 +13,7 @@ on:
         type: string
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -21,7 +22,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Verify the exact release source
+    name: Verify or reuse exact release source
     runs-on: macos-15
     # A cold macOS runner must compile the Rust workspace and all NSH targets. Keep one
     # complete verify as the release gate, but do not spend the budget running setup's
@@ -57,7 +58,33 @@ jobs:
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
       - run: pnpm setup:runtime
       - run: pnpm setup:tools
-      - run: pnpm verify
+      # The source SHA must already have a successful CI run before release. Reuse that exact
+      # result so a publish does not compile and test the same tree again; manual or older SHAs
+      # still fall back to the complete release verification below.
+      - id: ci-evidence
+        name: Reuse successful CI for exact source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          response="$RUNNER_TEMP/ci-runs.json"
+          curl --fail --silent --show-error --location \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SOURCE_SHA&per_page=100" \
+            > "$response"
+          if jq -e --arg source "$SOURCE_SHA" \
+            '.workflow_runs[] | select(.name == "CI" and .head_sha == $source and .status == "completed" and .conclusion == "success")' \
+            "$response" > /dev/null; then
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Reusing successful CI for $SOURCE_SHA"
+          else
+            echo "reuse=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No successful CI run for $SOURCE_SHA; running full release verification"
+          fi
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        run: pnpm verify
 
   security:
     name: Require release dependency policy
