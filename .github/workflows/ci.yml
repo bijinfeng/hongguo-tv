@@ -126,7 +126,8 @@ jobs:
         run: node tooling/src/pr-title.mjs
       - run: pnpm test:tooling
   workspace:
-    needs: checks
+    needs: [scope, checks]
+    if: needs.scope.outputs.rust == 'true' || needs.scope.outputs.desktop == 'true' || needs.scope.outputs.tv == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -309,7 +310,8 @@ jobs:
           fi
           echo "Headless runner: $found"
   security:
-    needs: checks
+    needs: [scope, checks]
+    if: needs.scope.outputs.rust == 'true' || needs.scope.outputs.desktop == 'true' || needs.scope.outputs.tv == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -352,9 +354,15 @@ jobs:
           selection = json.loads(os.environ['SELECTION'] or '{}')
           # `scope` decides what runs, so a failed or missing decision invalidates the run.
           assert results['scope'] == 'success', 'the path scope could not be decided'
-          # These always run once the scope succeeded.
-          for name in ('checks', 'workspace', 'security'):
-              assert results[name] == 'success', f'{name} did not pass: {results[name]}'
+          # The fast checks always run once scope succeeds. Workspace and dependency security
+          # are needed only when the changed paths can reach a product or shared build input.
+          assert results['checks'] == 'success', f"checks did not pass: {results['checks']}"
+          heavy_needed = any(selection.get(name) == 'true' for name in ('rust', 'desktop', 'tv'))
+          for name in ('workspace', 'security'):
+              expected = 'success' if heavy_needed else 'skipped'
+              assert results[name] == expected, (
+                  f"{name} ran as {results[name]} while heavy_needed={heavy_needed}"
+              )
           # A skipped job is acceptable only where `scope` proved the change cannot reach it;
           # claiming something was needed but it did not run is a workflow mistake.
           needed = selection.get('rust') == 'true'

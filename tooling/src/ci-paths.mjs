@@ -17,6 +17,13 @@ const DOCS = /^(?:docs\/|design\/|openspec\/|upstream\/)/;
 // prefix rule above already covers, so only these remain.
 const DOC_FILES = /^(?:README\.md|LICENSE|THIRD_PARTY_NOTICES\.md)$/i;
 
+// Release orchestration has its own contract tests in `checks` (release metadata, archive
+// identity and signing inputs). It cannot reach product binaries, so do not make a workflow-only
+// change wait for the workspace, Rust or platform behavior matrix. `ci.yml` stays undecidable on
+// purpose: changing the selector or required gate must exercise every gate it can alter.
+const FAST_PROCESS_FILES =
+  /^\.github\/(?:pull_request_template\.md|workflows\/(?:release-(?:publish|validation|preview)|tv-release-candidate)\.yml)$/;
+
 /**
  * Job selection for one changed path, or `null` when paths alone cannot decide. Every
  * unlisted location (root configs, tooling, contracts, packages, crates, services) is
@@ -28,6 +35,7 @@ export function classify(path) {
     .replace(/^\.\//, '');
   if (!normalized) return null;
   if (DOCS.test(normalized) || DOC_FILES.test(normalized)) return none;
+  if (FAST_PROCESS_FILES.test(normalized)) return none;
   // A native crate is a Rust workspace member even though it lives under an app.
   if (NATIVE.test(normalized)) return { ...none, rust: true };
   // The harness is a test host with no shipped artifact: `workspace` still type-checks and
