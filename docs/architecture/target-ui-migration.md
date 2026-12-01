@@ -2,6 +2,8 @@
 
 状态：迁移基线。本文只记录源码归属和迁移顺序；实现状态与验收证据仍以 `docs/VALIDATION.md` 为准。
 
+2026-12-01 状态：外壳、NavStack renderer、浏览页面、账号／片库／设置、详情／演员和播放器季／选集均已有 `src/desktop/` 与 `src/tv/` 目标组合入口；`src/pages/` 中仍保留的端型判断属于共享渲染内核，继续按共享影响分类，直到对应分支进一步抽出。旧的共享 Home 入口已删除；未登记路径仍安全回退完整矩阵。
+
 ## 目标归属
 
 | 归属     | 现有位置／目标位置                                                                                                           | 当前规则                                                   |
@@ -14,20 +16,19 @@
 
 ## 当前混合迁移区
 
-以下 39 个文件当前包含 `target === 'tv'`、`target !== 'tv'`、`props.tv` 或等价端型分支。它们在完成目标页面拆分前一律视为共享影响，不能被 CI 归类为单端改动。
+以下 38 个文件当前包含 `target === 'tv'`、`target !== 'tv'`、`props.tv` 或等价端型分支。它们在完成目标页面拆分前一律视为共享影响，不能被 CI 归类为单端改动。
 
 - `packages/app/src/AccountLibrary.tsx`
 - `packages/app/src/DetailExtras.tsx`
 - `packages/app/src/PosterCollection.tsx`
+- `packages/app/src/SearchForm.tsx`
 - `packages/app/src/index.tsx`
 - `packages/app/src/pages/Account.tsx`
 - `packages/app/src/pages/Actor.tsx`
 - `packages/app/src/pages/Calendar.tsx`
 - `packages/app/src/pages/Detail.tsx`
-- `packages/app/src/pages/Discover.tsx`
 - `packages/app/src/pages/Following.tsx`
 - `packages/app/src/pages/History.tsx`
-- `packages/app/src/pages/Home.tsx`
 - `packages/app/src/pages/Notifications.tsx`
 - `packages/app/src/pages/Player.tsx`
 - `packages/app/src/pages/PosterPage.tsx`

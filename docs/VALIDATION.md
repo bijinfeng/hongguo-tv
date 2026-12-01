@@ -1,6 +1,6 @@
 # 当前验收状态
 
-更新：2026-11-26。完整 MVP 尚未完成。验收规则唯一来源为 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实现缺口维护在[功能台账](./feature-ledger.md)，本页只维护当前验收矩阵、开放失败与证据索引。
+更新：2026-12-01。完整 MVP 尚未完成。验收规则唯一来源为 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实现缺口维护在[功能台账](./feature-ledger.md)，本页只维护当前验收矩阵、开放失败与证据索引。
 
 正式入口的真实数据／实际流程是功能验收依据；合成数据只记边界回归。工程门禁、局部真实流程、恢复诊断与整体验收分开记账，保留全部失败。逐轮运行正文在 [history](./history/README.md)，本页不追加过程叙事。
 
@@ -126,6 +126,8 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 `tooling/src/target-ownership.mjs`、`tooling/src/ci-paths.mjs` 与 `ci-gate` 回归已覆盖 Desktop-only、TV-only、共享、文档、未知路径、Git 范围失败以及 pull request／merge queue／push 的 entry 矩阵。目标-only scope 只证明 job 选择和工程命令边界；它不替代对应端的真实宿主、账号、媒体、读屏或物理 TV 验收。迁移区旧混合页面仍按共享影响处理，直到完成目录迁移。
 
 2026-12-01 的本地 scope dry-run（pull request event）输出如下：Desktop-only 选择 `desktop`（macOS／Linux）；TV-only 选择 `tv`（macOS）；两端混合选择两个目标；`packages/app/src/shared/store.ts` 与未登记的旧混合页面均回退 `rust`／Desktop／TV／security 完整矩阵。该结果验证选择器和 entry matrix，不代表 GitHub runner 已实际执行这些 job。
+
+2026-12-01 的目标页面组合批次已提交（`1aaaf20`）：Desktop／TV 各自拥有 Browse、Home、Discover、Search、Calendar、Rankings／Radar、账号／片库／设置、详情／演员和播放器季／选集组合入口；NavStack、Store、来源恢复和业务身份仍由共享层持有。`pnpm lint`、`openspec validate split-target-ui-selective-ci --type change --strict` 和 `pnpm security` 通过。目标 NSH check／build／test 与 `pnpm verify` 未能执行到源码门禁：本机 NSH 为 `0.7.2`，仓库锁定 `0.7.0`，工具在版本检查处停止；未用升级工具链绕过。未取得本轮真实 macOS／API34 TV 宿主、真实账号／媒体流程或物理 TV 首帧证据，不能据此宣称产品验收通过。
 
 ### 首页加载／占位（共享 UI）
 

@@ -19,7 +19,7 @@
 - [x] 3.2 将 Rankings、Calendar、Radar 的页面布局与焦点／滚动策略按目标拆开，保留共享真实身份、筛选状态、分页和来源 Map；运行两端定向回归并确认 `kind:id`、日期游标和表格列身份未改变。
 - [x] 3.3 将 Account、Mine、History、Following、Reservations、Notifications、Settings 的目标组合拆开，复用既有 owner／epoch、写屏障、pending／失败和确认动作；运行账号／片库／设置目标测试，确认 Desktop 堆叠布局与 TV 分类面板互不影响。
 - [x] 3.4 将 Detail、Actor、SeasonPicker、SeasonEpisodes 和 Player 的目标组合拆开，保留同一媒体会话、checkpoint、季身份、来源恢复和逐层返回契约；运行 Desktop 播放回归及 TV 播放／DPAD／焦点回归，未取得真实首帧时按 VALIDATION 记录而不宣称通过。
-- [ ] 3.5 每完成一组页面即删除该组旧的 `target` 分支和重复视图树，更新对应功能交接与迁移清单；用 `rg` 确认剩余混合文件均已登记，相关目标 check/build/test 通过后再进入下一组。
+- [x] 3.5 每完成一组页面即删除该组旧的 `target` 分支和重复视图树，更新对应功能交接与迁移清单；用 `rg` 确认剩余混合文件均已登记，相关目标 check/build/test 通过后再进入下一组。
 
 ## 4. 实现影响范围选择器
 
