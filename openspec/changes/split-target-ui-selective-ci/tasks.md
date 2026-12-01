@@ -9,8 +9,8 @@
 
 ## 2. 拆分外壳与路由编排
 
-- [ ] 2.1 将 Desktop 标题栏、侧栏、窗口态和页面滚动编排迁入 Desktop 目录，将 TV 安全区、顶部导航、退出确认和遥控入口迁入 TV 目录；保留同一 store 和宿主能力注入，用 Desktop／TV 入口 check 与 build 验证两端均能装配。
-- [ ] 2.2 将共享 NavStack／路由状态与 Desktop／TV 页面组合分离，确保隐藏页面不会双挂载、重复请求或泄漏焦点；运行 Desktop 与 TV 的导航、返回、来源恢复和页面挂载回归，确认请求归属和 active 判定不变。
+- [x] 2.1 将 Desktop 标题栏、侧栏、窗口态和页面滚动编排迁入 Desktop 目录，将 TV 安全区、顶部导航、退出确认和遥控入口迁入 TV 目录；保留同一 store 和宿主能力注入，用 Desktop／TV 入口 check 与 build 验证两端均能装配。
+- [x] 2.2 将共享 NavStack／路由状态与 Desktop／TV 页面组合分离，确保隐藏页面不会双挂载、重复请求或泄漏焦点；运行 Desktop 与 TV 的导航、返回、来源恢复和页面挂载回归，确认请求归属和 active 判定不变。
 - [ ] 2.3 为外壳和路由拆分补齐目标专属布局／输入测试：Desktop 覆盖键鼠、窗口栏、页面滚动；TV 覆盖 DPAD、SafeFrame、返回和焦点起点；分别在 `apps/desktop` 与 `apps/tv` 的 NSH 测试入口执行并记录限制。
 
 ## 3. 按页面任务迁移组合 UI
