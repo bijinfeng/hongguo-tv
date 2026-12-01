@@ -101,6 +101,19 @@ test('shared inputs stay on the full matrix', () => {
   }
 });
 
+test('release workflow changes use the fast process gate', () => {
+  for (const path of [
+    '.github/pull_request_template.md',
+    '.github/workflows/release-publish.yml',
+    '.github/workflows/release-validation.yml',
+    '.github/workflows/release-preview.yml',
+    '.github/workflows/tv-release-candidate.yml',
+  ]) {
+    assert.deepEqual(classify(path), none, path);
+  }
+  assert.equal(classify('.github/workflows/ci.yml'), null);
+});
+
 test('a mix of paths merges, and one undecidable path restores the full matrix', () => {
   assert.deepEqual(combine([classify('apps/tv/App.tsx'), classify('docs/README.md')]), {
     rust: false,

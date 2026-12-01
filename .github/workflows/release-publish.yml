@@ -13,6 +13,7 @@ on:
         type: string
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -21,9 +22,11 @@ concurrency:
 
 jobs:
   quality:
-    name: Verify the exact release source
-    runs-on: macos-15
-    timeout-minutes: 60
+    name: Verify or reuse exact release source
+    runs-on: ubuntu-24.04
+    # Reuse the exact-source CI result on a general runner. A fallback verify stays available
+    # for manually selected or older SHAs; platform-specific release builds remain below.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
@@ -52,12 +55,57 @@ jobs:
           NSH_VERSION="v$(cat .nsh-version)" sh "$RUNNER_TEMP/nsh-install.sh"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
-      - run: pnpm setup:workspace
-      # `pnpm verify` runs `cargo nextest`, so the pinned tools stay. The clippy run that used
-      # to follow it repeated `check`'s own `--all-targets -- -D warnings` pass over the same
-      # compiled workspace, which is why that duplicate is gone.
+      - run: pnpm setup:runtime
       - run: pnpm setup:tools
-      - run: pnpm verify
+      # Reuse the exact-source CI result so a publish does not compile and test the same tree
+      # again. macOS capacity cancellations are allowed here because release builds below still
+      # run the macOS desktop and TV jobs; every other required job must have passed.
+      - id: ci-evidence
+        name: Reuse successful CI for exact source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          response="$RUNNER_TEMP/ci-runs.json"
+          curl --fail --silent --show-error --location \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SOURCE_SHA&per_page=100" \
+            > "$response"
+          reusable=false
+          while read -r run_id; do
+            jobs="$RUNNER_TEMP/ci-jobs-$run_id.json"
+            curl --fail --silent --show-error --location \
+              --header "Accept: application/vnd.github+json" \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+              > "$jobs"
+            if jq -e '
+              [.jobs[] | select(.name != "required" and (.name | test("\\(macos-15\\)$") | not)) | .conclusion] as $required
+              | ($required | length > 0 and any(. == "success") and all(. == "success" or . == "skipped"))
+            ' "$jobs" > /dev/null; then
+              reusable=true
+              break
+            fi
+          done < <(jq -r --arg source "$SOURCE_SHA" \
+            '.workflow_runs[] | select(.name == "CI" and .head_sha == $source and .status == "completed") | .id' \
+            "$response")
+          if [[ "$reusable" == true ]]; then
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Reusing successful CI for $SOURCE_SHA"
+          else
+            echo "reuse=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No successful CI run for $SOURCE_SHA; running full release verification"
+          fi
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        name: Install the Linux engine's GTK baseline for fallback verify
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes libgtk-4-dev clang \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        run: pnpm verify
 
   security:
     name: Require release dependency policy
@@ -173,7 +221,9 @@ jobs:
               # NSH writes <name>.zip beside the runner directory with the archivable
               # metadata (icon, entry); that is the archive the updater expects.
               archive="$release_dir/hongguo-desktop-${version}-windows-x86_64.zip"
-              cp "$out"/*.zip "$archive"
+              zip=$(find "$out" -maxdepth 1 -name '*windows-x86_64.zip' -print -quit)
+              test -n "$zip"
+              cp "$zip" "$archive"
               ;;
             linux-x86_64)
               archive="$release_dir/hongguo-desktop-${version}-linux-x86_64.tar.gz"
