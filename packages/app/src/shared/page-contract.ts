@@ -1,4 +1,5 @@
-import type { Store } from '../store';
+import type { JSX } from 'nsh';
+import type { Route, Store } from '../store';
 
 /**
  * Shared contract passed into target-specific page composition. It carries the existing store and
@@ -16,3 +17,9 @@ export type SourceRestore = Parameters<Store['rememberSource']>[0];
 
 /** The stable identity contract used by shared collection and detail actions. */
 export type BusinessIdentity = `${string}:${string}` | string;
+
+/**
+ * The navigation stack owns route lifetime; each target owns the view tree rendered for a route.
+ * Keeping this callback in the shared contract prevents the shell from importing either target.
+ */
+export type TargetRouteRenderer = (route: Route, active: boolean) => JSX.Element | undefined;

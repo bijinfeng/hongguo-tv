@@ -12,6 +12,7 @@ import {
   type VideoHostProps,
   type VideoRef,
   type ViewRef,
+  type JSX,
 } from 'nsh';
 import { currentWindow, isAvailable, type WindowMode } from 'nsh/desktop';
 import { CoreError, play, type Drama, type Episode } from '@hongguo/core-client';
@@ -41,9 +42,9 @@ import {
   radius,
   space,
 } from '@hongguo/ui';
-import { SeasonEpisodes } from './player/SeasonEpisodes';
+import { SeasonEpisodes, type SeasonEpisodesProps } from './player/SeasonEpisodes';
 import { PlayerActions } from './player/PlayerActions';
-import { PlayerEpisodeRail } from './player/PlayerEpisodeRail';
+import { PlayerEpisodeRail, type PlayerEpisodeRailProps } from './player/PlayerEpisodeRail';
 import { fullScreenPictureHeight, pictureHeight } from './player/layout';
 import {
   ChevronLeft,
@@ -133,7 +134,14 @@ function MediaView(props: {
   );
 }
 
-export function Player(props: { drama: Drama; episode: Episode; store: Store; active?: boolean }) {
+export function Player(props: {
+  drama: Drama;
+  episode: Episode;
+  store: Store;
+  active?: boolean;
+  episodeRailRenderer?: (props: PlayerEpisodeRailProps) => JSX.Element;
+  seasonEpisodesRenderer?: (props: SeasonEpisodesProps) => JSX.Element;
+}) {
   const tv = props.store.target === 'tv';
   const active = () => props.active !== false;
   const seasons = createSeasons(props.store.request, () => props.drama, active);
@@ -1055,16 +1063,16 @@ export function Player(props: { drama: Drama; episode: Episode; store: Store; ac
           </View>
         </Scroll>
         <If when={!tv && !fullScreen()}>
-          <PlayerEpisodeRail
-            seasons={seasons}
-            detail={seasonDetail}
-            drama={props.drama}
-            episode={props.episode}
-            playingId={playingId()}
-            resume={props.store.resume}
-            onBrowse={cancelSuccessor}
-            onSelect={selectEpisode}
-          />
+          {(props.episodeRailRenderer ?? ((railProps) => <PlayerEpisodeRail {...railProps} />))({
+            seasons,
+            detail: seasonDetail,
+            drama: props.drama,
+            episode: props.episode,
+            playingId: playingId(),
+            resume: props.store.resume,
+            onBrowse: cancelSuccessor,
+            onSelect: selectEpisode,
+          })}
         </If>
       </View>
       <EpisodePanel open={panel()} onClose={closePanel} cinema label="选集">
@@ -1072,18 +1080,20 @@ export function Player(props: { drama: Drama; episode: Episode; store: Store; ac
           <CinemaText variant="title">选集</CinemaText>
           <CinemaButton label="关闭选集" icon={X} iconOnly onPress={closePanel} />
         </View>
-        <SeasonEpisodes
-          cinema
-          seasons={seasons}
-          detail={seasonDetail}
-          drama={props.drama}
-          episode={props.episode}
-          target={props.store.target}
-          playingId={playingId()}
-          resume={props.store.resume}
-          onBrowse={cancelSuccessor}
-          onSelect={selectEpisode}
-        />
+        {(props.seasonEpisodesRenderer ?? ((episodeProps) => <SeasonEpisodes {...episodeProps} />))(
+          {
+            cinema: true,
+            seasons,
+            detail: seasonDetail,
+            drama: props.drama,
+            episode: props.episode,
+            target: props.store.target,
+            playingId: playingId(),
+            resume: props.store.resume,
+            onBrowse: cancelSuccessor,
+            onSelect: selectEpisode,
+          },
+        )}
       </EpisodePanel>
       <EpisodePanel open={more()} onClose={closeMore} cinema label="播放设置">
         <View class="flex-row items-center justify-between">

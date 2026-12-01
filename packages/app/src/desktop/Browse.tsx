@@ -1,14 +1,14 @@
 import { View } from 'nsh';
 import type { Store } from '../store';
-import { Search } from '../pages/Search';
-import { Discover } from '../pages/Discover';
-import { History } from '../pages/History';
-import { Following } from '../pages/Following';
-import { Reservations } from '../pages/Reservations';
-import { Notifications } from '../pages/Notifications';
-import { Calendar } from '../pages/Calendar';
-import { Rankings } from '../pages/Rankings';
-import { Home } from '../pages/Home';
+import { Search } from './Search';
+import { Discover } from './Discover';
+import { History } from './History';
+import { Following } from './Following';
+import { Reservations } from './Reservations';
+import { Notifications } from './Notifications';
+import { Calendar } from './Calendar';
+import { Rankings } from './Rankings';
+import { Home } from './Home';
 
 /** Desktop browse composition: the rail owns destinations, while pages keep shared state. */
 export function Browse(props: { store: Store }) {
@@ -68,38 +68,14 @@ export function Browse(props: { store: Store }) {
         accessibilityElementsHidden={props.store.section() !== 'calendar'}
         disabled={props.store.section() !== 'calendar'}
       >
-        <Calendar
-          calendar={props.store.calendar}
-          reservation={props.store}
-          target={props.store.target}
-          active={props.store.activePage('calendar')}
-          onOpen={props.store.open}
-          onSource={props.store.rememberSource}
-          onNavigate={props.store.noteFocusIntent}
-          focusGuard={props.store.focusGuard}
-          onRegisterBack={props.store.registerCalendarBack}
-          onPrimary={(ref) => props.store.primaryRef('calendar', ref)}
-        />
+        <Calendar store={props.store} />
       </View>
       <View
         class={props.store.section() === 'rankings' ? 'flex-1' : 'hidden'}
         accessibilityElementsHidden={props.store.section() !== 'rankings'}
         disabled={props.store.section() !== 'rankings'}
       >
-        <Rankings
-          rankings={props.store.rankings}
-          radar={props.store.radar}
-          view={props.store.rankingView()}
-          onView={props.store.selectRankingView}
-          target={props.store.target}
-          active={props.store.activePage('rankings')}
-          onOpen={props.store.open}
-          onActor={props.store.openActor}
-          onSource={props.store.rememberSource}
-          onNavigate={props.store.noteFocusIntent}
-          focusGuard={props.store.focusGuard}
-          onPrimary={(ref) => props.store.primaryRef('rankings', ref)}
-        />
+        <Rankings store={props.store} />
       </View>
     </View>
   );

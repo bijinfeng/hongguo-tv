@@ -46,3 +46,5 @@ registerSettingsTests('desktop', './HttpFixture.tsx');
 
 import { registerDiagnosticsTests } from '@hongguo/app/testing';
 registerDiagnosticsTests();
+import { registerTargetShellTests } from '@hongguo/app/testing';
+registerTargetShellTests('desktop', './HttpFixture.tsx');

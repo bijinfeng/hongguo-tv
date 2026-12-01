@@ -38,3 +38,5 @@ registerLayoutContractTests('./HttpFixture.tsx');
 // Diagnostics reporting is a TV change: the host channel is granted in this app's nsh.json.
 import { registerDiagnosticsHostTests } from '@hongguo/app/testing';
 registerDiagnosticsHostTests();
+import { registerTargetShellTests } from '@hongguo/app/testing';
+registerTargetShellTests('tv', './HttpFixture.tsx');

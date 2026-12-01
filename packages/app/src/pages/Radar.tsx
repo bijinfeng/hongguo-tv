@@ -54,7 +54,7 @@ const tvGrowthColumns: RadarTableColumn[] = [
   { key: 'd7_hot', title: '7日热度增量', numeric: true },
 ];
 
-export function Radar(props: {
+export type RadarProps = {
   radar: RadarController;
   target: ProductTarget;
   active: boolean;
@@ -63,7 +63,9 @@ export function Radar(props: {
   onNavigate: () => void;
   focusGuard: () => () => boolean;
   onPrimary: (ref: ViewRef) => void;
-}) {
+};
+
+export function Radar(props: RadarProps) {
   let table: RadarTableRef | undefined;
   let disposed = false;
   cleanup(() => {

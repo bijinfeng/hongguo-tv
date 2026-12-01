@@ -11,7 +11,7 @@ import { SeasonEpisodes } from './SeasonEpisodes';
  * browsing reuse the shared `SeasonEpisodes` list, so the rail never invents its own paging,
  * availability or selection rules.
  */
-export function PlayerEpisodeRail(props: {
+export type PlayerEpisodeRailProps = {
   seasons: SeasonsController;
   detail: ReturnType<typeof createSeasonDetail>;
   drama: Drama;
@@ -20,7 +20,9 @@ export function PlayerEpisodeRail(props: {
   resume: Store['resume'];
   onBrowse: () => void;
   onSelect: (drama: Drama, episode: Episode) => void;
-}) {
+};
+
+export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
   return (
     <EpisodeRail cinema>
       <View class="flex-1 min-h-0" style={{ padding: space('md'), gap: space('md') }}>

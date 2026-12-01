@@ -19,7 +19,7 @@ import { SearchForm, SearchKeyboard } from '../SearchForm';
 import { SearchHistory } from './search/SearchHistory';
 import { errorMessage } from '../error-messages';
 
-export function Search(props: { store: Store }) {
+export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
   const discoveries = () => {
     const seen = new Set<string>();
     return (props.store.discoveryData()?.boards ?? [])
@@ -45,7 +45,7 @@ export function Search(props: { store: Store }) {
   };
   const items = () => (props.store.query() ? (props.store.catalog()?.items ?? []) : discoveries());
   const discoveryTitle = () => {
-    if (props.store.target === 'tv') return '试试这些故事';
+    if (props.layout === 'tv') return '试试这些故事';
     if (!discoveries().length) return '试试这些';
     const short = discoveries().some((item) => discoveryFamily(item.series_id) === 'short');
     const comic = discoveries().some((item) => discoveryFamily(item.series_id) === 'comic');
@@ -92,7 +92,7 @@ export function Search(props: { store: Store }) {
     moreIntent = { query: props.store.query(), owns: props.store.focusGuard() };
     void props.store.loadMore();
   };
-  const tv = props.store.target === 'tv';
+  const tv = props.layout === 'tv';
   const body = () => (
     <>
       <If when={props.store.searchFromCategory()}>
@@ -244,7 +244,7 @@ export function Search(props: { store: Store }) {
             onNavigate={props.store.noteFocusIntent}
             focusGuard={props.store.focusGuard}
             density="search"
-            target={props.store.target}
+            target={props.layout}
             active={props.store.activePage('search')}
             // The page's Scroll owns `results`; the grid measures itself without it, and two
             // views may not share one name. Desktop lays the grid out in that page scroll.

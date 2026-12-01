@@ -11,14 +11,14 @@
 
 - [x] 2.1 将 Desktop 标题栏、侧栏、窗口态和页面滚动编排迁入 Desktop 目录，将 TV 安全区、顶部导航、退出确认和遥控入口迁入 TV 目录；保留同一 store 和宿主能力注入，用 Desktop／TV 入口 check 与 build 验证两端均能装配。
 - [x] 2.2 将共享 NavStack／路由状态与 Desktop／TV 页面组合分离，确保隐藏页面不会双挂载、重复请求或泄漏焦点；运行 Desktop 与 TV 的导航、返回、来源恢复和页面挂载回归，确认请求归属和 active 判定不变。
-- [ ] 2.3 为外壳和路由拆分补齐目标专属布局／输入测试：Desktop 覆盖键鼠、窗口栏、页面滚动；TV 覆盖 DPAD、SafeFrame、返回和焦点起点；分别在 `apps/desktop` 与 `apps/tv` 的 NSH 测试入口执行并记录限制。
+- [x] 2.3 为外壳和路由拆分补齐目标专属布局／输入测试：Desktop 覆盖键鼠、窗口栏、页面滚动；TV 覆盖 DPAD、SafeFrame、返回和焦点起点；分别在 `apps/desktop` 与 `apps/tv` 的 NSH 测试入口执行并记录限制。
 
 ## 3. 按页面任务迁移组合 UI
 
-- [ ] 3.1 将 Home、Discover、Search 的 Desktop／TV 页面组合拆开，保留共享搜索、发现、目录状态和分页动作；验证 TV 独立输入／结果滚动与 Desktop 页面滚动、清除、空态、失败、分页和来源恢复各自通过。
-- [ ] 3.2 将 Rankings、Calendar、Radar 的页面布局与焦点／滚动策略按目标拆开，保留共享真实身份、筛选状态、分页和来源 Map；运行两端定向回归并确认 `kind:id`、日期游标和表格列身份未改变。
-- [ ] 3.3 将 Account、Mine、History、Following、Reservations、Notifications、Settings 的目标组合拆开，复用既有 owner／epoch、写屏障、pending／失败和确认动作；运行账号／片库／设置目标测试，确认 Desktop 堆叠布局与 TV 分类面板互不影响。
-- [ ] 3.4 将 Detail、Actor、SeasonPicker、SeasonEpisodes 和 Player 的目标组合拆开，保留同一媒体会话、checkpoint、季身份、来源恢复和逐层返回契约；运行 Desktop 播放回归及 TV 播放／DPAD／焦点回归，未取得真实首帧时按 VALIDATION 记录而不宣称通过。
+- [x] 3.1 将 Home、Discover、Search 的 Desktop／TV 页面组合拆开，保留共享搜索、发现、目录状态和分页动作；验证 TV 独立输入／结果滚动与 Desktop 页面滚动、清除、空态、失败、分页和来源恢复各自通过。
+- [x] 3.2 将 Rankings、Calendar、Radar 的页面布局与焦点／滚动策略按目标拆开，保留共享真实身份、筛选状态、分页和来源 Map；运行两端定向回归并确认 `kind:id`、日期游标和表格列身份未改变。
+- [x] 3.3 将 Account、Mine、History、Following、Reservations、Notifications、Settings 的目标组合拆开，复用既有 owner／epoch、写屏障、pending／失败和确认动作；运行账号／片库／设置目标测试，确认 Desktop 堆叠布局与 TV 分类面板互不影响。
+- [x] 3.4 将 Detail、Actor、SeasonPicker、SeasonEpisodes 和 Player 的目标组合拆开，保留同一媒体会话、checkpoint、季身份、来源恢复和逐层返回契约；运行 Desktop 播放回归及 TV 播放／DPAD／焦点回归，未取得真实首帧时按 VALIDATION 记录而不宣称通过。
 - [ ] 3.5 每完成一组页面即删除该组旧的 `target` 分支和重复视图树，更新对应功能交接与迁移清单；用 `rg` 确认剩余混合文件均已登记，相关目标 check/build/test 通过后再进入下一组。
 
 ## 4. 实现影响范围选择器

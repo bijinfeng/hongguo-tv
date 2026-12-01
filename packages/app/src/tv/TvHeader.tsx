@@ -8,6 +8,7 @@ import { Navigation } from '../shell/Navigation';
 export function TvHeader(props: { store: Store; logoMark: ImageAsset }) {
   return (
     <View
+      testID="tv-header"
       class="flex-row flex-wrap items-center"
       style={{ minHeight: 52, gap: space('lg'), paddingBottom: space('sm') }}
     >
