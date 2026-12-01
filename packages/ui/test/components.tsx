@@ -101,6 +101,26 @@ export function registerComponentTests(entry: string, options: ComponentTestOpti
     }
     app.dispose();
   });
+  test('an open select keeps its trigger surface and only highlights it', async () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const app = await open(entry, settings(theme));
+      try {
+        await app.press('id:gallery-sheet-forms');
+        const surface = () => app.viewStyle('id:gallery-select-trigger')?.backgroundColor ?? null;
+        const closed = surface();
+        expect(closed).toBeTruthy();
+        await app.press('id:gallery-select-trigger');
+        await app.waitFor('text:古装');
+        // The popup owns the emphasis; a trigger that filled with accent read as a second
+        // selection beside the list's own candidate cursor.
+        expect(surface()).toBe(closed);
+        if (options.host && options.artifacts)
+          await app.screenshot(`${options.artifacts}/select-open-trigger-${theme}.png`);
+      } finally {
+        app.dispose();
+      }
+    }
+  });
   test('select closes and slider rolls back when disabled during an interaction', async () => {
     const app = await open(entry, settings());
     await app.press('id:gallery-sheet-forms');

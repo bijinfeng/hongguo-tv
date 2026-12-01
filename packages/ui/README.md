@@ -57,7 +57,7 @@ TV 入口只需在 `nsh.json` 指向 `theme.tv.json`（已配置）。控件档�
 
 控件只接受有意义的有限变体和布局契约，不接受任意颜色、圆角、内距、字体覆盖。旧 `primary`／`compact` 保留为同实现兼容选项，新代码使用 `variant`／`size`。不要删除已验证的焦点适配来换取表面一致。
 
-动作层级与状态优先级见 [DESIGN.md](../../DESIGN.md#动作层级与状态组合)：Button 的 disabled／pending 外观覆盖 selected，再覆盖 variant；文字与图标跟随同一配对，focus 独立。重复 ContinueCard 使用普通动作，StoryFeature 内的主动作使用 Button primary，辅助动作复用 CinemaButton。无需新增端型组件或页面自定义颜色。
+动作层级与状态优先级见 [DESIGN.md](../../DESIGN.md#动作层级与状态组合)：Button 的 disabled／pending 外观覆盖 selected，再覆盖 variant；文字与图标跟随同一配对，focus 独立。触发器打开时保留静止表面，只把已有的 `input` 边界换成 `accent-foreground`，`accent` 实底只属于候选行，不当成第二处选中。重复 ContinueCard 使用普通动作，StoryFeature 内的主动作使用 Button primary，辅助动作复用 CinemaButton。无需新增端型组件或页面自定义颜色。
 
 文字角色由内部 `typography.ts` 统一供 UiText 与内容组合消费；`content-title` 是卡片剧名（字级见 DESIGN），不自动增加标题层级。Cover 的默认 poster、inline、feature 分别负责独立海报、贴边续播与影院取景；封面保留可读语义但不拦截指针，由所属卡片承接点击；页面只提供来源、身份和布局，不复制裁切。Surface 的四种变体、间距关系和图片安全区见根 DESIGN；普通栏目先用留白，四种表面作为同层选择，不层层套卡。影院表面显式搭配影院文字和控件。
 
