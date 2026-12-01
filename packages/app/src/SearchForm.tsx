@@ -177,10 +177,11 @@ export function SearchForm(props: { store: Store }) {
         style={
           props.store.target === 'desktop'
             ? {
-                // The desktop control height, not the 44 touch target: the draft's 44 came from a
-                // mobile-sized figure, and in a 48-point bar it leaves 2 points above and below —
-                // visibly cramped. The button inside is `md` too, so the field and its entry agree.
-                minHeight: controlMetrics('md').height,
+                // `sm`, not `md`: this is a toolbar row inside a 48-point bar, and the `md` frame
+                // plus its border drew a 42-point slab that read as the tallest thing in the bar.
+                // `sm` is the step the theme defines for a quiet tool (14-point text, 4×2 padding,
+                // 3 points of headroom), and the magnifier and keycap inside were already `sm`.
+                minHeight: controlMetrics('sm').height,
                 paddingHorizontal: space('sm'),
                 borderWidth: 1,
                 borderRadius: radius('lg'),
@@ -207,6 +208,9 @@ export function SearchForm(props: { store: Store }) {
         </If>
         <SearchInput
           embedded={props.store.target === 'desktop'}
+          // The frame is `sm`, so the field inside it is too: an `md` field would take its own
+          // 40-point floor and hand the bar back the height the smaller frame just removed.
+          size={props.store.target === 'desktop' ? 'sm' : undefined}
           inputRef={(ref) => {
             input = ref;
             props.store.searchInputRef(ref);

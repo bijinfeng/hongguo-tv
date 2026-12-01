@@ -875,7 +875,7 @@ export function History(props: { store: Store }) {
   const actions = () => (
     <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
       {/* The heading names the page, and the tab switches it: a fixed 观看记录 would mislabel the
-          收藏 view, and would repeat the crumb and the tab a third time. TV drops it outright —
+          收藏 view, and would repeat the tab a second time. TV drops it outright —
           the tab row already says which view this is, and the header bar lights 我的. */}
       <If when={props.store.target !== 'tv'}>
         <UiText role="page">{favorites() ? '收藏' : '观看记录'}</UiText>
@@ -912,7 +912,7 @@ export function History(props: { store: Store }) {
       {/* TV has no heading here, so the tab row takes its place at the top of the page and the
           two row actions follow it: leaving the actions first put "观看统计/管理" above the control
           that says what they act on. Desktop keeps the heading with the actions beside it and the
-          tabs below, where the heading has a rail and a crumb to belong to. */}
+          tabs below, where the heading has a column and a rail to belong to. */}
       <If when={props.store.target === 'tv'}>
         {tabs()}
         {actions()}

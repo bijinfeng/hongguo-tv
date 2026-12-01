@@ -161,8 +161,8 @@ export function Discover(props: { store: Store }) {
           as a 22-point heading under it cost 43 points of a 540-point canvas and said the same
           thing twice on one screen. The reference clients do not do it either: 飞牛's library puts
           the path inside its nav row and starts the grid, and 小电视's channel page opens on the
-          channel strip. Desktop keeps its heading — a sidebar, a crumb and a 1660-wide column
-          give that word a job there. */}
+          channel strip. Desktop keeps its heading: the sidebar lights the destination and a
+          1660-wide column needs a name at its top. */}
       <If when={props.store.target !== 'tv'}>
         <View class="flex-row items-center justify-between">
           <UiText role="page">找剧</UiText>

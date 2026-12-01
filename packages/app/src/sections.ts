@@ -1,13 +1,13 @@
 import type { Route, Section } from './store';
 
-/** Product names of the browse sections; the topbar crumb and the back entries share them. */
+/** Product names of the browse sections; the rail, the page headings and the back entries share them. */
 export const sectionLabels: Record<Section, string> = {
   home: '发现',
   mine: '我的',
   discover: '找剧',
   // Search is its own destination even though it is opened from 找剧: naming it 找剧 too made the
-  // crumb, the page title and the rail current state the same word, and a back entry that pointed
-  // at 找剧 read as if it went nowhere.
+  // page title and the rail current state the same word, and a back entry that pointed at 找剧 read
+  // as if it went nowhere.
   search: '搜索',
   history: '观看记录',
   following: '追更',

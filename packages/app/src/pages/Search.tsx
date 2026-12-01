@@ -132,12 +132,12 @@ export function Search(props: { store: Store }) {
             class="flex-row flex-wrap items-center justify-between"
             style={{ gap: space('xs') }}
           >
-            {/* The page opens search, so it says so. Naming it 找剧 made the title, the crumb and
-                the rail read the same word three times, and the back entry — which resolves to the
-                找剧 destination this page came from — said 返回找剧 while the reader was already
-                looking at a page called 找剧. TV drops the heading: its header bar lights 找剧 for
-                this destination, and the editor column beside the results already opens on a
-                search field, so the page announces itself. */}
+            {/* The page opens search, so it says so. Naming it 找剧 made the title and the rail
+                read the same word, and the back entry — which resolves to the 找剧 destination this
+                page came from — said 返回找剧 while the reader was already looking at a page called
+                找剧. TV drops the heading: its header bar lights 找剧 for this destination, and the
+                editor column beside the results already opens on a search field, so the page
+                announces itself. */}
             <If when={!tv}>
               <UiText role="page">搜索</UiText>
             </If>
