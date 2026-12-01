@@ -65,6 +65,7 @@ export function Detail(props: {
   const startEpisode = () => saved() ?? episodes().find((episode) => !episode.locked);
   let initialized = '';
   let selected = '';
+  let segmentChosen = false;
   let startRef: ViewRef | undefined;
   // A fresh detail page must not leave the remote on the navigation bar, where Confirm would
   // leave the page: TV lands on the play action once episodes have settled. One focus per
@@ -92,12 +93,12 @@ export function Detail(props: {
     if (selected !== key) {
       selected = key;
       initialized = '';
-      segment.set(0);
+      if (!segmentChosen) segment.set(0);
     }
     if (!browse.drama() || initialized === key) return;
     initialized = key;
     const index = episodes().findIndex((episode) => episode.video_id === resume()?.video_id);
-    segment.set(Math.max(0, Math.floor(index / pageSize)));
+    if (!segmentChosen) segment.set(Math.max(0, Math.floor(index / pageSize)));
   });
   const play = (episode: Episode, source?: ViewRef) => {
     const drama = browse.drama();
@@ -326,7 +327,10 @@ export function Detail(props: {
           <SeasonPicker
             seasons={seasons}
             resume={props.store.resume}
-            onChange={props.store.noteFocusIntent}
+            onChange={() => {
+              segmentChosen = false;
+              props.store.noteFocusIntent();
+            }}
           />
           <If when={seasons.availability() === 'upcoming'}>
             <Notice message="该季尚未上线，没有可播放的选集。" />
@@ -364,7 +368,10 @@ export function Detail(props: {
                 count={episodes().length}
                 pageSize={pageSize}
                 inline={props.store.target === 'tv'}
-                onChange={segment.set}
+                onChange={(value) => {
+                  segmentChosen = true;
+                  segment.set(value);
+                }}
               />
               <Button
                 variant="quiet"

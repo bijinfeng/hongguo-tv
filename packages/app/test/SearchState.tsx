@@ -78,7 +78,7 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
         <If when={props.focus}>
           <SearchForm store={owned} />
           <If when={owned.activePage('search')}>
-            <Search store={owned} />
+            <Search store={owned} layout="desktop" />
           </If>
         </If>
         <Text testID="search-state">

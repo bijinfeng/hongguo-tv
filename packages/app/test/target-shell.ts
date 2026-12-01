@@ -17,8 +17,8 @@ export function registerTargetShellTests(target: 'desktop' | 'tv', entry: string
     });
     try {
       await app.waitFor('id:home-scroll', { timeout: 20_000 });
-      expect(app.shows(target === 'desktop' ? 'id:titlebar-content' : 'id:tv-header')).toBe(true);
-      expect(app.shows(target === 'desktop' ? 'id:nav-search' : 'id:nav-search')).toBe(true);
+      expect(app.shows(target === 'desktop' ? 'id:search-input' : 'id:tv-header')).toBe(true);
+      expect(app.shows(target === 'desktop' ? 'id:search-input' : 'id:nav-search')).toBe(true);
       expect(app.shows('id:home-scroll')).toBe(true);
     } finally {
       app.dispose();
@@ -56,7 +56,7 @@ export function registerTargetShellTests(target: 'desktop' | 'tv', entry: string
       });
       try {
         await app.waitFor('id:home-scroll', { timeout: 20_000 });
-        expect(app.shows('id:titlebar-content')).toBe(true);
+        expect(app.shows('id:search-input')).toBe(true);
         expect(app.layout('id:home-scroll')).not.toBeNull();
       } finally {
         app.dispose();

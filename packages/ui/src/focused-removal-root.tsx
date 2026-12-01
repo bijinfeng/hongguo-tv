@@ -34,6 +34,7 @@ export function FocusedRemovalRoot(props: {
           focus: () => {
             if (interactive()) ref.focus();
           },
+          selectAll: () => ref.selectAll(),
           blur: () => ref.blur(),
           clearSelection: () => ref.clearSelection(),
           measure: () => ref.measure(),
