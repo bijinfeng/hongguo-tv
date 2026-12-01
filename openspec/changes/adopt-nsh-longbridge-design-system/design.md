@@ -1,0 +1,108 @@
+# Design
+
+## Context
+
+See `proposal.md` and `specs/official-ui-foundation/spec.md`. 当前项目把基础组件实现放在 `packages/ui/src`，业务页面从 `@hongguo/ui` 包根导入；`DESIGN.md` 生成 `packages/ui/theme.json`、`theme.tv.json` 和类型 token。项目固定 NSH 0.7.0，桌面、TV 和 harness 共用 TSX 组件，但 TV 另有遥控焦点、确认编辑、影院表面和来源恢复适配。
+
+官方 `nsh-longbridge` 是 Rust 组件库，通过 NSH module 同时提供 TSX 和 Rust 组件，行为建立在 `nsh/base` 上。官方当前源码使用尚未随现有 NSH 0.7.0/0.7.2 发布的 `Child::is_text` 等能力，因此依赖接入必须先通过版本兼容性门槛，不能在应用里私自修改 NSH 源码或把主分支宣称为稳定发行。2026-12-01 用户明确指定官方 nightly 渠道，覆盖此前仅允许正式发布版本的限制；实际采用的 nightly 必须记录提交与构建结果。
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- 让官方 token、尺寸、variant、状态、焦点、动效、弹层和无障碍规则成为基础 UI 的唯一规范。
+- 让 `@hongguo/ui` 继续作为红果稳定入口，隔离页面与上游组件 API，同时减少自研基础绘制。
+- 将官方主题模型映射到现有生成链，并保留品牌、中文、TV 遥控和影院等确有产品差量。
+- 以 Desktop、Web/harness、Android TV 三类真实入口重新验证基础控件和页面排版。
+- 迁移过程中保持业务状态、数据身份、导航、媒体和持久化 owner 不变。
+
+**Non-Goals:**
+
+- 不重写红果业务页面、请求协议、Rust DTO、存储、媒体会话或账号状态机。
+- 不把官方 gallery、网站或样例数据作为红果产品入口。
+- 不为 TV 建立一套独立基础组件或独立官方规范；TV 只能通过官方主题值和红果产品组合表达差异。
+- 不修改上游源码绕过兼容错误；nightly 是用户指定的开发工具链，不因此宣称产品已通过发行验收。
+
+## Decisions
+
+### 1. 先做兼容性门槛，再接入生产
+
+在任何生产组件迁移前，建立最小官方库 spike：锁定官方仓库 commit、生成 TSX 类型、编译 Button/Input/Dialog/Select 四个代表组件，并在桌面与 harness 运行行为测试。兼容矩阵必须同时记录 `.nsh-version`、官方库 commit、NSH crate 版本和 generated types。
+
+兼容门槛同时接受正式 release 或用户指定的官方 nightly。nightly 必须以官方发布元数据记录完整 SHA，并核对生成宿主的依赖来源。若该快照仍缺所需 API，则记录阻塞；只可测试未经修改的官方组件库提交，不删除官方状态或修改源码来绕过。
+
+### 2. 官方库作为基础行为和外观 owner，红果包作为适配 owner
+
+依赖关系保持：
+
+```text
+nsh-longbridge --> nsh/base behavior
+       |
+       v
+packages/ui adapter --> packages/app combinations --> apps/* hosts
+```
+
+`packages/ui` 的基础适配器只负责把红果稳定 props 映射到官方组件，并保留必要的输入宿主、中文 label、testID 和焦点回调。业务页面不得直接从 `nsh-longbridge` 导入基础组件。官方组件不反向依赖 `packages/app`、网络、存储或媒体。
+
+适配器不能重新绘制官方组件的默认状态。需要产品差异时，优先使用官方 `ThemeScope`、语义 token 或官方有限 variant；只有官方没有的 TV/影院/影视组合才在红果层实现。
+
+### 3. 主题采用官方三层 token，红果只增加语义差量
+
+设计源保留 `DESIGN.md`，但改为维护：
+
+- 官方 seed：`radius`、`spacing`、`font-size`、`control-height`、`control-height-touch`、`duration`、字体；
+- 官方 semantic：`background`、`foreground`、`card`、`popover`、`primary`、`secondary`、`muted`、`accent`、`destructive`、`border`、`input`、`ring` 及官方派生色；
+- 红果补充：品牌橙色映射、`cinema-*`、中文状态词、内容/影院所需且官方未定义的产品语义。
+
+不再保留当前桌面 32/40/60 与 TV 32/36/40 的独立基础控件表；官方 `xs/sm/md/lg` 和 touch 派生值是唯一几何来源。页面布局只消费官方 token 或红果组合 token，不在页面写控件内距、字号和圆角。
+
+### 4. 迁移顺序按基础风险分层
+
+顺序固定为：
+
+1. 主题生成和兼容性 spike；
+2. Button、Input、Field、Checkbox、Switch、Slider、Tabs、Select；
+3. Dialog、AlertDialog、Popover、Menu、Toast、Pagination、Progress、Skeleton、Avatar、Card；
+4. SearchField、SettingsRow、ActionRow、NavigationItem 等红果组合；
+5. PosterCard、RankingCard、SeasonChoice、DateChoice、RadarTable 和影院家族；
+6. Desktop/Web 页面排版；
+7. TV 页面、遥控、IME、影院和真实流程。
+
+每一层完成官方行为测试、主题生成检查、对应 check/build 后才进入下一层。页面迁移不允许把旧尺寸表作为临时兼容规范继续扩散。
+
+### 5. TV 和影院通过组合层补充
+
+TV 继续使用官方基础组件，但 `CardControls`、`RemoteFocusScope`、`RemoteKeyboard`、来源恢复和 Android 宿主桥接保留在红果层。它们只管理方向键、确认、返回、焦点和输入边界，不改变官方基础组件的 selected/disabled/loading/focus 语义。
+
+影院控件继续保留 `CinemaButton`、`CinemaSlider`、`CinemaSelect`、`CinemaStage` 等产品组合。影院颜色、播放状态、缓冲和媒体身份由产品语义 owner 提供；内部基础操作仍通过官方 token、状态优先级和无障碍规则呈现。
+
+### 6. 稳定性、许可和回滚
+
+上游依赖必须锁定可复现 commit/version，并在各端 lock 文件和第三方声明中记录 Apache-2.0。官方库 Git 提交必须可追溯；nightly 和未发布组件库的构建通过不等于正式发行验收。升级时先运行官方 API/组件测试，再运行本项目三端门禁。
+
+迁移按可回滚边界提交：主题生成、每组适配器、业务组合和页面各自独立。若某组无法通过真实宿主，回滚该组适配器，不回退已确认的业务 owner 或另造旧规范分支。
+
+## Risks / Trade-offs
+
+- **官方库要求的 NSH API 尚未发布** → 先设兼容性门槛；接受用户指定的官方 nightly，但未满足 API 时停止生产迁移，不修改上游源码绕过。
+- **官方尺寸改变页面换行和密度** → 先迁移组件板与 Desktop/Web，再逐页按官方尺寸重排；TV 以真实逻辑 points、字号和遥控矩阵复验。
+- **现有红果 API 与官方 API 不同** → 保留 `@hongguo/ui` 适配层，逐组做 props/event 映射；不让页面承担兼容逻辑。
+- **TV 焦点和官方 focus-visible 产生双重轮廓** → 保留单一焦点 owner 的现有契约，在每组适配器验收 native modal、遥控和 Android 触摸读屏。
+- **主题生成同时承载官方和产品 token** → 生成器对官方键做严格白名单，对红果补充键做独立命名和回归；禁止手改生成 JSON。
+- **上游未发布 API 演进** → 锁定 commit，建立升级检查清单，任何上游升级都重新跑 API、类型、三端 check/build 和真实宿主。
+
+## Migration Plan
+
+1. 记录当前工作区 dirty 文件、活跃 OpenSpec 和现有 UI 覆盖矩阵，建立迁移基线。
+2. 完成官方库/NSH 版本兼容性 spike；若正式版和用户指定的 nightly 均不兼容，记录阻塞并停止后续实现。
+3. 接入官方库和 lock 文件，补第三方许可证记录，建立最小官方主题和生成器映射。
+4. 迁移基础控件并保留 `@hongguo/ui` 稳定 API；每组完成测试和 check/build。
+5. 迁移红果组合，删除被官方规范取代的本地尺寸、状态和绘制重复代码。
+6. 按 Desktop/Web、TV、影院顺序迁移页面与宿主；完成浅深主题、系统字号、键盘/遥控、IME、减少动态和弹层焦点验收。
+7. 更新 `DESIGN.md`、UI 包文档、覆盖矩阵、VALIDATION 和 feature ledger；只记录真实宿主和真实流程证据。
+8. 失败回滚按组进行；不得恢复已经明确废弃的第二套设计规范。
+
+## Open Questions
+
+- 包含 `Child::is_text` 的官方 nightly/release 是否已可下载，需要在兼容性 spike 中以实际发布快照和构建确认。
+- 官方 `Sheet` 的深度是否已经完整覆盖 Android TV 承载，需要在弹层组的真实宿主观察中确认；这不改变官方 token 作为唯一基础规范的决定。
