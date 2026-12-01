@@ -162,19 +162,23 @@ export function CardRoot(props: {
         : BaseButton;
     return (
       <Root
-        ref={(ref) =>
-          props.ref?.({
+        ref={(ref) => {
+          const view = {
             focus: () => {
               if (interactive()) ref.focus();
             },
-            selectAll: () => ref.selectAll(),
             blur: () => ref.blur(),
             clearSelection: () => ref.clearSelection(),
             measure: () => ref.measure(),
             reveal: (options) => ref.reveal(options),
             animateLayout: (transition) => ref.animateLayout(transition),
-          })
-        }
+          } as ViewRef;
+          const selectAll = (ref as unknown as { selectAll?: () => void }).selectAll;
+          if (selectAll) {
+            (view as ViewRef & { selectAll?: () => void }).selectAll = () => selectAll.call(ref);
+          }
+          props.ref?.(view);
+        }}
         testID={props.testID}
         accessibilityLabel={props.accessibilityLabel}
         {...{
@@ -205,19 +209,23 @@ export function CardRoot(props: {
     <View
       ref={(ref) => {
         member.ref = ref;
-        props.ref?.({
+        const view = {
           focus() {
             if (!interactive()) return;
             member.activate();
             ref.focus();
           },
-          selectAll: () => ref.selectAll(),
           blur: () => ref.blur(),
           clearSelection: () => ref.clearSelection(),
           measure: () => ref.measure(),
           reveal: (options) => ref.reveal(options),
           animateLayout: (transition) => ref.animateLayout(transition),
-        });
+        } as ViewRef;
+        const selectAll = (ref as unknown as { selectAll?: () => void }).selectAll;
+        if (selectAll) {
+          (view as ViewRef & { selectAll?: () => void }).selectAll = () => selectAll.call(ref);
+        }
+        props.ref?.(view);
       }}
       testID={props.testID}
       role={props.onPress ? 'button' : undefined}
