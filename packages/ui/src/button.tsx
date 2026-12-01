@@ -44,7 +44,7 @@ export interface ButtonProps {
   iconOnly?: boolean;
   /** Trailing chevron affordance for a trigger that opens a list, menu or popover. */
   dropdown?: boolean;
-  /** The trigger's popup is showing; pairs its accent surface with accent-foreground. */
+  /** The trigger's popup is showing; keeps its resting surface and lights its boundary. */
   popupOpen?: boolean;
   displayLabel?: string;
   /** Bound a long action label within its parent while retaining its full accessible name. */
@@ -93,7 +93,10 @@ export function Button(props: ButtonProps) {
     !blocked() && !!props.current && props.currentSurface === 'contrast';
   const tone = () => {
     if (blocked()) return 'muted-foreground';
-    if (popupOpen()) return 'accent-foreground';
+    // An open trigger keeps its resting surface, so the accent moves to its content and boundary;
+    // a solid brand or destructive action keeps its own paired foreground.
+    if (popupOpen() && variant() !== 'primary' && variant() !== 'destructive')
+      return contrastCurrent() ? 'background' : 'accent-foreground';
     if (selectedSurface()) return 'accent-foreground';
     if (contrastCurrent()) return 'background';
     switch (variant()) {
@@ -110,33 +113,73 @@ export function Button(props: ButtonProps) {
         return 'foreground';
     }
   };
-  const appearance = () => {
-    if (blocked()) return 'bg-muted border-transparent';
-    if (popupOpen()) return 'bg-accent border-transparent';
+  // Surface, boundary and hover/press wash of the control as it rests. An open trigger keeps this
+  // surface and wash, so the popup alone moves the emphasis: an accent-filled trigger read as a
+  // second selection beside the list's own candidate cursor.
+  const resting = () => {
+    if (blocked()) return { surface: 'bg-muted', edge: 'border-transparent', wash: '' };
     if (props.current) {
       if (contrastCurrent())
         // The inverted pill never shows a border: on Android the runtime's own focus outline
         // would otherwise survive beside it as a second ring.
-        return 'bg-foreground border-transparent hover:bg-foreground/90 active:bg-foreground/80';
+        return {
+          surface: 'bg-foreground',
+          edge: 'border-transparent',
+          wash: 'hover:bg-foreground/90 active:bg-foreground/80',
+        };
       return variant() === 'quiet'
-        ? 'bg-transparent border-transparent hover:bg-muted active:bg-border'
-        : 'bg-muted border-input hover:bg-muted active:bg-border';
+        ? {
+            surface: 'bg-transparent',
+            edge: 'border-transparent',
+            wash: 'hover:bg-muted active:bg-border',
+          }
+        : {
+            surface: 'bg-muted',
+            edge: 'border-input',
+            wash: 'hover:bg-muted active:bg-border',
+          };
     }
-    if (selectedSurface()) return 'bg-accent border-transparent';
+    if (selectedSurface()) return { surface: 'bg-accent', edge: 'border-transparent', wash: '' };
     switch (variant()) {
       case 'primary':
         // Android's runtime draws the focus outline itself; an opaque resting border would
         // survive beside it as a second ring, so the border goes transparent there.
-        return platform.os === 'android'
-          ? 'bg-primary border-transparent hover:bg-primary/90 active:bg-primary/80'
-          : 'bg-primary border-primary hover:bg-primary/90 active:bg-primary/80';
+        return {
+          surface: 'bg-primary',
+          edge: platform.os === 'android' ? 'border-transparent' : 'border-primary',
+          wash: 'hover:bg-primary/90 active:bg-primary/80',
+        };
       case 'quiet':
       case 'navigation':
       case 'navigation-bar':
-        return 'bg-transparent border-transparent hover:bg-muted active:bg-border';
+        return {
+          surface: 'bg-transparent',
+          edge: 'border-transparent',
+          wash: 'hover:bg-muted active:bg-border',
+        };
       default:
-        return 'bg-card border-input hover:bg-muted active:bg-border';
+        return {
+          surface: 'bg-card',
+          edge: 'border-input',
+          wash: 'hover:bg-muted active:bg-border',
+        };
     }
+  };
+  const appearance = () => {
+    const { surface, edge, wash } = resting();
+    // The open trigger keeps its resting surface and lights the 1px control boundary it already
+    // shows; its hover/press wash stays too, so opening a list never repaints the trigger under
+    // the pointer. A trigger without that boundary (quiet, selected, inverted current) has none
+    // to keep, and a solid brand action keeps its own edge.
+    const boundary = popupOpen() && edge === 'border-input' ? 'border-accent-foreground' : edge;
+    return `${surface} ${boundary} ${wash}`;
+  };
+  // An open popup already says it has focus: its trigger keeps the accent boundary instead of a
+  // ring, because a pointer-opened trigger focused too and a ring would speak to a mouse user.
+  const focusClass = () => {
+    if (platform.os === 'android') return 'focus-visible:outline-0';
+    if (popupOpen()) return 'focus-visible:outline-0';
+    return 'focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4';
   };
   const height = () =>
     props.episode
@@ -175,7 +218,7 @@ export function Button(props: ButtonProps) {
       current={props.current}
       expanded={props.expanded}
       accessibilityDescription={props.accessibilityDescription}
-      class={`flex-row items-center ${dropdown() ? 'justify-between' : props.align === 'start' ? 'justify-start' : 'justify-center'} border ${platform.os === 'android' ? 'focus-visible:outline-0' : 'focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4'} ${reduceMotion() || blocked() || props.selected ? '' : 'transition-colors duration-100'} ${appearance()} ${props.class ?? ''}`}
+      class={`flex-row items-center ${dropdown() ? 'justify-between' : props.align === 'start' ? 'justify-start' : 'justify-center'} border ${focusClass()} ${reduceMotion() || blocked() || props.selected ? '' : 'transition-colors duration-100'} ${appearance()} ${props.class ?? ''}`}
     >
       <SelectFocus
         open={props.selectOpen}

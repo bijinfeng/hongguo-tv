@@ -38,10 +38,11 @@
 
 ### 工程门禁
 
-2026-11-26 TV v4 分支 rebase 到 master `8ffe66349` 后，`c32d53b2c` 加同步超时测试修正的 `pnpm verify` 通过（NSH 0.7.0）；此前的 UI 验收入口 check＋build、design:check 与 ui:icons:check 保留各自源码范围。当前命令和范围见下方 TV v4 项。2026-11-20 的 security 与 master CI 结果仅覆盖当时源码，见[门禁与发布记录](./history/2026-11-20/gate-and-release.md)，不作为本次 CI／发行证明。
+2026-12-01 升级 NSH 0.7.0 → 0.7.2（本机 Ubuntu 26.04）。五处版本一致：`.nsh-version`、`Cargo.toml` 三个 `nsh-*`、`tooling/tv-toolchain.json`（version `0.7.2`／commit `0c29b5e`）、CLI（`nsh 0.7.2 (0c29b5e)`）与 `Cargo.lock`。`Cargo.lock` 只换 8 个 `nsh-*` 包的版本号与 checksum，**包总数不变、第三方依赖未动**（与 0.6.1 升级同形）。三端 `pnpm check`／`build` 通过；`pnpm test` 198 项（196 过、2 跳过）、harness 185／185 通过；`pnpm ui:check` 通过。**修复判定只认 tag 源码树**：v0.7.2 的 `crates/nsh-platform-linux/src/surface.rs` 有 `reveal_on_frames`（`:318`、`:863`），`window.rs:548` 把它挂到 `window::open` 的窗口；v0.7.0 两者皆无。`gh compare 225821a…v0.7.2` 为 `behind_by 48`／`diverged`（release notes 由 `main` 生成、tag 打在 `release/0.7` 分支），所以不能据 PR #3237 的合并状态推断，必须按 tag 源码树核对。**未验**：Linux 真机首帧图标可见性没有自动化证据——`app.screenshot()` 强制重绘、`nsh test` 不经历「首帧后静置」，本机 Wayland 会话也抓不到 GTK4 窗口；修复效果仍需在真实窗口静置观察。2026-11-26 的 `pnpm verify` 记录（NSH 0.7.0）只覆盖当时源码。
 
 - Rust 显式联网 probe 跳过 1 项，headless 有 warning。
 - 门禁只覆盖本机工作树的根工作区，不含签名、安装、升级与真实流程。
+- `ui:test` 的 `overlay dialog and side panel dismiss through native back` 在 0.7.0 与 0.7.2 下都失败（找不到 `id:gallery-panel-close`），与本次升级无关，且不在 `pnpm verify` 范围内。
 
 ### 验收宿主内容发现／详情
 
