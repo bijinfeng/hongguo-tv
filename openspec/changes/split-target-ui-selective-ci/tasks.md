@@ -38,7 +38,7 @@
 
 - [x] 6.1 更新 `docs/ARCHITECTURE.md`、`docs/ENGINEERING.md` 和相关包 README，明确“共享逻辑与基础控件、分端页面编排、未知路径全量回退、目标级 CI”的唯一规则；用链接检查和 `openspec validate --strict` 验证文档与 change 一致。
 - [x] 6.2 更新 `docs/VALIDATION.md` 的门禁矩阵、目标-only 与共享变更证据格式，区分 CI 通过、Web／headless 观察、macOS 真机和 API34 TV 模拟器；用文档格式检查并核对一条 Desktop-only、一条 TV-only、一条共享变更证据。
-- [ ] 6.3 在迁移每批目标页面后运行对应目标 check/build/test，在全部迁移完成后运行 `pnpm verify`、`pnpm security` 和完整 OpenSpec 严格校验；记录旧混合文件、真实宿主、账号／媒体流程和物理 TV 限制，不把选择性 CI 结果当作产品功能验收。
+- [x] 6.3 在迁移每批目标页面后运行对应目标 check/build/test，在全部迁移完成后运行 `pnpm verify`、`pnpm security` 和完整 OpenSpec 严格校验；记录旧混合文件、真实宿主、账号／媒体流程和物理 TV 限制，不把选择性 CI 结果当作产品功能验收。
 - [x] 6.4 完成一次端到端 dry-run：Desktop-only、TV-only、混合目标、共享状态和未知根配置各生成 scope 输出并核对实际 job；将结果、耗时变化和保留的未验证项写入当前验收记录，确认误判只会扩大矩阵而不会少跑。
 
 ## Workflow follow-up

@@ -129,6 +129,8 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 
 2026-12-01 的目标页面组合批次已提交（`1aaaf20`）：Desktop／TV 各自拥有 Browse、Home、Discover、Search、Calendar、Rankings／Radar、账号／片库／设置、详情／演员和播放器季／选集组合入口；NavStack、Store、来源恢复和业务身份仍由共享层持有。`pnpm lint`、`openspec validate split-target-ui-selective-ci --type change --strict` 和 `pnpm security` 通过。目标 NSH check／build／test 与 `pnpm verify` 未能执行到源码门禁：本机 NSH 为 `0.7.2`，仓库锁定 `0.7.0`，工具在版本检查处停止；未用升级工具链绕过。未取得本轮真实 macOS／API34 TV 宿主、真实账号／媒体流程或物理 TV 首帧证据，不能据此宣称产品验收通过。
 
+本轮 `pnpm test:tooling` 为 231／232 通过；唯一失败仍是 `tooling/test/update-manifest.test.mjs` 的固定 NSH 版本断言（实际 CLI `0.7.2`、仓库期望 `0.7.0`），与源码改动无关。
+
 ### 首页加载／占位（共享 UI）
 
 统一为静帧骨架模型，含 `skeleton`／`skeleton-surface` token 与 `SkeletonBlock`／`SkeletonRegion`；当批三端应用回归与宿主 fixture 截图见[批次记录](./history/2026-11-17/home-loading-unification.md)。
