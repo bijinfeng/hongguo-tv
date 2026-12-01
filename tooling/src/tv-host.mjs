@@ -72,7 +72,7 @@ export function tvAvdName(env = process.env) {
 }
 
 // The upstream AAR is immutable and checked before extracting its embedding classes.
-const archiveHash = '89d0c979d1a457b57118b32b5f8312e45c856377501816b37069ad9d36c77033';
+const archiveHash = '65995ac3d4d8fd6125f40c7837cf81ab90b33b519af259b16eae1292e74893ad';
 
 /**
  * Twelve TV suites each opened with the same paragraph: resolve adb from the SDK, list targets,
