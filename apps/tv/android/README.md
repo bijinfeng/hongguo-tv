@@ -26,6 +26,16 @@ The host defaults to a debug-signed APK. A release build is selected with
 `TV_RELEASE_KEY_PASSWORD`. Keep the keystore and values in a protected Actions
 environment; never commit them or place them in an artifact.
 
+The APK stores the native runtime compressed and lets the installer extract it
+(`useLegacyPackaging = true`): the library is most of the APK and compresses to 40% of its
+size. On 2026-12-01 the arm64 release APK went from 46.50 to 19.42 MiB, so the download and
+every update transfer are about 58% smaller. The installed app then keeps the extracted
+copy beside the APK, so on-device footprint is larger than the download: 71.6 MiB against
+52.6 MiB before. Measure both when changing this. Diagnostics use
+`io.sentry:sentry-android-core` — the reporter disables NDK, ANR, replays, sessions and
+traces, so the umbrella `sentry-android` artifact would only add a native crash library
+and the replay integration (and, through it, the Kotlin stdlib).
+
 Use JDK 25.0.3 for the fixed NSH toolchain and JDK 17 for this Gradle host
 (verified locally with 17.0.20.1). Set `TV_JAVA_HOME` to the latter; Apple Silicon
 Homebrew's `openjdk@17` is detected automatically. Gradle 8.14.4 and AGP 8.13.2 are
