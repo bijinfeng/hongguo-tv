@@ -51,6 +51,11 @@ test('formatters rewrite staged files instead of failing on them', async () => {
     /oxfmt[^'"`]*--check/,
     'a --check formatter would reject instead of fix',
   );
+  assert.match(
+    text,
+    /oxfmt[^'"`]*--no-error-on-unmatched-pattern/,
+    'ignored staged paths must not make the formatter reject an otherwise valid commit',
+  );
 });
 
 test('lint fails the commit on a real error', async () => {
