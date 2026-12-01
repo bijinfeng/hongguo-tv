@@ -45,7 +45,11 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    packaging { jniLibs { useLegacyPackaging = false } }
+    // The native runtime is most of the APK and compresses to about 40% of its size. Storing it
+    // compressed in the APK and letting the installer extract it halves the download and every
+    // update transfer; the installed app keeps the extracted copy beside the APK. Alignment is
+    // the installer's then, so page-size handling moves with it.
+    packaging { jniLibs { useLegacyPackaging = true } }
     signingConfigs {
         release {
             if (releaseSigningReady) {
@@ -83,9 +87,12 @@ tasks.configureEach {
 }
 
 // Official embedding classes; the matching mixed libnsh.so comes from NSH package.
-// `sentry-android` reports diagnostics; its runtime dependencies are androidx libraries, which
-// is why the host sets android.useAndroidX=true. NSH's own classes reference none of them.
+// `sentry-android-core` reports diagnostics. The reporter turns off NDK, ANR, replays, sessions
+// and traces, so the umbrella `sentry-android` artifact would add only what it never enables: a
+// native crash library and the replay integration, which alone pulls the Kotlin stdlib in. Its
+// runtime dependencies are androidx libraries, which is why the host sets
+// android.useAndroidX=true. NSH's own classes reference none of them.
 dependencies {
     implementation files(new File(generated, 'nsh-classes.jar'))
-    implementation 'io.sentry:sentry-android:8.65.1'
+    implementation 'io.sentry:sentry-android-core:8.65.1'
 }
