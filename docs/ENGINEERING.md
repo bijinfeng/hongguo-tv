@@ -230,13 +230,13 @@ hooks 不执行 `git add`、不隐式 `--fix`、不批量 stash/reset，不将�
 
 按 §9 的验收宿主矩阵，`desktop-macos` 与 `tv-android` 的结果才能作为 MVP 功能验收依据；`desktop-windows`／`desktop-linux` 只证明这两平台仍能编译并启动，不构成 MVP 验收，其失败仍按构建兼容问题处理而不是功能回退。TV 行的模拟器可自动化场景即 MVP 的 TV 验收入口。
 
-共享包、契约、锁文件、工具链、CI 配置或核心变更触发完整适用矩阵。纯端侧改动可缩减到该端与公共检查；Rust crate 图不能只用 pnpm 的 changed filter 推导影响。默认全跑，矩阵稳定后再优化路径过滤。
+共享状态、公共 UI、契约、锁文件、工具链、CI 配置或核心变更触发完整适用矩阵。已归入 `packages/app/src/desktop/` 的 Desktop 编排和 `packages/app/src/tv/` 的 TV 编排可缩减到对应端与公共检查；`packages/app/src/shared/`、迁移区旧混合文件和未登记路径仍回退完整矩阵。Rust crate 图不能只用 pnpm 的 changed filter 推导影响。
 
-路径过滤由 `tooling/src/ci-paths.mjs` 实现，`pnpm ci:jobs` 输出 `rust`／`desktop`／`tv` 三个 job 是否适用。规则只允许「可证明受限」的裁剪：`docs/`、`design/`、`openspec/`、`upstream/` 与根级声明文档不触发构建；`apps/harness/` 不触发目标 job（`workspace` 仍 check/build 它）；`apps/{desktop,tv}/` 只触发该端；`apps/{desktop,tv}/native/` 属于 Rust 工作区成员，触发 Rust 矩阵。其余位置（packages、contracts、crates、services、tooling、根配置与锁文件）一律返回完整矩阵，Git 范围不可用时同样回退完整矩阵——判错只会多跑，不会少跑。
+路径过滤由 `tooling/src/ci-paths.mjs` 实现，目录事实由 `tooling/src/target-ownership.mjs` 共享，`pnpm ci:jobs` 输出 `rust`／`security`／`desktop`／`tv` 和 entry 矩阵及分类理由。规则只允许「可证明受限」的裁剪：`docs/`、`design/`、`openspec/`、`upstream/` 与根级声明文档不触发产品构建；`apps/harness/` 不触发目标 job；`apps/{desktop,tv}/` 只触发该端；`packages/app/src/desktop/` 与 `packages/app/src/tv/` 只触发对应端；`apps/{desktop,tv}/native/` 属于 Rust 工作区成员，触发 Rust／安全矩阵。`packages/app/src/shared/`、迁移区旧混合文件、公共 `packages/ui`、contracts、crates、services、tooling、根配置与锁文件一律返回完整矩阵，Git 范围不可用时同样回退完整矩阵——判错只会多跑，不会少跑。
 
 `required` 同时校验两个方向：需要跑的 job 必须 `success`，被判定不适用的 job 必须是 `skipped`；某 job 实际跑了但 `scope` 判定不需要也算失败。这样裁剪逻辑本身出错时会在汇聚 job 暴露，而不是悄悄放行。对应回归在 `tooling/test/ci-paths.test.mjs` 与 `tooling/test/ci-gate.test.mjs`。
 
-`checks` 是全部快速门禁的独立闸门：frozen install、格式、Oxlint、契约生成、包边界、PR 标题与工具测试，约 40 秒。工具测试并非纯读文件——`update-manifest.test.mjs` 与归档测试会对 fixture 运行 `nsh update-manifest`，所以这个 job 必须安装 pinned NSH；缺少时会在任何 Rust 工作开始前以 `spawnSync nsh ENOENT` 失败（run 45745109311）。安装只是一次下载，闸门仍远早于所有编译 job。`rust`、`workspace`、`entry`、`security` 都 `needs: checks`，所以格式化一类的错误在几十秒内返回，而不是等 Rust 工具链、缓存恢复与安装之后；`required` 也把 `checks` 列为无条件必需的 job。这些步骤原先是 `workspace` 的前五步，串在关键路径上。
+`checks` 是全部快速门禁的独立闸门：frozen install、格式、Oxlint、契约生成、包边界、PR 标题与工具测试，约 40 秒。工具测试并非纯读文件——`update-manifest.test.mjs` 与归档测试会对 fixture 运行 `nsh update-manifest`，所以这个 job 必须安装 pinned NSH；缺少时会在任何 Rust 工作开始前以 `spawnSync nsh ENOENT` 失败（run 45745109311）。安装只是一次下载，闸门仍远早于所有编译 job。`rust`、`workspace`、`entry`、`security` 都 `needs: checks`，但 `workspace`／`security` 只在 scope 选中时运行；目标-only 的 `entry` job 自己执行对应目标的 `nsh check`、`nsh build` 和 `nsh test`。`required` 同时检查 scope 输出、选中 job 成功和未选中 job skipped。
 
 Rust 缓存只由 master 写入（`save-if`）。PR 若也保存，会在同一个键上互相竞争，而 10 GB 配额装不下每分支一代——此前四代合计 12.4 GB，每次保存都会驱逐别人还要用的缓存。entry 的 `cache-directories` 条目同样只从 master 保存。
 

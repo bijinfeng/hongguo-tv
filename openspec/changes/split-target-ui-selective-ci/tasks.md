@@ -2,10 +2,10 @@
 
 ## 1. 建立边界基线与共享契约
 
-- [ ] 1.1 盘点 `packages/app/src` 当前页面、shell、store、控制器、宿主入口和测试的实际依赖，标出共享、Desktop-only、TV-only 与暂时混合文件；提交一份迁移清单，并用 `rg` 与现有 `pnpm lint` 确认清单覆盖当前 39 个端型分支文件。
-- [ ] 1.2 建立 `packages/app/src/shared`、`packages/app/src/desktop`、`packages/app/src/tv` 的目录和模块导出约定，增加共享模块不得导入目标模块、Desktop／TV 不得互相导入的边界检查；用边界反例测试和 `pnpm lint` 验证违规依赖会失败。
-- [ ] 1.3 为页面需要的快照、动作、来源恢复、焦点意图和生命周期回调定义共享接口，复用现有 store／controller，不创建第二份账号、片库、搜索或播放器状态；用现有共享状态测试和至少一个 Desktop／TV fixture 验证同一动作产生同一业务结果。
-- [ ] 1.4 为目标页面保留现有 `testID`、业务 ID、错误文案来源和异步取消契约，补一份迁移期间的稳定选择器清单；用 `pnpm test:tooling` 和相关 app 测试确认旧选择器仍可定位。
+- [x] 1.1 盘点 `packages/app/src` 当前页面、shell、store、控制器、宿主入口和测试的实际依赖，标出共享、Desktop-only、TV-only 与暂时混合文件；提交一份迁移清单，并用 `rg` 与现有 `pnpm lint` 确认清单覆盖当前 39 个端型分支文件。
+- [x] 1.2 建立 `packages/app/src/shared`、`packages/app/src/desktop`、`packages/app/src/tv` 的目录和模块导出约定，增加共享模块不得导入目标模块、Desktop／TV 不得互相导入的边界检查；用边界反例测试和 `pnpm lint` 验证违规依赖会失败。
+- [x] 1.3 为页面需要的快照、动作、来源恢复、焦点意图和生命周期回调定义共享接口，复用现有 store／controller，不创建第二份账号、片库、搜索或播放器状态；用现有共享状态测试和至少一个 Desktop／TV fixture 验证同一动作产生同一业务结果。
+- [x] 1.4 为目标页面保留现有 `testID`、业务 ID、错误文案来源和异步取消契约，补一份迁移期间的稳定选择器清单；用 `pnpm test:tooling` 和相关 app 测试确认旧选择器仍可定位。
 
 ## 2. 拆分外壳与路由编排
 
@@ -23,23 +23,23 @@
 
 ## 4. 实现影响范围选择器
 
-- [ ] 4.1 在 `tooling/src/ci-paths.mjs` 中加入共享、Desktop-only、TV-only、工程检查和未知路径分类，覆盖迁移目录、`apps/{desktop,tv}`、共享包、contracts、crates、services、tooling、锁文件、根配置及 Git 范围失败；用 `tooling/test/ci-paths.test.mjs` 覆盖每类路径和未知路径全量回退。
-- [ ] 4.2 扩展 scope 输出以表达 `rust`、`security`、`desktop`、`tv` 和目标 entry 矩阵，并打印可审查的分类理由；用 fixture Git 仓库测试空范围、首个 push、merge_group、混合目标和选择器自身变更，确认失败时输出完整矩阵。
-- [ ] 4.3 将边界归属检查与 CI 分类共用同一目录事实来源，避免 `ci-paths.mjs` 维护一套与源码规则不同的路径表；用工具测试验证新增目标目录若未登记会失败或安全回退，而不会静默跳过。
+- [x] 4.1 在 `tooling/src/ci-paths.mjs` 中加入共享、Desktop-only、TV-only、工程检查和未知路径分类，覆盖迁移目录、`apps/{desktop,tv}`、共享包、contracts、crates、services、tooling、锁文件、根配置及 Git 范围失败；用 `tooling/test/ci-paths.test.mjs` 覆盖每类路径和未知路径全量回退。
+- [x] 4.2 扩展 scope 输出以表达 `rust`、`security`、`desktop`、`tv` 和目标 entry 矩阵，并打印可审查的分类理由；用 fixture Git 仓库测试空范围、首个 push、merge_group、混合目标和选择器自身变更，确认失败时输出完整矩阵。
+- [x] 4.3 将边界归属检查与 CI 分类共用同一目录事实来源，避免 `ci-paths.mjs` 维护一套与源码规则不同的路径表；用工具测试验证新增目标目录若未登记会失败或安全回退，而不会静默跳过。
 
 ## 5. 让 CI 执行目标级门禁
 
-- [ ] 5.1 更新 `.github/workflows/ci.yml` 的 `scope`、`workspace`、`entry`、`security` 和 `required` 依赖，使共享／Rust 影响运行完整 workspace 与适用安全门禁，纯端侧影响只创建对应目标 job；用 workflow 静态检查和 `node tooling/src/cli.mjs ci:jobs` 验证三类选择输出。
-- [ ] 5.2 为纯 Desktop／TV entry 增加对应目标的 `nsh check`、`nsh build` 和 `nsh test`，共享矩阵继续由 workspace 完成全量 check/build；确认 target-only job 不触碰另一端缓存、产物或命令，并用缓存目录断言验证目标路径。
-- [ ] 5.3 保持 `checks` 无条件运行，更新 required gate 使“选择成功、选中 job 成功、未选中 job 为 skipped”成为硬条件；用 `tooling/test/ci-gate.test.mjs` 覆盖缺 job、取消、失败、错误 scope 和多目标混合提交。
-- [ ] 5.4 为 scope 输出和 workflow matrix 增加 merge queue／push／pull request 的回归 fixture，确认 PR 可缩减 Windows 行而合并后的 push 仍恢复要求的兼容性矩阵；用现有 `entryMatrix` 测试和 CI 配置审查验证。
+- [x] 5.1 更新 `.github/workflows/ci.yml` 的 `scope`、`workspace`、`entry`、`security` 和 `required` 依赖，使共享／Rust 影响运行完整 workspace 与适用安全门禁，纯端侧影响只创建对应目标 job；用 workflow 静态检查和 `node tooling/src/cli.mjs ci:jobs` 验证三类选择输出。
+- [x] 5.2 为纯 Desktop／TV entry 增加对应目标的 `nsh check`、`nsh build` 和 `nsh test`，共享矩阵继续由 workspace 完成全量 check/build；确认 target-only job 不触碰另一端缓存、产物或命令，并用缓存目录断言验证目标路径。
+- [x] 5.3 保持 `checks` 无条件运行，更新 required gate 使“选择成功、选中 job 成功、未选中 job 为 skipped”成为硬条件；用 `tooling/test/ci-gate.test.mjs` 覆盖缺 job、取消、失败、错误 scope 和多目标混合提交。
+- [x] 5.4 为 scope 输出和 workflow matrix 增加 merge queue／push／pull request 的回归 fixture，确认 PR 可缩减 Windows 行而合并后的 push 仍恢复要求的兼容性矩阵；用现有 `entryMatrix` 测试和 CI 配置审查验证。
 
 ## 6. 更新工程文档与验收证据
 
-- [ ] 6.1 更新 `docs/ARCHITECTURE.md`、`docs/ENGINEERING.md` 和相关包 README，明确“共享逻辑与基础控件、分端页面编排、未知路径全量回退、目标级 CI”的唯一规则；用链接检查和 `openspec validate --strict` 验证文档与 change 一致。
-- [ ] 6.2 更新 `docs/VALIDATION.md` 的门禁矩阵、目标-only 与共享变更证据格式，区分 CI 通过、Web／headless 观察、macOS 真机和 API34 TV 模拟器；用文档格式检查并核对一条 Desktop-only、一条 TV-only、一条共享变更证据。
+- [x] 6.1 更新 `docs/ARCHITECTURE.md`、`docs/ENGINEERING.md` 和相关包 README，明确“共享逻辑与基础控件、分端页面编排、未知路径全量回退、目标级 CI”的唯一规则；用链接检查和 `openspec validate --strict` 验证文档与 change 一致。
+- [x] 6.2 更新 `docs/VALIDATION.md` 的门禁矩阵、目标-only 与共享变更证据格式，区分 CI 通过、Web／headless 观察、macOS 真机和 API34 TV 模拟器；用文档格式检查并核对一条 Desktop-only、一条 TV-only、一条共享变更证据。
 - [ ] 6.3 在迁移每批目标页面后运行对应目标 check/build/test，在全部迁移完成后运行 `pnpm verify`、`pnpm security` 和完整 OpenSpec 严格校验；记录旧混合文件、真实宿主、账号／媒体流程和物理 TV 限制，不把选择性 CI 结果当作产品功能验收。
-- [ ] 6.4 完成一次端到端 dry-run：Desktop-only、TV-only、混合目标、共享状态和未知根配置各生成 scope 输出并核对实际 job；将结果、耗时变化和保留的未验证项写入当前验收记录，确认误判只会扩大矩阵而不会少跑。
+- [x] 6.4 完成一次端到端 dry-run：Desktop-only、TV-only、混合目标、共享状态和未知根配置各生成 scope 输出并核对实际 job；将结果、耗时变化和保留的未验证项写入当前验收记录，确认误判只会扩大矩阵而不会少跑。
 
 ## Workflow follow-up
 

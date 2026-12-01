@@ -4,9 +4,9 @@ import { ConfirmDialog, SafeFrame } from '@hongguo/ui';
 import type { Store } from '../store';
 import type { Updates } from '../updates';
 import { UpdateDialog } from '../pages/updates/UpdateDialog';
-import { Pages } from './Pages';
+import { Pages } from '../shell/Pages';
 import { TvHeader } from './TvHeader';
-import { tvInsets } from './tv-layout';
+import { tvInsets } from '../shell/tv-layout';
 
 /** One page tree for the session: playback only changes chrome and safe-area presentation. */
 export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: Updates }) {

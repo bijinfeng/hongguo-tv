@@ -2,11 +2,12 @@
 // stable, so a change that cannot reach a target skips it. Anything whose reach is not
 // provably limited returns `null`, which the caller must treat as the full matrix.
 import { root } from './process.mjs';
+import { normalizePath, targetRootForPath } from './target-ownership.mjs';
 
 /** Everything: shared packages, contracts, Rust crates, toolchains and CI itself. */
-export const all = Object.freeze({ rust: true, desktop: true, tv: true });
+export const all = Object.freeze({ rust: true, desktop: true, tv: true, security: true });
 /** Nothing to build; only documentation-formatting checks still apply. */
-export const none = Object.freeze({ rust: false, desktop: false, tv: false });
+export const none = Object.freeze({ rust: false, desktop: false, tv: false, security: false });
 
 // The Rust workspace members inside the apps; their sources are crates, not app code.
 const NATIVE = /^apps\/(?:desktop|tv)\/native\//;
@@ -30,17 +31,20 @@ const FAST_PROCESS_FILES =
  * shared and therefore returns `null`.
  */
 export function classify(path) {
-  const normalized = String(path ?? '')
-    .replaceAll('\\', '/')
-    .replace(/^\.\//, '');
+  const normalized = normalizePath(path);
   if (!normalized) return null;
   if (DOCS.test(normalized) || DOC_FILES.test(normalized)) return none;
   if (FAST_PROCESS_FILES.test(normalized)) return none;
   // A native crate is a Rust workspace member even though it lives under an app.
-  if (NATIVE.test(normalized)) return { ...none, rust: true };
+  if (NATIVE.test(normalized)) return { ...none, rust: true, security: true };
   // The harness is a test host with no shipped artifact: `workspace` still type-checks and
   // builds it, so its own edits need no target job.
   if (/^apps\/harness\//.test(normalized)) return none;
+  const owner = targetRootForPath(normalized);
+  if (owner === 'desktop' || owner === 'tv') return { ...none, [owner]: true };
+  // Shared migration roots are deliberately conservative: their code is reachable by both
+  // compositions even when a particular file currently looks target-neutral.
+  if (owner === 'shared') return null;
   // An app's own sources and tests produce that target's binaries alone.
   const app = /^apps\/(desktop|tv)\//.exec(normalized);
   if (app) return { ...none, [app[1]]: true };
@@ -49,7 +53,7 @@ export function classify(path) {
 
 /** Merge per-path verdicts; an undecidable path forces the full matrix. */
 export function combine(verdicts) {
-  const merged = { rust: false, desktop: false, tv: false };
+  const merged = { rust: false, desktop: false, tv: false, security: false };
   for (const verdict of verdicts) {
     if (!verdict) return all;
     for (const name of Object.keys(merged)) if (verdict[name]) merged[name] = true;
@@ -61,6 +65,32 @@ export function combine(verdicts) {
 export function select(paths) {
   if (!Array.isArray(paths) || !paths.length) return all;
   return combine(paths.map(classify));
+}
+
+/** Human-readable evidence for the scope decision; kept separate from the machine selection. */
+export function classifyReason(path) {
+  const normalized = normalizePath(path);
+  if (!normalized) return { path: normalized, category: 'undecidable', reason: 'empty path' };
+  if (DOCS.test(normalized) || DOC_FILES.test(normalized))
+    return { path: normalized, category: 'checks-only', reason: 'documentation or reference' };
+  if (FAST_PROCESS_FILES.test(normalized))
+    return { path: normalized, category: 'checks-only', reason: 'release process input' };
+  if (NATIVE.test(normalized))
+    return { path: normalized, category: 'shared', reason: 'Rust workspace member' };
+  if (/^apps\/harness\//.test(normalized))
+    return { path: normalized, category: 'checks-only', reason: 'non-shipping harness' };
+  const owner = targetRootForPath(normalized);
+  if (owner === 'desktop' || owner === 'tv')
+    return { path: normalized, category: owner, reason: `target composition root: ${owner}` };
+  if (owner === 'shared')
+    return { path: normalized, category: 'shared', reason: 'shared composition root' };
+  const app = /^apps\/(desktop|tv)\//.exec(normalized);
+  if (app) return { path: normalized, category: app[1], reason: `target app entry: ${app[1]}` };
+  return {
+    path: normalized,
+    category: 'shared',
+    reason: 'unclassified path; safe full-matrix fallback',
+  };
 }
 
 // One runner per target; desktop additionally gates on the Windows and Linux hosts, matching
@@ -128,5 +158,24 @@ export async function selectJobs(options) {
     return select(await changedPaths(options));
   } catch {
     return all;
+  }
+}
+
+/** Full scope evidence for CI logs; a Git failure is itself recorded as a fallback reason. */
+export async function selectJobsReport(options) {
+  try {
+    const paths = await changedPaths(options);
+    return { selection: select(paths), paths, reasons: paths.map(classifyReason) };
+  } catch (error) {
+    return {
+      selection: all,
+      paths: [],
+      reasons: [
+        {
+          category: 'shared',
+          reason: `Git range unavailable; full matrix fallback: ${error.message}`,
+        },
+      ],
+    };
   }
 }

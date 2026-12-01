@@ -8,7 +8,7 @@
 
 | 边界       | 决策                                                                                     |
 | ---------- | ---------------------------------------------------------------------------------------- |
-| 页面与业务 | `packages/app`共享业务、导航和页面状态；平台只作必要输入与布局适配                       |
+| 页面与业务 | `packages/app`共享业务、动作和页面状态；Desktop／TV 页面编排与输入布局按目标归属         |
 | 基础组件   | 单一`packages/ui`拥有样式、主题、图标、动效与公共交互，不复制双端控制器                  |
 | 核心       | `crates/core`独立于NSH／Android／HTTP框架，以模块组织，不为每项功能新建crate或服务       |
 | 验收宿主   | Rust HTTP适配层调用同一core；`apps/harness`只承载fixture与浏览器证据，不是发行端         |
@@ -57,7 +57,7 @@ flowchart TD
 
 App／UI／Client为源码依赖，harness→API为网络调用，bridge→core为进程内调用。harness注入HTTP transport，原生入口打开生成的原生会话并注入结构化native transport；adapter共用CoreClient及错误／取消语义。原生媒体需要URL时只开放必要loopback媒体路由，业务调用不必绕回HTTP。
 
-- `packages/app`内部分层：`src/shell/`是外壳业务组件（`DesktopShell`、`Sidebar`、`Topbar`、`TvShell`、`TvHeader`、`Navigation`、`Pages`），`src/pages/`是页面（首页另拆`src/pages/home/`的Hero、续播、片库分段），`src/store.ts`持有导航、请求与页面状态；外壳与页面只组合`packages/ui`控件，不自行封装控件。
+- `packages/app`内部分层：共享状态与动作逐步归入`src/shared/`，Desktop 页面编排归入`src/desktop/`，TV 页面编排归入`src/tv/`；迁移区的`src/shell/`、`src/pages/`和混合文件仍按共享影响处理。`src/store.ts`持有导航、请求与页面状态；目标页面只组合`packages/ui`控件，不复制业务控制器。迁移清单见[Target UI migration inventory](./architecture/target-ui-migration.md)。
 - 入口仅负责mount、配置和平台能力注入；共享包不反向导入`apps/*`，不在模块顶层启动宿主。
 - UI不请求业务接口；core-client不依赖NSH、Node或宿主生成模块。原生Session的实际打开／关闭由装配层拥有。
 - contracts只承载wire DTO，不包含UI状态或接口实现。TS包使用`workspace:*`和有限源码exports，禁止跨包深层导入。

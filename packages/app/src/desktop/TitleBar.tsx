@@ -2,7 +2,7 @@ import { View, token, type JSX } from 'nsh';
 import { TitleBar as NativeTitleBar } from 'nsh/base';
 import { isAvailable, titleBar, windowState } from 'nsh/desktop';
 import { space } from '@hongguo/ui';
-import { contentGutter } from './ContentColumn';
+import { contentGutter } from '../shell/ContentColumn';
 
 /**
  * The window's own title bar height. `apps/desktop/nsh.json` sets the same value as the window's

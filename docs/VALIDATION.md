@@ -121,6 +121,12 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 - 新主题与默认边框规则尚未在真实宿主逐项截图。
 - 全家族所有状态、人工 IME、读屏、大字／距离、hover／pressed 与逐帧动效不能由样例或静态截图概括；见[组件矩阵](./design/component-implementation.md)。
 
+### 目标级 CI 选择
+
+`tooling/src/target-ownership.mjs`、`tooling/src/ci-paths.mjs` 与 `ci-gate` 回归已覆盖 Desktop-only、TV-only、共享、文档、未知路径、Git 范围失败以及 pull request／merge queue／push 的 entry 矩阵。目标-only scope 只证明 job 选择和工程命令边界；它不替代对应端的真实宿主、账号、媒体、读屏或物理 TV 验收。迁移区旧混合页面仍按共享影响处理，直到完成目录迁移。
+
+2026-12-01 的本地 scope dry-run（pull request event）输出如下：Desktop-only 选择 `desktop`（macOS／Linux）；TV-only 选择 `tv`（macOS）；两端混合选择两个目标；`packages/app/src/shared/store.ts` 与未登记的旧混合页面均回退 `rust`／Desktop／TV／security 完整矩阵。该结果验证选择器和 entry matrix，不代表 GitHub runner 已实际执行这些 job。
+
 ### 首页加载／占位（共享 UI）
 
 统一为静帧骨架模型，含 `skeleton`／`skeleton-surface` token 与 `SkeletonBlock`／`SkeletonRegion`；当批三端应用回归与宿主 fixture 截图见[批次记录](./history/2026-11-17/home-loading-unification.md)。

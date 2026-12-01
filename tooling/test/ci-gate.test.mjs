@@ -42,12 +42,14 @@ const full = {
   rust: 'true',
   desktop: 'true',
   tv: 'true',
+  security: 'true',
   entry: JSON.stringify({ include: [{ target: 'desktop', os: 'macos-15' }] }),
 };
 const docs = {
   rust: 'false',
   desktop: 'false',
   tv: 'false',
+  security: 'false',
   entry: JSON.stringify({ include: [] }),
 };
 
@@ -109,6 +111,24 @@ test('a fast process run rejects heavy gates that ran unexpectedly', async () =>
   const gate = await script();
   const results = { ...passed, rust: 'skipped', entry: 'skipped' };
   assert.notEqual(run(gate, { results, selection: fast }).status, 0);
+});
+
+test('a target-only run requires its entry and skips global workspace gates', async () => {
+  const gate = await script();
+  const selection = {
+    rust: 'false',
+    desktop: 'false',
+    tv: 'true',
+    security: 'false',
+    entry: JSON.stringify({ include: [{ target: 'tv', os: 'macos-15' }] }),
+  };
+  const results = {
+    ...passed,
+    rust: 'skipped',
+    workspace: 'skipped',
+    security: 'skipped',
+  };
+  assert.equal(run(gate, { results, selection }).status, 0);
 });
 
 test('CI reports required checks for merge queue groups', async () => {

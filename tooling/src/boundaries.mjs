@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve, relative, sep } from 'node:path';
 import { root } from './process.mjs';
+import { targetRootForResolvedPath, targetRoots } from './target-ownership.mjs';
 
 async function files(dir) {
   const result = [];
@@ -12,6 +13,38 @@ async function files(dir) {
   }
   return result;
 }
+
+/**
+ * The app migration has three explicit ownership roots. Empty roots are valid during the
+ * incremental migration; once a module moves into one, it cannot reach another target root in a
+ * direction that would make CI classify the file incorrectly.
+ */
+async function targetBoundaryFiles(base) {
+  const result = [];
+  for (const target of targetRoots) {
+    const dir = resolve(base, 'packages', 'app', 'src', target);
+    try {
+      result.push(...(await files(dir)).map((file) => ({ file, target })));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  return result;
+}
+
+async function targetBoundaries(base) {
+  for (const { file, target } of await targetBoundaryFiles(base)) {
+    const text = await readFile(file, 'utf8');
+    for (const match of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g)) {
+      const specifier = match[1];
+      if (!specifier.startsWith('.')) continue;
+      const other = targetRootForResolvedPath(base, file, specifier);
+      if (other && other !== target)
+        throw new Error(`${relative(base, file)}: forbidden target dependency ${specifier}`);
+    }
+  }
+}
+
 export async function boundaries(base = root) {
   const rules = { contracts: [], 'core-client': ['contracts'], ui: [], app: ['ui', 'core-client'] };
   for (const [name, dependencies] of Object.entries(rules)) {
@@ -35,5 +68,6 @@ export async function boundaries(base = root) {
       }
     }
   }
+  await targetBoundaries(base);
   console.log('Package boundaries passed');
 }

@@ -144,6 +144,30 @@ test('package boundaries prevent reverse imports and cross-package relative esca
     await boundaries();
   }));
 
+test('target UI roots prevent cross-target imports', () =>
+  temp(async (dir) => {
+    for (const name of ['app', 'ui', 'core-client', 'contracts'])
+      await mkdir(resolve(dir, 'packages', name, 'src'), { recursive: true });
+    for (const name of ['shared', 'desktop', 'tv'])
+      await mkdir(resolve(dir, 'packages/app/src', name), { recursive: true });
+    const file = resolve(dir, 'packages/app/src/shared/index.ts');
+    await writeFile(file, 'export const value = 1;\n');
+    await boundaries(dir);
+    for (const specifier of ['../desktop/index', '../tv/index']) {
+      await writeFile(file, `import x from '${specifier}';\n`);
+      await assert.rejects(boundaries(dir), /forbidden target dependency/);
+    }
+    await writeFile(
+      resolve(dir, 'packages/app/src/desktop/index.ts'),
+      "import x from '../tv/index';\n",
+    );
+    await assert.rejects(boundaries(dir), /forbidden target dependency/);
+    await writeFile(resolve(dir, 'packages/app/src/desktop/index.ts'), 'export const value = 1;\n');
+    await writeFile(file, 'export const value = 1;\n');
+    await boundaries(dir);
+    await boundaries();
+  }));
+
 test('API process readiness validates its address, fails early, and cleans up', async () => {
   const api = child(
     process.execPath,
