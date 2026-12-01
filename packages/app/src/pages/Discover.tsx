@@ -28,7 +28,7 @@ const dimensions: { key: CategoryDimension; label: string }[] = [
  */
 const RING_RESERVE = 6;
 
-export function Discover(props: { store: Store }) {
+export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
   const category = props.store.category;
   let more: ViewRef | undefined;
   const moreSource = () =>
@@ -106,7 +106,7 @@ export function Discover(props: { store: Store }) {
   );
   const filterRows = () => (
     <If
-      when={props.store.target === 'tv'}
+      when={props.layout === 'tv'}
       else={
         <View style={{ gap: space('lg') }}>
           <Each of={dimensions} key={(dimension) => dimension.key}>
@@ -156,19 +156,19 @@ export function Discover(props: { store: Store }) {
     </If>
   );
   const header = () => (
-    <View style={{ gap: props.store.target === 'tv' ? 14 : 28 }}>
+    <View style={{ gap: props.layout === 'tv' ? 14 : 28 }}>
       {/* TV names the destination in the header bar and lights it up there; repeating the word
           as a 22-point heading under it cost 43 points of a 540-point canvas and said the same
           thing twice on one screen. The reference clients do not do it either: 飞牛's library puts
           the path inside its nav row and starts the grid, and 小电视's channel page opens on the
-          channel strip. Desktop keeps its heading — a sidebar, a crumb and a 1660-wide column
-          give that word a job there. */}
-      <If when={props.store.target !== 'tv'}>
+          channel strip. Desktop keeps its heading: the sidebar lights the destination and a
+          1660-wide column needs a name at its top. */}
+      <If when={props.layout !== 'tv'}>
         <View class="flex-row items-center justify-between">
           <UiText role="page">找剧</UiText>
         </View>
       </If>
-      <If when={props.store.target === 'tv'}>
+      <If when={props.layout === 'tv'}>
         <View class="flex-row items-center justify-end">
           <Button
             testID="discover-calendar"
@@ -266,7 +266,7 @@ export function Discover(props: { store: Store }) {
   );
   return (
     <PosterPage
-      target={props.store.target}
+      target={props.layout}
       onEmptyFocus={props.store.focusPrimary}
       active={props.store.activePage('discover')}
       testID="category-results"

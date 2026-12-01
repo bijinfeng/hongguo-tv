@@ -10,9 +10,9 @@ export const PLAYER_RAIL_WIDTH = 316;
 export const PLAYER_RAIL_GAP = 24;
 
 /**
- * Chrome around the picture: page padding, crumb, transport band and the action line. The window's
- * own bar is part of it: it was an 86-high top bar and is now a 48-high title bar, so this budget
- * drops by the same 38 and the picture gets that height back.
+ * Chrome around the picture: page padding, back entry, transport band and the action line. The
+ * window's own bar is part of it: it was an 86-high top bar and is now a 48-high title bar, so this
+ * budget drops by the same 38 and the picture gets that height back.
  */
 const CHROME = 390;
 const MIN_PICTURE = 320;
@@ -25,7 +25,7 @@ export function pictureHeight(): number {
   return Math.max(MIN_PICTURE, Math.min(MAX_PICTURE, windowSize().height - CHROME));
 }
 
-/** Picture height while the window is full screen: no crumb or action line above or below. */
+/** Picture height while the window is full screen: no back entry or action line above or below. */
 export function fullScreenPictureHeight(): number {
   return Math.max(0, windowSize().height - FULLSCREEN_CHROME);
 }

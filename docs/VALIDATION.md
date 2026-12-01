@@ -1,6 +1,6 @@
 # 当前验收状态
 
-更新：2026-11-26。完整 MVP 尚未完成。验收规则唯一来源为 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实现缺口维护在[功能台账](./feature-ledger.md)，本页只维护当前验收矩阵、开放失败与证据索引。
+更新：2026-12-01。完整 MVP 尚未完成。验收规则唯一来源为 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实现缺口维护在[功能台账](./feature-ledger.md)，本页只维护当前验收矩阵、开放失败与证据索引。
 
 正式入口的真实数据／实际流程是功能验收依据；合成数据只记边界回归。工程门禁、局部真实流程、恢复诊断与整体验收分开记账，保留全部失败。逐轮运行正文在 [history](./history/README.md)，本页不追加过程叙事。
 
@@ -117,8 +117,19 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 
 - **Web 端（harness）已能截图，开发期的视觉核对走它**（2026-11-26）：`nsh test <file> --target web` 需要 `clang` 与 `llvm-ar`；两者装上后 `zstd-sys` 的 web runtime 可编译，`open()` 的 `screenshot` 输出真实像素。首页 hero 的浅深两色已用 fixture 数据截到真实渲染（1180×780，非骨架态），圆角逐行量测为 4 行收到 0，符合 `radius('lg')`=8；同一 fixture 下 hero 的文本序列为「持／全 113 集／持械入宋／简介／立即观看／查看详情」。
 - 需要区分三种证据：`pnpm test` 通过、web 端截图看过、真实桌面／TV 宿主通过。第三种仍是验收标准，web 截图不能替代——它证明的是产品代码在可控宿主里的渲染，不是宿主行为。
+- **桌面标题栏已按新构图在 macOS 应用宿主观察**（2026-12-01）：品牌之后不再有栏目名，搜索字段改取 `sm` 档。`apps/desktop` 的 headless 套件新增两条断言（品牌前无栏目名、字段高介于 `control-sm-height` 与 `control-md-height` 之间），同一 `HttpFixture.tsx` 在 macOS 上以 1180×780 浅深两色截图：字段盒 32（原 40），栏仍是 48，右侧外观与账号保持原尺寸。回归验证方式是把两处源码回退后重跑同一套件，两条断言均失败。截图存于 `artifacts/design/desktop-titlebar/`（不入库）。未验：Windows／Linux 宿主、系统大字下的换行、读屏。
 - 新主题与默认边框规则尚未在真实宿主逐项截图。
 - 全家族所有状态、人工 IME、读屏、大字／距离、hover／pressed 与逐帧动效不能由样例或静态截图概括；见[组件矩阵](./design/component-implementation.md)。
+
+### 目标级 CI 选择
+
+`tooling/src/target-ownership.mjs`、`tooling/src/ci-paths.mjs` 与 `ci-gate` 回归已覆盖 Desktop-only、TV-only、共享、文档、未知路径、Git 范围失败以及 pull request／merge queue／push 的 entry 矩阵。目标-only scope 只证明 job 选择和工程命令边界；它不替代对应端的真实宿主、账号、媒体、读屏或物理 TV 验收。迁移区旧混合页面仍按共享影响处理，直到完成目录迁移。
+
+2026-12-01 的本地 scope dry-run（pull request event）输出如下：Desktop-only 选择 `desktop`（macOS／Linux）；TV-only 选择 `tv`（macOS）；两端混合选择两个目标；`packages/app/src/shared/store.ts` 与未登记的旧混合页面均回退 `rust`／Desktop／TV／security 完整矩阵。该结果验证选择器和 entry matrix，不代表 GitHub runner 已实际执行这些 job。
+
+2026-12-01 的目标页面组合批次已提交（`1aaaf20`）：Desktop／TV 各自拥有 Browse、Home、Discover、Search、Calendar、Rankings／Radar、账号／片库／设置、详情／演员和播放器季／选集组合入口；NavStack、Store、来源恢复和业务身份仍由共享层持有。NSH 0.7.2 对齐后，Desktop／TV check、build、headless 测试以及 `pnpm verify` 均通过；`pnpm security`、`pnpm test:tooling`（232／232）和 OpenSpec 严格校验通过。未取得本轮真实 macOS／API34 TV 宿主、真实账号／媒体流程或物理 TV 首帧证据，不能据此宣称产品验收通过。
+
+本轮目标测试结果：Desktop 269／269 通过；TV 198／198 通过、2 项既有跳过；harness 185／185 通过。新增兼容修复覆盖 NSH 0.7.2 的 `ViewRef.selectAll` 转发、显式 Search layout，以及详情页用户选择的选集区间保持。
 
 ### 首页加载／占位（共享 UI）
 

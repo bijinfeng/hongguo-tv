@@ -7,6 +7,7 @@ import {
   signal,
   untracked,
   windowSize,
+  type JSX,
   type ViewRef,
 } from 'nsh';
 import {
@@ -23,7 +24,7 @@ import type { Drama } from '@hongguo/core-client';
 import { LoadMore } from '../LoadMore';
 import type { RankingsController } from '../rankings';
 import type { RadarController } from '../radar';
-import { Radar } from './Radar';
+import { Radar, type RadarProps } from './Radar';
 import { RankingsHero, RankingsHeroSkeleton } from './rankings/RankingsHero';
 import { RankingsPending, RankingsList } from './rankings/RankingsList';
 import { RankingsToolbar, RankingsToolbarSkeleton } from './rankings/RankingsToolbar';
@@ -43,6 +44,7 @@ export type RankingsProps = {
   onNavigate: () => void;
   focusGuard: () => () => boolean;
   onPrimary: (ref: ViewRef) => void;
+  radarRenderer?: (props: RadarProps) => JSX.Element;
 };
 
 type OfficialProps = Omit<RankingsProps, 'radar' | 'view' | 'onView'> & {
@@ -440,16 +442,16 @@ export function Rankings(props: RankingsProps) {
         />
       </View>
       <If when={props.radar && props.view === 'radar'}>
-        <Radar
-          radar={props.radar!}
-          target={props.target}
-          active={props.active && props.view === 'radar'}
-          onOpen={props.onOpen}
-          onSource={(restore) => rememberSource('radar', restore)}
-          onNavigate={props.onNavigate}
-          focusGuard={props.focusGuard}
-          onPrimary={(ref) => rememberPrimary('radar', ref)}
-        />
+        {(props.radarRenderer ?? ((radarProps) => <Radar {...radarProps} />))({
+          radar: props.radar!,
+          target: props.target,
+          active: props.active && props.view === 'radar',
+          onOpen: props.onOpen,
+          onSource: (restore) => rememberSource('radar', restore),
+          onNavigate: props.onNavigate,
+          focusGuard: props.focusGuard,
+          onPrimary: (ref) => rememberPrimary('radar', ref),
+        })}
       </If>
     </View>
   );

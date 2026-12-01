@@ -37,6 +37,7 @@ jobs:
       rust: ${{ steps.select.outputs.rust }}
       desktop: ${{ steps.select.outputs.desktop }}
       tv: ${{ steps.select.outputs.tv }}
+      security: ${{ steps.select.outputs.security }}
       entry: ${{ steps.select.outputs.entry }}
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -130,7 +131,7 @@ jobs:
       - run: pnpm test:tooling
   workspace:
     needs: [scope, checks]
-    if: needs.scope.outputs.rust == 'true' || needs.scope.outputs.desktop == 'true' || needs.scope.outputs.tv == 'true'
+    if: needs.scope.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -294,6 +295,16 @@ jobs:
       # `App.tsx` imports the gitignored `runtime.generated.json`; without it every test fails
       # to build. `nsh check`/`build` write it, but this job runs `nsh test` directly.
       - run: pnpm setup:runtime
+      # Target-only UI changes use the entry job for their own NSH check/build. Shared and Rust
+      # changes arrive here and retain the full workspace check/build before entry behavior tests.
+      - name: Target check (target-only scope)
+        if: needs.scope.outputs.rust != 'true'
+        working-directory: apps/${{ matrix.target }}
+        run: nsh check
+      - name: Target build (target-only scope)
+        if: needs.scope.outputs.rust != 'true'
+        working-directory: apps/${{ matrix.target }}
+        run: nsh build
       - name: Behavior in ${{ matrix.target }} on ${{ matrix.os }}
         working-directory: apps/${{ matrix.target }}
         run: nsh test
@@ -314,7 +325,7 @@ jobs:
           echo "Headless runner: $found"
   security:
     needs: [scope, checks]
-    if: needs.scope.outputs.rust == 'true' || needs.scope.outputs.desktop == 'true' || needs.scope.outputs.tv == 'true'
+    if: needs.scope.outputs.security == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -358,14 +369,17 @@ jobs:
           # `scope` decides what runs, so a failed or missing decision invalidates the run.
           assert results['scope'] == 'success', 'the path scope could not be decided'
           # The fast checks always run once scope succeeds. Workspace and dependency security
-          # are needed only when the changed paths can reach a product or shared build input.
+          # follow their own conservative scope outputs; a target-only UI change does not start
+          # either global gate.
           assert results['checks'] == 'success', f"checks did not pass: {results['checks']}"
-          heavy_needed = any(selection.get(name) == 'true' for name in ('rust', 'desktop', 'tv'))
-          for name in ('workspace', 'security'):
-              expected = 'success' if heavy_needed else 'skipped'
-              assert results[name] == expected, (
-                  f"{name} ran as {results[name]} while heavy_needed={heavy_needed}"
-              )
+          workspace_needed = selection.get('rust') == 'true'
+          security_needed = selection.get('security') == 'true'
+          assert results['workspace'] == ('success' if workspace_needed else 'skipped'), (
+              f"workspace ran as {results['workspace']} while needed={workspace_needed}"
+          )
+          assert results['security'] == ('success' if security_needed else 'skipped'), (
+              f"security ran as {results['security']} while needed={security_needed}"
+          )
           # A skipped job is acceptable only where `scope` proved the change cannot reach it;
           # claiming something was needed but it did not run is a workflow mistake.
           needed = selection.get('rust') == 'true'

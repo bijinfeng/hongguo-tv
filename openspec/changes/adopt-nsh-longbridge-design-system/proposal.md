@@ -1,0 +1,30 @@
+# Proposal
+
+## Why
+
+红果当前的 `@hongguo/ui` 同时维护一套自定义 token、尺寸、状态和基础组件外观，已经与官方 `nsh-longbridge` 组件库形成重复规范。用户体验、跨端一致性和后续 AI/开发维护都需要收敛到官方设计规范，再只补充官方没有的红果能力。
+
+## What Changes
+
+- **BREAKING**：以 `nsh-longbridge` 的 token、尺寸、variant、状态、焦点、动效和无障碍规则作为基础组件设计真相。
+- **BREAKING**：移除当前自定义的 `sm/md/lg` 几何表、独立 `control-*` 尺寸体系和页面级基础控件尺寸覆盖，采用官方 `xs/sm/md/lg` 及其 seed/component token 派生规则。
+- **BREAKING**：将 `@hongguo/ui` 的基础控件适配到官方 API；保留包根出口，避免业务页面直接依赖上游组件。
+- **BREAKING**：重写 `DESIGN.md`、主题生成链和 UI 包文档，使它们引用官方规范并只记录红果差量。
+- 引入并锁定兼容的 `nsh-longbridge` 版本，先解决当前 NSH 0.7.0 与官方库源码 API 的兼容门槛。
+- 保留官方库没有的产品扩展：品牌语义色、中文标签、TV 遥控焦点、影院控件、影视内容卡片、榜单/选季/日期组合和业务状态。
+- 迁移基础控件、业务组合和页面布局；页面接受官方尺寸带来的重新排版，并通过真实 Desktop、Web、TV 宿主重新验收。
+- 增加官方库 Apache-2.0 许可和依赖锁定的交付记录。
+
+## Capabilities
+
+### New Capabilities
+
+- `official-ui-foundation`: 规定共享基础组件必须遵循官方 `nsh-longbridge` 的 token、尺寸、状态、焦点、动效、无障碍和主题扩展契约，并定义红果允许补充的产品差量。
+
+### Modified Capabilities
+
+无。既有页面能力的业务、数据、导航和状态语义保持不变；其基础控件实现通过新的共享基础规范承接。
+
+## Impact
+
+涉及 `packages/ui` 全部基础控件与公共 API、`packages/ui/theme*.json`、`DESIGN.md`、设计 token 生成器、各端 `nsh.json`/锁文件、`apps/*/native/Cargo.toml`、UI/页面测试、真实宿主验收和第三方许可证记录。迁移不新增业务协议、DTO、存储或网络能力，不修改 `upstream/hongguo/`。

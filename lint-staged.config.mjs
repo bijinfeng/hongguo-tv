@@ -13,7 +13,11 @@
  * were already staged are passed, so nothing unstaged can be committed by this hook.
  */
 export default {
-  '*': (files) => `oxfmt --ignore-path .oxfmtignore ${files.map(quote).join(' ')}`,
+  // Some committed paths are intentionally excluded from the formatter (for example OpenSpec
+  // artifacts). Keep the ignore policy while allowing a staged batch made entirely of ignored
+  // files to complete successfully instead of forcing a manual ignore-file edit.
+  '*': (files) =>
+    `oxfmt --no-error-on-unmatched-pattern --ignore-path .oxfmtignore ${files.map(quote).join(' ')}`,
   '*.{ts,tsx,js,mjs,cjs}': (files) => `oxlint --deny-warnings ${files.map(quote).join(' ')}`,
 };
 

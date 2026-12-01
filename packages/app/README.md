@@ -1,5 +1,7 @@
 # Shared application
 
+页面业务与端型编排正在按目标拆分。`src/store.ts`、领域状态、动作契约和请求生命周期保持共享；新 Desktop 页面编排放入 `src/desktop/`，新 TV 页面编排放入 `src/tv/`，未迁移的 `src/pages/`／`src/shell/` 混合文件按共享影响处理。来源恢复、稳定 testID、业务身份和 owner／epoch 规则不能在目标页面复制。
+
 `src/store.ts` 持有三端共享页面状态；正式页面只调用 store，不建立自己的可写片库缓存。Rust 负责持久化、账号 scope 和云同步；本包不实现云协议或启动第二个 worker。
 
 片库 API：

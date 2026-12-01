@@ -4,8 +4,8 @@ import { type ProductTarget } from '@hongguo/ui';
 import { createUpdates, type UpdateAdapter } from './updates';
 import { canPromptUpdate } from './updates-flow';
 import { createStore, type FocusSource } from './store';
-import { DesktopShell } from './shell/DesktopShell';
-import { TvShell } from './shell/TvShell';
+import { DesktopShell } from './desktop/DesktopShell';
+import { TvShell } from './tv/TvShell';
 import type { PlaybackCommandSource } from './playback';
 
 export function App(props: {
@@ -75,7 +75,7 @@ export function App(props: {
 }
 
 export { NativeApp } from './NativeApp';
-export { TitleBar, controlInset, TITLE_BAR_HEIGHT } from './shell/TitleBar';
+export { TitleBar, controlInset, TITLE_BAR_HEIGHT } from './desktop/TitleBar';
 
 export type { UpdateAdapter, AppUpdate, InstallState } from './updates';
 export {

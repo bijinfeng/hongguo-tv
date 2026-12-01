@@ -29,8 +29,8 @@ export function FocusedRemovalRoot(props: {
   });
   return (
     <View
-      ref={(ref) =>
-        props.ref?.({
+      ref={(ref) => {
+        const view = {
           focus: () => {
             if (interactive()) ref.focus();
           },
@@ -39,8 +39,13 @@ export function FocusedRemovalRoot(props: {
           measure: () => ref.measure(),
           reveal: (options) => ref.reveal(options),
           animateLayout: (transition) => ref.animateLayout(transition),
-        })
-      }
+        } as ViewRef;
+        const selectAll = (ref as unknown as { selectAll?: () => void }).selectAll;
+        if (selectAll) {
+          (view as ViewRef & { selectAll?: () => void }).selectAll = () => selectAll.call(ref);
+        }
+        props.ref?.(view);
+      }}
       style={props.style}
       class={props.class}
       testID={props.testID}

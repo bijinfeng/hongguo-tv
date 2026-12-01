@@ -1,7 +1,7 @@
 import { View } from 'nsh';
 import { Button, CardControls, radius } from '@hongguo/ui';
 import type { Store } from '../store';
-import { Navigation } from './Navigation';
+import { Navigation } from '../shell/Navigation';
 import { Settings, User } from 'nsh-icon-lucide';
 
 /**

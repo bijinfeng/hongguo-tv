@@ -13,6 +13,8 @@ import {
   changedPaths,
   entryMatrix,
   selectJobs,
+  classifyReason,
+  selectJobsReport,
 } from '../src/ci-paths.mjs';
 
 const isolatedGitEnv = Object.fromEntries(
@@ -59,11 +61,13 @@ test('an app reaches its own target and never another', () => {
     rust: false,
     desktop: true,
     tv: false,
+    security: false,
   });
   assert.deepEqual(classify('apps/tv/fixtures/t0-a.mp4'), {
     rust: false,
     desktop: false,
     tv: true,
+    security: false,
   });
 });
 
@@ -74,7 +78,11 @@ test('the harness is a test host, so its own edits build no target', () => {
 
 test('a native crate still needs the Rust matrix', () => {
   for (const path of ['apps/desktop/native/src/lib.rs', 'apps/tv/native/src/lib.rs']) {
-    assert.deepEqual(classify(path), { rust: true, desktop: false, tv: false }, path);
+    assert.deepEqual(
+      classify(path),
+      { rust: true, desktop: false, tv: false, security: true },
+      path,
+    );
   }
 });
 
@@ -119,6 +127,7 @@ test('a mix of paths merges, and one undecidable path restores the full matrix',
     rust: false,
     desktop: false,
     tv: true,
+    security: false,
   });
   assert.equal(combine([classify('apps/tv/App.tsx'), classify('crates/core/src/lib.rs')]), all);
 });
@@ -130,7 +139,39 @@ test('an empty selection never silently skips the matrix', () => {
     rust: false,
     desktop: false,
     tv: true,
+    security: false,
   });
+});
+
+test('composition roots are classified by the shared ownership table', () => {
+  assert.deepEqual(classify('packages/app/src/desktop/pages/Home.tsx'), {
+    rust: false,
+    desktop: true,
+    tv: false,
+    security: false,
+  });
+  assert.deepEqual(classify('packages/app/src/tv/pages/Search.tsx'), {
+    rust: false,
+    desktop: false,
+    tv: true,
+    security: false,
+  });
+  assert.equal(classify('packages/app/src/shared/store.ts'), null);
+  assert.equal(classify('packages/app/src/pages/Search.tsx'), null);
+});
+
+test('scope reasons explain target, shared and fallback decisions', async () => {
+  assert.deepEqual(classifyReason('packages/app/src/desktop/pages/Home.tsx'), {
+    path: 'packages/app/src/desktop/pages/Home.tsx',
+    category: 'desktop',
+    reason: 'target composition root: desktop',
+  });
+  assert.equal(classifyReason('packages/app/src/store.ts').category, 'shared');
+  assert.equal(classifyReason('mystery/file.txt').reason.includes('fallback'), true);
+  const report = await selectJobsReport({ base: 'not-a-sha', cwd: resolve(tmpdir(), 'missing') });
+  assert.equal(report.selection, all);
+  assert.match(report.reasons[0].reason, /full matrix fallback/);
+  assert.equal(await selectJobs({ base: 'not-a-sha', cwd: resolve(tmpdir(), 'missing') }), all);
 });
 
 test('a commit range reports the paths it touched', async () => {

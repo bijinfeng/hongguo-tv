@@ -190,7 +190,7 @@ export function Episodes(props: {
  * The season's title, loading and failure states above the episode grid. The same component
  * serves the desktop rail and the TV panel; `cinema` swaps the text and retry pairing.
  */
-export function SeasonEpisodes(props: {
+export type SeasonEpisodesProps = {
   seasons: SeasonsController;
   detail: ReturnType<typeof createSeasonDetail>;
   drama: Drama;
@@ -201,7 +201,9 @@ export function SeasonEpisodes(props: {
   onBrowse: () => void;
   onSelect: (drama: Drama, episode: Episode) => void;
   cinema?: boolean;
-}) {
+};
+
+export function SeasonEpisodes(props: SeasonEpisodesProps) {
   const summary = () => props.detail.summary();
   return (
     <View class={props.cinema ? 'flex-1 min-h-0 items-start gap-4' : 'flex-1 gap-4'}>

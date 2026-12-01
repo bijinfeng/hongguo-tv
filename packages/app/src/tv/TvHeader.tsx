@@ -2,12 +2,13 @@ import { Search, Settings } from 'nsh-icon-lucide';
 import { View, type ImageAsset } from 'nsh';
 import { Button, IconButton, Logo, space } from '@hongguo/ui';
 import type { Store } from '../store';
-import { Navigation } from './Navigation';
+import { Navigation } from '../shell/Navigation';
 
 /** Four destinations and two tools; account identity belongs to Mine. */
 export function TvHeader(props: { store: Store; logoMark: ImageAsset }) {
   return (
     <View
+      testID="tv-header"
       class="flex-row flex-wrap items-center"
       style={{ minHeight: 52, gap: space('lg'), paddingBottom: space('sm') }}
     >

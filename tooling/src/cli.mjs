@@ -22,7 +22,7 @@ import {
   targets,
 } from './process.mjs';
 import { boundaries } from './boundaries.mjs';
-import { entryMatrix, selectJobs } from './ci-paths.mjs';
+import { entryMatrix, selectJobsReport } from './ci-paths.mjs';
 import { codegen } from './codegen.mjs';
 import { designTokens } from './design-tokens.mjs';
 import { dev } from './dev.mjs';
@@ -366,18 +366,26 @@ try {
       // Writes `rust`, `desktop` and `tv` as GitHub Actions step outputs. Skipped jobs
       // can only come from paths whose reach is provably limited; anything else is the full
       // matrix, so a wrong guess fails safe towards running more.
-      const selection = await selectJobs({
+      const report = await selectJobsReport({
         base: process.env.CI_BASE_SHA,
         head: process.env.CI_HEAD_SHA || 'HEAD',
         cwd: root,
       });
+      const selection = report.selection;
       const outputs = Object.entries(selection).map(([name, needed]) => `${name}=${needed}`);
       // `entry` cannot branch on `matrix` in a job-level `if`, so its matrix is decided here.
       const matrix = entryMatrix(selection, { event: process.env.GITHUB_EVENT_NAME });
       outputs.push(`entry=${JSON.stringify({ include: matrix })}`);
       if (process.env.GITHUB_OUTPUT)
         await appendFile(process.env.GITHUB_OUTPUT, `${outputs.join('\n')}\n`);
-      console.log(JSON.stringify({ ...selection, entry: matrix }));
+      console.log(
+        JSON.stringify({
+          ...selection,
+          entry: matrix,
+          paths: report.paths,
+          reasons: report.reasons,
+        }),
+      );
       break;
     }
     case 'package':
