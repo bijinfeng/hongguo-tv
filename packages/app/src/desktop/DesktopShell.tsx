@@ -2,7 +2,7 @@ import { View, type ImageAsset } from 'nsh';
 import { currentWindow, isAvailable } from 'nsh/desktop';
 import type { Store } from '../store';
 import type { Updates } from '../updates';
-import { Pages } from '../shell/Pages';
+import { Pages } from './Pages';
 import { Sidebar } from './Sidebar';
 import { TitleBar } from './TitleBar';
 import { Topbar } from './Topbar';

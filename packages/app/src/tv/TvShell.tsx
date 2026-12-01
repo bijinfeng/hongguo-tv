@@ -4,7 +4,7 @@ import { ConfirmDialog, SafeFrame } from '@hongguo/ui';
 import type { Store } from '../store';
 import type { Updates } from '../updates';
 import { UpdateDialog } from '../pages/updates/UpdateDialog';
-import { Pages } from '../shell/Pages';
+import { Pages } from './Pages';
 import { TvHeader } from './TvHeader';
 import { tvInsets } from '../shell/tv-layout';
 
