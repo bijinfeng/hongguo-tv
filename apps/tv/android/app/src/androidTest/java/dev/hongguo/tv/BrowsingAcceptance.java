@@ -177,6 +177,14 @@ final class BrowsingAcceptance {
             SystemClock.sleep(150);
         }
     }
+    /** A new query may keep the list position; the first answer row can sit above the viewport. */
+    private void revealFirstResult(String label) {
+        for (int page = 0; page < 20 && !has(label); page++) {
+            AccessibilityNodeInfo results = findId(root(), "results");
+            if (results == null || !scroll(results, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) break;
+            SystemClock.sleep(120);
+        }
+    }
     private void focusAndConfirm(String id) {
         focusIn(null, id);
         confirm();
@@ -399,13 +407,10 @@ final class BrowsingAcceptance {
             focusIn(null, "search-more");
             confirm();
             check("remote retries the same continuation", () -> has("正在加载…"));
-            // The recovery itself is asserted by the content, not by the control's focus: the
-            // paging button is rebuilt between its pending and idle labels, and on the Android TV
-            // host the rebuilt node comes back unfocused (the remote's focus falls to the keyboard
-            // column beside the results). That is a real defect in how the rebuilt action takes
-            // focus back, recorded where the paging action is composed; asserting `focusedId` here
-            // would test that defect rather than the retry.
-            check("continuation recovers", () -> !has("加载失败：服务暂时不可用，请稍后重试"));
+            // The paging action stays focusable while it waits, so the rebuilt idle action keeps
+            // the remote instead of falling back to the editor column.
+            check("continuation recovers and returns to the paging action",
+                    () -> !has("加载失败：服务暂时不可用，请稍后重试") && focused("加载更多"));
             focusIn("results", "drama-186");
             check("remote reaches appended identity", () -> focused("重生之后 64") && identified("重生之后 64", "drama-186"));
             screenshot("pagination-append");
@@ -431,7 +436,8 @@ final class BrowsingAcceptance {
             screenshot("recent-populated");
             check("remote reaches saved keyword", () -> focused("story重生"));
             confirm();
-            check("remote keyword executes a real search", () -> has("重生之后") && has("加载更多"));
+            revealFirstResult("重生之后");
+            check("remote keyword executes a real search", () -> has("重生之后"));
             click("清除搜索");
             focusIn("search-editor-scroll", "recent-search-story重生");
             check("keyword remains after query clearing", () -> has("story重生") && has("清空搜索记录"));
@@ -473,7 +479,8 @@ final class BrowsingAcceptance {
             check("last discovery return restores source", () -> focused("重生之后 52"));
             screenshot("discovery-return");
             focusAndConfirm("discovery-query-山海归来");
-            check("discovery keyword executes ordinary search", () -> has("重生之后") && has("加载更多"));
+            revealFirstResult("重生之后");
+            check("discovery keyword executes ordinary search", () -> has("重生之后"));
             check("discovery keyword preserves input identity", () -> { EditText edit = input(activity.getWindow().getDecorView()); return edit != null && edit.getText().toString().equals("山海归来"); });
             screenshot("discovery-keyword");
             click("我的");
@@ -531,7 +538,8 @@ final class BrowsingAcceptance {
             key(KeyEvent.KEYCODE_BACK);
             check("drama back restores exact suggestion", () -> focusedId("suggestion-drama:123") && has("演员"));
             key(KeyEvent.KEYCODE_DPAD_DOWN); confirm();
-            check("keyword suggestion submits visible name", () -> { EditText edit = input(activity.getWindow().getDecorView()); return edit != null && edit.getText().toString().equals("山海归来") && has("加载更多"); });
+            revealFirstResult("重生之后");
+            check("keyword suggestion submits visible name", () -> { EditText edit = input(activity.getWindow().getDecorView()); return edit != null && edit.getText().toString().equals("山海归来") && has("重生之后"); });
             key(KeyEvent.KEYCODE_DPAD_UP);
             runner.runOnMainSync(() -> { EditText edit = input(activity.getWindow().getDecorView()); edit.requestFocus(); edit.setText("林"); });
             check("typed suggestions reopen after ordinary search", () -> has("林初"));
@@ -540,7 +548,8 @@ final class BrowsingAcceptance {
             hideKeyboard(); screenshot("typed-validation");
             runner.runOnMainSync(() -> { EditText edit = input(activity.getWindow().getDecorView()); edit.setText("缩短"); });
             key(KeyEvent.KEYCODE_ENTER);
-            check("shortened invalid keyword recovers search", () -> has("加载更多") && !has("搜索内容过长，请缩短后重试。"));
+            revealFirstResult("重生之后");
+            check("shortened invalid keyword recovers search", () -> has("重生之后") && !has("搜索内容过长，请缩短后重试。"));
             runner.runOnMainSync(() -> { EditText edit = input(activity.getWindow().getDecorView()); edit.requestFocus(); edit.setText("建议失败"); });
             check("typed error keeps input available", () -> has("建议未能加载") && has("重试"));
             key(KeyEvent.KEYCODE_DPAD_DOWN);
@@ -550,7 +559,8 @@ final class BrowsingAcceptance {
             // Android owns the soft keyboard's Back before the application's overlay stack.
             hideKeyboard();
             key(KeyEvent.KEYCODE_BACK);
-            check("system back dismisses suggestion before page", () -> !has("建议未能加载") && has("加载更多"));
+            revealFirstResult("重生之后");
+            check("system back dismisses suggestion before page", () -> !has("建议未能加载") && has("重生之后"));
             screenshot("typed-dismissed");
             runner.runOnMainSync(() -> { EditText edit = input(activity.getWindow().getDecorView()); edit.requestFocus(); edit.setText("林"); });
             check("pointer return starts with actor suggestion", () -> has("林初"));

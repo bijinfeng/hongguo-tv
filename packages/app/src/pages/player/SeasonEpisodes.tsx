@@ -201,12 +201,17 @@ export type SeasonEpisodesProps = {
   onBrowse: () => void;
   onSelect: (drama: Drama, episode: Episode) => void;
   cinema?: boolean;
+  /** Native focus handoff marker for the host's remote adapter. */
+  testID?: string;
 };
 
 export function SeasonEpisodes(props: SeasonEpisodesProps) {
   const summary = () => props.detail.summary();
   return (
-    <View class={props.cinema ? 'flex-1 min-h-0 items-start gap-4' : 'flex-1 gap-4'}>
+    <View
+      testID={props.testID}
+      class={props.cinema ? 'flex-1 min-h-0 items-start gap-4' : 'flex-1 gap-4'}
+    >
       <If when={props.cinema} else={<RailSeasons {...props} />}>
         <CinemaSeasons {...props} />
       </If>

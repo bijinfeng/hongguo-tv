@@ -1092,6 +1092,7 @@ export function Player(props: {
             resume: props.store.resume,
             onBrowse: cancelSuccessor,
             onSelect: selectEpisode,
+            testID: 'focus-entry-episode-panel',
           },
         )}
       </EpisodePanel>
@@ -1100,43 +1101,50 @@ export function Player(props: {
           <CinemaText variant="title">播放设置</CinemaText>
           <CinemaButton label="关闭播放设置" icon={X} iconOnly onPress={closeMore} />
         </View>
-        <CinemaSettingRow label="倍速">
-          {/* Five rates, all on the row: the panel is already an overlay, so a popup here would be
-              a second overlay a remote has to enter, walk and leave. 清晰度 no longer closes the
-              panel on choice either, so both rows behave the same way. */}
-          <CinemaChips
-            label="播放速度"
-            value={rate()}
-            items={PLAYBACK_RATES.map((value) => ({ value, title: `${value}×` }))}
-            disabled={!enabled()}
-            onChange={(value) => rate.set(value as PlaybackRate)}
-          />
-        </CinemaSettingRow>
-        <CinemaSettingRow label="清晰度">
-          <CinemaChips
-            label="清晰度"
-            value={quality()}
-            items={[
-              { value: '', title: '自动' },
-              ...qualities().map((value) => ({ value, title: value })),
-            ]}
-            disabled={!enabled()}
-            onChange={(value) => {
-              quality.set(value);
-              refresh();
-            }}
-          />
-        </CinemaSettingRow>
-        <CinemaSettingRow label="音量">
-          <CinemaSlider
-            label="音量"
-            compact
-            value={volume()}
-            max={1}
-            disabled={!enabled()}
-            onChange={volume.set}
-          />
-        </CinemaSettingRow>
+        <View testID="focus-entry-playback-settings" style={{ gap: space('lg') }}>
+          <CinemaSettingRow label="倍速">
+            {/* Five rates, all on the row: the panel is already an overlay, so a popup here would be
+                a second overlay a remote has to enter, walk and leave. 清晰度 no longer closes the
+                panel on choice either, so both rows behave the same way. */}
+            <CinemaChips
+              label="播放速度"
+              value={rate()}
+              items={PLAYBACK_RATES.map((value) => ({ value, title: `${value}×` }))}
+              disabled={!enabled()}
+              onChange={(value) => rate.set(value as PlaybackRate)}
+            />
+          </CinemaSettingRow>
+          <CinemaSettingRow label="清晰度">
+            <CinemaChips
+              label="清晰度"
+              value={quality()}
+              items={[
+                { value: '', title: '自动' },
+                ...qualities().map((value) => ({ value, title: value })),
+              ]}
+              disabled={!enabled()}
+              itemTestID={(value, selected) =>
+                selected ? `focus-entry-quality-${value || 'auto'}` : undefined
+              }
+              onChange={(value) => {
+                quality.set(value);
+                // The replacement media rebuilds the chips; the selected chip's focus-entry
+                // marker changes, so the host gives it the focus back once the new rows land.
+                refresh();
+              }}
+            />
+          </CinemaSettingRow>
+          <CinemaSettingRow label="音量">
+            <CinemaSlider
+              label="音量"
+              compact
+              value={volume()}
+              max={1}
+              disabled={!enabled()}
+              onChange={volume.set}
+            />
+          </CinemaSettingRow>
+        </View>
       </EpisodePanel>
     </View>
   );

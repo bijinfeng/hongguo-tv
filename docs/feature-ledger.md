@@ -1,12 +1,12 @@
 # 首期功能台账
 
-当前实现台账（2026-11-25）。验收要求见 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实际通过范围见 [VALIDATION](./VALIDATION.md)。合成回归不计真实功能验收。
+当前实现台账（2026-12-02）。验收要求见 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实际通过范围见 [VALIDATION](./VALIDATION.md)。合成回归不计真实功能验收。
 
 行为基线：`upstream.lock.json` 固定 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`。上游指针均相对于 `upstream/hongguo/core/cmd/hongguotv/`，只读参考，不执行 Go。批次见[实施路线](./implementation-roadmap.md)，设计见[页面地图](./design/ui-map.md)。状态只代表新工作区，不继承原型或旧链路的成功。
 
 状态取值：“待核对、待实现、已实现待真实验收、已验收、平台不适用”。任务勾选数不代表功能完成率。
 
-MVP 验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌面只认 macOS 真机，TV 只认固定 API34 AVD 模拟器。物理电视（真实遥控、硬解、4K、overscan、观看距离）与 Windows／Linux 真机安装升级是平台限制，保留在证据里但不阻塞 MVP；各缺口小节仍照实写出这些未验事实。
+MVP 验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌面只认 macOS 真机，TV 只认 Android TV AVD 模拟器；TV 的 API／ABI 需记录，但 ABI 不作为通过门槛。物理电视（真实遥控、硬解、4K、overscan、观看距离）与 Windows／Linux 真机安装升级是平台限制，保留在证据里但不阻塞 MVP；各缺口小节仍照实写出这些未验事实。
 
 ## 状态总览
 
@@ -53,7 +53,7 @@ A 续播入口已接通；B4b 宿主上的官网播放及重启续播通过。ma
 
 ### 搜索／结果／追加
 
-D1 分页、同页重试、去重／取消和来源恢复已有合成回归；macOS 末页焦点已修复。TV 正式入口已观察真实中文查询、追加分页、故障注入后的重试和第二页精确来源恢复，范围见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)；macOS 与 TV 的完整分支仍待验，官网核心 probe 不代替正式入口验收。
+D1 分页、同页重试、去重／取消和来源恢复已有合成回归；macOS 末页焦点已修复。TV 正式入口已观察真实中文查询、追加分页、故障注入后的重试和第二页精确来源恢复，续页重试后的分页按钮焦点已在 x86_64 模拟器浅色／深色各 76／76 通过，范围见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)；TV 模拟器验收不限制 ABI，官网核心 probe 仍不代替正式入口验收。
 
 ### 联想／热搜／搜索历史
 
