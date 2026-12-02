@@ -32,7 +32,7 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
         pending={exiting()}
         error={exitError()}
         onOpenChange={({ open }) => {
-          props.store.exitConfirmation.set(open);
+          props.store.setExitConfirmation(open);
           if (!open) exitError.set('');
         }}
         returnFocus={props.store.focusPrimary}

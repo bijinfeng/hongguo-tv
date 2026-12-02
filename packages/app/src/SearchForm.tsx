@@ -156,7 +156,7 @@ export function SearchForm(props: { store: Store }) {
     else if (action === 'drama') props.store.open(item.drama!, restore);
     else {
       dismiss();
-      props.store.draft.set(item.name);
+      props.store.setSearchDraft(item.name);
       submit();
     }
   };
@@ -218,7 +218,7 @@ export function SearchForm(props: { store: Store }) {
           value={props.store.draft()}
           onChange={(value) => {
             keepDismissed = false;
-            props.store.draft.set(value);
+            props.store.setSearchDraft(value);
             suggestions.focus();
           }}
           onSubmit={submit}
@@ -325,11 +325,11 @@ export function SearchKeyboard(props: { store: Store }) {
       testID="search-keyboard"
       columns={fontScale() >= 1.75 ? 5 : 6}
       value={props.store.draft()}
-      onInput={(value) => props.store.draft.set(value)}
+      onInput={(value) => props.store.setSearchDraft(value)}
       onBackspace={() =>
-        props.store.draft.set(Array.from(props.store.draft()).slice(0, -1).join(''))
+        props.store.setSearchDraft(Array.from(props.store.draft()).slice(0, -1).join(''))
       }
-      onClear={() => props.store.draft.set('')}
+      onClear={() => props.store.setSearchDraft('')}
     />
   );
 }

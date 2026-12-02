@@ -1,8 +1,8 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { delimiter, dirname, isAbsolute, resolve } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -84,6 +84,23 @@ export function executable(name, env = process.env) {
       ? ['.local/bin', '.nsh/bin'].map((dir) => resolve(homedir(), dir, filename))
       : [resolve(homedir(), '.cargo/bin', filename)];
   return candidates.find(existsSync) || filename;
+}
+/** Resolve components beside the selected CLI, including installations reached through symlinks. */
+export function nshDistribution(env = process.env) {
+  const command = executable('nsh', env);
+  const selected =
+    isAbsolute(command) || /[\\/]/.test(command)
+      ? resolve(root, command)
+      : (env.PATH ?? env.Path ?? '')
+          .split(delimiter)
+          .map((directory) => resolve(directory, command))
+          .find(existsSync);
+  if (!selected) throw new Error(`NSH executable not found: ${command}`);
+  const bin = dirname(realpathSync(selected));
+  const distribution = dirname(bin);
+  if (basename(bin) !== 'bin' || !existsSync(resolve(distribution, 'runtime')))
+    throw new Error(`NSH is not an installed distribution: ${selected}`);
+  return distribution;
 }
 /** Give NSH's Cargo subprocesses the same rustup tools the workspace resolves. */
 export function rustEnvironment(env = process.env) {

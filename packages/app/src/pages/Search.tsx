@@ -210,7 +210,7 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
                         (Array.from(item().query || item().title).length > 18 ? '…' : '')
                       }
                       onPress={() => {
-                        props.store.draft.set(item().query || item().title);
+                        props.store.setSearchDraft(item().query || item().title);
                         props.store.submit();
                       }}
                     />
@@ -268,7 +268,7 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
                 .join(' · ') || undefined
             }
             onOpen={(drama, restore) => {
-              props.store.searchSelection.set(drama.series_id);
+              props.store.selectSearchResult(drama.series_id);
               props.store.open(drama, restore);
             }}
             footer={() => (

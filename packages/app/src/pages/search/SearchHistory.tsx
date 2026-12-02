@@ -44,7 +44,7 @@ export function SearchHistory(props: { store: Store }) {
                       : term()
                   }
                   onPress={() => {
-                    props.store.draft.set(term());
+                    props.store.setSearchDraft(term());
                     props.store.submit();
                   }}
                 />

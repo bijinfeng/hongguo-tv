@@ -868,7 +868,7 @@ export function History(props: { store: Store }) {
       onChange={(event) => {
         if (event.value === category()) return;
         props.store.noteFocusIntent();
-        props.store.libraryKind.set(event.value === 'favorites' ? 'favorites' : 'history');
+        props.store.setLibraryKind(event.value === 'favorites' ? 'favorites' : 'history');
       }}
     />
   );

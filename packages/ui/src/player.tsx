@@ -638,7 +638,7 @@ export function CinemaStage(props: {
         accessibilityElementsHidden
         class="absolute inset-0"
         style={{
-          backgroundImage: 'radial-gradient(ellipse at 50% 45%, transparent 40%, #00000073)',
+          backgroundImage: `radial-gradient(ellipse at 50% 45%, transparent 40%, color-mix(in srgb, ${token('cinema')} 45%, transparent))`,
         }}
       />
       {props.children}

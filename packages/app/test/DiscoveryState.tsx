@@ -72,7 +72,7 @@ export function DiscoveryStateFixture() {
       <Button
         label="提交关键词"
         onPress={() => {
-          store?.draft.set('本地搜索词');
+          store?.setSearchDraft('本地搜索词');
           store?.submit();
         }}
       />

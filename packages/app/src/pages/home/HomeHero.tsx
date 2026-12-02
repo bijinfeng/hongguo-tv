@@ -74,7 +74,7 @@ function DesktopArt(props: { drama: Drama; second?: Drama }) {
         position: 'relative',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundImage: `linear-gradient(90deg, ${token('card')}, transparent 55%), radial-gradient(ellipse at 65% 75%, rgba(250, 119, 5, 0.2), transparent 65%), linear-gradient(140deg, #242525, #0d0e0e)`,
+        backgroundImage: `linear-gradient(90deg, ${token('card')}, transparent 55%), radial-gradient(ellipse at 65% 75%, ${token('accent')}, transparent 65%), linear-gradient(140deg, ${token('muted')}, ${token('background')})`,
       }}
     >
       <Text
@@ -86,7 +86,7 @@ function DesktopArt(props: { drama: Drama; second?: Drama }) {
           lineHeight: desktopWordSize() * 1.4,
           letterSpacing: desktopWordSize() * 0.1,
           fontWeight: 'normal',
-          color: 'rgba(255, 255, 255, 0.07)',
+          color: `color-mix(in srgb, ${token('foreground')} 7%, transparent)`,
         }}
       >
         {word()}
@@ -105,7 +105,7 @@ function DesktopArt(props: { drama: Drama; second?: Drama }) {
         shift={12}
         offsetY={0}
         rotate="8deg"
-        shadow="12px 18px 35px rgba(0, 0, 0, 0.42)"
+        shadow={`12px 18px 35px color-mix(in srgb, ${token('shadow')} 42%, transparent)`}
       />
     </View>
   );
