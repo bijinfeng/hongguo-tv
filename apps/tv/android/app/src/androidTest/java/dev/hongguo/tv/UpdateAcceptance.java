@@ -125,7 +125,9 @@ final class UpdateAcceptance {
                 }
                 restore.commit();
             }
-            press("账号");
+            press("我的");
+            // The TV account page carries the update entry in its content band.
+            press(has("登录账号") ? "登录账号" : "账号与同步");
             press("应用更新"); // The entry opens the update dialog in place; there is no second page.
             waitFor("当前版本 " + version);
             verify("Installed UI uses real Android version through host bridge", true);
