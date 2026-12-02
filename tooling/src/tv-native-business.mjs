@@ -206,7 +206,7 @@ try {
     JSON.stringify(
       {
         serial,
-        api: 34,
+        api: Number(tvApiLevel()),
         apkSha256: digest,
         bundleSha256: hash(packed.stdout),
         runtime: 'native',

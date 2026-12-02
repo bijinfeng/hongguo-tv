@@ -8,7 +8,7 @@ import { playerFixture } from './player-fixture.mjs';
 import { detailExtrasFixture, verifyDetailExtrasRequests } from './detail-extras-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
-import { tvAbi, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { tvAbi, tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 // Server-side evidence complements native keyboard assertions: selectors remain opaque IDs.
 function verifyRequests(requests, suite) {
@@ -266,10 +266,10 @@ if (mode === 'prepare') {
     message: 'Requires one ready Android TV emulator',
   });
   if (
-    device(['shell', 'getprop', 'ro.build.version.sdk']) !== '34' ||
+    device(['shell', 'getprop', 'ro.build.version.sdk']) !== tvApiLevel() ||
     !device(['shell', 'pm', 'list', 'features']).includes('android.software.leanback_only')
   )
-    throw new Error('Requires pinned Android TV API34 emulator');
+    throw new Error(`Requires pinned Android TV API${tvApiLevel()} emulator`);
   const installedPackages = device(['shell', 'pm', 'list', 'packages']).split('\n');
   if (
     installedPackages.includes(`package:${appId}`) ||

@@ -35,7 +35,7 @@ if (adb) {
   tvEmulator({
     adb,
     message:
-      'Start the pinned Android TV API34 emulator (adb devices must list exactly one) before --android.',
+      'Start the pinned Android TV emulator (adb devices must list exactly one) before --android.',
   });
   if (displayProfiles && output(adb, ['emu', 'avd', 'name']).split('\n')[0].trim() !== tvAvdName())
     throw new Error(`Display overrides are limited to the ${tvAvdName()} test AVD.`);

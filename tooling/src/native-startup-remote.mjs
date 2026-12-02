@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { nsh, root, run } from './process.mjs';
-import { packageTvHost, tvAbi, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { packageTvHost, tvAbi, tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 // The real TV adapter with a synthetic failed open; never independent-business evidence.
 const env = tvHostEnvironment();
 const adb = resolve(env.ANDROID_HOME, 'platform-tools/adb');
 const { serial, device } = tvEmulator({ adb, message: 'Start one TV emulator' });
-assert.equal(device(['shell', 'getprop', 'ro.build.version.sdk']), '34');
+assert.equal(device(['shell', 'getprop', 'ro.build.version.sdk']), tvApiLevel());
 assert.equal(device(['reverse', '--list']), '', 'Remove computer reverse rules before this test');
 const previousNight = device(['shell', 'cmd', 'uimode', 'night']).match(/Night mode: (\S+)/)?.[1];
 assert(previousNight);

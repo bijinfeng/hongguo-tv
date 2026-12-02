@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { seasonsFixture } from './seasons-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
-import { prepareTvBranding, tvAbi, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { prepareTvBranding, tvAbi, tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 /** Server evidence is required in addition to the real adapter's native assertions. */
 export function verifySeasonRequests(fixture, suite) {
@@ -253,10 +253,10 @@ dependencies {
       message: 'Requires one ready Android TV emulator',
     });
     if (
-      device(['shell', 'getprop', 'ro.build.version.sdk']) !== '34' ||
+      device(['shell', 'getprop', 'ro.build.version.sdk']) !== tvApiLevel() ||
       !device(['shell', 'pm', 'list', 'features']).includes('android.software.leanback_only')
     )
-      throw new Error('Requires pinned Android TV API34 emulator');
+      throw new Error(`Requires pinned Android TV API${tvApiLevel()} emulator`);
     const installedPackages = device(['shell', 'pm', 'list', 'packages']).split('\n');
     if (
       installedPackages.includes(`package:${appId}`) ||

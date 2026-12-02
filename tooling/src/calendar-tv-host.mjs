@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { executable, output, root, run, rustEnvironment } from './process.mjs';
-import { tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 // Pure TSX on the installed NSH development host. No production APK replacement or Rust build.
 const suite = process.argv[2] || 'all';
@@ -22,10 +22,10 @@ const deviceRun = (args) => run(adb, ['-s', serial, ...args], { env });
 const hostPackage = 'com.longbridge.nsh.host';
 const productPackage = 'dev.hongguo.tv';
 if (
-  device(['shell', 'getprop', 'ro.build.version.sdk']) !== '34' ||
+  device(['shell', 'getprop', 'ro.build.version.sdk']) !== tvApiLevel() ||
   !device(['shell', 'pm', 'list', 'features']).includes('android.software.leanback_only')
 )
-  throw new Error('Requires the pinned Android TV API34 emulator.');
+  throw new Error(`Requires the pinned Android TV API${tvApiLevel()} emulator.`);
 if (!device(['shell', 'pm', 'path', hostPackage]).startsWith('package:'))
   throw new Error(
     'Install the pinned NSH development host before this suite; this runner does not cold-build Android runtimes.',
