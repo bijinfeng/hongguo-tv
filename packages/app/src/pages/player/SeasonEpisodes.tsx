@@ -53,6 +53,7 @@ function CinemaSeasons(props: {
     <If when={rows().length > 1} else={<CinemaSeasonLabel {...props} />}>
       <CinemaChips
         label="当前季"
+        testID="player-season"
         value={props.seasons.selectedId()}
         items={rows().map((row) => ({ value: row.drama.series_id, title: title(row) }))}
         onChange={(value) => {

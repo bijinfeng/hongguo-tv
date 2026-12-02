@@ -1,4 +1,4 @@
-import { View, cleanup, type ViewRef } from 'nsh';
+import { View, type ViewRef } from 'nsh';
 import {
   Button,
   ContentArrival,
@@ -65,18 +65,19 @@ export type RadarProps = {
   onPrimary: (ref: ViewRef) => void;
 };
 
+/**
+ * The table ref belongs to the controller, not one render pass: a detail round-trip re-runs the
+ * page, and the return source must still find the table that is on screen now.
+ */
+const tables = new WeakMap<RadarController, RadarTableRef>();
+
 export function Radar(props: RadarProps) {
-  let table: RadarTableRef | undefined;
-  let disposed = false;
-  cleanup(() => {
-    disposed = true;
-    table = undefined;
-  });
   const source = (id: string) => {
     const collection = props.radar.key();
     return () => {
-      if (!disposed && props.active && collection === props.radar.key())
-        table?.restore(id, props.focusGuard());
+      // The return source may outlive this render pass; the live table is the controller's.
+      if (props.active && collection === props.radar.key())
+        tables.get(props.radar)?.restore(id, props.focusGuard());
     };
   };
   const open = (id: string) => {
@@ -124,7 +125,7 @@ export function Radar(props: RadarProps) {
         onNavigate={props.onNavigate}
         onPrimary={props.onPrimary}
         showColumns={!tv && listed()}
-        onColumns={(to) => table?.scrollColumns(to)}
+        onColumns={(to) => tables.get(props.radar)?.scrollColumns(to)}
       />
       <View class="gap-3" style={{ flexShrink: 0 }}>
         <If when={props.radar.error()}>
@@ -232,7 +233,7 @@ export function Radar(props: RadarProps) {
             focusColumn={props.radar.view() === 'growth' ? props.radar.metric() : undefined}
             columnControls="external"
             tableRef={(ref) => {
-              table = ref;
+              tables.set(props.radar, ref);
             }}
             onNavigate={props.onNavigate}
             onOpen={({ id }) => open(id)}

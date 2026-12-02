@@ -142,9 +142,10 @@ async function main() {
     new Date().toISOString().replaceAll(':', '-').replaceAll('.', '-'),
   );
   const productionHost = resolve(root, 'apps/tv/android');
-  const sentryDependency = /implementation\s+['"](io\.sentry:sentry-android:[^'"]+)['"]/.exec(
-    await readFile(resolve(productionHost, 'app/build.gradle'), 'utf8'),
-  )?.[1];
+  const sentryDependency =
+    /implementation\s+['"](io\.sentry:sentry-android(?:-core)?:[^'"]+)['"]/.exec(
+      await readFile(resolve(productionHost, 'app/build.gradle'), 'utf8'),
+    )?.[1];
   assert(sentryDependency, 'Production host must declare its diagnostics dependency');
   const embedded = resolve(root, 'apps/tv/.nsh/android-host');
   const toolchain = JSON.parse(await readFile(resolve(root, 'tooling/tv-toolchain.json'), 'utf8'));
@@ -332,6 +333,7 @@ dependencies {
           2,
         ) + '\n',
       );
+      await cp(resolve(root, 'apps/tv/nsh.lock'), resolve(tsx, 'nsh.lock'));
       await cp(resolve(root, 'apps/tv/assets/hongguo-logo.png'), resolve(tsx, 'hongguo-logo.png'));
       await writeFile(
         resolve(tsx, 'tsconfig.json'),

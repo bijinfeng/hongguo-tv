@@ -146,6 +146,17 @@ export async function browsingFixture({
           qr_login_available: false,
         });
       if (url.pathname === '/api/v1/search/history' && exact([])) return reply({ items: [] });
+      // The TV home warms its default category lane before any card is opened.
+      if (
+        url.pathname === '/api/v1/category' &&
+        exact([
+          ['genre', ''],
+          ['category_dim_theme', ''],
+          ['sort', ''],
+          ['selectors', '1'],
+        ])
+      )
+        return reply({ items: [], filters: [], has_more: false, session_id: '', next_offset: 0 });
       if (url.pathname === '/api/v1/series/detail') {
         const id = url.searchParams.get('series_id');
         if (

@@ -45,7 +45,7 @@ node tooling/src/rankings-tv-remote.mjs run
 node tooling/src/rankings-tv-remote.mjs run --suite player --profile all
 ```
 
-TV 命令使用独立 API34 模拟器验收包，复用生产 MainActivity／TvRemote Java 和共享 TSX。默认七组榜单 suite 通过合成只读 HTTP source 验证输入；单独的 `player` suite 复用既有 PlayerAcceptance 和自制媒体 fixture，检查共享输入适配的播放器、弹层及嵌套 Select 回归，仅在 fixture 内写播放历史，不访问真实账号。两类请求边界与结果分别记录，不把媒体回归计为榜单读取。
+TV 命令使用独立模拟器验收包，复用生产 MainActivity／TvRemote Java 和共享 TSX；API 与 ABI 按实际 AVD 记录，不作为门槛。默认九组榜单 suite 通过合成只读 HTTP source 验证导航、输入、续页与详情来源；单独的 `player` suite 复用既有 PlayerAcceptance 和自制媒体 fixture，检查共享输入适配的播放器、弹层及嵌套 Select 回归，仅在 fixture 内写播放历史，不访问真实账号。两类请求边界与结果分别记录，不把媒体回归计为榜单读取。隔离宿主复用 `apps/tv/nsh.lock` 与产品 `app_name`／Sentry／`tv_cinema_focus`，否则图标依赖会重新解析到不兼容的 nsh-core。
 
 工具不跑 Cargo、不覆盖生产 APK；保存并恢复生产 APK 路径／SHA、前台、字体、主题和 reverse，卸载本次独立包。可用 `--suite`／`--profile` 定向复现。harness／macOS 工具不覆盖运行配置，显式生成 ignored 验收入口。
 

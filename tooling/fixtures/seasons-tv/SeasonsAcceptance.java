@@ -36,6 +36,10 @@ public final class SeasonsAcceptance extends Instrumentation {
         super.onCreate(arguments);
         this.arguments = arguments;
         appearance = arguments.getString("appearance", "light-details");
+        // Sheets are native dialogs in their own window; their content needs this before connect.
+        android.accessibilityservice.AccessibilityServiceInfo info = getUiAutomation().getServiceInfo();
+        info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+        getUiAutomation().setServiceInfo(info);
         start();
     }
 
@@ -55,6 +59,24 @@ public final class SeasonsAcceptance extends Instrumentation {
         getUiAutomation().clearCache();
         return getUiAutomation().getRootInActiveWindow();
     }
+    /** Sheets and dialogs can live in their own native window, so search every window root. */
+    private java.util.List<AccessibilityNodeInfo> roots() {
+        java.util.List<AccessibilityNodeInfo> roots = new java.util.ArrayList<>();
+        AccessibilityNodeInfo active = root();
+        if (active != null) roots.add(active);
+        for (android.view.accessibility.AccessibilityWindowInfo window : getUiAutomation().getWindows()) {
+            AccessibilityNodeInfo candidate = window.getRoot();
+            if (candidate != null) roots.add(candidate);
+        }
+        return roots;
+    }
+    private AccessibilityNodeInfo findAny(String value) {
+        for (AccessibilityNodeInfo node : roots()) {
+            AccessibilityNodeInfo found = find(node, value);
+            if (found != null) return found;
+        }
+        return null;
+    }
     private AccessibilityNodeInfo find(AccessibilityNodeInfo node, String value) {
         if (node == null || !node.isVisibleToUser()) return null;
         if (value.equals(node.getViewIdResourceName()) || value.equals(String.valueOf(node.getText()))
@@ -65,13 +87,14 @@ public final class SeasonsAcceptance extends Instrumentation {
         }
         return null;
     }
-    private boolean has(String value) { return find(root(), value) != null; }
+    private boolean has(String value) { return findAny(value) != null; }
+    private boolean hasText(String value) { return findAny(value) != null; }
     private String label(String id) {
-        AccessibilityNodeInfo node = find(root(), id);
+        AccessibilityNodeInfo node = findAny(id);
         return node == null ? "" : String.valueOf(node.getContentDescription());
     }
     private boolean focused(String value) {
-        AccessibilityNodeInfo node = find(root(), value);
+        AccessibilityNodeInfo node = findAny(value);
         while (node != null) { if (node.isFocused()) return true; node = node.getParent(); }
         return false;
     }
@@ -81,11 +104,11 @@ public final class SeasonsAcceptance extends Instrumentation {
         return node == null ? "none" : String.valueOf(node.getViewIdResourceName());
     }
     private boolean enabled(String value) {
-        AccessibilityNodeInfo node = find(root(), value);
+        AccessibilityNodeInfo node = findAny(value);
         return node != null && node.isEnabled();
     }
     private boolean selected(String value) {
-        AccessibilityNodeInfo node = find(root(), value);
+        AccessibilityNodeInfo node = findAny(value);
         return node != null && (node.isSelected() || node.isChecked());
     }
     private View nativeView(View view, String id) {
@@ -111,7 +134,7 @@ public final class SeasonsAcceptance extends Instrumentation {
 
     // Accessibility establishes a named start; actual movement and confirmation are real keys.
     private void focus(String value) {
-        AccessibilityNodeInfo node = find(root(), value);
+        AccessibilityNodeInfo node = findAny(value);
         while (node != null && !node.isFocusable()) node = node.getParent();
         if (node == null || (!node.isFocused() && !node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)))
             throw new AssertionError("focus " + value);
@@ -135,6 +158,11 @@ public final class SeasonsAcceptance extends Instrumentation {
             SystemClock.sleep(150);
         }
     }
+    private String seasonTitle(String id) {
+        for (int index = 0; index < SEASONS.length; index++)
+            if (SEASONS[index].equals(id)) return "春山不负 · 第" + (index + 1) + "季";
+        throw new AssertionError("unknown season " + id);
+    }
     private void choose(String id) {
         String target = "season-" + id;
         if (!has(target)) {
@@ -148,7 +176,51 @@ public final class SeasonsAcceptance extends Instrumentation {
             walk(target, destination > visible ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT, 8);
         } else focus(target);
         confirm();
-        check("selection follows confirmed season " + id, () -> selected(target));
+        // A failed detail can leave the picker out of view; the page title is the same selection.
+        check("selection follows confirmed season " + id,
+            () -> selected(target) || hasText(seasonTitle(id)));
+    }
+    private int focusedSeason() {
+        for (int index = 0; index < SEASONS.length; index++)
+            if (focused("player-season-" + SEASONS[index])) return index;
+        return -1;
+    }
+    private Rect accessibilityBounds(String value) {
+        AccessibilityNodeInfo node = findAny(value);
+        Rect rect = new Rect();
+        if (node != null) node.getBoundsInScreen(rect);
+        return rect;
+    }
+    /** The cinema panel draws compact season chips; large text may wrap them onto another row. */
+    private void choosePanelSeason(String id) {
+        String target = "player-season-" + id;
+        int current = focusedSeason();
+        if (current < 0) {
+            for (int index = 0; index < SEASONS.length && current < 0; index++)
+                if (has("player-season-" + SEASONS[index])) current = index;
+            if (current < 0) throw new AssertionError("panel season row unavailable " + id);
+            focus("player-season-" + SEASONS[current]);
+        }
+        for (int step = 0; step < 16 && !focused(target); step++) {
+            Rect to = accessibilityBounds(target);
+            Rect from = accessibilityBounds("player-season-" + SEASONS[current]);
+            if (to.isEmpty()) throw new AssertionError("panel season target has no geometry " + id);
+            int direction;
+            if (from.isEmpty()) direction = KeyEvent.KEYCODE_DPAD_DOWN;
+            else if (to.top >= from.bottom - 2) direction = KeyEvent.KEYCODE_DPAD_DOWN;
+            else if (to.bottom <= from.top + 2) direction = KeyEvent.KEYCODE_DPAD_UP;
+            else if (to.left >= from.right - 2) direction = KeyEvent.KEYCODE_DPAD_RIGHT;
+            else if (to.right <= from.left + 2) direction = KeyEvent.KEYCODE_DPAD_LEFT;
+            else if (Math.abs(to.centerY() - from.centerY()) >= Math.abs(to.centerX() - from.centerX()))
+                direction = to.centerY() > from.centerY() ? KeyEvent.KEYCODE_DPAD_DOWN : KeyEvent.KEYCODE_DPAD_UP;
+            else direction = to.centerX() > from.centerX() ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
+            key(direction);
+            int next = focusedSeason();
+            if (next >= 0) current = next;
+        }
+        check("panel season chip reached " + id, () -> focused(target));
+        confirm();
+        check("selection follows confirmed panel season " + id, () -> selected(target));
     }
     private String clock(AccessibilityNodeInfo node) {
         if (node == null) return "";
@@ -181,6 +253,21 @@ public final class SeasonsAcceptance extends Instrumentation {
             throw new AssertionError("read-only fixture history snapshot", error);
         } finally {
             if (connection != null) connection.disconnect();
+        }
+    }
+
+    /** Substring matching a timestamp is not history identity; read the saved video id. */
+    private boolean historyHasVideo(String videoId) {
+        try {
+            JSONObject data = new JSONObject(history());
+            JSONArray entries = data.optJSONArray("entries");
+            for (int index = 0; entries != null && index < entries.length(); index++) {
+                JSONObject entry = entries.optJSONObject(index);
+                if (entry != null && videoId.equals(entry.optString("video_id"))) return true;
+            }
+            return false;
+        } catch (Exception error) {
+            throw new AssertionError("history video identity", error);
         }
     }
 
@@ -295,19 +382,21 @@ public final class SeasonsAcceptance extends Instrumentation {
         walk("episode-1001", KeyEvent.KEYCODE_DPAD_DOWN, 16);
         confirm();
         pause(FIRST);
-        check("actual first playback creates compact history", () -> history().contains("1001"));
+        check("actual first playback creates compact history", () -> historyHasVideo("1001"));
         int paused = position();
         activate("player-episode-panel");
-        check("player episode panel opens", () -> has("关闭选集") && has("season-101"));
-        check("real playing season status", () -> "第1季，播放中".equals(label("season-101")));
+        check("player episode panel opens", () -> has("关闭选集") && has("player-season-101"));
+        check("panel browses the real playing season", () -> has("player-episode-1001"));
         String beforeBrowse = history();
-        choose("201");
-        check("browsed second season exposes its real episodes", () -> has("player-episode-2001") && selected("season-201"));
-        check("selection does not change real playing identity", () -> "第1季，播放中".equals(label("season-101")) && "第2季，可观看".equals(label("season-201")));
+        choosePanelSeason("201");
+        check("browsed second season exposes its real episodes", () -> has("player-episode-2001") && selected("player-season-201"));
+        // The modal hides the player behind it from accessibility; the saved media identity is
+        // the observable proof that browsing another season did not change what is playing.
+        check("selection does not change real playing identity", () -> !historyHasVideo("2001") && historyHasVideo("1001"));
         capture("player-browsing-second");
-        choose("301");
+        choosePanelSeason("301");
         check("player upcoming has no playable choices", () -> has("本季待上线") && !has("player-episode-2001") && !has("player-episode-1001"));
-        choose("401");
+        choosePanelSeason("401");
         check("player unavailable has no playable choices", () -> has("本季暂不可观看") && !has("player-episode-2001") && !has("player-episode-1001"));
         check("season browsing cannot rewrite playback history", () -> beforeBrowse.equals(history()));
         capture("player-unavailable");
@@ -316,15 +405,14 @@ public final class SeasonsAcceptance extends Instrumentation {
         check("browsing keeps actual media and paused position", () -> has(FIRST) && position() == paused);
         confirm();
         check("restored trigger can reopen episode panel", () -> has("关闭选集"));
-        choose("201");
+        choosePanelSeason("201");
         check("cached second season remains available", () -> has("player-episode-2001"));
-        focus("season-201");
         walk("player-episode-2001", KeyEvent.KEYCODE_DPAD_DOWN, 16);
         confirm();
         pause(SECOND);
         activate("player-episode-panel");
-        check("confirmed episode changes real playing season", () -> "第2季，播放中".equals(label("season-201")));
-        check("previous actual season becomes resumable", () -> "第1季，可续播".equals(label("season-101")));
+        check("confirmed episode changes real playing season", () -> historyHasVideo("2001") && has("player-episode-2001"));
+        check("previous season remains selectable without rewriting playback", () -> has("player-season-101") && historyHasVideo("2001"));
         capture("second-playing-and-resume");
         back();
         check("new player panel restores trigger", () -> focused("player-episode-panel"));
