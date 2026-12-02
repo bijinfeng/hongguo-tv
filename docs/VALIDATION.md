@@ -101,6 +101,7 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 - **搜索结果分页按钮焦点已修**：`LoadMore` 在 pending 时不再把按钮设为不可聚焦，重复按压由内部守卫拒绝；重试落地后遥控仍留在「加载更多」/「重试加载更多」动作上，不再掉到键盘列。浏览套件中假设首条结果与页尾动作同时可见的断言改为先把首条结果滚回视口。`test:tv-browsing` 浅色与深色各 76／76 通过。
 - **联想与分类套件**：`test:tv-browsing suggestions` 浅色 25／25；`test:tv-browsing category` 浅色与深色各 25／25。分类断言已按行内 chips（不是弹层）和二维虚拟网格调整：返回筛选先回浏览根、未入视口的选项用稳定 ID 断言、后段卡片用 `focusIn` 定位，未放宽产品选择与分页语义。
 - **原生组件套件**：`test:tv-components` 六个 profile 全部通过：浅色／深色 × 100%／130%／200%，最后一组关闭系统动画并读回 reduced motion；五组各 23／23，reduced 组 24／24。覆盖弹层初始／返回焦点、pending／恢复、长中文 InputConnection、遥控字母／数字、设置错误旁恢复与来源焦点。仍不覆盖人工 IME 候选、TalkBack 与真实业务。
+- **TV 页面视觉矩阵开放**：`visual:tv --android` 已能在 API36 x86_64 AVD 启动并逐屏截图；当前源码在 calendar 屏失败，`加载更多` 被所在车道裁切（`paging.clipped=true`，截图 `artifacts/tv-visual/android/tv-calendar-light.png`），此前的页面未报错。视觉入口现在复用 `apps/tv/nsh.lock`，把图标组件锁定到 0.2.2，避免重新解析到依赖 nsh-core 0.8 的 0.2.3；18 屏矩阵仍需在修复该裁切后重跑。
 - **独立 T0 安装包**：`test:tv-emulator` 通过；NSH bridge headless 1／1，浅色／深色各 13／13。覆盖 bridge/disposal、内置媒体准备、播放／暂停、暂停时钟静止、seek、来源切换、surface 重建、Home／恢复、activity 重建与回 TV Home；APK SHA256 `3180b20ade13e3ae308d0d45e614b06b8dad41e8954ec1c649dea3ddffa47164`。T0 内置视频与合成媒体不代替真实内容播放。
 - **设置／更新弹窗**：`test:tv-updates` 浅色、深色、130% 各 9／9 通过。更新入口按当前 TV 导航从「我的 → 登录账号／账号与同步 → 应用更新」进入；更新弹窗的主操作增加 `focus-entry-update-primary`，打开后焦点落在「检查更新／再次检查」而不是标题栏关闭按钮。
 - **原生启动重试套件开放**：`test:tv-native-retry` 的 synthetic failed-open 场景能显示「观看记录暂时无法读取，请重试」并把焦点放在「重试」，但 DPAD 确认后 15 秒内没有进入共享 App 的「去找剧」。该套件使用合成 core session，不代真实业务验收；失败保留，下一步核对 `NativeStartupRemote` 的 stub session 与当前 `NativeApp` 启动契约。
