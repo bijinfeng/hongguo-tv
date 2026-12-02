@@ -102,6 +102,7 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 - **联想与分类套件**：`test:tv-browsing suggestions` 浅色 25／25；`test:tv-browsing category` 浅色与深色各 25／25。分类断言已按行内 chips（不是弹层）和二维虚拟网格调整：返回筛选先回浏览根、未入视口的选项用稳定 ID 断言、后段卡片用 `focusIn` 定位，未放宽产品选择与分页语义。
 - **原生组件套件**：`test:tv-components` 六个 profile 全部通过：浅色／深色 × 100%／130%／200%，最后一组关闭系统动画并读回 reduced motion；五组各 23／23，reduced 组 24／24。覆盖弹层初始／返回焦点、pending／恢复、长中文 InputConnection、遥控字母／数字、设置错误旁恢复与来源焦点。仍不覆盖人工 IME 候选、TalkBack 与真实业务。
 - **设置／更新弹窗**：`test:tv-updates` 浅色、深色、130% 各 9／9 通过。更新入口按当前 TV 导航从「我的 → 登录账号／账号与同步 → 应用更新」进入；更新弹窗的主操作增加 `focus-entry-update-primary`，打开后焦点落在「检查更新／再次检查」而不是标题栏关闭按钮。
+- **原生启动重试套件开放**：`test:tv-native-retry` 的 synthetic failed-open 场景能显示「观看记录暂时无法读取，请重试」并把焦点放在「重试」，但 DPAD 确认后 15 秒内没有进入共享 App 的「去找剧」。该套件使用合成 core session，不代真实业务验收；失败保留，下一步核对 `NativeStartupRemote` 的 stub session 与当前 `NativeApp` 启动契约。
 - **原生业务主链被真实详情数据阻塞**：`test:tv-native-business` 的 native watch 阶段已通过真实搜索与结果焦点，但真实详情页只读到搜索摘要（标题、50 集、开始观看按钮），详情元数据请求失败并显示「详情加载失败：内容数据暂时无法读取」；`series_detail_probe --anonymous-live` 对当前 4 个真实 series 均返回 `InvalidData`。这是上游字段/契约与当前 `validate_detail` 的差异，不是模拟器或网络不可用；native watch 停在 6 项，不能宣称原生观看主链通过。下一步用真实详情响应逐字段核对 `validate_detail` 与 DTO。
 
 以上三项修复已在 x86_64 API36 AVD 通过；按 2026-12-02 口径，TV 模拟器验收不限制 ABI，固定 API34 arm64 AVD 可作为补充复核，不再是前提。
