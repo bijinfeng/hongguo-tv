@@ -81,8 +81,7 @@ export function calendarFixture(
     }
     reads.push(path);
     if (request.body) return bad('GET request bodies are not accepted');
-    if (url.pathname === '/api/v1/library')
-      return ok({ owner_id: 'calendar-fixture', favorites: [], entries: [] });
+    if (url.pathname === '/api/v1/library') return ok({ owner_id: '', favorites: [], entries: [] });
     if (url.pathname === '/api/v1/account')
       return ok({
         logged_in: false,

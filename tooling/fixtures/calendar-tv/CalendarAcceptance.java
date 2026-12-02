@@ -60,6 +60,16 @@ public final class CalendarAcceptance extends Instrumentation {
         return null;
     }
 
+    private AccessibilityNodeInfo findMounted(AccessibilityNodeInfo node, String id) {
+        if (node == null) return null;
+        if (id.equals(node.getViewIdResourceName())) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo found = findMounted(node.getChild(i), id);
+            if (found != null) return found;
+        }
+        return null;
+    }
+    private boolean mounted(String id) { return findMounted(root(), id) != null; }
     private boolean has(String id) { return find(root(), id) != null; }
     private boolean focused(String id) {
         AccessibilityNodeInfo node = find(root(), id);
@@ -151,7 +161,8 @@ public final class CalendarAcceptance extends Instrumentation {
     }
 
     private void calendar() throws Exception {
-        activate("home-calendar");
+        activate("nav-discover");
+        activate("discover-calendar");
         check("calendar date and announcement from GET fixture", () -> has("calendar-date-20261114") && has("calendar-upcoming-301"));
         capture("calendar");
         activate("calendar-upcoming-301");
@@ -166,7 +177,9 @@ public final class CalendarAcceptance extends Instrumentation {
         key(KeyEvent.KEYCODE_BACK);
         check("remote Back closes announcement to source", () -> focused("calendar-upcoming-301") && !has("calendar-announcement-close"));
         activate("calendar-released-101");
-        check("released card opens shared detail", () -> has("episode-1011"));
+        // At 130% the episode grid can sit below the detail viewport; the detail head proves
+        // the shared page opened, and the mounted episode id proves its exact content.
+        check("released card opens shared detail", () -> has("detail-start") && mounted("episode-1011"));
         key(KeyEvent.KEYCODE_BACK);
         check("released detail returns exact calendar source", () -> focused("calendar-released-101"));
         activate("calendar-date-20261115");
@@ -183,7 +196,8 @@ public final class CalendarAcceptance extends Instrumentation {
     }
 
     private void longAnnouncement() throws Exception {
-        activate("home-calendar");
+        activate("nav-discover");
+        activate("discover-calendar");
         check("long calendar available", () -> has("calendar-upcoming-301"));
         activate("calendar-upcoming-301");
         check("long announcement close reachable", () -> has("calendar-announcement-close"));
@@ -237,7 +251,7 @@ public final class CalendarAcceptance extends Instrumentation {
             Intent launch = getTargetContext().getPackageManager().getLeanbackLaunchIntentForPackage(getTargetContext().getPackageName());
             if (launch == null) throw new AssertionError("independent Leanback launcher missing");
             activity = startActivitySync(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-            check("shared TV application mounted", () -> has("home-calendar"));
+            check("shared TV application mounted", () -> has("home-scroll") && has("nav-discover"));
             if (Boolean.parseBoolean(arguments.getString("long", "false"))) longAnnouncement(); else calendar();
             result.putString("stream", "Calendar real TV adapter: " + checks + " checks passed\n");
             finish(Activity.RESULT_OK, result);
