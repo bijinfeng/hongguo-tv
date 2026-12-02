@@ -255,3 +255,16 @@ fn deferred_script_attribute_and_nested_tree_limits_fail_without_truncating() {
         Err(CatalogError::TooLarge)
     );
 }
+
+#[test]
+fn js_challenge_page_reports_verification_required() {
+    let body = br#"<!doctype html><html><head><script data-sdk-glue-default="pre-handler">!function(){}</script></head></html>"#;
+    assert_eq!(
+        parse_series_detail(body, ID),
+        Err(CatalogError::VerificationRequired)
+    );
+    assert_eq!(
+        parse_series_detail(b"<!doctype html><html>maintenance</html>", ID),
+        Err(CatalogError::InvalidData)
+    );
+}

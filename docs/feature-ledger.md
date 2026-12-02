@@ -81,7 +81,7 @@ D5 core 与定稿三维分类 UI 已接；分页／来源／清除、动态选�
 
 ### 详情／选集／演员／相关
 
-A 分段／锁定恢复与 D 系列切季已接；actors/related 共享页面已完成源码与视觉审查，fixture 4/4、TV 输入适配三档通过；TV 正式入口已有真实详情浏览与来源返回证据；演员／系列等完整流程及其他宿主验收继续开放，见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)。剧评按用户指令排除。
+A 分段／锁定恢复与 D 系列切季已接；actors/related 共享页面已完成源码与视觉审查，fixture 4/4、TV 输入适配三档通过；TV 正式入口已有真实详情浏览与来源返回证据；当前上游匿名详情返回 JS 挑战页，核心归类为 `VerificationRequired` 且不绕过，真实详情／选集与 native watch 仍开放，见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)。剧评按用户指令排除。
 
 ### 系列／季／自动下一季
 
