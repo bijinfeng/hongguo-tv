@@ -10,8 +10,9 @@ license.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
-nsh-icon-lucide = "0.2.2"
-nsh-icon = "0.2.2"
+nsh-icon = "=0.2.3"
+nsh-icon-lucide = "=0.2.3"
+nsh-longbridge = { git = "https://github.com/longbridge/nsh-longbridge", rev = "b159552b5532b9b9a870dc76c20e6e9ce1d46c45", version = "0.1.0" }
 hongguo-updater.workspace = true
 serde_json.workspace = true
 nsh-base.workspace = true

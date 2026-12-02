@@ -1,0 +1,11 @@
+{
+  "name": "Longbridge 0.8 compatibility",
+  "id": "dev.hongguo.compatibility.longbridge",
+  "version": "0.0.0",
+  "dependencies": {
+    "nsh-longbridge": {
+      "github": "longbridge/nsh-longbridge",
+      "rev": "b159552b5532b9b9a870dc76c20e6e9ce1d46c45"
+    }
+  }
+}

@@ -27,10 +27,18 @@ process nonce 与合成 nonce 生成，不含真实注册身份、账号凭据�
 
 ## 图标
 
-界面图标来自 Lucide 1.43.0，经 `nsh-icon` 0.2.2 与 `nsh-icon-lucide` 0.2.2（Apache-2.0，
-<https://github.com/huacnlee/nsh-icon>）绘制；图标集内容按 ISC 许可，许可证见
-[`packages/ui/assets/lucide/LICENSE`](./packages/ui/assets/lucide/LICENSE)。
-设计稿原型中的第三方资源许可证见对应目录内 LICENSE。
+界面图标来自 Lucide 1.43.0，经官方 `nsh-icon` 0.2.3 与 `nsh-icon-lucide` 0.2.3
+（绘制包 Apache-2.0、图标集 ISC AND MIT，<https://github.com/huacnlee/nsh-icon>）绘制；
+图标集内容按 ISC 许可，许可证见 [`packages/ui/assets/lucide/LICENSE`](./packages/ui/assets/lucide/LICENSE)。
+三个入口使用 crates.io 发布包与 checksum，不维护本地 fork。设计稿原型中的第三方资源许可证见对应目录内 LICENSE。
+
+## NSH Longbridge
+
+三个入口锁定官方 `longbridge/nsh-longbridge` 的 Apache-2.0 源码提交
+`b159552b5532b9b9a870dc76c20e6e9ce1d46c45`。来源为
+[官方仓库](https://github.com/longbridge/nsh-longbridge/tree/b159552b5532b9b9a870dc76c20e6e9ce1d46c45)，
+通过各端 `nsh.json`、`nsh.lock` 及 native Cargo/根 lock 管理，不修改上游源码。
+分发时保留上游 Apache-2.0 LICENSE；实际发布证据另按发行门禁记录。
 
 ## TV 诊断上报（Sentry SDK）
 
