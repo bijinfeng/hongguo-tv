@@ -34,8 +34,10 @@ process nonce 与合成 nonce 生成，不含真实注册身份、账号凭据�
 
 ## TV 诊断上报（Sentry SDK）
 
-`apps/tv/android/app/build.gradle` 引入 `io.sentry:sentry-android:8.65.1`（MIT，Sentry，
-<https://github.com/getsentry/sentry-java>）。该 SDK 的运行时依赖是 androidx 库，因此
+`apps/tv/android/app/build.gradle` 引入 `io.sentry:sentry-android-core:8.65.1`（MIT，Sentry，
+<https://github.com/getsentry/sentry-java>）。使用 core 而不是伞包 `sentry-android`：NDK、
+ANR、Session Replay、Tracing 与 Session 在初始化时都已关闭，伞包只会额外带入未使用的原生
+崩溃库和 Kotlin stdlib。该 SDK 的运行时依赖是 androidx 库，因此
 `apps/tv/android/gradle.properties` 的 `android.useAndroidX` 为 `true`；NSH 的
 `nsh-classes.jar` 不含任何 `androidx/` 引用，开启它只影响依赖解析。
 
