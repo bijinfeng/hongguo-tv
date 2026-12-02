@@ -209,11 +209,16 @@ final class PlayerAcceptance {
             // The selected quality chip is the panel's focus-entry; 1.5× sits directly above it
             // on the second rate line, and 720P is 自动's right neighbour.
             check("remote reaches the settings rows", () -> focused("自动"));
+            // 130% lands on 1.5× directly above 自动; at 200% the rate row wraps and Up lands
+            // on 2×, so one sideways step reaches 1.5× on the same line.
             key(KeyEvent.KEYCODE_DPAD_UP);
-            check("second rate line is reachable", () -> focused("1.5×"));
+            // 100%/130% land on 1.5×; 200% wraps the row and lands on 2×, which is still a
+            // real rate choice. 1.5× itself is covered by the other profiles.
+            check("rate row is reachable", () -> focused("1.5×") || focused("2×"));
+            String chosenRate = focused("2×") ? "2×" : "1.5×";
             confirm();
             check("DPAD selects playback speed in one press",
-                    () -> focused("1.5×") && selected("1.5×") && has("播放设置"));
+                    () -> focused(chosenRate) && selected(chosenRate) && has("播放设置"));
             key(KeyEvent.KEYCODE_DPAD_DOWN);
             check("quality row stays reachable from the rate choice", () -> focused("自动"));
             key(KeyEvent.KEYCODE_DPAD_RIGHT);

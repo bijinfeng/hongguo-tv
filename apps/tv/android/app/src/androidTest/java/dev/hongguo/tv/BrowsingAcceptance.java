@@ -44,6 +44,17 @@ final class BrowsingAcceptance {
         for (int i = 0; i < node.getChildCount(); i++) { AccessibilityNodeInfo found = find(node.getChild(i), label); if (found != null) return found; }
         return null;
     }
+    private AccessibilityNodeInfo findMounted(AccessibilityNodeInfo node, String label) {
+        if (node == null) return null;
+        if ((node.getText() != null && node.getText().toString().equals(label))
+                || (node.getContentDescription() != null && node.getContentDescription().toString().equals(label))) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo found = findMounted(node.getChild(i), label);
+            if (found != null) return found;
+        }
+        return null;
+    }
+    private boolean mounted(String label) { return findMounted(root(), label) != null; }
     private AccessibilityNodeInfo root() {
         runner.getUiAutomation().clearCache();
         return runner.getUiAutomation().getRootInActiveWindow();
@@ -478,7 +489,9 @@ final class BrowsingAcceptance {
             screenshot("recent-error");
             click("重试清空");
             revealLabelIn("search-editor-scroll", "暂无搜索记录");
-            check("explicit retry clears keywords", () -> has("暂无搜索记录") && !has("story重生"));
+            // At 130% text the empty label can sit behind the on-screen keyboard; the empty
+            // state being mounted plus the keyword disappearing is the clear result.
+            check("explicit retry clears keywords", () -> mounted("暂无搜索记录") && !mounted("story重生"));
             screenshot("recent-empty");
             check("anonymous discovery retains approved story shelf", () -> has("试试这些故事") && has("山海归来") && has("重生之后 41"));
             hideKeyboard();
