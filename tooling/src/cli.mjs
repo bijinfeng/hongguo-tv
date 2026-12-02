@@ -179,41 +179,52 @@ async function doctor({ requireDevice = true } = {}) {
     throw new Error('Toolchain prerequisites failed. See README.md.');
 }
 const fmt = async (check) => {
-  await pnpm([
-    'exec',
-    'oxfmt',
-    check ? '--check' : '--write',
-    'apps',
-    'packages',
-    'app',
-    'tooling',
-    'scripts',
-    'contracts',
-    '.github/workflows',
-    '.github/pull_request_template.md',
-    '.vscode',
-    'README.md',
-    'AGENTS.md',
-    'DESIGN.md',
-    'THIRD_PARTY_NOTICES.md',
-    // The four contracts live here now; without this the format gate stops covering them.
-    // History is frozen evidence and keeps whatever formatting it was written with.
-    'docs/**/*.md',
-    '!docs/history/**',
-    'package.json',
-    'pnpm-workspace.yaml',
-    '.config/lefthook.yml',
-    'renovate.json',
-    'tsconfig.json',
-    '.oxfmtrc.json',
-    '.oxlintrc.json',
-    '!**/.nsh/**',
-    '!**/node_modules/**',
-    '!**/runtime.generated.json',
-    '!packages/contracts/src/generated.ts',
-    '!contracts/openapi.json',
+  await parallel([
+    {
+      name: 'Oxfmt',
+      command: 'pnpm',
+      options: { shell: process.platform === 'win32' },
+      args: [
+        'exec',
+        'oxfmt',
+        check ? '--check' : '--write',
+        'apps',
+        'packages',
+        'app',
+        'tooling',
+        'scripts',
+        'contracts',
+        '.github/workflows',
+        '.github/pull_request_template.md',
+        '.vscode',
+        'README.md',
+        'AGENTS.md',
+        'DESIGN.md',
+        'THIRD_PARTY_NOTICES.md',
+        // The four contracts live here now; without this the format gate stops covering them.
+        // History is frozen evidence and keeps whatever formatting it was written with.
+        'docs/**/*.md',
+        '!docs/history/**',
+        'package.json',
+        'pnpm-workspace.yaml',
+        '.config/lefthook.yml',
+        'renovate.json',
+        'tsconfig.json',
+        '.oxfmtrc.json',
+        '.oxlintrc.json',
+        '!**/.nsh/**',
+        '!**/node_modules/**',
+        '!**/runtime.generated.json',
+        '!packages/contracts/src/generated.ts',
+        '!contracts/openapi.json',
+      ],
+    },
+    {
+      name: 'Rustfmt',
+      command: executable('cargo'),
+      args: ['fmt', '--all', ...(check ? ['--', '--check'] : [])],
+    },
   ]);
-  await cargo(['fmt', '--all', ...(check ? ['--', '--check'] : [])]);
 };
 const lint = async () => {
   await pnpm([
