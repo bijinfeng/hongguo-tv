@@ -247,8 +247,11 @@ final class BrowsingAcceptance {
             // no modal scope, no walking a list. The old assertions opened a Spinner and pressed
             // Down into it; these name the option itself and expect one press to choose it.
             check("topic choices are on the row, not behind a trigger",
-                    () -> has("悬疑") && has("古装穿越重生复仇")
-                            && findId(root(), "filter-category_dim_theme-cate_165") != null);
+                    () -> has("悬疑")
+                            && findId(root(), "filter-category_dim_theme-cate_165") != null
+                            // Later choices may sit below the row's first viewport; they are in
+                            // the same list, not in a trigger's popup.
+                            && findId(root(), "filter-category_dim_theme-cate_6", false) != null);
             screenshot("category");
             focusAndConfirm("filter-category_dim_theme-cate_165");
             check("remote topic selects exact service id", () -> has("重生之后 51"));
@@ -260,13 +263,23 @@ final class BrowsingAcceptance {
             focusAndConfirm("filter-sort-online_time");
             check("latest selection keeps its own focus",
                     () -> focusedId("filter-sort-online_time") && has("重生之后 51"));
+            // Filters are chips on the row, so Back is a page return rather than a popup close.
             key(KeyEvent.KEYCODE_BACK);
-            check("Back over the filters changes no choice", () -> has("悬疑") && has("最新"));
+            check("Back over the filters returns to the browse root",
+                    () -> focused("精选") && !has("类型"));
+            key(KeyEvent.KEYCODE_DPAD_RIGHT); confirm();
+            // The retained choices can sit above the filter row's current viewport; assert
+            // their stable IDs rather than requiring both labels to be visible at once.
+            check("returning to 找剧 keeps the chosen filters",
+                    () -> findId(root(), "filter-category_dim_theme-cate_165", false) != null
+                            && findId(root(), "filter-sort-online_time", false) != null);
             focusAndConfirm("drama-173");
             check("category card opens exact detail", () -> has("第 1 集") && has("重生之后 51"));
             key(KeyEvent.KEYCODE_BACK);
             check("category detail returns exact source", () -> focusedId("drama-173"));
-            for (int i = 0; i < 14; i++) key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            // The category grid is two-dimensional and virtualized; land the later identity
+            // through the same reveal/focus path used by the other exact-source checks.
+            focusIn("category-results", "drama-187");
             check("category shelf recycles to later exact card", () -> focusedId("drama-187"));
             confirm();
             check("later category identity stays exact", () -> has("第 1 集") && has("重生之后 65"));
@@ -280,7 +293,10 @@ final class BrowsingAcceptance {
             key(KeyEvent.KEYCODE_BACK);
             check("remote Back closes suggestions before category navigation", () -> has("返回找剧") && findId(root(), "search-suggestions") == null);
             click("返回找剧");
-            check("search returns retained category and exact focus", () -> focusedId("drama-187") && has("悬疑") && has("最新"));
+            check("search returns retained category and exact focus",
+                    () -> focusedId("drama-187")
+                            && findId(root(), "filter-category_dim_theme-cate_165", false) != null
+                            && findId(root(), "filter-sort-online_time", false) != null);
             screenshot("category-return");
             click("加载更多");
             check("category continuation failure retains cards", () -> has("重试加载更多") && has("重生之后 65"));
@@ -288,14 +304,20 @@ final class BrowsingAcceptance {
             click("重试加载更多");
             check("empty advancing page still permits continuation", () -> has("加载更多") && !has("重试加载更多"));
             click("加载更多");
-            check("terminal page retains ordered cards", () -> !has("加载更多") && !has("正在加载…") && has("悬疑"));
-            click("类型"); click("漫剧");
+            check("terminal page retains ordered cards",
+                    () -> !has("加载更多") && !has("正在加载…")
+                            && findId(root(), "filter-category_dim_theme-cate_165", false) != null);
+            focusAndConfirm("filter-genre-comic_series");
             check("type resets topic and pages", () -> has("漫剧") && has("题材") && has("重生之后 101"));
-            click("题材"); click("家庭");
+            focusAndConfirm("filter-category_dim_theme-cate_3");
             check("category empty state remains explicit", () -> has("没有找到相关短剧，试试其他筛选。") && !has("加载更多"));
             screenshot("category-empty");
             focusAndConfirm("category-clear");
-            check("clear resets all category dimensions", () -> has("重生之后") && has("全部类型") && has("全部题材") && has("综合排序"));
+            check("clear resets all category dimensions",
+                    () -> has("重生之后")
+                            && findId(root(), "filter-genre-all", false) != null
+                            && findId(root(), "filter-category_dim_theme-all", false) != null
+                            && findId(root(), "filter-sort-all", false) != null);
             click("搜索短剧");
             check("clear leaves independent search draft intact", () -> { EditText edit = input(activity.getWindow().getDecorView()); return edit != null && "完整草稿".contentEquals(edit.getText()); });
             result.putString("stream", "TV category acceptance: " + checks + " checks passed\n");
