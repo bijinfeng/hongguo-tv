@@ -52,6 +52,7 @@
     "light": {
       "background": "#ffffff",
       "foreground": "#171717",
+      "shadow": "#000000ff",
       "card": "#f9f9f9",
       "card-foreground": "#202020",
       "popover": "#ffffff",
@@ -83,6 +84,7 @@
     "dark": {
       "background": "#141619",
       "foreground": "#f4f4f5",
+      "shadow": "#000000ff",
       "card": "#212428",
       "card-foreground": "#f4f4f5",
       "popover": "#212428",

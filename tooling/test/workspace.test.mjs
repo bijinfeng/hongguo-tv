@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, mkdir, rm, writeFile, symlink } from 'node:fs/promises';
+import { mkdtemp, readFile, mkdir, rm, writeFile, symlink, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { boundaries } from '../src/boundaries.mjs';
 import {
   nativeTarget,
+  nshDistribution,
   parseArgs,
   runtimeConfig,
   runtimeMode,
@@ -51,6 +52,27 @@ test('target selection rejects unsupported targets and malformed options', () =>
   assert.equal(nativeTarget('tv'), 'android');
   assert.throws(() => nativeTarget('desktop', 'freebsd'));
 });
+
+test('NSH components follow the selected CLI distribution through symlinks', () =>
+  temp(async (dir) => {
+    const distribution = resolve(dir, 'custom nsh');
+    const bin = resolve(distribution, 'bin');
+    await mkdir(bin, { recursive: true });
+    await mkdir(resolve(distribution, 'runtime'));
+    const expected = await realpath(distribution);
+    const cli = resolve(bin, process.platform === 'win32' ? 'nsh.exe' : 'nsh');
+    await writeFile(cli, '');
+    assert.equal(nshDistribution({ NSH_BIN: cli }), expected);
+    const link = resolve(dir, 'selected-nsh');
+    await symlink(distribution, link, process.platform === 'win32' ? 'junction' : 'dir');
+    const filename = process.platform === 'win32' ? 'nsh.exe' : 'nsh';
+    assert.equal(nshDistribution({ NSH_BIN: resolve(link, 'bin', filename) }), expected);
+    assert.equal(nshDistribution({ NSH_BIN: filename, PATH: bin }), expected);
+    const sourceBuild = resolve(dir, 'source-build');
+    await writeFile(sourceBuild, '');
+    assert.throws(() => nshDistribution({ NSH_BIN: sourceBuild }), /not an installed distribution/);
+    assert.throws(() => nshDistribution({ NSH_BIN: resolve(dir, 'missing') }), /ENOENT/);
+  }));
 
 test('TV host build type is explicit and fail-closed', () => {
   assert.equal(tvBuildType({}), 'debug');

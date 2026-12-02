@@ -27,6 +27,9 @@ interface Group {
 }
 const Group = context<Group | undefined>(undefined);
 
+/** Register an official control in the product's remote group without wrapping its native root. */
+export const useCardControl = (enabled: () => boolean) => Group()?.register(enabled);
+
 /** Stable-slot card rows: the pressed item becomes the return stop before navigation.
  * shortcut: registration order is navigation order; use keyed row slots, not reordered members.
  */
@@ -149,7 +152,7 @@ export function CardRoot(props: {
   children?: JSX.Element;
 }) {
   const interactive = () => (props.focusable ?? !!props.onPress) && !props.disabled;
-  const member = Group()?.register(interactive);
+  const member = useCardControl(interactive);
   if (!member) {
     const Root =
       props.current !== undefined ||
@@ -163,20 +166,17 @@ export function CardRoot(props: {
     return (
       <Root
         ref={(ref) => {
-          const view = {
+          const view: ViewRef = {
             focus: () => {
               if (interactive()) ref.focus();
             },
             blur: () => ref.blur(),
             clearSelection: () => ref.clearSelection(),
+            selectAll: () => ref.selectAll(),
             measure: () => ref.measure(),
             reveal: (options) => ref.reveal(options),
             animateLayout: (transition) => ref.animateLayout(transition),
-          } as ViewRef;
-          const selectAll = (ref as unknown as { selectAll?: () => void }).selectAll;
-          if (selectAll) {
-            (view as ViewRef & { selectAll?: () => void }).selectAll = () => selectAll.call(ref);
-          }
+          };
           props.ref?.(view);
         }}
         testID={props.testID}
@@ -209,7 +209,7 @@ export function CardRoot(props: {
     <View
       ref={(ref) => {
         member.ref = ref;
-        const view = {
+        const view: ViewRef = {
           focus() {
             if (!interactive()) return;
             member.activate();
@@ -217,14 +217,11 @@ export function CardRoot(props: {
           },
           blur: () => ref.blur(),
           clearSelection: () => ref.clearSelection(),
+          selectAll: () => ref.selectAll(),
           measure: () => ref.measure(),
           reveal: (options) => ref.reveal(options),
           animateLayout: (transition) => ref.animateLayout(transition),
-        } as ViewRef;
-        const selectAll = (ref as unknown as { selectAll?: () => void }).selectAll;
-        if (selectAll) {
-          (view as ViewRef & { selectAll?: () => void }).selectAll = () => selectAll.call(ref);
-        }
+        };
         props.ref?.(view);
       }}
       testID={props.testID}

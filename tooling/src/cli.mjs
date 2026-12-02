@@ -7,6 +7,7 @@ import {
   cargo,
   executable,
   nativeTarget,
+  nshDistribution,
   nsh,
   output,
   parallel,
@@ -66,7 +67,6 @@ async function doctor({ requireDevice = true } = {}) {
     const sdk = androidSdk();
     const buildTools = resolve(sdk, 'build-tools', tvToolchain.android.buildTools);
     const ndk = resolve(sdk, 'ndk', tvToolchain.android.ndk);
-    const runtime = resolve(homedir(), '.nsh', 'runtime', tvToolchain.nsh.runtime);
     const checks = [
       [
         'jdk',
@@ -133,8 +133,10 @@ async function doctor({ requireDevice = true } = {}) {
       [
         'nsh-android-runtime',
         async () => {
+          const distribution = nshDistribution();
+          const runtime = resolve(distribution, 'runtime', tvToolchain.nsh.runtime);
           const metadata = JSON.parse(
-            await readFile(resolve(homedir(), '.nsh', 'components', 'android.json'), 'utf8'),
+            await readFile(resolve(distribution, 'components', 'android.json'), 'utf8'),
           );
           if (
             `${metadata.version}` !== tvToolchain.nsh.version ||

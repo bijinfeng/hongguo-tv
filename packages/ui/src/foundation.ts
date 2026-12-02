@@ -98,12 +98,11 @@ export const border = 1;
 /**
  * Depth for anything that floats above the page: menus, popovers, dialogs, sheets.
  * Two layers, because one reads as a smudge: a tight layer for the contact edge and a
- * wide soft one for the lift. Colour stays the platform's black with alpha, so it works
- * on either theme without a second token.
+ * wide soft one for the lift. The official shadow role owns its color in both appearances.
  */
-export const overlayShadow: BoxShadowLayer[] = [
-  { x: 0, y: 2, blur: 6, color: 'rgba(0, 0, 0, 0.18)' },
-  { x: 0, y: 12, blur: 32, color: 'rgba(0, 0, 0, 0.28)' },
+export const overlayShadow = (): BoxShadowLayer[] => [
+  { x: 0, y: 2, blur: 6, color: `color-mix(in srgb, ${token('shadow')} 18%, transparent)` },
+  { x: 0, y: 12, blur: 32, color: `color-mix(in srgb, ${token('shadow')} 28%, transparent)` },
 ];
 
 /** Independent focus outline, two hairline units. */

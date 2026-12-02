@@ -70,14 +70,14 @@ export function RecentSearchStateFixture() {
       <Button
         label="查询一"
         onPress={() => {
-          store?.draft.set('查询一');
+          store?.setSearchDraft('查询一');
           store?.submit();
         }}
       />
       <Button
         label="查询二"
         onPress={() => {
-          store?.draft.set('查询二');
+          store?.setSearchDraft('查询二');
           store?.submit();
         }}
       />

@@ -95,7 +95,7 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
       <Button
         label="搜索旧查询"
         onPress={() => {
-          store?.draft.set('旧查询');
+          store?.setSearchDraft('旧查询');
           store?.submit();
         }}
       />
@@ -110,7 +110,7 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
         label="搜索新查询"
         onPress={() =>
           drive(() => {
-            store?.draft.set('新查询');
+            store?.setSearchDraft('新查询');
             store?.submit();
           })
         }
