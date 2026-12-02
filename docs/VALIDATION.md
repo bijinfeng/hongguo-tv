@@ -101,6 +101,7 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 - **搜索结果分页按钮焦点已修**：`LoadMore` 在 pending 时不再把按钮设为不可聚焦，重复按压由内部守卫拒绝；重试落地后遥控仍留在「加载更多」/「重试加载更多」动作上，不再掉到键盘列。浏览套件中假设首条结果与页尾动作同时可见的断言改为先把首条结果滚回视口。`test:tv-browsing` 浅色与深色各 76／76 通过。
 - **联想与分类套件**：`test:tv-browsing suggestions` 浅色 25／25；`test:tv-browsing category` 浅色与深色各 25／25。分类断言已按行内 chips（不是弹层）和二维虚拟网格调整：返回筛选先回浏览根、未入视口的选项用稳定 ID 断言、后段卡片用 `focusIn` 定位，未放宽产品选择与分页语义。
 - **原生组件套件**：`test:tv-components` 六个 profile 全部通过：浅色／深色 × 100%／130%／200%，最后一组关闭系统动画并读回 reduced motion；五组各 23／23，reduced 组 24／24。覆盖弹层初始／返回焦点、pending／恢复、长中文 InputConnection、遥控字母／数字、设置错误旁恢复与来源焦点。仍不覆盖人工 IME 候选、TalkBack 与真实业务。
+- **原生业务主链被真实详情数据阻塞**：`test:tv-native-business` 的 native watch 阶段已通过真实搜索与结果焦点，但真实详情页只读到搜索摘要（标题、50 集、开始观看按钮），详情元数据请求失败并显示「详情加载失败：内容数据暂时无法读取」；`series_detail_probe --anonymous-live` 对当前 4 个真实 series 均返回 `InvalidData`。这是上游字段/契约与当前 `validate_detail` 的差异，不是模拟器或网络不可用；native watch 停在 6 项，不能宣称原生观看主链通过。下一步用真实详情响应逐字段核对 `validate_detail` 与 DTO。
 
 以上三项修复已在 x86_64 API36 AVD 通过；按 2026-12-02 口径，TV 模拟器验收不限制 ABI，固定 API34 arm64 AVD 可作为补充复核，不再是前提。
 
