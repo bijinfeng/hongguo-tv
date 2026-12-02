@@ -71,9 +71,6 @@ export function tvAvdName(env = process.env) {
   return tvAbi(env) === 'x86_64' ? 'hongguo-tv-api36-x86_64' : 'hongguo-tv-api34-arm64';
 }
 
-// The upstream AAR is immutable and checked before extracting its embedding classes.
-const archiveHash = '65995ac3d4d8fd6125f40c7837cf81ab90b33b519af259b16eae1292e74893ad';
-
 /**
  * Twelve TV suites each opened with the same paragraph: resolve adb from the SDK, list targets,
  * insist on exactly one ready emulator, then build a `device(args)` helper pinned to its serial.
@@ -114,10 +111,13 @@ export async function prepareTvBranding(metadata, appDirectory, generated) {
 export async function packageTvHost() {
   const buildType = tvBuildType();
   const toolchain = JSON.parse(await readFile(resolve(root, 'tooling/tv-toolchain.json'), 'utf8'));
+  const archiveHash = toolchain.nsh.embeddingSha256;
+  if (!/^[a-f0-9]{64}$/.test(archiveHash ?? ''))
+    throw new Error('Missing pinned NSH embedding checksum');
   const metadata = JSON.parse(await readFile(resolve(root, 'apps/tv/nsh.json'), 'utf8'));
   const generated = resolve(root, 'apps/tv/.nsh/android-host');
   await prepareTvBranding(metadata, resolve(root, 'apps/tv'), generated);
-  const cache = resolve(root, '.local/tools/nsh-embed-android.zip');
+  const cache = resolve(root, `.local/tools/nsh-embed-android-${toolchain.nsh.commit}.zip`);
   await mkdir(resolve(root, '.local/tools'), { recursive: true });
   if (!existsSync(cache)) {
     await run('curl', [

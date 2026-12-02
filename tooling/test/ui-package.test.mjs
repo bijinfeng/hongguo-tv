@@ -36,10 +36,14 @@ test('the vendored icon sources still match the hashes recorded beside them', as
 test('apps draw the same Lucide set through nsh-icon-lucide', async () => {
   for (const app of ['desktop', 'tv', 'harness']) {
     const manifest = JSON.parse(await readFile(resolve(root, 'apps', app, 'nsh.json'), 'utf8'));
-    assert.equal(manifest.dependencies['nsh-icon-lucide'], '^0.2.2', app);
     const lock = JSON.parse(await readFile(resolve(root, 'apps', app, 'nsh.lock'), 'utf8'));
-    const set = lock.packages.find((entry) => entry.name === 'nsh-icon-lucide');
-    assert.equal(set.version, '0.2.2', app);
+    for (const name of ['nsh-icon', 'nsh-icon-lucide']) {
+      assert.equal(manifest.dependencies[name], '=0.2.3', `${app}: ${name}`);
+      const entry = lock.packages.find((item) => item.name === name);
+      assert.equal(entry.version, '0.2.3', `${app}: ${name}`);
+      assert.equal(entry.source, 'crates.io', `${app}: ${name}`);
+      assert.equal(entry.path, undefined, `${app}: ${name} must use the published package`);
+    }
   }
 });
 

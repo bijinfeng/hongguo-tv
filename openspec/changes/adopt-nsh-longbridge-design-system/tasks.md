@@ -3,11 +3,11 @@
 ## 1. Baseline and compatibility gate
 
 - [x] 1.1 Record the current dirty files, active OpenSpec changes, `.nsh-version`, generated NSH types, and UI coverage matrix; verify the baseline report names unrelated work and does not alter the working tree.
-- [ ] 1.2 Pin a reviewed `nsh-longbridge` repository commit/version and build a minimal Button/Input/Dialog/Select TSX spike against the project NSH version; verify the spike with generated types, `nsh check`, `nsh build`, and a documented API/commit matrix.
-- [x] 1.3 If the spike needs an unpublished NSH API, inspect the released tags and the user-authorized official nightly snapshot by revision and source; record the actual build blocker when neither provides the required API, without modifying upstream source.
-- [ ] 1.4 Add the official dependency and lock entries only after the compatibility gate passes; verify all target manifests resolve one compatible NSH version and `pnpm security` reports the new license/source state.
-- [ ] 1.5 Record the official Apache-2.0 license and dependency provenance in the repository's third-party notices; verify the notice is included in the source and release checklist without changing unrelated license entries.
-- [ ] 1.6 Adopt the user-authorized official nightly CLI and runtimes, align Cargo version requirements, version checks, CI installers and Android embedding checksum, and forward the new ViewRef method; verify setup, three-target check/build, tooling tests and security, and record the full verify result and the separate official-component probe failures. Deferred until an official NSH release is compatible; the interim nightly wiring was intentionally reverted.
+- [x] 1.2 Pin a reviewed `nsh-longbridge` repository commit/version and build a minimal Button/Input/Dialog/Select TSX spike against the project NSH version; verify the spike with generated types, `nsh check`, `nsh build`, and a documented API/commit matrix.
+- [x] 1.3 If the spike needs an unpublished NSH API, inspect the released tags and the user-selected NSH release by revision and source; record the actual build blocker if the chosen release lacks the required API, without modifying upstream source.
+- [x] 1.4 Add the official dependency and lock entries only after the compatibility gate passes; verify all target manifests resolve one compatible NSH version and `pnpm security` reports the new license/source state.
+- [x] 1.5 Record the official Apache-2.0 license and dependency provenance in the repository's third-party notices; verify the notice is included in the source and release checklist without changing unrelated license entries.
+- [x] 1.6 Adopt NSH 0.8.0, align Cargo/runtime requirements and Android embedding checksum, use the official NSH 0.8-compatible nsh-icon/nsh-icon-lucide 0.2.3 releases without a local fork, and verify setup, three-target check/build, tooling tests, full verify and security. Compatibility evidence is recorded in `compatibility.md`.
 
 ## 2. Official theme and design source
 
@@ -48,4 +48,4 @@
 ## Workflow follow-up
 
 - Archive the change only after implementation, review, required checks, and real-host evidence satisfy the repository's engineering rules.
-- Keep the compatibility spike blocker visible if neither a released NSH version nor the user-authorized nightly supports the pinned official library; do not claim full adoption until that gate passes.
+- Keep the compatibility spike blocker visible if the user-selected NSH release does not support the pinned official library; do not claim full adoption until that gate passes.

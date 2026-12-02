@@ -122,6 +122,8 @@ https://github.com/bijinfeng/hongguo-tv/releases/latest/download/tv-latest.json.
 
 每个 Release 同时提供 SHA256SUMS、去敏 release.json、SBOM、NOTICE 和分端更新清单的归档副本；保留目录的清单/签名可打成 `update-metadata.tar.gz`，Release 资产使用其中的原始字节。调试符号和源码映射按版本归档，公开提供前确认不含凭据、私人路径或测试数据。
 
+第三方声明以根 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) 为核对入口，当前包含官方图标包和锁定的 Longbridge 组件库；发行检查须保留对应 Apache-2.0、ISC、MIT 许可证，不以依赖检查通过代替发布包内的许可证核验。
+
 ## 构建与发布流水线
 
 现有CI及发行工作流定义在.github/workflows；Android／各桌面真实宿主和设备矩阵的缺口以VALIDATION为准，接通的产品目标纳入required。工程入口沿用 pnpm/Cargo，不新增 Go 发行依赖。干净 runner 执行 frozen install、setup、setup:tools、doctor、verify；发行另外执行 security、包检查和安装/升级验收。缺工具、缺报告、缺平台或安全失败都应阻止正式晋级。

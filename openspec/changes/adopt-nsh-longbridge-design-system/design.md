@@ -2,9 +2,11 @@
 
 ## Context
 
-See `proposal.md` and `specs/official-ui-foundation/spec.md`. 当前项目把基础组件实现放在 `packages/ui/src`，业务页面从 `@hongguo/ui` 包根导入；`DESIGN.md` 生成 `packages/ui/theme.json`、`theme.tv.json` 和类型 token。项目固定 NSH 0.7.0，桌面、TV 和 harness 共用 TSX 组件，但 TV 另有遥控焦点、确认编辑、影院表面和来源恢复适配。
+See `proposal.md` and `specs/official-ui-foundation/spec.md`. 当前项目把基础组件实现放在 `packages/ui/src`，业务页面从 `@hongguo/ui` 包根导入；`DESIGN.md` 生成 `packages/ui/theme.json`、`theme.tv.json` 和类型 token。项目固定用户指定的正式 NSH 0.8.0，桌面、TV 和 harness 共用 TSX 组件，但 TV 另有遥控焦点、确认编辑、影院表面和来源恢复适配。
 
-官方 `nsh-longbridge` 是 Rust 组件库，通过 NSH module 同时提供 TSX 和 Rust 组件，行为建立在 `nsh/base` 上。官方当前源码使用尚未随现有 NSH 0.7.0/0.7.2 发布的 `Child::is_text` 等能力，因此依赖接入必须先通过版本兼容性门槛，不能在应用里私自修改 NSH 源码或把主分支宣称为稳定发行。2026-12-01 用户明确指定官方 nightly 渠道，覆盖此前仅允许正式发布版本的限制；实际采用的 nightly 必须记录提交与构建结果。
+官方 `nsh-longbridge` 是 Rust 组件库，通过 NSH module 同时提供 TSX 和 Rust 组件，行为建立在 `nsh/base` 上。当前锁定已核对兼容的 `b159552`，较新 main 的 `Dialog.autoFocus` 尚不属于 NSH 0.8.0 的发布 API。不得在应用里修改 NSH 或 Longbridge 源码绕过差异，也不能把主分支宣称为稳定发行。
+
+图标包使用已支持 NSH 0.8 的官方 `nsh-icon`／`nsh-icon-lucide` 0.2.3 发布版，三端声明精确版本、锁定 crates.io checksum；不保留本地 fork。Lucide 内容仍为 1.43.0，生产统一经 `packages/ui` 的 Icon 使用。版本和验证证据见 `compatibility.md`。
 
 ## Goals / Non-Goals
 
@@ -21,7 +23,7 @@ See `proposal.md` and `specs/official-ui-foundation/spec.md`. 当前项目把基
 - 不重写红果业务页面、请求协议、Rust DTO、存储、媒体会话或账号状态机。
 - 不把官方 gallery、网站或样例数据作为红果产品入口。
 - 不为 TV 建立一套独立基础组件或独立官方规范；TV 只能通过官方主题值和红果产品组合表达差异。
-- 不修改上游源码绕过兼容错误；nightly 是用户指定的开发工具链，不因此宣称产品已通过发行验收。
+- 不修改上游源码绕过兼容错误；依赖构建通过不等于产品发行验收通过。
 
 ## Decisions
 
@@ -29,7 +31,7 @@ See `proposal.md` and `specs/official-ui-foundation/spec.md`. 当前项目把基
 
 在任何生产组件迁移前，建立最小官方库 spike：锁定官方仓库 commit、生成 TSX 类型、编译 Button/Input/Dialog/Select 四个代表组件，并在桌面与 harness 运行行为测试。兼容矩阵必须同时记录 `.nsh-version`、官方库 commit、NSH crate 版本和 generated types。
 
-兼容门槛同时接受正式 release 或用户指定的官方 nightly。nightly 必须以官方发布元数据记录完整 SHA，并核对生成宿主的依赖来源。若该快照仍缺所需 API，则记录阻塞；只可测试未经修改的官方组件库提交，不删除官方状态或修改源码来绕过。
+使用用户指定的正式 NSH 0.8.0，以官方发布元数据记录完整 SHA，并核对生成宿主的依赖来源。官方组件库锁定兼容提交；图标包使用官方 0.2.3 发布版。若后续升级仍缺所需 API，则记录阻塞，不删除官方状态或修改 NSH／Longbridge 源码来绕过。
 
 ### 2. 官方库作为基础行为和外观 owner，红果包作为适配 owner
 
@@ -78,13 +80,13 @@ TV 继续使用官方基础组件，但 `CardControls`、`RemoteFocusScope`、`R
 
 ### 6. 稳定性、许可和回滚
 
-上游依赖必须锁定可复现 commit/version，并在各端 lock 文件和第三方声明中记录 Apache-2.0。官方库 Git 提交必须可追溯；nightly 和未发布组件库的构建通过不等于正式发行验收。升级时先运行官方 API/组件测试，再运行本项目三端门禁。
+上游依赖必须锁定可复现 commit/version，并在各端 lock 文件和第三方声明中记录 Apache-2.0。官方库 Git 提交必须可追溯；官方图标包的 Apache-2.0 与 ISC AND MIT 许可证及来源必须保留。未发布组件库的构建通过不等于正式发行验收。升级时先运行官方 API/组件测试，再运行本项目三端门禁。
 
 迁移按可回滚边界提交：主题生成、每组适配器、业务组合和页面各自独立。若某组无法通过真实宿主，回滚该组适配器，不回退已确认的业务 owner 或另造旧规范分支。
 
 ## Risks / Trade-offs
 
-- **官方库要求的 NSH API 尚未发布** → 先设兼容性门槛；接受用户指定的官方 nightly，但未满足 API 时停止生产迁移，不修改上游源码绕过。
+- **官方 main 领先已发布 NSH API** → 固定已核对的兼容提交，每次升级重新通过门槛；图标包也固定已支持 0.8 的官方版本。
 - **官方尺寸改变页面换行和密度** → 先迁移组件板与 Desktop/Web，再逐页按官方尺寸重排；TV 以真实逻辑 points、字号和遥控矩阵复验。
 - **现有红果 API 与官方 API 不同** → 保留 `@hongguo/ui` 适配层，逐组做 props/event 映射；不让页面承担兼容逻辑。
 - **TV 焦点和官方 focus-visible 产生双重轮廓** → 保留单一焦点 owner 的现有契约，在每组适配器验收 native modal、遥控和 Android 触摸读屏。
@@ -94,7 +96,7 @@ TV 继续使用官方基础组件，但 `CardControls`、`RemoteFocusScope`、`R
 ## Migration Plan
 
 1. 记录当前工作区 dirty 文件、活跃 OpenSpec 和现有 UI 覆盖矩阵，建立迁移基线。
-2. 完成官方库/NSH 版本兼容性 spike；若正式版和用户指定的 nightly 均不兼容，记录阻塞并停止后续实现。
+2. 完成官方库/NSH 版本兼容性 spike；若指定正式版不兼容，记录阻塞并停止后续实现。
 3. 接入官方库和 lock 文件，补第三方许可证记录，建立最小官方主题和生成器映射。
 4. 迁移基础控件并保留 `@hongguo/ui` 稳定 API；每组完成测试和 check/build。
 5. 迁移红果组合，删除被官方规范取代的本地尺寸、状态和绘制重复代码。
@@ -104,5 +106,4 @@ TV 继续使用官方基础组件，但 `CardControls`、`RemoteFocusScope`、`R
 
 ## Open Questions
 
-- 包含 `Child::is_text` 的官方 nightly/release 是否已可下载，需要在兼容性 spike 中以实际发布快照和构建确认。
 - 官方 `Sheet` 的深度是否已经完整覆盖 Android TV 承载，需要在弹层组的真实宿主观察中确认；这不改变官方 token 作为唯一基础规范的决定。

@@ -30,7 +30,7 @@
 | 设置／维护／更新         | 部分验收         | 真实播放偏好、签名升级、诊断／许可                     |
 | TV 诊断上报              | 部分验收         | 业务失败实际上报、未捕获异常进程收敛                   |
 | 平台与发行               | 首发完成         | macOS 签名公证、N-1 升级、SBOM                         |
-| 安全                     | 根门禁通过       | 宿主锁文件不在根图；两条 advisory 无修复版本           |
+| 安全                     | 根门禁通过       | 宿主锁文件不在根图；chrono unmaintained 例外           |
 
 平台限制项（不计入上表状态，不阻塞 MVP）：物理 Android TV 的真实遥控、硬解、4K、overscan 与观看距离；Windows／Linux 真机安装与升级。两者的事实和原因见「未验与阻塞」对应小节。
 
@@ -38,7 +38,7 @@
 
 ### 工程门禁
 
-2026-12-01 升级 NSH 0.7.0 → 0.7.2（本机 Ubuntu 26.04）。五处版本一致：`.nsh-version`、`Cargo.toml` 三个 `nsh-*`、`tooling/tv-toolchain.json`（version `0.7.2`／commit `0c29b5e`）、CLI（`nsh 0.7.2 (0c29b5e)`）与 `Cargo.lock`。`Cargo.lock` 只换 8 个 `nsh-*` 包的版本号与 checksum，**包总数不变、第三方依赖未动**（与 0.6.1 升级同形）。三端 `pnpm check`／`build` 通过；`pnpm test` 198 项（196 过、2 跳过）、harness 185／185 通过；`pnpm ui:check` 通过。**修复判定只认 tag 源码树**：v0.7.2 的 `crates/nsh-platform-linux/src/surface.rs` 有 `reveal_on_frames`（`:318`、`:863`），`window.rs:548` 把它挂到 `window::open` 的窗口；v0.7.0 两者皆无。`gh compare 225821a…v0.7.2` 为 `behind_by 48`／`diverged`（release notes 由 `main` 生成、tag 打在 `release/0.7` 分支），所以不能据 PR #3237 的合并状态推断，必须按 tag 源码树核对。**未验**：Linux 真机首帧图标可见性没有自动化证据——`app.screenshot()` 强制重绘、`nsh test` 不经历「首帧后静置」，本机 Wayland 会话也抓不到 GTK4 窗口；修复效果仍需在真实窗口静置观察。2026-11-26 的 `pnpm verify` 记录（NSH 0.7.0）只覆盖当时源码。
+2026-12-02：NSH 已对齐稳定版 `0.8.0`（`9a8afff`），三端使用支持 NSH 0.8 的官方图标包 0.2.3；官方组件库固定兼容提交。macOS 上三端 check／build、完整 `pnpm verify` 与 `pnpm security` 通过：Rust 420 过／1 既有跳过，harness 185／185、Desktop 269／269、TV 198 过／2 既有跳过，工具测试 232／232，release 检查通过。独立官方 Button／Input／Select／Dialog probe 的类型生成、check／build 通过。版本、来源、命令与限制以 [Longbridge 兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md) 为准；页面和设计规范迁移仍在该变更的后续任务中。TV 集合重置断言改为检查实际视口几何，避免把保留在视口外的单元误判为当前可见；未改变产品行为。
 
 - Rust 显式联网 probe 跳过 1 项，headless 有 warning。
 - 门禁只覆盖本机工作树的根工作区，不含签名、安装、升级与真实流程。
@@ -239,7 +239,7 @@ TV 设置页「诊断数据 → 发送诊断数据」默认关闭；打开后宿
 
 ### 安全
 
-`cargo-deny` 的 bans／sources 通过；依赖已升到 NSH 0.6.1（`Cargo.toml:45-47` 的 `nsh-base`／`nsh-core`／`nsh-engine`）。2026-11-20 按[依赖检查](./dependencies/native-release-security.md)给 4 项许可证与 2 项 unmaintained advisory 补精确版本例外后，`tooling/deny.toml` 保留 bans／sources 与全局 `allow`，`unused-ignored-advisory = "deny"`（`tooling/deny.toml:17-21`），`pnpm security` 退出码 0。2026-11-23 升到 0.6.1 后 `pnpm security` 仍退出码 0（advisories／bans／licenses／sources 全 ok）；同两条 advisory 的 `chrono 0.4.45`／`ttf-parser 0.25.1` 在 0.6.1 依赖图中未变，例外继续适用；`tooling/deny.toml:105` 的 `webpki-roots` 许可证例外在 0.6.1 依赖图中未命中，只产生 `license-exception-not-encountered` warning，不影响门禁结果。
+2026-12-02：NSH 0.8 根依赖图的 `pnpm security` 通过（advisories／bans／licenses／sources 全 ok，pnpm audit 无已知漏洞）。已移除不再适用的 ttf-parser 与 curve25519-dalek 4 advisory 例外；chrono unmaintained 例外继续保留。官方图标包的许可证例外限定到精确版本；Longbridge Git 来源获准且由 lock 固定提交，重复版本警告仍保留。策略以 `tooling/deny.toml` 和[依赖检查](./dependencies/native-release-security.md)为准。
 
 - `pnpm security` 只按根工作区跑 `cargo deny --locked --config tooling/deny.toml check`（`tooling/src/cli.mjs:357-360`，cwd 固定为仓库根），NSH 生成宿主锁文件（`apps/*/.nsh/rust/Cargo.lock`，含 bincode 1.3.3、syntect、two-face）不在其范围。
 - 两条 advisory（chrono 0.4.45 RUSTSEC-2026-0543、ttf-parser 0.25.1 RUSTSEC-2026-0192）均无修复版本，到期 2027-02-28；根门禁按精确版本例外放行，`v0.1.0` 即在该策略下发布，宿主锁文件仍未纳入同一策略。
