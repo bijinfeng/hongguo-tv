@@ -6,21 +6,21 @@ See `proposal.md` and `specs/official-ui-foundation/spec.md`. 当前项目把基
 
 官方 `nsh-longbridge` 是 Rust 组件库，通过 NSH module 同时提供 TSX 和 Rust 组件，行为建立在 `nsh/base` 上。当前锁定已核对兼容的 `b159552`，较新 main 的 `Dialog.autoFocus` 尚不属于 NSH 0.8.0 的发布 API。不得在应用里修改 NSH 或 Longbridge 源码绕过差异，也不能把主分支宣称为稳定发行。
 
-图标包使用已支持 NSH 0.8 的官方 `nsh-icon`／`nsh-icon-lucide` 0.2.3 发布版，三端声明精确版本、锁定 crates.io checksum；不保留本地 fork。Lucide 内容仍为 1.43.0，生产统一经 `packages/ui` 的 Icon 使用。版本和验证证据见 `compatibility.md`。
+图标包使用已支持 NSH 0.8 的官方 `nsh-icon`／`nsh-icon-lucide` 0.2.3 发布版，三端声明精确版本、锁定 crates.io checksum；不保留本地 fork。Lucide 内容仍为 1.43.0，生产直接使用 `nsh-icon` 的 `Icon` 与 `nsh-icon-lucide` 常量，不保留本地图标包装。版本和验证证据见 `compatibility.md`。
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - 让官方 token、尺寸、variant、状态、焦点、动效、弹层和无障碍规则成为基础 UI 的唯一规范。
-- 让 `@hongguo/ui` 继续作为红果稳定入口，隔离页面与上游组件 API，同时减少自研基础绘制。
+- 让 `@hongguo/ui` 直接转出官方基础 API，删除本地重复实现，只保留官方缺失能力与业务组合。
 - 将官方主题模型映射到现有生成链，并保留品牌、中文、TV 遥控和影院等确有产品差量。
 - 以 Desktop、Web/harness、Android TV 三类真实入口重新验证基础控件和页面排版。
 - 迁移过程中保持业务状态、数据身份、导航、媒体和持久化 owner 不变。
 
 **Non-Goals:**
 
-- 不重写红果业务页面、请求协议、Rust DTO、存储、媒体会话或账号状态机。
+- 不改变请求协议、Rust DTO、存储、媒体会话或账号状态机；页面排版须按官方风格重新布局。
 - 不把官方 gallery、网站或样例数据作为红果产品入口。
 - 不为 TV 建立一套独立基础组件或独立官方规范；TV 只能通过官方主题值和红果产品组合表达差异。
 - 不修改上游源码绕过兼容错误；依赖构建通过不等于产品发行验收通过。
@@ -44,23 +44,23 @@ nsh-longbridge --> nsh/base behavior
 packages/ui adapter --> packages/app combinations --> apps/* hosts
 ```
 
-`packages/ui` 的基础适配器只负责把红果稳定 props 映射到官方组件，并保留必要的输入宿主、中文 label、testID 和焦点回调。业务页面不得直接从 `nsh-longbridge` 导入基础组件。官方组件不反向依赖 `packages/app`、网络、存储或媒体。
+`packages/ui` 只保留官方没有的组件和官方组件的业务封装；官方已有基础组件不得保留同名适配器或二次包装，调用处直接使用官方 props 和子组件。只有业务组合映射业务值、中文文案、testID 和来源身份。不得重写官方已有的绘制、尺寸、variant、交互、状态、焦点或动效；公共 API 不再维持旧视觉别名。业务页面不得直接从 `nsh-longbridge` 导入基础组件。官方组件不反向依赖 `packages/app`、网络、存储或媒体。
 
-适配器不能重新绘制官方组件的默认状态。需要产品差异时，优先使用官方 `ThemeScope`、语义 token 或官方有限 variant；只有官方没有的 TV/影院/影视组合才在红果层实现。
+官方组件的样式和行为原样使用。红果组合只通过官方公开 API 提供业务数据与动作，不用 class/style、ThemeScope 或事件拦截恢复旧外观或旧行为；只有官方没有的 TV/影院/影视组合才补充实现。页面须随官方风格重新布局。
 
 ### 3. 主题采用官方三层 token，红果只增加语义差量
 
-设计源保留 `DESIGN.md`，但改为维护：
+设计源保留 `DESIGN.md`。官方基础值由锁定依赖的 Rust registry／resolver 输出为 NSH 可读数值和色值，不在 TS 中复制派生公式；DESIGN 只记录采用关系与缺失语义：
 
 - 官方 seed：`radius`、`spacing`、`font-size`、`control-height`、`control-height-touch`、`duration`、字体；
 - 官方 semantic：`background`、`foreground`、`card`、`popover`、`primary`、`secondary`、`muted`、`accent`、`destructive`、`border`、`input`、`ring` 及官方派生色；
-- 红果补充：品牌橙色映射、`cinema-*`、中文状态词、内容/影院所需且官方未定义的产品语义。
+- 红果补充：品牌身份色、`cinema-*`、中文状态词、内容/影院所需且官方未定义的产品语义；品牌不覆盖官方 primary 等已有角色。
 
 不再保留当前桌面 32/40/60 与 TV 32/36/40 的独立基础控件表；官方 `xs/sm/md/lg` 和 touch 派生值是唯一几何来源。页面布局只消费官方 token 或红果组合 token，不在页面写控件内距、字号和圆角。
 
 ### 4. 迁移顺序按基础风险分层
 
-顺序固定为：
+按风险优先处理以下层次，存在实际依赖的工作按顺序推进：
 
 1. 主题生成和兼容性 spike；
 2. Button、Input、Field、Checkbox、Switch、Slider、Tabs、Select；
@@ -70,7 +70,7 @@ packages/ui adapter --> packages/app combinations --> apps/* hosts
 6. Desktop/Web 页面排版；
 7. TV 页面、遥控、IME、影院和真实流程。
 
-每一层完成官方行为测试、主题生成检查、对应 check/build 后才进入下一层。页面迁移不允许把旧尺寸表作为临时兼容规范继续扩散。
+每组完成对应实现、主题生成检查与 check/build，行为失败独立记录到兼容性门槛。官方焦点、Select 或外部真实数据的阻塞只阻止其依赖任务和最终归档，不阻止其他页面、组合、构建与验证继续推进；不得为提高完成率跳过失败或降低原验收要求。页面迁移不允许把旧尺寸表作为临时兼容规范继续扩散。
 
 ### 5. TV 和影院通过组合层补充
 
@@ -88,7 +88,7 @@ TV 继续使用官方基础组件，但 `CardControls`、`RemoteFocusScope`、`R
 
 - **官方 main 领先已发布 NSH API** → 固定已核对的兼容提交，每次升级重新通过门槛；图标包也固定已支持 0.8 的官方版本。
 - **官方尺寸改变页面换行和密度** → 先迁移组件板与 Desktop/Web，再逐页按官方尺寸重排；TV 以真实逻辑 points、字号和遥控矩阵复验。
-- **现有红果 API 与官方 API 不同** → 保留 `@hongguo/ui` 适配层，逐组做 props/event 映射；不让页面承担兼容逻辑。
+- **现有红果 API 与官方 API 不同** → 包根直接转出官方 API，只有业务组合映射业务值与事件；不保留兼容旧基础属性的二次 API；页面按官方 API 组合。
 - **TV 焦点和官方 focus-visible 产生双重轮廓** → 保留单一焦点 owner 的现有契约，在每组适配器验收 native modal、遥控和 Android 触摸读屏。
 - **主题生成同时承载官方和产品 token** → 生成器对官方键做严格白名单，对红果补充键做独立命名和回归；禁止手改生成 JSON。
 - **上游未发布 API 演进** → 锁定 commit，建立升级检查清单，任何上游升级都重新跑 API、类型、三端 check/build 和真实宿主。
@@ -96,9 +96,9 @@ TV 继续使用官方基础组件，但 `CardControls`、`RemoteFocusScope`、`R
 ## Migration Plan
 
 1. 记录当前工作区 dirty 文件、活跃 OpenSpec 和现有 UI 覆盖矩阵，建立迁移基线。
-2. 完成官方库/NSH 版本兼容性 spike；若指定正式版不兼容，记录阻塞并停止后续实现。
+2. 完成官方库/NSH 版本兼容性 spike；若指定正式版的某项 API 或行为不兼容，记录独立阻塞，保留相关任务未完成，继续无依赖的实现与验收。
 3. 接入官方库和 lock 文件，补第三方许可证记录，建立最小官方主题和生成器映射。
-4. 迁移基础控件并保留 `@hongguo/ui` 稳定 API；每组完成测试和 check/build。
+4. 删除重复基础控件，从 `@hongguo/ui` 直接转出官方 API 并迁移调用处；每组完成测试和 check/build。
 5. 迁移红果组合，删除被官方规范取代的本地尺寸、状态和绘制重复代码。
 6. 按 Desktop/Web、TV、影院顺序迁移页面与宿主；完成浅深主题、系统字号、键盘/遥控、IME、减少动态和弹层焦点验收。
 7. 更新 `DESIGN.md`、UI 包文档、覆盖矩阵、VALIDATION 和 feature ledger；只记录真实宿主和真实流程证据。

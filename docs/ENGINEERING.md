@@ -52,10 +52,8 @@ Oxfmt 初期关闭未验证的 import/class 自动排序，避免重排有副作
 
 NSH 基础组件使用单一 `@hongguo/ui`，设计依据见 [DESIGN](../DESIGN.md)和[组件交接](./design/component-design.md)，实际公共 API／用法见 [包规范](../packages/ui/README.md)，覆盖与宿主证据见 [实施验收](./design/component-implementation.md)。
 
-- 应用图标仅使用 Lucide 官方 SVG，视觉与使用规则以 [DESIGN.md「统一图标」](../DESIGN.md#统一图标) 为准。NSH 侧经 `nsh-icon` 的 `<Icon>` 绘制，图标集为 `nsh-icon-lucide`；调用方从图标集导入常量再交给 `packages/ui` 的 `Icon`（`<Icon icon={Search} />` 或 `icon={Search}`），`packages/ui` 只适配尺寸与颜色。业务页面和各端入口不复制图标路径。
-- 三端 `nsh.json` 声明官方图标依赖，来源与 checksum 由 `nsh.lock` 和 Cargo.lock 管理；升级走正常依赖审查与 `pnpm security`，不维护重复 SVG 资源链。
-- 不引入 `lucide-react`、DOM 图标运行时或其他 npm UI 依赖。不在 `packages/ui` 维护名称到图形的清单，也不按计算出的名称取图标：NSH 由导入静态裁剪，字符串查表会让整个图标集进包。图标常量直接出现在 JSX 与数据行里，打包内容因此等于实际引用。颜色经 `tone` 映射到 `text-*` 类字面量，由文字色继承。
-
+- 应用图标仅使用 Lucide 官方 SVG，视觉与使用规则以 [DESIGN.md「统一图标」](../DESIGN.md#统一图标) 为准。调用方从 `nsh-icon-lucide` 导入常量，直接使用 `nsh-icon` 的 `<Icon icon={Search} />`；不保留 `packages/ui` 图标包装或名称表。业务页面和各端入口不复制图标路径。
+- 三端 `nsh.json` 声明官方 `nsh-icon`／`nsh-icon-lucide` 精确版本，来源与 checksum 由 `nsh.lock` 和 Cargo.lock 管理；升级走正常依赖审查与 `pnpm security`。不再复制 SVG 或维护独立生成／哈希校验命令，许可证保留在第三方声明中。
 - 迁移时核对每个语义名称、主题颜色、尺寸、状态及可访问名称，执行对应 NSH check **和** build，并在实际宿主观察。新增依赖执行 `pnpm security`；依赖或资源落地前，本规则仅表示已确定的约束，不表示已完成迁移或验收。
 
 ### 基础组件工程边界
@@ -117,6 +115,7 @@ TV 工程包含真正可重复构建的原生宿主，而不止 `--target androi
 - 提交 Gradle Wrapper、精确的 AGP/Kotlin 版本、依赖锁定与校验配置；JDK/SDK/build-tools/NDK/CMake 按实际需求列入目标清单。
 - Kotlin/Android 代码启用 Android Lint 与对应版本的静态检查/格式规则；新增原生代码时立即接入，不留为事后任务。
 - Rust Android target、NDK linker、JNI/NSH embedding 的工具版本和 ABI 显式指定；归档 Rust native library 与 Android 宿主产物的来源及校验值。
+- Android 主题资源统一由 `tooling/src/tv-host.mjs` 的 `writeTvThemeResources` 投影：官方数值尺寸写为 dp，RGBA 色值转换为 Android ARGB，只输出宿主引用的颜色角色；不改主题 token，也不恢复带 `px` 的旧尺寸假设。
 - 建立 Android TV 模拟器验收，ABI 不作为验收条件：可使用固定 API34 arm64 AVD，或本机可运行的 API36 x86_64 TV AVD；验收记录必须写明实际 API／ABI，但两种模拟器结果都算 TV 验证。按实际设备需求决定是否发布 armv7；物理电视验收保留为平台限制，不是 MVP 条件。
 - 验证 Leanback 入口、触屏非必需、遥控键路由、焦点恢复、视频 surface 生命周期、后台恢复、音频焦点及内存压力。
 - Android API 26 是当前 NSH 范围下限；最终 min/target SDK 与分发渠道要求分别管理，不能把最低运行版本当成 target SDK。

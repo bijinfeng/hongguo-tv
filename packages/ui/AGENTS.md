@@ -9,4 +9,4 @@
 - 图标直接使用官方 nsh-icon／nsh-icon-lucide，由依赖锁与许可证管理来源；不复制 SVG 或维护独立生成／校验链，不引入 React/DOM 图标运行时。
 - 不发业务请求、不写持久设置、不保存账号／媒体状态；不向上依赖 app/core-client/contracts。
 - 修改同时覆盖验收页、必要行为回归与组件完整度矩阵；执行根 check／build、Web ui:test；原生能力按改动运行定向宿主验收。未验证的行为如实记录。
-- 保留 CardControls、SelectFocus、FocusedRemovalRoot 已有语义与宿主回归；不为视觉统一删除它们。
+- 保留 CardControls、SourceFocus、FocusedRemovalRoot 已有语义与宿主回归；不为视觉统一删除它们。

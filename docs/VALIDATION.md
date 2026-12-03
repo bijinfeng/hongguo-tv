@@ -12,7 +12,7 @@
 
 | 范围                     | 状态             | 未验要点                                               |
 | ------------------------ | ---------------- | ------------------------------------------------------ |
-| 工程门禁                 | 通过             | 根工作区通过；不含签名、安装、升级与真实流程           |
+| 工程门禁                 | 本轮迁移未通过   | 官方弹层焦点回归未过；全量 verify 未覆盖本轮源码       |
 | 宿主内容发现／详情       | 部分验收         | 分类／榜单／日历／推荐、真实切季逐项待验               |
 | 取源协议（共享 core）    | 已修复待宿主实看 | 模型与媒体就绪已验；首帧／进度／后台未验               |
 | 宿主真实播放             | 部分验收         | 后续详情／系列超时；深色与清空未执行                   |
@@ -40,7 +40,7 @@
 
 2026-12-03 scripts 清理：入口从 48 个减为 38 个，合并 10 个纯别名；CI、发布工作流、当前规范和活跃计划已同步使用统一入口，原生专项职责未删除。工具／工作流门禁回归 50/50，`pnpm release check`、`pnpm codegen --check`、`pnpm design:codegen --check`、lint、格式及活跃 OpenSpec 严格校验通过。以下历史证据中的旧命令保留原样，当前用法见 [开发运行手册](./development.md)。日志在 `artifacts/tooling/scripts-cleanup-2026-12-03/`；本轮未重跑原生安装、完整 verify 或远端发行流程。
 
-2026-12-02：NSH 已对齐稳定版 `0.8.0`（`9a8afff`），三端使用支持 NSH 0.8 的官方图标包 0.2.3；官方组件库固定兼容提交。macOS 上三端 check／build、完整 `pnpm verify` 与 `pnpm security` 通过：Rust 420 过／1 既有跳过，harness 185／185、Desktop 269／269、TV 198 过／2 既有跳过，工具测试 232／232，release 检查通过。独立官方 Button／Input／Select／Dialog probe 的类型生成、check／build 通过。版本、来源、命令与限制以 [Longbridge 兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md) 为准；页面和设计规范迁移仍在该变更的后续任务中。TV 集合重置断言改为检查实际视口几何，避免把保留在视口外的单元误判为当前可见；未改变产品行为。
+2026-12-02：依赖接入基线已对齐 NSH `0.8.0`（`9a8afff`）与官方图标包 0.2.3，当时全量门禁通过；这份基线不覆盖后续基础组件与页面迁移。当前源码已删除重复基础组件，从 UI 包根直接转出官方 API；三端 check／build 与定向雷达表回归已执行，组件板弹层焦点仍有开放失败，本轮 `pnpm verify` 未通过，已逐项修复本地接线回归并分端复跑。版本、命令、纯官方复现与限制见 [Longbridge 兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)。
 
 - Rust 显式联网 probe 跳过 1 项，headless 有 warning。
 - 门禁只覆盖本机工作树的根工作区，不含签名、安装、升级与真实流程。
@@ -132,7 +132,11 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 
 ### 基础组件／还原
 
+图标接入已删除本地 `icon.tsx` 包装及导出，25 个源码／示例文件直接使用 `nsh-icon` 的 `Icon`；保留已有 Lucide 常量、语义颜色和显式尺寸 token。三端 NSH check／build、lint／包边界、UI 包规范测试 5/5、主题生成器测试 7/7、桌面标题栏与 TV 入口定向回归 6/6 通过。本轮浏览器连接不可用，未取得新的真实宿主视觉证据；不覆盖原有平台与真实业务验收限制。日志见 `artifacts/ui/icon-removal-2026-12-03/`。
+
 2026-12-03 开发入口收敛：六个 `dev:web*`／平台／fixture 别名已移除，真实 Web 数据并入 `ui:preview --data live`，原生统一为 `dev --target desktop|tv [--data live|fixture]`，保留 `dev:api`。参数、共享环境与原生启动清理定向回归 19/19，lint／包边界与格式通过。真实模式的预览、Rust `/healthz` 与匿名搜索推荐均为 HTTP 200，CORS 回显配置的精确预览 Origin；主动停止本次 API 后，预览以失败退出并关闭其宿主端口，未回退合成数据。TV fixture 预览与合成接口也为 HTTP 200，停止后清理端口。预览按端口／数据模式隔离生成目录。证据在 `artifacts/ui/web/dev-entry-consolidation-2026-12-03/`；该轮只验入口、数据接线和生命周期，没有重跑完整 UI 矩阵、原生 IME／DPAD／媒体或真实播放流程。
+
+2026-12-03 局部排版优化：保留标题栏／侧栏结构与页面区域顺序，统一壳层 sidebar 表面，收紧桌面首页推荐区及找剧筛选间距，加载占位同步官方按钮高度；侧栏导航标签统一左对齐，账号／设置复用同一导航组合和行间距。三端 NSH check／build、lint／包边界、定向格式与 diff 检查通过，标题栏相关 headless 5/5，侧栏设置返回焦点与主导航隔离定向 2/2；合成 HTTP 的同源 Web 预览已人工观察首页 1180×780／1440×1000 浅深、找剧／榜单／设置深色、侧栏浅深与设置选中态，以及 TV 960×540 内容区。当前源码 macOS 开发宿主启动成功，但 CUA 无法定位其窗口，旧应用包的观察不计为本轮证据。未恢复完整回归、真实播放、原生 IME／DPAD 或跨平台窗口验收。命令日志在 `artifacts/ui/web/layout-polish-2026-12-03/`。
 
 2026-12-03 日常 UI 工具收敛为 Web `ui:preview`／`ui:test`，复用生产 TSX；已删除 `ui:check`、`ui:icons*`、`ui:host:*`、`visual:tv` 和重复 SVG 资源链。下文旧命令仅是历史证据。普通三端 check／build、设计漂移、lint、工具定向测试 8/8、格式和本变更 OpenSpec 严格校验通过；没有升级依赖。
 
@@ -142,14 +146,40 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 
 Web 工具链修正：此前通过记录在命令外手工提供了 NDK clang／llvm-ar，直接执行 `pnpm ui:preview` 仍会误用不支持 WASM 的 Apple clang，导致 `zstd-sys` 编译失败。现已在共享构建环境中选择兼容工具，仅注入 WASM 目标变量；本机未手工设置编译器变量的 `pnpm ui:preview` 已完成 runtime 重编译和 TSX 构建，默认 8798 服务启动并返回 HTTP 200。工具回归 11/11、共享环境与 Git hook 回归 15/15、lint 与格式检查通过；日志在 `artifacts/ui/web/tooling-evidence/wasm-*.log`。本次未重跑完整 Web UI 矩阵，既有 Chrome 启动 SIGBUS 限制仍保留。
 
-公共实现、三端 check／build 和行为回归，macOS 桌面／TV 密度、部分 Android 模拟器及独立视觉审查有分项证据；主题以 `packages/ui/theme.json`／`theme.tv.json` 为运行时来源，由 DESIGN.md 经 `pnpm design:codegen` 生成，对比度按 WCAG 公式核算。浏览器原型已于 2026-11-26 删除（见[该次决定](./history/2026-11-26/design)），视觉真相只余 DESIGN.md 与产品代码。
+重复基础实现与同名薄包装已删除，包根直接导出 Longbridge。返回、日期、选季、设置入口和搜索建议使用原样官方 Button；选季长状态放在按钮外自然增高，按钮保持官方高度；搜索框采用 InputGroup，影院控件采用官方深色 ThemeScope。侧栏与内容列共用宽度 owner，不保留旧的多处 176／17／34 几何。源码归属见[覆盖矩阵](./design/component-implementation.md)。桌面整页排版已通过下述 Web 绘制矩阵，TV 完整输入、真实流程与宿主验收仍未完成。阻塞按子任务记录，不阻止无依赖工作推进；原有验收条件仍约束最终归档。
 
-- **Web 端（harness）已能截图，开发期的视觉核对走它**（2026-11-26）：`nsh test <file> --target web` 需要 `clang` 与 `llvm-ar`；两者装上后 `zstd-sys` 的 web runtime 可编译，`open()` 的 `screenshot` 输出真实像素。首页 hero 的浅深两色已用 fixture 数据截到真实渲染（1180×780，非骨架态），圆角逐行量测为 4 行收到 0，符合 `radius('lg')`=8；同一 fixture 下 hero 的文本序列为「持／全 113 集／持械入宋／简介／立即观看／查看详情」。
-- 需要区分三种证据：`pnpm test` 通过、web 端截图看过、真实桌面／TV 宿主通过。第三种仍是验收标准，web 截图不能替代——它证明的是产品代码在可控宿主里的渲染，不是宿主行为。
-- **桌面标题栏已按新构图在 macOS 应用宿主观察**（2026-12-01）：品牌之后不再有栏目名，搜索字段改取 `sm` 档。`apps/desktop` 的 headless 套件新增两条断言（品牌前无栏目名、字段高介于 `control-sm-height` 与 `control-md-height` 之间），同一 `HttpFixture.tsx` 在 macOS 上以 1180×780 浅深两色截图：字段盒 32（原 40），栏仍是 48，右侧外观与账号保持原尺寸。回归验证方式是把两处源码回退后重跑同一套件，两条断言均失败。截图存于 `artifacts/design/desktop-titlebar/`（不入库）。未验：Windows／Linux 宿主、系统大字下的换行、读屏。
+**阻塞：NSH 0.8.0 的官方弹层焦点与 Select 禁用行为。** 纯官方焦点 headless 两项要求均失败，API34 原生两项中默认 Cancel 焦点失败、菜单返回通过；新增纯官方 Select 在打开后禁用仍能提交列表选项的回归，headless 与 API34 均失败。独立复现、上游未发布 patch 与命令见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md#当前行为阻塞基础组件删除与直接接入后)。保持正式版 0.8.0，不修改官方实现或加行为补丁绕过。迁移未完成、未归档。
+
+2026-12-03 工作区源码（HEAD `fecd7d526` 加未提交迁移）的工程证据：三端 check／build、UI check、格式、lint／包边界、设计漂移、42 个 Lucide 来源哈希及发行元数据检查通过；Desktop 图标依赖声明已统一精确固定为 `=0.2.3`，解析结果未变；随后 Desktop check／build 与安全门禁重新通过。任务 6.1 的三端执行与失败归类已完成，四项组件失败有纯官方复现，勾选不代表行为全通过。最新 `pnpm verify`：工具测试 242/242，Rust 421 过／1 既有跳过；业务 headless：harness 184/185、desktop 268/269、TV 197 过／1 失败／2 既有跳过，各端唯一失败仍是账号导入确认默认取消焦点，因此完整 verify 不通过。`pnpm ui:test --target desktop`／`--target harness` 各 16/20，`--target tv` 为 17/21；四个失败是 AlertDialog 初始取消焦点、菜单与 Popover 返回焦点、Select 禁用后提交，不 skip。Select 夹具改用官方 `onOpen` 后禁用，不再依赖 400ms 定时器；遥控滑条禁用回滚独立执行并通过。选季组合 8/8；日期、搜索建议、标题栏和日历定向回归通过。组件板 macOS 窗口几何测试显式设置窗口尺寸并断言模态关闭前后宽度一致，避免引擎视口与原生窗口默认尺寸漂移被误报为丢失 testID。
+
+Android 原生基础行为：在 `apps/tv/.nsh/OfficialBasicNative.test.tsx` 生成 `registerComponentTests('../BaseComponentsPreview.tsx', { target: 'tv', host: 'android' })` 的薄入口，运行 `nsh test .nsh/OfficialBasicNative.test.tsx --target android`，固定 API34 arm64 的最新结果为 **12/14**；两项失败是默认 Cancel 焦点与 Select 禁用后提交。受控输入、搜索、遥控键盘、Checkbox／Switch、选择组、普通 Select、滑条确认／取消、禁用回滚和影院组合通过。Android 使用设备实际窗口与真实时钟，仍是合成组件状态与网络隔离；不代表人工中文 IME、读屏、真实服务或独立安装包验收。生成入口与日志保留在下方证据目录。
+
+独立 TV APK：`pnpm test:tv-native-business` 内的正式入口打包、Android Lint 与测试 APK 构建／安装均通过；安装包与源码 bundle 的 SHA 校验通过，使用固定官方 NSH 0.8 embedding 哈希。宿主生成器和日历／榜单／选季验收构建器统一采用数值圆角与 RGBA → ARGB 转换，保持各宿主原有资源集合；三组配置生成通过，宿主工具回归 8/8，包含资源格式与非法输入检查。固定 API34 的浅色真实流程通过前 6 项：首页、遥控搜索、原生输入、InputConnection 中文提交、真实目录结果、首条结果聚焦；随后详情显示“内容数据暂时无法读取”，观看动作不可用，流程失败，未进入真实播放、返回或历史恢复。截图与安装来源为 `artifacts/playback/native-business-tv/`；这是当前源码的本地 debug 安装包证据，不是发行或完整 TV 业务验收。运行结束已停止目标应用，并还原运行配置与系统显示／字号。
+
+独立原生设置：新增 `pnpm test:tv-native-business settings`，复用正式打包、安装与 bundle SHA 校验，绕开详情／播放前置条件。浅色、深色、130% 字号下，遥控入口与无障碍点击入口共 6/6 组，每组 16 项通过；覆盖当前设置分类、关于只读区域确认不触发动作、滚动、播放／外观阅读、返回来源与首页位置保持。验收适配当前主干已有分类，不再寻找早已不存在的支持／推荐页；已聚焦节点不再因重复 `ACTION_FOCUS` 返回 false 被误报。证据为 `artifacts/native-settings-tv/`；这是当前源码的本地正式入口 debug APK 与真实原生适配器，未改偏好值，不代表完整 TalkBack、账号或真实播放验收。运行配置、浅深模式与系统字号均已还原。
+
+真实绘制与流程必须分开：Web fixture 浅深主题扫描已通过；固定 API34 arm64、960×540、100% 字号的 `pnpm visual:tv --android` 原生浅深扫描也通过，删除雷达自绘单元格后已复跑，包含 56 张页面／组件板图片；最后复跑的入口几何断言确认两种主题的实际根尺寸均为 960×540 points。`--conservative` 的 200% 字号、保守安全区浅深扫描另有 56 张，通过播放器动作完整边界断言；动作行允许换行，保留原样官方 Button。返回操作依次关闭选集、隐藏控制层、退出播放器，随后回到浏览页，避免从仍挂载的底层场景直接跳转。这两组扫描没有再出现销毁后读取信号的绑定错误。证据位于忽略目录 `artifacts/tv-visual/android/`、`artifacts/tv-visual/android-conservative/`。这是合成服务／合成媒体证据，不能替代真实账号、目录和播放验收。
+
+独立日历 Android 开发宿主：`node tooling/src/calendar-tv-host.mjs focus` 来源关闭／确认重开 1/1；`live` 浅色、深色、130% 字号 3/3，核看公告与列表截图。验收生成器已复用正式 TV 依赖与主题，账号、日历和榜单的独立宿主同步补齐官方库声明；日历入口与公告选择器对齐当前页面，合成游客记录归属与账号保持一致。证据为 `artifacts/calendar-ui/android-dev-host-focus/`、`android-dev-host-live/`，设备状态还原记录无错误；仅覆盖生产 TSX 与合成 HTTP，不是独立 APK、真实预约或完整原生遥控桥验收。日历相关 headless 13/13、fixture／TV 工具回归 12/12、UI 所有权／主题回归 13/13；已有夹具边界警告保留。
+
+分页边界测试逐层检查根页面、列表、页尾与按钮，并实际滚动到页尾；原生分数 DPI 坐标只容许 f32 运算精度，不再把 SDK 严格交集比较产生的数微点误差当作可见裁切。`layout-geometry` 的四项回归包含四边 0.01pt 与 18pt 真实裁切负例，均通过。
+
+`pnpm visual:tv --android --matrix` 的 720p 100／130／200% 与 1080p 130／200% 五档通过，共 140 张图片；完整矩阵仍失败。4K override 档先报导航没有原生视图，单档复查又无法显示榜单内容；新增入口几何断言后确认应用实际根尺寸为 **480×270 points**，失败截图仅 1920×1080 像素，未达到预期 960×540 points，不能作 4K 页面验收。保留此宿主尺寸问题，不改官方控件来适配错误窗口；入口断言允许整数 DPI 带来的不足 2pt 舍入差。矩阵与失败证据位于 `artifacts/tv-visual/android-matrix/` 和 `artifacts/tv-visual/android-4k-retry-matrix/`；页面扫描失败时会尝试保存现场图片。原始检查日志保留在 `artifacts/longbridge-direct/continuation-2026-12-03/`，不提交产物。
+
+Desktop 同源 Web 分类流程：`node tooling/src/browsing-host.mjs web category`，使用现有 NDK 的 clang／llvm-ar 构建，1180×780、1440×1000 浅深四组通过；覆盖筛选、分页错误／重试、追加记录、返回和来源焦点恢复。图片为 `artifacts/category-ui/web/`，已核看浅深布局。这是合成 HTTP 与浏览器证据，不代表 macOS 窗口或真实服务验收。
+
+桌面整页矩阵：`pnpm visual:tv --web --desktop` 四组全部通过，共 68 张图片，覆盖 1180×780／1440×1000 浅深主题的首页、找剧、榜单、雷达、详情、日历、观看记录、追更、通知、搜索、账号、设置各段、历史确认弹窗和播放器。断言壳层与动作在视口内，设置内容通过实际滚动抵达；已核看关键截图。证据为 `artifacts/desktop-visual/web/manifest.json` 与同目录图片，数据为现有合成 HTTP／媒体，复用生产组件，不是平行设计稿。满足桌面重排任务 5.1，不能代替真实 macOS／真实数据任务 5.3。静态 Web 宿主的 `Tokens` 不支持警告保留，页面主题来自生成 JSON。
+
+本轮整页复核修复两项：标题栏在安静观看时稳定隐藏其内容，保留输入框所有者，播放器不残留深色背景上的顶栏；两端搜索建议回归各 4/4。雷达表删除自绘表头／单元格，使用官方默认绘制、列内距与列宽 API；精确字符串身份、列替换、空表、较后行和过期来源回归三端各 3/3。单独 Web HTTP 雷达旅程仍未全过：较后行详情返回已可执行，但“账号返回后 Enter 激活刷新”分支会再次进入既选详情，独立保留失败；没有 skip 或把它算成真实流程通过。对应截图见 `artifacts/radar-ui/web/desktop/`；本轮完整日志统一留在 `artifacts/longbridge-direct/continuation-2026-12-03/page-follow-up/`。后续两次 Web 诊断均遇 Chrome 启动 SIGBUS，未取得新的 Web 来源恢复结论，没有加入推测性修复。
+
+真实数据预检：`node tooling/src/live-history-host.mjs web --anonymous-live`（NDK 编译器仅经 `CC_wasm32_unknown_unknown`／`AR_wasm32_unknown_unknown` 提供给 WASM 目标）。真实匿名搜索五页均 HTTP 200，但 50 次候选详情请求全部 HTTP 502／`UPSTREAM_INVALID_DATA`，未找到该流程需要的两个可播放短剧，浏览器旅程尚未开始；没有替换响应或写入观看记录。另对首个候选单独请求系列／季元数据以核对服务返回的类型，同样得到 502／相同代码，不能据此构造可播放候选。证据为 `artifacts/live-history/2026-12-02T17-17-48-635Z/result.json` 与 `artifacts/live-history/typed-preflight-2026-12-03/`，运行配置哈希已还原、清理无错误。这是当前真实服务阻塞，不能由组件夹具通过结果覆盖。
+
+影院控件 Android 宿主：`node tooling/src/player-controls-host.mjs android`，普通／减少动效两组均通过，覆盖进度预览与提交、音量、速度、选集、禁用动作和控件显隐，并核看浅深图片。预览入口遗漏的五处字符串图标已改为官方 Lucide 常量，最新运行无 SVG 来源警告。证据为 `artifacts/playback/controls-android/`；该预览验证组件，不验证真实解码、目录或历史写入。媒体身份、待播／错误状态与业务 owner 的 headless 回归通过，内容卡片、日期、选季、榜单和雷达的既有来源／身份／焦点回归也通过，分别满足扩展层任务 4.2／4.3；完整业务宿主任务仍保持未完成。
+
+macOS 已生成本地正式入口的中间应用包并启动；CUA 能列出 `dev.hongguo.desktop`，但读取窗口返回 `cgWindowNotFound`，Finder 的键盘操作也遇到同一错误，没有取得真实窗口观察。较早控件／表单图片由 NSH 在 WindowServer 空图后使用进程内绘制，只能作渲染参考，也不覆盖后续源码。完整 macOS 窗口、API34 的 DPAD／IME／原生弹层焦点、读屏、逐帧动效和真实数据流程仍待验；Windows／Linux 与物理 TV 的边界继续按验收宿主矩阵记录。旧标题栏与旧主题截图不能覆盖本轮源码。
+迁移前桌面证据（远端 PR #48，原记录保留，不覆盖当前官方组件源码）：
+
 - **桌面宿主 1180×780 与 1440×1000 浅深复验**（2026-12-03，Ubuntu GNOME Wayland，GTK Linux 宿主）：`pnpm dev:desktop` 打开真实入口，系统 `color-scheme` 切换浅深；GNOME portal 与 `grim` 都无法抓取该合成器，改用 XWayland `xwd` 取窗口。1180 浅色实测页面 `#ffffff`、侧栏/标题栏 `#f9f9f9`、继续观看卡 `#e9eaea`，深色页面 `#000000`、chrome `#101111`、卡片 `#232525`；1440 两色保持同一阶梯，内容边距进入 48 档，海报网格 5 列。侧栏与标题栏连续、无分隔线，胶囊导航选中态可辨。限制：Linux 生命周期仍使数据停在骨架态，1440 的内容卡是骨架表面；真实加载后的 card 阶梯沿用 1180 的既有观察，不把骨架态计为真实数据通过。截图在 `artifacts/visual-system/2026-12-03/`（不入库）；TV 未在本机观察，仍为 pending。
-- 新主题的浮层阴影、边框和全部组件状态尚未在真实宿主逐项截图；2026-12-03 的桌面复验只覆盖首页表面阶梯、侧栏／标题栏和 1440 布局。
-- 全家族所有状态、人工 IME、读屏、大字／距离、hover／pressed 与逐帧动效不能由样例或静态截图概括；见[组件矩阵](./design/component-implementation.md)。
 
 ### 目标级 CI 选择
 
