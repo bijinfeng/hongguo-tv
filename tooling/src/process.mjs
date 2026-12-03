@@ -158,30 +158,32 @@ export async function run(command, args, options) {
  * Runs independent jobs at once. Each job's output is buffered and printed whole when it ends, so
  * a parallel failure still shows the complete log that explains it; every job is awaited, so one
  * failure never hides another.
+ * serialFirst lets one job initialize shared dependencies before the remaining jobs run together.
  */
-export async function parallel(jobs) {
-  const results = await Promise.all(
-    jobs.map(async (job) => {
-      const started = Date.now();
-      const environment = { cwd: root, ...job.options, env: job.options?.env ?? process.env };
-      const subprocess = spawn(job.command, job.args ?? [], {
-        stdio: ['ignore', 'pipe', 'pipe'],
-        ...environment,
+export async function parallel(jobs, { serialFirst = false } = {}) {
+  const runJob = async (job) => {
+    const started = Date.now();
+    const environment = { cwd: root, ...job.options, env: job.options?.env ?? process.env };
+    const subprocess = spawn(job.command, job.args ?? [], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      ...environment,
+    });
+    const chunks = [];
+    subprocess.stdout.on('data', (chunk) => chunks.push(chunk));
+    subprocess.stderr.on('data', (chunk) => chunks.push(chunk));
+    const code = await new Promise((res) => {
+      subprocess.once('error', (error) => {
+        chunks.push(Buffer.from(`${error.message}\n`));
+        res(1);
       });
-      const chunks = [];
-      subprocess.stdout.on('data', (chunk) => chunks.push(chunk));
-      subprocess.stderr.on('data', (chunk) => chunks.push(chunk));
-      const code = await new Promise((res) => {
-        subprocess.once('error', (error) => {
-          chunks.push(Buffer.from(`${error.message}\n`));
-          res(1);
-        });
-        subprocess.once('exit', (exit, signal) => res(exit ?? signal ?? 1));
-      });
-      if (chunks.length) process.stdout.write(Buffer.concat(chunks));
-      return { name: job.name, code, seconds: (Date.now() - started) / 1000 };
-    }),
-  );
+      subprocess.once('exit', (exit, signal) => res(exit ?? signal ?? 1));
+    });
+    if (chunks.length) process.stdout.write(Buffer.concat(chunks));
+    return { name: job.name, code, seconds: (Date.now() - started) / 1000 };
+  };
+  const results = [];
+  if (serialFirst && jobs.length) results.push(await runJob(jobs[0]));
+  results.push(...(await Promise.all(jobs.slice(serialFirst ? 1 : 0).map(runJob))));
   for (const result of results)
     console.log(`${result.code === 0 ? '✓' : '✗'} ${result.name} ${result.seconds.toFixed(1)}s`);
   const failed = results.filter((result) => result.code !== 0);
