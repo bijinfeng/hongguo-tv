@@ -130,6 +130,8 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 
 ### 基础组件／还原
 
+Web 工具链修正：此前通过记录在命令外手工提供了 NDK clang／llvm-ar，直接执行 `pnpm ui:preview` 仍会误用不支持 WASM 的 Apple clang，导致 `zstd-sys` 编译失败。现已在共享构建环境中选择兼容工具，仅注入 WASM 目标变量；本机未手工设置编译器变量的 `pnpm ui:preview` 已完成 runtime 重编译和 TSX 构建，默认 8798 服务启动并返回 HTTP 200。工具回归 11/11、共享环境与 Git hook 回归 15/15、lint 与格式检查通过；日志在 `artifacts/ui/web/tooling-evidence/wasm-*.log`。本次未重跑完整 Web UI 矩阵，既有 Chrome 启动 SIGBUS 限制仍保留。
+
 公共实现、三端 check／build 和行为回归，macOS 桌面／TV 密度、部分 Android 模拟器及独立视觉审查有分项证据；主题以 `packages/ui/theme.json`／`theme.tv.json` 为运行时来源，由 DESIGN.md 经 `pnpm design:codegen` 生成，对比度按 WCAG 公式核算。浏览器原型已于 2026-11-26 删除（见[该次决定](./history/2026-11-26/design)），视觉真相只余 DESIGN.md 与产品代码。
 
 - **Web 端（harness）已能截图，开发期的视觉核对走它**（2026-11-26）：`nsh test <file> --target web` 需要 `clang` 与 `llvm-ar`；两者装上后 `zstd-sys` 的 web runtime 可编译，`open()` 的 `screenshot` 输出真实像素。首页 hero 的浅深两色已用 fixture 数据截到真实渲染（1180×780，非骨架态），圆角逐行量测为 4 行收到 0，符合 `radius('lg')`=8；同一 fixture 下 hero 的文本序列为「持／全 113 集／持械入宋／简介／立即观看／查看详情」。
