@@ -1,5 +1,6 @@
-import type { Store } from '../store';
 import { Calendar as SharedCalendar } from '../pages/Calendar';
+
+import type { Store } from '../store';
 
 /** TV release calendar composition owns the bounded lane and DPAD focus strategy. */
 export function Calendar(props: { store: Store }) {

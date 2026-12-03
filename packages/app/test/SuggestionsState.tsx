@@ -1,9 +1,8 @@
 import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from '@hongguo/ui';
-import { configureTransport, type SearchSuggestions } from '@hongguo/core-client';
+import { configureTransport, type SearchSuggestions, captureRequest } from '@hongguo/core-client';
 import { createSearchSuggestions } from '../src/search-suggestions';
 import { createStore, type FocusSource } from '../src/store';
-import { captureRequest } from '@hongguo/core-client';
 import { validateSearchInput, suggestionInput } from '../src/search-input';
 
 /** Abort-insensitive transport makes late completion guards observable. */
@@ -56,20 +55,57 @@ export function SuggestionsStateFixture() {
   }
   return (
     <View class="flex-1 bg-background gap-2">
-      <Button label="聚焦建议" onPress={() => controller?.focus()} />
-      <Button label="输入乙" onPress={() => draft.set('乙')} />
-      <Button label="开始组合" onPress={() => controller?.composition(true)} />
-      <Button label="结束组合" onPress={() => controller?.composition(false)} />
-      <Button label="关闭建议" onPress={() => controller?.dismiss()} />
-      <Button label="离开建议" onPress={() => active.set(false)} />
-      <Button label="返回建议" onPress={() => active.set(true)} />
-      <Button label="重试建议" onPress={() => controller?.retry()} />
-      <Button label="完成旧建议" onPress={() => complete(1)} />
-      <Button label="完成当前建议" onPress={() => complete(number)} />
-      <Button label="失败建议" onPress={() => pending.get(number)?.reject()} />
-      <Button label="移除建议" onPress={() => shown.set(false)} />
+      <Button variant="outline" onPress={() => controller?.focus()} accessibilityLabel="聚焦建议">
+        {'聚焦建议'}
+      </Button>
+      <Button variant="outline" onPress={() => draft.set('乙')} accessibilityLabel="输入乙">
+        {'输入乙'}
+      </Button>
       <Button
-        label="验证输入"
+        variant="outline"
+        onPress={() => controller?.composition(true)}
+        accessibilityLabel="开始组合"
+      >
+        {'开始组合'}
+      </Button>
+      <Button
+        variant="outline"
+        onPress={() => controller?.composition(false)}
+        accessibilityLabel="结束组合"
+      >
+        {'结束组合'}
+      </Button>
+      <Button variant="outline" onPress={() => controller?.dismiss()} accessibilityLabel="关闭建议">
+        {'关闭建议'}
+      </Button>
+      <Button variant="outline" onPress={() => active.set(false)} accessibilityLabel="离开建议">
+        {'离开建议'}
+      </Button>
+      <Button variant="outline" onPress={() => active.set(true)} accessibilityLabel="返回建议">
+        {'返回建议'}
+      </Button>
+      <Button variant="outline" onPress={() => controller?.retry()} accessibilityLabel="重试建议">
+        {'重试建议'}
+      </Button>
+      <Button variant="outline" onPress={() => complete(1)} accessibilityLabel="完成旧建议">
+        {'完成旧建议'}
+      </Button>
+      <Button variant="outline" onPress={() => complete(number)} accessibilityLabel="完成当前建议">
+        {'完成当前建议'}
+      </Button>
+      <Button
+        variant="outline"
+        onPress={() => pending.get(number)?.reject()}
+        accessibilityLabel="失败建议"
+      >
+        {'失败建议'}
+      </Button>
+      <Button variant="outline" onPress={() => shown.set(false)} accessibilityLabel="移除建议">
+        {'移除建议'}
+      </Button>
+      <Button
+        variant="outline"
+
         onPress={() => {
           const cases: [string, boolean][] = [
             ['字'.repeat(80), true],
@@ -91,7 +127,10 @@ export function SuggestionsStateFixture() {
             throw new Error('Search whitespace mismatch');
           record('validation-passed');
         }}
-      />
+        accessibilityLabel="验证输入"
+      >
+        {'验证输入'}
+      </Button>
       <Text>{events().join('|') || 'none'}</Text>
       <If when={shown()}>
         <Owner />
@@ -128,45 +167,74 @@ export function ReturnFocusStateFixture() {
     return (
       <View>
         <Button
-          label="返回后遥控移动"
+          variant="outline"
+
           onPress={() => {
             store.back();
             store.restoreFocus();
             receiveFocus?.(undefined);
           }}
-        />
-        <Button label="宿主输入焦点" onPress={() => receiveFocus?.('search-input')} />
+          accessibilityLabel="返回后遥控移动"
+        >
+          {'返回后遥控移动'}
+        </Button>
+        <Button
+          variant="outline"
+
+          onPress={() => receiveFocus?.('search-input')}
+          accessibilityLabel="宿主输入焦点"
+        >
+          {'宿主输入焦点'}
+        </Button>
         <Text>{`host-focus:${store.hostFocus()}`}</Text>
         <Button
-          label="打开来源"
+          variant="outline"
+
           onPress={() =>
             store.open({ series_id: '123', title: '来源', cover: '', intro: '' }, () =>
               returns.update((value) => value + 1),
             )
           }
-        />
+          accessibilityLabel="打开来源"
+        >
+          {'打开来源'}
+        </Button>
         <Button
-          label="返回后用户移动"
+          variant="outline"
+
           onPress={() => {
             store.back();
             store.restoreFocus();
             store.noteFocusIntent();
           }}
-        />
+          accessibilityLabel="返回后用户移动"
+        >
+          {'返回后用户移动'}
+        </Button>
         <Button
-          label="正常返回来源"
+          variant="outline"
+
           onPress={() => {
             store.back();
             store.restoreFocus();
           }}
-        />
+          accessibilityLabel="正常返回来源"
+        >
+          {'正常返回来源'}
+        </Button>
         <Text>{`returns:${returns()}`}</Text>
       </View>
     );
   }
   return (
     <View class="flex-1 bg-background">
-      <Button label="移除焦点所有者" onPress={() => shown.set(false)} />
+      <Button
+        variant="outline"
+        onPress={() => shown.set(false)}
+        accessibilityLabel="移除焦点所有者"
+      >
+        {'移除焦点所有者'}
+      </Button>
       <Text>{`focus-subscriptions:${subscriptions()}`}</Text>
       <If when={shown()}>
         <Owner />

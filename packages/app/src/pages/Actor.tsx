@@ -2,8 +2,9 @@ import { Image, Text, View, resource, signal, effect, lifecycle, type ViewRef } 
 import { BackButton, Empty, Notice, UiText, space } from '@hongguo/ui';
 import { Clapperboard } from 'nsh-icon-lucide';
 import { captureRequest, type ActorWorksResult } from '@hongguo/core-client';
-import type { Store } from '../store';
 import { PosterPage } from './PosterPage';
+
+import type { Store } from '../store';
 
 export function Actor(props: { store: Store; actorId: string; title: string; active: boolean }) {
   const request = captureRequest();

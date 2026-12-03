@@ -1,13 +1,5 @@
-import {
-  batch,
-  cleanup,
-  effect,
-  lifecycle,
-  resource,
-  signal,
-  type InputRef,
-  type ViewRef,
-} from 'nsh';
+import type { InputRef } from '@hongguo/ui';
+import { batch, cleanup, effect, lifecycle, resource, signal, type ViewRef } from 'nsh';
 import type { ProductTarget } from '@hongguo/ui';
 import { createNavStack } from 'nsh/base';
 import {

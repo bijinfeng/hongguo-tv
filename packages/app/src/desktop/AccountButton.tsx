@@ -1,7 +1,11 @@
-import type { ViewRef } from 'nsh';
-import { Avatar, Button, Icon } from '@hongguo/ui';
-import type { Store } from '../store';
+import { Icon } from 'nsh-icon';
+import { Avatar } from '@hongguo/ui';
+import { Button } from '@hongguo/ui';
 import { User } from 'nsh-icon-lucide';
+
+import type { ViewRef } from 'nsh';
+
+import type { Store } from '../store';
 
 /**
  * The account's presence in a top bar: the profile picture once signed in, an outline while
@@ -22,7 +26,7 @@ export function AccountButton(props: {
   const signedIn = () => account()?.logged_in === true;
   const label = () => (signedIn() ? profile()?.name || '账号' : '登录');
   const artwork = () => (
-    <If when={signedIn()} else={<Icon icon={User} tone="muted-foreground" />}>
+    <If when={signedIn()} else={<Icon icon={User} class="text-muted-foreground" />}>
       <Avatar
         src={profile()?.avatar ?? undefined}
         name={profile()?.name || '账号'}
@@ -33,18 +37,16 @@ export function AccountButton(props: {
   );
   return (
     <Button
-      iconOnly
-      variant="quiet"
+      variant="ghost"
       size={props.size}
-      label={label()}
+
       testID={props.testID}
-      buttonRef={props.buttonRef}
-      onPress={props.store.accountPage}
-      artwork={artwork()}
-      // The picture is the whole control, so it takes no horizontal inset; the control still
-      // keeps its own target height and focus ring. Without this the avatar's width plus the
-      // icon-only padding pushed the TV header's last tabs off the bar.
-      style={{ paddingHorizontal: 0 }}
-    />
+      ref={(node) => props.buttonRef?.(node)}
+      onPress={() => props.store.accountPage()}
+
+      accessibilityLabel={label()}
+    >
+      {artwork()}
+    </Button>
   );
 }

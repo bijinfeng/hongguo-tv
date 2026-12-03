@@ -1,7 +1,8 @@
 import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from '@hongguo/ui';
-import type { CalendarItem, CalendarResult, NewSeriesResult } from '@hongguo/core-client';
 import { calendarItemId, createCalendar, validCalendarDate } from '../src/calendar';
+
+import type { CalendarItem, CalendarResult, NewSeriesResult } from '@hongguo/core-client';
 
 const released = (id: string): CalendarItem => ({
   entry: { kind: 'released', drama: { series_id: id, title: `短剧${id}`, cover: '', intro: '' } },
@@ -114,36 +115,143 @@ export function CalendarStateFixture() {
   return (
     <View class="flex-1 bg-background">
       <View class="flex-row flex-wrap">
-        <Button label="激活日历" onPress={() => active.set(true)} />
-        <Button label="隐藏日历" onPress={() => active.set(false)} />
-        <Button label="日历模式" onPress={() => calendar?.setMode('calendar')} />
-        <Button label="新剧模式" onPress={() => calendar?.setMode('new')} />
-        <Button label="选择明天" onPress={() => calendar?.setDate('20261115')} />
-        <Button label="选择今天" onPress={() => calendar?.setDate('20261114')} />
-        <Button label="拒绝虚构日期" onPress={() => calendar?.setDate('20261116')} />
-        <Button label="选择男生" onPress={() => calendar?.setGender('1')} />
-        <Button label="完成首屏" onPress={() => complete(1)} />
-        <Button label="完成当前" onPress={() => complete(number)} />
-        <Button label="完成旧续页" onPress={() => complete(2)} />
-        <Button label="完成阶段切换" onPress={() => complete(number, 'transition')} />
-        <Button label="完成空页" onPress={() => complete(number, 'empty')} />
-        <Button label="完成跨日页" onPress={() => complete(number, 'midnight')} />
-        <Button label="完成坏游标" onPress={() => complete(number, 'stalled')} />
-        <Button label="完成坏日期" onPress={() => complete(number, 'bad-schema')} />
-        <Button label="完成无日期" onPress={() => complete(number, 'no-schema')} />
-        <Button label="完成末页" onPress={() => complete(number, 'terminal')} />
-        <Button label="失败当前" onPress={() => pending.get(number)?.reject()} />
+        <Button variant="outline" onPress={() => active.set(true)} accessibilityLabel="激活日历">
+          {'激活日历'}
+        </Button>
+        <Button variant="outline" onPress={() => active.set(false)} accessibilityLabel="隐藏日历">
+          {'隐藏日历'}
+        </Button>
         <Button
-          label="追加日历"
+          variant="outline"
+          onPress={() => calendar?.setMode('calendar')}
+          accessibilityLabel="日历模式"
+        >
+          {'日历模式'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => calendar?.setMode('new')}
+          accessibilityLabel="新剧模式"
+        >
+          {'新剧模式'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => calendar?.setDate('20261115')}
+          accessibilityLabel="选择明天"
+        >
+          {'选择明天'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => calendar?.setDate('20261114')}
+          accessibilityLabel="选择今天"
+        >
+          {'选择今天'}
+        </Button>
+        <Button
+          variant="outline"
+
+          onPress={() => calendar?.setDate('20261116')}
+          accessibilityLabel="拒绝虚构日期"
+        >
+          {'拒绝虚构日期'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => calendar?.setGender('1')}
+          accessibilityLabel="选择男生"
+        >
+          {'选择男生'}
+        </Button>
+        <Button variant="outline" onPress={() => complete(1)} accessibilityLabel="完成首屏">
+          {'完成首屏'}
+        </Button>
+        <Button variant="outline" onPress={() => complete(number)} accessibilityLabel="完成当前">
+          {'完成当前'}
+        </Button>
+        <Button variant="outline" onPress={() => complete(2)} accessibilityLabel="完成旧续页">
+          {'完成旧续页'}
+        </Button>
+        <Button
+          variant="outline"
+
+          onPress={() => complete(number, 'transition')}
+          accessibilityLabel="完成阶段切换"
+        >
+          {'完成阶段切换'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(number, 'empty')}
+          accessibilityLabel="完成空页"
+        >
+          {'完成空页'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(number, 'midnight')}
+          accessibilityLabel="完成跨日页"
+        >
+          {'完成跨日页'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(number, 'stalled')}
+          accessibilityLabel="完成坏游标"
+        >
+          {'完成坏游标'}
+        </Button>
+        <Button
+          variant="outline"
+
+          onPress={() => complete(number, 'bad-schema')}
+          accessibilityLabel="完成坏日期"
+        >
+          {'完成坏日期'}
+        </Button>
+        <Button
+          variant="outline"
+
+          onPress={() => complete(number, 'no-schema')}
+          accessibilityLabel="完成无日期"
+        >
+          {'完成无日期'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(number, 'terminal')}
+          accessibilityLabel="完成末页"
+        >
+          {'完成末页'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => pending.get(number)?.reject()}
+          accessibilityLabel="失败当前"
+        >
+          {'失败当前'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() => {
             calendar?.loadMore();
             calendar?.loadMore();
           }}
-        />
-        <Button label="重试日历" onPress={() => calendar?.retry()} />
-        <Button label="移除日历" onPress={() => shown.set(false)} />
+          accessibilityLabel="追加日历"
+        >
+          {'追加日历'}
+        </Button>
+        <Button variant="outline" onPress={() => calendar?.retry()} accessibilityLabel="重试日历">
+          {'重试日历'}
+        </Button>
+        <Button variant="outline" onPress={() => shown.set(false)} accessibilityLabel="移除日历">
+          {'移除日历'}
+        </Button>
         <Button
-          label="验证真实日期"
+          variant="outline"
+
           onPress={() =>
             log(
               validCalendarDate('20240229') &&
@@ -153,7 +261,10 @@ export function CalendarStateFixture() {
                 : 'dates-invalid',
             )
           }
-        />
+          accessibilityLabel="验证真实日期"
+        >
+          {'验证真实日期'}
+        </Button>
       </View>
       <Text class="line-clamp-4">{events().join('|')}</Text>
       <If when={shown()}>

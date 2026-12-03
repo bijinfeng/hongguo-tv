@@ -1,7 +1,8 @@
 import { Text, View, cleanup, signal } from 'nsh';
 import { Button } from '@hongguo/ui';
-import type { Drama, RadarSnapshot } from '@hongguo/core-client';
 import { createRadar } from '../src/radar';
+
+import type { Drama, RadarSnapshot } from '@hongguo/core-client';
 
 const snapshot = (partial = false, ties = false): RadarSnapshot => {
   const bucket = {
@@ -136,34 +137,114 @@ export function RadarStateFixture() {
   return (
     <View class="flex-1 bg-background">
       <View class="flex-row flex-wrap">
-        <Button label="激活雷达" onPress={() => active.set(true)} />
-        <Button label="隐藏雷达" onPress={() => active.set(false)} />
-        <Button label="完成当前" onPress={() => complete()} />
-        <Button label="完成部分" onPress={() => complete('partial')} />
-        <Button label="完成相等指标" onPress={() => complete('ties')} />
-        <Button label="完成旧请求" onPress={() => complete('normal', 1)} />
-        <Button label="完成旧详情" onPress={() => complete('normal', 2)} />
-        <Button label="完成错误详情" onPress={() => complete('wrong')} />
+        <Button variant="outline" onPress={() => active.set(true)} accessibilityLabel="激活雷达">
+          {'激活雷达'}
+        </Button>
+        <Button variant="outline" onPress={() => active.set(false)} accessibilityLabel="隐藏雷达">
+          {'隐藏雷达'}
+        </Button>
+        <Button variant="outline" onPress={() => complete()} accessibilityLabel="完成当前">
+          {'完成当前'}
+        </Button>
+        <Button variant="outline" onPress={() => complete('partial')} accessibilityLabel="完成部分">
+          {'完成部分'}
+        </Button>
         <Button
-          label="失败当前"
+          variant="outline"
+          onPress={() => complete('ties')}
+          accessibilityLabel="完成相等指标"
+        >
+          {'完成相等指标'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete('normal', 1)}
+          accessibilityLabel="完成旧请求"
+        >
+          {'完成旧请求'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete('normal', 2)}
+          accessibilityLabel="完成旧详情"
+        >
+          {'完成旧详情'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete('wrong')}
+          accessibilityLabel="完成错误详情"
+        >
+          {'完成错误详情'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() => pending.get(count)?.reject(new Error('secret-token /private/service'))}
-        />
-        <Button label="刷新雷达" onPress={() => radar?.refresh()} />
-        <Button label="增长视图" onPress={() => radar?.changeView('growth')} />
-        <Button label="快照视图" onPress={() => radar?.changeView('snapshot')} />
-        <Button label="按收藏增量" onPress={() => radar?.changeMetric('d_fav')} />
-        <Button label="按增长率" onPress={() => radar?.changeMetric('r_hot')} />
-        <Button label="未知类型" onPress={() => radar?.changeType('unknown')} />
-        <Button label="打开101" onPress={() => open('101')} />
-        <Button label="打开102" onPress={() => open('102')} />
-        <Button label="打开未知ID" onPress={() => open('999')} />
+          accessibilityLabel="失败当前"
+        >
+          {'失败当前'}
+        </Button>
+        <Button variant="outline" onPress={() => radar?.refresh()} accessibilityLabel="刷新雷达">
+          {'刷新雷达'}
+        </Button>
         <Button
-          label="较新意图"
+          variant="outline"
+          onPress={() => radar?.changeView('growth')}
+          accessibilityLabel="增长视图"
+        >
+          {'增长视图'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => radar?.changeView('snapshot')}
+          accessibilityLabel="快照视图"
+        >
+          {'快照视图'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => radar?.changeMetric('d_fav')}
+          accessibilityLabel="按收藏增量"
+        >
+          {'按收藏增量'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => radar?.changeMetric('r_hot')}
+          accessibilityLabel="按增长率"
+        >
+          {'按增长率'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => radar?.changeType('unknown')}
+          accessibilityLabel="未知类型"
+        >
+          {'未知类型'}
+        </Button>
+        <Button variant="outline" onPress={() => open('101')} accessibilityLabel="打开101">
+          {'打开101'}
+        </Button>
+        <Button variant="outline" onPress={() => open('102')} accessibilityLabel="打开102">
+          {'打开102'}
+        </Button>
+        <Button variant="outline" onPress={() => open('999')} accessibilityLabel="打开未知ID">
+          {'打开未知ID'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() => {
             intent++;
           }}
-        />
-        <Button label="卸载雷达" onPress={() => mounted.set(false)} />
+          accessibilityLabel="较新意图"
+        >
+          {'较新意图'}
+        </Button>
+        <Button variant="outline" onPress={() => mounted.set(false)} accessibilityLabel="卸载雷达">
+          {'卸载雷达'}
+        </Button>
       </View>
       <Text>{events().join('|')}</Text>
       <If when={mounted()}>

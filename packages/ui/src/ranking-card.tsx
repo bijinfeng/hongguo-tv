@@ -1,10 +1,12 @@
+import { Icon } from 'nsh-icon';
+import { Avatar } from 'nsh-longbridge';
 import { ChevronRight } from 'nsh-icon-lucide';
 import { Text, View, reduceMotion, token, type ViewRef } from 'nsh';
 import { CardRoot } from './card-controls';
 import { Cover, PosterCard } from './content';
-import { Avatar, UiText } from './display';
+import { UiText } from './display';
 import { controlMetrics, space, border, focusRingClass } from './foundation';
-import { Icon } from './icon';
+
 import { motionTokens } from './motion';
 import { textLineHeight, textSize, textWeight } from './typography';
 
@@ -69,7 +71,10 @@ export function RankingCard(props: RankingCardProps) {
       <UiText role="body" tone={props.selected ? 'selected' : 'default'}>
         {props.actionLabel}
       </UiText>
-      <Icon icon={ChevronRight} tone={props.selected ? 'accent-foreground' : 'foreground'} />
+      <Icon
+        icon={ChevronRight}
+        class={props.selected ? 'text-accent-foreground' : 'text-foreground'}
+      />
     </View>
   );
   return (
@@ -117,10 +122,10 @@ export function RankingCard(props: RankingCardProps) {
                     props.selected
                       ? 'accent-foreground'
                       : // The podium is the glanceable spine of a ranking board. `primary` at 22px/400
-                        // measures 2.73:1 on white, under the 3:1 large-text bar; `primary-strong`
+                        // measures 2.73:1 on white, under the 3:1 large-text bar; `checkbox-checked`
                         // keeps the same accent read at 3.3:1.
                         (rank() ?? 0) <= 3
-                        ? 'primary-strong'
+                        ? 'checkbox-checked'
                         : 'muted-foreground',
                   ),
                 }}

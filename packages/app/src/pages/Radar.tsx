@@ -9,10 +9,11 @@ import {
   type RadarTableColumn,
   type RadarTableRef,
 } from '@hongguo/ui';
-import type { Drama } from '@hongguo/core-client';
-import type { RadarController } from '../radar';
 import { utcStampLabel } from '../format';
 import { RadarPending, RadarToolbar } from './rankings/RadarToolbar';
+
+import type { Drama } from '@hongguo/core-client';
+import type { RadarController } from '../radar';
 
 const snapshotColumns: RadarTableColumn[] = [
   { key: 'rank', title: '名次', numeric: true },
@@ -134,14 +135,18 @@ export function Radar(props: RadarProps) {
               {props.radar.data() ? '刷新失败，保留最近成功数据' : props.radar.error()}
             </UiText>
             <Button
+              variant="outline"
               testID="radar-retry"
-              label="重试"
+
               size="sm"
               onPress={() => {
                 props.onNavigate();
                 props.radar.refresh();
               }}
-            />
+              accessibilityLabel="重试"
+            >
+              {'重试'}
+            </Button>
           </View>
         </If>
         <If
@@ -175,16 +180,18 @@ export function Radar(props: RadarProps) {
           <View class="flex-row flex-wrap items-center gap-x-4 gap-y-2">
             <UiText tone="error">{props.radar.detailError()!.message}</UiText>
             <Button
+              variant="outline"
               testID="radar-detail-retry"
-              label="重试详情"
+
               size="sm"
-              displayLabel={
-                props.radar.pending() === props.radar.detailError()!.id
-                  ? '正在读取详情…'
-                  : undefined
-              }
+
               onPress={() => open(props.radar.detailError()!.id)}
-            />
+              accessibilityLabel="重试详情"
+            >
+              {(props.radar.pending() === props.radar.detailError()!.id
+                ? '正在读取详情…'
+                : undefined) ?? '重试详情'}
+            </Button>
           </View>
         </If>
       </View>
@@ -214,7 +221,6 @@ export function Radar(props: RadarProps) {
       <If when={listed()}>
         <ContentArrival class="flex-1 min-h-0">
           <RadarTable
-            focusMode={props.target === 'tv' ? 'row' : 'cell'}
             columns={
               props.radar.view() === 'snapshot'
                 ? tv

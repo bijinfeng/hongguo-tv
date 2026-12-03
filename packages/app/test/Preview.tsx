@@ -1,5 +1,5 @@
-import { Scroll, Text, View, signal, type InputRef, type ViewRef } from 'nsh';
 import {
+  type InputRef,
   Button,
   Controls,
   Cover,
@@ -15,6 +15,8 @@ import {
   EpisodePanel,
   EpisodeRange,
 } from '@hongguo/ui';
+import { Scroll, Text, View, signal, type ViewRef } from 'nsh';
+import { List, Maximize, Play, SkipForward, Volume2 } from 'nsh-icon-lucide';
 
 /** Internal controls fixture: never mounted by a product entry. */
 export function ControlPreview() {
@@ -27,8 +29,17 @@ export function ControlPreview() {
         <View class="gap-5">
           <Text class="text-3xl font-semibold text-foreground">控件预览</Text>
           <Controls label="主导航预览">
-            <Button label="首页" variant="navigation" selected onPress={() => selected.set(0)} />
-            <Button label="找剧" variant="navigation" onPress={() => input?.focus()} />
+            <Button
+              variant="ghost"
+              selected
+              onPress={() => selected.set(0)}
+              accessibilityLabel="首页"
+            >
+              {'首页'}
+            </Button>
+            <Button variant="ghost" onPress={() => input?.focus()} accessibilityLabel="找剧">
+              {'找剧'}
+            </Button>
           </Controls>
           <View class="flex-row gap-3">
             <SearchInput
@@ -40,16 +51,37 @@ export function ControlPreview() {
               onSubmit={() => selected.set(1)}
             />
             <Button
-              label="搜索"
-              primary
+              variant="default"
+
               disabled={!value().trim()}
               onPress={() => selected.set(1)}
-            />
+              accessibilityLabel="搜索"
+            >
+              {'搜索'}
+            </Button>
           </View>
           <Controls label="选集区间">
-            <Button label="1–24" selected={selected() === 0} onPress={() => selected.set(0)} />
-            <Button label="25–48" selected={selected() === 1} onPress={() => selected.set(1)} />
-            <Button label="未开放" disabled onPress={() => {}} />
+            <Button
+              variant="outline"
+
+              selected={selected() === 0}
+              onPress={() => selected.set(0)}
+              accessibilityLabel="1–24"
+            >
+              {'1–24'}
+            </Button>
+            <Button
+              variant="outline"
+
+              selected={selected() === 1}
+              onPress={() => selected.set(1)}
+              accessibilityLabel="25–48"
+            >
+              {'25–48'}
+            </Button>
+            <Button variant="outline" disabled onPress={() => {}} accessibilityLabel="未开放">
+              {'未开放'}
+            </Button>
           </Controls>
           <View class="flex-row gap-4">
             <View class="w-40">
@@ -90,7 +122,14 @@ export function PlayerControlPreview(props: { target: ProductTarget }) {
     <>
       <View class="flex-1 bg-background">
         <View class="p-4 items-start">
-          <Button label="控件预览" onPress={() => hidden.update((value) => !value)} />
+          <Button
+            variant="outline"
+
+            onPress={() => hidden.update((value) => !value)}
+            accessibilityLabel="控件预览"
+          >
+            {'控件预览'}
+          </Button>
         </View>
         <View class="flex-1 justify-end bg-cinema relative">
           <CinemaControls visible={!hidden()}>
@@ -103,13 +142,18 @@ export function PlayerControlPreview(props: { target: ProductTarget }) {
               onCommit={committed.set}
             />
             <View class="flex-row gap-2 items-center">
-              <CinemaButton label="播放" icon="play" onPress={() => position.set(25)} />
-              <CinemaButton label="下一集" icon="next" disabled onPress={() => position.set(0)} />
+              <CinemaButton label="播放" icon={Play} onPress={() => position.set(25)} />
+              <CinemaButton
+                label="下一集"
+                icon={SkipForward}
+                disabled
+                onPress={() => position.set(0)}
+              />
               <CinemaText variant="time">{position()} / 102</CinemaText>
               <View class="flex-1" />
               <CinemaButton
                 label="静音"
-                icon="volume"
+                icon={Volume2}
                 iconOnly
                 selected
                 onPress={() => volume.set(0)}
@@ -128,13 +172,13 @@ export function PlayerControlPreview(props: { target: ProductTarget }) {
               />
               <CinemaButton
                 label="选集"
-                icon="list"
+                icon={List}
                 buttonRef={(ref) => {
                   panelTrigger = ref;
                 }}
                 onPress={() => panel.set(true)}
               />
-              <CinemaButton label="全屏" icon="fullscreen" iconOnly disabled onPress={() => {}} />
+              <CinemaButton label="全屏" icon={Maximize} iconOnly disabled onPress={() => {}} />
             </View>
             <CinemaText variant="preview">定位到 00:24 · 确认键应用，返回键取消</CinemaText>
             <CinemaText>
@@ -144,9 +188,11 @@ export function PlayerControlPreview(props: { target: ProductTarget }) {
         </View>
         <View class="p-4 items-start">
           <Button
-            label={`预览结束 ${exits()}`}
+            variant="outline"
+
             onPress={() => exits.update((value) => value + 1)}
-          />
+            accessibilityLabel={`预览结束 ${exits()}`}
+          >{`预览结束 ${exits()}`}</Button>
         </View>
         <EpisodePanel open={panel()} onClose={closePanel} label="选集">
           <Text class="text-xl font-semibold text-foreground">选集</Text>
@@ -157,8 +203,25 @@ export function PlayerControlPreview(props: { target: ProductTarget }) {
             onChange={range.set}
           />
           <View class="flex-row gap-3">
-            <Button label="第 1 集" selected episode onPress={closePanel} />
-            <Button label="第 2 集 · 未开放" disabled episode onPress={() => {}} />
+            <Button
+              variant="outline"
+              selected
+              size="lg"
+              onPress={closePanel}
+              accessibilityLabel="第 1 集"
+            >
+              {'第 1 集'}
+            </Button>
+            <Button
+              variant="outline"
+
+              disabled
+              size="lg"
+              onPress={() => {}}
+              accessibilityLabel="第 2 集 · 未开放"
+            >
+              {'第 2 集 · 未开放'}
+            </Button>
           </View>
           <Notice error message="播放失败，请重试。" retry={closePanel} />
         </EpisodePanel>

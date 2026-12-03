@@ -1,5 +1,7 @@
 import { openAccount } from './navigation';
 import { expect, open, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { followCaption } from '../src/pages/Following';
+
 import type {
   Account,
   Drama,
@@ -7,7 +9,6 @@ import type {
   FollowMutationRequest,
   FollowSnapshot,
 } from '@hongguo/core-client';
-import { followCaption } from '../src/pages/Following';
 
 // Synthetic service boundaries around the formal App; never real follow acceptance.
 const owner = '9007199254740993';

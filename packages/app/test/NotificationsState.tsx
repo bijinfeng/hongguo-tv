@@ -107,23 +107,69 @@ export function NotificationsStateFixture() {
       <UiText>{`row:${state.snapshot()?.items[0]?.read === true ? 'read' : state.snapshot() ? 'unread' : 'none'}`}</UiText>
       <UiText>{`mutation:${state.mutation()?.state ?? 'none'}`}</UiText>
       <View class="flex-row flex-wrap gap-3">
-        <Button label="后台" onPress={() => active.set(false)} />
-        <Button label="恢复" onPress={() => active.set(true)} />
-        <Button label="切换账号代次" onPress={() => current.set(account('b'))} />
-        <Button label="读取失败" onPress={() => (failRead = true)} />
-        <Button label="读取恢复" onPress={() => (failRead = false)} />
-        <Button label="完成读取" onPress={() => finishRead()} />
-        <Button label="完成最新读取" onPress={() => finishRead(true)} />
-        <Button label="标为已读" onPress={() => void state.markRead(itemId)} />
-        <Button label="全部已读" onPress={() => void state.markAllRead()} />
-        <Button label="完成已读写入" onPress={finishWrite} />
+        <Button variant="outline" onPress={() => active.set(false)} accessibilityLabel="后台">
+          {'后台'}
+        </Button>
+        <Button variant="outline" onPress={() => active.set(true)} accessibilityLabel="恢复">
+          {'恢复'}
+        </Button>
         <Button
-          label="丢失已读响应"
+          variant="outline"
+          onPress={() => current.set(account('b'))}
+          accessibilityLabel="切换账号代次"
+        >
+          {'切换账号代次'}
+        </Button>
+        <Button variant="outline" onPress={() => (failRead = true)} accessibilityLabel="读取失败">
+          {'读取失败'}
+        </Button>
+        <Button variant="outline" onPress={() => (failRead = false)} accessibilityLabel="读取恢复">
+          {'读取恢复'}
+        </Button>
+        <Button variant="outline" onPress={() => finishRead()} accessibilityLabel="完成读取">
+          {'完成读取'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => finishRead(true)}
+          accessibilityLabel="完成最新读取"
+        >
+          {'完成最新读取'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => void state.markRead(itemId)}
+          accessibilityLabel="标为已读"
+        >
+          {'标为已读'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => void state.markAllRead()}
+          accessibilityLabel="全部已读"
+        >
+          {'全部已读'}
+        </Button>
+        <Button variant="outline" onPress={finishWrite} accessibilityLabel="完成已读写入">
+          {'完成已读写入'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() => pendingWrites.shift()?.reject(new Error('Synthetic lost reply'))}
-        />
-        <Button label="刷新" onPress={() => void state.refresh()} />
-        <Button label="重试" onPress={() => void state.retry()} />
-        <Button label="销毁" onPress={state.dispose} />
+          accessibilityLabel="丢失已读响应"
+        >
+          {'丢失已读响应'}
+        </Button>
+        <Button variant="outline" onPress={() => void state.refresh()} accessibilityLabel="刷新">
+          {'刷新'}
+        </Button>
+        <Button variant="outline" onPress={() => void state.retry()} accessibilityLabel="重试">
+          {'重试'}
+        </Button>
+        <Button variant="outline" onPress={state.dispose} accessibilityLabel="销毁">
+          {'销毁'}
+        </Button>
       </View>
     </View>
   );

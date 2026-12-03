@@ -10,10 +10,11 @@ import {
   type ViewRef,
 } from 'nsh';
 import { CardControls, PosterCard, space, type ProductTarget } from '@hongguo/ui';
-import type { Drama } from '@hongguo/core-client';
 import { POSTER_GAP, posterGrid } from '../shell/poster-grid';
 import { PageScroll, TV_TOP } from '../shell/PageScroll';
 import { PosterCollection } from '../PosterCollection';
+
+import type { Drama } from '@hongguo/core-client';
 
 /**
  * A poster page: one page scroll, as NSH documents for "one page scroll containing page chrome and

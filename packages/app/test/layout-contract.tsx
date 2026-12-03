@@ -1,6 +1,5 @@
 import { expect, open, test, type App } from 'nsh/test';
-import { token } from 'nsh';
-import { textLineHeight } from '@hongguo/ui';
+import { controlMetrics } from '@hongguo/ui';
 
 /**
  * The shape contract of the TV shell, read from the app the user actually gets.
@@ -91,8 +90,8 @@ export function registerLayoutContractTests(entry: string) {
         // A tool control takes its height from the control token the app reads for that size. The
         // shell's two tool buttons are plain controls (`md`); only a navigation bar uses `lg`. The
         // box is that height plus the border it draws, so the token is a floor, not an equality.
-        const toolHeight = Number(token('control-md-height').toString().replace('px', ''));
-        const navHeight = Number(token('control-lg-height').toString().replace('px', ''));
+        const toolHeight = controlMetrics('md', 'pointer').height;
+        const navHeight = controlMetrics('lg', 'pointer').height;
         const search = boxOf(app, 'id:nav-search');
         const settings = boxOf(app, 'id:nav-settings');
         expect(search).not.toBeNull();
@@ -100,15 +99,9 @@ export function registerLayoutContractTests(entry: string) {
         expect(search!.h).toBeGreaterThanOrEqual(toolHeight);
         expect(settings!.w).toBe(settings!.h); // an icon-only control is square
 
-        // A destination in the bar is the large control, and its height is the large token or the
-        // text it holds, whichever is taller: a navigation bar labels itself with the `section`
-        // role (18px × 1.5 = 27) plus the large control's own vertical padding (8 × 2) = 43, above
-        // the theme's 40. Either input moving changes this number, which is the point — a `>=`
-        // here would pass for any growth, so this is an equality on both inputs.
-        const padding = Number(token('control-lg-padding-y').toString().replace('px', ''));
-        const labelHeight = Math.round(textLineHeight('section'));
+        // The official large navigation control owns its complete height and label geometry.
         const destination = boxOf(app, 'id:nav-home');
-        expect(destination!.h).toBe(Math.max(navHeight, labelHeight + padding * 2));
+        expect(destination!.h).toBe(navHeight);
         expect(navHeight).toBeGreaterThan(toolHeight);
 
         // A painted surface proves the control pulled a colour from the theme. Which colour is

@@ -1,17 +1,12 @@
+import { Skeleton } from '@hongguo/ui';
 import { List, View, cleanup, effect, signal, type JSX, type ListRef, type ViewRef } from 'nsh';
 import { collectionTargetVisible } from '../../collection-visibility';
-import {
-  CardControls,
-  RankingCard,
-  SkeletonBlock,
-  SkeletonRegion,
-  type ProductTarget,
-  space,
-} from '@hongguo/ui';
-import type { Drama, RankItem } from '@hongguo/core-client';
+import { CardControls, RankingCard, SkeletonRegion, type ProductTarget, space } from '@hongguo/ui';
 import { rankingIdentity, type RankingsController } from '../../rankings';
 import { RANKING_ROW_SAFE } from './layout';
 import { tvColumns } from '../../shell/tv-layout';
+
+import type { Drama, RankItem } from '@hongguo/core-client';
 
 export interface RankingsListProps {
   rankings: RankingsController;
@@ -280,12 +275,12 @@ export function RankingsPending(props: { target: ProductTarget }) {
               }}
               class="border-b-border"
             >
-              <SkeletonBlock width={tv() ? 36 : 42} height={space('lg')} radius={space('xxs')} />
-              <SkeletonBlock width={cover().width} height={cover().height} radius={space('sm')} />
+              <Skeleton style={{ width: tv() ? 36 : 42, height: space('lg') }} />
+              <Skeleton style={{ width: cover().width, height: cover().height }} />
               <View style={{ flex: 1, gap: space('xs') }}>
-                <SkeletonBlock width={slot() % 2 ? '52%' : '38%'} height={tv() ? 20 : 20} />
-                <SkeletonBlock width="82%" height={space('md')} />
-                <SkeletonBlock width="64%" height={space('md')} />
+                <Skeleton style={{ width: slot() % 2 ? '52%' : '38%', height: tv() ? 20 : 20 }} />
+                <Skeleton style={{ width: '82%', height: space('md') }} />
+                <Skeleton style={{ width: '64%', height: space('md') }} />
               </View>
             </View>
           )}

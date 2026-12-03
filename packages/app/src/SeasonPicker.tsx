@@ -1,5 +1,6 @@
 import { Scroll, View, fontScale, reduceMotion, signal, type ViewRef } from 'nsh';
 import { CardControls, Notice, SeasonChoice, controlMetrics, space } from '@hongguo/ui';
+
 import type { SeasonsController } from './seasons';
 import type { Drama, SeriesSeason } from '@hongguo/core-client';
 

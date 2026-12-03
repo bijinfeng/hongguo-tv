@@ -1,5 +1,5 @@
+import { Button } from 'nsh-longbridge';
 import { Scroll, View, batch, signal, type ViewRef } from 'nsh';
-import { Button } from '../src/button';
 import { CardControls } from '../src/card-controls';
 import { UiText } from '../src/display';
 import { type ProductTarget } from '../src/foundation';
@@ -49,16 +49,45 @@ export function RankingRows(props: { target: ProductTarget }) {
       <View class="flex-1 bg-background p-8 gap-4">
         <UiText role="section">榜单卡片基础组件验收</UiText>
         <View class="flex-row flex-wrap gap-3">
-          <Button label="桌面" testID="ranking-desktop" onPress={() => target.set('desktop')} />
-          <Button label="TV" testID="ranking-tv" onPress={() => target.set('tv')} />
-          <Button label="暂停接受选择" testID="ranking-hold" onPress={() => accepted.set(false)} />
           <Button
-            label="外部选择演员"
+            variant="outline"
+
+            testID="ranking-desktop"
+            onPress={() => target.set('desktop')}
+            accessibilityLabel="桌面"
+          >
+            {'桌面'}
+          </Button>
+          <Button
+            variant="outline"
+
+            testID="ranking-tv"
+            onPress={() => target.set('tv')}
+            accessibilityLabel="TV"
+          >
+            {'TV'}
+          </Button>
+          <Button
+            variant="outline"
+
+            testID="ranking-hold"
+            onPress={() => accepted.set(false)}
+            accessibilityLabel="暂停接受选择"
+          >
+            {'暂停接受选择'}
+          </Button>
+          <Button
+            variant="outline"
+
             testID="ranking-external"
             onPress={() => selected.set('actor:42')}
-          />
+            accessibilityLabel="外部选择演员"
+          >
+            {'外部选择演员'}
+          </Button>
           <Button
-            label="重置并聚焦首行"
+            variant="outline"
+
             testID="ranking-reset"
             onPress={() => {
               batch(() => {
@@ -69,7 +98,10 @@ export function RankingRows(props: { target: ProductTarget }) {
               });
               first?.focus();
             }}
-          />
+            accessibilityLabel="重置并聚焦首行"
+          >
+            {'重置并聚焦首行'}
+          </Button>
         </View>
         <UiText role="meta">{`target:${target()} · selected:${selected()}`}</UiText>
         <UiText role="meta">{`requested:${requested()} · presses:${presses()}`}</UiText>

@@ -1,4 +1,5 @@
 import { expect, open, test, type OpenOptions } from 'nsh/test';
+
 import type { ProductTarget } from '@hongguo/ui';
 
 export function registerHistoryManagementTests(
@@ -86,10 +87,8 @@ export function registerHistoryManagementTests(
     await app.press('id:history-delete-selected');
     await app.press('id:history-confirm-confirm');
     await app.waitFor('text:关闭');
-    expect(app.enabled('id:history-confirm-confirm')).toBe(false);
-    await expect(app.press('id:history-confirm-confirm')).rejects.toMatchObject({
-      code: 'ERR_NSH_TEST_DISABLED',
-    });
+    expect(app.accessibility('id:history-confirm-confirm')?.busy).toBe(true);
+    await app.press('id:history-confirm-confirm');
     expect(app.texts().filter((text) => text === `calls:remove:${first}`).length).toBe(1);
     await app.press('id:history-confirm-cancel');
     await app.waitFor('id:history-operation');

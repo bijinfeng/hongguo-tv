@@ -1,10 +1,11 @@
 import { cleanup, effect, host, signal, Text, untracked, View, type ImageAsset } from 'nsh';
 import { Button } from '@hongguo/ui';
-import type { NativeSession } from '@hongguo/core-client/native';
 import { configureTransport } from '@hongguo/core-client';
 import { createStore } from '../src/store';
 import { progressSession } from '../src/playback';
 import { NativeApp } from '../src/NativeApp';
+
+import type { NativeSession } from '@hongguo/core-client/native';
 
 /** Synthetic lifecycle fixture, never a product entry or installed-business acceptance. */
 export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
@@ -59,15 +60,21 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
     <View class="flex-1 bg-background">
       <If when={host.params.presentation !== true}>
         <View class="flex-row gap-3 p-4">
-          <Button label="移除应用" onPress={() => shown.set(false)} />
+          <Button variant="outline" onPress={() => shown.set(false)} accessibilityLabel="移除应用">
+            {'移除应用'}
+          </Button>
           <Button
-            label="完成启动"
+            variant="outline"
+
             disabled={!pending()}
             onPress={() => {
               finish?.();
               pending.set(false);
             }}
-          />
+            accessibilityLabel="完成启动"
+          >
+            {'完成启动'}
+          </Button>
         </View>
         <Text testID="native-events">{events().join('|') || 'none'}</Text>
       </If>
@@ -148,7 +155,8 @@ function StoreDrainFixture() {
   return (
     <View class="flex-1 bg-background">
       <Button
-        label="移除应用"
+        variant="outline"
+
         onPress={() => {
           configureTransport({
             mediaOrigin: 'http://127.0.0.1:18766',
@@ -159,15 +167,22 @@ function StoreDrainFixture() {
           });
           shown.set(false);
         }}
-      />
+        accessibilityLabel="移除应用"
+      >
+        {'移除应用'}
+      </Button>
       <Button
-        label="完成写入"
+        variant="outline"
+
         onPress={() => {
           const next = finish;
           finish = undefined;
           next?.();
         }}
-      />
+        accessibilityLabel="完成写入"
+      >
+        {'完成写入'}
+      </Button>
       <Text>{events().join('|')}</Text>
       <If when={shown()}>{() => <Watching />}</If>
     </View>

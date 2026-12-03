@@ -1,5 +1,6 @@
-import { ChevronDown, ChevronRight } from 'nsh-icon-lucide';
-import { registerModalPopup } from './modal-dismiss';
+import { Icon } from 'nsh-icon';
+import { Select as OfficialSelect, Button } from 'nsh-longbridge';
+import { ChevronRight } from 'nsh-icon-lucide';
 import {
   Image,
   Canvas,
@@ -13,15 +14,12 @@ import {
   type JSX,
   type ViewRef,
 } from 'nsh';
-import { Select as BaseSelect } from 'nsh/base';
 import { controlMetrics, radius, space, focusRingClass } from './foundation';
 import { textLineHeight, textSize, textWeight } from './typography';
-import { Button } from './button';
-import { Icon } from './icon';
+
 import { CardRoot } from './card-controls';
 import { CinemaButton } from './player';
-import { selectItemClass, SelectItemLabel, selectItemLineHeight } from './select';
-import { Progress, UiText } from './display';
+import { MediaProgress, UiText } from './display';
 
 /** Continue cards keep a fixed thumbnail lane and a generous inset around the copy. */
 const CONTINUE_CARD_MIN_HEIGHT = 170;
@@ -217,10 +215,6 @@ export function EpisodeRange(props: {
   inline?: boolean;
   onChange: (value: number) => void;
 }) {
-  const open = signal(false);
-  registerModalPopup(open, () => open.set(false));
-  const title = () =>
-    `${props.value * props.pageSize + 1}–${Math.min((props.value + 1) * props.pageSize, props.count)} 集`;
   const rangeTitle = (index: number) =>
     `${index * props.pageSize + 1}–${Math.min((index + 1) * props.pageSize, props.count)} 集`;
   const ranges = Array.from({ length: Math.ceil(props.count / props.pageSize) }, (_, i) => i);
@@ -238,20 +232,24 @@ export function EpisodeRange(props: {
               when={props.cinema}
               else={
                 <Button
+                  variant="outline"
                   testID={`episode-range-${index()}`}
-                  label={rangeTitle(index())}
+
                   selected={props.value === index()}
                   onPress={() => {
                     if (props.value !== index()) props.onChange(index());
                   }}
-                />
+                  accessibilityLabel={rangeTitle(index())}
+                >
+                  {rangeTitle(index())}
+                </Button>
               }
             >
               <CinemaButton
                 testID={`episode-range-${index()}`}
                 label={rangeTitle(index())}
                 selected={props.value === index()}
-                selectedTone="brand"
+
                 onPress={() => {
                   if (props.value !== index()) props.onChange(index());
                 }}
@@ -262,50 +260,14 @@ export function EpisodeRange(props: {
       </View>
     );
   return (
-    <BaseSelect
+    <OfficialSelect
       testID="episode-range"
       accessibilityLabel="集数区间"
       value={String(props.value)}
-      open={open()}
-      onOpenChange={({ open: value }) => open.set(value)}
-      items={ranges.map((i) => ({
-        value: String(i),
-        title: rangeTitle(i),
-      }))}
+      items={ranges.map((i) => ({ value: String(i), title: rangeTitle(i) }))}
       onChange={({ value }) => {
         if (value !== null) props.onChange(Number(value));
       }}
-      trigger={
-        props.cinema ? (
-          <CinemaButton
-            testID="episode-range-trigger"
-            label={title()}
-            icon={ChevronDown}
-            dropdown
-            onPress={() => open.set(true)}
-          />
-        ) : (
-          <Button
-            testID="episode-range-trigger"
-            label={title()}
-            selectOpen={open()}
-            dropdown
-            onPress={() => open.set(true)}
-          />
-        )
-      }
-      popupClass="bg-popover border border-border"
-      popupStyle={{ padding: space('xs'), borderRadius: radius('xl') }}
-      itemClass={selectItemClass()}
-      itemStyle={{
-        minHeight: controlMetrics().height,
-        fontSize: controlMetrics().fontSize,
-        lineHeight: selectItemLineHeight(controlMetrics().fontSize),
-        paddingHorizontal: controlMetrics().paddingHorizontal,
-        paddingVertical: controlMetrics().paddingVertical,
-        borderRadius: radius('lg'),
-      }}
-      renderItem={(entry) => <SelectItemLabel entry={entry} />}
     />
   );
 }
@@ -375,16 +337,20 @@ export function ContinueCard(props: {
             </Text>
             <View style={{ paddingTop: space('sm') }}>
               <If when={known()}>
-                <Progress position={props.position} duration={props.duration} />
+                <MediaProgress position={props.position} duration={props.duration} />
               </If>
             </View>
             <View class="items-start" style={{ paddingTop: space('sm') }}>
               <Button
-                icon={ChevronRight}
-                label={props.label}
+                variant="outline"
+
                 onPress={props.onPress}
-                buttonRef={props.buttonRef}
-              />
+                ref={(node) => props.buttonRef?.(node)}
+                accessibilityLabel={props.label}
+                icon="chevron-right"
+              >
+                {props.label}
+              </Button>
             </View>
           </View>
         </View>
@@ -415,7 +381,7 @@ export function ContinueCard(props: {
             {props.subtitle}
           </UiText>
           <If when={known()}>
-            <Progress position={props.position} duration={props.duration} />
+            <MediaProgress position={props.position} duration={props.duration} />
           </If>
         </View>
       </CardRoot>
@@ -520,7 +486,7 @@ export function ResultCard(props: {
           accessibilityElementsHidden
         >
           <UiText tone="muted">查看详情</UiText>
-          <Icon icon={ChevronRight} tone="muted-foreground" size="sm" />
+          <Icon icon={ChevronRight} class="text-muted-foreground" size={token('icon-size-sm')} />
         </View>
       </If>
     </>

@@ -1,5 +1,5 @@
 import { View } from 'nsh';
-import { Progress, UiText } from './display';
+import { MediaProgress, UiText } from './display';
 import { space } from './foundation';
 
 /** Byte counts supplied by the updater; the component owns no download state. */
@@ -12,7 +12,7 @@ export interface DownloadProgressProps {
 export function DownloadProgress(props: DownloadProgressProps) {
   return (
     <View style={{ gap: space('sm') }}>
-      <Progress
+      <MediaProgress
         accessibilityLabel="更新下载进度"
         value={props.received}
         max={props.total}

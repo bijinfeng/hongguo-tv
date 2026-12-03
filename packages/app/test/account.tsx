@@ -1,5 +1,6 @@
 import { openHistory, openAccount } from './navigation';
 import { expect, open, test, type StubRequest, type StubResponse } from 'nsh/test';
+
 import type {
   Account,
   AccountCommandRequest,
@@ -171,7 +172,7 @@ export function registerAccountTests(
       'qr_poll',
     ]);
     expect(fixture.recoveries()).toBe(1);
-    await app.press('id:account-login-dialog >> role:button[关闭]');
+    await app.press('role:button[Close]');
     await app.waitUntil(() => !app.shows('id:account-login-dialog'));
     await app.waitUntil(() => app.enabled('id:account-login-open'));
     await app.wait(80);

@@ -1,5 +1,6 @@
+import { Skeleton } from '@hongguo/ui';
 import { View, token, windowSize } from 'nsh';
-import { Cover, SkeletonBlock, SkeletonRegion, UiText, type ProductTarget } from '@hongguo/ui';
+import { Cover, SkeletonRegion, UiText, type ProductTarget } from '@hongguo/ui';
 
 /**
  * The hero's geometry: a 108° theme-surface gradient band
@@ -148,9 +149,11 @@ export function RankingsHeroSkeleton(props: { target: ProductTarget }) {
             gap: metrics().copyGap,
           }}
         >
-          <SkeletonBlock
-            width={props.target === 'tv' ? 210 : 280}
-            height={props.target === 'tv' ? 36 : 44}
+          <Skeleton
+            style={{
+              width: props.target === 'tv' ? 210 : 280,
+              height: props.target === 'tv' ? 36 : 44,
+            }}
           />
           {/* No second bar: the real hero draws one heading line, so a caption placeholder would
               make the title jump vertically when the board arrives. */}
@@ -166,11 +169,7 @@ export function RankingsHeroSkeleton(props: { target: ProductTarget }) {
             justifyContent: 'center',
           }}
         >
-          <SkeletonBlock
-            width={metrics().coverWidth}
-            height={metrics().coverHeight}
-            radius={metrics().coverRadius}
-          />
+          <Skeleton style={{ width: metrics().coverWidth, height: metrics().coverHeight }} />
         </View>
       </View>
     </SkeletonRegion>

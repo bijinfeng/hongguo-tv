@@ -72,7 +72,7 @@ export function registerPlayerHost(
       expect(app.requests().filter((request) => request.url.includes('/play/info')).length).toBe(2);
       if (target === 'android') await app.press('选集');
       await app.waitFor('id:player-episode-1000');
-      await app.press('id:episode-range-trigger');
+      await app.press('id:episode-range');
       await app.press(target === 'android' ? '49–60 集' : '49–72 集');
       await app.waitFor('id:player-episode-1058');
       expect(app.enabled('第 60 集 · 未开放')).toBe(false);

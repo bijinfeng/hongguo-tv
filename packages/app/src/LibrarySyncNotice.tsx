@@ -1,6 +1,7 @@
 import { Notice } from '@hongguo/ui';
-import type { Store } from './store';
 import { observeAccountLibraryState } from './account-library-observer';
+
+import type { Store } from './store';
 
 /** A committed local membership never implies a completed cloud round. */
 export function LibrarySyncNotice(props: { store: Store; active: boolean; testID: string }) {

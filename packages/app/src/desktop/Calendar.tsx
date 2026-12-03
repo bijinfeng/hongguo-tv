@@ -1,5 +1,6 @@
-import type { Store } from '../store';
 import { Calendar as SharedCalendar } from '../pages/Calendar';
+
+import type { Store } from '../store';
 
 /** Desktop release calendar composition owns the page scroll and pointer layout. */
 export function Calendar(props: { store: Store }) {

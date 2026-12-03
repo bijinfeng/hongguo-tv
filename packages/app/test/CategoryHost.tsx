@@ -50,6 +50,9 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         await app.waitFor('id:drama-173');
         await app.press('id:filter-sort-online_time');
         await app.waitFor('id:drama-173');
+        // The kept grid is still present during a refresh; paging becomes available only
+        // after the newly selected filter owns the cursor.
+        await app.waitFor('id:category-more');
         await app.hover('id:filter-sort-hot_score');
         await app.screenshot(`${artifacts}/selected-${width}-${colorScheme}.png`);
         await app.press('id:category-more');
@@ -76,12 +79,12 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         );
         expect(later).toBeDefined();
         await app.press(`id:drama-${later}`);
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         await app.back();
         await app.waitFor(`id:drama-${later}`);
         await app.wait(180);
         await app.keyboard.press('enter');
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         expect(app.shows(`重生之后 ${later! - 122}`)).toBe(true);
         await app.back();
         await app.waitFor(`id:drama-${later}`);
@@ -95,7 +98,7 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         await app.waitFor(`id:drama-${later}`);
         await app.wait(180);
         await app.keyboard.press('enter');
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         expect(app.shows(`重生之后 ${later! - 122}`)).toBe(true);
         await app.back();
         await app.waitFor(`id:drama-${later}`);

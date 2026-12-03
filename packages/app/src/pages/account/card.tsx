@@ -1,8 +1,9 @@
+import { Card, CardContent, CardHeader, CardTitle } from '@hongguo/ui';
 import { View, type JSX } from 'nsh';
-import { Surface, UiText, space } from '@hongguo/ui';
+import { space } from '@hongguo/ui';
 
 /**
- * One account card: the draft's bordered surface, an optional section title and ruled rows.
+ * One account section using the official card anatomy.
  * Presentation only; values, rows and effects stay with the page or its controllers.
  */
 export function AccountCard(props: {
@@ -13,11 +14,15 @@ export function AccountCard(props: {
   children?: JSX.Element;
 }) {
   return (
-    <Surface testID={props.testID} class={`border border-border ${props.class ?? ''}`}>
+    <Card testID={props.testID} class={props.class}>
       <If when={props.title}>
-        <UiText role="title">{props.title}</UiText>
+        <CardHeader>
+          <CardTitle>{props.title}</CardTitle>
+        </CardHeader>
       </If>
-      <View style={{ gap: space('none') }}>{props.children}</View>
-    </Surface>
+      <CardContent>
+        <View style={{ gap: space('none') }}>{props.children}</View>
+      </CardContent>
+    </Card>
   );
 }

@@ -32,33 +32,33 @@ export function registerRadarHostTests(entry: string, artifacts: string, host: '
           await app.waitFor('id:ranking-drama:101');
           expect(reads(app, '/api/v1/radar').length).toBe(0);
           await app.press('id:ranking-view-radar');
-          await app.waitFor('id:radar-entry-101');
+          await app.waitFor('role:grid[榜单雷达] >> text:雷达故事 101');
           const capture = async (name: string) => {
             await app.wait(180);
             await app.screenshot(`${artifacts}/${name}-${suffix}.png`);
           };
           await capture('snapshot');
-          await app.hover('id:radar-entry-101');
+          await app.hover('role:grid[榜单雷达] >> text:雷达故事 101');
           await capture('hover-title');
           await app.press('id:radar-columns-next');
-          await app.waitFor('id:radar-column-streak');
+          await app.waitFor('role:columnheader[连续在榜]');
           await capture('last-columns');
           await app.press('id:radar-columns-prev');
-          await app.waitFor('id:radar-column-title');
+          await app.waitFor('role:columnheader[短剧]');
           await capture('first-columns');
           expect(
             app.texts().some((text) => text.includes('2026-11-13') && text.includes('2026-11-14')),
           ).toBe(true);
-          await app.press('id:radar-entry-101');
+          await app.press('role:grid[榜单雷达] >> text:雷达故事 101');
           await app.waitFor('id:episode-1011');
           await app.back();
-          await app.waitFor('id:radar-entry-101');
+          await app.waitFor('role:grid[榜单雷达] >> text:雷达故事 101');
           await app.wait(180);
           await app.keyboard.press('enter');
           await app.waitFor('id:episode-1011');
           await app.back();
-          await app.waitFor('id:radar-entry-101');
-          await app.press('id:radar-entry-102');
+          await app.waitFor('role:grid[榜单雷达] >> text:雷达故事 101');
+          await app.press('role:grid[榜单雷达] >> text:雷达故事 102');
           await app.waitFor('id:radar-detail-retry');
           expect(app.shows('id:detail-scroll')).toBe(false);
           await app.press('id:radar-detail-retry');
@@ -66,9 +66,9 @@ export function registerRadarHostTests(entry: string, artifacts: string, host: '
           await app.press('id:radar-detail-retry');
           await app.waitFor('id:episode-1021');
           await app.back();
-          await app.waitFor('id:radar-entry-102');
+          await app.waitFor('role:grid[榜单雷达] >> text:雷达故事 102');
 
-          await app.press('id:radar-entry-201');
+          await app.press('role:grid[榜单雷达] >> text:雷达故事 201');
           await app.press('id:radar-view-growth');
           await app.wait(1800);
           expect(app.shows('id:detail-scroll')).toBe(false);
@@ -81,7 +81,7 @@ export function registerRadarHostTests(entry: string, artifacts: string, host: '
           expect(reads(app, '/api/v1/radar').length).toBe(1);
           await app.press('id:radar-view-snapshot');
           await app.press('id:radar-columns-prev');
-          await app.waitFor('id:radar-column-title');
+          await app.waitFor('role:columnheader[短剧]');
           const headers = app
             .texts()
             .filter((text) =>
@@ -95,10 +95,10 @@ export function registerRadarHostTests(entry: string, artifacts: string, host: '
           expect(headers.indexOf('变化') < headers.indexOf('短剧')).toBe(true);
           await capture('snapshot-restored-columns');
           await app.press('id:radar-category-ai');
-          await app.waitFor('id:radar-entry-102');
-          expect(app.shows('id:radar-entry-101')).toBe(false);
+          await app.waitFor('role:grid[榜单雷达] >> text:雷达故事 102');
+          expect(app.shows('role:grid[榜单雷达] >> text:雷达故事 101')).toBe(false);
           await app.press('id:radar-category-hot');
-          await app.waitFor('id:radar-entry-101');
+          await app.waitFor('role:grid[榜单雷达] >> text:雷达故事 101');
 
           await app.press('id:radar-refresh');
           await app.waitFor('id:radar-growth-status');
@@ -113,20 +113,35 @@ export function registerRadarHostTests(entry: string, artifacts: string, host: '
           await app.press('id:radar-retry');
           await app.waitUntil(() => !app.shows('id:radar-retry'));
 
-          for (let step = 0; step < 20 && !app.shows('id:radar-entry-540'); step++) {
-            await app.scroll('id:radar-rows', 500);
+          for (
+            let step = 0;
+            step < 20 &&
+            !app.shows(
+              'role:grid[榜单雷达] >> text:较后位置的雷达故事：穿过漫长雨季重新遇见故人与山河之后仍然记得最初的约定和归途 540',
+            );
+            step++
+          ) {
+            await app.scroll('id:radar-table', 500);
             await app.wait(100);
           }
-          await app.waitFor('id:radar-entry-540');
-          await app.press('id:radar-entry-540');
+          await app.waitFor(
+            'role:grid[榜单雷达] >> text:较后位置的雷达故事：穿过漫长雨季重新遇见故人与山河之后仍然记得最初的约定和归途 540',
+          );
+          await app.press(
+            'role:grid[榜单雷达] >> text:较后位置的雷达故事：穿过漫长雨季重新遇见故人与山河之后仍然记得最初的约定和归途 540',
+          );
           await app.waitFor('id:episode-5401');
           await app.back();
-          await app.waitFor('id:radar-entry-540');
+          await app.waitFor(
+            'role:grid[榜单雷达] >> text:较后位置的雷达故事：穿过漫长雨季重新遇见故人与山河之后仍然记得最初的约定和归途 540',
+          );
           await capture('later-return');
           await app.keyboard.press('enter');
           await app.waitFor('id:episode-5401');
           await app.back();
-          await app.waitFor('id:radar-entry-540');
+          await app.waitFor(
+            'role:grid[榜单雷达] >> text:较后位置的雷达故事：穿过漫长雨季重新遇见故人与山河之后仍然记得最初的约定和归途 540',
+          );
           expect(
             reads(app, '/api/v1/series/detail').some(
               (request) => new URL(request.url).searchParams.get('series_id') === '540',

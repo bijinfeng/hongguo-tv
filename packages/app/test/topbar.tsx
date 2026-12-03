@@ -1,5 +1,5 @@
 import { expect, open, test } from 'nsh/test';
-import { token } from 'nsh';
+import { controlMetrics } from '@hongguo/ui';
 import { sectionLabels } from '../src/sections';
 
 /**
@@ -57,11 +57,12 @@ export function registerTopbarTests(entry = './App.tsx') {
       network: { '*': fixture, 'POST *': () => ok({}) },
     });
     await app.waitFor('id:search-input', { timeout: 20_000 });
-    const small = Number(token('control-sm-height').toString().replace('px', ''));
-    const medium = Number(token('control-md-height').toString().replace('px', ''));
-    const field = app.layout('id:search-input');
+    const small = controlMetrics('sm', 'pointer').height;
+    const medium = controlMetrics('md', 'pointer').height;
+    const field = app.layout('id:search-field');
     expect(field).not.toBeNull();
-    // A floor, not an equality: the field's own box is the `sm` minimum, and a larger system font
+    // Measure the official InputGroup frame: its inner Input no longer owns the border or padding.
+    // A floor, not an equality: a larger system font
     // may still grow it. The upper bound is what holds the contract — the field must not sit at
     // the `md` decision height inside a 48-point bar.
     expect(field!.height).toBeGreaterThanOrEqual(small);

@@ -8,6 +8,7 @@ members = [
   "crates/updater",
   "services/core-api",
   "services/status",
+  "tooling/theme-tokens",
 ]
 exclude = ["fuzz"]
 resolver = "3"
@@ -45,6 +46,7 @@ webpki-roots = "=1.0.12"
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs"] }
 nsh-base = { version = "=0.8.0", default-features = false }
 nsh-core = "=0.8.0"
+nsh-longbridge = { git = "https://github.com/longbridge/nsh-longbridge", rev = "b159552b5532b9b9a870dc76c20e6e9ce1d46c45", version = "0.1.0" }
 nsh-engine = { version = "=0.8.0", default-features = false }
 
 [workspace.lints.rust]

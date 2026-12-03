@@ -1,10 +1,12 @@
 import { View } from 'nsh';
-import type { Drama, Episode } from '@hongguo/core-client';
 import { CinemaText, EpisodeRail, space } from '@hongguo/ui';
+import { SeasonEpisodes } from './SeasonEpisodes';
+
+import type { Drama, Episode } from '@hongguo/core-client';
+
 import type { Store } from '../../store';
 import type { createSeasonDetail } from '../../season-detail';
 import type { SeasonsController } from '../../seasons';
-import { SeasonEpisodes } from './SeasonEpisodes';
 
 /**
  * The desktop player's episode rail: a titled dark panel beside the picture. Season and episode

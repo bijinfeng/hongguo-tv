@@ -69,29 +69,25 @@ export function registerComponentTests(entry: string, options: ComponentTestOpti
     await app.press('id:gallery-sheet-forms');
     await app.press('id:gallery-slider-reset');
     await app.keyboard.press('tab');
-    if (options.target === 'tv') {
-      await app.keyboard.press('enter');
-      await app.keyboard.press('right');
-      await app.waitFor('text:当前 36 · 已确认 35');
-      if (options.host && options.artifacts)
-        await app.screenshot(`${options.artifacts}/slider-preview.png`);
-      await app.waitFor('text:调整 1 次 · 确认 0 次 · 取消 0 次');
-      await app.keyboard.press('escape');
-      await app.waitFor('text:当前 35 · 已确认 35');
-      await app.waitFor('text:调整 2 次 · 确认 0 次 · 取消 1 次');
-      await app.keyboard.press('enter');
-      await app.keyboard.press('right');
-      await app.waitFor('text:当前 36 · 已确认 35');
-      await app.keyboard.press('enter');
-      await app.waitFor('text:当前 36 · 已确认 36');
-      await app.waitFor('text:调整 3 次 · 确认 1 次 · 取消 1 次');
-    } else {
-      await app.keyboard.press('right');
-      await app.waitFor('text:当前 36 · 已确认 36');
-      await app.waitFor('text:调整 1 次 · 确认 1 次 · 取消 0 次');
-    }
+
+    await app.keyboard.press('enter');
+    await app.keyboard.press('right');
+    await app.waitFor('text:当前 36 · 已确认 35');
+    if (options.host && options.artifacts)
+      await app.screenshot(`${options.artifacts}/slider-preview.png`);
+    await app.waitFor('text:调整 1 次 · 确认 0 次 · 取消 0 次');
+    await app.keyboard.press('escape');
+    await app.waitFor('text:当前 35 · 已确认 35');
+    await app.waitFor('text:调整 2 次 · 确认 0 次 · 取消 1 次');
+    await app.keyboard.press('enter');
+    await app.keyboard.press('right');
+    await app.waitFor('text:当前 36 · 已确认 35');
+    await app.keyboard.press('enter');
+    await app.waitFor('text:当前 36 · 已确认 36');
+    await app.waitFor('text:调整 3 次 · 确认 1 次 · 取消 1 次');
     app.dispose();
   });
+
   if (options.target === 'tv')
     test('disabling an active remote adjustment rolls back without committing', async () => {
       const app = await open(entry, settings());

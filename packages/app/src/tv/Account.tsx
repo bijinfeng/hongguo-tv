@@ -1,5 +1,6 @@
-import type { Store } from '../store';
 import { Account as SharedAccount } from '../pages/Account';
+
+import type { Store } from '../store';
 
 export function Account(props: {
   store: Store;

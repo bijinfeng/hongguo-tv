@@ -146,24 +146,33 @@ export function LibraryLifecycleFixture() {
     <View class="flex-1 bg-background gap-2 p-4">
       <View class="flex-row flex-wrap gap-2">
         <Button
-          label="丢弃旧宿主"
+          variant="outline"
+
           onPress={() => {
             if (!oldStore) return;
             void save(oldStore, 20);
             mounted.set('');
           }}
-        />
+          accessibilityLabel="丢弃旧宿主"
+        >
+          {'丢弃旧宿主'}
+        </Button>
         <Button
-          label="排空旧宿主"
+          variant="outline"
+
           onPress={() => {
             if (!oldStore) return;
             void save(oldStore, 1);
             close(oldStore);
             mounted.set('');
           }}
-        />
+          accessibilityLabel="排空旧宿主"
+        >
+          {'排空旧宿主'}
+        </Button>
         <Button
-          label="接管并清空"
+          variant="outline"
+
           onPress={() => {
             if (!oldStore) return;
             void save(oldStore, 20);
@@ -173,9 +182,16 @@ export function LibraryLifecycleFixture() {
             transport('new');
             mounted.set('new');
           }}
-        />
-        <Button label="完成旧写入" onPress={() => finish('old')} />
-        <Button label="完成新写入" onPress={() => finish('new')} />
+          accessibilityLabel="接管并清空"
+        >
+          {'接管并清空'}
+        </Button>
+        <Button variant="outline" onPress={() => finish('old')} accessibilityLabel="完成旧写入">
+          {'完成旧写入'}
+        </Button>
+        <Button variant="outline" onPress={() => finish('new')} accessibilityLabel="完成新写入">
+          {'完成新写入'}
+        </Button>
       </View>
       <Text>{`old-ready:${oldReady()}`}</Text>
       <Text>{`old-sessions:${count('old-session')}`}</Text>

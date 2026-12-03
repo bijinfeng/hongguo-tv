@@ -27,14 +27,13 @@ export function registerOverlayTests(entry: string, options: OverlayTestOptions 
     const app = await open(entry, settings());
     await app.press('id:gallery-sheet-layers');
     await app.press('id:gallery-open-confirm-pending');
-    await app.waitFor('id:gallery-confirm-pending');
-    expect(app.enabled('id:gallery-confirm-pending-confirm')).toBe(false);
+    await app.waitFor('text:正在移除示例记录');
+
     expect(app.enabled('id:gallery-confirm-pending-cancel')).toBe(true);
-    await expect(app.press('id:gallery-confirm-pending-confirm')).rejects.toMatchObject({
-      code: 'ERR_NSH_TEST_DISABLED',
-    });
+    await app.press('id:gallery-confirm-pending-confirm');
+    expect(app.shows('text:正在移除示例记录')).toBe(true);
     await app.press('id:gallery-confirm-pending-cancel');
-    await app.waitFor('id:gallery-confirm-pending', { state: 'gone' });
+    await app.waitFor('text:正在移除示例记录', { state: 'gone' });
     app.dispose();
   });
 
@@ -45,7 +44,7 @@ export function registerOverlayTests(entry: string, options: OverlayTestOptions 
     await app.press('id:gallery-open-confirm');
     await app.press('id:gallery-confirm-confirm');
     await app.waitFor('text:演示操作失败，请重试。');
-    expect(app.shows('id:gallery-confirm')).toBe(true);
+    expect(app.shows('text:移除这条观看记录？')).toBe(true);
     expect(app.enabled('id:gallery-confirm-confirm')).toBe(true);
     await app.press('id:gallery-confirm-confirm');
     await app.waitFor('text:记录已移除');

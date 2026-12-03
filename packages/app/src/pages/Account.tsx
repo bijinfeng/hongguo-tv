@@ -1,12 +1,13 @@
 import { Scroll, View, signal, cleanup, effect, lifecycle, type ViewRef } from 'nsh';
 import { BackButton, Notice, UiText, space } from '@hongguo/ui';
-import type { Store } from '../store';
 import { errorMessage } from '../error-messages';
 import { createAccountState, type AccountUiState } from '../account-state';
 import { AccountLibrary } from '../AccountLibrary';
 import { AccountIdentity } from './account/identity';
 import { AccountContent, AccountContentActions } from './account/content';
 import { LoginDialog } from './account/login-dialog';
+
+import type { Store } from '../store';
 
 /** Shared account flow; density comes from the app root. */
 export function Account(props: {

@@ -1,35 +1,56 @@
-import { Button, type ButtonProps } from './button';
+import { Icon } from 'nsh-icon';
+import { Button } from 'nsh-longbridge';
+import { type ViewRef } from 'nsh';
 
-/** A destination control with one owner for current state and remote focus. */
-export interface NavigationItemProps extends Pick<
-  ButtonProps,
-  | 'label'
-  | 'icon'
-  | 'testID'
-  | 'buttonRef'
-  | 'onPress'
-  | 'onFocus'
-  | 'onBlur'
-  | 'disabled'
-  | 'accessibilityDescription'
-  | 'class'
-  | 'style'
-> {
+import { useCardControl } from './card-controls';
+
+export interface NavigationItemProps {
+  label: string;
+  icon?: string;
   current?: boolean;
-  currentSurface?: 'muted' | 'contrast';
-  align?: 'start' | 'center';
+  disabled?: boolean;
+  testID?: string;
+  buttonRef?: (ref: ViewRef) => void;
+  onPress: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  accessibilityDescription?: string;
   presentation?: 'rail' | 'bar';
+  class?: 'w-full';
 }
 
-/** Shared navigation styling; pages supply only the destination identity and action. */
 export function NavigationItem(props: NavigationItemProps) {
+  const member = useCardControl(() => !props.disabled);
   return (
     <Button
-      {...props}
-      variant={props.presentation === 'bar' ? 'navigation-bar' : 'navigation'}
-      current={props.current}
-      currentSurface={props.currentSurface}
-      align={props.align}
-    />
+      variant="ghost"
+      size={props.presentation === 'bar' ? 'lg' : undefined}
+      labelClass={props.presentation === 'rail' ? 'flex-1 text-left' : undefined}
+      selected={props.current}
+      disabled={props.disabled}
+      accessibilityLabel={props.label}
+      accessibilityHint={props.accessibilityDescription}
+      accessibilityState={{ current: props.current ? 'page' : undefined }}
+      testID={props.testID}
+      class={props.class}
+      ref={(ref) => {
+        if (member) member.ref = ref;
+        props.buttonRef?.(ref);
+      }}
+      onFocus={() => {
+        member?.focus();
+        props.onFocus?.();
+      }}
+      onBlur={() => {
+        member?.blur();
+        props.onBlur?.();
+      }}
+      onPress={props.onPress}
+    >
+      <If when={props.icon}>
+        <Icon icon={props.icon!} />
+      </If>
+      {props.label}
+    </Button>
   );
 }
