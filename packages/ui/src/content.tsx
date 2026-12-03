@@ -1,5 +1,5 @@
 import { Icon } from 'nsh-icon';
-import { Select as OfficialSelect, Button } from 'nsh-longbridge';
+import { Select as OfficialSelect, Button, Card, CardContent, CardFooter } from 'nsh-longbridge';
 import { ChevronRight } from 'nsh-icon-lucide';
 import {
   Image,
@@ -280,6 +280,8 @@ export function ContinueCard(props: {
   duration?: number;
   label: string;
   onPress: () => void;
+  /** A separate destination beside the resume target; never nested inside it. */
+  onDetail?: () => void;
   buttonRef?: (ref: ViewRef) => void;
   accessibilityLabel: string;
   density?: 'regular' | 'compact';
@@ -356,35 +358,52 @@ export function ContinueCard(props: {
         </View>
       }
     >
-      <CardRoot
-        ref={props.buttonRef}
-        testID={props.testID}
-        onPress={props.onPress}
-        accessibilityLabel={props.accessibilityLabel}
-        class={`flex-row items-center bg-transparent hover:bg-muted active:bg-border ${focusRingClass(4)}`}
-        style={{ gap: space('sm'), padding: 0, borderRadius: radius('lg') }}
-      >
-        <View accessibilityElementsHidden style={{ width: 47, flexShrink: 0 }}>
-          <Cover
-            src={props.image}
-            title={props.title}
-            variant="compact-poster"
-            fit={props.fit}
-            height={64}
-          />
-        </View>
-        <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
-          <UiText role="content-title" lines={2}>
-            {props.title}
-          </UiText>
-          <UiText role="meta" lines={2}>
-            {props.subtitle}
-          </UiText>
-          <If when={known()}>
-            <MediaProgress position={props.position} duration={props.duration} />
-          </If>
-        </View>
-      </CardRoot>
+      <Card>
+        <CardContent>
+          <CardRoot
+            ref={props.buttonRef}
+            testID={props.testID}
+            onPress={props.onPress}
+            accessibilityLabel={props.accessibilityLabel}
+            class={`flex-row items-center bg-transparent hover:bg-muted active:bg-border ${focusRingClass(4)}`}
+            style={{ gap: space('sm'), padding: 0, borderRadius: radius('lg') }}
+          >
+            <View accessibilityElementsHidden style={{ width: 56, flexShrink: 0 }}>
+              <Cover
+                src={props.image}
+                title={props.title}
+                variant="compact-poster"
+                fit={props.fit}
+                height={76}
+              />
+            </View>
+            <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
+              <UiText role="content-title" lines={2}>
+                {props.title}
+              </UiText>
+              <UiText role="meta" lines={2}>
+                {props.subtitle}
+              </UiText>
+              <If when={known()}>
+                <MediaProgress position={props.position} duration={props.duration} />
+              </If>
+            </View>
+          </CardRoot>
+        </CardContent>
+        <If when={props.onDetail}>
+          <CardFooter>
+            <Button
+              size="sm"
+              variant="ghost"
+              onPress={() => props.onDetail?.()}
+              accessibilityLabel="选集与详情"
+              icon="chevron-right"
+            >
+              {'选集与详情'}
+            </Button>
+          </CardFooter>
+        </If>
+      </Card>
     </If>
   );
 }
