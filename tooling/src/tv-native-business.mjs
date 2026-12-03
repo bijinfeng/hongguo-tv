@@ -8,6 +8,9 @@ import { root } from './process.mjs';
 import { tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 
+const suite = process.argv[2] ?? 'playback';
+if (!['playback', 'settings'].includes(suite) || process.argv.length > 3)
+  throw new Error('Expected tv-native-business.mjs [playback|settings]');
 const env = tvHostEnvironment();
 const adb = resolve(env.ANDROID_HOME, 'platform-tools/adb');
 const { serial, device } = tvEmulator({ adb });
@@ -16,7 +19,10 @@ if (
   device(['shell', 'getprop', 'ro.build.version.sdk']) !== tvApiLevel()
 )
   throw new Error(`Requires the pinned TV API ${tvApiLevel()} emulator.`);
-const artifacts = resolve(root, 'artifacts/playback/native-business-tv');
+const artifacts = resolve(
+  root,
+  suite === 'settings' ? 'artifacts/native-settings-tv' : 'artifacts/playback/native-business-tv',
+);
 await mkdir(artifacts, { recursive: true });
 const runtime = resolve(root, 'apps/tv/runtime.generated.json');
 const previous = await readFile(runtime);
@@ -62,8 +68,12 @@ async function independent() {
 }
 async function instrument(phase, appearance) {
   await independent();
-  const screens =
-    phase === 'watch'
+  // A fresh installation has no external files directory before its first launch.
+  device(['shell', 'mkdir', '-p', external]);
+  const settings = phase === 'settings' || phase === 'settings-accessibility';
+  const screens = settings
+    ? ['about-top', 'about-end', 'playback', 'appearance', 'return', 'failure']
+    : phase === 'watch'
       ? [
           'search',
           'detail',
@@ -111,7 +121,7 @@ async function instrument(phase, appearance) {
     .filter((file) => expected.includes(file));
   for (const file of files)
     await command(adb, ['-s', serial, 'pull', `${external}/${file}`, resolve(artifacts, file)]);
-  const count = phase === 'watch' ? 18 : 7;
+  const count = settings ? 16 : phase === 'watch' ? 18 : 7;
   if (
     !report.includes(`TV native business ${phase}: ${count} checks passed`) ||
     report.includes('FAIL ')
@@ -227,12 +237,19 @@ try {
     device(['shell', 'cmd', 'uimode', 'night', night]);
     device(['shell', 'settings', 'put', 'system', 'font_scale', fontScale]);
     device(['shell', 'am', 'force-stop', appId]);
-    await instrument('watch', appearance);
-    device(['shell', 'am', 'force-stop', appId]);
-    await durable(appearance, 'watch');
-    await instrument('resume', appearance);
-    device(['shell', 'am', 'force-stop', appId]);
-    await durable(appearance, 'resume');
+    for (const phase of suite === 'settings'
+      ? ['settings', 'settings-accessibility']
+      : ['watch', 'resume']) {
+      try {
+        await instrument(phase, appearance);
+      } catch (error) {
+        if (suite !== 'settings' || controller.signal.aborted) throw error;
+        errors.push(error);
+      } finally {
+        device(['shell', 'am', 'force-stop', appId]);
+      }
+      if (suite === 'playback') await durable(appearance, phase);
+    }
   }
   await independent();
 } catch (error) {

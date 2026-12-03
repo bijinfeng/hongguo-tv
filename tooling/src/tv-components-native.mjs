@@ -156,7 +156,13 @@ try {
   failure = error;
 } finally {
   await restore(() => device(['shell', 'cmd', 'uimode', 'night', night]));
-  await restore(() => device(['shell', 'settings', 'put', 'system', 'font_scale', scale]));
+  await restore(() =>
+    device(
+      scale === 'null'
+        ? ['shell', 'settings', 'delete', 'system', 'font_scale']
+        : ['shell', 'settings', 'put', 'system', 'font_scale', scale],
+    ),
+  );
   for (const [index, key] of animationKeys.entries())
     await restore(() =>
       device([
