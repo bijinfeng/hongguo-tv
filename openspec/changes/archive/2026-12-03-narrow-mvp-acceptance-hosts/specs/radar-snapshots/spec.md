@@ -14,5 +14,5 @@ HTTP and native SHALL expose the same strictly read-only snapshot contract, sani
 #### Scenario: MVP acceptance hosts
 
 - **WHEN** graphical keyboard or DPAD input exercises the snapshot views
-- **THEN** the observation may be taken on macOS or on the fixed API34 arm64 emulator and counts as this capability's host acceptance
+- **THEN** the observation may be taken on macOS or on an Android TV AVD emulator (API34 arm64 or API36 x86_64; record the actual API/ABI; ABI is not a gate) and counts as this capability's host acceptance
 - **AND** missing physical-device decoding, 4K and viewing-distance coverage is recorded as a platform limit, not as an open MVP blocker

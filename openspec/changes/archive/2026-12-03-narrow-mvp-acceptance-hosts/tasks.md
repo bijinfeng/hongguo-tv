@@ -27,3 +27,7 @@
 - 校验：`openspec validate --all --strict` 37/37 通过；`pnpm fmt:check`、`pnpm lint` 通过；改动文档的相对链接与锚点已核对。`pnpm test:tooling` 有一项既有失败（`tooling/test/workspace.test.mjs:36` 期望 `parseArgs(['check','--target','harness'])` 返回不含 `entry` 的对象，实际返回 `{command,target,entry:undefined}`），位于本轮未修改的 `tooling/src/process.mjs`，未纳入本次文档变更。
 - 转为平台限制：物理 Android TV 的真实遥控、硬解、4K、overscan 与观看距离；Windows／Linux 真机安装、签名与 N-1 升级。两者事实、原因与证据索引保留在 VALIDATION。
 - 仍为 MVP 开放失败：TV 与 macOS 上的真实播放首帧、账号播放进度上传整轮未通过、观看统计仅局部、TV v4 与游客历史 E1 未整体验收。本次只移除宿主环境阻塞，不改变这些结论。
+
+## 归档前更新
+
+- [x] ABI 口径更新（2026-12-03）：TV 验收不限制 ABI，API34 arm64 与 API36 x86_64 AVD 均可，记录实际 API／ABI；三份 spec delta 的「fixed API34 arm64」已改为当前 ENGINEERING §9 的矩阵表述，`openspec validate --all --strict` 通过后再归档。

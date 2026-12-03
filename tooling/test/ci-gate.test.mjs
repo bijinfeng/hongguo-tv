@@ -50,7 +50,7 @@ const docs = {
   desktop: 'false',
   tv: 'false',
   security: 'false',
-  entry: JSON.stringify({ include: [] }),
+  entry: '',
 };
 
 const fast = docs;
@@ -71,6 +71,11 @@ test('a documentation-only run that skipped every build is accepted', async () =
   };
   assert.equal(run(gate, { results, selection: docs }).status, 0);
   assert.equal(run(gate, { results, selection: fast }).status, 0);
+  // An explicit empty matrix is the same absence; the workflow must not start a job for it.
+  assert.equal(
+    run(gate, { results, selection: { ...docs, entry: JSON.stringify({ include: [] }) } }).status,
+    0,
+  );
 });
 
 test('a gate that was needed but did not run fails the run', async () => {

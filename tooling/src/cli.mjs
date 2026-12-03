@@ -22,7 +22,7 @@ import {
   targets,
 } from './process.mjs';
 import { boundaries } from './boundaries.mjs';
-import { entryMatrix, selectJobsReport } from './ci-paths.mjs';
+import { entryMatrixOutput, selectJobsReport } from './ci-paths.mjs';
 import { codegen } from './codegen.mjs';
 import { designTokens } from './design-tokens.mjs';
 import { dev } from './dev.mjs';
@@ -374,14 +374,14 @@ try {
       const selection = report.selection;
       const outputs = Object.entries(selection).map(([name, needed]) => `${name}=${needed}`);
       // `entry` cannot branch on `matrix` in a job-level `if`, so its matrix is decided here.
-      const matrix = entryMatrix(selection, { event: process.env.GITHUB_EVENT_NAME });
-      outputs.push(`entry=${JSON.stringify({ include: matrix })}`);
+      const matrix = entryMatrixOutput(selection, { event: process.env.GITHUB_EVENT_NAME });
+      outputs.push(`entry=${matrix}`);
       if (process.env.GITHUB_OUTPUT)
         await appendFile(process.env.GITHUB_OUTPUT, `${outputs.join('\n')}\n`);
       console.log(
         JSON.stringify({
           ...selection,
-          entry: matrix,
+          entry: matrix ? JSON.parse(matrix).include : [],
           paths: report.paths,
           reasons: report.reasons,
         }),

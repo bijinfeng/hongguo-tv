@@ -20,5 +20,10 @@
 
 ## 5. Verification
 
-- [ ] 5.1 Run the full gates on the changed tree (`pnpm fmt:check`, `pnpm lint`, `pnpm test:tooling`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `pnpm codegen:check`, `pnpm release:check`, `pnpm check`, `pnpm build`, `pnpm test`, `node tooling/src/cli.mjs ci:jobs`) and record which ones could not run, without claiming a pass for a skipped gate.
-- [ ] 5.2 Start `pnpm dev:desktop` and, where a device exists, `pnpm dev:tv`, to confirm the harness rename did not break the hosts; record the actual outcome and leave unverified device paths explicitly open.
+- [x] 5.1 Run the full gates on the changed tree (`pnpm fmt:check`, `pnpm lint`, `pnpm test:tooling`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `pnpm codegen:check`, `pnpm release:check`, `pnpm check`, `pnpm build`, `pnpm test`, `node tooling/src/cli.mjs ci:jobs`) and record which ones could not run, without claiming a pass for a skipped gate.
+- [x] 5.2 Start `pnpm dev:desktop` and, where a device exists, `pnpm dev:tv`, to confirm the harness rename did not break the hosts; record the actual outcome and leave unverified device paths explicitly open.
+
+## 完成记录
+
+- 5.1 已在 PR #25 逐项记录：`pnpm fmt:check`、`pnpm lint`、`pnpm test:tooling`（175 通过、2 跳过）、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo nextest --workspace -j 4`（420／420）、`pnpm codegen:check`（OpenAPI 逐字节未变）、`pnpm release:check`、`pnpm check`／`pnpm build`（harness／desktop／tv）、`pnpm test`（harness 174、desktop 255、tv 180 + 2 skip）与 `ci:jobs`（无 `web` 键）。`pnpm security` 因本次无依赖变化未跑，PR 中明确未宣称通过；Rust 全量并行的一次既有 `account-sync` 超时在 `-j 4` 与单跑下通过，记录为既有 flake 而非本变更通过。
+- 5.2 在 2026-12-03 复跑：Node 26.12.1 下 `pnpm dev:desktop` 构建并连接 Linux 宿主（`Linux (kebai-SER) connected, build 1`），确认 harness 改名未破坏桌面开发入口；`pnpm dev:tv` 在 API36 x86_64 AVD 上完成 TV Rust 与 App 构建，但 5 分钟内未打印宿主连接，TV 开发入口保持未验，未宣称通过。两条命令均以 `timeout` 结束长驻进程，没有修改产品源码。
