@@ -21,6 +21,12 @@ Windows 按官方 PowerShell 安装说明设置 NSH_VERSION，其余 pnpm 命令
 
 桌面需要目标系统 SDK（macOS 为 Xcode CLT）。TV 另需 [Android 宿主说明](../apps/tv/android/README.md)中的固定 JDK、SDK／NDK、Rust targets、NSH runtime 和 ready 设备；使用 `pnpm doctor:workspace --target tv` 检查。NSH runtime 可按需运行 `nsh component add web android`。
 
+### Web runtime 编译工具
+
+Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不具备该后端。共享构建环境依次检测 PATH、Homebrew LLVM 和仓库固定版本的 Android NDK，并只设置 WASM 目标的编译器变量，不修改原生 CC／AR 或 shell 配置。显式的 `CC_wasm32_unknown_unknown`／`AR_wasm32_unknown_unknown`（也支持目标名中的连字符形式）优先。
+
+没有兼容工具时可安装 LLVM（macOS：`brew install llvm`）或显式设置这两个变量；原生构建不要求安装 WASM 编译器。
+
 ## 运行模式与数据
 
 **开发在 web 端，验收在真实端。** 两端的界面开发与状态核对走 `apps/harness`（浏览器里跑同一份产品代码），只有验收才起 `desktop`／`tv` 的真实宿主。真实端常有本机不具备的条件——桌面 native 数据受 NSH `lifecycle()` 缺陷影响、`ui:host:desktop` 要 macOS 宿主、`apps/tv` 的 Rust crate 编不到 wasm——把迭代绑在真实端会让视觉判断停滞。

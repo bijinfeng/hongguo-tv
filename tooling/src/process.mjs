@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findWasmEnvironment } from './wasm-environment.mjs';
 
 export const root = fileURLToPath(new URL('../../', import.meta.url));
 export const nshVersion = readFileSync(resolve(root, '.nsh-version'), 'utf8').trim();
@@ -115,7 +116,12 @@ export function rustEnvironment(env = process.env) {
     'PATH';
   const bin = dirname(resolved);
   const paths = (env[key] || '').split(delimiter).filter(Boolean);
-  return { ...env, [key]: [bin, ...paths.filter((path) => path !== bin)].join(delimiter) };
+  const resolvedEnv = {
+    ...env,
+    [key]: [bin, ...paths.filter((path) => path !== bin)].join(delimiter),
+  };
+  // Target-specific CC/AR also reach Web hosts; missing LLVM must not block native builds.
+  return findWasmEnvironment(resolvedEnv) ?? resolvedEnv;
 }
 export function output(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', ...options });
