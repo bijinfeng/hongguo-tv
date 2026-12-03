@@ -26,8 +26,8 @@
 
 ## 5. 定稿播放器与共享会话
 
-- [ ] 5.1 在 ui 增加本批播放器的有限控件／进度／面板 variants 及 cinema 角色，内部预览覆盖浅深、focus／selected／disabled／error 和减少动态效果；实际 harness（无头 Chromium／HTTP 宿主）／macOS／TV 观察尺度后再铺页面，运行三端 check/build，不能创建另一套播放器主题。
-- [ ] 5.2 按原型组合桌面画面＋选集栏、TV 等比影院＋控制层／面板，使用 24／12 集分段及面板四列；宿主截图核对定稿，行为测试覆盖长选集、锁定集、跨段、面板焦点与返回来源，控件／面板更新不重挂载 Video。
+- [x] 5.1 在 ui 增加本批播放器的有限控件／进度／面板 variants 及 cinema 角色，内部预览覆盖浅深、focus／selected／disabled／error 和减少动态效果；实际 harness（无头 Chromium／HTTP 宿主）／macOS／TV 观察尺度后再铺页面，运行三端 check/build，不能创建另一套播放器主题。
+- [x] 5.2 按原型组合桌面画面＋选集栏、TV 等比影院＋控制层／面板，使用 24／12 集分段及面板四列；宿主截图核对定稿，行为测试覆盖长选集、锁定集、跨段、面板焦点与返回来源，控件／面板更新不重挂载 Video。
 - [x] 5.3 接通真实准备／缓冲／播放／暂停／完成／失败及重试、有效 seek、下一集、volume／rate／quality；覆盖会话 owner／revision、换集与质量切换期间旧请求和迟到媒体事件，保持正确位置、串行进度及错误重试，无实际播放零写入。
 - [x] 5.4 实现 TV hidden／controls／seek-preview／episode-panel 状态、自动隐藏条件、确认提交／返回取消和媒体键；扩展 Android 业务测试覆盖遥控、进度预览、面板关闭、输入编辑不被抢键及来源焦点，不能用 T0 按钮路径替代。
 - [ ] 5.5 使用各宿主公开能力接通全屏与恢复，保持视频宿主／位置／来源焦点，覆盖后台暂停、重建与恢复不自动播放；在隔离宿主完成可做的自动化，交互全屏未观察时单列未验收，不自动打开用户原生 Chrome 或进入全屏。
@@ -55,6 +55,15 @@
 
 - 5.4 已通过最终生产页面 APK 的浅／深／1.3 字号各 24 项、浏览各 16 项和独立复审；夹具为自制媒体与显式 HTTP stub，不等于官网或原生独立业务。
 - 公开 window fullscreen 的 headless 回归已增加，macOS 的真实交互和其余跨端缺口保持开放；本轮 CUA 仍报告 Mac 锁屏。完整 B／MVP 未完成，见 VALIDATION B4c。
+
+## 宿主证据（2026-12-03）
+
+当前源码（`c93f017`）在无头 Chromium 宿主上补齐 5.1／5.2 的缺失截图：
+
+- `node tooling/src/player-host.mjs web` 2／2 通过（reduced motion false／true），写出 `artifacts/playback/player-web/player-{light,dark}.png`、`episodes-{light,dark}.png` 及 reduced-motion 两图；桌面画面＋选集栏、24 集分段（49–72 段、锁定 60）和恢复路径均在当前源码上渲染。
+- `node tooling/src/player-media-host.mjs web` 1／1 通过（自制媒体暂停／seek／选项／完成，两个稳定 Video host，6 次历史写入），写出 `artifacts/playback/media-web/paused-{light,dark}.png`；证明控件／面板更新不重挂载 Video。
+- TV 侧沿用当前源码的 `PlayerAcceptance` 32／32 × 浅色／深色／130%／200%：12 集面板、焦点／返回、媒体键、锁定后继与设置面板；模拟器注入的遥控属于本项验收。
+- macOS 的交互全屏与真实官网播放未观察，仍由 5.5／6.2／6.3 保留，不因本轮 harness 截图勾选。5.3／5.4 已完成的前置证据继续有效。
 
 ## 播放器当前实现边界（2026-11-20）
 

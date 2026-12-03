@@ -56,6 +56,7 @@
 最新 Chromium 浅色三次真实播放有进度增长，暂停稳定、恢复增长，季状态同步。
 
 - 后续详情／系列超时使整轮失败，深色与后续清空未执行；播放稳定性、真实后台等未关闭。
+- 2026-12-03 当前源码的无头 Chromium 播放器宿主回归：`player-host.mjs web` 2／2（reduced motion false／true，浅深与 24 集分段／锁定集截图），`player-media-host.mjs web` 1／1（自制媒体暂停／seek／选项／完成，两个稳定 Video host，6 次历史写入）；TV `PlayerAcceptance` 32／32 × 浅／深／130%／200%。这些是当前源码的宿主回归与视觉证据，不是真实官网播放、macOS 交互全屏或真实账号流程。
 
 ### 取源协议（跨端共享 Rust core）
 
