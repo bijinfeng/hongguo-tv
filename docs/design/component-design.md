@@ -11,7 +11,7 @@
 | 交互预览     | `pnpm ui:preview`                                | 页面／业务组合、桌面／TV、浅深切换   |
 | UI 回归      | `pnpm ui:test`                                   | 两端自有组合交互与生产页面浅深截图   |
 | 单端 UI 回归 | `pnpm ui:test --target desktop` 或 `--target tv` | 选择产品布局，渲染宿主仍为 Web       |
-| 产品实际流程 | `pnpm dev --target desktop`／`dev:tv`            | 真实 core 与平台能力，按影响定向验收 |
+| 产品实际流程 | `pnpm dev --target desktop\|tv`                  | 真实 core 与平台能力，按影响定向验收 |
 
 业务组合按搜索与内容、日期、选季、榜单、雷达和影院组织。官方基础控件与图标不再重复制作通用门禁；类型与编译归根 `check`／`build`。输出与限制见 [ENGINEERING](../ENGINEERING.md#2-typescriptnsh-与-node) 和 [VALIDATION](../VALIDATION.md)。
 

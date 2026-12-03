@@ -163,6 +163,7 @@ app 的 `SeasonPicker` 负责完整服务顺序、实际 playingId／resume 标�
 
 ```sh
 pnpm ui:preview                       # 页面和业务组合，可切换桌面／TV、浅深
+pnpm ui:preview --data live          # 产品页使用真实 Rust core；业务样例仍为合成状态
 pnpm ui:test                          # 两种布局的自有交互测试与生产页面截图
 pnpm ui:test --target tv              # 只验证 TV 布局；仍使用 Web 宿主
 ```

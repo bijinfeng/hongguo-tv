@@ -53,6 +53,27 @@ test('target selection rejects unsupported targets and malformed options', () =>
   assert.throws(() => nativeTarget('desktop', 'freebsd'));
 });
 
+test('native development defaults to desktop and selects live or fixture data explicitly', () => {
+  assert.deepEqual(parseArgs(['dev']), { command: 'dev', target: 'desktop' });
+  assert.deepEqual(parseArgs(['dev', '--target', 'tv', '--data', 'fixture']), {
+    command: 'dev',
+    target: 'tv',
+    data: 'fixture',
+  });
+  assert.deepEqual(parseArgs(['dev', '--data', 'live', '--entry', 'Probe.tsx']), {
+    command: 'dev',
+    target: 'desktop',
+    entry: 'Probe.tsx',
+    data: 'live',
+  });
+  for (const args of [
+    ['dev', '--data'],
+    ['dev', '--data', 'unknown'],
+    ['test', '--data', 'fixture'],
+  ])
+    assert.throws(() => parseArgs(args));
+});
+
 test('NSH components follow the selected CLI distribution through symlinks', () =>
   temp(async (dir) => {
     const distribution = resolve(dir, 'custom nsh');

@@ -32,29 +32,31 @@ Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不�
 **开发在 web 端，验收在真实端。** 两端的界面开发与状态核对走 `apps/harness`（浏览器里跑同一份产品代码），原生能力验收使用 `desktop`／`tv` 的真实宿主。日常 UI 预览与渲染测试统一使用 NSH Web，不依赖本机桌面窗口或 Android 设备。
 
 ```sh
-pnpm ui:preview  # 合成数据：页面／业务组合、桌面／TV、浅深主题可切换
-pnpm ui:test     # 自有业务组合和两种生产布局；截图在 artifacts/ui/web/
+pnpm ui:preview              # 合成数据：页面／业务组合、桌面／TV、浅深主题可切换
+pnpm ui:preview --data live  # 产品页接真实 Rust core；仍可切换两种布局
+pnpm ui:test                 # 合成数据自动回归；截图在 artifacts/ui/web/
 ```
 
 两条 UI 命令不单独测试官方基础组件或图标；原生 IME、DPAD、Back、弹层和媒体能力仍按下文定向验收。Web 工具链要求见上文。
 
-真实数据开发使用：
+原生宿主专项验收使用：
 
 ```sh
-pnpm dev:web      # 桌面端型，浏览器打开打印出的地址
-pnpm dev:web:tv   # TV 端型（TvApp.tsx），同一套热更新
+pnpm dev --target desktop           # 默认真实包内 Rust；pnpm dev 默认桌面
+pnpm dev --target tv                # 真实 TV 宿主
+pnpm dev --target tv --data fixture # 原生宿主接合成服务
 ```
 
-两条命令都会拉起 loopback Rust API 并打印 `→ open in a browser: http://127.0.0.1:<port>/`。TV 入口同时切端型与主题：`target="tv"` 选 `TvShell` 与遥控交互，`setTheme(theme.tv.json)` 选 TV 密度，两者不可只设其一。首次运行要为 web runtime 编译 `nsh-icon`，需要系统装有 `clang` 与 `llvm-ar`，约数分钟；之后增量。harness 不进发行包，`package` 仍拒绝它。
+`ui:preview` 的 `--data fixture|live` 默认 `fixture`。真实模式自动构建并启动 loopback Rust API，配置预览 URL 的精确 Origin，退出时一并停止；不伪造业务响应。业务组合样例始终是合成状态，真实模式只改变产品页的数据来源。`ui:test` 固定使用合成数据，不接受真实模式。不同预览端口／数据模式使用独立的生成目录；`--port` 默认 8798。TV 预览同时切端型和主题，harness 不进发行包。
 
 `pnpm dev:api` 单独启动 loopback Rust API（验收宿主与 http-preview 使用）。Desktop／TV 的 dev 和 package 默认使用包内 Rust，不要求电脑 API 或 adb reverse。
 
-`pnpm dev:fixture:desktop|tv` 用 `tooling/src/browsing-fixture.mjs` 的本地合成 core 启动同一入口，只用于开发与回归（接口契约、布局、状态切换）；启动时明确标注 synthetic data，不能作为功能验收证据，验收使用 `pnpm dev:*` 或正式包连真实 core。
+`dev` 的 `--data live|fixture` 默认真实数据；`--data fixture` 用本地合成服务启动同一原生入口，仅作边界回归，不作为真实功能验收。`dev:web*`、`dev:desktop`／`dev:tv`、`dev:fixture:*` 别名已移除；Web 统一使用 `ui:preview`，原生统一使用 `dev --target desktop|tv`。
 
 `HONGGUO_RUNTIME_MODE=native|http-preview|t0` 显式选择模式；未设置时 Desktop／TV 为 native，验收宿主（`apps/harness`）恒为 http-preview。显式提供 `HONGGUO_CORE_ORIGIN` 也会选择 http-preview，不能同时指定 native／t0。HTTP preview 打包必须提供精确 origin，不回退默认地址。
 
 ```sh
-HONGGUO_RUNTIME_MODE=http-preview pnpm dev:tv
+HONGGUO_RUNTIME_MODE=http-preview pnpm dev --target tv
 HONGGUO_CORE_ORIGIN=http://127.0.0.1:18997 pnpm package:desktop
 HONGGUO_RUNTIME_MODE=t0 pnpm package:tv
 ```
@@ -67,7 +69,7 @@ HTTP 开发 API 仅监听 loopback，校验精确 Host／Origin，不能直接�
 
 ## 定向验证
 
-check／build／test 可加 `--target harness|desktop|tv`，默认三个工程；`dev`／`dev:fixture`／`package` 只接受 `desktop|tv`，因为 harness 不发行。开发中运行改动层的专项检查；批次代码稳定后由一个执行者运行完整 verify，详见[批次流程](./implementation-roadmap.md#每批怎样执行)。纯文档调整只检查格式、链接和适用的 OpenSpec，不重跑产品构建。
+check／build／test 可加 `--target harness|desktop|tv`，默认三个工程；`dev`／`package` 只接受 `desktop|tv`，Web 预览使用 `ui:preview`，harness 不发行。开发中运行改动层的专项检查；批次代码稳定后由一个执行者运行完整 verify，详见[批次流程](./implementation-roadmap.md#每批怎样执行)。纯文档调整只检查格式、链接和适用的 OpenSpec，不重跑产品构建。
 
 真实匿名流程使用现有工具，不注入合成响应或直接伪造观看记录：
 
@@ -88,7 +90,7 @@ macos 参数在 `apps/harness` 里用原生窗口跑 HTTP 入口，不是 Deskto
 ```sh
 pnpm doctor --target tv
 adb devices -l
-pnpm dev:tv
+pnpm dev --target tv
 pnpm check --target tv
 pnpm build --target tv
 pnpm package:tv

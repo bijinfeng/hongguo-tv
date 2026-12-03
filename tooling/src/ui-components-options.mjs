@@ -2,7 +2,12 @@
 export function uiComponentsOptions(argv) {
   const [command, ...rest] = argv;
   if (!['preview', 'test'].includes(command)) throw new Error('Expected preview|test');
-  const options = { command, target: command === 'test' ? 'all' : 'desktop', port: 8798 };
+  const options = {
+    command,
+    target: command === 'test' ? 'all' : 'desktop',
+    port: 8798,
+    data: 'fixture',
+  };
   for (let index = 0; index < rest.length; index += 2) {
     const flag = rest[index];
     const value = rest[index + 1];
@@ -10,6 +15,8 @@ export function uiComponentsOptions(argv) {
     if (flag === '--target' && ['desktop', 'tv', 'all'].includes(value)) {
       if (command === 'preview' && value === 'all') throw new Error('Preview needs desktop|tv');
       options.target = value;
+    } else if (flag === '--data' && command === 'preview' && ['fixture', 'live'].includes(value)) {
+      options.data = value;
     } else if (flag === '--port' && command === 'preview') {
       const port = Number(value);
       if (!Number.isInteger(port) || port < 1 || port > 65535)

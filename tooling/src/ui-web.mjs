@@ -5,25 +5,31 @@ import { browsingFixture } from './browsing-fixture.mjs';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { radarFixture } from './radar-fixture.mjs';
 import { closeFixtureServer } from './fixture-server.mjs';
-import { stop } from './dev.mjs';
+import { startCoreApi, stop } from './dev.mjs';
 import { child, executable, output, root, rustEnvironment } from './process.mjs';
 import { wasmEnvironment } from './wasm-environment.mjs';
 
 /** All UI work uses the NSH Web host; target identifies the product layout only. */
-export async function uiWeb({ command, target, port }) {
+export async function uiWeb({ command, target, port, data = 'fixture' }) {
+  if (command === 'test' && data !== 'fixture') throw new Error('ui:test requires fixture data');
   const environment = wasmEnvironment(rustEnvironment());
   const fixtures = [];
   let proxy;
+  let core;
   let host;
   let closing = false;
   const close = async () => {
     if (closing) return;
     closing = true;
-    const results = await Promise.allSettled([
-      stop(host),
-      ...(proxy ? [closeFixtureServer(proxy)] : []),
-      ...fixtures.map((fixture) => fixture.close()),
-    ]);
+    const stopped = await Promise.allSettled([stop(host)]);
+    const results = [
+      ...stopped,
+      ...(await Promise.allSettled([
+        ...(core ? [core.close()] : []),
+        ...(proxy ? [closeFixtureServer(proxy)] : []),
+        ...fixtures.map((fixture) => fixture.close()),
+      ])),
+    ];
     const errors = results.filter((result) => result.status === 'rejected');
     if (errors.length)
       throw new AggregateError(
@@ -41,45 +47,59 @@ export async function uiWeb({ command, target, port }) {
   process.once('SIGINT', onSignal);
   process.once('SIGTERM', onSignal);
   try {
-    const browsing = await browsingFixture({ feed: true });
-    fixtures.push(browsing);
-    const calendar = await calendarFixture();
-    fixtures.push(calendar);
-    const radar = await radarFixture();
-    fixtures.push(radar);
-    const routes = [
-      { matches: /^\/api\/v1\/lists\/(?:calendar|new)(?:\?|$)/, origin: calendar.origin },
-      { matches: /^\/api\/v1\/(?:lists\/rank|radar)(?:\?|$)/, origin: radar.origin },
-    ];
-    proxy = createServer(async (request, response) => {
-      const chunks = [];
-      for await (const chunk of request) chunks.push(chunk);
-      const origin = routes.find((route) => route.matches.test(request.url)).origin;
-      const upstream = httpRequest(
-        new URL(request.url, origin),
-        { method: request.method, headers: request.headers },
-        (reply) => {
-          response.writeHead(reply.statusCode, reply.headers);
-          reply.pipe(response);
-        },
-      );
-      upstream.on('error', () => {
-        response.writeHead(502);
-        response.end();
+    let origin;
+    if (data === 'live') {
+      core = await startCoreApi(`http://127.0.0.1:${port}`);
+      if (closing) {
+        await core.close();
+        return;
+      }
+      origin = core.origin;
+    } else {
+      const browsing = await browsingFixture({ feed: true });
+      fixtures.push(browsing);
+      const calendar = await calendarFixture();
+      fixtures.push(calendar);
+      const radar = await radarFixture();
+      fixtures.push(radar);
+      const routes = [
+        { matches: /^\/api\/v1\/lists\/(?:calendar|new)(?:\?|$)/, origin: calendar.origin },
+        { matches: /^\/api\/v1\/(?:lists\/rank|radar)(?:\?|$)/, origin: radar.origin },
+      ];
+      proxy = createServer(async (request, response) => {
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const origin = routes.find((route) => route.matches.test(request.url)).origin;
+        const upstream = httpRequest(
+          new URL(request.url, origin),
+          { method: request.method, headers: request.headers },
+          (reply) => {
+            response.writeHead(reply.statusCode, reply.headers);
+            reply.pipe(response);
+          },
+        );
+        upstream.on('error', () => {
+          response.writeHead(502);
+          response.end();
+        });
+        upstream.end(chunks.length ? Buffer.concat(chunks) : undefined);
       });
-      upstream.end(chunks.length ? Buffer.concat(chunks) : undefined);
-    });
-    // All routes not owned by calendar or radar belong to the shared browsing fixture.
-    routes.push({ matches: /./, origin: browsing.origin });
-    await new Promise((done, reject) => {
-      proxy.once('error', reject);
-      proxy.listen(0, '127.0.0.1', done);
-    });
-    const origin = `http://127.0.0.1:${proxy.address().port}`;
+      // All routes not owned by calendar or radar belong to the shared browsing fixture.
+      routes.push({ matches: /./, origin: browsing.origin });
+      await new Promise((done, reject) => {
+        proxy.once('error', reject);
+        proxy.listen(0, '127.0.0.1', done);
+      });
+      origin = `http://127.0.0.1:${proxy.address().port}`;
+    }
     const failures = [];
     const products = target === 'all' ? ['desktop', 'tv'] : [target];
     for (const product of products) {
-      const project = resolve(root, 'apps/harness/.nsh', `ui-${product}`);
+      const project = resolve(
+        root,
+        'apps/harness/.nsh',
+        command === 'preview' ? `ui-${product}-${data}-${port}` : `ui-${product}`,
+      );
       const artifacts = resolve(root, 'artifacts/ui/web', product);
       await mkdir(project, { recursive: true });
       if (command === 'test') await rm(artifacts, { recursive: true, force: true });
@@ -136,13 +156,24 @@ export async function uiWeb({ command, target, port }) {
           `import {mount} from 'nsh';\nimport {${component}} from '${module}';\nmount(() => <${component}${targeted ? ` target="${product}"` : ''} />);\n`,
         );
       if (command === 'preview') {
-        console.log(`UI preview · ${product} · synthetic data · Web · http://127.0.0.1:${port}`);
+        console.log(
+          `UI preview · ${product} · ${data === 'live' ? 'live Rust core' : 'synthetic data'} · Web · http://127.0.0.1:${port}`,
+        );
         host = child(
           executable('nsh'),
           ['run', 'Preview.tsx', '--target', 'web', '--port', String(port)],
           { cwd: project, env: environment },
         );
-        await host.done;
+        await Promise.race([
+          host.done,
+          ...(core
+            ? [
+                core.done.then(() => {
+                  throw new Error('Rust API stopped unexpectedly');
+                }),
+              ]
+            : []),
+        ]);
         continue;
       }
       const tests = {

@@ -56,17 +56,25 @@ export const targets = ['harness', 'desktop', 'tv'];
 export const products = ['desktop', 'tv'];
 export function parseArgs(args) {
   const [command, ...rest] = args;
-  let target;
+  let target = command === 'dev' ? 'desktop' : undefined;
   let entry;
+  let data;
   for (let index = 0; index < rest.length; index += 2) {
     const flag = rest[index];
     const value = rest[index + 1];
     if (flag === '--target' && targets.includes(value)) target = value;
     else if (flag === '--entry' && value) entry = value;
-    else throw new Error(`Expected --target harness|desktop|tv [--entry <module>], got ${flag}`);
+    else if (flag === '--data' && command === 'dev' && ['fixture', 'live'].includes(value))
+      data = value;
+    else throw new Error(`Invalid option ${flag} ${value ?? ''} for ${command}`);
   }
   // Only present when asked for: `check` and friends return exactly `{ command, target }`.
-  return entry === undefined ? { command, target } : { command, target, entry };
+  return {
+    command,
+    target,
+    ...(entry === undefined ? {} : { entry }),
+    ...(data === undefined ? {} : { data }),
+  };
 }
 /** The NSH platform a project builds for; the harness renders in a browser engine. */
 export function nativeTarget(target, platform = process.platform) {

@@ -130,6 +130,8 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 
 ### 基础组件／还原
 
+2026-12-03 开发入口收敛：六个 `dev:web*`／平台／fixture 别名已移除，真实 Web 数据并入 `ui:preview --data live`，原生统一为 `dev --target desktop|tv [--data live|fixture]`，保留 `dev:api`。参数、共享环境与原生启动清理定向回归 19/19，lint／包边界与格式通过。真实模式的预览、Rust `/healthz` 与匿名搜索推荐均为 HTTP 200，CORS 回显配置的精确预览 Origin；主动停止本次 API 后，预览以失败退出并关闭其宿主端口，未回退合成数据。TV fixture 预览与合成接口也为 HTTP 200，停止后清理端口。预览按端口／数据模式隔离生成目录。证据在 `artifacts/ui/web/dev-entry-consolidation-2026-12-03/`；该轮只验入口、数据接线和生命周期，没有重跑完整 UI 矩阵、原生 IME／DPAD／媒体或真实播放流程。
+
 2026-12-03 日常 UI 工具收敛为 Web `ui:preview`／`ui:test`，复用生产 TSX；已删除 `ui:check`、`ui:icons*`、`ui:host:*`、`visual:tv` 和重复 SVG 资源链。下文旧命令仅是历史证据。普通三端 check／build、设计漂移、lint、工具定向测试 8/8、格式和本变更 OpenSpec 严格校验通过；没有升级依赖。
 
 新入口使用本地合成 HTTP，分次取得桌面业务 22/22、TV 业务 24/24、桌面页面 4/4（1180×780／1440×1000 浅深）与 TV 页面 1/1（960×540 浅深）的通过记录。最新整轮仍失败：TV 业务 22/24、TV 预览 0/1，失败均发生在 Chrome 启动 SIGBUS；没有 skip、自动重试或宣称整轮通过。预览页签随后改为保留应用实例，主题按钮读取宿主实际状态，桌面入口切换到 TV、业务日期、深色再回页面的定向检查 1/1 通过并核看截图；TV 初始预览的定向启动仍遇同一 SIGBUS。日志在 `artifacts/ui/web/tooling-evidence/`，页面和来源清单在 `artifacts/ui/web/{desktop,tv}/`，最新预览截图在 `artifacts/ui/web/preview-follow-up/desktop/`。

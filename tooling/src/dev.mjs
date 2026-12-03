@@ -103,10 +103,9 @@ export async function nativeDev(target, mode, base = root, entry) {
     process.off('SIGTERM', close);
   }
 }
-export async function dev(target, mode, entry) {
-  if (mode !== 'http-preview') return nativeDev(target, mode, root, entry);
+/** Starts the real loopback core with an exact browser origin and owns its child process. */
+export async function startCoreApi(uiOrigin) {
   await cargo(['build', '--locked', '-p', 'hongguo-core-api']);
-  const port = await freePort();
   const binary = resolve(
     root,
     'target/debug',
@@ -114,18 +113,31 @@ export async function dev(target, mode, entry) {
   );
   const api = child(
     binary,
-    ['--allow-origin', `http://127.0.0.1:${port}`, '--data-dir', resolve(root, '.local/data/rust')],
+    ['--allow-origin', uiOrigin, '--data-dir', resolve(root, '.local/data/rust')],
     {
       stdio: ['ignore', 'pipe', 'inherit'],
     },
   );
+  try {
+    const origin = await ready(api);
+    return { origin, done: api.done, close: () => stop(api) };
+  } catch (error) {
+    await stop(api);
+    throw error;
+  }
+}
+
+export async function dev(target, mode, entry) {
+  if (mode !== 'http-preview') return nativeDev(target, mode, root, entry);
+  const port = await freePort();
+  const api = await startCoreApi(`http://127.0.0.1:${port}`);
   let host, reversePort;
   let closing = false;
   const close = async () => {
     if (closing) return;
     closing = true;
     await stop(host);
-    await stop(api);
+    await api.close();
     if (reversePort) await run('adb', ['reverse', '--remove', `tcp:${reversePort}`]);
   };
   const onSignal = () => {
@@ -137,7 +149,7 @@ export async function dev(target, mode, entry) {
   process.once('SIGINT', onSignal);
   process.once('SIGTERM', onSignal);
   try {
-    const origin = await ready(api);
+    const origin = api.origin;
     await runtimeConfig(target, origin);
     if (target === 'tv') {
       reversePort = new URL(origin).port;

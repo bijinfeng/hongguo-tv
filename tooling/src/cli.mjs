@@ -50,7 +50,7 @@ async function requireFile(file) {
   return file;
 }
 
-const { command, target, entry } = parseArgs(process.argv.slice(2));
+const { command, target, entry, data } = parseArgs(process.argv.slice(2));
 const selected = target ? [target] : targets;
 /**
  * `dev` and `package` run and ship a product; the harness only exists to be tested, so asking
@@ -299,16 +299,10 @@ try {
       for (const app of selected) await runtimeConfig(app);
       break;
     case 'dev':
-      // `dev` runs the code, not a release: the harness is the development surface now, so it is
-      // allowed here while `package` still refuses it (the harness never ships).
-      if (!target) throw new Error('dev requires --target harness|desktop|tv');
+      requireProduct('dev');
       await doctor();
-      await dev(target, runtimeMode(target), entry);
-      break;
-    case 'dev:fixture':
-      requireProduct('dev:fixture');
-      await doctor();
-      await fixtureDev(target);
+      if (data === 'fixture') await fixtureDev(target, entry);
+      else await dev(target, runtimeMode(target), entry);
       break;
     case 'api':
       await cargo([
