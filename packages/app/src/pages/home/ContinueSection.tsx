@@ -1,7 +1,7 @@
 import { Icon } from 'nsh-icon';
-import { Card, CardContent, Skeleton } from '@hongguo/ui';
+import { Card, CardContent, CardFooter, Skeleton } from '@hongguo/ui';
 import { Search } from 'nsh-icon-lucide';
-import { Image, View, windowSize, signal, type JSX } from 'nsh';
+import { Image, View, windowSize, signal, token, type JSX } from 'nsh';
 import {
   Button,
   CardControls,
@@ -92,7 +92,7 @@ function ContinueTile(props: { entry: Entry; store: Store; width?: number }) {
   );
   if (tv()) {
     return (
-      <View style={{ width: props.width, gap: space('xxs') }}>
+      <View style={{ width: props.width }}>
         <ContinueCard
           density="compact"
           fit="contain"
@@ -105,19 +105,8 @@ function ContinueTile(props: { entry: Entry; store: Store; width?: number }) {
           label="继续观看"
           accessibilityLabel={historyLabel(entry())}
           onPress={resume}
+          onDetail={openDetail}
         />
-        <View class="items-start">
-          <Button
-            size="sm"
-            variant="ghost"
-
-            onPress={openDetail}
-            accessibilityLabel="选集与详情"
-            icon="chevron-right"
-          >
-            {'选集与详情'}
-          </Button>
-        </View>
       </View>
     );
   }
@@ -191,18 +180,22 @@ function ContinueSkeleton(props: { store: Store; width: number; count: number })
             <View
               style={{
                 width: Math.max(1, (props.width - (count() - 1) * 16) / count()),
-                gap: space('xxs'),
               }}
             >
-              <View class="flex-row items-center" style={{ gap: space('sm') }}>
-                <Skeleton style={{ width: 47, height: 64 }} />
-                <View class="flex-1" style={{ gap: space('xxs') }}>
-                  <Skeleton style={{ width: '72%', height: 18 }} />
-                  <Skeleton style={{ width: '46%', height: 12 }} />
-                  <Skeleton style={{ width: '100%', height: 2 }} />
-                </View>
-              </View>
-              <Skeleton style={{ width: 104, height: 32 }} />
+              <Card>
+                <CardContent>
+                  <View class="flex-row items-center" style={{ gap: space('sm') }}>
+                    <Skeleton style={{ width: 56, height: 76 }} />
+                    <View class="flex-1" style={{ gap: space('xxs') }}>
+                      <Skeleton style={{ width: '72%', height: 18 }} />
+                      <Skeleton style={{ width: '46%', height: 12 }} />
+                    </View>
+                  </View>
+                </CardContent>
+                <CardFooter>
+                  <Skeleton style={{ width: 104, height: token('button-height-sm') }} />
+                </CardFooter>
+              </Card>
             </View>
           ) : (
             <View style={{ width: continueTileWidth() }}>
