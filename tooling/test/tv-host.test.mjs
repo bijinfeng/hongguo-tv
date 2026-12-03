@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chmodSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { tvEmulator } from '../src/tv-host.mjs';
+import { tvEmulator, writeTvThemeResources } from '../src/tv-host.mjs';
 
 // Twelve TV suites used to repeat this preamble. `output` shells out to adb, so these tests hand
 // it a fake adb: a node script that answers `devices` and `emu avd name` from a fixture and
@@ -90,4 +90,56 @@ test('does not probe the AVD when none was requested', (t) => {
     0,
     'an unpinned suite must not pay for an extra adb round trip',
   );
+});
+
+function themeFixture(t) {
+  const directory = mkdtempSync(join(tmpdir(), 'tv-theme-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const theme = JSON.parse(
+    readFileSync(new URL('../../packages/ui/theme.tv.json', import.meta.url), 'utf8'),
+  );
+  return { directory, theme };
+}
+
+test('Android resources preserve numeric radius and convert RGBA into ARGB in both themes', async (t) => {
+  const { directory, theme } = themeFixture(t);
+  theme.cssVars.light.background = '#123456ab';
+  theme.cssVars.light.ring = '#a1a1a1ff';
+  theme.cssVars.light['cinema-focus'] = '#ffffff';
+  theme.cssVars.dark.background = '#01020304';
+  await writeTvThemeResources(theme, directory);
+  const light = readFileSync(join(directory, 'res/values/colors.xml'), 'utf8');
+  const dark = readFileSync(join(directory, 'res/values-night/colors.xml'), 'utf8');
+  assert.match(light, /<color name="tv_background">#ab123456<\/color>/);
+  assert.match(light, /<color name="tv_ring">#ffa1a1a1<\/color>/);
+  assert.match(light, /<color name="tv_cinema_focus">#ffffff<\/color>/);
+  assert.match(dark, /<color name="tv_background">#04010203<\/color>/);
+  assert(light.includes(`<dimen name="tv_radius">${theme.cssVars.theme.radius}dp</dimen>`));
+  assert.doesNotMatch(light, /name="tv_primary/);
+  await writeTvThemeResources(theme, directory, [
+    'background',
+    'primary',
+    'primary-foreground',
+    'ring',
+  ]);
+  const fixture = readFileSync(join(directory, 'res/values/colors.xml'), 'utf8');
+  assert.match(fixture, /name="tv_primary_foreground"/);
+  assert.doesNotMatch(fixture, /name="tv_cinema_focus"/);
+});
+
+test('Android resources reject unresolved or invalid radius tokens', async (t) => {
+  const { directory, theme } = themeFixture(t);
+  for (const radius of ['10px', NaN, Infinity, -1, undefined]) {
+    theme.cssVars.theme.radius = radius;
+    await assert.rejects(writeTvThemeResources(theme, directory), /radius must be a finite/);
+  }
+});
+
+test('Android resources reject unresolved colors before writing XML', async (t) => {
+  const { directory, theme } = themeFixture(t);
+  for (const color of ['var(--ring)', '#abcd', '<color/>', undefined]) {
+    theme.cssVars.dark.ring = color;
+    await assert.rejects(writeTvThemeResources(theme, directory), /dark.ring.*resolved hex/);
+    assert.equal(existsSync(join(directory, 'res')), false);
+  }
 });

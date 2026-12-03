@@ -4,7 +4,14 @@ import { resolve } from 'node:path';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
-import { prepareTvBranding, tvAbi, tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import {
+  prepareTvBranding,
+  tvAbi,
+  tvApiLevel,
+  tvEmulator,
+  tvHostEnvironment,
+  writeTvThemeResources,
+} from './tv-host.mjs';
 
 // One isolated package, production Java adapter sources, no Cargo or production APK replacement.
 const mode = process.argv[2] || 'prepare';
@@ -91,22 +98,14 @@ await prepareTvBranding(
   resolve(root, 'apps/tv'),
   project,
 );
-const theme = JSON.parse(await readFile(resolve(root, 'packages/ui/theme.json'), 'utf8'));
-for (const [appearance, directory] of [
-  ['light', 'values'],
-  ['dark', 'values-night'],
-]) {
-  const colors = ['background', 'primary', 'primary-foreground', 'ring', 'cinema-focus']
-    .map(
-      (token) =>
-        `<color name="tv_${token.replaceAll('-', '_')}">${theme.cssVars[appearance][token]}</color>`,
-    )
-    .join('\n');
-  await writeFile(
-    resolve(project, 'res', directory, 'colors.xml'),
-    `<resources>\n${colors}\n<dimen name="tv_radius">${theme.cssVars.theme.radius.replace('px', 'dp')}</dimen>\n</resources>\n`,
-  );
-}
+const theme = JSON.parse(await readFile(resolve(root, 'packages/ui/theme.tv.json'), 'utf8'));
+await writeTvThemeResources(theme, project, [
+  'background',
+  'primary',
+  'primary-foreground',
+  'ring',
+  'cinema-focus',
+]);
 if (mode === 'prepare') {
   console.log(
     `Prepared isolated Java-only host configuration: ${project}; no bundle/build/install performed`,
@@ -189,7 +188,9 @@ if (mode === 'prepare') {
           id: appId,
           version: '0.0.0',
           build: 1,
-          theme: '../../../../../packages/ui/theme.json',
+          dependencies: JSON.parse(await readFile(resolve(root, 'apps/tv/nsh.json'), 'utf8'))
+            .dependencies,
+          theme: '../../../../../packages/ui/theme.tv.json',
           appearance: 'system',
           dependencies: JSON.parse(await readFile(resolve(root, 'apps/tv/nsh.json'), 'utf8'))
             .dependencies,
