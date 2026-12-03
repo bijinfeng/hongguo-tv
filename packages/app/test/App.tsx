@@ -424,6 +424,8 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     await app.keyboard.press('down');
     await app.keyboard.press('enter');
     await app.waitFor('正在加载建议…');
+    // Loading renders before the host dispatches the intercepted HTTP request.
+    await app.waitUntil(() => suggestionReads === 2);
     expect(suggestionReads).toBe(2);
     await app.setLifecycle('background');
     await app.wait(600);
