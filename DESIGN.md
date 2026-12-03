@@ -32,7 +32,7 @@ description: 内容优先、清晰克制的多端观看界面；桌面与 Androi
 
 ### 没有第二份渲染
 
-视觉真相只有两处：本文件（契约）与产品代码（渲染）。不维护与产品并行的 HTML/CSS 设计稿。原因是可验证的：并行实现有自己的变量表，同名 token 会被写进不同的值，整条间距阶梯可以悄悄错开一档，而任何一份文档都不会因此变红。要看界面就打开产品——`pnpm dev --target …`、`pnpm ui:host:tv`／`ui:host:desktop` 的组件板，或 `pnpm visual:tv` 的锁定矩阵。
+视觉真相只有本文件的契约与产品代码。不维护平行 HTML/CSS 稿；日常通过 `pnpm ui:preview` 观察生产页面与业务组合，`pnpm ui:test` 输出两端页面截图，真实能力用 `pnpm dev --target desktop|tv` 验收。
 
 构图意图（哪几屏、什么次序、一块内容占多少视觉重量）写进本文件和对应功能文档，不写进第二套 CSS。token 拥有的尺寸由 [layout-contract 测试](./packages/app/test/layout-contract.tsx)在真实应用上断言，期望值从 token 推导，因此改 token 会同时移动实现与断言；没有 token 拥有的构图只靠宿主观察记录，不伪装成自动化结论。
 
@@ -53,9 +53,9 @@ description: 内容优先、清晰克制的多端观看界面；桌面与 Androi
 
 一个值同时出现在两处，就还没定下来。先合并到唯一所有者，再动。
 
-**3. 用真实入口看结果。** 分工固定：**开发与设计阶段用 web 端**，**验收时才用真实端**（`pnpm dev --target desktop|tv`、`ui:host:tv`／`ui:host:desktop`）。
+**3. 用真实入口看结果。** 开发与设计阶段用 Web `ui:preview`／`ui:test`；原生能力按影响使用 `pnpm dev --target desktop|tv` 和对应专项验收。
 
-这样分工是因为真实端常不具备开发条件——桌面 native 数据受 NSH `lifecycle()` 缺陷影响、`ui:host:desktop` 要 macOS 宿主、`apps/tv` 的 Rust crate 根本不能编到 wasm（tokio 的 mio 没有 wasm 目标）——把迭代绑在真实端会让视觉判断几乎停滞。harness 跑的是同一份产品代码，几何与 token 完全一致，足以支撑设计与开发；它不证明宿主行为，所以验收仍须回到真实端。
+这样分工是因为真实端常不具备开发条件——桌面 native 数据受 NSH `lifecycle()` 缺陷影响、原生桌面观察需要对应系统宿主、`apps/tv` 的 Rust crate 根本不能编到 wasm（tokio 的 mio 没有 wasm 目标）——把迭代绑在真实端会让视觉判断几乎停滞。harness 跑的是同一份产品代码，几何与 token 完全一致，足以支撑设计与开发；它不证明宿主行为，所以验收仍须回到真实端。
 
 两端在 harness 上的入口：`apps/harness/App.tsx`（桌面端型）与 `apps/harness/TvApp.tsx`（TV 端型）。**TV 入口必须同时切两样**——`target="tv"` 决定 `TvShell` 与遥控交互模型，`setTheme(theme.tv.json)` 决定 TV 密度；只设其中一样得到的不是会发货的界面（manifest 只能携带一个主题，所以 TV 主题由 `setTheme` 在首帧前换上）。截图用 `nsh test <file> --target web`，需要系统装有 `clang` 与 `llvm-ar`。
 
@@ -818,7 +818,7 @@ components:
 
 固定 `nsh-icon-lucide@^0.2.2`（Lucide 1.43.0），三端 `nsh.json` 声明、`nsh.lock` 锁定，经 `nsh-icon` 的 `<Icon>` 绘制。调用方从 `nsh-icon-lucide` 导入图标常量再传给 `Icon`（`<Icon icon={Search} />`、`icon={Search}`）；`packages/ui` 只做尺寸与颜色的适配，不维护第二份名称表，也不按字符串查图标。禁止手写、临摹或修改 SVG/path，不混图标库、emoji 或字符图标；缺图先用文字。
 
-Lucide 1.43.0 官方 SVG 的源、许可证与逐图 SHA 位于 `packages/ui/assets/lucide/`；`pnpm ui:icons:check` 重算每张图的 SHA 并与来源清单比对，改动任何 path 都会失败。打包内容等于源码导入的图标常量：`nsh-icon` 按导入裁剪，未引用的图标不进包；不要用计算出的名字取图标，那会拉进整个集合。
+图标来源由官方 `nsh-icon`／`nsh-icon-lucide` 依赖、`nsh.lock` 与 Cargo.lock 管理，许可证保留在第三方声明中。不复制 SVG 或另建生成／哈希校验链；打包内容等于实际导入的官方图标常量。
 
 保留官方 24×24 网格与几何，显示尺寸使用共享档位，不为页面改路径。描边统一 1.75（`Icon` 传给 `nsh-icon` 的 `strokeWidth`）：官方 2 在 20 档渲染成 1.67pt、16 档 1.33pt，比 14–16 号中文的 1.1–1.4pt 竖笔更粗，整行会读成图标加说明；1.75 在 20 档为 1.46pt，与标签同重。颜色由语义 token 提供：`Icon` 的 `tone` 取对应 `text-*` 类并经文字色继承，不为图标单独传色值；纯图标动作有可访问名称，装饰图标不重复朗读。品牌、内容封面和系统原生控件自带图标除外。
 
@@ -829,7 +829,7 @@ Lucide 1.43.0 官方 SVG 的源、许可证与逐图 SHA 位于 `packages/ui/ass
 - 尺寸只取 `sm`／`md`／`lg`；不要在页面写 44／36 等旧档位，也不要用 `style` 改控件内距、字号或圆角。
 - token 名称和值以本文件 YAML 与表格为准；改 YAML 后跑 `pnpm design:codegen` 生成两份 theme 与 `tokens.generated.ts`，组件里不写裸 hex、`dark:` 补丁或第二套字号。
 - 以真实数据组织找剧、详情和安静观看；保留输入、卡片身份、列表位置、实际播放进度和精确来源焦点。
-- 变更同步规则、主题／组件源和原生验收页。可操作样板是生产组件本身：`pnpm ui:host:tv`／`ui:host:desktop` 打开组件板，`pnpm ui:preview` 在浏览器里跟改；组合细节见[设计交接](./docs/design/component-design.md)。不另维护一份 HTML 稿：视觉真相只存在于本文件与产品代码，稿一旦与代码并行就必然漂移。
+- 变更同步规则、主题／组件源和原生验收页。可操作样板是生产组件本身：`pnpm ui:preview` 观察页面与业务组合，`pnpm ui:test` 验证自有接线并输出页面截图；组合细节见[设计交接](./docs/design/component-design.md)。不另维护一份 HTML 稿：视觉真相只存在于本文件与产品代码，稿一旦与代码并行就必然漂移。
 - UI 修改执行各入口 check **和** build、现有组件行为回归与相关真实宿主观察；根门禁按工程规范执行。依赖变化另跑 security，缺工具不能静默跳过。
 - 视觉检查覆盖浅深主题、字级、边界、对齐、长文、状态叠加、焦点裁切、字号放大和减少动态效果。保存实际源码／宿主／尺寸与证据，未验项明确记录。
 - 不将浏览器、headless、macOS TV 密度与 API34 模拟器相互替代；组件通过不等于整页、真实账号、媒体解码、独立安装包或正式发行通过。MVP 的验收宿主为 macOS 真机（桌面）与固定 API34 AVD（TV），见 [ENGINEERING §9](./docs/ENGINEERING.md#验收宿主矩阵)；物理电视与 Windows／Linux 真机按平台限制记录，不阻塞 MVP。

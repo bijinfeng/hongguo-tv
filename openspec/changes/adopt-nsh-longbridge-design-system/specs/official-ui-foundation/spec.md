@@ -84,3 +84,17 @@
 
 - **WHEN** 页面将现有红果控件替换为官方基础控件或其适配器
 - **THEN** 受控值、事件意图、请求 owner、真实数据和来源恢复保持一致，只有基础视觉与语义实现按新规范变化
+
+### Requirement: Routine UI tools verify app-owned composition on Web
+
+日常 UI 工作 SHALL 使用 `ui:preview` 和 `ui:test` 两个 NSH Web 入口，复用生产页面与业务组合；官方基础组件和图标的通用行为不另建重复验收链。普通类型检查和编译 SHALL 使用常规 check／build；原生能力 SHALL 保留定向宿主验收。
+
+#### Scenario: A developer previews Desktop and TV
+
+- **WHEN** 开发者在预览中切换桌面和 TV
+- **THEN** 同时切换生产布局与对应主题，并可查看浅深主题和自有业务组合
+
+#### Scenario: A routine UI test runs
+
+- **WHEN** 执行 `pnpm ui:test`
+- **THEN** Web 宿主覆盖两种生产布局、自有业务值、来源恢复和失败恢复，生成本轮截图与来源清单；合成数据通过不得宣称原生输入或真实业务流程已验收

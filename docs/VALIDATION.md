@@ -42,7 +42,7 @@
 
 - Rust 显式联网 probe 跳过 1 项，headless 有 warning。
 - 门禁只覆盖本机工作树的根工作区，不含签名、安装、升级与真实流程。
-- `ui:test` 的 `overlay dialog and side panel dismiss through native back` 在 0.7.0 与 0.7.2 下都失败（找不到 `id:gallery-panel-close`），与本次升级无关，且不在 `pnpm verify` 范围内。
+- 历史版 `ui:test` 的 `overlay dialog and side panel dismiss through native back` 在 0.7.0 与 0.7.2 下都失败（找不到 `id:gallery-panel-close`），与当时升级无关，且不在 `pnpm verify` 范围内。当前 Web 入口的自有 SidePanel 回归已通过；这不关闭原生焦点限制。
 
 ### 验收宿主内容发现／详情
 
@@ -129,6 +129,12 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 - 完整真实焦点／长列表／后台、Desktop native／当前 TV 包未整体验收。
 
 ### 基础组件／还原
+
+2026-12-03 日常 UI 工具收敛为 Web `ui:preview`／`ui:test`，复用生产 TSX；已删除 `ui:check`、`ui:icons*`、`ui:host:*`、`visual:tv` 和重复 SVG 资源链。下文旧命令仅是历史证据。普通三端 check／build、设计漂移、lint、工具定向测试 8/8、格式和本变更 OpenSpec 严格校验通过；没有升级依赖。
+
+新入口使用本地合成 HTTP，分次取得桌面业务 22/22、TV 业务 24/24、桌面页面 4/4（1180×780／1440×1000 浅深）与 TV 页面 1/1（960×540 浅深）的通过记录。最新整轮仍失败：TV 业务 22/24、TV 预览 0/1，失败均发生在 Chrome 启动 SIGBUS；没有 skip、自动重试或宣称整轮通过。预览页签随后改为保留应用实例，主题按钮读取宿主实际状态，桌面入口切换到 TV、业务日期、深色再回页面的定向检查 1/1 通过并核看截图；TV 初始预览的定向启动仍遇同一 SIGBUS。日志在 `artifacts/ui/web/tooling-evidence/`，页面和来源清单在 `artifacts/ui/web/{desktop,tv}/`，最新预览截图在 `artifacts/ui/web/preview-follow-up/desktop/`。
+
+本次只验证工具收敛、自有组合和 Web 绘制，没有重跑原生 IME、DPAD、Back、弹层、媒体或真实数据流程；这些仍按原有定向宿主入口验收。移除重复官方测试不表示修复下述上游开放问题。
 
 Web 工具链修正：此前通过记录在命令外手工提供了 NDK clang／llvm-ar，直接执行 `pnpm ui:preview` 仍会误用不支持 WASM 的 Apple clang，导致 `zstd-sys` 编译失败。现已在共享构建环境中选择兼容工具，仅注入 WASM 目标变量；本机未手工设置编译器变量的 `pnpm ui:preview` 已完成 runtime 重编译和 TSX 构建，默认 8798 服务启动并返回 HTTP 200。工具回归 11/11、共享环境与 Git hook 回归 15/15、lint 与格式检查通过；日志在 `artifacts/ui/web/tooling-evidence/wasm-*.log`。本次未重跑完整 Web UI 矩阵，既有 Chrome 启动 SIGBUS 限制仍保留。
 

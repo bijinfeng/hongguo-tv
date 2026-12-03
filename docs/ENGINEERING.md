@@ -53,18 +53,19 @@ Oxfmt 初期关闭未验证的 import/class 自动排序，避免重排有副作
 NSH 基础组件使用单一 `@hongguo/ui`，设计依据见 [DESIGN](../DESIGN.md)和[组件交接](./design/component-design.md)，实际公共 API／用法见 [包规范](../packages/ui/README.md)，覆盖与宿主证据见 [实施验收](./design/component-implementation.md)。
 
 - 应用图标仅使用 Lucide 官方 SVG，视觉与使用规则以 [DESIGN.md「统一图标」](../DESIGN.md#统一图标) 为准。NSH 侧经 `nsh-icon` 的 `<Icon>` 绘制，图标集为 `nsh-icon-lucide`；调用方从图标集导入常量再交给 `packages/ui` 的 `Icon`（`<Icon icon={Search} />` 或 `icon={Search}`），`packages/ui` 只适配尺寸与颜色。业务页面和各端入口不复制图标路径。
-- 三端 `nsh.json` 声明 `nsh-icon`／`nsh-icon-lucide`（`^0.2.2`），解析结果由各端 `nsh.lock` 锁定并随应用提交；`nsh add` 同时写入应用 crate 的 Cargo 依赖。只打包实际使用的图标，不依赖运行时 CDN；升级时用 `nsh upgrade` 更新锁文件，并跑 `pnpm ui:icons:check` 确认随源提交的官方 SVG 与记录哈希一致。
+- 三端 `nsh.json` 声明官方图标依赖，来源与 checksum 由 `nsh.lock` 和 Cargo.lock 管理；升级走正常依赖审查与 `pnpm security`，不维护重复 SVG 资源链。
 - 不引入 `lucide-react`、DOM 图标运行时或其他 npm UI 依赖。不在 `packages/ui` 维护名称到图形的清单，也不按计算出的名称取图标：NSH 由导入静态裁剪，字符串查表会让整个图标集进包。图标常量直接出现在 JSX 与数据行里，打包内容因此等于实际引用。颜色经 `tone` 映射到 `text-*` 类字面量，由文字色继承。
-- Lucide 官方 SVG 源位于 `packages/ui/assets/lucide/`（Lucide 1.43.0、ISC 许可证、逐图 SHA256）；`pnpm ui:icons` 与 `pnpm ui:icons:check` 都只做校验：逐图重算 SHA 与来源清单比对，禁止手工修改几何数据。
+
 - 迁移时核对每个语义名称、主题颜色、尺寸、状态及可访问名称，执行对应 NSH check **和** build，并在实际宿主观察。新增依赖执行 `pnpm security`；依赖或资源落地前，本规则仅表示已确定的约束，不表示已完成迁移或验收。
 
 ### 基础组件工程边界
 
 - `packages/ui/src/index.tsx` 仅导出；内部直接导入组件所属模块，禁止循环回引自身入口。`./preview` 与 `./testing` 仅用于显式开发入口。
 - 一个package共用API／值／状态，端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，由 DESIGN.md 生成），尺寸集中于 foundation 并读主题 token；组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
-- `pnpm ui:check` 同时检查并构建全部验收入口（desktop、tv 与 harness）；`pnpm ui:test` 检验公共控件行为；`pnpm ui:host:desktop`／`ui:host:tv` 在macOS分别观察桌面临时密度与TV密度，一条命令只开一个后台窗口、不抢键盘；`pnpm ui:preview` 才激活前台，每个端复用固定端口，重复启动替换上一次预览，不再叠加窗口。它不代表Android TV或遥控／输入法验收。
-- `pnpm visual:tv` 是常规视觉验收入口：TV 页面与组件板一次出齐，默认无头 Chrome 零窗口，`--android` 在固定模拟器上验证 Android 自身绘制。截图不等于逐帧动效、读屏、遥控或真实数据验收；`ui:host:*` 只在需要观察 AppKit 窗口时使用。
-- 不维护与产品并行的 HTML/CSS 设计稿：视觉真相只在本文件的契约与产品代码里（见 [DESIGN：没有第二份渲染](../DESIGN.md)）。要看或改界面就走真实入口——`ui:host:*`、`ui:preview`、`visual:tv`、`dev --target`。浏览器实现不导入NSH运行时，NSH不导入DOM/CSS库。
+- 日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`：统一使用 NSH Web 宿主，复用生产 TSX 与合成 HTTP；`--target desktop|tv` 选择产品布局，`ui:test` 默认覆盖两端。预览可切换页面／业务组合、桌面／TV 与浅深主题，默认端口 8798，可用 `--port` 更换。
+- `ui:test` 测自有搜索、选季、日期、榜单、影院、来源与异步确认组合，并输出生产页面浅深截图到 `artifacts/ui/web/<target>/`；不重复官方基础组件和图标的通用测试。类型与编译检查归常规 `pnpm check`／`pnpm build`，不另设组件板三端构建门禁。
+- 原生 IME、DPAD／Back、原生弹层和媒体解码只在相关改动时运行对应宿主验收；Web 不证明这些能力。官方依赖的最小兼容 probe 用于升级排查，不加入日常 UI 回归；开放问题仍记入 VALIDATION。
+- 不维护与产品并行的 HTML/CSS 实现：视觉真相是 DESIGN 契约与产品代码。浏览器只作为生产 NSH 的验收宿主，不增加 Web 产品。
 
 ## 3. Rust
 

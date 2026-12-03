@@ -41,9 +41,11 @@
 
 ## 6. Integration and delivery checks
 
-- [ ] 6.1 Run `pnpm design:check`, `pnpm ui:icons:check`, `pnpm ui:check`, `pnpm ui:test`, and target check/build suites; verify no generated drift, icon path changes, skipped target, or unexplained regression remains.
+- [ ] 6.1 Run `pnpm design:check`, Web `pnpm ui:test`, and regular target check/build suites; verify no generated drift, skipped product layout, or unexplained app-owned regression remains. Official basic-control probes run on dependency upgrades rather than as routine UI tests.
 - [ ] 6.2 Run `pnpm verify` and `pnpm security` after all dependency and theme changes; verify any pre-existing failures are reproduced on the clean baseline and documented rather than hidden.
 - [ ] 6.3 Perform a final review of the official API lock, third-party notices, `DESIGN.md`, package docs, and OpenSpec task/spec consistency; verify the change is ready for a focused commit and does not include unrelated dirty files.
+
+- [ ] 6.4 Consolidate routine UI work to Web `ui:preview` and `ui:test`, remove duplicate icon resources and command chains, retain app-owned combination tests and targeted native acceptance, and verify the new preview and both product layouts. Implemented; business and page suites have passing runs, but a complete Web run and TV-initial preview remain interrupted by Chrome startup SIGBUS (see VALIDATION).
 
 ## Workflow follow-up
 

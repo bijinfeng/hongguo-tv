@@ -1,6 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { root } from '../src/process.mjs';
@@ -17,20 +16,6 @@ test('UI implementation imports owners without cycling through its public entry'
       name,
     );
   }
-});
-
-test('the vendored icon sources still match the hashes recorded beside them', async () => {
-  const source = resolve(root, 'packages/ui/assets/lucide');
-  const manifest = JSON.parse(await readFile(resolve(source, 'provenance.json'), 'utf8'));
-  assert.equal(manifest.package, 'lucide-static');
-  assert.equal(manifest.version, '1.43.0');
-  // Every recorded name resolves to a source whose bytes still hash to the recorded value: a
-  // hand-edited path, a half-finished upgrade, or a stray file all fail here.
-  for (const [name, hash] of Object.entries(manifest.svgSha256)) {
-    const svg = await readFile(resolve(source, `${name}.svg`), 'utf8');
-    assert.equal(createHash('sha256').update(svg).digest('hex'), hash, name);
-  }
-  assert.match(await readFile(resolve(source, 'LICENSE'), 'utf8'), /ISC License/);
 });
 
 test('apps draw the same Lucide set through nsh-icon-lucide', async () => {
