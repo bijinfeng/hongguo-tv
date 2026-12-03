@@ -1,13 +1,8 @@
 import { Skeleton } from '@hongguo/ui';
-import { View, token, windowSize } from 'nsh';
-import { Cover, SkeletonRegion, UiText, type ProductTarget } from '@hongguo/ui';
+import { View, token } from 'nsh';
+import { Cover, SkeletonRegion, UiText, radius, space, type ProductTarget } from '@hongguo/ui';
 
-/**
- * The hero's geometry: a 108° theme-surface gradient band
- * with the copy vertically centred and a single rotated poster on the trailing edge. Below 1000
- * of window height the band keeps its width and identity but gives up height, so the checked
- * 1180×780 size still shows entries instead of only the header.
- */
+/** A compact identity band leaves the ranking entries the main share of the page. */
 function heroMetrics(target: ProductTarget) {
   return target === 'tv'
     ? {
@@ -23,29 +18,17 @@ function heroMetrics(target: ProductTarget) {
         coverRadius: 8,
         radius: 8,
       }
-    : windowSize().height < 1000
-      ? {
-          minHeight: 180,
-          padding: 24,
-          copyGap: 10,
-          artRight: 24,
-          artWidth: 240,
-          coverWidth: 124,
-          coverHeight: 170,
-          coverRadius: 8,
-          radius: 12,
-        }
-      : {
-          minHeight: 236,
-          padding: 36,
-          copyGap: 12,
-          artRight: 32,
-          artWidth: 300,
-          coverWidth: 154,
-          coverHeight: 212,
-          coverRadius: 8,
-          radius: 12,
-        };
+    : {
+        minHeight: 128,
+        padding: space('md'),
+        copyGap: space('sm'),
+        artRight: space('md'),
+        artWidth: 128,
+        coverWidth: 74,
+        coverHeight: 102,
+        coverRadius: radius('sm'),
+        radius: radius('lg'),
+      };
 }
 
 /**

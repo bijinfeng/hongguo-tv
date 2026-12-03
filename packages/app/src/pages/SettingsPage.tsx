@@ -8,6 +8,7 @@ import { SettingsAbout } from './settings/about';
 import { SettingsLocalData } from './settings/local-data';
 import { SettingsPlayback } from './settings/playback';
 import { SettingsUpdates } from './settings/updates';
+import { desktopContentFrame } from '../shell/ContentColumn';
 
 import type { Store } from '../store';
 import type { Updates } from '../updates';
@@ -38,7 +39,7 @@ export function SettingsPage(props: { store: Store; updates?: Updates; tv: boole
     <View
       testID="settings-page"
       class="flex-1 min-h-0"
-      style={{ gap: space('md'), padding: props.tv ? 0 : space('lg') }}
+      style={props.tv ? { gap: space('md') } : desktopContentFrame({ gap: space('md') })}
     >
       {/* The back entry keeps its own row and the heading follows it, as on detail and account.
           Sharing one row made settings the only page in the product whose title sat beside a
