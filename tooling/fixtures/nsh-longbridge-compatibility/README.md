@@ -6,3 +6,19 @@ in the repository's `.nsh-version`. This is a build probe, not a product route.
 From this directory, run `nsh check` and `nsh build`. The CLI generates `.nsh/types`
 and the dependency lock. Source and results are recorded in the active OpenSpec
 change's `compatibility.md`; generated `.nsh/` contents are ignored.
+
+`nsh test Focus.test.tsx` separately checks the unchanged official alert's initial
+Cancel focus and the menu's return focus. Both are positive requirements, not
+expected-failure tests or skipped checks. NSH 0.8.0 currently fails both; the pinned
+library's Cargo manifest documents that its own gallery uses an unpublished NSH
+focus fix. Do not confuse successful compilation with this behavioral gate.
+
+`nsh test NativeFocus.test.tsx --target android` checks the focus requirements on
+the pinned API34 emulator, using the actual device's platform and clock.
+
+`nsh test DisabledSelect.test.tsx` and the same command with `--target android`
+check that disabling an already opened official Select prevents stale item
+activation from changing its controlled value. The fixture disables it in the
+official `onOpen` lifecycle, without a timer, styles or business adapters. Results
+belong in the change's `compatibility.md`; keep the positive requirements failing
+until the official release satisfies them.
