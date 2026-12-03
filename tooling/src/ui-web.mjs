@@ -231,9 +231,9 @@ test('preview switches product layout, business examples and appearance', async 
   const app=await open('./Preview.tsx',{width:1440,height:1000,network:'live',reducedMotion:true});
   try {
     await app.waitFor('id:app-${product}');
-    await app.press('role:button[${product === 'tv' ? '桌面' : 'TV'}]');
+    await app.press('role:radio[${product === 'tv' ? '桌面' : 'TV'}]');
     await app.waitFor('id:app-${product === 'tv' ? 'desktop' : 'tv'}');
-    await app.press('role:button[业务组合]');
+    await app.press('role:tab[业务组合]');
     await app.waitFor('id:business-gallery');
     await app.press('role:button[日期]');
     await app.waitFor('id:date-choice-inline');
@@ -243,7 +243,7 @@ test('preview switches product layout, business examples and appearance', async 
     const background=app.viewStyle('id:business-gallery')?.backgroundColor;
     expect(background).not.toBeUndefined();
     await app.screenshot(${JSON.stringify(resolve(artifacts, 'preview-business-dark.png'))});
-    await app.press('role:button[页面]');
+    await app.press('role:tab[页面]');
     await app.waitFor('id:app-${product === 'tv' ? 'desktop' : 'tv'}');
     await app.waitFor('role:button[浅色]');
     expect(app.viewStyle('id:app-${product === 'tv' ? 'desktop' : 'tv'}')?.backgroundColor).toBe(background);
@@ -259,7 +259,7 @@ export function pageEntry(origin, product) {
 
 export function previewEntry(origin, product) {
   return `import {mount, signal, View, colorScheme, setColorScheme, setTheme} from 'nsh';
-import {Button} from 'nsh-longbridge';
+import {Button, Tabs, TabsList, TabsTrigger} from 'nsh-longbridge';
 import {BusinessGallery} from '@hongguo/ui/preview';
 import {App} from '@hongguo/app';
 import {configureClient} from '@hongguo/core-client';
@@ -272,10 +272,22 @@ setTheme({cssVars: ${product === 'tv' ? 'tvTheme' : 'desktopTheme'}.cssVars});
 const product = signal<'desktop'|'tv'>('${product}');
 const surface = signal('pages');
 mount(() => <View class="flex-1 min-h-0 bg-background">
-  <View class="flex-row flex-wrap gap-2 p-2">
-    <Each of={[{id:'desktop',label:'桌面'},{id:'tv',label:'TV'}]}>{(item) => <Button variant="ghost" selected={product()===item().id} onPress={() => {setTheme({cssVars:(item().id==='tv'?tvTheme:desktopTheme).cssVars});product.set(item().id as 'desktop'|'tv');}}>{item().label}</Button>}</Each>
-    <Each of={[{id:'pages',label:'页面'},{id:'business',label:'业务组合'}]}>{(item) => <Button variant="ghost" selected={surface()===item().id} onPress={() => surface.set(item().id)}>{item().label}</Button>}</Each>
-    <Button variant="outline" onPress={() => setColorScheme(colorScheme()==='light'?'dark':'light')}>{colorScheme()==='light'?'深色':'浅色'}</Button>
+  <View testID="preview-toolbar" class="flex-row flex-wrap items-center justify-between gap-4 px-4 py-2 border-b border-border">
+    <Tabs value={surface()} onChange={({value}) => surface.set(value)}>
+      <TabsList size="sm" accessibilityLabel="预览内容">
+        <TabsTrigger value="pages">页面</TabsTrigger>
+        <TabsTrigger value="business">业务组合</TabsTrigger>
+      </TabsList>
+    </Tabs>
+    <View class="flex-row items-center gap-3">
+      <Tabs value={product()} onChange={({value}) => {setTheme({cssVars:(value==='tv'?tvTheme:desktopTheme).cssVars});product.set(value as 'desktop'|'tv');}}>
+        <TabsList size="sm" role="radiogroup" accessibilityLabel="产品布局">
+          <TabsTrigger value="desktop">桌面</TabsTrigger>
+          <TabsTrigger value="tv">TV</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <Button size="sm" variant="outline" onPress={() => setColorScheme(colorScheme()==='light'?'dark':'light')}>{colorScheme()==='light'?'深色':'浅色'}</Button>
+    </View>
   </View>
   <Each of={[product()]} key={(value) => value}>{(value) => <View class="flex-1 min-h-0">
     <View class={surface()==='pages'?'flex-1 min-h-0':'hidden'}><App target={value()} logoMark={logo} /></View>
