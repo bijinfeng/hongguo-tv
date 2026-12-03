@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
-import { tvAbi, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { prepareTvBranding, tvAbi, tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 // One isolated package, production Java adapter sources, no Cargo or production APK replacement.
 const mode = process.argv[2] || 'prepare';
@@ -58,8 +58,10 @@ android {
   targetSdk ${toolchain.android.targetSdk}
   versionCode 1
   versionName '0.0.0-acceptance'
+  resValue 'string', 'app_name', 'Calendar TV Acceptance'
   testInstrumentationRunner 'dev.hongguo.tv.CalendarAcceptance'
   buildConfigField 'String', 'UPDATE_CERTIFICATE_SHA256', ${quote(JSON.stringify(release.tv.signingCertificateSha256))}
+  buildConfigField 'String', 'SENTRY_DSN', '""'
   ndk { abiFilters '${abi}' }
  }
  sourceSets.main {
@@ -73,7 +75,7 @@ android {
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  packaging { jniLibs { useLegacyPackaging = false } }
 }
-dependencies { implementation files(${quote(resolve(embedded, 'nsh-classes.jar'))}) }
+dependencies { implementation files(${quote(resolve(embedded, 'nsh-classes.jar'))}); implementation 'io.sentry:sentry-android-core:8.65.1' }
 `,
 );
 const manifest = await readFile(
@@ -84,12 +86,17 @@ await writeFile(
   resolve(app, 'AndroidManifest.xml'),
   manifest.replace('android:label="红果"', 'android:label="Calendar TV Acceptance"'),
 );
+await prepareTvBranding(
+  JSON.parse(await readFile(resolve(root, 'apps/tv/nsh.json'), 'utf8')),
+  resolve(root, 'apps/tv'),
+  project,
+);
 const theme = JSON.parse(await readFile(resolve(root, 'packages/ui/theme.json'), 'utf8'));
 for (const [appearance, directory] of [
   ['light', 'values'],
   ['dark', 'values-night'],
 ]) {
-  const colors = ['background', 'primary', 'primary-foreground', 'ring']
+  const colors = ['background', 'primary', 'primary-foreground', 'ring', 'cinema-focus']
     .map(
       (token) =>
         `<color name="tv_${token.replaceAll('-', '_')}">${theme.cssVars[appearance][token]}</color>`,
@@ -113,10 +120,10 @@ if (mode === 'prepare') {
     message: 'Requires one ready Android TV emulator',
   });
   if (
-    device(['shell', 'getprop', 'ro.build.version.sdk']) !== '34' ||
+    device(['shell', 'getprop', 'ro.build.version.sdk']) !== tvApiLevel() ||
     !device(['shell', 'pm', 'list', 'features']).includes('android.software.leanback_only')
   )
-    throw new Error('Requires pinned Android TV API34 emulator');
+    throw new Error(`Requires pinned Android TV API${tvApiLevel()} emulator`);
   const installedPackages = device(['shell', 'pm', 'list', 'packages']).split('\n');
   if (
     installedPackages.includes(`package:${appId}`) ||
@@ -184,12 +191,15 @@ if (mode === 'prepare') {
           build: 1,
           theme: '../../../../../packages/ui/theme.json',
           appearance: 'system',
+          dependencies: JSON.parse(await readFile(resolve(root, 'apps/tv/nsh.json'), 'utf8'))
+            .dependencies,
           capabilities: { network: { hosts: ['127.0.0.1'] }, statusBar: true },
         },
         null,
         2,
       ) + '\n',
     );
+    await cp(resolve(root, 'apps/tv/nsh.lock'), resolve(tsx, 'nsh.lock'));
     await cp(resolve(root, 'apps/tv/assets/hongguo-logo.png'), resolve(tsx, 'hongguo-logo.png'));
     await writeFile(
       resolve(tsx, 'tsconfig.json'),

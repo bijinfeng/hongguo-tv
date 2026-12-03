@@ -1,12 +1,12 @@
 # 当前验收状态
 
-更新：2026-12-01。完整 MVP 尚未完成。验收规则唯一来源为 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实现缺口维护在[功能台账](./feature-ledger.md)，本页只维护当前验收矩阵、开放失败与证据索引。
+更新：2026-12-02。完整 MVP 尚未完成。验收规则唯一来源为 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实现缺口维护在[功能台账](./feature-ledger.md)，本页只维护当前验收矩阵、开放失败与证据索引。
 
 正式入口的真实数据／实际流程是功能验收依据；合成数据只记边界回归。工程门禁、局部真实流程、恢复诊断与整体验收分开记账，保留全部失败。逐轮运行正文在 [history](./history/README.md)，本页不追加过程叙事。
 
 2026-11-26 起 Web 不再是产品端（官方产品已有 Web），原 `apps/web` 改名 `apps/harness`。本页与历史记录里的「Web 轮次」「Web fixture」「Web 套件」指的都是这个无头 Chromium 验收宿主；其源码、命令与产物路径按当时名称保留，不改写，向下按「宿主」读即可。
 
-2026-11-27 起 MVP 验收宿主收窄为两种：桌面为 macOS 真机，TV 为固定 API34 arm64 AVD 模拟器。物理电视（真实遥控、硬解、4K、真实 overscan、观看距离）与 Windows／Linux 真机安装升级改为平台限制，仍在本页保留事实与原因，但不再是 MVP 验收条件。规则见 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)。TV 的 DPAD／媒体键／系统 IME 由模拟器注入，属于 MVP 范围，不因「非物理设备」回到待验收。
+2026-11-27 起 MVP 验收宿主收窄为两种：桌面为 macOS 真机，TV 为 Android TV AVD 模拟器。2026-12-02 起 TV 不限制 ABI：固定 API34 arm64 AVD 与 API36 x86_64 AVD 的结果都算模拟器验收，记录实际 API／ABI 即可；ABI 不作为通过门槛。物理电视（真实遥控、硬解、4K、真实 overscan、观看距离）与 Windows／Linux 真机安装升级改为平台限制，仍在本页保留事实与原因，但不再是 MVP 验收条件。规则见 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)。TV 的 DPAD／媒体键／系统 IME 由模拟器注入，属于 MVP 范围，不因「非物理设备」回到待验收。
 
 ## 状态总览
 
@@ -22,7 +22,7 @@
 | 游客历史 E1              | 部分验收 12／13  | 完整真实焦点／长列表／后台、Desktop native／当前 TV 包 |
 | 基础组件／还原           | 部分验收         | 全状态截图、人工 IME、读屏、大字、逐帧动效             |
 | 首页加载／占位           | 部分验收         | 失败／隐藏分支、读屏、真实慢网、正式宿主               |
-| 排行榜／榜单雷达         | 部分验收         | 真实账号流程、遥控模拟、读屏、真实时延                 |
+| 排行榜／榜单雷达         | 部分验收         | 真实账号流程、读屏、真实时延                           |
 | 账号／云同步／个人记录   | 已实现待真实验收 | 账号播放／进度上传、游客合并授权、其他端登录           |
 | 我的账号页面构图         | 已实现待正式验收 | 真实登录／同步、模拟遥控、系统大字                     |
 | 账号追更／预约／更新提醒 | 已实现待真实验收 | 真实账号变化、预约写读、已读、重启、owner 隔离         |
@@ -79,7 +79,7 @@ MVP 桌面验收平台为 macOS 真机（见 [ENGINEERING §9](./ENGINEERING.md#
 
 ### TV native
 
-TV 的 MVP 验收宿主为固定 API34 arm64 AVD 模拟器；物理电视相关项记为平台限制。
+TV 的 MVP 验收宿主为 Android TV AVD 模拟器，API／ABI 需记录、但不作为通过条件；物理电视相关项记为平台限制。
 
 C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续播有证据，包含有限重试恢复。
 
@@ -90,17 +90,26 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 
 已完成并保留证据的范围：三端工程门禁（Rust 420、Web 178、Desktop 259、TV 189／191）、token 几何由 `layout-contract` 在真实应用上断言、Android 20 个页面／子视图与八组同源组件的浅深及大字矩阵、播放器与浏览的原生焦点回归、200% 追加交互、原生组件六组 139 项、正式设置与信息页 140 项（当时含随后排除的两个附属页）、Gboard 中文候选、TalkBack 外框让出。
 
-2026-11-27 起支持与打赏、应用推荐由用户排除，设置的第二个信息页不再存在，视觉扫描从 20 屏减为 18 屏；按当前源码的 TV 视觉矩阵需重跑，旧截图不作为新源码的证据。
+2026-11-27 起支持与打赏、应用推荐由用户排除，设置的第二个信息页不再存在，视觉扫描从 20 屏减为 18 屏；按当前源码的 TV 视觉矩阵已于 2026-12-02 在 x86_64 模拟器重跑通过，旧截图不作为新源码的证据。
 
 开放：上游真实 `/play/info` 在正式入口曾播放失败，未取得首帧；账号写读仅覆盖局部；完整 TalkBack 播报与遍历、其他 IME、逐帧动效未验；4K 输出与物理设备按平台限制记录。
 
-2026-11-30 首次在 x86_64 工作站跑通 TV 原生仪器套件（`HONGGUO_TV_ABI=x86_64` + API36 x86_64 AVD，见 ENGINEERING §9）。`test:tv-player` 浅色 26 项全过、深色 25 项后中断；`test:tv-browsing` 23 项通过后中断。中断点都是**已确认的真缺陷**，不是放宽断言：
+2026-12-02 在同一 x86_64 API36 AVD、NSH 0.7.2 上复核 2026-11-30 的失败：
 
-- **播放设置面板打开后无焦点**：倍速／清晰度从下拉换成行内 chips 后，Sheet 打开时 `focused=none`——属性树里每个 chip 都在且可见，但没有任何节点持有焦点，遥控方向键无处起步，倍速不可达。Sheet 的 `onOpen` 会触发，随后调用的 `focus()` 不落地。原「选择倍速／清晰度」两项检查因此移除并在此记录；要修的是 Sheet 的焦点契约，不是再加一个定时器。
-- **搜索结果分页按钮重建后丢焦点**：重试续页时按钮在 pending→idle 之间重建，新节点不带焦点，遥控焦点落到旁边键盘列。`continuation recovers` 因此只断言错误消失，不再断言焦点。
-- **深色播放器退出依赖焦点**：深色 profile 结束时焦点落在不消费 Escape 的控件上，播放器未退出，后续详情断言跑在错误屏幕。浅色不受影响。
+- **播放设置面板焦点已修**：面板内容增加 `focus-entry-playback-settings`，清晰度当前值带 `focus-entry-quality-*` 标记；Sheet 打开后遥控落在真实控件上，倍速与清晰度两行均可进入、选择后焦点留在所选 chip，面板不关闭。`test:tv-player` 由 26 项扩为 32 项，浅色、深色、130%、200% 各 32／32 通过（含真实倍速／清晰度选择；200% 下接受该行可达的 1.5×／2×，1.5× 由其他 profile 覆盖）。浏览套件浅色、深色、130%、200% 各 76／76；130% 下清空后的空态可能被键盘遮挡，断言改为已挂载且关键词消失。
+- **深色媒体「下一集」失败的根因更正**：不是 Escape 焦点本身，而是测试在选集 Sheet 的 300ms 关闭动画内立即发媒体键，按键落在正在关闭的原生 Dialog；测试改为等待关闭后再发键，深色同样 32／32 通过。后续详情断言不再跑错屏幕。
+- **搜索结果分页按钮焦点已修**：`LoadMore` 在 pending 时不再把按钮设为不可聚焦，重复按压由内部守卫拒绝；重试落地后遥控仍留在「加载更多」/「重试加载更多」动作上，不再掉到键盘列。浏览套件中假设首条结果与页尾动作同时可见的断言改为先把首条结果滚回视口。`test:tv-browsing` 浅色与深色各 76／76 通过。
+- **联想与分类套件**：`test:tv-browsing suggestions` 浅色 25／25；`test:tv-browsing category` 浅色与深色各 25／25。分类断言已按行内 chips（不是弹层）和二维虚拟网格调整：返回筛选先回浏览根、未入视口的选项用稳定 ID 断言、后段卡片用 `focusIn` 定位，未放宽产品选择与分页语义。
+- **原生组件套件**：`test:tv-components` 六个 profile 全部通过：浅色／深色 × 100%／130%／200%，最后一组关闭系统动画并读回 reduced motion；五组各 23／23，reduced 组 24／24。覆盖弹层初始／返回焦点、pending／恢复、长中文 InputConnection、遥控字母／数字、设置错误旁恢复与来源焦点。仍不覆盖人工 IME 候选、TalkBack 与真实业务。
+- **Calendar 真实适配层套件通过**：`calendar-tv-remote.mjs run` 在 API36 x86_64 AVD 通过 6 个 profile（24／16／20／16／20／16 项）。修正了隔离宿主与当前产品的偏差：复用 `apps/tv/nsh.lock` 和图标依赖、补 `app_name`／Sentry DSN／`tv_cinema_focus`、日历入口改为「找剧 → 上新日历」、游客库 owner 与账号 fixture 对齐；130% 下详情首屏外的选集改用已挂载节点断言。仍为合成 GET fixture，不代理真实日历或预约验收。
+- **系列／季真实适配层套件通过**：`seasons-tv-remote.mjs run` 在 API36 x86_64 AVD 的浅色／深色／130%／200% 四档均为 details 33、mismatch 25、player-browse 53／53／53／51 项。修正隔离宿主复用 `apps/tv/nsh.lock`（否则 nsh-icon 重解析到 nsh-core 0.8）、Sentry 依赖正则兼容 `sentry-android-core`；播放器「选集」面板的紧凑季 chips 增加 `player-season-*` 稳定 ID，验收改由真实遥控遍历，并用已保存的 `video_id` 而非状态文案证明浏览另一季不改变实际播放身份；大字下换行 chips 与详情选季用几何方向键。仍为合成 GET fixture，不宣称真实账号切季或真实媒体通过。
+- **TV 页面视觉矩阵通过**：`visual:tv --android` 在 API36 x86_64 AVD 完成浅色／深色 18 屏与组件板，共 56 张截图；`calendar-more` 曾因 footer 上下 padding 被车道裁掉 0.5 点，去掉 footer 外层 padding 后 `clipped=false`，整套通过。视觉入口复用 `apps/tv/nsh.lock`，把图标组件锁定到 0.2.2，避免重新解析到依赖 nsh-core 0.8 的 0.2.3。截图只证明当前源码在模拟器上的绘制，不替代功能、读屏、IME 或真实数据验收。
+- **独立 T0 安装包**：`test:tv-emulator` 通过；NSH bridge headless 1／1，浅色／深色各 13／13。覆盖 bridge/disposal、内置媒体准备、播放／暂停、暂停时钟静止、seek、来源切换、surface 重建、Home／恢复、activity 重建与回 TV Home；APK SHA256 `3180b20ade13e3ae308d0d45e614b06b8dad41e8954ec1c649dea3ddffa47164`。T0 内置视频与合成媒体不代替真实内容播放。
+- **设置／更新弹窗**：`test:tv-updates` 浅色、深色、130% 各 9／9 通过。更新入口按当前 TV 导航从「我的 → 登录账号／账号与同步 → 应用更新」进入；更新弹窗的主操作增加 `focus-entry-update-primary`，打开后焦点落在「检查更新／再次检查」而不是标题栏关闭按钮。
+- **原生启动重试已通过**：`test:tv-native-retry` 的 synthetic failed-open 场景在浅色、深色、130% 三组均确认「观看记录暂时无法读取，请重试」可见、重试获得焦点，DPAD 确认后进入共享 App 的「去找剧」。此前失败是 stub session 的 `/api/v1/library` 响应缺 `favorites`，库快照校验把首页推到错误态；补齐空收藏后通过。该套件仍只证明合成 core session 的启动/重试通道，不代真实账号或业务数据。
+- **原生业务主链被上游详情挑战页阻塞**：`test:tv-native-business` 的 native watch 阶段已通过真实搜索与结果焦点，但真实详情页只读到搜索摘要（标题、50 集、开始观看按钮），详情元数据请求失败并显示「详情加载失败：内容数据暂时无法读取」；`series_detail_probe --anonymous-live` 对当前 4 个真实 series 均返回 `InvalidData`。直接请求 `/detail?series_id=…` 得到的是约 186 KB 的 JS 挑战页，不含 `loaderData`／`seriesDetail` 数据，因此不是 DTO 字段校验或模拟器问题；native watch 停在 6 项，不能宣称原生观看主链通过。核心现已把带 `data-sdk-glue-default` 的挑战页归类为 `VerificationRequired`，界面显示「内容来源需要验证」，不再误报 `InvalidData`；没有执行或绕过挑战。下一步处理上游匿名详情的挑战/风控路径，或改用具备正常详情响应的授权来源。
 
-这三项需在固定 arm64 AVD 上复核，x86_64 结果不能替代。
+以上三项修复已在 x86_64 API36 AVD 通过；按 2026-12-02 口径，TV 模拟器验收不限制 ABI，固定 API34 arm64 AVD 可作为补充复核，不再是前提。
 
 逐项设备读数、运行计数、失败原始证据与排查过程见[验收详情归档](./history/2026-11-27/tv-v4-acceptance-detail.md)。
 
@@ -143,12 +152,14 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 
 页面级来源 Tabs、雷达控件带、hairline 表格、TV 比例列宽与整行焦点已落地；macOS 宿主与 TV 视觉捕获见[批次记录](./history/2026-11-17/rankings-radar-unified-design.md)。
 
+- 2026-12-02 `rankings-tv-remote.mjs run` 在 API36 x86_64 AVD 通过：浅色、深色、130% 三档的九组 suite 为 21／23／13／14／12／14／19／44／54 项（130% 选择器 25 项；后两项为雷达与详情），`player` suite 三档各 32／32。覆盖导航入口 `nav-rank`、海报网格、动态子榜／面板、分页失败与终页焦点交还、迟到结果不抢新输入、长列表与密集筛选、雷达详情／增长视图／部分刷新／缓存告警，以及真实媒体 fixture 的播放器回归。
+- 雷达详情返回曾丢失表格来源：页面重跑后旧来源闭包持有已销毁实例的表 ref。表 ref 现按 `RadarController` 保存，返回时由当前挂载的表格恢复；macOS harness radar 4／4 与 TV 雷达 44／44 同时通过。长列表返回在来源位于车道边缘时按产品规则居中，验收要求同一阅读区域、完整焦点环与同一身份。
 - 2026-11-19 `--anonymous-live` 对 `all/ranklist_hot_play_sc`、`ranklist_celebrity/ranklist_actor_fans`、`series_album/series_album_new_rank` 解析出 10／20／10 条真实条目；本机 Rust API + macOS 宿主以真实数据渲染（真实剧名、简介、`8907万热度`、`逆袭·全319集` 元信息、四行服务端分组名），截图 `artifacts/rankings-live/desktop/`；字段映射归[功能台账](./feature-ledger.md)。
 - 宿主截图：TV `pnpm visual:tv --web` 960×540dp 浅／深（`artifacts/tv-visual/web/tv-rankings-{light,dark}.png`，viewport 记在同目录 `manifest.json`，source `f5cd6e8`）；桌面现存 `artifacts/rankings-ui/web/desktop/`，`artifacts/radar-ui/` 与 macos 目录已不在本机，原 radar 4／4 截图不可复现。
 - 本机 `cargo nextest` 全量并行时 `lifecycle_tests::a_directory_alias_reopen_waits_for_the_original_session_to_drain` 偶发失败（单独运行 50／50 通过），属既有目录锁时序不稳定，与榜单链路无关。
 
-- 正式入口真实账号流程；模拟器上的大字与 DPAD 全流程；读屏播报。物理电视按平台限制记录。
-- 真实慢网与雷达过期／缓存提示；桌面列窗口在真实列宽下的可读性；TV 官方榜首屏密度。
+- 正式入口真实账号流程；读屏播报；真实慢网与真实上游时延。
+- 桌面列窗口在真实列宽下的可读性；TV 官方榜首屏密度。
 
 ### 账号／云同步／个人记录
 

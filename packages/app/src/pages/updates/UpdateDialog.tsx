@@ -69,16 +69,20 @@ export function UpdateDialog(props: {
           <If when={state.phase() === 'available'}>
             <Button label="稍后" variant="quiet" testID="update-later" onPress={props.onClose} />
           </If>
-          <Button
-            testID="navigation-primary-update"
-            buttonRef={(ref) => {
-              primary = ref;
-            }}
-            label={label()}
-            primary
-            disabled={busy()}
-            onPress={() => action()?.run(state)}
-          />
+          {/* The host's remote adapter focuses the first actionable child when this marker
+              appears, so the dialog opens on its primary action rather than its close button. */}
+          <View testID="focus-entry-update-primary">
+            <Button
+              testID="navigation-primary-update"
+              buttonRef={(ref) => {
+                primary = ref;
+              }}
+              label={label()}
+              primary
+              disabled={busy()}
+              onPress={() => action()?.run(state)}
+            />
+          </View>
         </View>
       }
     >

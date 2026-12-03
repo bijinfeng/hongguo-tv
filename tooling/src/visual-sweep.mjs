@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createServer, request as httpRequest } from 'node:http';
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { browsingFixture } from './browsing-fixture.mjs';
 import { calendarFixture } from './calendar-fixture.mjs';
@@ -35,7 +35,7 @@ if (adb) {
   tvEmulator({
     adb,
     message:
-      'Start the pinned Android TV API34 emulator (adb devices must list exactly one) before --android.',
+      'Start the pinned Android TV emulator (adb devices must list exactly one) before --android.',
   });
   if (displayProfiles && output(adb, ['emu', 'avd', 'name']).split('\n')[0].trim() !== tvAvdName())
     throw new Error(`Display overrides are limited to the ${tvAvdName()} test AVD.`);
@@ -133,6 +133,9 @@ await writeFile(
     2,
   ) + '\n',
 );
+// Reuse the app's resolved component lock: nsh-icon-lucide's ^0.2 dependency otherwise
+// resolves the latest nsh-icon, which can require a different nsh-core than the app.
+await cp(resolve(root, 'apps/tv/nsh.lock'), resolve(project, 'nsh.lock'));
 await writeFile(
   resolve(project, 'tsconfig.json'),
   JSON.stringify(

@@ -48,12 +48,18 @@ export function LoadMore(props: LoadMoreProps) {
         // The name stays the action for screen readers; only the visible text reports the wait.
         label={props.error ? '重试加载更多' : '加载更多'}
         displayLabel={props.pending ? '正在加载…' : undefined}
-        pending={props.pending}
+        // Keep the action focusable while it waits: making it disabled drops the remote's focus,
+        // and the rebuilt idle/error action cannot reliably take it back. The press guard below
+        // still refuses a second request.
         disabled={props.disabled}
         variant="quiet"
         size="sm"
         icon={ChevronRight}
-        onPress={() => (props.error ? props.onRetry() : props.onLoadMore())}
+        onPress={() => {
+          if (props.pending || props.disabled) return;
+          if (props.error) props.onRetry();
+          else props.onLoadMore();
+        }}
       />
     </View>
   );

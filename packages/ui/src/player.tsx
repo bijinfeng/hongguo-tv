@@ -127,6 +127,8 @@ export function CinemaChips(props: {
   disabled?: boolean;
   onChange: (value: string) => void;
   testID?: string;
+  /** A public selector per choice; the host's focus-entry contract reads the selected one. */
+  itemTestID?: (value: string, selected: boolean) => string | undefined;
 }) {
   return (
     <View
@@ -137,7 +139,10 @@ export function CinemaChips(props: {
       <Each of={props.items} key={(item) => item.value}>
         {(item) => (
           <CinemaButton
-            testID={props.testID ? `${props.testID}-${item().value}` : undefined}
+            testID={
+              props.itemTestID?.(item().value, props.value === item().value) ??
+              (props.testID ? `${props.testID}-${item().value}` : undefined)
+            }
             label={item().title}
             selected={props.value === item().value}
             selectedTone="brand"

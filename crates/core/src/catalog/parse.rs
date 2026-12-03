@@ -64,9 +64,16 @@ pub(super) fn detail_data(data: &Value, series_id: &str) -> Result<Drama, Catalo
 
 pub(super) fn router_json(body: &[u8]) -> Result<Value, CatalogError> {
     let html = std::str::from_utf8(body).map_err(|_| CatalogError::InvalidData)?;
-    let (_, suffix) = html
-        .split_once("_ROUTER_DATA")
-        .ok_or(CatalogError::InvalidData)?;
+    let (_, suffix) = html.split_once("_ROUTER_DATA").ok_or_else(|| {
+        // The website sometimes answers an anonymous page request with its JS bot
+        // challenge. It carries no router data; report verification instead of
+        // pretending the page was malformed, and never execute the challenge.
+        if challenge_page(html) {
+            CatalogError::VerificationRequired
+        } else {
+            CatalogError::InvalidData
+        }
+    })?;
     let json = suffix
         .trim_start()
         .strip_prefix('=')
@@ -78,6 +85,12 @@ pub(super) fn router_json(body: &[u8]) -> Result<Value, CatalogError> {
         .next()
         .ok_or(CatalogError::InvalidData)?
         .map_err(|_| CatalogError::InvalidData)
+}
+
+/// The SDK-glue pre-handler is the marker this site's JS challenge page carries before
+/// setting its clearance cookie. It is never evaluated or solved here.
+fn challenge_page(html: &str) -> bool {
+    html.contains("data-sdk-glue-default")
 }
 
 fn find_object<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {

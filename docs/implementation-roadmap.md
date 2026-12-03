@@ -4,7 +4,7 @@
 
 ## 范围与事实来源
 
-首期仍完整对齐 [PRODUCT.md](./PRODUCT.md) 确认的功能。MVP 的验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌面为 macOS 真机，TV 为固定 API34 AVD 模拟器；Windows／Linux 真机与物理电视是平台限制，不作为 MVP 条件。Web 由官方产品承担，不在范围。分批交付不缩减 MVP，不把搜索／播放／历史的局部闭环当成最终产品。
+首期仍完整对齐 [PRODUCT.md](./PRODUCT.md) 确认的功能。MVP 的验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌面为 macOS 真机，TV 为 Android TV AVD 模拟器（API／ABI 记录，ABI 不作为门槛）；Windows／Linux 真机与物理电视是平台限制，不作为 MVP 条件。Web 由官方产品承担，不在范围。分批交付不缩减 MVP，不把搜索／播放／历史的局部闭环当成最终产品。
 
 评论、回复、弹幕、剧评、点赞及其入口／设置按用户决定排除；收藏、追更、预约继续保留。支持与打赏、应用推荐同样按用户决定排除，不实现也不保留占位入口。离线下载与 TV 系统频道先核对固定上游和实际能力，不造协议、任务队列、指标或成功状态；未确认不等于永久不支持。
 

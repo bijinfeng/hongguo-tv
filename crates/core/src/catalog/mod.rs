@@ -221,7 +221,7 @@ impl fmt::Display for CatalogError {
             Self::TooLarge => "官网响应超过大小限制",
             Self::Timeout => "官网连接超时，请重试",
             Self::Transport => "官网连接失败，请重试",
-            Self::VerificationRequired => "官网搜索需要验证，请稍后重试",
+            Self::VerificationRequired => "官网内容需要验证，请稍后重试",
             Self::UpstreamStatus(_) => "官网服务暂时不可用，请稍后重试",
             Self::Configuration => "目录服务初始化失败",
         })

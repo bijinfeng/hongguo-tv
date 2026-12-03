@@ -50,9 +50,9 @@ DateChoice、SeasonChoice、RankingCard、RadarTable均已有真实公共实现�
 | [原生视觉复审](../history/2026-11-15/design/component-native-review.md)                            | 指定macOS桌面／TV密度和主题；不等于Android TV／物理电视                                         |
 | [原设计覆盖审查](../history/2026-11-15/design/component-coverage-audit.md)                         | 浏览器阶段组合与状态盘点；其中旧缺口／旧实现分类不覆盖本页                                      |
 
-IME、系统字号／观看距离、真实读屏、全部hover／pressed、来源消失／长内容及逐帧动效／减少动态效果，均须按目标宿主补证。验收样例、原生check／build 与真实用户流程各有边界；未逐项证明的不标全覆盖。MVP 宿主为 macOS 真机与固定 API34 AVD 模拟器，物理设备按平台限制记录。
+IME、系统字号／观看距离、真实读屏、全部hover／pressed、来源消失／长内容及逐帧动效／减少动态效果，均须按目标宿主补证。验收样例、原生check／build 与真实用户流程各有边界；未逐项证明的不标全覆盖。MVP 宿主为 macOS 真机与 Android TV AVD 模拟器（API／ABI 记录，ABI 不作为门槛），物理设备按平台限制记录。
 
-TV 记录还须列出设备／宿主、屏幕尺寸、输出分辨率、density、逻辑视口与系统字号；MVP 的 TV 宿主是固定 API34 AVD 模拟器，其可读性与遥控输入即验收依据，物理电视的观看距离按平台限制记录、不从 1920 截图推定。目标 Android TV 默认字号与 1.3 字号下检查正文、元信息、必要操作、焦点与独立滚动，换行或控件增长后内容和返回路径仍可达。
+TV 记录还须列出设备／宿主、屏幕尺寸、输出分辨率、density、逻辑视口与系统字号；MVP 的 TV 宿主是 Android TV AVD 模拟器（API／ABI 记录，ABI 不作为门槛），其可读性与遥控输入即验收依据，物理电视的观看距离按平台限制记录、不从 1920 截图推定。目标 Android TV 默认字号与 1.3 字号下检查正文、元信息、必要操作、焦点与独立滚动，换行或控件增长后内容和返回路径仍可达。
 
 组件样式已token化：`packages/ui/src`内字体、颜色、间距、圆角全部经`textSize`／`token`／`space`／`radius`读取主题，不再用裸`text-*`／`gap-*`／`rounded-*`类名或裸字号数字；有密度含义的控件（`Button`／`IconButton`／`TextInput`／`SearchField`／`Select`／`Checkbox`／`Switch`／`Radio`组`ChoiceGroup`与`Tabs`／`Slider`／`DateChoice`／`SeasonChoice`／`Pagination`）接受`size: 'sm'|'md'|'lg'`；`ChoiceList`／`LabeledChoiceList`固定`sm`档位，不从页面接收尺寸，桌面三档为32／40／60，TV主题下三档最小高度为32／36／40，文字按系统字号增长；主导航使用栏目字级，影院保留自身有限尺寸。
 

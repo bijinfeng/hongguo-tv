@@ -114,16 +114,14 @@ try {
       'dev.hongguo.tv.test/dev.hongguo.tv.T0Acceptance',
     ]);
     await writeFile(resolve(artifacts, `${appearance}.txt`), report + '\n');
-    // The player suite is 26 checks, down from 27: the two that walked the chip group to choose a
-    // rate and a quality were removed, and the sheet's focus defect that stopped them is recorded
-    // beside the sheet in Player.tsx. The remaining rate/quality checks assert both groups are
-    // present and readable where they are drawn.
+    // The player suite is 32 checks: the sheet now opens on a real control, so the remote walks
+    // both chip groups, chooses a rate, chooses a quality and returns to the volume row.
     if (
       !report.includes(
         suite === 'category'
           ? 'TV category acceptance: 25 checks passed'
           : suite === 'player'
-            ? 'TV player acceptance: 26 checks passed'
+            ? 'TV player acceptance: 32 checks passed'
             : suite === 'suggestions'
               ? 'TV suggestions acceptance: 25 checks passed'
               : 'TV browsing acceptance: 76 checks passed',

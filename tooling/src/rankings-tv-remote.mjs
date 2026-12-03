@@ -8,7 +8,7 @@ import { playerFixture } from './player-fixture.mjs';
 import { detailExtrasFixture, verifyDetailExtrasRequests } from './detail-extras-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
-import { tvAbi, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { tvAbi, prepareTvBranding, tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 // Server-side evidence complements native keyboard assertions: selectors remain opaque IDs.
 function verifyRequests(requests, suite) {
@@ -179,6 +179,7 @@ const toolchain = JSON.parse(await readFile(resolve(root, 'tooling/tv-toolchain.
 const abi = tvAbi();
 if (toolchain.nsh.version !== nshVersion) throw new Error('TV embedding toolchain version differs');
 const release = JSON.parse(await readFile(resolve(root, 'tooling/release-policy.json'), 'utf8'));
+const productMetadata = JSON.parse(await readFile(resolve(root, 'apps/tv/nsh.json'), 'utf8'));
 const quote = (path) => `'${path.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 for (const path of [app, tsx, resolve(project, 'res/values'), resolve(project, 'res/values-night')])
@@ -213,12 +214,13 @@ android {
   resValue 'string', 'app_name', 'Rankings TV Acceptance'
   testInstrumentationRunner 'dev.hongguo.tv.RankingsAcceptance'
   buildConfigField 'String', 'UPDATE_CERTIFICATE_SHA256', ${quote(JSON.stringify(release.tv.signingCertificateSha256))}
+  buildConfigField 'String', 'SENTRY_DSN', '""'
   ndk { abiFilters '${abi}' }
  }
  sourceSets.main {
   manifest.srcFile ${quote(resolve(app, 'AndroidManifest.xml'))}
   java.srcDirs = [${quote(resolve(productionHost, 'app/src/main/java'))}]
-  res.srcDirs = [${quote(resolve(productionHost, 'app/src/main/res'))}, ${quote(resolve(embedded, 'res'))}]
+  res.srcDirs = [${quote(resolve(productionHost, 'app/src/main/res'))}, ${quote(resolve(project, 'res'))}]
   assets.srcDirs = [${quote(resolve(project, 'assets'))}]
   jniLibs.srcDirs = [${quote(resolve(embedded, 'jni'))}]
  }
@@ -226,7 +228,7 @@ android {
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  packaging { jniLibs { useLegacyPackaging = false } }
 }
-dependencies { implementation files(${quote(resolve(embedded, 'nsh-classes.jar'))}) }
+dependencies { implementation files(${quote(resolve(embedded, 'nsh-classes.jar'))}); implementation 'io.sentry:sentry-android-core:8.65.1' }
 `,
 );
 const manifest = await readFile(
@@ -237,12 +239,13 @@ await writeFile(
   resolve(app, 'AndroidManifest.xml'),
   manifest.replace('android:label="红果"', 'android:label="Rankings TV Acceptance"'),
 );
-const theme = JSON.parse(await readFile(resolve(root, 'packages/ui/theme.json'), 'utf8'));
+await prepareTvBranding(productMetadata, resolve(root, 'apps/tv'), project);
+const theme = JSON.parse(await readFile(resolve(root, 'packages/ui/theme.tv.json'), 'utf8'));
 for (const [appearance, directory] of [
   ['light', 'values'],
   ['dark', 'values-night'],
 ]) {
-  const colors = ['background', 'primary', 'primary-foreground', 'ring']
+  const colors = ['background', 'primary', 'primary-foreground', 'ring', 'cinema-focus']
     .map(
       (token) =>
         `<color name="tv_${token.replaceAll('-', '_')}">${theme.cssVars[appearance][token]}</color>`,
@@ -266,10 +269,10 @@ if (mode === 'prepare') {
     message: 'Requires one ready Android TV emulator',
   });
   if (
-    device(['shell', 'getprop', 'ro.build.version.sdk']) !== '34' ||
+    device(['shell', 'getprop', 'ro.build.version.sdk']) !== tvApiLevel() ||
     !device(['shell', 'pm', 'list', 'features']).includes('android.software.leanback_only')
   )
-    throw new Error('Requires pinned Android TV API34 emulator');
+    throw new Error(`Requires pinned Android TV API${tvApiLevel()} emulator`);
   const installedPackages = device(['shell', 'pm', 'list', 'packages']).split('\n');
   if (
     installedPackages.includes(`package:${appId}`) ||
@@ -340,14 +343,20 @@ if (mode === 'prepare') {
           id: appId,
           version: '0.0.0',
           build: 1,
-          theme: '../../../../../packages/ui/theme.json',
+          theme: '../../../../../packages/ui/theme.tv.json',
           appearance: 'system',
-          capabilities: { network: { hosts: ['127.0.0.1'] }, statusBar: true },
+          dependencies: productMetadata.dependencies,
+          capabilities: {
+            ...productMetadata.capabilities,
+            network: { hosts: ['127.0.0.1'] },
+            statusBar: true,
+          },
         },
         null,
         2,
       ) + '\n',
     );
+    await cp(resolve(root, 'apps/tv/nsh.lock'), resolve(tsx, 'nsh.lock'));
     await cp(resolve(root, 'apps/tv/assets/hongguo-logo.png'), resolve(tsx, 'hongguo-logo.png'));
     await writeFile(
       resolve(tsx, 'tsconfig.json'),
@@ -399,7 +408,7 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
           'packages/ui/src/button.tsx',
           'packages/ui/src/foundation.ts',
           'packages/ui/src/typography.ts',
-          'packages/ui/theme.json',
+          'packages/ui/theme.tv.json',
           'tooling/src/radar-fixture.mjs',
           'tooling/src/rankings-fixture.mjs',
           'tooling/fixtures/rankings-tv/RankingsAcceptance.java',
@@ -544,7 +553,7 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
           sourceSha256,
           nativePassed:
             (suite === 'player'
-              ? /TV player acceptance: 24 checks passed/.test(report)
+              ? /TV player acceptance: 32 checks passed/.test(report)
               : /Rankings real TV adapter: \d+ checks passed/.test(report)) &&
             !report.includes('FAIL '),
           passed: false,

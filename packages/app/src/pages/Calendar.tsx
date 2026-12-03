@@ -216,7 +216,8 @@ export function Calendar(props: {
     <If when={calendar.data()?.has_more && !announcement()}>
       <LoadMore
         testID="calendar-more"
-        style={{ paddingVertical: space('sm') }}
+        // The lane's bottom edge is the viewport; extra footer padding pushed the action's
+        // lower edge past it on Android. The list's own row gap supplies the separation.
         buttonRef={(ref) => {
           more = ref;
         }}

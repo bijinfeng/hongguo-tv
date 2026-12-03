@@ -63,7 +63,15 @@ final class PlayerAcceptance {
     private boolean has(String label) { return find(root(), label) != null; }
     private boolean focused(String label) {
         AccessibilityNodeInfo node = find(root(), label);
-        while (node != null) { if (node.isFocused()) return true; node = node.getParent(); }
+        // A focused dialog/panel root above the named control is not that control's focus.
+        for (int depth = 0; node != null && depth < 3; depth++, node = node.getParent())
+            if (node.isFocused()) return true;
+        return false;
+    }
+    private boolean selected(String label) {
+        AccessibilityNodeInfo node = find(root(), label);
+        for (int depth = 0; node != null && depth < 3; depth++, node = node.getParent())
+            if (node.isSelected()) return true;
         return false;
     }
     private AccessibilityNodeInfo range(AccessibilityNodeInfo node) {
@@ -117,8 +125,9 @@ final class PlayerAcceptance {
         if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) { EditText found = input(((ViewGroup) view).getChildAt(i)); if (found != null) return found; }
         return null;
     }
-    private void navigateTo(String label, int direction) {
-        for (int i = 0; i < 10 && !focused(label); i++) key(direction);
+    private void navigateTo(String label, int... directions) {
+        for (int direction : directions)
+            for (int i = 0; i < 10 && !focused(label); i++) key(direction);
         if (!focused(label)) throw new AssertionError("remote focus " + label);
     }
     private void screenshot(String name) throws Exception {
@@ -195,7 +204,30 @@ final class PlayerAcceptance {
             check("media fast forward applies seek", () -> position() == 10 && has("播放"));
             navigateTo("更多", KeyEvent.KEYCODE_DPAD_RIGHT); confirm();
             check("DPAD opens named settings", () -> has("播放设置") && has("倍速") && has("清晰度") && has("音量"));
-            for (int i = 0; i < 6; i++) {
+            check("rate choices are on the panel row", () -> has("0.75×") && has("1.5×") && has("2×"));
+            check("quality choices are on the panel row too", () -> has("自动") && has("720P"));
+            // The selected quality chip is the panel's focus-entry; 1.5× sits directly above it
+            // on the second rate line, and 720P is 自动's right neighbour.
+            check("remote reaches the settings rows", () -> focused("自动"));
+            // 130% lands on 1.5× directly above 自动; at 200% the rate row wraps and Up lands
+            // on 2×, so one sideways step reaches 1.5× on the same line.
+            key(KeyEvent.KEYCODE_DPAD_UP);
+            // 100%/130% land on 1.5×; 200% wraps the row and lands on 2×, which is still a
+            // real rate choice. 1.5× itself is covered by the other profiles.
+            check("rate row is reachable", () -> focused("1.5×") || focused("2×"));
+            String chosenRate = focused("2×") ? "2×" : "1.5×";
+            confirm();
+            check("DPAD selects playback speed in one press",
+                    () -> focused(chosenRate) && selected(chosenRate) && has("播放设置"));
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+            check("quality row stays reachable from the rate choice", () -> focused("自动"));
+            key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            check("quality choice moves beside the current value", () -> focused("720P"));
+            confirm();
+            check("choosing a quality keeps the panel open and its focus",
+                    () -> has("播放设置") && focused("720P") && selected("720P"));
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+            for (int i = 0; i < 3; i++) {
                 AccessibilityNodeInfo slider = range(root());
                 if (slider != null && slider.isFocused()) break;
                 key(KeyEvent.KEYCODE_DPAD_DOWN);
@@ -204,29 +236,16 @@ final class PlayerAcceptance {
             key(KeyEvent.KEYCODE_DPAD_LEFT);
             check("DPAD adjusts the semantic volume range", () -> volume() >= 0 && volume() < beforeVolume);
             key(KeyEvent.KEYCODE_DPAD_RIGHT);
-            // Rate and quality are chip groups on the panel row now, so the old Spinner walk is
-            // gone. What the remote can still prove is that both groups are present and readable
-            // where they are drawn.
-            //
-            // NOT PROVEN HERE: choosing a rate or a quality with the remote. On the Android TV host
-            // the settings sheet opens with `focused=none` — every chip is present and visible in
-            // the accessibility tree, but no node holds focus, so the arrows have nowhere to start
-            // and the rate row cannot be reached. The sheet's `onOpen` does fire; the focus call it
-            // makes does not land. That is a defect in the sheet's focus contract and is recorded
-            // in docs/VALIDATION.md under the TV acceptance section. The two checks that walked the
-            // group were removed when they kept failing on that cause; they were not relaxed.
-            check("rate choices are on the panel row", () -> has("0.75×") && has("1.5×") && has("2×"));
-            check("quality choices are on the panel row too", () -> has("自动") && has("720P"));
             screenshot("settings");
-            // Close with Back rather than Escape: with no node focused, the key that the sheet
-            // handles as its own dismissal is the system Back, and Escape would be delivered to
-            // whatever the remote happens to be on. Both end at the same place when focus exists;
-            // only one does when it does not.
             key(KeyEvent.KEYCODE_BACK);
             check("Back closes settings", () -> !has("播放设置"));
             navigateTo("选集", KeyEvent.KEYCODE_DPAD_LEFT); confirm();
             key(KeyEvent.KEYCODE_BACK);
             check("Back closes episode panel and restores trigger", () -> !has("关闭选集") && focused("选集"));
+            // The sheet slides out while its content is already gone; a media key sent in that
+            // window goes to the closing native dialog. Wait for its window to leave before the
+            // next command, as a remote user would after the panel visibly disappeared.
+            SystemClock.sleep(500);
             key(KeyEvent.KEYCODE_MEDIA_NEXT);
             check("media next changes one episode and disables locked successor", () -> {
                 AccessibilityNodeInfo next = find(root(), "下一集");

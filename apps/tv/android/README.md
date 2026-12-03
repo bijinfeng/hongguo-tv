@@ -43,10 +43,12 @@ pinned. Wrapper/distribution checksums and Gradle artifact checksums are checked
 the official embedding archive is downloaded to `.local/tools/` and SHA256-checked.
 No Gradle cache, native runtime, generated assets or SDK is committed.
 
-Start exactly one `system-images;android-34;android-tv;arm64-v8a` AVD using
-`tv_1080p` (1920×1080, density 320, D-pad enabled). The gate refuses a phone image,
-another API/ABI, multiple adb targets, stale APKs and development reverse rules.
-Physical TV acceptance is a separate track and is not this gate's prerequisite.
+Start exactly one Android TV AVD using `tv_1080p` (1920×1080, density 320, D-pad
+enabled): the pinned API34 arm64 image, or the API36 x86_64 image selected with
+`HONGGUO_TV_ABI=x86_64` on hosts that cannot run arm64. Record the actual API/ABI;
+the ABI is not an acceptance gate. The gate refuses a phone image, a mismatched
+API/ABI, multiple adb targets, stale APKs and development reverse rules. Physical
+TV acceptance is a separate track and is not this gate's prerequisite.
 
 The gate runs the NSH headless bridge/cancellation test, Android Lint, installs the
 final APK and instrumentation APK, then drives D-pad/confirm/Back in both themes.
@@ -75,7 +77,8 @@ its API/history are stubs, not Rust/official-content acceptance. Reports go to
 `artifacts/browsing/tv` and `artifacts/playback/tv-apk` respectively.
 
 `test:tv-components` packages the shared component gallery in this production
-host. It requires the single `hongguo-tv-api34-arm64` AVD, checks native overlays,
+host. It requires the single selected Android TV AVD (API34 arm64 or API36 x86_64),
+checks native overlays,
 pending/recovery, remote editing and Chinese composition through InputConnection
 in both themes at 100%/130%/200% text, and checks reduced motion in the final
 profile. It restores appearance, text and animation settings, rebuilds and

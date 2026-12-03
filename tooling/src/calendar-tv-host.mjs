@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { executable, output, root, run, rustEnvironment } from './process.mjs';
-import { tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 // Pure TSX on the installed NSH development host. No production APK replacement or Rust build.
 const suite = process.argv[2] || 'all';
@@ -22,10 +22,10 @@ const deviceRun = (args) => run(adb, ['-s', serial, ...args], { env });
 const hostPackage = 'com.longbridge.nsh.host';
 const productPackage = 'dev.hongguo.tv';
 if (
-  device(['shell', 'getprop', 'ro.build.version.sdk']) !== '34' ||
+  device(['shell', 'getprop', 'ro.build.version.sdk']) !== tvApiLevel() ||
   !device(['shell', 'pm', 'list', 'features']).includes('android.software.leanback_only')
 )
-  throw new Error('Requires the pinned Android TV API34 emulator.');
+  throw new Error(`Requires the pinned Android TV API${tvApiLevel()} emulator.`);
 if (!device(['shell', 'pm', 'path', hostPackage]).startsWith('package:'))
   throw new Error(
     'Install the pinned NSH development host before this suite; this runner does not cold-build Android runtimes.',
@@ -134,7 +134,7 @@ import {test,open,expect} from 'nsh/test';
 registerCalendarHostTests('./App.tsx', ${JSON.stringify(directory)}, 'android', 'tv');
 test('calendar live ${profile.name}: loopback covers and read-only announcements', async()=>{
  const app=await open('./App.tsx',{network:'live',colorScheme:'${profile.theme}'});
- await app.press('id:home-calendar'); await app.waitFor('id:calendar-upcoming-301'); await app.wait(400);
+ await app.press('id:nav-discover'); await app.press('id:discover-calendar'); await app.waitFor('id:calendar-upcoming-301'); await app.wait(400);
  await app.screenshot(${JSON.stringify(resolve(directory, 'images-calendar.png'))});
  await app.press('id:calendar-date-20261114'); await app.keyboard.press('right'); await app.wait(200);
  await app.screenshot(${JSON.stringify(resolve(directory, 'images-date-focus.png'))});
@@ -146,7 +146,7 @@ test('calendar live ${profile.name}: loopback covers and read-only announcements
 });
 test('calendar focus ${profile.name}: source keyboard activation evidence', async()=>{
  const app=await open('./App.tsx',{network:'live',colorScheme:'${profile.theme}'});
- await app.press('id:home-calendar'); await app.waitFor('id:calendar-upcoming-301');
+ await app.press('id:nav-discover'); await app.press('id:discover-calendar'); await app.waitFor('id:calendar-upcoming-301');
  await app.press('id:calendar-upcoming-301'); await app.waitFor('预约提醒暂未开放');
  await app.press('id:calendar-announcement-close'); await app.wait(250);
  await app.screenshot(${JSON.stringify(resolve(directory, 'focus-after-close.png'))});

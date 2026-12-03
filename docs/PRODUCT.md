@@ -6,7 +6,7 @@
 
 adaptive
 
-本文件是桌面端和 Android TV 的共享产品上下文，适用于 `apps/desktop`、`apps/tv`、`apps/harness`、`packages/app` 和 `packages/ui`。两端共享功能语义，按键鼠或遥控器适配操作；桌面以 macOS 真机为 MVP 验收平台，Android TV 以固定模拟器为验收环境。这里的 adaptive 不表示已支持 iOS、tvOS、webOS 或 Tizen。
+本文件是桌面端和 Android TV 的共享产品上下文，适用于 `apps/desktop`、`apps/tv`、`apps/harness`、`packages/app` 和 `packages/ui`。两端共享功能语义，按键鼠或遥控器适配操作；桌面以 macOS 真机为 MVP 验收平台，Android TV 以 Android TV AVD 模拟器为验收环境，API／ABI 需记录但 ABI 不作为门槛。这里的 adaptive 不表示已支持 iOS、tvOS、webOS 或 Tizen。
 
 Windows／Linux 仍是构建目标并继续产出未签名预览包，但真机安装、签名与升级不属于 MVP 验收条件；物理 Android TV 的遥控、硬解、4K 与观看距离同样记为平台限制，不作为 MVP 条件。验收宿主矩阵见 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)。
 
@@ -14,7 +14,7 @@ Windows／Linux 仍是构建目标并继续产出未签名预览包，但真机�
 
 ## Users
 
-面向中文短剧观众，在电脑或电视上发现内容、选择剧集、连续观看，并在再次打开时继续上次的进度。电视用户依靠遥控器完成浏览、输入、播放控制与返回，不能依赖鼠标或触屏。MVP 的桌面验收平台为 macOS；TV 的遥控与输入在固定模拟器上验收。
+面向中文短剧观众，在电脑或电视上发现内容、选择剧集、连续观看，并在再次打开时继续上次的进度。电视用户依靠遥控器完成浏览、输入、播放控制与返回，不能依赖鼠标或触屏。MVP 的桌面验收平台为 macOS；TV 的遥控与输入在 Android TV AVD 模拟器上验收，不限制 ABI。
 
 ## Product Purpose
 

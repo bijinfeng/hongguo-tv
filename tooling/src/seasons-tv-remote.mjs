@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { seasonsFixture } from './seasons-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
-import { prepareTvBranding, tvAbi, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { prepareTvBranding, tvAbi, tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 /** Server evidence is required in addition to the real adapter's native assertions. */
 export function verifySeasonRequests(fixture, suite) {
@@ -142,9 +142,10 @@ async function main() {
     new Date().toISOString().replaceAll(':', '-').replaceAll('.', '-'),
   );
   const productionHost = resolve(root, 'apps/tv/android');
-  const sentryDependency = /implementation\s+['"](io\.sentry:sentry-android:[^'"]+)['"]/.exec(
-    await readFile(resolve(productionHost, 'app/build.gradle'), 'utf8'),
-  )?.[1];
+  const sentryDependency =
+    /implementation\s+['"](io\.sentry:sentry-android(?:-core)?:[^'"]+)['"]/.exec(
+      await readFile(resolve(productionHost, 'app/build.gradle'), 'utf8'),
+    )?.[1];
   assert(sentryDependency, 'Production host must declare its diagnostics dependency');
   const embedded = resolve(root, 'apps/tv/.nsh/android-host');
   const toolchain = JSON.parse(await readFile(resolve(root, 'tooling/tv-toolchain.json'), 'utf8'));
@@ -253,10 +254,10 @@ dependencies {
       message: 'Requires one ready Android TV emulator',
     });
     if (
-      device(['shell', 'getprop', 'ro.build.version.sdk']) !== '34' ||
+      device(['shell', 'getprop', 'ro.build.version.sdk']) !== tvApiLevel() ||
       !device(['shell', 'pm', 'list', 'features']).includes('android.software.leanback_only')
     )
-      throw new Error('Requires pinned Android TV API34 emulator');
+      throw new Error(`Requires pinned Android TV API${tvApiLevel()} emulator`);
     const installedPackages = device(['shell', 'pm', 'list', 'packages']).split('\n');
     if (
       installedPackages.includes(`package:${appId}`) ||
@@ -332,6 +333,7 @@ dependencies {
           2,
         ) + '\n',
       );
+      await cp(resolve(root, 'apps/tv/nsh.lock'), resolve(tsx, 'nsh.lock'));
       await cp(resolve(root, 'apps/tv/assets/hongguo-logo.png'), resolve(tsx, 'hongguo-logo.png'));
       await writeFile(
         resolve(tsx, 'tsconfig.json'),
