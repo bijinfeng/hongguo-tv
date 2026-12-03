@@ -8,7 +8,7 @@ MVP 的验收口径此前继承「每端每种宿主都要单独取证」的写�
 
 ## What Changes
 
-- MVP 验收宿主收窄为两种：桌面为 **macOS 真机**，TV 为 **固定 API34 arm64 AVD 模拟器**（`hongguo-tv-api34-arm64`）。
+- MVP 验收宿主收窄为两种：桌面为 **macOS 真机**，TV 为 **Android TV AVD 模拟器**（API34 arm64 或 API36 x86_64 均可，记录实际 API／ABI，ABI 不是通过门槛）。
 - TV 的 DPAD、媒体键、硬件 Escape 与系统 IME 由模拟器注入，**属于 MVP 验收范围**；模拟器通过即视为该端通过，不因「非物理设备」回退。
 - 物理 Android TV（真实遥控、硬解、4K、真实 overscan、观看距离）与 Windows／Linux 真机安装升级改为**平台限制**：事实与原因继续记录在 VALIDATION，不再是 MVP 完成条件，也不删除。
 - Windows／Linux 仍是构建目标：`pnpm check`／`build` 与 preview 产物继续跑，失败仍按构建兼容问题处理，但不再阻塞 MVP 验收。
@@ -21,7 +21,7 @@ MVP 的验收口径此前继承「每端每种宿主都要单独取证」的写�
 
 - `visual-surface-system`：验收宿主表述；不改变任何视觉契约。
 - `radar-snapshots`：host parity 要求中「未验物理设备边界必须显式」保留，但明确它不阻塞 MVP。
-- `typed-search-interaction`：跨宿主观察的宿主集合改为 macOS 与 API34 模拟器。
+- `typed-search-interaction`：跨宿主观察的宿主集合改为 macOS 与 Android TV AVD 模拟器。
 - `category-catalog`：诚实审查要求中剥离物理电视作为 MVP 阻塞项。
 
 ## Impact
@@ -29,3 +29,7 @@ MVP 的验收口径此前继承「每端每种宿主都要单独取证」的写�
 只改文档与 OpenSpec，不改产品源码、契约、依赖或测试。“MVP 尚未完成”的结论不变：仍有真实播放、账号上传、进度统计等开放失败，它们与本次收窄的宿主范围无关。
 
 按 ENGINEERING §11，纯文档变更只跑格式、相对链接与 OpenSpec 校验，不重跑产品构建。
+
+## Update 2026-12-02
+
+TV 验收口径在完成后进一步放宽为不限制 ABI：API34 arm64 与 API36 x86_64 AVD 均可，记录实际 API／ABI 即可，ABI 不作为通过门槛。本变更的三份 spec delta 已按该口径更新，归档后不会把 arm64 重新钉成主规范要求；本节的矩阵表述与当前 [ENGINEERING §9](../../../docs/ENGINEERING.md#验收宿主矩阵) 一致。

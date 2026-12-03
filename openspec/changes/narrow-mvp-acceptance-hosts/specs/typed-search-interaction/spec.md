@@ -15,5 +15,5 @@ The feature SHALL reuse the approved header search, shared tokens, poster grid/T
 #### Scenario: MVP acceptance hosts
 
 - **WHEN** loading, empty, error, pointer, keyboard/DPAD, IME or reduced-motion behavior is observed
-- **THEN** macOS on a real machine or the fixed API34 arm64 emulator with injected DPAD and system IME satisfies the host observation
+- **THEN** macOS on a real machine or an Android TV AVD emulator (API34 arm64 or API36 x86_64; record the actual API/ABI; ABI is not a gate) with injected DPAD and system IME satisfies the host observation
 - **AND** emulator observations are never presented as physical-TV certification
