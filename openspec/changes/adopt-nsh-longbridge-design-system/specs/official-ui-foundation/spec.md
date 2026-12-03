@@ -98,3 +98,13 @@
 
 - **WHEN** 执行 `pnpm ui:test`
 - **THEN** Web 宿主覆盖两种生产布局、自有业务值、来源恢复和失败恢复，生成本轮截图与来源清单；合成数据通过不得宣称原生输入或真实业务流程已验收
+
+#### Scenario: Preview uses real data
+
+- **WHEN** 执行 `ui:preview --data live`
+- **THEN** 产品页连接自动启动的真实 Rust core，使用精确预览 Origin 并随预览退出清理；业务组合样例仍是合成状态，自动化 `ui:test` 不接受真实数据模式
+
+#### Scenario: Native development chooses data
+
+- **WHEN** 执行 `dev --target desktop|tv`，或增加 `--data fixture`
+- **THEN** 同一个原生入口分别使用现有真实运行模式或显式合成服务，不再维护按平台和数据组合扩展的脚本别名；`dev:api` 仍用于单独调试 Rust API

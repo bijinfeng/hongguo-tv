@@ -113,3 +113,5 @@ TV 继续使用官方基础组件，但 `CardControls`、`RemoteFocusScope`、`R
 按用户确认，日常只有 `ui:preview` 和 `ui:test`，渲染统一走现有 NSH Web 验收宿主，覆盖桌面与 TV 产品布局、浅深主题和自有业务组合。预览不新增 Web 产品或平行 HTML/CSS 实现。删除独立 SVG 哈希资源链、组件板三端 check 与 native 预览命令；普通 check／build 与依赖锁／许可证检查沿用根工程门禁。
 
 官方基础组件通用断言不作为本仓日常回归；最小官方兼容 probe 留作依赖升级证据。自有受控值、来源、异步确认与失败恢复仍需测试；已有官方问题不会因清理测试而变成已修复。原生遥控、IME、弹层与媒体保持按实际改动定向验收。
+
+预览默认 `--data fixture`，`--data live` 自动启动真实 Rust API 并绑定精确浏览器 Origin；产品页共享同一份 TSX，业务样例仍是合成状态。自动测试固定 fixture。原生启动统一为 `dev --target desktop|tv [--data live|fixture]`，默认桌面与真实数据；删除 `dev:web*`、平台别名和 `dev:fixture:*`，保留单独 API 调试。真实 API 意外退出必须让预览失败并清理宿主，不回退合成数据；不同端口和数据模式隔离生成项目。

@@ -47,6 +47,8 @@
 
 - [ ] 6.4 Consolidate routine UI work to Web `ui:preview` and `ui:test`, remove duplicate icon resources and command chains, retain app-owned combination tests and targeted native acceptance, and verify the new preview and both product layouts. Implemented; business and page suites have passing runs, but a complete Web run and TV-initial preview remain interrupted by Chrome startup SIGBUS (see VALIDATION).
 
+- [x] 6.5 Consolidate development aliases: real-data Web preview uses `ui:preview --data live`, native development uses `dev --target desktop|tv --data live|fixture`, and `dev:api` stays standalone. Verify argument rejection, both Web data modes, real-core Origin and unexpected-exit cleanup; native input/media acceptance remains separate.
+
 ## Workflow follow-up
 
 - Archive the change only after implementation, review, required checks, and real-host evidence satisfy the repository's engineering rules.

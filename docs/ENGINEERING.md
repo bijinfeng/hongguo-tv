@@ -62,7 +62,7 @@ NSH 基础组件使用单一 `@hongguo/ui`，设计依据见 [DESIGN](../DESIGN.
 
 - `packages/ui/src/index.tsx` 仅导出；内部直接导入组件所属模块，禁止循环回引自身入口。`./preview` 与 `./testing` 仅用于显式开发入口。
 - 一个package共用API／值／状态，端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，由 DESIGN.md 生成），尺寸集中于 foundation 并读主题 token；组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
-- 日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`：统一使用 NSH Web 宿主，复用生产 TSX 与合成 HTTP；`--target desktop|tv` 选择产品布局，`ui:test` 默认覆盖两端。预览可切换页面／业务组合、桌面／TV 与浅深主题，默认端口 8798，可用 `--port` 更换。
+- 日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`：统一使用 NSH Web 宿主，复用生产 TSX；预览可用 `--data live` 接真实 Rust API，自动测试固定合成 HTTP；`--target desktop|tv` 选择产品布局，`ui:test` 默认覆盖两端。预览可切换页面／业务组合、桌面／TV 与浅深主题，默认端口 8798，可用 `--port` 更换。
 - `ui:test` 测自有搜索、选季、日期、榜单、影院、来源与异步确认组合，并输出生产页面浅深截图到 `artifacts/ui/web/<target>/`；不重复官方基础组件和图标的通用测试。类型与编译检查归常规 `pnpm check`／`pnpm build`，不另设组件板三端构建门禁。
 - 原生 IME、DPAD／Back、原生弹层和媒体解码只在相关改动时运行对应宿主验收；Web 不证明这些能力。官方依赖的最小兼容 probe 用于升级排查，不加入日常 UI 回归；开放问题仍记入 VALIDATION。
 - 不维护与产品并行的 HTML/CSS 实现：视觉真相是 DESIGN 契约与产品代码。浏览器只作为生产 NSH 的验收宿主，不增加 Web 产品。
@@ -157,7 +157,7 @@ macOS 使用 Xcode CLT/SDK 与签名工具；Windows 使用匹配的 MSVC/SDK；
 | `pnpm install --frozen-lockfile`                | 只安装锁定的 JS/工程依赖；CI 不改 lockfile                        |
 | `pnpm setup:workspace --target <target>`        | 准备目标工具、校验 fixtures 来源、生成类型/配置；可重复且保留数据 |
 | `pnpm doctor:workspace --target <...> [--json]` | 精确检查目标环境与支持状态                                        |
-| `pnpm dev:desktop` / `dev:tv`                   | 启动指定产品，隔离运行配置、清理本次子进程                        |
+| `pnpm dev --target desktop\|tv`                 | 启动指定产品，隔离运行配置、清理本次子进程                        |
 | `pnpm fmt` / `fmt:check`                        | 调用 Oxfmt、rustfmt、Android 格式工具；写入与只读分离             |
 | `pnpm lint`                                     | 按 profile 调用 Oxlint、Clippy、Android Lint；不自动修复          |
 | `pnpm check`                                    | 契约/包边界、各入口 NSH 类型、目标 Rust 编译检查                  |
