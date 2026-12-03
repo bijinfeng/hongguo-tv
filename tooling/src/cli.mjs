@@ -241,25 +241,35 @@ const lint = async () => {
   ]);
   await boundaries();
 };
+// NSH 0.8 installs modules in a shared cache without locking. Let the first app finish
+// before the others start; later failures must still be collected across all targets.
 const check = async () => {
   // Clippy drives the same type-check pass, so a separate `cargo check` only compiles twice.
   await cargo(['clippy', '--locked', '--workspace', '--all-targets', '--', '-D', 'warnings']);
   for (const app of selected) await prepareNsh(app);
-  await parallel(selected.map((app) => nshSpec('check', app)));
+  await parallel(
+    selected.map((app) => nshSpec('check', app)),
+    { serialFirst: true },
+  );
 };
 const build = async () => {
   await cargo(['build', '--locked', '--workspace']);
   for (const app of selected) await prepareNsh(app);
-  await parallel(selected.map((app) => nshSpec('build', app)));
+  await parallel(
+    selected.map((app) => nshSpec('build', app)),
+    { serialFirst: true },
+  );
 };
 const test = async () => {
   await run(process.execPath, ['--test', 'tooling/test/*.test.mjs']);
   await cargo(['nextest', 'run', '--locked', '--workspace']);
   await cargo(['test', '--locked', '--workspace', '--doc']);
-  // Each app's suite owns its fixtures, ports and temp storage, so the apps run at once: the
-  // three suites took four minutes in series and two when run together, with no shared state.
+  // Fixtures, ports and temp storage are independent; only module-cache initialization is shared.
   for (const app of selected) await prepareNsh(app);
-  await parallel(selected.map((app) => nshSpec('test', app)));
+  await parallel(
+    selected.map((app) => nshSpec('test', app)),
+    { serialFirst: true },
+  );
 };
 try {
   switch (command) {
