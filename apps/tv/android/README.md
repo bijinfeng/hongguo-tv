@@ -5,16 +5,16 @@ mixed `libnsh.so`. It owns the TV manifest, remote input and lifecycle. Business
 screens stay in `packages/app`; styled controls and tokens stay in `packages/ui`.
 
 ```sh
-pnpm package:tv
+pnpm package --target tv
 pnpm test:tv-browsing
-pnpm test:tv-player
+pnpm test:tv-browsing player
 pnpm test:tv-components
-HONGGUO_RUNTIME_MODE=t0 pnpm package:tv
+HONGGUO_RUNTIME_MODE=t0 pnpm package --target tv
 pnpm test:tv-emulator
 ```
 
 The default package uses the production entry and bundled Rust core with real
-services. `HONGGUO_CORE_ORIGIN=… pnpm package:tv` builds the explicit external-API
+services. `HONGGUO_CORE_ORIGIN=… pnpm package --target tv` builds the explicit external-API
 preview. The **T0 technical probe** requires `HONGGUO_RUNTIME_MODE=t0`; it bundles
 original synthetic H.264/AAC media and the Rust bridge probe, with no API server,
 network, Node process or adb reverse rule at runtime. These modes have separate
@@ -69,7 +69,7 @@ and checks their bounds against the actual viewport. Traversal has a page limit 
 no-progress deadline, so larger text can take more pages without extending business-state
 assertion deadlines. Failure dumps include native bounds, scroll offsets and scrollability.
 
-`test:tv-browsing` and `test:tv-player` install external-API preview APKs with explicit
+`test:tv-browsing` and `test:tv-browsing player` install external-API preview APKs with explicit
 loopback fixtures and temporary adb reverse rules, then restore appearance, font
 scale, runtime configuration and their reverse rule. They are separate from the
 independent T0 gate. The player fixture serves original 12-second test patterns;

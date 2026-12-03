@@ -9,11 +9,11 @@
 唯一版本编辑源为product-version.json。下列工具只检查／生成元数据，不自动签名、上传或发布：
 
 ```sh
-pnpm release:check
-pnpm release:sync
-pnpm release:metadata --artifact <产物路径> --target <平台标识> --source-sha <源码SHA>
-pnpm release:record --input <候选描述JSON> --repository bijinfeng/hongguo-tv --source-sha <源码SHA> --out release.json --checksums SHA256SUMS
-pnpm release:verify-record --record release.json --artifact-dir <下载目录> --repository bijinfeng/hongguo-tv --source-sha <源码SHA>
+pnpm release check
+pnpm release sync
+pnpm release metadata --artifact <产物路径> --target <平台标识> --source-sha <源码SHA>
+pnpm release record --input <候选描述JSON> --repository bijinfeng/hongguo-tv --source-sha <源码SHA> --out release.json --checksums SHA256SUMS
+pnpm release verify-record --record release.json --artifact-dir <下载目录> --repository bijinfeng/hongguo-tv --source-sha <源码SHA>
 ```
 
 参数与字节校验边界见[发行摘要](./release-metadata-validation.md)。预览使用debug／ad-hoc签名，候选和正式签名、元数据验签、实际安装与两版升级各有证据，不能互相代替。
@@ -80,7 +80,7 @@ https://github.com/bijinfeng/hongguo-tv/releases/latest/download/tv-latest.json.
 
 ### 版本与发行身份
 
-根级 `product-version.json` 包含 `version` 和 `build`，是唯一编辑源。`pnpm release:sync` 同步 NSH 清单与根产品版本，Android 从 TV 清单读取 versionName/versionCode；`pnpm release:check` 拒绝漂移。
+根级 `product-version.json` 包含 `version` 和 `build`，是唯一编辑源。`pnpm release sync` 同步 NSH 清单与根产品版本，Android 从 TV 清单读取 versionName/versionCode；`pnpm release check` 拒绝漂移。
 
 - 正式版本使用 SemVer `x.y.z`，每次整包发行都增加版本；修复包不能仅增加 build。
 - build 为全局单调递增正整数，作为 Android versionCode；校验 Android 可用范围，不直接把 workflow run number 当版本。

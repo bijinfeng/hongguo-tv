@@ -37,14 +37,14 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
       - run: pnpm setup:runtime
-      - run: pnpm release:check
+      - run: pnpm release check
       - run: pnpm verify
       - id: source
         name: Resolve checked out source
         shell: bash
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Write source validation metadata
-        run: pnpm release:metadata --artifact product-version.json --target source-metadata --source-sha "${{ steps.source.outputs.sha }}" --out release-validation.json
+        run: pnpm release metadata --artifact product-version.json --target source-metadata --source-sha "${{ steps.source.outputs.sha }}" --out release-validation.json
       - name: Upload validation record
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

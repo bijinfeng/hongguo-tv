@@ -41,7 +41,7 @@
 
 ## 6. Integration and delivery checks
 
-- [ ] 6.1 Run `pnpm design:check`, Web `pnpm ui:test`, and regular target check/build suites; verify no generated drift, skipped product layout, or unexplained app-owned regression remains. Official basic-control probes run on dependency upgrades rather than as routine UI tests.
+- [ ] 6.1 Run `pnpm design:codegen --check`, Web `pnpm ui:test`, and regular target check/build suites; verify no generated drift, skipped product layout, or unexplained app-owned regression remains. Official basic-control probes run on dependency upgrades rather than as routine UI tests.
 - [ ] 6.2 Run `pnpm verify` and `pnpm security` after all dependency and theme changes; verify any pre-existing failures are reproduced on the clean baseline and documented rather than hidden.
 - [ ] 6.3 Perform a final review of the official API lock, third-party notices, `DESIGN.md`, package docs, and OpenSpec task/spec consistency; verify the change is ready for a focused commit and does not include unrelated dirty files.
 
