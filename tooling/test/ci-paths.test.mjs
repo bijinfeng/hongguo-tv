@@ -12,6 +12,7 @@ import {
   select,
   changedPaths,
   entryMatrix,
+  entryMatrixOutput,
   selectJobs,
   classifyReason,
   selectJobsReport,
@@ -224,6 +225,14 @@ test('the entry matrix lists one row per product host, filtered by selection', (
     { target: 'desktop', os: 'ubuntu-24.04' },
   ]);
   assert.deepEqual(entryMatrix(none), []);
+  assert.equal(entryMatrixOutput(none), '');
+  assert.deepEqual(JSON.parse(entryMatrixOutput({ ...none, desktop: true })), {
+    include: [
+      { target: 'desktop', os: 'macos-15' },
+      { target: 'desktop', os: 'windows-2025' },
+      { target: 'desktop', os: 'ubuntu-24.04' },
+    ],
+  });
 });
 
 test('a pull request drops the Windows host but a push keeps it', () => {

@@ -126,6 +126,15 @@ export function entryMatrix(selection, { event } = {}) {
     );
 }
 
+/**
+ * The `scope` step's `entry` output. No product target means no matrix row: GitHub Actions
+ * fails a matrix job whose include list is empty, and the job's `if` must be able to skip it.
+ */
+export function entryMatrixOutput(selection, { event } = {}) {
+  const matrix = entryMatrix(selection, { event });
+  return matrix.length ? JSON.stringify({ include: matrix }) : '';
+}
+
 async function git(args, cwd) {
   const { execFile } = await import('node:child_process');
   return new Promise((done, fail) => {
