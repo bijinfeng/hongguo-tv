@@ -37,21 +37,21 @@ TV 入口只需在 `nsh.json` 指向 `theme.tv.json`（已配置）。控件档�
 
 ## 模块与接口
 
-| 模块                                                | 责任                                                                                                                                                                                    |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| foundation                                          | `controlMetrics(size)`、`space(name)`、`radius(name)`、`border`；数值来自 app 的主题文件（桌面 `theme.json`／TV `theme.tv.json`），名称与使用规则见 [DESIGN](../../DESIGN.md)           |
-| icon / assets/lucide                                | `Icon`：包装 `nsh-icon` 的 `<Icon>`，调用方传 `nsh-icon-lucide` 常量；`tone` 映射文本色类，尺寸取 `size` 档位；`assets/lucide` 保存官方 SVG 源与逐图 SHA，供 `pnpm ui:icons:check` 校验 |
-| button                                              | Button／IconButton，有限 variant 与 size；`navigation` 变体让当前目的地保持 foreground、其余降一档                                                                                      |
-| back-button                                         | 页面级返回：箭头加目的地名，无静止表面，页面／影院两档色调                                                                                                                              |
-| text-input / field                                  | 文本输入、搜索组合、字段标签与说明                                                                                                                                                      |
-| select / checkbox / switch                          | 受控选择、复选与开关；开关支持隐藏可视标签并按端缩放                                                                                                                                    |
-| choice-group / tabs / slider                        | 选项组、分页签与数值滑杆（含 TV 调整模式）；Tabs 的标签由 `UiText` 绘制，未选中项使用 muted 色调                                                                                        |
-| overlay                                             | Dialog／Confirm／SidePanel、Menu／Popover、提示、操作栏、折叠、链接                                                                                                                     |
-| display / frequent                                  | 字级、静态表面、反馈与高频基础组合                                                                                                                                                      |
-| settings-row / settings-section                     | 设置行与分区：分隔列表或独立卡片，控件和值由调用方提供                                                                                                                                  |
-| content / player                                    | 既有内容与影院控件：`CinemaStage`（竖片居中＋同图模糊补边）、`CinemaControls` 的 bar／band／overlay、`CinemaEpisodeButton`、影院变体的 `EpisodeRange`／`EpisodeRail`                    |
-| card-controls / select-focus / focused-removal-root | 已有宿主焦点问题的内部适配                                                                                                                                                              |
-| dev / test                                          | 显式验收入口和行为测试，不挂载到产品路由                                                                                                                                                |
+| 模块                                                | 责任                                                                                                                                                                          |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| foundation                                          | `controlMetrics(size)`、`space(name)`、`radius(name)`、`border`；数值来自 app 的主题文件（桌面 `theme.json`／TV `theme.tv.json`），名称与使用规则见 [DESIGN](../../DESIGN.md) |
+| icon / assets/lucide                                | `Icon`：包装 `nsh-icon` 的 `<Icon>`，调用方传 `nsh-icon-lucide` 常量；`tone` 映射文本色类，尺寸取 `size` 档位；来源与许可证按官方依赖锁管理                                   |
+| button                                              | Button／IconButton，有限 variant 与 size；`navigation` 变体让当前目的地保持 foreground、其余降一档                                                                            |
+| back-button                                         | 页面级返回：箭头加目的地名，无静止表面，页面／影院两档色调                                                                                                                    |
+| text-input / field                                  | 文本输入、搜索组合、字段标签与说明                                                                                                                                            |
+| select / checkbox / switch                          | 受控选择、复选与开关；开关支持隐藏可视标签并按端缩放                                                                                                                          |
+| choice-group / tabs / slider                        | 选项组、分页签与数值滑杆（含 TV 调整模式）；Tabs 的标签由 `UiText` 绘制，未选中项使用 muted 色调                                                                              |
+| overlay                                             | Dialog／Confirm／SidePanel、Menu／Popover、提示、操作栏、折叠、链接                                                                                                           |
+| display / frequent                                  | 字级、静态表面、反馈与高频基础组合                                                                                                                                            |
+| settings-row / settings-section                     | 设置行与分区：分隔列表或独立卡片，控件和值由调用方提供                                                                                                                        |
+| content / player                                    | 既有内容与影院控件：`CinemaStage`（竖片居中＋同图模糊补边）、`CinemaControls` 的 bar／band／overlay、`CinemaEpisodeButton`、影院变体的 `EpisodeRange`／`EpisodeRail`          |
+| card-controls / select-focus / focused-removal-root | 已有宿主焦点问题的内部适配                                                                                                                                                    |
+| dev / test                                          | 显式验收入口和行为测试，不挂载到产品路由                                                                                                                                      |
 
 `src/index.tsx` 只做公共导出。内部文件直接导入拥有者，禁止反向导入 barrel 造成循环。只有包根用于产品；`./preview` 与 `./testing` 是开发入口，不能用于业务页面。新增控件与 Props 同名、公开事件用对象载荷，值由调用方控制，行为局部状态只保留一份。props 和信号在绑定／回调读取，不在组件 body 解构为快照。
 
@@ -84,7 +84,7 @@ TV 入口只需在 `nsh.json` 指向 `theme.tv.json`（已配置）。控件档�
 
 默认使用“日标签／大日期／月份”三层；`presentation="inline"` 将月日与日标签合为一行，TV 日历用它保留内容视口。完整年月日的可访问名称和受控选择行为相同，不拆组件。尺寸由当前主题的 `controlMetrics` 与 spacing 派生，不在包文档维护第二份数值表。默认中性表面、选中 accent 前景配对、焦点独立外轮廓，hover／pressed 不位移；减少动态效果时取消颜色过渡。日期条的横滚、完整日期名称、选中值、今天／星期和离页恢复由 app 组合管理；放入 `CardControls` 后方向键移动焦点、Enter／Space 激活，方向移动不自动提交。
 
-独立验收例为 `dev/CalendarChoices.tsx`，经 `@hongguo/ui/preview/date-choice` 暴露，各入口为 `apps/{desktop,tv,harness}/DateChoicePreview.tsx`，产品不导入 testing。对应 `DateChoicePreview.test.tsx` 覆盖外部拒绝／接受选择、合法闰日与非法日期、键盘焦点和一次激活，以及浅深色选中文字配对。该测试独立于 `ui:test` 的 Gallery 测试入口，使用 `cd apps/desktop && nsh test DateChoicePreview.test.tsx`（另对 tv／harness 执行）运行；类型与预览构建分别执行 `nsh check` 和 `nsh build DateChoicePreview.tsx`。
+独立验收例为 `dev/CalendarChoices.tsx`，经 `@hongguo/ui/preview/date-choice` 暴露，各入口为 `apps/{desktop,tv,harness}/DateChoicePreview.tsx`，产品不导入 testing。对应 `DateChoicePreview.test.tsx` 覆盖外部拒绝／接受选择、合法闰日与非法日期、键盘焦点和一次激活，以及浅深色选中文字配对。日常 `ui:test` 会运行该业务组合测试；单独诊断可使用 `cd apps/desktop && nsh test DateChoicePreview.test.tsx`（另对 tv／harness 执行）运行；类型与预览构建分别执行 `nsh check` 和 `nsh build DateChoicePreview.tsx`。
 
 ### RankingCard
 
@@ -119,7 +119,7 @@ app 的 `SeasonPicker` 负责完整服务顺序、实际 playingId／resume 标�
 />
 ```
 
-已知页数的样例在 Gallery 的“已知页数／紧凑分页／分页禁用”，单页开关验证不足 2 页时不渲染；行为回归在 `ui:test` 的 composition recipes。未知总数和游标追加仍由 `Button` 的 pending／`displayLabel` 或列表加载状态承接，不把“加载更多”伪装成总页数，也不代替产品自己的滚动锚点与返回恢复。
+已知页数的样例在 Gallery 的“已知页数／紧凑分页／分页禁用”，单页开关验证不足 2 页时不渲染；官方分页通用行为随依赖验证，本仓只验证页面接线。未知总数和游标追加仍由 `Button` 的 pending／`displayLabel` 或列表加载状态承接，不把“加载更多”伪装成总页数，也不代替产品自己的滚动锚点与返回恢复。
 
 ### ActionRow
 
@@ -149,61 +149,27 @@ app 的 `SeasonPicker` 负责完整服务顺序、实际 playingId／resume 标�
 
 ## 资源与演进
 
-安装图标共用 [品牌资源](./assets/brand/README.md)，由各 NSH manifest 与 Android TV 宿主消费；品牌图形不经过 Lucide 的界面图标生成器。
+安装图标共用 [品牌资源](./assets/brand/README.md)，由各 NSH manifest 与 Android TV 宿主消费；品牌图形独立于 Lucide 界面图标依赖。
 
 主题唯一源是 `theme.json`。所有可操作控件共用 `input` 边界：浅色取与分隔线同族的浅灰，深色比分隔线高一档，让按钮、选集、输入框与 Select 读作同一种线；识别由表面、文字与 3:1 焦点环承担。内容分区、禁用边界与装饰使用 `border`。修改主题后跑 `pnpm design:codegen` 重新生成两份 theme 与 `tokens.generated.ts`；不手改生成文件，也不为某一份稿另补颜色。
 
 图标经 `nsh-icon-lucide`（Lucide 1.43.0）绘制，三端 `nsh.json` 的 `dependencies` 声明、`nsh.lock` 锁定。调用方从图标集导入常量再传给 `Icon`（`<Icon icon={Search} />`、`icon={Search}`）；`packages/ui` 不维护名称清单，打包内容等于源码实际导入的常量，未引用的图标不进包。原始 SVG 和生成结果都不能手工改图形；升级时同步 `nsh upgrade` 的锁文件。
 
-组件板就是生产组件本身：`pnpm ui:host:desktop`／`ui:host:tv` 在各宿主观察，`pnpm ui:preview` 在浏览器里跟改。不可把 DOM/CSS 运行时导入 NSH。新增状态同步更新 [设计交接](../../docs/design/component-design.md)、[覆盖清单](../../docs/history/2026-11-15/design/component-coverage-audit.md)、[演进规划](../../docs/design/component-roadmap.md) 与原生验收页。
+日常页面和业务组合使用 `pnpm ui:preview`，普通类型与编译检查使用根 `check`／`build`；原生能力按影响定向验收。不可把 DOM/CSS 运行时导入 NSH。
 
 ## 验证
 
-- `pnpm ui:check`：对全部组件验收入口（desktop、tv、harness）执行 NSH check **和** build。
-- `pnpm ui:test`：各入口的真实引擎行为测试。
-- `pnpm ui:host:desktop`／`pnpm ui:host:tv`：macOS 可见宿主中的深浅主题与两端密度验收，证据写入 ignored artifacts；它不代表 Android TV。
-- `pnpm ui:preview --target desktop`：显式组件预览；可选 harness／tv。每个端固定一个端口，重复启动替换上一次预览窗口而不是再开一个；`--display 2`、`--window-size 1440x960` 原样传给 `nsh run`。
-- 完整工程仍运行 `pnpm verify`；依赖变化运行 `pnpm security`。缺工具必须失败。
+日常只保留两个 Web 入口：
 
-还原度检查比较原设计与宿主中的颜色、字级、几何、对齐、状态、图标及动效；完整度检查逐项映射公共导出、样例、状态和行为证据。编译通过或 headless 通过均不能替代视觉与真机。待验收项如读屏、系统大字、真实遥控与输入法必须明确记录；MVP 的验收宿主为 macOS 真机与固定 API34 AVD 模拟器，物理电视按平台限制记录。
-
-### RadarTable
-
-包根导出 `RadarTable`、`RadarTableProps`、`RadarTableColumn`、`RadarTableRow` 和 `RadarTableRef`。它是只读比较表，不是可编辑网格；桌面与 TV 共用列、受控状态与恢复契约，仅通过 `focusMode` 与主题密度调整尺寸。桌面把标题作为唯一的行内动作；TV 把整行做成同一个焦点动作（完整标题仍是无障碍名称），DPAD 只上下移动行。数值列靠右，其余列靠左。横向按钮始终可见，不依赖拖动或 hover 才能查看后面的列；调用方可用 `columnControls="external"` 把列按钮放进自己的控件带，并通过 `RadarTableRef.scrollColumns('start' | 'end')` 驱动同一偏移。
-
-表格不使用卡片容器：表头上方只有一条 hairline，行与行之间是 hairline 分隔，表头底色即页面底色。内部由独立的表头水平 `Scroll` 和垂直虚拟 `List` 组成，二者为兄弟节点。桌面表头真实横向滚动的 offset 同步到各行宽内容的 `translateX`；行外框保持列表视口宽度，表头与行共用列宽和两侧 inset。TV 按视口权重分配列宽、内容不横向滚动，行内合并为单个可聚焦按钮。NSH 0.5.0／0.5.1 的 `DataTable` 自定义行位于零尺寸原点容器之下，在 Android 原生树可见而 Accessibility 树无法到达（0.5.1 只改动 web 缩放滚动条，未涉及该结构）；把虚拟 List 放入水平 Scroll 又出现后续行子树零尺寸，因此列表直接拥有独立垂直视口。这里使用公开原语保留真实标题按钮，不修改引擎或绕过可访问性验收。纵向仍按稳定字符串 ID 回查当前索引，回收行的事件始终读取 `item()`；后段恢复使用 `ListRef.scrollToIndex`，横向恢复只移动到完整显示标题列的位置。该替换仍需实际 check／build、行为与宿主回归验证。
-
-`columns` 提供稳定 key、标题与 `numeric`，`rows` 提供稳定且唯一的字符串 `id`、完整 `title` 和已格式化的字符串 `cells`。组件不解析、排序、连接或补造业务指标；缺失 cell 显示“—”，调用方传入的“0”、负数及超出 JavaScript 安全整数范围的字符串原样显示。`selected` 与 `pending` 由同一外部 owner 提供；`onOpen({ id })` 只报告打开请求，`onSource({ id })` 只报告获得焦点的准确身份，外部拒绝请求不会改变 selected。读取中改变标题的视觉文案，完整可访问名称仍保留。
-
-```tsx
-<RadarTable
-  collection={collectionKey()}
-  columns={columns()}
-  rows={rows()}
-  selected={selected()}
-  pending={pending()}
-  active={active()}
-  columnControls="external"
-  tableRef={(ref) => {
-    table = ref;
-  }}
-  onOpen={({ id }) => requestOpen(id)}
-  onSource={({ id }) => rememberSource(id)}
-  onNavigate={() => markNewIntent()}
-/>
+```sh
+pnpm ui:preview                       # 页面和业务组合，可切换桌面／TV、浅深
+pnpm ui:test                          # 两种布局的自有交互测试与生产页面截图
+pnpm ui:test --target tv              # 只验证 TV 布局；仍使用 Web 宿主
 ```
 
-`columnControls` 默认 `"header"`，在表格上方渲染列按钮；预览与独立样例保持该默认值。传 `"external"` 时组件不渲染列按钮，由调用方在控件带里组合并使用 `tableRef.scrollColumns(...)`，桌面产品页采用后者。
+基础组件与图标通用行为交由官方库测试；本包负责业务值、来源身份、确认／取消及失败恢复。普通类型与编译检查使用根 `check`／`build`，许可证和依赖锁由正常依赖流程管理，不维护重复 SVG 资源链。截图及来源清单位于 `artifacts/ui/web/<target>/`，合成数据不能证明真实功能验收。
 
-`tableRef` 取得的 `restore(id, owns)` 会定位标题列与目标行；调用时和异步挂载后都核对 `active` 与 `owns()`，拒绝缺失行、失效 owner、已卸载或非活动表格的恢复。`active` 仅约束焦点恢复，不等同 disabled；业务宿主仍负责隐藏／禁用非活动页面并拒绝后台请求。`onNavigate()` 通知调用方横向操作或读取期间的焦点变化，取消读取及较新输入意图归调用方。数据日期、来源、错误、空表说明及详情返回路径也归 app，基础包不导入业务服务。
-
-可选 `collection` 标识当前比较集合（例如榜单维度、类型和列集）；它变化时回到首行、首列并撤销旧的等待恢复，受控 `selected` 不变，也不产生打开请求。同一集合的刷新或 `pending` 文案变化保持滚动位置。独立样例传入 `wide`／`compact`，行为测试在后段行验证读取文案仍可见，再验证切换集合后首行重新可见；这些可见性断言不替代真实宿主的滚动坐标与焦点检查。
-
-标题复用 `Button` 的可选 `labelLines={2}`，在父容器宽度内两行省略，完整 `label` 仍是无障碍名称；TV 整行动作以 `artwork` 承载行内容，`label` 仍是完整标题。普通按钮不传此属性时保持原布局。返回在可行范围居中显示目标行，保留相邻上下文和焦点安全区；横向列按钮、表头原生滚动条与正文横向滚轮共用列偏移。
-
-独立样例 `dev/RadarTables.tsx` 经 `@hongguo/ui/preview/radar-table` 导出；测试经 `@hongguo/ui/testing/radar-table` 导出。各入口为 `apps/{desktop,tv,harness}/RadarTablePreview.tsx` 及相邻 `.test.tsx`，不进入产品路由或 Gallery。样例提供 32 条合成数据、外部接受／拒绝、相邻大 ID、完整长标题、缺失／零／负数／极值、读取中、空表、列集切换、横向按钮与可重复的后段行恢复；不发请求、不写历史或媒体状态。样例不增加动效，沿用基础按钮状态和表格原有滚动行为。
-
-运行每端的 `nsh check`、`nsh build RadarTablePreview.tsx` 与 `nsh test RadarTablePreview.test.tsx`。测试覆盖受控动作、精确 ID／来源、列集及空表切换，以及 inactive／过期 owner 的恢复围栏；真实宿主的表格对齐、长标题、横滚、浅深主题、大字号与遥控仍须单独观察。文件存在不表示还原度或宿主验收已通过。
+原生遥控、IME、弹层和媒体能力保留对应定向宿主验收。历史原生适配 fixture 仅通过 `@hongguo/ui/testing/gallery` 显式装配，不作为日常基础组件门禁；官方兼容 probe 在依赖升级时按需执行。开放问题和证据统一见 [VALIDATION](../../docs/VALIDATION.md)。
 
 ## TV v4 的有限组合
 

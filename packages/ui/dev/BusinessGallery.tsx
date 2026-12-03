@@ -1,0 +1,65 @@
+import { Scroll, View, signal } from 'nsh';
+import { Button } from 'nsh-longbridge';
+import { UiText, space, type ProductTarget } from '../src';
+import { CalendarChoices } from './CalendarChoices';
+import { RankingRows } from './RankingRows';
+import { SeasonChoices } from './SeasonChoices';
+import { RadarTables } from './RadarTables';
+import { GallerySearchRecipe, GalleryBusinessRecipes, GalleryCinemaRecipe } from './GalleryExtras';
+
+const groups = [
+  { id: 'search', label: '搜索与内容' },
+  { id: 'dates', label: '日期' },
+  { id: 'seasons', label: '选季' },
+  { id: 'rankings', label: '榜单' },
+  { id: 'radar', label: '雷达表' },
+  { id: 'cinema', label: '影院' },
+];
+
+/** Only app-owned combinations; the upstream gallery owns basic component examples. */
+export function BusinessGallery(props: { target: ProductTarget }) {
+  const group = signal('search');
+  return (
+    <View class="flex-1 min-h-0 bg-background" testID="business-gallery">
+      <View class="flex-row flex-wrap gap-2 p-4">
+        <Each of={groups} key={(item) => item.id}>
+          {(item) => (
+            <Button
+              variant="ghost"
+              selected={group() === item().id}
+              onPress={() => group.set(item().id)}
+            >
+              {item().label}
+            </Button>
+          )}
+        </Each>
+      </View>
+      <If when={group() === 'search'}>
+        <Scroll class="flex-1 min-h-0" contentStyle={{ padding: space('md') }}>
+          <View class="gap-6">
+            <GallerySearchRecipe />
+            <GalleryBusinessRecipes />
+          </View>
+        </Scroll>
+      </If>
+      <If when={group() === 'dates'}>
+        <CalendarChoices />
+      </If>
+      <If when={group() === 'seasons'}>
+        <SeasonChoices />
+      </If>
+      <If when={group() === 'rankings'}>
+        <RankingRows target={props.target} />
+      </If>
+      <If when={group() === 'radar'}>
+        <RadarTables target={props.target} />
+      </If>
+      <If when={group() === 'cinema'}>
+        <Scroll class="flex-1 min-h-0" contentStyle={{ padding: space('md') }}>
+          <UiText role="section">影院业务组合</UiText>
+          <GalleryCinemaRecipe />
+        </Scroll>
+      </If>
+    </View>
+  );
+}

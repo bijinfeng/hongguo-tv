@@ -94,7 +94,7 @@
 
 ## 审阅与实施边界
 
-界面就是产品：`pnpm dev:tv`／`dev:fixture:tv` 打开真实 TV 壳，`pnpm visual:tv --web` 输出锁定 960×540 的浅深与字级矩阵，`pnpm ui:host:tv` 与 `ui:preview` 观察组件板。token 拥有的尺寸由 [layout-contract 测试](../../packages/app/test/layout-contract.tsx)在真实应用上断言。浏览器 HTML 稿已删除：它与产品并行、有自己的变量表，同名 token 取到不同的值，无法充当第二份真相。
+界面就是产品：`pnpm dev:tv`／`dev:fixture:tv` 打开真实 TV 壳，`pnpm ui:test --target tv` 输出锁定 960×540 的浅深页面截图，`pnpm ui:preview --target tv` 观察页面和业务组合。系统字级与原生输入仍需定向宿主验收。token 拥有的尺寸由 [layout-contract 测试](../../packages/app/test/layout-contract.tsx)在真实应用上断言。浏览器 HTML 稿已删除：它与产品并行、有自己的变量表，同名 token 取到不同的值，无法充当第二份真相。
 
 本节以下记录**原型阶段**当时的浏览器验证，作为历史证据保留；它描述的是已删除的那份稿，不构成当前入口，也不作为 Android 安装、物理遥控、原生可访问性、真实账号同步或解码验收。
 

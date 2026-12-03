@@ -4,6 +4,7 @@ import { expect, open, test, type OpenOptions } from 'nsh/test';
 export interface OverlayTestOptions {
   /** Target density, independent of the host operating system. */
   target?: 'desktop' | 'tv';
+  host?: 'web';
   /** Native appearance; defaults to the light theme. */
   colorScheme?: 'light' | 'dark';
   /** Run finite transitions when false; defaults to reduced motion. */
@@ -13,74 +14,13 @@ export interface OverlayTestOptions {
 /** Registers public-overlay interaction contracts against the component gallery. */
 export function registerOverlayTests(entry: string, options: OverlayTestOptions = {}) {
   const settings = (): OpenOptions => ({
-    platform: 'macos',
+    platform: options.host === 'web' ? 'web' : 'macos',
     width: options.target === 'tv' ? 1920 : 1440,
     height: options.target === 'tv' ? 1080 : 1000,
     colorScheme: options.colorScheme ?? 'light',
     reducedMotion: options.reducedMotion ?? true,
-    clock: {},
+    ...(options.host ? {} : { clock: {} }),
     network: {},
-  });
-
-  test('overlay menu opens, skips disabled commands, selects once and restores its trigger', async () => {
-    const app = await open(entry, settings());
-    await app.press('id:gallery-sheet-layers');
-    await app.press('id:gallery-menu-trigger');
-    await app.waitFor('id:gallery-menu-details');
-    expect(app.enabled('id:gallery-menu-unavailable')).toBe(false);
-    await app.keyboard.press('down');
-    await app.keyboard.press('down');
-    await app.keyboard.press('enter');
-    await app.waitFor('text:已选择：remove');
-    await app.waitFor('id:gallery-menu-remove', { state: 'gone' });
-    await app.keyboard.press('enter');
-    await app.waitFor('id:gallery-menu-details');
-    await app.keyboard.press('escape');
-    await app.waitFor('id:gallery-menu-details', { state: 'gone' });
-    await app.keyboard.press('enter');
-    await app.waitFor('id:gallery-menu-details');
-    app.dispose();
-  });
-
-  test('overlay popover opens and escape restores the same source', async () => {
-    const app = await open(entry, settings());
-    await app.press('id:gallery-sheet-layers');
-    await app.press('id:gallery-popover-trigger');
-    await app.waitFor('text:记录保存在当前设备，可随时移除。');
-    await app.keyboard.press('escape');
-    await app.waitFor('text:记录保存在当前设备，可随时移除。', { state: 'gone' });
-    await app.keyboard.press('enter');
-    await app.waitFor('text:记录保存在当前设备，可随时移除。');
-    app.dispose();
-  });
-
-  test('overlay tooltip is supplemental and never replaces the TV action', async () => {
-    const app = await open(entry, settings());
-    await app.press('id:gallery-sheet-layers');
-    await app.hover('id:gallery-tooltip-trigger');
-    await app.wait(600);
-    if (options.target === 'tv') {
-      expect(app.shows('text:关闭当前面板')).toBe(false);
-    } else {
-      await app.waitFor('text:关闭当前面板');
-    }
-    await app.press('id:gallery-tooltip-trigger');
-    await app.waitFor('text:面板已关闭');
-    app.dispose();
-  });
-
-  test('overlay feedback remains controlled and explicit close removes only its message', async () => {
-    const app = await open(entry, settings());
-    await app.press('id:gallery-sheet-layers');
-    await app.press('id:gallery-toast');
-    await app.waitFor('id:gallery-toasts-1');
-    await app.press('id:gallery-toasts-1 >> role:button[关闭提示]');
-    await app.waitFor('id:gallery-toasts-1', { state: 'gone' });
-    await app.press('id:gallery-toast');
-    await app.waitFor('id:gallery-toasts-2');
-    await app.keyboard.press('escape');
-    await app.waitFor('id:gallery-toasts-2', { state: 'gone' });
-    app.dispose();
   });
 
   test('overlay pending confirmation blocks duplicate commits and keeps cancellation available', async () => {
@@ -112,18 +52,14 @@ export function registerOverlayTests(entry: string, options: OverlayTestOptions 
     app.dispose();
   });
 
-  test('overlay dialog and side panel dismiss through native back and recover their source', async () => {
-    const app = await open(entry, settings());
+  test('business side panel dismisses through Back and recovers its source', async () => {
+    const viewport = settings();
+    const app = await open(entry, viewport);
+    // Set the native window's frame too: open's engine viewport alone can restore the
+    // default window size after a modal closes. Both sizes must agree for this geometry test.
+    await app.setViewport(viewport.width!, viewport.height!);
+    expect(app.layout('id:gallery-root')?.width).toBe(viewport.width);
     await app.press('id:gallery-sheet-layers');
-    await app.press('id:gallery-open-dialog');
-    await app.waitFor('id:gallery-dialog');
-    await app.press('role:button[完成]');
-    await app.waitFor('id:gallery-dialog', { state: 'gone' });
-    await app.wait(32);
-    await app.keyboard.press('enter');
-    await app.waitFor('id:gallery-dialog');
-    await app.keyboard.press('escape');
-    await app.waitFor('id:gallery-dialog', { state: 'gone' });
     await app.press('id:gallery-open-panel');
     await app.waitFor('text:共 80 集 · 已完结');
     await app.back();

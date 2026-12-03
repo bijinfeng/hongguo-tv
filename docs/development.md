@@ -29,7 +29,16 @@ Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不�
 
 ## 运行模式与数据
 
-**开发在 web 端，验收在真实端。** 两端的界面开发与状态核对走 `apps/harness`（浏览器里跑同一份产品代码），只有验收才起 `desktop`／`tv` 的真实宿主。真实端常有本机不具备的条件——桌面 native 数据受 NSH `lifecycle()` 缺陷影响、`ui:host:desktop` 要 macOS 宿主、`apps/tv` 的 Rust crate 编不到 wasm——把迭代绑在真实端会让视觉判断停滞。
+**开发在 web 端，验收在真实端。** 两端的界面开发与状态核对走 `apps/harness`（浏览器里跑同一份产品代码），原生能力验收使用 `desktop`／`tv` 的真实宿主。日常 UI 预览与渲染测试统一使用 NSH Web，不依赖本机桌面窗口或 Android 设备。
+
+```sh
+pnpm ui:preview  # 合成数据：页面／业务组合、桌面／TV、浅深主题可切换
+pnpm ui:test     # 自有业务组合和两种生产布局；截图在 artifacts/ui/web/
+```
+
+两条 UI 命令不单独测试官方基础组件或图标；原生 IME、DPAD、Back、弹层和媒体能力仍按下文定向验收。Web 工具链要求见上文。
+
+真实数据开发使用：
 
 ```sh
 pnpm dev:web      # 桌面端型，浏览器打开打印出的地址

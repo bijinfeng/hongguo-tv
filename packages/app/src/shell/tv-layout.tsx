@@ -7,8 +7,7 @@ export function tvColumns(kind: TvCollectionKind, width = windowSize().width - 8
 }
 
 /** Insets are applied once at the TV root; a focused outline has its own clearance. */
-export function tvInsets(overscan = false) {
-  const system = safeArea();
+export function tvInsets(overscan = false, system = safeArea()) {
   const x = overscan ? 48 : 36;
   const y = overscan ? 27 : 24;
   return {
