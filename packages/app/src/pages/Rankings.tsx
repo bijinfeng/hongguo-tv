@@ -25,7 +25,7 @@ import { Radar, type RadarProps } from './Radar';
 import { RankingsHero, RankingsHeroSkeleton } from './rankings/RankingsHero';
 import { RankingsPending, RankingsList } from './rankings/RankingsList';
 import { RankingsToolbar, RankingsToolbarSkeleton } from './rankings/RankingsToolbar';
-import { rankingBandInset } from './rankings/layout';
+import { desktopContentFrame } from '../shell/ContentColumn';
 import { TV_TOP } from '../shell/PageScroll';
 
 import type { Drama } from '@hongguo/core-client';
@@ -404,15 +404,7 @@ export function Rankings(props: RankingsProps) {
         props.target === 'tv'
           ? // SafeFrame owns the TV content insets; the page top is the shared one.
             { paddingTop: TV_TOP, gap: space('sm') }
-          : {
-              width: '100%',
-              // The column includes its own side inset, so the hero, the toolbar and the list
-              // resolve to one width instead of the list being inset twice.
-              paddingHorizontal: rankingBandInset(),
-              paddingTop: space('lg'),
-              paddingBottom: space('2xl'),
-              gap: space('lg'),
-            }
+          : desktopContentFrame({ gap: space('lg') })
       }
     >
       <If when={props.radar}>

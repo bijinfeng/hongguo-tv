@@ -85,7 +85,7 @@ export function AccountIdentity(props: {
     </View>
   );
   return (
-    <Card testID={props.testID} class="h-full">
+    <Card testID={props.testID}>
       <CardContent>
         <If
           when={!props.tv}
@@ -99,9 +99,7 @@ export function AccountIdentity(props: {
             </View>
           }
         >
-          {/* The paired column can be taller; the identity stays at the top and the action at the
-            bottom, so the card never collects all the extra height above the avatar. */}
-          <View class="flex-1 justify-between" style={{ gap: space('lg'), minHeight: 0 }}>
+          <View style={{ gap: space('lg') }}>
             <View>{identity()}</View>
             <View class="self-start">{action()}</View>
           </View>

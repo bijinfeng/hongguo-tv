@@ -4,7 +4,7 @@ import { Button } from 'nsh-longbridge';
 import { token, Text, View, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
 
-import { space } from './foundation';
+import { controlMetrics, space } from './foundation';
 
 /**
  * One destination or command drawn across the full row: the name on the leading edge, a
@@ -48,10 +48,10 @@ export function ActionRow(props: ActionRowProps) {
         onBlur={() => member?.blur()}
         onPress={props.onPress}
         class="w-full"
+        labelClass="flex-1 text-left"
+        labelStyle={{ numberOfLines: 1 }}
       >
-        <Text class="flex-1" style={{ numberOfLines: 1 }}>
-          {props.label}
-        </Text>
+        {props.label}
         <Icon
           icon={props.trailingIcon ?? ChevronRight}
           class="text-muted-foreground"
@@ -59,9 +59,14 @@ export function ActionRow(props: ActionRowProps) {
         />
       </Button>
       <If when={props.description}>
-        <Text class="text-sm text-muted-foreground" style={{ marginBottom: space('xs') }}>
-          {props.description}
-        </Text>
+        <View
+          style={{
+            paddingHorizontal: controlMetrics().paddingHorizontal,
+            marginBottom: space('xs'),
+          }}
+        >
+          <Text class="text-sm text-muted-foreground">{props.description}</Text>
+        </View>
       </If>
     </View>
   );
