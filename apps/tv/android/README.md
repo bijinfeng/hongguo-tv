@@ -59,6 +59,8 @@ the exact APK hash go to ignored `artifacts/tv-emulator/`. It restores night mod
 
 After installing the normal app and its instrumentation APK, `adb shell am instrument -w -e suite header dev.hongguo.tv.test/dev.hongguo.tv.T0Acceptance` checks the six header actions using full native view bounds. It reports the actual font scale and rejects controls outside the viewport or overlapping one another; cropped accessibility bounds alone cannot establish this. The command uses the current emulator settings and does not change them.
 
+`pnpm test:tv-native-business settings` packages and verifies the current native app, then independently runs the settings and accessibility-entry journeys in light, dark and 130% text profiles. Results go to `artifacts/native-settings-tv/`; playback or real-detail failures do not prevent this command from running. The default command continues to run the playback and restart journeys.
+
 The same installed native app also supports `adb shell am instrument -w -e suite native-business -e phase settings dev.hongguo.tv.test/dev.hongguo.tv.T0Acceptance`. Its 16 checks traverse the settings categories, read local information, scroll the read-only about region, verify that confirm is inert there, restore the header source and preserve the home reading position. Use `-e phase settings-accessibility` to activate the settings tool through public accessibility focus/click actions before running the same checks; this separately covers source removal before the native page-depth change is observed. Neither mode is a full TalkBack speech test. It uses current text and appearance settings; it does not change saved application preferences.
 
 `--profile extra-large-text` selects 200% text for browsing/player acceptance; the series
