@@ -38,6 +38,8 @@
 
 ### 工程门禁
 
+2026-12-03 scripts 清理：入口从 48 个减为 38 个，合并 10 个纯别名；CI、发布工作流、当前规范和活跃计划已同步使用统一入口，原生专项职责未删除。工具／工作流门禁回归 50/50，`pnpm release check`、`pnpm codegen --check`、`pnpm design:codegen --check`、lint、格式及活跃 OpenSpec 严格校验通过。以下历史证据中的旧命令保留原样，当前用法见 [开发运行手册](./development.md)。日志在 `artifacts/tooling/scripts-cleanup-2026-12-03/`；本轮未重跑原生安装、完整 verify 或远端发行流程。
+
 2026-12-02：NSH 已对齐稳定版 `0.8.0`（`9a8afff`），三端使用支持 NSH 0.8 的官方图标包 0.2.3；官方组件库固定兼容提交。macOS 上三端 check／build、完整 `pnpm verify` 与 `pnpm security` 通过：Rust 420 过／1 既有跳过，harness 185／185、Desktop 269／269、TV 198 过／2 既有跳过，工具测试 232／232，release 检查通过。独立官方 Button／Input／Select／Dialog probe 的类型生成、check／build 通过。版本、来源、命令与限制以 [Longbridge 兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md) 为准；页面和设计规范迁移仍在该变更的后续任务中。TV 集合重置断言改为检查实际视口几何，避免把保留在视口外的单元误判为当前可见；未改变产品行为。
 
 - Rust 显式联网 probe 跳过 1 项，headless 有 warning。

@@ -169,7 +169,7 @@ async function durable(appearance, phase) {
 try {
   await independent();
   runtimeTouched = true;
-  await command('pnpm', ['package:tv'], {
+  await command('pnpm', ['package', '--target', 'tv'], {
     env: { ...process.env, HONGGUO_RUNTIME_MODE: 'native', HONGGUO_CORE_ORIGIN: '' },
   });
   if (JSON.parse(await readFile(runtime, 'utf8')).mode !== 'native')

@@ -102,7 +102,7 @@ history remove/clear 只写本机 hidden，不发云历史删除；favorites cle
 
 ### 8. 验收与授权
 
-先用去敏 fixture 回归迁移、JSON字节签名、分页、双写／ACK、冲突、满队列、写盘失败及 A→B→A；HTTP/native 同用例验证。三端 check 和 build、codegen:check 后冻结源码，由集成者跑一次完整 verify。
+先用去敏 fixture 回归迁移、JSON字节签名、分页、双写／ACK、冲突、满队列、写盘失败及 A→B→A；HTTP/native 同用例验证。三端 check 和 build、codegen --check 后冻结源码，由集成者跑一次完整 verify。
 
 正式验收使用本应用真实播放产生的游客／账号记录：收藏与重启、云端已有记录拉取、授权的真实播放进度上传、单项收藏／取消、显式合并、本机清空后拉取、退出恢复游客。真实云写前明确获准账号、目标剧集和操作（包括启动 worker 可能上传的既有 outbox／迁移候选）；扫码登录授权不自动扩展为云写授权。未获授权继续离线／只读工作，不代为操作其他客户端。
 

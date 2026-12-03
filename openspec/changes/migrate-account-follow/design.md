@@ -62,7 +62,7 @@ Rust 只返回完成快照；TSX 可保留同 scope 的旧快照并显示 stale�
 
 GET／POST `/api/v1/follow` 分别调用同一 AccountService 读取／变更用例。正常确认带完整 snapshot；云 ACK 后对账失败使用 unconfirmed 结果及安全错误码；明确拒绝、未知网络结果、scope 失效使用现有 error envelope。不能返回 acknowledged=false 的伪成功。snapshot 若存在必须完整，confirmed 只在它含目标成员状态且 scope 一致时为真。
 
-HTTP OpenAPI 由 Rust DTO 导出，执行 codegen／codegen:check；native 路径分派引用同一 DTO，不自行解析为另一套类型。扩展现有 CoreClient 路径与边界校验，拒绝畸形／错 scope 快照。错误不得包含响应体、凭据、cookie、签名 URL；继续现有来源策略和固定 host／禁止 redirect 防线。
+HTTP OpenAPI 由 Rust DTO 导出，执行 codegen／codegen --check；native 路径分派引用同一 DTO，不自行解析为另一套类型。扩展现有 CoreClient 路径与边界校验，拒绝畸形／错 scope 快照。错误不得包含响应体、凭据、cookie、签名 URL；继续现有来源策略和固定 host／禁止 redirect 防线。
 
 ### 5. 共享状态与正式 UI
 

@@ -57,8 +57,8 @@ pnpm dev --target tv --data fixture # 原生宿主接合成服务
 
 ```sh
 HONGGUO_RUNTIME_MODE=http-preview pnpm dev --target tv
-HONGGUO_CORE_ORIGIN=http://127.0.0.1:18997 pnpm package:desktop
-HONGGUO_RUNTIME_MODE=t0 pnpm package:tv
+HONGGUO_CORE_ORIGIN=http://127.0.0.1:18997 pnpm package --target desktop
+HONGGUO_RUNTIME_MODE=t0 pnpm package --target tv
 ```
 
 setup/check 保留合法已有 runtime 配置，dev/package 每次覆盖为本次选择；原生包不继承旧电脑地址。打包清理本入口 `.nsh/out`，防止探针素材残留。`runtime.generated.json` 不入库，同一入口默认只运行一个会话。
@@ -88,12 +88,12 @@ macos 参数在 `apps/harness` 里用原生窗口跑 HTTP 入口，不是 Deskto
 先执行 doctor 并确认唯一目标设备；SDK、设备或目标身份缺失须失败，不能让固定 CLI 误选另一台设备。doctor 通过不等于解码、遥控或安装通过。
 
 ```sh
-pnpm doctor --target tv
+pnpm doctor:workspace --target tv
 adb devices -l
 pnpm dev --target tv
 pnpm check --target tv
 pnpm build --target tv
-pnpm package:tv
+pnpm package --target tv
 ```
 
 宿主模式与安装包边界见 [Android 宿主](../apps/tv/android/README.md)；各专项命令能证明什么、不能证明什么见该 README。T0 内置视频不能代替真实媒体，headless 不能代替 Android 输入，HTTP fixture 不能代替 native 独立业务。
@@ -102,6 +102,6 @@ pnpm package:tv
 
 ## 发行与迁移对照
 
-版本唯一编辑源为 `product-version.json`。release:check／sync／metadata／record／verify-record 的参数、工作流、签名和晋级规则见[分发方案](./github-delivery-and-updates.md)、[发行摘要](./release-metadata-validation.md)及[客户端更新](./client-updates.md)，不在此复制发布流程。
+版本唯一编辑源为 `product-version.json`。`pnpm release check|sync|metadata|record|verify-record` 的参数、工作流、签名和晋级规则见[分发方案](./github-delivery-and-updates.md)、[发行摘要](./release-metadata-validation.md)及[客户端更新](./client-updates.md)，不在此复制发布流程。
 
-`pnpm legacy:setup`、`legacy:dev:web`、`legacy:dev`、`legacy:verify` 只用于旧行为对照，仅这条链路需要 Go。新工程不执行 Go，不读取旧客户端数据，不修改固定上游。旧链路退役条件见 ARCHITECTURE。
+`pnpm legacy:setup`、`legacy:dev [--target web]`、`legacy:verify` 只用于旧行为对照，仅这条链路需要 Go。新工程不执行 Go，不读取旧客户端数据，不修改固定上游。旧链路退役条件见 ARCHITECTURE。

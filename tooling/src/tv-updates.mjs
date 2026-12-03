@@ -9,7 +9,9 @@ const adb = resolve(env.ANDROID_HOME, 'platform-tools/adb');
 const { serial, device } = tvEmulator({ adb });
 const artifacts = resolve(root, 'artifacts/client-updates/tv');
 await mkdir(artifacts, { recursive: true });
-await run('pnpm', ['package:tv'], { env: { ...process.env, HONGGUO_RUNTIME_MODE: 'native' } });
+await run('pnpm', ['package', '--target', 'tv'], {
+  env: { ...process.env, HONGGUO_RUNTIME_MODE: 'native' },
+});
 await run('./gradlew', [':app:assembleDebugAndroidTest', ':app:lintDebug'], {
   cwd: resolve(root, 'apps/tv/android'),
   env,

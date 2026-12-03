@@ -171,7 +171,7 @@ try {
   await restore(() => writeFile(runtimePath, previousRuntime));
   if (touched) {
     await restore(async () => {
-      await run('pnpm', ['package:tv'], {
+      await run('pnpm', ['package', '--target', 'tv'], {
         env: {
           ...process.env,
           HONGGUO_RUNTIME_MODE: original.mode,
