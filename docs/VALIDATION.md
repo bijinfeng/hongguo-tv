@@ -132,6 +132,8 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 
 ### 基础组件／还原
 
+2026-12-03 合并最新远端 `c93f017c8` 后：`pnpm check`／`pnpm build` 三端通过，`pnpm hooks:check` 通过格式、lint／边界与契约检查；`pnpm verify` 的工具测试 244/244、Rust nextest 422 通过／1 既有跳过，业务 harness 184/185、Desktop 268/269、TV 197 通过／1 失败／2 既有跳过，三端失败均为已有账号导入确认默认取消焦点，完整门禁不通过。TV 更新弹窗定向 1/1 通过。保留远端分页重复提交保护、更新弹窗焦点入口、API／ABI 与品牌资源修复，Web 新入口复用应用依赖锁；未复跑原生验收与完整 Web UI 矩阵。
+
 图标接入已删除本地 `icon.tsx` 包装及导出，25 个源码／示例文件直接使用 `nsh-icon` 的 `Icon`；保留已有 Lucide 常量、语义颜色和显式尺寸 token。三端 NSH check／build、lint／包边界、UI 包规范测试 5/5、主题生成器测试 7/7、桌面标题栏与 TV 入口定向回归 6/6 通过。本轮浏览器连接不可用，未取得新的真实宿主视觉证据；不覆盖原有平台与真实业务验收限制。日志见 `artifacts/ui/icon-removal-2026-12-03/`。
 
 2026-12-03 开发入口收敛：六个 `dev:web*`／平台／fixture 别名已移除，真实 Web 数据并入 `ui:preview --data live`，原生统一为 `dev --target desktop|tv [--data live|fixture]`，保留 `dev:api`。参数、共享环境与原生启动清理定向回归 19/19，lint／包边界与格式通过。真实模式的预览、Rust `/healthz` 与匿名搜索推荐均为 HTTP 200，CORS 回显配置的精确预览 Origin；主动停止本次 API 后，预览以失败退出并关闭其宿主端口，未回退合成数据。TV fixture 预览与合成接口也为 HTTP 200，停止后清理端口。预览按端口／数据模式隔离生成目录。证据在 `artifacts/ui/web/dev-entry-consolidation-2026-12-03/`；该轮只验入口、数据接线和生命周期，没有重跑完整 UI 矩阵、原生 IME／DPAD／媒体或真实播放流程。
