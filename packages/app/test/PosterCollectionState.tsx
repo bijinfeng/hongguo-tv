@@ -1,7 +1,8 @@
 import { View, signal, type ViewRef } from 'nsh';
 import { Button, UiText } from '@hongguo/ui';
-import type { Drama } from '@hongguo/core-client';
 import { PosterCollection } from '../src/PosterCollection';
+
+import type { Drama } from '@hongguo/core-client';
 
 /** Production collection with synthetic rows; only the fixture owns navigation and mutations. */
 export function PosterCollectionStateFixture() {
@@ -33,25 +34,54 @@ export function PosterCollectionStateFixture() {
       <UiText>{`opened:${opened() || 'none'} · primary:${primaryPresses()}`}</UiText>
       <View class="flex-row flex-wrap gap-2">
         <Button
-          label="集合入口"
+          variant="outline"
+
           testID="collection-primary"
-          buttonRef={(ref) => {
+          ref={(ref) => {
             primary = ref;
           }}
           onPress={() => primaryPresses.set(primaryPresses() + 1)}
-        />
-        <Button label="网格" onPress={() => layout.set('grid')} />
-        <Button label="横向列表" onPress={() => layout.set('shelf')} />
-        <Button label="切换集合" onPress={() => collection.set('second')} />
-        <Button label="缩窄区域" onPress={() => width.set(500)} />
-        <Button label="重排" onPress={() => rows.set([...rows()].reverse())} />
+          accessibilityLabel="集合入口"
+        >
+          {'集合入口'}
+        </Button>
+        <Button variant="outline" onPress={() => layout.set('grid')} accessibilityLabel="网格">
+          {'网格'}
+        </Button>
+        <Button variant="outline" onPress={() => layout.set('shelf')} accessibilityLabel="横向列表">
+          {'横向列表'}
+        </Button>
         <Button
-          label="删除当前作品"
+          variant="outline"
+          onPress={() => collection.set('second')}
+          accessibilityLabel="切换集合"
+        >
+          {'切换集合'}
+        </Button>
+        <Button variant="outline" onPress={() => width.set(500)} accessibilityLabel="缩窄区域">
+          {'缩窄区域'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => rows.set([...rows()].reverse())}
+          accessibilityLabel="重排"
+        >
+          {'重排'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() => rows.set(rows().filter((row) => row.series_id !== opened()))}
-        />
-        <Button label="清空作品" onPress={() => rows.set([])} />
+          accessibilityLabel="删除当前作品"
+        >
+          {'删除当前作品'}
+        </Button>
+        <Button variant="outline" onPress={() => rows.set([])} accessibilityLabel="清空作品">
+          {'清空作品'}
+        </Button>
         <Button
-          label="追加一页"
+          variant="outline"
+
           onPress={() =>
             rows.update((all) => [
               ...all,
@@ -63,7 +93,10 @@ export function PosterCollectionStateFixture() {
               })),
             ])
           }
-        />
+          accessibilityLabel="追加一页"
+        >
+          {'追加一页'}
+        </Button>
       </View>
       <View
         class={opened() ? 'hidden' : 'flex-1 min-h-0'}
@@ -93,16 +126,22 @@ export function PosterCollectionStateFixture() {
         />
       </View>
       <If when={opened()}>
-        <Button label="返回集合" onPress={back} />
+        <Button variant="outline" onPress={back} accessibilityLabel="返回集合">
+          {'返回集合'}
+        </Button>
         <Button
-          label="返回但选择入口"
+          variant="outline"
+
           onPress={() => {
             opened.set('');
             restore?.();
             navigate();
             primary?.focus();
           }}
-        />
+          accessibilityLabel="返回但选择入口"
+        >
+          {'返回但选择入口'}
+        </Button>
       </If>
     </View>
   );

@@ -1,4 +1,5 @@
 import { expect, open, test, type OpenOptions } from 'nsh/test';
+
 import type { ProductTarget } from '../src/foundation';
 
 /** Public row semantics; fixture state accepts or rejects the component's requests. */

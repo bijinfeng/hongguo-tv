@@ -1,5 +1,6 @@
 import { appInfo } from 'nsh';
 import { SettingsRow, SettingsSection } from '@hongguo/ui';
+
 import type { Updates } from '../../updates';
 
 /** Build metadata is real; the product has no payment or promotion channels to point at. */

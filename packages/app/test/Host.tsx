@@ -33,7 +33,7 @@ export function registerBrowsingHostTests(entry: string, artifacts: string, host
     await app.wait(300);
     await app.screenshot(`${artifacts}/detail-dark.png`);
     await app.setColorScheme('light');
-    await app.press('id:episode-range-trigger');
+    await app.press('id:episode-range');
     await app.press('1–24 集');
     await app.keyboard.press('escape');
     await app.waitFor('id:drama-123');
@@ -119,7 +119,7 @@ export function registerBrowsingHostTests(entry: string, artifacts: string, host
       }
       await app.screenshot(`${artifacts}/pagination-unselected-${moved}-focus.png`);
       await app.keyboard.press('enter');
-      await app.waitFor('id:episode-range-trigger');
+      await app.waitFor('id:episode-range');
       const opened = app.texts().find((text) => text.startsWith('重生之后'));
       expect(visibleTitles).toContain(opened);
       await app.screenshot(`${artifacts}/pagination-unselected-${moved}-detail.png`);
@@ -153,13 +153,13 @@ export function registerBrowsingHostTests(entry: string, artifacts: string, host
           .find((text) => text.startsWith('推荐词') && app.shows(`id:discovery-query-${text}`));
         expect(typeof term).toBe('string');
         await app.press(card);
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         await app.keyboard.press('escape');
         await app.waitFor(card);
         await app.wait(350);
         await app.screenshot(`${artifacts}/discovery-return-${width}-${colorScheme}.png`);
         await app.keyboard.press('enter');
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         expect(app.shows(width === 1440 ? '重生之后 52' : '重生之后 41')).toBe(true);
         await app.keyboard.press('escape');
         await app.waitFor(card);
@@ -202,7 +202,7 @@ export function registerBrowsingHostTests(entry: string, artifacts: string, host
         await app.press('id:clear-recent-searches');
         // Clearing search history commits through the dialog that names its scope.
         await app.waitFor('清空搜索记录？');
-        await app.press('id:clear-recent-confirm >> 清空搜索记录');
+        await app.press('id:clear-recent-confirm-confirm');
         await app.waitFor('id:clear-recent-confirm >> 搜索记录未清空：服务暂时不可用，请稍后重试');
         expect(app.shows(`id:recent-search-${term}`)).toBe(true);
         await app.wait(240);
@@ -210,7 +210,7 @@ export function registerBrowsingHostTests(entry: string, artifacts: string, host
         await app.press('取消');
         await app.press('id:clear-recent-searches');
         await app.waitFor('清空搜索记录？');
-        await app.press('id:clear-recent-confirm >> 清空搜索记录');
+        await app.press('id:clear-recent-confirm-confirm');
         await app.type('id:search-input', '');
         await app.waitFor('暂无搜索记录');
         await app.keyboard.press('x');

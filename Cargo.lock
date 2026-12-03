@@ -1135,6 +1135,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "hongguo-theme-tokens"
+version = "0.1.0"
+dependencies = [
+ "nsh-base",
+ "nsh-core",
+ "nsh-longbridge",
+ "serde_json",
+]
+
+[[package]]
 name = "hongguo-tv-native"
 version = "0.1.0"
 dependencies = [

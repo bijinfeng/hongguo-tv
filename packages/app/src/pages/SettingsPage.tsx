@@ -1,7 +1,5 @@
 import { Scroll, View, signal } from 'nsh';
 import { BackButton, CardControls, NavigationItem, Notice, UiText, space } from '@hongguo/ui';
-import type { Store } from '../store';
-import type { Updates } from '../updates';
 import { diagnosticsAvailable } from '../diagnostics';
 import { SettingsAccount } from './settings/account';
 import { SettingsAppearance } from './settings/appearance';
@@ -10,6 +8,9 @@ import { SettingsAbout } from './settings/about';
 import { SettingsLocalData } from './settings/local-data';
 import { SettingsPlayback } from './settings/playback';
 import { SettingsUpdates } from './settings/updates';
+
+import type { Store } from '../store';
+import type { Updates } from '../updates';
 
 type SettingsPanel =
   | 'appearance'
@@ -90,7 +91,7 @@ export function SettingsPage(props: { store: Store; updates?: Updates; tv: boole
                     testID={`settings-panel-${item().id}`}
                     label={item().label}
                     current={panel() === item().id}
-                    align="start"
+
                     class="w-full"
                     onPress={() => panel.set(item().id)}
                   />

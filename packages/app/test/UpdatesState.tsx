@@ -124,7 +124,8 @@ export function UpdatesStateFixture() {
           <Text>{events().join(',')}</Text>
           <View class="flex-row flex-wrap gap-2">
             <Button
-              label="完成检查"
+              variant="outline"
+
               onPress={() =>
                 resolveCheck({
                   version: '1.1.0',
@@ -133,46 +134,101 @@ export function UpdatesStateFixture() {
                   notes: '修复播放体验',
                 })
               }
-            />
+              accessibilityLabel="完成检查"
+            >
+              {'完成检查'}
+            </Button>
             <Button
-              label="手动更新"
+              variant="outline"
+
               onPress={() => resolveCheck({ version: '1.1.0', canInstall: false })}
-            />
-            <Button label="检查失败" onPress={() => rejectCheck()} />
+              accessibilityLabel="手动更新"
+            >
+              {'手动更新'}
+            </Button>
+            <Button variant="outline" onPress={() => rejectCheck()} accessibilityLabel="检查失败">
+              {'检查失败'}
+            </Button>
             <Button
-              label="重复检查"
+              variant="outline"
+
               onPress={() => {
                 void updates.check();
               }}
-            />
-            <Button label="完成下载" onPress={() => resolveDownload()} />
-            <Button label="迟到进度" onPress={() => progressCallbacks[0]?.(9999, 99999)} />
-            <Button label="下载进度" onPress={() => progress(512, 1024)} />
+              accessibilityLabel="重复检查"
+            >
+              {'重复检查'}
+            </Button>
             <Button
-              label="允许保存"
+              variant="outline"
+              onPress={() => resolveDownload()}
+              accessibilityLabel="完成下载"
+            >
+              {'完成下载'}
+            </Button>
+            <Button
+              variant="outline"
+
+              onPress={() => progressCallbacks[0]?.(9999, 99999)}
+              accessibilityLabel="迟到进度"
+            >
+              {'迟到进度'}
+            </Button>
+            <Button
+              variant="outline"
+              onPress={() => progress(512, 1024)}
+              accessibilityLabel="下载进度"
+            >
+              {'下载进度'}
+            </Button>
+            <Button
+              variant="outline"
+
               onPress={() => {
                 failSave = false;
               }}
-            />
+              accessibilityLabel="允许保存"
+            >
+              {'允许保存'}
+            </Button>
             <Button
-              label="授权完成"
+              variant="outline"
+
               onPress={() => {
                 installState = 'ready';
               }}
-            />
+              accessibilityLabel="授权完成"
+            >
+              {'授权完成'}
+            </Button>
             <Button
-              label="系统安装"
+              variant="outline"
+
               onPress={() => {
                 installState = 'installing';
               }}
-            />
+              accessibilityLabel="系统安装"
+            >
+              {'系统安装'}
+            </Button>
             <Button
-              label="实际版本匹配"
+              variant="outline"
+
               onPress={() => {
                 installState = 'success';
               }}
-            />
-            <Button label="切换页面" onPress={() => visible.update((value) => !value)} />
+              accessibilityLabel="实际版本匹配"
+            >
+              {'实际版本匹配'}
+            </Button>
+            <Button
+              variant="outline"
+
+              onPress={() => visible.update((value) => !value)}
+              accessibilityLabel="切换页面"
+            >
+              {'切换页面'}
+            </Button>
           </View>
         </If>
         {/* TV renders the shared dialog; desktop renders the inline settings flow. */}
@@ -235,32 +291,48 @@ function SaveFixture() {
       <Text>{events().join(',')}</Text>
       <Text>{store.warning()}</Text>
       <Button
-        label="保存第一集"
+        variant="outline"
+
         onPress={() => {
           void store.save(drama, { index: 1, video_id: '1', locked: false }, 10, 100);
         }}
-      />
+        accessibilityLabel="保存第一集"
+      >
+        {'保存第一集'}
+      </Button>
       <Button
-        label="保存第二集"
+        variant="outline"
+
         onPress={() => {
           void store.save(drama, { index: 2, video_id: '2', locked: false }, 20, 100);
         }}
-      />
+        accessibilityLabel="保存第二集"
+      >
+        {'保存第二集'}
+      </Button>
       <Button
-        label="恢复写入"
+        variant="outline"
+
         onPress={() => {
           fail = false;
         }}
-      />
+        accessibilityLabel="恢复写入"
+      >
+        {'恢复写入'}
+      </Button>
       <Button
-        label="准备更新"
+        variant="outline"
+
         onPress={() => {
           void store.prepareUpdate().then(
             () => result.set('prepared'),
             () => result.set('failed'),
           );
         }}
-      />
+        accessibilityLabel="准备更新"
+      >
+        {'准备更新'}
+      </Button>
     </View>
   );
 }

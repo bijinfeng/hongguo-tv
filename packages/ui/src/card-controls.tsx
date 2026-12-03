@@ -30,6 +30,25 @@ const Group = context<Group | undefined>(undefined);
 /** Register an official control in the product's remote group without wrapping its native root. */
 export const useCardControl = (enabled: () => boolean) => Group()?.register(enabled);
 
+/** Directional membership for a business group; leaves the control's view unchanged. */
+export function CardControl(props: {
+  enabled: () => boolean;
+  render: (bindings: {
+    ref: (ref: ViewRef) => void;
+    onFocus: () => void;
+    onBlur: () => void;
+  }) => JSX.Element;
+}) {
+  const member = useCardControl(props.enabled);
+  return props.render({
+    ref: (ref) => {
+      if (member) member.ref = ref;
+    },
+    onFocus: () => member?.focus(),
+    onBlur: () => member?.blur(),
+  });
+}
+
 /** Stable-slot card rows: the pressed item becomes the return stop before navigation.
  * shortcut: registration order is navigation order; use keyed row slots, not reordered members.
  */

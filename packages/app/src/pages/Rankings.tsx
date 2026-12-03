@@ -1,3 +1,4 @@
+import { Tabs, TabsList, TabsTrigger } from '@hongguo/ui';
 import {
   View,
   cleanup,
@@ -14,22 +15,23 @@ import {
   Button,
   ContentArrival,
   Notice,
-  Tabs,
   UiText,
   controlMetrics,
   space,
   type ProductTarget,
 } from '@hongguo/ui';
-import type { Drama } from '@hongguo/core-client';
 import { LoadMore } from '../LoadMore';
-import type { RankingsController } from '../rankings';
-import type { RadarController } from '../radar';
 import { Radar, type RadarProps } from './Radar';
 import { RankingsHero, RankingsHeroSkeleton } from './rankings/RankingsHero';
 import { RankingsPending, RankingsList } from './rankings/RankingsList';
 import { RankingsToolbar, RankingsToolbarSkeleton } from './rankings/RankingsToolbar';
 import { rankingBandInset } from './rankings/layout';
 import { TV_TOP } from '../shell/PageScroll';
+
+import type { Drama } from '@hongguo/core-client';
+
+import type { RankingsController } from '../rankings';
+import type { RadarController } from '../radar';
 
 export type RankingsProps = {
   rankings: RankingsController;
@@ -316,15 +318,17 @@ function OfficialRankings(props: OfficialProps) {
                   : '该榜单当前没有可展示的条目，换个榜单或稍后再看。'}
               </UiText>
               <Button
-                label="换个榜单"
-                variant="quiet"
+                variant="ghost"
                 testID="ranking-empty-switch"
                 onPress={() => {
                   props.onNavigate();
                   // The selector rows sit above the empty board; send the reader back to them.
                   focusPrimary();
                 }}
-              />
+                accessibilityLabel="换个榜单"
+              >
+                {'换个榜单'}
+              </Button>
             </View>
           </If>
           <If when={props.rankings.data()}>
@@ -413,18 +417,34 @@ export function Rankings(props: RankingsProps) {
     >
       <If when={props.radar}>
         <Tabs
-          label="榜单来源"
-          testID="ranking-view"
           value={props.view ?? 'official'}
-          options={[
-            { value: 'official', label: '红果榜' },
-            { value: 'radar', label: '榜单雷达' },
-          ]}
+
           onChange={({ value }) => {
             props.onNavigate();
             props.onView?.(value as 'official' | 'radar');
           }}
-        />
+          testID="ranking-view"
+        >
+          <TabsList accessibilityLabel="榜单来源">
+            <Each
+              of={[
+                { value: 'official', label: '红果榜' },
+                { value: 'radar', label: '榜单雷达' },
+              ]}
+              key={(option) => option.value}
+            >
+              {(option) => (
+                <TabsTrigger
+                  value={option().value}
+                  disabled={(option() as { disabled?: boolean }).disabled}
+                  testID={`${'ranking-view'}-${option().value}`}
+                >
+                  {option().label}
+                </TabsTrigger>
+              )}
+            </Each>
+          </TabsList>
+        </Tabs>
       </If>
       {/* The selected tab already names the view, and a second 32px heading pushed the table
           below the fold at 1180×780. The radar toolbar names its own branch instead. */}

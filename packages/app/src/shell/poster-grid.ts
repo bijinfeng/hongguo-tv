@@ -1,6 +1,6 @@
 import { windowSize } from 'nsh';
 import type { ProductTarget } from '@hongguo/ui';
-import { contentGutter } from './ContentColumn';
+import { contentGutter, desktopSidebarWidth, DESKTOP_CONTENT_MAX } from './ContentColumn';
 
 /**
  * One poster grid geometry for every desktop content page: the home catalog, the browse results
@@ -14,18 +14,15 @@ const MAX_COLUMNS = 8;
 export const POSTER_GAP = 20;
 export const POSTER_ROW_INSET = 8;
 
-const SIDEBAR = 176;
-const CONTENT_MAX = 1660;
-
 /** The column's inset, from the one place that owns it. */
 export function contentInset() {
-  const available = windowSize().width - SIDEBAR;
-  return Math.max(contentGutter(), (available - CONTENT_MAX) / 2);
+  const available = windowSize().width - desktopSidebarWidth();
+  return Math.max(contentGutter(), (available - DESKTOP_CONTENT_MAX) / 2);
 }
 
 /** The content column's inner width after the sidebar and the shared inset. */
 export function contentGridWidth() {
-  return Math.max(0, windowSize().width - SIDEBAR - contentInset() * 2);
+  return Math.max(0, windowSize().width - desktopSidebarWidth() - contentInset() * 2);
 }
 
 /** Cards grow to fill their column instead of wrapping early into a narrower grid. */

@@ -1,8 +1,9 @@
 import { Text, View, cleanup, signal } from 'nsh';
 import { Button, type ProductTarget } from '@hongguo/ui';
 import { Rankings } from '../src/pages/Rankings';
-import type { RankItem, RankOption, RankResult } from '@hongguo/core-client';
 import { createRankings, rankingIdentity, type RankingDimension } from '../src/rankings';
+
+import type { RankItem, RankOption, RankResult } from '@hongguo/core-client';
 
 const option = (id: string, label: string, selected = false): RankOption => ({
   id,
@@ -158,38 +159,233 @@ export function RankingsStateFixture() {
     <View class="flex-1 bg-background">
       <If when={!layout()}>
         <View class="flex-row flex-wrap">
-          <Button compact label="密集桌面榜单" onPress={() => layout.set('desktop')} />
-          <Button compact label="密集电视榜单" onPress={() => layout.set('tv')} />
-          <Button compact label="激活榜单" onPress={() => active.set(true)} />
-          <Button compact label="隐藏榜单" onPress={() => active.set(false)} />
-          <Button compact label="完成榜单首屏" onPress={() => complete(1)} />
-          <Button compact label="完成榜单当前" onPress={() => complete(number)} />
-          <Button compact label="完成旧榜单续页" onPress={() => complete(2)} />
-          <Button compact label="完成榜单空页" onPress={() => complete(number, 'empty')} />
-          <Button compact label="完成榜单坏游标" onPress={() => complete(number, 'stalled')} />
-          <Button compact label="完成榜单末页" onPress={() => complete(number, 'terminal')} />
-          <Button compact label="完成大量榜单" onPress={() => complete(number, 'many')} />
-          <Button compact label="完成相反默认" onPress={() => complete(number, 'hints')} />
-          <Button compact label="失败榜单当前" onPress={() => pending.get(number)?.reject()} />
           <Button
-            label="追加榜单"
+            variant="outline"
+            size="sm"
+
+            onPress={() => layout.set('desktop')}
+            accessibilityLabel="密集桌面榜单"
+          >
+            {'密集桌面榜单'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={() => layout.set('tv')}
+            accessibilityLabel="密集电视榜单"
+          >
+            {'密集电视榜单'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={() => active.set(true)}
+            accessibilityLabel="激活榜单"
+          >
+            {'激活榜单'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={() => active.set(false)}
+            accessibilityLabel="隐藏榜单"
+          >
+            {'隐藏榜单'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={() => complete(1)}
+            accessibilityLabel="完成榜单首屏"
+          >
+            {'完成榜单首屏'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={() => complete(number)}
+            accessibilityLabel="完成榜单当前"
+          >
+            {'完成榜单当前'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={() => complete(2)}
+            accessibilityLabel="完成旧榜单续页"
+          >
+            {'完成旧榜单续页'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => complete(number, 'empty')}
+            accessibilityLabel="完成榜单空页"
+          >
+            {'完成榜单空页'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => complete(number, 'stalled')}
+            accessibilityLabel="完成榜单坏游标"
+          >
+            {'完成榜单坏游标'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => complete(number, 'terminal')}
+            accessibilityLabel="完成榜单末页"
+          >
+            {'完成榜单末页'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => complete(number, 'many')}
+            accessibilityLabel="完成大量榜单"
+          >
+            {'完成大量榜单'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => complete(number, 'hints')}
+            accessibilityLabel="完成相反默认"
+          >
+            {'完成相反默认'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => pending.get(number)?.reject()}
+            accessibilityLabel="失败榜单当前"
+          >
+            {'失败榜单当前'}
+          </Button>
+          <Button
+            variant="outline"
+
             onPress={() => {
               rankings?.loadMore();
               rankings?.loadMore();
             }}
-          />
-          <Button compact label="重试榜单" onPress={() => rankings?.retry()} />
-          <Button compact label="第二子榜" onPress={() => choose('rank_sub', 'sub & 2')} />
-          <Button compact label="更深子榜" onPress={() => choose('rank_sub', 'deep')} />
-          <Button compact label="跨维度子榜" onPress={() => choose('rank_sub', 'shared/B')} />
-          <Button compact label="七天面板" onPress={() => choose('rank_panel', 'panel/7')} />
-          <Button compact label="内层面板" onPress={() => choose('rank_panel', 'inner/B')} />
-          <Button compact label="末层面板" onPress={() => choose('rank_panel', 'deep/C')} />
-          <Button compact label="空值面板" onPress={() => choose('rank_panel', '')} />
-          <Button compact label="选择空值榜" onPress={() => choose('rank', '')} />
-          <Button compact label="选择演员榜" onPress={() => choose('rank', 'actor-rank')} />
-          <Button compact label="选择无效榜" onPress={() => rankings?.change('rank', 'made-up')} />
-          <Button compact label="移除榜单" onPress={() => shown.set(false)} />
+            accessibilityLabel="追加榜单"
+          >
+            {'追加榜单'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={() => rankings?.retry()}
+            accessibilityLabel="重试榜单"
+          >
+            {'重试榜单'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => choose('rank_sub', 'sub & 2')}
+            accessibilityLabel="第二子榜"
+          >
+            {'第二子榜'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => choose('rank_sub', 'deep')}
+            accessibilityLabel="更深子榜"
+          >
+            {'更深子榜'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => choose('rank_sub', 'shared/B')}
+            accessibilityLabel="跨维度子榜"
+          >
+            {'跨维度子榜'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => choose('rank_panel', 'panel/7')}
+            accessibilityLabel="七天面板"
+          >
+            {'七天面板'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => choose('rank_panel', 'inner/B')}
+            accessibilityLabel="内层面板"
+          >
+            {'内层面板'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => choose('rank_panel', 'deep/C')}
+            accessibilityLabel="末层面板"
+          >
+            {'末层面板'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => choose('rank_panel', '')}
+            accessibilityLabel="空值面板"
+          >
+            {'空值面板'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={() => choose('rank', '')}
+            accessibilityLabel="选择空值榜"
+          >
+            {'选择空值榜'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => choose('rank', 'actor-rank')}
+            accessibilityLabel="选择演员榜"
+          >
+            {'选择演员榜'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+
+            onPress={() => rankings?.change('rank', 'made-up')}
+            accessibilityLabel="选择无效榜"
+          >
+            {'选择无效榜'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={() => shown.set(false)}
+            accessibilityLabel="移除榜单"
+          >
+            {'移除榜单'}
+          </Button>
         </View>
         <Text class="line-clamp-4">{events().join('|')}</Text>
         <If when={shown()}>

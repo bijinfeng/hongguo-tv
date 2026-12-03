@@ -1,27 +1,30 @@
-import { ArrowUpRight, Play } from 'nsh-icon-lucide';
-import { Image, Text, View, token, windowSize, fontScale } from 'nsh';
+import { Icon } from 'nsh-icon';
 import {
+  CardControl,
   Button,
   CardControls,
   Cover,
-  SkeletonBlock,
   SkeletonRegion,
   UiText,
+  controlMetrics,
   radius,
   space,
 } from '@hongguo/ui';
+import { Skeleton } from '@hongguo/ui';
+import { ArrowUpRight, Play } from 'nsh-icon-lucide';
+import { Image, Text, View, token, windowSize, fontScale } from 'nsh';
+
 import type { Drama } from '@hongguo/core-client';
 import type { Store } from '../../store';
 
-/**
- * Hero geometry from the desktop draft (`assets/theater.css`): 5fr/7fr at 355px,
- * a wider copy column at 330px under 1190, and a taller 410px hero from 1600.
- */
+/** Keep the featured posters legible without pushing the continue-watching shelf out of view. */
 function desktopHero() {
   const width = windowSize().width;
-  if (width >= 1600) return { minHeight: 410, poster: 205, back: 178, shift: -126, padLeft: 46 };
-  if (width <= 1190) return { minHeight: 330, poster: 145, back: 124, shift: -80, padLeft: 26 };
-  return { minHeight: 355, poster: 170, back: 143, shift: -109, padLeft: 36 };
+  if (width >= 1600)
+    return { minHeight: 336, poster: 205, back: 178, shift: -126, padLeft: space('2xl') };
+  if (width <= 1190)
+    return { minHeight: 256, poster: 145, back: 124, shift: -80, padLeft: space('lg') };
+  return { minHeight: 288, poster: 170, back: 143, shift: -109, padLeft: space('xl') };
 }
 
 /** Draft hero word: `clamp(110px, 14vw, 215px)` on desktop, 330 units on TV. */
@@ -138,8 +141,8 @@ function HeroSkeleton(props: { tv: boolean }) {
             ? { flex: 1, paddingBottom: space('xxs') }
             : {
                 flex: 5,
-                paddingTop: 36,
-                paddingBottom: 36,
+                paddingTop: space('lg'),
+                paddingBottom: space('lg'),
                 paddingLeft: size().padLeft,
                 gap: space('sm'),
               }
@@ -149,26 +152,26 @@ function HeroSkeleton(props: { tv: boolean }) {
           when={!props.tv}
           else={
             <View style={{ gap: space('sm') }}>
-              <SkeletonBlock width="70%" height={39 * fontScale()} radius={4} />
-              <SkeletonBlock width={100} height={18 * fontScale()} radius={4} />
+              <Skeleton style={{ width: '70%', height: 39 * fontScale() }} />
+              <Skeleton style={{ width: 100, height: 18 * fontScale() }} />
               <View class="flex-row" style={{ gap: space('sm') }}>
-                <SkeletonBlock width={132} height={40 * fontScale()} radius={6} />
-                <SkeletonBlock width={104} height={36 * fontScale()} radius={6} />
+                <Skeleton style={{ width: 132, height: 40 * fontScale() }} />
+                <Skeleton style={{ width: 104, height: 36 * fontScale() }} />
               </View>
             </View>
           }
         >
-          <SkeletonBlock width={108} height={12} radius={6} />
-          <SkeletonBlock width="62%" height={44} radius={6} />
-          <SkeletonBlock width="82%" height={12} radius={4} />
+          <Skeleton style={{ width: 108, height: 12 }} />
+          <Skeleton style={{ width: '62%', height: 44 }} />
+          <Skeleton style={{ width: '82%', height: 12 }} />
           <View class="flex-row" style={{ gap: space('sm') }}>
-            <SkeletonBlock width={140} height={44} radius={8} />
-            <SkeletonBlock width={104} height={44} radius={8} />
+            <Skeleton style={{ width: 140, height: controlMetrics().height }} />
+            <Skeleton style={{ width: 104, height: controlMetrics().height }} />
           </View>
         </If>
       </View>
       <If when={props.tv && fontScale() < 1.25}>
-        <SkeletonBlock width={84} height={112} radius={8} />
+        <Skeleton style={{ width: 84, height: 112 }} />
       </If>
       <If when={!props.tv}>
         {/* The loaded hero's art panel fades out of the card on its leading edge, so the skeleton
@@ -184,7 +187,7 @@ function HeroSkeleton(props: { tv: boolean }) {
             backgroundImage: `linear-gradient(90deg, ${token('card')} 0%, ${token('skeleton-surface')} 38%, ${token('skeleton')} 100%)`,
           }}
         >
-          <SkeletonBlock width={size().poster} height={size().poster * 1.5} radius={3} />
+          <Skeleton style={{ width: size().poster, height: size().poster * 1.5 }} />
         </View>
       </If>
     </SkeletonRegion>
@@ -222,7 +225,12 @@ export function HomeHero(props: { store: Store }) {
       ? // The copy column takes the space its own content needs, so the cover can sit beside it
         // instead of being pushed to the far edge by a column that claims the whole row.
         { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' as const, paddingBottom: space('xxs') }
-      : { flex: 5, paddingTop: 36, paddingBottom: 36, paddingLeft: desktopHero().padLeft };
+      : {
+          flex: 5,
+          paddingTop: space('lg'),
+          paddingBottom: space('lg'),
+          paddingLeft: desktopHero().padLeft,
+        };
   };
   return (
     <If
@@ -239,9 +247,6 @@ export function HomeHero(props: { store: Store }) {
           // bleeds past the column, so a band surface here only gave the flush copy an edge.
           class={tv() ? '' : 'overflow-hidden bg-card'}
           style={{
-            // `lg` rather than `--radius`: a 355-high band reads as a hard cut at 6 and reads as a
-            // button at 12. It shares its radius with the poster cards' parent scale, not the
-            // overlay scale.
             borderRadius: tv() ? undefined : radius('lg'),
             position: 'relative',
             flexDirection: 'row',
@@ -262,7 +267,7 @@ export function HomeHero(props: { store: Store }) {
                 <UiText role="meta">{meta()}</UiText>
               </View>
             </If>
-            <View style={{ marginBottom: tv() ? 8 : 25 }}>
+            <View style={{ marginBottom: tv() ? space('xs') : space('md') }}>
               {/* The TV draft marks this title h1; the desktop page keeps its greeting heading. */}
               <UiText role="display" lines={2} accessibilityLevel={tv() ? 1 : undefined}>
                 {drama().title}
@@ -276,7 +281,7 @@ export function HomeHero(props: { store: Store }) {
             {/* Desktop only: the TV band keeps its 128dp height for title, meta and the two
                 actions, so an intro here would push the actions below the fold. */}
             <If when={!tv() && drama().intro}>
-              <View style={{ marginBottom: 25, maxWidth: introWidth() }}>
+              <View style={{ marginBottom: space('md'), maxWidth: introWidth() }}>
                 <UiText role="meta" tone="muted" lines={2}>
                   {drama().intro}
                 </UiText>
@@ -288,20 +293,54 @@ export function HomeHero(props: { store: Store }) {
               gap={12}
               class="flex-wrap"
             >
-              <Button
-                variant="primary"
-                size={tv() ? 'lg' : undefined}
-                icon={Play}
-                label={watchLabel()}
-                testID="home-hero-watch"
-                onPress={() => props.store.watch(drama(), () => props.store.restoreFocus())}
+              <CardControl
+                enabled={() => true}
+                render={(control) => (
+                  <Button
+                    variant="default"
+                    size={tv() ? 'lg' : undefined}
+
+                    testID="home-hero-watch"
+                    onPress={() => props.store.watch(drama(), () => props.store.restoreFocus())}
+                    accessibilityLabel={watchLabel()}
+                    ref={(controlNode) => {
+                      control.ref(controlNode);
+                    }}
+                    onFocus={() => {
+                      control.onFocus();
+                    }}
+                    onBlur={() => {
+                      control.onBlur();
+                    }}
+                  >
+                    <Icon icon={Play} />
+                    {watchLabel()}
+                  </Button>
+                )}
               />
-              <Button
-                variant="quiet"
-                label="查看详情"
-                icon={ArrowUpRight}
-                testID="home-hero-detail"
-                onPress={() => props.store.open(drama(), () => props.store.restoreFocus())}
+              <CardControl
+                enabled={() => true}
+                render={(control) => (
+                  <Button
+                    variant="ghost"
+
+                    testID="home-hero-detail"
+                    onPress={() => props.store.open(drama(), () => props.store.restoreFocus())}
+                    accessibilityLabel="查看详情"
+                    ref={(controlNode) => {
+                      control.ref(controlNode);
+                    }}
+                    onFocus={() => {
+                      control.onFocus();
+                    }}
+                    onBlur={() => {
+                      control.onBlur();
+                    }}
+                  >
+                    <Icon icon={ArrowUpRight} />
+                    {'查看详情'}
+                  </Button>
+                )}
               />
             </CardControls>
           </View>

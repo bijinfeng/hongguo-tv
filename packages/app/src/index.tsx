@@ -6,6 +6,7 @@ import { canPromptUpdate } from './updates-flow';
 import { createStore, type FocusSource } from './store';
 import { DesktopShell } from './desktop/DesktopShell';
 import { TvShell } from './tv/TvShell';
+
 import type { PlaybackCommandSource } from './playback';
 
 export function App(props: {

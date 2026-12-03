@@ -55,10 +55,16 @@ export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean })
           // gets from `controlInset`. Without it the brand would sit against the window edge.
           paddingLeft: contentGutter(),
           paddingRight: contentGutter(),
-          backgroundColor: props.collapsed ? undefined : token('card'),
+          backgroundColor: props.collapsed ? undefined : token('sidebar'),
         }}
       >
-        {props.children}
+        <View
+          class={props.collapsed ? 'hidden' : 'w-full'}
+          disabled={props.collapsed}
+          accessibilityElementsHidden={props.collapsed}
+        >
+          {props.children}
+        </View>
       </View>
     );
   }
@@ -72,10 +78,16 @@ export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean })
         // The bar is part of the rail's chrome, not the page: same surface, no divider. A line
         // here would be the border-as-layering the design spec rules out, and it showed as a
         // hard rule across the window in the real host.
-        backgroundColor: props.collapsed ? undefined : token('card'),
+        backgroundColor: props.collapsed ? undefined : token('sidebar'),
       }}
     >
-      {props.collapsed ? undefined : props.children}
+      <View
+        class={props.collapsed ? 'hidden' : 'w-full'}
+        disabled={props.collapsed}
+        accessibilityElementsHidden={props.collapsed}
+      >
+        {props.children}
+      </View>
     </NativeTitleBar>
   );
 }

@@ -43,7 +43,7 @@ export function registerSuggestionsHostTests(
         );
         expect(later !== undefined && later > 126).toBe(true);
         await app.press(`id:drama-${later}`);
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         expect(app.shows(`重生之后 ${later! - 122}`)).toBe(true);
         await app.screenshot(`${artifacts}/actor-detail-${width}-${colorScheme}.png`);
         await app.back();
@@ -51,7 +51,7 @@ export function registerSuggestionsHostTests(
         await app.wait(150);
         await app.screenshot(`${artifacts}/actor-return-${width}-${colorScheme}.png`);
         await app.keyboard.press('enter');
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         expect(app.shows(`重生之后 ${later! - 122}`)).toBe(true);
         await app.back();
         await app.waitFor('id:actor-works');
@@ -60,7 +60,7 @@ export function registerSuggestionsHostTests(
         await app.wait(150);
         await app.keyboard.press('down');
         await app.keyboard.press('enter');
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         await app.back();
         await app.waitFor('id:search-suggestions');
         await app.keyboard.press('escape');

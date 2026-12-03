@@ -1,5 +1,7 @@
-import { SettingsRow, SettingsSection, Switch } from '@hongguo/ui';
+import { Switch } from '@hongguo/ui';
+import { SettingsRow, SettingsSection } from '@hongguo/ui';
 import { diagnosticsAvailable } from '../../diagnostics';
+
 import type { Store } from '../../store';
 
 /**
@@ -19,15 +21,14 @@ export function SettingsDiagnostics(props: { store: Store }) {
           error={settings.failedKey() === 'diagnosticsReporting' ? settings.error() : undefined}
         >
           <Switch
-            label="发送诊断数据"
-            labelHidden
             checked={settings.diagnosticsReporting()}
             disabled={!settings.loaded()}
             onChange={(event) => {
               void settings.setDiagnosticsReporting(event.checked);
             }}
             testID="settings-diagnostics"
-          />
+            accessibilityLabel="发送诊断数据"
+          ></Switch>
         </SettingsRow>
       </SettingsSection>
     </If>

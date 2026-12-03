@@ -10,10 +10,11 @@ import {
   type ViewRef,
 } from 'nsh';
 import { CardControls, PosterCard, textLineHeight, space, type ProductTarget } from '@hongguo/ui';
-import type { Drama } from '@hongguo/core-client';
 import { tvColumns } from './shell/tv-layout';
 import { POSTER_GAP, posterGrid } from './shell/poster-grid';
 import { collectionTargetVisible } from './collection-visibility';
+
+import type { Drama } from '@hongguo/core-client';
 
 export interface PosterCollectionProps {
   target: ProductTarget;

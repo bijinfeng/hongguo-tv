@@ -1,10 +1,10 @@
-const SETTINGS_VALUE_MIN_WIDTH = 200;
-
+import { Button } from 'nsh-longbridge';
 import { Text, token, View, signal, fontScale, type JSX } from 'nsh';
 import { controlMetrics, radius, space } from './foundation';
 import { UiText } from './display';
-import { Button } from './button';
 import { textLineHeight, textSize, textWeight } from './typography';
+
+const SETTINGS_VALUE_MIN_WIDTH = 200;
 
 /**
  * One setting: the label and its explanation on the start side, the confirmed value or
@@ -99,12 +99,14 @@ export function SettingsRow(props: SettingsRowProps) {
           </Text>
           <If when={props.onRetry}>
             <Button
-              label={props.retryLabel ?? '重试'}
-              variant="quiet"
+              variant="ghost"
               size="sm"
               testID={props.testID ? `${props.testID}-retry` : undefined}
               onPress={() => props.onRetry?.()}
-            />
+              accessibilityLabel={props.retryLabel ?? '重试'}
+            >
+              {props.retryLabel ?? '重试'}
+            </Button>
           </If>
         </View>
       </If>

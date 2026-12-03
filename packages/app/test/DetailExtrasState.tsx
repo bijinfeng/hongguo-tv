@@ -1,7 +1,9 @@
 import { Scroll, View, signal, type ScrollRef, type ViewRef } from 'nsh';
 import { Button, UiText, type ProductTarget } from '@hongguo/ui';
-import type { Drama, SeriesDetail } from '@hongguo/core-client';
 import { DetailExtras } from '../src/DetailExtras';
+
+import type { Drama, SeriesDetail } from '@hongguo/core-client';
+
 import type { Store } from '../src/store';
 
 const actorFirst = '7007199254740992';
@@ -73,68 +75,98 @@ export function DetailExtrasStateFixture(props: { target: ProductTarget }) {
       <View class="flex-1 bg-background p-8 gap-4">
         <View class="flex-row flex-wrap gap-3">
           <Button
+            variant="outline"
             testID="extras-state-top"
-            label="回到顶部"
+
             onPress={() => scroll?.scrollTo({ y: 0, animated: false })}
-          />
+            accessibilityLabel="回到顶部"
+          >
+            {'回到顶部'}
+          </Button>
           <Each of={[9, 10, 11]}>
             {(size) => (
               <Button
+                variant="outline"
                 testID={`extras-state-count-${size()}`}
-                label={`${size()} 条作品`}
+
                 onPress={() => count.set(size())}
-              />
+                accessibilityLabel={`${size()} 条作品`}
+              >{`${size()} 条作品`}</Button>
             )}
           </Each>
           <Button
+            variant="outline"
             testID="extras-state-restore"
-            label="恢复来源"
+
             onPress={() => {
               alternate?.focus();
               origin?.();
             }}
-          />
+            accessibilityLabel="恢复来源"
+          >
+            {'恢复来源'}
+          </Button>
           <Button
+            variant="outline"
             testID="extras-state-interrupt"
-            label="恢复后产生新输入"
+
             onPress={() => {
               origin?.();
               ports.noteFocusIntent();
               alternate?.focus();
             }}
-          />
+            accessibilityLabel="恢复后产生新输入"
+          >
+            {'恢复后产生新输入'}
+          </Button>
           <Button
+            variant="outline"
             testID="extras-state-switch"
-            label="切换集合"
+
             onPress={() => {
               collection.set(collection() === 'one' ? 'two' : 'one');
               alternate?.focus();
             }}
-          />
+            accessibilityLabel="切换集合"
+          >
+            {'切换集合'}
+          </Button>
           <Button
+            variant="outline"
             testID="extras-state-unmount"
-            label="移除扩展"
+
             onPress={() => {
               mounted.set(false);
               alternate?.focus();
             }}
-          />
+            accessibilityLabel="移除扩展"
+          >
+            {'移除扩展'}
+          </Button>
           <Button
+            variant="outline"
             testID="extras-state-active"
-            label="切换活动许可"
+
             onPress={() => {
               active.set(!active());
               alternate?.focus();
             }}
-          />
+            accessibilityLabel="切换活动许可"
+          >
+            {'切换活动许可'}
+          </Button>
           <Button
+            variant="outline"
             testID="extras-state-alternate"
-            label="另一操作"
-            buttonRef={(ref) => {
+
+            ref={(ref) => {
               alternate = ref;
             }}
             onPress={() => alternatePresses.set(alternatePresses() + 1)}
-          />
+            accessibilityLabel="另一操作"
+          >
+            {'另一操作'}
+          </Button>
         </View>
         <UiText>{`opened:${opened()} · opens:${opens()} · alternate:${alternatePresses()}`}</UiText>
         <UiText>{`active:${active()} · collection:${collection()} · mounted:${mounted()}`}</UiText>

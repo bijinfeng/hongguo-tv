@@ -1,6 +1,6 @@
+import { CardControl, CardControls } from './card-controls';
+import { Button } from 'nsh-longbridge';
 import { View } from 'nsh';
-import { Button } from './button';
-import { CardControls } from './card-controls';
 import { space } from './foundation';
 
 const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'];
@@ -31,14 +31,31 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
                 <View class="flex-1 min-w-0">
                   <If when={keys[row() * (props.columns ?? 6) + slot()]}>
                     {(key) => (
-                      <Button
-                        testID={props.testID ? `${props.testID}-${key()}` : undefined}
-                        label={key()}
-                        size="md"
-                        class="w-full"
-                        variant="quiet"
-                        disabled={props.disabled}
-                        onPress={() => press(key())}
+                      <CardControl
+                        enabled={() => !props.disabled}
+                        render={(control) => (
+                          <Button
+                            testID={props.testID ? `${props.testID}-${key()}` : undefined}
+
+                            size="md"
+                            class="w-full"
+                            variant="ghost"
+                            disabled={props.disabled}
+                            onPress={() => press(key())}
+                            accessibilityLabel={key()}
+                            ref={(controlNode) => {
+                              control.ref(controlNode);
+                            }}
+                            onFocus={() => {
+                              control.onFocus();
+                            }}
+                            onBlur={() => {
+                              control.onBlur();
+                            }}
+                          >
+                            {key()}
+                          </Button>
+                        )}
                       />
                     )}
                   </If>
@@ -49,32 +66,81 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
         )}
       </Each>
       <CardControls label="遥控键盘操作" gap={space('xs')}>
-        <Button
-          testID={props.testID ? `${props.testID}-backspace` : undefined}
-          label="删除一个字符"
-          displayLabel="退格"
-          size="sm"
-          variant="quiet"
-          disabled={props.disabled || !props.value}
-          onPress={props.onBackspace}
+        <CardControl
+          enabled={() => !(props.disabled || !props.value)}
+          render={(control) => (
+            <Button
+              testID={props.testID ? `${props.testID}-backspace` : undefined}
+
+              size="sm"
+              variant="ghost"
+              disabled={props.disabled || !props.value}
+              onPress={props.onBackspace}
+              accessibilityLabel="删除一个字符"
+              ref={(controlNode) => {
+                control.ref(controlNode);
+              }}
+              onFocus={() => {
+                control.onFocus();
+              }}
+              onBlur={() => {
+                control.onBlur();
+              }}
+            >
+              {'退格'}
+            </Button>
+          )}
         />
-        <Button
-          testID={props.testID ? `${props.testID}-clear` : undefined}
-          label="清空输入"
-          displayLabel="清空"
-          size="sm"
-          variant="quiet"
-          disabled={props.disabled || !props.value}
-          onPress={props.onClear}
+        <CardControl
+          enabled={() => !(props.disabled || !props.value)}
+          render={(control) => (
+            <Button
+              testID={props.testID ? `${props.testID}-clear` : undefined}
+
+              size="sm"
+              variant="ghost"
+              disabled={props.disabled || !props.value}
+              onPress={props.onClear}
+              accessibilityLabel="清空输入"
+              ref={(controlNode) => {
+                control.ref(controlNode);
+              }}
+              onFocus={() => {
+                control.onFocus();
+              }}
+              onBlur={() => {
+                control.onBlur();
+              }}
+            >
+              {'清空'}
+            </Button>
+          )}
         />
         <If when={props.onSubmit}>
-          <Button
-            testID={props.testID ? `${props.testID}-submit` : undefined}
-            label="提交搜索"
-            size="sm"
-            variant="primary"
-            disabled={props.disabled || !props.value.trim()}
-            onPress={() => props.onSubmit?.()}
+          <CardControl
+            enabled={() => !(props.disabled || !props.value.trim())}
+            render={(control) => (
+              <Button
+                testID={props.testID ? `${props.testID}-submit` : undefined}
+
+                size="sm"
+                variant="default"
+                disabled={props.disabled || !props.value.trim()}
+                onPress={() => props.onSubmit?.()}
+                accessibilityLabel="提交搜索"
+                ref={(controlNode) => {
+                  control.ref(controlNode);
+                }}
+                onFocus={() => {
+                  control.onFocus();
+                }}
+                onBlur={() => {
+                  control.onBlur();
+                }}
+              >
+                {'提交搜索'}
+              </Button>
+            )}
           />
         </If>
       </CardControls>

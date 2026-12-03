@@ -67,22 +67,60 @@ export function DiscoveryStateFixture() {
   }
   return (
     <View class="flex-1 bg-background gap-2">
-      <Button label="进入发现" onPress={() => store?.navigate('search')} />
-      <Button label="离开发现" onPress={() => store?.navigate('home')} />
       <Button
-        label="提交关键词"
+        variant="outline"
+        onPress={() => store?.navigate('search')}
+        accessibilityLabel="进入发现"
+      >
+        {'进入发现'}
+      </Button>
+      <Button
+        variant="outline"
+        onPress={() => store?.navigate('home')}
+        accessibilityLabel="离开发现"
+      >
+        {'离开发现'}
+      </Button>
+      <Button
+        variant="outline"
+
         onPress={() => {
           store?.setSearchDraft('本地搜索词');
           store?.submit();
         }}
-      />
-      <Button label="清除关键词" onPress={() => store?.clearQuery()} />
-      <Button label="刷新发现" onPress={() => store?.discovery.refetch()} />
-      <Button label="完成旧发现" onPress={() => complete(1)} />
-      <Button label="完成最新发现" onPress={() => complete(number)} />
-      <Button label="空发现" onPress={() => complete(number, true)} />
-      <Button label="失败发现" onPress={() => pending.get(number)?.reject()} />
-      <Button label="移除发现" onPress={() => shown.set(false)} />
+        accessibilityLabel="提交关键词"
+      >
+        {'提交关键词'}
+      </Button>
+      <Button variant="outline" onPress={() => store?.clearQuery()} accessibilityLabel="清除关键词">
+        {'清除关键词'}
+      </Button>
+      <Button
+        variant="outline"
+        onPress={() => store?.discovery.refetch()}
+        accessibilityLabel="刷新发现"
+      >
+        {'刷新发现'}
+      </Button>
+      <Button variant="outline" onPress={() => complete(1)} accessibilityLabel="完成旧发现">
+        {'完成旧发现'}
+      </Button>
+      <Button variant="outline" onPress={() => complete(number)} accessibilityLabel="完成最新发现">
+        {'完成最新发现'}
+      </Button>
+      <Button variant="outline" onPress={() => complete(number, true)} accessibilityLabel="空发现">
+        {'空发现'}
+      </Button>
+      <Button
+        variant="outline"
+        onPress={() => pending.get(number)?.reject()}
+        accessibilityLabel="失败发现"
+      >
+        {'失败发现'}
+      </Button>
+      <Button variant="outline" onPress={() => shown.set(false)} accessibilityLabel="移除发现">
+        {'移除发现'}
+      </Button>
       <Text>{events().join('|')}</Text>
       <If when={shown()}>
         <Owner />

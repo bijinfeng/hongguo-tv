@@ -79,7 +79,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
    * TV lays the ranges on the row. A test that only waited for the trigger asserted a control the
    * TV page no longer draws, and would have passed while the page showed nothing paging at all.
    */
-  const episodeRange = () => (target === 'tv' ? 'id:episode-range-0' : 'id:episode-range-trigger');
+  const episodeRange = () => (target === 'tv' ? 'id:episode-range-0' : 'id:episode-range');
   registerLibraryFavoritesTests(target, entry);
   registerFollowingTests(target, entry);
   registerReservationTests(target, entry);
@@ -770,7 +770,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     // Clearing search history is destructive: the dialog names the scope before it commits.
     await app.waitFor('清空搜索记录？');
     // The trigger and the dialog's confirm share the verb; the dialog's own commit is second.
-    await app.press('id:clear-recent-confirm >> 清空搜索记录');
+    await app.press('id:clear-recent-confirm-confirm');
     await app.waitFor('搜索记录未清空：服务暂时不可用，请稍后重试');
     expect(app.shows('id:recent-search-古装')).toBe(true);
     await app.press('重试清空');
@@ -1150,7 +1150,7 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
     if (target === 'tv') {
       await app.press('id:episode-range-0');
     } else {
-      await app.press('id:episode-range-trigger');
+      await app.press('id:episode-range');
       await app.press('1–24 集');
     }
     expect(app.shows('id:episode-1000')).toBe(true);

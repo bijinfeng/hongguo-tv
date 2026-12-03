@@ -2,152 +2,150 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { compile } from '../src/design-tokens.mjs';
+import { compile, readBlocks } from '../src/design-tokens.mjs';
 
-const theme = {
+const source = await readFile(resolve(import.meta.dirname, '../../DESIGN.md'), 'utf8');
+// A small resolved registry fixture keeps file-only tooling checks independent of the NSH cache.
+const official = {
   cssVars: {
-    light: { background: '#ffffff', card: '#ffffff', 'card-foreground': '#202020' },
-    dark: { background: '#000000', card: '#131414', 'card-foreground': '#f5f5f5' },
+    theme: {
+      spacing: 4,
+      radius: 10,
+      'text-xs': 12,
+      'text-sm': 14,
+      'text-base': 16,
+      'text-lg': 18,
+      'control-height-xs': 24,
+      'control-height-sm': 28,
+      'control-height-md': 32,
+      'control-height-lg': 36,
+      'control-height-touch-xs': 32,
+      'control-height-touch-sm': 36,
+      'control-height-touch-md': 40,
+      'control-height-touch-lg': 48,
+    },
+    light: { background: '#ffffffff', muted: '#f5f5f5ff', primary: '#171717ff' },
+    dark: { background: '#171717ff', muted: '#262626ff', primary: '#fafafaff' },
   },
 };
+const block = (name, body) => `\n\`\`\`yaml\n${name}:\n${body}\`\`\`\n`;
 
-const block = (name, body) => '```yaml\n' + name + ':\n' + body + '```\n';
-
-const design = (overrides = {}) => {
-  const colors =
-    overrides.colors ??
-    `  background: '#ffffff'
-  background-dark: '#000000'
-  card: '#ffffff'
-  card-dark: '#131414'
-  card-foreground: '#202020'
-  card-foreground-dark: '#f5f5f5'
-  ring: '#c85e00'
-  ring-dark: '#ff9233'
-`;
-  const typography =
-    overrides.typography ??
-    ['display', 'page', 'section', 'title', 'content-title', 'body', 'meta', 'caption', 'numeric']
-      .flatMap((role) =>
-        ['desktop', 'tv'].map(
-          (surface) =>
-            `  ${role}-${surface}:\n    fontFamily: system-ui\n    fontSize: ${
-              surface === 'tv' ? 40 : 20
-            }px\n    fontWeight: 400\n    lineHeight: 1.5\n`,
-        ),
-      )
-      .join('');
-  const controls = ['sm', 'md', 'lg']
-    .flatMap((size) =>
-      ['desktop', 'tv'].map(
-        (surface) =>
-          `  ${size}-${surface}:\n    height: ${
-            size === 'sm' ? 32 : size === 'md' ? 40 : 60
-          }px\n    fontSize: 14px\n    paddingHorizontal: 12px\n    paddingVertical: 4px\n    gap: 6px\n    iconSize: 16px\n    rounded: '{rounded.sm}'\n`,
+test('keeps every official default intact and adds only content aliases', () => {
+  const result = compile(source, official);
+  for (const target of ['desktop', 'tv']) {
+    for (const [section, tokens] of Object.entries(official.cssVars))
+      for (const [name, value] of Object.entries(tokens))
+        assert.equal(result.themes[target].cssVars[section][name], value, `${target}:${name}`);
+    assert.equal(result.themes[target].cssVars.theme['space-sm'], '12px');
+    assert.equal(result.themes[target].cssVars.theme['text-body'], '16px');
+    assert.equal(
+      result.themes[target].cssVars.light['skeleton-surface'],
+      official.cssVars.light.muted,
+    );
+    assert.equal(
+      result.themes[target].cssVars.dark['skeleton-surface'],
+      official.cssVars.dark.muted,
+    );
+    assert.ok(
+      !Object.keys(result.themes[target].cssVars.theme).some((name) =>
+        /^control-(sm|md|lg)-/.test(name),
       ),
-    )
-    .join('');
-  const spacing = overrides.spacing ?? '  none: 0px\n  xxs: 4px\n';
-  const rounded = '  sm: 4px\n  xl: 12px\n';
-  const components =
-    overrides.components ??
-    `  card:\n    rounded: '{rounded.xl}'\n    backgroundColor: '{colors.card}'\n    textColor: '{colors.card-foreground}'\n`;
-  return [
-    block('colors', colors),
-    block('typography', typography),
-    block('spacing', spacing),
-    block('rounded', rounded),
-    block('controls', controls),
-    block('components', components),
-  ].join('\n');
-};
-
-test('compiles scales, radii and both type surfaces', () => {
-  const tokens = compile(design(), theme);
-  const desktop = tokens.themes.desktop.cssVars.theme;
-  const tv = tokens.themes.tv.cssVars.theme;
-  assert.equal(desktop['space-xxs'], '4px');
-  assert.equal(desktop['radius-xl'], '12px');
-  assert.equal(desktop['text-body'], '20px');
-  assert.equal(tv['text-body'], '40px');
-  assert.equal(desktop['control-md-height'], '40px');
-  assert.equal(desktop['control-md-radius'], '4px');
-  assert.equal(tokens.ratios.body.lineHeight, 1.5);
+    );
+  }
+  assert.deepEqual(result.themes.desktop, result.themes.tv);
+  assert.equal(result.ratios.body.lineHeight, 1.5);
+  assert.equal(Object.keys(result.ratios).length, 9);
 });
 
-test('rejects a value theme.json does not match', () => {
-  const base = compile(design()).themes;
-  const drifted = design().replace("background: '#ffffff'", "background: '#fffffe'");
-  assert.throws(() => compile(drifted, base, { check: true }), /colors.background is/);
-  assert.equal(compile(drifted).themes.desktop.cssVars.light.background, '#fffffe');
+test('content aliases follow the official values instead of copying a second scale', () => {
+  const changed = structuredClone(official);
+  changed.cssVars.theme.spacing = 5;
+  changed.cssVars.theme['text-base'] = 18;
+  const result = compile(source, changed);
+  assert.equal(result.themes.desktop.cssVars.theme['space-sm'], '15px');
+  assert.equal(result.themes.desktop.cssVars.theme['text-body'], '18px');
+  assert.equal(result.themes.desktop.cssVars.theme['control-height-md'], 32);
 });
 
-test('rejects a component reference to a missing token', () => {
-  const drifted = design({
-    components: "  card:\n    rounded: '{rounded.xxl}'\n",
-  });
-  assert.throws(() => compile(drifted, theme), /rounded\.xxl/);
-});
-
-test('accepts TV-only overrides and rejects unknown override roles', () => {
-  const tvOverride = [
-    block('colors-tv', "  ring: '#ff9233'\n  ring-dark: '#ff9233'\n"),
-    block('rounded-tv', '  xl: 10px\n'),
-  ].join('');
-  const tv = compile(tvOverride + design(), { desktop: theme, tv: theme });
-  assert.equal(tv.themes.tv.cssVars.theme['radius-xl'], '10px');
-  assert.equal(tv.themes.tv.cssVars.light.ring, '#ff9233');
-  assert.deepEqual(tv.themes.desktop, compile(design()).themes.desktop);
-  assert.equal(tv.themes.tv.cssVars.dark.card, '#131414');
+test('rejects the retired base color, radius, control and TV override groups', () => {
+  for (const name of ['colors', 'colors-tv', 'rounded', 'rounded-tv', 'controls', 'spacing'])
+    assert.throws(
+      () => compile(source + block(name, '  primary: 123\n'), official),
+      /unsupported design/,
+    );
   assert.throws(
-    () =>
-      compile(block('colors-tv', "  missing: '#ff9233'\n") + design(), {
-        desktop: theme,
-        tv: theme,
-      }),
-    /colors-tv\.missing/,
+    () => compile(source.replace('    brand:', '    primary:'), official),
+    /unsupported red-product color/,
+  );
+  assert.throws(
+    () => compile(source.replace('    xxs: 1', '    button-padding: 1'), official),
+    /unsupported red-product.spacing/,
   );
 });
 
-test('rejects invalid and unknown TV overrides without weakening base validation', () => {
-  for (const [group, body, error] of [
-    ['colors-tv', "  ring: 'red'\n", /colors.ring is not a color/],
-    ['rounded-tv', '  missing: 4px\n', /rounded-tv.missing/],
-    ['rounded-tv', '  xl: -1px\n', /non-negative integer/],
-    ['rounded-tv', '  xl: 1.5px\n', /non-negative integer/],
-    ['rounded-tv', '  xl: auto\n', /pixel value/],
-  ])
-    assert.throws(() => compile(design() + block(group, body)), error);
-  for (const group of ['colors', 'rounded', 'spacing']) {
-    const without = design().replace(new RegExp('```yaml\\n' + group + ':\\n[\\s\\S]*?```\\n'), '');
-    assert.throws(() => compile(without), new RegExp('missing the ' + group + ' block'));
-  }
+test('rejects missing content roles, unknown references and malformed color pairs', () => {
+  assert.throws(
+    () => compile(source.replace('  numeric:', '  unowned:'), official),
+    /unsupported red-typography/,
+  );
+  assert.throws(
+    () => compile(source.replace('var(--text-base)', 'var(--missing)'), official),
+    /invalid typography.body.font-size/,
+  );
+  assert.throws(
+    () => compile(source.replace('var(--text-base)', 'var(--primary)'), official),
+    /invalid typography.body.font-size/,
+  );
+  assert.throws(
+    () => compile(source.replace('var(--muted)', 'var(--missing)'), official),
+    /unknown official color/,
+  );
+  assert.throws(
+    () => compile(source.replace("light: '#fa7705'", "light: 'orange'"), official),
+    /invalid color brand.light/,
+  );
+  assert.throws(
+    () => compile(source.replace('    none: 0', '    none: -1'), official),
+    /non-negative spacing multiplier/,
+  );
 });
 
-test('generated themes are deterministic and checked independently', () => {
-  const source = design() + block('colors-tv', "  ring-dark: '#123456'\n");
-  const first = compile(source);
-  assert.deepEqual(compile(source, first.themes, { check: true }), first);
-  const stale = structuredClone(first.themes);
-  stale.tv.cssVars.dark.ring = '#000000';
-  assert.throws(() => compile(source, stale, { check: true }), /theme.tv.json.dark/);
+test('rejects duplicate or unsupported design input instead of silently dropping it', () => {
+  assert.throws(
+    () => readBlocks(source + block('official', '  commit: fake\n')),
+    /duplicate token/,
+  );
+  assert.throws(() => readBlocks(source.replace('    brand:', '   brand:')), /unsupported YAML/);
 });
 
-test('rejects a missing type surface', () => {
-  const drifted = design({
-    typography:
-      '  body-desktop:\n    fontFamily: system-ui\n    fontSize: 16px\n    fontWeight: 400\n    lineHeight: 1.5\n',
-  });
-  assert.throws(() => compile(drifted, theme), /typography\.display-desktop/);
+test('checks both generated themes without sharing mutable output', () => {
+  const result = compile(source, official);
+  assert.deepEqual(compile(source, official, { check: true, current: result.themes }), result);
+  const changed = structuredClone(result.themes);
+  changed.tv.cssVars.dark.primary = '#ffffffff';
+  assert.throws(
+    () => compile(source, official, { check: true, current: changed }),
+    /generated themes do not match/,
+  );
+  assert.notStrictEqual(result.themes.desktop, result.themes.tv);
 });
 
-test('the checked-in generated file matches DESIGN.md', async () => {
-  const source = await readFile(resolve(import.meta.dirname, '../../DESIGN.md'), 'utf8');
-  const actualTheme = JSON.parse(
+test('checked-in targets share one official base and contain no second control scale', async () => {
+  const desktop = JSON.parse(
     await readFile(resolve(import.meta.dirname, '../../packages/ui/theme.json'), 'utf8'),
   );
-  const tokens = compile(source, actualTheme);
-  assert.equal(Object.keys(tokens.ratios).length, 9);
-  assert.equal(tokens.themes.desktop.cssVars.theme['radius-xl'], '12px');
-  assert.equal(tokens.themes.desktop.cssVars.theme['space-2xl'], '40px');
+  const tv = JSON.parse(
+    await readFile(resolve(import.meta.dirname, '../../packages/ui/theme.tv.json'), 'utf8'),
+  );
+  assert.deepEqual(desktop, tv);
+  assert.deepEqual(
+    ['xs', 'sm', 'md', 'lg'].map((size) => desktop.cssVars.theme[`control-height-${size}`]),
+    [24, 28, 32, 36],
+  );
+  assert.deepEqual(
+    ['xs', 'sm', 'md', 'lg'].map((size) => desktop.cssVars.theme[`control-height-touch-${size}`]),
+    [32, 36, 40, 48],
+  );
+  assert.equal(desktop.cssVars.theme['input-font-size-md-touch'], 16);
+  assert.ok(Object.keys(desktop.cssVars.theme).length > 300);
 });

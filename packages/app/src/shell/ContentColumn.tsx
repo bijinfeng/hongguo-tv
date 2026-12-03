@@ -1,6 +1,11 @@
 import { View, windowSize, type JSX } from 'nsh';
 import { space } from '@hongguo/ui';
+
 import type { Store } from '../store';
+
+/** The navigation lane is shared by the shell and every content-width calculation. */
+export const desktopSidebarWidth = () => space('3xl') * 4;
+export const DESKTOP_CONTENT_MAX = 1660;
 
 /**
  * Desktop content gutter on the spacing scale: `xl` (32) in a narrow window,
@@ -17,8 +22,8 @@ export function contentGutter() {
 /** Desktop content column: 1660 max width, centred by inset, with the shared gutter. */
 export function desktopContentFrame(options?: { top?: number; bottom?: number; gap?: number }) {
   // Self-centring collapses virtualized lists on the native hosts, so the column centres by inset.
-  const available = windowSize().width - 176;
-  const inset = Math.max(contentGutter(), (available - 1660) / 2);
+  const available = windowSize().width - desktopSidebarWidth();
+  const inset = Math.max(contentGutter(), (available - DESKTOP_CONTENT_MAX) / 2);
   return {
     width: '100%' as const,
     paddingHorizontal: inset,

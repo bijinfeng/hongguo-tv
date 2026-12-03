@@ -26,6 +26,7 @@ import { createSeasons, isFinalEpisode } from '../seasons';
 import { PLAYBACK_RATES, type PlaybackRate } from '../settings';
 import { createSeasonDetail, seasonEpisode } from '../season-detail';
 import {
+  ThemeScope,
   BackButton,
   Notice,
   Controls,
@@ -616,7 +617,7 @@ export function Player(props: {
   });
 
   return (
-    <View testID="player" class={tv ? 'flex-1 bg-cinema' : 'flex-1 bg-cinema'}>
+    <ThemeScope appearance="dark" testID="player" class="flex-1 bg-cinema">
       <If when={!tv && !fullScreen()}>
         <View
           class="items-start"
@@ -878,7 +879,6 @@ export function Player(props: {
                       testID="player-controls-back"
                       tone="cinema"
                       label={props.store.backLabel()}
-                      style={{ alignSelf: 'center' }}
                       onPress={leave}
                     />
                   </View>
@@ -908,7 +908,10 @@ export function Player(props: {
                     </CinemaText>
                   </If>
                 </View>
-                <View class="flex-row items-center" style={{ gap: tv ? 8 : 6 }}>
+                <View
+                  class={tv ? 'flex-row flex-wrap items-center' : 'flex-row items-center'}
+                  style={{ gap: tv ? 8 : 6 }}
+                >
                   <CinemaButton
                     label={paused() || !enabled() ? '播放' : '暂停'}
                     icon={paused() || !enabled() ? Play : Pause}
@@ -1012,6 +1015,7 @@ export function Player(props: {
                   </If>
                   <If when={tv}>
                     <CinemaButton
+                      testID="player-more"
                       label="更多"
                       icon={Settings}
                       buttonRef={(ref) => {
@@ -1146,6 +1150,6 @@ export function Player(props: {
           </CinemaSettingRow>
         </View>
       </EpisodePanel>
-    </View>
+    </ThemeScope>
   );
 }

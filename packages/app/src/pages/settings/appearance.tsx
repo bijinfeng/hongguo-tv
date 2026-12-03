@@ -1,4 +1,6 @@
-import { Segmented, Select, SettingsRow, SettingsSection } from '@hongguo/ui';
+import { Select, ToggleGroup, ToggleGroupItem } from '@hongguo/ui';
+import { SettingsRow, SettingsSection } from '@hongguo/ui';
+
 import type { Store } from '../../store';
 import type { ThemeMode } from '../../settings';
 
@@ -29,24 +31,42 @@ export function SettingsAppearance(props: { store: Store }) {
           when={tv()}
           else={
             <Select
-              label="界面主题"
               value={settings.theme()}
-              options={themeOptions}
+
               disabled={!settings.loaded()}
               onChange={(event) => settings.setTheme((event.value as ThemeMode) ?? 'system')}
               testID="settings-theme"
               style={{ minWidth: 200 }}
+              accessibilityLabel="界面主题"
+              items={themeOptions.map((option) => ({
+                value: option.value,
+                title: option.label,
+                disabled: 'disabled' in option ? !!option.disabled : undefined,
+              }))}
             />
           }
         >
-          <Segmented
-            label="界面主题"
-            value={settings.theme()}
-            options={themeOptions}
+          <ToggleGroup
+            value={[settings.theme()]}
+            onChange={({ value }) => {
+              if (value[0] !== undefined) settings.setTheme(value[0] as ThemeMode);
+            }}
+            accessibilityLabel="界面主题"
             disabled={!settings.loaded()}
-            onChange={(event) => settings.setTheme((event.value as ThemeMode) ?? 'system')}
             testID="settings-theme"
-          />
+          >
+            <Each of={themeOptions} key={(option) => option.value}>
+              {(option) => (
+                <ToggleGroupItem
+                  value={option().value}
+                  disabled={!settings.loaded() || (option() as { disabled?: boolean }).disabled}
+                  testID={`${'settings-theme'}-${option().value}`}
+                >
+                  {option().label}
+                </ToggleGroupItem>
+              )}
+            </Each>
+          </ToggleGroup>
         </If>
       </SettingsRow>
     </SettingsSection>

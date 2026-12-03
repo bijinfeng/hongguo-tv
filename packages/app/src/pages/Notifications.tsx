@@ -1,22 +1,23 @@
-import { List, View, cleanup, effect, fontScale, lifecycle, type ListRef, type ViewRef } from 'nsh';
+import { Icon } from 'nsh-icon';
+import { Badge, Skeleton } from '@hongguo/ui';
 import {
-  Badge,
   Button,
   ContentArrival,
   Cover,
   Empty,
   Notice,
-  SkeletonBlock,
   SkeletonRegion,
   UiText,
   space,
 } from '@hongguo/ui';
-import type { NotificationItem } from '@hongguo/core-client';
-import type { Store } from '../store';
+import { List, View, cleanup, effect, fontScale, lifecycle, type ListRef, type ViewRef } from 'nsh';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowGap } from '../business-row';
 import { SignedOut } from '../SignedOut';
 import { BellRing, RefreshCw } from 'nsh-icon-lucide';
+
+import type { NotificationItem } from '@hongguo/core-client';
+import type { Store } from '../store';
 
 export function notificationLabel(item: NotificationItem): string {
   return item.kind === 'reservation_online' ? '预约已上线' : '追更有更新';
@@ -162,22 +163,21 @@ export function Notifications(props: { store: Store }) {
             }
           >
             <Badge
-              label={`${notifications.unreadCount()} 条未读`}
-              tone="selected"
               testID="notifications-badge"
-            />
+              variant={'default'}
+            >{`${notifications.unreadCount()} 条未读`}</Badge>
           </If>
         </View>
         {/* Signed out there is nothing to re-read, and a permanently disabled button beside the
             page's one real action only competes with it. */}
         <If when={signedIn()}>
           <Button
-            label="刷新"
-            icon={RefreshCw}
+            variant="outline"
+
             testID="notifications-refresh"
-            pending={notifications.loading()}
+            loading={notifications.loading()}
             disabled={!active() || notifications.mutation()?.state === 'pending'}
-            buttonRef={(ref) => {
+            ref={(ref) => {
               refreshRef = ref;
               // Empty, re-reading is the only thing left, so refresh keeps the target. With rows,
               // the first row's action claims it as it registers.
@@ -185,7 +185,11 @@ export function Notifications(props: { store: Store }) {
                 props.store.primaryRef('notifications', ref);
             }}
             onPress={refresh}
-          />
+            accessibilityLabel="刷新"
+          >
+            <Icon icon={RefreshCw} />
+            {'刷新'}
+          </Button>
         </If>
       </View>
       <If when={!signedIn()}>
@@ -220,13 +224,14 @@ export function Notifications(props: { store: Store }) {
                 class="flex-row items-center"
                 style={{ gap: space('sm'), paddingVertical: space('sm') }}
               >
-                <SkeletonBlock
+                <Skeleton
                   {...rowCoverSize('compact', props.store.target === 'tv')}
-                  radius={6}
+
+                  style={{ width: undefined, height: undefined }}
                 />
                 <View class="flex-1" style={{ gap: space('xs') }}>
-                  <SkeletonBlock width="45%" height={16} radius={4} />
-                  <SkeletonBlock width="30%" height={12} radius={4} />
+                  <Skeleton style={{ width: '45%', height: 16 }} />
+                  <Skeleton style={{ width: '30%', height: 12 }} />
                 </View>
               </View>
             )}
@@ -251,13 +256,15 @@ export function Notifications(props: { store: Store }) {
           {/* The batch action sits above the list it applies to, not past its last row. */}
           <View class="self-start">
             <Button
-              label="全部标为已读"
-              variant="quiet"
+              variant="ghost"
               testID="notifications-mark-all"
-              pending={notifications.mutation()?.all === true}
+              loading={notifications.mutation()?.all === true}
               disabled={notifications.busy() || !active()}
               onPress={() => void notifications.markAllRead()}
-            />
+              accessibilityLabel="全部标为已读"
+            >
+              {'全部标为已读'}
+            </Button>
           </View>
         </If>
         <ContentArrival class="flex-1">
@@ -348,7 +355,7 @@ function NotificationRow(props: {
             {item.title}
           </UiText>
           <If when={!item.read}>
-            <Badge label="未读" tone="selected" />
+            <Badge variant={'default'}>{'未读'}</Badge>
           </If>
         </View>
         <UiText role="meta" tone="muted">
@@ -361,21 +368,27 @@ function NotificationRow(props: {
       <View class="shrink-0" style={{ gap: props.store.target === 'tv' ? 6 : 8 }}>
         <If when={canOpen}>
           <Button
-            label="查看详情"
-            compact={props.store.target === 'desktop'}
-            buttonRef={(ref) => register('detail', ref)}
+            variant="outline"
+
+            size={props.store.target === 'desktop' ? 'sm' : undefined}
+            ref={(ref) => register('detail', ref)}
             onPress={props.open}
-          />
+            accessibilityLabel="查看详情"
+          >
+            {'查看详情'}
+          </Button>
         </If>
         <If when={!item.read}>
           <Button
-            label="标为已读"
-            variant="quiet"
-            buttonRef={(ref) => register('read', ref)}
-            pending={props.pending}
+            variant="ghost"
+            ref={(ref) => register('read', ref)}
+            loading={props.pending}
             disabled={props.pending}
             onPress={props.markRead}
-          />
+            accessibilityLabel="标为已读"
+          >
+            {'标为已读'}
+          </Button>
         </If>
       </View>
     </View>

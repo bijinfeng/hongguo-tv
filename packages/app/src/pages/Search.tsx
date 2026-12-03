@@ -144,11 +144,14 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
             <If when={props.store.query()}>
               <Button
                 testID="clear-query"
-                label="清除搜索"
-                variant="quiet"
-                compact
+
+                variant="ghost"
+                size="sm"
                 onPress={props.store.clearQuery}
-              />
+                accessibilityLabel="清除搜索"
+              >
+                {'清除搜索'}
+              </Button>
             </If>
           </View>
           <If when={!tv}>
@@ -200,20 +203,22 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
                 <Each of={suggestions()} key={(item) => item.query || item.title}>
                   {(item) => (
                     <Button
+                      variant="outline"
                       testID={`discovery-query-${item().query || item().title}`}
-                      label={item().query || item().title}
-                      compact
-                      displayLabel={
-                        Array.from(item().query || item().title)
-                          .slice(0, 18)
-                          .join('') +
-                        (Array.from(item().query || item().title).length > 18 ? '…' : '')
-                      }
+
+                      size="sm"
+
                       onPress={() => {
                         props.store.setSearchDraft(item().query || item().title);
                         props.store.submit();
                       }}
-                    />
+                      accessibilityLabel={item().query || item().title}
+                    >
+                      {Array.from(item().query || item().title)
+                        .slice(0, 18)
+                        .join('') +
+                        (Array.from(item().query || item().title).length > 18 ? '…' : '')}
+                    </Button>
                   )}
                 </Each>
               </Controls>

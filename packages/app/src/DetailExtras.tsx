@@ -1,3 +1,4 @@
+import { CardControl, Button, CardControls, PosterCard, UiText } from '@hongguo/ui';
 import {
   List,
   View,
@@ -9,7 +10,7 @@ import {
   type ListRef,
   type ViewRef,
 } from 'nsh';
-import { Button, CardControls, PosterCard, UiText } from '@hongguo/ui';
+
 import type { Drama, SeriesActor, SeriesDetail } from '@hongguo/core-client';
 import type { Store } from './store';
 
@@ -199,27 +200,48 @@ function ExtrasContent(props: DetailExtrasProps) {
                       </View>
                     }
                   >
-                    <Button
-                      testID={`detail-actor-${item().actor.actor_id}`}
-                      label={item().actor.name}
-                      labelLines={2}
-                      buttonRef={(node) => {
-                        ref = node;
-                        refs.set(`actor:${id()}`, node);
-                        if (waiting?.id === id()) restore();
-                      }}
-                      onFocus={() => {
-                        if (enabled()) {
-                          props.store.noteFocusIntent();
-                          props.store.rememberSource(source('actor', id()));
-                        }
-                      }}
-                      onPress={() => {
-                        const actor = item().actor;
-                        if (!enabled() || !validId(actor.actor_id)) return;
-                        props.store.noteFocusIntent();
-                        props.store.openActor(actor.actor_id, actor.name, source('actor', id()));
-                      }}
+                    <CardControl
+                      enabled={() => true}
+                      render={(control) => (
+                        <Button
+                          variant="outline"
+                          testID={`detail-actor-${item().actor.actor_id}`}
+
+                          onPress={() => {
+                            const actor = item().actor;
+                            if (!enabled() || !validId(actor.actor_id)) return;
+                            props.store.noteFocusIntent();
+                            props.store.openActor(
+                              actor.actor_id,
+                              actor.name,
+                              source('actor', id()),
+                            );
+                          }}
+                          accessibilityLabel={item().actor.name}
+                          ref={(controlNode) => {
+                            control.ref(controlNode);
+                            ((node) => {
+                              ref = node;
+                              refs.set(`actor:${id()}`, node);
+                              if (waiting?.id === id()) restore();
+                            })(controlNode);
+                          }}
+                          onFocus={() => {
+                            control.onFocus();
+                            (() => {
+                              if (enabled()) {
+                                props.store.noteFocusIntent();
+                                props.store.rememberSource(source('actor', id()));
+                              }
+                            })();
+                          }}
+                          onBlur={() => {
+                            control.onBlur();
+                          }}
+                        >
+                          {item().actor.name}
+                        </Button>
+                      )}
                     />
                   </If>
                 );

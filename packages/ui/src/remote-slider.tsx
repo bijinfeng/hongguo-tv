@@ -1,16 +1,9 @@
+import { Slider as BaseSlider } from 'nsh-longbridge';
 import { Text, View, signal, effect, cleanup, keymap, token, type ViewRef } from 'nsh';
-import { Slider as BaseSlider } from 'nsh/base';
-import {
-  border,
-  controlMetrics,
-  space,
-  weight,
-  type ControlSize,
-  focusRingClass,
-} from './foundation';
+import { controlMetrics, space, weight, type ControlSize, focusRingClass } from './foundation';
 
 /** A controlled numeric preview with a separate completion event. */
-export interface SliderProps {
+export interface RemoteSliderProps {
   /** Name of the quantity being adjusted. */
   label: string;
   /** The caller's current preview. */
@@ -25,11 +18,6 @@ export interface SliderProps {
   disabled?: boolean;
   /** Preview changes, including cancellation back to the entry value. */
   onChange: (event: { value: number }) => void;
-  /**
-   * `direct` adjusts in place with pointer or keys. `confirm` moves focus to one stable
-   * adjustment stop, previews with left/right, applies on confirm and rolls back on cancel.
-   */
-  activation?: 'direct' | 'confirm';
   /** Final value when adjustment completes, or when confirm applies the preview. */
   onChangeEnd?: (event: { value: number }) => void;
   /** Adjustment cancelled; the value is restored before this callback. */
@@ -41,12 +29,8 @@ export interface SliderProps {
 }
 
 /** Shared slider; confirm mode previews before applying and rolls back when cancelled. */
-export function Slider(props: SliderProps) {
+export function RemoteSlider(props: RemoteSliderProps) {
   const size = () => controlMetrics(props.size);
-  // The rail is a tenth of the control height and the thumb a full label size,
-  // so sm 3 / md 4 / lg 6 keeps its proportion across the three densities.
-  const track = () => Math.round(size().height / 10);
-  const confirm = () => props.activation === 'confirm';
   const editing = signal(false);
   const focused = signal(false);
   let entryValue = 0;
@@ -78,9 +62,9 @@ export function Slider(props: SliderProps) {
   effect(() => {
     if (props.disabled && editing()) cancel();
   });
-  // NSH 0.5 exposes only the slider shell ref, not its thumb: confirm mode owns one stable stop.
+  // Remote editing owns one stop; the official slider displays the controlled preview.
   effect(() => {
-    if (!confirm() || !focused() || props.disabled) return;
+    if (!focused() || props.disabled) return;
     const enter = keymap.bind('enter', activate);
     const adjust = editing()
       ? keymap.bind(
@@ -100,32 +84,23 @@ export function Slider(props: SliderProps) {
   return (
     <View
       ref={(ref) => (adjustment = ref)}
-      testID={confirm() && props.testID ? `${props.testID}-adjust` : undefined}
-      role={confirm() ? 'adjustable' : undefined}
-      accessibilityLabel={confirm() ? props.label : undefined}
-      accessibilityHint={
-        confirm() ? (editing() ? '左右调整；确认应用，返回取消' : '确认后调整') : undefined
-      }
-      accessibilityValue={
-        confirm() ? { min: props.min ?? 0, max: props.max, now: props.value } : undefined
-      }
-      accessibilityActions={
-        confirm()
-          ? [
-              { name: 'increment', label: '增大' },
-              { name: 'decrement', label: '减小' },
-            ]
-          : undefined
-      }
+      testID={props.testID ? `${props.testID}-adjust` : undefined}
+      role="adjustable"
+      accessibilityLabel={props.label}
+      accessibilityHint={editing() ? '左右调整；确认应用，返回取消' : '确认后调整'}
+      accessibilityValue={{ min: props.min ?? 0, max: props.max, now: props.value }}
+      accessibilityActions={[
+        { name: 'increment', label: '增大' },
+        { name: 'decrement', label: '减小' },
+      ]}
       onAccessibilityAction={({ actionName }) => {
-        if (!confirm() || props.disabled || !['increment', 'decrement'].includes(actionName))
-          return;
+        if (props.disabled || !['increment', 'decrement'].includes(actionName)) return;
         const value = preview(actionName === 'increment' ? 1 : -1);
         if (!editing()) props.onChangeEnd?.({ value });
       }}
       disabled={props.disabled}
-      focusable={confirm() && !props.disabled}
-      onPress={confirm() ? activate : undefined}
+      focusable={!props.disabled}
+      onPress={activate}
       onFocus={() => focused.set(true)}
       onBlur={() => {
         focused.set(false);
@@ -134,19 +109,17 @@ export function Slider(props: SliderProps) {
       class={`${focusRingClass(4)}`}
       style={{ gap: space('xs') }}
     >
-      <If when={confirm()}>
-        <Text
-          style={{
-            fontSize: size().fontSize,
-            lineHeight: size().lineHeight,
-            fontWeight: weight.regular(),
-            color: token('foreground'),
-          }}
-        >
-          {props.label}：{props.value}
-        </Text>
-      </If>
-      <View accessibilityElementsHidden={confirm()}>
+      <Text
+        style={{
+          fontSize: size().fontSize,
+          lineHeight: size().lineHeight,
+          fontWeight: weight.regular(),
+          color: token('foreground'),
+        }}
+      >
+        {props.label}：{props.value}
+      </Text>
+      <View accessibilityElementsHidden>
         <BaseSlider
           testID={props.testID}
           accessibilityLabel={props.label}
@@ -154,24 +127,7 @@ export function Slider(props: SliderProps) {
           min={props.min ?? 0}
           max={props.max}
           step={props.step ?? 1}
-          disabled={props.disabled || confirm()}
-          onChange={({ value }) => {
-            if (typeof value === 'number') props.onChange({ value });
-          }}
-          onChangeEnd={({ value }) => {
-            if (!confirm() && typeof value === 'number') props.onChangeEnd?.({ value });
-          }}
-          trackClass="justify-center"
-          trackStyle={{ minHeight: size().height }}
-          indicatorClass="rounded-full bg-border"
-          indicatorStyle={{ height: track() }}
-          rangeClass="rounded-full bg-primary"
-          thumbClass={`rounded-full border border-input bg-card hover:bg-accent active:bg-accent ${focusRingClass(2)} ${props.disabled ? 'bg-muted' : ''}`}
-          thumbStyle={{
-            width: size().fontSize,
-            height: size().fontSize,
-            borderWidth: border,
-          }}
+          disabled
         />
       </View>
     </View>

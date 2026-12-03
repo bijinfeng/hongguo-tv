@@ -148,14 +148,44 @@ export function LibraryStateFixture() {
         <Text>{`remaining:${store.historyManagement.operation()?.remainingIds.join(',') ?? ''}`}</Text>
       </View>
       <View class="flex-1 flex-row flex-wrap gap-2">
-        <Button label="完成读取" onPress={() => reads.shift()?.finish()} />
-        <Button label="其他所有者" onPress={() => reads.shift()?.finish('other')} />
-        <Button label="读取失败" onPress={() => reads.shift()?.fail()} />
-        <Button label="重新读取" onPress={() => void store.library.refetch()} />
-        <Button label="保存20" onPress={() => void save(20)} />
-        <Button label="保存40" onPress={() => void save(40)} />
         <Button
-          label="保存其他剧"
+          variant="outline"
+          onPress={() => reads.shift()?.finish()}
+          accessibilityLabel="完成读取"
+        >
+          {'完成读取'}
+        </Button>
+        <Button
+          variant="outline"
+
+          onPress={() => reads.shift()?.finish('other')}
+          accessibilityLabel="其他所有者"
+        >
+          {'其他所有者'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => reads.shift()?.fail()}
+          accessibilityLabel="读取失败"
+        >
+          {'读取失败'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => void store.library.refetch()}
+          accessibilityLabel="重新读取"
+        >
+          {'重新读取'}
+        </Button>
+        <Button variant="outline" onPress={() => void save(20)} accessibilityLabel="保存20">
+          {'保存20'}
+        </Button>
+        <Button variant="outline" onPress={() => void save(40)} accessibilityLabel="保存40">
+          {'保存40'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() =>
             void store.save(
               { ...drama, series_id: '124' },
@@ -164,9 +194,13 @@ export function LibraryStateFixture() {
               100,
             )
           }
-        />
+          accessibilityLabel="保存其他剧"
+        >
+          {'保存其他剧'}
+        </Button>
         <Button
-          label="四条记录"
+          variant="outline"
+
           onPress={() => {
             persisted = {
               owner_id: '',
@@ -182,45 +216,92 @@ export function LibraryStateFixture() {
             };
             void store.library.refetch();
           }}
-        />
+          accessibilityLabel="四条记录"
+        >
+          {'四条记录'}
+        </Button>
         <Button
-          label="删除123"
+          variant="outline"
+
           onPress={() =>
             void Promise.resolve()
               .then(() => store.historyManagement.remove(['123']))
               .catch(() => completion.set('failed'))
           }
-        />
+          accessibilityLabel="删除123"
+        >
+          {'删除123'}
+        </Button>
         <Button
-          label="删除四条"
+          variant="outline"
+
           onPress={() =>
             void store.historyManagement.remove(['126', '125', '123', '124', '123', 'unknown'])
           }
-        />
-        <Button label="清空记录" onPress={() => void store.historyManagement.clear()} />
+          accessibilityLabel="删除四条"
+        >
+          {'删除四条'}
+        </Button>
         <Button
-          label="重试删除"
+          variant="outline"
+
+          onPress={() => void store.historyManagement.clear()}
+          accessibilityLabel="清空记录"
+        >
+          {'清空记录'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() =>
             void store.historyManagement.retry(store.historyManagement.operation()?.id ?? 0)
           }
-        />
-        <Button label="完成写入" onPress={() => settleWrite()} />
-        <Button label="写入失败" onPress={() => settleWrite(true)} />
-        <Button label="提交后丢响应" onPress={() => settleWrite('lost')} />
-        <Button label="失败回执丢失" onPress={() => settleWrite('lost-failure')} />
+          accessibilityLabel="重试删除"
+        >
+          {'重试删除'}
+        </Button>
+        <Button variant="outline" onPress={() => settleWrite()} accessibilityLabel="完成写入">
+          {'完成写入'}
+        </Button>
+        <Button variant="outline" onPress={() => settleWrite(true)} accessibilityLabel="写入失败">
+          {'写入失败'}
+        </Button>
         <Button
-          label="准备更新"
+          variant="outline"
+          onPress={() => settleWrite('lost')}
+          accessibilityLabel="提交后丢响应"
+        >
+          {'提交后丢响应'}
+        </Button>
+        <Button
+          variant="outline"
+
+          onPress={() => settleWrite('lost-failure')}
+          accessibilityLabel="失败回执丢失"
+        >
+          {'失败回执丢失'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() =>
             void store.prepareUpdate().then(
               () => completion.set('prepared'),
               () => completion.set('failed'),
             )
           }
-        />
+          accessibilityLabel="准备更新"
+        >
+          {'准备更新'}
+        </Button>
         <Button
-          label="排空保存"
+          variant="outline"
+
           onPress={() => void store.shutdown().then(() => completion.set('drained'))}
-        />
+          accessibilityLabel="排空保存"
+        >
+          {'排空保存'}
+        </Button>
       </View>
     </View>
   );

@@ -1,6 +1,7 @@
 import { Scroll, View, cleanup, type JSX, type ScrollRef } from 'nsh';
-import type { ProductTarget } from '@hongguo/ui';
 import { contentInset } from './poster-grid';
+
+import type { ProductTarget } from '@hongguo/ui';
 
 /** Where a TV page's first line begins under the shell header; one value for every page. */
 export const TV_TOP = 16;

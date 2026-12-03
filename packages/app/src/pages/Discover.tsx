@@ -1,21 +1,23 @@
-import { Scroll, Text, View, cleanup, effect, platform, type ViewRef } from 'nsh';
+import { Icon } from 'nsh-icon';
+import { Skeleton } from '@hongguo/ui';
 import {
   Button,
   FilterChoices,
   LabeledChoiceList,
   Notice,
-  SkeletonBlock,
   SkeletonRegion,
   UiText,
   space,
   textLineHeight,
   textSize,
 } from '@hongguo/ui';
+import { Scroll, Text, View, cleanup, effect, platform, type ViewRef } from 'nsh';
 import { LoadMore } from '../LoadMore';
 import { PosterPage } from './PosterPage';
+import { CalendarDays } from 'nsh-icon-lucide';
+
 import type { Store } from '../store';
 import type { CategoryDimension } from '../category';
-import { CalendarDays } from 'nsh-icon-lucide';
 
 const dimensions: { key: CategoryDimension; label: string }[] = [
   { key: 'genre', label: '类型' },
@@ -108,7 +110,7 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
     <If
       when={props.layout === 'tv'}
       else={
-        <View style={{ gap: space('lg') }}>
+        <View style={{ gap: space('sm') }}>
           <Each of={dimensions} key={(dimension) => dimension.key}>
             {(dimension) => (
               <FilterChoices
@@ -156,7 +158,7 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
     </If>
   );
   const header = () => (
-    <View style={{ gap: props.layout === 'tv' ? 14 : 28 }}>
+    <View style={{ gap: props.layout === 'tv' ? 14 : space('lg') }}>
       {/* TV names the destination in the header bar and lights it up there; repeating the word
           as a 22-point heading under it cost 43 points of a 540-point canvas and said the same
           thing twice on one screen. The reference clients do not do it either: 飞牛's library puts
@@ -172,11 +174,14 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
         <View class="flex-row items-center justify-end">
           <Button
             testID="discover-calendar"
-            label="新剧"
-            icon={CalendarDays}
-            variant="quiet"
+
+            variant="ghost"
             onPress={() => props.store.navigate('calendar')}
-          />
+            accessibilityLabel="新剧"
+          >
+            <Icon icon={CalendarDays} />
+            {'新剧'}
+          </Button>
         </View>
       </If>
       {filterRows()}
@@ -210,9 +215,9 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
                 class="flex-1"
                 style={{ minWidth: 150, maxWidth: '23%', gap: space('sm') }}
               >
-                <SkeletonBlock width="100%" height={200} radius={10} />
-                <SkeletonBlock width="70%" height={14} radius={4} />
-                <SkeletonBlock width="40%" height={12} radius={4} />
+                <Skeleton style={{ width: '100%', height: 200 }} />
+                <Skeleton style={{ width: '70%', height: 14 }} />
+                <Skeleton style={{ width: '40%', height: 12 }} />
               </View>
             )}
           </Each>
@@ -228,14 +233,17 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
           <If when={Object.values(category.selection()).some(Boolean)}>
             <Button
               testID="category-clear"
-              variant="quiet"
-              label="清除筛选"
+              variant="ghost"
+
               onPress={() => {
                 props.store.noteFocusIntent();
                 category.clear();
                 props.store.focusPrimary();
               }}
-            />
+              accessibilityLabel="清除筛选"
+            >
+              {'清除筛选'}
+            </Button>
           </If>
         </View>
       </If>

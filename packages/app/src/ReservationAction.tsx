@@ -1,8 +1,10 @@
-import { View, cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
+import { Icon } from 'nsh-icon';
 import { Button, CinemaButton, Notice, UiText } from '@hongguo/ui';
+import { View, cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
+import { CalendarDays } from 'nsh-icon-lucide';
+
 import type { ReservationTarget } from '@hongguo/core-client';
 import type { Store } from './store';
-import { CalendarDays } from 'nsh-icon-lucide';
 
 /** Minimal shared account capability used by calendar, details and the reservation page. */
 export type ReservationStore = Pick<
@@ -103,15 +105,19 @@ export function ReservationAction(props: {
       when={props.cinema}
       else={
         <Button
+          variant="outline"
           testID={props.testID}
-          label={label()}
-          icon={CalendarDays}
+
           selected={membership() === true}
-          pending={pending()}
-          buttonRef={setActionRef}
+          loading={pending()}
+          ref={setActionRef}
           disabled={!props.active || !props.target || (signedIn() && blocked())}
           onPress={press}
-        />
+          accessibilityLabel={label()}
+        >
+          <Icon icon={CalendarDays} />
+          {label()}
+        </Button>
       }
     >
       <CinemaButton
@@ -167,8 +173,9 @@ export function ReservationNotice(props: {
           <If when={unresolved()}>
             <View class="flex-row">
               <Button
+                variant="outline"
                 testID={`${props.testID}-retry`}
-                label={mutation()?.enabled ? '重试预约' : '重试取消预约'}
+
                 disabled={!props.active || reservations.loading()}
                 onPress={() => {
                   if (props.active) {
@@ -176,7 +183,10 @@ export function ReservationNotice(props: {
                     void reservations.retry().catch(() => {});
                   }
                 }}
-              />
+                accessibilityLabel={mutation()?.enabled ? '重试预约' : '重试取消预约'}
+              >
+                {mutation()?.enabled ? '重试预约' : '重试取消预约'}
+              </Button>
             </View>
           </If>
         </View>

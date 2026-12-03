@@ -1,80 +1,46 @@
-import { ArrowLeft } from 'nsh-icon-lucide';
-import { Text, reduceMotion, token, type ViewProps, type ViewRef } from 'nsh';
-import { CardRoot } from './card-controls';
-import { Icon } from './icon';
-import { border, controlMetrics, weight, focusRingClass, type ControlSize } from './foundation';
-import { textLineHeightRatio } from './typography';
+import { Button, ThemeScope } from 'nsh-longbridge';
+import { type ViewRef } from 'nsh';
+import { useCardControl } from './card-controls';
+import { type ControlSize } from './foundation';
 
-/** The surface the crumb sits on: an ordinary page, or the player's dark band. */
 export type BackButtonTone = 'page' | 'cinema';
 
-/**
- * The one page-level back affordance: a leading arrow and the destination's name, with no
- * resting surface. It is the first line of a page's content column, and its glyph — not its
- * hover wash — sits on the page's text axis.
- */
+/** A destination-named back action; the official button owns all control styling. */
 export interface BackButtonProps {
-  /** The destination, such as `返回发现`; also the control's accessible name. */
   label: string;
   onPress: () => void;
-  /** Pairs with the page by default; `cinema` keeps its text readable on the player band. */
   tone?: BackButtonTone;
   size?: ControlSize;
   disabled?: boolean;
   testID?: string;
   buttonRef?: (ref: ViewRef) => void;
   onFocus?: () => void;
-  class?: string;
-  /** Layout-only additions; the crumb keeps its own tone and alignment. */
-  style?: ViewProps['style'];
 }
 
 export function BackButton(props: BackButtonProps) {
-  const size = () => controlMetrics(props.size ?? 'sm');
-  const cinema = () => props.tone === 'cinema';
-  // A quiet navigation label stays one tier down on the dark band; a page keeps the foreground.
-  const tone = () => {
-    if (props.disabled) return cinema() ? 'cinema-muted' : 'muted-foreground';
-    return cinema() ? 'cinema-muted' : 'foreground';
-  };
-  const wash = () =>
-    cinema() ? 'hover:bg-cinema-hover active:bg-cinema-active' : 'hover:bg-muted active:bg-border';
+  const member = useCardControl(() => !props.disabled);
   return (
-    <CardRoot
-      ref={(ref) => props.buttonRef?.(ref)}
-      testID={props.testID}
-      accessibilityLabel={props.label}
-      disabled={props.disabled}
-      onFocus={props.onFocus}
-      onPress={() => {
-        if (!props.disabled) props.onPress();
-      }}
-      class={`flex-row items-center border border-transparent ${focusRingClass(4, cinema() ? 'cinema-focus' : 'ring')} ${props.disabled ? '' : wash()} ${props.disabled || reduceMotion() ? '' : 'transition-colors duration-100'} ${props.class ?? ''}`}
-      style={{
-        // A column page must not stretch the crumb's hover wash; a centered row overrides this.
-        alignSelf: 'flex-start',
-        minHeight: size().height,
-        borderWidth: border,
-        // No leading padding: the arrow itself sits on the text axis of the page below it.
-        paddingLeft: 0,
-        paddingRight: size().paddingHorizontal,
-        paddingVertical: size().paddingVertical,
-        gap: size().gap,
-        borderRadius: size().radius,
-        ...props.style,
-      }}
-    >
-      <Icon icon={ArrowLeft} tone={tone()} size={props.size ?? 'sm'} />
-      <Text
-        style={{
-          fontSize: size().fontSize,
-          lineHeight: Math.round(size().fontSize * textLineHeightRatio('body')),
-          fontWeight: weight.regular(),
-          color: token(tone()),
+    <ThemeScope appearance={props.tone === 'cinema' ? 'dark' : undefined} class="self-start">
+      <Button
+        variant="ghost"
+        size={props.size ?? 'sm'}
+        icon="chevron-left"
+        accessibilityLabel={props.label}
+        disabled={props.disabled}
+        testID={props.testID}
+        ref={(ref) => {
+          if (member) member.ref = ref;
+          props.buttonRef?.(ref);
         }}
+        onFocus={() => {
+          member?.focus();
+          props.onFocus?.();
+        }}
+        onBlur={() => member?.blur()}
+        onPress={props.onPress}
       >
         {props.label}
-      </Text>
-    </CardRoot>
+      </Button>
+    </ThemeScope>
   );
 }

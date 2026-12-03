@@ -1,7 +1,8 @@
 import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from '@hongguo/ui';
-import type { Drama, SeriesSeason } from '@hongguo/core-client';
 import { createSeasons } from '../src/seasons';
+
+import type { Drama, SeriesSeason } from '@hongguo/core-client';
 
 const episodes = (id: string) => [
   { index: 1, video_id: `${id}1`, locked: false },
@@ -145,31 +146,97 @@ export function SeasonsStateFixture() {
   return (
     <View class="flex-1 bg-background">
       <View class="flex-row flex-wrap">
-        <Button label="激活系列" onPress={() => active.set(true)} />
-        <Button label="隐藏系列" onPress={() => active.set(false)} />
+        <Button variant="outline" onPress={() => active.set(true)} accessibilityLabel="激活系列">
+          {'激活系列'}
+        </Button>
+        <Button variant="outline" onPress={() => active.set(false)} accessibilityLabel="隐藏系列">
+          {'隐藏系列'}
+        </Button>
         <Button
-          label="切换来源类型"
+          variant="outline"
+
           onPress={() => source.set({ ...drama('100'), content_type: 'drama' })}
-        />
-        <Button label="切换来源" onPress={() => source.set(drama('900'))} />
-        <Button label="选择第二季" onPress={() => context?.select('200')} />
-        <Button label="选择预告季" onPress={() => context?.select('300')} />
-        <Button label="选择不可播季" onPress={() => context?.select('400')} />
-        <Button label="选择原季" onPress={() => context?.select('100')} />
-        <Button label="选择未知季" onPress={() => context?.select('999')} />
-        <Button label="重试系列" onPress={() => context?.retry()} />
-        <Button label="解析下一季" onPress={resolveNext} />
+          accessibilityLabel="切换来源类型"
+        >
+          {'切换来源类型'}
+        </Button>
         <Button
-          label="重试下一季"
+          variant="outline"
+          onPress={() => source.set(drama('900'))}
+          accessibilityLabel="切换来源"
+        >
+          {'切换来源'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => context?.select('200')}
+          accessibilityLabel="选择第二季"
+        >
+          {'选择第二季'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => context?.select('300')}
+          accessibilityLabel="选择预告季"
+        >
+          {'选择预告季'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => context?.select('400')}
+          accessibilityLabel="选择不可播季"
+        >
+          {'选择不可播季'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => context?.select('100')}
+          accessibilityLabel="选择原季"
+        >
+          {'选择原季'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => context?.select('999')}
+          accessibilityLabel="选择未知季"
+        >
+          {'选择未知季'}
+        </Button>
+        <Button variant="outline" onPress={() => context?.retry()} accessibilityLabel="重试系列">
+          {'重试系列'}
+        </Button>
+        <Button variant="outline" onPress={resolveNext} accessibilityLabel="解析下一季">
+          {'解析下一季'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() => {
             void context?.retryNext();
           }}
-        />
-        <Button label="取消下一季" onPress={() => context?.cancelNext()} />
-        <Button label="完成当前" onPress={() => complete(count)} />
-        <Button label="完成旧首屏" onPress={() => complete(1)} />
-        <Button label="完成旧关系" onPress={() => complete(2)} />
-        <Button label="完成旧详情" onPress={() => complete(3)} />
+          accessibilityLabel="重试下一季"
+        >
+          {'重试下一季'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => context?.cancelNext()}
+          accessibilityLabel="取消下一季"
+        >
+          {'取消下一季'}
+        </Button>
+        <Button variant="outline" onPress={() => complete(count)} accessibilityLabel="完成当前">
+          {'完成当前'}
+        </Button>
+        <Button variant="outline" onPress={() => complete(1)} accessibilityLabel="完成旧首屏">
+          {'完成旧首屏'}
+        </Button>
+        <Button variant="outline" onPress={() => complete(2)} accessibilityLabel="完成旧关系">
+          {'完成旧关系'}
+        </Button>
+        <Button variant="outline" onPress={() => complete(3)} accessibilityLabel="完成旧详情">
+          {'完成旧详情'}
+        </Button>
         <Each
           of={[
             'known',
@@ -181,33 +248,91 @@ export function SeasonsStateFixture() {
             'last',
           ]}
         >
-          {(mode) => <Button label={`系列:${mode()}`} onPress={() => complete(count, mode())} />}
+          {(mode) => (
+            <Button
+              variant="outline"
+
+              onPress={() => complete(count, mode())}
+              accessibilityLabel={`系列:${mode()}`}
+            >{`系列:${mode()}`}</Button>
+          )}
         </Each>
-        <Button label="错误类型" onPress={() => complete(count, 'type')} />
-        <Button label="无下一季" onPress={() => complete(count, 'none')} />
-        <Button label="坏系列数据" onPress={() => complete(count, 'invalid')} />
-        <Button label="预告关系" onPress={() => complete(count, 'upcoming')} />
-        <Button label="错误身份" onPress={() => complete(count, 'identity')} />
-        <Button label="错误首集" onPress={() => complete(count, 'video')} />
-        <Button label="锁定首集" onPress={() => complete(count, 'locked')} />
         <Button
-          label="失败当前"
+          variant="outline"
+          onPress={() => complete(count, 'type')}
+          accessibilityLabel="错误类型"
+        >
+          {'错误类型'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(count, 'none')}
+          accessibilityLabel="无下一季"
+        >
+          {'无下一季'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(count, 'invalid')}
+          accessibilityLabel="坏系列数据"
+        >
+          {'坏系列数据'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(count, 'upcoming')}
+          accessibilityLabel="预告关系"
+        >
+          {'预告关系'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(count, 'identity')}
+          accessibilityLabel="错误身份"
+        >
+          {'错误身份'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(count, 'video')}
+          accessibilityLabel="错误首集"
+        >
+          {'错误首集'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(count, 'locked')}
+          accessibilityLabel="锁定首集"
+        >
+          {'锁定首集'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() => {
             pending.get(count)?.reject();
             pending.delete(count);
           }}
-        />
+          accessibilityLabel="失败当前"
+        >
+          {'失败当前'}
+        </Button>
         <Button
-          label="敏感错误当前"
+          variant="outline"
+
           onPress={() => {
             pending
               .get(count)
               ?.reject(new Error('https://internal.fixture/private?token=never-expose'));
             pending.delete(count);
           }}
-        />
+          accessibilityLabel="敏感错误当前"
+        >
+          {'敏感错误当前'}
+        </Button>
         <Button
-          label="超时错误当前"
+          variant="outline"
+
           onPress={() => {
             pending.get(count)?.reject(
               Object.assign(new Error('https://internal.fixture/timeout?token=never-expose'), {
@@ -216,8 +341,13 @@ export function SeasonsStateFixture() {
             );
             pending.delete(count);
           }}
-        />
-        <Button label="移除系列" onPress={() => mounted.set(false)} />
+          accessibilityLabel="超时错误当前"
+        >
+          {'超时错误当前'}
+        </Button>
+        <Button variant="outline" onPress={() => mounted.set(false)} accessibilityLabel="移除系列">
+          {'移除系列'}
+        </Button>
       </View>
       <Text class="line-clamp-6">{events().join('|')}</Text>
       <If when={mounted()}>

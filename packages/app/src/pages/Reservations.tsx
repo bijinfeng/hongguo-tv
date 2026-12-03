@@ -1,3 +1,16 @@
+import { Icon } from 'nsh-icon';
+import {
+  CardControl,
+  Button,
+  CardControls,
+  ContentArrival,
+  Cover,
+  Notice,
+  SkeletonRegion,
+  UiText,
+  space,
+} from '@hongguo/ui';
+import { Skeleton } from '@hongguo/ui';
 import {
   List,
   View,
@@ -9,24 +22,14 @@ import {
   type ListRef,
   type ViewRef,
 } from 'nsh';
-import {
-  Button,
-  CardControls,
-  ContentArrival,
-  Cover,
-  Notice,
-  SkeletonBlock,
-  SkeletonRegion,
-  UiText,
-  space,
-} from '@hongguo/ui';
-import type { ReservationItem } from '@hongguo/core-client';
-import type { Store } from '../store';
 import { ReservationNotice, sameReservationTarget } from '../ReservationAction';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowGap, rowTextGap } from '../business-row';
 import { SignedOut } from '../SignedOut';
 import { RefreshCw } from 'nsh-icon-lucide';
+
+import type { ReservationItem } from '@hongguo/core-client';
+import type { Store } from '../store';
 
 type Mode = 'upcoming' | 'online';
 type Action = 'open' | 'cancel';
@@ -269,10 +272,10 @@ export function Reservations(props: { store: Store }) {
           <UiText role="page">预约</UiText>
         </If>
         <Button
-          label="刷新"
-          icon={RefreshCw}
+          variant="outline"
+
           testID="reservations-refresh"
-          pending={reservations.loading()}
+          loading={reservations.loading()}
           disabled={!signedIn() || !active() || reservations.mutation()?.state === 'pending'}
           onPress={() => {
             if (active()) {
@@ -280,25 +283,48 @@ export function Reservations(props: { store: Store }) {
               void reservations.refresh().catch(() => {});
             }
           }}
-        />
+          accessibilityLabel="刷新"
+        >
+          <Icon icon={RefreshCw} />
+          {'刷新'}
+        </Button>
       </View>
       <CardControls label="预约状态" onNavigate={props.store.noteFocusIntent}>
         <Each of={['upcoming', 'online'] as Mode[]} key={(value) => value}>
           {(value) => (
-            <Button
-              label={value() === 'online' ? '已上线' : '待上线'}
-              selected={mode() === value()}
-              testID={`reservations-mode-${value()}`}
-              buttonRef={(ref) => {
-                modeRefs.set(value(), ref);
-                if (props.store.target === 'tv' && mode() === value())
-                  props.store.primaryRef('reservations', ref);
-              }}
-              onPress={() => {
-                props.store.noteFocusIntent();
-                modeRefs.get(value())?.focus();
-                mode.set(value());
-              }}
+            <CardControl
+              enabled={() => true}
+              render={(control) => (
+                <Button
+                  variant="outline"
+
+                  selected={mode() === value()}
+                  testID={`reservations-mode-${value()}`}
+
+                  onPress={() => {
+                    props.store.noteFocusIntent();
+                    modeRefs.get(value())?.focus();
+                    mode.set(value());
+                  }}
+                  accessibilityLabel={value() === 'online' ? '已上线' : '待上线'}
+                  ref={(controlNode) => {
+                    control.ref(controlNode);
+                    ((ref) => {
+                      modeRefs.set(value(), ref);
+                      if (props.store.target === 'tv' && mode() === value())
+                        props.store.primaryRef('reservations', ref);
+                    })(controlNode);
+                  }}
+                  onFocus={() => {
+                    control.onFocus();
+                  }}
+                  onBlur={() => {
+                    control.onBlur();
+                  }}
+                >
+                  {value() === 'online' ? '已上线' : '待上线'}
+                </Button>
+              )}
             />
           )}
         </Each>
@@ -329,10 +355,13 @@ export function Reservations(props: { store: Store }) {
                   paddingVertical: space('sm'),
                 }}
               >
-                <SkeletonBlock {...rowCoverSize('row', props.store.target === 'tv')} radius={6} />
+                <Skeleton
+                  {...rowCoverSize('row', props.store.target === 'tv')}
+                  style={{ width: undefined, height: undefined }}
+                />
                 <View class="flex-1" style={{ gap: space('xs') }}>
-                  <SkeletonBlock width="40%" height={16} radius={4} />
-                  <SkeletonBlock width="26%" height={12} radius={4} />
+                  <Skeleton style={{ width: '40%', height: 16 }} />
+                  <Skeleton style={{ width: '26%', height: 12 }} />
                 </View>
               </View>
             )}
@@ -350,14 +379,18 @@ export function Reservations(props: { store: Store }) {
         {/* An empty list states the next step instead of leaving only a caption. */}
         <View class="self-start">
           <Button
-            label="去上新日历"
+            variant="outline"
+
             testID="reservations-empty-calendar"
             onPress={() => {
               props.store.noteFocusIntent();
               props.store.navigate('calendar');
               props.store.restoreFocus();
             }}
-          />
+            accessibilityLabel="去上新日历"
+          >
+            {'去上新日历'}
+          </Button>
         </View>
       </If>
       <If when={signedIn() && reservations.snapshot()}>
@@ -458,27 +491,69 @@ function ReservationRow(props: {
           class="flex-wrap"
         >
           <If when={props.item.online && props.item.drama}>
-            <Button
-              label={`查看${title()}详情`}
-              displayLabel="查看详情"
-              testID={`reservations-open-${reservationItemId(props.item)}`}
-              buttonRef={(ref) => register('open', ref)}
-              onPress={props.open}
+            <CardControl
+              enabled={() => true}
+              render={(control) => (
+                <Button
+                  variant="outline"
+
+                  testID={`reservations-open-${reservationItemId(props.item)}`}
+
+                  onPress={props.open}
+                  accessibilityLabel={`查看${title()}详情`}
+                  ref={(controlNode) => {
+                    control.ref(controlNode);
+                    ((ref) => register('open', ref))(controlNode);
+                  }}
+                  onFocus={() => {
+                    control.onFocus();
+                  }}
+                  onBlur={() => {
+                    control.onBlur();
+                  }}
+                >
+                  {'查看详情'}
+                </Button>
+              )}
             />
           </If>
           <If when={props.item.reservation_id}>
-            <Button
-              label={`取消预约${title()}`}
-              displayLabel="取消预约"
-              testID={`reservations-cancel-${reservationItemId(props.item)}`}
-              buttonRef={(ref) => register('cancel', ref)}
-              pending={pending()}
-              disabled={
-                props.store.reservations.loading() ||
-                props.store.reservations.busy() ||
-                props.store.reservations.stale()
+            <CardControl
+              enabled={() =>
+                !(
+                  props.store.reservations.loading() ||
+                  props.store.reservations.busy() ||
+                  props.store.reservations.stale()
+                )
               }
-              onPress={props.cancel}
+              render={(control) => (
+                <Button
+                  variant="outline"
+
+                  testID={`reservations-cancel-${reservationItemId(props.item)}`}
+
+                  loading={pending()}
+                  disabled={
+                    props.store.reservations.loading() ||
+                    props.store.reservations.busy() ||
+                    props.store.reservations.stale()
+                  }
+                  onPress={props.cancel}
+                  accessibilityLabel={`取消预约${title()}`}
+                  ref={(controlNode) => {
+                    control.ref(controlNode);
+                    ((ref) => register('cancel', ref))(controlNode);
+                  }}
+                  onFocus={() => {
+                    control.onFocus();
+                  }}
+                  onBlur={() => {
+                    control.onBlur();
+                  }}
+                >
+                  {'取消预约'}
+                </Button>
+              )}
             />
           </If>
         </CardControls>
