@@ -78,6 +78,22 @@ test('a documentation-only run that skipped every build is accepted', async () =
   );
 });
 
+test('a selection without an entry key is treated as no target', async () => {
+  const gate = await script();
+  const withoutEntry = { ...docs };
+  delete withoutEntry.entry;
+  const results = {
+    ...passed,
+    rust: 'skipped',
+    workspace: 'skipped',
+    entry: 'skipped',
+    security: 'skipped',
+  };
+  // GitHub Actions omits an empty step output from `needs.<job>.outputs`, not just
+  // serializing it as an empty string.
+  assert.equal(run(gate, { results, selection: withoutEntry }).status, 0);
+});
+
 test('a gate that was needed but did not run fails the run', async () => {
   const gate = await script();
   for (const skipped of [

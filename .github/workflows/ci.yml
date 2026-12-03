@@ -386,7 +386,7 @@ jobs:
           assert results['rust'] == ('success' if needed else 'skipped'), (
               f"rust ran as {results['rust']} while needed={needed}"
           )
-          matrix = json.loads(selection['entry'] or '{"include": []}')
+          matrix = json.loads(selection.get('entry') or '{"include": []}')
           target_needed = bool(matrix['include'])
           assert results['entry'] == ('success' if target_needed else 'skipped'), (
               f"entry ran as {results['entry']} while targets_needed={target_needed}"

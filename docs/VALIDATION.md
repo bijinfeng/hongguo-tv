@@ -127,7 +127,8 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 - **Web 端（harness）已能截图，开发期的视觉核对走它**（2026-11-26）：`nsh test <file> --target web` 需要 `clang` 与 `llvm-ar`；两者装上后 `zstd-sys` 的 web runtime 可编译，`open()` 的 `screenshot` 输出真实像素。首页 hero 的浅深两色已用 fixture 数据截到真实渲染（1180×780，非骨架态），圆角逐行量测为 4 行收到 0，符合 `radius('lg')`=8；同一 fixture 下 hero 的文本序列为「持／全 113 集／持械入宋／简介／立即观看／查看详情」。
 - 需要区分三种证据：`pnpm test` 通过、web 端截图看过、真实桌面／TV 宿主通过。第三种仍是验收标准，web 截图不能替代——它证明的是产品代码在可控宿主里的渲染，不是宿主行为。
 - **桌面标题栏已按新构图在 macOS 应用宿主观察**（2026-12-01）：品牌之后不再有栏目名，搜索字段改取 `sm` 档。`apps/desktop` 的 headless 套件新增两条断言（品牌前无栏目名、字段高介于 `control-sm-height` 与 `control-md-height` 之间），同一 `HttpFixture.tsx` 在 macOS 上以 1180×780 浅深两色截图：字段盒 32（原 40），栏仍是 48，右侧外观与账号保持原尺寸。回归验证方式是把两处源码回退后重跑同一套件，两条断言均失败。截图存于 `artifacts/design/desktop-titlebar/`（不入库）。未验：Windows／Linux 宿主、系统大字下的换行、读屏。
-- 新主题与默认边框规则尚未在真实宿主逐项截图。
+- **桌面宿主 1180×780 与 1440×1000 浅深复验**（2026-12-03，Ubuntu GNOME Wayland，GTK Linux 宿主）：`pnpm dev:desktop` 打开真实入口，系统 `color-scheme` 切换浅深；GNOME portal 与 `grim` 都无法抓取该合成器，改用 XWayland `xwd` 取窗口。1180 浅色实测页面 `#ffffff`、侧栏/标题栏 `#f9f9f9`、继续观看卡 `#e9eaea`，深色页面 `#000000`、chrome `#101111`、卡片 `#232525`；1440 两色保持同一阶梯，内容边距进入 48 档，海报网格 5 列。侧栏与标题栏连续、无分隔线，胶囊导航选中态可辨。限制：Linux 生命周期仍使数据停在骨架态，1440 的内容卡是骨架表面；真实加载后的 card 阶梯沿用 1180 的既有观察，不把骨架态计为真实数据通过。截图在 `artifacts/visual-system/2026-12-03/`（不入库）；TV 未在本机观察，仍为 pending。
+- 新主题的浮层阴影、边框和全部组件状态尚未在真实宿主逐项截图；2026-12-03 的桌面复验只覆盖首页表面阶梯、侧栏／标题栏和 1440 布局。
 - 全家族所有状态、人工 IME、读屏、大字／距离、hover／pressed 与逐帧动效不能由样例或静态截图概括；见[组件矩阵](./design/component-implementation.md)。
 
 ### 目标级 CI 选择
