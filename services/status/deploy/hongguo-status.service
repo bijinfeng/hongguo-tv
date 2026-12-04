@@ -1,0 +1,42 @@
+# Install as /etc/systemd/system/hongguo-status.service.
+#
+# The unit makes no assumptions about a reverse proxy: TLS termination, buffering and the public
+# origin are the VPS's own concern. The service binds 0.0.0.0:$PORT and is safe to expose directly
+# or behind whatever the operator runs. If a proxy is placed in front, it must not buffer the SSE
+# endpoint (/api/status/stream).
+[Unit]
+Description=Hongguo service status canary
+Documentation=https://github.com/bijinfeng/hongguo-tv
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hongguo-status
+Group=hongguo-status
+# Defaults; /etc/hongguo-status/status.env overrides any of them. DATA_DIR holds the SQLite database
+# and the canary state, so it must survive restarts and be included in backups.
+Environment=DATA_DIR=/var/lib/hongguo-status
+Environment=PORT=8787
+EnvironmentFile=/etc/hongguo-status/status.env
+StateDirectory=hongguo-status
+StateDirectoryMode=0750
+ExecStart=/usr/local/bin/hongguo-status
+# journald keeps the log and rotates it.
+StandardOutput=journal
+StandardError=journal
+# SIGTERM drains the scheduler and closes SSE connections before exit.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+# The service only needs to read its binary and write its own data directory while reaching the
+# upstream network.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/hongguo-status
+
+[Install]
+WantedBy=multi-user.target
