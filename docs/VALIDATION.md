@@ -65,6 +65,11 @@
 - 修复前同一入口在「重生」上 9 路来源全部 `PLAYBACK_SOURCE_EMPTY` 并失败；`video_tab` 在修复后仍为空，实际取得模型的是 v5，因此不能把结论外推到其它来源。
 - 这是取源与媒体准备证据。各宿主播放器首帧、进度、暂停恢复与后台仍分别按 harness／Desktop／TV 小节验收，不因本条视为播放已通过；硬解与物理设备限制单列。
 - 本机未执行三端 UI 实看；结论限于上述命令与 HTTP 入口。
+- 2026-12-03 上游官网详情改为 3 集预览且 `vid_list` 为 `v1_...` 网页 ID；当前源码在官网目录不完整时用独立匿名身份补全数字目录，只接受身份一致、集数完整、`vid_index` 连续、数字 VID 唯一的目录，再保留官网元数据。匿名目录请求使用 `api5-normal-sinfonlineb.fqnovel.com`，账号写路径仍使用原 `lq` 宿主。
+- 2026-12-04 实测确认可用的目录路径是 `POST /novel/player/multi_video_detail/v1`（与 `OOIUa/hongguo-android` 一致）；上游 `b8ff3da` 使用的 `multi_video_detail/preload/v1` 在本机只返回 HTTP 200 空正文，两者请求体和匿名身份形状相同。切换到 `/v1` 后「重生」「甜宠」「逆袭」分别补全 81／97／134 集，fixture 与 catalog 回归通过。
+- 同一路径的播放准备与媒体验证：「重生」第 1 集经正式 `GET /api/v1/play/info` 返回 `ok:true`、`hevc`、`720P`（可选 360P–1080P）；媒体代理 Range 为 `206` + `video/mp4`，整文件 3,724,902 字节，`ffprobe` 为 HEVC 720×1280 + AAC、109.8 秒，`ffmpeg -f null` 全片解码无错误。`playback_probe --live` 对「甜宠」「逆袭」也分别准备出 1080P／720P HEVC 媒体。
+- 首次 `play/info`（API 刚启动、身份尚未就绪）曾返回 504 且 6 个来源均 `PLAYBACK_TIMEOUT`；同一请求立即重试 3.5 秒成功。这是冷启动身份时序限制，不能据此宣称稳定。
+- 以上是取源与媒体准备证据，不是各宿主播放器的首帧、进度、暂停恢复或硬解验收。官网网页播放器仍被登录弹窗阻止；`fallback-play-info` 可匿名取得 360p H.264/AAC 直链，真实 Chrome 播放有进度、`ffmpeg` 全片解码无错误，但这只是公开兜底，不是 App 的正式播放链路。
 
 ### Desktop native
 
@@ -77,6 +82,8 @@ MVP 桌面验收平台为 macOS 真机（见 [ENGINEERING §9](./ENGINEERING.md#
 - 完整管理、后台、全屏、稳定性继续待验；这些需在 macOS 真机上补齐才算 MVP 通过。
 - **NSH 0.7.0 的 Linux `lifecycle()` 恒报 `background` 使数据页停在骨架屏（Linux 平台限制，不阻塞 MVP）**：上游已修并合入 `main`（[#3239](https://github.com/longbridge/nsh/issues/3239)／PR [#3252](https://github.com/longbridge/nsh/pull/3252)），但**不在 0.7.1，也不在 0.7.2**——0.7.2 的发布树里 `lifecycle()` 仍只读宿主隐藏窗口，且该段源码与 0.7.1 逐字节相同。macOS 按整个应用计算不受影响，Windows 有同类缺陷（[#3287](https://github.com/longbridge/nsh/issues/3287)／[#3300](https://github.com/longbridge/nsh/pull/3300)）。定位过程与逐条核对见[平台限制排查归档](./history/2026-11-27/linux-platform-limits.md)。
 - **Linux 隐藏标题栏时 GTK 窗口按钮在浅色下不可见（Linux 平台限制，已报上游 [#3381](https://github.com/longbridge/nsh/issues/3381)）**：浅色字形纯白 `#ffffff` 落在 `#f9f9f9` 栏面，对比度 1.05:1；深色 9.1:1 且有实心圆底。上游修复 PR [#3399](https://github.com/longbridge/nsh/pull/3399) 已合入 `main` 并自动关闭该 issue，但**同样不在 0.7.2**：issue 关闭不等于已发布。像素测量与最小复现见[平台限制排查归档](./history/2026-11-27/linux-platform-limits.md)。
+- **2026-12-04 Linux 客户端真实播放已跑通，但依赖临时绕过上述 `lifecycle()` 缺陷**：在 NSH 0.7.2 Linux 宿主上，先用临时放开 `seasons.ts`／`season-detail.ts`／`Detail.tsx`／`Player.tsx` 的 `lifecycle()` 守卫，再以真实 `nsh test --target linux --foreground` 驱动产品入口。真实搜索「重生」→ 详情补全 81 集 → 第 1 集播放：画面出画，进度 `0→3s`，暂停后 `3→3s` 稳定，恢复后到 `5s`。截图与日志在 `artifacts/linux-playback/2026-12-04/`；临时守卫改动已还原。**不能据此说 Linux 正式客户端开箱可播**：未绕过时详情／选集不加载，原因仍是 NSH 0.7.2 的 `lifecycle()` 平台缺陷。
+- 该轮播放器显示的媒体为真实上游 HEVC 源；`play/info` 冷启动首次曾 504、重试成功的问题见下方取源协议记录。首帧画面、暂停／恢复已观察，但没有做长时间播放、切集、后台或硬解验收。
 
 ### TV native
 

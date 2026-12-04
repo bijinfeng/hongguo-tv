@@ -43,6 +43,16 @@ pub struct SeriesDetail {
     pub related: Vec<Drama>,
 }
 
+/// The website's opaque preview IDs are metadata; they must never enter playback.
+fn web_preview_id(id: &str) -> bool {
+    valid_id(id)
+        || (id.len() == 30
+            && id.starts_with("v1_")
+            && id[3..]
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'))
+}
+
 fn scalar(value: &Value) -> Option<String> {
     match value {
         Value::String(value) if value.len() <= 128 => Some(value.trim().to_owned()),
@@ -476,7 +486,7 @@ pub fn parse_series_detail(body: &[u8], series_id: &str) -> Result<SeriesDetail,
         }
         for row in rows {
             let id = scalar(row)
-                .filter(|id| valid_id(id))
+                .filter(|id| web_preview_id(id))
                 .ok_or(CatalogError::InvalidData)?;
             if !seen.insert(id) {
                 return Err(CatalogError::InvalidData);

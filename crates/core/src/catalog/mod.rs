@@ -8,6 +8,7 @@ pub use calendar::{
     NewSeriesParams, NewSeriesQuery, NewSeriesResult, parse_calendar, parse_new_series,
 };
 mod client;
+mod directory;
 mod discovery;
 mod feed;
 mod parse;

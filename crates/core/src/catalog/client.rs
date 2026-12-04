@@ -186,23 +186,73 @@ impl CatalogClient {
     }
 
     /// Read ordinary drama detail; unsupported families and invalid IDs fail before networking.
+    /// A website preview is completed from the anonymous App directory before it is returned.
     pub async fn detail(
         &self,
         series_id: &str,
         content_type: Option<&str>,
     ) -> Result<Drama, CatalogError> {
-        let body = self.detail_body(series_id, content_type).await?;
-        parse_detail(&body, series_id)
+        let web = match self.detail_body(series_id, content_type).await {
+            Ok(body) => match parse_detail(&body, series_id) {
+                Ok(drama) => Some(drama),
+                Err(CatalogError::InvalidData)
+                    if super::parse::mismatched_detail_identity(&body, series_id) =>
+                {
+                    return Err(CatalogError::InvalidData);
+                }
+                Err(_) => None,
+            },
+            Err(error) if fallback_eligible(&error) => None,
+            Err(error) => return Err(error),
+        };
+        let Some(web) = web else {
+            return super::directory::fetch(series_id, self.fixture_origin()).await;
+        };
+        if super::directory::complete(&web) {
+            return Ok(web);
+        }
+        let app = super::directory::fetch(series_id, self.fixture_origin()).await?;
+        Ok(super::directory::merge(web, app))
     }
 
     /// Read full anonymous detail, cast and recommendations through the same bounded transport.
+    /// Only the episode directory may come from the App read; website metadata stays primary.
     pub async fn series_detail(
         &self,
         series_id: &str,
         content_type: Option<&str>,
     ) -> Result<super::SeriesDetail, CatalogError> {
-        let body = self.detail_body(series_id, content_type).await?;
-        super::parse_series_detail(&body, series_id)
+        let web = match self.detail_body(series_id, content_type).await {
+            Ok(body) => match super::parse_series_detail(&body, series_id) {
+                Ok(detail) => Some(detail),
+                Err(CatalogError::InvalidData)
+                    if super::parse::mismatched_detail_identity(&body, series_id) =>
+                {
+                    return Err(CatalogError::InvalidData);
+                }
+                Err(_) => None,
+            },
+            Err(error) if fallback_eligible(&error) => None,
+            Err(error) => return Err(error),
+        };
+        let Some(mut detail) = web else {
+            let drama = super::directory::fetch(series_id, self.fixture_origin()).await?;
+            return Ok(super::SeriesDetail {
+                drama,
+                ..Default::default()
+            });
+        };
+        if super::directory::complete(&detail.drama) {
+            return Ok(detail);
+        }
+        let app = super::directory::fetch(series_id, self.fixture_origin()).await?;
+        detail.drama = super::directory::merge(detail.drama, app);
+        Ok(detail)
+    }
+
+    /// Only loopback fixtures may share the website origin with the App directory read.
+    fn fixture_origin(&self) -> Option<&str> {
+        (self.origin.scheme() == "http").then(|| self.origin.as_str())
     }
 
     async fn detail_body(
@@ -284,6 +334,18 @@ impl CatalogClient {
         }
         Ok(body)
     }
+}
+/// Website failures may fall back to the App directory; invalid input and configuration may not.
+fn fallback_eligible(error: &CatalogError) -> bool {
+    matches!(
+        error,
+        CatalogError::Timeout
+            | CatalogError::Transport
+            | CatalogError::TooLarge
+            | CatalogError::InvalidData
+            | CatalogError::VerificationRequired
+            | CatalogError::UpstreamStatus(_)
+    )
 }
 fn network_error(error: reqwest::Error) -> CatalogError {
     if error.is_timeout() {

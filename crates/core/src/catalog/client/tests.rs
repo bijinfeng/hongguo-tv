@@ -42,6 +42,17 @@ async fn server(responses: Vec<String>) -> Server {
                 }
                 request.push(byte[0]);
             }
+            let headers = String::from_utf8_lossy(&request).to_ascii_lowercase();
+            if let Some(length) = headers
+                .lines()
+                .find_map(|line| line.strip_prefix("content-length:"))
+                .and_then(|value| value.trim().parse::<usize>().ok())
+            {
+                let mut body = vec![0; length];
+                if socket.read_exact(&mut body).await.is_ok() {
+                    request.extend_from_slice(&body);
+                }
+            }
             captured.fetch_add(1, Ordering::SeqCst);
             tx.send(String::from_utf8(request).unwrap()).unwrap();
             let _ = socket.write_all(response.as_bytes()).await;
@@ -100,10 +111,7 @@ async fn full_series_detail_uses_the_existing_anonymous_bounded_transport() {
     let input = include_str!("../../../../../contracts/fixtures/catalog/series-detail.input.html");
     let mut server = server(vec![
         response(200, input, "Set-Cookie: private=fixture\r\n"),
-        format!(
-            "HTTP/1.1 200 Test\r\nContent-Length: {}\r\n\r\n",
-            DETAIL_LIMIT + 1
-        ),
+        response(200, &upcoming_page("1"), ""),
     ])
     .await;
     let client = client(&server);
@@ -125,10 +133,9 @@ async fn full_series_detail_uses_the_existing_anonymous_bounded_transport() {
     let request = server.requests.recv().await.unwrap().to_ascii_lowercase();
     assert!(request.starts_with("get /detail?series_id=7690163276214176792 http/1.1"));
     assert!(!request.contains("\r\ncookie:") && !request.contains("\r\nauthorization:"));
-    assert_eq!(
-        client.series_detail("1", None).await,
-        Err(CatalogError::TooLarge)
-    );
+    let upcoming = client.series_detail("1", None).await.unwrap();
+    assert_eq!(upcoming.drama.episode_count, Some(0));
+    assert!(upcoming.drama.episodes.unwrap().is_empty());
     assert_eq!(server.count.load(Ordering::SeqCst), 2);
 }
 
@@ -241,14 +248,15 @@ async fn challenges_redirects_bad_data_and_oversize_never_retry() {
         assert_eq!(server.count.load(Ordering::SeqCst), 1);
         assert!(!expected.to_string().contains("hidden"));
     }
-    let server = server(vec![format!(
-        "HTTP/1.1 200 Test\r\nContent-Length: {}\r\n\r\n",
-        DETAIL_LIMIT + 1
-    )])
-    .await;
-    assert_eq!(
-        client(&server).detail("1", None).await,
-        Err(CatalogError::TooLarge)
+    let server = server(vec![response(200, &upcoming_page("1"), "")]).await;
+    assert!(
+        client(&server)
+            .detail("1", None)
+            .await
+            .unwrap()
+            .episodes
+            .unwrap_or_default()
+            .is_empty()
     );
 }
 
@@ -608,4 +616,157 @@ async fn actor_works_pin_exact_path_accept_html_and_never_send_credentials() {
         assert!(!request.contains("\r\nauthorization:"));
     }
     assert_eq!(server.count.load(Ordering::SeqCst), 2);
+}
+
+const APP_DIRECTORY: &str =
+    include_str!("../../../../../contracts/fixtures/catalog/app-directory.input.json");
+const PREVIEW_SERIES: &str = "9000000000000000001";
+
+fn upcoming_page(series_id: &str) -> String {
+    let router = serde_json::json!({
+        "loaderData": {
+            "detail_page": {
+                "seriesDetail": {
+                    "series_id": series_id,
+                    "series_name": "待上线",
+                    "episode_cnt": 0,
+                    "vid_list": []
+                }
+            }
+        }
+    });
+    format!("<script>window._ROUTER_DATA = {router};</script>")
+}
+
+fn preview_page() -> String {
+    let router = serde_json::json!({
+        "loaderData": {
+            "detail_page": {
+                "seriesDetail": {
+                    "series_id": PREVIEW_SERIES,
+                    "series_name": "网页片名",
+                    "series_intro": "网页简介",
+                    "series_cover": "https://p3-novel.byteimg.com/novel-pic/web~tplv-shrink:640:0.image",
+                    "episode_cnt": 5,
+                    "accessible_episode_cnt": 3,
+                    "vid_list": [
+                        "v1_ymc4M7PKSVR33DXdd4I32IeftDI",
+                        "v1_iZc4iZPtP34b7oxAXwKAFok610g",
+                        "v1_0qTmmSGQTxX6gbXyVIgLVwJu754"
+                    ],
+                    "tags": ["年代"]
+                }
+            }
+        }
+    });
+    format!("<script>window._ROUTER_DATA = {router};</script>")
+}
+
+fn app_directory() -> String {
+    APP_DIRECTORY.replace(
+        "\"series_title\": \"完整目录样例\"",
+        "\"series_title\": \"App 片名\"",
+    )
+}
+
+#[tokio::test]
+async fn detail_completes_a_website_preview_from_the_anonymous_app_directory() {
+    let mut server = server(vec![
+        response(200, &preview_page(), ""),
+        response(200, &app_directory(), ""),
+    ])
+    .await;
+    let client = client(&server);
+    let drama = client.detail(PREVIEW_SERIES, None).await.unwrap();
+    assert_eq!(drama.title, "网页片名");
+    assert_eq!(drama.episode_count, Some(5));
+    let episodes = drama.episodes.unwrap();
+    assert_eq!(episodes.len(), 5);
+    assert_eq!(episodes[3].video_id, "9000000000000000014");
+    assert!(episodes[4].locked);
+
+    let detail = server.requests.recv().await.unwrap().to_ascii_lowercase();
+    assert!(detail.starts_with(&format!("get /detail?series_id={PREVIEW_SERIES} ")));
+    let app = server.requests.recv().await.unwrap().to_ascii_lowercase();
+    assert!(app.starts_with("post /novel/player/multi_video_detail/v1?"));
+    assert!(app.contains("\r\naccept-encoding: identity\r\n"));
+    assert!(app.contains("\"dr_scene\":\"preload\""));
+    assert!(app.contains("\"series_id\":\"9000000000000000001\""));
+    assert!(app.contains("&device_id=") && app.contains("&iid="));
+    assert!(!app.contains("&cdid=") && !app.contains("&openudid="));
+    assert!(!app.contains("\r\ncookie:"));
+    assert!(!app.contains("\r\nauthorization:"));
+    assert_eq!(server.count.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn detail_skips_the_app_directory_for_a_complete_website_directory() {
+    let server = server(vec![response(200, DETAIL, "")]).await;
+    let drama = client(&server)
+        .detail("7690163276214176792", None)
+        .await
+        .unwrap();
+    assert_eq!(drama.episodes.unwrap().len(), 5);
+    assert_eq!(server.count.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn detail_never_returns_a_preview_when_the_app_directory_fails() {
+    let server = server(vec![
+        response(200, &preview_page(), ""),
+        response(200, "", ""),
+    ])
+    .await;
+    assert_eq!(
+        client(&server).detail(PREVIEW_SERIES, None).await,
+        Err(CatalogError::InvalidData)
+    );
+}
+
+#[tokio::test]
+async fn series_detail_completes_a_preview_and_keeps_website_metadata() {
+    let server = server(vec![
+        response(200, &preview_page(), ""),
+        response(200, &app_directory(), ""),
+    ])
+    .await;
+    let detail = client(&server)
+        .series_detail(PREVIEW_SERIES, None)
+        .await
+        .unwrap();
+    assert_eq!(detail.drama.title, "网页片名");
+    assert_eq!(detail.drama.tags.as_deref(), Some(&["年代".to_owned()][..]));
+    assert_eq!(detail.drama.episodes.unwrap().len(), 5);
+    assert_eq!(server.count.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn series_detail_uses_app_metadata_when_the_website_detail_is_invalid() {
+    let server = server(vec![
+        response(200, "<html></html>", ""),
+        response(200, &app_directory(), ""),
+    ])
+    .await;
+    let detail = client(&server)
+        .series_detail(PREVIEW_SERIES, None)
+        .await
+        .unwrap();
+    assert_eq!(detail.drama.title, "App 片名");
+    assert_eq!(detail.drama.episodes.unwrap().len(), 5);
+    assert!(detail.actors.is_empty());
+    assert!(detail.related.is_empty());
+}
+
+#[tokio::test]
+async fn detail_identity_mismatch_is_never_repaired_from_app_data() {
+    let server = server(vec![
+        response(200, &preview_page(), ""),
+        response(200, &app_directory(), ""),
+    ])
+    .await;
+    assert_eq!(
+        client(&server).series_detail("1", None).await,
+        Err(CatalogError::InvalidData)
+    );
+    assert_eq!(server.count.load(Ordering::SeqCst), 1);
 }
