@@ -1,9 +1,10 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { delimiter, dirname, isAbsolute, resolve } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findWasmEnvironment } from './wasm-environment.mjs';
 
 export const root = fileURLToPath(new URL('../../', import.meta.url));
 export const nshVersion = readFileSync(resolve(root, '.nsh-version'), 'utf8').trim();
@@ -55,17 +56,25 @@ export const targets = ['harness', 'desktop', 'tv'];
 export const products = ['desktop', 'tv'];
 export function parseArgs(args) {
   const [command, ...rest] = args;
-  let target;
+  let target = command === 'dev' ? 'desktop' : undefined;
   let entry;
+  let data;
   for (let index = 0; index < rest.length; index += 2) {
     const flag = rest[index];
     const value = rest[index + 1];
     if (flag === '--target' && targets.includes(value)) target = value;
     else if (flag === '--entry' && value) entry = value;
-    else throw new Error(`Expected --target harness|desktop|tv [--entry <module>], got ${flag}`);
+    else if (flag === '--data' && command === 'dev' && ['fixture', 'live'].includes(value))
+      data = value;
+    else throw new Error(`Invalid option ${flag} ${value ?? ''} for ${command}`);
   }
   // Only present when asked for: `check` and friends return exactly `{ command, target }`.
-  return entry === undefined ? { command, target } : { command, target, entry };
+  return {
+    command,
+    target,
+    ...(entry === undefined ? {} : { entry }),
+    ...(data === undefined ? {} : { data }),
+  };
 }
 /** The NSH platform a project builds for; the harness renders in a browser engine. */
 export function nativeTarget(target, platform = process.platform) {
@@ -85,6 +94,23 @@ export function executable(name, env = process.env) {
       : [resolve(homedir(), '.cargo/bin', filename)];
   return candidates.find(existsSync) || filename;
 }
+/** Resolve components beside the selected CLI, including installations reached through symlinks. */
+export function nshDistribution(env = process.env) {
+  const command = executable('nsh', env);
+  const selected =
+    isAbsolute(command) || /[\\/]/.test(command)
+      ? resolve(root, command)
+      : (env.PATH ?? env.Path ?? '')
+          .split(delimiter)
+          .map((directory) => resolve(directory, command))
+          .find(existsSync);
+  if (!selected) throw new Error(`NSH executable not found: ${command}`);
+  const bin = dirname(realpathSync(selected));
+  const distribution = dirname(bin);
+  if (basename(bin) !== 'bin' || !existsSync(resolve(distribution, 'runtime')))
+    throw new Error(`NSH is not an installed distribution: ${selected}`);
+  return distribution;
+}
 /** Give NSH's Cargo subprocesses the same rustup tools the workspace resolves. */
 export function rustEnvironment(env = process.env) {
   const cargo = executable('cargo', env);
@@ -98,7 +124,12 @@ export function rustEnvironment(env = process.env) {
     'PATH';
   const bin = dirname(resolved);
   const paths = (env[key] || '').split(delimiter).filter(Boolean);
-  return { ...env, [key]: [bin, ...paths.filter((path) => path !== bin)].join(delimiter) };
+  const resolvedEnv = {
+    ...env,
+    [key]: [bin, ...paths.filter((path) => path !== bin)].join(delimiter),
+  };
+  // Target-specific CC/AR also reach Web hosts; missing LLVM must not block native builds.
+  return findWasmEnvironment(resolvedEnv) ?? resolvedEnv;
 }
 export function output(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', ...options });
@@ -127,30 +158,32 @@ export async function run(command, args, options) {
  * Runs independent jobs at once. Each job's output is buffered and printed whole when it ends, so
  * a parallel failure still shows the complete log that explains it; every job is awaited, so one
  * failure never hides another.
+ * serialFirst lets one job initialize shared dependencies before the remaining jobs run together.
  */
-export async function parallel(jobs) {
-  const results = await Promise.all(
-    jobs.map(async (job) => {
-      const started = Date.now();
-      const environment = { cwd: root, ...job.options, env: job.options?.env ?? process.env };
-      const subprocess = spawn(job.command, job.args ?? [], {
-        stdio: ['ignore', 'pipe', 'pipe'],
-        ...environment,
+export async function parallel(jobs, { serialFirst = false } = {}) {
+  const runJob = async (job) => {
+    const started = Date.now();
+    const environment = { cwd: root, ...job.options, env: job.options?.env ?? process.env };
+    const subprocess = spawn(job.command, job.args ?? [], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      ...environment,
+    });
+    const chunks = [];
+    subprocess.stdout.on('data', (chunk) => chunks.push(chunk));
+    subprocess.stderr.on('data', (chunk) => chunks.push(chunk));
+    const code = await new Promise((res) => {
+      subprocess.once('error', (error) => {
+        chunks.push(Buffer.from(`${error.message}\n`));
+        res(1);
       });
-      const chunks = [];
-      subprocess.stdout.on('data', (chunk) => chunks.push(chunk));
-      subprocess.stderr.on('data', (chunk) => chunks.push(chunk));
-      const code = await new Promise((res) => {
-        subprocess.once('error', (error) => {
-          chunks.push(Buffer.from(`${error.message}\n`));
-          res(1);
-        });
-        subprocess.once('exit', (exit, signal) => res(exit ?? signal ?? 1));
-      });
-      if (chunks.length) process.stdout.write(Buffer.concat(chunks));
-      return { name: job.name, code, seconds: (Date.now() - started) / 1000 };
-    }),
-  );
+      subprocess.once('exit', (exit, signal) => res(exit ?? signal ?? 1));
+    });
+    if (chunks.length) process.stdout.write(Buffer.concat(chunks));
+    return { name: job.name, code, seconds: (Date.now() - started) / 1000 };
+  };
+  const results = [];
+  if (serialFirst && jobs.length) results.push(await runJob(jobs[0]));
+  results.push(...(await Promise.all(jobs.slice(serialFirst ? 1 : 0).map(runJob))));
   for (const result of results)
     console.log(`${result.code === 0 ? '✓' : '✗'} ${result.name} ${result.seconds.toFixed(1)}s`);
   const failed = results.filter((result) => result.code !== 0);

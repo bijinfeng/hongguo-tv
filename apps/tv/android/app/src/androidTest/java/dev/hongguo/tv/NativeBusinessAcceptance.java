@@ -79,14 +79,14 @@ final class NativeBusinessAcceptance {
     private void clickId(String id) {
         AccessibilityNodeInfo node = findId(root(), id);
         if (node == null || !node.isEnabled() || !node.isClickable()
-                || !node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                || (!node.isFocused() && !node.performAction(AccessibilityNodeInfo.ACTION_FOCUS))
                 || !node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) throw new AssertionError("click " + id);
         SystemClock.sleep(300);
     }
     private void confirmId(String id) {
         AccessibilityNodeInfo node = findId(root(), id);
         if (node == null || !node.isEnabled() || !node.isClickable()
-                || !node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) throw new AssertionError("focus " + id);
+                || (!node.isFocused() && !node.performAction(AccessibilityNodeInfo.ACTION_FOCUS))) throw new AssertionError("focus " + id);
         long until = SystemClock.uptimeMillis() + 5000;
         while (true) {
             AccessibilityNodeInfo focused = findId(root(), id);
@@ -295,18 +295,8 @@ final class NativeBusinessAcceptance {
         check("native settings content opens", () -> has("界面主题"));
         confirmId("settings-panel-appearance");
         check("settings sidebar receives focus", () -> focused("外观"));
-        for (int i = 0; i < 15 && !focused("应用推荐"); i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
-        check("remote reaches the final settings category", () -> focused("应用推荐"));
-        confirm();
-        check("recommendations stays honestly unavailable", () -> has("暂时没有应用推荐"));
-        capture("recommendations");
-        key(KeyEvent.KEYCODE_DPAD_UP);
-        check("remote returns to support", () -> focused("支持与打赏"));
-        confirm();
-        check("support stays honestly unavailable", () -> has("暂未开放支持与打赏渠道"));
-        capture("support");
-        key(KeyEvent.KEYCODE_DPAD_UP);
-        check("remote reaches about", () -> focused("关于"));
+        for (int i = 0; i < 15 && !focused("关于"); i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check("remote reaches the final settings category", () -> focused("关于"));
         confirm();
         check("real build metadata is readable", () -> has("构建版本"));
         capture("about-top");
@@ -320,6 +310,16 @@ final class NativeBusinessAcceptance {
         capture("about-end");
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         check("reading region exits back to its category", () -> focused("关于"));
+        for (int i = 0; i < 15 && !focused("播放"); i++) key(KeyEvent.KEYCODE_DPAD_UP);
+        check("remote returns to playback", () -> focused("播放"));
+        confirm();
+        check("playback preferences are readable", () -> has("默认倍速"));
+        capture("playback");
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        check("remote returns to appearance", () -> focused("外观"));
+        confirm();
+        check("appearance preferences are readable", () -> has("界面主题"));
+        capture("appearance");
         key(KeyEvent.KEYCODE_BACK);
         check("settings Back restores its header source", () -> focused("设置") && has("精选"));
         int returnedOffset = scrollY("home-scroll");

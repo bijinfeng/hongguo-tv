@@ -1,34 +1,39 @@
-import { ChevronRight, Search } from 'nsh-icon-lucide';
-import { Image, View, windowSize, signal, type JSX } from 'nsh';
+import { Icon } from 'nsh-icon';
+import { Card, CardContent, CardFooter, Skeleton } from '@hongguo/ui';
+import { Search } from 'nsh-icon-lucide';
+import { Image, View, windowSize, signal, token, type JSX } from 'nsh';
 import {
   Button,
   CardControls,
   CardRoot,
   ContinueCard,
   focusRingClass,
-  Icon,
   Notice,
-  Progress,
+  MediaProgress,
   radius,
-  SkeletonBlock,
   space,
   SkeletonRegion,
-  Surface,
   UiText,
 } from '@hongguo/ui';
-import type { Library } from '@hongguo/core-client';
-import type { Store } from '../../store';
 import { errorMessage } from '../../error-messages';
 import { playbackTime } from '../../format';
 import { historyLabel } from '../History';
 import { tvColumns } from '../../shell/tv-layout';
-import { contentGutter } from '../../shell/ContentColumn';
+import { contentGutter, desktopSidebarWidth, DESKTOP_CONTENT_MAX } from '../../shell/ContentColumn';
+
+import type { Library } from '@hongguo/core-client';
+import type { Store } from '../../store';
 
 type Entry = Library['entries'][number];
 
 /** Draft rail keeps three equal columns; a single entry must not stretch across the column. */
 const continueTileWidth = () =>
-  Math.floor((Math.min(1660, windowSize().width - 176) - contentGutter() * 2 - 36) / 3);
+  Math.floor(
+    (Math.min(DESKTOP_CONTENT_MAX, windowSize().width - desktopSidebarWidth()) -
+      contentGutter() * 2 -
+      space('md') * 2) /
+      3,
+  );
 
 /** Continue card: draft rail card on TV (stacked), horizontal row on desktop. */
 function ContinueTile(props: { entry: Entry; store: Store; width?: number }) {
@@ -47,7 +52,7 @@ function ContinueTile(props: { entry: Entry; store: Store; width?: number }) {
   };
   const coverSource = () => entry().drama.cover_fallback || entry().drama.cover;
   const progress = () => (
-    <Progress position={position()} duration={duration()} accessibilityLabel="已看进度" />
+    <MediaProgress position={position()} duration={duration()} accessibilityLabel="已看进度" />
   );
   /** The episode is only named when the record has one; unknown is not episode 1. */
   const episodeLabel = () => {
@@ -87,7 +92,7 @@ function ContinueTile(props: { entry: Entry; store: Store; width?: number }) {
   );
   if (tv()) {
     return (
-      <View style={{ width: props.width, gap: space('xxs') }}>
+      <View style={{ width: props.width }}>
         <ContinueCard
           density="compact"
           fit="contain"
@@ -100,16 +105,8 @@ function ContinueTile(props: { entry: Entry; store: Store; width?: number }) {
           label="继续观看"
           accessibilityLabel={historyLabel(entry())}
           onPress={resume}
+          onDetail={openDetail}
         />
-        <View class="items-start">
-          <Button
-            size="sm"
-            variant="quiet"
-            label="选集与详情"
-            icon={ChevronRight}
-            onPress={openDetail}
-          />
-        </View>
       </View>
     );
   }
@@ -129,31 +126,37 @@ function ContinueTile(props: { entry: Entry; store: Store; width?: number }) {
 function ContinueEmpty(props: { store: Store }) {
   const tv = () => props.store.target === 'tv';
   return (
-    <Surface variant="muted" class="flex-row items-center">
-      <View
-        class="shrink-0 items-center justify-center rounded-full bg-accent"
-        style={{ width: tv() ? 32 : 44, height: tv() ? 32 : 44 }}
-      >
-        <Icon icon={Search} />
-      </View>
-      <View class="min-w-0 flex-1" style={{ gap: tv() ? 2 : 4 }}>
-        <UiText role="title">还没有观看记录</UiText>
-        <UiText role="body" tone="muted" lines={2}>
-          挑一部剧，之后可以从这里接着看。
-        </UiText>
-      </View>
-      <Button
-        label="去找剧"
-        icon={Search}
-        variant="primary"
-        size={tv() ? 'md' : 'sm'}
-        testID="home-continue-discover"
-        onPress={() => {
-          props.store.navigate('discover');
-          props.store.restoreFocus();
-        }}
-      />
-    </Surface>
+    <Card>
+      <CardContent>
+        <View class="flex-row items-center" style={{ gap: space('md') }}>
+          <View
+            class="shrink-0 items-center justify-center rounded-full bg-accent"
+            style={{ width: tv() ? 32 : 44, height: tv() ? 32 : 44 }}
+          >
+            <Icon icon={Search} class="text-foreground" />
+          </View>
+          <View class="min-w-0 flex-1" style={{ gap: tv() ? 2 : 4 }}>
+            <UiText role="title">还没有观看记录</UiText>
+            <UiText role="body" tone="muted" lines={2}>
+              挑一部剧，之后可以从这里接着看。
+            </UiText>
+          </View>
+          <Button
+            variant="default"
+            size={tv() ? 'md' : 'sm'}
+            testID="home-continue-discover"
+            onPress={() => {
+              props.store.navigate('discover');
+              props.store.restoreFocus();
+            }}
+            accessibilityLabel="去找剧"
+            icon="search"
+          >
+            {'去找剧'}
+          </Button>
+        </View>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -177,18 +180,22 @@ function ContinueSkeleton(props: { store: Store; width: number; count: number })
             <View
               style={{
                 width: Math.max(1, (props.width - (count() - 1) * 16) / count()),
-                gap: space('xxs'),
               }}
             >
-              <View class="flex-row items-center" style={{ gap: space('sm') }}>
-                <SkeletonBlock width={47} height={64} radius={8} />
-                <View class="flex-1" style={{ gap: space('xxs') }}>
-                  <SkeletonBlock width="72%" height={18} radius={4} />
-                  <SkeletonBlock width="46%" height={12} radius={4} />
-                  <SkeletonBlock width="100%" height={2} radius={1} />
-                </View>
-              </View>
-              <SkeletonBlock width={104} height={32} radius={6} />
+              <Card>
+                <CardContent>
+                  <View class="flex-row items-center" style={{ gap: space('sm') }}>
+                    <Skeleton style={{ width: 56, height: 76 }} />
+                    <View class="flex-1" style={{ gap: space('xxs') }}>
+                      <Skeleton style={{ width: '72%', height: 18 }} />
+                      <Skeleton style={{ width: '46%', height: 12 }} />
+                    </View>
+                  </View>
+                </CardContent>
+                <CardFooter>
+                  <Skeleton style={{ width: 104, height: token('button-height-sm') }} />
+                </CardFooter>
+              </Card>
             </View>
           ) : (
             <View style={{ width: continueTileWidth() }}>
@@ -196,15 +203,15 @@ function ContinueSkeleton(props: { store: Store; width: number; count: number })
                 class="flex-row items-center border border-border rounded-(--radius) bg-card"
                 style={{ padding: space('xs'), gap: space('md') }}
               >
-                <SkeletonBlock width={114} height={114 * 0.625} radius={8} />
+                <Skeleton style={{ width: 114, height: 114 * 0.625 }} />
                 <View class="flex-1 min-w-0" style={{ gap: space('xs') }}>
                   <View class="justify-center" style={{ height: 27 }}>
-                    <SkeletonBlock width="64%" height={14} radius={4} />
+                    <Skeleton style={{ width: '64%', height: 14 }} />
                   </View>
                   <View class="justify-center" style={{ height: 21 }}>
-                    <SkeletonBlock width="42%" height={12} radius={4} />
+                    <Skeleton style={{ width: '42%', height: 12 }} />
                   </View>
-                  <SkeletonBlock width="100%" height={2} radius={1} />
+                  <Skeleton style={{ width: '100%', height: 2 }} />
                 </View>
               </View>
             </View>
@@ -251,15 +258,17 @@ export function ContinueSection(props: { store: Store; showAll?: boolean }) {
         <UiText role={tv() ? 'section' : 'title'}>继续观看</UiText>
         <If when={props.showAll !== false}>
           <Button
-            label="全部记录"
-            icon={ChevronRight}
-            variant="quiet"
-            compact
+            variant="ghost"
+            size="sm"
             onPress={() => {
               props.store.openLibrary('history');
               props.store.restoreFocus();
             }}
-          />
+            accessibilityLabel="全部记录"
+            icon="chevron-right"
+          >
+            {'全部记录'}
+          </Button>
         </If>
       </View>
       <If when={entries().length > 0}>

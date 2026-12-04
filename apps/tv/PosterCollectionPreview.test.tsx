@@ -16,9 +16,19 @@ test('a new collection starts at its first item even when it reuses the previous
     if (grid) await app.press('网格');
     await app.scroll('id:collection-list', 7500);
     await app.waitFor('id:drama-5047');
+    expect(app.layout('id:drama-5047')!.clipped).toBe(false);
     await app.press('切换集合');
     await app.waitFor('id:drama-5000');
-    expect(app.shows('id:drama-5047')).toBe(false);
+    // List cells may stay mounted outside the viewport; verify where the reader actually lands.
+    const viewport = app.layout('id:collection-list')!;
+    const first = app.layout('id:drama-5000')!;
+    const last = app.layout('id:drama-5047');
+    expect(first.clipped).toBe(false);
+    expect(grid ? first.y >= viewport.y : first.x >= viewport.x).toBe(true);
+    expect(
+      !last ||
+        (grid ? last.y >= viewport.y + viewport.height : last.x >= viewport.x + viewport.width),
+    ).toBe(true);
     app.dispose();
   }
 });

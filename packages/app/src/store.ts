@@ -1,13 +1,5 @@
-import {
-  batch,
-  cleanup,
-  effect,
-  lifecycle,
-  resource,
-  signal,
-  type InputRef,
-  type ViewRef,
-} from 'nsh';
+import type { InputRef } from '@hongguo/ui';
+import { batch, cleanup, effect, lifecycle, resource, signal, type ViewRef } from 'nsh';
 import type { ProductTarget } from '@hongguo/ui';
 import { createNavStack } from 'nsh/base';
 import {
@@ -456,13 +448,19 @@ export function createStore(
       reservationDetailActive.set(reservationDetails.size > 0);
     },
     retryFavorite: history.retryFavorite,
-    hostFocus,
+    hostFocus: () => hostFocus(),
     hostOwnsFocus: !!subscribeFocus,
     nav,
     settings,
-    section,
-    exitConfirmation,
-    libraryKind,
+    section: () => section(),
+    exitConfirmation: () => exitConfirmation(),
+    setExitConfirmation(open: boolean) {
+      exitConfirmation.set(open);
+    },
+    libraryKind: () => libraryKind(),
+    setLibraryKind(kind: 'history' | 'favorites') {
+      libraryKind.set(kind);
+    },
     openLibrary(kind: 'history' | 'favorites', returnToMine?: () => void) {
       libraryKind.set(kind);
       navigate('history', returnToMine);
@@ -565,12 +563,15 @@ export function createStore(
         if (playerCommand === handler) playerCommand = undefined;
       };
     },
-    searchSelection,
+    searchSelection: () => searchSelection(),
+    selectSearchResult(id: string) {
+      searchSelection.set(id);
+    },
     category,
     homeCatalog,
     calendar,
     rankings,
-    rankingView,
+    rankingView: () => rankingView(),
     radar,
     selectRankingView(view: 'official' | 'radar') {
       if (rankingView() === view) return;
@@ -613,8 +614,8 @@ export function createStore(
     },
     catalog,
     loadMore,
-    loadingMore,
-    moreError,
+    loadingMore: () => loadingMore(),
+    moreError: () => moreError(),
     entries,
     focusPrimary() {
       primary.get(section())?.focus();
@@ -649,7 +650,7 @@ export function createStore(
       if (origin) sources.set(nav.routes().length, () => origin.focus());
       nav.push({ name: 'player', drama, episode });
     },
-    updateDialogOpen,
+    updateDialogOpen: () => updateDialogOpen(),
     openUpdateDialog(restore?: () => void) {
       updateDialogRestore = restore;
       updateDialogOpen.set(true);
@@ -687,8 +688,11 @@ export function createStore(
       sources.set(nav.routes().length, restore ?? (() => primary.get('settings')?.focus()));
       nav.push({ name: 'settings' });
     },
-    draft,
-    query,
+    draft: () => draft(),
+    setSearchDraft(value: string) {
+      draft.set(value);
+    },
+    query: () => query(),
     results,
     resultsStale,
     library,

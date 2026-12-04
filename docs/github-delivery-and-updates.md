@@ -9,11 +9,11 @@
 唯一版本编辑源为product-version.json。下列工具只检查／生成元数据，不自动签名、上传或发布：
 
 ```sh
-pnpm release:check
-pnpm release:sync
-pnpm release:metadata --artifact <产物路径> --target <平台标识> --source-sha <源码SHA>
-pnpm release:record --input <候选描述JSON> --repository bijinfeng/hongguo-tv --source-sha <源码SHA> --out release.json --checksums SHA256SUMS
-pnpm release:verify-record --record release.json --artifact-dir <下载目录> --repository bijinfeng/hongguo-tv --source-sha <源码SHA>
+pnpm release check
+pnpm release sync
+pnpm release metadata --artifact <产物路径> --target <平台标识> --source-sha <源码SHA>
+pnpm release record --input <候选描述JSON> --repository bijinfeng/hongguo-tv --source-sha <源码SHA> --out release.json --checksums SHA256SUMS
+pnpm release verify-record --record release.json --artifact-dir <下载目录> --repository bijinfeng/hongguo-tv --source-sha <源码SHA>
 ```
 
 参数与字节校验边界见[发行摘要](./release-metadata-validation.md)。预览使用debug／ad-hoc签名，候选和正式签名、元数据验签、实际安装与两版升级各有证据，不能互相代替。
@@ -80,7 +80,7 @@ https://github.com/bijinfeng/hongguo-tv/releases/latest/download/tv-latest.json.
 
 ### 版本与发行身份
 
-根级 `product-version.json` 包含 `version` 和 `build`，是唯一编辑源。`pnpm release:sync` 同步 NSH 清单与根产品版本，Android 从 TV 清单读取 versionName/versionCode；`pnpm release:check` 拒绝漂移。
+根级 `product-version.json` 包含 `version` 和 `build`，是唯一编辑源。`pnpm release sync` 同步 NSH 清单与根产品版本，Android 从 TV 清单读取 versionName/versionCode；`pnpm release check` 拒绝漂移。
 
 - 正式版本使用 SemVer `x.y.z`，每次整包发行都增加版本；修复包不能仅增加 build。
 - build 为全局单调递增正整数，作为 Android versionCode；校验 Android 可用范围，不直接把 workflow run number 当版本。
@@ -121,6 +121,8 @@ https://github.com/bijinfeng/hongguo-tv/releases/latest/download/tv-latest.json.
 以 NSH 实际产物名为准，统一归档显示名宜使用稳定 ASCII，避免中文/空格 URL 与脚本解析问题。macOS universal 的更新平台键映射须单独实验，不先承诺通用包。首发不额外增加 AppImage、deb/rpm、MSIX 或双播放器包矩阵。
 
 每个 Release 同时提供 SHA256SUMS、去敏 release.json、SBOM、NOTICE 和分端更新清单的归档副本；保留目录的清单/签名可打成 `update-metadata.tar.gz`，Release 资产使用其中的原始字节。调试符号和源码映射按版本归档，公开提供前确认不含凭据、私人路径或测试数据。
+
+第三方声明以根 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) 为核对入口，当前包含官方图标包和锁定的 Longbridge 组件库；发行检查须保留对应 Apache-2.0、ISC、MIT 许可证，不以依赖检查通过代替发布包内的许可证核验。
 
 ## 构建与发布流水线
 

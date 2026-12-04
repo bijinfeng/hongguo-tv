@@ -1,26 +1,12 @@
-import { ChevronDown } from 'nsh-icon-lucide';
-import { Select } from 'nsh/base';
-import { View, cleanup, effect, platform, signal, windowSize, type ViewRef } from 'nsh';
-import {
-  Button,
-  ChoiceList,
-  Notice,
-  PosterCard,
-  SelectItemLabel,
-  selectItemStyle,
-  SkeletonBlock,
-  SkeletonRegion,
-  UiText,
-  controlMetrics,
-  space,
-  selectItemClass,
-} from '@hongguo/ui';
-import type { Store } from '../../store';
+import { Skeleton, Select } from '@hongguo/ui';
+import { View, cleanup, effect, platform, windowSize, type ViewRef } from 'nsh';
+import { Button, ChoiceList, Notice, PosterCard, SkeletonRegion, UiText, space } from '@hongguo/ui';
 import { tvColumns, tvInsets } from '../../shell/tv-layout';
 import { LoadMore } from '../../LoadMore';
 import { PosterCollection } from '../../PosterCollection';
-
 import { POSTER_GAP, posterGrid } from '../../shell/poster-grid';
+
+import type { Store } from '../../store';
 
 const columnGap = POSTER_GAP;
 function columns(store: Store) {
@@ -36,10 +22,7 @@ function cardWidth(store: Store) {
 /** Filter chips own the query; the shared option row wraps before the grid. */
 function CatalogFilters(props: { store: Store }) {
   const catalog = props.store.homeCatalog;
-  const sortOpen = signal(false);
   const sortChoices = () => catalog.choices('sort');
-  const sortTitle = () =>
-    sortChoices().find((choice) => choice.value === catalog.selection().sort)?.title ?? '综合';
   return (
     <View style={{ marginBottom: space('lg') }}>
       <View class="flex-row min-w-0 flex-wrap items-start" style={{ gap: space('xs') }}>
@@ -55,34 +38,24 @@ function CatalogFilters(props: { store: Store }) {
         </View>
         <Select
           testID="home-filter-sort"
-          accessibilityLabel="排序方式"
+
           value={catalog.selection().sort}
-          open={sortOpen()}
-          onOpenChange={({ open }) => sortOpen.set(open)}
-          items={sortChoices()}
+
+          size="sm"
           onChange={({ value }) => {
             if (value !== null) {
               props.store.noteFocusIntent();
               catalog.change('sort', value);
             }
           }}
-          trigger={
-            <Button
-              label="排序方式"
-              displayLabel={sortTitle()}
-              icon={ChevronDown}
-              size="sm"
-              variant="quiet"
-              selectOpen={sortOpen()}
-              style={{ minWidth: 132 }}
-              onPress={() => sortOpen.set(true)}
-            />
-          }
-          popupClass="bg-popover border border-border rounded-(--radius) p-2"
-          popupStyle={{ minWidth: 180 }}
-          itemClass={selectItemClass()}
-          itemStyle={selectItemStyle(controlMetrics('sm'))}
-          renderItem={(entry) => <SelectItemLabel entry={entry} />}
+          accessibilityLabel="排序方式"
+          items={sortChoices()
+            .map((choice) => ({ value: choice.value, label: choice.title }))
+            .map((option) => ({
+              value: option.value,
+              title: option.label,
+              disabled: 'disabled' in option ? !!option.disabled : undefined,
+            }))}
         />
       </View>
     </View>
@@ -99,10 +72,10 @@ function FilterSkeleton() {
     >
       <View class="flex-row min-w-0 flex-wrap items-center" style={{ gap: space('xs') }}>
         <Each of={[52, 64, 56, 60]}>
-          {(width) => <SkeletonBlock width={width()} height={32} radius={8} />}
+          {(width) => <Skeleton style={{ width: width(), height: 32 }} />}
         </Each>
       </View>
-      <SkeletonBlock width={132} height={36} radius={6} />
+      <Skeleton style={{ width: 132, height: 36 }} />
     </View>
   );
 }
@@ -124,13 +97,13 @@ function PosterSkeleton(props: { store: Store }) {
       >
         {() => (
           <View accessibilityElementsHidden style={{ width: width(), gap: tv() ? 7 : 12 }}>
-            <SkeletonBlock width={width()} height={width() * 1.35} radius={tv() ? 6 : 12} />
+            <Skeleton style={{ width: width(), height: width() * 1.35 }} />
             <View style={{ gap: space('xxs') }}>
               <View class="justify-center" style={{ height: tv() ? 18 : 27 }}>
-                <SkeletonBlock width="72%" height={tv() ? 9 : 14} radius={4} />
+                <Skeleton style={{ width: '72%', height: tv() ? 9 : 14 }} />
               </View>
               <View class="justify-center" style={{ height: tv() ? 15 : 21 }}>
-                <SkeletonBlock width="42%" height={tv() ? 8 : 12} radius={4} />
+                <Skeleton style={{ width: '42%', height: tv() ? 8 : 12 }} />
               </View>
             </View>
           </View>
@@ -170,11 +143,13 @@ function CatalogEmpty(props: { store: Store }) {
           : '片库正在更新，稍后再来。'}
       </UiText>
       <Button
-        label="重置筛选"
-        variant="quiet"
+        variant="ghost"
         testID="home-catalog-reset"
         onPress={() => catalog.clear()}
-      />
+        accessibilityLabel="重置筛选"
+      >
+        {'重置筛选'}
+      </Button>
     </View>
   );
 }

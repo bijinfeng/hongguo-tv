@@ -1,6 +1,4 @@
-import { Lock } from 'nsh-icon-lucide';
-import { Scroll, Text, View, effect, signal, untracked } from 'nsh';
-import type { Drama, Episode } from '@hongguo/core-client';
+import { Icon } from 'nsh-icon';
 import {
   Button,
   CinemaChips,
@@ -11,11 +9,16 @@ import {
   textLineHeight,
   textSize,
 } from '@hongguo/ui';
+import { Lock } from 'nsh-icon-lucide';
+import { Scroll, Text, View, effect, signal, untracked } from 'nsh';
+import { SeasonPicker } from '../../SeasonPicker';
+import { tvColumns } from '../../shell/tv-layout';
+
+import type { Drama, Episode } from '@hongguo/core-client';
+
 import type { Store } from '../../store';
 import type { SeasonsController } from '../../seasons';
 import type { createSeasonDetail } from '../../season-detail';
-import { SeasonPicker } from '../../SeasonPicker';
-import { tvColumns } from '../../shell/tv-layout';
 
 /** Compact season switcher for the player rail; the shared picker keeps the reading order. */
 function RailSeasons(props: {
@@ -154,19 +157,23 @@ export function Episodes(props: {
                   when={props.cinema}
                   else={
                     <Button
+                      variant="outline"
                       testID={`player-episode-${episode().video_id}`}
-                      episode="player"
-                      label={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
-                      displayLabel={
-                        props.target === 'tv'
-                          ? String(episode().index)
-                          : String(episode().index).padStart(2, '0')
-                      }
-                      icon={episode().locked ? Lock : undefined}
+                      size="lg"
+
                       disabled={episode().locked}
                       selected={episode().video_id === props.current?.video_id}
                       onPress={() => props.onSelect(episode())}
-                    />
+                      accessibilityLabel={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
+                    >
+                      <If when={episode().locked ? Lock : undefined}>
+                        <Icon icon={episode().locked ? Lock : undefined!} />
+                      </If>
+                      {(props.target === 'tv'
+                        ? String(episode().index)
+                        : String(episode().index).padStart(2, '0')) ??
+                        `第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
+                    </Button>
                   }
                 >
                   <CinemaEpisodeButton

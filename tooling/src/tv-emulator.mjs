@@ -51,7 +51,7 @@ const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const digest = hash(await readFile(apk));
 if (digest !== hash(await readFile(resolve(host, 'app/build/outputs/apk/debug/app-debug.apk'))))
   throw new Error(
-    'The final APK differs from this host build. Run HONGGUO_RUNTIME_MODE=t0 pnpm package:tv first.',
+    'The final APK differs from this host build. Run HONGGUO_RUNTIME_MODE=t0 pnpm package --target tv first.',
   );
 await run(adb, ['-s', serial, 'install', '-r', apk]);
 await run(adb, [

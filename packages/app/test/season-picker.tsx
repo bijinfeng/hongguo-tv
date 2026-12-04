@@ -1,4 +1,5 @@
 import { expect, open, test } from 'nsh/test';
+
 import type { ProductTarget } from '@hongguo/ui';
 
 export function registerSeasonPickerTests(entry: string, target: ProductTarget) {

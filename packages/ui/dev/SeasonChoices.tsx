@@ -1,5 +1,5 @@
+import { Button } from 'nsh-longbridge';
 import { Scroll, View, batch, signal, type ViewRef } from 'nsh';
-import { Button } from '../src/button';
 import { CardControls } from '../src/card-controls';
 import { UiText } from '../src/display';
 import { SeasonChoice } from '../src/season-choice';
@@ -14,6 +14,7 @@ export function SeasonChoices() {
   const multiline = signal(false);
   const measured = signal('none');
   const refs = new Map<string, ViewRef>();
+  const rows = new Map<string, ViewRef>();
   const choose = (id: string) => {
     batch(() => {
       requested.set(id);
@@ -22,8 +23,8 @@ export function SeasonChoices() {
     });
   };
   const measure = async () => {
-    const first = await refs.get('one')?.measure();
-    const long = await refs.get('three')?.measure();
+    const first = await rows.get('one')?.measure();
+    const long = await rows.get('three')?.measure();
     measured.set(
       first && long && long.bounds.size.height > first.bounds.size.height ? 'grows' : 'flat',
     );
@@ -32,12 +33,37 @@ export function SeasonChoices() {
     <>
       <View class="flex-1 bg-background p-8 gap-4">
         <View class="flex-row flex-wrap gap-3">
-          <Button testID="choice-reject" label="拒绝选择" onPress={() => accepted.set(false)} />
-          <Button testID="choice-accept" label="接受选择" onPress={() => accepted.set(true)} />
-          <Button testID="choice-external" label="外部选择" onPress={() => selected.set('two')} />
           <Button
+            variant="outline"
+            testID="choice-reject"
+
+            onPress={() => accepted.set(false)}
+            accessibilityLabel="拒绝选择"
+          >
+            {'拒绝选择'}
+          </Button>
+          <Button
+            variant="outline"
+            testID="choice-accept"
+
+            onPress={() => accepted.set(true)}
+            accessibilityLabel="接受选择"
+          >
+            {'接受选择'}
+          </Button>
+          <Button
+            variant="outline"
+            testID="choice-external"
+
+            onPress={() => selected.set('two')}
+            accessibilityLabel="外部选择"
+          >
+            {'外部选择'}
+          </Button>
+          <Button
+            variant="outline"
             testID="choice-reset"
-            label="重置并聚焦"
+
             onPress={() => {
               batch(() => {
                 selected.set('one');
@@ -47,15 +73,30 @@ export function SeasonChoices() {
               });
               refs.get('one')?.focus();
             }}
-          />
-          <Button testID="choice-multiline" label="多行状态" onPress={() => multiline.set(true)} />
+            accessibilityLabel="重置并聚焦"
+          >
+            {'重置并聚焦'}
+          </Button>
           <Button
+            variant="outline"
+            testID="choice-multiline"
+
+            onPress={() => multiline.set(true)}
+            accessibilityLabel="多行状态"
+          >
+            {'多行状态'}
+          </Button>
+          <Button
+            variant="outline"
             testID="choice-measure"
-            label="测量内容"
+
             onPress={() => {
               void measure();
             }}
-          />
+            accessibilityLabel="测量内容"
+          >
+            {'测量内容'}
+          </Button>
         </View>
         <UiText>{`choice:selected:${selected()} · requested:${requested()} · presses:${presses()}`}</UiText>
         <UiText>{`choice:focused:${focused()}`}</UiText>
@@ -65,29 +106,31 @@ export function SeasonChoices() {
             <CardControls label="系列选择示例" class="flex-wrap items-start">
               <Each of={['one', 'two', 'three']}>
                 {(id) => (
-                  <SeasonChoice
-                    title={
-                      id() === 'one'
-                        ? '春山不负第一季'
-                        : id() === 'two'
-                          ? '春山不负第二季'
-                          : '春山不负第三季'
-                    }
-                    status={
-                      id() === 'one'
-                        ? '可续播'
-                        : id() === 'two'
-                          ? '播放中'
-                          : multiline()
-                            ? '待上线\n此为合成长状态\n用于验证自然高度'
-                            : '待上线'
-                    }
-                    selected={selected() === id()}
-                    onPress={() => choose(id())}
-                    buttonRef={(ref) => refs.set(id(), ref)}
-                    onFocus={() => focused.set(id())}
-                    testID={`choice-${id()}`}
-                  />
+                  <View ref={(ref) => rows.set(id(), ref)}>
+                    <SeasonChoice
+                      title={
+                        id() === 'one'
+                          ? '春山不负第一季'
+                          : id() === 'two'
+                            ? '春山不负第二季'
+                            : '春山不负第三季'
+                      }
+                      status={
+                        id() === 'one'
+                          ? '可续播'
+                          : id() === 'two'
+                            ? '播放中'
+                            : multiline()
+                              ? '待上线\n此为合成长状态\n用于验证自然高度'
+                              : '待上线'
+                      }
+                      selected={selected() === id()}
+                      onPress={() => choose(id())}
+                      buttonRef={(ref) => refs.set(id(), ref)}
+                      onFocus={() => focused.set(id())}
+                      testID={`choice-${id()}`}
+                    />
+                  </View>
                 )}
               </Each>
             </CardControls>

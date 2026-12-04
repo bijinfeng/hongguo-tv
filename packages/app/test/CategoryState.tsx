@@ -2,6 +2,7 @@ import { signal, Text, View, cleanup } from 'nsh';
 import { Button } from '@hongguo/ui';
 import { createCategory } from '../src/category';
 import { bindDiagnosticsConsent } from '../src/diagnostics';
+
 import type { CategoryResult } from '@hongguo/core-client';
 
 export const categoryRows = [
@@ -114,34 +115,94 @@ export function CategoryStateFixture() {
   return (
     <View class="flex-1 bg-background">
       <View class="flex-row flex-wrap">
-        <Button label="激活分类" onPress={() => active.set(true)} />
+        <Button variant="outline" onPress={() => active.set(true)} accessibilityLabel="激活分类">
+          {'激活分类'}
+        </Button>
         <Button
-          label="发送诊断数据"
+          variant="outline"
+
           onPress={() => diagnosticsConsent.set(!diagnosticsConsent())}
-        />
-        <Button label="隐藏分类" onPress={() => active.set(false)} />
-        <Button label="完成首屏" onPress={() => complete(1)} />
-        <Button label="完成大量首屏" onPress={() => complete(number, false, false, true)} />
-        <Button label="完成当前" onPress={() => complete(number)} />
-        <Button label="完成旧续页" onPress={() => complete(2)} />
-        <Button label="完成空页" onPress={() => complete(number, true)} />
-        <Button label="完成坏游标" onPress={() => complete(number, true, true)} />
-        <Button label="失败当前" onPress={() => pending.get(number)?.reject()} />
+          accessibilityLabel="发送诊断数据"
+        >
+          {'发送诊断数据'}
+        </Button>
+        <Button variant="outline" onPress={() => active.set(false)} accessibilityLabel="隐藏分类">
+          {'隐藏分类'}
+        </Button>
+        <Button variant="outline" onPress={() => complete(1)} accessibilityLabel="完成首屏">
+          {'完成首屏'}
+        </Button>
         <Button
-          label="追加分类"
+          variant="outline"
+
+          onPress={() => complete(number, false, false, true)}
+          accessibilityLabel="完成大量首屏"
+        >
+          {'完成大量首屏'}
+        </Button>
+        <Button variant="outline" onPress={() => complete(number)} accessibilityLabel="完成当前">
+          {'完成当前'}
+        </Button>
+        <Button variant="outline" onPress={() => complete(2)} accessibilityLabel="完成旧续页">
+          {'完成旧续页'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(number, true)}
+          accessibilityLabel="完成空页"
+        >
+          {'完成空页'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(number, true, true)}
+          accessibilityLabel="完成坏游标"
+        >
+          {'完成坏游标'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => pending.get(number)?.reject()}
+          accessibilityLabel="失败当前"
+        >
+          {'失败当前'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() => {
             category?.loadMore();
             category?.loadMore();
           }}
-        />
-        <Button label="清除筛选" onPress={() => category?.clear()} />
-        <Button label="重试分类" onPress={() => category?.retry()} />
+          accessibilityLabel="追加分类"
+        >
+          {'追加分类'}
+        </Button>
+        <Button variant="outline" onPress={() => category?.clear()} accessibilityLabel="清除筛选">
+          {'清除筛选'}
+        </Button>
+        <Button variant="outline" onPress={() => category?.retry()} accessibilityLabel="重试分类">
+          {'重试分类'}
+        </Button>
         <Button
-          label="悬疑筛选"
+          variant="outline"
+
           onPress={() => category?.change('category_dim_theme', 'cate_165')}
-        />
-        <Button label="漫剧筛选" onPress={() => category?.change('genre', 'comic_series')} />
-        <Button label="移除分类" onPress={() => shown.set(false)} />
+          accessibilityLabel="悬疑筛选"
+        >
+          {'悬疑筛选'}
+        </Button>
+        <Button
+          variant="outline"
+
+          onPress={() => category?.change('genre', 'comic_series')}
+          accessibilityLabel="漫剧筛选"
+        >
+          {'漫剧筛选'}
+        </Button>
+        <Button variant="outline" onPress={() => shown.set(false)} accessibilityLabel="移除分类">
+          {'移除分类'}
+        </Button>
       </View>
       <Text class="line-clamp-3">{events().join('|')}</Text>
       <If when={shown()}>

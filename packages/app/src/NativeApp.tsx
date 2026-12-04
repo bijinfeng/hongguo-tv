@@ -2,8 +2,10 @@ import { cleanup, resource, View, type ImageAsset } from 'nsh';
 import { configureClient, configureTransport, CoreError } from '@hongguo/core-client';
 import { createNativeTransport, type NativeSession } from '@hongguo/core-client/native';
 import { Notice, type ProductTarget } from '@hongguo/ui';
-import type { UpdateAdapter } from './updates';
 import { App } from './index';
+
+import type { UpdateAdapter } from './updates';
+
 import type { FocusSource } from './store';
 import type { PlaybackCommandSource } from './playback';
 

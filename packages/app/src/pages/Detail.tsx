@@ -1,7 +1,4 @@
-import { Bookmark, Clapperboard, Lock, Play } from 'nsh-icon-lucide';
-import { Scroll, Text, View, cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
-import type { Drama, Episode } from '@hongguo/core-client';
-import type { Store } from '../store';
+import { Icon } from 'nsh-icon';
 import {
   BackButton,
   Button,
@@ -14,6 +11,8 @@ import {
   UiText,
   space,
 } from '@hongguo/ui';
+import { Bookmark, Clapperboard, Lock, Play } from 'nsh-icon-lucide';
+import { Scroll, Text, View, cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
 import { createSeasons } from '../seasons';
 import { createSeasonDetail, seasonEpisode } from '../season-detail';
 import { SeasonPicker } from '../SeasonPicker';
@@ -24,6 +23,9 @@ import { createDetailFavorite } from '../detail-favorite';
 import { LibrarySyncNotice } from '../LibrarySyncNotice';
 import { FollowAction, FollowNotice } from '../FollowAction';
 import { ReservationAction, ReservationNotice } from '../ReservationAction';
+
+import type { Drama, Episode } from '@hongguo/core-client';
+import type { Store } from '../store';
 
 export function Detail(props: {
   drama: Drama;
@@ -199,19 +201,22 @@ export function Detail(props: {
                 />
                 <View class="flex-row flex-wrap items-center gap-3 pt-3">
                   <Button
+                    variant="default"
                     testID="detail-start"
-                    buttonRef={(ref) => {
+                    ref={(ref) => {
                       startRef = ref;
                     }}
-                    label={startLabel()}
-                    primary
-                    icon={Play}
+
                     disabled={!startEpisode()}
                     onPress={() => {
                       const episode = startEpisode();
                       if (episode) play(episode, startRef);
                     }}
-                  />
+                    accessibilityLabel={startLabel()}
+                  >
+                    <Icon icon={Play} />
+                    {startLabel()}
+                  </Button>
                   <FavoriteButton favorite={favorite} />
                   <FollowAction
                     store={props.store}
@@ -249,20 +254,24 @@ export function Detail(props: {
               />
               <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
                 <Button
+                  variant="default"
                   testID="detail-start"
-                  primary
+
                   size="lg"
-                  icon={Play}
-                  label={startLabel()}
+
                   disabled={!startEpisode()}
-                  buttonRef={(ref) => {
+                  ref={(ref) => {
                     startRef = ref;
                   }}
                   onPress={() => {
                     const episode = startEpisode();
                     if (episode) play(episode, startRef);
                   }}
-                />
+                  accessibilityLabel={startLabel()}
+                >
+                  <Icon icon={Play} />
+                  {startLabel()}
+                </Button>
                 <FavoriteButton favorite={favorite} />
                 <FollowAction
                   store={props.store}
@@ -289,10 +298,14 @@ export function Detail(props: {
             <If when={favorite.retryable()}>
               <View class="flex-row">
                 <Button
+                  variant="outline"
                   testID="detail-favorite-retry"
-                  label={favorite.retryLabel()}
+
                   onPress={() => void favorite.retry()}
-                />
+                  accessibilityLabel={favorite.retryLabel()}
+                >
+                  {favorite.retryLabel()}
+                </Button>
               </View>
             </If>
           </View>
@@ -374,9 +387,9 @@ export function Detail(props: {
                 }}
               />
               <Button
-                variant="quiet"
-                label="定位当前集"
-                compact
+                variant="ghost"
+
+                size="sm"
                 style={props.store.target === 'tv' ? { alignSelf: 'flex-start' } : undefined}
                 // With no saved position there is no current episode to locate, and pressing used
                 // to jump to the first segment under a label that promised something else.
@@ -388,7 +401,10 @@ export function Detail(props: {
                   if (index < 0) return;
                   segment.set(Math.floor(index / pageSize));
                 }}
-              />
+                accessibilityLabel="定位当前集"
+              >
+                {'定位当前集'}
+              </Button>
             </View>
           </If>
           <View
@@ -409,22 +425,27 @@ export function Detail(props: {
                     }}
                   >
                     <Button
-                      buttonRef={(node) => {
+                      variant="outline"
+                      ref={(node) => {
                         ref = node;
                       }}
                       testID={`episode-${episode().video_id}`}
-                      label={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
-                      displayLabel={
-                        props.store.target === 'tv'
-                          ? String(episode().index)
-                          : String(episode().index).padStart(2, '0')
-                      }
-                      episode
-                      icon={episode().locked ? Lock : undefined}
+
+                      size="lg"
+
                       disabled={episode().locked}
                       selected={episode().video_id === resume()?.video_id}
                       onPress={() => play(episode(), ref)}
-                    />
+                      accessibilityLabel={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
+                    >
+                      <If when={episode().locked ? Lock : undefined}>
+                        <Icon icon={episode().locked ? Lock : undefined!} />
+                      </If>
+                      {(props.store.target === 'tv'
+                        ? String(episode().index)
+                        : String(episode().index).padStart(2, '0')) ??
+                        `第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
+                    </Button>
                   </View>
                 );
               }}
@@ -471,14 +492,18 @@ function FavoriteButton(props: {
       when={props.cinema}
       else={
         <Button
+          variant="outline"
           testID="detail-favorite"
-          label={props.favorite.selected() ? '已收藏' : '收藏'}
-          icon={Bookmark}
+
           selected={props.favorite.selected()}
-          pending={props.favorite.pending()}
+          loading={props.favorite.pending()}
           disabled={props.favorite.disabled()}
           onPress={() => void props.favorite.press()}
-        />
+          accessibilityLabel={props.favorite.selected() ? '已收藏' : '收藏'}
+        >
+          <Icon icon={Bookmark} />
+          {props.favorite.selected() ? '已收藏' : '收藏'}
+        </Button>
       }
     >
       <CinemaButton

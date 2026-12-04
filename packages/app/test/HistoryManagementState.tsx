@@ -1,7 +1,9 @@
 import { Text, View, signal, type ViewRef } from 'nsh';
 import { Button, type ProductTarget } from '@hongguo/ui';
-import type { Library, LibraryKind } from '@hongguo/core-client';
 import { History } from '../src/pages/History';
+
+import type { Library, LibraryKind } from '@hongguo/core-client';
+
 import type { HistoryOperation } from '../src/library-state';
 import type { Store } from '../src/store';
 
@@ -174,6 +176,7 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
     favorites: () => snapshot()?.favorites ?? [],
     account,
     libraryKind,
+    setLibraryKind: (kind: LibraryKind) => libraryKind.set(kind),
     activePage: (name: string) => name === 'history' && active(),
     noteFocusIntent: () => {
       intent++;
@@ -202,16 +205,19 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
           <Each of={['success', 'partial', 'unresolved', 'slow', 'interrupt'] as const}>
             {(value) => (
               <Button
+                variant="outline"
                 testID={`history-fixture-${value()}`}
-                label={`合成 ${value()}`}
+
                 onPress={() => mode.set(value())}
-              />
+                accessibilityLabel={`合成 ${value()}`}
+              >{`合成 ${value()}`}</Button>
             )}
           </Each>
           <Button
+            variant="outline"
             testID="history-fixture-alternate"
-            label="另一操作"
-            buttonRef={(ref) => {
+
+            ref={(ref) => {
               alternate = ref;
             }}
             onFocus={() => alternateFocused.set(true)}
@@ -220,31 +226,47 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
               intent++;
               alternatePresses.set(alternatePresses() + 1);
             }}
-          />
+            accessibilityLabel="另一操作"
+          >
+            {'另一操作'}
+          </Button>
           <Button
+            variant="outline"
             testID="history-fixture-detail-flow"
-            label="合成详情返回流程"
+
             onPress={() => detailFlow.set(true)}
-          />
+            accessibilityLabel="合成详情返回流程"
+          >
+            {'合成详情返回流程'}
+          </Button>
           <If when={detailFlow() && !active()}>
             <Button
+              variant="outline"
               testID="history-fixture-detail-remove"
-              label="合成详情取消当前收藏"
+
               onPress={() => publish([opened()], 'favorites')}
-            />
+              accessibilityLabel="合成详情取消当前收藏"
+            >
+              {'合成详情取消当前收藏'}
+            </Button>
             <Button
+              variant="outline"
               testID="history-fixture-detail-clear"
-              label="合成详情清空收藏"
+
               onPress={() =>
                 publish(
                   items('favorites').map((item) => item.drama.series_id),
                   'favorites',
                 )
               }
-            />
+              accessibilityLabel="合成详情清空收藏"
+            >
+              {'合成详情清空收藏'}
+            </Button>
             <Button
+              variant="outline"
               testID="history-fixture-detail-return"
-              label="返回片库"
+
               onPress={() => {
                 intent++;
                 active.set(true);
@@ -256,78 +278,117 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
                   }),
                 );
               }}
-            />
+              accessibilityLabel="返回片库"
+            >
+              {'返回片库'}
+            </Button>
           </If>
           <Button
+            variant="outline"
             testID="history-fixture-native-focus"
-            label="合成原生焦点转移"
+
             onPress={() => {
               // Isolate lifecycle ownership from focusGuard's separate newer-input boundary.
               // This synthetic system handoff deliberately does not increment input intent.
               alternate?.focus();
             }}
-          />
+            accessibilityLabel="合成原生焦点转移"
+          >
+            {'合成原生焦点转移'}
+          </Button>
           <Button
+            variant="outline"
             testID="history-fixture-active"
-            label="切换页面"
+
             onPress={() => {
               intent++;
               active.set(!active());
             }}
-          />
+            accessibilityLabel="切换页面"
+          >
+            {'切换页面'}
+          </Button>
           <Button
+            variant="outline"
             testID="history-fixture-signed-in"
-            label="合成账号片库"
+
             onPress={() => {
               const current = snapshot();
               account.set({ owner_id: '123', owner_epoch: 'b'.repeat(32) });
               if (current) snapshot.set({ ...current, owner_id: '123' });
             }}
-          />
+            accessibilityLabel="合成账号片库"
+          >
+            {'合成账号片库'}
+          </Button>
           <Button
+            variant="outline"
             testID="history-fixture-epoch"
-            label="合成同账号新会话"
+
             onPress={() => {
               setTimeout(() => account.set({ ...account(), owner_epoch: 'c'.repeat(32) }), 500);
             }}
-          />
+            accessibilityLabel="合成同账号新会话"
+          >
+            {'合成同账号新会话'}
+          </Button>
           <Button
+            variant="outline"
             testID="history-fixture-owner"
-            label="切换 owner"
+
             onPress={() => {
               const current = snapshot();
               if (current)
                 snapshot.set({ ...current, owner_id: current.owner_id ? '' : 'foreign' });
             }}
-          />
+            accessibilityLabel="切换 owner"
+          >
+            {'切换 owner'}
+          </Button>
           <Button
+            variant="outline"
             testID="history-fixture-unloaded"
-            label="未加载"
+
             onPress={() => snapshot.set(undefined)}
-          />
+            accessibilityLabel="未加载"
+          >
+            {'未加载'}
+          </Button>
           <Button
+            variant="outline"
             testID="history-fixture-drop-first"
-            label="合成快照移除首条"
+
             onPress={() => publish([first])}
-          />
+            accessibilityLabel="合成快照移除首条"
+          >
+            {'合成快照移除首条'}
+          </Button>
           <Button
+            variant="outline"
             testID="history-fixture-restore-first"
-            label="合成新观看恢复首条"
+
             onPress={() => {
               const current = snapshot();
               if (current && !current.entries.some((entry) => entry.drama.series_id === first))
                 snapshot.set({ ...current, entries: [initial.entries[0], ...current.entries] });
             }}
-          />
+            accessibilityLabel="合成新观看恢复首条"
+          >
+            {'合成新观看恢复首条'}
+          </Button>
           <Button
+            variant="outline"
             testID="history-fixture-duplicate-first"
-            label="合成重复首条"
+
             onPress={() => {
               const current = snapshot();
               if (current)
                 snapshot.set({ ...current, entries: [current.entries[0], ...current.entries] });
             }}
-          />
+            accessibilityLabel="合成重复首条"
+          >
+            {'合成重复首条'}
+          </Button>
         </View>
         <Text>{`synthetic · mode:${mode()} · active:${active()} · count:${entries().length} · opened:${opened()}`}</Text>
         <Text testID="history-fixture-calls">{`calls:${calls().join('|')}`}</Text>

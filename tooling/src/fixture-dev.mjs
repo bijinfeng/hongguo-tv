@@ -14,9 +14,9 @@ import {
 /**
  * Development-only preview: the real app against the browsing fixture instead of the Rust core.
  * Fixture responses are synthetic, so this entry never counts as acceptance evidence — acceptance
- * runs `pnpm dev --target …` (or a packaged build) against the real core.
+ * runs `pnpm dev --target … --data live` (or a packaged build) against the real core.
  */
-export async function fixtureDev(target) {
+export async function fixtureDev(target, entry) {
   const fixture = await browsingFixture({ feed: false });
   const port = await freePort();
   let host, reversePort;
@@ -44,11 +44,11 @@ export async function fixtureDev(target) {
     }
     if (closing) return;
     console.log(
-      `Fixture core ${fixture.origin}; UI http://127.0.0.1:${port}. Synthetic data for development only — acceptance uses pnpm dev against the real core.`,
+      `Native ${target}: synthetic fixture data at ${fixture.origin}; acceptance uses --data live.`,
     );
     host = child(
       executable('nsh'),
-      ['run', '--target', nativeTarget(target), '--port', String(port)],
+      ['run', ...(entry ? [entry] : []), '--target', nativeTarget(target), '--port', String(port)],
       { cwd: resolve(root, 'apps', target), env: rustEnvironment() },
     );
     await host.done;

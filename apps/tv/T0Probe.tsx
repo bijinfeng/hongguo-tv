@@ -59,34 +59,47 @@ function App() {
         <Text class="text-base text-destructive">{failure()}</Text>
       </If>
       <Controls label="测试视频">
-        <Button label={paused() ? '播放' : '暂停'} onPress={() => paused.set(!paused())} />
         <Button
-          label="跳至 5 秒"
+          onPress={() => paused.set(!paused())}
+          accessibilityLabel={paused() ? '播放' : '暂停'}
+        >
+          {paused() ? '播放' : '暂停'}
+        </Button>
+        <Button
           onPress={() => {
             position.set(5);
             video?.seek(5);
           }}
-        />
+          accessibilityLabel="跳至 5 秒"
+        >
+          {'跳至 5 秒'}
+        </Button>
         <Button
-          label="切换视频"
           onPress={() => {
             position.set(0);
             loaded.set(false);
             source.set(source() === 0 ? 1 : 0);
           }}
-        />
+          accessibilityLabel="切换视频"
+        >
+          {'切换视频'}
+        </Button>
         <Button
-          label={visible() ? '移除画面' : '重建画面'}
           onPress={() => {
             loaded.set(false);
             visible.set(!visible());
           }}
-        />
+          accessibilityLabel={visible() ? '移除画面' : '重建画面'}
+        >
+          {visible() ? '移除画面' : '重建画面'}
+        </Button>
       </Controls>
       <If when={active()}>
         <T0Task onComplete={() => events.update((items) => [...items, 'completed'])} />
       </If>
-      <Button label="取消任务" onPress={() => active.set(false)} />
+      <Button onPress={() => active.set(false)} accessibilityLabel="取消任务">
+        {'取消任务'}
+      </Button>
       <Text class="text-base text-muted-foreground">{events().join(',')}</Text>
     </View>
   );

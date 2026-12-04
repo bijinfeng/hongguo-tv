@@ -1,15 +1,15 @@
-import { Scroll, View, type ViewRef } from 'nsh';
+import { Skeleton } from '@hongguo/ui';
 import {
   Button,
   LabeledChoiceList,
-  SkeletonBlock,
   SkeletonRegion,
   UiText,
   space,
   type ProductTarget,
 } from '@hongguo/ui';
+import { Scroll, View, type ViewRef } from 'nsh';
+
 import type { RankingChoices } from '../../rankings';
-import { ChevronDown } from 'nsh-icon-lucide';
 
 /**
  * One visible name per selector row. A sub-rank says "子榜" because its upstream label is the
@@ -196,21 +196,24 @@ export function RankingsToolbar(props: {
           <Button
             testID="ranking-filters-toggle"
             size="sm"
-            variant="default"
-            label={props.expanded ? '收起筛选' : '展开筛选'}
-            icon={ChevronDown}
+            variant="outline"
+
             expanded={props.expanded}
             selected={props.expanded}
-            accessibilityDescription={
+            accessibilityHint={
               props.hiddenChoices ? `已收起 ${props.hiddenChoices} 个筛选条件` : '显示其余筛选条件'
             }
-            align="start"
+
             onFocus={() => props.onSource(() => {})}
             onPress={() => {
               props.onNavigate();
               props.onExpandedChange(!props.expanded);
             }}
-          />
+            accessibilityLabel={props.expanded ? '收起筛选' : '展开筛选'}
+            icon="chevron-down"
+          >
+            {props.expanded ? '收起筛选' : '展开筛选'}
+          </Button>
         </View>
       </If>
     </View>
@@ -238,13 +241,13 @@ export function RankingsToolbarSkeleton(props: { target: ProductTarget; rowHeigh
           {(row) => (
             <View class="flex-row items-center gap-2" style={{ height: rowHeight }}>
               <Each of={widths[row()]}>
-                {(width) => <SkeletonBlock width={width()} height={36} radius={6} />}
+                {(width) => <Skeleton style={{ width: width(), height: 36 }} />}
               </Each>
             </View>
           )}
         </Each>
         {/* The collapsed view's own toggle keeps its line while the groups are unknown. */}
-        <SkeletonBlock width={96} height={32} radius={8} />
+        <Skeleton style={{ width: 96, height: 32 }} />
       </View>
     </SkeletonRegion>
   );

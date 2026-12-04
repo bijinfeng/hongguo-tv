@@ -1,4 +1,5 @@
 import { expect, open, test, type OpenOptions } from 'nsh/test';
+
 import type { ProductTarget } from '../src/foundation';
 
 export function registerSeasonChoiceTests(entry: string, target: ProductTarget) {
@@ -45,11 +46,13 @@ export function registerSeasonChoiceTests(entry: string, target: ProductTarget) 
   test('season status has a separate type role and multiline content grows instead of clipping', async () => {
     const app = await open(entry, options('dark'));
     const title = app.spanStyle('id:choice-three >> text:春山不负第三季');
-    const status = app.spanStyle('id:choice-three >> text:待上线');
+    const status = app.spanStyle('id:choice-three-status >> text:待上线');
+    const buttonHeight = app.layout('id:choice-three')!.height;
     expect(title.fontSize > status.fontSize).toBe(true);
     await app.press('id:choice-multiline');
     await app.press('id:choice-measure');
     await app.waitFor('text:choice:geometry:grows');
+    expect(app.layout('id:choice-three')!.height).toBe(buttonHeight);
     expect(app.shows('text:待上线\n此为合成长状态\n用于验证自然高度')).toBe(true);
     await app.setViewport(target === 'tv' ? 1280 : 800, 1000);
     await app.press('id:choice-measure');

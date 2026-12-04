@@ -39,3 +39,41 @@ export function registerTitleBarTests(entry = './TitleBarStatePreview.tsx') {
     }
   });
 }
+
+/** Run on a native desktop host: its controls arrive after the component mounts. */
+export function registerTitleBarHostTests(entry: string, artifacts: string) {
+  for (const colorScheme of ['light', 'dark'] as const)
+    for (const [width, height] of [
+      [1180, 780],
+      [1440, 1000],
+    ])
+      test(`title bar clears native window controls in ${colorScheme} at ${width}`, async () => {
+        const app = await open(entry, { width, height, colorScheme, network: {} });
+        const area = () => {
+          const report = app.texts().find((text) => text.startsWith('titlebar-area:'));
+          return report
+            ? (JSON.parse(report.slice('titlebar-area:'.length)) as {
+                left: number;
+                right: number;
+                insetLeft: number;
+                insetRight: number;
+              })
+            : undefined;
+        };
+        try {
+          await app.setViewport(width, height);
+          expect(app.window('main').state()?.contentBounds.size.width).toBe(width);
+          await app.waitUntil(() => !!area() && area()!.left + area()!.right > 0);
+          const content = app.layout('id:titlebar-content');
+          expect(content).not.toBeNull();
+          expect(content!.x).toBeGreaterThanOrEqual(area()!.left);
+          expect(content!.x + content!.width).toBeLessThanOrEqual(width - area()!.right);
+          expect(content!.x).toBe(area()!.insetLeft);
+          expect(width - content!.x - content!.width).toBe(area()!.insetRight);
+          expect(content!.clipped).toBe(false);
+        } finally {
+          await app.screenshot(`${artifacts}/titlebar-${colorScheme}-${width}.png`);
+          app.dispose();
+        }
+      });
+}

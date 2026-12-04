@@ -8,6 +8,8 @@
 
 MVP 验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌面只认 macOS 真机，TV 只认 Android TV AVD 模拟器；TV 的 API／ABI 需记录，但 ABI 不作为通过门槛。物理电视（真实遥控、硬解、4K、overscan、观看距离）与 Windows／Linux 真机安装升级是平台限制，保留在证据里但不阻塞 MVP；各缺口小节仍照实写出这些未验事实。
 
+基础 UI 正在迁移到官方 Longbridge：重复基础组件与同名薄包装已删除，调用处使用官方 API；桌面整页重排与两档浅深 Web 绘制矩阵已完成，TV 原生设置与日历独立验收通过，完整输入和真实业务数据验收尚未完成。兼容性与真实服务阻塞按子任务记录，其余工作继续推进。当前证据、上游弹层焦点／Select 禁用阻塞与宿主限制见 [VALIDATION](./VALIDATION.md#基础组件还原)。
+
 ## 状态总览
 
 | 功能／页面                     | 批次／端             | 状态                 | 证据                                                                                                                                                                               |

@@ -1,5 +1,5 @@
+import { CardControl, ActionRow, Button, CardControls } from '@hongguo/ui';
 import { View, type JSX, type ViewRef } from 'nsh';
-import { ActionRow, Button, CardControls } from '@hongguo/ui';
 import { AccountCard } from './card';
 
 /** The account's content destinations; navigation and focus stay with the page. */
@@ -66,17 +66,102 @@ export function AccountContent(props: AccountContentActions) {
 export function AccountContentActions(props: AccountContentActions): JSX.Element {
   return (
     <CardControls label="我的内容" class="w-full">
-      <Button label="追更" testID="account-following" onPress={props.onFollowing} />
-      <Button label="预约" testID="account-reservations" onPress={props.onReservations} />
+      <CardControl
+        enabled={() => true}
+        render={(control) => (
+          <Button
+            variant="outline"
+
+            testID="account-following"
+            onPress={props.onFollowing}
+            accessibilityLabel="追更"
+            ref={(controlNode) => {
+              control.ref(controlNode);
+            }}
+            onFocus={() => {
+              control.onFocus();
+            }}
+            onBlur={() => {
+              control.onBlur();
+            }}
+          >
+            {'追更'}
+          </Button>
+        )}
+      />
+      <CardControl
+        enabled={() => true}
+        render={(control) => (
+          <Button
+            variant="outline"
+
+            testID="account-reservations"
+            onPress={props.onReservations}
+            accessibilityLabel="预约"
+            ref={(controlNode) => {
+              control.ref(controlNode);
+            }}
+            onFocus={() => {
+              control.onFocus();
+            }}
+            onBlur={() => {
+              control.onBlur();
+            }}
+          >
+            {'预约'}
+          </Button>
+        )}
+      />
       <If when={props.onNotifications}>
-        <Button label="更新提醒" testID="account-notifications" onPress={props.onNotifications!} />
+        <CardControl
+          enabled={() => true}
+          render={(control) => (
+            <Button
+              variant="outline"
+
+              testID="account-notifications"
+              onPress={props.onNotifications!}
+              accessibilityLabel="更新提醒"
+              ref={(controlNode) => {
+                control.ref(controlNode);
+              }}
+              onFocus={() => {
+                control.onFocus();
+              }}
+              onBlur={() => {
+                control.onBlur();
+              }}
+            >
+              {'更新提醒'}
+            </Button>
+          )}
+        />
       </If>
       <If when={props.onUpdates}>
-        <Button
-          label="应用更新"
-          testID="account-updates"
-          buttonRef={props.onUpdatesRef}
-          onPress={props.onUpdates!}
+        <CardControl
+          enabled={() => true}
+          render={(control) => (
+            <Button
+              variant="outline"
+
+              testID="account-updates"
+
+              onPress={props.onUpdates!}
+              accessibilityLabel="应用更新"
+              ref={(controlNode) => {
+                control.ref(controlNode);
+                props.onUpdatesRef?.(controlNode);
+              }}
+              onFocus={() => {
+                control.onFocus();
+              }}
+              onBlur={() => {
+                control.onBlur();
+              }}
+            >
+              {'应用更新'}
+            </Button>
+          )}
         />
       </If>
     </CardControls>

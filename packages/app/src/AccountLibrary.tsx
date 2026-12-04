@@ -1,6 +1,5 @@
-import { View, signal, effect, cleanup, lifecycle, token, type ViewRef } from 'nsh';
-import type { GuestHistoryImportResult } from '@hongguo/core-client';
 import {
+  CardControl,
   ActionRow,
   Button,
   CardControls,
@@ -10,10 +9,14 @@ import {
   border,
   space,
 } from '@hongguo/ui';
-import type { Store } from './store';
+import { View, signal, effect, cleanup, lifecycle, token, type ViewRef } from 'nsh';
 import { errorMessage } from './error-messages';
 import { observeAccountLibraryState } from './account-library-observer';
 import { AccountCard } from './pages/account/card';
+
+import type { GuestHistoryImportResult } from '@hongguo/core-client';
+
+import type { Store } from './store';
 
 /** Account/library actions share Rust state; leaving never rolls back admitted work. */
 export function AccountLibrary(props: { store: Store; tv?: boolean }) {
@@ -137,12 +140,16 @@ export function AccountLibrary(props: { store: Store; tv?: boolean }) {
           </UiText>
         </View>
         <Button
-          label={account()?.sync.state === 'error' ? '重试同步' : '立即同步'}
-          pending={busy() === 'sync' || account()?.sync.state === 'syncing'}
+          variant="outline"
+
+          loading={busy() === 'sync' || account()?.sync.state === 'syncing'}
           disabled={blocked() || account()?.sync.state === 'syncing'}
           testID="account-sync"
           onPress={() => void sync()}
-        />
+          accessibilityLabel={account()?.sync.state === 'error' ? '重试同步' : '立即同步'}
+        >
+          {account()?.sync.state === 'error' ? '重试同步' : '立即同步'}
+        </Button>
       </View>
       <If when={!props.tv}>
         <UiText tone="muted">本机记录与账号记录分开保存；同步只更新当前账号。</UiText>
@@ -150,11 +157,12 @@ export function AccountLibrary(props: { store: Store; tv?: boolean }) {
       <If when={available() > 0}>
         <View class="self-start">
           <Button
-            label={`合并登录前观看记录（${available()}）`}
+            variant="outline"
+
             disabled={blocked()}
-            pending={busy() === 'import'}
+            loading={busy() === 'import'}
             testID="account-import-open"
-            buttonRef={(ref) => {
+            ref={(ref) => {
               importRef = ref;
             }}
             onPress={() => {
@@ -162,7 +170,8 @@ export function AccountLibrary(props: { store: Store; tv?: boolean }) {
               returnSource = { scope: scope(), owns: props.store.focusGuard() };
               confirmation.set(scope());
             }}
-          />
+            accessibilityLabel={`合并登录前观看记录（${available()}）`}
+          >{`合并登录前观看记录（${available()}）`}</Button>
         </View>
       </If>
       <If when={result()}>
@@ -215,41 +224,113 @@ export function AccountLibrary(props: { store: Store; tv?: boolean }) {
           </If>
         </View>
         <CardControls label="我的片库">
-          <Button
-            label="观看记录"
-            testID="account-history"
-            buttonRef={(ref) => {
-              historyRef = ref;
-            }}
-            onPress={() => openLibrary('history')}
+          <CardControl
+            enabled={() => true}
+            render={(control) => (
+              <Button
+                variant="outline"
+
+                testID="account-history"
+
+                onPress={() => openLibrary('history')}
+                accessibilityLabel="观看记录"
+                ref={(controlNode) => {
+                  control.ref(controlNode);
+                  ((ref) => {
+                    historyRef = ref;
+                  })(controlNode);
+                }}
+                onFocus={() => {
+                  control.onFocus();
+                }}
+                onBlur={() => {
+                  control.onBlur();
+                }}
+              >
+                {'观看记录'}
+              </Button>
+            )}
           />
-          <Button
-            label="收藏"
-            testID="account-favorites"
-            onPress={() => openLibrary('favorites')}
+          <CardControl
+            enabled={() => true}
+            render={(control) => (
+              <Button
+                variant="outline"
+
+                testID="account-favorites"
+                onPress={() => openLibrary('favorites')}
+                accessibilityLabel="收藏"
+                ref={(controlNode) => {
+                  control.ref(controlNode);
+                }}
+                onFocus={() => {
+                  control.onFocus();
+                }}
+                onBlur={() => {
+                  control.onBlur();
+                }}
+              >
+                {'收藏'}
+              </Button>
+            )}
           />
           <If when={signedIn()}>
-            <Button
-              label={account()?.sync.state === 'error' ? '重试同步' : '立即同步'}
-              pending={busy() === 'sync' || account()?.sync.state === 'syncing'}
-              disabled={blocked() || account()?.sync.state === 'syncing'}
-              testID="account-sync"
-              onPress={() => void sync()}
+            <CardControl
+              enabled={() => !(blocked() || account()?.sync.state === 'syncing')}
+              render={(control) => (
+                <Button
+                  variant="outline"
+
+                  loading={busy() === 'sync' || account()?.sync.state === 'syncing'}
+                  disabled={blocked() || account()?.sync.state === 'syncing'}
+                  testID="account-sync"
+                  onPress={() => void sync()}
+                  accessibilityLabel={account()?.sync.state === 'error' ? '重试同步' : '立即同步'}
+                  ref={(controlNode) => {
+                    control.ref(controlNode);
+                  }}
+                  onFocus={() => {
+                    control.onFocus();
+                  }}
+                  onBlur={() => {
+                    control.onBlur();
+                  }}
+                >
+                  {account()?.sync.state === 'error' ? '重试同步' : '立即同步'}
+                </Button>
+              )}
             />
             <If when={available() > 0}>
-              <Button
-                label={`合并登录前观看记录（${available()}）`}
-                disabled={blocked()}
-                pending={busy() === 'import'}
-                testID="account-import-open"
-                buttonRef={(ref) => {
-                  importRef = ref;
-                }}
-                onPress={() => {
-                  failure.set('');
-                  returnSource = { scope: scope(), owns: props.store.focusGuard() };
-                  confirmation.set(scope());
-                }}
+              <CardControl
+                enabled={() => !blocked()}
+                render={(control) => (
+                  <Button
+                    variant="outline"
+
+                    disabled={blocked()}
+                    loading={busy() === 'import'}
+                    testID="account-import-open"
+
+                    onPress={() => {
+                      failure.set('');
+                      returnSource = { scope: scope(), owns: props.store.focusGuard() };
+                      confirmation.set(scope());
+                    }}
+                    accessibilityLabel={`合并登录前观看记录（${available()}）`}
+                    ref={(controlNode) => {
+                      control.ref(controlNode);
+                      ((ref) => {
+                        importRef = ref;
+                      })(controlNode);
+                    }}
+                    onFocus={() => {
+                      control.onFocus();
+                    }}
+                    onBlur={() => {
+                      control.onBlur();
+                    }}
+                  >{`合并登录前观看记录（${available()}）`}</Button>
+                )}
               />
             </If>
           </If>

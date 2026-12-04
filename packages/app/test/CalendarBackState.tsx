@@ -41,26 +41,54 @@ export function CalendarBackStateFixture() {
   return (
     <View class="flex-1 bg-background p-6 gap-3">
       <View class="flex-row flex-wrap gap-2">
-        <Button label="进入日历" onPress={() => store.navigate('calendar')} />
-        <Button label="展开公告" onPress={() => announcement.set(true)} />
-        <Button label="返回" onPress={store.back} />
         <Button
-          label="原生返回层"
+          variant="outline"
+          onPress={() => store.navigate('calendar')}
+          accessibilityLabel="进入日历"
+        >
+          {'进入日历'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => announcement.set(true)}
+          accessibilityLabel="展开公告"
+        >
+          {'展开公告'}
+        </Button>
+        <Button variant="outline" onPress={store.back} accessibilityLabel="返回">
+          {'返回'}
+        </Button>
+        <Button
+          variant="outline"
+
           onPress={() => nativeConsumed.set(String(store.handleCalendarBack()))}
-        />
+          accessibilityLabel="原生返回层"
+        >
+          {'原生返回层'}
+        </Button>
         <Button
-          label="打开详情"
+          variant="outline"
+
           onPress={() => store.open({ series_id: '101', title: '合成短剧', cover: '', intro: '' })}
-        />
+          accessibilityLabel="打开详情"
+        >
+          {'打开详情'}
+        </Button>
         <Button
-          label="替换并注销旧处理器"
+          variant="outline"
+
           onPress={() => {
             const stale = unregister;
             unregister = store.registerCalendarBack(() => dismiss());
             stale();
           }}
-        />
-        <Button label="注销返回处理器" onPress={() => unregister()} />
+          accessibilityLabel="替换并注销旧处理器"
+        >
+          {'替换并注销旧处理器'}
+        </Button>
+        <Button variant="outline" onPress={() => unregister()} accessibilityLabel="注销返回处理器">
+          {'注销返回处理器'}
+        </Button>
       </View>
       <UiText>{`section:${store.section()}`}</UiText>
       <UiText>{`depth:${store.nav.routes().length}`}</UiText>

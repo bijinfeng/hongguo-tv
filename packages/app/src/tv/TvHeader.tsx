@@ -1,8 +1,9 @@
-import { Search, Settings } from 'nsh-icon-lucide';
+import { Button, Logo, space } from '@hongguo/ui';
+
 import { View, type ImageAsset } from 'nsh';
-import { Button, IconButton, Logo, space } from '@hongguo/ui';
-import type { Store } from '../store';
 import { Navigation } from '../shell/Navigation';
+
+import type { Store } from '../store';
 
 /** Four destinations and two tools; account identity belongs to Mine. */
 export function TvHeader(props: { store: Store; logoMark: ImageAsset }) {
@@ -21,20 +22,26 @@ export function TvHeader(props: { store: Store; logoMark: ImageAsset }) {
       </View>
       <View class="flex-row items-center" style={{ gap: space('xs'), marginLeft: 'auto' }}>
         <Button
+          variant="outline"
           testID="nav-search"
-          icon={Search}
-          label="搜索短剧"
-          displayLabel="搜索"
-          buttonRef={(ref) => props.store.primaryRef('search', ref)}
+
+          ref={(ref) => props.store.primaryRef('search', ref)}
           onPress={props.store.openSearch}
-        />
-        <IconButton
+          accessibilityLabel="搜索短剧"
+          icon="search"
+        >
+          {'搜索'}
+        </Button>
+        <Button
+          variant="outline"
           testID="nav-settings"
-          icon={Settings}
-          label="设置"
-          buttonRef={(ref) => props.store.primaryRef('settings', ref)}
+
+          ref={(ref) => props.store.primaryRef('settings', ref)}
           onPress={() => props.store.settingsPage()}
-        />
+          iconOnly={true}
+          accessibilityLabel="设置"
+          icon="settings"
+        ></Button>
       </View>
     </View>
   );

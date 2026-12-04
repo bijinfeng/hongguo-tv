@@ -1,5 +1,5 @@
-import { signal, cleanup, View, Text, type InputRef, type ViewRef } from 'nsh';
-import { Button, SearchInput } from '@hongguo/ui';
+import { SourceFocus, type InputRef, Button, SearchInput } from '@hongguo/ui';
+import { signal, cleanup, View, Text, type ViewRef } from 'nsh';
 
 /** Isolated public control contract; never imported by production entries. */
 export function FocusedRemovalStateFixture() {
@@ -24,32 +24,66 @@ export function FocusedRemovalStateFixture() {
         }}
       />
       <If when={shown()}>
-        <Button
-          label="追加内容"
-          testID="removable-action"
-          disabled={disabled()}
-          buttonRef={(ref) => {
-            action = ref;
-          }}
-          onPress={() => {
-            presses.update((n) => n + 1);
-            action?.focus();
-            timer = setTimeout(() => shown.set(false), 500);
-          }}
-          onFocusedRemoval={() => {
-            handoffs.update((n) => n + 1);
-            input?.focus();
-          }}
+        <SourceFocus
+          onRemoved={() =>
+            (() => {
+              handoffs.update((n) => n + 1);
+              input?.focus();
+            })?.()
+          }
+          render={(source) => (
+            <Button
+              variant="outline"
+
+              testID="removable-action"
+              disabled={disabled()}
+              ref={(ref) => {
+                action = ref;
+              }}
+              onPress={() => {
+                presses.update((n) => n + 1);
+                action?.focus();
+                timer = setTimeout(() => shown.set(false), 500);
+              }}
+
+              accessibilityLabel="追加内容"
+              onFocus={() => {
+                source.onFocus();
+              }}
+              onBlur={() => {
+                source.onBlur();
+              }}
+            >
+              {'追加内容'}
+            </Button>
+          )}
         />
       </If>
-      <Button label="后一个操作" onPress={() => following.update((n) => n + 1)} />
       <Button
-        label="重新显示"
+        variant="outline"
+        onPress={() => following.update((n) => n + 1)}
+        accessibilityLabel="后一个操作"
+      >
+        {'后一个操作'}
+      </Button>
+      <Button
+        variant="outline"
+
         onPress={() => {
           shown.set(true);
         }}
-      />
-      <Button label="切换禁用" onPress={() => disabled.update((value) => !value)} />
+        accessibilityLabel="重新显示"
+      >
+        {'重新显示'}
+      </Button>
+      <Button
+        variant="outline"
+
+        onPress={() => disabled.update((value) => !value)}
+        accessibilityLabel="切换禁用"
+      >
+        {'切换禁用'}
+      </Button>
       <Text>presses:{presses()}</Text>
       <Text>handoffs:{handoffs()}</Text>
       <Text>following:{following()}</Text>

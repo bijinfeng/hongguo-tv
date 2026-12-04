@@ -1,18 +1,19 @@
-import { View, type ViewRef } from 'nsh';
+import { Icon } from 'nsh-icon';
 import {
+  CardControl,
   Button,
   CardControls,
   FilterChoices,
-  IconButton,
-  SkeletonBlock,
   SkeletonRegion,
-  Tabs,
   UiText,
   type ProductTarget,
 } from '@hongguo/ui';
+import { Skeleton, Tabs, TabsList, TabsTrigger } from '@hongguo/ui';
+import { View, type ViewRef } from 'nsh';
+import { RefreshCw } from 'nsh-icon-lucide';
+
 import type { RadarKind } from '@hongguo/core-client';
 import type { RadarCategory, RadarController, RadarMetric, RadarView } from '../../radar';
-import { ChevronLeft, ChevronRight, RefreshCw } from 'nsh-icon-lucide';
 
 /** The radar control band: source meta, refresh, view tabs, filters and column controls. */
 export function RadarToolbar(props: {
@@ -39,13 +40,13 @@ export function RadarToolbar(props: {
             </UiText>
           </View>
           <Button
+            variant="outline"
             testID="radar-refresh"
-            icon={RefreshCw}
-            label="刷新"
+
             size="sm"
-            pending={props.radar.loading()}
-            displayLabel={props.radar.loading() ? '正在刷新…' : undefined}
-            buttonRef={(ref) => {
+            loading={props.radar.loading()}
+
+            ref={(ref) => {
               refresh = ref;
               props.onPrimary(ref);
             }}
@@ -58,21 +59,41 @@ export function RadarToolbar(props: {
               props.onNavigate();
               props.radar.refresh();
             }}
-          />
+            accessibilityLabel="刷新"
+          >
+            <Icon icon={RefreshCw} />
+            {(props.radar.loading() ? '正在刷新…' : undefined) ?? '刷新'}
+          </Button>
         </View>
         <Tabs
-          label="雷达视图"
-          testID="radar-view"
           value={props.radar.view()}
-          options={[
-            { value: 'snapshot', label: '官方快照' },
-            { value: 'growth', label: '飙升榜' },
-          ]}
+
           onChange={({ value }) => {
             props.onNavigate();
             props.radar.changeView(value as RadarView);
           }}
-        />
+          testID="radar-view"
+        >
+          <TabsList accessibilityLabel="雷达视图">
+            <Each
+              of={[
+                { value: 'snapshot', label: '官方快照' },
+                { value: 'growth', label: '飙升榜' },
+              ]}
+              key={(option) => option.value}
+            >
+              {(option) => (
+                <TabsTrigger
+                  value={option().value}
+                  disabled={(option() as { disabled?: boolean }).disabled}
+                  testID={`${'radar-view'}-${option().value}`}
+                >
+                  {option().label}
+                </TabsTrigger>
+              )}
+            </Each>
+          </TabsList>
+        </Tabs>
         {tvFilters(props)}
       </View>
     );
@@ -85,13 +106,13 @@ export function RadarToolbar(props: {
           </UiText>
         </View>
         <Button
+          variant="outline"
           testID="radar-refresh"
-          icon={RefreshCw}
-          label="刷新"
+
           size="sm"
-          pending={props.radar.loading()}
-          displayLabel={props.radar.loading() ? '正在刷新…' : undefined}
-          buttonRef={(ref) => {
+          loading={props.radar.loading()}
+
+          ref={(ref) => {
             refresh = ref;
             props.onPrimary(ref);
           }}
@@ -104,45 +125,97 @@ export function RadarToolbar(props: {
             props.onNavigate();
             props.radar.refresh();
           }}
-        />
+          accessibilityLabel="刷新"
+        >
+          <Icon icon={RefreshCw} />
+          {(props.radar.loading() ? '正在刷新…' : undefined) ?? '刷新'}
+        </Button>
       </View>
       <View class="flex-row items-center justify-between gap-4">
         <Tabs
-          label="雷达视图"
-          testID="radar-view"
           value={props.radar.view()}
-          options={[
-            { value: 'snapshot', label: '官方快照' },
-            { value: 'growth', label: '飙升榜' },
-          ]}
+
           onChange={({ value }) => {
             props.onNavigate();
             props.radar.changeView(value as RadarView);
           }}
-        />
+          testID="radar-view"
+        >
+          <TabsList accessibilityLabel="雷达视图">
+            <Each
+              of={[
+                { value: 'snapshot', label: '官方快照' },
+                { value: 'growth', label: '飙升榜' },
+              ]}
+              key={(option) => option.value}
+            >
+              {(option) => (
+                <TabsTrigger
+                  value={option().value}
+                  disabled={(option() as { disabled?: boolean }).disabled}
+                  testID={`${'radar-view'}-${option().value}`}
+                >
+                  {option().label}
+                </TabsTrigger>
+              )}
+            </Each>
+          </TabsList>
+        </Tabs>
         <If when={props.showColumns}>
           <CardControls label="表格列" onNavigate={props.onNavigate}>
-            <IconButton
-              testID="radar-columns-prev"
-              label="显示前面的列"
-              icon={ChevronLeft}
-              variant="quiet"
-              size="sm"
-              onPress={() => {
-                props.onNavigate();
-                props.onColumns('start');
-              }}
+            <CardControl
+              enabled={() => true}
+              render={(control) => (
+                <Button
+                  testID="radar-columns-prev"
+
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => {
+                    props.onNavigate();
+                    props.onColumns('start');
+                  }}
+                  iconOnly={true}
+                  accessibilityLabel="显示前面的列"
+                  ref={(controlNode) => {
+                    control.ref(controlNode);
+                  }}
+                  onFocus={() => {
+                    control.onFocus();
+                  }}
+                  onBlur={() => {
+                    control.onBlur();
+                  }}
+                  icon="chevron-left"
+                ></Button>
+              )}
             />
-            <IconButton
-              testID="radar-columns-next"
-              label="显示后面的列"
-              icon={ChevronRight}
-              variant="quiet"
-              size="sm"
-              onPress={() => {
-                props.onNavigate();
-                props.onColumns('end');
-              }}
+            <CardControl
+              enabled={() => true}
+              render={(control) => (
+                <Button
+                  testID="radar-columns-next"
+
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => {
+                    props.onNavigate();
+                    props.onColumns('end');
+                  }}
+                  iconOnly={true}
+                  accessibilityLabel="显示后面的列"
+                  ref={(controlNode) => {
+                    control.ref(controlNode);
+                  }}
+                  onFocus={() => {
+                    control.onFocus();
+                  }}
+                  onBlur={() => {
+                    control.onBlur();
+                  }}
+                  icon="chevron-right"
+                ></Button>
+              )}
             />
           </CardControls>
         </If>
@@ -314,11 +387,11 @@ export function RadarPending(props: { target: ProductTarget }) {
           class="flex-row items-center border-b border-border"
           style={{ minHeight: tv ? 36 : 48, gap, paddingHorizontal: safe }}
         >
-          <SkeletonBlock width={56} height={14} radius={4} />
-          <SkeletonBlock width={56} height={14} radius={4} />
-          <SkeletonBlock width="32%" height={14} radius={4} />
-          <SkeletonBlock width={72} height={14} radius={4} />
-          <SkeletonBlock width={72} height={14} radius={4} />
+          <Skeleton style={{ width: 56, height: 14 }} />
+          <Skeleton style={{ width: 56, height: 14 }} />
+          <Skeleton style={{ width: '32%', height: 14 }} />
+          <Skeleton style={{ width: 72, height: 14 }} />
+          <Skeleton style={{ width: 72, height: 14 }} />
         </View>
         <Each of={[0, 1, 2, 3, 4]}>
           {() => (
@@ -326,13 +399,13 @@ export function RadarPending(props: { target: ProductTarget }) {
               class="flex-row items-center border-b border-border"
               style={{ minHeight: rowHeight, gap, paddingHorizontal: safe }}
             >
-              <SkeletonBlock width={24} height={18} radius={4} />
+              <Skeleton style={{ width: 24, height: 18 }} />
               <View class="flex-1 gap-2">
-                <SkeletonBlock width="62%" height={18} radius={4} />
-                <SkeletonBlock width="38%" height={12} radius={4} />
+                <Skeleton style={{ width: '62%', height: 18 }} />
+                <Skeleton style={{ width: '38%', height: 12 }} />
               </View>
-              <SkeletonBlock width={72} height={16} radius={4} />
-              <SkeletonBlock width={72} height={16} radius={4} />
+              <Skeleton style={{ width: 72, height: 16 }} />
+              <Skeleton style={{ width: 72, height: 16 }} />
             </View>
           )}
         </Each>

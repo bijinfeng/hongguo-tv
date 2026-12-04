@@ -1,5 +1,4 @@
 import { View } from 'nsh';
-import type { Store } from '../store';
 import { Search } from './Search';
 import { Discover } from './Discover';
 import { History } from './History';
@@ -9,6 +8,8 @@ import { Notifications } from './Notifications';
 import { Calendar } from './Calendar';
 import { Rankings } from './Rankings';
 import { Home } from './Home';
+
+import type { Store } from '../store';
 
 /** Desktop browse composition: the rail owns destinations, while pages keep shared state. */
 export function Browse(props: { store: Store }) {

@@ -1,5 +1,6 @@
 import { mount, Text, View } from 'nsh';
 import { TitleBar, controlInset, TITLE_BAR_HEIGHT } from '@hongguo/app';
+import { titleBar } from 'nsh/desktop';
 
 /**
  * Fixture for the title bar contract: the constant height and the insets the bar reports are
@@ -16,5 +17,13 @@ mount(() => (
     <Text testID="titlebar-height">{String(TITLE_BAR_HEIGHT)}</Text>
     <Text testID="titlebar-inset-left">{String(controlInset('left'))}</Text>
     <Text testID="titlebar-inset-right">{String(controlInset('right'))}</Text>
+    <Text>
+      {'titlebar-area:' +
+        JSON.stringify({
+          ...titleBar(),
+          insetLeft: controlInset('left'),
+          insetRight: controlInset('right'),
+        })}
+    </Text>
   </View>
 ));

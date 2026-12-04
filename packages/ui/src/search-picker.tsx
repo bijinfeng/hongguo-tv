@@ -1,20 +1,19 @@
+import { Icon } from 'nsh-icon';
 import {
   Overlay,
-  platform,
   Scroll,
   Text,
-  token,
   View,
   createMotion,
   reduceMotion,
   type JSX,
   type ViewRef,
 } from 'nsh';
-import { CardControls, CardRoot } from './card-controls';
-import { Icon } from './icon';
-import { border, focusRing, radius, space, weight } from './foundation';
+import { Button } from 'nsh-longbridge';
+import { CardControls, useCardControl } from './card-controls';
+
+import { border, radius, space } from './foundation';
 import { motionTokens } from './motion';
-import { textLineHeight, textSize, textWeight } from './typography';
 
 /** Enough rows to scan before the list itself scrolls. */
 const SUGGESTION_MAX_HEIGHT = 360;
@@ -87,53 +86,38 @@ export function SearchSuggestionRow(props: {
   onBlur: () => void;
   onPress: () => void;
 }) {
+  const member = useCardControl(() => true);
   return (
-    <CardRoot
-      ref={(ref) => props.rowRef?.(ref)}
+    <Button
+      variant="ghost"
+      ref={(ref) => {
+        if (member) member.ref = ref;
+        props.rowRef(ref);
+      }}
       testID={props.testID}
       accessibilityLabel={props.label}
-      onFocus={props.onFocus}
-      onBlur={props.onBlur}
-      onPress={props.onPress}
-      style={{
-        minHeight: space('3xl'),
-        paddingHorizontal: space('sm'),
-        paddingVertical: space('xs'),
-        gap: space('sm'),
-        borderRadius: radius('xl'),
-        borderWidth: focusRing,
+      onFocus={() => {
+        member?.focus();
+        props.onFocus();
       }}
-      // Android's runtime outlines the focused row itself, so the ring-colored border would
-      // double it; the accent wash carries the focused state there instead.
-      class={`flex-row items-center border-transparent hover:bg-muted active:bg-border ${platform.os === 'android' ? 'focus:bg-accent' : 'focus:border-ring focus:bg-accent'} ${reduceMotion() ? '' : 'transition-colors duration-100'}`}
+      onBlur={() => {
+        member?.blur();
+        props.onBlur();
+      }}
+      onPress={props.onPress}
+      class="w-full"
     >
       <Icon icon={props.icon} />
-      <View class="flex-1" style={{ gap: space('xxs') }}>
-        <Text
-          style={{
-            fontSize: textSize('meta'),
-            lineHeight: textLineHeight('meta'),
-            fontWeight: textWeight('meta'),
-            color: token('foreground'),
-            numberOfLines: 1,
-          }}
-        >
+      <View class="flex-1 min-w-0 flex-row items-center" style={{ gap: space('xs') }}>
+        <Text class="flex-1" style={{ numberOfLines: 1 }}>
           {props.label}
         </Text>
         <If when={props.meta}>
-          <Text
-            style={{
-              fontSize: textSize('meta'),
-              lineHeight: textLineHeight('meta'),
-              fontWeight: weight.regular(),
-              color: token('muted-foreground'),
-              numberOfLines: 1,
-            }}
-          >
+          <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
             {props.meta}
           </Text>
         </If>
       </View>
-    </CardRoot>
+    </Button>
   );
 }

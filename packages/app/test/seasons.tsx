@@ -1,6 +1,7 @@
 import { expect, open, test } from 'nsh/test';
-import type { Drama } from '@hongguo/core-client';
 import { isFinalEpisode } from '../src/seasons';
+
+import type { Drama } from '@hongguo/core-client';
 
 const episodes = (id: string) => [
   { index: 1, video_id: `${id}1`, locked: false },

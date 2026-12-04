@@ -1,4 +1,5 @@
 import { expect, open, test, type OpenOptions } from 'nsh/test';
+
 import type { ProductTarget } from '@hongguo/ui';
 
 /** Real DetailExtras source callbacks; no copied component or business adapters. */

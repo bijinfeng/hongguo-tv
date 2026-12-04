@@ -1,9 +1,11 @@
-import { Button, SettingsRow, SettingsSection, Switch } from '@hongguo/ui';
+import { Switch } from '@hongguo/ui';
+import { Button, SettingsRow, SettingsSection } from '@hongguo/ui';
+import { isUpdateBusy, updateStatusCopy } from '../../updates-flow';
+import { UpdateInlineFacts, UpdatePrimaryButton } from '../updates/UpdateInline';
+
 import type { ViewRef } from 'nsh';
 import type { Store } from '../../store';
 import type { Updates } from '../../updates';
-import { isUpdateBusy, updateStatusCopy } from '../../updates-flow';
-import { UpdateInlineFacts, UpdatePrimaryButton } from '../updates/UpdateInline';
 
 /**
  * Update preference and the existing update flow; only hosts with an update service get it.
@@ -32,13 +34,12 @@ export function SettingsUpdates(props: { store: Store; updates: Updates; tv: boo
         retryLabel="重试保存"
       >
         <Switch
-          label="自动检查更新"
-          labelHidden
           checked={props.store.settings.autoCheckUpdates()}
           disabled={!props.store.settings.loaded()}
           onChange={(event) => props.store.settings.setAutoCheckUpdates(event.checked)}
           testID="settings-auto-updates"
-        />
+          accessibilityLabel="自动检查更新"
+        ></Switch>
       </SettingsRow>
       <SettingsRow label="应用版本" value={versionText()} testID="settings-version-row">
         <If
@@ -61,13 +62,16 @@ function TvUpdateEntry(props: { store: Store }) {
   return (
     <Button
       testID="settings-check-updates"
-      buttonRef={(ref) => {
+      ref={(ref) => {
         entry = ref;
       }}
-      label="检查更新"
-      variant="quiet"
-      compact
+
+      variant="ghost"
+      size="sm"
       onPress={() => props.store.openUpdateDialog(() => entry?.focus())}
-    />
+      accessibilityLabel="检查更新"
+    >
+      {'检查更新'}
+    </Button>
   );
 }

@@ -71,9 +71,6 @@ export function tvAvdName(env = process.env) {
   return tvAbi(env) === 'x86_64' ? 'hongguo-tv-api36-x86_64' : 'hongguo-tv-api34-arm64';
 }
 
-// The upstream AAR is immutable and checked before extracting its embedding classes.
-const archiveHash = '65995ac3d4d8fd6125f40c7837cf81ab90b33b519af259b16eae1292e74893ad';
-
 /**
  * Twelve TV suites each opened with the same paragraph: resolve adb from the SDK, list targets,
  * insist on exactly one ready emulator, then build a `device(args)` helper pinned to its serial.
@@ -111,13 +108,49 @@ export async function prepareTvBranding(metadata, appDirectory, generated) {
   await cp(resolve(appDirectory, metadata.icon), resolve(drawables, 'app_icon.png'));
 }
 
+/** Preserve resolved NSH token values in Android's dp and ARGB resource formats. */
+export async function writeTvThemeResources(
+  theme,
+  generated,
+  colorNames = ['background', 'ring', 'cinema-focus'],
+) {
+  const radius = theme.cssVars.theme.radius;
+  if (typeof radius !== 'number' || !Number.isFinite(radius) || radius < 0)
+    throw new Error('TV theme radius must be a finite nonnegative number');
+  const resources = [
+    ['light', 'values'],
+    ['dark', 'values-night'],
+  ].map(([mode, directory]) => {
+    const colors = colorNames
+      .map((name) => {
+        const color = theme.cssVars[mode][name];
+        if (typeof color !== 'string' || !/^#[a-f\d]{6}(?:[a-f\d]{2})?$/i.test(color))
+          throw new Error(`TV theme ${mode}.${name} must be a resolved hex color`);
+        const argb = color.length === 9 ? `#${color.slice(7)}${color.slice(1, 7)}` : color;
+        return `<color name="tv_${name.replaceAll('-', '_')}">${argb}</color>`;
+      })
+      .join('\n');
+    return {
+      directory,
+      xml: `<resources>\n${colors}\n<dimen name="tv_radius">${radius}dp</dimen>\n</resources>\n`,
+    };
+  });
+  for (const { directory, xml } of resources) {
+    await mkdir(resolve(generated, 'res', directory), { recursive: true });
+    await writeFile(resolve(generated, 'res', directory, 'colors.xml'), xml);
+  }
+}
+
 export async function packageTvHost() {
   const buildType = tvBuildType();
   const toolchain = JSON.parse(await readFile(resolve(root, 'tooling/tv-toolchain.json'), 'utf8'));
+  const archiveHash = toolchain.nsh.embeddingSha256;
+  if (!/^[a-f0-9]{64}$/.test(archiveHash ?? ''))
+    throw new Error('Missing pinned NSH embedding checksum');
   const metadata = JSON.parse(await readFile(resolve(root, 'apps/tv/nsh.json'), 'utf8'));
   const generated = resolve(root, 'apps/tv/.nsh/android-host');
   await prepareTvBranding(metadata, resolve(root, 'apps/tv'), generated);
-  const cache = resolve(root, '.local/tools/nsh-embed-android.zip');
+  const cache = resolve(root, `.local/tools/nsh-embed-android-${toolchain.nsh.commit}.zip`);
   await mkdir(resolve(root, '.local/tools'), { recursive: true });
   if (!existsSync(cache)) {
     await run('curl', [
@@ -167,20 +200,7 @@ export async function packageTvHost() {
     );
   }
   const theme = JSON.parse(await readFile(resolve(root, 'apps/tv', metadata.theme), 'utf8'));
-  for (const [mode, folder] of [
-    ['light', 'values'],
-    ['dark', 'values-night'],
-  ]) {
-    const tokens = theme.cssVars[mode];
-    await mkdir(resolve(generated, 'res', folder), { recursive: true });
-    const colors = ['background', 'ring', 'cinema-focus']
-      .map((token) => `<color name="tv_${token.replaceAll('-', '_')}">${tokens[token]}</color>`)
-      .join('\n');
-    await writeFile(
-      resolve(generated, 'res', folder, 'colors.xml'),
-      `<resources>\n${colors}\n<dimen name="tv_radius">${theme.cssVars.theme.radius.replace('px', 'dp')}</dimen>\n</resources>\n`,
-    );
-  }
+  await writeTvThemeResources(theme, generated);
   const env = tvHostEnvironment();
   const host = resolve(root, 'apps/tv/android');
   await run(

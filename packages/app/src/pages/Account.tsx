@@ -1,12 +1,14 @@
 import { Scroll, View, signal, cleanup, effect, lifecycle, type ViewRef } from 'nsh';
 import { BackButton, Notice, UiText, space } from '@hongguo/ui';
-import type { Store } from '../store';
 import { errorMessage } from '../error-messages';
 import { createAccountState, type AccountUiState } from '../account-state';
 import { AccountLibrary } from '../AccountLibrary';
 import { AccountIdentity } from './account/identity';
 import { AccountContent, AccountContentActions } from './account/content';
 import { LoginDialog } from './account/login-dialog';
+import { desktopContentFrame } from '../shell/ContentColumn';
+
+import type { Store } from '../store';
 
 /** Shared account flow; density comes from the app root. */
 export function Account(props: {
@@ -85,8 +87,10 @@ export function Account(props: {
         contentStyle={{ flexDirection: 'column' }}
       >
         <View
-          class={props.tv ? 'gap-4' : 'gap-6 p-5 md:p-8'}
-          style={props.tv ? { paddingBottom: space('xl') } : undefined}
+          class={props.tv ? 'gap-4' : undefined}
+          style={
+            props.tv ? { paddingBottom: space('xl') } : desktopContentFrame({ gap: space('lg') })
+          }
         >
           <BackButton
             testID="account-back"
@@ -103,7 +107,7 @@ export function Account(props: {
             style={
               props.tv
                 ? { flexDirection: 'column', gap: space('sm') }
-                : { flexDirection: 'row', gap: space('lg'), alignItems: 'stretch' }
+                : { flexDirection: 'row', gap: space('lg'), alignItems: 'flex-start' }
             }
           >
             <View

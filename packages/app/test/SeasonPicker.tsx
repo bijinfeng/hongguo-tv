@@ -1,8 +1,9 @@
 import { Scroll, View, signal } from 'nsh';
 import { Button, UiText } from '@hongguo/ui';
-import type { Drama, SeriesSeason } from '@hongguo/core-client';
 import { SeasonPicker } from '../src/SeasonPicker';
 import { createSeasons } from '../src/seasons';
+
+import type { Drama, SeriesSeason } from '@hongguo/core-client';
 
 const drama = (id: string, title = `作品${id}`): Drama => ({
   series_id: id,
@@ -45,47 +46,99 @@ function PickerFacts() {
   return (
     <View class="flex-1 gap-4">
       <View class="flex-row flex-wrap gap-3">
-        <Button label="停用选择" testID="picker-inactive" onPress={() => active.set(false)} />
-        <Button label="启用选择" testID="picker-active" onPress={() => active.set(true)} />
         <Button
-          label="失败新来源"
+          variant="outline"
+
+          testID="picker-inactive"
+          onPress={() => active.set(false)}
+          accessibilityLabel="停用选择"
+        >
+          {'停用选择'}
+        </Button>
+        <Button
+          variant="outline"
+
+          testID="picker-active"
+          onPress={() => active.set(true)}
+          accessibilityLabel="启用选择"
+        >
+          {'启用选择'}
+        </Button>
+        <Button
+          variant="outline"
+
           testID="picker-fail"
           onPress={() => {
             failure.set(true);
             source.set(drama('900'));
           }}
-        />
-        <Button label="恢复服务" testID="picker-recover" onPress={() => failure.set(false)} />
+          accessibilityLabel="失败新来源"
+        >
+          {'失败新来源'}
+        </Button>
         <Button
-          label="原季正在播放"
+          variant="outline"
+
+          testID="picker-recover"
+          onPress={() => failure.set(false)}
+          accessibilityLabel="恢复服务"
+        >
+          {'恢复服务'}
+        </Button>
+        <Button
+          variant="outline"
+
           testID="picker-playing-source"
           onPress={() => playingId.set('100')}
-        />
+          accessibilityLabel="原季正在播放"
+        >
+          {'原季正在播放'}
+        </Button>
         <Button
-          label="第二季正在播放"
+          variant="outline"
+
           testID="picker-playing-second"
           onPress={() => playingId.set('200')}
-        />
+          accessibilityLabel="第二季正在播放"
+        >
+          {'第二季正在播放'}
+        </Button>
         <Button
-          label="清除播放状态"
+          variant="outline"
+
           testID="picker-playing-none"
           onPress={() => playingId.set(undefined)}
-        />
+          accessibilityLabel="清除播放状态"
+        >
+          {'清除播放状态'}
+        </Button>
         <Button
-          label="第二季未看完"
+          variant="outline"
+
           testID="picker-resumable"
           onPress={() => saved.set({ video_id: '2001', completed: false })}
-        />
+          accessibilityLabel="第二季未看完"
+        >
+          {'第二季未看完'}
+        </Button>
         <Button
-          label="第二季已看完"
+          variant="outline"
+
           testID="picker-completed"
           onPress={() => saved.set({ video_id: '2001', completed: true })}
-        />
+          accessibilityLabel="第二季已看完"
+        >
+          {'第二季已看完'}
+        </Button>
         <Button
-          label="第二季无有效进度"
+          variant="outline"
+
           testID="picker-no-video"
           onPress={() => saved.set({ completed: false })}
-        />
+          accessibilityLabel="第二季无有效进度"
+        >
+          {'第二季无有效进度'}
+        </Button>
       </View>
       <UiText>{`picker:selected:${seasons.selectedId()} · availability:${seasons.availability()}`}</UiText>
       <UiText>{`picker:changes:${changes().join(',') || 'none'} · reads:${reads()}`}</UiText>

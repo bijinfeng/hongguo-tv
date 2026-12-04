@@ -1,9 +1,11 @@
-import { View, type ImageAsset } from 'nsh';
+import { Icon } from 'nsh-icon';
 import { Button, Controls, Logo, space } from '@hongguo/ui';
+import { View, type ImageAsset } from 'nsh';
 import { Moon, Sun } from 'nsh-icon-lucide';
 import { SearchForm } from '../SearchForm';
-import type { Store } from '../store';
 import { AccountButton } from './AccountButton';
+
+import type { Store } from '../store';
 
 /**
  * The title bar's content row, as the direction-C draft draws it: brand, the search field with its
@@ -38,12 +40,17 @@ export function Topbar(props: { store: Store; logoMark: ImageAsset }) {
       <Controls label="账号与记录">
         <Button
           testID="topbar-theme"
-          icon={themeIcon()}
-          iconOnly
-          variant="quiet"
-          label={themeLabel()}
+
+          variant="ghost"
+
           onPress={() => props.store.settings.setTheme(goingDark() ? 'dark' : 'light')}
-        />
+
+          accessibilityLabel={themeLabel()}
+        >
+          <If when={themeIcon()}>
+            <Icon icon={themeIcon()!} />
+          </If>
+        </Button>
         <AccountButton store={props.store} testID="topbar-account" />
       </Controls>
     </View>

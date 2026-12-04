@@ -1,14 +1,11 @@
+import { Icon } from 'nsh-icon';
+import { CardControl, type InputRef } from '../src';
+import { Avatar, Badge, Card, CardContent, Checkbox, Select, Switch } from 'nsh-longbridge';
 import { List, Play, Search, User } from 'nsh-icon-lucide';
-import { View, signal, type InputRef, type JSX } from 'nsh';
+import { View, signal, type JSX } from 'nsh';
 import {
   UiText,
-  Surface,
   Button,
-  Badge,
-  Avatar,
-  Checkbox,
-  Switch,
-  Select,
   ResultRow,
   SearchInput,
   SearchPicker,
@@ -64,14 +61,18 @@ export function GallerySearchRecipe() {
           expanded={shown()}
         />
         <Button
-          label="显示建议"
+          variant="outline"
+
           onPress={() => shown.set(!shown())}
           testID="gallery-show-suggestions"
-        />
+          accessibilityLabel="显示建议"
+        >
+          {'显示建议'}
+        </Button>
       </Row>
       <If when={shown()}>
         <SearchPicker
-          anchor={input}
+          anchor={input?.node}
           width={560}
           onDismiss={() => shown.set(false)}
           onCancel={() => {
@@ -125,11 +126,13 @@ export function GalleryNavigationRecipes() {
           <Each of={['首页', '分类', '观看记录']}>
             {(label) => (
               <Button
-                label={label()}
-                variant="navigation"
+                variant="ghost"
                 selected={active() === label()}
                 onPress={() => active.set(label())}
-              />
+                accessibilityLabel={label()}
+              >
+                {label()}
+              </Button>
             )}
           </Each>
         </ActionBar>
@@ -140,9 +143,13 @@ export function GalleryNavigationRecipes() {
             onPress={() => depth.set(Math.max(0, depth() - 1))}
             testID="gallery-back"
           />
-          <Button label="首页" variant="quiet" onPress={() => depth.set(0)} />
+          <Button variant="ghost" onPress={() => depth.set(0)} accessibilityLabel="首页">
+            {'首页'}
+          </Button>
           <UiText tone="muted">/</UiText>
-          <Button label="分类" variant="quiet" onPress={() => depth.set(1)} />
+          <Button variant="ghost" onPress={() => depth.set(1)} accessibilityLabel="分类">
+            {'分类'}
+          </Button>
           <If when={depth() > 1}>
             <UiText tone="muted">/</UiText>
             <UiText>春山不负</UiText>
@@ -166,11 +173,13 @@ export function GalleryNavigationRecipes() {
         />
         <Row>
           <Button
-            label={single() ? '恢复 21 页' : '切到单页'}
-            variant="quiet"
+            variant="ghost"
             onPress={() => single.set(!single())}
             testID="gallery-pagination-single-toggle"
-          />
+            accessibilityLabel={single() ? '恢复 21 页' : '切到单页'}
+          >
+            {single() ? '恢复 21 页' : '切到单页'}
+          </Button>
         </Row>
         <UiText role="meta">{`第 ${single() ? 1 : page()} / ${single() ? 1 : 21} 页`}</UiText>
       </Block>
@@ -181,7 +190,9 @@ export function GalleryNavigationRecipes() {
           compact
           onChange={({ page: next }) => compactPage.set(next)}
           testID="gallery-pagination-compact"
-        />
+        >
+          <UiText>{`第 ${compactPage()} / 12 页`}</UiText>
+        </Pagination>
       </Block>
       <Block title="分页禁用">
         <Pagination
@@ -195,11 +206,15 @@ export function GalleryNavigationRecipes() {
       <Block title="未知总数">
         <UiText>{`已加载 ${batch() * 12} 条演示条目`}</UiText>
         <Button
-          label={batch() === 3 ? '没有更多了' : '加载更多'}
+          variant="outline"
+
           disabled={batch() === 3}
           onPress={() => batch.set(batch() + 1)}
           testID="gallery-load-more"
-        />
+          accessibilityLabel={batch() === 3 ? '没有更多了' : '加载更多'}
+        >
+          {batch() === 3 ? '没有更多了' : '加载更多'}
+        </Button>
       </Block>
     </View>
   );
@@ -224,22 +239,31 @@ export function GalleryBusinessRecipes() {
           <Each of={['昨天', '今天', '明天']}>
             {(label) => (
               <Button
-                label={label()}
+                variant="outline"
+
                 selected={date() === label()}
                 onPress={() => date.set(label())}
-              />
+                accessibilityLabel={label()}
+              >
+                {label()}
+              </Button>
             )}
           </Each>
         </Row>
         <Select
-          label="分季"
           value={season()}
-          options={[
-            { value: '1', label: '第一季' },
-            { value: '2', label: '第二季' },
-          ]}
+
           onChange={({ value }) => season.set(value)}
           testID="gallery-season"
+          accessibilityLabel="分季"
+          items={[
+            { value: '1', label: '第一季' },
+            { value: '2', label: '第二季' },
+          ].map((option) => ({
+            value: option.value,
+            title: option.label,
+            disabled: 'disabled' in option ? !!option.disabled : undefined,
+          }))}
         />
       </Block>
       <Block title="多维筛选">
@@ -283,21 +307,24 @@ export function GalleryBusinessRecipes() {
         />
       </Block>
       <Block title="只读快照、提醒状态与独立统计">
-        <Surface variant="muted">
-          <UiText role="title">春山不负</UiText>
-          <UiText>共 80 集 · 已完结</UiText>
-          <Badge label="只读快照" />
-        </Surface>
+        <Card>
+          <CardContent>
+            <UiText role="title">春山不负</UiText>
+            <UiText>共 80 集 · 已完结</UiText>
+            <Badge variant="secondary">{'只读快照'}</Badge>
+          </CardContent>
+        </Card>
         <Row>
           <Switch
-            label="示例提醒"
             checked={reminder()}
             onChange={({ checked }) => reminder.set(checked)}
-          />
-          <Badge
-            label={reminder() ? '示例已预约' : '示例未预约'}
-            tone={reminder() ? 'selected' : 'neutral'}
-          />
+            accessibilityLabel="示例提醒"
+          >
+            {'示例提醒'}
+          </Switch>
+          <Badge variant={reminder() ? 'default' : 'secondary'}>
+            {reminder() ? '示例已预约' : '示例未预约'}
+          </Badge>
         </Row>
         <Row>
           <UiText>示例条目</UiText>
@@ -310,7 +337,6 @@ export function GalleryBusinessRecipes() {
         <Each of={records()} key={(item) => item}>
           {(item) => (
             <Checkbox
-              label={item()}
               checked={selected().includes(item())}
               onChange={({ checked }) =>
                 selected.set(
@@ -319,32 +345,59 @@ export function GalleryBusinessRecipes() {
                     : selected().filter((value) => value !== item()),
                 )
               }
-            />
+              accessibilityLabel={item()}
+            >
+              {item()}
+            </Checkbox>
           )}
         </Each>
         <Row>
           <Button
-            label="移除所选示例"
+            variant="outline"
+
             disabled={!selected().length}
             onPress={() => {
               records.set(records().filter((item) => !selected().includes(item)));
               selected.set([]);
             }}
-          />
+            accessibilityLabel="移除所选示例"
+          >
+            {'移除所选示例'}
+          </Button>
           <Button
-            label="恢复示例"
-            variant="quiet"
+            variant="ghost"
             onPress={() => records.set(['春山不负', '重返 1998'])}
-          />
+            accessibilityLabel="恢复示例"
+          >
+            {'恢复示例'}
+          </Button>
         </Row>
         <CardControls label="示例集合" class="gap-3">
           <Each of={['春山不负', '重返 1998', '第三个示例']}>
             {(label) => (
-              <Button
-                label={label()}
-                selected={current() === label()}
-                onPress={() => current.set(label())}
-                testID={`gallery-collection-${label()}`}
+              <CardControl
+                enabled={() => true}
+                render={(control) => (
+                  <Button
+                    variant="outline"
+
+                    selected={current() === label()}
+                    onPress={() => current.set(label())}
+                    testID={`gallery-collection-${label()}`}
+                    accessibilityLabel={label()}
+                    ref={(controlNode) => {
+                      control.ref(controlNode);
+                    }}
+                    onFocus={() => {
+                      control.onFocus();
+                    }}
+                    onBlur={() => {
+                      control.onBlur();
+                    }}
+                  >
+                    {label()}
+                  </Button>
+                )}
               />
             )}
           </Each>
@@ -361,11 +414,14 @@ export function GalleryBusinessRecipes() {
         >
           <Row>
             <Button
-              label="开始观看"
-              variant="primary"
-              icon={Play}
+              variant="default"
+
               onPress={() => current.set('开始观看春山不负')}
-            />
+              accessibilityLabel="开始观看"
+            >
+              <Icon icon={Play} />
+              {'开始观看'}
+            </Button>
             <CinemaButton
               label="选集与详情"
               icon={List}

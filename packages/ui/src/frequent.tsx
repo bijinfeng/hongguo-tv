@@ -1,6 +1,7 @@
-import { X } from 'nsh-icon-lucide';
+import { SourceFocus } from './source-focus';
+import { Button } from 'nsh-longbridge';
+
 import { Text, View, cleanup, effect, signal, token, type ViewRef } from 'nsh';
-import { Button } from './button';
 import { controlMetrics, radius, space, focusRingClass } from './foundation';
 import { UiText } from './display';
 import { textLineHeight, textSize, textWeight } from './typography';
@@ -64,14 +65,16 @@ export function ExpandableText(props: ExpandableTextProps) {
       </View>
       <If when={overflowing()}>
         <Button
-          label={
-            isExpanded() ? (props.collapseLabel ?? '收起简介') : (props.expandLabel ?? '展开简介')
-          }
           expanded={isExpanded()}
           onPress={toggle}
-          variant="quiet"
+          variant="ghost"
           testID={props.testID ? `${props.testID}-toggle` : undefined}
-        />
+          accessibilityLabel={
+            isExpanded() ? (props.collapseLabel ?? '收起简介') : (props.expandLabel ?? '展开简介')
+          }
+        >
+          {isExpanded() ? (props.collapseLabel ?? '收起简介') : (props.expandLabel ?? '展开简介')}
+        </Button>
       </If>
     </View>
   );
@@ -147,26 +150,40 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
       >
         <Each of={props.values} key={(value) => value.id}>
           {(value) => (
-            <Button
-              label={`移除条件：${value().label}`}
-              displayLabel={value().label}
-              icon={X}
-              onPress={() => {
-                const id = value().id;
-                focusedIndex = props.values.findIndex((entry) => entry.id === id);
-                props.onRemove({ id });
-                focusAfterRemoval(id);
-              }}
-              onFocus={() => {
-                focusEpoch += 1;
-                focusedIndex = props.values.findIndex((entry) => entry.id === value().id);
-              }}
-              onBlur={() => {
-                if (props.values.some((entry) => entry.id === value().id)) focusEpoch += 1;
-              }}
-              onFocusedRemoval={() => focusAfterRemoval(value().id)}
-              buttonRef={(ref) => refs.set(value().id, ref)}
-              testID={props.testID ? `${props.testID}-${value().id}` : undefined}
+            <SourceFocus
+              onRemoved={() => (() => focusAfterRemoval(value().id))?.()}
+              render={(source) => (
+                <Button
+                  variant="outline"
+
+                  onPress={() => {
+                    const id = value().id;
+                    focusedIndex = props.values.findIndex((entry) => entry.id === id);
+                    props.onRemove({ id });
+                    focusAfterRemoval(id);
+                  }}
+
+                  ref={(ref) => refs.set(value().id, ref)}
+                  testID={props.testID ? `${props.testID}-${value().id}` : undefined}
+                  accessibilityLabel={`移除条件：${value().label}`}
+                  onFocus={() => {
+                    source.onFocus();
+                    (() => {
+                      focusEpoch += 1;
+                      focusedIndex = props.values.findIndex((entry) => entry.id === value().id);
+                    })?.();
+                  }}
+                  onBlur={() => {
+                    source.onBlur();
+                    (() => {
+                      if (props.values.some((entry) => entry.id === value().id)) focusEpoch += 1;
+                    })?.();
+                  }}
+                  icon="x"
+                >
+                  {value().label ?? `移除条件：${value().label}`}
+                </Button>
+              )}
             />
           )}
         </Each>
@@ -177,8 +194,7 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
       <View class="flex-row flex-wrap items-center" style={{ gap: space('md') }}>
         <If when={props.onClear}>
           <Button
-            label={props.clearLabel ?? '清空条件'}
-            variant="quiet"
+            variant="ghost"
             disabled={!props.values.length}
             onBlur={() => {
               clearing = false;
@@ -187,19 +203,24 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
               clearing = true;
               props.onClear?.();
             }}
-          />
+            accessibilityLabel={props.clearLabel ?? '清空条件'}
+          >
+            {props.clearLabel ?? '清空条件'}
+          </Button>
         </If>
         <If when={props.emptyAction}>
           <Button
-            label={props.emptyAction!.label}
-            variant="quiet"
-            buttonRef={(ref) => (emptyRef = ref)}
+            variant="ghost"
+            ref={(ref) => (emptyRef = ref)}
             onFocus={() => {
               focusEpoch += 1;
             }}
             onPress={() => props.emptyAction?.onPress()}
             testID={props.testID ? `${props.testID}-empty-action` : undefined}
-          />
+            accessibilityLabel={props.emptyAction!.label}
+          >
+            {props.emptyAction!.label}
+          </Button>
         </If>
       </View>
     </View>

@@ -1,22 +1,25 @@
-import { List, View, cleanup, effect, fontScale, lifecycle, type ListRef, type ViewRef } from 'nsh';
+import { Icon } from 'nsh-icon';
 import {
+  CardControl,
   Button,
   CardControls,
   ContentArrival,
   Cover,
   Empty,
-  SkeletonBlock,
   SkeletonRegion,
   UiText,
   space,
 } from '@hongguo/ui';
-import type { FollowItem } from '@hongguo/core-client';
-import type { Store } from '../store';
+import { Skeleton } from '@hongguo/ui';
+import { List, View, cleanup, effect, fontScale, lifecycle, type ListRef, type ViewRef } from 'nsh';
 import { FollowNotice } from '../FollowAction';
 import { SignedOut } from '../SignedOut';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowTextGap } from '../business-row';
 import { Bell, RefreshCw } from 'nsh-icon-lucide';
+
+import type { FollowItem } from '@hongguo/core-client';
+import type { Store } from '../store';
 
 /** These labels are remote observations, never local playback checkpoints or inferred schedules. */
 export function followCaption(item: FollowItem): string {
@@ -257,12 +260,13 @@ export function Following(props: { store: Store }) {
             permanently disabled button next to the page's one real action only competes with it. */}
         <If when={signedIn()}>
           <Button
-            label="刷新"
+            variant="outline"
+
             testID="following-refresh"
-            icon={RefreshCw}
-            pending={follow.loading()}
+
+            loading={follow.loading()}
             disabled={!active() || follow.mutation()?.state === 'pending'}
-            buttonRef={(ref) => {
+            ref={(ref) => {
               refreshRef = ref;
               if (props.store.target === 'tv') props.store.primaryRef('following', ref);
             }}
@@ -272,7 +276,11 @@ export function Following(props: { store: Store }) {
                 void follow.refresh().catch(() => {});
               }
             }}
-          />
+            accessibilityLabel="刷新"
+          >
+            <Icon icon={RefreshCw} />
+            {'刷新'}
+          </Button>
         </If>
       </View>
       <If when={!signedIn()}>
@@ -302,10 +310,13 @@ export function Following(props: { store: Store }) {
                   paddingVertical: space('sm'),
                 }}
               >
-                <SkeletonBlock {...rowCoverSize('row', props.store.target === 'tv')} radius={6} />
+                <Skeleton
+                  {...rowCoverSize('row', props.store.target === 'tv')}
+                  style={{ width: undefined, height: undefined }}
+                />
                 <View class="flex-1" style={{ gap: space('xs') }}>
-                  <SkeletonBlock width="40%" height={16} radius={4} />
-                  <SkeletonBlock width="26%" height={12} radius={4} />
+                  <Skeleton style={{ width: '40%', height: 16 }} />
+                  <Skeleton style={{ width: '26%', height: 12 }} />
                 </View>
               </View>
             )}
@@ -420,22 +431,58 @@ function FollowRow(props: {
           class="flex-wrap"
         >
           <If when={props.item.drama}>
-            <Button
-              label={`查看${title()}详情`}
-              displayLabel="查看详情"
-              testID={`following-open-${props.item.series_id}`}
-              buttonRef={(ref) => register('open', ref)}
-              onPress={props.open}
+            <CardControl
+              enabled={() => true}
+              render={(control) => (
+                <Button
+                  variant="outline"
+
+                  testID={`following-open-${props.item.series_id}`}
+
+                  onPress={props.open}
+                  accessibilityLabel={`查看${title()}详情`}
+                  ref={(controlNode) => {
+                    control.ref(controlNode);
+                    ((ref) => register('open', ref))(controlNode);
+                  }}
+                  onFocus={() => {
+                    control.onFocus();
+                  }}
+                  onBlur={() => {
+                    control.onBlur();
+                  }}
+                >
+                  {'查看详情'}
+                </Button>
+              )}
             />
           </If>
-          <Button
-            label={`取消追更${title()}`}
-            displayLabel="取消追更"
-            testID={`following-cancel-${props.item.series_id}`}
-            buttonRef={(ref) => register('cancel', ref)}
-            pending={pending()}
-            disabled={props.store.follow.busy() || props.store.follow.stale()}
-            onPress={props.cancel}
+          <CardControl
+            enabled={() => !(props.store.follow.busy() || props.store.follow.stale())}
+            render={(control) => (
+              <Button
+                variant="outline"
+
+                testID={`following-cancel-${props.item.series_id}`}
+
+                loading={pending()}
+                disabled={props.store.follow.busy() || props.store.follow.stale()}
+                onPress={props.cancel}
+                accessibilityLabel={`取消追更${title()}`}
+                ref={(controlNode) => {
+                  control.ref(controlNode);
+                  ((ref) => register('cancel', ref))(controlNode);
+                }}
+                onFocus={() => {
+                  control.onFocus();
+                }}
+                onBlur={() => {
+                  control.onBlur();
+                }}
+              >
+                {'取消追更'}
+              </Button>
+            )}
           />
         </CardControls>
       </View>

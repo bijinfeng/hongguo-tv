@@ -1,5 +1,7 @@
 import { openAccount } from './navigation';
 import { expect, open, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { reservationItemId, reservationPublishLabel } from '../src/pages/Reservations';
+
 import type {
   Account,
   Drama,
@@ -7,7 +9,6 @@ import type {
   ReservationMutationRequest,
   ReservationSnapshot,
 } from '@hongguo/core-client';
-import { reservationItemId, reservationPublishLabel } from '../src/pages/Reservations';
 
 // Synthetic boundaries around the formal App; never evidence of real account acceptance.
 const owner = '9007199254740993';

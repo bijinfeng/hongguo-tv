@@ -126,7 +126,7 @@ export function registerPlayerControlsHost(
       await key('enter');
       await app.waitFor('第 1 集');
       expect(app.enabled('第 2 集 · 未开放')).toBe(false);
-      await app.press('id:episode-range-trigger');
+      await app.press('id:episode-range');
       await key('end');
       await key('enter');
       await app.waitFor('49–60 集');

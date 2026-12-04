@@ -1,6 +1,5 @@
+import { SourceFocus, Button, Notice, space } from '@hongguo/ui';
 import { View, type ViewProps, type ViewRef } from 'nsh';
-import { ChevronRight } from 'nsh-icon-lucide';
-import { Button, Notice, space } from '@hongguo/ui';
 
 /**
  * The one paging action: another page is waiting, and the reader appends it.
@@ -36,30 +35,47 @@ export interface LoadMoreProps {
 
 export function LoadMore(props: LoadMoreProps) {
   return (
-    <View class="items-end" style={{ gap: space('sm'), ...props.style }}>
+    <View
+      testID={`${props.testID}-layout`}
+      class="items-end shrink-0"
+      style={{ gap: space('sm'), paddingHorizontal: space('xs'), ...props.style }}
+    >
       <If when={!!props.error}>
         <Notice error message={props.error ?? ''} testID={props.noticeTestID} />
       </If>
-      <Button
-        buttonRef={props.buttonRef}
-        onFocus={props.onFocus}
-        onFocusedRemoval={props.onFocusedRemoval}
-        testID={props.testID}
-        // The name stays the action for screen readers; only the visible text reports the wait.
-        label={props.error ? '重试加载更多' : '加载更多'}
-        displayLabel={props.pending ? '正在加载…' : undefined}
-        // Keep the action focusable while it waits: making it disabled drops the remote's focus,
-        // and the rebuilt idle/error action cannot reliably take it back. The press guard below
-        // still refuses a second request.
-        disabled={props.disabled}
-        variant="quiet"
-        size="sm"
-        icon={ChevronRight}
-        onPress={() => {
-          if (props.pending || props.disabled) return;
-          if (props.error) props.onRetry();
-          else props.onLoadMore();
-        }}
+      <SourceFocus
+        onRemoved={() => props.onFocusedRemoval?.()}
+        render={(source) => (
+          <Button
+            ref={(node) => props.buttonRef?.(node)}
+
+            testID={props.testID}
+            // The name stays the action for screen readers; only the visible text reports the wait.
+
+            loading={props.pending}
+            disabled={props.disabled}
+            variant="ghost"
+            size="sm"
+
+            onPress={() => {
+              if (props.pending || props.disabled) return;
+              if (props.error) props.onRetry();
+              else props.onLoadMore();
+            }}
+            accessibilityLabel={props.error ? '重试加载更多' : '加载更多'}
+            onFocus={() => {
+              source.onFocus();
+              props.onFocus?.();
+            }}
+            onBlur={() => {
+              source.onBlur();
+            }}
+            icon="chevron-right"
+          >
+            {(props.pending ? '正在加载…' : undefined) ??
+              (props.error ? '重试加载更多' : '加载更多')}
+          </Button>
+        )}
       />
     </View>
   );

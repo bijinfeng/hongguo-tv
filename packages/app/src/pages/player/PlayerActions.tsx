@@ -1,11 +1,13 @@
 import { View, lifecycle } from 'nsh';
-import type { Drama, Episode } from '@hongguo/core-client';
 import { CinemaButton, CinemaText, Notice, space } from '@hongguo/ui';
-import type { Store } from '../../store';
 import { createDetailFavorite } from '../../detail-favorite';
 import { FollowAction, FollowNotice } from '../../FollowAction';
 import { ReservationAction, ReservationNotice } from '../../ReservationAction';
 import { Bookmark } from 'nsh-icon-lucide';
+
+import type { Drama, Episode } from '@hongguo/core-client';
+
+import type { Store } from '../../store';
 
 /**
  * The player's own action line: bookmark, follow and reserve for the drama currently playing.

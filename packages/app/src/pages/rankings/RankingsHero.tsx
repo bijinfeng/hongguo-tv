@@ -1,12 +1,8 @@
-import { View, windowSize } from 'nsh';
-import { Cover, SkeletonBlock, SkeletonRegion, UiText, type ProductTarget } from '@hongguo/ui';
+import { Skeleton } from '@hongguo/ui';
+import { View, token } from 'nsh';
+import { Cover, SkeletonRegion, UiText, radius, space, type ProductTarget } from '@hongguo/ui';
 
-/**
- * The draft's hero geometry (`assets/theater.css` `.rank-hero`): a 108° dark-red gradient band
- * with the copy vertically centred and a single rotated poster on the trailing edge. Below 1000
- * of window height the band keeps its width and identity but gives up height, so the checked
- * 1180×780 size still shows entries instead of only the header.
- */
+/** A compact identity band leaves the ranking entries the main share of the page. */
 function heroMetrics(target: ProductTarget) {
   return target === 'tv'
     ? {
@@ -22,35 +18,21 @@ function heroMetrics(target: ProductTarget) {
         coverRadius: 8,
         radius: 8,
       }
-    : windowSize().height < 1000
-      ? {
-          minHeight: 180,
-          padding: 24,
-          copyGap: 10,
-          artRight: 24,
-          artWidth: 240,
-          coverWidth: 124,
-          coverHeight: 170,
-          coverRadius: 8,
-          radius: 12,
-        }
-      : {
-          minHeight: 236,
-          padding: 36,
-          copyGap: 12,
-          artRight: 32,
-          artWidth: 300,
-          coverWidth: 154,
-          coverHeight: 212,
-          coverRadius: 8,
-          radius: 12,
-        };
+    : {
+        minHeight: 128,
+        padding: space('md'),
+        copyGap: space('sm'),
+        artRight: space('md'),
+        artWidth: 128,
+        coverWidth: 74,
+        coverHeight: 102,
+        coverRadius: radius('sm'),
+        radius: radius('lg'),
+      };
 }
 
 /**
- * Rank header following the desktop draft: the approved dark-red gradient carries the current
- * ranking name and one rotated cover. Text uses the shared cinema tone so both themes read it.
- * The copy sits on the band's centre line, as the draft centres it, rather than hugging the top.
+ * Rank header with official surfaces and their paired foreground, alongside one rotated cover.
  */
 export function RankingsHero(props: {
   target: ProductTarget;
@@ -69,7 +51,7 @@ export function RankingsHero(props: {
         position: 'relative',
         minHeight: metrics().minHeight,
         borderRadius: metrics().radius,
-        backgroundImage: 'linear-gradient(108deg, #5c120d 0%, #8f2417 55%, #3b1311 100%)',
+        backgroundImage: `linear-gradient(108deg, ${token('muted')} 0%, ${token('card')} 55%, ${token('background')} 100%)`,
       }}
     >
       <View
@@ -82,13 +64,11 @@ export function RankingsHero(props: {
         }}
       >
         {/* The ranking name is the page's one level-1 heading on every surface. */}
-        <UiText role="page" tone="cinema">
-          {props.title}
-        </UiText>
+        <UiText role="page">{props.title}</UiText>
         {/* The ranking name is the band's whole message; a caption repeated under every board
             said nothing about the one on screen. */}
         <If when={props.subtitle}>
-          <UiText role="meta" tone="cinema" lines={2}>
+          <UiText role="meta" tone="muted" lines={2}>
             {props.subtitle}
           </UiText>
         </If>
@@ -128,13 +108,6 @@ export function RankingsHero(props: {
   );
 }
 
-/**
- * The hero skeleton sits on the fixed gradient, where the shared `skeleton` tone is a light-grey
- * block in light mode and nearly invisible in dark mode. A translucent light wash reads on both
- * because it takes its contrast from the band itself, not from the page surface.
- */
-const HERO_SKELETON = 'opacity-25';
-
 /** First-paint shape of the hero; static skeleton without entrance motion. */
 export function RankingsHeroSkeleton(props: { target: ProductTarget }) {
   const metrics = () => heroMetrics(props.target);
@@ -147,7 +120,7 @@ export function RankingsHeroSkeleton(props: { target: ProductTarget }) {
         position: 'relative',
         minHeight: metrics().minHeight,
         borderRadius: metrics().radius,
-        backgroundImage: 'linear-gradient(108deg, #5c120d 0%, #8f2417 55%, #3b1311 100%)',
+        backgroundImage: `linear-gradient(108deg, ${token('muted')} 0%, ${token('card')} 55%, ${token('background')} 100%)`,
       }}
     >
       <View style={{ flex: 1, position: 'relative' }}>
@@ -159,10 +132,11 @@ export function RankingsHeroSkeleton(props: { target: ProductTarget }) {
             gap: metrics().copyGap,
           }}
         >
-          <SkeletonBlock
-            width={props.target === 'tv' ? 210 : 280}
-            height={props.target === 'tv' ? 36 : 44}
-            class={HERO_SKELETON}
+          <Skeleton
+            style={{
+              width: props.target === 'tv' ? 210 : 280,
+              height: props.target === 'tv' ? 36 : 44,
+            }}
           />
           {/* No second bar: the real hero draws one heading line, so a caption placeholder would
               make the title jump vertically when the board arrives. */}
@@ -178,12 +152,7 @@ export function RankingsHeroSkeleton(props: { target: ProductTarget }) {
             justifyContent: 'center',
           }}
         >
-          <SkeletonBlock
-            width={metrics().coverWidth}
-            height={metrics().coverHeight}
-            radius={metrics().coverRadius}
-            class={HERO_SKELETON}
-          />
+          <Skeleton style={{ width: metrics().coverWidth, height: metrics().coverHeight }} />
         </View>
       </View>
     </SkeletonRegion>

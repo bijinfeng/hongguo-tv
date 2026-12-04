@@ -108,7 +108,7 @@ export function registerSettingsTests(target: 'desktop' | 'tv' = 'desktop', entr
     const first = await openSettings();
     // TV lays both choices on the row itself as segments; desktops open the anchored select.
     const pick = async (id: string, option: string, value: string) => {
-      const control = target === 'tv' ? `id:${id}-${value}` : `id:${id}-trigger`;
+      const control = target === 'tv' ? `id:${id}-${value}` : `id:${id}`;
       await first.waitUntil(() => first.enabled(control));
       await first.press(control);
       if (target !== 'tv') await first.press(option);

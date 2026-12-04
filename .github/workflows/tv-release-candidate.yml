@@ -59,7 +59,7 @@ jobs:
           TV_RELEASE_KEY_PASSWORD: ${{ secrets.TV_RELEASE_KEY_PASSWORD }}
           # Empty when unset, which keeps diagnostics reporting off in the built APK.
           TV_SENTRY_DSN: ${{ secrets.TV_SENTRY_DSN }}
-        run: pnpm package:tv
+        run: pnpm package --target tv
       - name: Verify candidate identity and describe artifact
         env:
           TV_RELEASE_STORE_PASSWORD: ${{ secrets.TV_RELEASE_STORE_PASSWORD }}
@@ -96,13 +96,13 @@ jobs:
             }],
           }, null, 2));
           NODE
-          pnpm release:record \
+          pnpm release record \
             --input "$RUNNER_TEMP/tv-release-candidate/candidate.json" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$sha" \
             --out "$RUNNER_TEMP/tv-release-candidate/release.json" \
             --checksums "$RUNNER_TEMP/tv-release-candidate/SHA256SUMS"
-          pnpm release:verify-record \
+          pnpm release verify-record \
             --record "$RUNNER_TEMP/tv-release-candidate/release.json" \
             --artifact-dir "$RUNNER_TEMP/tv-release-candidate" \
             --repository "$GITHUB_REPOSITORY" \

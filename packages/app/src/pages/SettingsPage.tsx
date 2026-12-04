@@ -1,7 +1,5 @@
 import { Scroll, View, signal } from 'nsh';
 import { BackButton, CardControls, NavigationItem, Notice, UiText, space } from '@hongguo/ui';
-import type { Store } from '../store';
-import type { Updates } from '../updates';
 import { diagnosticsAvailable } from '../diagnostics';
 import { SettingsAccount } from './settings/account';
 import { SettingsAppearance } from './settings/appearance';
@@ -10,6 +8,10 @@ import { SettingsAbout } from './settings/about';
 import { SettingsLocalData } from './settings/local-data';
 import { SettingsPlayback } from './settings/playback';
 import { SettingsUpdates } from './settings/updates';
+import { desktopContentFrame } from '../shell/ContentColumn';
+
+import type { Store } from '../store';
+import type { Updates } from '../updates';
 
 type SettingsPanel =
   | 'appearance'
@@ -37,7 +39,7 @@ export function SettingsPage(props: { store: Store; updates?: Updates; tv: boole
     <View
       testID="settings-page"
       class="flex-1 min-h-0"
-      style={{ gap: space('md'), padding: props.tv ? 0 : space('lg') }}
+      style={props.tv ? { gap: space('md') } : desktopContentFrame({ gap: space('md') })}
     >
       {/* The back entry keeps its own row and the heading follows it, as on detail and account.
           Sharing one row made settings the only page in the product whose title sat beside a
@@ -90,7 +92,7 @@ export function SettingsPage(props: { store: Store; updates?: Updates; tv: boole
                     testID={`settings-panel-${item().id}`}
                     label={item().label}
                     current={panel() === item().id}
-                    align="start"
+
                     class="w-full"
                     onPress={() => panel.set(item().id)}
                   />

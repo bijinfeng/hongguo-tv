@@ -1,5 +1,5 @@
+import { Button } from 'nsh-longbridge';
 import { Text, View, signal, type ViewRef } from 'nsh';
-import { Button } from '../src/button';
 import { CardControls } from '../src/card-controls';
 import { DateChoice } from '../src/date-choice';
 
@@ -40,7 +40,6 @@ export function CalendarChoices() {
         <DateChoice
           value="20240301"
           label="周五"
-          presentation="inline"
           selected={selected() === '20240301'}
           testID="date-choice-inline"
           onPress={() => choose('20240301')}
@@ -78,17 +77,26 @@ export function CalendarChoices() {
         </View>
         <View class="flex-row gap-3">
           <Button
-            label="暂停接受选择"
+            variant="outline"
+
             testID="date-choice-hold"
             onPress={() => accepted.set(false)}
-          />
+            accessibilityLabel="暂停接受选择"
+          >
+            {'暂停接受选择'}
+          </Button>
           <Button
-            label="外部选择闰日"
+            variant="outline"
+
             testID="date-choice-external"
             onPress={() => selected.set('20240229')}
-          />
+            accessibilityLabel="外部选择闰日"
+          >
+            {'外部选择闰日'}
+          </Button>
           <Button
-            label="重置并聚焦日期"
+            variant="outline"
+
             testID="date-choice-reset"
             onPress={() => {
               selected.set('20240228');
@@ -97,7 +105,10 @@ export function CalendarChoices() {
               accepted.set(true);
               first?.focus();
             }}
-          />
+            accessibilityLabel="重置并聚焦日期"
+          >
+            {'重置并聚焦日期'}
+          </Button>
         </View>
         <Text class="text-base text-foreground">{`selected:${selected()}`}</Text>
         <Text class="text-base text-foreground">{`requested:${requested()} · presses:${presses()}`}</Text>

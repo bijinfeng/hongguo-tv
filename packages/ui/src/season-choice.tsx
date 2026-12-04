@@ -1,16 +1,7 @@
-import { Text, View, reduceMotion, token, type ViewRef } from 'nsh';
-import { CardRoot } from './card-controls';
-import { UiText } from './display';
-import {
-  border,
-  controlMetrics,
-  space,
-  weight,
-  type ControlSize,
-  focusRingClass,
-} from './foundation';
-import { motionTokens } from './motion';
-import { textLineHeightRatio } from './typography';
+import { Button } from 'nsh-longbridge';
+import { Text, View, type ViewRef } from 'nsh';
+import { useCardControl } from './card-controls';
+import { type ControlSize } from './foundation';
 
 /** A caller-owned season choice; availability, playback and history stay outside UI. */
 export interface SeasonChoiceProps {
@@ -24,50 +15,40 @@ export interface SeasonChoiceProps {
   onFocus?: () => void;
 }
 
-/** Two text levels, one target; focus never changes the caller's selection. */
+/** A named season and its availability, using the official control unchanged. */
 export function SeasonChoice(props: SeasonChoiceProps) {
-  const metrics = () => controlMetrics(props.size);
-  const foreground = () => token(props.selected ? 'accent-foreground' : 'foreground');
+  const member = useCardControl(() => true);
   return (
-    <CardRoot
-      ref={(ref) => props.buttonRef?.(ref)}
-      testID={props.testID}
-      accessibilityLabel={[props.title, props.status].filter(Boolean).join('，')}
-      selected={props.selected}
-      onPress={props.onPress}
-      onFocus={props.onFocus}
-      class={`shrink-0 items-start border ${focusRingClass(4)} ${props.selected ? 'bg-accent border-transparent' : 'bg-card border-input hover:bg-muted active:bg-border'}`}
-      style={{
-        minHeight: metrics().height,
-        minWidth: metrics().height * 4,
-        borderRadius: metrics().radius,
-        borderWidth: border,
-        paddingHorizontal: metrics().paddingHorizontal,
-        paddingVertical: space('sm'),
-        gap: space('xxs'),
-        transitionProperty: 'colors',
-        transitionDuration: reduceMotion() ? 0 : motionTokens.fast,
-      }}
-    >
-      <View accessibilityElementsHidden>
-        <Text
-          style={{
-            fontSize: metrics().fontSize,
-            lineHeight: Math.round(metrics().fontSize * textLineHeightRatio('body')),
-            fontWeight: weight.strong(),
-            color: foreground(),
-          }}
-        >
-          {props.title}
-        </Text>
-      </View>
+    <View class="items-start gap-1">
+      <Button
+        variant="outline"
+        size={props.size}
+        ref={(ref) => {
+          if (member) member.ref = ref;
+          props.buttonRef?.(ref);
+        }}
+        testID={props.testID}
+        accessibilityLabel={[props.title, props.status].filter(Boolean).join('，')}
+        selected={props.selected}
+        onPress={props.onPress}
+        onFocus={() => {
+          member?.focus();
+          props.onFocus?.();
+        }}
+        onBlur={() => member?.blur()}
+      >
+        {props.title}
+      </Button>
       <If when={props.status}>
         <View accessibilityElementsHidden>
-          <UiText role="meta" tone={props.selected ? 'selected' : 'muted'}>
+          <Text
+            testID={props.testID ? `${props.testID}-status` : undefined}
+            class="text-xs text-muted-foreground"
+          >
             {props.status}
-          </UiText>
+          </Text>
         </View>
       </If>
-    </CardRoot>
+    </View>
   );
 }

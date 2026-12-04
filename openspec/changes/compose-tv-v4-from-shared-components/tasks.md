@@ -11,7 +11,7 @@
 ## 2. P1 — 主题与交互基础组件
 
 - [x] 2.1 扩展design-tokens生成器，支持可选colors-tv与rounded-tv覆盖并验证未知键／非法值；生成器回归证明缺省兼容且Desktop／Web输出不变，更新DESIGN对应token契约。
-- [x] 2.2 将v4 TV字级、controls、spacing、圆角、颜色和导航语义值写入DESIGN并生成主题；通过design:check、相关生成器测试及三端check＋build，禁止直接修改生成结果。
+- [x] 2.2 将v4 TV字级、controls、spacing、圆角、颜色和导航语义值写入DESIGN并生成主题；通过design:codegen --check、相关生成器测试及三端check＋build，禁止直接修改生成结果。
 - [x] 2.3 补齐UiText、Button、IconButton及NavigationItem的有限呈现契约；用同源样板验证current／selected／focus／pending／disabled、主导航确认才切换及桌面默认行为，更新UI包API说明。
 - [x] 2.4 补齐受控RemoteKeyboard及TV输入组合；验证字母／数字、退格、清空、中文IME、长查询和取消编辑，确认组件不持有搜索请求或第二份最近搜索。
 - [x] 2.5 实现tv-layout派生规则与SafeFrame，统一TV根insets所有权；对临界字号档位与窄区域减列做定向回归，在原生宿主验证安全区只应用一次且焦点轮廓不裁切。
@@ -60,5 +60,5 @@
 
 - [x] 8.1 完成全部产品页面及同源组件预览的v4还原矩阵；覆盖标准／保守安全区、浅深、100%／130%／200%、720p／1080p及可用4K，记录长名、坏图、1000集、IME、焦点返回／删除和减少动效结果。
 - [ ] 8.2 完成正式入口的真实数据／真实宿主关键流程与Desktop／Web回归；TV 验收宿主为固定 API34 AVD 模拟器，遥控与系统 IME 由模拟器注入，分别记录该模拟器、macOS 真机、读屏、解码和安装包证据；物理电视、硬解与 4K 按平台限制记录，未验证项保持开放，不以headless或fixture通过替代，也不以模拟器结果宣称物理设备通过。
-- [x] 8.3 清理已被稳定接线取代的旧TV布局与重复产品路由，保留同源开发预览；执行pnpm verify、design:check、ui:icons:check及本批必要check＋build，完整记录失败与既有skip而不放宽门禁。
+- [x] 8.3 清理已被稳定接线取代的旧TV布局与重复产品路由，保留同源开发预览；执行pnpm verify、design:codegen --check、ui:icons:check及本批必要check＋build，完整记录失败与既有skip而不放宽门禁。
 - [x] 8.4 对照全部差量场景汇总证据，将实际实现／未验状态分别更新到唯一负责文档；检查规格、组件API和页面映射一致且无重复状态拥有者，再交付整体评审，未满足项不提前勾选。

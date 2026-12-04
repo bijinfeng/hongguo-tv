@@ -1,19 +1,5 @@
 import {
-  List,
-  Scroll,
-  View,
-  signal,
-  effect,
-  cleanup,
-  fontScale,
-  lifecycle,
-  platform,
-  keymap,
-  type ListRef,
-  type ScrollRef,
-  type ViewRef,
-} from 'nsh';
-import {
+  CardControl,
   Button,
   CardControls,
   ContentArrival,
@@ -22,14 +8,28 @@ import {
   ExpandableText,
   LabeledChoiceList,
   Notice,
-  SkeletonBlock,
   SkeletonRegion,
   UiText,
   PosterCard,
   space,
+  controlMetrics,
   type ProductTarget,
 } from '@hongguo/ui';
-import type { CalendarItem, Drama } from '@hongguo/core-client';
+import { Skeleton } from '@hongguo/ui';
+import {
+  List,
+  Scroll,
+  View,
+  signal,
+  effect,
+  cleanup,
+  lifecycle,
+  platform,
+  keymap,
+  type ListRef,
+  type ScrollRef,
+  type ViewRef,
+} from 'nsh';
 import {
   calendarDateLabel,
   calendarItemId,
@@ -42,6 +42,8 @@ import { tvColumns } from '../shell/tv-layout';
 import { POSTER_GAP, posterGrid } from '../shell/poster-grid';
 import { PageScroll } from '../shell/PageScroll';
 import { collectionTargetVisible } from '../collection-visibility';
+
+import type { CalendarItem, Drama } from '@hongguo/core-client';
 
 /** Approved shared release browsing. The parent owns navigation and the controller lifetime. */
 export function Calendar(props: {
@@ -344,36 +346,74 @@ export function Calendar(props: {
           <UiText role="page">上新日历</UiText>
         </If>
         <CardControls label="上新日历视图" onNavigate={props.onNavigate} class="gap-3">
-          <Button
-            label="上新日历"
-            testID="calendar-mode-calendar"
-            selected={calendar.mode() === 'calendar'}
-            buttonRef={(ref) => {
-              primary = ref;
-              props.onPrimary?.(ref);
-            }}
-            onFocus={() => props.onSource(focusPrimary)}
-            onPress={() => {
-              props.onNavigate();
-              primary?.focus();
-              calendar.setMode('calendar');
-              props.onSource(focusPrimary);
-            }}
+          <CardControl
+            enabled={() => true}
+            render={(control) => (
+              <Button
+                variant="outline"
+
+                testID="calendar-mode-calendar"
+                selected={calendar.mode() === 'calendar'}
+
+                onPress={() => {
+                  props.onNavigate();
+                  primary?.focus();
+                  calendar.setMode('calendar');
+                  props.onSource(focusPrimary);
+                }}
+                accessibilityLabel="上新日历"
+                ref={(controlNode) => {
+                  control.ref(controlNode);
+                  ((ref) => {
+                    primary = ref;
+                    props.onPrimary?.(ref);
+                  })(controlNode);
+                }}
+                onFocus={() => {
+                  control.onFocus();
+                  (() => props.onSource(focusPrimary))();
+                }}
+                onBlur={() => {
+                  control.onBlur();
+                }}
+              >
+                {'上新日历'}
+              </Button>
+            )}
           />
-          <Button
-            label="新剧"
-            testID="calendar-mode-new"
-            selected={calendar.mode() === 'new'}
-            buttonRef={(ref) => {
-              newMode = ref;
-            }}
-            onFocus={() => props.onSource(focusNew)}
-            onPress={() => {
-              props.onNavigate();
-              newMode?.focus();
-              calendar.setMode('new');
-              props.onSource(focusNew);
-            }}
+          <CardControl
+            enabled={() => true}
+            render={(control) => (
+              <Button
+                variant="outline"
+
+                testID="calendar-mode-new"
+                selected={calendar.mode() === 'new'}
+
+                onPress={() => {
+                  props.onNavigate();
+                  newMode?.focus();
+                  calendar.setMode('new');
+                  props.onSource(focusNew);
+                }}
+                accessibilityLabel="新剧"
+                ref={(controlNode) => {
+                  control.ref(controlNode);
+                  ((ref) => {
+                    newMode = ref;
+                  })(controlNode);
+                }}
+                onFocus={() => {
+                  control.onFocus();
+                  (() => props.onSource(focusNew))();
+                }}
+                onBlur={() => {
+                  control.onBlur();
+                }}
+              >
+                {'新剧'}
+              </Button>
+            )}
           />
         </CardControls>
       </View>
@@ -406,15 +446,12 @@ export function Calendar(props: {
             horizontal
             testID="calendar-dates"
             style={{
-              height: Math.max(
-                (props.target === 'tv' ? 36 : 112) * fontScale(),
-                dateContentHeight() + (props.target === 'tv' ? 8 : 16),
-              ),
+              height: Math.max(controlMetrics('sm').height, dateContentHeight()) + space('md'),
               flexShrink: 0,
             }}
             contentStyle={{
               minWidth: '100%',
-              padding: props.target === 'tv' ? 4 : 8,
+              padding: space('xs'),
             }}
           >
             <View
@@ -451,7 +488,7 @@ export function Calendar(props: {
                     };
                     return (
                       <DateChoice
-                        presentation={props.target === 'tv' ? 'inline' : undefined}
+                        size="sm"
                         value={value()}
                         label={dayLabel(value())}
                         testID={`calendar-date-${value()}`}
@@ -490,16 +527,18 @@ export function Calendar(props: {
             <ContentArrival class="flex-1 gap-4">
               <View class="items-end">
                 <Button
-                  label="收起安排"
                   testID="calendar-announcement-close"
-                  variant="quiet"
-                  buttonRef={(ref) => {
+                  variant="ghost"
+                  ref={(ref) => {
                     closeAnnouncement = ref;
                   }}
                   onFocus={() => announcementFocused.set(true)}
                   onBlur={() => announcementFocused.set(false)}
                   onPress={dismissAnnouncement}
-                />
+                  accessibilityLabel="收起安排"
+                >
+                  {'收起安排'}
+                </Button>
               </View>
               <Scroll
                 ref={(ref) => {
@@ -580,9 +619,7 @@ export function Calendar(props: {
         >
           <View class="flex-row" style={{ gap: space('sm') }}>
             <Each of={[0, 1, 2]}>
-              {() => (
-                <SkeletonBlock width={props.target === 'tv' ? 120 : 180} height={84} radius={10} />
-              )}
+              {() => <Skeleton style={{ width: props.target === 'tv' ? 120 : 180, height: 84 }} />}
             </Each>
           </View>
           <Each of={[0, 1, 2]}>
@@ -592,10 +629,10 @@ export function Calendar(props: {
                 class="flex-row items-center"
                 style={{ gap: space('lg'), paddingVertical: space('sm') }}
               >
-                <SkeletonBlock {...coverSize()} radius={8} />
+                <Skeleton {...coverSize()} style={{ width: undefined, height: undefined }} />
                 <View class="flex-1" style={{ gap: space('xs') }}>
-                  <SkeletonBlock width="45%" height={20} radius={4} />
-                  <SkeletonBlock width="30%" height={14} radius={4} />
+                  <Skeleton style={{ width: '45%', height: 20 }} />
+                  <Skeleton style={{ width: '30%', height: 14 }} />
                 </View>
               </View>
             )}
@@ -620,7 +657,7 @@ export function Calendar(props: {
       </If>
       <If when={calendar.data()}>
         <View
-          class={announcement() ? 'hidden' : 'flex-1'}
+          class={announcement() ? 'hidden' : 'flex-1 min-h-0'}
           disabled={!!announcement()}
           accessibilityElementsHidden={!!announcement()}
         >
@@ -633,7 +670,7 @@ export function Calendar(props: {
             // date strip and the paging action travel with the cards. TV keeps the bounded lane
             // its remote walks.
             viewport={props.target === 'tv' ? 'own' : 'parent'}
-            class={props.target === 'tv' ? 'flex-1' : 'w-full'}
+            class={props.target === 'tv' ? 'flex-1 min-h-0' : 'w-full'}
             onLayout={({ bounds }) => {
               if (bounds.size.width > 0) width.set(bounds.size.width);
               if (bounds.size.height > 0) height.set(bounds.size.height);

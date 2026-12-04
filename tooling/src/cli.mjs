@@ -7,6 +7,7 @@ import {
   cargo,
   executable,
   nativeTarget,
+  nshDistribution,
   nsh,
   output,
   parallel,
@@ -49,7 +50,7 @@ async function requireFile(file) {
   return file;
 }
 
-const { command, target, entry } = parseArgs(process.argv.slice(2));
+const { command, target, entry, data } = parseArgs(process.argv.slice(2));
 const selected = target ? [target] : targets;
 /**
  * `dev` and `package` run and ship a product; the harness only exists to be tested, so asking
@@ -66,7 +67,6 @@ async function doctor({ requireDevice = true } = {}) {
     const sdk = androidSdk();
     const buildTools = resolve(sdk, 'build-tools', tvToolchain.android.buildTools);
     const ndk = resolve(sdk, 'ndk', tvToolchain.android.ndk);
-    const runtime = resolve(homedir(), '.nsh', 'runtime', tvToolchain.nsh.runtime);
     const checks = [
       [
         'jdk',
@@ -133,8 +133,10 @@ async function doctor({ requireDevice = true } = {}) {
       [
         'nsh-android-runtime',
         async () => {
+          const distribution = nshDistribution();
+          const runtime = resolve(distribution, 'runtime', tvToolchain.nsh.runtime);
           const metadata = JSON.parse(
-            await readFile(resolve(homedir(), '.nsh', 'components', 'android.json'), 'utf8'),
+            await readFile(resolve(distribution, 'components', 'android.json'), 'utf8'),
           );
           if (
             `${metadata.version}` !== tvToolchain.nsh.version ||
@@ -179,41 +181,52 @@ async function doctor({ requireDevice = true } = {}) {
     throw new Error('Toolchain prerequisites failed. See README.md.');
 }
 const fmt = async (check) => {
-  await pnpm([
-    'exec',
-    'oxfmt',
-    check ? '--check' : '--write',
-    'apps',
-    'packages',
-    'app',
-    'tooling',
-    'scripts',
-    'contracts',
-    '.github/workflows',
-    '.github/pull_request_template.md',
-    '.vscode',
-    'README.md',
-    'AGENTS.md',
-    'DESIGN.md',
-    'THIRD_PARTY_NOTICES.md',
-    // The four contracts live here now; without this the format gate stops covering them.
-    // History is frozen evidence and keeps whatever formatting it was written with.
-    'docs/**/*.md',
-    '!docs/history/**',
-    'package.json',
-    'pnpm-workspace.yaml',
-    '.config/lefthook.yml',
-    'renovate.json',
-    'tsconfig.json',
-    '.oxfmtrc.json',
-    '.oxlintrc.json',
-    '!**/.nsh/**',
-    '!**/node_modules/**',
-    '!**/runtime.generated.json',
-    '!packages/contracts/src/generated.ts',
-    '!contracts/openapi.json',
+  await parallel([
+    {
+      name: 'Oxfmt',
+      command: 'pnpm',
+      options: { shell: process.platform === 'win32' },
+      args: [
+        'exec',
+        'oxfmt',
+        check ? '--check' : '--write',
+        'apps',
+        'packages',
+        'app',
+        'tooling',
+        'scripts',
+        'contracts',
+        '.github/workflows',
+        '.github/pull_request_template.md',
+        '.vscode',
+        'README.md',
+        'AGENTS.md',
+        'DESIGN.md',
+        'THIRD_PARTY_NOTICES.md',
+        // The four contracts live here now; without this the format gate stops covering them.
+        // History is frozen evidence and keeps whatever formatting it was written with.
+        'docs/**/*.md',
+        '!docs/history/**',
+        'package.json',
+        'pnpm-workspace.yaml',
+        '.config/lefthook.yml',
+        'renovate.json',
+        'tsconfig.json',
+        '.oxfmtrc.json',
+        '.oxlintrc.json',
+        '!**/.nsh/**',
+        '!**/node_modules/**',
+        '!**/runtime.generated.json',
+        '!packages/contracts/src/generated.ts',
+        '!contracts/openapi.json',
+      ],
+    },
+    {
+      name: 'Rustfmt',
+      command: executable('cargo'),
+      args: ['fmt', '--all', ...(check ? ['--', '--check'] : [])],
+    },
   ]);
-  await cargo(['fmt', '--all', ...(check ? ['--', '--check'] : [])]);
 };
 const lint = async () => {
   await pnpm([
@@ -228,25 +241,35 @@ const lint = async () => {
   ]);
   await boundaries();
 };
+// NSH 0.8 installs modules in a shared cache without locking. Let the first app finish
+// before the others start; later failures must still be collected across all targets.
 const check = async () => {
   // Clippy drives the same type-check pass, so a separate `cargo check` only compiles twice.
   await cargo(['clippy', '--locked', '--workspace', '--all-targets', '--', '-D', 'warnings']);
   for (const app of selected) await prepareNsh(app);
-  await parallel(selected.map((app) => nshSpec('check', app)));
+  await parallel(
+    selected.map((app) => nshSpec('check', app)),
+    { serialFirst: true },
+  );
 };
 const build = async () => {
   await cargo(['build', '--locked', '--workspace']);
   for (const app of selected) await prepareNsh(app);
-  await parallel(selected.map((app) => nshSpec('build', app)));
+  await parallel(
+    selected.map((app) => nshSpec('build', app)),
+    { serialFirst: true },
+  );
 };
 const test = async () => {
   await run(process.execPath, ['--test', 'tooling/test/*.test.mjs']);
   await cargo(['nextest', 'run', '--locked', '--workspace']);
   await cargo(['test', '--locked', '--workspace', '--doc']);
-  // Each app's suite owns its fixtures, ports and temp storage, so the apps run at once: the
-  // three suites took four minutes in series and two when run together, with no shared state.
+  // Fixtures, ports and temp storage are independent; only module-cache initialization is shared.
   for (const app of selected) await prepareNsh(app);
-  await parallel(selected.map((app) => nshSpec('test', app)));
+  await parallel(
+    selected.map((app) => nshSpec('test', app)),
+    { serialFirst: true },
+  );
 };
 try {
   switch (command) {
@@ -286,16 +309,10 @@ try {
       for (const app of selected) await runtimeConfig(app);
       break;
     case 'dev':
-      // `dev` runs the code, not a release: the harness is the development surface now, so it is
-      // allowed here while `package` still refuses it (the harness never ships).
-      if (!target) throw new Error('dev requires --target harness|desktop|tv');
+      requireProduct('dev');
       await doctor();
-      await dev(target, runtimeMode(target), entry);
-      break;
-    case 'dev:fixture':
-      requireProduct('dev:fixture');
-      await doctor();
-      await fixtureDev(target);
+      if (data === 'fixture') await fixtureDev(target, entry);
+      else await dev(target, runtimeMode(target), entry);
       break;
     case 'api':
       await cargo([

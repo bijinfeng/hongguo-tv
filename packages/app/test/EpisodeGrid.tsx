@@ -1,7 +1,8 @@
 import { View, signal } from 'nsh';
 import { Button, UiText } from '@hongguo/ui';
-import type { Drama } from '@hongguo/core-client';
 import { Episodes } from '../src/pages/player/SeasonEpisodes';
+
+import type { Drama } from '@hongguo/core-client';
 
 /** Synthetic boundaries around the production grid, without a media session or history writes. */
 export function EpisodeGridFixture() {
@@ -15,7 +16,13 @@ export function EpisodeGridFixture() {
   const selected = signal(0);
   return (
     <View class="flex-1 bg-background p-6 gap-4">
-      <Button label="外部切至第500集" onPress={() => playing.set(499)} />
+      <Button
+        variant="outline"
+        onPress={() => playing.set(499)}
+        accessibilityLabel="外部切至第500集"
+      >
+        {'外部切至第500集'}
+      </Button>
       <UiText>{`playing:${playing() + 1} · selected:${selected()}`}</UiText>
       <Episodes
         drama={drama}

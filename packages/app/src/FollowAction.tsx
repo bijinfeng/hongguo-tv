@@ -1,8 +1,10 @@
-import { View, type ViewRef } from 'nsh';
+import { Icon } from 'nsh-icon';
 import { Button, CinemaButton, Notice, UiText } from '@hongguo/ui';
+import { View, type ViewRef } from 'nsh';
+import { Bell } from 'nsh-icon-lucide';
+
 import type { Drama } from '@hongguo/core-client';
 import type { Store } from './store';
-import { Bell } from 'nsh-icon-lucide';
 
 /** Shared detail action; membership and all network work belong to the store. */
 export function FollowAction(props: {
@@ -45,16 +47,19 @@ export function FollowAction(props: {
       when={props.cinema}
       else={
         <Button
+          variant="outline"
           testID="detail-follow"
-          label={label()}
-          displayLabel={label()}
-          icon={Bell}
-          buttonRef={props.buttonRef}
+
+          ref={(node) => props.buttonRef?.(node)}
           selected={membership() === true}
-          pending={pending()}
+          loading={pending()}
           disabled={blocked()}
           onPress={press}
-        />
+          accessibilityLabel={label()}
+        >
+          <Icon icon={Bell} />
+          {label() ?? label()}
+        </Button>
       }
     >
       <CinemaButton
@@ -101,8 +106,9 @@ export function FollowNotice(props: { store: Store; active: boolean; testID: str
           <If when={unresolved()}>
             <View class="flex-row">
               <Button
+                variant="outline"
                 testID={`${props.testID}-retry`}
-                label={mutation()?.enabled ? '重试追更' : '重试取消追更'}
+
                 disabled={!props.active || follow.loading()}
                 onPress={() => {
                   if (props.active) {
@@ -110,7 +116,10 @@ export function FollowNotice(props: { store: Store; active: boolean; testID: str
                     void follow.retry().catch(() => {});
                   }
                 }}
-              />
+                accessibilityLabel={mutation()?.enabled ? '重试追更' : '重试取消追更'}
+              >
+                {mutation()?.enabled ? '重试追更' : '重试取消追更'}
+              </Button>
             </View>
           </If>
         </View>

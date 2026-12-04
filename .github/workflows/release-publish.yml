@@ -191,7 +191,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
           test "$RELEASE_TAG" = "v$version"
-          pnpm release:check
+          pnpm release check
       - name: Select the Xcode the macOS SDK headers compile against
         if: runner.os == 'macOS'
         run: |
@@ -207,7 +207,7 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
-          pnpm package:desktop
+          pnpm package --target desktop
           version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
           release_dir="$RUNNER_TEMP/desktop-release"
           mkdir -p "$release_dir"
@@ -287,7 +287,7 @@ jobs:
           key="$RUNNER_TEMP/desktop-update.secret"
           printf '%s' "$DESKTOP_UPDATE_MANIFEST_KEY" > "$key"
           chmod 600 "$key"
-          pnpm release:check
+          pnpm release check
           # Records all three archives from the bytes each platform job built, then signs
           # one latest.json whose platform keys NSH looks up at runtime.
           node tooling/src/update-manifest.mjs desktop \
@@ -343,7 +343,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
           test "$RELEASE_TAG" = "v$version"
-          pnpm release:check
+          pnpm release check
       - name: Materialize signing materials
         env:
           TV_RELEASE_KEYSTORE_BASE64: ${{ secrets.TV_RELEASE_KEYSTORE_BASE64 }}
@@ -373,7 +373,7 @@ jobs:
           TV_SENTRY_DSN: ${{ secrets.TV_SENTRY_DSN }}
         run: |
           set -euo pipefail
-          pnpm package:tv
+          pnpm package --target tv
           version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
           build=$(node -e "process.stdout.write(String(JSON.parse(require('fs').readFileSync('product-version.json')).build))")
           release_dir="$RUNNER_TEMP/tv-release"
@@ -403,7 +403,7 @@ jobs:
             }],
           }, null, 2));
           NODE
-          pnpm release:record \
+          pnpm release record \
             --input "$release_dir/candidate.json" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$sha" \
