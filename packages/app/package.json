@@ -8,6 +8,7 @@
     "./testing": "./test/index.tsx",
     "./preview": "./test/Preview.tsx",
     "./testing/host": "./test/Host.tsx",
+    "./testing/title-bar": "./test/title-bar.tsx",
     "./testing/player-controls-host": "./test/PlayerControlsHost.tsx",
     "./testing/player-host": "./test/PlayerHost.tsx",
     "./testing/player-media-host": "./test/PlayerMediaHost.tsx",

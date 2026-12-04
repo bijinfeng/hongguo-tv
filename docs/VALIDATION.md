@@ -180,6 +180,8 @@ Desktop 同源 Web 分类流程：`node tooling/src/browsing-host.mjs web catego
 
 影院控件 Android 宿主：`node tooling/src/player-controls-host.mjs android`，普通／减少动效两组均通过，覆盖进度预览与提交、音量、速度、选集、禁用动作和控件显隐，并核看浅深图片。预览入口遗漏的五处字符串图标已改为官方 Lucide 常量，最新运行无 SVG 来源警告。证据为 `artifacts/playback/controls-android/`；该预览验证组件，不验证真实解码、目录或历史写入。媒体身份、待播／错误状态与业务 owner 的 headless 回归通过，内容卡片、日期、选季、榜单和雷达的既有来源／身份／焦点回归也通过，分别满足扩展层任务 4.2／4.3；完整业务宿主任务仍保持未完成。
 
+标题栏窗口控制避让：2026-12-04 的原生回归复现初始化时误走 Web 分支，内容从 32pt 开始、系统左侧控制区实际为 77pt。现按桌面能力选择原生 TitleBar，由官方组件持续管理窗口控制区，产品只在其内容层保留主题间距；不再在组件创建时用尚未就绪的 `windowState()` 决定永久分支，也不覆盖官方避让内距。`registerTitleBarHostTests` 在 macOS 的 1180／1440 浅深四组通过，同时断言实际窗口宽度、左右边界和不重复加内距；Web 回退及标题栏既有回归 4/4、生产壳层原生搜索内容保留 1/1 通过，三端 check／build 和 lint 通过。浅深截图在 `artifacts/titlebar-window-controls/after/`、`product/`，属于原生 UI 与合成业务状态证据，未更新已有安装包；Windows／Linux 未做真机回归。
+
 macOS 已生成本地正式入口的中间应用包并启动；CUA 能列出 `dev.hongguo.desktop`，但读取窗口返回 `cgWindowNotFound`，Finder 的键盘操作也遇到同一错误，没有取得真实窗口观察。较早控件／表单图片由 NSH 在 WindowServer 空图后使用进程内绘制，只能作渲染参考，也不覆盖后续源码。完整 macOS 窗口、API34 的 DPAD／IME／原生弹层焦点、读屏、逐帧动效和真实数据流程仍待验；Windows／Linux 与物理 TV 的边界继续按验收宿主矩阵记录。旧标题栏与旧主题截图不能覆盖本轮源码。
 迁移前桌面证据（远端 PR #48，原记录保留，不覆盖当前官方组件源码）：
 
