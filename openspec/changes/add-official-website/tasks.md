@@ -11,19 +11,19 @@
 ## 1. 静态站骨架与边界
 
 - [x] 1.1 新建 `apps/site` workspace 包，锁定 `astro@7.4.14`、`@astrojs/solid-js@8.0.0`、`solid-js@2.0.4`、`@solidjs/web@2.0.4`、`@astrojs/check@0.9.12`、`typescript@6.0.3`；不安装 `@astrojs/node`，不使用 server islands。
-- [ ] 1.2 配置 `site` 与 `base`：项目站路径和自定义域根路径都能构建；站内链接用 `BASE_URL`；本地 `dev:site` 与 `build:site` 都验证。
-- [ ] 1.3 添加站点边界测试：禁止导入 `nsh`、`@hongguo/app`、`@hongguo/ui`、`@hongguo/core-client`、`packages/contracts` 和 Rust 产物。
+- [x] 1.2 配置 `site` 与 `base`：项目站路径和自定义域根路径都能构建；站内链接用 `BASE_URL`；本地 `dev:site` 与 `build:site` 都验证。
+- [x] 1.3 添加站点边界测试：禁止导入 `nsh`、`@hongguo/app`、`@hongguo/ui`、`@hongguo/core-client`、`packages/contracts` 和 Rust 产物。
 - [ ] 1.4 添加根脚本 `dev:site`、`check:site`、`build:site`、`test:site`；接入根 `verify`；新增独立 CI job。
-- [ ] 1.5 建立站点 token：从 `packages/ui/theme.json` 只读映射品牌色；站点排版／状态色／布局常量集中在 `tokens.css`。
+- [x] 1.5 建立站点 token：从 `packages/ui/theme.json` 只读映射品牌色；站点排版／状态色／布局常量集中在 `tokens.css`。
 - [x] 1.6 实现共享布局、页头、页脚、主题切换、跳过链接、404；390／768／1024／1440 无横向溢出，键盘焦点可见。
 
 ## 2. 构建时下载真相
 
-- [ ] 2.1 实现 `apps/site/scripts/fetch-releases.mjs`：抓取并校验 `latest.json` / `tv-latest.json`，拒绝错应用 ID、非 HTTPS／非本仓库 URL、坏 SHA256、非正大小、非法平台键和两端版本不一致。
-- [ ] 2.2 写入 `src/data/releases.json` 和 `public/api/releases.json`；构建失败退出非零；fixture 覆盖 200／500／超时／坏 schema。
+- [x] 2.1 实现 `apps/site/scripts/fetch-releases.mjs`：抓取并校验 `latest.json` / `tv-latest.json`，拒绝错应用 ID、非 HTTPS／非本仓库 URL、坏 SHA256、非正大小、非法平台键和两端版本不一致。
+- [x] 2.2 写入 `src/data/releases.json` 和 `public/api/releases.json`；构建失败退出非零；fixture 覆盖 200／500／超时／坏 schema。
 - [x] 2.3 实现下载页静态 HTML：版本、平台、大小、SHA256、每平台直接下载链接；平台选择用 Solid 渐进增强，JS 关闭仍可下载。
 - [x] 2.4 实现安装说明、SHA256 复制、`SHA256SUMS`／`release.json` 链接、“构建于”时间和版本可能过期的边界说明。
-- [ ] 2.5 用真实 `v0.1.6` 清单核对四个平台；fixture 覆盖坏清单、缺平台、版本不一致和构建失败。
+- [x] 2.5 用真实 `v0.1.6` 清单核对四个平台；fixture 覆盖坏清单、缺平台、版本不一致和构建失败。
 - [ ] 2.6 编写 Pages 重建触发：每日定时、`workflow_dispatch`、release publish 后的 `workflow_run`／`repository_dispatch`。
 
 ## 3. core 诊断入口
@@ -53,7 +53,7 @@
 - [x] 5.1 实现 `/status` 页：总体横幅（接口与媒体源正常/解码未验证、部分失败、数据过期）、步骤行、监控点、最后检查、失败类别、SSE + 轮询回退。
 - [x] 5.2 步骤行展示：内容站、目录接口、播放取源、媒体段、GitHub 分发；媒体段显示字节数/状态，并注明“解码/播放未验证”。
 - [x] 5.3 实现 `/status` 的 stale/不可达：数据过期显示未知，API 不可达显示“服务检查不可达”，不显示绿色。
-- [ ] 5.4 更新首页/下载/FAQ 入口：统一“查看服务状态”；FAQ 解释 VPS 检查、媒体段不等于播放、数据过期含义。
+- [x] 5.4 更新首页/下载/FAQ 入口：统一“查看服务状态”；FAQ 解释 VPS 检查、媒体段不等于播放、数据过期含义。
 - [ ] 5.5 可访问性/响应式：结果不只靠颜色、SSE 变化只播报总体、键盘、reduced motion、390/768/1024/1440 无溢出。
 - [x] 5.6 无 JS：`/status` 说明需要 JavaScript，给下载页/API 链接，不显示伪造结果。
 
