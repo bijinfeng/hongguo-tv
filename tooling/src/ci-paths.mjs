@@ -18,12 +18,13 @@ const DOCS = /^(?:docs\/|design\/|openspec\/|upstream\/)/;
 // prefix rule above already covers, so only these remain.
 const DOC_FILES = /^(?:README\.md|LICENSE|THIRD_PARTY_NOTICES\.md)$/i;
 
-// Release orchestration has its own contract tests in `checks` (release metadata, archive
-// identity and signing inputs). It cannot reach product binaries, so do not make a workflow-only
-// change wait for the workspace, Rust or platform behavior matrix. `ci.yml` stays undecidable on
-// purpose: changing the selector or required gate must exercise every gate it can alter.
+// Release orchestration and the site/status publish workflows have their own contract tests in
+// `checks` (release metadata, archive identity, signing inputs, the static site, the status
+// bundle). They cannot reach product binaries, so do not make a workflow-only change wait for
+// the workspace, Rust or platform behavior matrix. `ci.yml` stays undecidable on purpose:
+// changing the selector or required gate must exercise every gate it can alter.
 const FAST_PROCESS_FILES =
-  /^\.github\/(?:pull_request_template\.md|workflows\/(?:release-(?:publish|validation|preview)|tv-release-candidate)\.yml)$/;
+  /^\.github\/(?:pull_request_template\.md|workflows\/(?:release-(?:publish|validation|preview)|tv-release-candidate|site|status-publish)\.yml)$/;
 
 /**
  * Job selection for one changed path, or `null` when paths alone cannot decide. Every

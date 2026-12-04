@@ -117,6 +117,8 @@ test('release workflow changes use the fast process gate', () => {
     '.github/workflows/release-validation.yml',
     '.github/workflows/release-preview.yml',
     '.github/workflows/tv-release-candidate.yml',
+    '.github/workflows/site.yml',
+    '.github/workflows/status-publish.yml',
   ]) {
     assert.deepEqual(classify(path), none, path);
   }
