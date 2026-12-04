@@ -2,7 +2,7 @@
 
 2026-11-13：固定 reqwest 0.13.5、rustls 0.23.46，禁用 reqwest 默认 feature，使用 rustls-no-provider 与 ring。保留宿主已有 CryptoProvider；独立进程尚未安装时显式初始化 ring，避免 reqwest 因缺 provider panic。网络 client 构造失败不能发布 ready。
 
-检查了 Cargo 下载包中的原始 LICENSE；`deny.toml` 只为下表版本增加例外，不扩大全局许可证集合、不忽略 advisory、不减少来源检查：
+检查了 Cargo 下载包中的原始 LICENSE；`tooling/deny.toml` 只为下表版本增加例外，不扩大全局许可证集合、不忽略 advisory、不减少来源检查：
 
 | crate             | 精确版本 | 许可证              | 发行要求                                                           |
 | ----------------- | -------- | ------------------- | ------------------------------------------------------------------ |

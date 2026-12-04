@@ -269,8 +269,10 @@ test('commit rules accept conventional commits and hooks never change partial st
       ['feat(core): add status', true],
       ['bad message', false],
     ]) {
-      const result = spawnSync(hook, ['--config', resolve(root, 'commitlint.config.mjs')], {
-        cwd: dir,
+      // commitlint reads its rules from the root `commitlint` key in package.json, so it runs
+      // from the repo root; the git assertions below still target the isolated fixture repo.
+      const result = spawnSync(hook, [], {
+        cwd: root,
         env: isolatedGitEnv,
         encoding: 'utf8',
         input: message + '\n',
@@ -280,7 +282,7 @@ test('commit rules accept conventional commits and hooks never change partial st
     }
     assert.equal(git(['diff', '--cached', '--binary']), staged);
     assert.equal(git(['diff', '--binary']), unstaged);
-    const config = await readFile(resolve(root, 'lefthook.yml'), 'utf8');
+    const config = await readFile(resolve(root, '.config/lefthook.yml'), 'utf8');
     assert.doesNotMatch(config, /git\s+(?:add|stash|reset)|stage_fixed|--fix/);
   }));
 
@@ -328,18 +330,15 @@ test('installed hook wrapper never hides unstaged content or creates a stash', (
       resolve(dir, 'pnpm-lock.yaml'),
       await readFile(resolve(root, 'pnpm-lock.yaml')),
     );
-    await writeFile(
-      resolve(dir, 'commitlint.config.mjs'),
-      await readFile(resolve(root, 'commitlint.config.mjs')),
-    );
     // Only the pre-commit command is swapped; the pre-push whole-tree gate stays as written so
     // this fixture keeps asserting that the wrapper runs hooks without touching the worktree.
-    const config = (await readFile(resolve(root, 'lefthook.yml'), 'utf8')).replace(
+    const config = (await readFile(resolve(root, '.config/lefthook.yml'), 'utf8')).replace(
       /run: pnpm exec lint-staged --no-stash --concurrent 1/,
       'run: node visible.cjs',
     );
     assert.doesNotMatch(config, /lint-staged/, 'the fixture must actually replace the command');
-    await writeFile(resolve(dir, 'lefthook.yml'), config);
+    await mkdir(resolve(dir, '.config'), { recursive: true });
+    await writeFile(resolve(dir, '.config/lefthook.yml'), config);
     await writeFile(
       resolve(dir, 'visible.cjs'),
       "require('node:assert/strict').equal(require('node:fs').readFileSync('sample.txt','utf8'),'staged\\nunstaged\\n');\n",

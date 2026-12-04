@@ -14,14 +14,12 @@
  */
 export default {
   // Some committed paths are intentionally excluded from the formatter (for example OpenSpec
-  // artifacts). Keep the ignore policy while allowing a staged batch made entirely of ignored
-  // files to complete successfully instead of forcing a manual ignore-file edit.
-  '*': (files) =>
-    `oxfmt --no-error-on-unmatched-pattern --ignore-path .oxfmtignore ${files.map(quote).join(' ')}`,
-  '*.{ts,tsx,js,mjs,cjs}': (files) => `oxlint --deny-warnings ${files.map(quote).join(' ')}`,
+  // artifacts). The patterns live in `.oxfmtrc.json`; `--no-error-on-unmatched-pattern` lets a
+  // staged batch made entirely of ignored files complete successfully instead of failing.
+  //
+  // Plain string commands: lint-staged appends the matched paths as a raw argv array, so a path
+  // with a space stays one argument without any quoting here. Building the command in a function
+  // instead would re-tokenize the returned string and require escaping the paths again.
+  '*': 'oxfmt --no-error-on-unmatched-pattern',
+  '*.{ts,tsx,js,mjs,cjs}': 'oxlint --deny-warnings',
 };
-
-/** Paths can contain spaces, and the command runs through a shell. */
-function quote(path) {
-  return JSON.stringify(path);
-}
