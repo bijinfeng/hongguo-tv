@@ -1,0 +1,158 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const rawBase = import.meta.env.BASE_URL || '/';
+const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+const nav = [
+  { id: 'home', label: '首页', href: base },
+  { id: 'download', label: '下载', href: `${base}download/` },
+  { id: 'status', label: '服务状态', href: `${base}status/` },
+];
+---
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href={`${base}brand/app-icon.png`} />
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem('hg-theme');
+          document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        } catch (error) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到主要内容</a>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+      <symbol id="i-github" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    </svg>
+
+    <header class="site-header" id="site-header">
+      <div class="container header-inner">
+        <a class="brand" href={base} aria-label="红果首页">
+          <img class="brand-icon" src={`${base}brand/app-icon.png`} alt="" width="30" height="30" />
+          <span class="brand-word">红果</span>
+        </a>
+        <nav class="nav" aria-label="主导航">
+          {nav.map((item) => (
+            <a href={item.href} data-nav={item.id}>{item.label}</a>
+          ))}
+        </nav>
+        <div class="header-actions">
+          <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题">
+            <svg class="theme-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+            <svg class="theme-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+          </button>
+          <a class="icon-btn github-btn" href="https://github.com/bijinfeng/hongguo-tv" target="_blank" rel="noreferrer" aria-label="打开 GitHub 仓库">
+            <svg aria-hidden="true"><use href="#i-github"></use></svg>
+          </a>
+          <button class="icon-btn menu-btn" id="menu-toggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobile-nav">
+            <svg class="menu-open" aria-hidden="true"><use href="#i-menu"></use></svg>
+            <svg class="menu-close" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+      </div>
+      <div class="mobile-nav" id="mobile-nav">
+        {nav.map((item) => (
+          <a href={item.href} data-nav={item.id}>{item.label}</a>
+        ))}
+      </div>
+    </header>
+
+    <main id="main"><slot /></main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <img class="footer-icon" src={`${base}brand/app-icon.png`} alt="" width="34" height="34" />
+            <div>
+              <strong>红果</strong>
+              <p>桌面与 Android TV 客户端。安静观看，接着上次的进度。</p>
+            </div>
+          </div>
+          <div class="footer-col">
+            <h3>产品</h3>
+            <a href={`${base}download/`}>下载</a>
+            <a href={`${base}status/`}>服务状态</a>
+          </div>
+          <div class="footer-col">
+            <h3>源码</h3>
+            <a href="https://github.com/bijinfeng/hongguo-tv" target="_blank" rel="noreferrer">GitHub</a>
+            <a href="https://github.com/bijinfeng/hongguo-tv/releases" target="_blank" rel="noreferrer">Release</a>
+            <a href="https://github.com/bijinfeng/hongguo-tv/blob/master/LICENSE" target="_blank" rel="noreferrer">MIT 许可证</a>
+          </div>
+          <div class="footer-col">
+            <h3>状态</h3>
+            <a href={`${base}status/`}>服务状态</a>
+            <a href="https://github.com/bijinfeng/hongguo-tv/blob/master/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer">第三方声明</a>
+            <a href="https://github.com/bijinfeng/hongguo-tv/issues" target="_blank" rel="noreferrer">问题反馈</a>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <p>本项目是独立开源客户端，与红果短剧官方无隶属关系。品牌名称与图标归各自权利人。</p>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+        var themeButton = document.getElementById('theme-toggle');
+        var menuButton = document.getElementById('menu-toggle');
+        var panel = document.getElementById('mobile-nav');
+        function setTheme(theme) {
+          root.dataset.theme = theme;
+          try { localStorage.setItem('hg-theme', theme); } catch (error) {}
+          themeButton.setAttribute('aria-label', theme === 'dark' ? '切换到浅色主题' : '切换到深色主题');
+        }
+        themeButton.addEventListener('click', function () {
+          setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+        });
+        function closeMenu() {
+          panel.classList.remove('open');
+          menuButton.setAttribute('aria-expanded', 'false');
+          menuButton.setAttribute('aria-label', '打开导航菜单');
+        }
+        menuButton.addEventListener('click', function () {
+          var open = !panel.classList.contains('open');
+          panel.classList.toggle('open', open);
+          menuButton.setAttribute('aria-expanded', String(open));
+          menuButton.setAttribute('aria-label', open ? '关闭导航菜单' : '打开导航菜单');
+        });
+        document.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape') closeMenu();
+        });
+        document.addEventListener('click', function (event) {
+          if (!event.target.closest('#mobile-nav') && !event.target.closest('#menu-toggle')) closeMenu();
+        });
+        window.addEventListener('scroll', function () {
+          document.getElementById('site-header').classList.toggle('scrolled', window.scrollY > 8);
+        }, { passive: true });
+        setTheme(root.dataset.theme);
+        var path = location.pathname.replace(/\/$/, '') || '/';
+        document.querySelectorAll('.nav a[data-nav], .mobile-nav a[data-nav]').forEach(function (link) {
+          var href = new URL(link.href).pathname.replace(/\/$/, '') || '/';
+          if (href === path || (href !== '/' && path.indexOf(href) === 0)) link.setAttribute('aria-current', 'page');
+        });
+      })();
+    </script>
+  </body>
+</html>

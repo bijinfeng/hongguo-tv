@@ -1,0 +1,33 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import StatusLive from '../islands/StatusLive.tsx';
+
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const statusApiBase = (import.meta.env.PUBLIC_STATUS_API_URL || 'http://127.0.0.1:8787').replace(/\/+$/, '');
+---
+<SiteLayout title="服务状态 · 红果" description="红果依赖服务状态：VPS 每分钟检查内容站、目录接口、播放取源、媒体段和 GitHub 分发。">
+  <div class="container">
+    <div class="page-head">
+      <p class="eyebrow">服务状态</p>
+      <h1>上游是否还能用。</h1>
+      <p>固定 VPS 每分钟用真实客户端代码检查内容站、目录、播放取源、媒体段和发布清单。</p>
+      <p class="page-head-note">仅代表该监控点；媒体段可获取不等于可播放。</p>
+    </div>
+
+    <noscript>
+      <style>#status-root{display:none}</style>
+      <div class="stale-note" role="alert">
+        <svg aria-hidden="true"><use href="#i-alert"></use></svg>
+        <span>
+          实时服务状态需要 JavaScript。你可以直接读取
+          <a href={`${statusApiBase}/api/status.json`}>状态 JSON</a>，或前往
+          <a href={`${base}download/`}>下载页</a>。本页不会在无脚本时显示任何健康结论。
+        </span>
+      </div>
+    </noscript>
+
+    <div id="status-root">
+      <StatusLive client:load apiBase={statusApiBase} />
+    </div>
+  </div>
+</SiteLayout>

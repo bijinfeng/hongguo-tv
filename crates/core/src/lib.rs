@@ -1,6 +1,7 @@
 //! Platform-independent domain rules and services. No NSH or host UI state.
 pub mod account;
 pub mod catalog;
+pub mod diagnostic;
 mod http;
 pub mod library;
 pub mod media;
