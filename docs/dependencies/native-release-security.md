@@ -12,7 +12,7 @@ TV Rust 模块仅使用 `nsh-base::theme()`，不使用编辑器、语法高亮�
 
 ## 门禁例外（2026-11-20 审计）
 
-`deny.toml` 对 2026-11-19 的 6 项拒绝（4 项许可证、2 项 advisory；webpki-roots 两个版本各一条例外）按精确版本给出最小例外：许可证进 `licenses.exceptions`，不扩全局 `allow`；advisory 进 `advisories.ignore`。`unused-ignored-advisory = "deny"` 使失效的忽略直接报错，不静默保留。
+`tooling/deny.toml` 对 2026-11-19 的 6 项拒绝（4 项许可证、2 项 advisory；webpki-roots 两个版本各一条例外）按精确版本给出最小例外：许可证进 `licenses.exceptions`，不扩全局 `allow`；advisory 进 `advisories.ignore`。`unused-ignored-advisory = "deny"` 使失效的忽略直接报错，不静默保留。
 
 | 依赖                 | 类别                           | 引入方                                                                    | 运行时／仅构建                              | 处置                                |
 | -------------------- | ------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------- |
@@ -30,7 +30,7 @@ TV Rust 模块仅使用 `nsh-base::theme()`，不使用编辑器、语法高亮�
 
 ### 与 2026-11-20 现状的逐条核对
 
-`deny.toml` 解析结果（`python3 -c "import tomllib; ..."`，本次实跑）：`advisories.ignore` 2 条（`RUSTSEC-2026-0543`、`RUSTSEC-2026-0192`），`licenses.exceptions` 9 条（`ring`、`rustls-webpki`、`untrusted`、`webpki-root-certs`、`foldhash`、`zlib-rs`、`webpki-roots` 两个版本、`winx`），`unused-ignored-advisory = "deny"`，`bans`／`sources` 保持原样。按根 `Cargo.lock` 与本地 RUSTSEC 库（`~/.cargo/advisory-dbs/advisory-db-3157b0e258782691`，HEAD `074ea9a`，2026-11-19）逐条比对：
+`tooling/deny.toml` 解析结果（`python3 -c "import tomllib; ..."`，本次实跑）：`advisories.ignore` 2 条（`RUSTSEC-2026-0543`、`RUSTSEC-2026-0192`），`licenses.exceptions` 9 条（`ring`、`rustls-webpki`、`untrusted`、`webpki-root-certs`、`foldhash`、`zlib-rs`、`webpki-roots` 两个版本、`winx`），`unused-ignored-advisory = "deny"`，`bans`／`sources` 保持原样。按根 `Cargo.lock` 与本地 RUSTSEC 库（`~/.cargo/advisory-dbs/advisory-db-3157b0e258782691`，HEAD `074ea9a`，2026-11-19）逐条比对：
 
 - 两条 advisory 例外都仍然需要，且只此两条：本地全库扫描根锁只命中 `ttf-parser 0.25.1`（RUSTSEC-2026-0192）与 `chrono 0.4.45`（RUSTSEC-2026-0543），与 `ignore` 完全对应，没有多余项，也没有过期项；`reason` 里引用的 `nsh-core-0.6.0/Cargo.toml:59-62`、`nsh-macros-0.6.0/Cargo.toml:51-52`、`nsh-base-0.6.0/Cargo.toml:71-74` 与下载包逐行一致。
 - 九条许可证例外中，`ring`／`rustls-webpki`／`untrusted`／`webpki-root-certs` 属既有 TLS 集合，四个版本都在根锁里且都可达。
@@ -68,7 +68,7 @@ cargo-deny 0.20.2 的 `IgnoreId` 只接受 `id` 与 `reason`（[0.20.2 源码](h
 
 这里同时修正正文一处旧结论：「生成宿主仍启用 `highlight`」只对 debug／test 宿主成立；本次在 release 宿主构建与 desktop 包内都没有找到 `syntect`／`two-face`／`bincode`，也没有证据表明它们一定不在，只能说未取证。宿主是否加载 `highlight` 取决于 runner feature 选择（`nsh-cli-0.6.0/src/package.rs:1147-1160` 的 `native_features::choose`），不取决于宿主 `macos-host/Cargo.toml:14` 的清单声明。
 
-最小覆盖手段是给宿主工作区各跑一次同一份策略，而不是把宿主 crate 塞进根 `deny.toml`（`unused-ignored-advisory = "deny"` 会因根图里没有它们而直接报错，`deny.toml:11-16` 已写明这一点）。做法：新增 `tooling/host-deny.toml`，沿用根的 `allow`、`[licenses.private]` 与全部 `licenses.exceptions`（宿主图同样需要 `webpki-roots 0.26.11`、`foldhash`、`zlib-rs`、`winx`、`ring` 等，且这些在这一作用域里确实命中），再追加宿主独有的 Zlib（`slotmap`、`foldhash 0.1.5`）、ISC（`libloading`）、CC0-1.0（`hexf-parse`）、BSD-2-Clause（`arrayref`）与 `BSD-3-Clause AND BSD-2-Clause`（`zstd-sys`）例外，以及 `RUSTSEC-2026-0206`；在 `pnpm security` 里对两个 app 各执行 `cargo deny --manifest-path apps/<target>/.nsh/rust/Cargo.toml --config tooling/host-deny.toml check`，排在 `pnpm setup` 之后。这条门禁本次未实现也未运行：它需要 `.nsh/` 存在并会触发 `cargo metadata`，而本路被限定不运行会写 `target/`、`.nsh/` 的命令；`RUSTSEC-2025-0141` 是否列入取决于该门禁检查 release 还是 debug 图（本次只在 debug／test 宿主构建里找到 bincode）。`tiny-skia` 的 BSD-3-Clause 已在根 `allow` 内，宿主策略无需再加。
+最小覆盖手段是给宿主工作区各跑一次同一份策略，而不是把宿主 crate 塞进根 `tooling/deny.toml`（`unused-ignored-advisory = "deny"` 会因根图里没有它们而直接报错，`tooling/deny.toml:11-16` 已写明这一点）。做法：新增 `tooling/host-deny.toml`，沿用根的 `allow`、`[licenses.private]` 与全部 `licenses.exceptions`（宿主图同样需要 `webpki-roots 0.26.11`、`foldhash`、`zlib-rs`、`winx`、`ring` 等，且这些在这一作用域里确实命中），再追加宿主独有的 Zlib（`slotmap`、`foldhash 0.1.5`）、ISC（`libloading`）、CC0-1.0（`hexf-parse`）、BSD-2-Clause（`arrayref`）与 `BSD-3-Clause AND BSD-2-Clause`（`zstd-sys`）例外，以及 `RUSTSEC-2026-0206`；在 `pnpm security` 里对两个 app 各执行 `cargo deny --manifest-path apps/<target>/.nsh/rust/Cargo.toml --config tooling/host-deny.toml check`，排在 `pnpm setup` 之后。这条门禁本次未实现也未运行：它需要 `.nsh/` 存在并会触发 `cargo metadata`，而本路被限定不运行会写 `target/`、`.nsh/` 的命令；`RUSTSEC-2025-0141` 是否列入取决于该门禁检查 release 还是 debug 图（本次只在 debug／test 宿主构建里找到 bincode）。`tiny-skia` 的 BSD-3-Clause 已在根 `allow` 内，宿主策略无需再加。
 
 ## 正式发行还缺的供应链证据（2026-11-20 复核）
 
@@ -90,7 +90,7 @@ cargo-deny 0.20.2 的 `IgnoreId` 只接受 `id` 与 `reason`（[0.20.2 源码](h
 
 2026-11-19 在 NSH 0.6.0 上复跑，`pnpm security` 实际 exit 1：4 项许可证拒绝、2 项 unmaintained advisory，bans／sources 通过。相对 0.5.1 的差异：许可证拒绝从 5 项降到 4 项（foldhash、webpki-roots、winx、zlib-rs 不变，此前单独计数的一项已随依赖图变化消失）；新增 chrono（RUSTSEC-2026-0543），版本在升级前后都是 0.4.45，属于新发布的 advisory 而非 0.6.0 引入。单独 `pnpm audit --audit-level moderate` 实际 exit 0；完整命令在 cargo-deny 失败后退出，不能把单独 audit 的成功说成完整 security 通过。
 
-2026-11-20 只改了 `deny.toml` 与本文，本次审计未运行 `pnpm security`。`VALIDATION.md:11`、`:37` 记录 `44c0542` 上 `pnpm security` 退出码 0，但本机唯一能找到的 cargo-deny 原始输出是 `/tmp/hg-security.log`（2026-11-19 23:36），它仍是失败：`advisories FAILED, bans ok, licenses FAILED, sources ok`，4 条 `error[rejected]`（foldhash 0.2.0、webpki-roots 1.0.12、winx 0.36.4、zlib-rs 0.6.8）加 2 条 `error[unmaintained]`；本次交接也只在「退出码 0」之后贴出这同一段失败文本。因此该绿灯目前只有文档结论、没有可核对的日志，本文既不确认也不否认它。下一次实跑要确认三件事：九条例外中哪些实际命中（尤其 `webpki-roots =0.26.11`）、`libloading` 是否如期被检查、以及 `unused-license-exception` 的告警清单。若确认这盏灯成立，应把日志落到 `artifacts/` 并在 `VALIDATION.md` 写明路径，而不是只留结论。
+2026-11-20 只改了 `tooling/deny.toml` 与本文，本次审计未运行 `pnpm security`。`VALIDATION.md:11`、`:37` 记录 `44c0542` 上 `pnpm security` 退出码 0，但本机唯一能找到的 cargo-deny 原始输出是 `/tmp/hg-security.log`（2026-11-19 23:36），它仍是失败：`advisories FAILED, bans ok, licenses FAILED, sources ok`，4 条 `error[rejected]`（foldhash 0.2.0、webpki-roots 1.0.12、winx 0.36.4、zlib-rs 0.6.8）加 2 条 `error[unmaintained]`；本次交接也只在「退出码 0」之后贴出这同一段失败文本。因此该绿灯目前只有文档结论、没有可核对的日志，本文既不确认也不否认它。下一次实跑要确认三件事：九条例外中哪些实际命中（尤其 `webpki-roots =0.26.11`）、`libloading` 是否如期被检查、以及 `unused-license-exception` 的告警清单。若确认这盏灯成立，应把日志落到 `artifacts/` 并在 `VALIDATION.md` 写明路径，而不是只留结论。
 
 [ttf-parser 官方 advisory](https://rustsec.org/advisories/RUSTSEC-2026-0192) 与 [chrono 官方 advisory](https://rustsec.org/advisories/RUSTSEC-2026-0543) 都没有修复版本，建议的替代库（skrifa、jiff／time）需要上游迁移；[bincode 官方 advisory](https://rustsec.org/advisories/RUSTSEC-2025-0141) 也没有修复版本。NSH 0.6.0 的 core 仍直接依赖 ttf-parser 0.25 与 chrono 0.4；2026-11-19 的升级只更换 `nsh-*` 版本（`Cargo.lock` 仅增加 env_filter 并更新 nsh 系列），升级不解除该阻塞，正式 publish 保持阻断。
 

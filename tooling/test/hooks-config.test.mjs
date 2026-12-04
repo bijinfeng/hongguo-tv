@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { root } from '../src/process.mjs';
 
 // A pre-commit hook that measures the whole worktree blocks every commit while another session
@@ -9,8 +10,10 @@ import { root } from '../src/process.mjs';
 // --no-verify and therefore running no checks at all. The configuration is asserted here so a
 // future edit cannot quietly widen it back.
 
-const config = async () => readFile(resolve(root, 'lefthook.yml'), 'utf8');
+const config = async () => readFile(resolve(root, '.config/lefthook.yml'), 'utf8');
 const lintStaged = async () => readFile(resolve(root, 'lint-staged.config.mjs'), 'utf8');
+const lintStagedConfig = async () =>
+  (await import(pathToFileURL(resolve(root, 'lint-staged.config.mjs')).href)).default;
 
 test('pre-commit checks only the staged files', async () => {
   const text = await config();
@@ -63,9 +66,15 @@ test('lint fails the commit on a real error', async () => {
   assert.match(text, /oxlint --deny-warnings/, 'warnings are errors here, as in pnpm lint');
 });
 
-test('staged paths are quoted', async () => {
-  // lint-staged interpolates file paths into a shell command; an unquoted path with a space
-  // would split into two arguments.
-  const text = await lintStaged();
-  assert.match(text, /JSON\.stringify\(path\)/, 'paths go through the shell, so they are quoted');
+test('staged paths are appended by lint-staged, not interpolated by hand', async () => {
+  // A string task keeps lint-staged in charge of the filename arguments: it appends the matched
+  // paths as a raw argv array, so a path with a space stays one argument. A function-built
+  // command would be re-tokenized and every path would need manual quoting again.
+  const tasks = await lintStagedConfig();
+  assert.equal(typeof tasks['*'], 'string', 'the formatter task is a plain command');
+  assert.equal(
+    typeof tasks['*.{ts,tsx,js,mjs,cjs}'],
+    'string',
+    'the linter task is a plain command',
+  );
 });

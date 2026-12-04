@@ -82,6 +82,11 @@
     "oxfmt": "0.78.0",
     "oxlint": "1.93.0"
   },
+  "commitlint": {
+    "extends": [
+      "@commitlint/config-conventional"
+    ]
+  },
   "engines": {
     "node": ">=24.2.0 <27"
   },

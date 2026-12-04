@@ -183,8 +183,6 @@ const fmt = async (check) => {
     'exec',
     'oxfmt',
     check ? '--check' : '--write',
-    '--ignore-path',
-    '.oxfmtignore',
     'apps',
     'packages',
     'app',
@@ -204,8 +202,7 @@ const fmt = async (check) => {
     '!docs/history/**',
     'package.json',
     'pnpm-workspace.yaml',
-    'commitlint.config.mjs',
-    'lefthook.yml',
+    '.config/lefthook.yml',
     'renovate.json',
     'tsconfig.json',
     '.oxfmtrc.json',
@@ -228,7 +225,6 @@ const lint = async () => {
     'app',
     'tooling',
     'scripts',
-    'commitlint.config.mjs',
   ]);
   await boundaries();
 };
@@ -359,7 +355,7 @@ try {
       ]);
       break;
     case 'security':
-      await cargo(['deny', '--locked', 'check']);
+      await cargo(['deny', '--locked', '--config', 'tooling/deny.toml', 'check']);
       await pnpm(['audit', '--audit-level', 'moderate']);
       break;
     case 'ci:jobs': {

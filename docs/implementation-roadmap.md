@@ -23,7 +23,7 @@
 
 内容发现、详情／系列、Rust 播放及原生装配已有大量实现，但不少项目只有合成边界或部分真实流程证据，不能统一标记完成。账号迁移、同步、收藏／追更／预约、统计及维护／跨平台交付仍有明确缺口，逐项状态以台账为准。
 
-原生 bridge／Desktop mixed／TV 独立业务的 C3.3 工程收尾已完成：完整 verify、契约生成检查和 OpenSpec strict 均通过。2026-11-20 按精确版本补齐 `deny.toml` 例外后，根工作区 `pnpm security` 也通过；`v0.1.0` 随后按该门禁正式发布（run 44688698633）。但两条 unmaintained advisory 无修复版本、生成宿主锁文件不在根图内，供应链证据仍未补齐，见[依赖检查](./dependencies/native-release-security.md)。C3.2 的 macOS Desktop mixed 真实观看／重启／焦点验收因锁屏保持开放，不能由 headless 或 TV 证据替代。
+原生 bridge／Desktop mixed／TV 独立业务的 C3.3 工程收尾已完成：完整 verify、契约生成检查和 OpenSpec strict 均通过。2026-11-20 按精确版本补齐 `tooling/deny.toml` 例外后，根工作区 `pnpm security` 也通过；`v0.1.0` 随后按该门禁正式发布（run 44688698633）。但两条 unmaintained advisory 无修复版本、生成宿主锁文件不在根图内，供应链证据仍未补齐，见[依赖检查](./dependencies/native-release-security.md)。C3.2 的 macOS Desktop mixed 真实观看／重启／焦点验收因锁屏保持开放，不能由 headless 或 TV 证据替代。
 
 游客历史管理 E1 尚未整体验收。当前播放器修复已本地交付并有最终工程检查；真实宿主流程曾在后段详情超时，Desktop native 曾返回 `409 / PLAYBACK_IDENTITY_MISMATCH`，封面加载、完整焦点／后台、当前 TV 包等还有未通过或未验项。后续一次原生日志诊断实际恢复播放，但不解释旧409、不作为整体验收；具体结果统一见VALIDATION。主会话已进入账号／会话／owner隔离批次，本路线不重复维护运行细节。
 
