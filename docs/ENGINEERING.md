@@ -6,19 +6,19 @@
 
 pnpm 提供统一入口，各语言工具保留自身职责。开发机和 CI 使用相同的版本文件、参数与报告格式。
 
-| 范围 | 版本/配置入口                    | 策略                                                         |
-| ---- | -------------------------------- | ------------------------------------------------------------ |
-| Node | `.node-version`、`engines`       | 初始锁定当前已验证的 26.12.1；其他版本经矩阵验证后再声明支持 |
-| pnpm | 根 `package.json#packageManager` | 初始锁定已验证的 `pnpm@11.1.3`；提交单一 `pnpm-lock.yaml`    |
-| NSH  | `.nsh-version`                   | 保持 0.8.0；CLI、runtime、Rust `nsh-*` 依赖保持一致          |
+| 范围         | 版本/配置入口                              | 策略                                                                               |
+| ------------ | ------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Node         | `.node-version`、`engines`                 | 初始锁定当前已验证的 26.12.1；其他版本经矩阵验证后再声明支持                       |
+| pnpm         | 根 `package.json#packageManager`           | 初始锁定已验证的 `pnpm@11.1.3`；提交单一 `pnpm-lock.yaml`                          |
+| NSH          | `.nsh-version`                             | CLI、runtime、Rust `nsh-*` 依赖保持与该版本一致                                    |
+| Rust         | `rust-toolchain.toml`                      | 固定 1.97.0，包含 rustfmt、clippy；宿主兼容性按目标实际构建与验收                  |
+| Rust 包      | 根 `Cargo.toml`、`Cargo.lock`              | Edition 2024、resolver 3；显式成员、共享依赖与 lints；应用锁文件提交               |
+| JS 工具      | 根 devDependencies + pnpm lock             | Oxlint、Oxfmt、Lefthook、commitlint、契约生成器使用精确版本                        |
+| 原生辅助工具 | `tooling/tools.json`                       | nextest、cargo-deny、cargo-llvm-cov、cargo-fuzz、扫描/发布工具锁定版本与下载校验值 |
+| 契约         | Rust DTO/路由 + 生成的 OpenAPI/TS types    | utoipa 与 openapi-typescript 锁定版本；离线导出，不启动真实服务                    |
+| Android      | Gradle Wrapper、版本目录、SDK/NDK/JDK 清单 | 与选定 NSH Android 宿主实际兼容后锁定所有精确版本，不能使用动态 `+` 版本           |
 
 NSH 上游修复是否可用，只认「该修复的提交是目标 tag 的祖先」这一条证据，且必须对 tag 源码树核对，不看 release notes、issue 状态或 PR 合并状态：nsh 的 release notes 由 `main` 生成，发行 tag 却打在 `release/<minor>` 分支上，两者可以长期分叉（0.7.2 与 `main` 分叉 217 个提交）；issue 也会因指向 `main` 的 PR 合并而自动关闭，尚未随任何 tag 发布。核对用 `gh api repos/longbridge/nsh/compare/<fix-sha>...<tag>`（`behind_by` 为 0 才是已发布），再用 tag 源码树确认修复代码与测试存在。
-| Rust | `rust-toolchain.toml` | 固定 1.97.0，包含 rustfmt、clippy；宿主兼容性按目标实际构建与验收 |
-| Rust 包 | 根 `Cargo.toml`、`Cargo.lock` | Edition 2024、resolver 3；显式成员、共享依赖与 lints；应用锁文件提交 |
-| JS 工具 | 根 devDependencies + pnpm lock | Oxlint、Oxfmt、Lefthook、commitlint、契约生成器使用精确版本 |
-| 原生辅助工具 | `tooling/tools.json` | nextest、cargo-deny、cargo-llvm-cov、cargo-fuzz、扫描/发布工具锁定版本与下载校验值 |
-| 契约 | Rust DTO/路由 + 生成的 OpenAPI/TS types | utoipa 与 openapi-typescript 锁定版本；离线导出，不启动真实服务 |
-| Android | Gradle Wrapper、版本目录、SDK/NDK/JDK 清单 | 与选定 NSH Android 宿主实际兼容后锁定所有精确版本，不能使用动态 `+` 版本 |
 
 版本文件是工具链要求，不代表所有平台已验收。Android 的 JDK、AGP、Gradle、NDK 组合在宿主工程固定，按目标通过干净环境构建；不以 `latest`、滚动 `stable` 或不明全局版本代替锁定。
 
