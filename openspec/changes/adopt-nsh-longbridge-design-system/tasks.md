@@ -7,7 +7,7 @@
 - [x] 1.3 If the spike needs an unpublished NSH API, inspect the released tags and the user-selected NSH release by revision and source; record the actual build blocker if the chosen release lacks the required API, without modifying upstream source.
 - [x] 1.4 Add the official dependency and lock entries only after the compatibility gate passes; verify all target manifests resolve one compatible NSH version and `pnpm security` reports the new license/source state.
 - [x] 1.5 Record the official Apache-2.0 license and dependency provenance in the repository's third-party notices; verify the notice is included in the source and release checklist without changing unrelated license entries.
-- [x] 1.6 Adopt NSH 0.8.0, align Cargo/runtime requirements and Android embedding checksum, use the official NSH 0.8-compatible nsh-icon/nsh-icon-lucide 0.2.3 releases without a local fork, and verify setup, three-target check/build, tooling tests, full verify and security. Compatibility evidence is recorded in `compatibility.md`.
+- [ ] 1.6 Adopt the user-selected NSH 0.8.1, align Cargo/runtime requirements and Android embedding checksum, use the official NSH 0.8-compatible nsh-icon/nsh-icon-lucide 0.2.3 releases without a local fork, and verify setup, three-target check/build, tooling tests, full verify and security. Compatibility evidence is recorded in `compatibility.md`.
 
 ## 2. Official theme and design source
 

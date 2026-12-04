@@ -9,9 +9,10 @@ change's `compatibility.md`; generated `.nsh/` contents are ignored.
 
 `nsh test Focus.test.tsx` separately checks the unchanged official alert's initial
 Cancel focus and the menu's return focus. Both are positive requirements, not
-expected-failure tests or skipped checks. NSH 0.8.0 currently fails both; the pinned
+expected-failure tests or skipped checks. The NSH 0.8.0 baseline failed both; the pinned
 library's Cargo manifest documents that its own gallery uses an unpublished NSH
-focus fix. Do not confuse successful compilation with this behavioral gate.
+focus fix. Current-version results belong in `compatibility.md`; successful
+compilation does not satisfy this behavioral gate.
 
 `nsh test NativeFocus.test.tsx --target android` checks the focus requirements on
 the pinned API34 emulator, using the actual device's platform and clock.

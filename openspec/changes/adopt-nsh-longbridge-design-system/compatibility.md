@@ -1,19 +1,36 @@
 # 官方组件兼容性门槛
 
-状态：**NSH 0.8 与官方图标包 0.2.3 已接入；官方弹层焦点与 Select 禁用行为对应子任务仍阻塞，完整 verify 未通过；无依赖的迁移与验收继续推进**。依赖接入基线曾全部通过，见下方基线表，不能代替当前源码验收。两个图标包的 NSH 依赖已从 `^0.7.0` 放宽为 `>=0.7`，可与 NSH 0.8.0 解析到同一发布版本；不维护本地 fork，也未修改 NSH 或 Longbridge 上游源码。
+状态：**NSH 0.8.1 的 CLI、Rust 依赖与 Android runtime 已对齐；三端 check/build、Rust 与工具测试、安全检查通过；官方 AlertDialog 与菜单焦点两项 headless 复跑仍失败，完整功能验收待完成**。下方 NSH 0.8.0 的通过与失败均为历史基线，不代表 0.8.1 的当前结果。两个图标包的 NSH 依赖已从 `^0.7.0` 放宽为 `>=0.7`，可与 NSH 0.8.1 解析到同一发布版本；不维护本地 fork，也未修改 NSH 或 Longbridge 上游源码。
 
 ## 已核对的版本
 
 | 对象              | 实际来源                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| 仓库 CLI          | `.nsh-version` = `0.8.0`；本地安装 `nsh 0.8.0 (9a8afff)`                                                      |
-| NSH release       | tag `v0.8.0` → `9a8afffa70042b74600217e0862ae7e364635e61`                                                     |
-| Android embedding | `nsh-embed-android.zip` SHA-256 `d3a80d0992d620f0d249305ea82d5b90880e6057eb411a6d891f234c80f8835b`            |
+| 仓库 CLI          | `.nsh-version` = `0.8.1`；本地 CLI `nsh 0.8.1 (98b97b1)`，macOS 与 Android runtime 已安装并校验               |
+| NSH release       | tag `v0.8.1` → `98b97b1cca7ee1a316e22747458d11c112b44c47`                                                     |
+| Android embedding | `nsh-embed-android.zip` SHA-256 `f507c3695f00cbfbdecf0341a8e6212648d0097722378b37841d59dfcf40e93e`            |
 | 官方组件库        | Longbridge `b159552b5532b9b9a870dc76c20e6e9ce1d46c45`，本次核对的 NSH 0.8 兼容提交                            |
 | 官方组件库 API    | `nsh-core` / `nsh-base` `0.8`；`Button`、`Input`、`Select`、`Dialog` 可在 NSH 0.8 上编译                      |
 | 官方图标包        | `nsh-icon`／`nsh-icon-lucide` `0.2.3`，crates.io 发布；来源 commit `9fe25cd866122ad509f1ce94067c9c8b667d7f0a` |
 
-官方组件库最新 `main` 已加入 `Dialog.autoFocus`，而 NSH 0.8.0 尚无该方法；因此锁定 `b159552`，不使用当前 main，也不修改上游源码绕过 API 差异。
+官方组件库最新 `main` 已加入 `Dialog.autoFocus`，而 NSH 0.8.1 尚无该方法；因此锁定 `b159552`，不使用当前 main，也不修改上游源码绕过 API 差异。
+
+## NSH 0.8.1 升级验证
+
+2026-12-04，macOS arm64。根 Cargo.lock 仅更新 8 个 NSH 包，Longbridge 与两个图标包的来源、版本及其余第三方依赖未变。macOS 发行包 SHA-256 为 `9ecbf28fb7ecca8793c07adda622df5aaed51bf16bdd148c98738750f2f12c55`；Android runtime 包为 `4e748c4188e55037eba8c2e5c640af8b51366ce352e9e7b2979099df2ecf58b5`，均与官方发布摘要一致。Android component 元数据为 `0.8.1 / 98b97b1`；embedding 配置使用上表所列官方摘要，本轮未重新打包或安装 APK。
+
+| 命令／范围                                                       | 结果                                                                                                              |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `cargo clippy --locked --workspace --all-targets -- -D warnings` | 通过                                                                                                              |
+| `cargo build --locked --workspace`                               | 通过                                                                                                              |
+| 三端 `nsh check` 与 `nsh build`                                  | harness、desktop、tv 均通过；由 `tooling/src/process.mjs` 的正式入口逐端串行调用                                  |
+| `pnpm test:rust`                                                 | 433 通过，1 项既有跳过；doc-tests 通过                                                                            |
+| `node --test --test-concurrency=2 tooling/test/*.test.mjs`       | 246／246 通过                                                                                                     |
+| `pnpm security`                                                  | advisories、bans、licenses、sources 通过，pnpm audit 无已知漏洞；保留 duplicate warning                           |
+| `pnpm lint`、Desktop／TV `doctor:workspace`                      | 通过                                                                                                              |
+| 纯官方 `nsh test Focus.test.tsx`                                 | 0／2：默认 Cancel 未触发 `Cancelled`；菜单 Escape 后 Enter 未重新打开菜单。沿用原正向要求，未 skip 或改变官方组件 |
+
+日志在 `artifacts/nsh-0.8.1-2026-12-04/`，焦点复跑见 `official-focus.log`。以上是编译、工具与自动测试证据，不代表原生账号、遥控／IME、真实播放、独立 APK 或完整 `pnpm verify` 通过；这些验收保持原有边界。本次未操作模拟器界面或修改登录数据。
 
 ## 依赖接入基线（4fd65208e）
 
