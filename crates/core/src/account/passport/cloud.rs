@@ -3,8 +3,8 @@
 //! These crate-private records deliberately retain incomplete remote progress and season
 //! metadata. They are not the strict persisted library DTOs and never contain credentials.
 use super::{
-    PassportClient, PassportError,
-    client::{API, MAX_BODY, UA, cookie_pair, http_error, json, number, text},
+    PassportClient, PassportError, PersistedSession,
+    client::{MAX_BODY, UA, cookie_pair, http_error, json, number, text},
     header_value, now_millis, sign, valid_id,
 };
 use crate::catalog::Drama;
@@ -88,6 +88,8 @@ pub(super) enum Endpoint {
     Favorites,
     Progress,
     Metadata,
+    /// Anonymous full episode directory; the preview path returns an empty body.
+    Directory,
     UploadHistory,
     UploadProgress,
     SetFavorite,
@@ -105,6 +107,7 @@ impl Endpoint {
             Self::Favorites => "/reading/bookapi/bookshelf/video/list/v",
             Self::Progress => "/reading/bookapi/read_progress/get/v",
             Self::Metadata => "/novel/player/multi_video_detail/preload/v1",
+            Self::Directory => "/novel/player/multi_video_detail/v1",
             Self::UploadHistory => "/reading/bookapi/read_history/update/v",
             Self::UploadProgress => "/reading/bookapi/read_progress/upload/v",
             Self::SetFavorite => "/reading/bookapi/bookshelf/video/update/v",
@@ -141,6 +144,39 @@ impl PassportClient {
             .clone()
             .ok_or(PassportError::MissingCredentials)?;
         self.session.validate_for_uid(&uid)?;
+        self.cloud_request_inner(endpoint, params, payload, Some(uid))
+            .await
+    }
+
+    /// One anonymous App directory read. It uses a throwaway device identity and never carries
+    /// account cookies or a token; callers must not persist its response anywhere.
+    pub(super) async fn anonymous_directory(
+        &mut self,
+        series_id: &str,
+    ) -> Result<Value, CloudError> {
+        if !valid_id(series_id) || series_id == "0" {
+            return Err(PassportError::InvalidInput.into());
+        }
+        self.cloud_request_inner(
+            Endpoint::Directory,
+            BTreeMap::new(),
+            Some(value!({
+                "dr_scene":"preload", "series_id":series_id,
+                "biz_param":{"detail_page_version":0,"disable_digg_stat":false,"disable_video_relate_book":false,
+                    "need_all_video_definition":false,"need_mp4_align":false,"source":7,"use_os_player":false,"use_server_dns":false}
+            })),
+            None,
+        )
+        .await
+    }
+
+    async fn cloud_request_inner(
+        &mut self,
+        endpoint: Endpoint,
+        params: BTreeMap<String, String>,
+        payload: Option<Value>,
+        owner: Option<String>,
+    ) -> Result<Value, CloudError> {
         let mut body = payload
             .as_ref()
             .map(serde_json::to_vec)
@@ -161,6 +197,12 @@ impl PassportClient {
         }
         let mut query = self.query();
         query.extend(params);
+        if owner.is_none() {
+            // The reference anonymous session carries only device_id/iid; the CDID and
+            // OpenUDID belong to the registered-device profile.
+            query.remove("cdid");
+            query.remove("openudid");
+        }
         let (query, mut headers) =
             sign::sign(query, &body, now_millis()?, &self.session.device_id, false)?;
         for (name, value) in [
@@ -173,6 +215,11 @@ impl PassportClient {
             ("x-tt-store-region-src", "did"),
         ] {
             headers.insert(name, HeaderValue::from_static(value));
+        }
+        if owner.is_none() {
+            // Keep the anonymous response byte-for-byte JSON; no client-side decompression
+            // changes what the signature-protected endpoint returns.
+            headers.insert("accept-encoding", HeaderValue::from_static("identity"));
         }
         headers.insert(
             "x-tt-store-region",
@@ -220,7 +267,7 @@ impl PassportClient {
                 HeaderValue::from_str(&cookies).map_err(|_| PassportError::InvalidResponse)?,
             );
         }
-        let url = Url::parse(&format!("{API}{}?{query}", endpoint.path()))
+        let url = Url::parse(&format!("{}{}?{query}", self.base, endpoint.path()))
             .map_err(|_| PassportError::Configuration)?;
         let response = self
             .send(url, endpoint.method(), headers, body, MAX_BODY)
@@ -253,9 +300,38 @@ impl PassportClient {
             }
             next.token = token.into();
         }
-        next.validate_for_uid(&uid)?;
+        if let Some(uid) = &owner {
+            next.validate_for_uid(uid)?;
+        } else {
+            next.validate()?;
+        }
         self.session = next;
         Ok(payload)
+    }
+
+    /// Anonymous App directory read. The result is untrusted upstream JSON; the catalog layer
+    /// applies the episode identity and completeness checks before it can reach a page.
+    pub(crate) async fn anonymous_series_directory(
+        series_id: &str,
+        fixture: Option<&str>,
+    ) -> Result<Value, CloudError> {
+        let session = PersistedSession::anonymous()?;
+        #[cfg(any(test, feature = "test-support"))]
+        let mut client = match fixture {
+            Some(origin) => PassportClient::for_loopback_tests(session, origin)?,
+            None => PassportClient::new(session)?,
+        };
+        #[cfg(not(any(test, feature = "test-support")))]
+        let mut client = {
+            if fixture.is_some() {
+                return Err(PassportError::Configuration.into());
+            }
+            PassportClient::new(session)?
+        };
+        if fixture.is_none() {
+            client.base = super::client::DIRECTORY_API;
+        }
+        client.anonymous_directory(series_id).await
     }
 
     /// The signed-in account's own display identity.

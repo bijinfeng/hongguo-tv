@@ -87,6 +87,22 @@ pub(super) fn router_json(body: &[u8]) -> Result<Value, CatalogError> {
         .map_err(|_| CatalogError::InvalidData)
 }
 
+/// The website explicitly identifies another series. App directory repair must never mask
+/// that mismatch, because it would bind the wrong episode list to the requested page.
+pub(super) fn mismatched_detail_identity(body: &[u8], series_id: &str) -> bool {
+    let Ok(router) = router_json(body) else {
+        return false;
+    };
+    let Some(data) = find_object(&router, "seriesDetail") else {
+        return false;
+    };
+    first(
+        data,
+        &["series_id_str", "series_id", "seriesId", "book_id", "id"],
+    )
+    .is_some_and(|reported| reported != series_id)
+}
+
 /// The SDK-glue pre-handler is the marker this site's JS challenge page carries before
 /// setting its clearance cookie. It is never evaluated or solved here.
 fn challenge_page(html: &str) -> bool {
@@ -123,7 +139,7 @@ fn strings(value: Option<&Value>) -> Vec<String> {
         .map(|values| values.iter().filter_map(text).collect())
         .unwrap_or_default()
 }
-fn normalize(data: &Value) -> Option<Drama> {
+pub(super) fn normalize(data: &Value) -> Option<Drama> {
     let series_id = first(
         data,
         &["series_id_str", "series_id", "seriesId", "book_id", "id"],
@@ -143,7 +159,14 @@ fn normalize(data: &Value) -> Option<Drama> {
         .or_else(|| number(&data["series_episode_info"]["episode_cnt"]).filter(|n| *n > 0))
         .or_else(|| (!vids.is_empty()).then_some(vids.len() as u32));
     let cover = first(data, &["series_cover", "cover", "cover_url"]).unwrap_or_default();
-    let tags = strings(data.get("tags"));
+    let tags = {
+        let direct = strings(data.get("tags"));
+        if direct.is_empty() {
+            category_tags(data)
+        } else {
+            direct
+        }
+    };
     Some(Drama {
         series_id,
         title: first(data, &["series_title", "series_name", "title"])
@@ -157,6 +180,27 @@ fn normalize(data: &Value) -> Option<Drama> {
         tags: (!tags.is_empty()).then_some(tags),
         episodes: None,
     })
+}
+/// App detail rows carry categories as a JSON string rather than a `tags` array.
+fn category_tags(data: &Value) -> Vec<String> {
+    let Some(raw) = data.get("category_schema").and_then(Value::as_str) else {
+        return Vec::new();
+    };
+    if raw.len() > 65_536 {
+        return Vec::new();
+    }
+    let Ok(rows) = serde_json::from_str::<Vec<Value>>(raw) else {
+        return Vec::new();
+    };
+    let mut seen = HashSet::new();
+    rows.iter()
+        .filter_map(|row| row.get("name").and_then(Value::as_str))
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && name.chars().count() <= 40)
+        .filter(|name| seen.insert((*name).to_owned()))
+        .take(8)
+        .map(str::to_owned)
+        .collect()
 }
 pub(crate) fn series_status(data: &Value) -> Option<super::SeriesStatus> {
     let value = data

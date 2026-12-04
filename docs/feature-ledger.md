@@ -83,6 +83,8 @@ D5 core 与定稿三维分类 UI 已接；分页／来源／清除、动态选�
 ### 详情／选集／演员／相关
 
 A 分段／锁定恢复与 D 系列切季已接；actors/related 共享页面已完成源码与视觉审查，fixture 4/4、TV 输入适配三档通过；TV 正式入口已有真实详情浏览与来源返回证据；当前上游匿名详情返回 JS 挑战页，核心归类为 `VerificationRequired` 且不绕过，真实详情／选集与 native watch 仍开放，见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)。剧评按用户指令排除。
+2026-12-03：官网详情改为 3 集预览且 `vid_list` 为 `v1_` 网页 ID；已接匿名 App 目录补全，只以完整、唯一、连续的数字目录替换选集并保留官网元数据，fixture 与 catalog 回归通过。
+2026-12-04：实测可用的目录路径是 `POST /novel/player/multi_video_detail/v1`（与 `OOIUa/hongguo-android` 一致）；上游 `b8ff3da` 的 `multi_video_detail/preload/v1` 在本机为空正文。切换后「重生」「甜宠」「逆袭」分别补全 81／97／134 集，正式 `GET /api/v1/play/info` 返回 HEVC 720P，媒体 Range 与全片解码通过。冷启动首次请求曾 504、重试成功；各宿主首帧／进度／暂停恢复和稳定性仍待验，不能据此宣称完整播放验收通过。
 
 ### 系列／季／自动下一季
 
@@ -91,6 +93,7 @@ A 分段／锁定恢复与 D 系列切季已接；actors/related 共享页面已
 ### 播放／切集／进度／后台
 
 Rust 准备／Range 与定稿 Player 已接；宿主上的官网闭环、TV native 三主题观看／后台／重启续播已验；macOS 本机真实播放／暂停恢复已观察（8→87→160 秒），重开后的续播入口未观察。
+2026-12-04 Linux 客户端真实播放：临时绕过 NSH 0.7.2 Linux `lifecycle()` 恒报 `background` 的缺陷后，真实搜索「重生」→ 81 集详情 → 第 1 集出画，进度 0→3 秒、暂停稳定、恢复至 5 秒，证据在 `artifacts/linux-playback/2026-12-04/`。未绕过时详情／选集不加载，因此 Linux 正式客户端仍受该平台缺陷阻塞；长播、切集、后台与硬解未验。
 
 取源新增 [Mobile-v5 链路](./playback-v5.md)：`crates/core/src/playback/provider/mobile_v5.rs` 位于 `video_tab` 之后、旧 multi 之前，独立身份槽，仅确认 HTTP 200 空正文时轮换一次。签名层 `crates/core/src/playback/sign_v5.rs` 以 40 组固定向量逐字节校验通过（32 组 F13 旋转、4 组 carrier、4 组 wire），`cargo nextest -p hongguo-core` 除一条既有账号同步时序抖动外全过、clippy 零告警。
 

@@ -13,6 +13,8 @@ use std::net::IpAddr;
 use std::{collections::BTreeMap, time::Duration};
 
 pub(super) const API: &str = "https://api5-normal-lq.fqnovel.com";
+/// Upstream's default reading host for the anonymous App directory; account writes stay on `API`.
+pub(super) const DIRECTORY_API: &str = "https://api5-normal-sinfonlineb.fqnovel.com";
 
 /// An avatar the app may load: absolute HTTPS on a picture CDN Passport and the catalog already
 /// serve pictures from, with no credentials, port or fragment. Anything else is dropped rather
@@ -48,6 +50,7 @@ pub(crate) struct PassportClient {
     pub(super) session: PersistedSession,
     pub(super) fixture: Option<Url>,
     pub(super) qr_cookies: super::qr::Cookies,
+    pub(super) base: &'static str,
 }
 pub(super) struct Response {
     pub(super) status: u16,
@@ -71,6 +74,7 @@ impl PassportClient {
             session,
             fixture: None,
             qr_cookies: super::qr::Cookies::default(),
+            base: API,
         })
     }
     /// Explicit loopback fixtures only; production never accepts an upstream destination.

@@ -1,12 +1,14 @@
 # 目录行为样本
 
-来源：`aston314/hongguo-tv@de9712bf358dcbdf8a188e26cba711e3e5354e8a`。
+来源：`aston314/hongguo-tv@de9712bf358dcbdf8a188e26cba711e3e5354e8a`；`app-directory.input.json` 另参考 `b8ff3da6947d5fbfce1e28af892c9a5faf3f3a4c`。
 
 - `search_web.go::parseWebSearchPage`、`search_web_test.go::TestWebSearchNormalizationAndEmptyPage`：website 分页、精确数值 ID、去重和非剧集过滤。
 - `hongguo_client.go::SeriesDetail`、`hongguo_client_test.go::TestSeriesDetailCreatesLockedEpisodes`：router JSON、视频顺序与 accessible_episode_cnt。缺失/零/超出视频数量时，按参考将已列出的集全部视为可访问。
 - `hongguo_client.go::SearchSuggestions`、`hongguo_client_test.go::TestSearchSuggestionsNormalizesDramaActorAndKeyword`：固定官网 suggestion 的剧名／演员／关键词及 display_words、剧名回退。`suggestions.input/expected.json` 增加合成重复、未知类型及非播放身份，验证精确数值ID与严格有界输出；不运行Go。
 
 所有标题、简介、图片地址、视频 ID 与响应均为合成数据；保留大整数格式用来检验 JavaScript 精度边界，没有 Cookie、账号、媒体或真实用户信息。`detail.expected.json` 保留旧 Drama 子集；完整详情另用 `series-detail.input.html` 验证。评论／剧评不输出，创作者合集被明确拒绝/过滤。
+
+`app-directory.input.json` 参考上游 `b8ff3da` 的 `parseAppSeriesDirectory` 和 `testdata/series-directory.json`，补齐官网 3 集预览／`v1_` 网页 ID 场景：只接受数字、唯一、`vid_index` 连续的完整 App 目录，`category_schema` 可回退为标签。样本与官网预览页、完整详情页一起用于 catalog loopback 回归；真实匿名目录使用 `multi_video_detail/v1`，其可用性由单独的 live 探针记录，不由 fixture 证明。
 
 完整详情参考同一固定提交的 `SeriesDetail`、`normalizeSeriesActors`、`normalizeRelatedDramas` 与 `extractDeferredRecommendations`。独立 `SeriesDetail` 将 Drama 扁平输出并添加有序演员和相关摘要，通用 Drama／历史不增加扩展。演员姓名最多100字符，只有合法且一致的十进制别名生成 `actor_id`，否则保留只读姓名；头像沿用公开 HTTPS 图片白名单。演员／相关原始数组合计各最多2048行，超限整页失败而不截断；相关推荐过滤当前剧、重复身份与不支持类型，不带选集详情。精确 detail_page 之外的 loader 不充当本剧详情；推荐内联数据为空时才解析 script 的 inert mergeLoaderData 属性，处理 HTML 实体及嵌套 JSON，不执行脚本。响应12MiB、嵌套推荐 JSON 8MiB、script数量2048、单标签属性64、递归深度32均有边界。专项：`cargo test --locked -p hongguo-core series_detail`；合成样本不证明官网当前响应或界面验收通过。
 

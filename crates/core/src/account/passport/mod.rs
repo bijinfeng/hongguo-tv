@@ -87,6 +87,23 @@ impl PersistedSession {
             uid: None,
         })
     }
+    /// Throwaway transport identity for the anonymous App directory read. It carries no
+    /// credentials and is never saved; `registered` only satisfies the local shape check.
+    pub(crate) fn anonymous() -> Result<Self, PassportError> {
+        fn id() -> Result<String, PassportError> {
+            let bytes = crypto::random::<8>()?;
+            Ok(
+                (u64::from_be_bytes(bytes) % 8_000_000_000_000_000_000 + 1_000_000_000_000_000_000)
+                    .to_string(),
+            )
+        }
+        let mut session = Self::fresh()?;
+        session.device_id = id()?;
+        session.install_id = id()?;
+        session.registered = true;
+        session.validate()?;
+        Ok(session)
+    }
     pub(crate) fn validate(&self) -> Result<(), PassportError> {
         self.device.validate()?;
         if (self.registered && (!valid_id(&self.device_id) || !valid_id(&self.install_id)))
