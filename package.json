@@ -82,6 +82,10 @@
     "oxfmt": "0.78.0",
     "oxlint": "1.93.0"
   },
+  "lint-staged": {
+    "*": "oxfmt --no-error-on-unmatched-pattern",
+    "*.{ts,tsx,js,mjs,cjs}": "oxlint --deny-warnings"
+  },
   "commitlint": {
     "extends": [
       "@commitlint/config-conventional"
