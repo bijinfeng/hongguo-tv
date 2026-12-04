@@ -1,0 +1,103 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+---
+<SiteLayout title="红果 · 桌面与 Android TV 客户端" description="红果桌面与 Android TV 客户端。下载客户端，查看服务状态，安静观看，接着上次的进度。">
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <p class="eyebrow">桌面端 · Android TV</p>
+        <h1>把短剧，<em>带回大屏。</em></h1>
+        <p class="lede">红果客户端。接着上次的进度，安静看完一集。没有弹幕、评论和打断，只有内容、播放和你的观看记录。</p>
+        <div class="actions">
+          <a class="btn btn-primary" href={`${base}download/`}>
+            <svg aria-hidden="true"><use href="#i-download"></use></svg>
+            下载客户端
+          </a>
+          <a class="btn btn-ghost" href={`${base}status/`}>
+            <span class="idle-dot" aria-hidden="true"></span>
+            查看服务状态
+          </a>
+        </div>
+        <dl class="meta-row">
+          <div><dt>当前版本</dt><dd>0.1.6</dd></div>
+          <div><dt>更新日期</dt><dd>2026-12-01</dd></div>
+          <div><dt>许可证</dt><dd>MIT</dd></div>
+        </dl>
+        <p class="platform-note">macOS 可用 · Windows / Linux / Android TV 预览</p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 640 500" role="presentation">
+              <defs>
+                <linearGradient id="screenGradient" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" style="stop-color:var(--screen-a)"/>
+                  <stop offset="0.55" style="stop-color:var(--screen-b)"/>
+                  <stop offset="1" style="stop-color:var(--screen-c)"/>
+                </linearGradient>
+              </defs>
+              <ellipse cx="430" cy="360" rx="250" ry="90" fill="var(--hero-glow)" opacity="0.55"/>
+              <rect x="148" y="38" width="438" height="272" rx="16" class="art-surface" stroke="var(--border-strong)"/>
+              <rect x="164" y="54" width="406" height="224" rx="8" class="art-screen"/>
+              <circle cx="367" cy="160" r="40" fill="none" stroke="var(--fg)" opacity="0.72"/>
+              <path d="M356 140l32 20-32 20z" fill="var(--fg)" opacity="0.82"/>
+              <rect x="188" y="92" width="76" height="8" rx="4" fill="var(--fg)" opacity="0.32"/>
+              <rect x="188" y="108" width="128" height="6" rx="3" fill="var(--fg)" opacity="0.16"/>
+              <rect x="188" y="132" width="64" height="8" rx="4" fill="var(--fg)" opacity="0.2"/>
+              <rect x="188" y="146" width="90" height="8" rx="4" fill="var(--fg)" opacity="0.2"/>
+              <rect x="188" y="160" width="52" height="8" rx="4" fill="var(--fg)" opacity="0.2"/>
+              <rect x="188" y="188" width="104" height="58" rx="6" fill="var(--fg)" opacity="0.08"/>
+              <rect x="302" y="188" width="104" height="58" rx="6" fill="var(--fg)" opacity="0.08"/>
+              <rect x="416" y="188" width="104" height="58" rx="6" fill="var(--fg)" opacity="0.08"/>
+              <rect x="188" y="256" width="164" height="6" rx="3" fill="var(--fg)" opacity="0.22"/>
+              <rect x="188" y="256" width="96" height="6" rx="3" fill="var(--accent)" opacity="0.9"/>
+              <path d="M330 310v18h72v-18" class="art-line"/>
+              <rect x="300" y="328" width="132" height="6" rx="3" fill="var(--border-strong)"/>
+              <rect x="36" y="296" width="304" height="168" rx="10" class="art-surface" stroke="var(--border-strong)"/>
+              <rect x="48" y="308" width="280" height="130" rx="4" fill="var(--bg-3)"/>
+              <rect x="62" y="322" width="112" height="8" rx="4" fill="var(--fg)" opacity="0.3"/>
+              <rect x="62" y="340" width="184" height="6" rx="3" fill="var(--fg)" opacity="0.14"/>
+              <rect x="62" y="360" width="74" height="54" rx="5" fill="var(--accent)" opacity="0.72"/>
+              <rect x="146" y="360" width="74" height="54" rx="5" fill="var(--fg)" opacity="0.08"/>
+              <rect x="230" y="360" width="74" height="54" rx="5" fill="var(--fg)" opacity="0.08"/>
+              <rect x="62" y="426" width="60" height="5" rx="2.5" fill="var(--fg)" opacity="0.22"/>
+              <rect x="44" y="452" width="288" height="8" rx="4" fill="var(--border-strong)"/>
+              <g transform="translate(456 326)">
+                <rect width="126" height="50" rx="10" class="art-surface" stroke="var(--border)"/>
+                <circle cx="18" cy="19" r="4" fill="var(--ok)"/>
+                <rect x="30" y="15" width="60" height="6" rx="3" fill="var(--fg)" opacity="0.24"/>
+                <rect x="18" y="32" width="86" height="5" rx="2.5" fill="var(--fg)" opacity="0.12"/>
+              </g>
+            </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">为什么用它</p>
+          <h2>少一点打断，<br>多一点连续。</h2>
+        </div>
+        <p>界面只为找剧、选剧和播放存在。去掉评论、弹幕和社交入口之后，剩下的时间都留给内容。</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature">
+          <span class="feature-num">01</span>
+          <h3>安静观看</h3>
+          <p>没有弹幕、评论和剧评入口。播放层只在需要时出现，不挡住画面。</p>
+        </article>
+        <article class="feature">
+          <span class="feature-num">02</span>
+          <h3>接着上次的进度</h3>
+          <p>打开客户端就从上次离开的地方继续。历史记录留在本机，按你的节奏管理。</p>
+        </article>
+        <article class="feature">
+          <span class="feature-num">03</span>
+          <h3>为遥控器而生</h3>
+          <p>电视上的焦点、返回和播放控制重新设计过，不把桌面布局硬塞进大屏。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+</SiteLayout>

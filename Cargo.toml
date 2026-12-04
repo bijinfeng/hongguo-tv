@@ -7,6 +7,7 @@ members = [
   "crates/native-bridge",
   "crates/updater",
   "services/core-api",
+  "services/status",
 ]
 exclude = ["fuzz"]
 resolver = "3"

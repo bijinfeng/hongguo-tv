@@ -1,0 +1,122 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import DownloadPicker from '../islands/DownloadPicker.tsx';
+import releases from '../data/releases.json';
+
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const assets = [...releases.desktop.assets, ...releases.tv.assets];
+const fetchedAt = new Date(releases.fetchedAt);
+const buildTime = Number.isNaN(fetchedAt.getTime())
+  ? releases.fetchedAt
+  : new Intl.DateTimeFormat('zh-CN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(fetchedAt);
+const releaseUrl = `https://github.com/bijinfeng/hongguo-tv/releases/tag/v${releases.desktop.version}`;
+const formatSize = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+const platformName = (platform: string) =>
+  ({
+    'macos-aarch64': 'macOS · Apple Silicon',
+    'windows-x86_64': 'Windows · x64',
+    'linux-x86_64': 'Linux · x64',
+    'android-arm64': 'Android TV · arm64',
+  })[platform] ?? platform;
+---
+<SiteLayout title="下载 · 红果" description="下载红果桌面客户端或 Android TV 版本。版本、大小和 SHA256 来自发布清单。">
+  <div class="container">
+    <div class="page-head">
+      <p class="eyebrow">下载</p>
+      <h1>选择你的平台。</h1>
+      <p>当前版本 {releases.desktop.version}。下载文件直接来自 GitHub Releases，页面只展示发布清单中的链接与校验值。</p>
+      <div class="version-line">
+        <span class="version-pill">v{releases.desktop.version}</span>
+        <span>构建于 {buildTime}</span>
+        <a href={releaseUrl} target="_blank" rel="noreferrer">查看 Release</a>
+      </div>
+    </div>
+
+    <DownloadPicker
+      client:load
+      assets={assets}
+      version={releases.desktop.version}
+      publishedAt={releases.desktop.publishedAt}
+    />
+
+    <section class="section-tight" aria-labelledby="verify-title">
+      <div class="verify-panel">
+        <div>
+          <h3 id="verify-title">下载后先校验</h3>
+          <p>发布清单提供每个文件的 SHA256。安装前核对哈希，可以确认文件在传输中没有被替换或截断。</p>
+        </div>
+        <div>
+          <details open>
+            <summary>macOS / Linux</summary>
+            <div class="details-body">
+              <code>shasum -a 256 文件名</code> 或 <code>sha256sum 文件名</code>，与下方校验值比较。
+            </div>
+          </details>
+          <details>
+            <summary>Windows PowerShell</summary>
+            <div class="details-body">
+              <code>Get-FileHash 文件名 -Algorithm SHA256</code>，与下方校验值比较。
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-tight" aria-labelledby="assets-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">全部文件</p>
+          <h2 id="assets-title">清单与校验值</h2>
+        </div>
+        <p>这是构建时读取到的完整列表。版本更新后，页面会随下一次构建刷新。</p>
+      </div>
+      <div style="overflow-x: auto">
+        <table class="download-table">
+          <thead>
+            <tr>
+              <th scope="col">平台</th>
+              <th scope="col">文件</th>
+              <th scope="col">大小</th>
+              <th scope="col">SHA256</th>
+              <th scope="col">下载</th>
+            </tr>
+          </thead>
+          <tbody>
+            {assets.map((asset) => (
+              <tr>
+                <td>{platformName(asset.platform)}</td>
+                <td><code>{asset.url.split('/').pop()}</code></td>
+                <td>{formatSize(asset.size)}</td>
+                <td><code>{asset.sha256}</code></td>
+                <td><a href={asset.url}>下载</a></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="download-footnote">
+        版本信息可能落后于最新 Release；构建时间见页面顶部。安装包由 GitHub 托管，本站不代理、不镜像。
+        平台标签“预览”表示真实设备安装与升级尚未完成验收，不代表构建失败。
+      </p>
+    </section>
+
+    <section class="section-tight">
+      <div class="status-teaser">
+        <div class="status-teaser-main">
+          <span class="idle-dot" aria-hidden="true"></span>
+          <div>
+            <h3>下载前想确认服务状态？</h3>
+            <p>状态页展示 VPS 每分钟执行的真实接口与媒体检查；媒体段可获取不等于可播放。</p>
+          </div>
+        </div>
+        <a href={`${base}status/`}>查看服务状态 →</a>
+      </div>
+    </section>
+  </div>
+</SiteLayout>

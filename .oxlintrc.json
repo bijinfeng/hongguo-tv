@@ -32,6 +32,12 @@
         ]
       }
     },
+    {
+      "files": ["apps/site/scripts/**", "apps/site/test/**"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
     { "files": ["**/*.mjs"], "env": { "node": true } }
   ]
 }

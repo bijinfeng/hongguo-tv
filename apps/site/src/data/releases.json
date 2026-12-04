@@ -1,0 +1,39 @@
+{
+  "fetchedAt": "2026-12-03T21:00:00Z",
+  "desktop": {
+    "version": "0.1.6",
+    "publishedAt": "2026-12-01T22:12:04Z",
+    "assets": [
+      {
+        "platform": "macos-aarch64",
+        "url": "https://github.com/bijinfeng/hongguo-tv/releases/download/v0.1.6/hongguo-desktop-0.1.6-macos-aarch64.tar.gz",
+        "sha256": "26ceeb3e51702be961801107a546c2430ab6326cab9eb9beed79ff403235af33",
+        "size": 22115784
+      },
+      {
+        "platform": "windows-x86_64",
+        "url": "https://github.com/bijinfeng/hongguo-tv/releases/download/v0.1.6/hongguo-desktop-0.1.6-windows-x86_64.zip",
+        "sha256": "a95c74b5e1ce5364a2989595149b281ed73622ecd84f5fba9a9442a383d61f48",
+        "size": 22959324
+      },
+      {
+        "platform": "linux-x86_64",
+        "url": "https://github.com/bijinfeng/hongguo-tv/releases/download/v0.1.6/hongguo-desktop-0.1.6-linux-x86_64.tar.gz",
+        "sha256": "6f5ad77fdf4615e670faa0c60eaf4f814bdda317a81242ae1003f8f10f127c70",
+        "size": 24281982
+      }
+    ]
+  },
+  "tv": {
+    "version": "0.1.6",
+    "publishedAt": "2026-12-01T22:12:04Z",
+    "assets": [
+      {
+        "platform": "android-arm64",
+        "url": "https://github.com/bijinfeng/hongguo-tv/releases/download/v0.1.6/hongguo-tv-0.1.6-android-arm64.apk",
+        "sha256": "015f47cdb2fed8bf881fb0551ba26a4892bb2be11c99692e54b3fd42262a5955",
+        "size": 20348561
+      }
+    ]
+  }
+}

@@ -64,7 +64,14 @@
     "ui:preview": "node tooling/src/ui-components.mjs preview",
     "coverage": "node tooling/src/cli.mjs coverage",
     "dev": "node tooling/src/cli.mjs dev --target desktop",
-    "setup:runtime": "node tooling/src/cli.mjs prepare"
+    "setup:runtime": "node tooling/src/cli.mjs prepare",
+    "dev:site": "pnpm --filter @hongguo/site dev",
+    "check:site": "pnpm --filter @hongguo/site check",
+    "build:site": "pnpm --filter @hongguo/site build",
+    "test:site": "pnpm --filter @hongguo/site test",
+    "dev:status": "cargo run -p hongguo-status",
+    "check:status": "cargo check -p hongguo-status",
+    "test:status": "cargo test -p hongguo-status"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
