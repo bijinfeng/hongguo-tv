@@ -1,6 +1,6 @@
 # 当前验收状态
 
-更新：2026-12-02。完整 MVP 尚未完成。验收规则唯一来源为 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实现缺口维护在[功能台账](./feature-ledger.md)，本页只维护当前验收矩阵、开放失败与证据索引。
+更新：2026-12-04。完整 MVP 尚未完成。验收规则唯一来源为 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实现缺口维护在[功能台账](./feature-ledger.md)，本页只维护当前验收矩阵、开放失败与证据索引。
 
 正式入口的真实数据／实际流程是功能验收依据；合成数据只记边界回归。工程门禁、局部真实流程、恢复诊断与整体验收分开记账，保留全部失败。逐轮运行正文在 [history](./history/README.md)，本页不追加过程叙事。
 
@@ -10,33 +10,35 @@
 
 ## 状态总览
 
-| 范围                     | 状态             | 未验要点                                               |
-| ------------------------ | ---------------- | ------------------------------------------------------ |
-| 工程门禁                 | 本轮迁移未通过   | 官方弹层焦点回归未过；全量 verify 未覆盖本轮源码       |
-| 宿主内容发现／详情       | 部分验收         | 分类／榜单／日历／推荐、真实切季逐项待验               |
-| 取源协议（共享 core）    | 已修复待宿主实看 | 模型与媒体就绪已验；首帧／进度／后台未验               |
-| 宿主真实播放             | 部分验收         | 后续详情／系列超时；深色与清空未执行                   |
-| Desktop native（macOS）  | 部分验收         | 旧 409 未解释；续播入口、全屏、后台、稳定性            |
-| TV v4组件化重设计        | 已实现、部分验收 | 上游真实播放失败；账号、完整IME、读屏与4K待验          |
-| TV native                | 部分验收         | 仅当时 APK；当前包、纯遥控、硬解、长播                 |
-| 游客历史 E1              | 部分验收 12／13  | 完整真实焦点／长列表／后台、Desktop native／当前 TV 包 |
-| 基础组件／还原           | 部分验收         | 全状态截图、人工 IME、读屏、大字、逐帧动效             |
-| 首页加载／占位           | 部分验收         | 失败／隐藏分支、读屏、真实慢网、正式宿主               |
-| 排行榜／榜单雷达         | 部分验收         | 真实账号流程、读屏、真实时延                           |
-| 账号／云同步／个人记录   | 已实现待真实验收 | 账号播放／进度上传、游客合并授权、其他端登录           |
-| 我的账号页面构图         | 已实现待正式验收 | 真实登录／同步、模拟遥控、系统大字                     |
-| 账号追更／预约／更新提醒 | 已实现待真实验收 | 真实账号变化、预约写读、已读、重启、owner 隔离         |
-| 观看统计                 | 部分验收         | Desktop／TV、重启恢复、重置、账号切换                  |
-| 设置／维护／更新         | 部分验收         | 真实播放偏好、签名升级、诊断／许可                     |
-| TV 诊断上报              | 部分验收         | 业务失败实际上报、未捕获异常进程收敛                   |
-| 平台与发行               | 首发完成         | macOS 签名公证、N-1 升级、SBOM                         |
-| 安全                     | 根门禁通过       | 宿主锁文件不在根图；chrono unmaintained 例外           |
+| 范围                     | 状态             | 未验要点                                         |
+| ------------------------ | ---------------- | ------------------------------------------------ |
+| 工程门禁                 | 本轮迁移未通过   | 官方弹层焦点回归未过；全量 verify 未覆盖本轮源码 |
+| 宿主内容发现／详情       | 部分验收         | 分类／榜单／日历／推荐、真实切季逐项待验         |
+| 取源协议（共享 core）    | 已修复、部分验收 | TV 当前包首帧／进度／后台通过；Desktop 仍待验    |
+| 宿主真实播放             | 部分验收         | TV 播放／续播与账号同步通过；Desktop 待验        |
+| Desktop native（macOS）  | 部分验收         | 旧 409 未解释；续播入口、全屏、后台、稳定性      |
+| TV v4组件化重设计        | 已实现、部分验收 | 中文 IME 候选、读屏与官方焦点缺陷仍开放          |
+| TV native                | 部分验收         | 当前包播放／续播、账号通过；完整 IME、长播待验   |
+| 游客历史 E1              | 部分验收 12／13  | 完整管理流程／长列表、Desktop native 仍待验      |
+| 基础组件／还原           | 部分验收         | 全状态截图、人工 IME、读屏、大字、逐帧动效       |
+| 首页加载／占位           | 部分验收         | 失败／隐藏分支、读屏、真实慢网、正式宿主         |
+| 排行榜／榜单雷达         | 部分验收         | 真实账号流程、读屏、真实时延                     |
+| 账号／云同步／个人记录   | 已实现待真实验收 | TV 账号播放／同步已验；游客合并、其他端登录待验  |
+| 我的账号页面构图         | 已实现待正式验收 | TV 已登录同步／返回已验；Desktop 与完整读屏待验  |
+| 账号追更／预约／更新提醒 | 已实现待真实验收 | 真实账号变化、预约写读、已读、重启、owner 隔离   |
+| 观看统计                 | 部分验收         | Desktop／TV、重启恢复、重置、账号切换            |
+| 设置／维护／更新         | 部分验收         | 真实播放偏好、签名升级、诊断／许可               |
+| TV 诊断上报              | 部分验收         | 业务失败实际上报、未捕获异常进程收敛             |
+| 平台与发行               | 首发完成         | macOS 签名公证、N-1 升级、SBOM                   |
+| 安全                     | 根门禁通过       | 宿主锁文件不在根图；chrono unmaintained 例外     |
 
 平台限制项（不计入上表状态，不阻塞 MVP）：物理 Android TV 的真实遥控、硬解、4K、overscan 与观看距离；Windows／Linux 真机安装与升级。两者的事实和原因见「未验与阻塞」对应小节。
 
 ## 未验与阻塞
 
 ### 工程门禁
+
+当前使用 NSH 0.8.1（`98b97b1`），稳定 HEAD `bf6e67c0a` 加工作树迁移。三端 check／build、格式、lint、设计漂移与发行元数据通过；`pnpm verify` 工具 247/247、Rust 434 通过／1 既有跳过，业务 harness 184/185、Desktop 268/269、TV 198 通过／1 失败／2 既有跳过，唯一业务失败均为官方 AlertDialog 默认取消焦点，故完整 verify 未通过。`pnpm security` 通过。Web 完整回归 53/53 通过（Google Chrome for Testing 158.0.8127.107）。日志在 `artifacts/nsh-0.8.1-2026-12-04/{verify-stable-final,security-rebased-final,ui-test-cft158-final}.log`；官方纯组件失败与版本来源见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)。0.8.0 及更早结果只覆盖对应源码。
 
 2026-12-03 scripts 清理：入口从 48 个减为 38 个，合并 10 个纯别名；CI、发布工作流、当前规范和活跃计划已同步使用统一入口，原生专项职责未删除。工具／工作流门禁回归 50/50，`pnpm release check`、`pnpm codegen --check`、`pnpm design:codegen --check`、lint、格式及活跃 OpenSpec 严格校验通过。以下历史证据中的旧命令保留原样，当前用法见 [开发运行手册](./development.md)。日志在 `artifacts/tooling/scripts-cleanup-2026-12-03/`；本轮未重跑原生安装、完整 verify 或远端发行流程。
 
@@ -130,7 +132,104 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 - 管理切片当前 12／13；后续运行的播放错误和详情超时保留。
 - 完整真实焦点／长列表／后台、Desktop native／当前 TV 包未整体验收。
 
+### 桌面发现页与公共外框
+
+2026-12-04：发现页、公共标题栏／侧栏／内容容器完成视觉调整，待用户确认后再继续下一页。三端 check／build、设计生成校验、工具定向 7/7、首页来源与标题栏回归 9/9、两端 Web UI 53/53 通过；最终桌面源码另复验 27/27。macOS 正式入口使用包内 Rust、真实目录及已有记录，已观察浅深主题、原生排序菜单与详情返回焦点。评审后去掉侧栏分割线，改用圆角区分内容区，并复验底部账号和设置的直接入口及方形快捷按钮。浏览器空态／分页失败／重试是合成边界证据。截图、实际窗口尺寸、检查分组与限制见[本轮记录](./history/2026-12-04/desktop-discovery-polish.md)。本轮未验证真实播放、读屏、系统大字号或 TV 原生，不覆盖其他开放问题。
+
+2026-12-05。macOS 验收宿主补齐正式入口的自定义标题栏配置。修复前系统标题栏比内容顶部多占 32 points，修复后在 1180 和 1440 points 宽度实测额外高度为 0，原生红绿灯与搜索框同排。三端 check／build 通过。找剧整链路复跑通过 2/4，另两项在前台聚焦阶段超时。标题栏定向检查通过，截图位于 `artifacts/ui/titlebar-2026-12-05/`。
+
+### 桌面找剧与搜索
+
+2026-12-05。三端 check／build、设计生成校验、桌面 Web UI 27/27 与桌面 headless 分类／搜索各 7/7 通过。找剧占位的首行列数、位置和宽度与成品通过实测断言。macOS 图形宿主用合成数据跑通分类和搜索联想各 4/4，覆盖两档窗口、浅深主题、减少动态、分页重试与来源焦点。浏览器另检查筛选空态、分页提示与按钮同排及清空记录确认。截图位于 `artifacts/ui/web/desktop/`、`artifacts/category-ui/macos/` 和 `artifacts/typed-search-ui/macos/`。
+
+真实数据 Web 预览已加载目录并切换至漫剧，生成的预览网络配置只允许环回地址，界面出现 CDN 封面回退。顶部放大镜与回车承担不同动作，输入关键词后点击放大镜只将焦点交还输入框，这项交互待确认。正式 macOS 真实数据流程、VoiceOver、系统大字号和 TV 原生未在本轮复验。
+
+### 桌面上新日历
+
+2026-12-05。三端 check／build 与设计生成校验通过。macOS 图形宿主在 1180×780 与 1440×1000、浅深两色共 4/4 场景通过，直接断言上新安排有可见的正文区域且预约按钮未被裁切。桌面 headless 的日历、返回和预约用例 13/13，日期控件 4/4，长公告／空日期 2/2 通过。浏览器以合成数据复验新剧筛选、分页失败与重试以及 Escape 恢复预告卡片焦点。截图位于 `artifacts/calendar-ui/macos/desktop/`。
+
+macOS 正式开发入口用包内 Rust 加载真实排期。已上线卡片进入详情后返回，Enter 重开同一部剧。切到 12 月 6 日后打开安排、展开长公告、滚动、收起并用 Enter 重开原卡片。1180 点宽窗口首次进入时，日期栏在布局完成后自动居中显示当前选中的「今天」，整个日期项位于可见区内。真实截图位于 `artifacts/ui/calendar-polish-live-2026-12-05/`，首屏日期定位见 `calendar-date-reveal.png`。真实账号预约写入、系统大字号、读屏和 TV 原生待复验。
+
+日期栏补验中，macOS 正式入口 1180×780 的真实排期 15 项均完整可见。28 日长排期用例在 macOS 与浏览器浅深主题各 2/2，验证切到「新剧」再切回仍可见选中日期。桌面日历宿主回归 10/10、日历业务回归 13/13、日期控件 4/4 通过。当前真实日期栏截图见 `artifacts/ui/detail-calendar-polish-2026-12-05/calendar-native.png`。
+
+### 桌面观看记录
+
+2026-12-05。三端 check／build、lint 与设计生成校验通过。桌面 headless 记录与收藏管理 25/25、统计来源焦点 1/1、日历回归 13/13，共 39/39。macOS 图形宿主两档窗口的合成数据用例共 2/2，覆盖有数据的统计、批量勾选、确认弹窗与 Escape 取消、收藏。确认弹窗仍有 Longbridge 既有诊断警告，取消和来源焦点回归通过。浏览器另核对深色管理与浅色收藏空态。
+
+macOS 正式开发入口用包内 Rust 只读核对真实观看记录、进度和统计空周期，统计可收起。真实账号的删除和统计重置待验。截图位于 `artifacts/ui/history-polish-2026-12-05/`。
+
+### 桌面追更
+
+2026-12-05。三端 check／build、lint 与设计生成校验通过。追更定向回归桌面 13/13、TV 15/15，覆盖详情返回、确认取消后焦点落点、刷新恢复和未确认写入。macOS 图形宿主用合成数据在 920×720 浅色、1440×973 深色复验 2/2，覆盖加载、长剧名、摘要缺失、刷新失败与恢复、取消后空态。正式 macOS 开发入口读取真实账号，当前追更列表为空。真实账号追更写入、系统大字号、读屏和 TV 原生待验。截图见 `artifacts/ui/following-polish-2026-12-05/`。
+
+Chrome for Testing 的桌面预览键盘补验 2/2。取消第一条后，Enter 操作下一条，清空后再次按 Enter 激活「去找剧」。补验时 macOS 会话锁屏，原生窗口无法进入活跃状态，原生键盘补验待完成。
+
+### 桌面更新提醒
+
+2026-12-05。三端 check／build、lint 与设计生成校验通过。桌面和 TV 通知状态回归各 6/6。macOS 图形宿主在 920×720 浅色与 1440×920 深色通过合成场景 2/2，覆盖未读数、单条和批量标为已读、缺摘要、长剧名、保留旧列表的刷新失败和恢复后空态。正式 macOS 开发入口读取真实账号，当前提醒列表为空。真实账号已读写入、原生键盘、系统大字号、读屏和 TV 原生待验。截图见 `artifacts/ui/notifications-polish-2026-12-05/`。
+
+Chrome for Testing 键盘补验 2/2。详情返回触发刷新，刷新期间单条「标为已读」仍显示为可按，按下无写入。刷新完成后，未读详情返回再按 Enter 也未执行已读操作，焦点的具体落点待确认。直接完成单条已读后按 Enter 可打开同一条提醒的详情。macOS 补验遇到锁屏，未取得原生键盘结果。
+
+### 桌面我的账号
+
+2026-12-05。三端 check／build、lint、定向格式与设计生成校验通过。macOS 图形宿主用合成数据在 920×720 浅色、1440×920 深色通过 2/2，覆盖游客页、扫码状态、手机号字段可见、短信二次验证、已登录同步入口、合并确认及 Escape 取消。桌面账号定向回归 10/11、TV 11/12，两端唯一失败均为 Longbridge 已知的合并确认默认取消焦点。正式 macOS 开发入口只读核对已登录身份、同步状态、预约入口和返回。真实扫码、短信登录、退出、同步或合并写入以及系统大字号和读屏未在本轮复验。截图见 `artifacts/ui/account-polish-2026-12-05/`，均使用合成账号。
+
+窄宽补验使用 720×650 浅色和 1180×780 深色。两个分区在窄窗口换行，宽窗口并列，地区菜单可打开、选择中国香港并更新表单。Chrome for Testing 两档均通过 Escape 关闭后按 Enter 重开菜单和登录弹窗。macOS 补验时处于锁屏状态，进程内绘制和指针选择可观察，两处键盘焦点恢复待解锁后复验。地区菜单截图见同目录 `country-web-{light,dark}.png`。
+
+### 桌面预约
+
+2026-12-05。三端 check／build、lint、定向格式和设计生成校验通过。桌面与 TV 的预约回归各 15/15，覆盖分组、身份缺失、精确取消、详情来源恢复及迟到写入。macOS 图形宿主在 920×720 浅色和 1440×920 深色完成合成场景 2/2，覆盖长标题、状态切换、详情返回、刷新失败后禁用取消、恢复后取消及空态入口跳转。正式 macOS 开发入口读取真实账号，待上线和已上线列表均为空。真实账号写入、系统大字号、读屏和 TV 原生未在本轮复验。截图见 `artifacts/ui/reservations-polish-2026-12-05/`。
+
+键盘补验在 Chrome for Testing 的两档窗口均通过。从状态组用方向键和 Enter 切到已上线，详情返回后用 Enter 重开同一剧目，确认取消后用 Tab 到达空态入口并打开上新日历。写入记录仅含原预约的单次取消。macOS 已观察状态切换和详情返回后重开，确认取消后的原生空态键盘路径待解锁复验。
+
+### 桌面设置
+
+2026-12-05。三端 check／build、lint、定向格式和设计生成校验通过。桌面设置 9/9、TV 设置 8/8 和更新相关定向回归 9/9。macOS 图形宿主在 880×700 浅色和 1440×920 深色通过合成场景 2/2，覆盖主题菜单、倍速选择、应用更新说明、下载进度、待安装状态、恢复默认确认与 Escape 取消、关于和许可。正式 macOS 开发入口已只读核对主题、播放偏好、更新区和返回。真实下载与安装、系统大字号和读屏未在本轮复验。截图见 `artifacts/ui/settings-polish-2026-12-05/`。
+
+macOS 键盘补验在 600×680 浅色和 1180×780 深色通过。600 点宽窗口的主题控件折到标签下方，关闭恢复默认确认后按 Enter 可再次打开。600 点宽 headless 注入保存失败后，原行的「重试保存」未裁切，重试提交同一个偏好值并清除错误。
+
+### 桌面剧集详情
+
+2026-12-05。三端 check／build、lint 和设计生成校验通过。macOS 正式入口用包内 Rust 打开真实排期中的《极品皇太子第2季》，检查详情、集数区间菜单及返回日历后按 Enter 重开同一部剧。截图见 `artifacts/ui/detail-calendar-polish-2026-12-05/`。真实播放、账号写入、系统大字号、读屏和 TV 原生未在本轮复验。
+
+演员作品、相关剧、切季和返回用例在浏览器 4/4 通过。macOS 两档浅深均取得通过结果，其中 1180 点宽复验 2/2 覆盖 780 点返回后拉宽、按 Enter 重开同一部相关剧。合成请求记录只含读取。Web 的待上线、不可用和详情读取失败重试 4/4，桌面详情定向 20/20、选季 3/3、预约 7/7。另一次账号导入回归仍未默认聚焦「取消」。宿主证据见 `artifacts/detail-extras-ui/` 和 `artifacts/seasons-ui/`。
+
+600×780 的 macOS 正式入口补验 1/1。真实长简介展开后完整显示，收起后恢复原高度。收起状态下播放、收藏、追更均处于信息区内且无裁切，追更自动换行。截图为同目录的 `detail-narrow-collapsed.png` 和 `detail-narrow-expanded.png`。本项验证使用点击和辅助功能名称断言。
+
+### 桌面演员作品
+
+2026-12-05。三端检查和构建、定向 lint 与设计生成校验通过。macOS 图形宿主在 1180×780 与 1440×1000 的浅深组合通过详情、演员作品末项和键盘返回 4/4。另以合成 HTTP 响应确认加载占位、失败重试、空作品与头像占位。截图见 `artifacts/detail-extras-ui/macos/2026-12-05T13-06-49-582Z/` 和 `artifacts/ui/actor-works-2026-12-05/`。
+
+真实数据 Web 预览从《七年不过一盏灯》进入苏语桐的作品列表，打开《心动的起点》后返回。预览的网络配置拦截外部图片域名，头像和海报显示占位。真实头像和封面仍待 macOS 正式入口复验。
+
+macOS 图形宿主以合成简介验证三行折叠、Enter 展开、空格收起、焦点保留和辅助功能展开状态。短简介完整显示。展开前后截图见 `artifacts/ui/actor-works-2026-12-05/bio-{collapsed,expanded}.png`。
+
+### 桌面播放器
+
+2026-12-05。三端 check／build、lint 和设计生成校验通过。macOS 和 Web 的播放器布局及错误恢复各 2/2，通过 1440 点宽窗口和关闭「安静观看」的 600 点宽窗口验证。原生全屏可打开选集侧板、识别当前集、按 Escape 关闭侧板并返回窗口。合成媒体回归在 macOS 和 Web 验证了暂停、定位、倍速、音量、切集、播完与重播。清晰度菜单验证了展开与关闭。
+
+macOS 正式入口用包内 Rust 搜索并播放真实剧集《重生1978：这个女知青我不要了》。实际画面出画，进度到 00:01 / 01:37，暂停后保持稳定。打开并关闭倍速菜单后返回详情。系统浅色下的播控条、选集栏与菜单已复验。另一次从上新日历进入《极品皇太子第2季》后，取源返回 `UNSUPPORTED_CONTENT_TYPE`，界面显示播放失败。真实片源的全屏连续播放、清晰度切换、读屏与 TV 原生未在本轮复验。截图见 `artifacts/ui/player-polish-2026-12-05/`。
+
+真实片源全屏补验已进入系统全屏，进度停在 00:01 / 01:14，12 秒内未继续。重新运行时 macOS 测试窗口未取得键盘焦点，首轮全屏停播的原因仍待定位。Chrome for Testing 的合成媒体复验通过，从「自动」选中 480P，确认播放请求携带该档位、画面恢复并继续计时，也验证了后续切集、播完和重播。真实清晰度切换仍待复验。日志见 `.local/player-fullscreen-readback.log`、`.local/player-fullscreen-readback-primary.log` 和 `.local/player-quality-readback.log`。
+
+同日布局重排。Chrome for Testing 的最终源码在 1440 与 600 点宽窗口通过 2/2，验证标题在画面上方，宽窗选集首段全可见，窄窗选集排到画面下方。合成媒体通过暂停、480P 切换、定位、切集和重播回归。macOS 已观察新版布局和全屏选集，正式入口真实短剧出画、暂停、菜单与返回通过，随后调整了画面高度和控件分组。最终源码的 macOS 重跑在窗口未获得键盘焦点时停止。TV 播放器定向用例与三端 check／build、lint、设计生成校验通过。最终浏览器截图见 `artifacts/ui/player-reflow-2026-12-05/`。
+
 ### 基础组件／还原
+
+**NSH 0.8.1 当前证据（2026-12-04）**：基础组件直接使用锁定 Longbridge，重复基础组件和薄包装已删除；保留现有大布局与登录空态。下方 0.8.0／更早轮次为历史范围，不覆盖本段结果。
+
+- Web：桌面业务 22、TV 业务 24、桌面四档页面、TV 浅深扫描和两端预览共 **53/53**；浏览器为官方 Chrome for Testing 158.0.8127.107。系统 Chrome 158 启动 SIGBUS 与旧 Chromium 148 失败单独保留；本次同主版本浏览器无这两类失败。截图／来源清单在 `artifacts/ui/web/{desktop,tv}/`，完整日志 `artifacts/nsh-0.8.1-2026-12-04/ui-test-cft158-final.log`。
+- TV 正式入口：最终 APK SHA-256 `5484cd330f06670a699b601ec1a39adee0ff5b058fb8bbd0482ec496f3e4fb64`，API34 arm64、1536 MiB／2 cores、常驻可操作 AVD；包内 Rust／真实上游／真实媒体，无 adb reverse。浅色、深色、130% 字号的搜索→详情→播放／暂停／seek／媒体键切集→分层返回→重启续播，加真实已登录账号／收藏往返／同步共 **180/180**；6 次媒体落盘与 2 次同步后账号 SQLite 检查通过。账号入口返回焦点已修复，收藏测试恢复原状态，未退出或清库。播放 pending／错误重试等边界另由当前 0.8.1 的三端业务回归覆盖（如 `late episode selects its segment; missing episode offers explicit restart and playback errors retry`）；这些是合成边界证据，不计入上述真实流程通过数，也不声称真实媒体断网恢复通过。
+- TV 设置：0.8.1 的同一 TSX bundle／libnsh.so、IME 修复前 APK `c887831…`，浅／深／130%／200% × 遥控／无障碍入口 **128/128**。最终包仅改 EditText 方向路由，差异核对见 `tv-ime-payload.json`。系统 IME 的实测抢键是本项目 `TvRemote` 问题，已按 WindowInsets 判断可见性修复；最终包 Gboard 方向、实际确认输入、Back 隐藏并保留草稿、退出编辑 **11/11**。仅验证英语 Gboard，中文候选选择仍未验；API26–29 保持原路径且未设备验证。
+- TV 200% 字号：最终正式 APK 的深色系统 IME 11 项、真实播放 18 项、重启续播 7 项，共 **36/36**。初次续播失败因脚本只检查当前视口，未滚动到卡片页尾；最终脚本通过真实 DPAD 滚动到“选集与详情”，原续播／媒体进度断言全部保留且通过，无产品改动。`native-200-final.log` 保留初次失败，`native-200-resume-final.log` 为修正后的 7/7；独立测试 APK 编译与 Android Lint 通过，截图已核看，`native-200-restoration.json` 确认字号 1.0／浅色已还原。
+- TV 真实错误恢复：空关键词搜索发现区在实际 strict-DNS 故障下显示加载失败；恢复网络后以 DPAD 确认重试加载真实推荐。未修改关键词、未添加搜索历史。不是关键词搜索重试，也不是媒体错误恢复证据。
+- macOS 正式包补验：解除锁屏后，CUA 已观察真实账号会话、续播出画、第 2 集 34→53 秒并暂停、全屏进入／Escape 退出后焦点回到全屏触发器、第 3 集实际出画并推进、自动连播至第 4 集。账号观看记录出现第 4 集约 14 秒；只读账号 SQLite 确认位置 14.652879748 秒、16 条记录、outbox=0。自动连播偏好 on→off→菜单正常 Quit→重启仍 off，随后已恢复 on，登录状态保留。观察摘要及正式包二进制／bundle SHA 见 `desktop-cua-live.json`，原生截图保留在本次 Codex 会话。该正式包早于下述首页来源修复，不能证明修复后行为。重启后后台窗口的片库读取未启动，已请求手动保持前台；连续播放穿过全屏切换、后台／失败重试仍未取得通过证据。
+- 首页来源恢复：精选的观看／详情、续播以及桌面推荐卡原先把来源恢复接回全局 `restoreFocus()`，形成重复调度而无法定位来源。现改为持有实际触发器的 ViewRef；TV 续播与详情分别保留引用，官方组件原样使用。修复前桌面 0/4，修复后三端各 4/4，覆盖返回后 Enter 重开同一动作／内容（`home-source-before.log`、`home-source-final.log`）。修复后完整 verify 的三端 check／build、格式、lint、工具 247/247、Rust 434 通过／1 既有跳过；harness 188/189、desktop 272/273、TV 202 通过／1 失败／2 既有跳过，仍仅失败于官方 AlertDialog 默认 Cancel（`verify-home-source-final.log`）。Web 与原生复验进行中，前述 53/53 与 180/180 仍只覆盖修复前源码。
+- macOS：正式 `apps/desktop/App.tsx`、真实 native core／网络，以官方原生 test API 完成首页、发现、搜索、详情、来源返回后 Enter 重开、榜单、日历、设置、账号页和观看记录页读取；`native-desktop-browsing-final.log` 1/1。窗口截图可见但始终报告 `focused=false`，CUA 返回 `cgWindowNotFound`；系统 console session 的 `CGSSessionScreenIsLocked=true` 已确认锁屏（`macos-session-lock.json`），需解锁后继续前台验收；账号为未登录读取，设置未改值。因此不覆盖正式已登录账号、持久偏好、前台连续播放／全屏与完整失败重试，任务 5.3 保持未完成。初次测试误用 TV 设置分类选择器的失败保留，最终脚本改按桌面实际平铺设置访问。
+
+TV 日志／APK 与测试源码摘要索引：`artifacts/nsh-0.8.1-2026-12-04/tv-native-evidence.json`，细节见 `account-ime-fixed.log`、`native-matrix-ime-fixed.log`、`settings-matrix-final.log`、`ime-confirm-final.log` 与 `native-ime-offline/dns-discovery-result.json`。11 项 IME 图片在 `artifacts/native-account-tv/2026-12-04T12-17-49-655Z/light/`。测试后主题／字号／网络均恢复，保留用户已登录会话与同一模拟器。旧失败日志不覆盖为通过。
+
+仍开放：官方 AlertDialog／Menu／Select／DataTable 独立缺陷（见兼容性记录）、中文 IME 候选、完整 TalkBack 播报与遍历、macOS 上述真实流程；物理 TV 与 Windows／Linux 按平台限制记录。相关任务保留原验收要求，尚未归档。
 
 预览工具栏改用官方 Tabs 分组：左侧页面／业务组合，右侧桌面／TV 单选与主题按钮。生成入口 check／build、工具测试 3/3、Web 切换旅程 1/1、lint 和格式检查通过；1057×878 浅深预览已观察。日志与旅程截图见 `artifacts/ui/web/preview-toolbar/`。仅影响开发预览，不涉及原生产品壳层。
 
@@ -144,7 +243,9 @@ C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续�
 
 2026-12-03 日常 UI 工具收敛为 Web `ui:preview`／`ui:test`，复用生产 TSX；已删除 `ui:check`、`ui:icons*`、`ui:host:*`、`visual:tv` 和重复 SVG 资源链。下文旧命令仅是历史证据。普通三端 check／build、设计漂移、lint、工具定向测试 8/8、格式和本变更 OpenSpec 严格校验通过；没有升级依赖。
 
-新入口使用本地合成 HTTP，分次取得桌面业务 22/22、TV 业务 24/24、桌面页面 4/4（1180×780／1440×1000 浅深）与 TV 页面 1/1（960×540 浅深）的通过记录。最新整轮仍失败：TV 业务 22/24、TV 预览 0/1，失败均发生在 Chrome 启动 SIGBUS；没有 skip、自动重试或宣称整轮通过。预览页签随后改为保留应用实例，主题按钮读取宿主实际状态，桌面入口切换到 TV、业务日期、深色再回页面的定向检查 1/1 通过并核看截图；TV 初始预览的定向启动仍遇同一 SIGBUS。日志在 `artifacts/ui/web/tooling-evidence/`，页面和来源清单在 `artifacts/ui/web/{desktop,tv}/`，最新预览截图在 `artifacts/ui/web/preview-follow-up/desktop/`。
+新入口使用本地合成 HTTP，最新完整 `pnpm ui:test` **53/53 通过**：桌面业务 22/22、TV 业务 24/24、桌面页面 4/4（1180×780／1440×1000 浅深）、TV 页面 1/1（960×540 浅深），两端初始预览切换各 1/1。本地预览去掉挂载前强制浅色，尊重应用异步恢复的保存／系统主题；测试先明确切到浅色，再断言深色背景确实不同且返回页面后保持一致，已核看截图。没有 skip 或自动重试；此前 Chrome 启动 SIGBUS 仍是历史失败，本轮未出现。日志见 `artifacts/ui/longbridge-final-2026-12-03/hongguo-followup-ui.log`，页面、来源清单与预览浅深截图见 `artifacts/ui/web/{desktop,tv}/`。
+
+本轮从干净 HEAD `a1c1d1d03` 执行完整工程门禁：三端 check／build、格式、lint／包边界、工具 246/246、Rust 422 通过／1 既有跳过；业务测试 harness 184/185、Desktop 268/269、TV 197 通过／1 失败／2 既有跳过，唯一失败仍是官方 AlertDialog 默认取消焦点，因此 `pnpm verify` 未通过。`pnpm security` 通过，未发现已知漏洞；设计漂移与发行元数据检查通过。随后仅修改预览生成器及其旅程断言，工具定向 3/3、lint 与格式通过，未修改产品或依赖，也未重复上游失败用例。任务 6.2 表示门禁已执行并归类，不表示官方行为修复。完整日志见 `artifacts/ui/longbridge-final-2026-12-03/`。
 
 本次只验证工具收敛、自有组合和 Web 绘制，没有重跑原生 IME、DPAD、Back、弹层、媒体或真实数据流程；这些仍按原有定向宿主入口验收。移除重复官方测试不表示修复下述上游开放问题。
 
@@ -152,15 +253,19 @@ Web 工具链修正：此前通过记录在命令外手工提供了 NDK clang／
 
 重复基础实现与同名薄包装已删除，包根直接导出 Longbridge。返回、日期、选季、设置入口和搜索建议使用原样官方 Button；选季长状态放在按钮外自然增高，按钮保持官方高度；搜索框采用 InputGroup，影院控件采用官方深色 ThemeScope。侧栏与内容列共用宽度 owner，不保留旧的多处 176／17／34 几何。源码归属见[覆盖矩阵](./design/component-implementation.md)。桌面整页排版已通过下述 Web 绘制矩阵，TV 完整输入、真实流程与宿主验收仍未完成。阻塞按子任务记录，不阻止无依赖工作推进；原有验收条件仍约束最终归档。
 
-**阻塞：NSH 0.8.0 的官方弹层焦点与 Select 禁用行为。** 纯官方焦点 headless 两项要求均失败，API34 原生两项中默认 Cancel 焦点失败、菜单返回通过；新增纯官方 Select 在打开后禁用仍能提交列表选项的回归，headless 与 API34 均失败。独立复现、上游未发布 patch 与命令见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md#当前行为阻塞基础组件删除与直接接入后)。当前已升级正式版 0.8.1，三端 check/build、Rust／工具测试及安全检查通过；独立焦点复跑仍有失败，完整功能验收待完成。升级证据见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md#nsh-081-升级验证)，不修改官方实现或加行为补丁绕过。迁移未完成、未归档。
+**开放问题：官方弹层焦点、Select 禁用与 Web DataTable 键盘焦点行为。** NSH 0.8.0 的纯官方焦点 headless 两项要求均失败，API34 原生两项中默认 Cancel 焦点失败、菜单返回通过；Select 在打开后禁用仍能提交列表选项，headless 与 API34 均失败。当前已升级正式版 0.8.1，CLI、Cargo 与 Android runtime 对齐，三端 check/build、Rust／工具测试和安全检查通过；本轮独立复跑与历史平台结果分别见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)。编译通过不关闭行为问题，不修改官方实现或加补丁绕过；0.8.1 完整 verify、原生业务及独立 APK 的最终验收结果待完成。迁移未完成、未归档。
 
 2026-12-03 工作区源码（HEAD `fecd7d526` 加未提交迁移）的工程证据：三端 check／build、UI check、格式、lint／包边界、设计漂移、42 个 Lucide 来源哈希及发行元数据检查通过；Desktop 图标依赖声明已统一精确固定为 `=0.2.3`，解析结果未变；随后 Desktop check／build 与安全门禁重新通过。任务 6.1 的三端执行与失败归类已完成，四项组件失败有纯官方复现，勾选不代表行为全通过。最新 `pnpm verify`：工具测试 242/242，Rust 421 过／1 既有跳过；业务 headless：harness 184/185、desktop 268/269、TV 197 过／1 失败／2 既有跳过，各端唯一失败仍是账号导入确认默认取消焦点，因此完整 verify 不通过。`pnpm ui:test --target desktop`／`--target harness` 各 16/20，`--target tv` 为 17/21；四个失败是 AlertDialog 初始取消焦点、菜单与 Popover 返回焦点、Select 禁用后提交，不 skip。Select 夹具改用官方 `onOpen` 后禁用，不再依赖 400ms 定时器；遥控滑条禁用回滚独立执行并通过。选季组合 8/8；日期、搜索建议、标题栏和日历定向回归通过。组件板 macOS 窗口几何测试显式设置窗口尺寸并断言模态关闭前后宽度一致，避免引擎视口与原生窗口默认尺寸漂移被误报为丢失 testID。
 
 Android 原生基础行为：在 `apps/tv/.nsh/OfficialBasicNative.test.tsx` 生成 `registerComponentTests('../BaseComponentsPreview.tsx', { target: 'tv', host: 'android' })` 的薄入口，运行 `nsh test .nsh/OfficialBasicNative.test.tsx --target android`，固定 API34 arm64 的最新结果为 **12/14**；两项失败是默认 Cancel 焦点与 Select 禁用后提交。受控输入、搜索、遥控键盘、Checkbox／Switch、选择组、普通 Select、滑条确认／取消、禁用回滚和影院组合通过。Android 使用设备实际窗口与真实时钟，仍是合成组件状态与网络隔离；不代表人工中文 IME、读屏、真实服务或独立安装包验收。生成入口与日志保留在下方证据目录。
 
-独立 TV APK：`pnpm test:tv-native-business` 内的正式入口打包、Android Lint 与测试 APK 构建／安装均通过；安装包与源码 bundle 的 SHA 校验通过，使用固定官方 NSH 0.8 embedding 哈希。宿主生成器和日历／榜单／选季验收构建器统一采用数值圆角与 RGBA → ARGB 转换，保持各宿主原有资源集合；三组配置生成通过，宿主工具回归 8/8，包含资源格式与非法输入检查。固定 API34 的浅色真实流程通过前 6 项：首页、遥控搜索、原生输入、InputConnection 中文提交、真实目录结果、首条结果聚焦；随后详情显示“内容数据暂时无法读取”，观看动作不可用，流程失败，未进入真实播放、返回或历史恢复。截图与安装来源为 `artifacts/playback/native-business-tv/`；这是当前源码的本地 debug 安装包证据，不是发行或完整 TV 业务验收。运行结束已停止目标应用，并还原运行配置与系统显示／字号。
+独立 TV APK：#52 后当前源码正式打包、Android Lint、安装与 APK／bytecode SHA 校验通过，固定 NSH 0.8 embedding。API34 arm64 在浅色、深色、130% 字号三档，真实搜索→详情→播放→第 2 集→分层返回→观看记录，以及杀进程重启续播 **75/75 通过**（各档 watch 18、resume 7）；三档各两次 SQLite 检查点核对全部通过。浅色第 2 集 UI 保存位置 22 秒，SQLite 为 22.968 秒，重启解码推进后落盘 26.13 秒；其他档结果在对应 checkpoint JSON。覆盖真实中文 InputConnection、首帧与时间推进、暂停／seek、Home／前后台恢复和来源焦点，浅色与 130% 深色播放器截图已核看。验收脚本按当前 UI 修复控制层隐藏后的遥控唤回、已有历史下显式选第 1 集，以及历史 `mm:ss` 文案；未清库或更改产品行为。证据为 `artifacts/playback/native-business-tv/`，日志汇总在 `artifacts/ui/longbridge-rebased-2026-12-04/`，实际 API34 arm64、AVD 1536 MiB／2 cores，无 adb reverse／电脑 API。按用户要求，各次 TV 测试复用常驻 AVD；运行配置和系统主题／字号已还原。真实账号、完整人工 IME／TalkBack、长播与物理 TV 仍未由本套件证明，任务 5.4 保持部分验收。
 
-独立原生设置：新增 `pnpm test:tv-native-business settings`，复用正式打包、安装与 bundle SHA 校验，绕开详情／播放前置条件。浅色、深色、130% 字号下，遥控入口与无障碍点击入口共 6/6 组，每组 16 项通过；覆盖当前设置分类、关于只读区域确认不触发动作、滚动、播放／外观阅读、返回来源与首页位置保持。验收适配当前主干已有分类，不再寻找早已不存在的支持／推荐页；已聚焦节点不再因重复 `ACTION_FOCUS` 返回 false 被误报。证据为 `artifacts/native-settings-tv/`；这是当前源码的本地正式入口 debug APK 与真实原生适配器，未改偏好值，不代表完整 TalkBack、账号或真实播放验收。运行配置、浅深模式与系统字号均已还原。
+独立原生设置：2026-12-03 在 API34 arm64 从当前源码复跑 `pnpm test:tv-native-business settings`，正式打包、Android Lint、安装与 bundle SHA 校验均通过，绕开详情／播放前置条件。浅色、深色、130% 字号下，遥控入口与无障碍点击入口共 6/6 组，每组 16 项通过；覆盖当前设置分类、关于只读区域确认不触发动作、滚动、播放／外观阅读、返回来源与首页位置保持。验收适配当前主干已有分类，不再寻找早已不存在的支持／推荐页；已聚焦节点不再因重复 `ACTION_FOCUS` 返回 false 被误报。证据为 `artifacts/native-settings-tv/`，日志见 `artifacts/ui/longbridge-final-2026-12-03/hongguo-final-tv-settings.log`；已核看浅色关于页与 130% 深色播放设置截图。这是当前源码的本地正式入口 debug APK 与真实原生适配器，未改偏好值，不代表完整 TalkBack、账号或真实播放验收。运行配置、浅深模式与系统字号均已还原。
+
+TalkBack 共存与原生语义：2026-12-04，测试 APK 的 `assembleDebugAndroidTest`／`lintDebug` 通过；在同一 API34 arm64 AVD、已安装的正式业务 APK 上，启用实际 TalkBack 服务后执行 `am instrument -w -e suite talkback dev.hongguo.tv.test/dev.hongguo.tv.T0Acceptance`，**12/12 通过**。UiAutomation 使用 `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`，检查前后均确认 spoken-feedback 服务仍开启；覆盖设置入口与两项开关的名称、checkable 语义、无障碍焦点转移及 Back，不改应用偏好。服务配置已按运行前值恢复，AVD 保持运行。日志及配置还原证据在 `artifacts/ui/longbridge-rebased-2026-12-04/talkback/`。这不证明实际语音播报、完整 TalkBack 遍历或中文 IME 候选操作通过，任务 5.2 保持部分验收。
+
+TV 搜索建议：当前源码 `pnpm test:tv-browsing suggestions` 在 API34 arm64 的浅色、深色、130%／200% 四档 **100/100** 通过。覆盖原生输入、建议类型路由、遥控遍历、错误重试、Back 先关建议、详情与演员返回来源，以及更新的遥控／指针意图胜过旧焦点恢复；已核看 200% 深色截图。证据为 `artifacts/typed-search-ui/tv/`，日志见 `artifacts/ui/longbridge-final-2026-12-03/hongguo-final-tv-suggestions.log`。使用当前 APK 的真实原生适配器和 adb reverse 合成 HTTP，不代表真实目录／独立离线安装／完整人工 IME 验收；退出时还原运行配置、系统主题／字号并移除本次 reverse。
 
 真实绘制与流程必须分开：Web fixture 浅深主题扫描已通过；固定 API34 arm64、960×540、100% 字号的 `pnpm visual:tv --android` 原生浅深扫描也通过，删除雷达自绘单元格后已复跑，包含 56 张页面／组件板图片；最后复跑的入口几何断言确认两种主题的实际根尺寸均为 960×540 points。`--conservative` 的 200% 字号、保守安全区浅深扫描另有 56 张，通过播放器动作完整边界断言；动作行允许换行，保留原样官方 Button。返回操作依次关闭选集、隐藏控制层、退出播放器，随后回到浏览页，避免从仍挂载的底层场景直接跳转。这两组扫描没有再出现销毁后读取信号的绑定错误。证据位于忽略目录 `artifacts/tv-visual/android/`、`artifacts/tv-visual/android-conservative/`。这是合成服务／合成媒体证据，不能替代真实账号、目录和播放验收。
 
@@ -174,15 +279,25 @@ Desktop 同源 Web 分类流程：`node tooling/src/browsing-host.mjs web catego
 
 桌面整页矩阵：`pnpm visual:tv --web --desktop` 四组全部通过，共 68 张图片，覆盖 1180×780／1440×1000 浅深主题的首页、找剧、榜单、雷达、详情、日历、观看记录、追更、通知、搜索、账号、设置各段、历史确认弹窗和播放器。断言壳层与动作在视口内，设置内容通过实际滚动抵达；已核看关键截图。证据为 `artifacts/desktop-visual/web/manifest.json` 与同目录图片，数据为现有合成 HTTP／媒体，复用生产组件，不是平行设计稿。满足桌面重排任务 5.1，不能代替真实 macOS／真实数据任务 5.3。静态 Web 宿主的 `Tokens` 不支持警告保留，页面主题来自生成 JSON。
 
-本轮整页复核修复两项：标题栏在安静观看时稳定隐藏其内容，保留输入框所有者，播放器不残留深色背景上的顶栏；两端搜索建议回归各 4/4。雷达表删除自绘表头／单元格，使用官方默认绘制、列内距与列宽 API；精确字符串身份、列替换、空表、较后行和过期来源回归三端各 3/3。单独 Web HTTP 雷达旅程仍未全过：较后行详情返回已可执行，但“账号返回后 Enter 激活刷新”分支会再次进入既选详情，独立保留失败；没有 skip 或把它算成真实流程通过。对应截图见 `artifacts/radar-ui/web/desktop/`；本轮完整日志统一留在 `artifacts/longbridge-direct/continuation-2026-12-03/page-follow-up/`。后续两次 Web 诊断均遇 Chrome 启动 SIGBUS，未取得新的 Web 来源恢复结论，没有加入推测性修复。
+本轮整页复核修复两项：标题栏在安静观看时稳定隐藏其内容，保留输入框所有者，播放器不残留深色背景上的顶栏；两端搜索建议回归各 4/4。雷达表删除自绘表头／单元格，使用官方默认绘制、列内距与列宽 API；精确字符串身份、列替换、空表、较后行和过期来源回归三端各 3/3。单独 Web HTTP 雷达旅程仍未全过：较后行详情返回已可执行，但“账号返回后 Enter 激活刷新”分支会再次进入既选详情，独立保留失败；没有 skip 或把它算成真实流程通过。对应截图见 `artifacts/radar-ui/web/desktop/`；本轮完整日志统一留在 `artifacts/longbridge-direct/continuation-2026-12-03/page-follow-up/`。最新 Web 定向旅程仍失败于相同分支；仅含官方 DataTable／Button 的正向 probe 同样失败，明确记录为表格在按钮取得焦点后继续激活旧行。独立源码、命令和结果见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md#当前行为阻塞基础组件删除与直接接入后)；没有加入应用侧焦点补丁。
 
-真实数据预检：`node tooling/src/live-history-host.mjs web --anonymous-live`（NDK 编译器仅经 `CC_wasm32_unknown_unknown`／`AR_wasm32_unknown_unknown` 提供给 WASM 目标）。真实匿名搜索五页均 HTTP 200，但 50 次候选详情请求全部 HTTP 502／`UPSTREAM_INVALID_DATA`，未找到该流程需要的两个可播放短剧，浏览器旅程尚未开始；没有替换响应或写入观看记录。另对首个候选单独请求系列／季元数据以核对服务返回的类型，同样得到 502／相同代码，不能据此构造可播放候选。证据为 `artifacts/live-history/2026-12-02T17-17-48-635Z/result.json` 与 `artifacts/live-history/typed-preflight-2026-12-03/`，运行配置哈希已还原、清理无错误。这是当前真实服务阻塞，不能由组件夹具通过结果覆盖。
+2026-12-04 已 rebase 到 `origin/master` 的 `01ba654c4`（#52，App 完整目录修复），保留 Longbridge 迁移提交和未提交改动；当前 HEAD `aca5753f9`。目录相关 Rust 定向测试 86/86 通过；后续三端 check／build、lint／包边界、定向格式通过，Rust 工作区 nextest 433 通过／1 既有跳过，doc tests 通过。未重复官方 NSH 已确认失败用例，未宣称完整 verify 通过。正式 `series_detail_probe --anonymous-live 7682645700781296665` 对先前失败的同一候选返回身份匹配、102 集、16 条相关作品；先前 `v1_…` 网页 ID 解析失败已由主干的匿名 App 数字目录补全解决，数字 ID、完整性和身份校验保留。日志见 `artifacts/ui/longbridge-rebased-2026-12-04/`。协议读取与宿主验收分开：本轮 TV 首帧、切集、返回及持久化见上方独立 APK 记录，Desktop 与真实账号等其余范围保持待验。
+
+迁移前真实发现预检（不覆盖 #52 后源码）：`node tooling/src/live-discovery-host.mjs macos --anonymous-live` 经正式 Rust API 得到真实匿名搜索结果，但候选 `series_id=7682645700781296665` 的 `/series/seasons` 返回 HTTP 504，未启动原生 UI 旅程，也未进入播放。证据 `artifacts/live-discovery/2026-12-03T14-09-14-738Z/result.json` 明确为 `passed:false`、`cleanupErrors:[]`；未替换响应。macOS 合成分类宿主另在首组等待 `main.focused` 时超时，已停止余组，未取得原生输入验收；日志见 `artifacts/ui/longbridge-final-2026-12-03/hongguo-final-macos-category.log`。
+
+迁移前历史预检（不覆盖 #52 后源码）：`node tooling/src/live-history-host.mjs web --anonymous-live`（NDK 编译器仅经 `CC_wasm32_unknown_unknown`／`AR_wasm32_unknown_unknown` 提供给 WASM 目标）。真实匿名搜索五页均 HTTP 200，但 50 次候选详情请求全部 HTTP 502／`UPSTREAM_INVALID_DATA`，未找到该流程需要的两个可播放短剧，浏览器旅程尚未开始；没有替换响应或写入观看记录。另对首个候选单独请求系列／季元数据以核对服务返回的类型，同样得到 502／相同代码，不能据此构造可播放候选。证据为 `artifacts/live-history/2026-12-02T17-17-48-635Z/result.json` 与 `artifacts/live-history/typed-preflight-2026-12-03/`，运行配置哈希已还原、清理无错误。完整目录与当前真实播放结果以上方 #52 后验收为准；系列元数据问题另列，组件夹具不能替代真实流程。
 
 影院控件 Android 宿主：`node tooling/src/player-controls-host.mjs android`，普通／减少动效两组均通过，覆盖进度预览与提交、音量、速度、选集、禁用动作和控件显隐，并核看浅深图片。预览入口遗漏的五处字符串图标已改为官方 Lucide 常量，最新运行无 SVG 来源警告。证据为 `artifacts/playback/controls-android/`；该预览验证组件，不验证真实解码、目录或历史写入。媒体身份、待播／错误状态与业务 owner 的 headless 回归通过，内容卡片、日期、选季、榜单和雷达的既有来源／身份／焦点回归也通过，分别满足扩展层任务 4.2／4.3；完整业务宿主任务仍保持未完成。
 
 标题栏窗口控制避让：2026-12-04 的原生回归复现初始化时误走 Web 分支，内容从 32pt 开始、系统左侧控制区实际为 77pt。现按桌面能力选择原生 TitleBar，由官方组件持续管理窗口控制区，产品只在其内容层保留主题间距；不再在组件创建时用尚未就绪的 `windowState()` 决定永久分支，也不覆盖官方避让内距。`registerTitleBarHostTests` 在 macOS 的 1180／1440 浅深四组通过，同时断言实际窗口宽度、左右边界和不重复加内距；Web 回退及标题栏既有回归 4/4、生产壳层原生搜索内容保留 1/1 通过，三端 check／build 和 lint 通过。浅深截图在 `artifacts/titlebar-window-controls/after/`、`product/`，属于原生 UI 与合成业务状态证据，未更新已有安装包；Windows／Linux 未做真机回归。
 
-macOS 已生成本地正式入口的中间应用包并启动；CUA 能列出 `dev.hongguo.desktop`，但读取窗口返回 `cgWindowNotFound`，Finder 的键盘操作也遇到同一错误，没有取得真实窗口观察。较早控件／表单图片由 NSH 在 WindowServer 空图后使用进程内绘制，只能作渲染参考，也不覆盖后续源码。完整 macOS 窗口、API34 的 DPAD／IME／原生弹层焦点、读屏、逐帧动效和真实数据流程仍待验；Windows／Linux 与物理 TV 的边界继续按验收宿主矩阵记录。旧标题栏与旧主题截图不能覆盖本轮源码。
+macOS 当前产物：2026-12-04，#52 后源码重新执行 `pnpm package --target desktop`，原生 check／build、release runner 与应用打包通过（日志 `/tmp/hongguo-current-macos-package.log`）。CUA 通过 `apps/desktop/.nsh/out/红果.app` 已取得真实窗口、原生可访问树与截图，先前 `cgWindowNotFound` 不再是当前阻塞。使用现有已登录账号和真实服务，已观察分类筛选、搜索、完整详情、视频首帧与时间推进、暂停、返回详情／分类来源；排行榜推荐榜切热播榜后真实条目更新，日历进入「许你向阳」详情并返回原卡片焦点，账号与收藏读取、真实播放生成的 `01:28` 观看记录、设置深色绘制均有本会话观察。退出重开后账号与深色主题保留，随后主题已还原为原浅色。截图在本会话 CUA 输出中，未另存本地图片；来源与限制见 `artifacts/ui/longbridge-rebased-2026-12-04/macos-native-observations.json`。
+
+macOS 原生媒体回归：播放器宿主脚本现在对 macOS 显式传入 `--foreground`；CLI 默认后台运行不能证明受前台生命周期保护的播放流程。`player-media-host.mjs macos` 在用户确认的连续前台时段完整通过：自制媒体实际解码、暂停、seek、倍速、下一集、播完重播、6 次进度写入与两次资源释放；trace 严格核对恰好两个稳定 Video 节点，未删除资源所有权断言。原生 Video 的 `testID` 不提供可查询节点，因此 UI 断言改查已启用的进度控件与真实时钟，节点身份仍由 native trace 证明；真实历史脚本同样不再把内部 Video 查询作为就绪条件，并改用当前搜索框回车提交。证据为 `artifacts/ui/longbridge-rebased-2026-12-04/macos-player-media-exclusive.log` 和 `artifacts/playback/media-macos/`。早先失败原文保留；临时只读日志确认过 `active:true`、媒体已加载且无错误，但生命周期转为 `inactive` 后按产品约定暂停，诊断代码已还原，未放宽前后台保护。无业务的官方原生窗口最小诊断另通过正常／全屏及 active 动作检查（`native-lifecycle-probe.log`），不等于产品全屏已验收。以上媒体是合成素材与持久化 stub，不能替代真实服务及独立客户端验收。
+
+macOS 真实 HTTP 旅程：搜索按钮旧定位修正后，`live-history-host.mjs macos --anonymous-live` 已进入真实搜索、详情和播放页，原生初始窗口记录 `focused:true`；仍失败于播放就绪条件，尚未完成后续历史管理。该次记录为 `artifacts/live-history/2026-12-04T06-45-35-911Z/`，`passed:false`、`cleanupErrors:[]`，未覆盖后续 Video 查询修正。真实预检的 48 个候选中有 36 个系列请求成功，另一次 `seasons_probe --anonymous-live` 返回 15 个可播系列项和已确认后继；说明系列接口并非整体不可用。系列／季服务读取代码与当前 `origin/master` 相同，迁移未修改协议；此前具体详情的失败仍保留，不以其他候选成功覆盖。
+
+macOS 开放问题：部分真实详情的系列／季元数据仍显示加载失败；产品全屏曾显示完整影院画面，随后观察到普通窗口恢复和切集点击无响应，原因未定，不列为已确认 NSH 缺陷。重启后的账号同步后来已显示「已同步」，观看记录与续播尚未完成后续核对；CUA 连接重置中断了该短流程，不能据此认定记录丢失或完整闭环通过。业务切集、资料库等动作存在 `lifecycle() === 'active'` 条件，不能仅凭被前台切换中断的自动化点击判为产品缺陷。未执行退出登录、游客导入或记录删除。任务 5.3 保持部分验收；完整人工 IME、读屏、逐帧动效和其余真实业务仍待验。Windows／Linux、物理 TV 与 4K 的边界继续按验收宿主矩阵记录，不以旧截图覆盖当前源码。
 迁移前桌面证据（远端 PR #48，原记录保留，不覆盖当前官方组件源码）：
 
 - **桌面宿主 1180×780 与 1440×1000 浅深复验**（2026-12-03，Ubuntu GNOME Wayland，GTK Linux 宿主）：`pnpm dev:desktop` 打开真实入口，系统 `color-scheme` 切换浅深；GNOME portal 与 `grim` 都无法抓取该合成器，改用 XWayland `xwd` 取窗口。1180 浅色实测页面 `#ffffff`、侧栏/标题栏 `#f9f9f9`、继续观看卡 `#e9eaea`，深色页面 `#000000`、chrome `#101111`、卡片 `#232525`；1440 两色保持同一阶梯，内容边距进入 48 档，海报网格 5 列。侧栏与标题栏连续、无分隔线，胶囊导航选中态可辨。限制：Linux 生命周期仍使数据停在骨架态，1440 的内容卡是骨架表面；真实加载后的 card 阶梯沿用 1180 的既有观察，不把骨架态计为真实数据通过。截图在 `artifacts/visual-system/2026-12-03/`（不入库）；TV 未在本机观察，仍为 pending。
@@ -208,6 +323,8 @@ macOS 已生成本地正式入口的中间应用包并启动；CUA 能列出 `de
 ### 排行榜／榜单雷达（统一设计）
 
 页面级来源 Tabs、雷达控件带、hairline 表格、TV 比例列宽与整行焦点已落地；macOS 宿主与 TV 视觉捕获见[批次记录](./history/2026-11-17/rankings-radar-unified-design.md)。
+
+- 2026-12-05 桌面视觉调整。三端 check／build、设计生成校验、桌面榜单和雷达定向用例 15/15 通过。桌面 Web 套件通过 27/27，随后在当前预览复验长筛选、分页重试、演员作品、雷达详情重试和快照刷新失败的合成场景。macOS 两档窗口定向检查 2/2，截图在 `artifacts/ui/rankings-polish-2026-12-05/`。原有完整 macOS 套件仍在不透明筛选 ID 与原生表格单元格定位处失败，正式入口真实账号数据、读屏和系统大字号未在本轮复验。雷达横向翻列会把剧名带出视野，固定剧名列待交互确认。
 
 - 2026-12-02 `rankings-tv-remote.mjs run` 在 API36 x86_64 AVD 通过：浅色、深色、130% 三档的九组 suite 为 21／23／13／14／12／14／19／44／54 项（130% 选择器 25 项；后两项为雷达与详情），`player` suite 三档各 32／32。覆盖导航入口 `nav-rank`、海报网格、动态子榜／面板、分页失败与终页焦点交还、迟到结果不抢新输入、长列表与密集筛选、雷达详情／增长视图／部分刷新／缓存告警，以及真实媒体 fixture 的播放器回归。
 - 雷达详情返回曾丢失表格来源：页面重跑后旧来源闭包持有已销毁实例的表 ref。表 ref 现按 `RadarController` 保存，返回时由当前挂载的表格恢复；macOS harness radar 4／4 与 TV 雷达 44／44 同时通过。长列表返回在来源位于车道边缘时按产品规则居中，验收要求同一阅读区域、完整焦点环与同一身份。

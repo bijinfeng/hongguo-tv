@@ -1,6 +1,6 @@
 # 官方组件兼容性门槛
 
-状态：**NSH 0.8.1 的 CLI、Rust 依赖与 Android runtime 已对齐；三端 check/build、Rust 与工具测试、安全检查通过；官方 AlertDialog 与菜单焦点两项 headless 复跑仍失败，完整功能验收待完成**。下方 NSH 0.8.0 的通过与失败均为历史基线，不代表 0.8.1 的当前结果。两个图标包的 NSH 依赖已从 `^0.7.0` 放宽为 `>=0.7`，可与 NSH 0.8.1 解析到同一发布版本；不维护本地 fork，也未修改 NSH 或 Longbridge 上游源码。
+状态：**当前使用 NSH 0.8.1；三端 check/build、工具与 Rust 测试、安全检查、Web 53/53 通过。完整 verify 的唯一业务失败是官方 AlertDialog 默认取消焦点；官方 Menu、Select、DataTable 的独立失败仍开放，最终迁移尚未完成。** 图标包使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [VALIDATION](../../../docs/VALIDATION.md#基础组件还原)。
 
 ## 已核对的版本
 
@@ -17,20 +17,23 @@
 
 ## NSH 0.8.1 升级验证
 
-2026-12-04，macOS arm64。根 Cargo.lock 仅更新 8 个 NSH 包，Longbridge 与两个图标包的来源、版本及其余第三方依赖未变。macOS 发行包 SHA-256 为 `9ecbf28fb7ecca8793c07adda622df5aaed51bf16bdd148c98738750f2f12c55`；Android runtime 包为 `4e748c4188e55037eba8c2e5c640af8b51366ce352e9e7b2979099df2ecf58b5`，均与官方发布摘要一致。Android component 元数据为 `0.8.1 / 98b97b1`；embedding 配置使用上表所列官方摘要，本轮未重新打包或安装 APK。
+2026-12-04，macOS arm64，稳定 HEAD `bf6e67c0a` 加工作树迁移。NSH release、Android runtime 与 embedding 的官方摘要均已校验；Longbridge 和图标来源未变。正式 TV APK 已重建并安装，产品和宿主证据见 VALIDATION，不将构建成功视为行为通过。
 
-| 命令／范围                                                       | 结果                                                                                                              |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `cargo clippy --locked --workspace --all-targets -- -D warnings` | 通过                                                                                                              |
-| `cargo build --locked --workspace`                               | 通过                                                                                                              |
-| 三端 `nsh check` 与 `nsh build`                                  | harness、desktop、tv 均通过；由 `tooling/src/process.mjs` 的正式入口逐端串行调用                                  |
-| `pnpm test:rust`                                                 | 433 通过，1 项既有跳过；doc-tests 通过                                                                            |
-| `node --test --test-concurrency=2 tooling/test/*.test.mjs`       | 246／246 通过                                                                                                     |
-| `pnpm security`                                                  | advisories、bans、licenses、sources 通过，pnpm audit 无已知漏洞；保留 duplicate warning                           |
-| `pnpm lint`、Desktop／TV `doctor:workspace`                      | 通过                                                                                                              |
-| 纯官方 `nsh test Focus.test.tsx`                                 | 0／2：默认 Cancel 未触发 `Cancelled`；菜单 Escape 后 Enter 未重新打开菜单。沿用原正向要求，未 skip 或改变官方组件 |
+| 命令／范围 | 结果 |
+| --- | --- |
+| 三端 check／build、格式、lint、设计漂移与发行元数据 | 通过 |
+| `pnpm verify` 工具／Rust | 工具 247/247；Rust 434 通过、1 项既有跳过 |
+| `pnpm verify` 业务 headless | harness 184/185、desktop 268/269、TV 198 通过／1 失败／2 既有跳过；三端唯一失败均为官方 AlertDialog 默认取消焦点，verify 退出 1 |
+| `pnpm security` | advisories、bans、licenses、sources 与 pnpm audit 通过，保留 duplicate warning |
+| Web `pnpm ui:test --browser <Chromium>` | Google Chrome for Testing 158.0.8127.107，53/53；与系统 Chrome 同主版本，未出现启动 SIGBUS |
+| 纯官方 `Focus.test.tsx` | headless 0/2；初始 Cancel 与菜单返回后重开均失败 |
+| 纯官方 `DisabledSelect.test.tsx` | headless 0/1；打开后禁用仍能修改受控值 |
+| 纯官方 `TableFocus.test.tsx --target web` | 0/1；焦点交给 Button 后 Enter 仍激活旧表格行 |
+| 纯官方 `NativeFocus.test.tsx --target android` | API34 arm64，1/2；Cancel 失败、菜单返回重开通过 |
+| 纯官方 `DisabledSelect.test.tsx --target android` | API34 arm64，0/1；禁用后仍选中 `period` |
 
-日志在 `artifacts/nsh-0.8.1-2026-12-04/`，焦点复跑见 `official-focus.log`。以上是编译、工具与自动测试证据，不代表原生账号、遥控／IME、真实播放、独立 APK 或完整 `pnpm verify` 通过；这些验收保持原有边界。本次未操作模拟器界面或修改登录数据。
+日志根 `artifacts/nsh-0.8.1-2026-12-04/`：`verify-stable-final.log`、`security-rebased-final.log`、`ui-test-cft158-final.log`、`official-{focus,disabled,table-web-final,native-focus-final,native-disabled-final}.log`。正向要求未 skip、未弱化。系统 Chrome 158.0.8127.108 的启动 SIGBUS 与旧 Chromium 148 的失败仍保留为不同宿主结果，不作为产品回归结论。`ui:test --browser` 只透传官方参数并记录浏览器路径／版本。
+
 
 ## 依赖接入基线（4fd65208e）
 
@@ -56,7 +59,7 @@ TV 集合重置回归从判断单元是否挂载改为断言真实视口几何�
 
 真实 macOS/Android 宿主、Windows/Linux CI、遥控/IME、播放和安装升级仍未由本次 headless check/build 验证。
 
-## 当前行为阻塞（基础组件删除与直接接入后）
+## 行为阻塞的来源与 0.8.0 基线
 
 NSH 0.8.0 能编译当前锁定的 Longbridge，**不能据此认定弹层焦点兼容**。锁定提交的 [Cargo.toml](https://github.com/longbridge/nsh-longbridge/blob/b159552b5532b9b9a870dc76c20e6e9ce1d46c45/Cargo.toml#L48) 明确说明：官方仓库自身用 `bfaa90d030918a6d70b2b11412bc3db15a646b86` patch 修复独立 overlay 中的对话框焦点，该 patch 不会传递到安装库的应用。2026-12-02 查询官方最新正式 release 仍为 `v0.8.0`。
 
@@ -68,6 +71,8 @@ NSH 0.8.0 能编译当前锁定的 Longbridge，**不能据此认定弹层焦点
 
 **Select 禁用后仍可提交已打开列表的选项。** `DisabledSelect.tsx` 仅用官方 Select，在 `onOpen` 生命周期把受控 `disabled` 设为 true。执行 `nsh test DisabledSelect.test.tsx` 及同命令加 `--target android`，headless 与 API34 原生均为 **0/1**：触发器已不可用，列表的 `Period` 仍能把受控值从 `all` 改为 `period`。没有业务包装、样式或定时器参与。锁定 NSH `nsh-base` 的 `select.rs` 中，打开请求检查 `disabled`，选项 `choose` 只检查选项自身的禁用状态，没有再次检查整个 Select。保留正向回归，不通过应用补丁改变官方行为来使其通过。
 
+**DataTable 在焦点移给 Button 后仍抢占 Enter。** `TableFocus.tsx` 仅使用原样官方 DataTable／Button：先验证按钮直接按压可用，再聚焦表格并以 Enter 激活一次，最后调用目标 Button 的 `ViewRef.focus()` 并按 Enter。`nsh test TableFocus.test.tsx --target web` 为 **0/1**，现场为 `table:2`，证明第二次 Enter 再次激活表格而非按钮。没有应用导航、网络、业务包装或自定义按键处理；对应 Web 雷达旅程的账号返回后错误重开旧详情。probe 的 check／build 通过，失败日志在 `artifacts/ui/longbridge-final-2026-12-03/hongguo-followup-table-focus-final.log`。仅确认 Web 行为，不外推原生平台；不在应用侧修改官方行为绕过。
+
 组件板保留对应正向要求，不 skip、不修改官方组件焦点行为绕过。基础组件已改为直接导出官方 API，相关行为验收和最终归档门槛仍未满足，其他页面迁移与独立验收继续推进。依赖接入基线表中的 verify、安全与宿主结果不覆盖本轮 UI 源码。
 
-当前业务 headless 分端复跑：harness 184/185、desktop 268/269、TV 197 过／1 失败／2 既有跳过，失败均是同一导入确认默认取消焦点。组件板显式分端：desktop 与 harness 各 16/20、TV 17/21；四个失败是三个焦点要求加 Select 禁用后提交。原先的定时器夹具会在慢宿主打开 Select 前就禁用；现改为官方 `onOpen` 后禁用，并把遥控滑条禁用回滚拆为独立用例，避免其被 Select 失败遮蔽。其余定向门禁与宿主限制统一见 [VALIDATION](../../../docs/VALIDATION.md#基础组件还原)，不将依赖接入基线的全量通过记录用于当前源码。
+NSH 0.8.0 的业务 headless 分端基线：harness 184/185、desktop 268/269、TV 197 过／1 失败／2 既有跳过，失败均是同一导入确认默认取消焦点。组件板显式分端：desktop 与 harness 各 16/20、TV 17/21；四个失败是三个焦点要求加 Select 禁用后提交。原先的定时器夹具会在慢宿主打开 Select 前就禁用；现改为官方 `onOpen` 后禁用，并把遥控滑条禁用回滚拆为独立用例，避免其被 Select 失败遮蔽。其余定向门禁与宿主限制统一见 [VALIDATION](../../../docs/VALIDATION.md#基础组件还原)，不将依赖接入基线的全量通过记录用于当前源码。
