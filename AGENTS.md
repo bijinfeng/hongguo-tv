@@ -26,12 +26,12 @@
 按设备实际可用内存决定并发度，不把低内存工作站的限制套到性能足够的机器：
 
 - 运行前查 `free -h` 和目标磁盘；以 `available` 为准，不以主机总内存推断。低于约 3 GiB 时不要启动新的重任务，先停模拟器、Gradle daemon 和日志采集。
-- TV AVD 内存按宿主分级：内存紧张的机器用 `-memory 1536 -cores 2`；内存充足（可用 ≥ 8 GiB）的机器可用默认值或更高。每轮测试结束或失败后都执行 `adb emu kill`，不长期保留模拟器。
+- TV AVD 内存按宿主分级：内存紧张的机器用 `-memory 1536 -cores 2`；内存充足（可用 ≥ 8 GiB）的机器可用默认值或更高。同一任务复用一个带可操作窗口的常驻模拟器，正常结束、失败或任务暂停时不自动执行 `adb emu kill`。仅在用户要求关闭、模拟器自身故障／硬件配置必须重启，或实际可用内存不足需要释放时关闭；保留应用数据与登录状态。
 - 低内存机器同一时刻只跑一个重任务（模拟器、Gradle、Rust/Node 全量构建、`pnpm verify`、TV 验收套件），不要并行开多个后台测试或构建。内存充足时可并行构建与模拟器，但同一测试套件和 adb 设备仍串行，避免结果互相污染。
 - 测试期间不要开实时 `adb logcat`；失败后用 `adb logcat -d > 文件` 一次性取日志。内存充足的机器也优先用文件采集，避免日志缓冲无界增长。
 - 低内存机器为重任务限内存：`NODE_OPTIONS=--max-old-space-size=1536`、`GRADLE_OPTS='-Dorg.gradle.jvmargs=-Xmx1024m -Dorg.gradle.workers.max=1'`、`CARGO_BUILD_JOBS=2`；内存充足时按需放宽，但要留下可诊断的失败输出。
 - TV 验收在低内存机器上先不启模拟器 `pnpm package:tv`，再启动 AVD 跑 instrumentation；不要一边打包一边跑模拟器测试。内存充足时可按正常流程执行。
-- 中断或失败时先清理残留进程（qemu、Gradle daemon、tv-browsing、`adb logcat`），确认可用内存恢复后再继续；把实际 API／ABI、内存条件和限制写进验收记录。
+- 中断或失败时先清理本轮残留的构建、验收和日志进程（Gradle daemon、tv-browsing、`adb logcat`）；qemu 按上述常驻规则处理。确认可用内存后再继续；把实际 API／ABI、输入配置、内存条件和限制写进验收记录。
 
 - PR、review 和合并按 [ENGINEERING.md](docs/ENGINEERING.md)「Git 与协作」执行：一个 PR 一个目标，先自审再请求对应责任 reviewer，验证命令必须带实际结果和限制；默认 squash merge，合并后删除短期分支，后续工作从最新 `master` 新建分支。PR、评论、审批和 CI 记录仍是追溯依据；发布必须使用已进入 `master` 的 squash 后 SHA。
 

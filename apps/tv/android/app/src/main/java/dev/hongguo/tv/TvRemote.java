@@ -566,21 +566,28 @@ final class TvRemote extends View {
             return true;
         }
         return focused instanceof EditText
+                && !inputMethodVisible()
                 && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)
                 && BaseInputConnection.getComposingSpanStart(((EditText) focused).getText()) < 0
                 && dispatch(event);
+    }
+
+    private boolean inputMethodVisible() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return false;
+        android.view.WindowInsets insets = root.getRootWindowInsets();
+        return insets != null && insets.isVisible(android.view.WindowInsets.Type.ime());
     }
 
     boolean dispatch(KeyEvent event) {
         if (disposed) return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN) noteFocusIntent();
         int key = event.getKeyCode();
-        // Caret and composing text remain the IME's. Only plain vertical navigation exits editing.
+        // A visible IME owns its directions, including before a composing span exists.
         boolean exitingInput = false;
         View focused = root.findFocus();
         if (focused instanceof EditText) {
             EditText input = (EditText) focused;
-            if (BaseInputConnection.getComposingSpanStart(input.getText()) >= 0
+            if (inputMethodVisible() || BaseInputConnection.getComposingSpanStart(input.getText()) >= 0
                     || (key != KeyEvent.KEYCODE_DPAD_UP && key != KeyEvent.KEYCODE_DPAD_DOWN)) return false;
             if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
             ((InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE))

@@ -63,6 +63,10 @@ After installing the normal app and its instrumentation APK, `adb shell am instr
 
 The same installed native app also supports `adb shell am instrument -w -e suite native-business -e phase settings dev.hongguo.tv.test/dev.hongguo.tv.T0Acceptance`. Its 16 checks traverse the settings categories, read local information, scroll the read-only about region, verify that confirm is inert there, restore the header source and preserve the home reading position. Use `-e phase settings-accessibility` to activate the settings tool through public accessibility focus/click actions before running the same checks; this separately covers source removal before the native page-depth change is observed. Neither mode is a full TalkBack speech test. It uses current text and appearance settings; it does not change saved application preferences.
 
+Use `-e phase home-source` with the same instrumentation command for 10 real-data source checks: featured detail and personal continuation detail return to their exact triggers, and DPAD confirm reopens detail. Continuation detail actions expose `<card-testID>-detail`; focus recovery is tested against the actual source identity, since several cards share the same visible action name. This phase uses current theme and text settings without changing them.
+
+With TalkBack already enabled on the test AVD, `adb shell am instrument -w -e suite talkback dev.hongguo.tv.test/dev.hongguo.tv.T0Acceptance` checks service coexistence, named native settings controls, checkable switch semantics, accessibility focus transfer and Back. It acquires UiAutomation with `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES` so the test cannot silently suppress TalkBack. The suite does not enable services or change preferences; preserve and restore the AVD's accessibility settings when enabling TalkBack for a run. Passing it does not verify spoken output or complete TalkBack traversal.
+
 `--profile extra-large-text` selects 200% text for browsing/player acceptance; the series
 adapter accepts the same profile. This is an emulator setting, not an app preference.
 
