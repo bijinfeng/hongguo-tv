@@ -274,7 +274,7 @@ function Collection(props: PosterCollectionProps) {
             onNavigate={props.onNavigate}
             label={props.label}
             class="w-full"
-            gap={props.target === 'tv' ? 16 : 28}
+            gap={props.target === 'tv' ? 16 : props.density === 'search' ? POSTER_GAP : 28}
           >
             <Each of={Array.from({ length: rowSize() }, (_, i) => i)}>
               {(slot) => (

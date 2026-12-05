@@ -9,9 +9,8 @@ import { View, type ViewProps, type ViewRef } from 'nsh';
  * trailing edge between pages. A page supplies only what it alone knows: that another page is
  * waiting, which request appends it, and which request retries the cursor that failed.
  *
- * The failure sits above the action that retries it and carries no recovery of its own: the cause
- * and its one retry stay one gesture. First loads and failed filter changes keep the page-level
- * `Notice`, so a failure is stated once, next to the thing that answers it.
+ * The failure sits next to the action that retries it. First loads and failed filter changes
+ * keep the page-level `Notice`.
  */
 export interface LoadMoreProps {
   testID: string;
@@ -25,6 +24,7 @@ export interface LoadMoreProps {
   disabled?: boolean;
   /** Why the last append failed; empty or absent when it did not. */
   error?: string;
+  inlineError?: boolean;
   noticeTestID?: string;
   buttonRef?: (ref: ViewRef) => void;
   onFocus?: () => void;
@@ -34,14 +34,17 @@ export interface LoadMoreProps {
 }
 
 export function LoadMore(props: LoadMoreProps) {
+  const inline = () => !!props.inlineError && !!props.error;
   return (
     <View
       testID={`${props.testID}-layout`}
-      class="items-end shrink-0"
+      class={inline() ? 'flex-row items-center shrink-0' : 'items-end shrink-0'}
       style={{ gap: space('sm'), paddingHorizontal: space('xs'), ...props.style }}
     >
       <If when={!!props.error}>
-        <Notice error message={props.error ?? ''} testID={props.noticeTestID} />
+        <View class={inline() ? 'flex-1 min-w-0' : 'w-full'}>
+          <Notice error message={props.error ?? ''} testID={props.noticeTestID} />
+        </View>
       </If>
       <SourceFocus
         onRemoved={() => props.onFocusedRemoval?.()}
@@ -70,7 +73,8 @@ export function LoadMore(props: LoadMoreProps) {
             onBlur={() => {
               source.onBlur();
             }}
-            icon="chevron-right"
+            icon={props.inlineError ? undefined : 'chevron-right'}
+            iconEnd={props.inlineError ? 'chevron-right' : undefined}
           >
             {(props.pending ? '正在加载…' : undefined) ??
               (props.error ? '重试加载更多' : '加载更多')}

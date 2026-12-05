@@ -501,7 +501,7 @@ test(${JSON.stringify(identity)},async()=>{
   await app.waitFor('id:nav-discover',{timeout:budget()});await app.press('id:nav-discover');
   await capture(name+'-discover');record(name+'-discover-ready');
   await app.waitFor('id:search-input',{timeout:budget()});await app.clear('id:search-input');
-  await app.type('id:search-input',term);await app.press('id:search-submit');
+  await app.type('id:search-input',term);await app.submit('id:search-input');
   await capture(name+'-search');record(name+'-search-submitted');
   for(let page=0;page<5 && candidates.some(candidate=>!app.shows('id:drama-'+candidate.series_id));page++){
    if(!app.shows('id:search-more'))break;
@@ -517,7 +517,7 @@ test(${JSON.stringify(identity)},async()=>{
   await capture(name+'-detail-ready');record(name+'-detail-ready',{texts:app.texts()});
   await app.press('id:detail-start');record(name+'-start-pressed');
   for(let attempt=0;attempt<2;attempt++){
-   await app.waitUntil(()=>app.shows('text:播放遇到问题')||(app.shows('id:player-video')&&clock()>=0&&app.enabled('播放进度')),{timeout:budget(35000)});
+   await app.waitUntil(()=>app.shows('text:播放遇到问题')||(clock()>=0&&app.enabled('播放进度')),{timeout:budget(35000)});
    if(!app.shows('text:播放遇到问题'))break;
    expect(app.texts().includes('播放中')).toBe(false);
    await capture(name+'-playback-error-'+attempt);

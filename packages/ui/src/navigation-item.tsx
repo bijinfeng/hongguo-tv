@@ -3,6 +3,7 @@ import { Button } from 'nsh-longbridge';
 import { type ViewRef } from 'nsh';
 
 import { useCardControl } from './card-controls';
+import { controlMetrics } from './foundation';
 
 export interface NavigationItemProps {
   label: string;
@@ -21,11 +22,17 @@ export interface NavigationItemProps {
 
 export function NavigationItem(props: NavigationItemProps) {
   const member = useCardControl(() => !props.disabled);
+  const rail = () => props.presentation === 'rail';
   return (
     <Button
       variant="ghost"
-      size={props.presentation === 'bar' ? 'lg' : undefined}
-      labelClass={props.presentation === 'rail' ? 'flex-1 text-left' : undefined}
+      size="lg"
+      labelClass={rail() ? `flex-1 text-left ${props.current ? 'font-semibold' : ''}` : undefined}
+      style={
+        rail() && props.icon
+          ? { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }
+          : undefined
+      }
       selected={props.current}
       disabled={props.disabled}
       accessibilityLabel={props.label}
@@ -48,7 +55,10 @@ export function NavigationItem(props: NavigationItemProps) {
       onPress={props.onPress}
     >
       <If when={props.icon}>
-        <Icon icon={props.icon!} />
+        <Icon
+          icon={props.icon!}
+          class={rail() && !props.current ? 'text-muted-foreground' : undefined}
+        />
       </If>
       {props.label}
     </Button>

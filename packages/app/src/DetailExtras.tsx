@@ -1,4 +1,4 @@
-import { CardControl, Button, CardControls, PosterCard, UiText } from '@hongguo/ui';
+import { CardControl, Button, CardControls, PosterCard, UiText, space } from '@hongguo/ui';
 import {
   List,
   View,
@@ -157,7 +157,12 @@ function ExtrasContent(props: DetailExtrasProps) {
       <If when={actors().length}>
         <View testID="detail-actors" class="gap-4">
           <UiText role="section">演员</UiText>
-          <CardControls label="演员" class="flex-wrap p-2" onNavigate={props.store.noteFocusIntent}>
+          <CardControls
+            label="演员"
+            class={target === 'desktop' ? 'flex-wrap items-center' : 'flex-wrap p-2'}
+            gap={target === 'desktop' ? space('xs') : undefined}
+            onNavigate={props.store.noteFocusIntent}
+          >
             <Each
               of={actors().map((actor, index) => ({ actor, index, key: actorKey(actor, index) }))}
               key={(item) => item.key}
@@ -204,7 +209,7 @@ function ExtrasContent(props: DetailExtrasProps) {
                       enabled={() => true}
                       render={(control) => (
                         <Button
-                          variant="outline"
+                          variant={target === 'desktop' ? 'secondary' : 'outline'}
                           testID={`detail-actor-${item().actor.actor_id}`}
 
                           onPress={() => {
@@ -254,7 +259,6 @@ function ExtrasContent(props: DetailExtrasProps) {
         <View
           testID="detail-related-section"
           class="w-full gap-4"
-          style={{ maxWidth: target === 'desktop' ? 1100 : undefined }}
           onLayout={({ bounds }) => {
             if (bounds.size.width > 0) width.set(bounds.size.width);
           }}
@@ -343,8 +347,21 @@ function ExtrasContent(props: DetailExtrasProps) {
                                   }
                                 }}
                                 onBlur={() => {
-                                  if (focusedRelated === focused) focusedRelated = undefined;
+                                  const blurred = focused;
                                   focused = undefined;
+                                  if (!blurred || focusedRelated !== blurred) return;
+                                  if (target === 'desktop') {
+                                    // Native resize can blur a recycled node before windowSize updates.
+                                    requestAnimationFrame(() => {
+                                      if (
+                                        focusedRelated === blurred &&
+                                        blurred.columns === relatedColumns()
+                                      )
+                                        focusedRelated = undefined;
+                                    });
+                                  } else {
+                                    focusedRelated = undefined;
+                                  }
                                 }}
                                 onPress={() => {
                                   const item = drama();

@@ -101,7 +101,7 @@ for(const colorScheme of ['light','dark'] as const) test('real anonymous search 
  try {
   await app.waitUntil(()=>app.window('main').state()?.focused===true,{timeout:60000});
   await app.type('id:search-input',${JSON.stringify(term)});
-  await app.press('id:search-submit');
+  await app.submit('id:search-input');
   await app.waitFor('id:drama-'+candidates[0].series_id,{timeout:35000});
   await capture('search');
   let source:typeof candidates[number]|undefined;

@@ -11,6 +11,7 @@ import type { Store } from '../store';
 /** Personal destinations reuse their existing controllers; this page owns no library copy. */
 export function Mine(props: { store: Store }) {
   const account = () => props.store.account();
+  let accountEntry: ViewRef | undefined;
   let history: ViewRef | undefined;
   let favorites: ViewRef | undefined;
   let following: ViewRef | undefined;
@@ -30,7 +31,10 @@ export function Mine(props: { store: Store }) {
 
             disabled={!account() && props.store.account.loading()}
 
-            onPress={() => props.store.accountPage()}
+            ref={(ref) => {
+              accountEntry = ref;
+            }}
+            onPress={() => props.store.accountPage(() => accountEntry?.focus())}
             accessibilityLabel={
               account()?.logged_in
                 ? account()?.profile?.name || '账号与同步'

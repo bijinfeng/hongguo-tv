@@ -7,6 +7,9 @@ export type ProductTarget = 'desktop' | 'tv';
 /** The official size scale; pointer/touch density comes from NSH, not the product target. */
 export type ControlSize = import('nsh-longbridge').Size;
 
+// Longbridge reduces each side by this share of its spacing token when an icon slot is used.
+const iconPaddingReduction = { xs: 0.5, sm: 0.5, md: 1, lg: 2 } as const;
+
 /** Official Tailwind line-height pairing, also used by product content that embeds control text. */
 export const controlLineHeight = (fontSize: number) =>
   fontSize <= 18
@@ -23,11 +26,13 @@ export const controlMetrics = (
   const height = token(`control-height-${input === 'pointer' ? '' : 'touch-'}${size}`);
   const fontSize = Number(token(`font-size-${size}`));
   const lineHeight = controlLineHeight(fontSize);
+  const paddingHorizontal = token(`button-padding-x-${size}`);
   return {
     height,
     fontSize,
     lineHeight,
-    paddingHorizontal: token(`button-padding-x-${size}`),
+    paddingHorizontal,
+    iconPaddingHorizontal: paddingHorizontal - token('spacing') * iconPaddingReduction[size],
     paddingVertical: Math.max(0, (height - lineHeight - token('border-width') * 2) / 2),
     gap: token('spacing') * (size === 'xs' || size === 'sm' ? 1 : 2),
     radius: token('button-radius'),

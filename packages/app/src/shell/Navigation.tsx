@@ -141,7 +141,7 @@ export function Navigation(props: { store: Store; layout: 'desktop' | 'tv' }) {
             role="group"
             accessibilityLabel={group().label}
             class={props.layout === 'tv' ? 'flex-row flex-wrap items-center' : 'flex-col'}
-            style={{ gap: props.layout === 'tv' ? space('sm') : space('xs') }}
+            style={{ gap: props.layout === 'tv' ? space('sm') : space('xxs') }}
           >
             <Each of={group().items} key={(item) => item.name}>
               {(item) => {

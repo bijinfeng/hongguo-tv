@@ -15,10 +15,21 @@ import type { Store } from '../../store';
 /** Recent terms retain their existing persistence owner and explicit clear scope. */
 export function SearchHistory(props: { store: Store }) {
   const confirmClear = signal(false);
+  const desktop = props.store.target === 'desktop';
   return (
     <View style={{ gap: space('sm') }}>
       <If when={!props.store.query()}>
-        <View class="gap-4" style={{ gap: space('sm') }}>
+        <View
+          class={
+            desktop && props.store.recent.items().length ? 'rounded-xl bg-muted/50' : undefined
+          }
+          style={{
+            gap: space('sm'),
+            ...(desktop && props.store.recent.items().length
+              ? { paddingHorizontal: space('md'), paddingVertical: space('sm') }
+              : {}),
+          }}
+        >
           <View class="flex-row items-center justify-between">
             <UiText role="section">最近搜索</UiText>
             <If when={props.store.recent.items().length}>
@@ -39,7 +50,7 @@ export function SearchHistory(props: { store: Store }) {
             <Each of={props.store.recent.items()} key={(term) => term}>
               {(term) => (
                 <Button
-                  variant="outline"
+                  variant={desktop ? 'secondary' : 'outline'}
 
                   testID={`recent-search-${term()}`}
                   size="sm"

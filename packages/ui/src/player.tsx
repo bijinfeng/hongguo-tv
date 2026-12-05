@@ -39,6 +39,8 @@ export function CinemaButton(props: {
   iconOnly?: boolean;
   /** Transparent resting fill for dismissive actions such as closing the player. */
   quiet?: boolean;
+  /** Desktop transport uses the official icon-button hit area and a pointer tooltip. */
+  transport?: boolean;
   disabled?: boolean;
   pending?: boolean;
   selected?: boolean;
@@ -60,12 +62,17 @@ export function CinemaButton(props: {
       testID={props.testID}
       ref={(node) => props.buttonRef?.(node)}
       onPress={props.onPress}
-
+      style={
+        props.transport && props.iconOnly
+          ? { width: controlMetrics().height, paddingHorizontal: 0 }
+          : undefined
+      }
+      tooltip={props.transport && props.iconOnly ? props.label : undefined}
       accessibilityLabel={props.label}
       iconEnd={props.dropdown ? 'chevron-down' : undefined}
     >
       <If when={props.icon && !props.dropdown}>
-        <Icon icon={props.icon!} />
+        <Icon icon={props.icon!} size={props.transport ? controlMetrics().iconSize : undefined} />
       </If>
       <If when={!props.iconOnly}>{props.displayLabel ?? props.label}</If>
     </Button>
@@ -120,9 +127,9 @@ export function CinemaSlider(props: {
   max: number;
   disabled?: boolean;
   compact?: boolean;
+  testID?: string;
   onChange: (value: number) => void;
   onCommit?: (value: number) => void;
-  testID?: string;
 }) {
   const enabled = CinemaEnabled();
   const blocked = () => !!props.disabled || !enabled() || !(props.max > 0);
@@ -153,6 +160,8 @@ export function CinemaSelect(props: {
   disabled?: boolean;
   onChange: (value: string) => void;
   onOpenChange?: (open: boolean) => void;
+  /** Align desktop transport menus inward, above their controls. */
+  transport?: boolean;
 }) {
   const enabled = CinemaEnabled();
   return (
@@ -160,6 +169,9 @@ export function CinemaSelect(props: {
       accessibilityLabel={props.label}
       value={props.value}
       items={props.items}
+      placement={props.transport ? 'top' : undefined}
+      align={props.transport ? 'end' : undefined}
+      cover={props.transport ? false : undefined}
       disabled={props.disabled || !enabled()}
       onOpenChange={({ open: value }) => {
         props.onOpenChange?.(value);
@@ -174,7 +186,7 @@ export function CinemaSelect(props: {
 /**
  * The gradient overlay is for legibility over moving picture, not decoration.
  * `overlay` lays the controls over the picture; `band` is the strip below it, joined to the
- * picture by the hairline. Without a variant the strip is plain, on the dark surface the caller
+ * picture in one surface. Without a variant the strip is plain, on the dark surface the caller
  * already owns.
  *
  * Padding and type stay on the surface's tokens rather than the TV prototype's 1920 points
@@ -217,7 +229,7 @@ export function CinemaControls(props: {
             : overlay()
               ? 'absolute bottom-0 left-0 right-0'
               : band()
-                ? 'bg-cinema border-t border-cinema-active'
+                ? 'bg-cinema-control'
                 : 'bg-cinema'
         }
       >
@@ -240,7 +252,7 @@ export function CinemaControls(props: {
               paddingBottom: Math.max(space('sm'), safeFrameInsets().bottom),
               paddingLeft: Math.max(space('md'), safeFrameInsets().left),
               paddingRight: Math.max(space('md'), safeFrameInsets().right),
-              gap: space('xxs'),
+              gap: space(band() ? 'xs' : 'xxs'),
             }}
           >
             {props.children}
@@ -255,6 +267,8 @@ export function CinemaText(props: {
   children?: JSX.Element;
   variant?: 'title' | 'stage' | 'time' | 'preview';
   testID?: string;
+  lines?: number;
+  headingLevel?: number;
 }) {
   /** The type role each cinema context reads at, so the size and its line height stay paired. */
   const role = () =>
@@ -269,12 +283,13 @@ export function CinemaText(props: {
   return (
     <Text
       testID={props.testID}
-      role={props.variant === 'stage' ? 'header' : undefined}
-      accessibilityLevel={props.variant === 'stage' ? 1 : undefined}
+      role={props.variant === 'stage' || props.headingLevel ? 'header' : undefined}
+      accessibilityLevel={props.headingLevel ?? (props.variant === 'stage' ? 1 : undefined)}
       class={props.variant === 'title' ? 'line-clamp-2' : ''}
       style={{
         fontSize: roleSize(),
         lineHeight: textLineHeight(role()),
+        numberOfLines: props.lines,
         fontWeight:
           props.variant === 'stage' || props.variant === 'title'
             ? textWeight('section')
@@ -291,6 +306,7 @@ export function EpisodePanel(props: {
   open: boolean;
   onClose: () => void;
   cinema?: boolean;
+  desktop?: boolean;
   /** Accessible name of the dialog; it must match the heading the panel shows. */
   label: string;
   children?: JSX.Element;
@@ -306,7 +322,7 @@ export function EpisodePanel(props: {
       onOpenChange={({ open }) => {
         if (!open) props.onClose();
       }}
-      popupClass={props.cinema ? 'bg-cinema' : 'bg-popover'}
+      popupClass={props.desktop ? 'bg-cinema-control' : props.cinema ? 'bg-cinema' : 'bg-popover'}
       popupStyle={{ width: Math.min(440, windowSize().width) }}
       backdropClass="bg-cinema/40"
     >
@@ -349,7 +365,13 @@ export function CinemaStageAction(props: {
       class={`absolute inset-0 items-center justify-center ${focusRingClass(4, 'cinema-focus')}`}
     >
       <If when={props.showPlay && !props.disabled}>
-        <Icon icon={Play} class="text-cinema-foreground" />
+        <View
+          class="items-center justify-center rounded-full bg-cinema/70"
+          style={{ width: space('3xl'), height: space('3xl') }}
+          accessibilityElementsHidden
+        >
+          <Icon icon={Play} size={controlMetrics('lg').iconSize} class="text-cinema-foreground" />
+        </View>
       </If>
     </View>
   );
@@ -363,6 +385,7 @@ export function CinemaEpisodeButton(props: {
   index: number;
   label: string;
   selected?: boolean;
+  desktop?: boolean;
   locked?: boolean;
   disabled?: boolean;
   testID?: string;
@@ -373,7 +396,7 @@ export function CinemaEpisodeButton(props: {
     <Button
       disabled={props.disabled || props.locked || !enabled()}
       selected={props.selected}
-      variant="outline"
+      variant={props.desktop ? (props.selected ? 'default' : 'secondary') : 'outline'}
       testID={props.testID}
       onPress={props.onPress}
       accessibilityLabel={props.label}
@@ -397,23 +420,15 @@ export function CinemaSettingRow(props: { label: string; children?: JSX.Element 
   );
 }
 
-/** The desktop rail's approved lane height; the episode grid scrolls inside it. */
-const RAIL_HEIGHT = 552;
-
-/**
- * The rail's lane beside the picture. Its definite height is what lets the caller's
- * `flex-1 min-h-0` chain resolve, so a long season scrolls within the lane instead of being
- * clipped by the rail's own overflow and the title above the grid stays put.
- */
-export function EpisodeRail(props: { children?: JSX.Element; cinema?: boolean }) {
+/** The page scrolls the rail with the picture, so its height follows the visible episodes. */
+export function EpisodeRail(props: { children?: JSX.Element; width: number; inline?: boolean }) {
   return (
     <View
-      class={`shrink-0 overflow-hidden border ${props.cinema ? 'bg-cinema-control border-cinema-active' : 'bg-card border-border'}`}
+      testID="player-episode-rail"
+      class={props.inline ? 'shrink-0' : 'shrink-0 overflow-hidden bg-cinema-control'}
       style={{
-        width: Math.min(316, windowSize().width),
-        minWidth: Math.min(280, windowSize().width),
-        height: Math.min(RAIL_HEIGHT, windowSize().height),
-        borderRadius: controlMetrics().radius,
+        width: props.width,
+        borderRadius: props.inline ? 0 : radius('xl'),
       }}
     >
       {props.children}
@@ -430,6 +445,8 @@ export function EpisodeRail(props: { children?: JSX.Element; cinema?: boolean })
 export function CinemaStage(props: {
   image?: string;
   imageTitle: string;
+  /** Show the readable poster while the video is preparing. */
+  posterVisible?: boolean;
   /** Height of the picture area; the stage owns no aspect of its own. */
   height: number;
   children?: JSX.Element;
@@ -462,18 +479,20 @@ export function CinemaStage(props: {
             style={{ objectFit: 'cover' }}
           />
         </View>
-        <View
-          class="h-full overflow-hidden"
-          style={{ aspectRatio: '2/3', borderRadius: radius('sm') }}
-        >
-          <Image
-            src={props.image!}
-            onError={() => failed.set(true)}
-            accessibilityLabel={`${props.imageTitle}封面`}
-            class="w-full h-full"
-            style={{ objectFit: 'contain' }}
-          />
-        </View>
+        <If when={props.posterVisible !== false}>
+          <View
+            class="h-full overflow-hidden"
+            style={{ aspectRatio: '2/3', borderRadius: radius('sm') }}
+          >
+            <Image
+              src={props.image!}
+              onError={() => failed.set(true)}
+              accessibilityLabel={`${props.imageTitle}封面`}
+              class="w-full h-full"
+              style={{ objectFit: 'contain' }}
+            />
+          </View>
+        </If>
       </If>
       <View
         accessibilityElementsHidden

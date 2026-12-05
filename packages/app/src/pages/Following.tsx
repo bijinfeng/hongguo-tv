@@ -6,17 +6,28 @@ import {
   ContentArrival,
   Cover,
   Empty,
+  Skeleton,
   SkeletonRegion,
   UiText,
+  radius,
   space,
 } from '@hongguo/ui';
-import { Skeleton } from '@hongguo/ui';
-import { List, View, cleanup, effect, fontScale, lifecycle, type ListRef, type ViewRef } from 'nsh';
+import {
+  List,
+  View,
+  cleanup,
+  effect,
+  fontScale,
+  lifecycle,
+  type JSX,
+  type ListRef,
+  type ViewRef,
+} from 'nsh';
 import { FollowNotice } from '../FollowAction';
 import { SignedOut } from '../SignedOut';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowTextGap } from '../business-row';
-import { Bell, RefreshCw } from 'nsh-icon-lucide';
+import { Bell, ChevronRight, RefreshCw } from 'nsh-icon-lucide';
 
 import type { FollowItem } from '@hongguo/core-client';
 import type { Store } from '../store';
@@ -34,6 +45,7 @@ export function followCaption(item: FollowItem): string {
 }
 
 export function Following(props: { store: Store }) {
+  const desktop = props.store.target === 'desktop';
   const follow = props.store.follow;
   const signedIn = () => props.store.account()?.logged_in === true;
   const scope = () =>
@@ -253,7 +265,7 @@ export function Following(props: { store: Store }) {
         class="flex-row flex-wrap items-center justify-between"
         style={{ gap: props.store.target === 'tv' ? space('xs') : space('md') }}
       >
-        <If when={props.store.target !== 'tv'}>
+        <If when={desktop}>
           <UiText role="page">追更</UiText>
         </If>
         {/* Refresh exists to re-read the follow list; signed out there is nothing to re-read, and a
@@ -284,13 +296,20 @@ export function Following(props: { store: Store }) {
         </If>
       </View>
       <If when={!signedIn()}>
-        <SignedOut
-          testID="following-signed-out"
-          subject="following"
-          benefit="在详情页点「追更」，这部剧有新集时就会出现在这里。"
-        />
+        <View class={desktop ? 'rounded-xl bg-muted/30' : undefined}>
+          <SignedOut
+            testID="following-signed-out"
+            subject="following"
+            benefit="在详情页点「追更」，就能在这里查看更新。"
+          />
+        </View>
       </If>
-      <FollowNotice store={props.store} active={active()} testID="following-state" />
+      <FollowNotice
+        store={props.store}
+        active={active()}
+        testID="following-state"
+        showInitialLoading={!desktop}
+      />
       {/* First load: the row geometry it is about to replace, so nothing jumps when data lands.
           Without this the page is blank between mount and the first snapshot. */}
       <If when={signedIn() && follow.loading() && !follow.snapshot()}>
@@ -298,50 +317,47 @@ export function Following(props: { store: Store }) {
           label="正在读取追更"
           testID="following-pending"
           class="flex-col"
-          style={{ gap: space('sm') }}
+          style={{ gap: space('sm'), paddingVertical: desktop ? space('xs') : undefined }}
         >
           <Each of={[0, 1, 2]}>
             {() => (
-              <View
-                accessibilityElementsHidden
-                class="flex-row items-center border-b border-border"
-                style={{
-                  gap: rowTextGap(props.store.target === 'tv'),
-                  paddingVertical: space('sm'),
-                }}
-              >
+              <FollowRowFrame desktop={desktop} skeleton>
                 <Skeleton
-                  {...rowCoverSize('row', props.store.target === 'tv')}
-                  style={{ width: undefined, height: undefined }}
+                  style={{
+                    ...rowCoverSize(desktop ? 'compact' : 'row', !desktop),
+                    borderRadius: desktop ? radius('xl') : undefined,
+                  }}
                 />
                 <View class="flex-1" style={{ gap: space('xs') }}>
                   <Skeleton style={{ width: '40%', height: 16 }} />
                   <Skeleton style={{ width: '26%', height: 12 }} />
                 </View>
-              </View>
+              </FollowRowFrame>
             )}
           </Each>
         </SkeletonRegion>
       </If>
       <If when={signedIn() && follow.snapshot() && !items().length}>
-        <Empty
-          testID="following-empty"
-          icon={Bell}
-          title={follow.stale() ? '上次读取时没有追更' : '还没有追更的剧'}
-          description="在详情页点「追更」，这部剧有新集时就会出现在这里。"
-          action={{
-            label: '去找剧',
-            testID: 'following-empty-discover',
-            buttonRef: (ref) => {
-              emptyRef = ref;
-            },
-            onPress: () => {
-              props.store.noteFocusIntent();
-              props.store.navigate('discover');
-              props.store.restoreFocus();
-            },
-          }}
-        />
+        <View class={desktop ? 'rounded-xl bg-muted/30' : undefined}>
+          <Empty
+            testID="following-empty"
+            icon={Bell}
+            title={follow.stale() ? '上次读取时没有追更' : '还没有追更的剧'}
+            description="在详情页点「追更」，就能在这里查看更新。"
+            action={{
+              label: '去找剧',
+              testID: 'following-empty-discover',
+              buttonRef: (ref) => {
+                emptyRef = ref;
+              },
+              onPress: () => {
+                props.store.noteFocusIntent();
+                props.store.navigate('discover');
+                props.store.restoreFocus();
+              },
+            }}
+          />
+        </View>
       </If>
       <If when={signedIn() && follow.snapshot()}>
         <ContentArrival class="flex-1">
@@ -353,15 +369,25 @@ export function Following(props: { store: Store }) {
             viewport={props.store.target === 'tv' ? 'own' : 'parent'}
             each={items()}
             keyExtractor={(item) => item.series_id}
-            estimatedItemSize={(props.store.target === 'tv' ? 114 : 180) * fontScale()}
+            estimatedItemSize={
+              desktop ? rowCoverSize('compact', false).height + 2 * space('sm') : 114 * fontScale()
+            }
             class={props.store.target === 'tv' ? 'flex-1' : 'w-full'}
-            contentStyle={{ padding: space('xs'), gap: space('sm') }}
+            contentStyle={{
+              paddingVertical: space('xs'),
+              paddingHorizontal: desktop ? undefined : space('xs'),
+              gap: space('sm'),
+            }}
             onLayout={() => {
               if (waiting) reveal();
             }}
-            onScroll={() => {
-              if (props.store.target === 'tv' && active()) void capture();
-            }}
+            onScroll={
+              desktop
+                ? undefined
+                : () => {
+                    if (active()) void capture();
+                  }
+            }
           >
             {(item) => (
               <FollowRow
@@ -379,6 +405,32 @@ export function Following(props: { store: Store }) {
   );
 }
 
+function FollowRowFrame(props: {
+  desktop: boolean;
+  children: JSX.Element;
+  testID?: string;
+  skeleton?: boolean;
+}) {
+  return (
+    <View
+      testID={props.testID}
+      accessibilityElementsHidden={props.skeleton}
+      class={
+        props.desktop
+          ? 'flex-row items-center rounded-xl bg-muted/30'
+          : 'flex-row flex-wrap items-center border-b border-border'
+      }
+      style={{
+        gap: props.desktop ? space('md') : space('sm'),
+        paddingHorizontal: props.desktop ? space('md') : undefined,
+        paddingVertical: space('sm'),
+      }}
+    >
+      {props.children}
+    </View>
+  );
+}
+
 function FollowRow(props: {
   item: FollowItem;
   store: Store;
@@ -386,6 +438,7 @@ function FollowRow(props: {
   open: () => void;
   cancel: () => void;
 }) {
+  const desktop = props.store.target === 'desktop';
   const references = new Map<'open' | 'cancel', ViewRef>();
   const title = () => props.item.drama?.title || '内容暂不可用';
   const pending = () =>
@@ -403,39 +456,44 @@ function FollowRow(props: {
     props.register(`${kind}:${props.item.series_id}`, ref);
   };
   return (
-    <View
-      testID={`following-row-${props.item.series_id}`}
-      style={{
-        gap: props.store.target === 'tv' ? 12 : 20,
-        paddingVertical: props.store.target === 'tv' ? 12 : 20,
-      }}
-      class="flex-row flex-wrap items-center border-b border-border"
-    >
-      <If when={props.item.drama}>
-        <View style={rowCoverSize('row', props.store.target === 'tv')}>
+    <FollowRowFrame desktop={desktop} testID={`following-row-${props.item.series_id}`}>
+      <If when={desktop || props.item.drama}>
+        <View style={rowCoverSize(desktop ? 'compact' : 'row', !desktop)}>
           <Cover
             src={props.item.drama?.cover_fallback || props.item.drama?.cover}
             title={title()}
             class="w-full h-full"
+            compactPlaceholder={desktop}
           />
         </View>
       </If>
-      <View class="flex-1 min-w-0" style={{ gap: rowTextGap(props.store.target === 'tv') }}>
-        <UiText role="content-title">{title()}</UiText>
-        <If when={followCaption(props.item)}>
-          <UiText tone="muted">{followCaption(props.item)}</UiText>
-        </If>
+      <View
+        class={desktop ? 'flex-1 min-w-0 flex-row flex-wrap items-center' : 'flex-1 min-w-0'}
+        style={{ gap: desktop ? space('xs') : rowTextGap(true) }}
+      >
+        <View
+          class={desktop ? 'min-w-0 grow shrink basis-48' : undefined}
+          style={{ gap: desktop ? space('xxs') : rowTextGap(true) }}
+        >
+          <UiText role="content-title">{title()}</UiText>
+          <If when={followCaption(props.item)}>
+            <UiText role={desktop ? 'meta' : 'body'} tone="muted">
+              {followCaption(props.item)}
+            </UiText>
+          </If>
+        </View>
         <CardControls
           label={`${title()}的追更操作`}
           onNavigate={props.store.noteFocusIntent}
-          class="flex-wrap"
+          class={desktop ? 'flex-wrap max-w-full' : 'flex-wrap'}
         >
           <If when={props.item.drama}>
             <CardControl
               enabled={() => true}
               render={(control) => (
                 <Button
-                  variant="outline"
+                  variant={desktop ? 'ghost' : 'outline'}
+                  size={desktop ? 'sm' : undefined}
 
                   testID={`following-open-${props.item.series_id}`}
 
@@ -443,7 +501,7 @@ function FollowRow(props: {
                   accessibilityLabel={`查看${title()}详情`}
                   ref={(controlNode) => {
                     control.ref(controlNode);
-                    ((ref) => register('open', ref))(controlNode);
+                    register('open', controlNode);
                   }}
                   onFocus={() => {
                     control.onFocus();
@@ -453,6 +511,9 @@ function FollowRow(props: {
                   }}
                 >
                   {'查看详情'}
+                  <If when={desktop}>
+                    <Icon icon={ChevronRight} />
+                  </If>
                 </Button>
               )}
             />
@@ -462,6 +523,7 @@ function FollowRow(props: {
             render={(control) => (
               <Button
                 variant="outline"
+                size={desktop ? 'sm' : undefined}
 
                 testID={`following-cancel-${props.item.series_id}`}
 
@@ -471,7 +533,7 @@ function FollowRow(props: {
                 accessibilityLabel={`取消追更${title()}`}
                 ref={(controlNode) => {
                   control.ref(controlNode);
-                  ((ref) => register('cancel', ref))(controlNode);
+                  register('cancel', controlNode);
                 }}
                 onFocus={() => {
                   control.onFocus();
@@ -486,6 +548,6 @@ function FollowRow(props: {
           />
         </CardControls>
       </View>
-    </View>
+    </FollowRowFrame>
   );
 }

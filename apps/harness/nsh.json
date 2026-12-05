@@ -6,6 +6,13 @@
   "build": 7,
   "theme": "../../packages/ui/theme.json",
   "appearance": "system",
+  "window": {
+    "titleBar": {
+      "style": "hidden",
+      "height": 64
+    },
+    "title": "红果"
+  },
   "dependencies": {
     "nsh-icon": "=0.2.3",
     "nsh-icon-lucide": "=0.2.3",

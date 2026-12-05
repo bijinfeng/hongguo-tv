@@ -1,6 +1,9 @@
-import { RemoteFocusScope } from '@hongguo/ui';
+import { Icon } from 'nsh-icon';
+import { QrCode } from 'nsh-icon-lucide';
 import { Text, Image, View, token, type ViewRef } from 'nsh';
 import {
+  Button,
+  ContentArrival,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -8,19 +11,17 @@ import {
   Field,
   FieldError,
   FieldLabel,
+  LabeledChoiceList,
+  Notice,
+  RemoteFocusScope,
+  RemoteTextEntry,
   Select,
   Tabs,
   TabsList,
   TabsTrigger,
-} from '@hongguo/ui';
-import {
-  Button,
-  ContentArrival,
-  LabeledChoiceList,
-  Notice,
-  RemoteTextEntry,
   UiText,
   radius,
+  space,
 } from '@hongguo/ui';
 import { accountCountries, type AccountUiState } from '../../account-state';
 
@@ -99,24 +100,23 @@ export function LoginDialog(props: {
 
             testID="account-method"
           >
-            <TabsList accessibilityLabel="登录方式">
-              <Each
-                of={[
-                  { value: 'qr', label: '扫码登录', disabled: !props.qrAllowed },
-                  { value: 'phone', label: '手机号登录', disabled: !props.phoneAllowed },
-                ]}
-                key={(option) => option.value}
+            <TabsList accessibilityLabel="登录方式" class={props.tv ? undefined : 'w-full'}>
+              <TabsTrigger
+                class={props.tv ? undefined : 'flex-1'}
+                value="qr"
+                disabled={!props.qrAllowed}
+                testID="account-method-qr"
               >
-                {(option) => (
-                  <TabsTrigger
-                    value={option().value}
-                    disabled={(option() as { disabled?: boolean }).disabled}
-                    testID={`${'account-method'}-${option().value}`}
-                  >
-                    {option().label}
-                  </TabsTrigger>
-                )}
-              </Each>
+                {'扫码登录'}
+              </TabsTrigger>
+              <TabsTrigger
+                class={props.tv ? undefined : 'flex-1'}
+                value="phone"
+                disabled={!props.phoneAllowed}
+                testID="account-method-phone"
+              >
+                {'手机号登录'}
+              </TabsTrigger>
             </TabsList>
           </Tabs>
           <If when={props.view.method === 'qr'}>
@@ -136,7 +136,7 @@ export function LoginDialog(props: {
                 {/* Before a QR exists, the dialog keeps its own area so the button never jumps. */}
                 <QrPlaceholder state={props.view.expired ? '已过期' : '等待二维码'} tv={props.tv} />
               </If>
-              <View class="items-center gap-4">
+              <View class="items-center" style={{ gap: space('sm') }}>
                 <If when={login() || props.view.expired}>
                   <UiText tone="muted">
                     {props.view.expired
@@ -144,35 +144,42 @@ export function LoginDialog(props: {
                       : loginStatus[login()?.state ?? ''] || '等待登录确认'}
                   </UiText>
                 </If>
-                <Button
-                  variant="default"
-
-                  loading={props.view.busy}
-                  disabled={props.blocked || !props.qrAllowed}
-                  onPress={() => {
-                    void props.flow.startQr();
-                  }}
-                  ref={(ref) => {
-                    qrRef = ref;
-                  }}
-                  testID="account-qr-start"
-                  accessibilityLabel={login() ? '刷新二维码' : '获取登录二维码'}
+                <View
+                  class={
+                    props.tv ? 'items-center' : 'flex-row flex-wrap items-center justify-center'
+                  }
+                  style={{ gap: space('xs') }}
                 >
-                  {login() ? '刷新二维码' : '获取登录二维码'}
-                </Button>
+                  <Button
+                    variant="default"
+
+                    loading={props.view.busy}
+                    disabled={props.blocked || !props.qrAllowed}
+                    onPress={() => {
+                      void props.flow.startQr();
+                    }}
+                    ref={(ref) => {
+                      qrRef = ref;
+                    }}
+                    testID="account-qr-start"
+                    accessibilityLabel={login() ? '刷新二维码' : '获取登录二维码'}
+                  >
+                    {login() ? '刷新二维码' : '获取登录二维码'}
+                  </Button>
+                  <If when={login() && !props.view.expired}>
+                    <Button
+                      variant="ghost"
+                      onPress={() => {
+                        void props.flow.cancel().catch(() => {});
+                      }}
+                      accessibilityLabel="取消登录"
+                    >
+                      {'取消登录'}
+                    </Button>
+                  </If>
+                </View>
                 <If when={!props.qrAllowed}>
                   <UiText tone="muted">当前扫码登录不可用</UiText>
-                </If>
-                <If when={login() && !props.view.expired}>
-                  <Button
-                    variant="ghost"
-                    onPress={() => {
-                      void props.flow.cancel().catch(() => {});
-                    }}
-                    accessibilityLabel="取消登录"
-                  >
-                    {'取消登录'}
-                  </Button>
                 </If>
               </View>
             </View>
@@ -187,7 +194,9 @@ export function LoginDialog(props: {
                 when={props.tv}
                 else={
                   <Field>
-                    <FieldLabel>{'国家或地区'}</FieldLabel>
+                    <FieldLabel>
+                      <Text>国家或地区</Text>
+                    </FieldLabel>
                     <Select
                       value={props.view.country}
 
@@ -228,7 +237,9 @@ export function LoginDialog(props: {
               </If>
               {/* A validation error stays on the field that has to change, not at the dialog foot. */}
               <Field invalid={!!phoneError()}>
-                <FieldLabel>{'手机号'}</FieldLabel>
+                <FieldLabel>
+                  <Text>手机号</Text>
+                </FieldLabel>
                 <RemoteTextEntry
                   activation={props.tv ? 'confirm' : 'direct'}
                   label="手机号"
@@ -246,11 +257,15 @@ export function LoginDialog(props: {
                   testID="account-phone"
                 />
                 <If when={phoneError()}>
-                  <FieldError>{phoneError()}</FieldError>
+                  <FieldError>
+                    <Text>{phoneError()}</Text>
+                  </FieldError>
                 </If>
               </Field>
               <Field invalid={!!codeError()}>
-                <FieldLabel>{'验证码'}</FieldLabel>
+                <FieldLabel>
+                  <Text>验证码</Text>
+                </FieldLabel>
                 <View class="flex-row items-center gap-3">
                   <View class="flex-1 min-w-0">
                     <RemoteTextEntry
@@ -261,6 +276,8 @@ export function LoginDialog(props: {
                       autoComplete="one-time-code"
                       maxLength={8}
                       disabled={props.blocked}
+                      invalid={!!codeError()}
+                      description={codeError()}
                       onChange={({ value }) => props.flow.setCode(value)}
                       onSubmit={() => {
                         void props.flow.submit();
@@ -284,11 +301,14 @@ export function LoginDialog(props: {
                   </Button>
                 </View>
                 <If when={codeError()}>
-                  <FieldError>{codeError()}</FieldError>
+                  <FieldError>
+                    <Text>{codeError()}</Text>
+                  </FieldError>
                 </If>
               </Field>
               <Button
                 variant="ghost"
+                class={props.tv ? undefined : 'self-start'}
                 disabled={props.blocked || !props.phoneAllowed}
                 onPress={() => {
                   void props.flow.useExistingCode();
@@ -323,7 +343,7 @@ export function LoginDialog(props: {
                 </Button>
               </If>
               <If when={login()?.state === 'mfa'}>
-                <ContentArrival class="gap-4">
+                <ContentArrival class={props.tv ? 'gap-4' : 'gap-3 rounded-xl bg-muted/50 p-4'}>
                   <UiText>
                     使用 {login()?.phone || '当前手机号'} 向 {login()?.sms_number || '指定号码'}{' '}
                     发送以下短信
@@ -384,17 +404,27 @@ function QrPlaceholder(props: { state: string; tv?: boolean }) {
   return (
     <View
       accessibilityLabel={`二维码区域，${props.state}`}
-      class="items-center justify-center"
+      class={
+        props.tv
+          ? 'items-center justify-center'
+          : 'items-center justify-center rounded-xl bg-muted/50'
+      }
       style={{
         width: side(),
         height: side(),
-        borderWidth: 1,
-        borderColor: token('input'),
-        borderRadius: radius('xl'),
-        borderStyle: 'dashed',
+        gap: space('sm'),
+        borderWidth: props.tv ? 1 : undefined,
+        borderColor: props.tv ? token('input') : undefined,
+        borderRadius: props.tv ? radius('xl') : undefined,
+        borderStyle: props.tv ? 'dashed' : undefined,
       }}
     >
-      <UiText tone="muted">{props.state}</UiText>
+      <If when={!props.tv}>
+        <Icon icon={QrCode} class="text-muted-foreground" size={token('icon-size-lg')} />
+      </If>
+      <UiText role={props.tv ? 'body' : 'meta'} tone="muted">
+        {props.state}
+      </UiText>
     </View>
   );
 }

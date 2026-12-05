@@ -438,7 +438,6 @@ export function registerFollowingTests(target: 'desktop' | 'tv', entry: string) 
     await app.waitFor('id:following-list');
     await app.scroll('id:following-list', 16000);
     await app.waitFor('id:following-open-123');
-    await app.scroll('id:following-list', 600);
     await app.press('id:following-open-123');
     await app.waitUntil(() => app.enabled('id:detail-follow'));
     await app.press('id:detail-follow');

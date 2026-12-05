@@ -1,5 +1,6 @@
 import { View, type ImageAsset } from 'nsh';
 import { currentWindow, isAvailable } from 'nsh/desktop';
+import { radius } from '@hongguo/ui';
 import { Pages } from './Pages';
 import { Sidebar } from './Sidebar';
 import { TitleBar } from './TitleBar';
@@ -24,7 +25,7 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
     // The shell owns the surface behind the window bar. In the cinema the bar keeps a transparent
     // drag strip, so without this the strip showed the page `background` — a white 48-point band
     // above a black picture in the light theme.
-    <View class={`flex-1 flex-col ${cinema() ? 'bg-cinema' : 'bg-background'}`}>
+    <View class={`flex-1 flex-col ${cinema() ? 'bg-cinema' : 'bg-sidebar'}`}>
       {/* Full screen drops the bar outright; quiet watching keeps a transparent strip so the window
           can still be dragged and the system's controls still work. */}
       <If when={!fullScreen()}>
@@ -36,7 +37,11 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
         <If when={!cinema()}>
           <Sidebar store={props.store} />
         </If>
-        <View class="flex-1 min-w-0">
+        <View
+          testID="desktop-content"
+          class={`flex-1 min-w-0 ${cinema() ? '' : 'overflow-hidden bg-background'}`}
+          style={{ borderTopLeftRadius: cinema() ? undefined : radius('xl') }}
+        >
           <Pages store={props.store} updates={props.updates} />
         </View>
       </View>

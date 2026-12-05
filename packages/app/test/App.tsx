@@ -84,6 +84,82 @@ export function registerBrowsingTests(target: 'desktop' | 'tv' = 'desktop', entr
   registerFollowingTests(target, entry);
   registerReservationTests(target, entry);
   registerCategoryTests();
+  for (const [source, autoplay, title] of [
+    ['id:home-hero-detail', false, '精选故事'],
+    ['id:home-hero-watch', true, '精选故事'],
+    ['id:home-continue-123', true, drama.title],
+    [
+      target === 'desktop' ? 'id:home-poster-125' : 'id:home-continue-123-detail',
+      false,
+      target === 'desktop' ? '推荐故事' : drama.title,
+    ],
+  ] as [string, boolean, string][]) {
+    test(`home source ${source} restores its exact action after returning`, async () => {
+      const hero = { ...drama, series_id: '124', title: '精选故事' };
+      const poster = { ...drama, series_id: '125', title: '推荐故事' };
+      const network = (request: StubRequest) => {
+        const url = new URL(request.url);
+        if (url.pathname === '/api/v1/library')
+          return ok({
+            owner_id: '',
+            favorites: [],
+            entries: [
+              {
+                drama: libraryDrama(drama),
+                episode: 2,
+                position: 3,
+                duration: 60,
+                last_played_at: 1,
+              },
+            ],
+          });
+        if (url.pathname === '/api/v1/category')
+          return ok({
+            items: [hero, poster],
+            filters: [],
+            has_more: false,
+            session_id: 'fixture',
+            next_offset: 0,
+          });
+        if (url.pathname === '/api/v1/series/detail')
+          return ok(
+            [drama, hero, poster].find(
+              (item) => item.series_id === url.searchParams.get('series_id'),
+            ) ?? drama,
+          );
+        return fixture(request);
+      };
+      const app = await open(entry, {
+        width: target === 'tv' ? 1920 : 1440,
+        height: target === 'tv' ? 1080 : 1000,
+        platform: 'macos',
+        clock: {},
+        reducedMotion: true,
+        network: { '*': network, 'POST *': network },
+      });
+      try {
+        await app.waitFor(source);
+        await app.press(source);
+        if (autoplay) {
+          await app.waitFor('id:player-video');
+          await app.keyboard.press('escape');
+          if (target === 'tv') await app.keyboard.press('escape');
+        }
+        await app.waitFor('id:detail-scroll');
+        await app.press('id:detail-back');
+        await app.waitFor(source);
+        await app.wait(100);
+        await app.keyboard.press('enter');
+        await app.waitFor(autoplay ? 'id:player-video' : 'id:detail-scroll');
+        expect(app.texts().some((text) => text === title || text.startsWith(`${title} · 第`))).toBe(
+          true,
+        );
+        expect(app.shows('id:player-video')).toBe(autoplay);
+      } finally {
+        app.dispose();
+      }
+    });
+  }
   test('Escape cancels history confirmation before page navigation and preserves its source', async () => {
     const network = (request: StubRequest) => {
       if (new URL(request.url).pathname === '/api/v1/library')
@@ -1521,14 +1597,10 @@ export function registerApplicationTests(
         },
       },
     });
-    if (target === 'tv') {
-      await openAccount(app, target);
-      await app.waitFor('测试账号');
-      await openHistory(app, target);
-    } else {
-      await app.waitFor('测试账号');
-      await openHistory(app, target);
-    }
+    await openAccount(app, target);
+    await app.waitFor('id:account-summary >> text:测试账号');
+    if (target === 'tv') await openHistory(app, target);
+    else await app.press('id:account-history');
     await app.waitFor('重生之后 · 第 2 集 · 00:15');
     await app.press('id:history-123');
     await app.waitFor('继续第 2 集');

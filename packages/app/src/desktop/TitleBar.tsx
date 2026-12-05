@@ -9,7 +9,7 @@ import { contentGutter } from '../shell/ContentColumn';
  * `titleBar.height`, so the system's controls are centred in this row and the first frame already
  * has no system title bar; both numbers must change together.
  */
-export const TITLE_BAR_HEIGHT = 48;
+export const TITLE_BAR_HEIGHT = 64;
 
 /** Inline breathing room between the system's window controls and our own content. Read at call
  * time: `space` resolves through the current theme, so it must not be captured at module load. */

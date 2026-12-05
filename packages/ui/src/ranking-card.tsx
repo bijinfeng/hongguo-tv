@@ -5,7 +5,7 @@ import { Text, View, reduceMotion, token, type ViewRef } from 'nsh';
 import { CardRoot } from './card-controls';
 import { Cover, PosterCard } from './content';
 import { UiText } from './display';
-import { controlMetrics, space, border, focusRingClass } from './foundation';
+import { controlMetrics, space, border, focusRingClass, radius } from './foundation';
 
 import { motionTokens } from './motion';
 import { textLineHeight, textSize, textWeight } from './typography';
@@ -34,6 +34,7 @@ export interface RankingCardProps {
   /** Row geometry only: the compact recipe suits dense surfaces and smaller viewports. */
   density?: 'regular' | 'compact';
   presentation?: 'row' | 'poster';
+  surface?: 'card';
   width?: number;
   /** Stable identity for input adapters and acceptance selectors. */
   testID: string;
@@ -65,10 +66,14 @@ export function RankingCard(props: RankingCardProps) {
       : undefined;
   const row = () => rows[props.density ?? 'regular'];
   const inline = () => props.actionPlacement === 'inline';
+  const card = () => props.surface === 'card';
   const subtitleTone = () => (props.selected ? 'selected' : 'muted');
   const action = () => (
     <View class="flex-row items-center shrink-0" style={{ gap: controlMetrics().gap }}>
-      <UiText role="body" tone={props.selected ? 'selected' : 'default'}>
+      <UiText
+        role={card() ? 'meta' : 'body'}
+        tone={props.selected ? 'selected' : card() ? 'muted' : 'default'}
+      >
         {props.actionLabel}
       </UiText>
       <Icon
@@ -91,14 +96,16 @@ export function RankingCard(props: RankingCardProps) {
           selected={props.selected}
           onFocus={props.onFocus}
           onPress={props.onPress}
-          class={`flex-row items-center border-t-transparent border-b-border ${focusRingClass(4)} ${props.selected ? 'bg-accent' : 'bg-transparent hover:bg-muted active:bg-border'}`}
+          class={`flex-row items-center border-b-border ${focusRingClass(4)} ${props.selected ? 'bg-accent' : card() ? 'bg-muted/30 hover:bg-muted active:bg-accent' : 'bg-transparent hover:bg-muted active:bg-border'}`}
           style={{
             minHeight: MIN_ROW_HEIGHT[props.density ?? 'regular'],
             paddingVertical: row().padding,
             gap: row().gap,
+            paddingHorizontal: card() ? space('md') : 0,
+            borderRadius: card() ? radius('xl') : undefined,
             borderTopWidth: 0,
             borderRightWidth: 0,
-            borderBottomWidth: border,
+            borderBottomWidth: card() ? 0 : border,
             borderLeftWidth: 0,
             transitionProperty: 'colors',
             transitionDuration: reduceMotion() ? 0 : motionTokens.fast,
@@ -134,6 +141,9 @@ export function RankingCard(props: RankingCardProps) {
               </Text>
             </View>
           </If>
+          <If when={card() && rank() === undefined}>
+            <View accessibilityElementsHidden style={{ width: row().lane }} />
+          </If>
           <View accessibilityElementsHidden class="shrink-0" style={{ width: row().cover }}>
             <If
               when={props.kind === 'actor'}
@@ -149,6 +159,7 @@ export function RankingCard(props: RankingCardProps) {
                     src={props.cover}
                     title={props.title}
                     height={row().height}
+                    compactPlaceholder={card()}
                     class="w-full"
                   />
                 </View>
@@ -160,7 +171,7 @@ export function RankingCard(props: RankingCardProps) {
               </View>
             </If>
           </View>
-          <View class="flex-1" style={{ gap: space('xs') }}>
+          <View class="flex-1 min-w-0" style={{ gap: space(card() ? 'xxs' : 'xs') }}>
             <View
               style={{
                 display: 'flex',
@@ -174,9 +185,9 @@ export function RankingCard(props: RankingCardProps) {
               <Text
                 style={{
                   flexShrink: 1,
-                  fontSize: textSize('title'),
-                  lineHeight: textLineHeight('title'),
-                  fontWeight: textWeight('title'),
+                  fontSize: textSize(card() ? 'content-title' : 'title'),
+                  lineHeight: textLineHeight(card() ? 'content-title' : 'title'),
+                  fontWeight: textWeight(card() ? 'content-title' : 'title'),
                   color: token(props.selected ? 'accent-foreground' : 'foreground'),
                   numberOfLines: 2,
                 }}

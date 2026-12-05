@@ -1,5 +1,5 @@
 import { Icon } from 'nsh-icon';
-import { Button, CinemaButton, Notice, UiText } from '@hongguo/ui';
+import { Button, CinemaButton, Notice, UiText, controlMetrics } from '@hongguo/ui';
 import { View, type ViewRef } from 'nsh';
 import { Bell } from 'nsh-icon-lucide';
 
@@ -15,6 +15,7 @@ export function FollowAction(props: {
   cinema?: boolean;
   buttonRef?: (ref: ViewRef) => void;
 }) {
+  const desktop = props.store.target === 'desktop';
   const follow = props.store.follow;
   const signedIn = () => props.store.account()?.logged_in === true;
   // Membership is only known while the list is current. `observed` reads the raw snapshot, which
@@ -47,7 +48,11 @@ export function FollowAction(props: {
       when={props.cinema}
       else={
         <Button
-          variant="outline"
+          variant={desktop ? 'secondary' : 'outline'}
+          size={desktop ? 'lg' : undefined}
+          style={
+            desktop ? { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal } : undefined
+          }
           testID="detail-follow"
 
           ref={(node) => props.buttonRef?.(node)}
@@ -57,7 +62,7 @@ export function FollowAction(props: {
           onPress={press}
           accessibilityLabel={label()}
         >
-          <Icon icon={Bell} />
+          <Icon icon={Bell} size={desktop ? controlMetrics('lg').iconSize : undefined} />
           {label() ?? label()}
         </Button>
       }
@@ -77,7 +82,12 @@ export function FollowAction(props: {
 }
 
 /** Recovery always targets the controller's original intent, including after a season change. */
-export function FollowNotice(props: { store: Store; active: boolean; testID: string }) {
+export function FollowNotice(props: {
+  store: Store;
+  active: boolean;
+  testID: string;
+  showInitialLoading?: boolean;
+}) {
   const follow = props.store.follow;
   const mutation = () => follow.mutation();
   const unresolved = () => ['unknown', 'unconfirmed'].includes(mutation()?.state ?? '');
@@ -95,7 +105,7 @@ export function FollowNotice(props: { store: Store; active: boolean; testID: str
   };
   return (
     <If when={props.store.account()?.logged_in}>
-      <If when={follow.loading() && !follow.snapshot()}>
+      <If when={props.showInitialLoading !== false && follow.loading() && !follow.snapshot()}>
         <UiText tone="muted" testID={`${props.testID}-loading`}>
           正在读取追更状态…
         </UiText>

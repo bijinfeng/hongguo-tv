@@ -1,8 +1,9 @@
 import { CardControl, CardControls } from './card-controls';
 import { Button } from 'nsh-longbridge';
-import { View, cleanup, effect, type ViewRef } from 'nsh';
+import { View, cleanup, effect, fontScale, type ViewRef } from 'nsh';
 import { UiText } from './display';
 import { controlMetrics, space } from './foundation';
+import { textSize } from './typography';
 
 /** One stable, selectable option. */
 export interface ChoiceListOption {
@@ -132,18 +133,25 @@ export function ChoiceList(props: ChoiceListProps) {
  * meeting the row out of context still knows the dimension; it sits on the first option line
  * rather than centred against a wrapped block that may be two lines tall.
  */
-export function LabeledChoiceList(props: ChoiceListProps & { title: string }) {
+export function LabeledChoiceList(
+  props: ChoiceListProps & { title: string; compactLabel?: boolean },
+) {
   return (
     <View
       class={props.orientation === 'vertical' ? 'flex-col' : 'flex-row items-start'}
-      style={{ gap: space(props.orientation === 'vertical' ? 'xs' : 'md') }}
+      style={{ gap: space(props.orientation === 'vertical' || props.compactLabel ? 'xs' : 'md') }}
     >
       <View
         class="justify-center"
         style={
           props.orientation === 'vertical'
             ? undefined
-            : { width: LABEL_GUTTER, height: optionHeight() + RING_RESERVE * 2 }
+            : {
+                width: props.compactLabel
+                  ? Math.ceil(textSize('meta') * 2 * fontScale()) + space('xs')
+                  : LABEL_GUTTER,
+                height: optionHeight() + RING_RESERVE * 2,
+              }
         }
       >
         <UiText role="meta" tone="muted" lines={1}>

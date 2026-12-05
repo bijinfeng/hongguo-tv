@@ -176,7 +176,7 @@ export function RankingsList(props: RankingsListProps) {
       }))}
       keyExtractor={(row) => row.id}
       footer={props.footer}
-      estimatedItemSize={props.target === 'tv' ? cardWidth() * 1.35 + 76 : 196}
+      estimatedItemSize={props.target === 'tv' ? cardWidth() * 1.35 + 76 : 138}
       contentStyle={{ gap: props.target === 'tv' ? 4 : 0 }}
     >
       {(row) => (
@@ -220,8 +220,9 @@ export function RankingsList(props: RankingsListProps) {
                           metadata={metadata(item())}
                           rank={item().rank}
                           actionLabel={item().entry.kind === 'drama' ? '查看详情' : '查看作品'}
-                          actionPlacement={props.target === 'tv' ? 'none' : 'inline'}
-                          density={props.target === 'tv' ? 'compact' : 'regular'}
+                          actionPlacement={props.target === 'tv' ? 'none' : 'trailing'}
+                          density="compact"
+                          surface={props.target === 'desktop' ? 'card' : undefined}
                           testID={`ranking-${rankingIdentity(item())}`}
                           selected={props.rankings.selected() === rankingIdentity(item())}
                           buttonRef={(node) => {
@@ -259,7 +260,7 @@ export function RankingsList(props: RankingsListProps) {
 /** First-paint rows that keep the approved ranking row geometry; no shimmer or entrance. */
 export function RankingsPending(props: { target: ProductTarget }) {
   const tv = () => props.target === 'tv';
-  const cover = () => (tv() ? { width: 70, height: 94 } : { width: 86, height: 116 });
+  const cover = { width: 70, height: 94 };
   return (
     <SkeletonRegion label="正在加载榜单" testID="ranking-pending" class="flex-1">
       <View style={{ gap: tv() ? 4 : 0, paddingHorizontal: tv() ? 4 : 8 }}>
@@ -267,16 +268,17 @@ export function RankingsPending(props: { target: ProductTarget }) {
           {(slot) => (
             <View
               style={{
-                paddingVertical: space(tv() ? 'sm' : 'lg'),
-                gap: space(tv() ? 'sm' : 'md'),
+                paddingVertical: space('sm'),
+                paddingHorizontal: tv() ? 0 : space('md'),
+                gap: space('sm'),
                 flexDirection: 'row',
                 alignItems: 'center',
-                borderBottomWidth: 1,
+                borderBottomWidth: tv() ? 1 : 0,
               }}
-              class="border-b-border"
+              class={tv() ? 'border-b-border' : 'rounded-xl bg-muted/30'}
             >
-              <Skeleton style={{ width: tv() ? 36 : 42, height: space('lg') }} />
-              <Skeleton style={{ width: cover().width, height: cover().height }} />
+              <Skeleton style={{ width: 36, height: space('lg') }} />
+              <Skeleton style={{ width: cover.width, height: cover.height }} />
               <View style={{ flex: 1, gap: space('xs') }}>
                 <Skeleton style={{ width: slot() % 2 ? '52%' : '38%', height: tv() ? 20 : 20 }} />
                 <Skeleton style={{ width: '82%', height: space('md') }} />

@@ -15,6 +15,8 @@ export interface ActionRowProps {
   label: string;
   /** Optional second line under the name; read as the action's description. */
   description?: string;
+  /** Optional Lucide glyph before the destination name. */
+  leadingIcon?: string;
   /** Trailing glyph; defaults to the forward chevron navigation rows draw. */
   trailingIcon?: string;
   /** Draws the hairline that separates this row from the one above it. */
@@ -47,10 +49,17 @@ export function ActionRow(props: ActionRowProps) {
         }}
         onBlur={() => member?.blur()}
         onPress={props.onPress}
-        class="w-full"
+        class={props.leadingIcon ? 'w-full justify-start' : 'w-full'}
         labelClass="flex-1 text-left"
         labelStyle={{ numberOfLines: 1 }}
       >
+        <If when={props.leadingIcon}>
+          <Icon
+            icon={props.leadingIcon!}
+            class="text-muted-foreground"
+            size={token('icon-size-sm')}
+          />
+        </If>
         {props.label}
         <Icon
           icon={props.trailingIcon ?? ChevronRight}

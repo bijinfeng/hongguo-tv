@@ -4,7 +4,7 @@ import { space } from '@hongguo/ui';
 import type { Store } from '../store';
 
 /** The navigation lane is shared by the shell and every content-width calculation. */
-export const desktopSidebarWidth = () => space('3xl') * 4;
+export const desktopSidebarWidth = () => space('3xl') * 3 + space('xl');
 export const DESKTOP_CONTENT_MAX = 1660;
 
 /**
@@ -49,7 +49,7 @@ export function ContentColumn(props: {
           ? { paddingBottom: props.bottom ?? 45, gap: gap() }
           : {
               ...desktopContentFrame({
-                top: props.top ?? space('md'),
+                top: props.top ?? space('lg'),
                 bottom: props.bottom ?? space('3xl'),
               }),
               gap: gap(),

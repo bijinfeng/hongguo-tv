@@ -1,20 +1,33 @@
 import { Icon } from 'nsh-icon';
-import { Badge, Skeleton } from '@hongguo/ui';
 import {
+  Badge,
   Button,
   ContentArrival,
   Cover,
   Empty,
   Notice,
+  Skeleton,
   SkeletonRegion,
   UiText,
+  radius,
   space,
 } from '@hongguo/ui';
-import { List, View, cleanup, effect, fontScale, lifecycle, type ListRef, type ViewRef } from 'nsh';
+import {
+  List,
+  View,
+  cleanup,
+  effect,
+  fontScale,
+  lifecycle,
+  signal,
+  type JSX,
+  type ListRef,
+  type ViewRef,
+} from 'nsh';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowGap } from '../business-row';
 import { SignedOut } from '../SignedOut';
-import { BellRing, RefreshCw } from 'nsh-icon-lucide';
+import { BellRing, ChevronRight, RefreshCw } from 'nsh-icon-lucide';
 
 import type { NotificationItem } from '@hongguo/core-client';
 import type { Store } from '../store';
@@ -33,6 +46,10 @@ export function notificationDetail(item: NotificationItem): string {
 }
 
 export function Notifications(props: { store: Store }) {
+  const desktop = props.store.target === 'desktop';
+  const emptyDescription = desktop
+    ? '追更有更新或预约的剧上线时，会在这里提醒你。'
+    : '追更的剧有新集时，会在这里提醒你一次。';
   const notifications = props.store.notifications;
   const signedIn = () => props.store.account()?.logged_in === true;
   const active = () => props.store.activePage('notifications') && lifecycle() === 'active';
@@ -140,6 +157,38 @@ export function Notifications(props: { store: Store }) {
     await notifications.markRead(item.id);
     restoreAction(item.id, plan);
   };
+  const registerAction = (
+    id: string,
+    kind: 'detail' | 'read',
+    ref?: ViewRef,
+    previous?: ViewRef,
+  ) => {
+    const action = actions.get(id) ?? {};
+    if (ref) action[kind] = ref;
+    else if (previous && action[kind] === previous) delete action[kind];
+    if (!action.detail && !action.read) actions.delete(id);
+    else actions.set(id, action);
+    if (restorePlan?.id === id) scheduleRestore();
+    if (!desktop && signedIn() && items()[0]?.id === id) {
+      const primary = action.read ?? action.detail;
+      if (primary) props.store.primaryRef('notifications', primary);
+    }
+  };
+  const markAllAction = () => (
+    <If when={signedIn() && items().some((item) => !item.read)}>
+      <Button
+        variant="ghost"
+        class={desktop ? undefined : 'self-start'}
+        testID="notifications-mark-all"
+        loading={notifications.mutation()?.all === true}
+        disabled={notifications.busy() || !active()}
+        onPress={() => void notifications.markAllRead()}
+        accessibilityLabel="全部标为已读"
+      >
+        {'全部标为已读'}
+      </Button>
+    </If>
+  );
   return (
     <PageScroll
       target={props.store.target}
@@ -151,8 +200,8 @@ export function Notifications(props: { store: Store }) {
         class="flex-row flex-wrap items-center justify-between"
         style={{ gap: props.store.target === 'tv' ? space('xs') : space('md') }}
       >
-        <View class="flex-row items-center" style={{ gap: props.store.target === 'tv' ? 6 : 12 }}>
-          <If when={props.store.target !== 'tv'}>
+        <View class="flex-row flex-wrap items-center" style={{ gap: desktop ? space('sm') : 6 }}>
+          <If when={desktop}>
             <UiText role="page">更新提醒</UiText>
           </If>
           <If
@@ -171,33 +220,38 @@ export function Notifications(props: { store: Store }) {
         {/* Signed out there is nothing to re-read, and a permanently disabled button beside the
             page's one real action only competes with it. */}
         <If when={signedIn()}>
-          <Button
-            variant="outline"
+          <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
+            {desktop ? markAllAction() : undefined}
+            <Button
+              variant="outline"
 
-            testID="notifications-refresh"
-            loading={notifications.loading()}
-            disabled={!active() || notifications.mutation()?.state === 'pending'}
-            ref={(ref) => {
-              refreshRef = ref;
-              // Empty, re-reading is the only thing left, so refresh keeps the target. With rows,
-              // the first row's action claims it as it registers.
-              if (props.store.target === 'tv' && !items().length)
-                props.store.primaryRef('notifications', ref);
-            }}
-            onPress={refresh}
-            accessibilityLabel="刷新"
-          >
-            <Icon icon={RefreshCw} />
-            {'刷新'}
-          </Button>
+              testID="notifications-refresh"
+              loading={notifications.loading()}
+              disabled={!active() || notifications.mutation()?.state === 'pending'}
+              ref={(ref) => {
+                refreshRef = ref;
+                // Empty, re-reading is the only thing left, so refresh keeps the target. With rows,
+                // the first row's action claims it as it registers.
+                if (props.store.target === 'tv' && !items().length)
+                  props.store.primaryRef('notifications', ref);
+              }}
+              onPress={refresh}
+              accessibilityLabel="刷新"
+            >
+              <Icon icon={RefreshCw} />
+              {'刷新'}
+            </Button>
+          </View>
         </If>
       </View>
       <If when={!signedIn()}>
-        <SignedOut
-          testID="notifications-signed-out"
-          subject="notifications"
-          benefit="追更的剧有新集时，会在 App 内提醒你一次。"
-        />
+        <View class={desktop ? 'rounded-xl bg-muted/30' : undefined}>
+          <SignedOut
+            testID="notifications-signed-out"
+            subject="notifications"
+            benefit={desktop ? emptyDescription : '追更的剧有新集时，会在 App 内提醒你一次。'}
+          />
+        </View>
       </If>
       <If when={signedIn() && notifications.error()}>
         <Notice
@@ -215,25 +269,22 @@ export function Notifications(props: { store: Store }) {
           label="正在读取更新提醒"
           testID="notifications-pending"
           class="flex-col"
-          style={{ gap: space('sm') }}
+          style={{ gap: space('sm'), paddingVertical: desktop ? space('xs') : undefined }}
         >
           <Each of={[0, 1, 2]}>
             {() => (
-              <View
-                accessibilityElementsHidden
-                class="flex-row items-center"
-                style={{ gap: space('sm'), paddingVertical: space('sm') }}
-              >
+              <NotificationRowFrame desktop={desktop} skeleton>
                 <Skeleton
-                  {...rowCoverSize('compact', props.store.target === 'tv')}
-
-                  style={{ width: undefined, height: undefined }}
+                  style={{
+                    ...rowCoverSize('compact', !desktop),
+                    borderRadius: desktop ? radius('xl') : undefined,
+                  }}
                 />
                 <View class="flex-1" style={{ gap: space('xs') }}>
                   <Skeleton style={{ width: '45%', height: 16 }} />
                   <Skeleton style={{ width: '30%', height: 12 }} />
                 </View>
-              </View>
+              </NotificationRowFrame>
             )}
           </Each>
         </SkeletonRegion>
@@ -244,29 +295,17 @@ export function Notifications(props: { store: Store }) {
       <If
         when={signedIn() && notifications.snapshot() && !items().length && !notifications.loading()}
       >
-        <Empty
-          testID="notifications-empty"
-          icon={BellRing}
-          title="还没有更新提醒"
-          description="追更的剧有新集时，会在这里提醒你一次。"
-        />
+        <View class={desktop ? 'rounded-xl bg-muted/30' : undefined}>
+          <Empty
+            testID="notifications-empty"
+            icon={BellRing}
+            title="还没有更新提醒"
+            description={emptyDescription}
+          />
+        </View>
       </If>
       <If when={signedIn() && notifications.snapshot()}>
-        <If when={items().some((item) => !item.read)}>
-          {/* The batch action sits above the list it applies to, not past its last row. */}
-          <View class="self-start">
-            <Button
-              variant="ghost"
-              testID="notifications-mark-all"
-              loading={notifications.mutation()?.all === true}
-              disabled={notifications.busy() || !active()}
-              onPress={() => void notifications.markAllRead()}
-              accessibilityLabel="全部标为已读"
-            >
-              {'全部标为已读'}
-            </Button>
-          </View>
-        </If>
+        {desktop ? undefined : markAllAction()}
         <ContentArrival class="flex-1">
           <List
             ref={(ref) => {
@@ -276,37 +315,27 @@ export function Notifications(props: { store: Store }) {
             viewport={props.store.target === 'tv' ? 'own' : 'parent'}
             each={items()}
             keyExtractor={(item: NotificationItem) => item.id}
-            estimatedItemSize={(props.store.target === 'tv' ? 84 : 132) * fontScale()}
+            estimatedItemSize={
+              desktop ? rowCoverSize('compact', false).height + 2 * space('sm') : 84 * fontScale()
+            }
             class={props.store.target === 'tv' ? 'flex-1' : 'w-full'}
-            contentStyle={{ padding: space('xs'), gap: space('sm') }}
+            contentStyle={{
+              paddingVertical: space('xs'),
+              paddingHorizontal: desktop ? undefined : space('xs'),
+              gap: space('sm'),
+            }}
             onLayout={scheduleRestore}
           >
-            {(item) => {
-              const row = item() as NotificationItem;
-              return (
-                <NotificationRow
-                  item={row}
-                  store={props.store}
-                  pending={notifications.mutation()?.id === row.id}
-                  open={() => open(row)}
-                  markRead={() => void markRead(row)}
-                  register={(kind, ref, previous) => {
-                    const action = actions.get(row.id) ?? {};
-                    if (ref) action[kind] = ref;
-                    else if (previous && action[kind] === previous) delete action[kind];
-                    if (!action.detail && !action.read) actions.delete(row.id);
-                    else actions.set(row.id, action);
-                    if (restorePlan?.id === row.id) scheduleRestore();
-                    // The first row's action is the entry target: rows register after mount, so
-                    // this runs here rather than at the header's own buttonRef.
-                    if (props.store.target === 'tv' && signedIn() && items()[0]?.id === row.id) {
-                      const primary = action.read ?? action.detail;
-                      if (primary) props.store.primaryRef('notifications', primary);
-                    }
-                  }}
-                />
-              );
-            }}
+            {(item) => (
+              <NotificationRow
+                item={item()}
+                desktop={desktop}
+                pending={notifications.mutation()?.id === item().id}
+                open={() => open(item())}
+                markRead={() => void markRead(item())}
+                register={registerAction}
+              />
+            )}
           </List>
         </ContentArrival>
       </If>
@@ -314,83 +343,141 @@ export function Notifications(props: { store: Store }) {
   );
 }
 
+function NotificationRowFrame(props: {
+  desktop: boolean;
+  unread?: boolean;
+  skeleton?: boolean;
+  testID?: string;
+  children: JSX.Element;
+}) {
+  return (
+    <View
+      testID={props.testID}
+      accessibilityElementsHidden={props.skeleton}
+      class={
+        props.desktop
+          ? `flex-row min-w-0 items-center rounded-xl ${props.unread ? 'bg-muted/60' : 'bg-muted/30'}`
+          : `flex-row min-w-0 items-center ${props.skeleton ? '' : 'border-b border-border'}`
+      }
+      style={{
+        gap: props.desktop ? space('md') : rowGap('compact', true),
+        paddingHorizontal: props.desktop ? space('md') : undefined,
+        paddingVertical: space('sm'),
+      }}
+    >
+      {props.children}
+    </View>
+  );
+}
+
 function NotificationRow(props: {
   item: NotificationItem;
-  store: Store;
+  desktop: boolean;
   pending: boolean;
   open: () => void;
   markRead: () => void;
-  register: (kind: 'detail' | 'read', ref?: ViewRef, previous?: ViewRef) => void;
+  register: (id: string, kind: 'detail' | 'read', ref?: ViewRef, previous?: ViewRef) => void;
 }) {
-  const item = props.item;
-  const canOpen = !!item.drama;
-  const references = new Map<'detail' | 'read', ViewRef>();
+  const item = () => props.item;
+  const unread = () => !item().read;
+  const episodeInMessage = () =>
+    item().episode !== undefined &&
+    notificationDetail(item()).replace(/\s+/g, '') === `更新至第${item().episode}集`;
+  const detailRef = signal<ViewRef | undefined>(undefined);
+  const readRef = signal<ViewRef | undefined>(undefined);
   effect(() => {
-    for (const [kind, ref] of references) props.register(kind, ref);
+    const id = item().id;
+    const detail = item().drama ? detailRef() : undefined;
+    const read = unread() ? readRef() : undefined;
+    if (detail) props.register(id, 'detail', detail);
+    if (read) props.register(id, 'read', read);
     cleanup(() => {
-      for (const [kind, ref] of references) props.register(kind, undefined, ref);
+      if (detail) props.register(id, 'detail', undefined, detail);
+      if (read) props.register(id, 'read', undefined, read);
     });
   });
-  const register = (kind: 'detail' | 'read', ref: ViewRef) => {
-    references.set(kind, ref);
-    props.register(kind, ref);
-  };
   return (
-    <View
-      testID={`notification-${item.id}`}
-      class="flex-row min-w-0 items-center border-b border-border py-3"
+    <NotificationRowFrame
+      desktop={props.desktop}
+      unread={unread()}
+      testID={`notification-${item().id}`}
     >
-      <View
-        class="shrink-0"
-        style={{
-          ...rowCoverSize('compact', props.store.target === 'tv'),
-          marginRight: rowGap('compact', props.store.target === 'tv'),
-        }}
-      >
-        <Cover src={item.drama?.cover} title={item.title} variant="poster" class="w-full h-full" />
+      <View class="shrink-0" style={rowCoverSize('compact', !props.desktop)}>
+        <Cover
+          src={item().drama?.cover_fallback || item().drama?.cover}
+          title={item().title}
+          variant="poster"
+          class="w-full h-full"
+          compactPlaceholder={props.desktop}
+        />
       </View>
-      <View class="flex-1 min-w-0" style={{ gap: props.store.target === 'tv' ? 2 : 4 }}>
-        <View class="flex-row items-center" style={{ gap: props.store.target === 'tv' ? 4 : 8 }}>
-          <UiText role="content-title" lines={2}>
-            {item.title}
+      <View
+        class={
+          props.desktop
+            ? 'flex-1 min-w-0 flex-row flex-wrap items-center'
+            : 'flex-1 min-w-0 flex-row items-center'
+        }
+        style={{ gap: space('xs') }}
+      >
+        <View
+          class={props.desktop ? 'min-w-0 grow shrink basis-48' : 'flex-1 min-w-0'}
+          style={{ gap: props.desktop ? space('xxs') : 2 }}
+        >
+          <View class="flex-row items-center" style={{ gap: props.desktop ? space('xs') : 4 }}>
+            <View class="min-w-0 shrink">
+              <UiText role="content-title" lines={2}>
+                {item().title}
+              </UiText>
+            </View>
+            <If when={unread()}>
+              <Badge variant="default">{'未读'}</Badge>
+            </If>
+          </View>
+          <UiText role="meta" tone="muted">
+            {props.desktop && episodeInMessage()
+              ? `更新至第 ${item().episode} 集`
+              : notificationDetail(item())}
           </UiText>
-          <If when={!item.read}>
-            <Badge variant={'default'}>{'未读'}</Badge>
+          <If when={item().episode !== undefined && !(props.desktop && episodeInMessage())}>
+            <UiText role="meta" tone="muted">{`第 ${item().episode} 集`}</UiText>
           </If>
         </View>
-        <UiText role="meta" tone="muted">
-          {notificationDetail(item)}
-        </UiText>
-        <If when={item.episode !== undefined}>
-          <UiText role="meta" tone="muted">{`第 ${item.episode} 集`}</UiText>
-        </If>
-      </View>
-      <View class="shrink-0" style={{ gap: props.store.target === 'tv' ? 6 : 8 }}>
-        <If when={canOpen}>
-          <Button
-            variant="outline"
+        <View
+          class={props.desktop ? 'flex-row flex-wrap max-w-full items-center' : 'shrink-0'}
+          style={{ gap: props.desktop ? space('xs') : 6 }}
+        >
+          <If when={!!item().drama}>
+            <Button
+              variant={props.desktop ? 'ghost' : 'outline'}
 
-            size={props.store.target === 'desktop' ? 'sm' : undefined}
-            ref={(ref) => register('detail', ref)}
-            onPress={props.open}
-            accessibilityLabel="查看详情"
-          >
-            {'查看详情'}
-          </Button>
-        </If>
-        <If when={!item.read}>
-          <Button
-            variant="ghost"
-            ref={(ref) => register('read', ref)}
-            loading={props.pending}
-            disabled={props.pending}
-            onPress={props.markRead}
-            accessibilityLabel="标为已读"
-          >
-            {'标为已读'}
-          </Button>
-        </If>
+              size={props.desktop ? 'sm' : undefined}
+              testID={`notification-detail-${item().id}`}
+              ref={(ref) => detailRef.set(ref)}
+              onPress={props.open}
+              accessibilityLabel={`查看${item().title}详情`}
+            >
+              {'查看详情'}
+              <If when={props.desktop}>
+                <Icon icon={ChevronRight} />
+              </If>
+            </Button>
+          </If>
+          <If when={unread()}>
+            <Button
+              variant={props.desktop ? 'outline' : 'ghost'}
+              size={props.desktop ? 'sm' : undefined}
+              testID={`notification-read-${item().id}`}
+              ref={(ref) => readRef.set(ref)}
+              loading={props.pending}
+              disabled={props.pending}
+              onPress={props.markRead}
+              accessibilityLabel={`将${item().title}标为已读`}
+            >
+              {'标为已读'}
+            </Button>
+          </If>
+        </View>
       </View>
-    </View>
+    </NotificationRowFrame>
   );
 }

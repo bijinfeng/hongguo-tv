@@ -10,6 +10,7 @@ import { textLineHeight, textSize, textWeight } from './typography';
 export interface ExpandableTextProps {
   text: string;
   collapsedLines?: number;
+  tone?: 'muted';
   expanded?: boolean;
   expandLabel?: string;
   collapseLabel?: string;
@@ -27,7 +28,7 @@ export function ExpandableText(props: ExpandableTextProps) {
     fontSize: textSize('body'),
     lineHeight: textLineHeight('body'),
     fontWeight: textWeight('body'),
-    color: token('foreground'),
+    color: token(props.tone === 'muted' ? 'muted-foreground' : 'foreground'),
   });
   const toggle = () => {
     const next = !isExpanded();
@@ -65,6 +66,7 @@ export function ExpandableText(props: ExpandableTextProps) {
       </View>
       <If when={overflowing()}>
         <Button
+          expandable
           expanded={isExpanded()}
           onPress={toggle}
           variant="ghost"

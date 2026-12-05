@@ -1,28 +1,18 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@hongguo/ui';
+import { UiText, space } from '@hongguo/ui';
 import { View, type JSX } from 'nsh';
-import { space } from '@hongguo/ui';
 
 /**
- * One account section using the official card anatomy.
- * Presentation only; values, rows and effects stay with the page or its controllers.
+ * One desktop account section. Values and actions stay with the owning page.
  */
-export function AccountCard(props: {
-  title?: string;
-  /** Caller-owned layout classes; the card contributes surface, padding and radius. */
-  class?: string;
-  testID?: string;
-  children?: JSX.Element;
-}) {
+export function AccountCard(props: { title: string; testID?: string; children?: JSX.Element }) {
   return (
-    <Card testID={props.testID} class={props.class}>
-      <If when={props.title}>
-        <CardHeader>
-          <CardTitle>{props.title}</CardTitle>
-        </CardHeader>
-      </If>
-      <CardContent>
-        <View style={{ gap: space('none') }}>{props.children}</View>
-      </CardContent>
-    </Card>
+    <View
+      testID={props.testID}
+      class="rounded-xl bg-muted/30"
+      style={{ padding: space('md'), gap: space('sm') }}
+    >
+      <UiText role="section">{props.title}</UiText>
+      {props.children}
+    </View>
   );
 }

@@ -1,4 +1,5 @@
 import { expect, open, test } from 'nsh/test';
+import { TITLE_BAR_HEIGHT } from '../src/desktop/TitleBar';
 
 /**
  * The title bar contract that can be checked without a real window: one shared height, and no
@@ -18,7 +19,7 @@ export function registerTitleBarTests(entry = './TitleBarStatePreview.tsx') {
     });
     expect(app.shows('id:titlebar-brand')).toBe(true);
     const texts = app.texts();
-    expect(texts).toContain('48');
+    expect(texts).toContain(String(TITLE_BAR_HEIGHT));
     expect(texts.filter((text) => text === '0').length).toBe(2);
     app.dispose();
   });
@@ -34,7 +35,7 @@ export function registerTitleBarTests(entry = './TitleBarStatePreview.tsx') {
         network: {},
       });
       expect(app.shows('id:titlebar-content')).toBe(true);
-      expect(app.texts()).toContain('48');
+      expect(app.texts()).toContain(String(TITLE_BAR_HEIGHT));
       app.dispose();
     }
   });

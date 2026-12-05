@@ -110,6 +110,35 @@ export function registerAccountTests(
     height: target === 'tv' ? 1080 : 1000,
   };
 
+  if (target === 'tv') {
+    test('TV account return restores its own entry after visiting the library', async () => {
+      const fixture = accountFixture(() => ({ error: 'unexpected account mutation' }));
+      fixture.state.account = signedIn();
+      const app = await open(entry, {
+        ...dimensions,
+        platform: 'macos',
+        clock: {},
+        reducedMotion: true,
+        network: { '*': fixture.network, 'POST *': fixture.network },
+      });
+      try {
+        await openHistory(app, target);
+        await app.waitFor('id:history-page');
+        await app.back();
+        await app.waitFor('id:mine-account');
+        await app.press('id:mine-account');
+        await app.waitFor('id:account-logout');
+        await app.back();
+        await app.waitFor('id:mine-account');
+        await app.wait(100);
+        await app.keyboard.press('enter');
+        await app.waitFor('id:account-logout');
+      } finally {
+        app.dispose();
+      }
+    });
+  }
+
   test('restored account keeps activity actions reachable at the approved desktop size', async () => {
     const fixture = accountFixture(() => ({ error: 'unexpected account mutation' }));
     fixture.state.account = signedIn();

@@ -2,6 +2,7 @@ import { Icon } from 'nsh-icon';
 import { Skeleton } from '@hongguo/ui';
 import {
   Button,
+  Empty,
   FilterChoices,
   LabeledChoiceList,
   Notice,
@@ -13,8 +14,9 @@ import {
 } from '@hongguo/ui';
 import { Scroll, Text, View, cleanup, effect, platform, type ViewRef } from 'nsh';
 import { LoadMore } from '../LoadMore';
-import { PosterPage } from './PosterPage';
-import { CalendarDays } from 'nsh-icon-lucide';
+import { POSTER_PAGE_ROW_GAP, PosterPage } from './PosterPage';
+import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
+import { CalendarDays, SearchX } from 'nsh-icon-lucide';
 
 import type { Store } from '../store';
 import type { CategoryDimension } from '../category';
@@ -32,6 +34,19 @@ const RING_RESERVE = 6;
 
 export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
   const category = props.store.category;
+  const desktop = props.layout === 'desktop';
+  const hasFilters = () => Object.values(category.selection()).some(Boolean);
+  const clearFilters = () => {
+    props.store.noteFocusIntent();
+    category.clear();
+    props.store.focusPrimary();
+  };
+  const pending = () => category.loading() && !category.data();
+  const empty = () => category.data() && !category.data()!.items.length && !category.loading();
+  const emptyTitle = () =>
+    category.data()?.has_more ? '本页暂无内容，可以继续浏览' : '没有找到相关短剧';
+  const staleMessage = () =>
+    category.error() ? '筛选未生效，仍是上一次的结果' : '正在套用新筛选…';
   let more: ViewRef | undefined;
   const moreSource = () =>
     props.store.categorySource(() => {
@@ -110,10 +125,15 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
     <If
       when={props.layout === 'tv'}
       else={
-        <View style={{ gap: space('sm') }}>
+        <View
+          testID="category-filters"
+          class="rounded-xl bg-muted/50"
+          style={{ paddingHorizontal: space('md'), paddingVertical: space('xs') }}
+        >
           <Each of={dimensions} key={(dimension) => dimension.key}>
             {(dimension) => (
               <FilterChoices
+                compactLabel
                 onSource={props.store.categorySource}
                 onNavigate={props.store.noteFocusIntent}
                 label={dimension().label}
@@ -158,16 +178,21 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
     </If>
   );
   const header = () => (
-    <View style={{ gap: props.layout === 'tv' ? 14 : space('lg') }}>
+    <View style={{ gap: desktop ? space('md') : 14 }}>
       {/* TV names the destination in the header bar and lights it up there; repeating the word
           as a 22-point heading under it cost 43 points of a 540-point canvas and said the same
           thing twice on one screen. The reference clients do not do it either: 飞牛's library puts
           the path inside its nav row and starts the grid, and 小电视's channel page opens on the
           channel strip. Desktop keeps its heading: the sidebar lights the destination and a
           1660-wide column needs a name at its top. */}
-      <If when={props.layout !== 'tv'}>
-        <View class="flex-row items-center justify-between">
+      <If when={desktop}>
+        <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
           <UiText role="page">找剧</UiText>
+          <If when={category.stale()}>
+            <UiText role="meta" tone="muted">
+              {staleMessage()}
+            </UiText>
+          </If>
         </View>
       </If>
       <If when={props.layout === 'tv'}>
@@ -187,7 +212,7 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
       {filterRows()}
       {/* Stated beside the filters that caused it, so the kept grid never shifts down a row.
           A live region announces the swap on TV and screen readers. */}
-      <If when={category.stale()}>
+      <If when={!desktop && category.stale()}>
         <Text
           class="text-muted-foreground"
           android={{ accessibilityLiveRegion: 'polite' }}
@@ -197,11 +222,10 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
             alignSelf: 'center',
           }}
         >
-          {category.error() ? '筛选未生效，仍是上一次的结果' : '正在套用新筛选…'}
+          {staleMessage()}
         </Text>
       </If>
-      <If when={category.loading() && !category.data()}>
-        {/* Same grid geometry as the results it stands in for, so the page does not reflow. */}
+      <If when={!desktop && pending()}>
         <SkeletonRegion
           label="正在找剧"
           testID="category-pending"
@@ -223,23 +247,17 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
           </Each>
         </SkeletonRegion>
       </If>
-      <If when={category.data() && !category.data()!.items.length && !category.loading()}>
+      <If when={!desktop && empty()}>
         <View class="items-start gap-4">
           <UiText role="body">
-            {category.data()?.has_more
-              ? '本页暂无内容，可以继续浏览'
-              : '没有找到相关短剧，试试其他筛选。'}
+            {category.data()?.has_more ? emptyTitle() : '没有找到相关短剧，试试其他筛选。'}
           </UiText>
-          <If when={Object.values(category.selection()).some(Boolean)}>
+          <If when={hasFilters()}>
             <Button
               testID="category-clear"
               variant="ghost"
 
-              onPress={() => {
-                props.store.noteFocusIntent();
-                category.clear();
-                props.store.focusPrimary();
-              }}
+              onPress={clearFilters}
               accessibilityLabel="清除筛选"
             >
               {'清除筛选'}
@@ -254,12 +272,37 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
       </If>
     </View>
   );
+  const beforeGrid = () => (
+    <>
+      {header()}
+      <If when={pending()}>
+        <PosterGridSkeleton
+          label="正在找剧"
+          testID="category-pending"
+          rowGap={POSTER_PAGE_ROW_GAP}
+        />
+      </If>
+      <If when={empty()}>
+        <Empty
+          testID="category-empty"
+          icon={SearchX}
+          title={emptyTitle()}
+          action={
+            hasFilters()
+              ? { label: '清除筛选', testID: 'category-clear', onPress: clearFilters }
+              : undefined
+          }
+        />
+      </If>
+    </>
+  );
   const footer = () => (
     // Paging belongs to the page that owns the cursor: while a new filter is pending or has
     // failed, this button would merge old-filter cards into the new answer.
     <If when={category.data()?.has_more && !category.stale()}>
       <LoadMore
         testID="category-more"
+        inlineError={desktop}
         buttonRef={(ref) => {
           more = ref;
         }}
@@ -285,7 +328,7 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
       onNavigate={props.store.noteFocusIntent}
       onSource={props.store.categorySource}
       focusGuard={props.store.focusGuard}
-      frame={{ top: space('lg'), gap: space('xl') }}
+      frame={{ top: space('lg'), gap: space('md') }}
       // The top is the shared TV page inset; only the lane gap is this page's own.
       tvFrame={{ gap: space('md') }}
       caption={(drama) => (drama.episode_count ? `${drama.episode_count} 集` : undefined)}
@@ -293,7 +336,7 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
         category.selected.set(drama.series_id);
         props.store.open(drama, restore);
       }}
-      header={header}
+      header={desktop ? beforeGrid : header}
       footer={footer}
     />
   );

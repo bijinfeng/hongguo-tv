@@ -12,7 +12,7 @@ export function Home(props: { store: Store }) {
   return (
     <Scroll testID="home-scroll" class="flex-1 min-h-0" contentStyle={{ flexDirection: 'column' }}>
       <ContentColumn store={props.store}>
-        <UiText role="page">把今晚，留给好故事。</UiText>
+        <UiText role="page">发现</UiText>
         <HomeHero store={props.store} />
         <ContinueSection store={props.store} />
         <CatalogSection store={props.store} />

@@ -7,6 +7,7 @@ export function FilterChoices(props: {
   testID: string;
   /** `chips` shows every choice in a row; `select` opens one selector. */
   variant?: 'chips' | 'select';
+  compactLabel?: boolean;
   value: string;
   items: { value: string; title: string }[];
   onChange: (value: string) => void;
@@ -21,6 +22,7 @@ export function FilterChoices(props: {
       else={
         <LabeledChoiceList
           title={props.label}
+          compactLabel={props.compactLabel}
           label={props.label}
           value={props.value}
           items={props.items}

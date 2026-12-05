@@ -77,7 +77,6 @@ export function Account(props: {
     onUpdatesRef: (ref: ViewRef) => {
       updatesRowRef = ref;
     },
-    signedIn: props.store.account()?.logged_in === true,
   };
   return (
     <View class="flex-1">
@@ -92,56 +91,46 @@ export function Account(props: {
             props.tv ? { paddingBottom: space('xl') } : desktopContentFrame({ gap: space('lg') })
           }
         >
-          <BackButton
-            testID="account-back"
-            label={props.store.backLabel()}
-            onPress={() => props.store.back()}
-          />
-          {/* TV drops the heading: the back entry names where this returns to, and the account
-              card below opens on the identity it would describe. */}
-          <If when={!props.tv}>
-            <UiText role="page">账号</UiText>
-          </If>
-          <View
-            class="flex-wrap"
-            style={
-              props.tv
-                ? { flexDirection: 'column', gap: space('sm') }
-                : { flexDirection: 'row', gap: space('lg'), alignItems: 'flex-start' }
-            }
-          >
-            <View
-              class={props.tv ? 'w-full' : undefined}
-              style={props.tv ? undefined : { flexGrow: 1.15, flexBasis: 340, minWidth: 0 }}
-            >
-              <AccountIdentity
-                name={props.store.account()?.profile?.name}
-                avatar={props.store.account()?.profile?.avatar ?? undefined}
-                signedIn={props.store.account()?.logged_in === true}
-                unready={!props.store.account() && props.store.account.loading()}
-                busy={blocked()}
-                tv={props.tv}
-                testID="account-summary"
-                actions={props.tv ? <AccountContentActions {...content} /> : undefined}
-                loginRef={(ref) => {
-                  loginRef = ref;
-                }}
-                logoutRef={(ref) => {
-                  logoutRef = ref;
-                }}
-                onLogin={() => dialogOpen.set(true)}
-                onLogout={() => {
-                  void flow.logout();
-                }}
-              />
-            </View>
+          <View style={{ gap: props.tv ? undefined : space('xs') }}>
+            <BackButton
+              testID="account-back"
+              label={props.store.backLabel()}
+              onPress={() => props.store.back()}
+            />
             <If when={!props.tv}>
-              <View style={{ flexGrow: 0.85, flexBasis: 280, minWidth: 0 }}>
-                <AccountContent {...content} />
-              </View>
+              <UiText role="page">我的账号</UiText>
             </If>
           </View>
-          <AccountLibrary store={props.store} tv={props.tv} />
+          <AccountIdentity
+            name={props.store.account()?.profile?.name}
+            avatar={props.store.account()?.profile?.avatar ?? undefined}
+            signedIn={props.store.account()?.logged_in === true}
+            unready={!props.store.account() && props.store.account.loading()}
+            busy={blocked()}
+            tv={props.tv}
+            testID="account-summary"
+            actions={props.tv ? <AccountContentActions {...content} /> : undefined}
+            loginRef={(ref) => {
+              loginRef = ref;
+            }}
+            logoutRef={(ref) => {
+              logoutRef = ref;
+            }}
+            onLogin={() => dialogOpen.set(true)}
+            onLogout={() => {
+              void flow.logout();
+            }}
+          />
+          <If when={!props.tv} else={<AccountLibrary store={props.store} tv />}>
+            <View class="flex-row flex-wrap items-start" style={{ gap: space('md') }}>
+              <View class="grow basis-64 min-w-0">
+                <AccountLibrary store={props.store} />
+              </View>
+              <View class="grow basis-64 min-w-0">
+                <AccountContent {...content} signedIn={props.store.account()?.logged_in} />
+              </View>
+            </View>
+          </If>
           <If when={failure() && !dialogOpen()}>
             <Notice
               error

@@ -8,6 +8,7 @@ import {
   Notice,
   ResultCard,
   SkeletonRegion,
+  radius,
   space,
   UiText,
 } from '@hongguo/ui';
@@ -54,6 +55,7 @@ export function HistoryItem(props: {
   const detailRef = signal<ViewRef | undefined>(undefined);
   const selectRef = signal<ViewRef | undefined>(undefined);
   const removeRef = signal<ViewRef | undefined>(undefined);
+  const desktop = props.store.target === 'desktop';
   const progress = () => ('favorite_at' in props.entry ? undefined : props.entry);
   effect(() => {
     const id = props.entry.drama.series_id;
@@ -75,6 +77,38 @@ export function HistoryItem(props: {
         if (node) props.controlRef?.(`${kind}:${id}`, undefined, node);
     });
   });
+  const managementActions = () => (
+    <If when={props.managing}>
+      <View class="flex-row flex-wrap shrink-0" style={{ gap: space('xs') }}>
+        <Button
+          testID={`history-open-${props.entry.drama.series_id}`}
+          variant="ghost"
+          size={desktop ? 'sm' : undefined}
+          ref={(node) => detailRef.set?.(node)}
+          onPress={open}
+          accessibilityLabel={`查看${props.entry.drama.title}的详情`}
+        >
+          {'查看详情'}
+        </Button>
+        <Button
+          variant="outline"
+          size={desktop ? 'sm' : undefined}
+
+          testID={`history-remove-${props.entry.drama.series_id}`}
+          disabled={props.disabled}
+          ref={(node) => removeRef.set?.(node)}
+          onPress={() => props.remove?.(props.entry)}
+          accessibilityLabel={
+            progress()
+              ? `移除${props.entry.drama.title}的观看记录`
+              : `取消收藏${props.entry.drama.title}`
+          }
+        >
+          {progress() ? '移除' : '取消收藏'}
+        </Button>
+      </View>
+    </If>
+  );
   return (
     <ResultCard
       buttonRef={(node) => {
@@ -85,18 +119,20 @@ export function HistoryItem(props: {
       }}
       testID={`history-${props.entry.drama.series_id}`}
       label={historyLabel(props.entry)}
-      selected={false}
+      selected={desktop && !!props.managing && !!props.checked}
+      surface={desktop ? 'card' : undefined}
       onPress={props.managing ? undefined : open}
     >
-      <View style={rowCoverSize('row', props.store.target === 'tv')}>
+      <View style={rowCoverSize(desktop ? 'compact' : 'row', !desktop)}>
         <Cover
           src={props.entry.drama.cover_fallback || props.entry.drama.cover}
           title={props.entry.drama.title}
           class="w-full h-full"
-          fit={props.store.target === 'tv' ? 'contain' : undefined}
+          fit={desktop ? undefined : 'contain'}
+          compactPlaceholder={desktop}
         />
       </View>
-      <View class="flex-1 min-w-0 justify-center gap-2">
+      <View class="flex-1 min-w-0 justify-center" style={{ gap: space(desktop ? 'xxs' : 'xs') }}>
         <If
           when={props.managing}
           else={
@@ -128,35 +164,9 @@ export function HistoryItem(props: {
             <MediaProgress position={progress()?.position ?? 0} duration={progress()?.duration} />
           </View>
         </If>
-        <If when={props.managing}>
-          <View class="flex-row flex-wrap gap-2">
-            <Button
-              testID={`history-open-${props.entry.drama.series_id}`}
-              variant="ghost"
-              ref={(node) => detailRef.set?.(node)}
-              onPress={open}
-              accessibilityLabel={`查看${props.entry.drama.title}的详情`}
-            >
-              {'查看详情'}
-            </Button>
-            <Button
-              variant="outline"
-
-              testID={`history-remove-${props.entry.drama.series_id}`}
-              disabled={props.disabled}
-              ref={(node) => removeRef.set?.(node)}
-              onPress={() => props.remove?.(props.entry)}
-              accessibilityLabel={
-                progress()
-                  ? `移除${props.entry.drama.title}的观看记录`
-                  : `取消收藏${props.entry.drama.title}`
-              }
-            >
-              {progress() ? '移除' : '取消收藏'}
-            </Button>
-          </View>
-        </If>
+        <If when={!desktop}>{managementActions()}</If>
       </View>
+      <If when={desktop}>{managementActions()}</If>
     </ResultCard>
   );
 }
@@ -165,6 +175,7 @@ export function LibraryStatus(props: {
   kind?: LibraryKind;
   emptyRef?: (ref: ViewRef) => void;
 }) {
+  const desktop = props.store.target === 'desktop';
   const favorites = () => props.kind === 'favorites';
   const empty = () =>
     !(favorites() ? props.store.favorites() : props.store.entries()).length &&
@@ -184,12 +195,22 @@ export function LibraryStatus(props: {
               {() => (
                 <View
                   accessibilityElementsHidden
-                  class="flex-row items-center"
-                  style={{ gap: space('sm'), paddingVertical: space('sm') }}
+                  class={
+                    desktop
+                      ? 'flex-row items-center rounded-xl bg-muted/30'
+                      : 'flex-row items-center'
+                  }
+                  style={{
+                    gap: space('md'),
+                    paddingVertical: space('sm'),
+                    paddingHorizontal: desktop ? space('md') : undefined,
+                  }}
                 >
                   <Skeleton
-                    {...rowCoverSize('row', props.store.target === 'tv')}
-                    style={{ width: undefined, height: undefined }}
+                    style={{
+                      ...rowCoverSize(desktop ? 'compact' : 'row', !desktop),
+                      borderRadius: radius('xl'),
+                    }}
                   />
                   <View class="flex-1" style={{ gap: space('xs') }}>
                     <Skeleton style={{ width: '40%', height: 16 }} />
@@ -261,6 +282,7 @@ const statisticsContentTypeLabel: Record<string, string> = {
 };
 
 export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClose: () => void }) {
+  const desktop = props.store.target === 'desktop';
   const period = signal<StatisticsPeriod>('week');
   const resetOpen = signal(false);
   const resetBusy = signal(false);
@@ -313,147 +335,156 @@ export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClo
     <If when={props.open}>
       <Card testID="watch-statistics-panel">
         <CardContent>
-          <View class="flex-row items-center justify-between" style={{ gap: space('sm') }}>
-            <UiText role="section">观看统计</UiText>
-            <View class="flex-row" style={{ gap: space('xs') }}>
-              <Button
-                variant="outline"
-                testID="watch-statistics-reset"
-
-                disabled={state().loading() || !state().snapshot()}
-                ref={(ref) => (resetRef = ref)}
-                onPress={() => resetOpen.set(true)}
-                accessibilityLabel="重置统计"
-              >
-                {'重置统计'}
-              </Button>
-              <Button
-                variant="outline"
-                testID="watch-statistics-close"
-
-                onPress={props.onClose}
-                accessibilityLabel="收起"
-              >
-                {'收起'}
-              </Button>
-            </View>
-          </View>
-          <If when={state().loading()}>
-            <Notice message="正在读取观看统计…" />
-          </If>
-          <If when={state().error()}>
-            <Notice error message={state().error()} retry={() => void state().refetch()} />
-          </If>
-          <If when={!state().loading() && !state().error() && !state().snapshot()}>
-            <Notice message="暂时没有可显示的观看统计。开始观看后会出现在这里。" />
-          </If>
-          <If when={!!state().snapshot() && !state().loading()}>
-            <Tabs
-              value={period()}
-
-              onChange={(event) => period.set(event.value as StatisticsPeriod)}
-              testID="watch-statistics-period"
+          <View style={{ gap: space(desktop ? 'md' : 'none') }}>
+            <View
+              class="flex-row flex-wrap items-center justify-between"
+              style={{ gap: space('sm') }}
             >
-              <TabsList accessibilityLabel="统计周期">
-                <Each
-                  of={[
-                    { value: 'today', label: '今天' },
-                    { value: 'week', label: '近 7 天' },
-                    { value: 'month', label: '近 31 天' },
-                  ]}
-                  key={(option) => option.value}
+              <UiText role="section">观看统计</UiText>
+              <View class="flex-row" style={{ gap: space('xs') }}>
+                <Button
+                  variant="outline"
+                  testID="watch-statistics-reset"
+                  size={desktop ? 'sm' : undefined}
+
+                  disabled={state().loading() || !state().snapshot()}
+                  ref={(ref) => (resetRef = ref)}
+                  onPress={() => resetOpen.set(true)}
+                  accessibilityLabel="重置统计"
                 >
-                  {(option) => (
-                    <TabsTrigger
-                      value={option().value}
-                      disabled={(option() as { disabled?: boolean }).disabled}
-                      testID={`${'watch-statistics-period'}-${option().value}`}
-                    >
-                      {option().label}
-                    </TabsTrigger>
-                  )}
-                </Each>
-              </TabsList>
-            </Tabs>
-            <If when={!hasPeriodData()}>
-              <Notice message="这个周期还没有观看统计。开始观看后会显示在这里。" />
-            </If>
-            <If when={hasPeriodData()}>
-              <View class="flex-row flex-wrap" style={{ gap: space('lg') }}>
-                <View class="min-w-[160px]" style={{ gap: space('xxs') }}>
-                  <UiText role="meta" tone="muted">
-                    累计观看
-                  </UiText>
-                  <UiText role="numeric">{statisticsDuration(total())}</UiText>
-                </View>
-                <View class="min-w-[160px]" style={{ gap: space('xxs') }}>
-                  <UiText role="meta" tone="muted">
-                    统计起点
-                  </UiText>
-                  <UiText role="numeric">{state().snapshot()?.since ?? '—'}</UiText>
-                </View>
-              </View>
-              <View style={{ gap: space('xs') }}>
-                <UiText role="meta" tone="muted">
-                  最近 7 天
-                </UiText>
-                <View
-                  class="flex-row items-end"
-                  style={{ height: props.store.target === 'tv' ? 56 : 88, gap: space('xs') }}
+                  {'重置统计'}
+                </Button>
+                <Button
+                  variant="outline"
+                  testID="watch-statistics-close"
+                  size={desktop ? 'sm' : undefined}
+
+                  onPress={props.onClose}
+                  accessibilityLabel="收起"
                 >
-                  <Each of={bars()} key={(bar) => bar.day}>
-                    {(bar) => (
-                      <View class="flex-1 items-center" style={{ gap: space('xxs') }}>
-                        <View
-                          class="w-full rounded-(--radius) bg-foreground"
-                          style={{
-                            // A zero day draws no bar: a forced 4px stub claims viewing that never
-                            // happened. The bar is data, so it takes foreground, which clears 3:1 on
-                            // the page surface in both themes without borrowing a control token.
-                            height:
-                              bar().value > 0
-                                ? Math.max(
-                                    4,
-                                    (bar().value / maxBar()) *
-                                      (props.store.target === 'tv' ? 42 : 64),
-                                  )
-                                : 0,
-                          }}
-                          accessible
-                          accessibilityLabel={`${bar().day} ${statisticsDuration(bar().value)}`}
-                        />
-                        <UiText role="meta" tone="muted">
-                          {bar().day.slice(5)}
-                        </UiText>
-                      </View>
-                    )}
-                  </Each>
-                </View>
+                  {'收起'}
+                </Button>
               </View>
-              <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
-                <View class="flex-1 min-w-[220px]" style={{ gap: space('xs') }}>
-                  <UiText role="meta" tone="muted">
-                    内容类型
-                  </UiText>
-                  <Each of={buckets('content_types')} key={(entry) => entry[0]}>
-                    {(entry) => (
-                      <Badge variant="secondary">{`${statisticsContentTypeLabel[entry()[0]] ?? entry()[0]} · ${statisticsDuration(entry()[1])}`}</Badge>
-                    )}
-                  </Each>
-                </View>
-                <View class="flex-1 min-w-[220px]" style={{ gap: space('xs') }}>
-                  <UiText role="meta" tone="muted">
-                    题材
-                  </UiText>
-                  <Each of={buckets('genres')} key={(entry) => entry[0]}>
-                    {(entry) => (
-                      <Badge variant="secondary">{`${entry()[0]} · ${statisticsDuration(entry()[1])}`}</Badge>
-                    )}
-                  </Each>
-                </View>
-              </View>
+            </View>
+            <If when={state().loading()}>
+              <Notice message="正在读取观看统计…" />
             </If>
-          </If>
+            <If when={state().error()}>
+              <Notice error message={state().error()} retry={() => void state().refetch()} />
+            </If>
+            <If when={!state().loading() && !state().error() && !state().snapshot()}>
+              <Notice message="暂时没有可显示的观看统计。开始观看后会出现在这里。" />
+            </If>
+            <If when={!!state().snapshot() && !state().loading()}>
+              <Tabs
+                value={period()}
+
+                onChange={(event) => period.set(event.value as StatisticsPeriod)}
+                testID="watch-statistics-period"
+              >
+                <TabsList accessibilityLabel="统计周期">
+                  <Each
+                    of={[
+                      { value: 'today', label: '今天' },
+                      { value: 'week', label: '近 7 天' },
+                      { value: 'month', label: '近 31 天' },
+                    ]}
+                    key={(option) => option.value}
+                  >
+                    {(option) => (
+                      <TabsTrigger
+                        value={option().value}
+                        disabled={(option() as { disabled?: boolean }).disabled}
+                        testID={`${'watch-statistics-period'}-${option().value}`}
+                      >
+                        {option().label}
+                      </TabsTrigger>
+                    )}
+                  </Each>
+                </TabsList>
+              </Tabs>
+              <If when={!hasPeriodData()}>
+                <Notice message="这个周期还没有观看统计。开始观看后会显示在这里。" />
+              </If>
+              <If when={hasPeriodData()}>
+                <View class="flex-row flex-wrap" style={{ gap: space('lg') }}>
+                  <View class="min-w-[160px]" style={{ gap: space('xxs') }}>
+                    <UiText role="meta" tone="muted">
+                      累计观看
+                    </UiText>
+                    <UiText role="numeric">{statisticsDuration(total())}</UiText>
+                  </View>
+                  <View class="min-w-[160px]" style={{ gap: space('xxs') }}>
+                    <UiText role="meta" tone="muted">
+                      统计起点
+                    </UiText>
+                    <UiText role="numeric">{state().snapshot()?.since ?? '—'}</UiText>
+                  </View>
+                </View>
+                <View style={{ gap: space('xs') }}>
+                  <UiText role="meta" tone="muted">
+                    最近 7 天
+                  </UiText>
+                  <View
+                    class="flex-row items-end"
+                    style={{ height: props.store.target === 'tv' ? 56 : 88, gap: space('xs') }}
+                  >
+                    <Each of={bars()} key={(bar) => bar.day}>
+                      {(bar) => (
+                        <View class="flex-1 items-center" style={{ gap: space('xxs') }}>
+                          <View
+                            class="w-full rounded-(--radius) bg-foreground"
+
+                            style={{
+                              // A zero day draws no bar: a forced 4px stub claims viewing that never
+                              // happened. The bar is data, so it takes foreground, which clears 3:1 on
+                              // the page surface in both themes without borrowing a control token.
+                              maxWidth: desktop ? space('3xl') : undefined,
+                              height:
+                                bar().value > 0
+                                  ? Math.max(
+                                      4,
+                                      (bar().value / maxBar()) *
+                                        (props.store.target === 'tv' ? 42 : 64),
+                                    )
+                                  : 0,
+                            }}
+                            accessible
+                            accessibilityLabel={`${bar().day} ${statisticsDuration(bar().value)}`}
+                          />
+                          <UiText role="meta" tone="muted">
+                            {bar().day.slice(5)}
+                          </UiText>
+                        </View>
+                      )}
+                    </Each>
+                  </View>
+                </View>
+                <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
+                  <View class="flex-1 min-w-[220px]" style={{ gap: space('xs') }}>
+                    <UiText role="meta" tone="muted">
+                      内容类型
+                    </UiText>
+                    <Each of={buckets('content_types')} key={(entry) => entry[0]}>
+                      {(entry) => (
+                        <Badge variant="secondary">{`${statisticsContentTypeLabel[entry()[0]] ?? entry()[0]} · ${statisticsDuration(entry()[1])}`}</Badge>
+                      )}
+                    </Each>
+                  </View>
+                  <View class="flex-1 min-w-[220px]" style={{ gap: space('xs') }}>
+                    <UiText role="meta" tone="muted">
+                      题材
+                    </UiText>
+                    <Each of={buckets('genres')} key={(entry) => entry[0]}>
+                      {(entry) => (
+                        <Badge variant="secondary">{`${entry()[0]} · ${statisticsDuration(entry()[1])}`}</Badge>
+                      )}
+                    </Each>
+                  </View>
+                </View>
+              </If>
+            </If>
+          </View>
         </CardContent>
       </Card>
       <ConfirmDialog
@@ -995,7 +1026,19 @@ export function History(props: { store: Store }) {
       <WatchStatisticsPanel store={props.store} open={statisticsOpen()} onClose={closeStatistics} />
       <LibrarySyncNotice store={props.store} active={present()} testID="history-library-sync" />
       <If when={managing()}>
-        <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
+        <View
+          class={
+            props.store.target === 'desktop'
+              ? 'flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50'
+              : 'flex-row flex-wrap items-center'
+          }
+          style={{
+            gap: space('sm'),
+            ...(props.store.target === 'desktop'
+              ? { paddingHorizontal: space('md'), paddingVertical: space('xs') }
+              : {}),
+          }}
+        >
           <Checkbox
             testID="history-select-all"
             checked={!!availableIds().length && selectedIds().length === availableIds().length}
@@ -1009,48 +1052,52 @@ export function History(props: { store: Store }) {
           >
             {'全选'}
           </Checkbox>
-          <Button
-            variant="outline"
-            testID="history-delete-selected"
+          <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
+            <Button
+              variant="outline"
+              testID="history-delete-selected"
+              size={props.store.target === 'desktop' ? 'sm' : undefined}
 
-            disabled={!available() || !selectedIds().length}
-            ref={(ref) => register('selected', ref)}
-            onPress={() =>
-              ask(
-                'selected',
-                selectedIds(),
-                favorites() ? '取消收藏所选短剧？' : '删除所选观看记录？',
-                'selected',
-              )
-            }
-            accessibilityLabel={
-              favorites()
+              disabled={!available() || !selectedIds().length}
+              ref={(ref) => register('selected', ref)}
+              onPress={() =>
+                ask(
+                  'selected',
+                  selectedIds(),
+                  favorites() ? '取消收藏所选短剧？' : '删除所选观看记录？',
+                  'selected',
+                )
+              }
+              accessibilityLabel={
+                favorites()
+                  ? `取消收藏所选（${selectedIds().length}）`
+                  : `删除所选（${selectedIds().length}）`
+              }
+            >
+              {favorites()
                 ? `取消收藏所选（${selectedIds().length}）`
-                : `删除所选（${selectedIds().length}）`
-            }
-          >
-            {favorites()
-              ? `取消收藏所选（${selectedIds().length}）`
-              : `删除所选（${selectedIds().length}）`}
-          </Button>
-          <Button
-            variant="outline"
-            testID="history-clear"
+                : `删除所选（${selectedIds().length}）`}
+            </Button>
+            <Button
+              variant="outline"
+              testID="history-clear"
+              size={props.store.target === 'desktop' ? 'sm' : undefined}
 
-            disabled={!available() || !entries().length}
-            ref={(ref) => register('clear', ref)}
-            onPress={() =>
-              ask(
-                'clear',
-                entries().map((entry) => entry.drama.series_id),
-                favorites() ? '清空本机收藏？' : '清空本机观看记录？',
-                'clear',
-              )
-            }
-            accessibilityLabel={favorites() ? '清空本机收藏' : '清空本机记录'}
-          >
-            {favorites() ? '清空本机收藏' : '清空本机记录'}
-          </Button>
+              disabled={!available() || !entries().length}
+              ref={(ref) => register('clear', ref)}
+              onPress={() =>
+                ask(
+                  'clear',
+                  entries().map((entry) => entry.drama.series_id),
+                  favorites() ? '清空本机收藏？' : '清空本机观看记录？',
+                  'clear',
+                )
+              }
+              accessibilityLabel={favorites() ? '清空本机收藏' : '清空本机记录'}
+            >
+              {favorites() ? '清空本机收藏' : '清空本机记录'}
+            </Button>
+          </View>
         </View>
       </If>
       <If when={busy() && (!operation() || operation()?.status === 'complete')}>
@@ -1119,7 +1166,7 @@ export function History(props: { store: Store }) {
         viewport={props.store.target === 'tv' ? 'own' : 'parent'}
         each={entries()}
         keyExtractor={(entry) => `${category()}:${entry.drama.series_id}`}
-        estimatedItemSize={managing() ? 210 : 154}
+        estimatedItemSize={props.store.target === 'desktop' ? 116 : managing() ? 210 : 154}
         class={props.store.target === 'tv' ? 'flex-1' : 'w-full'}
         contentStyle={{ gap: space('sm'), padding: space('xs') }}
       >

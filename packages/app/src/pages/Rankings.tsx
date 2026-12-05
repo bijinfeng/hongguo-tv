@@ -7,13 +7,13 @@ import {
   platform,
   signal,
   untracked,
-  windowSize,
   type JSX,
   type ViewRef,
 } from 'nsh';
 import {
   Button,
   ContentArrival,
+  Empty,
   Notice,
   UiText,
   controlMetrics,
@@ -22,11 +22,12 @@ import {
 } from '@hongguo/ui';
 import { LoadMore } from '../LoadMore';
 import { Radar, type RadarProps } from './Radar';
-import { RankingsHero, RankingsHeroSkeleton } from './rankings/RankingsHero';
+import { RankingsHeroSkeleton } from './rankings/RankingsHero';
 import { RankingsPending, RankingsList } from './rankings/RankingsList';
 import { RankingsToolbar, RankingsToolbarSkeleton } from './rankings/RankingsToolbar';
 import { desktopContentFrame } from '../shell/ContentColumn';
 import { TV_TOP } from '../shell/PageScroll';
+import { ListOrdered } from 'nsh-icon-lucide';
 
 import type { Drama } from '@hongguo/core-client';
 
@@ -49,16 +50,21 @@ export type RankingsProps = {
   radarRenderer?: (props: RadarProps) => JSX.Element;
 };
 
-type OfficialProps = Omit<RankingsProps, 'radar' | 'view' | 'onView'> & {
-  /** The draft hero needs vertical room; short windows keep the plain page heading instead. */
-  hero: boolean;
-};
+type OfficialProps = Omit<RankingsProps, 'radar' | 'view' | 'onView'>;
 
 function OfficialRankings(props: OfficialProps) {
+  const tv = props.target === 'tv';
   const availableHeight = signal(0);
   /** Collapsed by default: three rows cover the ranking, its sub-ranking and the first panel. */
   const filtersExpanded = signal(false);
   const selectorHeights = signal<Record<string, number>>({});
+  // The ranking, its sub-ranking and its first filter stay visible before disclosure.
+  const COLLAPSED_GROUPS = 3;
+  const canExpand = () =>
+    props.rankings
+      .groups()
+      .slice(COLLAPSED_GROUPS)
+      .some((group) => group.options.length > 1);
   const filterGap = () => space('xxs');
   const rowHeight = () =>
     Math.max(
@@ -77,36 +83,28 @@ function OfficialRankings(props: OfficialProps) {
     );
   };
   /**
-   * Collapsed, the three visible rows render at their own height, so the page passes `0`.
-   * Expanded, a dense ranking can carry 32 panel groups; the block then becomes a bounded
-   * vertical scroller that keeps the entries on screen. The height is the sum of whole measured
-   * group heights, so it never ends on a cut-in-half row: a group may wrap onto several chip
-   * lines, so its real height is measured after layout rather than assumed from the control size.
+   * Keep overflowing filter groups in a bounded scroller even when every group has one
+   * option and the disclosure is absent. Use whole measured rows when they fit the budget.
    */
   const filterHeight = () => {
-    if (!filtersExpanded() || !props.rankings.groups().length) return 0;
-    // The expanded block may take a third of the page; the entries keep the rest and the
-    // collapsed view keeps the first screen free of any inner scrollbar.
-    const limit = props.target === 'tv' ? 320 : 300;
+    if (tv) return 0;
+    const groups = props.rankings.groups();
+    const shown = !filtersExpanded() && canExpand() ? groups.slice(0, COLLAPSED_GROUPS) : groups;
+    const limit = 300;
     const budget = Math.min(limit, Math.floor((availableHeight() || limit) * 0.42));
     if (budget <= 0) return 0;
     const gap = filterGap();
-    let used = 0;
-    for (const group of props.rankings.groups()) {
+    const padding = space('xs') * 2;
+    let used = padding;
+    for (const group of shown) {
       const measured = selectorHeights()[group.id] ?? 0;
       if (!measured) continue;
-      const next = used === 0 ? measured : used + gap + measured;
-      if (next > budget) break;
+      const next = used === padding ? used + measured : used + gap + measured;
+      if (next > budget) return used === padding ? budget : used;
       used = next;
     }
-    return used;
+    return 0;
   };
-  /**
-   * The collapsed view keeps the first three groups. The service builds them in one order — the
-   * ranking, then its sub-ranking, then that ranking's panel groups — so three rows always cover
-   * the ranking and its first filters, whatever depth the panel list reaches.
-   */
-  const COLLAPSED_GROUPS = 3;
   /**
    * Choices the reader made in the groups the collapsed view hides. The service marks a default
    * in every group it sends, so counting any selected value would report the server's own
@@ -146,18 +144,6 @@ function OfficialRankings(props: OfficialProps) {
       .find((group) => group.dimension === 'rank_sub' && group.value !== undefined);
     const chosen = sub?.options.find((option) => option.id === sub.value);
     return chosen?.label ?? '排行榜';
-  };
-  const heroCover = () => {
-    const item = props.rankings.data()?.items[0];
-    if (!item) return undefined;
-    return item.entry.kind === 'drama'
-      ? item.entry.drama.cover_fallback || item.entry.drama.cover
-      : item.entry.actor.avatar;
-  };
-  const heroCoverTitle = () => {
-    const item = props.rankings.data()?.items[0];
-    if (!item) return undefined;
-    return item.entry.kind === 'drama' ? item.entry.drama.title : item.entry.actor.name;
   };
   const unknown = () => !props.rankings.data() && !props.rankings.error();
   let primary: ViewRef | undefined;
@@ -211,42 +197,37 @@ function OfficialRankings(props: OfficialProps) {
   };
   const append = () => page(() => props.rankings.loadMore());
   const retryMore = () => page(() => props.rankings.retry());
+  const switchBoard = () => {
+    props.onNavigate();
+    focusPrimary();
+  };
+  const staleMessage = () =>
+    props.rankings.error() ? '榜单未切换，仍是上一次的结果' : '正在切换榜单…';
   return (
     <View
       testID="rankings-page"
       onLayout={({ bounds }) => availableHeight.set(bounds.size.height)}
       class="flex-1 min-h-0"
-      style={{ gap: props.target === 'tv' ? 8 : 20 }}
+      style={{ gap: space(tv ? 'xs' : 'sm') }}
     >
-      <If when={props.hero}>
+      <If when={tv}>
         <If when={unknown()}>
-          <RankingsHeroSkeleton target={props.target} />
-        </If>
-        {/* A continuation failure keeps its rows and its header: the ranking name identifies where
-            the user is, so only a first load without any response owns the skeleton. */}
-        <If when={!unknown()}>
-          <RankingsHero
-            target={props.target}
-            title={rankLabel()}
-            cover={heroCover()}
-            coverTitle={heroCoverTitle()}
-          />
+          <RankingsHeroSkeleton />
         </If>
       </If>
-      <If when={!props.hero && unknown()}>
-        <RankingsHeroSkeleton target={props.target} />
-      </If>
-      {/* TV drops the heading. The name it showed is the selected board's, and the selector
-          column beside the list already paints that board as chosen — the page also lights 榜单 in
-          the header bar. Showing it three times in one screen (bar, selector, heading) was what
-          made this page read as stacked labels. Desktop keeps the heading, where it stands in for
-          the hero the shorter checked window sizes drop. */}
-      <If when={!props.hero && !unknown() && props.target !== 'tv'}>
-        <UiText role="page">{rankLabel()}</UiText>
+      <If when={!tv}>
+        <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
+          <UiText role="page">{rankLabel()}</UiText>
+          <If when={props.rankings.stale()}>
+            <UiText role="meta" tone="muted">
+              {staleMessage()}
+            </UiText>
+          </If>
+        </View>
       </If>
       <View
         class={props.target === 'tv' ? 'flex-1 min-h-0 flex-row' : 'flex-1 min-h-0'}
-        style={{ gap: props.target === 'tv' ? 24 : 20 }}
+        style={{ gap: space(tv ? 'lg' : 'sm') }}
       >
         <View
           class={props.target === 'tv' ? 'min-h-0' : undefined}
@@ -273,6 +254,7 @@ function OfficialRankings(props: OfficialProps) {
               rowHeight={rowHeight()}
               gap={filterGap()}
               visible={COLLAPSED_GROUPS}
+              canExpand={canExpand()}
               expanded={filtersExpanded()}
               hiddenChoices={hiddenChoiceCount()}
               onExpandedChange={(expanded) => filtersExpanded.set(expanded)}
@@ -298,9 +280,9 @@ function OfficialRankings(props: OfficialProps) {
           </If>
           {/* A kept board answers the previous selection; say so, but never by adding a row that
           shifts the list under the reader's focus. */}
-          <If when={props.rankings.stale()}>
+          <If when={tv && props.rankings.stale()}>
             <UiText role="meta" tone="muted">
-              {props.rankings.error() ? '榜单未切换，仍是上一次的结果' : '正在切换榜单…'}
+              {staleMessage()}
             </UiText>
           </If>
           <If when={props.rankings.error() && !props.rankings.data()}>
@@ -310,26 +292,40 @@ function OfficialRankings(props: OfficialProps) {
             <Notice error message={props.rankings.error()} retry={props.rankings.retry} />
           </If>
           <If when={props.rankings.data() && !props.rankings.data()!.items.length}>
-            <View class="items-start" style={{ gap: space('md'), paddingVertical: space('lg') }}>
-              <UiText role="title">这个榜单暂时没有内容</UiText>
-              <UiText role="meta" tone="muted" lines={2}>
-                {props.rankings.data()?.has_more
-                  ? '本页暂无内容，可以继续浏览。'
-                  : '该榜单当前没有可展示的条目，换个榜单或稍后再看。'}
-              </UiText>
-              <Button
-                variant="ghost"
-                testID="ranking-empty-switch"
-                onPress={() => {
-                  props.onNavigate();
-                  // The selector rows sit above the empty board; send the reader back to them.
-                  focusPrimary();
-                }}
-                accessibilityLabel="换个榜单"
-              >
-                {'换个榜单'}
-              </Button>
-            </View>
+            <If
+              when={tv}
+              else={
+                <Empty
+                  icon={ListOrdered}
+                  title="这个榜单暂时没有内容"
+                  description={
+                    props.rankings.data()?.has_more ? '本页暂无内容，可以继续浏览。' : undefined
+                  }
+                  action={{
+                    label: '换个榜单',
+                    testID: 'ranking-empty-switch',
+                    onPress: switchBoard,
+                  }}
+                />
+              }
+            >
+              <View class="items-start" style={{ gap: space('md'), paddingVertical: space('lg') }}>
+                <UiText role="title">这个榜单暂时没有内容</UiText>
+                <UiText role="meta" tone="muted" lines={2}>
+                  {props.rankings.data()?.has_more
+                    ? '本页暂无内容，可以继续浏览。'
+                    : '该榜单当前没有可展示的条目，换个榜单或稍后再看。'}
+                </UiText>
+                <Button
+                  variant="ghost"
+                  testID="ranking-empty-switch"
+                  onPress={switchBoard}
+                  accessibilityLabel="换个榜单"
+                >
+                  {'换个榜单'}
+                </Button>
+              </View>
+            </If>
           </If>
           <If when={props.rankings.data()}>
             <ContentArrival class={props.target === 'tv' ? 'flex-1 min-h-0' : 'flex-1'}>
@@ -349,6 +345,7 @@ function OfficialRankings(props: OfficialProps) {
                   <If when={props.rankings.data()?.has_more && !props.rankings.stale()}>
                     <LoadMore
                       testID="ranking-more"
+                      inlineError={!tv}
                       style={{ paddingVertical: space('sm') }}
                       buttonRef={(ref) => {
                         more = ref;
@@ -384,12 +381,6 @@ export function Rankings(props: RankingsProps) {
       if (ownsSource(view)) restore();
     });
   };
-  /**
-   * The draft header carries the ranking's identity, so it stays at both checked desktop sizes
-   * (1180×780 and 1440×1000) and on TV. Only a window too short to keep entries below it falls
-   * back to the plain page heading, and that threshold sits under the shorter checked size.
-   */
-  const showHero = () => props.target !== 'tv' && windowSize().height >= 740;
   const primaries = signal<Partial<Record<'official' | 'radar', ViewRef>>>({});
   const rememberPrimary = (view: 'official' | 'radar', ref: ViewRef) =>
     untracked(() => primaries.update((prior) => ({ ...prior, [view]: ref })));
@@ -404,7 +395,7 @@ export function Rankings(props: RankingsProps) {
         props.target === 'tv'
           ? // SafeFrame owns the TV content insets; the page top is the shared one.
             { paddingTop: TV_TOP, gap: space('sm') }
-          : desktopContentFrame({ gap: space('lg') })
+          : desktopContentFrame({ gap: space('md') })
       }
     >
       <If when={props.radar}>
@@ -447,7 +438,6 @@ export function Rankings(props: RankingsProps) {
       >
         <OfficialRankings
           {...props}
-          hero={showHero()}
           active={props.active && props.view !== 'radar'}
           onSource={(restore) => rememberSource('official', restore)}
           onPrimary={(ref) => rememberPrimary('official', ref)}

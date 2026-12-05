@@ -36,7 +36,7 @@ export function registerSuggestionsHostTests(
         await app.waitFor('id:drama-123');
         await app.wait(250);
         await app.screenshot(`${artifacts}/actor-${width}-${colorScheme}.png`);
-        await app.scroll('id:actor-results', 1000);
+        await app.scroll('id:actor-works', 1000);
         await app.wait(180);
         const later = Array.from({ length: 82 }, (_, i) => 204 - i).find((id) =>
           app.shows(`id:drama-${id}`),

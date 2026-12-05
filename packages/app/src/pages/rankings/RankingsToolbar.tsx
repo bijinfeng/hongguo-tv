@@ -8,6 +8,8 @@ import {
   type ProductTarget,
 } from '@hongguo/ui';
 import { Scroll, View, type ViewRef } from 'nsh';
+import { Icon } from 'nsh-icon';
+import { ChevronDown, ChevronUp } from 'nsh-icon-lucide';
 
 import type { RankingChoices } from '../../rankings';
 
@@ -75,17 +77,13 @@ function RankingGroupSelector(props: {
 }
 
 /**
- * Filter rows from the draft toolbar: chips only, no visible field labels, one hairline under
- * the group. Height stays budgeted by the page so the list keeps the remaining space.
+ * Named filter rows with a height budget so the entry list keeps the remaining space.
  *
  * A ranking can carry dozens of panel groups, so only the first three are shown until the reader
  * asks for the rest. The toggle stays on its own line under the rows and reports how many
  * choices are active in the hidden groups, because a collapsed group keeps its selection.
  *
- * TV shows the same groups as named single-selects, because a remote user cannot scan a chip row
- * and a bare value does not say what it changes. It obeys the same collapsed/expanded model: a
- * dense ranking would otherwise stack every panel row into the band and push the entries off the
- * first screen.
+ * TV keeps all groups in a dedicated scroll lane beside the entries.
  */
 export function RankingsToolbar(props: {
   groups: RankingChoices[];
@@ -97,6 +95,7 @@ export function RankingsToolbar(props: {
   gap: number;
   /** Groups shown before the reader asks for the rest. */
   visible: number;
+  canExpand: boolean;
   expanded: boolean;
   /** Choices active in the groups the collapsed view hides. */
   hiddenChoices: number;
@@ -107,14 +106,7 @@ export function RankingsToolbar(props: {
   onPrimary: (ref: ViewRef) => void;
   onMeasureRow: (id: string, height: number) => void;
 }) {
-  /**
-   * A group with one option is descriptive data, not an actionable filter. Keep it visible instead
-   * of adding a disclosure footer when the ranking only has three real choices.
-   */
-  const expandableGroups = () =>
-    props.groups.slice(props.visible).filter((group) => group.options.length > 1);
-  const canExpand = () => expandableGroups().length > 0;
-  const collapsed = () => !props.expanded && canExpand();
+  const collapsed = () => !props.expanded && props.canExpand;
   /** Only the groups the reader asked for are measured and rendered. */
   const shown = () =>
     props.target !== 'tv' && collapsed() ? props.groups.slice(0, props.visible) : props.groups;
@@ -141,15 +133,12 @@ export function RankingsToolbar(props: {
    * group list gets the page's bounded budget as a vertical scroller so a dense ranking cannot
    * push its entries off the page.
    */
-  const scrolled = () => props.expanded && props.height > 0;
+  const scrolled = () => props.height > 0;
   /**
    * TV pairs each name with its selector on one wrapping line; the chip rows are one column.
    * The expanded block is the same bounded scroller on both, because the budget is what keeps
    * the entries on screen when a ranking carries dozens of groups.
    */
-  const listClass = () => (props.target === 'tv' ? 'flex-row flex-wrap items-center' : undefined);
-  const listGap = () => (props.target === 'tv' ? space('sm') : props.gap);
-  const listPadding = () => (props.target === 'tv' ? space('xxs') : space('xs'));
   if (props.target === 'tv')
     return (
       <Scroll
@@ -161,14 +150,13 @@ export function RankingsToolbar(props: {
       </Scroll>
     );
   return (
-    <View class="border-b border-border" style={{ flexShrink: 0 }}>
+    <View class="rounded-xl bg-muted/50" style={{ flexShrink: 0 }}>
       <If
         when={scrolled()}
         else={
           <View
             testID="ranking-filters"
-            class={listClass()}
-            style={{ gap: listGap(), paddingBottom: listPadding() }}
+            style={{ gap: props.gap, paddingHorizontal: space('md'), paddingVertical: space('xs') }}
           >
             {rows()}
           </View>
@@ -176,17 +164,20 @@ export function RankingsToolbar(props: {
       >
         <Scroll
           testID="ranking-filters"
-          class={listClass()}
           style={{ height: props.height, flexGrow: 0 }}
-          contentStyle={{ gap: listGap(), paddingBottom: listPadding() }}
+          contentStyle={{
+            gap: props.gap,
+            paddingHorizontal: space('md'),
+            paddingVertical: space('xs'),
+          }}
         >
           {rows()}
         </Scroll>
       </If>
-      <If when={canExpand()}>
+      <If when={props.canExpand}>
         <View
-          class={`flex-row items-center border-t border-border ${collapsed() && props.hiddenChoices > 0 ? 'justify-between' : 'justify-end'}`}
-          style={{ paddingVertical: space('xs') }}
+          class={`flex-row items-center ${collapsed() && props.hiddenChoices > 0 ? 'justify-between' : 'justify-end'}`}
+          style={{ paddingHorizontal: space('md'), paddingBottom: space('xs') }}
         >
           <If when={collapsed() && props.hiddenChoices > 0}>
             <UiText role="meta" tone="muted" lines={1}>
@@ -210,9 +201,9 @@ export function RankingsToolbar(props: {
               props.onExpandedChange(!props.expanded);
             }}
             accessibilityLabel={props.expanded ? '收起筛选' : '展开筛选'}
-            icon="chevron-down"
           >
             {props.expanded ? '收起筛选' : '展开筛选'}
+            <Icon icon={props.expanded ? ChevronUp : ChevronDown} />
           </Button>
         </View>
       </If>
@@ -223,7 +214,8 @@ export function RankingsToolbar(props: {
 /** Filter rows keep their shape while the first response is unknown: three collapsed rows. */
 export function RankingsToolbarSkeleton(props: { target: ProductTarget; rowHeight: number }) {
   const rows = [0, 1, 2];
-  const rowHeight = Math.max(props.rowHeight, props.target === 'tv' ? 38 : 68);
+  const tv = props.target === 'tv';
+  const rowHeight = Math.max(props.rowHeight, 38);
   const widths = [
     [72, 64, 56, 68],
     [72, 64],
@@ -233,21 +225,33 @@ export function RankingsToolbarSkeleton(props: { target: ProductTarget; rowHeigh
     <SkeletonRegion
       label="正在加载筛选条件"
       testID="ranking-filters-pending"
-      class="border-b border-border"
+      class={tv ? 'border-b border-border' : 'rounded-xl bg-muted/50'}
       style={{ flexShrink: 0 }}
     >
-      <View style={{ gap: space('xxs'), paddingBottom: space('xs') }}>
+      <View
+        style={{
+          gap: space('xxs'),
+          paddingTop: tv ? 0 : space('xs'),
+          paddingBottom: space('xs'),
+          paddingHorizontal: tv ? 0 : space('md'),
+        }}
+      >
         <Each of={rows}>
           {(row) => (
             <View class="flex-row items-center gap-2" style={{ height: rowHeight }}>
+              <If when={!tv}>
+                <Skeleton style={{ width: 72, height: 14 }} />
+              </If>
               <Each of={widths[row()]}>
-                {(width) => <Skeleton style={{ width: width(), height: 36 }} />}
+                {(width) => <Skeleton style={{ width: width(), height: tv ? 36 : 28 }} />}
               </Each>
             </View>
           )}
         </Each>
         {/* The collapsed view's own toggle keeps its line while the groups are unknown. */}
-        <Skeleton style={{ width: 96, height: 32 }} />
+        <If when={tv}>
+          <Skeleton style={{ width: 96, height: 32 }} />
+        </If>
       </View>
     </SkeletonRegion>
   );

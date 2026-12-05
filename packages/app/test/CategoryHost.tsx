@@ -15,10 +15,14 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
           reducedMotion: width === 1180,
           network: 'live',
         });
-        if (host === 'macos')
+        if (host === 'macos') {
           await app.waitUntil(() => app.window('main').state()?.focused === true, {
             timeout: 60000,
           });
+          // The content and the traffic lights share the custom header from the top edge.
+          const window = app.window('main').state()!;
+          expect(window.contentBounds.origin.y).toBe(window.bounds.origin.y);
+        }
         await app.waitFor('id:nav-discover');
         await app.press('全部记录');
         await app.waitFor('id:history-list');
@@ -59,7 +63,10 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         await app.waitFor('重试加载更多');
         await app.screenshot(`${artifacts}/more-error-${width}-${colorScheme}.png`);
         await app.press('重试加载更多');
-        await app.waitFor('加载更多');
+        // A loading button still has the accessible name “加载更多”.
+        await app.waitUntil(
+          () => app.texts().includes('加载更多') && !app.texts().includes('正在加载…'),
+        );
         await app.press('id:category-more');
         await app.waitUntil(() => !app.shows('id:category-more'));
         // The page scrolls as a whole now, so the heading and filters travel with the cards and a
@@ -90,7 +97,9 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         await app.waitFor(`id:drama-${later}`);
         await app.press('id:nav-search');
         await app.waitFor('最近搜索');
+        await app.clear('id:search-input');
         await app.type('id:search-input', '完整草稿');
+        expect(app.value('id:search-input')).toBe('完整草稿');
         await app.keyboard.press('escape');
         await app.waitUntil(() => !app.shows('id:search-suggestions'));
         await app.press('id:search-back');
@@ -107,7 +116,7 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         await app.waitFor('id:drama-223');
         expect(app.shows('id:drama-173')).toBe(false);
         await app.press('id:filter-category_dim_theme-cate_3');
-        await app.waitFor('没有找到相关短剧，试试其他筛选。');
+        await app.waitFor('没有找到相关短剧');
         await app.screenshot(`${artifacts}/empty-${width}-${colorScheme}.png`);
         await app.press('id:category-clear');
         await app.waitFor('id:drama-123');

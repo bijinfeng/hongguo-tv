@@ -26,6 +26,7 @@ const spaceNames = ['none', 'xxs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl'];
 const productColors = [
   'brand',
   'brand-foreground',
+  'discovery-art',
   'skeleton-surface',
   'cinema',
   'cinema-foreground',

@@ -208,8 +208,8 @@ function fixture(
 }
 
 export function registerReservationTests(target: 'desktop' | 'tv', entry: string) {
-  const start = async (f: ReturnType<typeof fixture>, colorScheme: 'light' | 'dark' = 'light') => {
-    const app = await open(entry, {
+  const openFixture = (f: ReturnType<typeof fixture>, colorScheme: 'light' | 'dark' = 'light') =>
+    open(entry, {
       width: target === 'tv' ? 1920 : 1440,
       height: 1080,
       platform: 'macos',
@@ -218,6 +218,8 @@ export function registerReservationTests(target: 'desktop' | 'tv', entry: string
       reducedMotion: true,
       network: { '*': f.network, 'POST *': f.network },
     });
+  const start = async (f: ReturnType<typeof fixture>, colorScheme: 'light' | 'dark' = 'light') => {
+    const app = await openFixture(f, colorScheme);
     await openAccount(app, target, f.account.profile?.name || '登录');
     await app.press('id:account-reservations');
     return app;
@@ -253,7 +255,7 @@ export function registerReservationTests(target: 'desktop' | 'tv', entry: string
   });
   test('guest calendar reservation returns to the action and keyboard activation keeps its exact item', async () => {
     const f = fixture(false, []);
-    const app = await start(f);
+    const app = await openFixture(f);
     if (target === 'tv') {
       await app.press('id:nav-discover');
       await app.press('id:discover-calendar');
@@ -371,7 +373,7 @@ export function registerReservationTests(target: 'desktop' | 'tv', entry: string
   });
   test('calendar reserves the exact item without using its optional series as playable media', async () => {
     const f = fixture(true, []);
-    const app = await start(f);
+    const app = await openFixture(f);
     if (target === 'tv') {
       await app.press('id:nav-discover');
       await app.press('id:discover-calendar');
@@ -439,7 +441,6 @@ export function registerReservationTests(target: 'desktop' | 'tv', entry: string
     await app.waitFor('id:reservations-list');
     await app.scroll('id:reservations-list', 16000);
     await app.waitFor('id:reservations-open-item-400');
-    await app.scroll('id:reservations-list', 600);
     await app.press('id:reservations-open-item-400');
     await app.waitFor('id:detail-start');
     await app.back();

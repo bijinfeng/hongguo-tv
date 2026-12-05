@@ -2,15 +2,18 @@ import { View, type ViewRef } from 'nsh';
 import {
   Button,
   ContentArrival,
+  Empty,
   Notice,
   RadarTable,
   UiText,
+  space,
   type ProductTarget,
   type RadarTableColumn,
   type RadarTableRef,
 } from '@hongguo/ui';
 import { utcStampLabel } from '../format';
 import { RadarPending, RadarToolbar } from './rankings/RadarToolbar';
+import { ListFilter } from 'nsh-icon-lucide';
 
 import type { Drama } from '@hongguo/core-client';
 import type { RadarController } from '../radar';
@@ -115,8 +118,14 @@ export function Radar(props: RadarProps) {
   const rows = () => props.radar.rows();
   const listed = () => !!selectedBranch() && rows().length > 0;
   const tv = props.target === 'tv';
+  const hasFeedback = () =>
+    props.radar.error() ||
+    (selectedBranch() && stale()) ||
+    growthUnavailable() ||
+    props.radar.data()?.cache_write_failed ||
+    props.radar.detailError();
   return (
-    <View testID="radar-page" class="flex-1 min-h-0" style={{ gap: tv ? 12 : 16 }}>
+    <View testID="radar-page" class="flex-1 min-h-0" style={{ gap: space(tv ? 'sm' : 'xs') }}>
       <RadarToolbar
         radar={props.radar}
         target={props.target}
@@ -128,73 +137,78 @@ export function Radar(props: RadarProps) {
         showColumns={!tv && listed()}
         onColumns={(to) => tables.get(props.radar)?.scrollColumns(to)}
       />
-      <View class="gap-3" style={{ flexShrink: 0 }}>
-        <If when={props.radar.error()}>
-          <View class="flex-row flex-wrap items-center gap-x-4 gap-y-2">
-            <UiText tone="error">
-              {props.radar.data() ? '刷新失败，保留最近成功数据' : props.radar.error()}
-            </UiText>
-            <Button
-              variant="outline"
-              testID="radar-retry"
-
-              size="sm"
-              onPress={() => {
-                props.onNavigate();
-                props.radar.refresh();
-              }}
-              accessibilityLabel="重试"
-            >
-              {'重试'}
-            </Button>
-          </View>
-        </If>
-        <If
-          when={
-            (selectedBranch() && stale()) ||
-            growthUnavailable() ||
-            props.radar.data()?.cache_write_failed
-          }
+      <If when={tv || hasFeedback()}>
+        <View
+          class={tv ? 'gap-3' : 'rounded-xl bg-muted/50'}
+          style={{ flexShrink: 0, ...(tv ? {} : { padding: space('sm'), gap: space('xs') }) }}
         >
-          <View class="flex-row flex-wrap gap-x-4 gap-y-2">
-            <If when={selectedBranch() && stale()}>
-              <UiText testID="radar-stale" role="meta">
-                {`显示最近成功数据${fetched() ? ` · 获取于 ${utcStampLabel(fetched())}` : ''}`}
+          <If when={props.radar.error()}>
+            <View class="flex-row flex-wrap items-center gap-x-4 gap-y-2">
+              <UiText tone="error">
+                {props.radar.data() ? '刷新失败，保留最近成功数据' : props.radar.error()}
               </UiText>
-            </If>
-            <If when={growthUnavailable()}>
-              <UiText testID="radar-growth-status" role="meta">
-                {!props.radar.data()?.growth
-                  ? '飙升榜数据暂不可用，官方快照仍可查看'
-                  : `飙升榜使用最近成功数据${props.radar.data()?.growth_fetched_at ? ` · 获取于 ${utcStampLabel(props.radar.data()!.growth_fetched_at)}` : ''}`}
-              </UiText>
-            </If>
-            <If when={props.radar.data()?.cache_write_failed}>
-              <UiText testID="radar-cache-warning" role="meta">
-                本次数据未能保存，下次启动可能需要重新读取
-              </UiText>
-            </If>
-          </View>
-        </If>
-        <If when={props.radar.detailError()}>
-          <View class="flex-row flex-wrap items-center gap-x-4 gap-y-2">
-            <UiText tone="error">{props.radar.detailError()!.message}</UiText>
-            <Button
-              variant="outline"
-              testID="radar-detail-retry"
+              <Button
+                variant="outline"
+                testID="radar-retry"
 
-              size="sm"
+                size="sm"
+                onPress={() => {
+                  props.onNavigate();
+                  props.radar.refresh();
+                }}
+                accessibilityLabel="重试"
+              >
+                {'重试'}
+              </Button>
+            </View>
+          </If>
+          <If
+            when={
+              (selectedBranch() && stale()) ||
+              growthUnavailable() ||
+              props.radar.data()?.cache_write_failed
+            }
+          >
+            <View class="flex-row flex-wrap gap-x-4 gap-y-2">
+              <If when={selectedBranch() && stale()}>
+                <UiText testID="radar-stale" role="meta">
+                  {`显示最近成功数据${fetched() ? ` · 获取于 ${utcStampLabel(fetched())}` : ''}`}
+                </UiText>
+              </If>
+              <If when={growthUnavailable()}>
+                <UiText testID="radar-growth-status" role="meta">
+                  {!props.radar.data()?.growth
+                    ? '飙升榜数据暂不可用，官方快照仍可查看'
+                    : `飙升榜使用最近成功数据${props.radar.data()?.growth_fetched_at ? ` · 获取于 ${utcStampLabel(props.radar.data()!.growth_fetched_at)}` : ''}`}
+                </UiText>
+              </If>
+              <If when={props.radar.data()?.cache_write_failed}>
+                <UiText testID="radar-cache-warning" role="meta">
+                  本次数据未能保存，下次启动可能需要重新读取
+                </UiText>
+              </If>
+            </View>
+          </If>
+          <If when={props.radar.detailError()}>
+            <View class="flex-row flex-wrap items-center gap-x-4 gap-y-2">
+              <UiText tone="error">{props.radar.detailError()!.message}</UiText>
+              <Button
+                variant="outline"
+                testID="radar-detail-retry"
 
-              onPress={() => open(props.radar.detailError()!.id)}
-              accessibilityLabel="重试详情"
-            >
-              {(props.radar.pending() === props.radar.detailError()!.id
-                ? '正在读取详情…'
-                : undefined) ?? '重试详情'}
-            </Button>
-          </View>
-        </If>
-      </View>
+                size="sm"
+
+                onPress={() => open(props.radar.detailError()!.id)}
+                accessibilityLabel="重试详情"
+              >
+                {(props.radar.pending() === props.radar.detailError()!.id
+                  ? '正在读取详情…'
+                  : undefined) ?? '重试详情'}
+              </Button>
+            </View>
+          </If>
+        </View>
+      </If>
       <If when={props.radar.loading() && !props.radar.data()}>
         <RadarPending target={props.target} />
       </If>
@@ -209,14 +223,19 @@ export function Radar(props: RadarProps) {
         />
       </If>
       <If when={selectedBranch() && !rows().length}>
-        <View
-          class="flex-1 min-h-0 items-center justify-center gap-2 border-t border-border"
-          style={{ paddingVertical: tv ? 32 : 48 }}
+        <If
+          when={tv}
+          else={<Empty testID="radar-empty" icon={ListFilter} title="当前分类暂无数据" />}
         >
-          <UiText testID="radar-empty" tone="muted">
-            当前分类暂无数据
-          </UiText>
-        </View>
+          <View
+            class="flex-1 min-h-0 items-center justify-center gap-2 border-t border-border"
+            style={{ paddingVertical: tv ? 32 : 48 }}
+          >
+            <UiText testID="radar-empty" tone="muted">
+              当前分类暂无数据
+            </UiText>
+          </View>
+        </If>
       </If>
       <If when={listed()}>
         <ContentArrival class="flex-1 min-h-0">

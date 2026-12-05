@@ -1,5 +1,5 @@
 import { Button } from 'nsh-longbridge';
-import { type ViewRef } from 'nsh';
+import { Text, View, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
 import { type ControlSize } from './foundation';
 
@@ -23,6 +23,8 @@ export interface DateChoiceProps {
   buttonRef?: (ref: ViewRef) => void;
   onFocus?: () => void;
   size?: ControlSize;
+  /** Stacked date and filled selection for a date strip with its own surface. */
+  strip?: boolean;
   testID?: string;
 }
 export function DateChoice(props: DateChoiceProps) {
@@ -32,7 +34,7 @@ export function DateChoice(props: DateChoiceProps) {
     <If when={parts()}>
       {(date) => (
         <Button
-          variant="outline"
+          variant={props.strip ? (props.selected ? 'default' : 'ghost') : 'outline'}
           size={props.size}
           ref={(ref) => {
             if (member) member.ref = ref;
@@ -48,7 +50,20 @@ export function DateChoice(props: DateChoiceProps) {
           }}
           onBlur={() => member?.blur()}
         >
-          {`${date().month}月${date().day}日 ${props.label}`}
+          <If when={props.strip} else={`${date().month}月${date().day}日 ${props.label}`}>
+            <View class="items-center" accessibilityElementsHidden>
+              <Text
+                class={`text-xs leading-none ${props.selected ? 'text-primary-foreground' : 'text-muted-foreground'}`}
+              >
+                {props.label}
+              </Text>
+              <Text
+                class={`text-sm leading-none font-semibold ${props.selected ? 'text-primary-foreground' : 'text-foreground'}`}
+              >
+                {`${date().month}/${date().day}`}
+              </Text>
+            </View>
+          </If>
         </Button>
       )}
     </If>

@@ -214,7 +214,7 @@ export function registerDesktopVisualSweep(entry: string, artifacts: string) {
       name: 'account',
       open: async (app) => {
         await browse(app);
-        await app.press('id:topbar-account');
+        await app.press('id:nav-account');
       },
       ready: 'id:account-scroll',
     },
@@ -268,11 +268,12 @@ export function registerDesktopVisualSweep(entry: string, artifacts: string) {
             if (screen.name === 'player') {
               fits('player-back');
               expect(app.shows('id:search-field')).toBe(false);
-              expect(app.shows('id:topbar-account')).toBe(false);
+              expect(app.shows('id:nav-account')).toBe(false);
             } else {
               fits('desktop-sidebar');
               fits('search-field');
-              fits('topbar-account');
+              fits('nav-account');
+              fits('nav-theme');
             }
             await capture(screen.name);
             if (screen.name === 'history') {

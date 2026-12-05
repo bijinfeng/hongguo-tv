@@ -171,11 +171,7 @@ export function SearchForm(props: { store: Store }) {
         class="flex-row items-center min-w-0"
         style={{ gap: space('xs') }}
       >
-        <InputGroup
-          testID="search-field"
-          size={props.store.target === 'desktop' ? 'sm' : undefined}
-          class="flex-1 min-w-0"
-        >
+        <InputGroup testID="search-field" size="md" class="flex-1 min-w-0">
           <If when={props.store.target === 'desktop'}>
             <InputGroupAddon align="inlineStart">
               <InputGroupButton

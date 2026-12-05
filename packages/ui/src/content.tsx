@@ -1,6 +1,13 @@
 import { Icon } from 'nsh-icon';
-import { Select as OfficialSelect, Button, Card, CardContent, CardFooter } from 'nsh-longbridge';
-import { ChevronRight } from 'nsh-icon-lucide';
+import {
+  Select as OfficialSelect,
+  Button,
+  Card,
+  CardContent,
+  CardFooter,
+  Skeleton,
+} from 'nsh-longbridge';
+import { ChevronRight, ImageOff } from 'nsh-icon-lucide';
 import {
   Image,
   Canvas,
@@ -28,6 +35,8 @@ const CONTINUE_CARD_INSET = 20;
 
 const POSTER_MIN_HEIGHT = 96;
 const POSTER_FALLBACK_HEIGHT = 352;
+const posterHeight = (width: number, maximum = Number.POSITIVE_INFINITY) =>
+  Math.max(POSTER_MIN_HEIGHT, Math.min(width * 1.35, maximum));
 const CARD_MIN_HEIGHT = 340;
 const DETAIL_CARD_MIN_HEIGHT = 380;
 
@@ -40,6 +49,8 @@ export interface CoverProps {
   variant?: 'poster' | 'compact-poster' | 'inline' | 'feature';
   /** Poster art keeps the full source frame; feature and inline media retain their crop recipe. */
   fit?: 'cover' | 'contain';
+  /** Small cells use a symbol to keep the placeholder legible in a narrow crop. */
+  compactPlaceholder?: boolean;
 }
 
 /** Image failure never removes a card's readable title or action. No per-cell entrance animation. */
@@ -68,16 +79,23 @@ export function Cover(props: CoverProps) {
       <If
         when={props.src && !failed()}
         else={
-          <Text
-            class={`${props.variant === 'feature' ? 'text-cinema-muted' : 'text-muted-foreground'} text-center`}
-            style={{
-              fontSize: textSize('meta'),
-              lineHeight: textLineHeight('meta'),
-              padding: space('md'),
-            }}
+          <If
+            when={props.compactPlaceholder}
+            else={
+              <Text
+                class={`${props.variant === 'feature' ? 'text-cinema-muted' : 'text-muted-foreground'} text-center`}
+                style={{
+                  fontSize: textSize('meta'),
+                  lineHeight: textLineHeight('meta'),
+                  padding: space('md'),
+                }}
+              >
+                封面暂不可用
+              </Text>
+            }
           >
-            封面暂不可用
-          </Text>
+            <Icon icon={ImageOff} class="text-muted-foreground" />
+          </If>
         }
       >
         <Image
@@ -97,6 +115,23 @@ export function Cover(props: CoverProps) {
     </View>
   );
 }
+
+/** A regular poster's cover and two text lines, without an interactive card. */
+export function PosterCardSkeleton(props: { width: number; testID?: string }) {
+  return (
+    <View accessibilityElementsHidden class="flex-1 min-w-0" style={{ gap: space('sm') }}>
+      <Skeleton
+        testID={props.testID}
+        style={{ width: '100%', height: posterHeight(props.width), borderRadius: radius('xl') }}
+      />
+      <View style={{ gap: space('xxs') }}>
+        <Skeleton style={{ width: '70%', height: textLineHeight('content-title') * fontScale() }} />
+        <Skeleton style={{ width: '30%', height: textLineHeight('meta') * fontScale() }} />
+      </View>
+    </View>
+  );
+}
+
 export function PosterCard(props: {
   title: string;
   cover?: string;
@@ -152,21 +187,17 @@ export function PosterCard(props: {
           // between two bars, which reads as a broken image. The TV grid therefore gives its
           // cards the room their ratio needs (see the filter block's budget), rather than
           // squashing them here.
-          Math.max(
-            POSTER_MIN_HEIGHT,
-            Math.min(
-              (props.width ?? 180) * 1.35,
-              props.density !== 'compact' &&
-                props.availableHeight !== undefined &&
-                props.availableHeight > 0
-                ? (props.availableHeight || POSTER_FALLBACK_HEIGHT) -
-                    (textLineHeight('content-title') * 2 + textLineHeight('meta') * 2) *
-                      fontScale() -
-                    space('sm') -
-                    space('xxs') -
-                    12
-                : Number.POSITIVE_INFINITY,
-            ),
+          posterHeight(
+            props.width ?? 180,
+            props.density !== 'compact' &&
+              props.availableHeight !== undefined &&
+              props.availableHeight > 0
+              ? (props.availableHeight || POSTER_FALLBACK_HEIGHT) -
+                  (textLineHeight('content-title') * 2 + textLineHeight('meta') * 2) * fontScale() -
+                  space('sm') -
+                  space('xxs') -
+                  12
+              : undefined,
           )
         }
       />
@@ -217,7 +248,7 @@ export function EpisodeRange(props: {
 }) {
   const rangeTitle = (index: number) =>
     `${index * props.pageSize + 1}–${Math.min((index + 1) * props.pageSize, props.count)} 集`;
-  const ranges = Array.from({ length: Math.ceil(props.count / props.pageSize) }, (_, i) => i);
+  const ranges = () => Array.from({ length: Math.ceil(props.count / props.pageSize) }, (_, i) => i);
   if (props.inline)
     return (
       <View
@@ -226,7 +257,7 @@ export function EpisodeRange(props: {
         class="flex-row flex-wrap items-center"
         style={{ gap: space('xs') }}
       >
-        <Each of={ranges} key={(index) => String(index)}>
+        <Each of={ranges()} key={(index) => String(index)}>
           {(index) => (
             <If
               when={props.cinema}
@@ -264,7 +295,7 @@ export function EpisodeRange(props: {
       testID="episode-range"
       accessibilityLabel="集数区间"
       value={String(props.value)}
-      items={ranges.map((i) => ({ value: String(i), title: rangeTitle(i) }))}
+      items={ranges().map((i) => ({ value: String(i), title: rangeTitle(i) }))}
       onChange={({ value }) => {
         if (value !== null) props.onChange(Number(value));
       }}
@@ -283,6 +314,7 @@ export function ContinueCard(props: {
   /** A separate destination beside the resume target; never nested inside it. */
   onDetail?: () => void;
   buttonRef?: (ref: ViewRef) => void;
+  detailButtonRef?: (ref: ViewRef) => void;
   accessibilityLabel: string;
   density?: 'regular' | 'compact';
   fit?: CoverProps['fit'];
@@ -395,7 +427,9 @@ export function ContinueCard(props: {
             <Button
               size="sm"
               variant="ghost"
+              testID={props.testID ? `${props.testID}-detail` : undefined}
               onPress={() => props.onDetail?.()}
+              ref={(ref) => props.detailButtonRef?.(ref)}
               accessibilityLabel="选集与详情"
               icon="chevron-right"
             >
@@ -494,7 +528,16 @@ export function ResultCard(props: {
   testID: string;
   buttonRef: (ref: ViewRef) => void;
   label?: string;
+  surface?: 'card';
 }) {
+  const filled = () => props.surface === 'card';
+  const background = () => (props.selected ? 'bg-accent' : 'bg-muted/30');
+  const rowStyle = () => ({
+    paddingVertical: space(filled() ? 'sm' : 'md'),
+    paddingHorizontal: filled() ? space('md') : undefined,
+    gap: space('md'),
+    borderRadius: filled() ? radius('xl') : undefined,
+  });
   const body = () => (
     <>
       {props.children}
@@ -504,7 +547,9 @@ export function ResultCard(props: {
           style={{ gap: space('xs') }}
           accessibilityElementsHidden
         >
-          <UiText tone="muted">查看详情</UiText>
+          <UiText role={filled() ? 'meta' : 'body'} tone="muted">
+            查看详情
+          </UiText>
           <Icon icon={ChevronRight} class="text-muted-foreground" size={token('icon-size-sm')} />
         </View>
       </If>
@@ -517,8 +562,8 @@ export function ResultCard(props: {
         <View
           ref={props.buttonRef}
           testID={props.testID}
-          class="flex-row items-center border-b border-border"
-          style={{ paddingVertical: space('md'), gap: space('md') }}
+          class={`flex-row items-center ${filled() ? background() : 'border-b border-border'}`}
+          style={rowStyle()}
         >
           {body()}
         </View>
@@ -531,8 +576,8 @@ export function ResultCard(props: {
         accessibilityLabel={props.label ?? '记录'}
         accessibilityDescription="查看详情"
         onPress={() => props.onPress?.()}
-        style={{ paddingVertical: space('md'), gap: space('md') }}
-        class={`flex-row items-center border border-transparent border-b-border hover:bg-muted active:bg-border ${focusRingClass(4)}`}
+        style={rowStyle()}
+        class={`flex-row items-center hover:bg-muted active:bg-border ${filled() ? background() : 'border border-transparent border-b-border'} ${focusRingClass(4)}`}
       >
         {body()}
       </CardRoot>

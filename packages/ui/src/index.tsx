@@ -53,6 +53,7 @@ export {
   Cover,
   type CoverProps,
   PosterCard,
+  PosterCardSkeleton,
   EpisodeRange,
   ContinueCard,
   StoryFeature,

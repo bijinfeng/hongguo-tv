@@ -1,6 +1,7 @@
-import { CardControl, ActionRow, Button, CardControls } from '@hongguo/ui';
+import { CardControl, ActionRow, Button, CardControls, UiText, space } from '@hongguo/ui';
 import { View, type JSX, type ViewRef } from 'nsh';
 import { AccountCard } from './card';
+import { Bell, BellRing, CalendarDays, Download } from 'nsh-icon-lucide';
 
 /** The account's content destinations; navigation and focus stay with the page. */
 export interface AccountContentActions {
@@ -10,54 +11,51 @@ export interface AccountContentActions {
   onUpdates?: () => void;
   /** The entry row itself, so closing the update dialog restores this exact source. */
   onUpdatesRef?: (ref: ViewRef) => void;
-  /**
-   * A guest sees the same four destinations, but the three account-backed ones need a sign-in.
-   * Saying so here avoids sending the reader to a page that only then asks for one.
-   */
   signedIn?: boolean;
 }
 
 /**
- * The draft's "我的内容" card: one ruled row per destination on desktop. TV has no second
- * column and a shorter fold, so the page passes these actions into its identity card instead.
+ * The account-backed destinations on desktop.
  */
 export function AccountContent(props: AccountContentActions) {
   return (
-    <AccountCard title="我的内容" testID="account-content" class="h-full">
-      <View class="flex-col">
+    <AccountCard title="我的内容" testID="account-content">
+      <View style={{ gap: space('xxs') }}>
         <ActionRow
           label="追更"
-          divided
+          leadingIcon={Bell}
           testID="account-following"
-          description={props.signedIn === false ? '需要登录' : undefined}
           onPress={props.onFollowing}
         />
         <ActionRow
           label="预约"
-          divided
+          leadingIcon={CalendarDays}
           testID="account-reservations"
-          description={props.signedIn === false ? '需要登录' : undefined}
           onPress={props.onReservations}
         />
         <If when={props.onNotifications}>
           <ActionRow
             label="更新提醒"
-            divided
+            leadingIcon={BellRing}
             testID="account-notifications"
-            description={props.signedIn === false ? '需要登录' : undefined}
             onPress={props.onNotifications!}
           />
         </If>
         <If when={props.onUpdates}>
           <ActionRow
             label="应用更新"
-            divided
+            leadingIcon={Download}
             testID="account-updates"
             buttonRef={props.onUpdatesRef}
             onPress={props.onUpdates!}
           />
         </If>
       </View>
+      <If when={props.signedIn === false}>
+        <UiText role="meta" tone="muted">
+          登录后可查看这些内容。
+        </UiText>
+      </If>
     </AccountCard>
   );
 }

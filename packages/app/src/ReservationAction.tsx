@@ -139,6 +139,7 @@ export function ReservationNotice(props: {
   store: ReservationStore;
   active: boolean;
   testID: string;
+  showInitialLoading?: boolean;
 }) {
   const reservations = props.store.reservations;
   const mutation = () => reservations.mutation();
@@ -152,7 +153,11 @@ export function ReservationNotice(props: {
         (!reservations.loading() && reservations.stale() ? '当前预约列表尚未刷新。' : '');
   return (
     <If when={props.store.account()?.logged_in}>
-      <If when={reservations.loading() && !reservations.snapshot()}>
+      <If
+        when={
+          props.showInitialLoading !== false && reservations.loading() && !reservations.snapshot()
+        }
+      >
         <UiText tone="muted" testID={`${props.testID}-loading`}>
           正在读取预约状态…
         </UiText>

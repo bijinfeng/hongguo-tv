@@ -3,12 +3,6 @@ import type { CalendarItem, Drama } from '@hongguo/core-client';
 
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
 const bad = (error: string, status = 400): StubResponse => ({ status, body: { ok: false, error } });
-const schema = {
-  current_date: '20261114',
-  default_date: '20261114',
-  dates: ['20261114', '20261115'],
-};
-
 /** Fixed, read-only calendar/new-series responses. Shared by NSH stubs and the HTTP harness. */
 export function calendarFixture(
   options: {
@@ -17,8 +11,14 @@ export function calendarFixture(
     longLists?: boolean;
     longAnnouncement?: boolean;
     emptyTomorrow?: boolean;
+    dates?: string[];
   } = {},
 ) {
+  const schema = {
+    current_date: '20261114',
+    default_date: '20261114',
+    dates: options.dates ?? ['20261114', '20261115'],
+  };
   const reads: string[] = [];
   const writes: string[] = [];
   const unknown: string[] = [];

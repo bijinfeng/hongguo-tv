@@ -4,7 +4,7 @@ import { Button, ChoiceList, Notice, PosterCard, SkeletonRegion, UiText, space }
 import { tvColumns, tvInsets } from '../../shell/tv-layout';
 import { LoadMore } from '../../LoadMore';
 import { PosterCollection } from '../../PosterCollection';
-import { POSTER_GAP, posterGrid } from '../../shell/poster-grid';
+import { POSTER_GAP, POSTER_ROW_INSET, posterGrid } from '../../shell/poster-grid';
 
 import type { Store } from '../../store';
 
@@ -25,7 +25,7 @@ function CatalogFilters(props: { store: Store }) {
   const sortChoices = () => catalog.choices('sort');
   return (
     <View style={{ marginBottom: space('lg') }}>
-      <View class="flex-row min-w-0 flex-wrap items-start" style={{ gap: space('xs') }}>
+      <View class="flex-row min-w-0 flex-wrap items-center" style={{ gap: space('sm') }}>
         <View class="min-w-0 flex-1">
           <ChoiceList
             label="题材"
@@ -42,6 +42,7 @@ function CatalogFilters(props: { store: Store }) {
           value={catalog.selection().sort}
 
           size="sm"
+          align="end"
           onChange={({ value }) => {
             if (value !== null) {
               props.store.noteFocusIntent();
@@ -68,7 +69,7 @@ function FilterSkeleton() {
     <View
       accessibilityElementsHidden
       class="flex-row min-w-0 flex-wrap items-center justify-between"
-      style={{ gap: space('xs'), marginBottom: space('lg'), paddingVertical: space('xxs') }}
+      style={{ gap: space('sm'), marginBottom: space('lg'), paddingVertical: space('xxs') }}
     >
       <View class="flex-row min-w-0 flex-wrap items-center" style={{ gap: space('xs') }}>
         <Each of={[52, 64, 56, 60]}>
@@ -89,7 +90,10 @@ function PosterSkeleton(props: { store: Store }) {
       label="正在加载片库"
       testID="home-catalog-pending"
       class="flex-row flex-wrap"
-      style={{ gap: tv() ? 16 : columnGap }}
+      style={{
+        gap: tv() ? 16 : columnGap,
+        paddingHorizontal: tv() ? undefined : POSTER_ROW_INSET,
+      }}
     >
       <Each
         of={Array.from({ length: columns(props.store) * (tv() ? 1 : 3) }, (_, index) => index)}
@@ -200,7 +204,7 @@ export function CatalogSection(props: { store: Store }) {
   return (
     <View>
       <View class="flex-row items-center justify-between" style={{ marginBottom: tv() ? 4 : 16 }}>
-        <UiText role={tv() ? 'section' : 'title'}>今晚，想看什么</UiText>
+        <UiText role="section">{tv() ? '今晚，想看什么' : '短剧片库'}</UiText>
         <If when={!tv() && counting()}>
           <UiText role="meta">
             {catalog.loading() && catalog.stale() ? '正在更新…' : `${items().length} 部剧`}
@@ -226,23 +230,36 @@ export function CatalogSection(props: { store: Store }) {
         <If
           when={tv()}
           else={
-            <View class="flex-row flex-wrap" style={{ gap: tv() ? 16 : columnGap }}>
+            <View
+              class="flex-row flex-wrap"
+              style={{ gap: columnGap, paddingHorizontal: POSTER_ROW_INSET }}
+            >
               {/* All loaded pages are rendered: the header counts them and 加载更多 appends to them. */}
               <Each of={items()} key={(drama) => drama.series_id}>
-                {(drama) => (
-                  <View style={{ width: cardWidth(props.store) }}>
-                    <PosterCard
-                      density={tv() ? 'compact' : undefined}
-                      testID={`home-poster-${drama().series_id}`}
-                      title={drama().title}
-                      cover={drama().cover_fallback || drama().cover}
-                      caption={drama().episode_count ? `全 ${drama().episode_count} 集` : undefined}
-                      fit={tv() ? 'contain' : undefined}
-                      width={tv() ? Math.min(132, cardWidth(props.store)) : cardWidth(props.store)}
-                      onPress={() => props.store.open(drama(), () => props.store.restoreFocus())}
-                    />
-                  </View>
-                )}
+                {(drama) => {
+                  let source: ViewRef | undefined;
+                  return (
+                    <View style={{ width: cardWidth(props.store) }}>
+                      <PosterCard
+                        buttonRef={(ref) => {
+                          source = ref;
+                        }}
+                        density={tv() ? 'compact' : undefined}
+                        testID={`home-poster-${drama().series_id}`}
+                        title={drama().title}
+                        cover={drama().cover_fallback || drama().cover}
+                        caption={
+                          drama().episode_count ? `全 ${drama().episode_count} 集` : undefined
+                        }
+                        fit={tv() ? 'contain' : undefined}
+                        width={
+                          tv() ? Math.min(132, cardWidth(props.store)) : cardWidth(props.store)
+                        }
+                        onPress={() => props.store.open(drama(), () => source?.focus())}
+                      />
+                    </View>
+                  );
+                }}
               </Each>
             </View>
           }

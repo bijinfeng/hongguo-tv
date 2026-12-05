@@ -84,26 +84,27 @@ export function AccountIdentity(props: {
       </View>
     </View>
   );
+  if (!props.tv)
+    return (
+      <View
+        testID={props.testID}
+        class="flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50"
+        style={{ gap: space('md'), padding: space('lg') }}
+      >
+        <View class="grow shrink min-w-0">{identity()}</View>
+        <View class="shrink-0">{action()}</View>
+      </View>
+    );
   return (
     <Card testID={props.testID}>
       <CardContent>
-        <If
-          when={!props.tv}
-          else={
-            <View style={{ gap: space('md') }}>
-              <View class="flex-row items-center justify-between" style={{ gap: space('md') }}>
-                {identity()}
-                <View>{action()}</View>
-              </View>
-              {props.actions}
-            </View>
-          }
-        >
-          <View style={{ gap: space('lg') }}>
-            <View>{identity()}</View>
-            <View class="self-start">{action()}</View>
+        <View style={{ gap: space('md') }}>
+          <View class="flex-row items-center justify-between" style={{ gap: space('md') }}>
+            {identity()}
+            <View>{action()}</View>
           </View>
-        </If>
+          {props.actions}
+        </View>
       </CardContent>
     </Card>
   );

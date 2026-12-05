@@ -4,11 +4,13 @@ import {
   Button,
   CinemaButton,
   Cover,
+  ContentSkeleton,
   Empty,
   EpisodeRange,
   ExpandableText,
   Notice,
   UiText,
+  controlMetrics,
   space,
 } from '@hongguo/ui';
 import { Bookmark, Clapperboard, Lock, Play } from 'nsh-icon-lucide';
@@ -17,7 +19,8 @@ import { createSeasons } from '../seasons';
 import { createSeasonDetail, seasonEpisode } from '../season-detail';
 import { SeasonPicker } from '../SeasonPicker';
 import { DetailExtras } from '../DetailExtras';
-import { contentGutter } from '../shell/ContentColumn';
+import { desktopContentFrame } from '../shell/ContentColumn';
+import { contentGridWidth } from '../shell/poster-grid';
 import { tvColumns } from '../shell/tv-layout';
 import { createDetailFavorite } from '../detail-favorite';
 import { LibrarySyncNotice } from '../LibrarySyncNotice';
@@ -34,6 +37,7 @@ export function Detail(props: {
   /** The caller asked for playback (the home hero); starts the first playable episode once. */
   autoplay?: boolean;
 }) {
+  const desktop = props.store.target === 'desktop';
   const active = () => props.active !== false;
   const seasons = createSeasons(props.store.request, () => props.drama, active);
   const browse = createSeasonDetail(props.store.request, seasons, active);
@@ -59,7 +63,19 @@ export function Detail(props: {
   );
   const segment = signal(0);
   const pageSize = 24;
-  const columns = () => (props.store.target === 'tv' ? tvColumns('episodes') : 8);
+  const episodeGap = () => space('xs');
+  const columns = () => {
+    if (!desktop) return tvColumns('episodes');
+    const minWidth = controlMetrics('lg').height + space('lg');
+    return Math.max(
+      1,
+      Math.min(8, Math.floor((contentGridWidth() + episodeGap()) / (minWidth + episodeGap()))),
+    );
+  };
+  const episodeWidth = () =>
+    Math.floor((contentGridWidth() - (columns() - 1) * episodeGap()) / columns());
+  const coverWidth = () => Math.max(88, Math.min(176, Math.floor(contentGridWidth() / 5)));
+  const storyInset = () => space(contentGridWidth() < 480 ? 'sm' : 'lg');
   const resume = () => props.store.resume(current());
   const episodes = () => browse.drama()?.episodes ?? [];
   const saved = () =>
@@ -159,55 +175,120 @@ export function Detail(props: {
     <Scroll
       testID="detail-scroll"
       class="flex-1"
-      contentStyle={{
-        // The shared gutter, so this page's left edge matches every other content page.
-        paddingHorizontal: props.store.target === 'tv' ? 0 : contentGutter(),
-        paddingBottom: props.store.target === 'tv' ? 16 : 40,
-        paddingTop: props.store.target === 'tv' ? 6 : 12,
-        gap: props.store.target === 'tv' ? 24 : 32,
-        width: '100%',
-        alignItems: 'stretch',
-      }}
+      contentStyle={
+        desktop
+          ? desktopContentFrame({ top: space('md') })
+          : { paddingBottom: 16, paddingTop: 6, gap: 24, width: '100%', alignItems: 'stretch' }
+      }
     >
-      <View class="w-full" style={{ gap: props.store.target === 'tv' ? 24 : 32 }}>
-        <BackButton
-          testID="detail-back"
-          label={props.store.backLabel()}
-          onPress={() => props.store.back()}
-        />
-        <If
-          when={props.store.target === 'tv'}
-          else={
-            <View class="flex-row gap-10 max-w-[1000px] items-center">
-              <Cover
-                src={current().cover_fallback || current().cover}
-                title={current().title}
-                class="w-[200px] h-[280px]"
-              />
-              <View class="flex-1 gap-3">
-                <UiText role="page" lines={2}>
-                  {current().title}
-                </UiText>
-                <UiText role="meta" tone="muted">
-                  {meta()}
-                </UiText>
-                {/* The contract allows 1024 characters, so the prose collapses to four lines with
+      <View class="w-full" style={{ gap: desktop ? space('xl') : 24 }}>
+        <View style={{ gap: desktop ? space('sm') : 24 }}>
+          <BackButton
+            testID="detail-back"
+            label={props.store.backLabel()}
+            onPress={() => props.store.back()}
+          />
+          <If
+            when={props.store.target === 'tv'}
+            else={
+              <View
+                testID="detail-story"
+                class="flex-row items-start rounded-xl bg-muted/50"
+                style={{ gap: storyInset(), padding: storyInset() }}
+              >
+                <View class="shrink-0" style={{ width: coverWidth() }}>
+                  <Cover
+                    src={current().cover_fallback || current().cover}
+                    title={current().title}
+                    height={Math.round(coverWidth() * 1.35)}
+                    fit="contain"
+                  />
+                </View>
+                <View
+                  class="flex-1 min-w-0 self-center"
+                  style={{ maxWidth: 720, gap: space('sm') }}
+                >
+                  <UiText role="page">{current().title}</UiText>
+                  <If when={meta()}>
+                    <UiText role="meta">{meta()}</UiText>
+                  </If>
+                  {/* The contract allows 1024 characters, so the prose collapses to four lines with
                     its own disclosure: nothing is permanently cut off, and the actions stay near
                     the fold. */}
+                  <ExpandableText
+                    testID="detail-intro"
+                    text={current().intro || '暂无简介'}
+                    collapsedLines={4}
+                  />
+                  <View
+                    class="flex-row flex-wrap items-center"
+                    style={{ gap: space('xs'), paddingTop: space('xs') }}
+                  >
+                    <Button
+                      variant="default"
+                      size="lg"
+                      style={{ paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }}
+                      testID="detail-start"
+                      ref={(ref) => {
+                        startRef = ref;
+                      }}
+
+                      disabled={!startEpisode()}
+                      onPress={() => {
+                        const episode = startEpisode();
+                        if (episode) play(episode, startRef);
+                      }}
+                      accessibilityLabel={startLabel()}
+                    >
+                      <Icon icon={Play} size={controlMetrics('lg').iconSize} />
+                      {startLabel()}
+                    </Button>
+                    <FavoriteButton favorite={favorite} desktop />
+                    <FollowAction
+                      store={props.store}
+                      drama={
+                        browse.summary()?.series_id === seasons.selectedId()
+                          ? browse.summary()
+                          : undefined
+                      }
+                      active={active() && lifecycle() === 'active'}
+                    />
+                  </View>
+                </View>
+              </View>
+            }
+          >
+            <View class="flex-row items-start" style={{ gap: space('lg') }}>
+              <View accessibilityElementsHidden style={{ width: 132, flexShrink: 0 }}>
+                <Cover
+                  src={current().cover_fallback || current().cover}
+                  title={current().title}
+                  height={178}
+                  variant="compact-poster"
+                  fit="contain"
+                />
+              </View>
+              <View class="flex-1 min-w-0" style={{ gap: space('sm') }}>
+                <UiText role="display" lines={2}>
+                  {current().title}
+                </UiText>
+                <UiText role="meta">{meta()}</UiText>
                 <ExpandableText
                   testID="detail-intro"
                   text={current().intro || '暂无简介'}
-                  collapsedLines={4}
+                  collapsedLines={3}
                 />
-                <View class="flex-row flex-wrap items-center gap-3 pt-3">
+                <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
                   <Button
                     variant="default"
                     testID="detail-start"
+
+                    size="lg"
+
+                    disabled={!startEpisode()}
                     ref={(ref) => {
                       startRef = ref;
                     }}
-
-                    disabled={!startEpisode()}
                     onPress={() => {
                       const episode = startEpisode();
                       if (episode) play(episode, startRef);
@@ -230,62 +311,8 @@ export function Detail(props: {
                 </View>
               </View>
             </View>
-          }
-        >
-          <View class="flex-row items-start" style={{ gap: space('lg') }}>
-            <View accessibilityElementsHidden style={{ width: 132, flexShrink: 0 }}>
-              <Cover
-                src={current().cover_fallback || current().cover}
-                title={current().title}
-                height={178}
-                variant="compact-poster"
-                fit="contain"
-              />
-            </View>
-            <View class="flex-1 min-w-0" style={{ gap: space('sm') }}>
-              <UiText role="display" lines={2}>
-                {current().title}
-              </UiText>
-              <UiText role="meta">{meta()}</UiText>
-              <ExpandableText
-                testID="detail-intro"
-                text={current().intro || '暂无简介'}
-                collapsedLines={3}
-              />
-              <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
-                <Button
-                  variant="default"
-                  testID="detail-start"
-
-                  size="lg"
-
-                  disabled={!startEpisode()}
-                  ref={(ref) => {
-                    startRef = ref;
-                  }}
-                  onPress={() => {
-                    const episode = startEpisode();
-                    if (episode) play(episode, startRef);
-                  }}
-                  accessibilityLabel={startLabel()}
-                >
-                  <Icon icon={Play} />
-                  {startLabel()}
-                </Button>
-                <FavoriteButton favorite={favorite} />
-                <FollowAction
-                  store={props.store}
-                  drama={
-                    browse.summary()?.series_id === seasons.selectedId()
-                      ? browse.summary()
-                      : undefined
-                  }
-                  active={active() && lifecycle() === 'active'}
-                />
-              </View>
-            </View>
-          </View>
-        </If>
+          </If>
+        </View>
         <FollowNotice
           store={props.store}
           active={active() && lifecycle() === 'active'}
@@ -314,9 +341,16 @@ export function Detail(props: {
           {/* Only the first read blocks the page; a later extras read says so beside the extras
               block it will fill, not above the episode list. */}
           <If when={!episodes().length}>
-            <Text testID="detail-episodes-loading" class="text-base text-muted-foreground">
-              正在加载详情与选集…
-            </Text>
+            <If
+              when={desktop}
+              else={
+                <Text testID="detail-episodes-loading" class="text-base text-muted-foreground">
+                  正在加载详情与选集…
+                </Text>
+              }
+            >
+              <ContentSkeleton testID="detail-episodes-loading" label="正在加载详情与选集" />
+            </If>
           </If>
         </If>
         <If when={browse.error()}>
@@ -330,12 +364,7 @@ export function Detail(props: {
         <If when={browse.drama() && resume()?.video_id && !saved()}>
           <Notice message="原观看集已不可用，可选择其他已开放集数从头观看。" />
         </If>
-        <View
-          style={{
-            maxWidth: props.store.target === 'tv' ? undefined : 1000,
-            gap: props.store.target === 'tv' ? 12 : 20,
-          }}
-        >
+        <View testID="detail-episodes" style={{ gap: desktop ? space('sm') : 12 }}>
           <UiText role="section">选集</UiText>
           <SeasonPicker
             seasons={seasons}
@@ -372,9 +401,8 @@ export function Detail(props: {
             {/* TV lays the ranges on the row: on a remote, one press beats opening a list that
                 covers the episode grid it is meant to page. Desktop keeps the compact trigger. */}
             <View
-              class={
-                props.store.target === 'tv' ? 'gap-3' : 'flex-row items-center justify-between'
-              }
+              class={desktop ? 'flex-row flex-wrap items-center' : 'gap-3'}
+              style={desktop ? { gap: space('sm') } : undefined}
             >
               <EpisodeRange
                 value={segment()}
@@ -407,10 +435,7 @@ export function Detail(props: {
               </Button>
             </View>
           </If>
-          <View
-            class="flex-row flex-wrap"
-            style={{ rowGap: props.store.target === 'tv' ? 10 : 12 }}
-          >
+          <View class="flex-row flex-wrap" style={desktop ? { gap: episodeGap() } : { rowGap: 10 }}>
             <Each
               of={episodes().slice(segment() * pageSize, (segment() + 1) * pageSize)}
               key={(episode) => episode.video_id}
@@ -419,13 +444,20 @@ export function Detail(props: {
                 let ref: ViewRef | undefined;
                 return (
                   <View
-                    style={{
-                      width: `${100 / columns()}%`,
-                      paddingRight: props.store.target === 'tv' ? 10 : 12,
-                    }}
+                    style={
+                      desktop
+                        ? { width: episodeWidth(), flexShrink: 0 }
+                        : { width: `${100 / columns()}%`, paddingRight: 10 }
+                    }
                   >
                     <Button
-                      variant="outline"
+                      variant={
+                        desktop
+                          ? episode().video_id === resume()?.video_id
+                            ? 'default'
+                            : 'secondary'
+                          : 'outline'
+                      }
                       ref={(node) => {
                         ref = node;
                       }}
@@ -484,6 +516,7 @@ export function Detail(props: {
 
 function FavoriteButton(props: {
   favorite: ReturnType<typeof createDetailFavorite>;
+  desktop?: boolean;
   /** The dark story band pairs its secondary actions with the cinema controls. */
   cinema?: boolean;
 }) {
@@ -492,7 +525,13 @@ function FavoriteButton(props: {
       when={props.cinema}
       else={
         <Button
-          variant="outline"
+          variant={props.desktop ? 'secondary' : 'outline'}
+          size={props.desktop ? 'lg' : undefined}
+          style={
+            props.desktop
+              ? { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }
+              : undefined
+          }
           testID="detail-favorite"
 
           selected={props.favorite.selected()}
@@ -501,7 +540,7 @@ function FavoriteButton(props: {
           onPress={() => void props.favorite.press()}
           accessibilityLabel={props.favorite.selected() ? '已收藏' : '收藏'}
         >
-          <Icon icon={Bookmark} />
+          <Icon icon={Bookmark} size={props.desktop ? controlMetrics('lg').iconSize : undefined} />
           {props.favorite.selected() ? '已收藏' : '收藏'}
         </Button>
       }
