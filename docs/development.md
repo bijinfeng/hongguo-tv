@@ -49,6 +49,8 @@ pnpm dev --target tv --data fixture # 原生宿主接合成服务
 
 `ui:preview` 的 `--data fixture|live` 默认 `fixture`。真实模式自动构建并启动 loopback Rust API，配置预览 URL 的精确 Origin，退出时一并停止；不伪造业务响应。业务组合样例始终是合成状态，真实模式只改变产品页的数据来源。`ui:test` 固定使用合成数据，不接受真实模式。不同预览端口／数据模式使用独立的生成目录；`--port` 默认 8798。TV 预览同时切端型和主题，harness 不进发行包。
 
+`ui:test --browser /path/to/chromium` 将浏览器路径传给官方 `nsh test --browser`，验收 manifest 记录其路径和版本；路径含空格时加引号。未指定时沿用 NSH 的系统浏览器选择。无效路径直接失败，不切换到其他浏览器或跳过测试。
+
 `pnpm dev:api` 单独启动 loopback Rust API（验收宿主与 http-preview 使用）。Desktop／TV 的 dev 和 package 默认使用包内 Rust，不要求电脑 API 或 adb reverse。
 
 `dev` 的 `--data live|fixture` 默认真实数据；`--data fixture` 用本地合成服务启动同一原生入口，仅作边界回归，不作为真实功能验收。`dev:web*`、`dev:desktop`／`dev:tv`、`dev:fixture:*` 别名已移除；Web 统一使用 `ui:preview`，原生统一使用 `dev --target desktop|tv`。

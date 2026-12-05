@@ -40,8 +40,16 @@ test('obsolete hosts, malformed arguments and native targets fail before startin
     ['preview', '--data', 'unknown'],
     ['test', '--data', 'live'],
     ['preview', '--data'],
+    ['preview', '--browser', '/path/to/chromium'],
+    ['test', '--browser'],
   ])
     assert.throws(() => uiComponentsOptions(args), Error, args.join(' '));
+});
+
+test('UI tests pass an explicitly selected browser path with spaces intact', () => {
+  const browser = '/path/Google Chrome for Testing';
+  assert.equal(uiComponentsOptions(['test', '--browser', browser]).browser, browser);
+  assert.equal(uiComponentsOptions(['test']).browser, undefined);
 });
 
 test('generated Web entries mount production code without native runtime configuration', () => {

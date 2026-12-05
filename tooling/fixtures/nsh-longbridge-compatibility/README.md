@@ -23,3 +23,8 @@ activation from changing its controlled value. The fixture disables it in the
 official `onOpen` lifecycle, without a timer, styles or business adapters. Results
 belong in the change's `compatibility.md`; keep the positive requirements failing
 until the official release satisfies them.
+
+`nsh test TableFocus.test.tsx --target web` checks that Enter activates an official
+Button after focus moves away from an official DataTable. The NSH 0.8.0 baseline
+activated the previous table row. This isolates the radar return failure without
+app navigation, services or business adapters; native platforms are not covered.

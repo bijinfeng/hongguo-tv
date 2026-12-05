@@ -17,6 +17,8 @@ export function uiComponentsOptions(argv) {
       options.target = value;
     } else if (flag === '--data' && command === 'preview' && ['fixture', 'live'].includes(value)) {
       options.data = value;
+    } else if (flag === '--browser' && command === 'test') {
+      options.browser = value;
     } else if (flag === '--port' && command === 'preview') {
       const port = Number(value);
       if (!Number.isInteger(port) || port < 1 || port > 65535)

@@ -10,8 +10,11 @@ import { child, executable, output, root, rustEnvironment } from './process.mjs'
 import { wasmEnvironment } from './wasm-environment.mjs';
 
 /** All UI work uses the NSH Web host; target identifies the product layout only. */
-export async function uiWeb({ command, target, port, data = 'fixture' }) {
+export async function uiWeb({ command, target, port, data = 'fixture', browser }) {
   if (command === 'test' && data !== 'fixture') throw new Error('ui:test requires fixture data');
+  const selectedBrowser = browser
+    ? { executable: resolve(root, browser), version: output(resolve(root, browser), ['--version']) }
+    : undefined;
   const environment = wasmEnvironment(rustEnvironment());
   const fixtures = [];
   let proxy;
@@ -65,6 +68,14 @@ export async function uiWeb({ command, target, port, data = 'fixture' }) {
       const routes = [
         { matches: /^\/api\/v1\/lists\/(?:calendar|new)(?:\?|$)/, origin: calendar.origin },
         { matches: /^\/api\/v1\/(?:lists\/rank|radar)(?:\?|$)/, origin: radar.origin },
+        // These synthetic identities belong only to the rankings fixture. Browsing owns
+        // the shared detail path for its own IDs, including the overlapping drama 201.
+        { matches: /^\/api\/v1\/actors\/works\?actor_id=(?:101|202)$/, origin: radar.origin },
+        {
+          matches:
+            /^\/api\/v1\/series\/(?:detail|seasons)\?series_id=(?:101|102|5[0-4]\d|55[01]|90[12])(?:&|$)/,
+          origin: radar.origin,
+        },
       ];
       proxy = createServer(async (request, response) => {
         const chunks = [];
@@ -184,10 +195,20 @@ export async function uiWeb({ command, target, port, data = 'fixture' }) {
       for (const [suite, source] of Object.entries(tests)) {
         await writeFile(resolve(project, `${suite}.test.tsx`), source);
         try {
-          host = child(executable('nsh'), ['test', `${suite}.test.tsx`, '--target', 'web'], {
-            cwd: project,
-            env: environment,
-          });
+          host = child(
+            executable('nsh'),
+            [
+              'test',
+              `${suite}.test.tsx`,
+              '--target',
+              'web',
+              ...(selectedBrowser ? ['--browser', selectedBrowser.executable] : []),
+            ],
+            {
+              cwd: project,
+              env: environment,
+            },
+          );
           await host.done;
         } catch (error) {
           if (closing) return;
@@ -201,6 +222,7 @@ export async function uiWeb({ command, target, port, data = 'fixture' }) {
             source: output('git', ['rev-parse', 'HEAD']),
             dirty: !!output('git', ['status', '--porcelain']),
             host: 'web',
+            browser: selectedBrowser,
             product,
             command: `pnpm ui:test --target ${product}`,
             screenshots: (await readdir(artifacts)).filter((name) => name.endsWith('.png')).sort(),
@@ -237,11 +259,18 @@ test('preview switches product layout, business examples and appearance', async 
     await app.waitFor('id:business-gallery');
     await app.press('role:button[日期]');
     await app.waitFor('id:date-choice-inline');
+    // App settings restore the saved/system appearance after mounting.
+    if (app.shows('role:button[浅色]')) await app.press('role:button[浅色]');
+    await app.waitFor('role:button[深色]');
+    const lightBackground=app.viewStyle('id:business-gallery')?.backgroundColor;
+    expect(lightBackground).not.toBeUndefined();
+    await app.screenshot(${JSON.stringify(resolve(artifacts, 'preview-business-light.png'))});
     await app.press('role:button[深色]');
     await app.waitFor('role:button[浅色]');
     expect(app.shows('id:business-gallery')).toBe(true);
     const background=app.viewStyle('id:business-gallery')?.backgroundColor;
     expect(background).not.toBeUndefined();
+    expect(background).not.toBe(lightBackground);
     await app.screenshot(${JSON.stringify(resolve(artifacts, 'preview-business-dark.png'))});
     await app.press('role:tab[页面]');
     await app.waitFor('id:app-${product === 'tv' ? 'desktop' : 'tv'}');
@@ -267,7 +296,6 @@ import logo from './logo.png';
 import desktopTheme from './desktop-theme.json';
 import tvTheme from './tv-theme.json';
 configureClient(${JSON.stringify(origin)});
-setColorScheme('light');
 setTheme({cssVars: ${product === 'tv' ? 'tvTheme' : 'desktopTheme'}.cssVars});
 const product = signal<'desktop'|'tv'>('${product}');
 const surface = signal('pages');
