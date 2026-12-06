@@ -1,11 +1,5 @@
-import {
-  expect,
-  open,
-  test,
-  type OpenOptions,
-  type StubRequest,
-  type StubResponse,
-} from 'nsh/test';
+import { expect, open, type OpenOptions, type StubRequest, type StubResponse } from 'nsh/test';
+import { hostTests, type TestMode } from './host-tests';
 
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
 
@@ -37,7 +31,13 @@ const stored = (app: { storage(): Record<string, string> }) => {
   return raw ? (JSON.parse(raw) as Record<string, unknown>) : undefined;
 };
 
-export function registerSettingsTests(target: 'desktop' | 'tv' = 'desktop', entry = './App.tsx') {
+export function registerSettingsTests(
+  target: 'desktop' | 'tv' = 'desktop',
+  entry = './App.tsx',
+  mode: TestMode = 'all',
+) {
+  // `modules` stand-ins are headless-only; the storage-failure case stays in the native entry.
+  const { native, shared } = hostTests(mode);
   const selectPanel = async (app: Awaited<ReturnType<typeof open>>, panel: string) => {
     if (target === 'tv') await app.press(`id:settings-panel-${panel}`);
   };
@@ -48,7 +48,6 @@ export function registerSettingsTests(target: 'desktop' | 'tv' = 'desktop', entr
   const openSettings = async (
     options: {
       storage?: Record<string, string>;
-      platform?: 'macos';
       modules?: OpenOptions['modules'];
     } = {},
   ) => {
@@ -66,17 +65,20 @@ export function registerSettingsTests(target: 'desktop' | 'tv' = 'desktop', entr
   };
 
   if (target === 'desktop')
-    test('desktop settings close with the app version and offer no dead auxiliary entries', async () => {
-      // Desktop stacks every module on one page instead of offering a panel rail. The version is
-      // the last thing there; tipping and third-party app promotion were removed by product
-      // decision, so neither may reappear as a label, a panel or a placeholder row.
-      const app = await openSettings();
-      await app.waitFor('id:settings-about');
-      expect(app.texts().some((text) => /构建版本|开源许可/.test(text))).toBe(true);
-      expect(app.texts().some((text) => /打赏|应用推荐/.test(text))).toBe(false);
-    });
+    shared(
+      'desktop settings close with the app version and offer no dead auxiliary entries',
+      async () => {
+        // Desktop stacks every module on one page instead of offering a panel rail. The version is
+        // the last thing there; tipping and third-party app promotion were removed by product
+        // decision, so neither may reappear as a label, a panel or a placeholder row.
+        const app = await openSettings();
+        await app.waitFor('id:settings-about');
+        expect(app.texts().some((text) => /构建版本|开源许可/.test(text))).toBe(true);
+        expect(app.texts().some((text) => /打赏|应用推荐/.test(text))).toBe(false);
+      },
+    );
 
-  test('settings page lists only real preferences and persists a playback change', async () => {
+  shared('settings page lists only real preferences and persists a playback change', async () => {
     const app = await openSettings();
     for (const section of ['外观', '播放', '账号', '本机数据']) {
       expect(app.texts().some((text) => text.includes(section))).toBe(true);
@@ -104,7 +106,7 @@ export function registerSettingsTests(target: 'desktop' | 'tv' = 'desktop', entr
     expect(app.texts().some((text) => text.includes('设置未能保存'))).toBe(false);
   });
 
-  test('settings: a stored theme and speed survive a new mount', async () => {
+  shared('settings: a stored theme and speed survive a new mount', async () => {
     const first = await openSettings();
     // TV lays both choices on the row itself as segments; desktops open the anchored select.
     const pick = async (id: string, option: string, value: string) => {
@@ -124,70 +126,78 @@ export function registerSettingsTests(target: 'desktop' | 'tv' = 'desktop', entr
     expect(second.texts().some((text) => text.includes('1.5×'))).toBe(true);
   });
 
-  test('settings: failed saves keep their row and retry the intended value until it survives reopening', async () => {
-    const values = new Map<string, string>();
-    let fail = true;
-    let attempts = 0;
-    const app = await openSettings({
-      modules: {
-        nsh: {
-          'Storage.getItem': (key) => values.get(String(key)) ?? null,
-          'Storage.setItem': (key, value) => {
-            if (key === 'settings.v1') {
-              attempts++;
-              if (fail) throw new Error('synthetic storage write failure');
-            }
-            values.set(String(key), String(value));
+  native(
+    'settings: failed saves keep their row and retry the intended value until it survives reopening',
+    async () => {
+      const values = new Map<string, string>();
+      let fail = true;
+      let attempts = 0;
+      const app = await openSettings({
+        modules: {
+          nsh: {
+            'Storage.getItem': (key) => values.get(String(key)) ?? null,
+            'Storage.setItem': (key, value) => {
+              if (key === 'settings.v1') {
+                attempts++;
+                if (fail) throw new Error('synthetic storage write failure');
+              }
+              values.set(String(key), String(value));
+            },
           },
         },
-      },
-    });
-    await selectPanel(app, 'playback');
-    await app.waitUntil(() => app.enabled('id:settings-autoplay'));
-    await app.press('id:settings-autoplay');
-    await app.waitFor('id:settings-autoplay-row-retry');
-    expect(values.has('settings.v1')).toBe(false);
-    await app.press('id:settings-autoplay-row-retry');
-    await app.waitUntil(() => attempts === 2 && app.shows('id:settings-autoplay-row-retry'));
-    expect(app.shows('id:settings-save-error')).toBe(false);
-    fail = false;
-    await app.press('id:settings-autoplay-row-retry');
-    await app.waitUntil(() => JSON.parse(values.get('settings.v1') ?? '{}').autoplayNext === false);
-    await app.waitFor('id:settings-autoplay-row-retry', { state: 'gone' });
-    expect(attempts).toBe(3);
-    app.dispose();
-    const reopened = await openSettings({ storage: Object.fromEntries(values) });
-    await selectPanel(reopened, 'playback');
-    await reopened.waitUntil(() => reopened.enabled('id:settings-autoplay'));
-    await reopened.press('id:settings-autoplay');
-    await reopened.waitUntil(() => stored(reopened)?.autoplayNext === true);
-    reopened.dispose();
-  });
+      });
+      await selectPanel(app, 'playback');
+      await app.waitUntil(() => app.enabled('id:settings-autoplay'));
+      await app.press('id:settings-autoplay');
+      await app.waitFor('id:settings-autoplay-row-retry');
+      expect(values.has('settings.v1')).toBe(false);
+      await app.press('id:settings-autoplay-row-retry');
+      await app.waitUntil(() => attempts === 2 && app.shows('id:settings-autoplay-row-retry'));
+      expect(app.shows('id:settings-save-error')).toBe(false);
+      fail = false;
+      await app.press('id:settings-autoplay-row-retry');
+      await app.waitUntil(
+        () => JSON.parse(values.get('settings.v1') ?? '{}').autoplayNext === false,
+      );
+      await app.waitFor('id:settings-autoplay-row-retry', { state: 'gone' });
+      expect(attempts).toBe(3);
+      app.dispose();
+      const reopened = await openSettings({ storage: Object.fromEntries(values) });
+      await selectPanel(reopened, 'playback');
+      await reopened.waitUntil(() => reopened.enabled('id:settings-autoplay'));
+      await reopened.press('id:settings-autoplay');
+      await reopened.waitUntil(() => stored(reopened)?.autoplayNext === true);
+      reopened.dispose();
+    },
+  );
 
-  test('settings: unreadable storage falls back to defaults and says so', async () => {
+  shared('settings: unreadable storage falls back to defaults and says so', async () => {
     const app = await openSettings({ storage: { 'settings.v1': '{not json' } });
     await app.waitUntil(() => app.texts().some((text) => text.includes('设置未能读取')));
     expect(app.texts().some((text) => text.includes('跟随系统'))).toBe(true);
   });
 
-  test('settings: a value stored before a preference existed keeps its other fields', async () => {
-    // The shape written before `diagnosticsReporting` existed: no such key, real choices.
-    const older = {
-      theme: 'light',
-      autoplayNext: false,
-      rememberPosition: true,
-      defaultRate: '1.5',
-      quietWatching: true,
-      autoCheckUpdates: true,
-    };
-    const app = await openSettings({ storage: { 'settings.v1': JSON.stringify(older) } });
-    await selectPanel(app, 'playback');
-    await app.waitUntil(() => app.texts().some((text) => text.includes('1.5×')));
-    // No "unrecognized" notice: only the absent field took its default, and it is off.
-    expect(app.texts().some((text) => text.includes('无法识别'))).toBe(false);
-  });
+  shared(
+    'settings: a value stored before a preference existed keeps its other fields',
+    async () => {
+      // The shape written before `diagnosticsReporting` existed: no such key, real choices.
+      const older = {
+        theme: 'light',
+        autoplayNext: false,
+        rememberPosition: true,
+        defaultRate: '1.5',
+        quietWatching: true,
+        autoCheckUpdates: true,
+      };
+      const app = await openSettings({ storage: { 'settings.v1': JSON.stringify(older) } });
+      await selectPanel(app, 'playback');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('1.5×')));
+      // No "unrecognized" notice: only the absent field took its default, and it is off.
+      expect(app.texts().some((text) => text.includes('无法识别'))).toBe(false);
+    },
+  );
 
-  test('settings: diagnostics reporting is absent without a host to receive it', async () => {
+  shared('settings: diagnostics reporting is absent without a host to receive it', async () => {
     // The headless fixture embeds no host handler, so the row must not promise it.
     const app = await openSettings();
     await selectPanel(app, 'playback');
@@ -197,7 +207,7 @@ export function registerSettingsTests(target: 'desktop' | 'tv' = 'desktop', entr
     expect(stored(app)?.diagnosticsReporting ?? false).toBe(false);
   });
 
-  test('settings: reachable from the target navigation and back leaves the page', async () => {
+  shared('settings: reachable from the target navigation and back leaves the page', async () => {
     const app = await openSettings();
     await selectPanel(app, 'playback');
     await app.waitUntil(() => app.enabled('id:settings-autoplay'));
@@ -214,8 +224,10 @@ export function registerSettingsTests(target: 'desktop' | 'tv' = 'desktop', entr
     await reopened.waitFor('id:settings-page', { state: 'gone' });
   });
 
-  test('settings: returning restores the tool so confirmation reopens it', async () => {
-    const app = await openSettings({ platform: 'macos' });
+  shared('settings: returning restores the tool so confirmation reopens it', async () => {
+    // The platform is the target's own: a Web-host run rejects `platform` (the app runs on
+    // the web there), so passing one would fail before the contract this row proves.
+    const app = await openSettings();
     await app.back();
     await app.waitFor('id:settings-page', { state: 'gone' });
     await app.wait(100);

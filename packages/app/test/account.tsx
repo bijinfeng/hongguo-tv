@@ -1,5 +1,6 @@
 import { openHistory, openAccount } from './navigation';
 import { expect, open, test, type StubRequest, type StubResponse } from 'nsh/test';
+import type { TestMode } from './host-tests';
 
 import type {
   Account,
@@ -103,15 +104,17 @@ const signedIn = (): Account => ({
 export function registerAccountTests(
   target: 'desktop' | 'tv' = 'desktop',
   entry = './App.tsx',
-  options: { artifacts?: string } = {},
+  options: { artifacts?: string; mode?: TestMode } = {},
 ) {
+  // The import confirmation is a dialog flow the native entry owns.
+  const native = options.mode === 'shared' ? test.skip : test;
   const dimensions = {
     width: target === 'tv' ? 1920 : 1440,
     height: target === 'tv' ? 1080 : 1000,
   };
 
   if (target === 'tv') {
-    test('TV account return restores its own entry after visiting the library', async () => {
+    native('TV account return restores its own entry after visiting the library', async () => {
       const fixture = accountFixture(() => ({ error: 'unexpected account mutation' }));
       fixture.state.account = signedIn();
       const app = await open(entry, {
@@ -433,52 +436,55 @@ export function registerAccountTests(
     app.dispose();
   });
 
-  test('synthetic account import defaults to cancel and shows partial original counts without merging favorites', async () => {
-    const fixture = accountFixture(({ command }, state) => {
-      expect(command.action).toBe('import_guest_history');
-      state.account = {
-        ...state.account,
-        guest_history: { total: 2, available: 1 },
-        sync: { state: 'pending', pending: 1 },
-      };
-      state.library = {
-        ...state.library,
-        entries: [...state.library.entries, ...library().entries],
-      };
-      return ok({ ...state, import_history: { imported: 1, remaining: 1 } });
-    });
-    fixture.state.account = { ...signedIn(), guest_history: { total: 2, available: 2 } };
-    fixture.state.library = library(accountId);
-    const app = await open(entry, {
-      ...dimensions,
-      platform: 'macos',
-      clock: {},
-      reducedMotion: true,
-      network: { '*': fixture.network, 'POST *': fixture.network },
-    });
-    await openAccount(app, target, '集成账号');
-    await app.press('id:account-import-open');
-    await app.waitFor('id:account-import-cancel');
-    await app.wait(80);
-    await app.keyboard.press('enter');
-    await app.waitUntil(() => !app.shows('id:account-import'));
-    expect(fixture.commands.length).toBe(0);
-    await app.wait(80);
-    await app.keyboard.press('enter');
-    await app.waitFor('id:account-import');
-    await app.keyboard.press('escape');
-    await app.waitUntil(() => !app.shows('id:account-import'));
-    await app.press('id:account-import-open');
-    await app.waitFor('id:account-import-confirm');
-    await app.press('id:account-import-confirm');
-    await app.waitFor('已合并 1 条记录，还剩 1 条可合并。');
-    expect(fixture.commands.length).toBe(1);
-    expect(fixture.state.library.favorites).toEqual([]);
-    expect(app.shows('合并登录前观看记录（1）')).toBe(true);
-    await app.press('id:account-history');
-    await app.waitFor('id:history-101');
-    app.dispose();
-  });
+  native(
+    'synthetic account import defaults to cancel and shows partial original counts without merging favorites',
+    async () => {
+      const fixture = accountFixture(({ command }, state) => {
+        expect(command.action).toBe('import_guest_history');
+        state.account = {
+          ...state.account,
+          guest_history: { total: 2, available: 1 },
+          sync: { state: 'pending', pending: 1 },
+        };
+        state.library = {
+          ...state.library,
+          entries: [...state.library.entries, ...library().entries],
+        };
+        return ok({ ...state, import_history: { imported: 1, remaining: 1 } });
+      });
+      fixture.state.account = { ...signedIn(), guest_history: { total: 2, available: 2 } };
+      fixture.state.library = library(accountId);
+      const app = await open(entry, {
+        ...dimensions,
+        platform: 'macos',
+        clock: {},
+        reducedMotion: true,
+        network: { '*': fixture.network, 'POST *': fixture.network },
+      });
+      await openAccount(app, target, '集成账号');
+      await app.press('id:account-import-open');
+      await app.waitFor('id:account-import-cancel');
+      await app.wait(80);
+      await app.keyboard.press('enter');
+      await app.waitUntil(() => !app.shows('id:account-import'));
+      expect(fixture.commands.length).toBe(0);
+      await app.wait(80);
+      await app.keyboard.press('enter');
+      await app.waitFor('id:account-import');
+      await app.keyboard.press('escape');
+      await app.waitUntil(() => !app.shows('id:account-import'));
+      await app.press('id:account-import-open');
+      await app.waitFor('id:account-import-confirm');
+      await app.press('id:account-import-confirm');
+      await app.waitFor('已合并 1 条记录，还剩 1 条可合并。');
+      expect(fixture.commands.length).toBe(1);
+      expect(fixture.state.library.favorites).toEqual([]);
+      expect(app.shows('合并登录前观看记录（1）')).toBe(true);
+      await app.press('id:account-history');
+      await app.waitFor('id:history-101');
+      app.dispose();
+    },
+  );
 
   test('synthetic account import lost response reconciles state without inventing completion counts', async () => {
     const fixture = accountFixture(({ command }, state) => {

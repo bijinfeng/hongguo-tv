@@ -31,18 +31,9 @@ import { Bell, ChevronRight, RefreshCw } from 'nsh-icon-lucide';
 
 import type { FollowItem } from '@hongguo/core-client';
 import type { Store } from '../store';
+import { followCaption } from './following-caption';
 
-/** These labels are remote observations, never local playback checkpoints or inferred schedules. */
-export function followCaption(item: FollowItem): string {
-  return [
-    item.series_status === 'ended' ? '已完结' : item.series_status === 'ongoing' ? '连载中' : '',
-    item.show_update_frequency,
-    item.latest_watched_episode ? `上次看到第 ${item.latest_watched_episode} 集` : '',
-    item.has_watched_latest_episode === true ? '已看到最新集' : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
+export { followCaption } from './following-caption';
 
 export function Following(props: { store: Store }) {
   const desktop = props.store.target === 'desktop';

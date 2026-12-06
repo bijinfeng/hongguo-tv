@@ -187,7 +187,12 @@ async function openFromHome(app: App, selector: string, ready: string) {
 }
 
 /** Same production pages and HTTP fixtures, with the desktop shell's destinations and viewport. */
-export function registerDesktopVisualSweep(entry: string, artifacts: string) {
+export function registerDesktopVisualSweep(
+  entry: string,
+  artifacts: string,
+  /** Restrict the sweep to one viewport and appearance; the default runs all four. */
+  variant?: { width: number; height: number; colorScheme: 'light' | 'dark' },
+) {
   const desktopScreens: Screen[] = [
     ...screens.filter((screen) =>
       ['home', 'discover', 'rankings', 'radar', 'detail'].includes(screen.name),
@@ -233,86 +238,102 @@ export function registerDesktopVisualSweep(entry: string, artifacts: string) {
       ready: 'id:player-back',
     },
   ];
-  for (const [width, height] of [
-    [1180, 780],
-    [1440, 1000],
-  ]) {
-    for (const colorScheme of ['light', 'dark'] as const) {
-      test(`desktop page sweep ${width}×${height} ${colorScheme}`, async () => {
-        const app = await open(entry, {
-          width,
-          height,
-          colorScheme,
-          network: 'live',
-          reducedMotion: width === 1180,
-        });
-        const suffix = `${width}-${colorScheme}`;
-        const capture = async (name: string) => {
-          await app.wait(400);
-          await app.screenshot(`${artifacts}/desktop-${name}-${suffix}.png`);
-        };
-        const fits = (id: string) => {
-          const root = app.layout('id:app-desktop');
-          const control = app.layout(`id:${id}`);
-          expect(root).not.toBeNull();
-          expect(control).not.toBeNull();
-          expect(control!.hidden).toBe(false);
-          expect(layoutContains(root!, control!)).toBe(true);
-        };
-        try {
-          await app.waitFor('id:home-scroll', { timeout: 20_000 });
-          for (const screen of desktopScreens) {
-            console.log('DESKTOP_VISUAL_SCREEN', suffix, screen.name);
-            await screen.open(app);
-            await app.waitFor(screen.ready, { timeout: 20_000 });
-            if (screen.name === 'player') {
-              fits('player-back');
-              expect(app.shows('id:search-field')).toBe(false);
-              expect(app.shows('id:nav-account')).toBe(false);
-            } else {
-              fits('desktop-sidebar');
-              fits('search-field');
-              fits('nav-account');
-              fits('nav-theme');
-            }
-            await capture(screen.name);
-            if (screen.name === 'history') {
-              await app.press('id:history-manage');
-              await app.press('id:history-clear');
-              await app.waitFor('id:history-confirm-cancel');
-              fits('history-confirm-cancel');
-              fits('history-confirm-confirm');
-              await capture('history-confirm');
-              await app.press('id:history-confirm-cancel');
-              await app.waitFor('id:history-confirm-cancel', { state: 'gone' });
-            }
-            if (screen.name === 'settings') {
-              for (const [name, id] of [
-                ['playback', 'settings-autoplay-row'],
-                ['local-data', 'settings-local-data-row'],
-                ['about', 'settings-about'],
-              ]) {
-                for (let attempt = 0; attempt < 8; attempt++) {
-                  const bounds = app.layout(`id:${id}`);
-                  const lane = app.layout('id:settings-content');
-                  if (bounds && lane && layoutContains(lane, bounds)) break;
+  // One test per viewport and appearance: the runner parallelizes files, so a caller can split
+  // them. `screens` limits a run to the named screens; it is what lets CI cut the sweep into
+  // independent files without changing what any one of them proves.
+  const variants = variant
+    ? [[variant.width, variant.height, variant.colorScheme] as const]
+    : ([
+        [1180, 780, 'light'],
+        [1180, 780, 'dark'],
+        [1440, 1000, 'light'],
+        [1440, 1000, 'dark'],
+      ] as const);
+  for (const [width, height, colorScheme] of variants) {
+    test(`desktop page sweep ${width}×${height} ${colorScheme}`, async () => {
+      const app = await open(entry, {
+        width,
+        height,
+        colorScheme,
+        network: 'live',
+        reducedMotion: width === 1180,
+      });
+      const suffix = `${width}-${colorScheme}`;
+      const capture = async (name: string) => {
+        await app.wait(400);
+        await app.screenshot(`${artifacts}/desktop-${name}-${suffix}.png`);
+      };
+      const fits = (id: string) => {
+        const root = app.layout('id:app-desktop');
+        const control = app.layout(`id:${id}`);
+        expect(root).not.toBeNull();
+        expect(control).not.toBeNull();
+        expect(control!.hidden).toBe(false);
+        expect(layoutContains(root!, control!)).toBe(true);
+      };
+      try {
+        await app.waitFor('id:home-scroll', { timeout: 20_000 });
+        for (const screen of desktopScreens) {
+          console.log('DESKTOP_VISUAL_SCREEN', suffix, screen.name);
+          await screen.open(app);
+          await app.waitFor(screen.ready, { timeout: 20_000 });
+          if (screen.name === 'player') {
+            fits('player-back');
+            expect(app.shows('id:search-field')).toBe(false);
+            expect(app.shows('id:nav-account')).toBe(false);
+          } else {
+            fits('desktop-sidebar');
+            fits('search-field');
+            fits('nav-account');
+            fits('nav-theme');
+          }
+          await capture(screen.name);
+          if (screen.name === 'history') {
+            await app.press('id:history-manage');
+            await app.press('id:history-clear');
+            await app.waitFor('id:history-confirm-cancel');
+            fits('history-confirm-cancel');
+            fits('history-confirm-confirm');
+            await capture('history-confirm');
+            await app.press('id:history-confirm-cancel');
+            await app.waitFor('id:history-confirm-cancel', { state: 'gone' });
+          }
+          if (screen.name === 'settings') {
+            for (const [name, id] of [
+              ['playback', 'settings-autoplay-row'],
+              ['local-data', 'settings-local-data-row'],
+              ['about', 'settings-about'],
+            ]) {
+              for (let attempt = 0; attempt < 8; attempt++) {
+                const bounds = app.layout(`id:${id}`);
+                const lane = app.layout('id:settings-content');
+                if (bounds && lane && layoutContains(lane, bounds)) break;
+                // The native host scrolls the inner view directly. On the Web host a programmatic
+                // scroll is a no-op, but taking the scroll surface first and then paging moves it;
+                // try the direct scroll and fall back to that combination when nothing moved.
+                // Focus a row inside the settings page, then page it: the Web host scrolls
+                // the focused page, while the native host also scrolls the inner view directly.
+                const before = app.layout(`id:${id}`)?.y;
+                await app.press('id:settings-theme-row');
+                await app.keyboard.press('pagedown');
+                if (app.layout(`id:${id}`)?.y === before)
                   await app.scroll('id:settings-content', 350);
-                }
-                fits(id);
-                await capture(`settings-${name}`);
+                await app.wait(80);
               }
+              fits(id);
+              await capture(`settings-${name}`);
             }
           }
-        } catch (error) {
-          await capture('failure').catch((captureError) =>
-            console.error('DESKTOP_FAILURE_CAPTURE', captureError),
-          );
-          throw error;
-        } finally {
-          app.dispose();
         }
-      }, 180_000);
-    }
+      } catch (error) {
+        await capture('failure').catch((captureError) =>
+          console.error('DESKTOP_FAILURE_CAPTURE', captureError),
+        );
+        throw error;
+      } finally {
+        app.dispose();
+      }
+    }, 180_000);
   }
 }
 
@@ -331,7 +352,13 @@ export function registerVisualSweep(
   } = {},
 ) {
   const android = options.host === 'android';
-  const schemes = android ? ([options.scheme ?? 'light'] as const) : (['light', 'dark'] as const);
+  // `scheme` narrows the run to one appearance, which is what lets CI split the two passes into
+  // independent files; without it both run, as a local `nsh test` expects.
+  const schemes = options.scheme
+    ? ([options.scheme] as const)
+    : android
+      ? (['light'] as const)
+      : (['light', 'dark'] as const);
   test('visual sweep: every TV product screen in one app', async () => {
     // DESIGN.md: a TV surface is 960x540dp whether the panel is 1080p or 4K.
     const optionsForApp = (scheme: 'light' | 'dark' | undefined) => ({

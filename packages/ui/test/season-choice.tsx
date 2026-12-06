@@ -2,7 +2,10 @@ import { expect, open, test, type OpenOptions } from 'nsh/test';
 
 import type { ProductTarget } from '../src/foundation';
 
-export function registerSeasonChoiceTests(entry: string, target: ProductTarget) {
+export function registerSeasonChoiceTests(
+  entry = './Preview.tsx',
+  target: ProductTarget = 'desktop',
+) {
   const options = (colorScheme: 'light' | 'dark' = 'light'): OpenOptions => ({
     platform: 'macos',
     width: target === 'tv' ? 1920 : 1440,
@@ -11,6 +14,7 @@ export function registerSeasonChoiceTests(entry: string, target: ProductTarget) 
     reducedMotion: true,
     network: {},
     clock: {},
+    host: { params: { preview: 'season-choice', target } },
   });
   test('season choice reports once and waits for the external owner to accept selection', async () => {
     for (const theme of ['light', 'dark'] as const) {

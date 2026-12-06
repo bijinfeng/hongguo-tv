@@ -11,6 +11,7 @@
 - NSH 版本唯一来源 `.nsh-version`；API 以各端 `.nsh/types/` 为准，由 `pnpm check` 生成；必须同时 check 和 build。不能加入 React/Vite/npm UI 依赖。
 - 共享业务只在 packages/app，控件/主题/动效只在 packages/ui；apps/* 为薄入口。组件只运行一次，信号和 props 在绑定中读取。
 - 视觉真相只有 DESIGN.md 的契约与产品代码两处，不建并行 HTML/CSS 稿；界面只看真实入口（`ui:preview`、`ui:test`、`dev --target`）。改界面按 DESIGN.md「改界面的做法」的顺序来；token 拥有的尺寸由 `packages/app/test/layout-contract.tsx` 在真实应用上断言。
+- 每个 App 只有一个原生测试入口 `App.test.tsx`；共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载，不为每个套件保留独立预览页。`nsh test` 每个入口只跑一个文件，避免并行启动多个客户端；新增套件时在共享 `Preview.tsx` 加分支，不复制页面。Web 宿主（`ui:test`）是 UI 回归默认宿主，原生入口只保留 Web 无法证明的 host-specific 套件。
 - 应用界面图标统一使用固定版本的 Lucide 官方 SVG；从 nsh-icon-lucide 导入常量，直接用 nsh-icon 的 Icon 绘制，不增加图标包装或名称映射。禁止手写或手改图标 SVG/path、混用其他图标库；品牌标识与官方组件、系统原生控件自带图标除外。资源、适配与迁移状态见 DESIGN.md「统一图标」和 ENGINEERING.md。
 - packages/app → ui/core-client → contracts；Rust http-api → core。持久状态目标归 Rust，页面状态归 TSX；第一阶段尚未完成持久状态迁移。
 - 修改 Rust DTO 后 `pnpm codegen`，提交 OpenAPI 和 generated.ts，再 `pnpm codegen --check`。兼容 DTO 尚未生成，不能宣称所有旧接口已类型对齐。

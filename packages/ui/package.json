@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.tsx",
+    "./foundation": "./src/foundation.ts",
     "./preview": "./dev/BusinessGallery.tsx",
     "./preview/date-choice": "./dev/CalendarChoices.tsx",
     "./preview/ranking-card": "./dev/RankingRows.tsx",

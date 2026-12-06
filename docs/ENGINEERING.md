@@ -61,8 +61,10 @@ NSH 基础组件使用单一 `@hongguo/ui`，设计依据见 [DESIGN](../DESIGN.
 - `packages/ui/src/index.tsx` 仅导出；内部直接导入组件所属模块，禁止循环回引自身入口。`./preview` 与 `./testing` 仅用于显式开发入口。
 - 一个package共用API／值／状态，端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，由 DESIGN.md 生成），尺寸集中于 foundation 并读主题 token；组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
 - 日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`：统一使用 NSH Web 宿主，复用生产 TSX；预览可用 `--data live` 接真实 Rust API，自动测试固定合成 HTTP；`--target desktop|tv` 选择产品布局，`ui:test` 默认覆盖两端。预览可切换页面／业务组合、桌面／TV 与浅深主题，默认端口 8798，可用 `--port` 更换。
-- `ui:test` 测自有搜索、选季、日期、榜单、影院、来源与异步确认组合，并输出生产页面浅深截图到 `artifacts/ui/web/<target>/`；不重复官方基础组件和图标的通用测试。类型与编译检查归常规 `pnpm check`／`pnpm build`，不另设组件板三端构建门禁。
-- 原生 IME、DPAD／Back、原生弹层和媒体解码只在相关改动时运行对应宿主验收；Web 不证明这些能力。官方依赖的最小兼容 probe 用于升级排查，不加入日常 UI 回归；开放问题仍记入 VALIDATION。
+- 每个 App 只有一个原生测试入口 `App.test.tsx`；共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载，不为每个套件保留独立预览页。`nsh test` 每个入口只跑一个文件，避免并行启动多个客户端；新增套件时在共享 `Preview.tsx` 加分支，不复制页面。原生入口只保留浏览器引擎无法证明的 host-specific 套件（原生启动／更新器／诊断 host、窗口控制、Android／IME、真实媒体）。
+- `ui:test` 按引擎分两块。行为套件（业务组合与共享页面套件：应用／浏览／日历／榜单／雷达／选季／详情扩展／历史／通知／预约）跑 **headless 引擎**，不需要浏览器：同一批 120 项在 headless 上 3.9 秒、Chromium 上 4.5 分钟。截图套件（Pages、Preview）跑 **Web（Chromium）**，因为 headless 不绘制，`screenshot()` 画不出东西。截图按视口×外观（桌面 4 个）和外观（TV 2 个）拆成独立文件并行，两端全量约 100 秒（桌面 65 秒、TV 39 秒）。产物在 `artifacts/ui/web/<target>/`；不重复官方基础组件和图标的通用测试。类型与编译检查归常规 `pnpm check`／`pnpm build`，不另设组件板三端构建门禁。
+- 原生 IME、DPAD／Back、原生弹层、窗口状态、生命周期和媒体解码只在相关改动时运行对应宿主验收；浏览器引擎不证明这些能力，`ui:test` 中被 gate 的用例是这条边界的可执行记录。官方依赖的最小兼容 probe 用于升级排查，不加入日常 UI 回归；开放问题仍记入 VALIDATION。
+- 本地迭代用 `pnpm ui:test --target <端> --filter <子串>` 只跑相关套件；全量套件是批次门禁，两端合计约 100 秒。
 - 不维护与产品并行的 HTML/CSS 实现：视觉真相是 DESIGN 契约与产品代码。浏览器只作为生产 NSH 的验收宿主，不增加 Web 产品。
 
 ## 3. Rust
@@ -216,17 +218,18 @@ hooks 不执行 `git add`、不隐式 `--fix`、不批量 stash/reset，不将�
 
 ## 8. CI 矩阵与必需门禁
 
-| Job               | 环境                | 必需内容                                                                     |
-| ----------------- | ------------------- | ---------------------------------------------------------------------------- |
-| `scope`           | 固定 Linux runner   | 按改动路径判定哪些 job 适用；无法判定时回退完整矩阵                          |
-| `checks`          | 固定 Linux runner   | frozen install、格式、Oxlint、契约生成检查、包边界、提交/PR 标题、工具测试   |
-| `rust-core`       | Linux               | 根锁检查、core/http-api 的 Clippy/nextest/doctest/覆盖率、测试向量与并发场景 |
-| `desktop-macos`   | macOS               | mixed 原生构建、Rust/NSH 测试、进程内核心生命周期、无开发服务安装包冒烟      |
-| `desktop-windows` | Windows             | MSVC 构建、同类生命周期/安装冒烟、路径/退出兼容；仅合并后的 push 运行        |
-| `desktop-linux`   | 固定 Linux/GTK 基线 | 原生构建、同类冒烟、动态库依赖验证                                           |
-| `tv-android`      | 固定 JDK/SDK/NDK    | Rust/JNI 编译、Android Lint、桥接/宿主测试、APK 产物与模拟器可自动化场景     |
-| `security`        | 受限权限 Linux      | pnpm audit、cargo-deny、secret scan、Android 依赖及许可策略                  |
-| `required`        | 汇聚 job            | 检查所有适用 job 的结果；不把失败、取消或不应跳过的 job 当作通过             |
+| Job               | 环境                     | 必需内容                                                                     |
+| ----------------- | ------------------------ | ---------------------------------------------------------------------------- |
+| `scope`           | 固定 Linux runner        | 按改动路径判定哪些 job 适用；无法判定时回退完整矩阵                          |
+| `checks`          | 固定 Linux runner        | frozen install、格式、Oxlint、契约生成检查、包边界、提交/PR 标题、工具测试   |
+| `rust-core`       | Linux                    | 根锁检查、core/http-api 的 Clippy/nextest/doctest/覆盖率、测试向量与并发场景 |
+| `desktop-macos`   | macOS                    | mixed 原生构建、Rust/NSH 测试、进程内核心生命周期、无开发服务安装包冒烟      |
+| `desktop-windows` | Windows                  | MSVC 构建、同类生命周期/安装冒烟、路径/退出兼容；仅合并后的 push 运行        |
+| `desktop-linux`   | 固定 Linux/GTK 基线      | 原生构建、同类冒烟、动态库依赖验证                                           |
+| `tv-android`      | 固定 JDK/SDK/NDK         | Rust/JNI 编译、Android Lint、桥接/宿主测试、APK 产物与模拟器可自动化场景     |
+| `ui`              | 固定 Linux + 固定 Chrome | `ui:test --target all`（共享页面套件），并编译两端原生 bundle                |
+| `security`        | 受限权限 Linux           | pnpm audit、cargo-deny、secret scan、Android 依赖及许可策略                  |
+| `required`        | 汇聚 job                 | 检查所有适用 job 的结果；不把失败、取消或不应跳过的 job 当作通过             |
 
 只有已经接通并验收的目标才宣称受支持；支持的目标失败不能改成 allow-failure。新增目标先完成工作流与验收，再加入支持矩阵。
 
@@ -234,7 +237,11 @@ hooks 不执行 `git add`、不隐式 `--fix`、不批量 stash/reset，不将�
 
 共享状态、公共 UI、契约、锁文件、工具链、CI 配置或核心变更触发完整适用矩阵。已归入 `packages/app/src/desktop/` 的 Desktop 编排和 `packages/app/src/tv/` 的 TV 编排可缩减到对应端与公共检查；`packages/app/src/shared/`、迁移区旧混合文件和未登记路径仍回退完整矩阵。Rust crate 图不能只用 pnpm 的 changed filter 推导影响。
 
-路径过滤由 `tooling/src/ci-paths.mjs` 实现，目录事实由 `tooling/src/target-ownership.mjs` 共享，`pnpm ci:jobs` 输出 `rust`／`security`／`desktop`／`tv` 和 entry 矩阵及分类理由。规则只允许「可证明受限」的裁剪：`docs/`、`design/`、`openspec/`、`upstream/` 与根级声明文档不触发产品构建；`apps/harness/` 不触发目标 job；`apps/{desktop,tv}/` 只触发该端；`packages/app/src/desktop/` 与 `packages/app/src/tv/` 只触发对应端；`apps/{desktop,tv}/native/` 属于 Rust 工作区成员，触发 Rust／安全矩阵。`packages/app/src/shared/`、迁移区旧混合文件、公共 `packages/ui`、contracts、crates、services、tooling、根配置与锁文件一律返回完整矩阵，Git 范围不可用时同样回退完整矩阵——判错只会多跑，不会少跑。
+路径过滤由 `tooling/src/ci-paths.mjs` 实现，目录事实由 `tooling/src/target-ownership.mjs` 共享，`pnpm ci:jobs` 输出 `rust`／`security`／`desktop`／`tv`／`ui` 和 entry 矩阵及分类理由。规则只允许「可证明受限」的裁剪：`docs/`、`design/`、`openspec/`、`upstream/` 与根级声明文档不触发产品构建；`apps/{desktop,tv}/` 触发该端的原生 job 与 `ui`；`packages/app/src/desktop/` 与 `packages/app/src/tv/` 触发对应端与 `ui`；`apps/harness/` 只触发 `ui`（Web 入口读取它的清单、锁文件与 logo，但不产生目标二进制）；`apps/{desktop,tv}/native/` 属于 Rust 工作区成员，只触发 Rust／安全矩阵，不触发 `ui`。`packages/app/src/shared/`、迁移区旧混合文件、公共 `packages/ui`、contracts、crates、services、tooling、根配置与锁文件一律返回完整矩阵（含 `ui`），Git 范围不可用时同样回退完整矩阵——判错只会多跑，不会少跑。
+
+`ui` job 覆盖原先由原生 entry 执行的大部分断言，并固定 Chrome for Testing 版本供截图套件使用；运行前编译两端原生 bundle，因此 UI-only 改动不再等待 Rust/平台矩阵，同时也不会漏掉“页面改动能编译、原生产物不能编译”的回归。
+
+原生 entry 以 `native` 模式运行：`packages/app/test/host-tests.ts` 把每个声明分成 `shared`（任何引擎都能证明的页面行为）和 `native`（需要原生生命周期、窗口、音频或 Android 平台）；`shared` 在 `native` 模式报告为 skipped，`native` 在 `shared` 模式报告为 skipped。不带参数的本机 `nsh test` 是 `all`，两半都会跑，因此本地覆盖不缩水。CI 由此在 `ui` job 和原生 entry 上分别跑各自那一半，不再重复执行同一断言。
 
 `required` 同时校验两个方向：需要跑的 job 必须 `success`，被判定不适用的 job 必须是 `skipped`；某 job 实际跑了但 `scope` 判定不需要也算失败。这样裁剪逻辑本身出错时会在汇聚 job 暴露，而不是悄悄放行。对应回归在 `tooling/test/ci-paths.test.mjs` 与 `tooling/test/ci-gate.test.mjs`。
 

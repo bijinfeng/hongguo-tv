@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer, request as httpRequest } from 'node:http';
+import { cpus } from 'node:os';
 import { browsingFixture } from './browsing-fixture.mjs';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { radarFixture } from './radar-fixture.mjs';
@@ -10,7 +11,7 @@ import { child, executable, output, root, rustEnvironment } from './process.mjs'
 import { wasmEnvironment } from './wasm-environment.mjs';
 
 /** All UI work uses the NSH Web host; target identifies the product layout only. */
-export async function uiWeb({ command, target, port, data = 'fixture', browser }) {
+export async function uiWeb({ command, target, port, data = 'fixture', browser, filter }) {
   if (command === 'test' && data !== 'fixture') throw new Error('ui:test requires fixture data');
   const selectedBrowser = browser
     ? { executable: resolve(root, browser), version: output(resolve(root, browser), ['--version']) }
@@ -154,6 +155,17 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser }
         );
       await writeFile(resolve(project, 'App.tsx'), pageEntry(origin, product));
       await writeFile(resolve(project, 'Preview.tsx'), previewEntry(origin, product));
+      // The shared suites mount the app's own preview page; copying it keeps one page per app
+      // instead of one per suite. Its logo asset is the only file it reads relatively.
+      await writeFile(
+        resolve(project, 'SuitePreview.tsx'),
+        await readFile(resolve(root, `apps/${product}/Preview.tsx`)),
+      );
+      await mkdir(resolve(project, 'assets'), { recursive: true });
+      await writeFile(
+        resolve(project, 'assets/hongguo-logo.png'),
+        await readFile(resolve(root, `apps/${product}/assets/hongguo-logo.png`)),
+      );
       const samples = [
         ['Gallery', 'ComponentGallery', '@hongguo/ui/testing/gallery', true],
         ['Dates', 'CalendarChoices', '@hongguo/ui/preview/date-choice', false],
@@ -189,32 +201,56 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser }
       }
       const tests = {
         Business: businessTestEntry(product),
-        Pages: `import {${product === 'tv' ? 'registerVisualSweep' : 'registerDesktopVisualSweep'}} from '@hongguo/app/testing/visual-sweep';\n${product === 'tv' ? 'registerVisualSweep' : 'registerDesktopVisualSweep'}('./App.tsx', ${JSON.stringify(artifacts)});\n`,
+        ...sweepTestEntries(product, artifacts),
         Preview: previewTestEntry(product, artifacts),
+        ...sharedTestEntries(product),
       };
-      for (const [suite, source] of Object.entries(tests)) {
+      // Only the screenshot and visual-sweep suites need a real browser. The behavior suites
+      // run on the headless engine, which is 50-100x faster per test (3.7s vs 4m31s for the
+      // same 120 declarations) and needs no browser at all; the Web host stays for what only
+      // it can prove. Files run concurrently because they share no mutable state: each test
+      // opens its own app and artifacts are written by name.
+      const browserSuites = (suite) => suite.startsWith('Pages') || suite === 'Preview';
+      // Screenshot files are the long pole and each drives its own browser page, so the limit
+      // follows the machine: a 2-core CI runner keeps to 2, a workstation opens more.
+      const concurrency = Math.max(2, Math.min(4, cpus().length));
+      const entries = Object.entries(tests);
+      // Drop files from an earlier generation: a renamed or split suite must not keep running
+      // from a stale file while the new ones run beside it.
+      for (const name of await readdir(project))
+        if (name.endsWith('.test.tsx')) await rm(resolve(project, name), { force: true });
+      for (const [suite, source] of entries)
         await writeFile(resolve(project, `${suite}.test.tsx`), source);
+      const runSuite = async ([suite]) => {
+        const browser = browserSuites(suite);
         try {
-          host = child(
+          const subprocess = child(
             executable('nsh'),
             [
               'test',
               `${suite}.test.tsx`,
-              '--target',
-              'web',
-              ...(selectedBrowser ? ['--browser', selectedBrowser.executable] : []),
+              ...(browser
+                ? [
+                    '--target',
+                    'web',
+                    ...(selectedBrowser ? ['--browser', selectedBrowser.executable] : []),
+                  ]
+                : []),
+              ...(filter ? ['--filter', filter] : []),
             ],
             {
               cwd: project,
               env: environment,
             },
           );
-          await host.done;
+          await subprocess.done;
         } catch (error) {
           if (closing) return;
           failures.push(new Error(`${product}/${suite}: ${error.message}`));
         }
-      }
+      };
+      for (let index = 0; index < entries.length; index += concurrency)
+        await Promise.all(entries.slice(index, index + concurrency).map(runSuite));
       await writeFile(
         resolve(artifacts, 'manifest.json'),
         JSON.stringify(
@@ -224,7 +260,7 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser }
             host: 'web',
             browser: selectedBrowser,
             product,
-            command: `pnpm ui:test --target ${product}`,
+            command: `pnpm ui:test --target ${product}${filter ? ` --filter ${JSON.stringify(filter)}` : ''}`,
             screenshots: (await readdir(artifacts)).filter((name) => name.endsWith('.png')).sort(),
             scope:
               'Production TSX, synthetic HTTP and app-owned combinations; no native IME, remote adapter, decoding or real-data acceptance.',
@@ -330,11 +366,87 @@ export function businessTestEntry(product) {
 import {registerSeasonChoiceTests} from '@hongguo/ui/testing/season-choice';
 import {registerRankingCardTests} from '@hongguo/ui/testing/ranking-card';
 import {registerRadarTableTests} from '@hongguo/ui/testing/radar-table';
-registerComponentTests('./Gallery.tsx', {target:'${product}',host:'web'});
-registerOverlayTests('./Gallery.tsx', {target:'${product}',host:'web'});
+registerComponentTests('./Gallery.tsx', {target:'${product}'});
+registerOverlayTests('./Gallery.tsx', {target:'${product}'});
 registerDateChoiceTests('./Dates.tsx','${product}');
 registerSeasonChoiceTests('./Seasons.tsx','${product}');
 registerRankingCardTests('./Rankings.tsx','${product}');
 registerRadarTableTests('./Radar.tsx','${product}');
 `;
+}
+
+/** The screenshot sweep, one file per viewport and appearance so the runner parallelizes them. */
+export function sweepTestEntries(product, artifacts) {
+  const entry = './App.tsx';
+  if (product === 'tv')
+    return Object.fromEntries(
+      ['light', 'dark'].map((scheme) => [
+        `Pages-${scheme}`,
+        `import { registerVisualSweep } from '@hongguo/app/testing/visual-sweep';\nregisterVisualSweep('${entry}', ${JSON.stringify(artifacts)}, { scheme: '${scheme}' });\n`,
+      ]),
+    );
+  return Object.fromEntries(
+    [
+      [1180, 780],
+      [1440, 1000],
+    ].flatMap(([width, height]) =>
+      ['light', 'dark'].map((colorScheme) => [
+        `Pages-${width}-${colorScheme}`,
+        `import { registerDesktopVisualSweep } from '@hongguo/app/testing/visual-sweep';\nregisterDesktopVisualSweep('${entry}', ${JSON.stringify(artifacts)}, { width: ${width}, height: ${height}, colorScheme: '${colorScheme}' });\n`,
+      ]),
+    ),
+  );
+}
+
+/**
+ * The shared page suites, split so `nsh test` can run the files in parallel. Each file names the
+ * app's single preview page and the product layout. They run on the headless engine: only the
+ * screenshot suites need Chromium, and a headless run needs no browser at all.
+ *
+ * The mode is `shared`: the `native` declarations belong to each app's own entry, which runs
+ * them on the native host. A local `nsh test` in `apps/*` is `all`, so it still covers both.
+ */
+export function sharedTestEntries(product) {
+  const preview = './SuitePreview.tsx';
+  const app = './App.tsx';
+  return {
+    SharedApplication: `import { registerApplicationTests } from '@hongguo/app/testing';\nregisterApplicationTests('${product}', '${app}', undefined, 'shared');\n`,
+    SharedBrowsing: `import {
+  registerBrowsingTests,
+  registerAccountTests,
+  registerSettingsTests,
+  registerLibraryTests,
+  registerPlaybackTests,
+  registerWatchStatisticsTests,
+  registerTitleBarTests,
+  registerTopbarTests,
+  registerTargetShellTests,
+} from '@hongguo/app/testing';
+registerBrowsingTests('${product}', '${app}', '${preview}', 'shared');
+registerAccountTests('${product}', '${app}', { mode: 'shared' });
+registerSettingsTests('${product}', '${app}', 'shared');
+registerLibraryTests('${preview}');
+registerPlaybackTests();
+registerWatchStatisticsTests();
+registerTargetShellTests('${product}', '${app}', 'shared');
+${product === 'desktop' ? `registerTitleBarTests('${preview}', 'shared');\nregisterTopbarTests('${app}', 'shared');\n` : ''}
+`,
+    SharedCalendar: `import { registerCalendarTests, registerCalendarBackTests } from '@hongguo/app/testing';\nimport { registerCategoryTests } from '@hongguo/app/testing/category';\nregisterCalendarTests('${preview}', 'shared');\nregisterCalendarBackTests('${preview}');\nregisterCategoryTests('${preview}', 'shared');\n`,
+    SharedRankings: `import { registerRankingsTests } from '@hongguo/app/testing';\nimport { registerRadarTests } from '@hongguo/app/testing/radar';\nregisterRankingsTests('${preview}', 'shared');\nregisterRadarTests('${preview}', 'shared');\n`,
+    SharedSeasons: `import { registerSeasonsTests } from '@hongguo/app/testing/seasons';
+import { registerSeasonDetailTests } from '@hongguo/app/testing/season-detail';
+import { registerSeasonPickerTests } from '@hongguo/app/testing/season-picker';
+import { registerDetailExtrasStateTests } from '@hongguo/app/testing/detail-extras-state-tests';
+import { registerHistoryManagementTests } from '@hongguo/app/testing/history-management';
+import { registerNotificationsStateTests } from '@hongguo/app/testing/notifications-state-tests';
+import { registerReservationStateTests } from '@hongguo/app/testing/reservations-state-tests';
+registerSeasonsTests('${preview}', 'shared');
+registerSeasonDetailTests('${preview}', 'shared');
+registerSeasonPickerTests('${preview}', '${product}', 'shared');
+registerDetailExtrasStateTests('${preview}', '${product}', 'shared');
+registerHistoryManagementTests('${preview}', '${product}', undefined, 'shared');
+registerNotificationsStateTests('${preview}');
+registerReservationStateTests('${preview}');
+`,
+  };
 }

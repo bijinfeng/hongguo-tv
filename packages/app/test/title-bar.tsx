@@ -1,5 +1,6 @@
-import { expect, open, test } from 'nsh/test';
-import { TITLE_BAR_HEIGHT } from '../src/desktop/TitleBar';
+import { expect, open } from 'nsh/test';
+import { hostTests, type TestMode } from './host-tests';
+import { TITLE_BAR_HEIGHT } from '../src/desktop/title-bar-metrics';
 
 /**
  * The title bar contract that can be checked without a real window: one shared height, and no
@@ -7,24 +8,30 @@ import { TITLE_BAR_HEIGHT } from '../src/desktop/TitleBar';
  * still visible). The bar itself is native, so dragging and control hit areas are verified on a
  * real host instead.
  */
-export function registerTitleBarTests(entry = './TitleBarStatePreview.tsx') {
-  test('title bar keeps one height and reserves nothing when no controls are reported', async () => {
-    const app = await open(entry, {
-      platform: 'web',
-      width: 1180,
-      height: 780,
-      colorScheme: 'light',
-      reducedMotion: true,
-      network: {},
-    });
-    expect(app.shows('id:titlebar-brand')).toBe(true);
-    const texts = app.texts();
-    expect(texts).toContain(String(TITLE_BAR_HEIGHT));
-    expect(texts.filter((text) => text === '0').length).toBe(2);
-    app.dispose();
-  });
+export function registerTitleBarTests(entry = './Preview.tsx', mode: TestMode = 'all') {
+  // The two Web-host rows prove the shared content row; the native host adds the control insets.
+  const { shared } = hostTests(mode);
+  shared(
+    'title bar keeps one height and reserves nothing when no controls are reported',
+    async () => {
+      const app = await open(entry, {
+        platform: 'web',
+        width: 1180,
+        height: 780,
+        colorScheme: 'light',
+        reducedMotion: true,
+        network: {},
+        host: { params: { preview: 'title-bar' } },
+      });
+      expect(app.shows('id:titlebar-brand')).toBe(true);
+      const texts = app.texts();
+      expect(texts).toContain(String(TITLE_BAR_HEIGHT));
+      expect(texts.filter((text) => text === '0').length).toBe(2);
+      app.dispose();
+    },
+  );
 
-  test('title bar renders the same content row in both themes', async () => {
+  shared('title bar renders the same content row in both themes', async () => {
     for (const colorScheme of ['light', 'dark'] as const) {
       const app = await open(entry, {
         platform: 'web',
@@ -33,6 +40,7 @@ export function registerTitleBarTests(entry = './TitleBarStatePreview.tsx') {
         colorScheme,
         reducedMotion: true,
         network: {},
+        host: { params: { preview: 'title-bar' } },
       });
       expect(app.shows('id:titlebar-content')).toBe(true);
       expect(app.texts()).toContain(String(TITLE_BAR_HEIGHT));
@@ -42,14 +50,25 @@ export function registerTitleBarTests(entry = './TitleBarStatePreview.tsx') {
 }
 
 /** Run on a native desktop host: its controls arrive after the component mounts. */
-export function registerTitleBarHostTests(entry: string, artifacts: string) {
+export function registerTitleBarHostTests(
+  entry: string,
+  artifacts: string,
+  mode: TestMode = 'all',
+) {
+  const { native } = hostTests(mode);
   for (const colorScheme of ['light', 'dark'] as const)
     for (const [width, height] of [
       [1180, 780],
       [1440, 1000],
     ])
-      test(`title bar clears native window controls in ${colorScheme} at ${width}`, async () => {
-        const app = await open(entry, { width, height, colorScheme, network: {} });
+      native(`title bar clears native window controls in ${colorScheme} at ${width}`, async () => {
+        const app = await open(entry, {
+          width,
+          height,
+          colorScheme,
+          network: {},
+          host: { params: { preview: 'title-bar' } },
+        });
         const area = () => {
           const report = app.texts().find((text) => text.startsWith('titlebar-area:'));
           return report

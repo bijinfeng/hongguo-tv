@@ -3,13 +3,9 @@ import { TitleBar as NativeTitleBar } from 'nsh/base';
 import { isAvailable, titleBar } from 'nsh/desktop';
 import { space } from '@hongguo/ui';
 import { contentGutter } from '../shell/ContentColumn';
+import { TITLE_BAR_HEIGHT } from './title-bar-metrics';
 
-/**
- * The window's own title bar height. `apps/desktop/nsh.json` sets the same value as the window's
- * `titleBar.height`, so the system's controls are centred in this row and the first frame already
- * has no system title bar; both numbers must change together.
- */
-export const TITLE_BAR_HEIGHT = 64;
+export { TITLE_BAR_HEIGHT } from './title-bar-metrics';
 
 /** Inline breathing room between the system's window controls and our own content. Read at call
  * time: `space` resolves through the current theme, so it must not be captured at module load. */

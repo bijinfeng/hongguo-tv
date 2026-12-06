@@ -1,4 +1,5 @@
-import { expect, open, test } from 'nsh/test';
+import { expect, open } from 'nsh/test';
+import { hostTests, type TestMode } from './host-tests';
 import { sectionLabels } from '../src/sections';
 import { registerDesktopLayoutContractTests } from './layout-contract';
 
@@ -17,9 +18,10 @@ const fixture = (request: { url: string }) => {
   return ok({ items: [], has_more: false });
 };
 
-export function registerTopbarTests(entry = './App.tsx') {
-  registerDesktopLayoutContractTests(entry);
-  test('the title bar names only the brand before its search field', async () => {
+export function registerTopbarTests(entry = './App.tsx', mode: TestMode = 'all') {
+  const { shared } = hostTests(mode);
+  registerDesktopLayoutContractTests(entry, mode);
+  shared('the title bar names only the brand before its search field', async () => {
     const app = await open(entry, {
       width: 1180,
       height: 780,

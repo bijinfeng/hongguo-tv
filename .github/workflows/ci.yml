@@ -38,6 +38,7 @@ jobs:
       desktop: ${{ steps.select.outputs.desktop }}
       tv: ${{ steps.select.outputs.tv }}
       security: ${{ steps.select.outputs.security }}
+      ui: ${{ steps.select.outputs.ui }}
       entry: ${{ steps.select.outputs.entry }}
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -323,6 +324,84 @@ jobs:
             exit 1
           fi
           echo "Headless runner: $found"
+  # The Web UI suite is the default host for page behavior: it renders the production TSX and
+  # the shared suites against synthetic HTTP. It is the one job a UI-only change needs besides
+  # `checks`, and it replaces most of what the native entry used to prove. The wasm runtime and
+  # the headless browser are the two inputs that make it slower than the native headless runner,
+  # so both are cached and the browser is pinned by the same version the local evidence used.
+  ui:
+    needs: [scope, checks]
+    if: needs.scope.outputs.ui == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm install --global pnpm@11.1.3
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install pinned NSH
+        run: |
+          curl --fail --silent --show-error --location https://nsh.dev/install.sh -o "$RUNNER_TEMP/nsh-install.sh"
+          NSH_VERSION="v$(cat .nsh-version)" sh "$RUNNER_TEMP/nsh-install.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+      # Apple's clang has no wasm backend, and the Ubuntu runner's default clang is enough here.
+      # The tool only selects the target-specific compiler; native builds keep their own CC/AR.
+      - name: Install the Web engine's WASM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm \
+            libnss3 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
+            libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
+      # Chrome for Testing pinned by exact version, the same channel the local UI evidence used.
+      # A runner image update must not silently change rendering under the suite; the version
+      # below is the one recorded in `docs/VALIDATION.md`, and `ui:test --browser` takes the path.
+      - name: Install Chrome for Testing
+        env:
+          CFT_VERSION: 148.0.7778.96
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            "https://storage.googleapis.com/chrome-for-testing-public/${CFT_VERSION}/linux64/chrome-linux64.zip" \
+            -o "$RUNNER_TEMP/chrome-linux64.zip"
+          unzip -q "$RUNNER_TEMP/chrome-linux64.zip" -d "$RUNNER_TEMP"
+          echo "CFT_BROWSER=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
+
+      # `nsh` compiles its Web runtime into `~/.nsh/target/wasm32-unknown-unknown`, outside the
+      # repository, so rust-cache's workspace pruning never sees it. Without this entry every
+      # run rebuilds zstd and the rest of the runtime from scratch.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.nsh/target/wasm32-unknown-unknown
+          key: ui-wasm-${{ runner.os }}-${{ hashFiles('.nsh-version', 'apps/harness/nsh.lock') }}
+      # Same generation and directories as `workspace`: both jobs compile the app crates, and
+      # two keys would make each one cold. Only master writes, for the reason stated there.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: v2-ubuntu-24.04
+          cache-directories: |
+            ${{ github.workspace }}/apps/desktop/target
+            ${{ github.workspace }}/apps/tv/target
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: rustup show active-toolchain
+      - run: pnpm setup:runtime
+      # A UI-only change skips `workspace` and `entry`; the native bundles still have to compile.
+      # When `workspace` does run it already proves this row, so the step is skipped instead of
+      # compiling the same two apps twice.
+      - name: Native bundles still compile
+        if: needs.scope.outputs.rust != 'true'
+        run: |
+          set -euo pipefail
+          for target in desktop tv; do
+            (cd "apps/$target" && nsh check && nsh build)
+          done
+      - name: Web UI suites
+        run: pnpm ui:test --target all --browser "$CFT_BROWSER"
   security:
     needs: [scope, checks]
     if: needs.scope.outputs.security == 'true'
@@ -344,7 +423,7 @@ jobs:
       - run: pnpm security
   required:
     if: ${{ always() }}
-    needs: [scope, checks, rust, workspace, entry, security]
+    needs: [scope, checks, rust, workspace, entry, security, ui]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every gate that had work to do
@@ -357,13 +436,14 @@ jobs:
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
           ENTRY_RESULT: ${{ needs.entry.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
+          UI_RESULT: ${{ needs.ui.result }}
           SELECTION: ${{ toJSON(needs.scope.outputs) }}
         run: |
           python3 - <<'PY'
           import json, os
           results = {
               name: os.environ[f'{name.upper()}_RESULT']
-              for name in ('scope', 'checks', 'rust', 'workspace', 'entry', 'security')
+              for name in ('scope', 'checks', 'rust', 'workspace', 'entry', 'security', 'ui')
           }
           selection = json.loads(os.environ['SELECTION'] or '{}')
           # `scope` decides what runs, so a failed or missing decision invalidates the run.
@@ -374,11 +454,15 @@ jobs:
           assert results['checks'] == 'success', f"checks did not pass: {results['checks']}"
           workspace_needed = selection.get('rust') == 'true'
           security_needed = selection.get('security') == 'true'
+          ui_needed = selection.get('ui') == 'true'
           assert results['workspace'] == ('success' if workspace_needed else 'skipped'), (
               f"workspace ran as {results['workspace']} while needed={workspace_needed}"
           )
           assert results['security'] == ('success' if security_needed else 'skipped'), (
               f"security ran as {results['security']} while needed={security_needed}"
+          )
+          assert results['ui'] == ('success' if ui_needed else 'skipped'), (
+              f"ui ran as {results['ui']} while needed={ui_needed}"
           )
           # A skipped job is acceptable only where `scope` proved the change cannot reach it;
           # claiming something was needed but it did not run is a workflow mistake.

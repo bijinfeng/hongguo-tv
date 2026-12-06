@@ -35,6 +35,7 @@ Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不�
 pnpm ui:preview              # 合成数据：页面／业务组合、桌面／TV、浅深主题可切换
 pnpm ui:preview --data live  # 产品页接真实 Rust core；仍可切换两种布局
 pnpm ui:test                 # 合成数据自动回归；截图在 artifacts/ui/web/
+pnpm ui:test --filter 日期   # 只跑名称匹配的用例，本地迭代用
 ```
 
 两条 UI 命令不单独测试官方基础组件或图标；原生 IME、DPAD、Back、弹层和媒体能力仍按下文定向验收。Web 工具链要求见上文。
@@ -49,7 +50,7 @@ pnpm dev --target tv --data fixture # 原生宿主接合成服务
 
 `ui:preview` 的 `--data fixture|live` 默认 `fixture`。真实模式自动构建并启动 loopback Rust API，配置预览 URL 的精确 Origin，退出时一并停止；不伪造业务响应。业务组合样例始终是合成状态，真实模式只改变产品页的数据来源。`ui:test` 固定使用合成数据，不接受真实模式。不同预览端口／数据模式使用独立的生成目录；`--port` 默认 8798。TV 预览同时切端型和主题，harness 不进发行包。
 
-`ui:test --browser /path/to/chromium` 将浏览器路径传给官方 `nsh test --browser`，验收 manifest 记录其路径和版本；路径含空格时加引号。未指定时沿用 NSH 的系统浏览器选择。无效路径直接失败，不切换到其他浏览器或跳过测试。
+`ui:test --browser /path/to/chromium` 将浏览器路径传给官方 `nsh test --browser`，验收 manifest 记录其路径和版本；路径含空格时加引号。未指定时沿用 NSH 的系统浏览器选择。无效路径直接失败，不切换到其他浏览器或跳过测试。每个 App 只有一个 `App.test.tsx`；`nsh test` 不再按套件并行启动多个客户端，共享套件通过 `Preview.tsx` 的 `host.params.preview` 挂载。
 
 `pnpm dev:api` 单独启动 loopback Rust API（验收宿主与 http-preview 使用）。Desktop／TV 的 dev 和 package 默认使用包内 Rust，不要求电脑 API 或 adb reverse。
 

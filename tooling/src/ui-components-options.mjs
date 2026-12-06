@@ -19,6 +19,11 @@ export function uiComponentsOptions(argv) {
       options.data = value;
     } else if (flag === '--browser' && command === 'test') {
       options.browser = value;
+    } else if (flag === '--filter' && command === 'test') {
+      // A local iteration runs the suites that can be affected, not the whole matrix: the Web
+      // host is quicker cold but slower per test than the native runner, so a full pass is a
+      // batch gate, not the edit loop.
+      options.filter = value;
     } else if (flag === '--port' && command === 'preview') {
       const port = Number(value);
       if (!Number.isInteger(port) || port < 1 || port > 65535)

@@ -3,7 +3,10 @@ import { expect, open, test, type OpenOptions } from 'nsh/test';
 import type { ProductTarget } from '../src/foundation';
 
 /** Public actions, controlled values and return ownership; no business service fixtures. */
-export function registerRadarTableTests(entry: string, target: ProductTarget = 'desktop') {
+export function registerRadarTableTests(
+  entry = './Preview.tsx',
+  target: ProductTarget = 'desktop',
+) {
   const first = '9007199254740992';
   const second = '9007199254740993';
   const options = (colorScheme: 'light' | 'dark' = 'light'): OpenOptions => ({
@@ -14,6 +17,7 @@ export function registerRadarTableTests(entry: string, target: ProductTarget = '
     reducedMotion: true,
     clock: {},
     network: {},
+    host: { params: { preview: 'radar-table', target } },
   });
   test('table actions preserve exact identities and wait for the external selection owner', async () => {
     for (const theme of ['light', 'dark'] as const) {

@@ -3,7 +3,10 @@ import { expect, open, test, type OpenOptions } from 'nsh/test';
 import type { ProductTarget } from '../src/foundation';
 
 /** Public row semantics; fixture state accepts or rejects the component's requests. */
-export function registerRankingCardTests(entry: string, target: ProductTarget = 'desktop') {
+export function registerRankingCardTests(
+  entry = './Preview.tsx',
+  target: ProductTarget = 'desktop',
+) {
   const settings = (colorScheme: 'light' | 'dark' = 'light'): OpenOptions => ({
     platform: 'macos',
     width: target === 'tv' ? 1920 : 1440,
@@ -12,6 +15,7 @@ export function registerRankingCardTests(entry: string, target: ProductTarget = 
     reducedMotion: true,
     clock: {},
     network: {},
+    host: { params: { preview: 'ranking-card', target } },
   });
 
   test('ranking row selection is caller owned and drama and actor identities stay independent', async () => {

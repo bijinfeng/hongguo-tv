@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { uiComponentsOptions } from '../src/ui-components-options.mjs';
-import { pageEntry, previewEntry, businessTestEntry } from '../src/ui-web.mjs';
+import { pageEntry, previewEntry, businessTestEntry, sweepTestEntries } from '../src/ui-web.mjs';
 
 test('routine tests cover both product layouts and previews default to desktop', () => {
   assert.deepEqual(uiComponentsOptions(['test']), {
@@ -52,6 +52,31 @@ test('UI tests pass an explicitly selected browser path with spaces intact', () 
   assert.equal(uiComponentsOptions(['test']).browser, undefined);
 });
 
+test('the CI job pairs the full matrix with a pinned browser path', () => {
+  const options = uiComponentsOptions([
+    'test',
+    '--target',
+    'all',
+    '--browser',
+    '/opt/chrome-for-testing/chrome',
+  ]);
+  assert.equal(options.target, 'all');
+  assert.equal(options.browser, '/opt/chrome-for-testing/chrome');
+});
+
+test('a filtered run narrows the suites without changing the matrix', () => {
+  assert.equal(uiComponentsOptions(['test', '--filter', 'calendar']).filter, 'calendar');
+  assert.equal(uiComponentsOptions(['test']).filter, undefined);
+  assert.equal(uiComponentsOptions(['test', '--target', 'tv', '--filter', '日期']).filter, '日期');
+  // A filter is a test-runner option, not a preview one: previews do not run tests.
+  for (const args of [
+    ['preview', '--filter', 'calendar'],
+    ['test', '--filter'],
+    ['test', '--filter', 'calendar', '--port', '8810'],
+  ])
+    assert.throws(() => uiComponentsOptions(args), Error, args.join(' '));
+});
+
 test('generated Web entries mount production code without native runtime configuration', () => {
   const origin = 'http://127.0.0.1:4010';
   for (const product of ['desktop', 'tv']) {
@@ -70,7 +95,33 @@ test('generated Web entries mount production code without native runtime configu
       'registerRadarTableTests',
     ])
       assert.ok(tests.includes(name));
-    assert.match(tests, /host:'web'/);
+    // The behavior suites run on the headless engine; only the screenshot sweep needs Chromium.
+    assert.doesNotMatch(tests, /host:'web'/);
     assert.doesNotMatch(tests, /registerComponentVisualSweep/);
+  }
+});
+
+test('the screenshot sweep is split into independent files', () => {
+  // One file per viewport and appearance: the runner parallelizes files, so a single sweep file
+  // left 100 of the desktop suite's 106 seconds on one core.
+  const desktop = sweepTestEntries('desktop', '/artifacts');
+  assert.deepEqual(Object.keys(desktop), [
+    'Pages-1180-light',
+    'Pages-1180-dark',
+    'Pages-1440-light',
+    'Pages-1440-dark',
+  ]);
+  for (const [name, source] of Object.entries(desktop)) {
+    const [, width, scheme] = /^Pages-(\d+)-(\w+)$/.exec(name);
+    assert.match(source, /registerDesktopVisualSweep/);
+    assert.ok(source.includes(`width: ${width}`), name);
+    assert.ok(source.includes(`colorScheme: '${scheme}'`), name);
+    assert.ok(source.includes('"/artifacts"'), name);
+  }
+  const tv = sweepTestEntries('tv', '/artifacts');
+  assert.deepEqual(Object.keys(tv), ['Pages-light', 'Pages-dark']);
+  for (const [name, source] of Object.entries(tv)) {
+    assert.match(source, /registerVisualSweep/);
+    assert.ok(source.includes(`scheme: '${name.slice('Pages-'.length)}'`), name);
   }
 });

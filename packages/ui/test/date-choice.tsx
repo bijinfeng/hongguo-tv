@@ -3,7 +3,10 @@ import { expect, open, test, type OpenOptions } from 'nsh/test';
 import type { ProductTarget } from '../src/foundation';
 
 /** Public date choice contract; the fixture owns selected values and selection acceptance. */
-export function registerDateChoiceTests(entry: string, target: ProductTarget = 'desktop') {
+export function registerDateChoiceTests(
+  entry = './Preview.tsx',
+  target: ProductTarget = 'desktop',
+) {
   const settings = (colorScheme: 'light' | 'dark' = 'light'): OpenOptions => ({
     platform: 'macos',
     width: target === 'tv' ? 1920 : 1440,
@@ -12,6 +15,7 @@ export function registerDateChoiceTests(entry: string, target: ProductTarget = '
     reducedMotion: true,
     clock: {},
     network: {},
+    host: { params: { preview: 'date-choice', target } },
   });
   test('inline date preserves the full date name and controlled selection', async () => {
     const app = await open(entry, settings());

@@ -1,5 +1,6 @@
-import { expect, open, test, type App } from 'nsh/test';
-import { controlMetrics, space } from '@hongguo/ui';
+import { expect, open, type App } from 'nsh/test';
+import { hostTests, type TestMode } from './host-tests';
+import { controlMetrics, space } from '@hongguo/ui/foundation';
 
 /**
  * The shape contract of the TV shell, read from the app the user actually gets.
@@ -68,14 +69,16 @@ const boxOf = (app: App, selector: string) => {
   return layout && { x: layout.x, y: layout.y, w: layout.width, h: layout.height };
 };
 
-export function registerLayoutContractTests(entry: string) {
+export function registerLayoutContractTests(entry: string, mode: TestMode = 'all') {
+  // The TV shell's safe frame is a native layout contract; the Web page measures its own idiom.
+  const { native } = hostTests(mode);
   const surfaces: Record<'light' | 'dark', { page?: string | null; control?: string | null }> = {
     light: {},
     dark: {},
   };
 
   for (const colorScheme of ['dark', 'light'] as const) {
-    test(`TV shell keeps its token-owned geometry in ${colorScheme}`, async () => {
+    native(`TV shell keeps its token-owned geometry in ${colorScheme}`, async () => {
       const app = await openShell(entry, colorScheme);
       try {
         const inset = 36; // tvInsets(): the 5% safe frame plus focus clearance
@@ -120,7 +123,7 @@ export function registerLayoutContractTests(entry: string) {
     });
   }
 
-  test('the two appearances paint the shell differently', () => {
+  native('the two appearances paint the shell differently', () => {
     expect(surfaces.dark.control).toBeTruthy();
     expect(surfaces.light.control).toBeTruthy();
     expect(surfaces.dark.control).not.toBe(surfaces.light.control);
@@ -128,8 +131,10 @@ export function registerLayoutContractTests(entry: string) {
 }
 
 /** Desktop toolbar and navigation use official sizes, measured on the production composition. */
-export function registerDesktopLayoutContractTests(entry: string) {
-  test('the category loading covers occupy the same columns as the resolved covers', async () => {
+export function registerDesktopLayoutContractTests(entry: string, mode: TestMode = 'all') {
+  // The delayed category response and its loading covers are a native composition check.
+  const { native, shared } = hostTests(mode);
+  native('the category loading covers occupy the same columns as the resolved covers', async () => {
     const app = await open(entry, {
       width: 1056,
       height: 878,
@@ -161,7 +166,7 @@ export function registerDesktopLayoutContractTests(entry: string) {
     }
   });
 
-  test('the title bar search field takes the toolbar control height', async () => {
+  shared('the title bar search field takes the toolbar control height', async () => {
     const app = await open(entry, {
       width: 1180,
       height: 780,
