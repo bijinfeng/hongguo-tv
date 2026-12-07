@@ -256,8 +256,13 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
           failures.push(new Error(`${product}/${suite}: ${error.message}`));
         }
       };
-      for (let index = 0; index < entries.length; index += concurrency)
-        await Promise.all(entries.slice(index, index + concurrency).map(runSuite));
+      // NSH installs modules and initializes its Web runtime in a shared cache.
+      // Finish one browser suite before the others can build against a cold cache.
+      const warmup = entries.find(([suite]) => browserSuites(suite));
+      if (warmup) await runSuite(warmup);
+      const remaining = entries.filter((entry) => entry !== warmup);
+      for (let index = 0; index < remaining.length; index += concurrency)
+        await Promise.all(remaining.slice(index, index + concurrency).map(runSuite));
       await writeFile(
         resolve(artifacts, 'manifest.json'),
         JSON.stringify(

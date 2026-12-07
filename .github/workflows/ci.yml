@@ -354,6 +354,7 @@ jobs:
       # The tool only selects the target-specific compiler; native builds keep their own CC/AR.
       - name: Install the Web engine's WASM toolchain
         run: |
+          rustup target add wasm32-unknown-unknown
           sudo apt-get update
           sudo apt-get install -y clang llvm \
             libnss3 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \

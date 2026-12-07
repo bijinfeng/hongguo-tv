@@ -165,7 +165,7 @@ export function Notice(props: NoticeProps) {
   const cinema = () => props.tone === 'cinema';
   const toastErrors = useErrorToast(
     () => (props.error ? props.message : undefined),
-    () => ({ title: props.title, testID: props.testID }),
+    () => ({ title: props.title, testID: props.testID ? `${props.testID}-toast` : undefined }),
   );
   const retry = () => (
     <ThemeScope appearance={cinema() ? 'dark' : undefined}>
@@ -183,7 +183,9 @@ export function Notice(props: NoticeProps) {
       when={!toastErrors || !props.error}
       else={
         <If when={props.retry}>
-          <View class="items-start shrink-0">{retry()}</View>
+          <View testID={props.testID} class="items-start shrink-0">
+            {retry()}
+          </View>
         </If>
       }
     >

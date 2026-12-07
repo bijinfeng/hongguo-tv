@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  ErrorToasts,
   Field,
   FieldError,
   FieldLabel,
@@ -400,12 +401,15 @@ export function LoginDialog(props: {
             </View>
           </If>
           <If when={props.failure && !props.view.errorField}>
-            <Notice
-              error
-              message={props.failure}
-              retry={props.onRetry}
-              testID="account-login-feedback"
-            />
+            {/* The current Longbridge modal does not reliably expose its borrowed Toaster. */}
+            <ErrorToasts.Provider value={false}>
+              <Notice
+                error
+                message={props.failure}
+                retry={props.onRetry}
+                testID="account-login-feedback"
+              />
+            </ErrorToasts.Provider>
           </If>
         </View>
       </DialogContent>

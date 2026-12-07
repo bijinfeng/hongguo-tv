@@ -535,19 +535,19 @@ export function registerBrowsingTests(
       await app.type('id:search-input', '乙');
       await app.waitFor('id:suggestion-actor:42');
       await app.press('id:suggestion-actor:42');
-      await app.waitFor('正在加载作品…');
+      await app.waitFor('id:actor-loading');
       await app.waitFor('作品未能加载');
       await app.press('重试');
-      await app.waitFor('这位演员还没有可播放的作品');
+      await app.waitFor('id:actor-empty');
       expect(actorReads).toBe(2);
       await app.back();
       await app.waitFor('id:suggestion-actor:42');
       await app.press('id:suggestion-actor:42');
-      await app.waitFor('正在加载作品…');
+      await app.waitFor('id:actor-loading');
       await app.back();
       await app.wait(600);
       expect(app.shows('id:actor-works')).toBe(false);
-      expect(app.shows('这位演员还没有可播放的作品')).toBe(false);
+      expect(app.shows('id:actor-empty')).toBe(false);
       expect(writes).toEqual([]);
     },
   );
@@ -1512,7 +1512,7 @@ export function registerApplicationTests(
       });
       const inspectSeason = async (phase: 'preparing' | 'failed' | 'retrying' | 'unloaded') => {
         if (target === 'tv') await app.press('选集');
-        await app.waitFor('id:season-123');
+        await app.waitFor(target === 'tv' ? 'id:season-123' : 'id:player-episodes-title');
         expect(app.texts().some((text) => text.includes('播放中'))).toBe(false);
         if (artifacts) {
           for (const theme of ['light', 'dark'] as const) {

@@ -1,4 +1,4 @@
-import { signal, Storage, setColorScheme, type Accessor } from 'nsh';
+import { batch, signal, Storage, setColorScheme, type Accessor } from 'nsh';
 import { bindDiagnosticsConsent } from './diagnostics';
 
 /** Appearance follows the system by default; the two fixed schemes stay explicit choices. */
@@ -171,8 +171,10 @@ export function createSettings(options: SettingsOptions = {}): Settings {
         }
       } catch {
         if (owned === revision) {
-          error.set('设置未能保存，请重试');
-          failedKey.set(key);
+          batch(() => {
+            failedKey.set(key);
+            error.set('设置未能保存，请重试');
+          });
         }
       }
     });
