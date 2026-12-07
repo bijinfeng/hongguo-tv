@@ -22,15 +22,42 @@ const NATIVE = /^apps\/(?:desktop|tv)\/native\//;
 const DOCS = /^(?:docs\/|design\/|openspec\/|upstream\/)/;
 // Root-level docs that carry no build: PRODUCT and VALIDATION now live under docs/, which the
 // prefix rule above already covers, so only these remain.
-const DOC_FILES = /^(?:README\.md|LICENSE|THIRD_PARTY_NOTICES\.md)$/i;
+const DOC_FILES = /^(?:README\.md|LICENSE|THIRD_PARTY_NOTICES\.md|AGENTS\.md|DESIGN\.md)$/i;
+// Documentation files in any directory carry no build logic. READMEs, LICENSE files and agent
+// instructions are never consumed by the build, type check or test runners.
+const ANY_DOC_FILE = /(?:^|\/)(?:README\.md|LICENSE|AGENTS\.md)$/i;
+
+// Git and editor configuration never reaches a build, type check or test.
+const VCS_CONFIG = /^(?:\.editorconfig|\.gitattributes|\.gitignore)$/;
+
+// Formatter and linter configuration is consumed only by the `checks` job's fmt/lint steps;
+// it cannot change Rust clippy, the NSH build or any product behavior.
+const FORMAT_LINT_CONFIG = /^(?:\.oxfmtrc\.json|\.oxlintrc\.json|rustfmt\.toml)$/;
+
+// Dependency-bot and lock files for non-build tooling: Renovate config and the skill/upstream
+// lockfiles carry no code or dependency that the product build consumes.
+const BOT_CONFIG = /^(?:renovate\.json|skills-lock\.json|upstream\.lock\.json)$/;
+
+// IDE and agent configuration lives outside the build graph entirely.
+const IDE_CONFIG = /^(?:\.agents\/|\.codex\/|\.config\/|\.impeccable\/|\.vscode\/)/;
+
+// GitHub configuration that is not the CI matrix itself: composite actions, repo hooks and
+// the extended (coverage/fuzz) workflow. `ci.yml` stays undecidable on purpose.
+const GITHUB_AUX = /^\.github\/(?:actions\/|hooks\/|workflows\/extended\.yml$)/;
 
 // Release orchestration and the site/status publish workflows have their own contract tests in
 // `checks` (release metadata, archive identity, signing inputs, the static site, the status
 // bundle). They cannot reach product binaries, so do not make a workflow-only change wait for
-// the workspace, Rust or platform behavior matrix. `ci.yml` stays undecidable on purpose:
-// changing the selector or required gate must exercise every gate it can alter.
+// the workspace, Rust or platform behavior matrix.
 const FAST_PROCESS_FILES =
   /^\.github\/(?:pull_request_template\.md|workflows\/(?:release-(?:publish|validation|preview)|tv-release-candidate|site)\.yml)$/;
+
+// `product-version.json` is the single source of truth for the product version and build
+// number (ENGINEERING §10). It contains only `version` and `build`, never build logic or
+// dependencies, so a bump reaches no Rust/security gate. `package.json` requires content
+// analysis because a dependency or script change must run the full matrix; see
+// `selectJobs`/`selectJobsReport` for the version-only override.
+const VERSION_METADATA = /^product-version\.json$/;
 
 /**
  * Job selection for one changed path, or `null` when paths alone cannot decide. Every
@@ -40,10 +67,52 @@ const FAST_PROCESS_FILES =
 export function classify(path) {
   const normalized = normalizePath(path);
   if (!normalized) return null;
-  if (DOCS.test(normalized) || DOC_FILES.test(normalized)) return none;
+  if (
+    DOCS.test(normalized) ||
+    DOC_FILES.test(normalized) ||
+    ANY_DOC_FILE.test(normalized) ||
+    VCS_CONFIG.test(normalized) ||
+    FORMAT_LINT_CONFIG.test(normalized) ||
+    BOT_CONFIG.test(normalized) ||
+    IDE_CONFIG.test(normalized) ||
+    GITHUB_AUX.test(normalized)
+  )
+    return none;
   if (FAST_PROCESS_FILES.test(normalized)) return none;
+  if (VERSION_METADATA.test(normalized)) return none;
+  // The static site is a separate Astro app with its own `site.yml` workflow; it is never
+  // built by `nsh` and cannot reach the desktop, TV or Rust product targets.
+  if (/^apps\/site\//.test(normalized)) return none;
+  // Fuzz targets live in an excluded Cargo workspace (`Cargo.toml#workspace.exclude`) and
+  // are exercised only by the `extended` coverage/fuzz workflow, never by the CI matrix.
+  if (/^fuzz\//.test(normalized)) return none;
+  // Development and tooling helper scripts are wired only to `legacy:*` package scripts and
+  // never invoked by the CI matrix (`nsh check`/`nsh build`/`cargo nextest`).
+  if (/^scripts\//.test(normalized)) return none;
+  // Contract fixtures are read by Rust integration tests, so a change reaches the Rust matrix
+  // and the security audit, but no app build or the Web UI suite.
+  if (/^contracts\/fixtures\//.test(normalized)) return { ...none, rust: true, security: true };
   // A native crate is a Rust workspace member even though it lives under an app.
   if (NATIVE.test(normalized)) return { ...none, rust: true, security: true };
+  // Standalone Rust services are workspace members, so clippy/nextest compile and test them,
+  // but they are deployed independently and never reach a desktop, TV or Web UI artifact.
+  if (/^services\/(?:core-api|status)\/(?:src|tests)\//.test(normalized))
+    return { ...none, rust: true, security: true };
+  if (/^services\/(?:core-api|status)\/Cargo\.toml$/.test(normalized))
+    return { ...none, rust: true, security: true };
+  // Service docs, env examples and deployment files never reach a product build.
+  if (/^services\/status\//.test(normalized)) return none;
+  // Shared UI components, assets and themes are consumed by every target composition and by
+  // the Web UI suite. They contain no Rust and no dependency declarations, so a change reaches
+  // every app build and the browser tests but never the Rust matrix or the security audit.
+  // `packages/ui/package.json` is intentionally excluded: a dependency change must run the
+  // full matrix (and surfaces through pnpm-lock.yaml anyway).
+  if (
+    /^packages\/ui\/(?:src|dev|test|assets|theme(?:\.tv)?\.json|tokens\.generated\.ts)/.test(
+      normalized,
+    )
+  )
+    return { ...none, desktop: true, tv: true, ui: true };
   // The harness is a test host with no shipped artifact: `workspace` still type-checks and
   // builds it, so its own edits need no target job. The Web UI entry does read its manifest,
   // lockfile and logo, though, so those files still reach the browser suite.
@@ -84,10 +153,80 @@ export function classifyReason(path) {
   if (!normalized) return { path: normalized, category: 'undecidable', reason: 'empty path' };
   if (DOCS.test(normalized) || DOC_FILES.test(normalized))
     return { path: normalized, category: 'checks-only', reason: 'documentation or reference' };
+  if (VCS_CONFIG.test(normalized))
+    return { path: normalized, category: 'checks-only', reason: 'git or editor configuration' };
+  if (FORMAT_LINT_CONFIG.test(normalized))
+    return {
+      path: normalized,
+      category: 'checks-only',
+      reason: 'formatter or linter configuration',
+    };
+  if (BOT_CONFIG.test(normalized))
+    return {
+      path: normalized,
+      category: 'checks-only',
+      reason: 'dependency-bot or non-build lock file',
+    };
+  if (IDE_CONFIG.test(normalized))
+    return { path: normalized, category: 'checks-only', reason: 'IDE or agent configuration' };
+  if (GITHUB_AUX.test(normalized))
+    return {
+      path: normalized,
+      category: 'checks-only',
+      reason: 'GitHub configuration outside the CI matrix',
+    };
   if (FAST_PROCESS_FILES.test(normalized))
     return { path: normalized, category: 'checks-only', reason: 'release process input' };
+  if (VERSION_METADATA.test(normalized))
+    return { path: normalized, category: 'checks-only', reason: 'version metadata only' };
+  if (/^apps\/site\//.test(normalized))
+    return {
+      path: normalized,
+      category: 'checks-only',
+      reason: 'static site, covered by site.yml',
+    };
+  if (/^fuzz\//.test(normalized))
+    return {
+      path: normalized,
+      category: 'checks-only',
+      reason: 'fuzz targets, covered by extended.yml',
+    };
+  if (/^scripts\//.test(normalized))
+    return {
+      path: normalized,
+      category: 'checks-only',
+      reason: 'legacy dev/tooling scripts outside the CI matrix',
+    };
+  if (/^contracts\/fixtures\//.test(normalized))
+    return {
+      path: normalized,
+      category: 'rust',
+      reason: 'contract fixture consumed by Rust tests',
+    };
   if (NATIVE.test(normalized))
     return { path: normalized, category: 'shared', reason: 'Rust workspace member' };
+  if (
+    /^services\/(?:core-api|status)\/(?:src|tests)\/|^services\/(?:core-api|status)\/Cargo\.toml$/.test(
+      normalized,
+    )
+  )
+    return { path: normalized, category: 'rust', reason: 'standalone Rust service' };
+  if (/^services\/status\//.test(normalized))
+    return {
+      path: normalized,
+      category: 'checks-only',
+      reason: 'service docs, env or deployment files',
+    };
+  if (
+    /^packages\/ui\/(?:src|dev|test|assets|theme(?:\.tv)?\.json|tokens\.generated\.ts)/.test(
+      normalized,
+    )
+  )
+    return {
+      path: normalized,
+      category: 'ui',
+      reason: 'shared UI components consumed by every target',
+    };
   if (/^apps\/harness\//.test(normalized))
     return { path: normalized, category: 'ui', reason: 'Web UI host inputs' };
   const owner = targetRootForPath(normalized);
@@ -156,6 +295,41 @@ async function git(args, cwd) {
   });
 }
 
+/** File content at a ref, or `null` if the path does not exist at that ref. */
+async function gitShow(ref, path, cwd) {
+  try {
+    return await git(['show', `${ref}:${path}`], cwd);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether `package.json` changed only its `version` field between `base` and `head`. A
+ * dependency, script or any other field change must run the full matrix, so any comparison
+ * failure (missing ref, unparseable JSON) conservatively returns `false` and the caller
+ * falls back to the full matrix.
+ */
+async function isVersionOnlyPackageJsonChange(base, head, cwd) {
+  const [oldRaw, newRaw] = await Promise.all([
+    gitShow(base, 'package.json', cwd),
+    gitShow(head, 'package.json', cwd),
+  ]);
+  if (oldRaw == null || newRaw == null) return false;
+  let oldPkg, newPkg;
+  try {
+    oldPkg = JSON.parse(oldRaw);
+    newPkg = JSON.parse(newRaw);
+  } catch {
+    return false;
+  }
+  const strip = (pkg) => {
+    const { version: _version, ...rest } = pkg;
+    return rest;
+  };
+  return JSON.stringify(strip(oldPkg)) === JSON.stringify(strip(newPkg));
+}
+
 /**
  * Changed paths of the commit range GitHub reports for this run. A push that creates a
  * branch has no merge base, so its own commits are described instead.
@@ -172,10 +346,29 @@ export async function changedPaths({ base, head = 'HEAD', cwd = root } = {}) {
     .filter(Boolean);
 }
 
+/**
+ * Verdicts for a set of changed paths, with content-aware overrides for files whose
+ * reach cannot be decided by path alone. `package.json` is the only one today: a version
+ * bump reaches nothing, but a dependency or script change reaches everything.
+ */
+async function verdictsForPaths(paths, { base, head = 'HEAD', cwd } = {}) {
+  const verdicts = [];
+  for (const path of paths) {
+    if (path === 'package.json' && base && head) {
+      const versionOnly = await isVersionOnlyPackageJsonChange(base, head, cwd);
+      verdicts.push(versionOnly ? none : null);
+    } else {
+      verdicts.push(classify(path));
+    }
+  }
+  return verdicts;
+}
+
 /** Job selection for this run; any Git failure means the full matrix rather than a skip. */
 export async function selectJobs(options) {
   try {
-    return select(await changedPaths(options));
+    const paths = await changedPaths(options);
+    return combine(await verdictsForPaths(paths, options));
   } catch {
     return all;
   }
@@ -185,7 +378,9 @@ export async function selectJobs(options) {
 export async function selectJobsReport(options) {
   try {
     const paths = await changedPaths(options);
-    return { selection: select(paths), paths, reasons: paths.map(classifyReason) };
+    const verdicts = await verdictsForPaths(paths, options);
+    const selection = combine(verdicts);
+    return { selection, paths, reasons: paths.map(classifyReason) };
   } catch (error) {
     return {
       selection: all,
