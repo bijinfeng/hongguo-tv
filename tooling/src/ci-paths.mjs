@@ -24,7 +24,7 @@ const DOC_FILES = /^(?:README\.md|LICENSE|THIRD_PARTY_NOTICES\.md)$/i;
 // the workspace, Rust or platform behavior matrix. `ci.yml` stays undecidable on purpose:
 // changing the selector or required gate must exercise every gate it can alter.
 const FAST_PROCESS_FILES =
-  /^\.github\/(?:pull_request_template\.md|workflows\/(?:release-(?:publish|validation|preview)|tv-release-candidate|site|status-publish)\.yml)$/;
+  /^\.github\/(?:pull_request_template\.md|workflows\/(?:release-(?:publish|validation|preview)|tv-release-candidate|site)\.yml)$/;
 
 /**
  * Job selection for one changed path, or `null` when paths alone cannot decide. Every

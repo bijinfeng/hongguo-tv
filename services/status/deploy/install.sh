@@ -4,8 +4,9 @@
 #   sudo ./install.sh <version>          # e.g. sudo ./install.sh 0.1.6
 #
 # Idempotent: the first run does the one-time setup (service user, systemd unit, config file) and
-# every later run just swaps the binary. Assets come from the public `status-v<version>` release and
-# are checked against the published SHA256, so no token is needed.
+# every later run just swaps the binary. Assets come from the client's `v<version>` release (the
+# status binary ships alongside the desktop and TV builds) and are checked against the published
+# SHA256, so no token is needed.
 #
 # The binary is a fully static musl build: no Rust toolchain and no glibc match are required. It does
 # need a system CA bundle (Linux reqwest verifies TLS through the OS trust store) and systemd.
@@ -14,7 +15,7 @@ set -eu
 
 repository=bijinfeng/hongguo-tv
 version=${1:?usage: install.sh <version>}
-base="https://github.com/${repository}/releases/download/status-v${version}"
+base="https://github.com/${repository}/releases/download/v${version}"
 archive="hongguo-status-${version}-linux-x86_64.tar.gz"
 health_url=${HEALTH_URL:-http://127.0.0.1:8787/readyz}
 install_bin=/usr/local/bin/hongguo-status

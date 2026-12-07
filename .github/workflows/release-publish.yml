@@ -433,9 +433,73 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  status:
+    name: Build the static Linux x86_64 status binary
+    needs: [quality, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - name: Validate the source commit
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      # rust-toolchain.toml pins the toolchain; this installs it before any cargo command runs.
+      - run: rustup show active-toolchain
+      - name: Add the musl target and its C toolchain
+        # ring and the bundled SQLite are C sources, so the musl target needs a musl C compiler
+        # (musl-tools), not just the Rust target.
+        run: |
+          set -euo pipefail
+          rustup target add x86_64-unknown-linux-musl
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+      - run: cargo test --locked -p hongguo-status
+      - run: cargo build --locked --release -p hongguo-status --target x86_64-unknown-linux-musl
+      - name: Package the status release bundle
+        run: |
+          set -euo pipefail
+          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          sha=$(git rev-parse HEAD)
+          archive="$RUNNER_TEMP/status-release/hongguo-status-${version}-linux-x86_64.tar.gz"
+          bundle="$RUNNER_TEMP/status-bundle"
+          binary=target/x86_64-unknown-linux-musl/release/hongguo-status
+          # The static promise is the point of the musl build; fail the run if a change links it
+          # dynamically again rather than shipping a binary that needs a glibc match.
+          if ! ldd "$binary" 2>&1 | grep -qE 'not a dynamic executable|statically linked'; then
+            echo "::error::status binary is not statically linked"
+            ldd "$binary" || true
+            exit 1
+          fi
+          mkdir -p "$bundle"
+          install -m755 "$binary" "$bundle/hongguo-status"
+          install -m644 services/status/deploy/hongguo-status.service "$bundle/hongguo-status.service"
+          # The idempotent installer travels with the release: it can also be fetched on its own and
+          # re-run, and it verifies the archive against the published SHA256 before installing.
+          install -m755 services/status/deploy/install.sh "$bundle/install.sh"
+          printf 'version=%s\nsourceSha=%s\ntarget=x86_64-unknown-linux-musl\n' "$version" "$sha" > "$bundle/SOURCE"
+          mkdir -p "$RUNNER_TEMP/status-release"
+          tar -C "$bundle" -czf "$archive" .
+          (cd "$RUNNER_TEMP/status-release" && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
+          cat "$archive.sha256"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: status-release
+          path: ${{ runner.temp }}/status-release
+          if-no-files-found: error
+          retention-days: 14
+
   publish:
     name: Publish GitHub Release and update metadata
-    needs: [desktop-manifest, tv]
+    needs: [desktop-manifest, tv, status]
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -487,12 +551,13 @@ jobs:
           version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
           desktop="$RUNNER_TEMP/release/desktop-release"
           tv="$RUNNER_TEMP/release/tv-release"
+          status="$RUNNER_TEMP/release/status-release"
           gh release create "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --draft \
             --title "Hongguo TV $version" \
-            --notes "macOS, Windows and Linux desktop archives with signed update metadata, and the signed Android TV APK for $RELEASE_TAG."
+            --notes "macOS, Windows and Linux desktop archives with signed update metadata, the signed Android TV APK, and the static Linux x86_64 status service binary for $RELEASE_TAG."
           test "$(gh api "repos/${GITHUB_REPOSITORY}/commits/${RELEASE_TAG}" --jq '.sha')" = "$SOURCE_SHA"
           gh release upload "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
@@ -500,6 +565,8 @@ jobs:
             "$desktop/hongguo-desktop-${version}-windows-x86_64.zip" \
             "$desktop/hongguo-desktop-${version}-linux-x86_64.tar.gz" \
             "$tv/hongguo-tv-${version}-android-arm64.apk" \
+            "$status/hongguo-status-${version}-linux-x86_64.tar.gz" \
+            "$status/hongguo-status-${version}-linux-x86_64.tar.gz.sha256" \
             "$desktop/latest.json" \
             "$desktop/latest.json.sig" \
             "$tv/tv-latest.json" \
