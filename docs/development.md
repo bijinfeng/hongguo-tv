@@ -50,6 +50,8 @@ pnpm dev --target tv --data fixture # 原生宿主接合成服务
 
 `ui:preview` 的 `--data fixture|live` 默认 `fixture`。真实模式自动构建并启动 loopback Rust API，配置预览 URL 的精确 Origin，退出时一并停止；不伪造业务响应。业务组合样例始终是合成状态，真实模式只改变产品页的数据来源。`ui:test` 固定使用合成数据，不接受真实模式。不同预览端口／数据模式使用独立的生成目录；`--port` 默认 8798。TV 预览同时切端型和主题，harness 不进发行包。
 
+TV 产品页可在控件获得焦点后用四向键跨区移动，按 Enter 确认。输入框和有自身方向键语义的复合控件由各自组件处理，Tab 仍可按原顺序访问。Android TV 的按键路径使用原生适配器验收。
+
 `ui:test --browser /path/to/chromium` 将浏览器路径传给官方 `nsh test --browser`，验收 manifest 记录其路径和版本；路径含空格时加引号。未指定时沿用 NSH 的系统浏览器选择。无效路径直接失败，不切换到其他浏览器或跳过测试。每个 App 只有一个 `App.test.tsx`；`nsh test` 不再按套件并行启动多个客户端，共享套件通过 `Preview.tsx` 的 `host.params.preview` 挂载。
 
 `pnpm dev:api` 单独启动 loopback Rust API（验收宿主与 http-preview 使用）。Desktop／TV 的 dev 和 package 默认使用包内 Rust，不要求电脑 API 或 adb reverse。

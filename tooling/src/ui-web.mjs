@@ -113,6 +113,7 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
         command === 'preview' ? `ui-${product}-${data}-${port}` : `ui-${product}`,
       );
       const artifacts = resolve(root, 'artifacts/ui/web', product);
+      const previewRemoteKeys = command === 'preview' && product === 'tv';
       await mkdir(project, { recursive: true });
       if (command === 'test') await rm(artifacts, { recursive: true, force: true });
       await mkdir(artifacts, { recursive: true });
@@ -129,6 +130,7 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
             theme: `../../../../packages/ui/theme${product === 'tv' ? '.tv' : ''}.json`,
             appearance: 'system',
             capabilities: { network: { hosts: ['127.0.0.1'] } },
+            ...(previewRemoteKeys && { web: { host: 'tv-preview-keys.mjs' } }),
           },
           null,
           2,
@@ -154,6 +156,11 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
           await readFile(resolve(root, `packages/ui/theme${layout === 'tv' ? '.tv' : ''}.json`)),
         );
       await writeFile(resolve(project, 'App.tsx'), pageEntry(origin, product));
+      if (previewRemoteKeys)
+        await cp(
+          new URL('./tv-preview-keys.mjs', import.meta.url),
+          resolve(project, 'tv-preview-keys.mjs'),
+        );
       await writeFile(resolve(project, 'Preview.tsx'), previewEntry(origin, product));
       // The shared suites mount the app's own preview page; copying it keeps one page per app
       // instead of one per suite. Its logo asset is the only file it reads relatively.
