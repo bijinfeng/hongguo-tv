@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -46,6 +46,9 @@ test('documentation is the only class that skips every build job', () => {
     'README.md',
     'THIRD_PARTY_NOTICES.md',
     'LICENSE',
+    // Root-level project docs carry no build logic.
+    'AGENTS.md',
+    'DESIGN.md',
     // The four contracts moved under docs/, so they are covered by the prefix rule rather than
     // the root-file allowlist; keep one here to prove the move did not open a build path.
     'docs/PRODUCT.md',
@@ -55,6 +58,55 @@ test('documentation is the only class that skips every build job', () => {
   ]) {
     assert.deepEqual(classify(path), none, path);
   }
+});
+
+test('non-build configuration files skip the full matrix', () => {
+  // Git and editor configuration.
+  for (const path of ['.editorconfig', '.gitattributes', '.gitignore'])
+    assert.deepEqual(classify(path), none, path);
+  // Formatter and linter configuration: consumed only by `checks`, never by builds or tests.
+  for (const path of ['.oxfmtrc.json', '.oxlintrc.json', 'rustfmt.toml'])
+    assert.deepEqual(classify(path), none, path);
+  // Dependency-bot and non-build lock files.
+  for (const path of ['renovate.json', 'skills-lock.json', 'upstream.lock.json'])
+    assert.deepEqual(classify(path), none, path);
+  // IDE and agent configuration directories.
+  for (const path of [
+    '.agents/skills/impeccable/SKILL.md',
+    '.codex/hooks.json',
+    '.config/lefthook.yml',
+    '.impeccable/config.json',
+    '.vscode/settings.json',
+  ])
+    assert.deepEqual(classify(path), none, path);
+  // GitHub configuration outside the CI matrix itself.
+  for (const path of [
+    '.github/actions/setup-tv/action.yml',
+    '.github/hooks/impeccable.json',
+    '.github/workflows/extended.yml',
+  ])
+    assert.deepEqual(classify(path), none, path);
+  // ci.yml must stay undecidable: changing the selector or required gate exercises every gate.
+  assert.equal(classify('.github/workflows/ci.yml'), null);
+});
+
+test('independent apps with their own workflow skip the product matrix', () => {
+  // The static site is an Astro app gated by site.yml, never by nsh.
+  assert.deepEqual(classify('apps/site/src/pages/index.astro'), none);
+  assert.deepEqual(classify('apps/site/astro.config.mjs'), none);
+  // Fuzz targets live in an excluded Cargo workspace gated by extended.yml.
+  assert.deepEqual(classify('fuzz/fuzz_targets/byte_range.rs'), none);
+  assert.deepEqual(classify('fuzz/Cargo.toml'), none);
+});
+
+test('contract fixtures reach only the Rust matrix and security audit', () => {
+  assert.deepEqual(classify('contracts/fixtures/playback/manifest.json'), {
+    rust: true,
+    desktop: false,
+    tv: false,
+    security: true,
+    ui: false,
+  });
 });
 
 test('an app reaches its own target and never another', () => {
@@ -109,11 +161,9 @@ test('a native crate still needs the Rust matrix', () => {
 test('shared inputs stay on the full matrix', () => {
   for (const path of [
     'packages/app/src/playback.ts',
-    'packages/ui/src/player.tsx',
     'packages/contracts/src/generated.ts',
     'crates/core/src/playback/sign_v5.rs',
     'crates/http-api/src/playback.rs',
-    'services/core-api/src/main.rs',
     'tooling/src/cli.mjs',
     'contracts/openapi.json',
     'Cargo.lock',
@@ -122,11 +172,60 @@ test('shared inputs stay on the full matrix', () => {
     'rust-toolchain.toml',
     '.github/workflows/ci.yml',
     'package.json',
-    'AGENTS.md',
     '',
   ]) {
     assert.equal(classify(path), null, path);
   }
+});
+
+test('shared UI components reach every target and the Web suite but not Rust', () => {
+  // TSX components, assets and themes are consumed by every app composition and by the browser
+  // suite, but they contain no Rust code and no dependency declarations.
+  assert.deepEqual(classify('packages/ui/src/player.tsx'), {
+    rust: false,
+    desktop: true,
+    tv: true,
+    security: false,
+    ui: true,
+  });
+  assert.deepEqual(classify('packages/ui/theme.json'), {
+    rust: false,
+    desktop: true,
+    tv: true,
+    security: false,
+    ui: true,
+  });
+  assert.deepEqual(classify('packages/ui/assets/brand/app-icon.png'), {
+    rust: false,
+    desktop: true,
+    tv: true,
+    security: false,
+    ui: true,
+  });
+  // The package manifest stays on the full matrix: a dependency change must exercise every gate.
+  assert.equal(classify('packages/ui/package.json'), null);
+});
+
+test('standalone Rust services reach only the Rust matrix and security audit', () => {
+  // Services are workspace members but deployed independently; no app or Web UI artifact.
+  assert.deepEqual(classify('services/core-api/src/main.rs'), {
+    rust: true,
+    desktop: false,
+    tv: false,
+    security: true,
+    ui: false,
+  });
+  assert.deepEqual(classify('services/core-api/Cargo.toml'), {
+    rust: true,
+    desktop: false,
+    tv: false,
+    security: true,
+    ui: false,
+  });
+  // Service docs, env examples and deployment files never reach a product build.
+  assert.deepEqual(classify('services/status/README.md'), none);
+  assert.deepEqual(classify('services/status/.env.example'), none);
+  assert.deepEqual(classify('services/status/deploy/install.sh'), none);
 });
 
 test('release workflow changes use the fast process gate', () => {
@@ -141,6 +240,95 @@ test('release workflow changes use the fast process gate', () => {
     assert.deepEqual(classify(path), none, path);
   }
   assert.equal(classify('.github/workflows/ci.yml'), null);
+});
+
+test('product-version.json is pure version metadata and reaches no build gate', () => {
+  assert.deepEqual(classify('product-version.json'), none);
+  assert.equal(classifyReason('product-version.json').category, 'checks-only');
+});
+
+test('a package.json version bump reaches no build gate, but any other change does', async () => {
+  const dir = await repository();
+  try {
+    await writeFile(
+      resolve(dir, 'package.json'),
+      JSON.stringify({ name: 'hongguo', version: '0.1.6', private: true }),
+    );
+    git(dir, 'add', 'package.json');
+    git(dir, 'commit', '-m', 'base');
+    const base = git(dir, 'rev-parse', 'HEAD').trim();
+
+    // Version-only change: nothing to build.
+    await writeFile(
+      resolve(dir, 'package.json'),
+      JSON.stringify({ name: 'hongguo', version: '0.1.7', private: true }),
+    );
+    git(dir, 'add', 'package.json');
+    git(dir, 'commit', '-m', 'bump version');
+    assert.deepEqual(await selectJobs({ base, cwd: dir }), none);
+
+    // Dependency change: full matrix.
+    await writeFile(
+      resolve(dir, 'package.json'),
+      JSON.stringify({
+        name: 'hongguo',
+        version: '0.1.7',
+        private: true,
+        dependencies: { foo: '1.0.0' },
+      }),
+    );
+    git(dir, 'add', 'package.json');
+    git(dir, 'commit', '-m', 'add dependency');
+    assert.equal(await selectJobs({ base, cwd: dir }), all);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a release bump across nsh.json, package.json and product-version.json runs only the affected targets', async () => {
+  // Reproduces PR #61: a version-only change to every manifest should build and test the two
+  // shipped targets plus the Web UI, but never the Rust matrix or the security audit.
+  const dir = await repository();
+  try {
+    await mkdir(resolve(dir, 'apps/desktop'), { recursive: true });
+    await mkdir(resolve(dir, 'apps/tv'), { recursive: true });
+    await writeFile(
+      resolve(dir, 'package.json'),
+      JSON.stringify({ name: 'hongguo', version: '0.1.6', private: true }),
+    );
+    await writeFile(
+      resolve(dir, 'product-version.json'),
+      JSON.stringify({ version: '0.1.6', build: 7 }),
+    );
+    await writeFile(resolve(dir, 'apps/desktop/nsh.json'), JSON.stringify({ version: '0.1.6' }));
+    await writeFile(resolve(dir, 'apps/tv/nsh.json'), JSON.stringify({ version: '0.1.6' }));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-m', 'base');
+    const base = git(dir, 'rev-parse', 'HEAD').trim();
+
+    await writeFile(
+      resolve(dir, 'package.json'),
+      JSON.stringify({ name: 'hongguo', version: '0.1.7', private: true }),
+    );
+    await writeFile(
+      resolve(dir, 'product-version.json'),
+      JSON.stringify({ version: '0.1.7', build: 8 }),
+    );
+    await writeFile(resolve(dir, 'apps/desktop/nsh.json'), JSON.stringify({ version: '0.1.7' }));
+    await writeFile(resolve(dir, 'apps/tv/nsh.json'), JSON.stringify({ version: '0.1.7' }));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-m', 'chore(release): prepare v0.1.7');
+
+    assert.deepEqual(await selectJobs({ base, cwd: dir }), {
+      rust: false,
+      desktop: true,
+      tv: true,
+      security: false,
+      ui: true,
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('a mix of paths merges, and one undecidable path restores the full matrix', () => {
