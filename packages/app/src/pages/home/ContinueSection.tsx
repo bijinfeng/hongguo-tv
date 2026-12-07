@@ -1,18 +1,20 @@
 import { Icon } from 'nsh-icon';
-import { Card, CardContent, CardFooter, Skeleton } from '@hongguo/ui';
+import { Card, CardContent, Skeleton } from '@hongguo/ui';
 import { Search } from 'nsh-icon-lucide';
-import { View, signal, token, type JSX, type ViewRef } from 'nsh';
+import { View, signal, type JSX, type ViewRef } from 'nsh';
 import {
   Button,
   CardControls,
   CardRoot,
   ContinueCard,
+  ContinueCardSkeleton,
   Cover,
   focusRingClass,
   Notice,
   MediaProgress,
   space,
   SkeletonRegion,
+  tvFocusClass,
   UiText,
 } from '@hongguo/ui';
 import { errorMessage } from '../../error-messages';
@@ -92,7 +94,6 @@ function ContinueTile(props: { entry: Entry; store: Store; width?: number }) {
       <View style={{ width: props.width }}>
         <ContinueCard
           density="compact"
-          fit="contain"
           testID={`home-continue-${entry().drama.series_id}`}
           title={entry().drama.title}
           image={coverSource()}
@@ -145,6 +146,7 @@ function ContinueEmpty(props: { store: Store }) {
             </UiText>
           </View>
           <Button
+            class={tv() ? tvFocusClass() : undefined}
             variant="default"
             size={tv() ? 'md' : 'sm'}
             testID="home-continue-discover"
@@ -185,20 +187,7 @@ function ContinueSkeleton(props: { store: Store; width: number; count: number })
                 width: Math.max(1, (props.width - (count() - 1) * 16) / count()),
               }}
             >
-              <Card>
-                <CardContent>
-                  <View class="flex-row items-center" style={{ gap: space('sm') }}>
-                    <Skeleton style={{ width: 56, height: 76 }} />
-                    <View class="flex-1" style={{ gap: space('xxs') }}>
-                      <Skeleton style={{ width: '72%', height: 18 }} />
-                      <Skeleton style={{ width: '46%', height: 12 }} />
-                    </View>
-                  </View>
-                </CardContent>
-                <CardFooter>
-                  <Skeleton style={{ width: 104, height: token('button-height-sm') }} />
-                </CardFooter>
-              </Card>
+              <ContinueCardSkeleton />
             </View>
           ) : (
             <View style={{ width: continueTileWidth() }}>
@@ -261,6 +250,7 @@ export function ContinueSection(props: { store: Store; showAll?: boolean }) {
         <UiText role="section">继续观看</UiText>
         <If when={props.showAll !== false}>
           <Button
+            class={tv() ? tvFocusClass() : undefined}
             variant="ghost"
             size="sm"
             onPress={() => {
@@ -275,7 +265,7 @@ export function ContinueSection(props: { store: Store; showAll?: boolean }) {
         </If>
       </View>
       <If when={entries().length > 0}>
-        <View class="flex-row" style={{ gap: space('md') }}>
+        <View class="flex-row items-stretch" style={{ gap: space('md') }}>
           <Each of={entries()} key={(entry: Entry) => entry.drama.series_id}>
             {(entry) =>
               tv() ? (

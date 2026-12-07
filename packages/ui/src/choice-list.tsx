@@ -2,7 +2,7 @@ import { CardControl, CardControls } from './card-controls';
 import { Button } from 'nsh-longbridge';
 import { View, cleanup, effect, fontScale, type ViewRef } from 'nsh';
 import { UiText } from './display';
-import { controlMetrics, space } from './foundation';
+import { controlMetrics, space, tvFocusClass } from './foundation';
 import { textSize } from './typography';
 
 /** One stable, selectable option. */
@@ -37,6 +37,7 @@ export interface ChoiceListProps {
   /** Layout-only additions for the wrapping row. */
   class?: string;
   orientation?: 'horizontal' | 'vertical';
+  target?: 'tv';
 }
 
 /**
@@ -89,7 +90,7 @@ export function ChoiceList(props: ChoiceListProps) {
                       variant="ghost"
                       testID={props.testID ? `${props.testID}-${item().value || 'all'}` : undefined}
 
-                      class={props.orientation === 'vertical' ? 'w-full' : undefined}
+                      class={`${props.orientation === 'vertical' ? (props.target === 'tv' ? 'w-full justify-start' : 'w-full') : ''} ${props.target === 'tv' ? tvFocusClass() : ''}`}
                       disabled={item()?.disabled}
                       selected={props.value === item()?.value}
                       onPress={() => {

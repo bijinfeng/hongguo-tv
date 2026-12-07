@@ -12,13 +12,22 @@ import type { Updates } from '../updates';
 /** One page tree for the session: playback only changes chrome and safe-area presentation. */
 export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: Updates }) {
   const rootPage = () => props.store.nav.routes().at(-1)?.name === 'browse';
+  const edgeToEdge = () => rootPage() && props.store.section() === 'home';
   const exiting = signal(false);
   const exitError = signal('');
   return (
     <View class="flex-1">
-      <SafeFrame insets={tvInsets()} enabled={!props.store.playing()}>
+      <SafeFrame insets={tvInsets()} edgeToEdge={edgeToEdge()} enabled={!props.store.playing()}>
         <If when={rootPage()}>
-          <TvHeader store={props.store} logoMark={props.logoMark} />
+          <View
+            style={
+              edgeToEdge()
+                ? { paddingLeft: tvInsets().left, paddingRight: tvInsets().right }
+                : undefined
+            }
+          >
+            <TvHeader store={props.store} logoMark={props.logoMark} />
+          </View>
         </If>
         <View class="flex-1 min-h-0">
           <Pages store={props.store} updates={props.updates} />

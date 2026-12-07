@@ -237,7 +237,6 @@ dependencies {
     'background',
     'primary',
     'primary-foreground',
-    'ring',
     'cinema-focus',
   ]);
   if (mode === 'prepare') {

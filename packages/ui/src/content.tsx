@@ -1,12 +1,5 @@
 import { Icon } from 'nsh-icon';
-import {
-  Select as OfficialSelect,
-  Button,
-  Card,
-  CardContent,
-  CardFooter,
-  Skeleton,
-} from 'nsh-longbridge';
+import { Select as OfficialSelect, Button, Skeleton } from 'nsh-longbridge';
 import { ChevronRight, ImageOff } from 'nsh-icon-lucide';
 import {
   Image,
@@ -16,12 +9,13 @@ import {
   signal,
   effect,
   fontScale,
+  platform,
   reduceMotion,
   token,
   type JSX,
   type ViewRef,
 } from 'nsh';
-import { controlMetrics, radius, space, focusRingClass } from './foundation';
+import { controlMetrics, radius, space, focusRingClass, tvFocusClass } from './foundation';
 import { textLineHeight, textSize, textWeight } from './typography';
 
 import { CardRoot } from './card-controls';
@@ -47,10 +41,9 @@ export interface CoverProps {
   height?: number;
   /** Standalone poster, flush continuation image, or cinema image. */
   variant?: 'poster' | 'compact-poster' | 'inline' | 'feature';
-  /** Poster art keeps the full source frame; feature and inline media retain their crop recipe. */
-  fit?: 'cover' | 'contain';
   /** Small cells use a symbol to keep the placeholder legible in a narrow crop. */
   compactPlaceholder?: boolean;
+  testID?: string;
 }
 
 /** Image failure never removes a card's readable title or action. No per-cell entrance animation. */
@@ -62,6 +55,7 @@ export function Cover(props: CoverProps) {
   });
   return (
     <View
+      testID={props.testID}
       // The card already carries the drama's name and its own action; a cover that also announced
       // "《title》封面" made a row of posters read as two labels per card, and on failure it said
       // "封面" while the visible text said the cover was unavailable.
@@ -109,7 +103,7 @@ export function Cover(props: CoverProps) {
                 ? { objectPosition: 'top' }
                 : { objectPosition: 'center 30%' }
           }
-          class={`w-full h-full ${props.fit === 'contain' ? 'object-contain' : 'object-cover'}`}
+          class="w-full h-full object-cover"
         />
       </If>
     </View>
@@ -136,7 +130,6 @@ export function PosterCard(props: {
   title: string;
   cover?: string;
   availableHeight?: number;
-  fit?: CoverProps['fit'];
   density?: 'regular' | 'compact';
   width?: number;
   caption?: string;
@@ -157,13 +150,21 @@ export function PosterCard(props: {
   testID: string;
   buttonRef?: (ref: ViewRef) => void;
 }) {
+  const focused = signal(false);
+  const compact = () => props.density === 'compact';
   return (
     <CardRoot
       ref={(ref) => props.buttonRef?.(ref)}
       testID={props.testID}
       onPress={props.onPress}
-      onFocus={props.onFocus}
-      onBlur={props.onBlur}
+      onFocus={() => {
+        focused.set(true);
+        props.onFocus?.();
+      }}
+      onBlur={() => {
+        focused.set(false);
+        props.onBlur?.();
+      }}
       selected={props.selected}
       accessibilityLabel={props.title}
       accessibilityDescription={props.caption}
@@ -172,21 +173,17 @@ export function PosterCard(props: {
         gap: space('sm'),
         ...(props.density === 'compact' ? { width: props.width ?? 132, maxWidth: '100%' } : {}),
       }}
-      class={`group ${props.density === 'compact' ? '' : 'flex-1'} ${focusRingClass(4)}`}
+      class={`group ${compact() ? 'focus-visible:outline-0' : `flex-1 ${focusRingClass(4)}`}`}
     >
       <Cover
+        testID={compact() ? `${props.testID}-focus-art` : undefined}
         src={props.cover}
         title={props.title}
         variant={props.density === 'compact' ? 'compact-poster' : 'poster'}
-        fit={props.fit}
-        class={`w-full group-hover:opacity-95 group-active:opacity-85 ${reduceMotion() ? '' : 'transition-opacity duration-100'}`}
+        class={`w-full group-hover:opacity-95 group-active:opacity-85 ${reduceMotion() ? '' : 'transition-opacity duration-100'} ${compact() && platform.os !== 'android' && focused() ? 'outline-3 outline-foreground outline-offset-0' : ''}`}
         height={
-          // The cover always keeps the 2:2.7 ratio of its column width. A viewport cap may only
-          // shrink that height, never stretch a narrow column into a landscape band — and a cap
-          // that shrinks the height while the width stays put letterboxes a real portrait cover
-          // between two bars, which reads as a broken image. The TV grid therefore gives its
-          // cards the room their ratio needs (see the filter block's budget), rather than
-          // squashing them here.
+          // Compact cards keep the portrait ratio of their column. The viewport may cap
+          // regular cards to account for their text and surrounding controls.
           posterHeight(
             props.width ?? 180,
             props.density !== 'compact' &&
@@ -303,6 +300,58 @@ export function EpisodeRange(props: {
   );
 }
 
+const CONTINUE_THUMBNAIL_WIDTH = 56;
+const CONTINUE_THUMBNAIL_HEIGHT = 76;
+const CONTINUE_DETAIL_SIZE = 'md';
+
+const compactContinueBody = () => ({
+  gap: space('sm'),
+  paddingVertical: space('xs'),
+  paddingHorizontal: space('sm'),
+  borderRadius: radius('xl'),
+});
+
+function CompactContinueSurface(props: {
+  testID?: string;
+  interactive?: boolean;
+  resumeFocused?: boolean;
+  children?: JSX.Element;
+}) {
+  return (
+    <View
+      testID={props.testID}
+      class={`grow flex-row items-center bg-muted/50 ${props.interactive ? 'hover:bg-muted focus-within:bg-muted active:bg-border' : ''} ${props.resumeFocused && platform.os !== 'android' ? 'outline-3 outline-foreground outline-offset-2' : ''}`}
+      style={{ paddingRight: space('xs'), borderRadius: radius('xl') }}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+export function ContinueCardSkeleton() {
+  return (
+    <CompactContinueSurface>
+      <View class="flex-1 min-w-0 flex-row items-center" style={compactContinueBody()}>
+        <Skeleton
+          class="shrink-0"
+          style={{ width: CONTINUE_THUMBNAIL_WIDTH, height: CONTINUE_THUMBNAIL_HEIGHT }}
+        />
+        <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
+          <Skeleton style={{ width: '72%', height: textLineHeight('content-title') }} />
+          <Skeleton style={{ width: '46%', height: textLineHeight('meta') }} />
+        </View>
+      </View>
+      <Skeleton
+        class="shrink-0"
+        style={{
+          width: controlMetrics(CONTINUE_DETAIL_SIZE).height,
+          height: controlMetrics(CONTINUE_DETAIL_SIZE).height,
+        }}
+      />
+    </CompactContinueSurface>
+  );
+}
+
 export function ContinueCard(props: {
   title: string;
   image?: string;
@@ -317,12 +366,12 @@ export function ContinueCard(props: {
   detailButtonRef?: (ref: ViewRef) => void;
   accessibilityLabel: string;
   density?: 'regular' | 'compact';
-  fit?: CoverProps['fit'];
   testID?: string;
 }) {
   // An unknown total draws no bar at all. A bar without a denominator animates forever, which at
   // viewing distance reads as "still loading" rather than "no position yet".
   const known = () => props.duration !== undefined && props.duration > 0;
+  const resumeFocused = signal(false);
   return (
     <If
       when={props.density === 'compact'}
@@ -336,13 +385,7 @@ export function ContinueCard(props: {
           }}
         >
           <View style={{ width: CONTINUE_CARD_COVER_WIDTH }} class="shrink-0">
-            <Cover
-              src={props.image}
-              title={props.title}
-              fit={props.fit}
-              variant="inline"
-              class="w-full h-full"
-            />
+            <Cover src={props.image} title={props.title} variant="inline" class="w-full h-full" />
           </View>
           <View
             class="flex-1 justify-center"
@@ -390,54 +433,56 @@ export function ContinueCard(props: {
         </View>
       }
     >
-      <Card>
-        <CardContent>
-          <CardRoot
-            ref={props.buttonRef}
-            testID={props.testID}
-            onPress={props.onPress}
-            accessibilityLabel={props.accessibilityLabel}
-            class={`flex-row items-center bg-transparent hover:bg-muted active:bg-border ${focusRingClass(4)}`}
-            style={{ gap: space('sm'), padding: 0, borderRadius: radius('lg') }}
-          >
-            <View accessibilityElementsHidden style={{ width: 56, flexShrink: 0 }}>
-              <Cover
-                src={props.image}
-                title={props.title}
-                variant="compact-poster"
-                fit={props.fit}
-                height={76}
-              />
-            </View>
-            <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
-              <UiText role="content-title" lines={2}>
-                {props.title}
-              </UiText>
-              <UiText role="meta" lines={2}>
-                {props.subtitle}
-              </UiText>
-              <If when={known()}>
-                <MediaProgress position={props.position} duration={props.duration} />
-              </If>
-            </View>
-          </CardRoot>
-        </CardContent>
+      <CompactContinueSurface
+        testID={props.testID ? `${props.testID}-focus-surface` : undefined}
+        interactive
+        resumeFocused={resumeFocused()}
+      >
+        <CardRoot
+          ref={props.buttonRef}
+          testID={props.testID}
+          onPress={props.onPress}
+          onFocus={() => resumeFocused.set(true)}
+          onBlur={() => resumeFocused.set(false)}
+          accessibilityLabel={props.accessibilityLabel}
+          class="flex-1 min-w-0 self-stretch flex-row items-center bg-transparent focus-visible:outline-0"
+          style={compactContinueBody()}
+        >
+          <View class="shrink-0" style={{ width: CONTINUE_THUMBNAIL_WIDTH }}>
+            <Cover
+              src={props.image}
+              title={props.title}
+              variant="compact-poster"
+              height={CONTINUE_THUMBNAIL_HEIGHT}
+              compactPlaceholder
+            />
+          </View>
+          <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
+            <UiText role="content-title" lines={1}>
+              {props.title}
+            </UiText>
+            <UiText role="meta" lines={2}>
+              {props.subtitle}
+            </UiText>
+            <If when={known()}>
+              <MediaProgress position={props.position} duration={props.duration} />
+            </If>
+          </View>
+        </CardRoot>
         <If when={props.onDetail}>
-          <CardFooter>
-            <Button
-              size="sm"
-              variant="ghost"
-              testID={props.testID ? `${props.testID}-detail` : undefined}
-              onPress={() => props.onDetail?.()}
-              ref={(ref) => props.detailButtonRef?.(ref)}
-              accessibilityLabel="选集与详情"
-              icon="chevron-right"
-            >
-              {'选集与详情'}
-            </Button>
-          </CardFooter>
+          <Button
+            size={CONTINUE_DETAIL_SIZE}
+            variant="ghost"
+            iconOnly
+            class={`shrink-0 hover:bg-transparent ${tvFocusClass()}`}
+            testID={props.testID ? `${props.testID}-detail` : undefined}
+            onPress={() => props.onDetail?.()}
+            ref={(ref) => props.detailButtonRef?.(ref)}
+            accessibilityLabel="选集与详情"
+            icon="chevron-right"
+          />
         </If>
-      </Card>
+      </CompactContinueSurface>
     </If>
   );
 }

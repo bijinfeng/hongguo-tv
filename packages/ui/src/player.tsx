@@ -196,9 +196,10 @@ export function CinemaSelect(props: {
 export function CinemaControls(props: {
   children?: JSX.Element;
   visible?: boolean;
-  variant?: 'band' | 'overlay';
+  variant?: 'band' | 'overlay' | 'top-overlay';
 }) {
-  const overlay = () => props.variant === 'overlay';
+  const top = () => props.variant === 'top-overlay';
+  const overlay = () => props.variant === 'overlay' || top();
   const band = () => props.variant === 'band';
   const motion = createMotion();
   const shown = signal(props.visible !== false);
@@ -219,7 +220,7 @@ export function CinemaControls(props: {
   return (
     <CinemaEnabled.Provider value={() => props.visible !== false}>
       <View
-        testID="cinema-controls"
+        testID={top() ? 'cinema-controls-top' : 'cinema-controls'}
         style={{ opacity: motion.opacity }}
         accessibilityElementsHidden={props.visible === false}
         disabled={props.visible === false}
@@ -227,7 +228,7 @@ export function CinemaControls(props: {
           !shown()
             ? 'hidden'
             : overlay()
-              ? 'absolute bottom-0 left-0 right-0'
+              ? `absolute left-0 right-0 ${top() ? 'top-0' : 'bottom-0'}`
               : band()
                 ? 'bg-cinema-control'
                 : 'bg-cinema'
@@ -238,7 +239,12 @@ export function CinemaControls(props: {
             <Canvas
               class="absolute inset-0"
               draw={(cx, size) => {
-                const gradient = cx.createLinearGradient(0, 0, 0, size.height);
+                const gradient = cx.createLinearGradient(
+                  0,
+                  top() ? size.height : 0,
+                  0,
+                  top() ? 0 : size.height,
+                );
                 gradient.addColorStop(0, token('cinema-transparent'));
                 gradient.addColorStop(0.35, token('cinema'));
                 cx.fillStyle = gradient;
@@ -248,11 +254,11 @@ export function CinemaControls(props: {
           </If>
           <View
             style={{
-              paddingTop: space('sm'),
-              paddingBottom: Math.max(space('sm'), safeFrameInsets().bottom),
+              paddingTop: top() ? Math.max(space('sm'), safeFrameInsets().top) : space('md'),
+              paddingBottom: top() ? space('lg') : Math.max(space('sm'), safeFrameInsets().bottom),
               paddingLeft: Math.max(space('md'), safeFrameInsets().left),
               paddingRight: Math.max(space('md'), safeFrameInsets().right),
-              gap: space(band() ? 'xs' : 'xxs'),
+              gap: space('xs'),
             }}
           >
             {props.children}
@@ -322,7 +328,7 @@ export function EpisodePanel(props: {
       onOpenChange={({ open }) => {
         if (!open) props.onClose();
       }}
-      popupClass={props.desktop ? 'bg-cinema-control' : props.cinema ? 'bg-cinema' : 'bg-popover'}
+      popupClass={props.cinema || props.desktop ? 'bg-cinema-control' : 'bg-popover'}
       popupStyle={{ width: Math.min(440, windowSize().width) }}
       backdropClass="bg-cinema/40"
     >
@@ -437,8 +443,8 @@ export function EpisodeRail(props: { children?: JSX.Element; width: number; inli
 }
 
 /**
- * The picture's resting composition. A portrait frame is shown whole, contained in the stage's
- * height; the side space takes a blurred, dimmed copy of the same poster rather than a second
+ * The picture's resting composition. The poster fills its portrait frame, which fits the stage's
+ * height. The side space takes a blurred, dimmed copy of the same poster rather than a second
  * image or a bare black field. Without a poster (or after it fails) the stage keeps only the dark
  * surface: a placeholder picture would be a claim the service did not make.
  */
@@ -489,7 +495,7 @@ export function CinemaStage(props: {
               onError={() => failed.set(true)}
               accessibilityLabel={`${props.imageTitle}封面`}
               class="w-full h-full"
-              style={{ objectFit: 'contain' }}
+              style={{ objectFit: 'cover' }}
             />
           </View>
         </If>

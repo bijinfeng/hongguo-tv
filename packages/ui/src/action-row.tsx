@@ -4,7 +4,7 @@ import { Button } from 'nsh-longbridge';
 import { token, Text, View, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
 
-import { controlMetrics, space } from './foundation';
+import { controlMetrics, space, tvFocusClass, type ProductTarget } from './foundation';
 
 /**
  * One destination or command drawn across the full row: the name on the leading edge, a
@@ -21,6 +21,7 @@ export interface ActionRowProps {
   trailingIcon?: string;
   /** Draws the hairline that separates this row from the one above it. */
   divided?: boolean;
+  target?: ProductTarget;
   disabled?: boolean;
   testID?: string;
   buttonRef?: (ref: ViewRef) => void;
@@ -49,7 +50,7 @@ export function ActionRow(props: ActionRowProps) {
         }}
         onBlur={() => member?.blur()}
         onPress={props.onPress}
-        class={props.leadingIcon ? 'w-full justify-start' : 'w-full'}
+        class={`w-full ${props.leadingIcon ? 'justify-start' : ''} ${props.target === 'tv' ? tvFocusClass() : ''}`}
         labelClass="flex-1 text-left"
         labelStyle={{ numberOfLines: 1 }}
       >

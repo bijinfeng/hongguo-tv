@@ -1,7 +1,7 @@
 import { cleanup, resource, View, type ImageAsset } from 'nsh';
 import { configureClient, configureTransport, CoreError } from '@hongguo/core-client';
 import { createNativeTransport, type NativeSession } from '@hongguo/core-client/native';
-import { Notice, type ProductTarget } from '@hongguo/ui';
+import { ErrorToasts, Notice, Toaster, type ProductTarget } from '@hongguo/ui';
 import { App } from './index';
 
 import type { UpdateAdapter } from './updates';
@@ -71,24 +71,29 @@ export function NativeApp(props: {
       <If
         when={ready()}
         else={
-          <View
-            testID="native-startup"
-            class="flex-1 items-center justify-center bg-background p-10"
-          >
-            <View class="w-full max-w-2xl">
-              <Notice
-                message={
-                  ready.loading()
-                    ? '正在打开…'
-                    : ready.error() instanceof Error
-                      ? (ready.error() as Error).message
-                      : '正在打开…'
-                }
-                error={!ready.loading() && !!ready.error()}
-                retry={ready.error() && !ready.loading() ? ready.refetch : undefined}
-              />
+          <ErrorToasts.Provider value={props.target === 'desktop'}>
+            <View
+              testID="native-startup"
+              class="flex-1 items-center justify-center bg-background p-10"
+            >
+              <View class="w-full max-w-2xl">
+                <Notice
+                  message={
+                    ready.loading()
+                      ? '正在打开…'
+                      : ready.error() instanceof Error
+                        ? (ready.error() as Error).message
+                        : '正在打开…'
+                  }
+                  error={!ready.loading() && !!ready.error()}
+                  retry={ready.error() && !ready.loading() ? ready.refetch : undefined}
+                />
+              </View>
             </View>
-          </View>
+            <If when={props.target === 'desktop'}>
+              <Toaster placement="bottomRight" />
+            </If>
+          </ErrorToasts.Provider>
         }
       >
         {() => {

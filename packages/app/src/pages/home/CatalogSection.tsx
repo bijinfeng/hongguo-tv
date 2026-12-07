@@ -1,19 +1,28 @@
 import { Skeleton, Select } from '@hongguo/ui';
-import { View, cleanup, effect, platform, windowSize, type ViewRef } from 'nsh';
-import { Button, ChoiceList, Notice, PosterCard, SkeletonRegion, UiText, space } from '@hongguo/ui';
+import { View, windowSize, type ViewRef } from 'nsh';
+import {
+  Button,
+  ChoiceList,
+  Notice,
+  PosterCard,
+  SkeletonRegion,
+  UiText,
+  space,
+  tvFocusClass,
+} from '@hongguo/ui';
 import { tvColumns, tvInsets } from '../../shell/tv-layout';
-import { LoadMore } from '../../LoadMore';
+import { BrowsePaginationTail } from '../../LoadMore';
 import { PosterCollection } from '../../PosterCollection';
-import { POSTER_GAP, POSTER_ROW_INSET, posterGrid } from '../../shell/poster-grid';
+import { POSTER_ROW_INSET, posterGap, posterGrid } from '../../shell/poster-grid';
 
+import type { BrowsePagination } from '../../browse-pagination';
 import type { Store } from '../../store';
 
-const columnGap = POSTER_GAP;
 function columns(store: Store) {
-  return store.target === 'tv' ? tvColumns('collection') : posterGrid(store.target).columns;
+  return store.target === 'tv' ? tvColumns('collection') : posterGrid().columns;
 }
 function cardWidth(store: Store) {
-  if (store.target !== 'tv') return posterGrid(store.target).cardWidth;
+  if (store.target !== 'tv') return posterGrid().cardWidth;
   const insets = tvInsets();
   const available = windowSize().width - insets.left - insets.right;
   return Math.max(1, Math.floor((available - (columns(store) - 1) * 16) / columns(store)));
@@ -91,7 +100,7 @@ function PosterSkeleton(props: { store: Store }) {
       testID="home-catalog-pending"
       class="flex-row flex-wrap"
       style={{
-        gap: tv() ? 16 : columnGap,
+        gap: tv() ? 16 : posterGap(),
         paddingHorizontal: tv() ? undefined : POSTER_ROW_INSET,
       }}
     >
@@ -147,6 +156,7 @@ function CatalogEmpty(props: { store: Store }) {
           : '片库正在更新，稍后再来。'}
       </UiText>
       <Button
+        class={props.store.target === 'tv' ? tvFocusClass() : undefined}
         variant="ghost"
         testID="home-catalog-reset"
         onPress={() => catalog.clear()}
@@ -159,7 +169,7 @@ function CatalogEmpty(props: { store: Store }) {
 }
 
 /** “今晚，想看什么”: draft chips, poster grid and the discover entries. */
-export function CatalogSection(props: { store: Store }) {
+export function CatalogSection(props: { store: Store; paging: BrowsePagination }) {
   const tv = () => props.store.target === 'tv';
   const catalog = props.store.homeCatalog;
   const data = () => catalog.data();
@@ -169,38 +179,6 @@ export function CatalogSection(props: { store: Store }) {
   const blank = () => unresolved() || (catalog.stale() && items().length === 0);
   const counting = () => !failed() && items().length > 0;
   const upToDate = () => !blank() && !failed();
-  let more: ViewRef | undefined;
-  let moreFrame = 0;
-  let moreIntent: { key: string; owns: () => boolean } | undefined;
-  effect(() => {
-    // A pending append takes the button's focus; once the page lands, the intent set on the press
-    // decides whether the reader keeps paging or is done with this shelf.
-    if (catalog.loading()) return;
-    const intent = moreIntent;
-    moreIntent = undefined;
-    if (!intent) return;
-    cancelAnimationFrame(moreFrame);
-    moreFrame = requestAnimationFrame(() => {
-      if (!props.store.activePage('home') || intent.key !== catalog.key() || !intent.owns()) return;
-      if (catalog.data()?.has_more) more?.focus();
-      else props.store.focusPrimary();
-    });
-  });
-  cleanup(() => cancelAnimationFrame(moreFrame));
-  const terminalFocus = () => {
-    if (props.store.activePage('home') && !catalog.data()?.has_more && !catalog.error())
-      props.store.focusPrimary();
-  };
-  /** One press, one cursor: the same shelf appends its next page or retries the failed one. */
-  const page = (load: () => void) => {
-    props.store.rememberSource(() => {
-      if (props.store.activePage('home')) more?.focus();
-    });
-    moreIntent = { key: catalog.key(), owns: props.store.focusGuard() };
-    load();
-  };
-  const append = () => page(() => catalog.loadMore());
-  const retryMore = () => page(() => catalog.retry());
   return (
     <View>
       <View class="flex-row items-center justify-between" style={{ marginBottom: tv() ? 4 : 16 }}>
@@ -232,7 +210,7 @@ export function CatalogSection(props: { store: Store }) {
           else={
             <View
               class="flex-row flex-wrap"
-              style={{ gap: columnGap, paddingHorizontal: POSTER_ROW_INSET }}
+              style={{ gap: posterGap(), paddingHorizontal: POSTER_ROW_INSET }}
             >
               {/* All loaded pages are rendered: the header counts them and 加载更多 appends to them. */}
               <Each of={items()} key={(drama) => drama.series_id}>
@@ -251,7 +229,6 @@ export function CatalogSection(props: { store: Store }) {
                         caption={
                           drama().episode_count ? `全 ${drama().episode_count} 集` : undefined
                         }
-                        fit={tv() ? 'contain' : undefined}
                         width={
                           tv() ? Math.min(132, cardWidth(props.store)) : cardWidth(props.store)
                         }
@@ -268,6 +245,16 @@ export function CatalogSection(props: { store: Store }) {
             onEmptyFocus={props.store.focusPrimary}
             target="tv"
             layout="shelf"
+            pagination={props.paging}
+            footer={() => (
+              <BrowsePaginationTail
+                paging={props.paging}
+                testID="home-catalog-more"
+                tv
+                horizontal
+                focusGuard={props.store.focusGuard}
+              />
+            )}
             active={props.store.activePage('home')}
             testID="home-catalog-shelf"
             itemTestIDPrefix="home-poster"
@@ -283,27 +270,19 @@ export function CatalogSection(props: { store: Store }) {
           />
         </If>
       </If>
-      {/* One page over: the same action on both targets appends the next page of this shelf,
-          instead of a TV-only hop to the catalog that promises more than it can show. The cause
-          comes first, then the action that retries the same cursor. */}
-      <If when={!!data()?.has_more && !catalog.stale()}>
-        <LoadMore
+      <If when={!tv()}>
+        <BrowsePaginationTail
+          paging={props.paging}
           testID="home-catalog-more"
-          noticeTestID="home-catalog-more-error"
-          style={{ marginTop: space('md') }}
-          buttonRef={(ref) => {
-            more = ref;
-          }}
-          onFocus={() =>
-            props.store.rememberSource(() => {
-              if (props.store.activePage('home')) more?.focus();
-            })
-          }
-          pending={catalog.loading()}
-          error={catalog.error()}
-          onLoadMore={append}
-          onRetry={retryMore}
-          onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
+          focusGuard={props.store.focusGuard}
+        />
+      </If>
+      <If when={tv() && upToDate() && items().length === 0}>
+        <BrowsePaginationTail
+          paging={props.paging}
+          testID="home-catalog-more"
+          tv
+          focusGuard={props.store.focusGuard}
         />
       </If>
     </View>

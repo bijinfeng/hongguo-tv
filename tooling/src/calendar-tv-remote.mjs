@@ -103,7 +103,6 @@ await writeTvThemeResources(theme, project, [
   'background',
   'primary',
   'primary-foreground',
-  'ring',
   'cinema-focus',
 ]);
 if (mode === 'prepare') {

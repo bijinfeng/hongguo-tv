@@ -98,7 +98,7 @@ export function registerBrowsingHostTests(entry: string, artifacts: string, host
       await app.waitFor('加载失败：服务暂时不可用，请稍后重试');
       await app.keyboard.press('enter');
       await app.waitFor('正在加载…');
-      await app.waitFor('加载更多');
+      await app.waitFor('查看更多结果');
       await app.scroll('id:results', 6000);
       await app.waitFor('id:drama-186');
       await app.press('id:search-more');
@@ -237,7 +237,7 @@ export function registerBrowsingHostTests(entry: string, artifacts: string, host
         await app.screenshot(`${artifacts}/pagination-error-${width}-${colorScheme}.png`);
         await app.keyboard.press('enter');
         await app.waitFor('正在加载…');
-        await app.waitFor('加载更多');
+        await app.waitFor('查看更多结果');
         expect(app.shows('加载失败：服务暂时不可用，请稍后重试')).toBe(false);
         await app.scroll('id:results', 6000);
         await app.waitFor('id:drama-186');

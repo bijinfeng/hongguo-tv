@@ -11,8 +11,9 @@ import {
 } from 'nsh';
 import { CardControls, PosterCard, textLineHeight, space, type ProductTarget } from '@hongguo/ui';
 import { tvColumns } from './shell/tv-layout';
-import { POSTER_GAP, posterGrid } from './shell/poster-grid';
+import { POSTER_ROW_INSET, posterGap, posterGrid } from './shell/poster-grid';
 import { collectionTargetVisible } from './collection-visibility';
+import type { BrowsePagination } from './browse-pagination';
 
 import type { Drama } from '@hongguo/core-client';
 
@@ -42,6 +43,7 @@ export interface PosterCollectionProps {
   onCapture?: (capture: () => void) => void;
   /** Content after the rows that scrolls with them: the paging action is the grid's own tail. */
   footer?: () => JSX.Element;
+  pagination?: BrowsePagination;
 }
 
 /** A different collection owns a fresh viewport; the same collection retains its return anchor. */
@@ -86,7 +88,7 @@ function Collection(props: PosterCollectionProps) {
   // columns here, which made the same poster 27% wider and shifted both edges.
   const columns = () =>
     props.target === 'tv' ? tvColumns(props.density ?? 'collection', width() - 12) : grid().columns;
-  const grid = () => posterGrid(props.target);
+  const grid = () => posterGrid();
   const cardWidth = () => {
     if (props.target !== 'tv') return grid().cardWidth;
     const gap = 16;
@@ -202,14 +204,21 @@ function Collection(props: PosterCollectionProps) {
         animated: false,
       });
   };
+  let previousColumns = 0;
+  let wasActive = false;
   effect(() => {
+    const columns = rowSize();
     if (!props.active) {
       intent = undefined;
+      wasActive = false;
       return;
     }
-    void rowSize();
-    void props.items.length;
-    frame = requestAnimationFrame(restore);
+    if (!wasActive || columns !== previousColumns) {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(restore);
+    }
+    previousColumns = columns;
+    wasActive = true;
   });
   cleanup(() => {
     disposed = true;
@@ -227,6 +236,8 @@ function Collection(props: PosterCollectionProps) {
       // A parent-viewport list is scrolled by the page around it and ignores its own scroll
       // events, so the anchor is captured from the page's settled scroll instead (see `capture`).
       onScroll={parent() ? undefined : captureScroll}
+      onLoadMore={props.pagination?.append}
+      loadMoreThreshold={0.35}
       onLayout={({ bounds }) => {
         if (bounds.size.width > 0) width.set(bounds.size.width);
         if (bounds.size.height > 0) height.set(bounds.size.height);
@@ -255,12 +266,12 @@ function Collection(props: PosterCollectionProps) {
         ...(shelf() ? { height: shelfHeight() } : {}),
       }}
       contentStyle={{
-        gap: shelf() ? 16 : POSTER_GAP,
-        paddingHorizontal: props.target === 'tv' ? 6 : 0,
+        gap: props.target === 'tv' ? (shelf() ? 16 : 20) : posterGap(),
+        paddingHorizontal: props.target === 'tv' ? 6 : POSTER_ROW_INSET,
         paddingVertical: props.target === 'tv' ? 4 : 0,
       }}
     >
-      {(row) => (
+      {(row, index) => (
         <View
           style={
             shelf()
@@ -274,7 +285,7 @@ function Collection(props: PosterCollectionProps) {
             onNavigate={props.onNavigate}
             label={props.label}
             class="w-full"
-            gap={props.target === 'tv' ? 16 : props.density === 'search' ? POSTER_GAP : 28}
+            gap={props.target === 'tv' ? 16 : posterGap()}
           >
             <Each of={Array.from({ length: rowSize() }, (_, i) => i)}>
               {(slot) => (
@@ -331,14 +342,19 @@ function Collection(props: PosterCollectionProps) {
                               : Math.max(0, height() - (props.target === 'tv' ? 16 : 32))
                           }
                           width={props.target === 'tv' ? Math.min(132, cardWidth()) : cardWidth()}
-                          fit={props.target === 'tv' ? 'contain' : undefined}
                           title={drama().title}
                           cover={drama().cover_fallback || drama().cover}
                           caption={props.caption(drama())}
                           selected={props.selected === drama().series_id}
                           onFocus={() => {
                             if (intent?.id === drama().series_id) intent = undefined;
-                            props.onSource?.(source());
+                            const restore = source();
+                            props.onSource?.(restore);
+                            props.pagination?.onCardFocus(
+                              props.items.length - 1 - index() * rowSize() - slot(),
+                              shelf() ? 3 : rowSize() * 2,
+                              restore,
+                            );
                           }}
                           onPress={() => {
                             const restore = source();

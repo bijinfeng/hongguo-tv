@@ -4,6 +4,7 @@ import { controlMetrics, radius, space } from './foundation';
 import { UiText } from './display';
 import { textLineHeight, textSize, textWeight } from './typography';
 import { SettingsPanels } from './settings-section';
+import { useErrorToast } from './error-toast';
 
 const SETTINGS_VALUE_MIN_WIDTH = 200;
 
@@ -32,6 +33,10 @@ export interface SettingsRowProps {
  */
 export function SettingsRow(props: SettingsRowProps) {
   const panel = SettingsPanels();
+  const toastErrors = useErrorToast(
+    () => props.error,
+    () => ({ title: props.label }),
+  );
   const width = signal(0);
   const stacked = () => width() > 0 && width() < 368 * fontScale();
   const card = () => props.variant === 'card';
@@ -90,20 +95,22 @@ export function SettingsRow(props: SettingsRowProps) {
           {props.children}
         </View>
       </View>
-      <If when={props.error}>
+      <If when={props.error && (!toastErrors || props.onRetry)}>
         <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
-          <Text
-            role="alert"
-            class="flex-1"
-            style={{
-              fontSize: textSize('meta'),
-              lineHeight: textLineHeight('meta'),
-              fontWeight: textWeight('meta'),
-              color: token('destructive'),
-            }}
-          >
-            {props.error}
-          </Text>
+          <If when={!toastErrors}>
+            <Text
+              role="alert"
+              class="flex-1"
+              style={{
+                fontSize: textSize('meta'),
+                lineHeight: textLineHeight('meta'),
+                fontWeight: textWeight('meta'),
+                color: token('destructive'),
+              }}
+            >
+              {props.error}
+            </Text>
+          </If>
           <If when={props.onRetry}>
             <Button
               variant="ghost"

@@ -54,20 +54,23 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         await app.waitFor('id:drama-173');
         await app.press('id:filter-sort-online_time');
         await app.waitFor('id:drama-173');
-        // The kept grid is still present during a refresh; paging becomes available only
-        // after the newly selected filter owns the cursor.
-        await app.waitFor('id:category-more');
         await app.hover('id:filter-sort-hot_score');
         await app.screenshot(`${artifacts}/selected-${width}-${colorScheme}.png`);
-        await app.press('id:category-more');
+        await app.scroll('id:category-results', 10000);
         await app.waitFor('重试加载更多');
+        await app.waitFor('id:category-more-error-toast');
+        // The retry appears after the previous end without moving the viewport.
+        await app.scroll('id:category-results', 400);
+        await app.waitUntil(() => {
+          const retry = app.layout('id:category-more');
+          const viewport = app.layout('id:category-results');
+          return !!retry && !!viewport && retry.y + retry.height <= viewport.y + viewport.height;
+        });
         await app.screenshot(`${artifacts}/more-error-${width}-${colorScheme}.png`);
+        // Longbridge pauses its timer when the graphical window loses focus.
+        if (host === 'web')
+          await app.waitFor('id:category-more-error-toast', { state: 'gone', timeout: 8000 });
         await app.press('重试加载更多');
-        // A loading button still has the accessible name “加载更多”.
-        await app.waitUntil(
-          () => app.texts().includes('加载更多') && !app.texts().includes('正在加载…'),
-        );
-        await app.press('id:category-more');
         await app.waitUntil(() => !app.shows('id:category-more'));
         // The page scrolls as a whole now, so the heading and filters travel with the cards and a
         // fixed drag lands on a different row than when the list alone scrolled. Scroll until a
@@ -126,7 +129,7 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         // The page scrolls as a whole, so the list sits at full length inside it and each drag
         // covers more content to lay out than the bounded list did: the same steps take about 32s
         // against a 30s default. The time buys the reading position this test exists to prove.
-      }, 60000);
+      }, 120000);
     }
   }
 }

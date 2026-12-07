@@ -12,17 +12,19 @@ import {
 } from 'nsh';
 import {
   Button,
+  ChoiceList,
   ContentArrival,
   Empty,
   Notice,
   UiText,
   controlMetrics,
   space,
+  tvFocusClass,
   type ProductTarget,
 } from '@hongguo/ui';
-import { LoadMore } from '../LoadMore';
+import { BrowsePaginationTail, LoadMore } from '../LoadMore';
+import { browsePagination } from '../browse-pagination';
 import { Radar, type RadarProps } from './Radar';
-import { RankingsHeroSkeleton } from './rankings/RankingsHero';
 import { RankingsPending, RankingsList } from './rankings/RankingsList';
 import { RankingsToolbar, RankingsToolbarSkeleton } from './rankings/RankingsToolbar';
 import { desktopContentFrame } from '../shell/ContentColumn';
@@ -146,6 +148,7 @@ function OfficialRankings(props: OfficialProps) {
     return chosen?.label ?? '排行榜';
   };
   const unknown = () => !props.rankings.data() && !props.rankings.error();
+  const paging = browsePagination(props.rankings, () => props.active);
   let primary: ViewRef | undefined;
   let more: ViewRef | undefined;
   let disposed = false;
@@ -210,11 +213,6 @@ function OfficialRankings(props: OfficialProps) {
       class="flex-1 min-h-0"
       style={{ gap: space(tv ? 'xs' : 'sm') }}
     >
-      <If when={tv}>
-        <If when={unknown()}>
-          <RankingsHeroSkeleton />
-        </If>
-      </If>
       <If when={!tv}>
         <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
           <UiText role="page">{rankLabel()}</UiText>
@@ -227,7 +225,7 @@ function OfficialRankings(props: OfficialProps) {
       </If>
       <View
         class={props.target === 'tv' ? 'flex-1 min-h-0 flex-row' : 'flex-1 min-h-0'}
-        style={{ gap: space(tv ? 'lg' : 'sm') }}
+        style={{ gap: space(tv ? 'md' : 'sm') }}
       >
         <View
           class={props.target === 'tv' ? 'min-h-0' : undefined}
@@ -309,7 +307,10 @@ function OfficialRankings(props: OfficialProps) {
                 />
               }
             >
-              <View class="items-start" style={{ gap: space('md'), paddingVertical: space('lg') }}>
+              <View
+                class="items-start rounded-xl bg-muted/50"
+                style={{ gap: space('sm'), padding: space('md') }}
+              >
                 <UiText role="title">这个榜单暂时没有内容</UiText>
                 <UiText role="meta" tone="muted" lines={2}>
                   {props.rankings.data()?.has_more
@@ -317,6 +318,7 @@ function OfficialRankings(props: OfficialProps) {
                     : '该榜单当前没有可展示的条目，换个榜单或稍后再看。'}
                 </UiText>
                 <Button
+                  class={tvFocusClass()}
                   variant="ghost"
                   testID="ranking-empty-switch"
                   onPress={switchBoard}
@@ -338,26 +340,37 @@ function OfficialRankings(props: OfficialProps) {
                 onSource={props.onSource}
                 onNavigate={props.onNavigate}
                 focusGuard={props.focusGuard}
+                pagination={tv ? paging : undefined}
                 footer={
-                  // A board or sub-board change keeps the previous rows on screen; its cursor
-                  // belongs to that list, so paging stays closed until the new one answers. The
-                  // page-level notice above owns that failure.
-                  <If when={props.rankings.data()?.has_more && !props.rankings.stale()}>
-                    <LoadMore
+                  tv ? (
+                    <BrowsePaginationTail
+                      paging={paging}
                       testID="ranking-more"
-                      inlineError={!tv}
-                      style={{ paddingVertical: space('sm') }}
-                      buttonRef={(ref) => {
-                        more = ref;
-                      }}
-                      onFocus={moreSource}
-                      pending={props.rankings.loading()}
-                      error={props.rankings.error()}
-                      onLoadMore={append}
-                      onRetry={retryMore}
-                      onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
+                      tv
+                      focusGuard={props.focusGuard}
                     />
-                  </If>
+                  ) : (
+                    // A board or sub-board change keeps the previous rows on screen; its cursor
+                    // belongs to that list, so paging stays closed until the new one answers. The
+                    // page-level notice above owns that failure.
+                    <If when={props.rankings.data()?.has_more && !props.rankings.stale()}>
+                      <LoadMore
+                        buttonClass={tv ? tvFocusClass() : undefined}
+                        testID="ranking-more"
+                        inlineError={!tv}
+                        style={{ paddingVertical: space('sm') }}
+                        buttonRef={(ref) => {
+                          more = ref;
+                        }}
+                        onFocus={moreSource}
+                        pending={props.rankings.loading()}
+                        error={props.rankings.error()}
+                        onLoadMore={append}
+                        onRetry={retryMore}
+                        onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
+                      />
+                    </If>
+                  )
                 }
               />
             </ContentArrival>
@@ -388,46 +401,56 @@ export function Rankings(props: RankingsProps) {
     const ref = primaries()[props.view ?? 'official'];
     if (props.active && ref) props.onPrimary(ref);
   });
+  const sources = [
+    { value: 'official', title: '红果榜' },
+    { value: 'radar', title: '榜单雷达' },
+  ];
+  const changeSource = (value: string | undefined) => {
+    if (value !== 'official' && value !== 'radar') return;
+    props.onNavigate();
+    props.onView?.(value);
+  };
   return (
     <View
       class="flex-1 min-h-0"
       style={
         props.target === 'tv'
           ? // SafeFrame owns the TV content insets; the page top is the shared one.
-            { paddingTop: TV_TOP, gap: space('sm') }
+            {
+              paddingTop: TV_TOP,
+              paddingHorizontal: platform.os === 'web' ? space('xs') : undefined,
+              gap: space('sm'),
+            }
           : desktopContentFrame({ gap: space('md') })
       }
     >
       <If when={props.radar}>
-        <Tabs
-          value={props.view ?? 'official'}
-
-          onChange={({ value }) => {
-            props.onNavigate();
-            props.onView?.(value as 'official' | 'radar');
-          }}
-          testID="ranking-view"
-        >
-          <TabsList accessibilityLabel="榜单来源">
-            <Each
-              of={[
-                { value: 'official', label: '红果榜' },
-                { value: 'radar', label: '榜单雷达' },
-              ]}
-              key={(option) => option.value}
-            >
-              {(option) => (
-                <TabsTrigger
-                  value={option().value}
-                  disabled={(option() as { disabled?: boolean }).disabled}
-                  testID={`${'ranking-view'}-${option().value}`}
-                >
-                  {option().label}
-                </TabsTrigger>
-              )}
-            </Each>
-          </TabsList>
-        </Tabs>
+        {props.target === 'tv' ? (
+          <ChoiceList
+            target="tv"
+            label="榜单来源"
+            testID="ranking-view"
+            value={props.view ?? 'official'}
+            items={sources}
+            onChange={changeSource}
+          />
+        ) : (
+          <Tabs
+            value={props.view ?? 'official'}
+            onChange={({ value }) => changeSource(value)}
+            testID="ranking-view"
+          >
+            <TabsList accessibilityLabel="榜单来源">
+              <Each of={sources} key={(option) => option.value}>
+                {(option) => (
+                  <TabsTrigger value={option().value} testID={`ranking-view-${option().value}`}>
+                    {option().title}
+                  </TabsTrigger>
+                )}
+              </Each>
+            </TabsList>
+          </Tabs>
+        )}
       </If>
       {/* The selected tab already names the view, and a second 32px heading pushed the table
           below the fold at 1180×780. The radar toolbar names its own branch instead. */}

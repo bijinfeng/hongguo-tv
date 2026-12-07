@@ -201,9 +201,7 @@ export function Notifications(props: { store: Store }) {
         style={{ gap: props.store.target === 'tv' ? space('xs') : space('md') }}
       >
         <View class="flex-row flex-wrap items-center" style={{ gap: desktop ? space('sm') : 6 }}>
-          <If when={desktop}>
-            <UiText role="page">更新提醒</UiText>
-          </If>
+          <UiText role="page">更新提醒</UiText>
           <If
             when={
               signedIn() &&
@@ -245,8 +243,9 @@ export function Notifications(props: { store: Store }) {
         </If>
       </View>
       <If when={!signedIn()}>
-        <View class={desktop ? 'rounded-xl bg-muted/30' : undefined}>
+        <View class="rounded-xl bg-muted/30">
           <SignedOut
+            store={props.store}
             testID="notifications-signed-out"
             subject="notifications"
             benefit={desktop ? emptyDescription : '追更的剧有新集时，会在 App 内提醒你一次。'}
@@ -295,7 +294,7 @@ export function Notifications(props: { store: Store }) {
       <If
         when={signedIn() && notifications.snapshot() && !items().length && !notifications.loading()}
       >
-        <View class={desktop ? 'rounded-xl bg-muted/30' : undefined}>
+        <View class="rounded-xl bg-muted/30">
           <Empty
             testID="notifications-empty"
             icon={BellRing}
@@ -354,14 +353,10 @@ function NotificationRowFrame(props: {
     <View
       testID={props.testID}
       accessibilityElementsHidden={props.skeleton}
-      class={
-        props.desktop
-          ? `flex-row min-w-0 items-center rounded-xl ${props.unread ? 'bg-muted/60' : 'bg-muted/30'}`
-          : `flex-row min-w-0 items-center ${props.skeleton ? '' : 'border-b border-border'}`
-      }
+      class={`flex-row min-w-0 items-center rounded-xl ${props.unread ? 'bg-muted/60' : 'bg-muted/30'}`}
       style={{
         gap: props.desktop ? space('md') : rowGap('compact', true),
-        paddingHorizontal: props.desktop ? space('md') : undefined,
+        paddingHorizontal: space(props.desktop ? 'md' : 'sm'),
         paddingVertical: space('sm'),
       }}
     >

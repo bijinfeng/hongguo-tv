@@ -232,6 +232,8 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
         );
         await app.press('id:ranking-drama:1');
         await app.waitFor('text:opened:drama:1');
+        // TV continuation is driven by native card focus and covered by RankingsAcceptance.
+        if (target === 'tv') return;
         await app.press('id:ranking-more');
         await app.waitFor('重试加载更多');
         expect(app.shows('id:ranking-drama:1')).toBe(true);

@@ -9,6 +9,7 @@ import {
 import { Check, CircleAlert } from 'nsh-icon-lucide';
 import { Text, View, signal, token, type JSX, type ViewProps, type ViewRef } from 'nsh';
 import { controlMetrics, radius, space, weight } from './foundation';
+import { useErrorToast } from './error-toast';
 
 import {
   textLetterSpacing,
@@ -162,59 +163,73 @@ export function Notice(props: NoticeProps) {
   const width = signal(Infinity);
   const inline = () => width() >= INLINE_MIN_WIDTH;
   const cinema = () => props.tone === 'cinema';
+  const toastErrors = useErrorToast(
+    () => (props.error ? props.message : undefined),
+    () => ({ title: props.title, testID: props.testID }),
+  );
+  const retry = () => (
+    <ThemeScope appearance={cinema() ? 'dark' : undefined}>
+      <Button
+        onPress={() => props.retry?.()}
+        variant={cinema() || toastErrors ? 'ghost' : undefined}
+        accessibilityLabel={props.retryLabel ?? '重试'}
+      >
+        {props.retryLabel ?? '重试'}
+      </Button>
+    </ThemeScope>
+  );
   return (
-    <View
-      testID={props.testID}
-      onLayout={({ bounds }) => {
-        if (bounds.size.width > 0) width.set(bounds.size.width);
-      }}
-      style={{
-        gap: space('md'),
-        paddingHorizontal: space('lg'),
-        paddingVertical: space('md'),
-        borderRadius: radius('xl'),
-      }}
-      class={`${inline() ? 'flex-row items-center' : 'items-start'} shrink-0 w-full min-w-0 ${cinema() ? 'bg-cinema-control' : 'bg-muted'}`}
-    >
-      <If when={props.error}>
-        <Icon icon={CircleAlert} class="text-destructive" />
-      </If>
-      <View class={`${inline() ? 'flex-1' : 'w-full'} min-w-0`} style={{ gap: space('xxs') }}>
-        <If when={props.title}>
-          <UiText role="body" tone={cinema() ? 'cinema' : undefined}>
-            {props.title}
-          </UiText>
+    <If
+      when={!toastErrors || !props.error}
+      else={
+        <If when={props.retry}>
+          <View class="items-start shrink-0">{retry()}</View>
         </If>
-        <Text
-          android={{ accessibilityLiveRegion: 'polite' }}
-          style={{
-            fontSize: textSize(props.title ? 'meta' : 'body'),
-            lineHeight: textLineHeight(props.title ? 'meta' : 'body'),
-            fontWeight: textWeight(props.title ? 'meta' : 'body'),
-          }}
-          class={
-            cinema()
-              ? 'text-cinema-foreground'
-              : props.error && !props.title
-                ? 'text-destructive'
-                : 'text-muted-foreground'
-          }
-        >
-          {props.message}
-        </Text>
-      </View>
-      <If when={props.retry}>
-        <ThemeScope appearance={cinema() ? 'dark' : undefined}>
-          <Button
-            onPress={() => props.retry?.()}
-            variant={cinema() ? 'ghost' : undefined}
-            accessibilityLabel={props.retryLabel ?? '重试'}
+      }
+    >
+      <View
+        testID={props.testID}
+        onLayout={({ bounds }) => {
+          if (bounds.size.width > 0) width.set(bounds.size.width);
+        }}
+        style={{
+          gap: space('md'),
+          paddingHorizontal: space('lg'),
+          paddingVertical: space('md'),
+          borderRadius: radius('xl'),
+        }}
+        class={`${inline() ? 'flex-row items-center' : 'items-start'} shrink-0 w-full min-w-0 ${cinema() ? 'bg-cinema-control' : 'bg-muted'}`}
+      >
+        <If when={props.error}>
+          <Icon icon={CircleAlert} class="text-destructive" />
+        </If>
+        <View class={`${inline() ? 'flex-1' : 'w-full'} min-w-0`} style={{ gap: space('xxs') }}>
+          <If when={props.title}>
+            <UiText role="body" tone={cinema() ? 'cinema' : undefined}>
+              {props.title}
+            </UiText>
+          </If>
+          <Text
+            android={{ accessibilityLiveRegion: 'polite' }}
+            style={{
+              fontSize: textSize(props.title ? 'meta' : 'body'),
+              lineHeight: textLineHeight(props.title ? 'meta' : 'body'),
+              fontWeight: textWeight(props.title ? 'meta' : 'body'),
+            }}
+            class={
+              cinema()
+                ? 'text-cinema-foreground'
+                : props.error && !props.title
+                  ? 'text-destructive'
+                  : 'text-muted-foreground'
+            }
           >
-            {props.retryLabel ?? '重试'}
-          </Button>
-        </ThemeScope>
-      </If>
-    </View>
+            {props.message}
+          </Text>
+        </View>
+        <If when={props.retry}>{retry()}</If>
+      </View>
+    </If>
   );
 }
 

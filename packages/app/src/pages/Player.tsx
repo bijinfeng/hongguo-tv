@@ -40,6 +40,7 @@ import {
   CinemaStageAction,
   CinemaSettingRow,
   EpisodePanel,
+  useErrorToast,
   radius,
   space,
 } from '@hongguo/ui';
@@ -177,6 +178,8 @@ export function Player(props: {
   const position = signal(0);
   const duration = signal(0);
   const error = signal('');
+  const toastErrors = useErrorToast(() => (active() ? error() : undefined));
+  useErrorToast(() => (active() && completed() ? seasons.nextError() : undefined));
   const buffering = signal(false);
   const quality = signal('');
   const qualities = signal<string[]>([]);
@@ -893,17 +896,21 @@ export function Player(props: {
                             : { gap: space('sm'), padding: space('lg'), maxWidth: '100%' }
                         }
                       >
-                        <CinemaText variant="title">
-                          {error()
-                            ? '播放遇到问题'
-                            : completed()
-                              ? '本集已播完'
-                              : preparing()
-                                ? '正在准备播放…'
-                                : '正在缓冲…'}
-                        </CinemaText>
+                        <If when={!error() || !toastErrors}>
+                          <CinemaText variant="title">
+                            {error()
+                              ? '播放遇到问题'
+                              : completed()
+                                ? '本集已播完'
+                                : preparing()
+                                  ? '正在准备播放…'
+                                  : '正在缓冲…'}
+                          </CinemaText>
+                        </If>
                         <If when={error()}>
-                          <CinemaText>{error()}</CinemaText>
+                          <If when={!toastErrors}>
+                            <CinemaText>{error()}</CinemaText>
+                          </If>
                           <Controls
                             label="播放恢复"
                             class={tv ? undefined : 'flex-wrap justify-center'}
@@ -925,7 +932,9 @@ export function Player(props: {
                             <CinemaText>{seasons.nextStatus()}</CinemaText>
                           </If>
                           <If when={seasons.nextError()}>
-                            <CinemaText>{seasons.nextError()}</CinemaText>
+                            <If when={!toastErrors}>
+                              <CinemaText>{seasons.nextError()}</CinemaText>
+                            </If>
                             <CinemaButton
                               testID="player-next-season-retry"
                               label="重试下一季"
@@ -939,26 +948,28 @@ export function Player(props: {
                   </If>
                 </View>
               </CinemaStage>
-              <CinemaControls
-                visible={!tv || layer() !== 'hidden'}
-                variant={tv ? 'overlay' : 'band'}
-              >
-                <If when={tv}>
-                  <View class="flex-row items-center justify-between">
-                    <View class="gap-2">
-                      <CinemaText variant="title">
-                        {props.drama.title} · 第 {props.episode.index} 集
-                      </CinemaText>
-                      <CinemaText>{episodeTotal()}</CinemaText>
-                    </View>
+              <If when={tv}>
+                <CinemaControls visible={layer() !== 'hidden'} variant="top-overlay">
+                  <View class="flex-row items-center" style={{ gap: space('sm') }}>
                     <BackButton
                       testID="player-controls-back"
                       tone="cinema"
                       label={props.store.backLabel()}
                       onPress={leave}
                     />
+                    <View class="min-w-0 flex-1">
+                      <CinemaText variant="title" lines={1}>
+                        {props.drama.title} · 第 {props.episode.index} 集
+                      </CinemaText>
+                    </View>
+                    <CinemaText>{episodeTotal()}</CinemaText>
                   </View>
-                </If>
+                </CinemaControls>
+              </If>
+              <CinemaControls
+                visible={!tv || layer() !== 'hidden'}
+                variant={tv ? 'overlay' : 'band'}
+              >
                 <If when={layer() === 'seek-preview'}>
                   <CinemaText variant="preview">
                     定位到 {timeLabel(preview() ?? position())} · 确认键应用，返回键取消

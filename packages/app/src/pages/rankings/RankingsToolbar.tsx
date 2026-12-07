@@ -55,6 +55,7 @@ function RankingGroupSelector(props: {
       onLayout={({ bounds }) => props.onMeasureRow(bounds.size.height)}
     >
       <LabeledChoiceList
+        target={props.target === 'tv' ? 'tv' : undefined}
         title={dimensionLabel(props.group)}
         orientation={props.target === 'tv' ? 'vertical' : 'horizontal'}
         label={props.group.label}
@@ -143,8 +144,8 @@ export function RankingsToolbar(props: {
     return (
       <Scroll
         testID="ranking-filters"
-        class="flex-1 min-h-0"
-        contentStyle={{ gap: space('md'), padding: space('xxs') }}
+        class="flex-1 min-h-0 rounded-xl bg-muted/50"
+        contentStyle={{ gap: space('sm'), padding: space('xs') }}
       >
         {rows()}
       </Scroll>
@@ -225,7 +226,7 @@ export function RankingsToolbarSkeleton(props: { target: ProductTarget; rowHeigh
     <SkeletonRegion
       label="正在加载筛选条件"
       testID="ranking-filters-pending"
-      class={tv ? 'border-b border-border' : 'rounded-xl bg-muted/50'}
+      class="rounded-xl bg-muted/50"
       style={{ flexShrink: 0 }}
     >
       <View

@@ -3,6 +3,7 @@ import { QrCode } from 'nsh-icon-lucide';
 import { Text, Image, View, token, type ViewRef } from 'nsh';
 import {
   Button,
+  ChoiceList,
   ContentArrival,
   Dialog,
   DialogContent,
@@ -91,34 +92,48 @@ export function LoginDialog(props: {
         </DialogHeader>
         <View
           class={props.tv ? 'gap-4' : 'gap-5'}
-          style={props.tv ? { alignSelf: 'center', width: 420 } : undefined}
+          style={props.tv ? { alignSelf: 'center', width: '100%', maxWidth: 420 } : undefined}
         >
-          <Tabs
-            value={props.view.method}
+          {props.tv ? (
+            <ChoiceList
+              target="tv"
+              label="登录方式"
+              testID="account-method"
+              value={props.view.method}
+              items={[
+                { value: 'qr', title: '扫码登录', disabled: !props.qrAllowed },
+                { value: 'phone', title: '手机号登录', disabled: !props.phoneAllowed },
+              ]}
+              onChange={(value) => props.flow.setMethod(value === 'phone' ? 'phone' : 'qr')}
+            />
+          ) : (
+            <Tabs
+              value={props.view.method}
 
-            onChange={({ value }) => props.flow.setMethod(value === 'phone' ? 'phone' : 'qr')}
+              onChange={({ value }) => props.flow.setMethod(value === 'phone' ? 'phone' : 'qr')}
 
-            testID="account-method"
-          >
-            <TabsList accessibilityLabel="登录方式" class={props.tv ? undefined : 'w-full'}>
-              <TabsTrigger
-                class={props.tv ? undefined : 'flex-1'}
-                value="qr"
-                disabled={!props.qrAllowed}
-                testID="account-method-qr"
-              >
-                {'扫码登录'}
-              </TabsTrigger>
-              <TabsTrigger
-                class={props.tv ? undefined : 'flex-1'}
-                value="phone"
-                disabled={!props.phoneAllowed}
-                testID="account-method-phone"
-              >
-                {'手机号登录'}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+              testID="account-method"
+            >
+              <TabsList accessibilityLabel="登录方式" class={props.tv ? undefined : 'w-full'}>
+                <TabsTrigger
+                  class={props.tv ? undefined : 'flex-1'}
+                  value="qr"
+                  disabled={!props.qrAllowed}
+                  testID="account-method-qr"
+                >
+                  {'扫码登录'}
+                </TabsTrigger>
+                <TabsTrigger
+                  class={props.tv ? undefined : 'flex-1'}
+                  value="phone"
+                  disabled={!props.phoneAllowed}
+                  testID="account-method-phone"
+                >
+                  {'手机号登录'}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
           <If when={props.view.method === 'qr'}>
             <View class="items-center gap-3">
               <If

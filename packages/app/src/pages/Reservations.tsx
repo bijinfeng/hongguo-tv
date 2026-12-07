@@ -270,9 +270,7 @@ export function Reservations(props: { store: Store }) {
         class="flex-row flex-wrap items-center justify-between"
         style={{ gap: space(desktop ? 'md' : 'xs') }}
       >
-        <If when={props.store.target !== 'tv'}>
-          <UiText role="page">预约</UiText>
-        </If>
+        <UiText role="page">预约</UiText>
         <Button
           variant="outline"
 
@@ -340,8 +338,9 @@ export function Reservations(props: { store: Store }) {
         </CardControls>
       </View>
       <If when={!signedIn()}>
-        <View class={desktop ? 'rounded-xl bg-muted/30' : undefined}>
+        <View class="rounded-xl bg-muted/30">
           <SignedOut
+            store={props.store}
             testID="reservations-signed-out"
             subject="reservations"
             benefit="在未上线的剧集上点「预约」，上线时会提醒你。"
@@ -472,11 +471,11 @@ function ReservationRowFrame(props: {
       class={
         props.desktop
           ? 'flex-row items-center rounded-xl bg-muted/30'
-          : 'flex-row flex-wrap items-center border-b border-border'
+          : 'flex-row flex-wrap items-center rounded-xl bg-muted/30'
       }
       style={{
         gap: props.desktop ? space('md') : rowGap('row', true),
-        paddingHorizontal: props.desktop ? space('md') : undefined,
+        paddingHorizontal: space(props.desktop ? 'md' : 'sm'),
         paddingVertical: props.desktop || props.skeleton ? space('sm') : rowGap('row', true),
       }}
     >

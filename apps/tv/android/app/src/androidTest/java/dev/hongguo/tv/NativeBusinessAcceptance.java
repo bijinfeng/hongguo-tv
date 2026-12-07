@@ -68,12 +68,12 @@ final class NativeBusinessAcceptance {
         for (int i = 0; i < node.getChildCount(); i++) { AccessibilityNodeInfo found = firstResult(node.getChild(i)); if (found != null) return found; }
         return null;
     }
-    private AccessibilityNodeInfo focusedContinuationDetail(AccessibilityNodeInfo node) {
+    private AccessibilityNodeInfo focusedContinuation(AccessibilityNodeInfo node) {
         if (node == null || !node.isVisibleToUser()) return null;
         String id = node.getViewIdResourceName();
-        if (node.isFocused() && id != null && id.startsWith("home-continue-") && id.endsWith("-detail")) return node;
+        if (node.isFocused() && id != null && id.matches("home-continue-[0-9]+")) return node;
         for (int i = 0; i < node.getChildCount(); i++) {
-            AccessibilityNodeInfo found = focusedContinuationDetail(node.getChild(i));
+            AccessibilityNodeInfo found = focusedContinuation(node.getChild(i));
             if (found != null) return found;
         }
         return null;
@@ -538,9 +538,15 @@ final class NativeBusinessAcceptance {
         key(KeyEvent.KEYCODE_BACK);
         clickId("nav-mine");
         check("personal continuation is available", () -> findId(root(), "mine-account") != null);
-        for (int step = 0; step < 16 && focusedContinuationDetail(root()) == null; step++) key(KeyEvent.KEYCODE_DPAD_DOWN);
-        check("remote reaches continuation detail through scrolling", () -> focusedContinuationDetail(root()) != null);
-        String sourceId = focusedContinuationDetail(root()).getViewIdResourceName();
+        for (int step = 0; step < 16 && focusedContinuation(root()) == null; step++) key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check("remote reaches a continuation card through scrolling", () -> focusedContinuation(root()) != null);
+        capture("continuation-focused");
+        String sourceId = focusedContinuation(root()).getViewIdResourceName() + "-detail";
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check("Right reaches the same card's detail action", () -> {
+            AccessibilityNodeInfo detail = findId(root(), sourceId);
+            return detail != null && detail.isFocused();
+        });
         confirm();
         check("continuation detail opens", () -> findId(root(), "detail-scroll") != null);
         key(KeyEvent.KEYCODE_BACK);

@@ -256,9 +256,7 @@ export function Following(props: { store: Store }) {
         class="flex-row flex-wrap items-center justify-between"
         style={{ gap: props.store.target === 'tv' ? space('xs') : space('md') }}
       >
-        <If when={desktop}>
-          <UiText role="page">追更</UiText>
-        </If>
+        <UiText role="page">追更</UiText>
         {/* Refresh exists to re-read the follow list; signed out there is nothing to re-read, and a
             permanently disabled button next to the page's one real action only competes with it. */}
         <If when={signedIn()}>
@@ -287,8 +285,9 @@ export function Following(props: { store: Store }) {
         </If>
       </View>
       <If when={!signedIn()}>
-        <View class={desktop ? 'rounded-xl bg-muted/30' : undefined}>
+        <View class="rounded-xl bg-muted/30">
           <SignedOut
+            store={props.store}
             testID="following-signed-out"
             subject="following"
             benefit="在详情页点「追更」，就能在这里查看更新。"
@@ -329,7 +328,7 @@ export function Following(props: { store: Store }) {
         </SkeletonRegion>
       </If>
       <If when={signedIn() && follow.snapshot() && !items().length}>
-        <View class={desktop ? 'rounded-xl bg-muted/30' : undefined}>
+        <View class="rounded-xl bg-muted/30">
           <Empty
             testID="following-empty"
             icon={Bell}
@@ -409,11 +408,11 @@ function FollowRowFrame(props: {
       class={
         props.desktop
           ? 'flex-row items-center rounded-xl bg-muted/30'
-          : 'flex-row flex-wrap items-center border-b border-border'
+          : 'flex-row flex-wrap items-center rounded-xl bg-muted/30'
       }
       style={{
         gap: props.desktop ? space('md') : space('sm'),
-        paddingHorizontal: props.desktop ? space('md') : undefined,
+        paddingHorizontal: space(props.desktop ? 'md' : 'sm'),
         paddingVertical: space('sm'),
       }}
     >

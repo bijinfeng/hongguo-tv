@@ -9,12 +9,13 @@ import {
   space,
   textLineHeight,
   textSize,
+  tvFocusClass,
 } from '@hongguo/ui';
 import { SearchX } from 'nsh-icon-lucide';
 import { LoadMore } from '../LoadMore';
 import { PageScroll } from '../shell/PageScroll';
 import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
-import { POSTER_GAP } from '../shell/poster-grid';
+import { posterGap } from '../shell/poster-grid';
 import { PosterCollection } from '../PosterCollection';
 import { type Store } from '../store';
 import { SearchForm, SearchKeyboard } from '../SearchForm';
@@ -115,8 +116,12 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
       <View class={tv ? 'flex-1 min-h-0 flex-row' : 'w-full'} style={{ gap: tv ? 24 : 16 }}>
         <If when={tv}>
           <View
-            class="min-h-0"
-            style={{ width: fontScale() >= 1.25 ? 332 : 292, gap: space('md') }}
+            class="min-h-0 rounded-xl bg-muted/40"
+            style={{
+              width: fontScale() >= 1.25 ? 332 : 292,
+              gap: space('sm'),
+              padding: space('xs'),
+            }}
           >
             <SearchForm store={props.store} />
             <Scroll
@@ -152,6 +157,7 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
             <If when={props.store.query()}>
               <Button
                 testID="clear-query"
+                class={tv ? tvFocusClass() : undefined}
 
                 variant="ghost"
                 size="sm"
@@ -185,7 +191,7 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
             <If
               when={tv || items().length > 0}
               else={
-                <PosterGridSkeleton testID="search-pending" label="正在找剧" rowGap={POSTER_GAP} />
+                <PosterGridSkeleton testID="search-pending" label="正在找剧" rowGap={posterGap()} />
               }
             >
               <Text class="text-base text-muted-foreground">正在找剧…</Text>
@@ -303,6 +309,8 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
               >
                 <LoadMore
                   inlineError={!tv}
+                  centered={!tv}
+                  label={tv ? undefined : '查看更多结果'}
                   testID="search-more"
                   buttonRef={(ref) => {
                     more = ref;

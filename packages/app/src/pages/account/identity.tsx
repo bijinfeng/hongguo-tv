@@ -1,7 +1,7 @@
 import { Icon } from 'nsh-icon';
-import { Avatar, Card, CardContent } from '@hongguo/ui';
+import { Avatar } from '@hongguo/ui';
 import { View, type JSX, type ViewRef } from 'nsh';
-import { Button, UiText, space } from '@hongguo/ui';
+import { Button, UiText, space, tvFocusClass } from '@hongguo/ui';
 import { User } from 'nsh-icon-lucide';
 
 /**
@@ -32,6 +32,7 @@ export function AccountIdentity(props: {
       when={props.signedIn}
       else={
         <Button
+          class={props.tv ? tvFocusClass() : undefined}
           variant="default"
 
           // Unready disables the action in place: replacing the node would drop the focus it owns.
@@ -47,6 +48,7 @@ export function AccountIdentity(props: {
       }
     >
       <Button
+        class={props.tv ? tvFocusClass() : undefined}
         variant="outline"
 
         disabled={props.busy || props.unready}
@@ -96,16 +98,16 @@ export function AccountIdentity(props: {
       </View>
     );
   return (
-    <Card testID={props.testID}>
-      <CardContent>
-        <View style={{ gap: space('md') }}>
-          <View class="flex-row items-center justify-between" style={{ gap: space('md') }}>
-            {identity()}
-            <View>{action()}</View>
-          </View>
-          {props.actions}
-        </View>
-      </CardContent>
-    </Card>
+    <View
+      testID={props.testID}
+      class="rounded-xl bg-muted/50"
+      style={{ padding: space('lg'), gap: space('md') }}
+    >
+      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
+        <View class="grow shrink min-w-0">{identity()}</View>
+        <View class="shrink-0">{action()}</View>
+      </View>
+      {props.actions}
+    </View>
   );
 }

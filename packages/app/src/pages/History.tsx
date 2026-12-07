@@ -2,6 +2,7 @@ import {
   MediaProgress,
   SourceFocus,
   Button,
+  ChoiceList,
   ConfirmDialog,
   Cover,
   Empty,
@@ -10,6 +11,7 @@ import {
   SkeletonRegion,
   radius,
   space,
+  tvFocusClass,
   UiText,
 } from '@hongguo/ui';
 import {
@@ -120,7 +122,7 @@ export function HistoryItem(props: {
       testID={`history-${props.entry.drama.series_id}`}
       label={historyLabel(props.entry)}
       selected={desktop && !!props.managing && !!props.checked}
-      surface={desktop ? 'card' : undefined}
+      surface="card"
       onPress={props.managing ? undefined : open}
     >
       <View style={rowCoverSize(desktop ? 'compact' : 'row', !desktop)}>
@@ -128,7 +130,6 @@ export function HistoryItem(props: {
           src={props.entry.drama.cover_fallback || props.entry.drama.cover}
           title={props.entry.drama.title}
           class="w-full h-full"
-          fit={desktop ? undefined : 'contain'}
           compactPlaceholder={desktop}
         />
       </View>
@@ -934,38 +935,43 @@ export function History(props: { store: Store }) {
     refs.clear();
     rowRefs.clear();
   });
-  const tabs = () => (
-    <Tabs
-      value={category()}
+  const libraryOptions = [
+    { value: 'history', title: '观看记录' },
+    { value: 'favorites', title: '收藏' },
+  ];
+  const changeKind = (value: string | undefined) => {
+    if (value === category()) return;
+    props.store.noteFocusIntent();
+    props.store.setLibraryKind(value === 'favorites' ? 'favorites' : 'history');
+  };
+  const tabs = () =>
+    props.store.target === 'tv' ? (
+      <ChoiceList
+        target="tv"
+        label="片库"
+        testID="library-tabs"
+        value={category()}
+        items={libraryOptions}
+        onChange={changeKind}
+      />
+    ) : (
+      <Tabs
+        value={category()}
 
-      onChange={(event) => {
-        if (event.value === category()) return;
-        props.store.noteFocusIntent();
-        props.store.setLibraryKind(event.value === 'favorites' ? 'favorites' : 'history');
-      }}
-      testID="library-tabs"
-    >
-      <TabsList accessibilityLabel="片库">
-        <Each
-          of={[
-            { value: 'history', label: '观看记录' },
-            { value: 'favorites', label: '收藏' },
-          ]}
-          key={(option) => option.value}
-        >
-          {(option) => (
-            <TabsTrigger
-              value={option().value}
-              disabled={(option() as { disabled?: boolean }).disabled}
-              testID={`${'library-tabs'}-${option().value}`}
-            >
-              {option().label}
-            </TabsTrigger>
-          )}
-        </Each>
-      </TabsList>
-    </Tabs>
-  );
+        onChange={({ value }) => changeKind(value)}
+        testID="library-tabs"
+      >
+        <TabsList accessibilityLabel="片库">
+          <Each of={libraryOptions} key={(option) => option.value}>
+            {(option) => (
+              <TabsTrigger value={option().value} testID={`${'library-tabs'}-${option().value}`}>
+                {option().title}
+              </TabsTrigger>
+            )}
+          </Each>
+        </TabsList>
+      </Tabs>
+    );
   const actions = () => (
     <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
       {/* The heading names the page, and the tab switches it: a fixed 观看记录 would mislabel the
@@ -976,6 +982,7 @@ export function History(props: { store: Store }) {
       </If>
       <View class="flex-row flex-wrap" style={{ gap: space('xs') }}>
         <Button
+          class={props.store.target === 'tv' ? tvFocusClass() : undefined}
           variant="outline"
           testID="history-statistics"
 
@@ -990,6 +997,7 @@ export function History(props: { store: Store }) {
           {statisticsOpen() ? '收起统计' : '观看统计'}
         </Button>
         <Button
+          class={props.store.target === 'tv' ? tvFocusClass() : undefined}
           variant="outline"
           testID="history-manage"
 
@@ -1011,13 +1019,18 @@ export function History(props: { store: Store }) {
       gap={space('md')}
       onScrollSettled={captureAnchor}
     >
-      {/* TV has no heading here, so the tab row takes its place at the top of the page and the
-          two row actions follow it: leaving the actions first put "观看统计/管理" above the control
-          that says what they act on. Desktop keeps the heading with the actions beside it and the
-          tabs below, where the heading has a column and a rail to belong to. */}
       <If when={props.store.target === 'tv'}>
-        {tabs()}
-        {actions()}
+        <View
+          class="flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50"
+          style={{
+            paddingHorizontal: space('sm'),
+            paddingVertical: space('xxs'),
+            gap: space('xs'),
+          }}
+        >
+          {tabs()}
+          {actions()}
+        </View>
       </If>
       <If when={props.store.target !== 'tv'}>
         {actions()}
@@ -1027,16 +1040,11 @@ export function History(props: { store: Store }) {
       <LibrarySyncNotice store={props.store} active={present()} testID="history-library-sync" />
       <If when={managing()}>
         <View
-          class={
-            props.store.target === 'desktop'
-              ? 'flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50'
-              : 'flex-row flex-wrap items-center'
-          }
+          class="flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50"
           style={{
             gap: space('sm'),
-            ...(props.store.target === 'desktop'
-              ? { paddingHorizontal: space('md'), paddingVertical: space('xs') }
-              : {}),
+            paddingHorizontal: space(props.store.target === 'tv' ? 'sm' : 'md'),
+            paddingVertical: space('xs'),
           }}
         >
           <Checkbox
@@ -1105,10 +1113,22 @@ export function History(props: { store: Store }) {
       </If>
       <If when={operationMessage() || localError()}>
         <View testID="history-operation" style={{ gap: space('sm') }}>
-          <Notice
-            message={localError() || operationMessage()}
-            error={!!localError() || operation()?.status !== 'pending'}
-          />
+          <If
+            when={props.store.target === 'desktop'}
+            else={
+              <Notice
+                message={localError() || operationMessage()}
+                error={!!localError() || operation()?.status !== 'pending'}
+              />
+            }
+          >
+            <If when={operationMessage()}>
+              <Notice message={operationMessage()} />
+            </If>
+            <If when={localError()}>
+              <Notice error message={localError()} />
+            </If>
+          </If>
           <If when={operation()?.status === 'partial' || operation()?.status === 'unresolved'}>
             <View class="flex-row">
               <SourceFocus

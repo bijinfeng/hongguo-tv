@@ -1,7 +1,9 @@
 import { Button, DataTable, type DataTableRef } from 'nsh-longbridge';
 
-import { View, Text, cleanup, effect, token } from 'nsh';
-import { controlMetrics, space } from './foundation';
+import { List, View, Text, cleanup, effect, token, type ListRef, type ViewRef } from 'nsh';
+import { controlMetrics, space, tvFocusClass, type ProductTarget } from './foundation';
+import { UiText } from './display';
+import { textSize } from './typography';
 
 export type RadarTableColumn = { key: string; title: string; numeric?: boolean };
 export type RadarTableRow = { id: string; title: string; cells: Record<string, string> };
@@ -13,6 +15,7 @@ export type RadarTableRef = {
 
 /** Controlled comparison rows. The caller owns data, selection, pending reads and navigation. */
 export interface RadarTableProps {
+  target?: ProductTarget;
   columns: RadarTableColumn[];
   rows: RadarTableRow[];
   selected: string;
@@ -38,6 +41,7 @@ export interface RadarTableProps {
 
 /** Business identities, source recovery and column navigation around the unchanged official table. */
 export function RadarTable(props: RadarTableProps) {
+  if (props.target === 'tv') return <TvRadarTable {...props} />;
   let table: DataTableRef | undefined;
   let frame = 0;
   let pending: { id: string; owns: () => boolean } | undefined;
@@ -168,6 +172,170 @@ export function RadarTable(props: RadarTableProps) {
             onRowActivate={({ row }) => activate(row)}
             empty={<Text>暂无条目</Text>}
           />
+        )}
+      </Each>
+    </View>
+  );
+}
+
+const tvColumnWeights: Record<string, number> = {
+  rank: 0.65,
+  title: 2.5,
+  type: 0.8,
+  hot: 2.2,
+  d_hot: 2.2,
+  d_fav: 2.2,
+  r_hot: 1.3,
+  d7_hot: 2.2,
+};
+
+/** TV comparison rows are individual remote actions in a virtual list. */
+function TvRadarTable(props: RadarTableProps) {
+  const rows = new Map<string, ViewRef>();
+  let list: ListRef | undefined;
+  let waiting: { id: string; owns: () => boolean } | undefined;
+  let frame = 0;
+  const rowHeight = () => controlMetrics('md').height;
+  const restoreVisible = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      if (!waiting) return;
+      if (!props.active || !waiting.owns() || !props.rows.some((row) => row.id === waiting?.id)) {
+        waiting = undefined;
+        return;
+      }
+      const row = rows.get(waiting.id);
+      if (!row) return;
+      waiting = undefined;
+      row.focus();
+    });
+  };
+  props.tableRef({
+    restore(id, owns) {
+      const index = props.rows.findIndex((row) => row.id === id);
+      if (!props.active || !owns() || index < 0) return;
+      waiting = { id, owns };
+      list?.scrollToIndex({ index, animated: false, viewPosition: 0.5 });
+      restoreVisible();
+    },
+    scrollColumns() {},
+  });
+  cleanup(() => cancelAnimationFrame(frame));
+
+  const columns = (row?: () => RadarTableRow) => (
+    <Each of={props.columns} key={(column) => column.key}>
+      {(column) => (
+        <View
+          class="min-w-0 justify-center"
+          style={{ flex: tvColumnWeights[column().key] ?? 1, paddingHorizontal: space('xs') }}
+        >
+          {row ? (
+            <If
+              when={column().numeric}
+              else={
+                <UiText role={column().key === 'title' ? 'body' : 'meta'} lines={1}>
+                  {column().key === 'title'
+                    ? props.pending === row().id
+                      ? '正在读取详情…'
+                      : row().title
+                    : (row().cells[column().key] ?? '—')}
+                </UiText>
+              }
+            >
+              <Text
+                class="tabular-nums text-foreground"
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                style={{ fontSize: textSize('numeric'), numberOfLines: 1, textAlign: 'end' }}
+              >
+                {row().cells[column().key] ?? '—'}
+              </Text>
+            </If>
+          ) : (
+            <UiText
+              testID={`radar-column-${column().key}`}
+              role="meta"
+              tone="default"
+              weight="strong"
+              align={column().numeric ? 'end' : 'start'}
+              lines={1}
+            >
+              {column().title}
+            </UiText>
+          )}
+        </View>
+      )}
+    </Each>
+  );
+  return (
+    <View testID="radar-table" class="flex-1 min-h-0" accessibilityLabel="榜单雷达">
+      <View
+        class="flex-row items-center rounded-lg bg-muted"
+        style={{ minHeight: rowHeight(), marginHorizontal: space('xs') }}
+      >
+        {columns()}
+      </View>
+      <Each of={[props.collection]} key={(collection) => collection}>
+        {() => (
+          <List
+            testID="radar-rows"
+            ref={(ref) => {
+              list = ref;
+            }}
+            each={props.rows}
+            keyExtractor={(row) => row.id}
+            estimatedItemSize={rowHeight() + space('xs')}
+            class="flex-1 min-h-0"
+            contentStyle={{ padding: space('xs') }}
+            onViewableItemsChange={() => {
+              if (waiting) restoreVisible();
+            }}
+          >
+            {(row, index) => {
+              let ref: ViewRef | undefined;
+              effect(() => {
+                const id = row().id;
+                if (ref) rows.set(id, ref);
+                if (waiting?.id === id) restoreVisible();
+                cleanup(() => {
+                  if (rows.get(id) === ref) rows.delete(id);
+                });
+              });
+              return (
+                <View style={{ paddingBottom: space('xs') }}>
+                  <Button
+                    testID={`radar-entry-${row().id}`}
+                    ref={(node) => {
+                      ref = node;
+                      rows.set(row().id, node);
+                      if (waiting?.id === row().id) restoreVisible();
+                    }}
+                    variant="ghost"
+                    class={`w-full p-0 ${index() % 2 ? 'bg-muted/40' : ''} ${tvFocusClass()}`}
+                    style={{ minHeight: rowHeight() }}
+                    selected={props.selected === row().id}
+                    accessibilityLabel={row().title}
+                    accessibilityHint="查看详情"
+                    onFocus={() => {
+                      if (!props.active) return;
+                      if (props.pending && props.pending !== row().id) props.onNavigate();
+                      props.onSource({ id: row().id });
+                    }}
+                    onBlur={() => {
+                      if (props.pending === row().id) props.onNavigate();
+                    }}
+                    onPress={() => {
+                      if (props.active) props.onOpen({ id: row().id });
+                    }}
+                  >
+                    <View class="w-full flex-row items-center" style={{ minHeight: rowHeight() }}>
+                      {columns(row)}
+                    </View>
+                  </Button>
+                </View>
+              );
+            }}
+          </List>
         )}
       </Each>
     </View>

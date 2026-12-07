@@ -10,9 +10,10 @@ import {
   type ViewRef,
 } from 'nsh';
 import { CardControls, PosterCard, space, type ProductTarget } from '@hongguo/ui';
-import { POSTER_GAP, posterGrid } from '../shell/poster-grid';
+import { POSTER_ROW_INSET, posterGap, posterGrid } from '../shell/poster-grid';
 import { PageScroll, TV_TOP } from '../shell/PageScroll';
 import { PosterCollection } from '../PosterCollection';
+import type { BrowsePagination, scrollPagination } from '../browse-pagination';
 
 import type { Drama } from '@hongguo/core-client';
 
@@ -52,13 +53,15 @@ export function PosterPage(props: {
   header?: () => JSX.Element;
   /** Content after the grid: paging, and the entries only TV carries on a page. */
   footer?: () => JSX.Element;
+  pagination?: BrowsePagination;
+  scrollPagination?: ReturnType<typeof scrollPagination>;
   /** Desktop content frame, matching the shared content column. */
   frame?: { top?: number; bottom?: number; gap?: number };
   /** TV frame for the chrome above the shelf. */
-  tvFrame?: { top?: number; bottom?: number; gap?: number };
+  tvFrame?: { top?: number; bottom?: number; gap?: number; inset?: number };
 }) {
   const tv = () => props.target === 'tv';
-  const columns = () => (tv() ? 1 : posterGrid(props.target).columns);
+  const columns = () => (tv() ? 1 : posterGrid().columns);
   const laneWidth = signal(0);
   const laneHeight = signal(0);
   const refs = new Map<string, ViewRef>();
@@ -150,7 +153,7 @@ export function PosterPage(props: {
       each={rows()}
       keyExtractor={(entry) => entry.id}
       horizontal={tv()}
-      estimatedItemSize={tv() ? 138 : posterGrid(props.target).cardWidth * 1.35 + 84}
+      estimatedItemSize={tv() ? 138 : posterGrid().cardWidth * 1.35 + 84}
       class={tv() ? 'flex-1' : 'w-full'}
       contentStyle={{ gap: tv() ? 6 : POSTER_PAGE_ROW_GAP }}
     >
@@ -159,14 +162,14 @@ export function PosterPage(props: {
           style={
             tv()
               ? { width: 138, paddingHorizontal: space('xxs') }
-              : { paddingVertical: space('xs') }
+              : { paddingVertical: space('xs'), paddingHorizontal: POSTER_ROW_INSET }
           }
         >
           <CardControls
             onNavigate={props.onNavigate}
             label={props.label}
             class="w-full"
-            gap={tv() ? undefined : POSTER_GAP}
+            gap={tv() ? undefined : posterGap()}
           >
             <Each of={Array.from({ length: columns() }, (_, index) => index)}>
               {(slot) => (
@@ -227,23 +230,25 @@ export function PosterPage(props: {
         // The page reports the reader's position once a gesture settles: one layout read per
         // drag, not one per frame.
         onScrollSettled={capture}
+        pagination={props.scrollPagination}
         scrollRef={(ref) => {
           page = ref;
         }}
       >
         {props.header?.()}
-        {listBody(posterGrid(props.target).cardWidth)}
+        {listBody(posterGrid().cardWidth)}
         {props.footer?.()}
       </PageScroll>
     );
 
   return (
     <View
-      testID={props.pageTestID ?? props.testID}
+      testID={props.pageTestID}
       class="flex-1"
       style={{
         paddingTop: props.tvFrame?.top ?? TV_TOP,
         paddingBottom: props.tvFrame?.bottom ?? 0,
+        paddingHorizontal: props.tvFrame?.inset,
         gap: props.tvFrame?.gap ?? 14,
       }}
     >
@@ -262,8 +267,10 @@ export function PosterPage(props: {
         onOpen={props.onOpen}
         onSource={props.onSource}
         onEmptyFocus={props.onEmptyFocus}
+        pagination={props.pagination}
+        footer={props.pagination && props.items.length > 0 ? props.footer : undefined}
       />
-      {props.footer?.()}
+      <If when={!props.pagination || props.items.length === 0}>{props.footer?.()}</If>
     </View>
   );
 }

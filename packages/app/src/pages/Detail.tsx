@@ -12,6 +12,7 @@ import {
   UiText,
   controlMetrics,
   space,
+  tvFocusClass,
 } from '@hongguo/ui';
 import { Bookmark, Clapperboard, Lock, Play } from 'nsh-icon-lucide';
 import { Scroll, Text, View, cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
@@ -201,7 +202,6 @@ export function Detail(props: {
                     src={current().cover_fallback || current().cover}
                     title={current().title}
                     height={Math.round(coverWidth() * 1.35)}
-                    fit="contain"
                   />
                 </View>
                 <View
@@ -258,14 +258,17 @@ export function Detail(props: {
               </View>
             }
           >
-            <View class="flex-row items-start" style={{ gap: space('lg') }}>
+            <View
+              testID="detail-story"
+              class="flex-row items-start rounded-xl bg-muted/50"
+              style={{ gap: space('lg'), padding: space('md') }}
+            >
               <View accessibilityElementsHidden style={{ width: 132, flexShrink: 0 }}>
                 <Cover
                   src={current().cover_fallback || current().cover}
                   title={current().title}
                   height={178}
                   variant="compact-poster"
-                  fit="contain"
                 />
               </View>
               <View class="flex-1 min-w-0" style={{ gap: space('sm') }}>
@@ -281,6 +284,7 @@ export function Detail(props: {
                 <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
                   <Button
                     variant="default"
+                    class={tvFocusClass()}
                     testID="detail-start"
 
                     size="lg"
@@ -401,8 +405,12 @@ export function Detail(props: {
             {/* TV lays the ranges on the row: on a remote, one press beats opening a list that
                 covers the episode grid it is meant to page. Desktop keeps the compact trigger. */}
             <View
-              class={desktop ? 'flex-row flex-wrap items-center' : 'gap-3'}
-              style={desktop ? { gap: space('sm') } : undefined}
+              class={
+                desktop
+                  ? 'flex-row flex-wrap items-center'
+                  : 'flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50'
+              }
+              style={{ gap: space('sm'), padding: desktop ? undefined : space('xs') }}
             >
               <EpisodeRange
                 value={segment()}
@@ -418,6 +426,7 @@ export function Detail(props: {
                 variant="ghost"
 
                 size="sm"
+                class={desktop ? undefined : tvFocusClass()}
                 style={props.store.target === 'tv' ? { alignSelf: 'flex-start' } : undefined}
                 // With no saved position there is no current episode to locate, and pressing used
                 // to jump to the first segment under a label that promised something else.
@@ -451,13 +460,8 @@ export function Detail(props: {
                     }
                   >
                     <Button
-                      variant={
-                        desktop
-                          ? episode().video_id === resume()?.video_id
-                            ? 'default'
-                            : 'secondary'
-                          : 'outline'
-                      }
+                      variant={episode().video_id === resume()?.video_id ? 'default' : 'secondary'}
+                      class={desktop ? undefined : tvFocusClass()}
                       ref={(node) => {
                         ref = node;
                       }}

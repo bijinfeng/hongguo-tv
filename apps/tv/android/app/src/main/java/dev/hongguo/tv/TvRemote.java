@@ -38,6 +38,8 @@ final class TvRemote extends View {
     private final int[] drawingOrigin = new int[2];
     private final Rect lastBounds = new Rect();
     private final float radius;
+    private final float posterRadius;
+    private final float ringOffset;
     private View current;
     private String currentIdentity;
     private int currentPageDepth = -1;
@@ -96,13 +98,14 @@ final class TvRemote extends View {
         accessibility = (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
         accessibility.addTouchExplorationStateChangeListener(screenReader);
         float scale = getResources().getDisplayMetrics().widthPixels / 1920f;
+        ringOffset = 7 * scale;
         radius = getResources().getDimension(R.dimen.tv_radius) * scale
                 / getResources().getDisplayMetrics().density;
+        posterRadius = getResources().getDimension(R.dimen.tv_radius_lg);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setFocusable(false);
         ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeWidth(4 * scale);
-        ring.setColor(context.getColor(R.color.tv_ring));
+        ring.setStrokeWidth(6 * scale);
         layoutListener = this::restore;
         root.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
         scrollListener = () -> {
@@ -669,12 +672,40 @@ final class TvRemote extends View {
         // A named reading region is an explicit stop. Its text scrolls before navigation leaves it.
         if (namedReadingRegion(current, currentNode) && scrollRegion(current, key)) return true;
         Rect from = bounds(current);
+        View continuationLane = continuationLane(current, key);
+        List<View> directionalTargets = targets;
+        if (continuationLane != null) {
+            directionalTargets = new ArrayList<>();
+            for (View target : targets) {
+                if (within(target, continuationLane) && followsInLane(from, bounds(target), key))
+                    directionalTargets.add(target);
+            }
+        }
         View best = namedReadingRegion(current, currentNode) ? nearestOutsideRegion(targets, from, key)
-                : nearest(targets, from, key);
+                : nearest(directionalTargets, from, key);
         if (best == null && exitingInput && targets.size() > 1) best = targets.get((targets.indexOf(current) + 1) % targets.size());
-        if (scrollAtEdge(key, from, best)) return true;
+        if (scrollAtEdge(key, from, best, continuationLane)) return true;
         if (best != null) select(best, targets);
         return true;
+    }
+
+    /** Forward moves at the end of a paged collection stay in that collection. */
+    private View continuationLane(View from, int key) {
+        if (key != KeyEvent.KEYCODE_DPAD_RIGHT && key != KeyEvent.KEYCODE_DPAD_DOWN) return null;
+        for (android.view.ViewParent parent = from.getParent(); parent instanceof View; parent = parent.getParent()) {
+            View view = (View) parent;
+            AccessibilityNodeInfo info = view.createAccessibilityNodeInfo();
+            String id = info == null ? null : info.getViewIdResourceName();
+            if ("home-catalog-shelf".equals(id))
+                return key == KeyEvent.KEYCODE_DPAD_RIGHT ? view : null;
+            if ("category-results".equals(id) || "ranking-results".equals(id))
+                return key == KeyEvent.KEYCODE_DPAD_DOWN ? view : null;
+        }
+        return null;
+    }
+
+    private boolean followsInLane(Rect from, Rect to, int key) {
+        return key == KeyEvent.KEYCODE_DPAD_RIGHT ? to.left >= from.right - 1 : to.top >= from.bottom - 1;
     }
 
     private void cancelPageRestoration() {
@@ -809,11 +840,12 @@ final class TvRemote extends View {
     }
 
     /** Move a virtualized viewport when the next target is outside it. */
-    private boolean scrollAtEdge(int key, Rect from, View best) {
+    private boolean scrollAtEdge(int key, Rect from, View best, View continuationLane) {
         boolean horizontal = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT;
         int direction = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1;
         for (android.view.ViewParent parent = current.getParent(); parent instanceof View; parent = parent.getParent()) {
             View viewport = (View) parent;
+            if (continuationLane != null && !within(viewport, continuationLane)) break;
             if (!(horizontal ? viewport.canScrollHorizontally(direction) : viewport.canScrollVertically(direction))) continue;
             // Exhaust the current viewport before leaving for an aligned control outside it.
             if (best != null && within(best, viewport)) {
@@ -824,6 +856,7 @@ final class TvRemote extends View {
             }
             // Advance one full item; accessibility page scrolling skips virtualized rows.
             int gap = Math.round(28 * getWidth() / 1920f);
+            View source = current;
             viewport.scrollBy(horizontal ? direction * (current.getWidth() + gap) : 0,
                     horizontal ? 0 : direction * (current.getHeight() + gap));
             // NSH can recycle cells after the native scroll; resolve the new target after layout.
@@ -840,6 +873,8 @@ final class TvRemote extends View {
                     }
                     if (!inside) continue;
                     Rect to = bounds(target);
+                    if (continuationLane != null && source.isShown()
+                            && (target == source || !followsInLane(bounds(source), to, key))) continue;
                     double distance = Math.abs(to.centerX() - from.centerX()) + 13 * Math.abs(to.centerY() - from.centerY());
                     if (distance < score) { candidate = target; score = distance; }
                 }
@@ -861,8 +896,33 @@ final class TvRemote extends View {
         // A screen reader owns the system accessibility indicator while touch exploration is active.
         if (accessibility.isTouchExplorationEnabled()) return;
         if (!root.hasWindowFocus() || current == null || !current.isAttachedToWindow() || !current.isShown()) return;
+        AccessibilityNodeInfo focusedNode = current.createAccessibilityNodeInfo();
+        String id = focusedNode == null ? null : focusedNode.getViewIdResourceName();
+        // Header destinations and tools render their own high-contrast fill.
+        if ("nav-home".equals(id) || "nav-discover".equals(id) || "nav-rank".equals(id)
+                || "nav-mine".equals(id) || "nav-search".equals(id) || "nav-settings".equals(id)) return;
+        View indicator = current;
+        boolean poster = false;
+        // A split card can frame the primary action with its surface while preserving separate
+        // directional bounds and a local indicator for the secondary action.
+        View surface = current.getParent() instanceof View ? (View) current.getParent() : null;
+        AccessibilityNodeInfo parentNode = surface == null || id == null ? null : surface.createAccessibilityNodeInfo();
+        if (parentNode != null && (id + "-focus-surface").equals(parentNode.getViewIdResourceName())) {
+            indicator = surface;
+        } else if (id != null && current instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) current;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                AccessibilityNodeInfo node = child.createAccessibilityNodeInfo();
+                if (node != null && (id + "-focus-art").equals(node.getViewIdResourceName())) {
+                    indicator = child;
+                    poster = true;
+                    break;
+                }
+            }
+        }
         Rect rect = drawingBounds;
-        current.getGlobalVisibleRect(rect);
+        if (!indicator.getGlobalVisibleRect(rect)) return;
         getLocationOnScreen(drawingOrigin);
         rect.offset(-drawingOrigin[0], -drawingOrigin[1]);
         // This adapter consumes DPAD, so native focus alone does not set NSH's focus-visible mode.
@@ -874,10 +934,12 @@ final class TvRemote extends View {
             android.view.ViewParent next = parent.getParent();
             parent = next instanceof View ? (View) next : null;
         }
-        ring.setColor(getContext().getColor(cinemaSurface ? R.color.tv_cinema_focus : R.color.tv_ring));
-        ring.setAlpha(namedReadingRegion(current, current.createAccessibilityNodeInfo()) ? 96 : 255);
-        float offset = ring.getStrokeWidth() * 1.5f;
+        ring.setColor(getContext().getColor(cinemaSurface ? R.color.tv_cinema_focus : R.color.tv_foreground));
+        ring.setAlpha(namedReadingRegion(current, focusedNode) ? 96 : 255);
+        // The poster stroke starts at the artwork edge and follows the artwork's corner curve.
+        float offset = poster ? ring.getStrokeWidth() / 2f : ringOffset;
+        float corner = poster ? posterRadius + offset : radius;
         canvas.drawRoundRect(rect.left - offset, rect.top - offset, rect.right + offset, rect.bottom + offset,
-                radius, radius, ring);
+                corner, corner, ring);
     }
 }

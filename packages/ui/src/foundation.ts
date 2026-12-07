@@ -87,6 +87,13 @@ export function focusRingClass(offset?: 2 | 4, tone: 'ring' | 'cinema-focus' = '
   return offset === undefined ? width : `${width} focus-visible:outline-offset-${offset}`;
 }
 
+/** TV preview uses the same contrast and clearance as the Android remote indicator. */
+export function tvFocusClass() {
+  return platform.os === 'android'
+    ? 'focus-visible:outline-0'
+    : 'focus-visible:outline-3 focus-visible:outline-foreground focus-visible:outline-offset-2';
+}
+
 /** The two label weights the type scale defines. */
 export const weight = {
   regular: () => textWeight('body'),

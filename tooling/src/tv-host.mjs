@@ -112,16 +112,22 @@ export async function prepareTvBranding(metadata, appDirectory, generated) {
 export async function writeTvThemeResources(
   theme,
   generated,
-  colorNames = ['background', 'ring', 'cinema-focus'],
+  colorNames = ['background', 'cinema-focus'],
 ) {
-  const radius = theme.cssVars.theme.radius;
-  if (typeof radius !== 'number' || !Number.isFinite(radius) || radius < 0)
-    throw new Error('TV theme radius must be a finite nonnegative number');
+  const androidColors = new Set([...colorNames, 'foreground']);
+  const dimensions = ['radius', 'radius-lg']
+    .map((name) => {
+      const value = theme.cssVars.theme[name];
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
+        throw new Error(`TV theme ${name} must be a finite nonnegative number`);
+      return `<dimen name="tv_${name.replaceAll('-', '_')}">${value}dp</dimen>`;
+    })
+    .join('\n');
   const resources = [
     ['light', 'values'],
     ['dark', 'values-night'],
   ].map(([mode, directory]) => {
-    const colors = colorNames
+    const colors = Array.from(androidColors)
       .map((name) => {
         const color = theme.cssVars[mode][name];
         if (typeof color !== 'string' || !/^#[a-f\d]{6}(?:[a-f\d]{2})?$/i.test(color))
@@ -132,7 +138,7 @@ export async function writeTvThemeResources(
       .join('\n');
     return {
       directory,
-      xml: `<resources>\n${colors}\n<dimen name="tv_radius">${radius}dp</dimen>\n</resources>\n`,
+      xml: `<resources>\n${colors}\n${dimensions}\n</resources>\n`,
     };
   });
   for (const { directory, xml } of resources) {

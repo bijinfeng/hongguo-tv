@@ -13,6 +13,7 @@ import {
 import { ChevronDown } from 'nsh-icon-lucide';
 import { bindModalEscape } from './modal-dismiss';
 import { RemoteFocusScope } from './remote-focus-scope';
+import { useErrorToast } from './error-toast';
 import { Scroll, Text, View, cleanup, effect, reduceMotion, windowSize, type JSX } from 'nsh';
 import {
   Accordion as BaseAccordion,
@@ -97,6 +98,7 @@ export interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog(props: ConfirmDialogProps) {
+  const toastErrors = useErrorToast(() => (props.open ? props.error : undefined));
   return (
     <AlertDialog
       open={props.open}
@@ -113,7 +115,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           <AlertDialogTitle>{props.title}</AlertDialogTitle>
           <AlertDialogDescription>{props.description}</AlertDialogDescription>
         </AlertDialogHeader>
-        <If when={props.error}>
+        <If when={!toastErrors && props.error}>
           <Text role="alert" class="text-destructive">
             {props.error}
           </Text>

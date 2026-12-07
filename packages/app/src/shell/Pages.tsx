@@ -74,6 +74,7 @@ export function Pages(props: { store: Store; updates?: Updates; browse: JSX.Elem
             <If when={route.name === 'account'}>
               <Account
                 store={props.store}
+                openLogin={route.name === 'account' && route.openLogin}
                 tv={props.store.target === 'tv'}
                 openUpdates={
                   props.updates

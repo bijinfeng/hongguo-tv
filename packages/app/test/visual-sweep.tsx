@@ -65,7 +65,6 @@ const screens: Screen[] = [
       await app.press('id:ranking-view-official');
     },
     ready: 'id:ranking-results',
-    paging: { id: 'ranking-more', lane: 'ranking-results', page: 'rankings-page' },
   },
   { name: 'radar', open: (app) => app.press('id:ranking-view-radar'), ready: 'id:radar-page' },
   { name: 'mine', open: (app) => mine(app), ready: 'id:mine-scroll' },
@@ -390,6 +389,23 @@ export function registerVisualSweep(
           // Covers and transitions settle before the frame stands as evidence.
           await app.wait(400);
           expect(app.shows(screen.ready)).toBe(true);
+          if (screen.name === 'home') {
+            const header = app.layout('id:tv-header')!;
+            const scroll = app.layout('id:home-scroll')!;
+            const content = app.layout('id:home-content')!;
+            expect(Math.abs(scroll.x - viewport!.x)).toBeLessThanOrEqual(1);
+            expect(Math.abs(scroll.width - viewport!.width)).toBeLessThanOrEqual(1);
+            expect(
+              Math.abs(scroll.y + scroll.height - viewport!.y - viewport!.height),
+            ).toBeLessThanOrEqual(1);
+            expect(content.x).toBeGreaterThanOrEqual(header.x);
+            await app.scroll('id:home-scroll', 160);
+            await app.waitUntil(() => app.layout('id:home-content')!.y < content.y);
+            expect(app.layout('id:tv-header')!.y).toBe(header.y);
+            if (artifacts) await app.screenshot(`${artifacts}/tv-home-scrolled-${scheme}.png`);
+            await app.scroll('id:home-scroll', -960);
+            await app.waitUntil(() => app.layout('id:home-content')!.y >= content.y - 1);
+          }
           if (screen.name === 'player') {
             const viewport = app.layout('id:player')!;
             const insets = tvInsets(false, {
@@ -448,6 +464,56 @@ export function registerVisualSweep(
           }
           if (artifacts && !screen.paging)
             await app.screenshot(`${artifacts}/tv-${screen.name}-${scheme}.png`);
+          if (screen.name === 'history') {
+            await app.press('id:history-statistics');
+            await app.waitFor('id:watch-statistics-panel');
+            if (artifacts) await app.screenshot(`${artifacts}/tv-history-statistics-${scheme}.png`);
+            await app.press('id:watch-statistics-close');
+            await app.press('id:history-manage');
+            await app.press('id:history-clear');
+            await app.waitFor('id:history-confirm-cancel');
+            if (artifacts) await app.screenshot(`${artifacts}/tv-history-confirm-${scheme}.png`);
+            await app.press('id:history-confirm-cancel');
+          }
+          if (screen.name === 'account' && app.shows('id:account-login-open')) {
+            await app.press('id:account-login-open');
+            await app.waitFor('id:account-login-dialog');
+            if (artifacts) await app.screenshot(`${artifacts}/tv-account-login-${scheme}.png`);
+            await app.back();
+            await app.waitFor('id:account-login-dialog', { state: 'gone' });
+          }
+          if (app.shows(`id:${screen.name}-login`)) {
+            await app.press(`id:${screen.name}-login`);
+            await app.waitFor('id:account-login-dialog');
+            await app.back();
+            await app.waitFor('id:account-login-dialog', { state: 'gone' });
+            await app.waitFor(screen.ready);
+          }
+          if (screen.name === 'player') {
+            await app.press('id:player-more');
+            await app.waitFor('label:关闭播放设置');
+            if (artifacts) await app.screenshot(`${artifacts}/tv-player-settings-${scheme}.png`);
+            await app.press('label:关闭播放设置');
+          }
+          if (screen.name === 'search' && app.shows('id:clear-recent-searches')) {
+            await app.press('id:clear-recent-searches');
+            await app.waitFor('id:clear-recent-confirm-cancel');
+            if (artifacts) await app.screenshot(`${artifacts}/tv-search-confirm-${scheme}.png`);
+            await app.press('id:clear-recent-confirm-cancel');
+          }
+          if (screen.name === 'settings-local-data') {
+            await app.press('id:settings-panel-playback');
+            await app.waitFor('id:settings-autoplay');
+            await app.press('id:settings-autoplay');
+            await app.press('id:settings-panel-local-data');
+            await app.waitUntil(() => app.enabled('id:settings-reset'));
+            await app.press('id:settings-reset');
+            await app.waitFor('id:settings-reset-confirm-cancel');
+            if (artifacts) await app.screenshot(`${artifacts}/tv-settings-confirm-${scheme}.png`);
+            await app.press('id:settings-reset-confirm-cancel');
+            await app.press('id:settings-panel-playback');
+            await app.press('id:settings-autoplay');
+          }
         }
         await section(app, 'nav-home');
       } catch (error) {

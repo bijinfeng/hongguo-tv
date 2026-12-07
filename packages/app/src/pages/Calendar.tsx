@@ -14,6 +14,7 @@ import {
   PosterCard,
   space,
   controlMetrics,
+  tvFocusClass,
   type ProductTarget,
 } from '@hongguo/ui';
 import { Skeleton } from '@hongguo/ui';
@@ -41,7 +42,7 @@ import {
 import { LoadMore } from '../LoadMore';
 import { ReservationAction, ReservationNotice, type ReservationStore } from '../ReservationAction';
 import { tvColumns } from '../shell/tv-layout';
-import { POSTER_GAP, posterGrid } from '../shell/poster-grid';
+import { POSTER_ROW_INSET, posterGap, posterGrid } from '../shell/poster-grid';
 import { PageScroll } from '../shell/PageScroll';
 import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
 import { collectionTargetVisible } from '../collection-visibility';
@@ -112,7 +113,7 @@ export function Calendar(props: {
   // The desktop grid takes the shared page geometry, so a release lands in the same column as the
   // home and 找剧 grids. Four hard-coded columns made these posters 31% wider than the same card
   // elsewhere and shifted both edges.
-  const grid = () => posterGrid(props.target);
+  const grid = () => posterGrid();
   const columns = () =>
     props.target === 'tv' ? tvColumns('collection', width() - 12) : grid().columns;
   const cardWidth = () =>
@@ -247,6 +248,7 @@ export function Calendar(props: {
     <If when={calendar.data()?.has_more && !announcement()}>
       <LoadMore
         testID="calendar-more"
+        buttonClass={desktop ? undefined : tvFocusClass()}
         inlineError={desktop}
         // The lane's bottom edge is the viewport; extra footer padding pushed the action's
         // lower edge past it on Android. The list's own row gap supplies the separation.
@@ -367,13 +369,11 @@ export function Calendar(props: {
         class={
           desktop
             ? 'flex-row flex-wrap items-center justify-between'
-            : 'flex-row flex-wrap items-center justify-end gap-3'
+            : 'flex-row flex-wrap items-center justify-between gap-3'
         }
         style={desktop ? { gap: space('sm') } : undefined}
       >
-        <If when={props.target !== 'tv'}>
-          <UiText role="page">上新日历</UiText>
-        </If>
+        <UiText role="page">{desktop ? '上新日历' : '上新'}</UiText>
         <View
           class={desktop ? 'rounded-lg bg-muted/50' : undefined}
           style={desktop ? { padding: space('xxs') } : undefined}
@@ -391,6 +391,7 @@ export function Calendar(props: {
                     desktop ? (calendar.mode() === 'calendar' ? 'secondary' : 'ghost') : 'outline'
                   }
                   size={desktop ? 'sm' : undefined}
+                  class={desktop ? undefined : tvFocusClass()}
 
                   testID="calendar-mode-calendar"
                   selected={calendar.mode() === 'calendar'}
@@ -429,6 +430,7 @@ export function Calendar(props: {
                     desktop ? (calendar.mode() === 'new' ? 'secondary' : 'ghost') : 'outline'
                   }
                   size={desktop ? 'sm' : undefined}
+                  class={desktop ? undefined : tvFocusClass()}
 
                   testID="calendar-mode-new"
                   selected={calendar.mode() === 'new'}
@@ -467,15 +469,12 @@ export function Calendar(props: {
           /* Three options: every one belongs on the row, on both targets. A remote that opens a
              list for three values pays a modal scope and a reopen to change its mind. */
           <View
-            class={desktop ? 'rounded-xl bg-muted/50' : undefined}
-            style={
-              desktop
-                ? { paddingHorizontal: space('md'), paddingVertical: space('xxs') }
-                : undefined
-            }
+            class="rounded-xl bg-muted/50"
+            style={{ paddingHorizontal: space('md'), paddingVertical: space('xxs') }}
           >
             <LabeledChoiceList
-              compactLabel={desktop}
+              compactLabel
+              target={desktop ? undefined : 'tv'}
               title="人群"
               label="人群"
               testID="calendar-gender"
@@ -499,7 +498,7 @@ export function Calendar(props: {
           <Scroll
             horizontal
             testID="calendar-dates"
-            class={desktop ? 'rounded-xl bg-muted/50' : undefined}
+            class="rounded-xl bg-muted/50"
             scrollbar={
               desktop
                 ? {
@@ -557,6 +556,7 @@ export function Calendar(props: {
                     return (
                       <DateChoice
                         size="sm"
+                        target={desktop ? undefined : 'tv'}
                         strip={desktop}
                         value={value()}
                         label={dayLabel(value())}
@@ -601,14 +601,15 @@ export function Calendar(props: {
       <If when={announcement()}>
         {(item) => (
           <View
-            class={desktop ? 'rounded-xl bg-muted/50' : 'flex-1'}
-            style={desktop ? { padding: space('md') } : undefined}
+            class={`rounded-xl bg-muted/50 ${desktop ? '' : 'flex-1 min-h-0'}`}
+            style={{ padding: space('md') }}
             testID="focus-entry-calendar-announcement"
           >
             <ContentArrival class={desktop ? 'gap-2' : 'flex-1 gap-4'}>
               <View class="items-end">
                 <Button
                   testID="calendar-announcement-close"
+                  class={desktop ? undefined : tvFocusClass()}
                   variant="ghost"
                   ref={(ref) => {
                     closeAnnouncement = ref;
@@ -653,8 +654,11 @@ export function Calendar(props: {
                 }}
               >
                 <View
-                  class="flex-row items-start"
-                  style={{ gap: space(desktop ? 'lg' : 'md') }}
+                  class={`flex-row items-start ${desktop ? '' : 'rounded-xl bg-muted/50'}`}
+                  style={{
+                    gap: space(desktop ? 'lg' : 'md'),
+                    padding: desktop ? undefined : space('md'),
+                  }}
                   onLayout={
                     desktop
                       ? ({ bounds }) => announcementContentHeight.set(bounds.size.height)
@@ -730,7 +734,7 @@ export function Calendar(props: {
             <PosterGridSkeleton
               label="正在加载上新"
               testID="calendar-pending"
-              rowGap={POSTER_GAP}
+              rowGap={posterGap()}
             />
           }
         >
@@ -807,8 +811,8 @@ export function Calendar(props: {
             estimatedItemSize={cardWidth() * 1.35 + 84}
             style={props.target === 'desktop' ? { width: '100%' } : undefined}
             contentStyle={{
-              gap: props.target === 'tv' ? 6 : POSTER_GAP,
-              paddingHorizontal: 0,
+              gap: props.target === 'tv' ? 6 : posterGap(),
+              paddingHorizontal: desktop ? POSTER_ROW_INSET : 0,
               paddingVertical: props.target === 'tv' ? 4 : 0,
             }}
             footer={moreSlot()}
@@ -825,7 +829,7 @@ export function Calendar(props: {
                   label="上新短剧"
                   onNavigate={props.onNavigate}
                   class="w-full"
-                  gap={desktop ? POSTER_GAP : 16}
+                  gap={desktop ? posterGap() : 16}
                 >
                   <Each of={Array.from({ length: columns() }, (_, index) => index)}>
                     {(slot) => (
@@ -861,7 +865,6 @@ export function Calendar(props: {
                                 width={
                                   props.target === 'tv' ? Math.min(132, cardWidth()) : cardWidth()
                                 }
-                                fit={props.target === 'tv' ? 'contain' : undefined}
                                 buttonRef={(node) => {
                                   ref = node;
                                   refs.set(calendarItemId(item()), node);
@@ -910,7 +913,11 @@ export function Calendar(props: {
       <View
         testID="release-calendar"
         class="flex-1"
-        style={{ paddingTop: space('md'), gap: space('sm') }}
+        style={{
+          paddingTop: space('md'),
+          paddingHorizontal: platform.os === 'web' ? space('xs') : undefined,
+          gap: space('sm'),
+        }}
       >
         {body()}
       </View>

@@ -1,7 +1,7 @@
 import { CardControl, CardControls } from './card-controls';
 import { Button } from 'nsh-longbridge';
 import { View } from 'nsh';
-import { space } from './foundation';
+import { space, tvFocusClass } from './foundation';
 
 const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'];
 
@@ -38,7 +38,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
                             testID={props.testID ? `${props.testID}-${key()}` : undefined}
 
                             size="md"
-                            class="w-full"
+                            class={`w-full ${tvFocusClass()}`}
                             variant="ghost"
                             disabled={props.disabled}
                             onPress={() => press(key())}
@@ -73,6 +73,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
               testID={props.testID ? `${props.testID}-backspace` : undefined}
 
               size="sm"
+              class={tvFocusClass()}
               variant="ghost"
               disabled={props.disabled || !props.value}
               onPress={props.onBackspace}
@@ -98,6 +99,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
               testID={props.testID ? `${props.testID}-clear` : undefined}
 
               size="sm"
+              class={tvFocusClass()}
               variant="ghost"
               disabled={props.disabled || !props.value}
               onPress={props.onClear}

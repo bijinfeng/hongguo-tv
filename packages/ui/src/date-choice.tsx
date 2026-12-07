@@ -1,7 +1,7 @@
 import { Button } from 'nsh-longbridge';
 import { Text, View, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
-import { type ControlSize } from './foundation';
+import { tvFocusClass, type ControlSize } from './foundation';
 
 function dateParts(value: string) {
   if (!/^\d{8}$/.test(value)) return;
@@ -25,6 +25,7 @@ export interface DateChoiceProps {
   size?: ControlSize;
   /** Stacked date and filled selection for a date strip with its own surface. */
   strip?: boolean;
+  target?: 'tv';
   testID?: string;
 }
 export function DateChoice(props: DateChoiceProps) {
@@ -36,6 +37,7 @@ export function DateChoice(props: DateChoiceProps) {
         <Button
           variant={props.strip ? (props.selected ? 'default' : 'ghost') : 'outline'}
           size={props.size}
+          class={props.target === 'tv' ? tvFocusClass() : undefined}
           ref={(ref) => {
             if (member) member.ref = ref;
             props.buttonRef?.(ref);

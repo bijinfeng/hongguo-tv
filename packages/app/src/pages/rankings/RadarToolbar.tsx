@@ -3,10 +3,12 @@ import {
   CardControl,
   Button,
   CardControls,
+  ChoiceList,
   FilterChoices,
   SkeletonRegion,
   UiText,
   space,
+  tvFocusClass,
   type ProductTarget,
 } from '@hongguo/ui';
 import { Skeleton, Tabs, TabsList, TabsTrigger } from '@hongguo/ui';
@@ -15,6 +17,17 @@ import { RefreshCw } from 'nsh-icon-lucide';
 
 import type { RadarKind } from '@hongguo/core-client';
 import type { RadarCategory, RadarController, RadarMetric, RadarView } from '../../radar';
+
+const radarViews = [
+  { value: 'snapshot', title: '官方快照' },
+  { value: 'growth', title: '飙升榜' },
+];
+export const radarMetrics = {
+  d_hot: '热度增量',
+  d_fav: '收藏增量',
+  r_hot: '热度增长率',
+} satisfies Record<RadarMetric, string>;
+const radarMetricOptions = Object.entries(radarMetrics).map(([value, title]) => ({ value, title }));
 
 /** The radar control band: source meta, refresh, view tabs, filters and column controls. */
 export function RadarToolbar(props: {
@@ -33,14 +46,29 @@ export function RadarToolbar(props: {
   /** TV rows and filters share one band: a table that shows a single row is not a comparison. */
   if (tv())
     return (
-      <View class="gap-3" style={{ flexShrink: 0 }}>
-        <View class="flex-row items-center gap-4">
+      <View
+        class="shrink-0 rounded-xl bg-muted/50"
+        style={{ padding: space('sm'), gap: space('xs') }}
+      >
+        <View class="flex-row items-center" style={{ gap: space('sm') }}>
+          <ChoiceList
+            target="tv"
+            label="雷达视图"
+            testID="radar-view"
+            value={props.radar.view()}
+            items={radarViews}
+            onChange={(value) => {
+              props.onNavigate();
+              props.radar.changeView(value as RadarView);
+            }}
+          />
           <View class="min-w-0 flex-1">
-            <UiText role="meta" lines={1}>
+            <UiText role="meta" lines={2}>
               {props.meta || '来源：第三方榜单快照'}
             </UiText>
           </View>
           <Button
+            class={tvFocusClass()}
             variant="outline"
             testID="radar-refresh"
 
@@ -66,35 +94,6 @@ export function RadarToolbar(props: {
             {(props.radar.loading() ? '正在刷新…' : undefined) ?? '刷新'}
           </Button>
         </View>
-        <Tabs
-          value={props.radar.view()}
-
-          onChange={({ value }) => {
-            props.onNavigate();
-            props.radar.changeView(value as RadarView);
-          }}
-          testID="radar-view"
-        >
-          <TabsList accessibilityLabel="雷达视图">
-            <Each
-              of={[
-                { value: 'snapshot', label: '官方快照' },
-                { value: 'growth', label: '飙升榜' },
-              ]}
-              key={(option) => option.value}
-            >
-              {(option) => (
-                <TabsTrigger
-                  value={option().value}
-                  disabled={(option() as { disabled?: boolean }).disabled}
-                  testID={`${'radar-view'}-${option().value}`}
-                >
-                  {option().label}
-                </TabsTrigger>
-              )}
-            </Each>
-          </TabsList>
-        </Tabs>
         {tvFilters(props)}
       </View>
     );
@@ -115,20 +114,10 @@ export function RadarToolbar(props: {
             testID="radar-view"
           >
             <TabsList accessibilityLabel="雷达视图">
-              <Each
-                of={[
-                  { value: 'snapshot', label: '官方快照' },
-                  { value: 'growth', label: '飙升榜' },
-                ]}
-                key={(option) => option.value}
-              >
+              <Each of={radarViews} key={(option) => option.value}>
                 {(option) => (
-                  <TabsTrigger
-                    value={option().value}
-                    disabled={(option() as { disabled?: boolean }).disabled}
-                    testID={`${'radar-view'}-${option().value}`}
-                  >
-                    {option().label}
+                  <TabsTrigger value={option().value} testID={`radar-view-${option().value}`}>
+                    {option().title}
                   </TabsTrigger>
                 )}
               </Each>
@@ -174,11 +163,7 @@ export function RadarToolbar(props: {
                 testID="radar-metric"
                 value={props.radar.metric()}
                 active={props.active}
-                items={[
-                  { value: 'd_hot', title: '热度增量' },
-                  { value: 'd_fav', title: '收藏增量' },
-                  { value: 'r_hot', title: '热度增长率' },
-                ]}
+                items={radarMetricOptions}
                 onSource={props.onSource}
                 onNavigate={props.onNavigate}
                 onChange={(value) => {
@@ -308,22 +293,20 @@ function tvFilters(props: {
 }) {
   const snapshot = props.radar.view() === 'snapshot';
   return (
-    <View class="gap-3">
+    <View>
       <If
         when={snapshot}
         else={
           <>
             <FilterChoices
+              target="tv"
+              compactLabel
               variant="chips"
               label="排序"
               testID="radar-metric"
               value={props.radar.metric()}
               active={props.active}
-              items={[
-                { value: 'd_hot', title: '热度增量' },
-                { value: 'd_fav', title: '收藏增量' },
-                { value: 'r_hot', title: '热度增长率' },
-              ]}
+              items={radarMetricOptions}
               onSource={props.onSource}
               onNavigate={props.onNavigate}
               onChange={(value) => {
@@ -332,6 +315,8 @@ function tvFilters(props: {
               }}
             />
             <FilterChoices
+              target="tv"
+              compactLabel
               variant="chips"
               label="类型"
               testID="radar-type"
@@ -355,6 +340,8 @@ function tvFilters(props: {
         }
       >
         <FilterChoices
+          target="tv"
+          compactLabel
           variant="chips"
           label="分类"
           testID="radar-category"

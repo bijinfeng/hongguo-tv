@@ -53,7 +53,7 @@ export type Route =
   | { name: 'detail'; drama: Drama; autoplay?: boolean }
   | { name: 'actor'; actorId: string; title: string }
   | { name: 'player'; drama: Drama; episode: Episode }
-  | { name: 'account' }
+  | { name: 'account'; openLogin?: boolean }
   | { name: 'settings' };
 
 /** One navigation stack and resource lifetime per mounted application. */
@@ -679,10 +679,10 @@ export function createStore(
         nav.push({ name: 'settings' });
       }
     },
-    accountPage(restore?: () => void) {
+    accountPage(restore?: () => void, options?: { openLogin: boolean }) {
       account.refetch();
       if (restore) sources.set(nav.routes().length, restore);
-      nav.push({ name: 'account' });
+      nav.push({ name: 'account', openLogin: options?.openLogin });
     },
     settingsPage(restore?: () => void) {
       sources.set(nav.routes().length, restore ?? (() => primary.get('settings')?.focus()));

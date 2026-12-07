@@ -12,6 +12,7 @@ import {
   space,
   textLineHeight,
   textSize,
+  useErrorToast,
 } from '@hongguo/ui';
 import { View, Text, signal, effect, cleanup, keymap, fontScale, type ViewRef } from 'nsh';
 import { suggestionAction, suggestionIdentity } from './search-suggestions';
@@ -23,6 +24,9 @@ import type { Store } from './store';
 
 export function SearchForm(props: { store: Store }) {
   const suggestions = props.store.suggestions;
+  const toastErrors = useErrorToast(() =>
+    suggestions.open() && suggestions.error() ? '建议未能加载' : undefined,
+  );
   const focused = signal(false);
   const editing = signal(false);
   let keepDismissed = false;
@@ -242,7 +246,9 @@ export function SearchForm(props: { store: Store }) {
             <Text class="px-3 py-2 text-sm text-muted-foreground">正在加载建议…</Text>
           </If>
           <If when={suggestions.error()}>
-            <Text class="px-3 py-2 text-sm text-muted-foreground">建议未能加载</Text>
+            <If when={!toastErrors}>
+              <Text class="px-3 py-2 text-sm text-muted-foreground">建议未能加载</Text>
+            </If>
             <SearchSuggestionRow
               label="重试"
               icon={Search}

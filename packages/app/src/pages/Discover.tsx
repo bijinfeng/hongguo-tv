@@ -2,6 +2,7 @@ import { Icon } from 'nsh-icon';
 import { Skeleton } from '@hongguo/ui';
 import {
   Button,
+  controlMetrics,
   Empty,
   FilterChoices,
   LabeledChoiceList,
@@ -11,12 +12,15 @@ import {
   space,
   textLineHeight,
   textSize,
+  tvFocusClass,
 } from '@hongguo/ui';
-import { Scroll, Text, View, cleanup, effect, platform, type ViewRef } from 'nsh';
-import { LoadMore } from '../LoadMore';
+import { Scroll, Text, View, fontScale, platform, signal } from 'nsh';
+import { BrowsePaginationTail } from '../LoadMore';
+import { browsePagination, scrollPagination } from '../browse-pagination';
 import { POSTER_PAGE_ROW_GAP, PosterPage } from './PosterPage';
 import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
 import { CalendarDays, SearchX } from 'nsh-icon-lucide';
+import { tvColumns } from '../shell/tv-layout';
 
 import type { Store } from '../store';
 import type { CategoryDimension } from '../category';
@@ -35,6 +39,10 @@ const RING_RESERVE = 6;
 export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
   const category = props.store.category;
   const desktop = props.layout === 'desktop';
+  const tvGridWidth = signal(0);
+  const tvCount = () => tvColumns('collection', tvGridWidth());
+  const tvCardWidth = () =>
+    Math.min(132, Math.max(0, (tvGridWidth() - space('md') * (tvCount() - 1)) / tvCount()));
   const hasFilters = () => Object.values(category.selection()).some(Boolean);
   const clearFilters = () => {
     props.store.noteFocusIntent();
@@ -47,42 +55,8 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
     category.data()?.has_more ? '本页暂无内容，可以继续浏览' : '没有找到相关短剧';
   const staleMessage = () =>
     category.error() ? '筛选未生效，仍是上一次的结果' : '正在套用新筛选…';
-  let more: ViewRef | undefined;
-  const moreSource = () =>
-    props.store.categorySource(() => {
-      if (category.data()?.has_more) more?.focus();
-      else props.store.focusPrimary();
-    });
-  const terminalFocus = () => {
-    if (props.store.activePage('discover') && !category.data()?.has_more && !category.error())
-      props.store.focusPrimary();
-  };
-  let moreFrame = 0;
-  let moreIntent: { key: string; owns: () => boolean } | undefined;
-  effect(() => {
-    // A pending append takes the button's focus; once the page lands, the intent set on the press
-    // decides whether the reader keeps paging or is done with this filter.
-    if (category.loading()) return;
-    const intent = moreIntent;
-    moreIntent = undefined;
-    if (!intent) return;
-    cancelAnimationFrame(moreFrame);
-    moreFrame = requestAnimationFrame(() => {
-      if (!props.store.activePage('discover') || intent.key !== category.key() || !intent.owns())
-        return;
-      if (category.data()?.has_more) more?.focus();
-      else props.store.focusPrimary();
-    });
-  });
-  cleanup(() => cancelAnimationFrame(moreFrame));
-  /** One press, one cursor: the same filter appends its next page or retries the failed one. */
-  const page = (load: () => void) => {
-    moreSource();
-    moreIntent = { key: category.key(), owns: props.store.focusGuard() };
-    load();
-  };
-  const append = () => page(() => category.loadMore());
-  const retryMore = () => page(() => category.retry());
+  const paging = browsePagination(category, () => props.store.activePage('discover'));
+  const scroll = desktop ? scrollPagination(paging) : undefined;
   /**
    * One labelled row per dimension on both targets. The name column stays after a choice, so a
    * reader who comes back to the page still knows what each row changes, and a remote chooses in
@@ -98,29 +72,24 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
    * A service theme row can still run to 128 options; that column scrolls inside its own ceiling
    * instead of pushing the grid off the page.
    */
-  const TV_FILTER_LINE = 52;
-  const filterGroup = (keys: CategoryDimension[]) => (
-    <Each of={keys} key={(key) => key}>
-      {(key) => {
-        const dimension = dimensions.find((item) => item.key === key())!;
-        return (
-          <LabeledChoiceList
-            title={dimension.label}
-            onSource={props.store.categorySource}
-            onNavigate={props.store.noteFocusIntent}
-            label={dimension.label}
-            testID={`filter-${dimension.key}`}
-            value={category.selection()[dimension.key]}
-            items={category.choices(dimension.key)}
-            onChange={(value) => {
-              props.store.noteFocusIntent();
-              category.change(dimension.key, value);
-            }}
-          />
-        );
+  const filterGroup = (key: CategoryDimension, label: string) => (
+    <LabeledChoiceList
+      target="tv"
+      compactLabel
+      title={label}
+      label={label}
+      testID={`filter-${key}`}
+      onSource={props.store.categorySource}
+      onNavigate={props.store.noteFocusIntent}
+      value={category.selection()[key]}
+      items={category.choices(key)}
+      onChange={(value) => {
+        props.store.noteFocusIntent();
+        category.change(key, value);
       }}
-    </Each>
+    />
   );
+  const topicVisibleRows = () => (fontScale() >= 1.75 ? 3 : fontScale() >= 1.25 ? 2 : 1);
   const filterRows = () => (
     <If
       when={props.layout === 'tv'}
@@ -151,34 +120,46 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
         </View>
       }
     >
-      {/*
-        The grid below runs edge to edge of the content column: `PosterCollection` cancels its own
-        6-unit inset with a -6 margin, so the filter block takes the same negative margin and the
-        two share one left edge.
-
-        Three equal thirds, so a filter sits above every poster column. The theme column is the one
-        that can outgrow its third; it scrolls in place rather than widening over its neighbours.
-      */}
       <View
-        class="flex-row items-start"
-        style={{ gap: space('md'), marginHorizontal: -RING_RESERVE }}
+        testID="category-tv-filters"
+        class="flex-row items-start rounded-xl bg-muted/50"
+        style={{ gap: space('sm'), paddingHorizontal: space('md'), paddingVertical: space('xs') }}
       >
-        <View class="flex-1 min-w-0">{filterGroup(['genre'])}</View>
-        <View class="flex-1 min-w-0">{filterGroup(['sort'])}</View>
+        <View class="flex-1 min-w-0">{filterGroup('genre', '类型')}</View>
+        <View class="flex-1 min-w-0">{filterGroup('sort', '排序')}</View>
         <View class="flex-1 min-w-0">
           <Scroll
             testID="discover-theme-filters"
-            style={{ height: TV_FILTER_LINE, flexGrow: 0 }}
-            contentStyle={{ padding: RING_RESERVE }}
+            style={{
+              height:
+                controlMetrics('sm').height * topicVisibleRows() +
+                RING_RESERVE * 2 +
+                space('xs') * (topicVisibleRows() - 1),
+              flexGrow: 0,
+            }}
+            contentStyle={{ paddingHorizontal: RING_RESERVE }}
           >
-            {filterGroup(['category_dim_theme'])}
+            {filterGroup('category_dim_theme', '题材')}
           </Scroll>
+        </View>
+        <View class="shrink-0" style={{ paddingTop: RING_RESERVE }}>
+          <Button
+            testID="discover-calendar"
+            class={tvFocusClass()}
+            size="sm"
+            variant="outline"
+            onPress={() => props.store.navigate('calendar')}
+            accessibilityLabel="新剧"
+          >
+            <Icon icon={CalendarDays} />
+            {'新剧'}
+          </Button>
         </View>
       </View>
     </If>
   );
   const header = () => (
-    <View style={{ gap: desktop ? space('md') : 14 }}>
+    <View style={{ gap: space('md') }}>
       {/* TV names the destination in the header bar and lights it up there; repeating the word
           as a 22-point heading under it cost 43 points of a 540-point canvas and said the same
           thing twice on one screen. The reference clients do not do it either: 飞牛's library puts
@@ -193,20 +174,6 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
               {staleMessage()}
             </UiText>
           </If>
-        </View>
-      </If>
-      <If when={props.layout === 'tv'}>
-        <View class="flex-row items-center justify-end">
-          <Button
-            testID="discover-calendar"
-
-            variant="ghost"
-            onPress={() => props.store.navigate('calendar')}
-            accessibilityLabel="新剧"
-          >
-            <Icon icon={CalendarDays} />
-            {'新剧'}
-          </Button>
         </View>
       </If>
       {filterRows()}
@@ -226,26 +193,24 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
         </Text>
       </If>
       <If when={!desktop && pending()}>
-        <SkeletonRegion
-          label="正在找剧"
-          testID="category-pending"
-          class="flex-row flex-wrap"
-          style={{ gap: space('sm') }}
-        >
-          <Each of={[0, 1, 2, 3, 4, 5, 6, 7]}>
-            {() => (
-              <View
-                accessibilityElementsHidden
-                class="flex-1"
-                style={{ minWidth: 150, maxWidth: '23%', gap: space('sm') }}
-              >
-                <Skeleton style={{ width: '100%', height: 200 }} />
-                <Skeleton style={{ width: '70%', height: 14 }} />
-                <Skeleton style={{ width: '40%', height: 12 }} />
-              </View>
-            )}
-          </Each>
-        </SkeletonRegion>
+        <View onLayout={({ bounds }) => tvGridWidth.set(bounds.size.width)}>
+          <SkeletonRegion
+            label="正在找剧"
+            testID="category-pending"
+            class="flex-row"
+            style={{ gap: space('md'), paddingVertical: space('xs') }}
+          >
+            <Each of={Array.from({ length: tvCount() }, (_, index) => index)}>
+              {() => (
+                <View accessibilityElementsHidden class="flex-1" style={{ gap: space('sm') }}>
+                  <Skeleton style={{ width: tvCardWidth(), height: tvCardWidth() * 1.35 }} />
+                  <Skeleton style={{ width: '70%', height: textLineHeight('content-title') }} />
+                  <Skeleton style={{ width: '40%', height: textLineHeight('meta') }} />
+                </View>
+              )}
+            </Each>
+          </SkeletonRegion>
+        </View>
       </If>
       <If when={!desktop && empty()}>
         <View class="items-start gap-4">
@@ -255,6 +220,7 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
           <If when={hasFilters()}>
             <Button
               testID="category-clear"
+              class={tvFocusClass()}
               variant="ghost"
 
               onPress={clearFilters}
@@ -297,23 +263,12 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
     </>
   );
   const footer = () => (
-    // Paging belongs to the page that owns the cursor: while a new filter is pending or has
-    // failed, this button would merge old-filter cards into the new answer.
-    <If when={category.data()?.has_more && !category.stale()}>
-      <LoadMore
-        testID="category-more"
-        inlineError={desktop}
-        buttonRef={(ref) => {
-          more = ref;
-        }}
-        onFocus={moreSource}
-        pending={category.loading()}
-        error={category.error()}
-        onLoadMore={append}
-        onRetry={retryMore}
-        onFocusedRemoval={platform.os === 'macos' ? terminalFocus : undefined}
-      />
-    </If>
+    <BrowsePaginationTail
+      paging={paging}
+      testID="category-more"
+      tv={!desktop}
+      focusGuard={props.store.focusGuard}
+    />
   );
   return (
     <PosterPage
@@ -330,7 +285,7 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
       focusGuard={props.store.focusGuard}
       frame={{ top: space('lg'), gap: space('md') }}
       // The top is the shared TV page inset; only the lane gap is this page's own.
-      tvFrame={{ gap: space('md') }}
+      tvFrame={{ gap: space('md'), inset: platform.os === 'web' ? space('xs') : undefined }}
       caption={(drama) => (drama.episode_count ? `${drama.episode_count} 集` : undefined)}
       onOpen={(drama, restore) => {
         category.selected.set(drama.series_id);
@@ -338,6 +293,8 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
       }}
       header={desktop ? beforeGrid : header}
       footer={footer}
+      scrollPagination={scroll}
+      pagination={paging}
     />
   );
 }

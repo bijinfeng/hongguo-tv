@@ -7,16 +7,18 @@ import {
   RadarTable,
   UiText,
   space,
+  tvFocusClass,
+  useErrorToast,
   type ProductTarget,
   type RadarTableColumn,
   type RadarTableRef,
 } from '@hongguo/ui';
 import { utcStampLabel } from '../format';
-import { RadarPending, RadarToolbar } from './rankings/RadarToolbar';
+import { radarMetrics, RadarPending, RadarToolbar } from './rankings/RadarToolbar';
 import { ListFilter } from 'nsh-icon-lucide';
 
 import type { Drama } from '@hongguo/core-client';
-import type { RadarController } from '../radar';
+import type { RadarController, RadarMetric } from '../radar';
 
 const snapshotColumns: RadarTableColumn[] = [
   { key: 'rank', title: '名次', numeric: true },
@@ -50,11 +52,11 @@ const tvSnapshotColumns: RadarTableColumn[] = [
   { key: 'hot', title: '热度', numeric: true },
   { key: 'd_hot', title: '热度增量', numeric: true },
 ];
-const tvGrowthColumns: RadarTableColumn[] = [
+const tvGrowthColumns = (metric: RadarMetric): RadarTableColumn[] => [
   { key: 'rank', title: '排序', numeric: true },
   { key: 'title', title: '短剧' },
   { key: 'hot', title: '热度', numeric: true },
-  { key: 'r_hot', title: '增长率', numeric: true },
+  { key: metric, title: radarMetrics[metric], numeric: true },
   { key: 'd7_hot', title: '7日热度增量', numeric: true },
 ];
 
@@ -118,6 +120,11 @@ export function Radar(props: RadarProps) {
   const rows = () => props.radar.rows();
   const listed = () => !!selectedBranch() && rows().length > 0;
   const tv = props.target === 'tv';
+  const refreshError = () =>
+    props.radar.error() &&
+    (props.radar.data() ? '刷新失败，保留最近成功数据' : props.radar.error());
+  const toastErrors = useErrorToast(() => (props.active ? refreshError() : undefined));
+  useErrorToast(() => (props.active ? props.radar.detailError()?.message : undefined));
   const hasFeedback = () =>
     props.radar.error() ||
     (selectedBranch() && stale()) ||
@@ -137,17 +144,18 @@ export function Radar(props: RadarProps) {
         showColumns={!tv && listed()}
         onColumns={(to) => tables.get(props.radar)?.scrollColumns(to)}
       />
-      <If when={tv || hasFeedback()}>
+      <If when={hasFeedback()}>
         <View
-          class={tv ? 'gap-3' : 'rounded-xl bg-muted/50'}
-          style={{ flexShrink: 0, ...(tv ? {} : { padding: space('sm'), gap: space('xs') }) }}
+          class="rounded-xl bg-muted/50"
+          style={{ flexShrink: 0, padding: space(tv ? 'xs' : 'sm'), gap: space(tv ? 'xxs' : 'xs') }}
         >
           <If when={props.radar.error()}>
             <View class="flex-row flex-wrap items-center gap-x-4 gap-y-2">
-              <UiText tone="error">
-                {props.radar.data() ? '刷新失败，保留最近成功数据' : props.radar.error()}
-              </UiText>
+              <If when={!toastErrors}>
+                <UiText tone="error">{refreshError()}</UiText>
+              </If>
               <Button
+                class={tv ? tvFocusClass() : undefined}
                 variant="outline"
                 testID="radar-retry"
 
@@ -191,8 +199,11 @@ export function Radar(props: RadarProps) {
           </If>
           <If when={props.radar.detailError()}>
             <View class="flex-row flex-wrap items-center gap-x-4 gap-y-2">
-              <UiText tone="error">{props.radar.detailError()!.message}</UiText>
+              <If when={!toastErrors}>
+                <UiText tone="error">{props.radar.detailError()!.message}</UiText>
+              </If>
               <Button
+                class={tv ? tvFocusClass() : undefined}
                 variant="outline"
                 testID="radar-detail-retry"
 
@@ -240,13 +251,14 @@ export function Radar(props: RadarProps) {
       <If when={listed()}>
         <ContentArrival class="flex-1 min-h-0">
           <RadarTable
+            target={props.target}
             columns={
               props.radar.view() === 'snapshot'
                 ? tv
                   ? tvSnapshotColumns
                   : snapshotColumns
                 : tv
-                  ? tvGrowthColumns
+                  ? tvGrowthColumns(props.radar.metric())
                   : growthColumns
             }
             rows={rows()}

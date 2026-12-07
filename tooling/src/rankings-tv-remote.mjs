@@ -252,7 +252,6 @@ await writeTvThemeResources(theme, project, [
   'background',
   'primary',
   'primary-foreground',
-  'ring',
   'cinema-focus',
 ]);
 if (mode === 'prepare') {
@@ -388,6 +387,9 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
       await Promise.all(
         [
           'packages/app/src/pages/Rankings.tsx',
+          'packages/app/src/pages/rankings/RankingsList.tsx',
+          'packages/app/src/pages/rankings/RankingsToolbar.tsx',
+          'packages/app/src/pages/rankings/layout.ts',
           'packages/app/src/index.tsx',
           'packages/app/src/store.ts',
           'packages/app/src/rankings.ts',
@@ -403,8 +405,11 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
           'packages/ui/src/ranking-card.tsx',
           'packages/app/src/radar.ts',
           'packages/app/src/pages/Radar.tsx',
+          'packages/app/src/pages/rankings/RadarToolbar.tsx',
+          'packages/ui/src/choice-list.tsx',
+          'packages/ui/src/filter-choices.tsx',
           'packages/ui/src/radar-table.tsx',
-          'packages/ui/src/button.tsx',
+          'packages/ui/src/index.tsx',
           'packages/ui/src/foundation.ts',
           'packages/ui/src/typography.ts',
           'packages/ui/theme.tv.json',

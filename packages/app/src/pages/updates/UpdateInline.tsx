@@ -1,5 +1,5 @@
 import { cleanup, effect, View, type ViewRef } from 'nsh';
-import { Button, DownloadProgress, UiText } from '@hongguo/ui';
+import { Button, DownloadProgress, UiText, useErrorToast } from '@hongguo/ui';
 import {
   isUpdateBusy,
   updatePrimaryAction,
@@ -64,6 +64,7 @@ export function UpdatePrimaryButton(props: {
  */
 export function UpdateInlineFacts(props: { updates: Updates }) {
   const state = props.updates;
+  const toastErrors = useErrorToast(state.error);
   return (
     <View class="gap-4" testID="update-inline-facts">
       <If when={['downloading', 'cancelling'].includes(state.phase())}>
@@ -74,7 +75,7 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
           {`安装包 ${updateSizeText(state.update()!.size!)}`}
         </UiText>
       </If>
-      <If when={state.error()}>
+      <If when={!toastErrors && state.error()}>
         <UiText role="body" tone="error">
           {state.error()}
         </UiText>

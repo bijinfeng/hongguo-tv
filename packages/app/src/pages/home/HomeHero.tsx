@@ -10,6 +10,7 @@ import {
   radius,
   space,
   textLineHeight,
+  tvFocusClass,
 } from '@hongguo/ui';
 import { Skeleton } from '@hongguo/ui';
 import { ArrowUpRight, Play } from 'nsh-icon-lucide';
@@ -28,6 +29,15 @@ function desktopHero() {
 const desktopCopyWidth = '53%' as const;
 const desktopArtClass = 'absolute inset-y-0 right-0 w-[47%]';
 const desktopArtMask = 'linear-gradient(to right, transparent, black 32%)';
+
+const tvCoverWidth = 96;
+const tvCoverHeight = 128;
+const tvHeroStyle = () => ({
+  padding: space('md'),
+  gap: space('lg'),
+  minHeight: tvCoverHeight + space('md') * 2,
+});
+const showTvCover = () => fontScale() < 1.25;
 
 function DesktopArt(props: { drama: Drama }) {
   return (
@@ -60,11 +70,10 @@ function HeroSkeleton(props: { tv: boolean }) {
     <SkeletonRegion
       label="正在加载精选内容"
       testID="home-hero-pending"
-      class={props.tv ? '' : 'overflow-hidden bg-discovery-art flex-row'}
+      class={props.tv ? 'bg-muted/50' : 'overflow-hidden bg-discovery-art flex-row'}
       style={{
-        borderRadius: props.tv ? undefined : radius('xl'),
-        minHeight: props.tv ? 128 : size().minHeight,
-        marginBottom: props.tv ? 12 : 0,
+        borderRadius: radius('xl'),
+        ...(props.tv ? tvHeroStyle() : { minHeight: size().minHeight }),
         flexDirection: 'row',
         alignItems: props.tv ? 'center' : 'stretch',
         justifyContent: props.tv ? 'center' : undefined,
@@ -74,7 +83,7 @@ function HeroSkeleton(props: { tv: boolean }) {
         class="justify-center"
         style={
           props.tv
-            ? { flex: 1, paddingBottom: space('xxs') }
+            ? { flex: 1, minWidth: 0 }
             : {
                 width: desktopCopyWidth,
                 paddingTop: space('lg'),
@@ -88,11 +97,11 @@ function HeroSkeleton(props: { tv: boolean }) {
           when={!props.tv}
           else={
             <View style={{ gap: space('sm') }}>
-              <Skeleton style={{ width: '70%', height: 39 * fontScale() }} />
-              <Skeleton style={{ width: 100, height: 18 * fontScale() }} />
+              <Skeleton style={{ width: '62%', height: textLineHeight('display') * fontScale() }} />
+              <Skeleton style={{ width: 108, height: textLineHeight('meta') * fontScale() }} />
               <View class="flex-row" style={{ gap: space('sm') }}>
-                <Skeleton style={{ width: 132, height: 40 * fontScale() }} />
-                <Skeleton style={{ width: 104, height: 36 * fontScale() }} />
+                <Skeleton style={{ width: 132, height: controlMetrics('lg').height }} />
+                <Skeleton style={{ width: 104, height: controlMetrics('lg').height }} />
               </View>
             </View>
           }
@@ -106,8 +115,8 @@ function HeroSkeleton(props: { tv: boolean }) {
           </View>
         </If>
       </View>
-      <If when={props.tv && fontScale() < 1.25}>
-        <Skeleton style={{ width: 84, height: 112 }} />
+      <If when={props.tv && showTvCover()}>
+        <Skeleton class="shrink-0" style={{ width: tvCoverWidth, height: tvCoverHeight }} />
       </If>
       <If when={!props.tv}>
         <View
@@ -151,9 +160,7 @@ export function HomeHero(props: { store: Store }) {
   const introWidth = () => 440;
   const copyStyle = () => {
     return tv()
-      ? // The copy column takes the space its own content needs, so the cover can sit beside it
-        // instead of being pushed to the far edge by a column that claims the whole row.
-        { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' as const, paddingBottom: space('xxs') }
+      ? { flex: 1 }
       : {
           width: desktopCopyWidth,
           paddingTop: space('lg'),
@@ -173,22 +180,13 @@ export function HomeHero(props: { store: Store }) {
     >
       {(drama) => (
         <View
-          // The TV draft's hero is not a card: copy floats on the page background and the art
-          // bleeds past the column, so a band surface here only gave the flush copy an edge.
-          class={tv() ? '' : 'overflow-hidden bg-discovery-art'}
+          class={tv() ? 'bg-muted/50' : 'overflow-hidden bg-discovery-art'}
           style={{
-            borderRadius: tv() ? undefined : radius('xl'),
+            borderRadius: radius('xl'),
             position: 'relative',
             flexDirection: 'row',
-            gap: tv() ? 24 : 0,
             alignItems: tv() ? 'center' : 'stretch',
-            // TV's hero is a compact row, not a band with two justified ends: centring it pushed
-            // the 84-wide cover to the far edge and left ~600 units of nothing between it and the
-            // copy it belongs to, so the cover read as a stray thumbnail rather than this title's
-            // art. It now sits beside its own title.
-            justifyContent: tv() ? 'flex-start' : undefined,
-            minHeight: tv() ? 128 : desktopHero().minHeight,
-            marginBottom: tv() ? 12 : 0,
+            ...(tv() ? tvHeroStyle() : { minHeight: desktopHero().minHeight }),
           }}
         >
           <View
@@ -211,8 +209,7 @@ export function HomeHero(props: { store: Store }) {
                 <UiText role="meta">{meta()}</UiText>
               </View>
             </If>
-            {/* Desktop only: the TV band keeps its 128dp height for title, meta and the two
-                actions, so an intro here would push the actions below the fold. */}
+            {/* Keep the TV recommendation compact so its actions stay in the first viewport. */}
             <If when={!tv() && drama().intro}>
               <View style={{ marginBottom: space('md'), maxWidth: introWidth() }}>
                 <UiText role="meta" tone="muted" lines={2}>
@@ -232,6 +229,7 @@ export function HomeHero(props: { store: Store }) {
                   <Button
                     variant="default"
                     size="lg"
+                    class={tv() ? tvFocusClass() : undefined}
                     // Play is a custom Lucide child, so the built-in icon slot cannot apply its inset.
                     style={
                       tv()
@@ -263,7 +261,8 @@ export function HomeHero(props: { store: Store }) {
                 render={(control) => (
                   <Button
                     variant="ghost"
-                    size={tv() ? undefined : 'lg'}
+                    size="lg"
+                    class={tv() ? tvFocusClass() : undefined}
                     style={
                       tv()
                         ? undefined
@@ -292,14 +291,13 @@ export function HomeHero(props: { store: Store }) {
             </CardControls>
           </View>
           <If when={tv()} else={<DesktopArt drama={drama()} />}>
-            <If when={fontScale() < 1.25}>
-              <View accessibilityElementsHidden style={{ width: 84 }}>
+            <If when={showTvCover()}>
+              <View accessibilityElementsHidden class="shrink-0" style={{ width: tvCoverWidth }}>
                 <Cover
                   src={drama().cover_fallback || drama().cover}
                   title={drama().title}
-                  height={112}
+                  height={tvCoverHeight}
                   variant="compact-poster"
-                  fit="contain"
                 />
               </View>
             </If>

@@ -219,7 +219,6 @@ export function RankingCard(props: RankingCardProps) {
         density="compact"
         title={props.title}
         cover={props.cover}
-        fit="contain"
         width={props.width}
         caption={
           [rank() === undefined ? '' : `第 ${rank()} 名`, props.metadata]

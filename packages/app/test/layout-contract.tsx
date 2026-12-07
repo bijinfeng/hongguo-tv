@@ -1,6 +1,7 @@
 import { expect, open, type App } from 'nsh/test';
 import { hostTests, type TestMode } from './host-tests';
 import { controlMetrics, space } from '@hongguo/ui/foundation';
+import { tvInsets } from '../src/shell/tv-layout';
 
 /**
  * The shape contract of the TV shell, read from the app the user actually gets.
@@ -72,29 +73,23 @@ const boxOf = (app: App, selector: string) => {
 export function registerLayoutContractTests(entry: string, mode: TestMode = 'all') {
   // The TV shell's safe frame is a native layout contract; the Web page measures its own idiom.
   const { native } = hostTests(mode);
-  const surfaces: Record<'light' | 'dark', { page?: string | null; control?: string | null }> = {
-    light: {},
-    dark: {},
-  };
 
   for (const colorScheme of ['dark', 'light'] as const) {
     native(`TV shell keeps its token-owned geometry in ${colorScheme}`, async () => {
       const app = await openShell(entry, colorScheme);
       try {
-        const inset = 36; // tvInsets(): the 5% safe frame plus focus clearance
-        const clearance = 6;
-
-        // The page column: the safe frame decides where content starts, not a page's own padding.
+        const insets = tvInsets(false, { top: 0, right: 0, bottom: 0, left: 0 });
         const scroll = boxOf(app, 'id:home-scroll');
+        const content = boxOf(app, 'id:home-content');
         expect(scroll).not.toBeNull();
-        expect(scroll!.x).toBe(inset + clearance);
-        expect(scroll!.w).toBe(screen.width - (inset + clearance) * 2);
+        expect(scroll!.x).toBe(0);
+        expect(scroll!.w).toBe(screen.width);
+        expect(scroll!.y + scroll!.h).toBe(screen.height);
+        expect(content!.x).toBe(insets.left);
+        expect(content!.w).toBe(screen.width - insets.left - insets.right);
 
-        // A tool control takes its height from the control token the app reads for that size. The
-        // shell's two tool buttons are plain controls (`md`); only a navigation bar uses `lg`. The
-        // box is that height plus the border it draws, so the token is a floor, not an equality.
-        const toolHeight = controlMetrics('md', 'pointer').height;
-        const navHeight = controlMetrics('lg', 'pointer').height;
+        const toolHeight = controlMetrics('lg', 'pointer').height;
+        const navHeight = controlMetrics('md', 'pointer').height;
         const search = boxOf(app, 'id:nav-search');
         const settings = boxOf(app, 'id:nav-settings');
         expect(search).not.toBeNull();
@@ -102,31 +97,35 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
         expect(search!.h).toBeGreaterThanOrEqual(toolHeight);
         expect(settings!.w).toBe(settings!.h); // an icon-only control is square
 
-        // The official large navigation control owns its complete height and label geometry.
         const destination = boxOf(app, 'id:nav-home');
         expect(destination!.h).toBe(navHeight);
-        expect(navHeight).toBeGreaterThan(toolHeight);
+        expect(search!.h).toBeGreaterThan(destination!.h);
 
-        // A painted surface proves the control pulled a colour from the theme. Which colour is
-        // checked below, by requiring the two appearances to differ: `token()` in a test process
-        // reports the runner's own appearance, not the one `open()` gives the app, so its value
-        // cannot stand in for the app's here.
-        surfaces[colorScheme].control = app.viewStyle('id:nav-search')?.backgroundColor;
-        expect(surfaces[colorScheme].control).toBeTruthy();
-        // The current destination inverts against the plain control, in either appearance.
+        // Only the current destination and a focused tool get a filled surface.
+        const toolBg = app.viewStyle('id:nav-search')?.backgroundColor;
+        expect(toolBg ?? 'transparent').toBe('transparent');
         const currentBg = app.viewStyle('id:nav-home')?.backgroundColor;
         expect(currentBg).toBeTruthy();
-        expect(currentBg).not.toBe(surfaces[colorScheme].control);
+        expect(currentBg).not.toBe(toolBg);
       } finally {
         app.dispose();
       }
     });
   }
 
-  native('the two appearances paint the shell differently', () => {
-    expect(surfaces.dark.control).toBeTruthy();
-    expect(surfaces.light.control).toBeTruthy();
-    expect(surfaces.dark.control).not.toBe(surfaces.light.control);
+  native('the two appearances paint the shell differently', async () => {
+    const dark = await openShell(entry, 'dark');
+    const light = await openShell(entry, 'light');
+    try {
+      const darkFill = dark.viewStyle('id:nav-home')?.backgroundColor;
+      const lightFill = light.viewStyle('id:nav-home')?.backgroundColor;
+      expect(darkFill).toBeTruthy();
+      expect(lightFill).toBeTruthy();
+      expect(darkFill).not.toBe(lightFill);
+    } finally {
+      dark.dispose();
+      light.dispose();
+    }
   });
 }
 
@@ -136,7 +135,7 @@ export function registerDesktopLayoutContractTests(entry: string, mode: TestMode
   const { native, shared } = hostTests(mode);
   native('the category loading covers occupy the same columns as the resolved covers', async () => {
     const app = await open(entry, {
-      width: 1056,
+      width: 1057,
       height: 878,
       platform: 'macos',
       reducedMotion: true,
@@ -150,11 +149,12 @@ export function registerDesktopLayoutContractTests(entry: string, mode: TestMode
     try {
       await app.press('id:nav-discover');
       await app.waitFor('id:category-pending');
-      const covers = Array.from({ length: 4 }, (_, index) =>
+      const covers = Array.from({ length: 5 }, (_, index) =>
         boxOf(app, `id:category-pending-0-${index}`),
       );
       expect(covers.every(Boolean)).toBe(true);
-      expect(boxOf(app, 'id:category-pending-0-4')).toBeNull();
+      expect(boxOf(app, 'id:category-pending-0-5')).toBeNull();
+      expect(Math.round(covers[1]!.x - covers[0]!.x - covers[0]!.w)).toBe(space('md'));
       await app.waitFor('id:drama-123');
       const first = boxOf(app, 'id:drama-123')!;
       expect(covers[0]!.x).toBe(first.x);

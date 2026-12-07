@@ -14,6 +14,7 @@ import type { Store } from '../store';
 export function Account(props: {
   store: Store;
   tv?: boolean;
+  openLogin?: boolean;
   openUpdates?: (restore: () => void) => void;
   openNotifications?: (restore: () => void) => void;
 }) {
@@ -38,11 +39,17 @@ export function Account(props: {
   });
   const pageActive = () =>
     lifecycle() === 'active' && props.store.nav.routes().at(-1)?.name === 'account';
+  let openLogin = props.openLogin === true;
   effect(() => {
+    const active = pageActive();
     const signedIn = props.store.account()?.logged_in === true;
-    if (!pageActive() || signedIn) dialogOpen.set(false);
+    if (active && openLogin) {
+      openLogin = false;
+      if (!signedIn) dialogOpen.set(true);
+    }
+    if (!active || signedIn) dialogOpen.set(false);
     // Authenticated page actions stay active; only an open dialog owns a guest attempt.
-    flow.setActive(pageActive() && (signedIn || dialogOpen()));
+    flow.setActive(active && (signedIn || dialogOpen()));
   });
   cleanup(() => flow.dispose());
   const failure = () =>
@@ -157,7 +164,8 @@ export function Account(props: {
         }}
         returnFocus={() => {
           if (!pageActive()) return;
-          if (props.store.account()?.logged_in) logoutRef?.focus();
+          if (props.openLogin) props.store.back();
+          else if (props.store.account()?.logged_in) logoutRef?.focus();
           else loginRef?.focus();
         }}
       />
