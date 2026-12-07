@@ -26,7 +26,9 @@ async function browse(app: App) {
     ].find((selector) => app.shows(selector));
     if (!surface && app.shows('id:nav-home')) break;
     const controls = surface === 'id:player' && app.shows('id:player-controls-back');
-    await app.back();
+    if (surface === 'id:settings-content' && app.shows('id:settings-back'))
+      await app.press('id:settings-back');
+    else await app.back();
     // The first Back hides playback controls; the next leaves the picture.
     if (controls) await app.waitFor('id:player-controls-back', { state: 'gone' });
     else if (surface) await app.waitFor(surface, { state: 'gone' });

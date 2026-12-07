@@ -14,7 +14,17 @@ import { ChevronDown } from 'nsh-icon-lucide';
 import { bindModalEscape } from './modal-dismiss';
 import { RemoteFocusScope } from './remote-focus-scope';
 import { useErrorToast } from './error-toast';
-import { Scroll, Text, View, cleanup, effect, reduceMotion, windowSize, type JSX } from 'nsh';
+import {
+  Scroll,
+  Text,
+  View,
+  cleanup,
+  effect,
+  reduceMotion,
+  windowSize,
+  type JSX,
+  type ViewRef,
+} from 'nsh';
 import {
   Accordion as BaseAccordion,
   AccordionHeader,
@@ -99,6 +109,7 @@ export interface ConfirmDialogProps {
 
 export function ConfirmDialog(props: ConfirmDialogProps) {
   const toastErrors = useErrorToast(() => (props.open ? props.error : undefined));
+  let cancel: ViewRef | undefined;
   return (
     <AlertDialog
       open={props.open}
@@ -107,6 +118,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         props.onOpenChange(event);
         if (!event.open) props.onCancel?.();
       }}
+      onOpen={() => cancel?.focus()}
       onClose={props.returnFocus}
     >
       <AlertDialogContent>
@@ -121,7 +133,12 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           </Text>
         </If>
         <AlertDialogFooter>
-          <AlertDialogCancel testID={props.testID ? `${props.testID}-cancel` : undefined}>
+          <AlertDialogCancel
+            testID={props.testID ? `${props.testID}-cancel` : undefined}
+            ref={(ref) => {
+              cancel = ref;
+            }}
+          >
             {props.cancelLabel ?? '取消'}
           </AlertDialogCancel>
           <Button

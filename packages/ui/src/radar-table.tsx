@@ -3,7 +3,7 @@ import { Button, DataTable, type DataTableRef } from 'nsh-longbridge';
 import { List, View, Text, cleanup, effect, token, type ListRef, type ViewRef } from 'nsh';
 import { controlMetrics, space, tvFocusClass, type ProductTarget } from './foundation';
 import { UiText } from './display';
-import { textSize } from './typography';
+import { textLineHeight, textSize } from './typography';
 
 export type RadarTableColumn = { key: string; title: string; numeric?: boolean };
 export type RadarTableRow = { id: string; title: string; cells: Record<string, string> };
@@ -246,7 +246,12 @@ function TvRadarTable(props: RadarTableProps) {
                 class="tabular-nums text-foreground"
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
-                style={{ fontSize: textSize('numeric'), numberOfLines: 1, textAlign: 'end' }}
+                style={{
+                  fontSize: textSize('numeric'),
+                  lineHeight: textLineHeight('numeric'),
+                  numberOfLines: 1,
+                  textAlign: 'end',
+                }}
               >
                 {row().cells[column().key] ?? '—'}
               </Text>
