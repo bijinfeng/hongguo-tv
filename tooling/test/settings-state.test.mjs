@@ -6,6 +6,7 @@ const platformURL =
   'data:text/javascript,' +
   encodeURIComponent(`
     export const calls = [];
+    export const batch = (run) => run();
     export const signal = (value) => Object.assign(() => value, {
       set(next) { value = next; },
     });
