@@ -107,6 +107,8 @@ jobs:
           name: hongguo-status-linux-x86_64
       - name: Create or update the status release
         env:
+          # This job has no checkout, so `gh` cannot infer the repository from a git remote.
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
