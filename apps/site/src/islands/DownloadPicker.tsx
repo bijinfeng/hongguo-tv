@@ -10,7 +10,7 @@ export interface ReleaseAsset {
 interface Props {
   assets: ReleaseAsset[];
   version: string;
-  publishedAt: string;
+  publishedAt: string | null;
 }
 
 interface PlatformMeta {
@@ -202,10 +202,12 @@ export default function DownloadPicker(props: Props) {
               <dt>格式</dt>
               <dd>{meta(current()!.platform).format}</dd>
             </div>
-            <div>
-              <dt>发布</dt>
-              <dd>{formatDate(props.publishedAt)}</dd>
-            </div>
+            {props.publishedAt && (
+              <div>
+                <dt>发布</dt>
+                <dd>{formatDate(props.publishedAt)}</dd>
+              </div>
+            )}
           </dl>
           <div class="sha-block">
             <div class="sha-label">
