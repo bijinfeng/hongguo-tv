@@ -60,7 +60,7 @@
 ## 6. 部署
 
 - [x] 6.1 新增 `.github/workflows/site.yml`：frozen install、release 校验、`check:site`、`build:site`、Pages 部署；PR 只构建。
-- [x] 6.2 新增 VPS 发布 workflow `status-publish.yml`：构建 Linux x86_64 musl 全静态 release binary，固定 SHA，`workflow_dispatch` + environment approval；发布为 `status-v<version>` Release 供 VPS 拉取。
+- [x] 6.2 status 二进制作为 `release-publish.yml` 的 `status` job，构建 Linux x86_64 musl 全静态 release binary，随客户端 `v<version>` Release 一起发布；`install.sh` 从该 Release 拉取。
 - [x] 6.3 编写 systemd unit：SQLite 数据目录、journald 日志、`SIGTERM` 排空；反向代理由 VPS 自行处理，不内置。
 - [ ] 6.4 配置 CORS `SITE_ORIGIN`、外部 uptime `/readyz`、dead-man 心跳；做一次停服务演练，确认 Pages 仍可下载、`/status` 显示不可达。
 - [ ] 6.5 配置 SQLite 备份与恢复演练；确认媒体 URL/key/凭据不进入日志、数据库或 API。
@@ -85,8 +85,8 @@
 
 - `apps/site` 静态骨架、首页、下载、服务状态、404 已实现；`astro check`、`astro build`、站点测试（3/3，含边界测试）通过。下载页与状态页在本地 1440/390 预览核对，状态页读取运行中服务的 JSON/SSE；构建时的状态 API 地址由 `PUBLIC_STATUS_API_URL` 配置。
 - `.github/workflows/site.yml` 已加入：PR 只构建，`push` master／`workflow_dispatch`／每日定时／`Publish release` 完成后的 `workflow_run`／`repository_dispatch` 构建并部署 Pages。发布前校验已发布清单、`check:site`、`test:site`、`build:site` 已在本地按 workflow 的环境变量核对；权限按 job 分离（build 只读，deploy 才拿 `pages: write`）。尚未在真实 runner 运行：需先启用 Pages（source=GitHub Actions）并设置仓库变量 `PUBLIC_STATUS_API_URL`，`SITE_URL`／`BASE_PATH` 缺省按项目站推导。
-- `.github/workflows/status-publish.yml`、`services/status/deploy/hongguo-status.service` 与幂等安装脚本 `services/status/deploy/install.sh` 已加入：服务独立发布，`workflow_dispatch` 输入确切 `master` SHA，`status-release` environment 审批后加 `musl-tools` 构建 `x86_64-unknown-linux-musl` 全静态二进制（`ldd` 断言为静态，否则失败），打包二进制／unit／`install.sh`／`SOURCE` 并在 `publish` job 发布为 `status-v<version>` Release（`--latest=false`，不抢客户端 Latest）。`install.sh` 首次安装与后续更新同一条命令：校验 SHA256、创建服务用户/unit/`/etc/hongguo-status/status.env`（不覆盖已有文件）、替换二进制、重启并轮询 `/readyz`，失败回滚上一版。反向代理不在仓库内，TLS／缓冲由 VPS 自行处理；musl 静态仍需 `ca-certificates`。尚未在真实 runner 运行：需先创建 `status-release` environment 并核对 musl 静态产物；VPS 侧安装、CORS、外部 uptime 与备份仍待做（6.4／6.5）。
+- status 二进制随客户端一起发布：`release-publish.yml` 的 `status` job 加 `musl-tools` 构建 `x86_64-unknown-linux-musl` 全静态二进制（`ldd` 断言为静态，否则失败），打包二进制／unit／`install.sh`／`SOURCE`，与桌面包、TV APK 一起上传到同一个 `v<version>` Release。`install.sh` 首次安装与后续更新同一条命令：校验 SHA256、创建服务用户/unit/`/etc/hongguo-status/status.env`（不覆盖已有文件）、替换二进制、重启并轮询 `/readyz`，失败回滚上一版。反向代理不在仓库内，TLS／缓冲由 VPS 自行处理；musl 静态仍需 `ca-certificates`。`status-v0.1.6` 是独立发布的过渡产物（客户端 v0.1.6 已发布，无法再合并），从 v0.1.7 起 status 二进制随客户端 Release 一起发布。VPS 侧安装、CORS、外部 uptime 与备份仍待做（6.4／6.5）。
 - `crates/core` 诊断入口已实现，复用 `CatalogClient`、playback provider/model、`MediaStore`；真实上游的内容站、目录 feed/detail、播放取源和媒体 Range 全部执行成功。GitHub 清单检查在状态服务内实现。
 - `services/status` Rust 服务已可运行：SQLite runs、60 秒调度、CORS、ETag、SSE、`/healthz`、`/readyz`；单元测试通过，SSE/CORS/readiness 已本地手动验证。
 - 上游 #52 已在 `CatalogClient::detail` 中合并匿名 App 选集目录，详情返回数字 `vid`；诊断不再停在 `INVALID_PLAYBACK_QUERY`。2026-12-04 真实运行：内容站、目录、详情（655 集）、播放取源（720P HEVC）、媒体段（64 KB Range）和 GitHub 清单均通过；`decodeVerified` 仍为 `false`，解码与实际播放未验证。
-- 未完成：fixture 覆盖全部失败分支、告警/incidents/rollup、Pages／status 发布 workflow 的真实 runner 运行与启用条件、VPS 实际安装与 CORS／uptime／备份配置、24h 真实验收、`pnpm verify` 全量门禁。
+- 未完成：fixture 覆盖全部失败分支、告警/incidents/rollup、Pages 真实 runner 运行与启用、`release-publish.yml` 的 status job 随下次客户端发布真实运行、VPS 实际安装与 CORS／uptime／备份配置、24h 真实验收、`pnpm verify` 全量门禁。
