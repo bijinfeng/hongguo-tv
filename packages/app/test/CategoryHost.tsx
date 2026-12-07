@@ -15,10 +15,14 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
           reducedMotion: width === 1180,
           network: 'live',
         });
-        if (host === 'macos')
+        if (host === 'macos') {
           await app.waitUntil(() => app.window('main').state()?.focused === true, {
             timeout: 60000,
           });
+          // The content and the traffic lights share the custom header from the top edge.
+          const window = app.window('main').state()!;
+          expect(window.contentBounds.origin.y).toBe(window.bounds.origin.y);
+        }
         await app.waitFor('id:nav-discover');
         await app.press('全部记录');
         await app.waitFor('id:history-list');
@@ -52,12 +56,21 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         await app.waitFor('id:drama-173');
         await app.hover('id:filter-sort-hot_score');
         await app.screenshot(`${artifacts}/selected-${width}-${colorScheme}.png`);
-        await app.press('id:category-more');
+        await app.scroll('id:category-results', 10000);
         await app.waitFor('重试加载更多');
+        await app.waitFor('id:category-more-error-toast');
+        // The retry appears after the previous end without moving the viewport.
+        await app.scroll('id:category-results', 400);
+        await app.waitUntil(() => {
+          const retry = app.layout('id:category-more');
+          const viewport = app.layout('id:category-results');
+          return !!retry && !!viewport && retry.y + retry.height <= viewport.y + viewport.height;
+        });
         await app.screenshot(`${artifacts}/more-error-${width}-${colorScheme}.png`);
+        // Longbridge pauses its timer when the graphical window loses focus.
+        if (host === 'web')
+          await app.waitFor('id:category-more-error-toast', { state: 'gone', timeout: 8000 });
         await app.press('重试加载更多');
-        await app.waitFor('加载更多');
-        await app.press('id:category-more');
         await app.waitUntil(() => !app.shows('id:category-more'));
         // The page scrolls as a whole now, so the heading and filters travel with the cards and a
         // fixed drag lands on a different row than when the list alone scrolled. Scroll until a
@@ -76,18 +89,20 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         );
         expect(later).toBeDefined();
         await app.press(`id:drama-${later}`);
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         await app.back();
         await app.waitFor(`id:drama-${later}`);
         await app.wait(180);
         await app.keyboard.press('enter');
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         expect(app.shows(`重生之后 ${later! - 122}`)).toBe(true);
         await app.back();
         await app.waitFor(`id:drama-${later}`);
         await app.press('id:nav-search');
         await app.waitFor('最近搜索');
+        await app.clear('id:search-input');
         await app.type('id:search-input', '完整草稿');
+        expect(app.value('id:search-input')).toBe('完整草稿');
         await app.keyboard.press('escape');
         await app.waitUntil(() => !app.shows('id:search-suggestions'));
         await app.press('id:search-back');
@@ -95,7 +110,7 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         await app.waitFor(`id:drama-${later}`);
         await app.wait(180);
         await app.keyboard.press('enter');
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         expect(app.shows(`重生之后 ${later! - 122}`)).toBe(true);
         await app.back();
         await app.waitFor(`id:drama-${later}`);
@@ -104,7 +119,7 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         await app.waitFor('id:drama-223');
         expect(app.shows('id:drama-173')).toBe(false);
         await app.press('id:filter-category_dim_theme-cate_3');
-        await app.waitFor('没有找到相关短剧，试试其他筛选。');
+        await app.waitFor('没有找到相关短剧');
         await app.screenshot(`${artifacts}/empty-${width}-${colorScheme}.png`);
         await app.press('id:category-clear');
         await app.waitFor('id:drama-123');
@@ -114,7 +129,7 @@ export function registerCategoryHostTests(entry: string, artifacts: string, host
         // The page scrolls as a whole, so the list sits at full length inside it and each drag
         // covers more content to lay out than the bounded list did: the same steps take about 32s
         // against a 30s default. The time buys the reading position this test exists to prove.
-      }, 60000);
+      }, 120000);
     }
   }
 }

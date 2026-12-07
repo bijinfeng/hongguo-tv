@@ -1,8 +1,12 @@
 import { expect, open, test, type OpenOptions } from 'nsh/test';
+
 import type { ProductTarget } from '../src/foundation';
 
 /** Public actions, controlled values and return ownership; no business service fixtures. */
-export function registerRadarTableTests(entry: string, target: ProductTarget = 'desktop') {
+export function registerRadarTableTests(
+  entry = './Preview.tsx',
+  target: ProductTarget = 'desktop',
+) {
   const first = '9007199254740992';
   const second = '9007199254740993';
   const options = (colorScheme: 'light' | 'dark' = 'light'): OpenOptions => ({
@@ -13,6 +17,7 @@ export function registerRadarTableTests(entry: string, target: ProductTarget = '
     reducedMotion: true,
     clock: {},
     network: {},
+    host: { params: { preview: 'radar-table', target } },
   });
   test('table actions preserve exact identities and wait for the external selection owner', async () => {
     for (const theme of ['light', 'dark'] as const) {
@@ -37,8 +42,7 @@ export function registerRadarTableTests(entry: string, target: ProductTarget = '
       await app.keyboard.press('enter');
       await app.waitFor(`text:selected:${first} · requested:${first} · presses:2`);
       await app.press('id:radar-sample-pending');
-      await app.waitFor('text:正在读取详情…');
-      expect(app.shows(`label:春日来信`)).toBe(true);
+      await app.waitFor('text:春日来信 · 正在读取详情…');
       expect(app.requests()).toEqual([]);
       app.dispose();
     }
@@ -46,25 +50,25 @@ export function registerRadarTableTests(entry: string, target: ProductTarget = '
   test('column navigation, column replacement and an empty table never submit a row', async () => {
     const app = await open(entry, options());
     await app.press('id:radar-columns-next');
-    await app.waitFor('id:radar-column-status');
+    await app.waitFor('role:columnheader[状态]');
     await app.press('id:radar-columns-prev');
-    await app.waitFor('id:radar-column-rank');
+    await app.waitFor('role:columnheader[榜位]');
     expect(app.shows('text:9223372036854775807')).toBe(true);
     expect(app.shows('text:-9223372036854775808')).toBe(true);
     expect(app.shows('text:—')).toBe(true);
     await app.press('id:radar-sample-columns');
-    await app.waitFor('id:radar-column-title');
-    expect(app.count('id:radar-column-rank')).toBe(0);
+    await app.waitFor('role:columnheader[短剧]');
+    expect(app.count('role:columnheader[榜位]')).toBe(0);
     await app.press('id:radar-sample-columns');
     await app.press('id:radar-columns-prev');
-    await app.waitFor('id:radar-column-rank');
+    await app.waitFor('role:columnheader[榜位]');
     await app.press('id:radar-sample-empty');
     await app.waitFor('text:暂无条目');
-    expect(app.count(`id:radar-entry-${first}`)).toBe(0);
+    expect(app.count('text:春日来信')).toBe(0);
     expect(app.shows(`text:selected:${first} · requested:none · presses:0`)).toBe(true);
     await app.press('id:radar-sample-empty');
     await app.press('id:radar-sample-first');
-    await app.waitFor(`id:radar-entry-${first}`);
+    await app.waitFor('text:春日来信');
     expect(app.shows(`text:selected:${first} · requested:none · presses:0`)).toBe(true);
     expect(app.requests()).toEqual([]);
     app.dispose();
@@ -96,16 +100,15 @@ export function registerRadarTableTests(entry: string, target: ProductTarget = '
     await app.press('id:radar-sample-active');
     await app.press('id:radar-sample-later');
     await app.waitFor('text:source:129 · active:true · columns:wide · rows:32 · pending:none');
-    await app.waitFor('id:radar-entry-129');
+    await app.waitFor('text:合成短剧 30');
     await app.press('id:radar-sample-pending');
     await app.waitFor('text:source:129 · active:true · columns:wide · rows:32 · pending:129');
-    await app.waitFor('id:radar-entry-129');
-    expect(app.shows('text:正在读取详情…')).toBe(true);
+    await app.waitFor('text:合成短剧 30 · 正在读取详情…');
     expect(app.shows('text:selected:129 · requested:129 · presses:2')).toBe(true);
     await app.press('id:radar-sample-pending');
     await app.press('id:radar-sample-columns');
-    await app.waitFor(`id:radar-entry-${first}`);
-    expect(app.count('id:radar-column-rank')).toBe(0);
+    await app.waitFor('text:春日来信');
+    expect(app.count('role:columnheader[榜位]')).toBe(0);
     expect(app.shows('text:selected:129 · requested:129 · presses:2')).toBe(true);
     expect(app.requests()).toEqual([]);
     app.dispose();

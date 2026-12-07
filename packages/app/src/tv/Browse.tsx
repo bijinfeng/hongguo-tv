@@ -1,5 +1,4 @@
 import { View } from 'nsh';
-import type { Store } from '../store';
 import { Search } from './Search';
 import { Discover } from './Discover';
 import { History } from './History';
@@ -10,6 +9,8 @@ import { Calendar } from './Calendar';
 import { Rankings } from './Rankings';
 import { Home } from './Home';
 import { Mine } from './Mine';
+
+import type { Store } from '../store';
 
 /** TV browse composition adds the Mine root and keeps remote-visible sections mounted by page. */
 export function Browse(props: { store: Store }) {

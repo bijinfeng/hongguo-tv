@@ -8,6 +8,8 @@ export const safeFrameInsets = () => Insets()();
 export interface SafeFrameProps {
   children?: JSX.Element;
   insets: Edges;
+  /** Used when a scroll viewport reaches the edges and applies the safe insets to its content. */
+  edgeToEdge?: boolean;
   enabled?: boolean;
 }
 export function SafeFrame(props: SafeFrameProps) {
@@ -17,9 +19,9 @@ export function SafeFrame(props: SafeFrameProps) {
         class="flex-1 min-h-0"
         style={{
           paddingTop: props.enabled === false ? 0 : props.insets.top,
-          paddingRight: props.enabled === false ? 0 : props.insets.right,
-          paddingBottom: props.enabled === false ? 0 : props.insets.bottom,
-          paddingLeft: props.enabled === false ? 0 : props.insets.left,
+          paddingRight: props.enabled === false || props.edgeToEdge ? 0 : props.insets.right,
+          paddingBottom: props.enabled === false || props.edgeToEdge ? 0 : props.insets.bottom,
+          paddingLeft: props.enabled === false || props.edgeToEdge ? 0 : props.insets.left,
         }}
       >
         {props.children}

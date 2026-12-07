@@ -1,12 +1,14 @@
 import { View, reduceMotion, type JSX } from 'nsh';
 import { NavStack, NavPage } from 'nsh/base';
-import type { Store } from '../store';
-import type { Updates } from '../updates';
 import { Actor } from '../pages/Actor';
 import { Detail } from '../pages/Detail';
 import { Player } from '../pages/Player';
 import { Account } from '../pages/Account';
 import { SettingsPage } from '../pages/SettingsPage';
+
+import type { Store } from '../store';
+import type { Updates } from '../updates';
+
 export function Pages(props: { store: Store; updates?: Updates; browse: JSX.Element }) {
   return (
     <NavStack
@@ -72,6 +74,7 @@ export function Pages(props: { store: Store; updates?: Updates; browse: JSX.Elem
             <If when={route.name === 'account'}>
               <Account
                 store={props.store}
+                openLogin={route.name === 'account' && route.openLogin}
                 tv={props.store.target === 'tv'}
                 openUpdates={
                   props.updates

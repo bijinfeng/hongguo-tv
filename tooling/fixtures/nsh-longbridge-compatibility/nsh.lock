@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "nsh-longbridge",
+      "version": "0.1.0",
+      "source": "git+https://github.com/longbridge/nsh-longbridge?rev=b159552b5532b9b9a870dc76c20e6e9ce1d46c45",
+      "commit": "b159552b5532b9b9a870dc76c20e6e9ce1d46c45",
+      "dir": "github.com/longbridge/nsh-longbridge/b159552b5532",
+      "module": "nsh-longbridge"
+    }
+  ]
+}

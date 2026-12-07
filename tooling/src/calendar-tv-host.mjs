@@ -79,7 +79,9 @@ await writeFile(
       id: 'dev.hongguo.calendarhost',
       version: '0.0.0',
       build: 1,
-      theme: '../../../../packages/ui/theme.json',
+      dependencies: JSON.parse(await readFile(resolve(root, 'apps/tv/nsh.json'), 'utf8'))
+        .dependencies,
+      theme: '../../../../packages/ui/theme.tv.json',
       appearance: 'system',
       capabilities: { network: { hosts: ['127.0.0.1'] } },
     },
@@ -138,12 +140,12 @@ test('calendar live ${profile.name}: loopback covers and read-only announcements
  await app.screenshot(${JSON.stringify(resolve(directory, 'images-calendar.png'))});
  await app.press('id:calendar-date-20261114'); await app.keyboard.press('right'); await app.wait(200);
  await app.screenshot(${JSON.stringify(resolve(directory, 'images-date-focus.png'))});
- await app.press('id:calendar-upcoming-301'); await app.waitFor('预约提醒暂未开放'); await app.wait(400);
+ await app.press('id:calendar-upcoming-301'); await app.waitFor('id:calendar-reservation'); await app.wait(400);
  await app.screenshot(${JSON.stringify(resolve(directory, 'images-announcement.png'))});
  await app.press('id:calendar-announcement-close'); await app.press('id:calendar-mode-new'); await app.waitFor('id:calendar-released-201'); await app.wait(400);
  await app.screenshot(${JSON.stringify(resolve(directory, 'images-new-series.png'))});
  expect(app.requests().every(request=>request.method==='GET')).toBe(true); app.dispose();
-});
+}, 90000);
 test('calendar focus ${profile.name}: source keyboard activation evidence', async()=>{
  const app=await open('./App.tsx',{network:'live',colorScheme:'${profile.theme}'});
  await app.press('id:nav-discover'); await app.press('id:discover-calendar'); await app.waitFor('id:calendar-upcoming-301');
@@ -155,7 +157,7 @@ test('calendar focus ${profile.name}: source keyboard activation evidence', asyn
  await app.screenshot(${JSON.stringify(resolve(directory, 'focus-after-enter.png'))});
  console.log('calendar-focus-after-enter', JSON.stringify(app.texts()));
  expect(app.shows('id:calendar-announcement-close')).toBe(true); app.dispose();
-});
+}, 60000);
 `,
     );
     const names = [

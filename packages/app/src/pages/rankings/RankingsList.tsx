@@ -1,17 +1,24 @@
+import { Skeleton } from '@hongguo/ui';
 import { List, View, cleanup, effect, signal, type JSX, type ListRef, type ViewRef } from 'nsh';
 import { collectionTargetVisible } from '../../collection-visibility';
 import {
   CardControls,
+  PosterCardSkeleton,
   RankingCard,
-  SkeletonBlock,
   SkeletonRegion,
   type ProductTarget,
   space,
 } from '@hongguo/ui';
-import type { Drama, RankItem } from '@hongguo/core-client';
 import { rankingIdentity, type RankingsController } from '../../rankings';
+import type { BrowsePagination } from '../../browse-pagination';
 import { RANKING_ROW_SAFE } from './layout';
 import { tvColumns } from '../../shell/tv-layout';
+
+import type { Drama, RankItem } from '@hongguo/core-client';
+
+const rankingColumns = (width: number) => tvColumns('ranking', width - RANKING_ROW_SAFE * 2);
+const rankingCardWidth = (width: number, columns: number) =>
+  Math.max(1, (width - RANKING_ROW_SAFE * 2 - space('md') * (columns - 1)) / columns);
 
 export interface RankingsListProps {
   rankings: RankingsController;
@@ -19,6 +26,7 @@ export interface RankingsListProps {
   active: boolean;
   /** Continuation control that belongs to the rows, so it scrolls with them. */
   footer?: JSX.Element;
+  pagination?: BrowsePagination;
   onOpen: (drama: Drama, restore: () => void) => void;
   onActor: (id: string, title: string, restore: () => void) => void;
   onSource: (restore: () => void) => void;
@@ -30,10 +38,8 @@ export interface RankingsListProps {
 export function RankingsList(props: RankingsListProps) {
   const width = signal(0);
   const items = () => props.rankings.data()?.items ?? [];
-  const columns = () =>
-    props.target === 'tv' ? tvColumns('ranking', width() - RANKING_ROW_SAFE * 2) : 1;
-  const cardWidth = () =>
-    Math.max(1, (width() - RANKING_ROW_SAFE * 2 - 16 * (columns() - 1)) / columns());
+  const columns = () => (props.target === 'tv' ? rankingColumns(width()) : 1);
+  const cardWidth = () => rankingCardWidth(width(), columns());
   const refs = new Map<string, ViewRef>();
   let list: ListRef | undefined;
   let anchor: { id: string; offset: number } | undefined;
@@ -181,10 +187,12 @@ export function RankingsList(props: RankingsListProps) {
       }))}
       keyExtractor={(row) => row.id}
       footer={props.footer}
-      estimatedItemSize={props.target === 'tv' ? cardWidth() * 1.35 + 76 : 196}
+      onLoadMore={props.pagination?.append}
+      loadMoreThreshold={0.35}
+      estimatedItemSize={props.target === 'tv' ? cardWidth() * 1.35 + 76 : 138}
       contentStyle={{ gap: props.target === 'tv' ? 4 : 0 }}
     >
-      {(row) => (
+      {(row, index) => (
         // The focus ring needs 6 outside the row and a scroller clips its content, so each row
         // keeps that gutter itself: the outline stays visible and the hairline still reaches the
         // band's edge.
@@ -225,8 +233,9 @@ export function RankingsList(props: RankingsListProps) {
                           metadata={metadata(item())}
                           rank={item().rank}
                           actionLabel={item().entry.kind === 'drama' ? '查看详情' : '查看作品'}
-                          actionPlacement={props.target === 'tv' ? 'none' : 'inline'}
-                          density={props.target === 'tv' ? 'compact' : 'regular'}
+                          actionPlacement={props.target === 'tv' ? 'none' : 'trailing'}
+                          density="compact"
+                          surface={props.target === 'desktop' ? 'card' : undefined}
                           testID={`ranking-${rankingIdentity(item())}`}
                           selected={props.rankings.selected() === rankingIdentity(item())}
                           buttonRef={(node) => {
@@ -236,7 +245,13 @@ export function RankingsList(props: RankingsListProps) {
                           }}
                           onFocus={() => {
                             if (cardIntent?.id === rankingIdentity(item())) cardIntent = undefined;
-                            props.onSource(source(item()));
+                            const restore = source(item());
+                            props.onSource(restore);
+                            props.pagination?.onCardFocus(
+                              items().length - 1 - index() * columns() - slot(),
+                              columns() * 2,
+                              restore,
+                            );
                           }}
                           onPress={() => {
                             props.onNavigate();
@@ -263,29 +278,51 @@ export function RankingsList(props: RankingsListProps) {
 
 /** First-paint rows that keep the approved ranking row geometry; no shimmer or entrance. */
 export function RankingsPending(props: { target: ProductTarget }) {
-  const tv = () => props.target === 'tv';
-  const cover = () => (tv() ? { width: 70, height: 94 } : { width: 86, height: 116 });
+  const width = signal(0);
+  const columns = () => rankingColumns(width());
+  const cardWidth = () => Math.min(132, rankingCardWidth(width(), columns()));
+  if (props.target === 'tv')
+    return (
+      <SkeletonRegion label="正在加载榜单" testID="ranking-pending" class="flex-1">
+        <View
+          class="flex-row"
+          style={{ gap: space('md'), padding: RANKING_ROW_SAFE }}
+          onLayout={({ bounds }) => width.set(bounds.size.width)}
+        >
+          <Each of={Array.from({ length: width() > 0 ? columns() : 0 }, (_, index) => index)}>
+            {() => (
+              <View class="flex-1 min-w-0">
+                <View style={{ width: cardWidth() }}>
+                  <PosterCardSkeleton width={cardWidth()} />
+                </View>
+              </View>
+            )}
+          </Each>
+        </View>
+      </SkeletonRegion>
+    );
+  const cover = { width: 70, height: 94 };
   return (
     <SkeletonRegion label="正在加载榜单" testID="ranking-pending" class="flex-1">
-      <View style={{ gap: tv() ? 4 : 0, paddingHorizontal: tv() ? 4 : 8 }}>
+      <View style={{ paddingHorizontal: space('xs') }}>
         <Each of={[0, 1, 2, 3, 4]}>
           {(slot) => (
             <View
               style={{
-                paddingVertical: space(tv() ? 'sm' : 'lg'),
-                gap: space(tv() ? 'sm' : 'md'),
+                paddingVertical: space('sm'),
+                paddingHorizontal: space('md'),
+                gap: space('sm'),
                 flexDirection: 'row',
                 alignItems: 'center',
-                borderBottomWidth: 1,
               }}
-              class="border-b-border"
+              class="rounded-xl bg-muted/30"
             >
-              <SkeletonBlock width={tv() ? 36 : 42} height={space('lg')} radius={space('xxs')} />
-              <SkeletonBlock width={cover().width} height={cover().height} radius={space('sm')} />
+              <Skeleton style={{ width: 36, height: space('lg') }} />
+              <Skeleton style={{ width: cover.width, height: cover.height }} />
               <View style={{ flex: 1, gap: space('xs') }}>
-                <SkeletonBlock width={slot() % 2 ? '52%' : '38%'} height={tv() ? 20 : 20} />
-                <SkeletonBlock width="82%" height={space('md')} />
-                <SkeletonBlock width="64%" height={space('md')} />
+                <Skeleton style={{ width: slot() % 2 ? '52%' : '38%', height: 20 }} />
+                <Skeleton style={{ width: '82%', height: space('md') }} />
+                <Skeleton style={{ width: '64%', height: space('md') }} />
               </View>
             </View>
           )}

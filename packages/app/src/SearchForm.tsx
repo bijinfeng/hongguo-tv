@@ -1,35 +1,32 @@
 import {
-  View,
-  Text,
-  signal,
-  effect,
-  cleanup,
-  keymap,
-  fontScale,
-  token,
   type InputRef,
-  type ViewRef,
-} from 'nsh';
-import {
   Button,
-  KeyHint,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  Kbd,
   RemoteKeyboard,
   SearchInput,
   SearchPicker,
   SearchSuggestionRow,
-  controlMetrics,
-  radius,
   space,
   textLineHeight,
   textSize,
+  useErrorToast,
 } from '@hongguo/ui';
-import type { SearchSuggestion } from '@hongguo/core-client';
+import { View, Text, signal, effect, cleanup, keymap, fontScale, type ViewRef } from 'nsh';
 import { suggestionAction, suggestionIdentity } from './search-suggestions';
-import type { Store } from './store';
 import { Play, Search, User } from 'nsh-icon-lucide';
+
+import type { SearchSuggestion } from '@hongguo/core-client';
+
+import type { Store } from './store';
 
 export function SearchForm(props: { store: Store }) {
   const suggestions = props.store.suggestions;
+  const toastErrors = useErrorToast(() =>
+    suggestions.open() && suggestions.error() ? '建议未能加载' : undefined,
+  );
   const focused = signal(false);
   const editing = signal(false);
   let keepDismissed = false;
@@ -40,12 +37,18 @@ export function SearchForm(props: { store: Store }) {
   let blurFrame = 0;
   let frame = 0;
   let disposed = false;
-  const ownFocus = () => {
+  // A native Input may report Blur after the next row's Focus; only its owner can dismiss.
+  let focusOwner: string | undefined;
+  const ownFocus = (id = 'search-input') => {
+    focusOwner = id;
+    editing.set(id === 'search-input');
+
     cancelAnimationFrame(blurFrame);
     focused.set(true);
   };
-  const blur = () => {
-    if (props.store.hostOwnsFocus) return;
+  const blur = (id = 'search-input') => {
+    if (props.store.hostOwnsFocus || focusOwner !== id) return;
+    focusOwner = undefined;
     focused.set(false);
     editing.set(false);
     cancelAnimationFrame(blurFrame);
@@ -129,10 +132,10 @@ export function SearchForm(props: { store: Store }) {
     const id = props.store.hostFocus();
     if (!id) return;
     if (id === 'search-input' || id.startsWith('suggestion-') || id === 'suggestions-retry') {
-      ownFocus();
-      editing.set(id === 'search-input');
+      ownFocus(id);
     } else {
       keepDismissed = false;
+      focusOwner = undefined;
       focused.set(false);
       editing.set(false);
       dismiss();
@@ -156,7 +159,7 @@ export function SearchForm(props: { store: Store }) {
     else if (action === 'drama') props.store.open(item.drama!, restore);
     else {
       dismiss();
-      props.store.draft.set(item.name);
+      props.store.setSearchDraft(item.name);
       submit();
     }
   };
@@ -169,79 +172,51 @@ export function SearchForm(props: { store: Store }) {
         onLayout={({ bounds }) => {
           if (bounds.size.width) width.set(bounds.size.width);
         }}
-        class={
-          props.store.target === 'desktop'
-            ? 'flex-row items-center gap-2 bg-muted'
-            : 'flex-row gap-3'
-        }
-        style={
-          props.store.target === 'desktop'
-            ? {
-                // `sm`, not `md`: this is a toolbar row inside a 48-point bar, and the `md` frame
-                // plus its border drew a 42-point slab that read as the tallest thing in the bar.
-                // `sm` is the step the theme defines for a quiet tool (14-point text, 4×2 padding,
-                // 3 points of headroom), and the magnifier and keycap inside were already `sm`.
-                minHeight: controlMetrics('sm').height,
-                paddingHorizontal: space('sm'),
-                borderWidth: 1,
-                borderRadius: radius('lg'),
-                // A field boundary, not a divider: `input` is the token inputs, selects and
-                // buttons share, and it reads at 1.63:1 where the decorative `border` sits at 1.16.
-                borderColor: token(focused() ? 'ring' : 'input'),
-              }
-            : undefined
-        }
+        class="flex-row items-center min-w-0"
+        style={{ gap: space('xs') }}
       >
-        <If when={props.store.target === 'desktop'}>
-          {/* The action opens the search page. The visible label is the icon, so the accessible name
-              has to say where it goes rather than name a records list. */}
-          <Button
-            testID="nav-search"
-            buttonRef={(ref) => props.store.primaryRef('search', ref)}
-            label="打开搜索"
-            icon={Search}
-            iconOnly
-            compact
-            variant="quiet"
-            onPress={props.store.openSearch}
-          />
-        </If>
-        <SearchInput
-          embedded={props.store.target === 'desktop'}
-          // The frame is `sm`, so the field inside it is too: an `md` field would take its own
-          // 40-point floor and hand the bar back the height the smaller frame just removed.
-          size={props.store.target === 'desktop' ? 'sm' : undefined}
-          inputRef={(ref) => {
-            input = ref;
-            props.store.searchInputRef(ref);
-          }}
-          value={props.store.draft()}
-          onChange={(value) => {
-            keepDismissed = false;
-            props.store.draft.set(value);
-            suggestions.focus();
-          }}
-          onSubmit={submit}
-          onFocus={inputFocus}
-          onBlur={blur}
-          onCompositionChange={({ composing }) => suggestions.composition(composing)}
-          expanded={suggestions.open()}
-          invalid={!!props.store.searchError()}
-          description={props.store.searchError() || undefined}
-        />
-        {/* Desktop has no submit button: Enter, the IME's own confirm, and the shortcut all submit,
-            and the keycap says so. A button beside the keycap repeated the same instruction twice
-            and sat disabled in an empty field. The TV remote needs a visible target, so that field
-            keeps one. */}
-        <If when={props.store.target !== 'desktop'}>
-          <Button testID="search-submit" label="搜索" primary onPress={submit} />
-        </If>
-        <If when={props.store.target === 'desktop'}>
-          <If when={!props.store.draft().trim()}>
-            <View accessibilityElementsHidden>
-              <KeyHint keyLabel={keymap.label('mod+k')} remoteLabel="确认" />
-            </View>
+        <InputGroup testID="search-field" size="md" class="flex-1 min-w-0">
+          <If when={props.store.target === 'desktop'}>
+            <InputGroupAddon align="inlineStart">
+              <InputGroupButton
+                testID="nav-search"
+                ref={(ref) => props.store.primaryRef('search', ref)}
+                onPress={props.store.openSearch}
+                iconOnly
+                icon="search"
+                accessibilityLabel="打开搜索"
+              />
+            </InputGroupAddon>
           </If>
+          <SearchInput
+            inputRef={(ref) => {
+              input = ref;
+              props.store.searchInputRef(ref);
+            }}
+            value={props.store.draft()}
+            onChange={(value) => {
+              keepDismissed = false;
+              props.store.setSearchDraft(value);
+              suggestions.focus();
+            }}
+            onSubmit={submit}
+            onFocus={inputFocus}
+            onBlur={() => blur()}
+            onCompositionChange={({ composing }) => suggestions.composition(composing)}
+            expanded={suggestions.open()}
+            invalid={!!props.store.searchError()}
+            description={props.store.searchError() || undefined}
+          />
+          <If when={props.store.target === 'desktop' && !props.store.draft().trim()}>
+            <InputGroupAddon align="inlineEnd" accessibilityElementsHidden>
+              <Kbd>{keymap.label('mod+k')}</Kbd>
+            </InputGroupAddon>
+          </If>
+        </InputGroup>
+        <If when={props.store.target !== 'desktop'}>
+          <Button testID="search-submit" onPress={submit} accessibilityLabel="搜索">
+            搜索
+          </Button>
         </If>
       </View>
       <If when={props.store.searchError()}>
@@ -271,14 +246,16 @@ export function SearchForm(props: { store: Store }) {
             <Text class="px-3 py-2 text-sm text-muted-foreground">正在加载建议…</Text>
           </If>
           <If when={suggestions.error()}>
-            <Text class="px-3 py-2 text-sm text-muted-foreground">建议未能加载</Text>
+            <If when={!toastErrors}>
+              <Text class="px-3 py-2 text-sm text-muted-foreground">建议未能加载</Text>
+            </If>
             <SearchSuggestionRow
               label="重试"
               icon={Search}
               testID="suggestions-retry"
               rowRef={(ref) => rows.set('retry', ref)}
-              onFocus={ownFocus}
-              onBlur={blur}
+              onFocus={() => ownFocus('suggestions-retry')}
+              onBlur={() => blur('suggestions-retry')}
               onPress={() => {
                 focusInput();
                 suggestions.retry();
@@ -305,8 +282,8 @@ export function SearchForm(props: { store: Store }) {
                   }
                   testID={`suggestion-${identity}`}
                   rowRef={(ref) => rows.set(identity, ref)}
-                  onFocus={ownFocus}
-                  onBlur={blur}
+                  onFocus={() => ownFocus(`suggestion-${identity}`)}
+                  onBlur={() => blur(`suggestion-${identity}`)}
                   onPress={() => activate(item())}
                 />
               );
@@ -325,11 +302,11 @@ export function SearchKeyboard(props: { store: Store }) {
       testID="search-keyboard"
       columns={fontScale() >= 1.75 ? 5 : 6}
       value={props.store.draft()}
-      onInput={(value) => props.store.draft.set(value)}
+      onInput={(value) => props.store.setSearchDraft(value)}
       onBackspace={() =>
-        props.store.draft.set(Array.from(props.store.draft()).slice(0, -1).join(''))
+        props.store.setSearchDraft(Array.from(props.store.draft()).slice(0, -1).join(''))
       }
-      onClear={() => props.store.draft.set('')}
+      onClear={() => props.store.setSearchDraft('')}
     />
   );
 }

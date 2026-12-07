@@ -285,7 +285,10 @@ final class BrowsingAcceptance {
                     () -> findId(root(), "filter-category_dim_theme-cate_165", false) != null
                             && findId(root(), "filter-sort-online_time", false) != null);
             focusAndConfirm("drama-173");
-            check("category card opens exact detail", () -> has("第 1 集") && has("重生之后 51"));
+            // At 200% the detail header is taller than the first viewport. The exact title and
+            // the first mounted episode identify the detail without requiring it above the fold.
+            check("category card opens exact detail", () -> has("重生之后 51")
+                    && findId(root(), "episode-1000", false) != null);
             key(KeyEvent.KEYCODE_BACK);
             check("category detail returns exact source", () -> focusedId("drama-173"));
             // The category grid is two-dimensional and virtualized; land the later identity
@@ -293,7 +296,8 @@ final class BrowsingAcceptance {
             focusIn("category-results", "drama-187");
             check("category shelf recycles to later exact card", () -> focusedId("drama-187"));
             confirm();
-            check("later category identity stays exact", () -> has("第 1 集") && has("重生之后 65"));
+            check("later category identity stays exact", () -> has("重生之后 65")
+                    && findId(root(), "episode-1000", false) != null);
             key(KeyEvent.KEYCODE_BACK);
             check("later category return restores exact card", () -> focusedId("drama-187"));
             click("搜索短剧");
@@ -309,15 +313,19 @@ final class BrowsingAcceptance {
                             && findId(root(), "filter-category_dim_theme-cate_165", false) != null
                             && findId(root(), "filter-sort-online_time", false) != null);
             screenshot("category-return");
-            click("加载更多");
-            check("category continuation failure retains cards", () -> has("重试加载更多") && has("重生之后 65"));
+            focusIn("category-results", "drama-187");
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+            check("category continuation failure retains cards",
+                    () -> findId(root(), "category-more", false) != null && has("重生之后 65"));
             screenshot("category-error");
-            click("重试加载更多");
-            check("empty advancing page still permits continuation", () -> has("加载更多") && !has("重试加载更多"));
-            click("加载更多");
+            focusIn("category-results", "category-more");
+            confirm();
             check("terminal page retains ordered cards",
-                    () -> !has("加载更多") && !has("正在加载…")
+                    () -> findId(root(), "category-more", false) == null && focusedId("drama-187")
                             && findId(root(), "filter-category_dim_theme-cate_165", false) != null);
+            focusIn("category-results", "drama-200");
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+            check("terminal category stays on the last poster", () -> focusedId("drama-200"));
             focusAndConfirm("filter-genre-comic_series");
             check("type resets topic and pages", () -> has("漫剧") && has("题材") && has("重生之后 101"));
             focusAndConfirm("filter-category_dim_theme-cate_3");

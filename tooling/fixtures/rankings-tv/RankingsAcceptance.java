@@ -422,28 +422,25 @@ public final class RankingsAcceptance extends Instrumentation {
     }
 
     private void loadTerminal() throws Exception {
-        activate("ranking-more");
-        check("HTTP 503 retains loaded rows and retry", () -> hasText("重试加载更多") && has("ranking-drama:101"));
-        check("continuation error keeps retry focus", () -> focused("ranking-more"));
+        focus("ranking-drama:101");
+        check("HTTP 503 retains loaded rows and retry", () -> mounted("ranking-more") && has("ranking-drama:101"));
+        check("continuation error keeps the current poster focused", () -> focused("ranking-drama:101"));
+        walk("ranking-more", KeyEvent.KEYCODE_DPAD_DOWN, 8);
+        check("retry follows the results in the remote lane", () -> focused("ranking-more"));
         capture("rankings-continuation-error");
         confirm();
-        check("exact retry advances through empty continuation", () -> hasText("加载更多") && enabled("ranking-more") && has("ranking-drama:101"));
-        check("empty advancement retains continuation focus", () -> focused("ranking-more"));
-        capture("rankings-empty-advancement");
-        confirm();
-        check("delayed terminal waits on the same focusable action", () -> hasText("正在加载…") && focused("ranking-more"));
+        check("retry continues past an empty page in place", () -> hasText("正在加载…") && mounted("ranking-drama:101"));
     }
 
     private void pagination() throws Exception {
         loadTerminal();
         capture("rankings-terminal-pending");
-        check("terminal removes continuation", () -> !has("ranking-more"));
-        check("owned terminal returns to selected ranking control", () -> focused(choice("rank", WEEKLY)));
+        check("terminal removes continuation", () -> !mounted("ranking-more"));
+        check("retry returns to the source poster", () -> focused("ranking-drama:101"));
         capture("rankings-terminal-owned");
+        walkByGeometry("ranking-drama:201", 8);
         key(KeyEvent.KEYCODE_DPAD_DOWN);
-        check("owned handoff remains a live ranking selector", () -> focused(choice("rank", ACTOR)));
-        confirm();
-        check("remote confirm selects next ranking after terminal", () -> has("ranking-actor:202"));
+        check("remote stays on the final poster at the true end", () -> focused("ranking-drama:201"));
     }
 
     private void newerSelector() throws Exception {
@@ -517,12 +514,11 @@ public final class RankingsAcceptance extends Instrumentation {
         back();
         check("dense detail restores exact result source", () -> focused("ranking-drama:901") && completeWithRing("ranking-drama:901"));
         capture("rankings-dense-return");
-        focus("ranking-more");
-        confirm();
+        walk("ranking-more", KeyEvent.KEYCODE_DPAD_DOWN, 8);
         check("dense continuation retry remains reachable", () -> hasText("重试加载更多") && focused("ranking-more"));
         capture("rankings-dense-recovery");
         confirm();
-        check("dense retry advances without losing results", () -> hasText("加载更多") && enabled("ranking-more") && has("ranking-drama:901"));
+        check("dense retry advances without losing results", () -> !has("ranking-more") && focused("ranking-drama:901"));
     }
 
     private boolean completeRadar(String id) {
@@ -578,12 +574,17 @@ public final class RankingsAcceptance extends Instrumentation {
         check("second table return preserves identity", () -> focused("radar-entry-540"));
         activate("radar-view-growth");
         check("growth is a separate shared table", () -> has("radar-type-all") && has("radar-metric-d_hot") && has("radar-entry-102"));
+        check("heat increment is the visible default sort column", () -> has("radar-column-d_hot") && !has("radar-column-d_fav") && !has("radar-column-r_hot"));
         capture("radar-growth");
         activate("radar-type-real");
         check("native type filter applies real source kind", () -> selected("radar-type-real") && has("radar-entry-101") && !has("radar-entry-102"));
         activate("radar-metric-d_fav");
         check("native growth metric filter changes the shared sort", () -> selected("radar-metric-d_fav"));
+        check("favorite increment replaces the sort column and shows its exact value", () -> has("radar-column-d_fav")
+            && !has("radar-column-d_hot") && textIn("radar-entry-101", "0"));
         capture("radar-filtered-growth");
+        activate("radar-metric-r_hot");
+        check("growth rate replaces the sort column", () -> has("radar-column-r_hot") && !has("radar-column-d_fav"));
         activate("radar-view-snapshot");
         check("snapshot selection survives growth browsing", () -> has("radar-entry-101"));
         activate("radar-refresh");

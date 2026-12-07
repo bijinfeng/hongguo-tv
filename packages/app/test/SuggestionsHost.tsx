@@ -36,14 +36,14 @@ export function registerSuggestionsHostTests(
         await app.waitFor('id:drama-123');
         await app.wait(250);
         await app.screenshot(`${artifacts}/actor-${width}-${colorScheme}.png`);
-        await app.scroll('id:actor-results', 1000);
+        await app.scroll('id:actor-works', 1000);
         await app.wait(180);
         const later = Array.from({ length: 82 }, (_, i) => 204 - i).find((id) =>
           app.shows(`id:drama-${id}`),
         );
         expect(later !== undefined && later > 126).toBe(true);
         await app.press(`id:drama-${later}`);
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         expect(app.shows(`重生之后 ${later! - 122}`)).toBe(true);
         await app.screenshot(`${artifacts}/actor-detail-${width}-${colorScheme}.png`);
         await app.back();
@@ -51,7 +51,7 @@ export function registerSuggestionsHostTests(
         await app.wait(150);
         await app.screenshot(`${artifacts}/actor-return-${width}-${colorScheme}.png`);
         await app.keyboard.press('enter');
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         expect(app.shows(`重生之后 ${later! - 122}`)).toBe(true);
         await app.back();
         await app.waitFor('id:actor-works');
@@ -60,7 +60,7 @@ export function registerSuggestionsHostTests(
         await app.wait(150);
         await app.keyboard.press('down');
         await app.keyboard.press('enter');
-        await app.waitFor('id:episode-range-trigger');
+        await app.waitFor('id:episode-range');
         await app.back();
         await app.waitFor('id:search-suggestions');
         await app.keyboard.press('escape');

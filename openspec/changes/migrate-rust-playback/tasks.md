@@ -22,7 +22,7 @@
 
 - [x] 4.1 将播放服务装配至实际 web-api binary，初始化失败不 ready；新增 play/info 和必要的幂等资源释放，按真实服务更新 capability。HTTP／进程测试覆盖输入、脱敏错误、未装配、取消与关闭，不改变游客历史或账号协议。
 - [x] 4.2 实现媒体 GET／HEAD 及同源策略，复用 ByteRange；实际字节集成测试覆盖 200、闭区间／开放／后缀 206、416、HEAD 无 body、正确长度／Content-Range、CORS 暴露、no-store、未知／过期 token 和中途断开释放。
-- [x] 4.3 执行 codegen，提交 OpenAPI 和 generated.ts，PlayInfo 改为生成类型；同步 core-client 的质量／错误／释放和同源媒体 URL 校验，运行 codegen:check、三端 check/build 与客户端协议回归，文档保留账号兼容 DTO 的实际状态。
+- [x] 4.3 执行 codegen，提交 OpenAPI 和 generated.ts，PlayInfo 改为生成类型；同步 core-client 的质量／错误／释放和同源媒体 URL 校验，运行 codegen --check、三端 check/build 与客户端协议回归，文档保留账号兼容 DTO 的实际状态。
 
 ## 5. 定稿播放器与共享会话
 
@@ -34,7 +34,7 @@
 
 ## 6. 端到端验收与交接
 
-- [x] 6.1 运行完整 pnpm verify、codegen:check、原型行为回归及 OpenSpec strict；依赖若有变化运行 security 并分别记录既有 NSH 阻塞与新增问题，不通过删除测试、放宽许可或静默跳过工具使门禁变绿。
+- [x] 6.1 运行完整 pnpm verify、codegen --check、原型行为回归及 OpenSpec strict；依赖若有变化运行 security 并分别记录既有 NSH 阻塞与新增问题，不通过删除测试、放宽许可或静默跳过工具使门禁变绿。
 - [ ] 6.2 通过 Rust 实际进程与 harness／macOS 完成真实搜索→详情→可用选集播放→暂停／seek／切集→返回→重启服务续播，记录首帧、实际播放与 Rust 历史一致性；fixture 和自制媒体不能替代真实观看，失败明确保留，不依赖 Go。
 - [ ] 6.3 实际 harness／macOS 浅深、正式桌面尺寸、字号和减少动态效果，以及 TV 模拟器业务播放器三组矩阵通过；逐项核对定稿及动效，并完成独立视觉复审与材料修复；模拟器注入的遥控属本项验收，电视硬解／长播与独立原生业务按平台限制分别记录。
 - [x] 6.4 在 VALIDATION 追加实际源码、命令、截图／日志、成功／失败／未运行，更新功能台账与路线；确认未纳入凭据／生成目录／不相关改动，明确 C 原生业务与 A 剩余字体验收状态，不自动提交／推送／归档或发布。

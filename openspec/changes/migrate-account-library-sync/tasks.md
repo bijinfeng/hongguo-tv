@@ -27,7 +27,7 @@
 
 ## 5. HTTP/native 与共享状态（适配负责人；依赖 4）
 
-- [x] 5.1 HTTP、native bridge、Web／Desktop／TV 宿主装配同一服务与 worker 生命周期，保留 origin／private data／注销边界；运行 account/library adapter parity 与取消／重复销毁用例，执行 pnpm codegen 并提交可再生 OpenAPI／generated.ts，pnpm codegen:check 无漂移。
+- [x] 5.1 HTTP、native bridge、Web／Desktop／TV 宿主装配同一服务与 worker 生命周期，保留 origin／private data／注销边界；运行 account/library adapter parity 与取消／重复销毁用例，执行 pnpm codegen 并提交可再生 OpenAPI／generated.ts，pnpm codegen --check 无漂移。
 - [x] 5.2 core-client、library-writer、library-state/store 复用同一注册写队列处理 favorite，捕获 owner epoch，同步刷新不被旧 read／receipt 覆盖；测试 lost receipt、切季 exact series、A→B→A、后台及更新／关机排空，保持现有 checkpoint／历史管理回归通过；更新相应包 API 说明。
 
 ## 6. 正式 UI 与动效（共享 UI 负责人；依赖 5）

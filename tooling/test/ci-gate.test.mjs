@@ -25,7 +25,7 @@ function run(scriptText, { results, selection }) {
   const env = { ...process.env, SELECTION: JSON.stringify(selection) };
   for (const [name, result] of Object.entries(results))
     env[`${name.toUpperCase()}_RESULT`] = result;
-  for (const name of ['scope', 'checks', 'rust', 'workspace', 'entry', 'security'])
+  for (const name of ['scope', 'checks', 'rust', 'workspace', 'entry', 'security', 'ui'])
     env[`${name.toUpperCase()}_RESULT`] ??= 'skipped';
   return spawnSync('python3', ['-c', scriptText], { env, encoding: 'utf8' });
 }
@@ -37,12 +37,14 @@ const passed = {
   workspace: 'success',
   entry: 'success',
   security: 'success',
+  ui: 'success',
 };
 const full = {
   rust: 'true',
   desktop: 'true',
   tv: 'true',
   security: 'true',
+  ui: 'true',
   entry: JSON.stringify({ include: [{ target: 'desktop', os: 'macos-15' }] }),
 };
 const docs = {
@@ -50,6 +52,7 @@ const docs = {
   desktop: 'false',
   tv: 'false',
   security: 'false',
+  ui: 'false',
   entry: '',
 };
 
@@ -68,6 +71,7 @@ test('a documentation-only run that skipped every build is accepted', async () =
     workspace: 'skipped',
     entry: 'skipped',
     security: 'skipped',
+    ui: 'skipped',
   };
   assert.equal(run(gate, { results, selection: docs }).status, 0);
   assert.equal(run(gate, { results, selection: fast }).status, 0);
@@ -88,6 +92,7 @@ test('a selection without an entry key is treated as no target', async () => {
     workspace: 'skipped',
     entry: 'skipped',
     security: 'skipped',
+    ui: 'skipped',
   };
   // GitHub Actions omits an empty step output from `needs.<job>.outputs`, not just
   // serializing it as an empty string.
@@ -116,6 +121,7 @@ test('a failed gate fails the run', async () => {
     { ...passed, entry: 'failure' },
     { ...passed, workspace: 'failure' },
     { ...passed, security: 'failure' },
+    { ...passed, ui: 'failure' },
     // `checks` runs on every event, even a documentation-only one, so a failure there must
     // fail the run rather than be read as an applicability skip.
     { ...passed, checks: 'failure' },
@@ -130,7 +136,7 @@ test('a failed gate fails the run', async () => {
 
 test('a fast process run rejects heavy gates that ran unexpectedly', async () => {
   const gate = await script();
-  const results = { ...passed, rust: 'skipped', entry: 'skipped' };
+  const results = { ...passed, rust: 'skipped', entry: 'skipped', ui: 'skipped' };
   assert.notEqual(run(gate, { results, selection: fast }).status, 0);
 });
 
@@ -141,6 +147,7 @@ test('a target-only run requires its entry and skips global workspace gates', as
     desktop: 'false',
     tv: 'true',
     security: 'false',
+    ui: 'true',
     entry: JSON.stringify({ include: [{ target: 'tv', os: 'macos-15' }] }),
   };
   const results = {
@@ -174,6 +181,7 @@ test('a run that did work the scope did not ask for fails the run', async () => 
     rust: 'false',
     desktop: 'false',
     tv: 'true',
+    ui: 'false',
     entry: JSON.stringify({ include: [{ target: 'tv', os: 'macos-15' }] }),
   };
   assert.notEqual(run(gate, { results: passed, selection: tvOnly }).status, 0);

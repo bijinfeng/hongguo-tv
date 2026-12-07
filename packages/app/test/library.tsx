@@ -1,9 +1,9 @@
 import { expect, open, test } from 'nsh/test';
 import { libraryDrama, type Drama } from '@hongguo/core-client';
 
-export function registerLibraryTests() {
+export function registerLibraryTests(preview = './Preview.tsx') {
   test('library ignores a late pre-save read and all consumers share the commit', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('重新读取');
     await app.press('保存20');
@@ -16,7 +16,7 @@ export function registerLibraryTests() {
     expect(app.shows('text:resume:20')).toBe(true);
   });
   test('failed library refresh preserves the committed snapshot and retries distinctly', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('重新读取');
     await app.press('读取失败');
@@ -32,7 +32,7 @@ export function registerLibraryTests() {
     expect(app.shows('text:error:false')).toBe(true);
   });
   test('a read waiting on the write tail is invalidated before a newer mutation dispatches', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('保存20');
     await app.press('重新读取');
@@ -46,7 +46,7 @@ export function registerLibraryTests() {
   });
   test('unknown and foreign owners cannot dispatch guest history writes', async () => {
     for (const foreign of [false, true]) {
-      const app = await open('./LibraryStatePreview.tsx');
+      const app = await open(preview, { host: { params: { preview: 'library-state' } } });
       if (foreign) await app.press('其他所有者');
       await app.press('保存20');
       await app.press('删除123');
@@ -62,7 +62,7 @@ export function registerLibraryTests() {
     }
   });
   test('update retries share the write queue and drain includes newly admitted progress', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('保存20');
     await app.press('写入失败');
@@ -78,7 +78,7 @@ export function registerLibraryTests() {
     expect(app.shows('text:no-warning')).toBe(true);
   });
   test('an initially failed library read cannot authorize progress and explicit retry recovers after a guest read', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('读取失败');
     await app.press('保存20');
     await app.press('准备更新');
@@ -95,7 +95,7 @@ export function registerLibraryTests() {
     expect(app.shows('text:no-warning')).toBe(true);
   });
   test('progress and removal share one queue, and new viewing can create a record after removal', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('保存20');
     await app.press('删除123');
@@ -115,7 +115,7 @@ export function registerLibraryTests() {
     expect(app.shows('text:read-1|write-1-1|write-2-1|write-3-1')).toBe(true);
   });
   test('removal invalidates only older checkpoints in its scope while unrelated failed progress still retries', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('保存20');
     await app.press('写入失败');
@@ -132,7 +132,7 @@ export function registerLibraryTests() {
     expect(app.shows('text:no-warning')).toBe(true);
   });
   test('clear supersedes all older guest checkpoints without blocking later real progress events', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('保存20');
     await app.press('写入失败');
@@ -150,7 +150,7 @@ export function registerLibraryTests() {
     await app.waitFor('text:snapshot:40');
   });
   test('a captured selected job deduplicates display order, rejects duplicate confirmation and retries only the remainder', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('四条记录');
     await app.press('完成读取');
@@ -174,7 +174,7 @@ export function registerLibraryTests() {
     expect(app.shows('text:ids:')).toBe(true);
   });
   test('lost removal responses retain the original barrier and cannot revive an older checkpoint during update', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('保存20');
     await app.press('写入失败');
@@ -196,7 +196,7 @@ export function registerLibraryTests() {
     expect(app.shows('text:no-warning')).toBe(true);
   });
   test('an unresolved progress dispatch must terminate before a later confirmed removal can execute', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('保存20');
     await app.press('删除123');
@@ -211,7 +211,7 @@ export function registerLibraryTests() {
     expect(app.shows('text:no-warning')).toBe(true);
   });
   test('a lost failed receipt is resolved before an explicit business retry receives a new operation identity', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('删除123');
     await app.press('失败回执丢失');
@@ -227,7 +227,7 @@ export function registerLibraryTests() {
     expect(app.shows('text:snapshot:none')).toBe(true);
   });
   test('a business removal retry supersedes newer failed progress admitted after its previous terminal failure', async () => {
-    const app = await open('./LibraryStatePreview.tsx');
+    const app = await open(preview, { host: { params: { preview: 'library-state' } } });
     await app.press('完成读取');
     await app.press('删除123');
     await app.press('写入失败');

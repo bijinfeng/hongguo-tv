@@ -1,0 +1,189 @@
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  Input as OfficialInput,
+  type InputRef,
+  Button,
+} from 'nsh-longbridge';
+
+import { View, signal, effect, cleanup, keymap, type InputHostProps, type ViewRef } from 'nsh';
+import { type ControlSize, space } from './foundation';
+
+export type { InputRef } from 'nsh-longbridge';
+
+/** A controlled text field. Input changes belong to the caller, including during composition. */
+export interface RemoteTextEntryProps {
+  /** The field's accessible name; Field provides the visible label. */
+  label: string;
+  /** Current text, owned by the caller. */
+  value: string;
+  /** Reports the requested text before the caller updates value. */
+  onChange: (event: { value: string }) => void;
+  /** Explicit submission; never inferred from input length. */
+  onSubmit?: () => void;
+  /** Empty-text hint, not the field's accessible name. */
+  placeholder?: string;
+  /**
+   * `direct` edits in place. `confirm` keeps the field as one focus stop: confirm opens
+   * editing, and return leaves editing without discarding the draft.
+   */
+  activation?: 'direct' | 'confirm';
+  /** Allows selection and copying without edits. */
+  readonly?: boolean;
+  /** Blocks interaction without erasing the current text. */
+  disabled?: boolean;
+  /** Indicates rejected content; describe the problem with description. */
+  invalid?: boolean;
+  /** Description or error read after the name. */
+  description?: string;
+  /** Appropriate native keyboard for this field. */
+  keyboardType?: InputHostProps['keyboardType'];
+  /** Native maximum character count, when the protocol defines one. */
+  maxLength?: number;
+  /** Autofill purpose, such as a one-time code. */
+  autoComplete?: InputHostProps['autoComplete'];
+  /** Composition lifecycle is forwarded without transforming the text. */
+  onCompositionChange?: InputHostProps['onCompositionChange'];
+  /** Stable automation identifier. */
+  testID?: string;
+  /** Control density; the frame, text and trailing action share one tier. */
+  size?: ControlSize;
+  /** The actual native input, for focusing and selection. */
+  inputRef?: (ref: InputRef) => void;
+}
+
+/** TV entry is a product action; the editing field keeps official behavior. */
+function InputFrame(props: RemoteTextEntryProps) {
+  const editing = signal(false);
+  let input: InputRef | undefined;
+  let source: ViewRef | undefined;
+  let frame = 0;
+  const confirm = () => props.activation === 'confirm' && !props.readonly;
+  const restore = () => {
+    editing.set(false);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => source?.focus());
+  };
+  cleanup(() => cancelAnimationFrame(frame));
+  effect(() => {
+    if (!confirm() || !editing()) return;
+    const unbind = keymap.bind('escape', restore, { when: 'always' });
+    cleanup(unbind);
+  });
+  return (
+    <If
+      when={!confirm() || editing()}
+      else={
+        <Button
+          variant="outline"
+          size={props.size}
+          disabled={props.disabled}
+          testID={props.testID ? `${props.testID}-activate` : undefined}
+          ref={(ref) => {
+            source = ref;
+          }}
+          onPress={() => {
+            editing.set(true);
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => input?.focus());
+          }}
+          accessibilityLabel={`${props.label}：${props.value || props.placeholder || '未输入'}`}
+        >
+          {(props.value || props.placeholder || props.label) ??
+            `${props.label}：${props.value || props.placeholder || '未输入'}`}
+        </Button>
+      }
+    >
+      <OfficialInput
+        ref={(ref) => {
+          input = ref;
+          props.inputRef?.(ref);
+        }}
+        testID={props.testID}
+        accessibilityLabel={props.label}
+        accessibilityDescription={props.description}
+        value={props.value}
+        onChange={props.onChange}
+        onSubmit={() => props.onSubmit?.()}
+        placeholder={props.placeholder}
+        readonly={props.readonly}
+        disabled={props.disabled}
+        invalid={props.invalid}
+        size={props.size}
+        keyboardType={props.keyboardType}
+        maxLength={props.maxLength}
+        autoComplete={props.autoComplete}
+        onCompositionChange={props.onCompositionChange}
+        onBlur={() => {
+          if (confirm()) editing.set(false);
+        }}
+      />
+    </If>
+  );
+}
+
+export function RemoteTextEntry(props: RemoteTextEntryProps) {
+  return <InputFrame {...props} />;
+}
+
+/** Search composition; the caller owns query, clearing, submitting and pending state. */
+export interface SearchFieldProps extends RemoteTextEntryProps {
+  /** Blocks repeat submission while retaining the input. */
+  pending?: boolean;
+  /** Field-level error, kept next to the input. */
+  error?: string;
+  /** Clears the query; defaults to a normal onChange request for empty text. */
+  onClear?: () => void;
+}
+
+/** Search actions compose around the unchanged official field. */
+export function SearchField(props: SearchFieldProps) {
+  return (
+    <View accessibilityState={{ busy: !!props.pending }}>
+      <Field invalid={!!props.error}>
+        <FieldLabel>{props.label}</FieldLabel>
+        <View class="flex-row items-start" style={{ gap: space('xs') }}>
+          <View class="flex-1 min-w-0">
+            <InputFrame
+              {...props}
+              invalid={!!props.error || props.invalid}
+              onSubmit={() => {
+                if (!props.pending) props.onSubmit?.();
+              }}
+            />
+          </View>
+          <If when={!!props.value && !props.readonly}>
+            <Button
+              variant="ghost"
+              size={props.size}
+              disabled={props.disabled}
+              testID={props.testID ? `${props.testID}-clear` : undefined}
+              onPress={() => (props.onClear ? props.onClear() : props.onChange({ value: '' }))}
+              iconOnly={true}
+              accessibilityLabel="清空搜索"
+              icon="x"
+            ></Button>
+          </If>
+          <Button
+            size={props.size}
+            disabled={props.disabled}
+            loading={props.pending}
+            testID={props.testID ? `${props.testID}-submit` : undefined}
+            onPress={() => props.onSubmit?.()}
+            accessibilityLabel="搜索"
+          >
+            {'搜索'}
+          </Button>
+        </View>
+        <If when={props.error}>
+          <FieldError>{props.error}</FieldError>
+        </If>
+        <If when={props.description && !props.error}>
+          <FieldDescription>{props.description}</FieldDescription>
+        </If>
+      </Field>
+    </View>
+  );
+}

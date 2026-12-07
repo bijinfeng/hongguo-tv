@@ -57,6 +57,30 @@ export function registerCalendarHostTests(
         await app.wait(250);
         await app.screenshot(`${artifacts}/${name}-${suffix}.png`);
       };
+      if (product === 'desktop' && host !== 'headless' && size?.width === 1180) {
+        test(`calendar ${host} ${suffix}: overflow keeps the selected date visible after switching modes`, async () => {
+          const source = calendarFixture({
+            dates: Array.from(
+              { length: 28 },
+              (_, index) => `202611${String(index + 1).padStart(2, '0')}`,
+            ),
+          });
+          const app = await open(entry, settings(source));
+          await app.setViewport(size.width, size.height);
+          const selected = 'id:calendar-date-20261114';
+          await enterCalendar(app);
+          await app.waitUntil(() => app.layout(selected)?.clipped === false);
+          expect(app.accessibility(selected)?.selected).toBe(true);
+          await capture(app, 'date-overflow');
+          await app.press('id:calendar-mode-new');
+          await app.waitFor('id:calendar-released-201');
+          await app.press('id:calendar-mode-calendar');
+          await app.waitUntil(() => app.layout(selected)?.clipped === false);
+          expect(app.accessibility(selected)?.selected).toBe(true);
+          readonly(source);
+          app.dispose();
+        });
+      }
       test(`calendar ${host} ${suffix}: announcements, cached dates, independent modes and exact source return`, async () => {
         const source = calendarFixture();
         const app = await open(entry, settings(source));
@@ -215,7 +239,9 @@ export function registerCalendarHostTests(
           await app.press('id:calendar-more');
           expect(source.terminalReads()).toBe(1);
           if (host !== 'web') {
-            expect(app.enabled('id:calendar-more')).toBe(false);
+            expect(app.accessibility('id:calendar-more')?.busy).toBe(true);
+            await app.keyboard.press('enter');
+            expect(source.terminalReads()).toBe(1);
             if (!newerIntent) await capture(app, 'continuation-pending');
           }
           if (newerIntent) await app.press('id:calendar-date-20261114');
@@ -275,6 +301,9 @@ export function registerCalendarVisualTests(
         await capture('date-focus');
         await app.press('id:calendar-upcoming-301');
         await app.waitFor('id:calendar-reservation');
+        const announcement = app.layout('id:focus-region-calendar-announcement-content');
+        expect(announcement?.height).toBeGreaterThan(0);
+        expect(app.layout('id:calendar-reservation')?.clipped).toBe(false);
         await capture('announcement');
         await app.press('id:calendar-announcement-close');
         await app.press('id:calendar-mode-new');

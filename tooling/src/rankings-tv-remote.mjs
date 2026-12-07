@@ -8,7 +8,14 @@ import { playerFixture } from './player-fixture.mjs';
 import { detailExtrasFixture, verifyDetailExtrasRequests } from './detail-extras-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
-import { tvAbi, prepareTvBranding, tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import {
+  prepareTvBranding,
+  tvAbi,
+  tvApiLevel,
+  tvEmulator,
+  tvHostEnvironment,
+  writeTvThemeResources,
+} from './tv-host.mjs';
 
 // Server-side evidence complements native keyboard assertions: selectors remain opaque IDs.
 function verifyRequests(requests, suite) {
@@ -241,21 +248,12 @@ await writeFile(
 );
 await prepareTvBranding(productMetadata, resolve(root, 'apps/tv'), project);
 const theme = JSON.parse(await readFile(resolve(root, 'packages/ui/theme.tv.json'), 'utf8'));
-for (const [appearance, directory] of [
-  ['light', 'values'],
-  ['dark', 'values-night'],
-]) {
-  const colors = ['background', 'primary', 'primary-foreground', 'ring', 'cinema-focus']
-    .map(
-      (token) =>
-        `<color name="tv_${token.replaceAll('-', '_')}">${theme.cssVars[appearance][token]}</color>`,
-    )
-    .join('\n');
-  await writeFile(
-    resolve(project, 'res', directory, 'colors.xml'),
-    `<resources>\n${colors}\n<dimen name="tv_radius">${theme.cssVars.theme.radius.replace('px', 'dp')}</dimen>\n</resources>\n`,
-  );
-}
+await writeTvThemeResources(theme, project, [
+  'background',
+  'primary',
+  'primary-foreground',
+  'cinema-focus',
+]);
 if (mode === 'prepare') {
   console.log(
     `Prepared isolated Java-only host configuration: ${project}; no bundle/build/install performed`,
@@ -389,6 +387,9 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
       await Promise.all(
         [
           'packages/app/src/pages/Rankings.tsx',
+          'packages/app/src/pages/rankings/RankingsList.tsx',
+          'packages/app/src/pages/rankings/RankingsToolbar.tsx',
+          'packages/app/src/pages/rankings/layout.ts',
           'packages/app/src/index.tsx',
           'packages/app/src/store.ts',
           'packages/app/src/rankings.ts',
@@ -404,8 +405,11 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
           'packages/ui/src/ranking-card.tsx',
           'packages/app/src/radar.ts',
           'packages/app/src/pages/Radar.tsx',
+          'packages/app/src/pages/rankings/RadarToolbar.tsx',
+          'packages/ui/src/choice-list.tsx',
+          'packages/ui/src/filter-choices.tsx',
           'packages/ui/src/radar-table.tsx',
-          'packages/ui/src/button.tsx',
+          'packages/ui/src/index.tsx',
           'packages/ui/src/foundation.ts',
           'packages/ui/src/typography.ts',
           'packages/ui/theme.tv.json',

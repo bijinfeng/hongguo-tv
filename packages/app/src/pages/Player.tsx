@@ -26,6 +26,7 @@ import { createSeasons, isFinalEpisode } from '../seasons';
 import { PLAYBACK_RATES, type PlaybackRate } from '../settings';
 import { createSeasonDetail, seasonEpisode } from '../season-detail';
 import {
+  ThemeScope,
   BackButton,
   Notice,
   Controls,
@@ -39,18 +40,29 @@ import {
   CinemaStageAction,
   CinemaSettingRow,
   EpisodePanel,
+  useErrorToast,
   radius,
   space,
 } from '@hongguo/ui';
 import { SeasonEpisodes, type SeasonEpisodesProps } from './player/SeasonEpisodes';
 import { PlayerActions } from './player/PlayerActions';
 import { PlayerEpisodeRail, type PlayerEpisodeRailProps } from './player/PlayerEpisodeRail';
-import { fullScreenPictureHeight, pictureHeight } from './player/layout';
+import {
+  fullScreenPictureHeight,
+  pictureHeight,
+  playerEpisodeColumns,
+  playerEpisodeLabelWidth,
+  playerGutter,
+  playerRailWidth,
+  stackedPlayer,
+} from './player/layout';
+import { desktopSidebarWidth } from '../shell/ContentColumn';
 import {
   ChevronLeft,
   ChevronRight,
   List,
   Maximize,
+  Minimize,
   Pause,
   Play,
   Settings,
@@ -166,6 +178,8 @@ export function Player(props: {
   const position = signal(0);
   const duration = signal(0);
   const error = signal('');
+  const toastErrors = useErrorToast(() => (active() ? error() : undefined));
+  useErrorToast(() => (active() && completed() ? seasons.nextError() : undefined));
   const buffering = signal(false);
   const quality = signal('');
   const qualities = signal<string[]>([]);
@@ -180,6 +194,24 @@ export function Player(props: {
   const interaction = signal(0);
   const window = isAvailable ? currentWindow() : undefined;
   const fullScreen = () => window?.state()?.placement.mode === 'fullScreen';
+  const playerWidth = () =>
+    windowSize().width - (props.store.settings.quietWatching() ? 0 : desktopSidebarWidth());
+  const gutter = () => playerGutter(playerWidth());
+  const contentWidth = () => Math.max(0, playerWidth() - gutter() * 2);
+  const compactEpisodes = () => {
+    const count = Math.max(
+      props.drama.episode_count ?? 0,
+      props.drama.episodes?.length ?? 0,
+      seasonDetail.drama()?.episodes?.length ?? 0,
+    );
+    const gridWidth = contentWidth() - playerEpisodeLabelWidth() - space('sm') - space('xxs') * 2;
+    return (
+      seasons.items().length <= 1 && count > 0 && count <= playerEpisodeColumns(gridWidth, true)
+    );
+  };
+  const stacked = () => stackedPlayer(playerWidth()) || compactEpisodes();
+  const stageWidth = () =>
+    stacked() ? contentWidth() : contentWidth() - playerRailWidth() - space('lg');
   let previousMode: WindowMode = 'normal';
   let video: VideoRef | undefined;
   let playRef: ViewRef | undefined;
@@ -615,61 +647,95 @@ export function Player(props: {
     if (fullScreen()) window?.setMode(previousMode);
   });
 
+  const Rail = props.episodeRailRenderer ?? PlayerEpisodeRail;
+  const desktopEpisodes = (compact: boolean) => (
+    <Rail
+      seasons={seasons}
+      detail={seasonDetail}
+      drama={props.drama}
+      episode={props.episode}
+      width={stacked() ? contentWidth() : playerRailWidth()}
+      stacked={stacked()}
+      compact={compact}
+      playingId={playingId()}
+      resume={props.store.resume}
+      onBrowse={cancelSuccessor}
+      onSelect={selectEpisode}
+    />
+  );
+
   return (
-    <View testID="player" class={tv ? 'flex-1 bg-cinema' : 'flex-1 bg-cinema'}>
+    <ThemeScope appearance="dark" testID="player" class="flex-1 bg-cinema">
       <If when={!tv && !fullScreen()}>
         <View
-          class="items-start"
-          style={{ paddingHorizontal: space('2xl'), paddingTop: space('md') }}
+          testID="player-heading"
+          class="flex-row items-center shrink-0"
+          style={{ paddingHorizontal: gutter(), paddingVertical: space('sm'), gap: space('sm') }}
         >
-          <BackButton
+          <CinemaButton
             testID="player-back"
-            tone="cinema"
+            icon={ChevronLeft}
+            iconOnly
+            transport
+            quiet
             label={props.store.backLabel()}
             onPress={leave}
           />
+          <View
+            class="flex-1 min-w-0"
+            style={{ gap: space('xxs') }}
+            accessible
+            accessibilityLabel={`${props.drama.title} · 第 ${props.episode.index} 集`}
+          >
+            <If when={stacked()}>
+              <CinemaText variant="stage" lines={2}>
+                {props.drama.title}
+              </CinemaText>
+            </If>
+            <CinemaText variant="time" lines={1}>
+              {playbackMeta()}
+            </CinemaText>
+          </View>
         </View>
       </If>
-      <View
-        class={tv ? 'flex-1 min-h-0 flex-row' : 'flex-1 min-h-0 flex-row items-start'}
-        style={{
-          paddingHorizontal: tv || fullScreen() ? 0 : 40,
-          paddingTop: tv || fullScreen() ? 0 : 4,
-          paddingBottom: tv || fullScreen() ? 0 : 24,
-          gap: space('lg'),
+      <Scroll
+        testID="player-media-scroll"
+        class="flex-1 min-h-0 min-w-0"
+        contentStyle={{
+          width: '100%',
+          flexGrow: 1,
+          paddingHorizontal: tv || fullScreen() ? 0 : gutter(),
+          paddingBottom: tv || fullScreen() ? 0 : space('lg'),
         }}
       >
-        <Scroll
-          testID="player-media-scroll"
-          class="flex-1 min-h-0 min-w-0"
-          contentStyle={{
-            width: '100%',
-            gap: space('lg'),
-            flexGrow: 1,
-          }}
+        <View
+          class={tv || fullScreen() ? 'w-full' : stacked() ? 'flex-col' : 'flex-row items-start'}
+          style={tv ? { height: '100%' } : { gap: space('lg') }}
         >
-          <View class="min-w-0" style={{ height: tv ? '100%' : undefined, width: '100%' }}>
+          <View
+            class={tv || fullScreen() || stacked() ? 'w-full min-w-0' : 'flex-1 min-w-0'}
+            style={tv ? { height: '100%' } : undefined}
+          >
             <View
+              testID="player-media-frame"
               class="relative bg-cinema overflow-hidden"
-              style={{ height: tv ? '100%' : undefined, borderRadius: tv ? 0 : radius('xl') }}
+              style={{
+                height: tv ? '100%' : undefined,
+                borderRadius: tv || fullScreen() ? 0 : radius('xl'),
+              }}
             >
               <CinemaStage
                 // The resting poster composition is a desktop reading of the draft. TV draws its
                 // own full-stage video with overlay controls, so it keeps no poster layer.
                 image={tv ? undefined : poster()}
                 imageTitle={props.drama.title}
+                posterVisible={!loaded()}
                 height={
                   tv
                     ? windowSize().height
                     : fullScreen()
                       ? fullScreenPictureHeight()
-                      : // A poster is the resting picture even when the stream failed, so it keeps the
-                        // full frame; only a stage with neither a picture nor a poster shrinks, because
-                        // an empty full-height frame reads as a broken picture. The shrink stops at the
-                        // design's minimum, so the stage never drops below 320.
-                        !poster() && (error() || (!media() && !preparing()))
-                        ? Math.max(320, Math.round(pictureHeight() * 0.42))
-                        : pictureHeight()
+                      : pictureHeight(stageWidth(), compactEpisodes())
                 }
               >
                 <View class="absolute inset-0">
@@ -820,76 +886,98 @@ export function Player(props: {
                   />
                   <If when={preparing() || buffering() || error() || completed()}>
                     <View class="absolute inset-0 items-center justify-center bg-cinema/70 gap-4 p-5">
-                      <CinemaText variant="title">
-                        {error()
-                          ? '播放遇到问题'
-                          : completed()
-                            ? '本集已播完'
-                            : preparing()
-                              ? '正在准备播放…'
-                              : '正在缓冲…'}
-                      </CinemaText>
-                      <If when={error()}>
-                        <CinemaText>{error()}</CinemaText>
-                        <Controls label="播放恢复">
-                          <CinemaButton label="重试" onPress={refresh} />
-                          <CinemaButton
-                            testID="player-error-back"
-                            label={props.store.backLabel()}
-                            icon={ChevronLeft}
-                            onPress={leave}
-                          />
-                        </Controls>
-                      </If>
-                      <If when={completed() && !next()}>
-                        <If when={seasons.nextLoading()}>
-                          <CinemaText>正在加载下一季…</CinemaText>
+                      <View
+                        class={
+                          tv ? 'items-center gap-4' : 'items-center rounded-xl bg-cinema-control'
+                        }
+                        style={
+                          tv
+                            ? undefined
+                            : { gap: space('sm'), padding: space('lg'), maxWidth: '100%' }
+                        }
+                      >
+                        <If when={!error() || !toastErrors}>
+                          <CinemaText variant="title">
+                            {error()
+                              ? '播放遇到问题'
+                              : completed()
+                                ? '本集已播完'
+                                : preparing()
+                                  ? '正在准备播放…'
+                                  : '正在缓冲…'}
+                          </CinemaText>
                         </If>
-                        <If when={seasons.nextStatus()}>
-                          <CinemaText>{seasons.nextStatus()}</CinemaText>
+                        <If when={error()}>
+                          <If when={!toastErrors}>
+                            <CinemaText>{error()}</CinemaText>
+                          </If>
+                          <Controls
+                            label="播放恢复"
+                            class={tv ? undefined : 'flex-wrap justify-center'}
+                          >
+                            <CinemaButton label="重试" onPress={refresh} />
+                            <CinemaButton
+                              testID="player-error-back"
+                              label={props.store.backLabel()}
+                              icon={ChevronLeft}
+                              onPress={leave}
+                            />
+                          </Controls>
                         </If>
-                        <If when={seasons.nextError()}>
-                          <CinemaText>{seasons.nextError()}</CinemaText>
-                          <CinemaButton
-                            testID="player-next-season-retry"
-                            label="重试下一季"
-                            onPress={() => void nextSeason(true)}
-                          />
+                        <If when={completed() && !next()}>
+                          <If when={seasons.nextLoading()}>
+                            <CinemaText>正在加载下一季…</CinemaText>
+                          </If>
+                          <If when={seasons.nextStatus()}>
+                            <CinemaText>{seasons.nextStatus()}</CinemaText>
+                          </If>
+                          <If when={seasons.nextError()}>
+                            <If when={!toastErrors}>
+                              <CinemaText>{seasons.nextError()}</CinemaText>
+                            </If>
+                            <CinemaButton
+                              testID="player-next-season-retry"
+                              label="重试下一季"
+                              onPress={() => void nextSeason(true)}
+                            />
+                          </If>
+                          <CinemaButton label="重新播放" icon={Play} onPress={toggle} />
                         </If>
-                        <CinemaButton label="重新播放" icon={Play} onPress={toggle} />
-                      </If>
+                      </View>
                     </View>
                   </If>
                 </View>
               </CinemaStage>
-              <CinemaControls
-                visible={!tv || layer() !== 'hidden'}
-                variant={tv ? 'overlay' : 'band'}
-              >
-                <If when={tv}>
-                  <View class="flex-row items-center justify-between">
-                    <View class="gap-2">
-                      <CinemaText variant="title">
-                        {props.drama.title} · 第 {props.episode.index} 集
-                      </CinemaText>
-                      <CinemaText>{episodeTotal()}</CinemaText>
-                    </View>
+              <If when={tv}>
+                <CinemaControls visible={layer() !== 'hidden'} variant="top-overlay">
+                  <View class="flex-row items-center" style={{ gap: space('sm') }}>
                     <BackButton
                       testID="player-controls-back"
                       tone="cinema"
                       label={props.store.backLabel()}
-                      style={{ alignSelf: 'center' }}
                       onPress={leave}
                     />
+                    <View class="min-w-0 flex-1">
+                      <CinemaText variant="title" lines={1}>
+                        {props.drama.title} · 第 {props.episode.index} 集
+                      </CinemaText>
+                    </View>
+                    <CinemaText>{episodeTotal()}</CinemaText>
                   </View>
-                </If>
+                </CinemaControls>
+              </If>
+              <CinemaControls
+                visible={!tv || layer() !== 'hidden'}
+                variant={tv ? 'overlay' : 'band'}
+              >
                 <If when={layer() === 'seek-preview'}>
                   <CinemaText variant="preview">
                     定位到 {timeLabel(preview() ?? position())} · 确认键应用，返回键取消
                   </CinemaText>
                 </If>
-                <View class="flex-row items-center" style={{ gap: tv ? 14 : 0 }}>
+                <View class="flex-row items-center" style={{ gap: tv ? 14 : space('sm') }}>
                   <CinemaSlider
+                    testID="player-timeline"
                     label="播放进度"
                     value={preview() ?? position()}
                     max={duration()}
@@ -901,15 +989,15 @@ export function Player(props: {
                     }}
                     onCommit={seek}
                   />
-                  <If when={tv}>
-                    <CinemaText>
-                      {timeLabel(preview() ?? position())} /{' '}
-                      {timeLabel(duration() > 0 ? duration() : undefined)}
-                    </CinemaText>
-                  </If>
+                  <CinemaText variant={tv ? undefined : 'time'}>
+                    {timeLabel(preview() ?? position())} /{' '}
+                    {timeLabel(duration() > 0 ? duration() : undefined)}
+                  </CinemaText>
                 </View>
-                <View class="flex-row items-center" style={{ gap: tv ? 8 : 6 }}>
+                <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
                   <CinemaButton
+                    transport={!tv}
+                    quiet={!tv}
                     label={paused() || !enabled() ? '播放' : '暂停'}
                     icon={paused() || !enabled() ? Play : Pause}
                     iconOnly={!tv}
@@ -934,67 +1022,44 @@ export function Player(props: {
                     />
                   </If>
                   <CinemaButton
+                    transport={!tv}
+                    quiet={!tv}
                     label="下一集"
                     icon={SkipForward}
                     iconOnly={!tv}
                     disabled={!next()}
                     onPress={nextEpisode}
                   />
-                  <If when={!tv}>
-                    <CinemaText>
-                      {timeLabel(preview() ?? position())} /{' '}
-                      {timeLabel(duration() > 0 ? duration() : undefined)}
-                    </CinemaText>
+                  <If when={tv}>
+                    <View class="flex-1" />
                   </If>
-                  <View class="flex-1" />
                   <If when={!tv}>
-                    <CinemaButton
-                      label={volume() ? '静音' : '取消静音'}
-                      icon={volume() ? Volume2 : VolumeX}
-                      iconOnly
-                      disabled={!enabled()}
-                      onPress={() => {
-                        if (volume()) {
-                          savedVolume = volume();
-                          volume.set(0);
-                        } else volume.set(savedVolume || 0.8);
-                      }}
-                    />
-                    <View class="w-[54px]">
-                      <CinemaSlider
-                        label="音量"
-                        compact
-                        value={volume()}
-                        max={1}
+                    <View class="flex-row items-center" style={{ gap: space('xxs') }}>
+                      <CinemaButton
+                        transport
+                        quiet
+                        label={volume() ? '静音' : '取消静音'}
+                        icon={volume() ? Volume2 : VolumeX}
+                        iconOnly
                         disabled={!enabled()}
-                        onChange={volume.set}
+                        onPress={() => {
+                          if (volume()) {
+                            savedVolume = volume();
+                            volume.set(0);
+                          } else volume.set(savedVolume || 0.8);
+                        }}
                       />
+                      <View class="w-[54px]">
+                        <CinemaSlider
+                          label="音量"
+                          compact
+                          value={volume()}
+                          max={1}
+                          disabled={!enabled()}
+                          onChange={volume.set}
+                        />
+                      </View>
                     </View>
-                    <CinemaSelect
-                      label="播放速度"
-                      value={rate()}
-                      items={PLAYBACK_RATES.map((value) => ({
-                        value,
-                        title: `${value}×`,
-                      }))}
-                      disabled={!enabled()}
-                      onChange={(value) => rate.set(value as PlaybackRate)}
-                      onOpenChange={menuOpen.set}
-                    />
-                    <CinemaSelect
-                      label="清晰度"
-                      value={quality()}
-                      items={[
-                        { value: '', title: '自动' },
-                        ...qualities().map((value) => ({ value, title: value })),
-                      ]}
-                      disabled={!enabled()}
-                      onChange={(value) => {
-                        quality.set(value);
-                        refresh();
-                      }}
-                      onOpenChange={menuOpen.set}
-                    />
                   </If>
                   <If when={tv || fullScreen()}>
                     <CinemaButton
@@ -1012,6 +1077,7 @@ export function Player(props: {
                   </If>
                   <If when={tv}>
                     <CinemaButton
+                      testID="player-more"
                       label="更多"
                       icon={Settings}
                       buttonRef={(ref) => {
@@ -1020,65 +1086,83 @@ export function Player(props: {
                       onPress={() => more.set(true)}
                     />
                   </If>
-                  <If when={!tv && !!window}>
-                    {/* The web has no window mode and the host exposes no element fullscreen, so
+                  <If when={!tv}>
+                    <View class="ml-auto flex-row items-center" style={{ gap: space('xs') }}>
+                      <CinemaSelect
+                        transport
+                        label="播放速度"
+                        value={rate()}
+                        items={PLAYBACK_RATES.map((value) => ({
+                          value,
+                          title: `${value}×`,
+                        }))}
+                        disabled={!enabled()}
+                        onChange={(value) => rate.set(value as PlaybackRate)}
+                        onOpenChange={menuOpen.set}
+                      />
+                      <CinemaSelect
+                        transport
+                        label="清晰度"
+                        value={quality()}
+                        items={[
+                          { value: '', title: '自动' },
+                          ...qualities().map((value) => ({ value, title: value })),
+                        ]}
+                        disabled={!enabled()}
+                        onChange={(value) => {
+                          quality.set(value);
+                          refresh();
+                        }}
+                        onOpenChange={menuOpen.set}
+                      />
+                      <If when={!tv && !!window}>
+                        {/* The web has no window mode and the host exposes no element fullscreen, so
                         the button is absent rather than drawn permanently disabled. */}
-                    <CinemaButton
-                      testID="player-fullscreen"
-                      label={fullScreen() ? '退出全屏' : '全屏'}
-                      icon={Maximize}
-                      iconOnly
-                      buttonRef={(ref) => {
-                        fullScreenRef = ref;
-                      }}
-                      onPress={fullscreen}
-                    />
+                        <CinemaButton
+                          testID="player-fullscreen"
+                          transport
+                          quiet
+                          label={fullScreen() ? '退出全屏' : '全屏'}
+                          icon={fullScreen() ? Minimize : Maximize}
+                          iconOnly
+                          buttonRef={(ref) => {
+                            fullScreenRef = ref;
+                          }}
+                          onPress={fullscreen}
+                        />
+                      </If>
+                    </View>
                   </If>
                 </View>
               </CinemaControls>
             </View>
             <If when={!tv && !fullScreen()}>
               <View style={{ paddingTop: space('md'), gap: space('sm') }}>
-                <If when={!tv}>
-                  <View
-                    class="gap-1"
-                    accessible
-                    accessibilityLabel={`${props.drama.title} · 第 ${props.episode.index} 集`}
-                  >
-                    <CinemaText variant="stage">{props.drama.title}</CinemaText>
-                    <CinemaText>{playbackMeta()}</CinemaText>
-                  </View>
-                </If>
-                <PlayerActions
-                  store={props.store}
-                  drama={props.drama}
-                  episode={props.episode}
-                  active={active}
-                />
+                <If when={compactEpisodes()}>{desktopEpisodes(true)}</If>
+                <PlayerActions store={props.store} drama={props.drama} active={active} />
+                <CinemaText variant="time">
+                  空格 播放／暂停 · ←／→ 调整进度 · Esc 退出影院
+                </CinemaText>
               </View>
             </If>
             <If when={props.store.warning()}>
               <Notice error message={props.store.warning()} retry={session.retry} tone="cinema" />
             </If>
           </View>
-        </Scroll>
-        <If when={!tv && !fullScreen()}>
-          {(props.episodeRailRenderer ?? ((railProps) => <PlayerEpisodeRail {...railProps} />))({
-            seasons,
-            detail: seasonDetail,
-            drama: props.drama,
-            episode: props.episode,
-            playingId: playingId(),
-            resume: props.store.resume,
-            onBrowse: cancelSuccessor,
-            onSelect: selectEpisode,
-          })}
-        </If>
-      </View>
-      <EpisodePanel open={panel()} onClose={closePanel} cinema label="选集">
+          <If when={!tv && !fullScreen() && !compactEpisodes()}>{desktopEpisodes(false)}</If>
+        </View>
+      </Scroll>
+      <EpisodePanel open={panel()} onClose={closePanel} cinema desktop={!tv} label="选集">
         <View class="flex-row items-center justify-between">
           <CinemaText variant="title">选集</CinemaText>
-          <CinemaButton label="关闭选集" icon={X} iconOnly onPress={closePanel} />
+          <CinemaButton
+            label="关闭选集"
+            icon={X}
+            iconOnly
+            transport={!tv}
+            quiet={!tv}
+            onPress={closePanel}
+          />
         </View>
         {(props.seasonEpisodesRenderer ?? ((episodeProps) => <SeasonEpisodes {...episodeProps} />))(
           {
@@ -1146,6 +1230,6 @@ export function Player(props: {
           </CinemaSettingRow>
         </View>
       </EpisodePanel>
-    </View>
+    </ThemeScope>
   );
 }

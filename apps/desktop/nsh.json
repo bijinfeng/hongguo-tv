@@ -14,7 +14,7 @@
     },
     "titleBar": {
       "style": "hidden",
-      "height": 48
+      "height": 64
     },
     "title": "红果"
   },
@@ -23,7 +23,11 @@
     "publicKey": "8Jh3DGUqKclFPZZM13LTAW92DuZZVFotKx9z60lad88="
   },
   "dependencies": {
-    "nsh-icon": "^0.2.2",
-    "nsh-icon-lucide": "^0.2.2"
+    "nsh-icon": "=0.2.3",
+    "nsh-icon-lucide": "=0.2.3",
+    "nsh-longbridge": {
+      "github": "longbridge/nsh-longbridge",
+      "rev": "b159552b5532b9b9a870dc76c20e6e9ce1d46c45"
+    }
   }
 }

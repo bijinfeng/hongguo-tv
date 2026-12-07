@@ -2,7 +2,7 @@
 
 ## 1. Complete detail contract and parsing
 
-- [x] 1.1 Implement bounded inline/deferred actor and related parsing with independent SeriesDetail DTO, compatible minimal APIs, shared HTTP/native routing and generated exports; verify parser/client/transport regression tests and codegen:check, and document the wire boundary.
+- [x] 1.1 Implement bounded inline/deferred actor and related parsing with independent SeriesDetail DTO, compatible minimal APIs, shared HTTP/native routing and generated exports; verify parser/client/transport regression tests and codegen --check, and document the wire boundary.
 
 ## 2. Shared detail ownership and composition
 

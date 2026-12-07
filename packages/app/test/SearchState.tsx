@@ -93,32 +93,59 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
   return (
     <View class="flex-1 bg-background gap-3">
       <Button
-        label="搜索旧查询"
+        variant="outline"
+
         onPress={() => {
-          store?.draft.set('旧查询');
+          store?.setSearchDraft('旧查询');
           store?.submit();
         }}
-      />
+        accessibilityLabel="搜索旧查询"
+      >
+        {'搜索旧查询'}
+      </Button>
       <Button
-        label="追加两次"
+        variant="outline"
+
         onPress={() => {
           void store?.loadMore();
           void store?.loadMore();
         }}
-      />
+        accessibilityLabel="追加两次"
+      >
+        {'追加两次'}
+      </Button>
       <Button
-        label="搜索新查询"
+        variant="outline"
+
         onPress={() =>
           drive(() => {
-            store?.draft.set('新查询');
+            store?.setSearchDraft('新查询');
             store?.submit();
           })
         }
-      />
-      <Button label="离开查询" onPress={() => drive(() => store?.navigate('home'))} />
-      <Button label="刷新查询" onPress={() => drive(() => store?.results.refetch())} />
+        accessibilityLabel="搜索新查询"
+      >
+        {'搜索新查询'}
+      </Button>
       <Button
-        label="替换宿主"
+        variant="outline"
+
+        onPress={() => drive(() => store?.navigate('home'))}
+        accessibilityLabel="离开查询"
+      >
+        {'离开查询'}
+      </Button>
+      <Button
+        variant="outline"
+
+        onPress={() => drive(() => store?.results.refetch())}
+        accessibilityLabel="刷新查询"
+      >
+        {'刷新查询'}
+      </Button>
+      <Button
+        variant="outline"
+
         onPress={() =>
           configureTransport({
             mediaOrigin: 'http://127.0.0.1:18766',
@@ -128,9 +155,13 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
             },
           })
         }
-      />
+        accessibilityLabel="替换宿主"
+      >
+        {'替换宿主'}
+      </Button>
       <Button
-        label="完成旧页"
+        variant="outline"
+
         onPress={() =>
           drive(() => {
             if (!props.focus) {
@@ -139,8 +170,17 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
             }
           })
         }
-      />
-      <Button label="移除查询" onPress={() => drive(() => shown.set(false))} />
+        accessibilityLabel="完成旧页"
+      >
+        {'完成旧页'}
+      </Button>
+      <Button
+        variant="outline"
+        onPress={() => drive(() => shown.set(false))}
+        accessibilityLabel="移除查询"
+      >
+        {'移除查询'}
+      </Button>
       <Text>{events().join('|') || 'none'}</Text>
       <If when={shown()}>{() => <Owner />}</If>
     </View>

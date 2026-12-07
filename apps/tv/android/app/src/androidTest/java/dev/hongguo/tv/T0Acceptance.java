@@ -73,6 +73,10 @@ public final class T0Acceptance extends Instrumentation {
     }
 
     @Override public void onStart() {
+        if ("talkback".equals(arguments.getString("suite"))) {
+            new TalkBackAcceptance(this).run();
+            return;
+        }
         if ("header".equals(arguments.getString("suite"))) {
             new HeaderAcceptance(this).run();
             return;

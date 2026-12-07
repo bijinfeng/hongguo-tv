@@ -7,7 +7,7 @@
 
 ## 2. Contracts and transports
 
-- [x] 2.1 Add strict statistics DTOs and GET/POST/DELETE HTTP and native routes with owner/epoch validation and sanitized errors; regenerate OpenAPI/TypeScript and verify `codegen:check` plus parity tests.
+- [x] 2.1 Add strict statistics DTOs and GET/POST/DELETE HTTP and native routes with owner/epoch validation and sanitized errors; regenerate OpenAPI/TypeScript and verify `codegen --check` plus parity tests.
 - [x] 2.2 Add core-client validation and an explicit batch recovery API that never infers duration from history or silently reposts an uncertain batch; verify malformed dates, integers, genres, scope and reset responses.
 
 ## 3. Shared app and UI

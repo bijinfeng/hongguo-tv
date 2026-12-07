@@ -1,6 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { root } from '../src/process.mjs';
@@ -19,47 +18,41 @@ test('UI implementation imports owners without cycling through its public entry'
   }
 });
 
-test('the vendored icon sources still match the hashes recorded beside them', async () => {
-  const source = resolve(root, 'packages/ui/assets/lucide');
-  const manifest = JSON.parse(await readFile(resolve(source, 'provenance.json'), 'utf8'));
-  assert.equal(manifest.package, 'lucide-static');
-  assert.equal(manifest.version, '1.43.0');
-  // Every recorded name resolves to a source whose bytes still hash to the recorded value: a
-  // hand-edited path, a half-finished upgrade, or a stray file all fail here.
-  for (const [name, hash] of Object.entries(manifest.svgSha256)) {
-    const svg = await readFile(resolve(source, `${name}.svg`), 'utf8');
-    assert.equal(createHash('sha256').update(svg).digest('hex'), hash, name);
-  }
-  assert.match(await readFile(resolve(source, 'LICENSE'), 'utf8'), /ISC License/);
-});
-
 test('apps draw the same Lucide set through nsh-icon-lucide', async () => {
   for (const app of ['desktop', 'tv', 'harness']) {
     const manifest = JSON.parse(await readFile(resolve(root, 'apps', app, 'nsh.json'), 'utf8'));
-    assert.equal(manifest.dependencies['nsh-icon-lucide'], '^0.2.2', app);
     const lock = JSON.parse(await readFile(resolve(root, 'apps', app, 'nsh.lock'), 'utf8'));
-    const set = lock.packages.find((entry) => entry.name === 'nsh-icon-lucide');
-    assert.equal(set.version, '0.2.2', app);
+    for (const name of ['nsh-icon', 'nsh-icon-lucide']) {
+      assert.equal(manifest.dependencies[name], '=0.2.3', `${app}: ${name}`);
+      const entry = lock.packages.find((item) => item.name === name);
+      assert.equal(entry.version, '0.2.3', `${app}: ${name}`);
+      assert.equal(entry.source, 'crates.io', `${app}: ${name}`);
+      assert.equal(entry.path, undefined, `${app}: ${name} must use the published package`);
+    }
   }
 });
 
 test('icons reach the UI only as imported constants, never as a name table', async () => {
-  const ui = resolve(root, 'packages/ui/src');
-  const icon = await readFile(resolve(ui, 'icon.tsx'), 'utf8');
   // A name→glyph table is a second source of truth for what ships: it can list icons no
   // page uses, and a computed lookup would defeat NSH's import-time pruning.
-  assert.doesNotMatch(icon, /from ['"]nsh-icon-lucide['"]/, 'icon.tsx imports the icon set');
-  assert.match(icon, /icon: string/, 'Icon takes an icon constant');
   // Passing a name to the icon component (rather than a constant) is what the rule forbids.
   const nameToIcon =
-    /<(?:Icon|Glyph)\b[\s\S]{0,200}?\bname=(?:"[a-z0-9-]+"|'[a-z0-9-]+'|\{?['"][a-z0-9-]+['"])/;
-  for (const name of await readdir(ui)) {
-    if (!/\.tsx?$/.test(name)) continue;
-    assert.doesNotMatch(
-      await readFile(resolve(ui, name), 'utf8'),
-      nameToIcon,
-      `${name} passes an icon name instead of a constant`,
-    );
+    /<(?:Icon|CinemaButton|CinemaStageAction|CinemaEpisodeButton)\b[^>]*\b(?:icon|name)=(?:"[a-z0-9-]+"|'[a-z0-9-]+'|\{\s*['"][a-z0-9-]+['"])/;
+  for (const directory of [
+    'packages/ui/src',
+    'packages/ui/dev',
+    'packages/app/src',
+    'packages/app/test',
+  ]) {
+    const source = resolve(root, directory);
+    for (const name of await readdir(source, { recursive: true })) {
+      if (!/\.tsx?$/.test(name)) continue;
+      assert.doesNotMatch(
+        await readFile(resolve(source, name), 'utf8'),
+        nameToIcon,
+        `${directory}/${name} passes an icon name instead of a constant`,
+      );
+    }
   }
 });
 
@@ -87,4 +80,36 @@ test('every text style that sets a font size also sets its line height', async (
     }
   }
   assert.deepEqual(violations, [], `styles missing lineHeight: ${violations.join(', ')}`);
+});
+
+test('official basics are re-exported without duplicate local components', async () => {
+  const src = resolve(root, 'packages/ui/src');
+  const files = await readdir(src);
+  const removed = [
+    'icon',
+    'button',
+    'checkbox',
+    'switch',
+    'select',
+    'tabs',
+    'choice-group',
+    'segmented',
+    'field',
+    'pagination',
+    'slider',
+    'text-input',
+    'choice',
+    'select-focus',
+  ];
+  for (const name of removed)
+    assert.ok(!files.includes(`${name}.tsx`), `${name} must use the official component`);
+  assert.match(
+    await readFile(resolve(src, 'index.tsx'), 'utf8'),
+    /export \* from ['"]nsh-longbridge['"]/,
+  );
+  const duplicate =
+    /export\s+(?:function|class)\s+(?:Button|IconButton|Input|TextInput|Checkbox|Switch|Select|Tabs|Field|Slider|Pagination|Avatar|Badge|Card|Separator|Spinner|Skeleton|Progress|Dialog|Popover|Menu|Tooltip|Toast)\b/;
+  for (const file of files.filter((file) => /\.tsx?$/.test(file))) {
+    assert.doesNotMatch(await readFile(resolve(src, file), 'utf8'), duplicate, file);
+  }
 });

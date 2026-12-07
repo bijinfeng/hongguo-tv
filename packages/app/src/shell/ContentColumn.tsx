@@ -1,6 +1,11 @@
-import { View, windowSize, type JSX } from 'nsh';
+import { View, windowSize, type JSX, type ViewProps } from 'nsh';
 import { space } from '@hongguo/ui';
+
 import type { Store } from '../store';
+
+/** The navigation lane is shared by the shell and every content-width calculation. */
+export const desktopSidebarWidth = () => space('3xl') * 3 + space('xl');
+export const DESKTOP_CONTENT_MAX = 1660;
 
 /**
  * Desktop content gutter on the spacing scale: `xl` (32) in a narrow window,
@@ -17,8 +22,8 @@ export function contentGutter() {
 /** Desktop content column: 1660 max width, centred by inset, with the shared gutter. */
 export function desktopContentFrame(options?: { top?: number; bottom?: number; gap?: number }) {
   // Self-centring collapses virtualized lists on the native hosts, so the column centres by inset.
-  const available = windowSize().width - 176;
-  const inset = Math.max(contentGutter(), (available - 1660) / 2);
+  const available = windowSize().width - desktopSidebarWidth();
+  const inset = Math.max(contentGutter(), (available - DESKTOP_CONTENT_MAX) / 2);
   return {
     width: '100%' as const,
     paddingHorizontal: inset,
@@ -31,20 +36,24 @@ export function desktopContentFrame(options?: { top?: number; bottom?: number; g
 /** The one content column shared by the browse pages; TV keeps the shell's own inset. */
 export function ContentColumn(props: {
   store: Store;
+  testID?: string;
   children?: JSX.Element;
   top?: number;
   bottom?: number;
+  onLayout?: ViewProps['onLayout'];
 }) {
   const gap = () => (props.store.target === 'tv' ? space('sm') : space('lg'));
   return (
     <View
+      testID={props.testID}
+      onLayout={props.onLayout}
       class="w-full"
       style={
         props.store.target === 'tv'
           ? { paddingBottom: props.bottom ?? 45, gap: gap() }
           : {
               ...desktopContentFrame({
-                top: props.top ?? space('md'),
+                top: props.top ?? space('lg'),
                 bottom: props.bottom ?? space('3xl'),
               }),
               gap: gap(),

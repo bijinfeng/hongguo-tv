@@ -9,10 +9,13 @@ import {
   space,
   textLineHeight,
   textSize,
+  tvFocusClass,
 } from '@hongguo/ui';
 import { SearchX } from 'nsh-icon-lucide';
 import { LoadMore } from '../LoadMore';
 import { PageScroll } from '../shell/PageScroll';
+import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
+import { posterGap } from '../shell/poster-grid';
 import { PosterCollection } from '../PosterCollection';
 import { type Store } from '../store';
 import { SearchForm, SearchKeyboard } from '../SearchForm';
@@ -93,6 +96,12 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
     void props.store.loadMore();
   };
   const tv = props.layout === 'tv';
+  const pending = () =>
+    props.store.query() && props.store.results.loading() && !props.store.resultsStale();
+  const staleMessage = () =>
+    props.store.results.loading()
+      ? '这些还是上一个关键词的结果，新结果正在加载。'
+      : '这些还是上一个关键词的结果。';
   const body = () => (
     <>
       <If when={props.store.searchFromCategory()}>
@@ -107,8 +116,12 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
       <View class={tv ? 'flex-1 min-h-0 flex-row' : 'w-full'} style={{ gap: tv ? 24 : 16 }}>
         <If when={tv}>
           <View
-            class="min-h-0"
-            style={{ width: fontScale() >= 1.25 ? 332 : 292, gap: space('md') }}
+            class="min-h-0 rounded-xl bg-muted/40"
+            style={{
+              width: fontScale() >= 1.25 ? 332 : 292,
+              gap: space('sm'),
+              padding: space('xs'),
+            }}
           >
             <SearchForm store={props.store} />
             <Scroll
@@ -126,7 +139,7 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
         </If>
         <View
           class={tv ? 'flex-1 min-w-0 min-h-0' : 'flex-1 min-w-0'}
-          style={{ gap: tv ? 12 : 16 }}
+          style={{ gap: tv ? space('sm') : space('md') }}
         >
           <View
             class="flex-row flex-wrap items-center justify-between"
@@ -144,11 +157,15 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
             <If when={props.store.query()}>
               <Button
                 testID="clear-query"
-                label="清除搜索"
-                variant="quiet"
-                compact
+                class={tv ? tvFocusClass() : undefined}
+
+                variant="ghost"
+                size="sm"
                 onPress={props.store.clearQuery}
-              />
+                accessibilityLabel="清除搜索"
+              >
+                {'清除搜索'}
+              </Button>
             </If>
           </View>
           <If when={!tv}>
@@ -159,20 +176,26 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
           <If
             when={props.store.query() && props.store.resultsStale() && !props.store.results.error()}
           >
-            <Notice
-              message={
-                props.store.results.loading()
-                  ? '这些还是上一个关键词的结果，新结果正在加载。'
-                  : '这些还是上一个关键词的结果。'
+            <If
+              when={tv}
+              else={
+                <UiText role="meta" tone="muted">
+                  {staleMessage()}
+                </UiText>
               }
-            />
+            >
+              <Notice message={staleMessage()} />
+            </If>
           </If>
-          <If
-            when={
-              props.store.query() && props.store.results.loading() && !props.store.resultsStale()
-            }
-          >
-            <Text class="text-base text-muted-foreground">正在找剧…</Text>
+          <If when={pending()}>
+            <If
+              when={tv || items().length > 0}
+              else={
+                <PosterGridSkeleton testID="search-pending" label="正在找剧" rowGap={posterGap()} />
+              }
+            >
+              <Text class="text-base text-muted-foreground">正在找剧…</Text>
+            </If>
           </If>
           <If when={props.store.query() && errorMessage(props.store.results.error(), '搜索失败')}>
             <Notice
@@ -200,20 +223,22 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
                 <Each of={suggestions()} key={(item) => item.query || item.title}>
                   {(item) => (
                     <Button
+                      variant={tv ? 'outline' : 'secondary'}
                       testID={`discovery-query-${item().query || item().title}`}
-                      label={item().query || item().title}
-                      compact
-                      displayLabel={
-                        Array.from(item().query || item().title)
-                          .slice(0, 18)
-                          .join('') +
-                        (Array.from(item().query || item().title).length > 18 ? '…' : '')
-                      }
+
+                      size="sm"
+
                       onPress={() => {
-                        props.store.draft.set(item().query || item().title);
+                        props.store.setSearchDraft(item().query || item().title);
                         props.store.submit();
                       }}
-                    />
+                      accessibilityLabel={item().query || item().title}
+                    >
+                      {Array.from(item().query || item().title)
+                        .slice(0, 18)
+                        .join('') +
+                        (Array.from(item().query || item().title).length > 18 ? '…' : '')}
+                    </Button>
                   )}
                 </Each>
               </Controls>
@@ -268,7 +293,7 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
                 .join(' · ') || undefined
             }
             onOpen={(drama, restore) => {
-              props.store.searchSelection.set(drama.series_id);
+              props.store.selectSearchResult(drama.series_id);
               props.store.open(drama, restore);
             }}
             footer={() => (
@@ -283,6 +308,9 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
                 }
               >
                 <LoadMore
+                  inlineError={!tv}
+                  centered={!tv}
+                  label={tv ? undefined : '查看更多结果'}
                   testID="search-more"
                   buttonRef={(ref) => {
                     more = ref;
@@ -321,8 +349,8 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
     <PageScroll
       target={props.store.target}
       testID="results"
-      top={24}
-      gap={props.store.query() ? 28 : 16}
+      top={space('lg')}
+      gap={space('md')}
       // Only a gesture that stopped costs a layout read, the same way the grid's own scroll does.
       onScrollSettled={() => captureGrid?.()}
     >

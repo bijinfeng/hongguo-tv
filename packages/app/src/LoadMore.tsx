@@ -1,6 +1,14 @@
+import {
+  SourceFocus,
+  Button,
+  Notice,
+  UiText,
+  space,
+  tvFocusClass,
+  useErrorToast,
+} from '@hongguo/ui';
 import { View, type ViewProps, type ViewRef } from 'nsh';
-import { ChevronRight } from 'nsh-icon-lucide';
-import { Button, Notice, space } from '@hongguo/ui';
+import type { BrowsePagination } from './browse-pagination';
 
 /**
  * The one paging action: another page is waiting, and the reader appends it.
@@ -10,9 +18,7 @@ import { Button, Notice, space } from '@hongguo/ui';
  * trailing edge between pages. A page supplies only what it alone knows: that another page is
  * waiting, which request appends it, and which request retries the cursor that failed.
  *
- * The failure sits above the action that retries it and carries no recovery of its own: the cause
- * and its one retry stay one gesture. First loads and failed filter changes keep the page-level
- * `Notice`, so a failure is stated once, next to the thing that answers it.
+ * The action remains in the list on both platforms. Desktop shows the failure in a toast.
  */
 export interface LoadMoreProps {
   testID: string;
@@ -26,41 +32,122 @@ export interface LoadMoreProps {
   disabled?: boolean;
   /** Why the last append failed; empty or absent when it did not. */
   error?: string;
+  inlineError?: boolean;
+  centered?: boolean;
+  label?: string;
   noticeTestID?: string;
   buttonRef?: (ref: ViewRef) => void;
   onFocus?: () => void;
   onFocusedRemoval?: () => void;
+  buttonClass?: string;
   /** Layout-only additions; the action keeps its own spacing, alignment and control metrics. */
   style?: ViewProps['style'];
 }
 
 export function LoadMore(props: LoadMoreProps) {
+  const toastErrors = useErrorToast(
+    () => props.error,
+    () => ({ testID: `${props.testID}-error-toast` }),
+  );
+  const inline = () => !toastErrors && !!props.inlineError && !!props.error;
   return (
-    <View class="items-end" style={{ gap: space('sm'), ...props.style }}>
-      <If when={!!props.error}>
-        <Notice error message={props.error ?? ''} testID={props.noticeTestID} />
+    <View
+      testID={`${props.testID}-layout`}
+      class={
+        inline() && !props.centered
+          ? 'flex-row items-center shrink-0'
+          : props.centered
+            ? 'items-center shrink-0'
+            : 'items-end shrink-0'
+      }
+      style={{ gap: space('sm'), paddingHorizontal: space('xs'), ...props.style }}
+    >
+      <If when={!toastErrors && !!props.error}>
+        <View class={inline() && !props.centered ? 'flex-1 min-w-0' : 'w-full'}>
+          <Notice error message={props.error ?? ''} testID={props.noticeTestID} />
+        </View>
       </If>
-      <Button
-        buttonRef={props.buttonRef}
-        onFocus={props.onFocus}
-        onFocusedRemoval={props.onFocusedRemoval}
-        testID={props.testID}
-        // The name stays the action for screen readers; only the visible text reports the wait.
-        label={props.error ? '重试加载更多' : '加载更多'}
-        displayLabel={props.pending ? '正在加载…' : undefined}
-        // Keep the action focusable while it waits: making it disabled drops the remote's focus,
-        // and the rebuilt idle/error action cannot reliably take it back. The press guard below
-        // still refuses a second request.
-        disabled={props.disabled}
-        variant="quiet"
-        size="sm"
-        icon={ChevronRight}
-        onPress={() => {
-          if (props.pending || props.disabled) return;
-          if (props.error) props.onRetry();
-          else props.onLoadMore();
-        }}
+      <SourceFocus
+        onRemoved={() => props.onFocusedRemoval?.()}
+        render={(source) => (
+          <Button
+            ref={(node) => props.buttonRef?.(node)}
+            class={props.buttonClass}
+
+            testID={props.testID}
+            // The name stays the action for screen readers; only the visible text reports the wait.
+
+            loading={props.pending}
+            disabled={props.disabled}
+            variant="ghost"
+            size="sm"
+
+            onPress={() => {
+              if (props.pending || props.disabled) return;
+              if (props.error) props.onRetry();
+              else props.onLoadMore();
+            }}
+            accessibilityLabel={props.error ? '重试加载更多' : (props.label ?? '加载更多')}
+            onFocus={() => {
+              source.onFocus();
+              props.onFocus?.();
+            }}
+            onBlur={() => {
+              source.onBlur();
+            }}
+            iconEnd="chevron-right"
+          >
+            {(props.pending ? '正在加载…' : undefined) ??
+              (props.error ? '重试加载更多' : (props.label ?? '加载更多'))}
+          </Button>
+        )}
       />
     </View>
+  );
+}
+
+export function BrowsePaginationTail(props: {
+  paging: BrowsePagination;
+  testID: string;
+  tv?: boolean;
+  horizontal?: boolean;
+  focusGuard: () => () => boolean;
+}) {
+  const action = () => {
+    void props.paging.retry(props.focusGuard());
+  };
+  const showAction = () =>
+    !!props.paging.error() || props.paging.needsAction() || props.paging.actionPending();
+  return (
+    <If when={showAction() || props.paging.waiting()}>
+      <View
+        class="justify-center"
+        style={{
+          width: props.horizontal ? 144 : '100%',
+          height: props.horizontal ? '100%' : undefined,
+          paddingVertical: space('sm'),
+          paddingHorizontal: space('xs'),
+        }}
+      >
+        <If
+          when={showAction()}
+          else={
+            <View class="items-center" accessibilityLiveRegion="polite">
+              <UiText role="meta">正在加载…</UiText>
+            </View>
+          }
+        >
+          <LoadMore
+            centered
+            testID={props.testID}
+            buttonClass={props.tv ? tvFocusClass() : undefined}
+            pending={props.paging.busy()}
+            error={props.paging.error()}
+            onLoadMore={action}
+            onRetry={action}
+          />
+        </If>
+      </View>
+    </If>
   );
 }

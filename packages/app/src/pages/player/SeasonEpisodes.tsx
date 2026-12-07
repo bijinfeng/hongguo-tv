@@ -1,6 +1,4 @@
-import { Lock } from 'nsh-icon-lucide';
-import { Scroll, Text, View, effect, signal, untracked } from 'nsh';
-import type { Drama, Episode } from '@hongguo/core-client';
+import { Icon } from 'nsh-icon';
 import {
   Button,
   CinemaChips,
@@ -11,11 +9,17 @@ import {
   textLineHeight,
   textSize,
 } from '@hongguo/ui';
+import { Lock } from 'nsh-icon-lucide';
+import { Scroll, Text, View, effect, signal, untracked } from 'nsh';
+import { SeasonPicker } from '../../SeasonPicker';
+import { tvColumns } from '../../shell/tv-layout';
+import { PLAYER_EPISODES_PER_PAGE, playerEpisodeCellWidth, playerEpisodeColumns } from './layout';
+
+import type { Drama, Episode } from '@hongguo/core-client';
+
 import type { Store } from '../../store';
 import type { SeasonsController } from '../../seasons';
 import type { createSeasonDetail } from '../../season-detail';
-import { SeasonPicker } from '../../SeasonPicker';
-import { tvColumns } from '../../shell/tv-layout';
 
 /** Compact season switcher for the player rail; the shared picker keeps the reading order. */
 function RailSeasons(props: {
@@ -95,13 +99,22 @@ export function Episodes(props: {
   current?: Episode;
   target: 'desktop' | 'tv';
   cinema?: boolean;
+  stacked?: boolean;
+  compact?: boolean;
+  inPage?: boolean;
   onSelect: (episode: Episode) => void;
 }) {
   const width = signal(0);
-  const size = 24;
+  const desktop = props.target === 'desktop';
+  const gap = () => space('xs');
+  const desktopColumns = () => playerEpisodeColumns(width(), props.stacked === true);
+  const size = PLAYER_EPISODES_PER_PAGE;
   const episodes = () => props.drama.episodes ?? [];
   const initial = episodes().findIndex((episode) => episode.video_id === props.current?.video_id);
   const segment = signal(Math.max(0, Math.floor(initial / size)));
+  const page = () => Math.min(segment(), Math.max(0, Math.ceil(episodes().length / size) - 1));
+  const visible = () => episodes().slice(page() * size, (page() + 1) * size);
+  const inPage = desktop && props.inPage === true;
   // The current episode can move to another segment without this grid remounting (next episode,
   // auto-advance, a resumed position); the range follows it once its episode is present.
   let shown = '';
@@ -116,73 +129,110 @@ export function Episodes(props: {
       segment.set(Math.max(0, Math.floor(index / size)));
     });
   });
-  return (
-    <View class={props.cinema ? 'flex-1 min-h-0 items-start gap-4' : 'flex-1 gap-5'}>
-      <EpisodeRange
-        value={segment()}
-        count={episodes().length}
-        pageSize={size}
-        cinema={props.cinema}
-        // TV never opens a range list inside the 选集 sheet: the ranges sit on the row.
-        inline={props.target === 'tv'}
-        onChange={segment.set}
-      />
-      {/* `items-start` keeps the trigger at its own width; the grid keeps the lane's and scrolls. */}
-      <Scroll
-        class={props.cinema ? 'flex-1 min-h-0 w-full' : 'flex-1'}
-        contentStyle={{ width: '100%', paddingBottom: space('sm') }}
-      >
-        <View
-          class="flex-row flex-wrap"
-          onLayout={({ bounds }) => {
-            if (bounds.size.width > 0) width.set(bounds.size.width);
-          }}
-          style={{ rowGap: space('xs') }}
-        >
-          <Each
-            of={episodes().slice(segment() * size, (segment() + 1) * size)}
-            key={(episode) => episode.video_id}
-          >
-            {(episode) => (
-              <View
-                style={{
-                  width: `${100 / (props.target === 'tv' ? tvColumns('episodes', width()) : 4)}%`,
-                  paddingRight: space('xs'),
-                }}
-              >
-                <If
-                  when={props.cinema}
-                  else={
-                    <Button
-                      testID={`player-episode-${episode().video_id}`}
-                      episode="player"
-                      label={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
-                      displayLabel={
-                        props.target === 'tv'
-                          ? String(episode().index)
-                          : String(episode().index).padStart(2, '0')
-                      }
-                      icon={episode().locked ? Lock : undefined}
-                      disabled={episode().locked}
-                      selected={episode().video_id === props.current?.video_id}
-                      onPress={() => props.onSelect(episode())}
-                    />
+  const grid = (
+    <View
+      class="flex-row flex-wrap"
+      onLayout={({ bounds }) => {
+        if (bounds.size.width > 0) width.set(bounds.size.width);
+      }}
+      style={{ rowGap: gap(), columnGap: desktop ? gap() : 0 }}
+    >
+      <Each of={visible()} key={(episode) => episode.video_id}>
+        {(episode) => (
+          <View
+            style={
+              desktop
+                ? {
+                    width: props.compact
+                      ? playerEpisodeCellWidth()
+                      : Math.max(
+                          1,
+                          Math.floor((width() - (desktopColumns() - 1) * gap()) / desktopColumns()),
+                        ),
                   }
+                : { width: `${100 / tvColumns('episodes', width())}%`, paddingRight: gap() }
+            }
+          >
+            <If
+              when={props.cinema}
+              else={
+                <Button
+                  variant="outline"
+                  testID={`player-episode-${episode().video_id}`}
+                  size="lg"
+
+                  disabled={episode().locked}
+                  selected={episode().video_id === props.current?.video_id}
+                  onPress={() => props.onSelect(episode())}
+                  accessibilityLabel={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
                 >
-                  <CinemaEpisodeButton
-                    testID={`player-episode-${episode().video_id}`}
-                    index={episode().index}
-                    label={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
-                    locked={episode().locked}
-                    selected={episode().video_id === props.current?.video_id}
-                    onPress={() => props.onSelect(episode())}
-                  />
-                </If>
-              </View>
-            )}
-          </Each>
+                  <If when={episode().locked ? Lock : undefined}>
+                    <Icon icon={episode().locked ? Lock : undefined!} />
+                  </If>
+                  {(props.target === 'tv'
+                    ? String(episode().index)
+                    : String(episode().index).padStart(2, '0')) ??
+                    `第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
+                </Button>
+              }
+            >
+              <CinemaEpisodeButton
+                testID={`player-episode-${episode().video_id}`}
+                index={episode().index}
+                label={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
+                locked={episode().locked}
+                desktop={desktop}
+                selected={episode().video_id === props.current?.video_id}
+                onPress={() => props.onSelect(episode())}
+              />
+            </If>
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+  return (
+    <View
+      class={
+        inPage
+          ? 'w-full items-start gap-4'
+          : props.cinema
+            ? 'flex-1 min-h-0 items-start gap-4'
+            : 'flex-1 gap-5'
+      }
+    >
+      <If when={!desktop || episodes().length > size}>
+        <EpisodeRange
+          value={page()}
+          count={episodes().length}
+          pageSize={size}
+          cinema={props.cinema}
+          // TV never opens a range list inside the 选集 sheet: the ranges sit on the row.
+          inline={!desktop}
+          onChange={segment.set}
+        />
+      </If>
+      {inPage ? (
+        <View
+          testID="player-episode-grid"
+          class="w-full"
+          style={{ paddingHorizontal: space('xxs') }}
+        >
+          {grid}
         </View>
-      </Scroll>
+      ) : (
+        <Scroll
+          testID="player-episode-grid-scroll"
+          class={props.cinema ? 'flex-1 min-h-0 w-full' : 'flex-1'}
+          contentStyle={{
+            width: '100%',
+            paddingBottom: space('sm'),
+            paddingHorizontal: desktop ? space('xxs') : 0,
+          }}
+        >
+          {grid}
+        </Scroll>
+      )}
     </View>
   );
 }
@@ -197,6 +247,9 @@ export type SeasonEpisodesProps = {
   drama: Drama;
   episode: Episode;
   target: 'desktop' | 'tv';
+  stacked?: boolean;
+  compact?: boolean;
+  inPage?: boolean;
   playingId?: string;
   resume: Store['resume'];
   onBrowse: () => void;
@@ -211,12 +264,21 @@ export function SeasonEpisodes(props: SeasonEpisodesProps) {
   return (
     <View
       testID={props.testID}
-      class={props.cinema ? 'flex-1 min-h-0 items-start gap-4' : 'flex-1 gap-4'}
+      class={
+        props.compact
+          ? 'flex-1 min-w-0 gap-4'
+          : props.inPage
+            ? 'w-full items-start gap-4'
+            : props.cinema
+              ? 'flex-1 min-h-0 items-start gap-4'
+              : 'flex-1 gap-4'
+      }
     >
-      <If when={props.cinema} else={<RailSeasons {...props} />}>
+      <If when={props.cinema && !props.compact}>
         <CinemaSeasons {...props} />
       </If>
       <If when={!props.cinema}>
+        <RailSeasons {...props} />
         <Text role="header" accessibilityLevel={2} class="text-lg font-semibold text-foreground">
           {summary()?.title ?? props.drama.title}
         </Text>
@@ -239,6 +301,9 @@ export function SeasonEpisodes(props: SeasonEpisodesProps) {
             props.detail.drama()!.series_id === props.drama.series_id ? props.episode : undefined
           }
           target={props.target}
+          stacked={props.stacked}
+          compact={props.compact}
+          inPage={props.inPage}
           cinema={props.cinema}
           onSelect={(episode) => props.onSelect(props.detail.drama()!, episode)}
         />

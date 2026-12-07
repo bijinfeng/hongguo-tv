@@ -1,39 +1,54 @@
-import { Search, Settings } from 'nsh-icon-lucide';
-import { View, type ImageAsset } from 'nsh';
-import { Button, IconButton, Logo, space } from '@hongguo/ui';
-import type { Store } from '../store';
+import { Button, Logo, space } from '@hongguo/ui';
+
+import { View, signal, type ImageAsset } from 'nsh';
 import { Navigation } from '../shell/Navigation';
+
+import type { Store } from '../store';
 
 /** Four destinations and two tools; account identity belongs to Mine. */
 export function TvHeader(props: { store: Store; logoMark: ImageAsset }) {
+  const focused = signal<'search' | 'settings' | undefined>(undefined);
   return (
     <View
       testID="tv-header"
       class="flex-row flex-wrap items-center"
-      style={{ minHeight: 52, gap: space('lg'), paddingBottom: space('sm') }}
+      style={{ gap: space('lg'), paddingBottom: space('md') }}
     >
-      {/* One lockup size across surfaces: the same brand mark and wordmark in the window bar and
-          here. TV keeps the compact size too; at 960×540 points the 24-point mark still reads, and
-          the header's height comes from the 40-point navigation controls, not from the logo. */}
+      {/* Use the same compact brand lockup as the desktop window bar. */}
       <Logo mark={props.logoMark} size="compact" />
       <View style={{ flexGrow: 1, flexShrink: 0, flexBasis: 'max-content', maxWidth: '100%' }}>
         <Navigation store={props.store} layout="tv" />
       </View>
       <View class="flex-row items-center" style={{ gap: space('xs'), marginLeft: 'auto' }}>
         <Button
+          variant={focused() === 'search' ? 'default' : 'ghost'}
+          size="lg"
+          class="focus-visible:outline-0"
           testID="nav-search"
-          icon={Search}
-          label="搜索短剧"
-          displayLabel="搜索"
-          buttonRef={(ref) => props.store.primaryRef('search', ref)}
+          iconOnly
+          onFocus={() => focused.set('search')}
+          onBlur={() => {
+            if (focused() === 'search') focused.set(undefined);
+          }}
+          ref={(ref) => props.store.primaryRef('search', ref)}
           onPress={props.store.openSearch}
+          accessibilityLabel="搜索短剧"
+          icon="search"
         />
-        <IconButton
+        <Button
+          variant={focused() === 'settings' ? 'default' : 'ghost'}
+          size="lg"
+          class="focus-visible:outline-0"
           testID="nav-settings"
-          icon={Settings}
-          label="设置"
-          buttonRef={(ref) => props.store.primaryRef('settings', ref)}
+          iconOnly
+          onFocus={() => focused.set('settings')}
+          onBlur={() => {
+            if (focused() === 'settings') focused.set(undefined);
+          }}
+          ref={(ref) => props.store.primaryRef('settings', ref)}
           onPress={() => props.store.settingsPage()}
+          accessibilityLabel="设置"
+          icon="settings"
         />
       </View>
     </View>

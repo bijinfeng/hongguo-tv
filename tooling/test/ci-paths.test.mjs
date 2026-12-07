@@ -63,25 +63,44 @@ test('an app reaches its own target and never another', () => {
     desktop: true,
     tv: false,
     security: false,
+    ui: true,
   });
   assert.deepEqual(classify('apps/tv/fixtures/t0-a.mp4'), {
     rust: false,
     desktop: false,
     tv: true,
     security: false,
+    ui: true,
   });
 });
 
-test('the harness is a test host, so its own edits build no target', () => {
+test('the Web UI job follows the app and harness inputs it renders', () => {
+  // The generated Web project copies the app's manifest, lockfile, logo and entry pages.
+  for (const path of [
+    'apps/desktop/App.tsx',
+    'apps/desktop/Preview.tsx',
+    'apps/tv/Preview.tsx',
+    'apps/harness/nsh.json',
+    'apps/harness/nsh.lock',
+    'apps/harness/assets/hongguo-logo.png',
+  ]) {
+    const verdict = classify(path);
+    assert.equal(verdict.ui, true, path);
+  }
+  // A native crate is still Rust-only: the Web page entry never compiles it.
+  assert.equal(classify('apps/desktop/native/src/lib.rs').ui, false);
+});
+
+test('the harness is a test host, so its own edits build no target but do run the Web UI', () => {
   for (const path of ['apps/harness/App.tsx', 'apps/harness/App.test.tsx', 'apps/harness/nsh.json'])
-    assert.deepEqual(classify(path), none, path);
+    assert.deepEqual(classify(path), { ...none, ui: true }, path);
 });
 
 test('a native crate still needs the Rust matrix', () => {
   for (const path of ['apps/desktop/native/src/lib.rs', 'apps/tv/native/src/lib.rs']) {
     assert.deepEqual(
       classify(path),
-      { rust: true, desktop: false, tv: false, security: true },
+      { rust: true, desktop: false, tv: false, security: true, ui: false },
       path,
     );
   }
@@ -130,6 +149,7 @@ test('a mix of paths merges, and one undecidable path restores the full matrix',
     desktop: false,
     tv: true,
     security: false,
+    ui: true,
   });
   assert.equal(combine([classify('apps/tv/App.tsx'), classify('crates/core/src/lib.rs')]), all);
 });
@@ -142,6 +162,7 @@ test('an empty selection never silently skips the matrix', () => {
     desktop: false,
     tv: true,
     security: false,
+    ui: true,
   });
 });
 
@@ -151,12 +172,14 @@ test('composition roots are classified by the shared ownership table', () => {
     desktop: true,
     tv: false,
     security: false,
+    ui: true,
   });
   assert.deepEqual(classify('packages/app/src/tv/pages/Search.tsx'), {
     rust: false,
     desktop: false,
     tv: true,
     security: false,
+    ui: true,
   });
   assert.equal(classify('packages/app/src/shared/store.ts'), null);
   assert.equal(classify('packages/app/src/pages/Search.tsx'), null);

@@ -6,7 +6,7 @@ import { textWeight } from './typography';
 const MARK_SIZE = 28;
 const MARK_SIZE_COMPACT = 24;
 const WORDMARK_SIZE = 26;
-const WORDMARK_SIZE_COMPACT = 22;
+const WORDMARK_SIZE_COMPACT = 20;
 
 /** The caller supplies the approved brand bitmap; its accessible name stays stable. */
 export function Logo(props: { mark: ImageAsset; class?: string; size?: 'default' | 'compact' }) {
@@ -15,7 +15,7 @@ export function Logo(props: { mark: ImageAsset; class?: string; size?: 'default'
     <View
       accessibilityLabel="红果短剧"
       class={`flex-row items-center ${props.class ?? ''}`}
-      style={{ gap: compact() ? space('xxs') : space('xs') }}
+      style={{ gap: space('xs') }}
     >
       <Image
         src={props.mark}

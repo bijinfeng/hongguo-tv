@@ -1,10 +1,10 @@
+import { Icon } from 'nsh-icon';
 import { ChevronRight } from 'nsh-icon-lucide';
-import { Text, View, reduceMotion, token, type ViewRef } from 'nsh';
-import { CardRoot } from './card-controls';
-import { Icon } from './icon';
-import { border, controlMetrics, space, focusRingClass } from './foundation';
-import { motionTokens } from './motion';
-import { textLineHeight, textSize, textWeight } from './typography';
+import { Button } from 'nsh-longbridge';
+import { token, Text, View, type ViewRef } from 'nsh';
+import { useCardControl } from './card-controls';
+
+import { controlMetrics, space, tvFocusClass, type ProductTarget } from './foundation';
 
 /**
  * One destination or command drawn across the full row: the name on the leading edge, a
@@ -15,10 +15,13 @@ export interface ActionRowProps {
   label: string;
   /** Optional second line under the name; read as the action's description. */
   description?: string;
+  /** Optional Lucide glyph before the destination name. */
+  leadingIcon?: string;
   /** Trailing glyph; defaults to the forward chevron navigation rows draw. */
   trailingIcon?: string;
   /** Draws the hairline that separates this row from the one above it. */
   divided?: boolean;
+  target?: ProductTarget;
   disabled?: boolean;
   testID?: string;
   buttonRef?: (ref: ViewRef) => void;
@@ -26,60 +29,55 @@ export interface ActionRowProps {
   onPress: () => void;
 }
 
-/** The design draft's list row: 54 on desktop, taller only as the density token grows. */
-/** A row with a description carries two text lines, so its minimum follows the content. */
-const rowHeight = () => controlMetrics().height + space('sm');
-const rowMinHeight = () => rowHeight();
-
-/** Full-row navigation or command target with shared hover, disabled and focus treatment. */
+/** A destination row; the official button owns its appearance and activation. */
 export function ActionRow(props: ActionRowProps) {
+  const member = useCardControl(() => !props.disabled);
   return (
-    <CardRoot
-      ref={(ref) => props.buttonRef?.(ref)}
-      testID={props.testID}
-      accessibilityLabel={props.label}
-      accessibilityDescription={props.description}
-      disabled={props.disabled}
-      onFocus={props.onFocus}
-      onPress={() => {
-        if (!props.disabled) props.onPress();
-      }}
-      class={`w-full flex-row items-center justify-between ${focusRingClass(4)} ${props.disabled ? '' : 'hover:bg-muted active:bg-border'}`}
-      style={{
-        minHeight: props.description ? undefined : rowMinHeight(),
-        paddingVertical: props.description ? space('sm') : 0,
-        gap: space('sm'),
-        borderTopWidth: props.divided ? border : 0,
-        borderTopColor: token('border'),
-        transitionProperty: 'colors',
-        transitionDuration: reduceMotion() || props.disabled ? 0 : motionTokens.fast,
-      }}
-    >
-      <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
-        <Text
+    <View class={props.divided ? 'border-t border-border' : undefined}>
+      <Button
+        variant="ghost"
+        ref={(ref) => {
+          if (member) member.ref = ref;
+          props.buttonRef?.(ref);
+        }}
+        testID={props.testID}
+        accessibilityLabel={props.label}
+        accessibilityHint={props.description}
+        disabled={props.disabled}
+        onFocus={() => {
+          member?.focus();
+          props.onFocus?.();
+        }}
+        onBlur={() => member?.blur()}
+        onPress={props.onPress}
+        class={`w-full ${props.leadingIcon ? 'justify-start' : ''} ${props.target === 'tv' ? tvFocusClass() : ''}`}
+        labelClass="flex-1 text-left"
+        labelStyle={{ numberOfLines: 1 }}
+      >
+        <If when={props.leadingIcon}>
+          <Icon
+            icon={props.leadingIcon!}
+            class="text-muted-foreground"
+            size={token('icon-size-sm')}
+          />
+        </If>
+        {props.label}
+        <Icon
+          icon={props.trailingIcon ?? ChevronRight}
+          class="text-muted-foreground"
+          size={token('icon-size-sm')}
+        />
+      </Button>
+      <If when={props.description}>
+        <View
           style={{
-            fontSize: textSize('body'),
-            lineHeight: textLineHeight('body'),
-            fontWeight: textWeight('body'),
-            color: token(props.disabled ? 'muted-foreground' : 'foreground'),
+            paddingHorizontal: controlMetrics().paddingHorizontal,
+            marginBottom: space('xs'),
           }}
         >
-          {props.label}
-        </Text>
-        <If when={props.description}>
-          <Text
-            style={{
-              fontSize: textSize('meta'),
-              lineHeight: textLineHeight('meta'),
-              fontWeight: textWeight('meta'),
-              color: token('muted-foreground'),
-            }}
-          >
-            {props.description}
-          </Text>
-        </If>
-      </View>
-      <Icon icon={props.trailingIcon ?? ChevronRight} tone="muted-foreground" size="sm" />
-    </CardRoot>
+          <Text class="text-sm text-muted-foreground">{props.description}</Text>
+        </View>
+      </If>
+    </View>
   );
 }

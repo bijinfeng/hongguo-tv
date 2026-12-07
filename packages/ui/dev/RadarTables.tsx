@@ -1,5 +1,5 @@
+import { Button } from 'nsh-longbridge';
 import { View, batch, signal } from 'nsh';
-import { Button } from '../src/button';
 import { UiText } from '../src/display';
 import { type ProductTarget } from '../src/foundation';
 import {
@@ -56,7 +56,7 @@ const rows: RadarTableRow[] = [
 ];
 
 /** An external owner exercises presentation contracts without catalog, media or history services. */
-export function RadarTables(props: { target: ProductTarget }) {
+export function RadarTables(_props: { target: ProductTarget }) {
   const selected = signal(first);
   const requested = signal('none');
   const source = signal('none');
@@ -91,61 +91,125 @@ export function RadarTables(props: { target: ProductTarget }) {
         <UiText role="section">只读表格基础组件验收</UiText>
         <View class="flex-row flex-wrap gap-3">
           <Button
+            variant="outline"
             testID="radar-sample-reject"
-            label="拒绝选择"
+
             onPress={() => accepted.set(false)}
-          />
+            accessibilityLabel="拒绝选择"
+          >
+            {'拒绝选择'}
+          </Button>
           <Button
+            variant="outline"
             testID="radar-sample-accept"
-            label="接受选择"
+
             onPress={() => accepted.set(true)}
-          />
+            accessibilityLabel="接受选择"
+          >
+            {'接受选择'}
+          </Button>
           <Button
+            variant="outline"
             testID="radar-sample-external"
-            label="外部选择"
+
             onPress={() => selected.set(second)}
-          />
-          <Button testID="radar-sample-reset" label="重置并聚焦首行" onPress={reset} />
+            accessibilityLabel="外部选择"
+          >
+            {'外部选择'}
+          </Button>
           <Button
+            variant="outline"
+            testID="radar-sample-reset"
+
+            onPress={reset}
+            accessibilityLabel="重置并聚焦首行"
+          >
+            {'重置并聚焦首行'}
+          </Button>
+          <Button
+            variant="outline"
             testID="radar-sample-columns"
-            label="切换列集"
+
             onPress={() => {
               intent++;
               wide.set(!wide());
             }}
-          />
+            accessibilityLabel="切换列集"
+          >
+            {'切换列集'}
+          </Button>
           <Button
+            variant="outline"
             testID="radar-sample-empty"
-            label="切换空表"
+
             onPress={() => {
               intent++;
               empty.set(!empty());
             }}
-          />
+            accessibilityLabel="切换空表"
+          >
+            {'切换空表'}
+          </Button>
           <Button
+            variant="outline"
             testID="radar-sample-pending"
-            label="切换读取中"
+
             onPress={() => pending.set(pending() ? '' : selected())}
-          />
+            accessibilityLabel="切换读取中"
+          >
+            {'切换读取中'}
+          </Button>
           <Button
+            variant="outline"
             testID="radar-sample-active"
-            label="切换恢复许可"
+
             onPress={() => {
               intent++;
               active.set(!active());
             }}
-          />
-          <Button testID="radar-sample-first" label="恢复首行" onPress={() => restore(first)} />
-          <Button testID="radar-sample-second" label="恢复第二行" onPress={() => restore(second)} />
-          <Button testID="radar-sample-later" label="恢复后段行" onPress={() => restore(later)} />
+            accessibilityLabel="切换恢复许可"
+          >
+            {'切换恢复许可'}
+          </Button>
           <Button
+            variant="outline"
+            testID="radar-sample-first"
+
+            onPress={() => restore(first)}
+            accessibilityLabel="恢复首行"
+          >
+            {'恢复首行'}
+          </Button>
+          <Button
+            variant="outline"
+            testID="radar-sample-second"
+
+            onPress={() => restore(second)}
+            accessibilityLabel="恢复第二行"
+          >
+            {'恢复第二行'}
+          </Button>
+          <Button
+            variant="outline"
+            testID="radar-sample-later"
+
+            onPress={() => restore(later)}
+            accessibilityLabel="恢复后段行"
+          >
+            {'恢复后段行'}
+          </Button>
+          <Button
+            variant="outline"
             testID="radar-sample-stale"
-            label="模拟过期返回"
+
             onPress={() => {
               const owner = intent++;
               table?.restore(later, () => owner === intent);
             }}
-          />
+            accessibilityLabel="模拟过期返回"
+          >
+            {'模拟过期返回'}
+          </Button>
         </View>
         <UiText role="meta">{`selected:${selected()} · requested:${requested()} · presses:${presses()}`}</UiText>
         <UiText role="meta">{`source:${source()} · active:${active()} · columns:${wide() ? 'wide' : 'compact'} · rows:${empty() ? 0 : rows.length} · pending:${pending() || 'none'}`}</UiText>
@@ -153,7 +217,6 @@ export function RadarTables(props: { target: ProductTarget }) {
           <UiText>暂无条目</UiText>
         </If>
         <RadarTable
-          focusMode={props.target === 'tv' ? 'row' : 'cell'}
           collection={wide() ? 'wide' : 'compact'}
           columns={
             wide()

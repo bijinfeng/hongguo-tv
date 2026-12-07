@@ -125,11 +125,25 @@ export function registerPlayerMediaHost(
     const pausedAt = displayedTime();
     await app.wait(1200);
     expect(displayedTime()).toBe(pausedAt);
+    if (target !== 'android') {
+      const frame = app.layout('id:player-media-frame')!;
+      const rail = app.layout('id:player-episode-rail')!;
+      const first = app.layout('id:player-episode-456')!;
+      const second = app.layout('id:player-episode-457')!;
+      expect(Math.abs(frame.x - rail.x)).toBeLessThan(2);
+      expect(Math.abs(frame.width - rail.width)).toBeLessThan(2);
+      expect(rail.y).toBeGreaterThan(frame.y + frame.height);
+      expect(Math.abs(first.y - second.y)).toBeLessThan(2);
+      expect(app.shows('id:episode-range')).toBe(false);
+      expect(app.accessibility('id:player-episode-456')?.selected).toBe(true);
+      expect(app.enabled('id:player-episode-458')).toBe(false);
+    }
     await app.screenshot(`${artifacts}/paused-light.png`);
     await app.setColorScheme('dark');
     await app.screenshot(`${artifacts}/paused-dark.png`);
     if (target === 'android') await app.press('更多');
     await app.press('播放速度');
+    if (target !== 'android') await app.screenshot(`${artifacts}/speed-menu.png`);
     try {
       await app.press('1.5×');
     } catch (error) {
@@ -145,6 +159,12 @@ export function registerPlayerMediaHost(
       await app.setColorScheme('dark');
       await app.press('关闭播放设置');
     } else {
+      await app.press('清晰度');
+      await app.waitFor('720P');
+      await app.waitFor('480P');
+      await app.screenshot(`${artifacts}/quality-menu.png`);
+      await app.keyboard.press('escape');
+      await app.waitFor('480P', { state: 'gone' });
       await app.press('静音');
       await app.waitFor('取消静音');
       await app.press('取消静音');
@@ -168,7 +188,9 @@ export function registerPlayerMediaHost(
       await app.keyboard.press('right');
     }
     await app.wait(400);
-    expect(app.count('id:player-video')).toBe(1);
+    // macOS Video is not a queryable test node; the host trace verifies node identity.
+    expect(app.enabled('播放进度')).toBe(true);
+    expect(/^\d{2}:\d{2} \/ 00:12$/.test(displayedTime())).toBe(true);
     await app.press('下一集');
     await app.waitFor('自制媒体验收 · 第 2 集');
     await app.waitUntil(() => app.enabled('播放进度'), { timeout: 15000 });

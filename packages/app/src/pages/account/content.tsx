@@ -1,6 +1,7 @@
+import { CardControl, ActionRow, Button, CardControls, UiText, space } from '@hongguo/ui';
 import { View, type JSX, type ViewRef } from 'nsh';
-import { ActionRow, Button, CardControls } from '@hongguo/ui';
 import { AccountCard } from './card';
+import { Bell, BellRing, CalendarDays, Download } from 'nsh-icon-lucide';
 
 /** The account's content destinations; navigation and focus stay with the page. */
 export interface AccountContentActions {
@@ -10,54 +11,51 @@ export interface AccountContentActions {
   onUpdates?: () => void;
   /** The entry row itself, so closing the update dialog restores this exact source. */
   onUpdatesRef?: (ref: ViewRef) => void;
-  /**
-   * A guest sees the same four destinations, but the three account-backed ones need a sign-in.
-   * Saying so here avoids sending the reader to a page that only then asks for one.
-   */
   signedIn?: boolean;
 }
 
 /**
- * The draft's "我的内容" card: one ruled row per destination on desktop. TV has no second
- * column and a shorter fold, so the page passes these actions into its identity card instead.
+ * The account-backed destinations on desktop.
  */
 export function AccountContent(props: AccountContentActions) {
   return (
-    <AccountCard title="我的内容" testID="account-content" class="h-full">
-      <View class="flex-col">
+    <AccountCard title="我的内容" testID="account-content">
+      <View style={{ gap: space('xxs') }}>
         <ActionRow
           label="追更"
-          divided
+          leadingIcon={Bell}
           testID="account-following"
-          description={props.signedIn === false ? '需要登录' : undefined}
           onPress={props.onFollowing}
         />
         <ActionRow
           label="预约"
-          divided
+          leadingIcon={CalendarDays}
           testID="account-reservations"
-          description={props.signedIn === false ? '需要登录' : undefined}
           onPress={props.onReservations}
         />
         <If when={props.onNotifications}>
           <ActionRow
             label="更新提醒"
-            divided
+            leadingIcon={BellRing}
             testID="account-notifications"
-            description={props.signedIn === false ? '需要登录' : undefined}
             onPress={props.onNotifications!}
           />
         </If>
         <If when={props.onUpdates}>
           <ActionRow
             label="应用更新"
-            divided
+            leadingIcon={Download}
             testID="account-updates"
             buttonRef={props.onUpdatesRef}
             onPress={props.onUpdates!}
           />
         </If>
       </View>
+      <If when={props.signedIn === false}>
+        <UiText role="meta" tone="muted">
+          登录后可查看这些内容。
+        </UiText>
+      </If>
     </AccountCard>
   );
 }
@@ -66,17 +64,102 @@ export function AccountContent(props: AccountContentActions) {
 export function AccountContentActions(props: AccountContentActions): JSX.Element {
   return (
     <CardControls label="我的内容" class="w-full">
-      <Button label="追更" testID="account-following" onPress={props.onFollowing} />
-      <Button label="预约" testID="account-reservations" onPress={props.onReservations} />
+      <CardControl
+        enabled={() => true}
+        render={(control) => (
+          <Button
+            variant="outline"
+
+            testID="account-following"
+            onPress={props.onFollowing}
+            accessibilityLabel="追更"
+            ref={(controlNode) => {
+              control.ref(controlNode);
+            }}
+            onFocus={() => {
+              control.onFocus();
+            }}
+            onBlur={() => {
+              control.onBlur();
+            }}
+          >
+            {'追更'}
+          </Button>
+        )}
+      />
+      <CardControl
+        enabled={() => true}
+        render={(control) => (
+          <Button
+            variant="outline"
+
+            testID="account-reservations"
+            onPress={props.onReservations}
+            accessibilityLabel="预约"
+            ref={(controlNode) => {
+              control.ref(controlNode);
+            }}
+            onFocus={() => {
+              control.onFocus();
+            }}
+            onBlur={() => {
+              control.onBlur();
+            }}
+          >
+            {'预约'}
+          </Button>
+        )}
+      />
       <If when={props.onNotifications}>
-        <Button label="更新提醒" testID="account-notifications" onPress={props.onNotifications!} />
+        <CardControl
+          enabled={() => true}
+          render={(control) => (
+            <Button
+              variant="outline"
+
+              testID="account-notifications"
+              onPress={props.onNotifications!}
+              accessibilityLabel="更新提醒"
+              ref={(controlNode) => {
+                control.ref(controlNode);
+              }}
+              onFocus={() => {
+                control.onFocus();
+              }}
+              onBlur={() => {
+                control.onBlur();
+              }}
+            >
+              {'更新提醒'}
+            </Button>
+          )}
+        />
       </If>
       <If when={props.onUpdates}>
-        <Button
-          label="应用更新"
-          testID="account-updates"
-          buttonRef={props.onUpdatesRef}
-          onPress={props.onUpdates!}
+        <CardControl
+          enabled={() => true}
+          render={(control) => (
+            <Button
+              variant="outline"
+
+              testID="account-updates"
+
+              onPress={props.onUpdates!}
+              accessibilityLabel="应用更新"
+              ref={(controlNode) => {
+                control.ref(controlNode);
+                props.onUpdatesRef?.(controlNode);
+              }}
+              onFocus={() => {
+                control.onFocus();
+              }}
+              onBlur={() => {
+                control.onBlur();
+              }}
+            >
+              {'应用更新'}
+            </Button>
+          )}
         />
       </If>
     </CardControls>

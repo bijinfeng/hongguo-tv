@@ -55,8 +55,12 @@ export async function playerHost(suite, target) {
     file,
     `import { ${spec.register} } from '@hongguo/app/testing/${spec.module}';\n${spec.register}('${spec.entry(target)}', ${JSON.stringify(artifacts)}, '${target}');\n`,
   );
-  await run(executable('nsh'), ['test', file, '--target', target], {
-    cwd: app,
-    env: rustEnvironment(target === 'android' ? tvHostEnvironment() : process.env),
-  });
+  await run(
+    executable('nsh'),
+    ['test', file, '--target', target, ...(target === 'macos' ? ['--foreground'] : [])],
+    {
+      cwd: app,
+      env: rustEnvironment(target === 'android' ? tvHostEnvironment() : process.env),
+    },
+  );
 }

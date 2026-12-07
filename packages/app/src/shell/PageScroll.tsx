@@ -1,6 +1,8 @@
 import { Scroll, View, cleanup, type JSX, type ScrollRef } from 'nsh';
-import type { ProductTarget } from '@hongguo/ui';
 import { contentInset } from './poster-grid';
+import type { scrollPagination } from '../browse-pagination';
+
+import type { ProductTarget } from '@hongguo/ui';
 
 /** Where a TV page's first line begins under the shell header; one value for every page. */
 export const TV_TOP = 16;
@@ -35,6 +37,7 @@ export function PageScroll(props: {
   bottom?: number;
   gap?: number;
   onScrollSettled?: () => void;
+  pagination?: ReturnType<typeof scrollPagination>;
   scrollRef?: (ref: ScrollRef) => void;
   children?: JSX.Element;
 }) {
@@ -51,6 +54,12 @@ export function PageScroll(props: {
 
   let frame = 0;
   cleanup(() => cancelAnimationFrame(frame));
+  const contentLayout = () => ({
+    paddingTop: props.top ?? 24,
+    paddingBottom: props.bottom ?? 40,
+    paddingHorizontal: contentInset(),
+    gap: props.gap ?? 12,
+  });
 
   return (
     <Scroll
@@ -59,19 +68,27 @@ export function PageScroll(props: {
       }}
       testID={props.testID}
       class="flex-1 min-h-0"
+      onScroll={props.pagination?.onScroll}
+      onLayout={({ bounds }) => props.pagination?.onViewportLayout(bounds.size.height)}
       // Read the resting position after the last frame is laid out, so the measurement sees the
       // page where the reader left it.
       onScrollEnd={() => {
-        frame = requestAnimationFrame(() => props.onScrollSettled?.());
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          props.onScrollSettled?.();
+          props.pagination?.onScrollEnd();
+        });
       }}
-      contentStyle={{
-        paddingTop: props.top ?? 24,
-        paddingBottom: props.bottom ?? 40,
-        paddingHorizontal: contentInset(),
-        gap: props.gap ?? 12,
-      }}
+      contentStyle={props.pagination ? undefined : contentLayout()}
     >
-      {props.children}
+      <If when={!!props.pagination} else={props.children}>
+        <View
+          style={contentLayout()}
+          onLayout={({ bounds }) => props.pagination?.onContentLayout(bounds.size.height)}
+        >
+          {props.children}
+        </View>
+      </If>
     </Scroll>
   );
 }

@@ -8,7 +8,8 @@ import {
   Search,
 } from 'nsh-icon-lucide';
 import { View } from 'nsh';
-import { CardControls, NavigationItem, radius } from '@hongguo/ui';
+import { CardControls, NavigationItem, space } from '@hongguo/ui';
+
 import type { Section, Store } from '../store';
 
 type NavItem = {
@@ -20,7 +21,7 @@ type NavItem = {
   onPress?: (store: Store) => void;
 };
 
-/** Desktop and web rail order from the design draft, with the draft's own labels. */
+/** Desktop destinations in product order. */
 const desktopRail: NavItem[] = [
   {
     name: 'home',
@@ -116,7 +117,7 @@ const tvRail: NavItem[] = [
 
 /**
  * Primary navigation shared by the desktop rail and the TV header.
- * Desktop groups follow the draft; one toolbar keeps arrow navigation across groups.
+ * One toolbar keeps arrow navigation across desktop groups.
  */
 export function Navigation(props: { store: Store; layout: 'desktop' | 'tv' }) {
   const groups = () =>
@@ -132,7 +133,7 @@ export function Navigation(props: { store: Store; layout: 'desktop' | 'tv' }) {
       onNavigate={props.store.noteFocusIntent}
       vertical={props.layout === 'desktop'}
       class={props.layout === 'tv' ? 'items-center' : undefined}
-      gap={props.layout === 'tv' ? 12 : 34}
+      gap={props.layout === 'tv' ? space('sm') : space('lg')}
     >
       <Each of={groups()} key={(group) => group.label}>
         {(group) => (
@@ -140,32 +141,24 @@ export function Navigation(props: { store: Store; layout: 'desktop' | 'tv' }) {
             role="group"
             accessibilityLabel={group().label}
             class={props.layout === 'tv' ? 'flex-row flex-wrap items-center' : 'flex-col'}
-            style={{ gap: props.layout === 'tv' ? 12 : 8 }}
+            style={{ gap: props.layout === 'tv' ? space('sm') : space('xxs') }}
           >
             <Each of={group().items} key={(item) => item.name}>
               {(item) => {
                 // The store's reactive getters must be read inside the binding, not once per row,
                 // or the rail keeps whichever section was current when the row first rendered.
                 const on = () => item().selected(props.store);
-                // Both bars carry `current`; the TV top bar asks for the contrast pairing so the
-                // destination reads as a filled pill at TV distance, while the desktop rail keeps
-                // the muted shared surface.
-                // The desktop rail's capsule is direction C's geometry; the TV header keeps the
-                // shared control radius so its own 48dp recipe is untouched.
                 return (
                   <NavigationItem
                     presentation={props.layout === 'tv' ? 'bar' : 'rail'}
                     testID={item().testID}
                     buttonRef={(ref) => props.store.primaryRef(item().name, ref)}
-                    align={props.layout === 'desktop' ? 'center' : undefined}
+
                     icon={item().icon}
                     label={item().label}
                     current={on()}
-                    currentSurface={props.layout === 'tv' ? 'contrast' : undefined}
-                    class={props.layout === 'desktop' ? 'w-full justify-start' : undefined}
-                    style={
-                      props.layout === 'desktop' ? { borderRadius: radius('full') } : undefined
-                    }
+
+                    class={props.layout === 'desktop' ? 'w-full' : undefined}
                     onPress={() => {
                       if (item().onPress) item().onPress!(props.store);
                       else props.store.navigate(item().name);

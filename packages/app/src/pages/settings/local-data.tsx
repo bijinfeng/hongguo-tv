@@ -1,5 +1,6 @@
 import { signal, type ViewRef } from 'nsh';
 import { Button, ConfirmDialog, SettingsRow, SettingsSection } from '@hongguo/ui';
+
 import type { Store } from '../../store';
 
 /** Reset is the only local-data action we can confirm; no cache capacity is invented. */
@@ -17,11 +18,11 @@ export function SettingsLocalData(props: { store: Store }) {
         testID="settings-local-data-row"
       >
         <Button
-          variant="quiet"
-          compact
-          label="恢复默认设置"
+          variant="ghost"
+          size="sm"
+
           testID="settings-reset"
-          buttonRef={(ref) => {
+          ref={(ref) => {
             source = ref;
           }}
           disabled={settings.isDefault()}
@@ -29,7 +30,10 @@ export function SettingsLocalData(props: { store: Store }) {
             error.set('');
             confirm.set(true);
           }}
-        />
+          accessibilityLabel="恢复默认设置"
+        >
+          {'恢复默认设置'}
+        </Button>
       </SettingsRow>
       <ConfirmDialog
         open={confirm()}

@@ -1,10 +1,12 @@
-const SETTINGS_VALUE_MIN_WIDTH = 200;
-
+import { Button } from 'nsh-longbridge';
 import { Text, token, View, signal, fontScale, type JSX } from 'nsh';
 import { controlMetrics, radius, space } from './foundation';
 import { UiText } from './display';
-import { Button } from './button';
 import { textLineHeight, textSize, textWeight } from './typography';
+import { SettingsPanels } from './settings-section';
+import { useErrorToast } from './error-toast';
+
+const SETTINGS_VALUE_MIN_WIDTH = 200;
 
 /**
  * One setting: the label and its explanation on the start side, the confirmed value or
@@ -30,6 +32,11 @@ export interface SettingsRowProps {
  * the end side. `card` isolates one row when it is not part of a list.
  */
 export function SettingsRow(props: SettingsRowProps) {
+  const panel = SettingsPanels();
+  const toastErrors = useErrorToast(
+    () => props.error,
+    () => ({ title: props.label }),
+  );
   const width = signal(0);
   const stacked = () => width() > 0 && width() < 368 * fontScale();
   const card = () => props.variant === 'card';
@@ -59,15 +66,15 @@ export function SettingsRow(props: SettingsRowProps) {
               paddingHorizontal: space('md'),
               borderRadius: radius('xl'),
             }
-          : { gap: space('sm'), paddingVertical: space('md') }
+          : { gap: space('sm'), paddingVertical: space(panel ? 'sm' : 'md') }
       }
-      class={card() ? 'bg-card border border-border' : 'border-b border-border'}
+      class={card() ? 'bg-card border border-border' : panel ? undefined : 'border-b border-border'}
     >
       <View
-        style={{ minHeight: controlMetrics().height, gap: space('lg') }}
+        style={{ minHeight: controlMetrics().height, gap: space(panel && stacked() ? 'sm' : 'lg') }}
         class={stacked() ? 'flex-col items-stretch' : 'flex-row items-center justify-between'}
       >
-        <View class="flex-1" style={{ gap: space('xs') }}>
+        <View class="flex-1 min-w-0" style={{ gap: space(panel ? 'xxs' : 'xs') }}>
           <Text style={label()}>{props.label}</Text>
           <If when={props.description}>
             <Text style={hint()}>{props.description}</Text>
@@ -75,36 +82,45 @@ export function SettingsRow(props: SettingsRowProps) {
         </View>
         <View
           class={`flex-row flex-wrap items-center ${stacked() ? '' : 'justify-end'}`}
-          style={{ gap: space('sm'), minWidth: stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH }}
+          style={{
+            gap: space('sm'),
+            minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH,
+          }}
         >
           <If when={props.value}>
-            <UiText tone="muted">{props.value}</UiText>
+            <UiText role={panel ? 'meta' : 'body'} tone="muted">
+              {props.value}
+            </UiText>
           </If>
           {props.children}
         </View>
       </View>
-      <If when={props.error}>
+      <If when={props.error && (!toastErrors || props.onRetry)}>
         <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
-          <Text
-            role="alert"
-            class="flex-1"
-            style={{
-              fontSize: textSize('meta'),
-              lineHeight: textLineHeight('meta'),
-              fontWeight: textWeight('meta'),
-              color: token('destructive'),
-            }}
-          >
-            {props.error}
-          </Text>
+          <If when={!toastErrors}>
+            <Text
+              role="alert"
+              class="flex-1"
+              style={{
+                fontSize: textSize('meta'),
+                lineHeight: textLineHeight('meta'),
+                fontWeight: textWeight('meta'),
+                color: token('destructive'),
+              }}
+            >
+              {props.error}
+            </Text>
+          </If>
           <If when={props.onRetry}>
             <Button
-              label={props.retryLabel ?? '重试'}
-              variant="quiet"
+              variant="ghost"
               size="sm"
               testID={props.testID ? `${props.testID}-retry` : undefined}
               onPress={() => props.onRetry?.()}
-            />
+              accessibilityLabel={props.retryLabel ?? '重试'}
+            >
+              {props.retryLabel ?? '重试'}
+            </Button>
           </If>
         </View>
       </If>

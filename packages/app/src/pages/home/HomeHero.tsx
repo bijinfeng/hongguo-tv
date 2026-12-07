@@ -1,111 +1,60 @@
-import { ArrowUpRight, Play } from 'nsh-icon-lucide';
-import { Image, Text, View, token, windowSize, fontScale } from 'nsh';
+import { Icon } from 'nsh-icon';
 import {
+  CardControl,
   Button,
   CardControls,
   Cover,
-  SkeletonBlock,
   SkeletonRegion,
   UiText,
+  controlMetrics,
   radius,
   space,
+  textLineHeight,
+  tvFocusClass,
 } from '@hongguo/ui';
+import { Skeleton } from '@hongguo/ui';
+import { ArrowUpRight, Play } from 'nsh-icon-lucide';
+import { View, windowSize, fontScale, type ViewRef } from 'nsh';
+
 import type { Drama } from '@hongguo/core-client';
 import type { Store } from '../../store';
 
-/**
- * Hero geometry from the desktop draft (`assets/theater.css`): 5fr/7fr at 355px,
- * a wider copy column at 330px under 1190, and a taller 410px hero from 1600.
- */
+/** The copy determines the height above this floor when titles or system text grow. */
 function desktopHero() {
-  const width = windowSize().width;
-  if (width >= 1600) return { minHeight: 410, poster: 205, back: 178, shift: -126, padLeft: 46 };
-  if (width <= 1190) return { minHeight: 330, poster: 145, back: 124, shift: -80, padLeft: 26 };
-  return { minHeight: 355, poster: 170, back: 143, shift: -109, padLeft: 36 };
+  const wide = windowSize().width >= 1200;
+  return { minHeight: wide ? 272 : 252, inset: space(wide ? '2xl' : 'xl') };
 }
 
-/** Draft hero word: `clamp(110px, 14vw, 215px)` on desktop, 330 units on TV. */
-const desktopWordSize = () => Math.min(215, Math.max(110, windowSize().width * 0.14));
+// Keep copy outside the image on hosts that do not render the art mask.
+const desktopCopyWidth = '53%' as const;
+const desktopArtClass = 'absolute inset-y-0 right-0 w-[47%]';
+const desktopArtMask = 'linear-gradient(to right, transparent, black 32%)';
 
-function Poster(props: {
-  drama?: Drama;
-  width: number;
-  shift: number;
-  offsetY: number;
-  rotate: string;
-  opacity?: number;
-  shadow?: string;
-}) {
-  const source = () => props.drama?.cover_fallback || props.drama?.cover;
-  if (!source()) return null;
-  return (
-    <Image
-      src={source()}
-      class="object-cover"
-      style={{
-        position: 'absolute',
-        left: '50%',
-        top: '50%',
-        width: props.width,
-        height: props.width * 1.5,
-        marginLeft: -props.width / 2 + props.shift,
-        marginTop: -(props.width * 1.5) / 2 + props.offsetY,
-        borderRadius: radius('sm'),
-        opacity: props.opacity,
-        rotate: props.rotate,
-        boxShadow: props.shadow,
-      }}
-    />
-  );
-}
+const tvCoverWidth = 96;
+const tvCoverHeight = 128;
+const tvHeroStyle = () => ({
+  padding: space('md'),
+  gap: space('lg'),
+  minHeight: tvCoverHeight + space('md') * 2,
+});
+const showTvCover = () => fontScale() < 1.25;
 
-/**
- * Hero art as the draft composes it: stacked posters over a scored column word,
- * with the panel fading out of the card surface on the left.
- */
-function DesktopArt(props: { drama: Drama; second?: Drama }) {
-  const word = () => Array.from(props.drama.title)[0] ?? '';
-  const size = () => desktopHero();
+function DesktopArt(props: { drama: Drama }) {
   return (
     <View
+      testID="home-hero-art"
       accessibilityElementsHidden
+      class={desktopArtClass}
       style={{
-        flex: 7,
-        position: 'relative',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundImage: `linear-gradient(90deg, ${token('card')}, transparent 55%), radial-gradient(ellipse at 65% 75%, rgba(250, 119, 5, 0.2), transparent 65%), linear-gradient(140deg, #242525, #0d0e0e)`,
+        pointerEvents: 'none',
+        maskImage: desktopArtMask,
       }}
     >
-      <Text
-        style={{
-          position: 'absolute',
-          right: '9%',
-          top: 0,
-          fontSize: desktopWordSize(),
-          lineHeight: desktopWordSize() * 1.4,
-          letterSpacing: desktopWordSize() * 0.1,
-          fontWeight: 'normal',
-          color: 'rgba(255, 255, 255, 0.07)',
-        }}
-      >
-        {word()}
-      </Text>
-      <Poster
-        drama={props.second}
-        width={size().back}
-        shift={size().shift}
-        offsetY={5}
-        rotate="-10deg"
-        opacity={0.8}
-      />
-      <Poster
-        drama={props.drama}
-        width={size().poster}
-        shift={12}
-        offsetY={0}
-        rotate="8deg"
-        shadow="12px 18px 35px rgba(0, 0, 0, 0.42)"
+      <Cover
+        src={props.drama.cover_fallback || props.drama.cover}
+        title={props.drama.title}
+        variant="feature"
+        class="w-full h-full"
       />
     </View>
   );
@@ -121,11 +70,10 @@ function HeroSkeleton(props: { tv: boolean }) {
     <SkeletonRegion
       label="正在加载精选内容"
       testID="home-hero-pending"
-      class={props.tv ? '' : 'overflow-hidden bg-card flex-row'}
+      class={props.tv ? 'bg-muted/50' : 'overflow-hidden bg-discovery-art flex-row'}
       style={{
-        borderRadius: props.tv ? undefined : radius('lg'),
-        minHeight: props.tv ? 128 : size().minHeight,
-        marginBottom: props.tv ? 12 : 0,
+        borderRadius: radius('xl'),
+        ...(props.tv ? tvHeroStyle() : { minHeight: size().minHeight }),
         flexDirection: 'row',
         alignItems: props.tv ? 'center' : 'stretch',
         justifyContent: props.tv ? 'center' : undefined,
@@ -135,12 +83,12 @@ function HeroSkeleton(props: { tv: boolean }) {
         class="justify-center"
         style={
           props.tv
-            ? { flex: 1, paddingBottom: space('xxs') }
+            ? { flex: 1, minWidth: 0 }
             : {
-                flex: 5,
-                paddingTop: 36,
-                paddingBottom: 36,
-                paddingLeft: size().padLeft,
+                width: desktopCopyWidth,
+                paddingTop: space('lg'),
+                paddingBottom: space('lg'),
+                paddingLeft: size().inset,
                 gap: space('sm'),
               }
         }
@@ -149,42 +97,34 @@ function HeroSkeleton(props: { tv: boolean }) {
           when={!props.tv}
           else={
             <View style={{ gap: space('sm') }}>
-              <SkeletonBlock width="70%" height={39 * fontScale()} radius={4} />
-              <SkeletonBlock width={100} height={18 * fontScale()} radius={4} />
+              <Skeleton style={{ width: '62%', height: textLineHeight('display') * fontScale() }} />
+              <Skeleton style={{ width: 108, height: textLineHeight('meta') * fontScale() }} />
               <View class="flex-row" style={{ gap: space('sm') }}>
-                <SkeletonBlock width={132} height={40 * fontScale()} radius={6} />
-                <SkeletonBlock width={104} height={36 * fontScale()} radius={6} />
+                <Skeleton style={{ width: 132, height: controlMetrics('lg').height }} />
+                <Skeleton style={{ width: 104, height: controlMetrics('lg').height }} />
               </View>
             </View>
           }
         >
-          <SkeletonBlock width={108} height={12} radius={6} />
-          <SkeletonBlock width="62%" height={44} radius={6} />
-          <SkeletonBlock width="82%" height={12} radius={4} />
+          <Skeleton style={{ width: '62%', height: textLineHeight('display') * fontScale() }} />
+          <Skeleton style={{ width: 108, height: textLineHeight('meta') * fontScale() }} />
+          <Skeleton style={{ width: '82%', height: textLineHeight('meta') * fontScale() * 2 }} />
           <View class="flex-row" style={{ gap: space('sm') }}>
-            <SkeletonBlock width={140} height={44} radius={8} />
-            <SkeletonBlock width={104} height={44} radius={8} />
+            <Skeleton style={{ width: 155, height: controlMetrics('lg').height }} />
+            <Skeleton style={{ width: 112, height: controlMetrics('lg').height }} />
           </View>
         </If>
       </View>
-      <If when={props.tv && fontScale() < 1.25}>
-        <SkeletonBlock width={84} height={112} radius={8} />
+      <If when={props.tv && showTvCover()}>
+        <Skeleton class="shrink-0" style={{ width: tvCoverWidth, height: tvCoverHeight }} />
       </If>
       <If when={!props.tv}>
-        {/* The loaded hero's art panel fades out of the card on its leading edge, so the skeleton
-            follows the same ramp instead of butting a grey block against the white copy column: the
-            card's own surface holds the copy, and the art panel deepens toward its trailing edge. */}
         <View
           accessibilityElementsHidden
-          class="items-center justify-center"
-          style={{
-            flex: 7,
-            // Same left-to-right ramp as the loaded panel: the card surface carries the join with
-            // the copy column, and the panel deepens toward the poster it will hold.
-            backgroundImage: `linear-gradient(90deg, ${token('card')} 0%, ${token('skeleton-surface')} 38%, ${token('skeleton')} 100%)`,
-          }}
+          class={desktopArtClass}
+          style={{ maskImage: desktopArtMask }}
         >
-          <SkeletonBlock width={size().poster} height={size().poster * 1.5} radius={3} />
+          <Skeleton class="w-full h-full" style={{ opacity: 0.35 }} />
         </View>
       </If>
     </SkeletonRegion>
@@ -193,11 +133,12 @@ function HeroSkeleton(props: { tv: boolean }) {
 
 /** Featured drama from the home catalog: draft copy/art pair with the resume-aware primary action. */
 export function HomeHero(props: { store: Store }) {
+  let watchRef: ViewRef | undefined;
+  let detailRef: ViewRef | undefined;
   const tv = () => props.store.target === 'tv';
   const catalog = props.store.homeCatalog;
   const items = () => catalog.data()?.items ?? [];
   const featured = () => items()[0];
-  const second = () => items()[1];
   /** No data yet and no failure: the only state that owns a hero skeleton. */
   const unresolved = () => catalog.data() === undefined && !catalog.error();
   const resume = () => {
@@ -216,13 +157,17 @@ export function HomeHero(props: { store: Store }) {
     return [kind, count].filter(Boolean).join(' · ');
   };
   // The intro is body copy, not fine print: the shared meta role sets its size on both hosts.
-  const introWidth = () => 392;
+  const introWidth = () => 440;
   const copyStyle = () => {
     return tv()
-      ? // The copy column takes the space its own content needs, so the cover can sit beside it
-        // instead of being pushed to the far edge by a column that claims the whole row.
-        { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' as const, paddingBottom: space('xxs') }
-      : { flex: 5, paddingTop: 36, paddingBottom: 36, paddingLeft: desktopHero().padLeft };
+      ? { flex: 1 }
+      : {
+          width: desktopCopyWidth,
+          paddingTop: space('lg'),
+          paddingBottom: space('lg'),
+          paddingLeft: desktopHero().inset,
+          paddingRight: space('md'),
+        };
   };
   return (
     <If
@@ -235,48 +180,38 @@ export function HomeHero(props: { store: Store }) {
     >
       {(drama) => (
         <View
-          // The TV draft's hero is not a card: copy floats on the page background and the art
-          // bleeds past the column, so a band surface here only gave the flush copy an edge.
-          class={tv() ? '' : 'overflow-hidden bg-card'}
+          class={tv() ? 'bg-muted/50' : 'overflow-hidden bg-discovery-art'}
           style={{
-            // `lg` rather than `--radius`: a 355-high band reads as a hard cut at 6 and reads as a
-            // button at 12. It shares its radius with the poster cards' parent scale, not the
-            // overlay scale.
-            borderRadius: tv() ? undefined : radius('lg'),
+            borderRadius: radius('xl'),
             position: 'relative',
             flexDirection: 'row',
-            gap: tv() ? 24 : 0,
             alignItems: tv() ? 'center' : 'stretch',
-            // TV's hero is a compact row, not a band with two justified ends: centring it pushed
-            // the 84-wide cover to the far edge and left ~600 units of nothing between it and the
-            // copy it belongs to, so the cover read as a stray thumbnail rather than this title's
-            // art. It now sits beside its own title.
-            justifyContent: tv() ? 'flex-start' : undefined,
-            minHeight: tv() ? 128 : desktopHero().minHeight,
-            marginBottom: tv() ? 12 : 0,
+            ...(tv() ? tvHeroStyle() : { minHeight: desktopHero().minHeight }),
           }}
         >
-          <View class="justify-center" style={{ ...copyStyle(), position: 'relative', zIndex: 1 }}>
-            <If when={!tv()}>
-              <View style={{ marginBottom: space('xs') }}>
-                <UiText role="meta">{meta()}</UiText>
-              </View>
-            </If>
-            <View style={{ marginBottom: tv() ? 8 : 25 }}>
+          <View
+            class="min-w-0 justify-center"
+            style={{ ...copyStyle(), position: 'relative', zIndex: 1 }}
+          >
+            <View style={{ marginBottom: space('xs') }}>
               {/* The TV draft marks this title h1; the desktop page keeps its greeting heading. */}
-              <UiText role="display" lines={2} accessibilityLevel={tv() ? 1 : undefined}>
+              <UiText
+                role="display"
+                weight={tv() ? undefined : 'strong'}
+                lines={2}
+                accessibilityLevel={tv() ? 1 : undefined}
+              >
                 {drama().title}
               </UiText>
             </View>
-            <If when={tv() && meta()}>
-              <View style={{ marginBottom: space('xs') }}>
+            <If when={meta()}>
+              <View style={{ marginBottom: tv() ? space('xs') : space('sm') }}>
                 <UiText role="meta">{meta()}</UiText>
               </View>
             </If>
-            {/* Desktop only: the TV band keeps its 128dp height for title, meta and the two
-                actions, so an intro here would push the actions below the fold. */}
+            {/* Keep the TV recommendation compact so its actions stay in the first viewport. */}
             <If when={!tv() && drama().intro}>
-              <View style={{ marginBottom: 25, maxWidth: introWidth() }}>
+              <View style={{ marginBottom: space('md'), maxWidth: introWidth() }}>
                 <UiText role="meta" tone="muted" lines={2}>
                   {drama().intro}
                 </UiText>
@@ -285,35 +220,84 @@ export function HomeHero(props: { store: Store }) {
             <CardControls
               label="精选"
               onNavigate={props.store.noteFocusIntent}
-              gap={12}
+              gap={space('sm')}
               class="flex-wrap"
             >
-              <Button
-                variant="primary"
-                size={tv() ? 'lg' : undefined}
-                icon={Play}
-                label={watchLabel()}
-                testID="home-hero-watch"
-                onPress={() => props.store.watch(drama(), () => props.store.restoreFocus())}
+              <CardControl
+                enabled={() => true}
+                render={(control) => (
+                  <Button
+                    variant="default"
+                    size="lg"
+                    class={tv() ? tvFocusClass() : undefined}
+                    // Play is a custom Lucide child, so the built-in icon slot cannot apply its inset.
+                    style={
+                      tv()
+                        ? undefined
+                        : { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }
+                    }
+
+                    testID="home-hero-watch"
+                    onPress={() => props.store.watch(drama(), () => watchRef?.focus())}
+                    accessibilityLabel={watchLabel()}
+                    ref={(controlNode) => {
+                      control.ref(controlNode);
+                      watchRef = controlNode;
+                    }}
+                    onFocus={() => {
+                      control.onFocus();
+                    }}
+                    onBlur={() => {
+                      control.onBlur();
+                    }}
+                  >
+                    <Icon icon={Play} />
+                    {watchLabel()}
+                  </Button>
+                )}
               />
-              <Button
-                variant="quiet"
-                label="查看详情"
-                icon={ArrowUpRight}
-                testID="home-hero-detail"
-                onPress={() => props.store.open(drama(), () => props.store.restoreFocus())}
+              <CardControl
+                enabled={() => true}
+                render={(control) => (
+                  <Button
+                    variant="ghost"
+                    size="lg"
+                    class={tv() ? tvFocusClass() : undefined}
+                    style={
+                      tv()
+                        ? undefined
+                        : { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }
+                    }
+
+                    testID="home-hero-detail"
+                    onPress={() => props.store.open(drama(), () => detailRef?.focus())}
+                    accessibilityLabel="查看详情"
+                    ref={(controlNode) => {
+                      control.ref(controlNode);
+                      detailRef = controlNode;
+                    }}
+                    onFocus={() => {
+                      control.onFocus();
+                    }}
+                    onBlur={() => {
+                      control.onBlur();
+                    }}
+                  >
+                    <Icon icon={ArrowUpRight} />
+                    {'查看详情'}
+                  </Button>
+                )}
               />
             </CardControls>
           </View>
-          <If when={tv()} else={<DesktopArt drama={drama()} second={second()} />}>
-            <If when={fontScale() < 1.25}>
-              <View accessibilityElementsHidden style={{ width: 84 }}>
+          <If when={tv()} else={<DesktopArt drama={drama()} />}>
+            <If when={showTvCover()}>
+              <View accessibilityElementsHidden class="shrink-0" style={{ width: tvCoverWidth }}>
                 <Cover
                   src={drama().cover_fallback || drama().cover}
                   title={drama().title}
-                  height={112}
+                  height={tvCoverHeight}
                   variant="compact-poster"
-                  fit="contain"
                 />
               </View>
             </If>

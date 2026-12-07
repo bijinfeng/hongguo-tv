@@ -1,3 +1,43 @@
+import { Icon } from 'nsh-icon';
+import {
+  Toaster,
+  toast,
+  Input,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  Popover,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Tooltip,
+  Avatar,
+  Badge,
+  Card,
+  CardContent,
+  Separator,
+  Skeleton,
+  Spinner,
+  Checkbox,
+  Field,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  RadioGroup,
+  RadioGroupItem,
+  Select,
+  Slider,
+  Switch,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from 'nsh-longbridge';
+import { RemoteSlider, ContentSkeleton } from '../src';
+import { MediaProgress } from '../src';
 import {
   Check,
   CircleAlert,
@@ -26,46 +66,24 @@ import {
 } from 'nsh';
 import {
   UiText,
-  Surface,
-  Badge,
-  Avatar,
-  Separator,
-  Spinner,
-  Icon,
   Button,
-  IconButton,
   ActionBar,
   ActionBarGroup,
   ActionBarSeparator,
-  Field,
-  FieldGroup,
-  TextInput,
+  RemoteTextEntry,
   RemoteKeyboard,
   SearchField,
-  Select,
-  Checkbox,
-  Switch,
-  ChoiceGroup,
-  Tabs,
-  Slider,
-  Dialog,
   ConfirmDialog,
   SidePanel,
-  Menu,
-  Popover,
-  Tooltip,
-  ToastRegion,
   Accordion,
   Disclosure,
   Link,
-  KeyHint,
+  Kbd,
+  ThemeScope,
   InlineStatus,
   Notice,
   Empty,
-  Skeleton,
-  SkeletonBlock,
   SkeletonRegion,
-  Progress,
   ResultRow,
   ExpandableText,
   RemovableChipGroup,
@@ -82,7 +100,6 @@ import {
   space,
   type ProductTarget,
   type RemovableChip,
-  type ToastMessage,
 } from '../src/index';
 import {
   GallerySearchRecipe,
@@ -183,6 +200,7 @@ export function ComponentGallery(props: ComponentGalleryProps) {
   const settingsSaveError = signal(true);
   const selectionDisabled = signal(false);
   const selectDisabled = signal(false);
+  const disableNextSelectOpen = signal(false);
   const genre = signal<string | null>('all');
   const choice = signal('all');
   const tab = signal('all');
@@ -201,7 +219,6 @@ export function ComponentGallery(props: ComponentGalleryProps) {
   const confirmFailure = signal(false);
   const panel = signal(false);
   const confirmError = signal<string | undefined>(undefined);
-  const toasts = signal<ToastMessage[]>([]);
   const playing = signal(false);
   const selectedAction = signal(true);
   const pendingAction = signal(false);
@@ -220,11 +237,21 @@ export function ComponentGallery(props: ComponentGalleryProps) {
   const submit = () => result.set(query().trim() ? `搜索：${query().trim()}` : '请输入短剧或演员');
   const notify = () => {
     toastId += 1;
-    toasts.set([...toasts(), { id: String(toastId), message: '设置已保存' }]);
+    void toast('设置已保存', {
+      id: String(toastId),
+      testID: `gallery-toasts-${toastId}`,
+      closeTestID: `gallery-toasts-${toastId}-close`,
+      duration: Infinity,
+      closeButton: true,
+    });
   };
   return (
     <>
-      <View class="flex-1 bg-background" style={{ padding: unit(32, 48), gap: unit(24, 24) }}>
+      <View
+        testID="gallery-root"
+        class="flex-1 bg-background"
+        style={{ padding: unit(32, 48), gap: unit(24, 24) }}
+      >
         <View class="gap-2">
           <UiText role="page">基础组件验收</UiText>
           <UiText role="meta">演示数据，不连接账号、播放器或设备设置。</UiText>
@@ -233,12 +260,14 @@ export function ComponentGallery(props: ComponentGalleryProps) {
           <Each of={gallerySheets} key={(item) => item.id}>
             {(item) => (
               <Button
-                label={item().label}
                 selected={sheet() === item().id}
-                variant="navigation"
+                variant="ghost"
                 testID={`gallery-sheet-${item().id}`}
                 onPress={() => select(item().id)}
-              />
+                accessibilityLabel={item().label}
+              >
+                {item().label}
+              </Button>
             )}
           </Each>
         </ActionBar>
@@ -258,88 +287,118 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                 <UiText role="meta">共 80 集 · 已完结</UiText>
                 <UiText role="numeric">12:36 / 24:00</UiText>
                 <View class="flex-row flex-wrap gap-4">
-                  <Surface>
-                    <UiText>内容表面</UiText>
-                  </Surface>
-                  <Surface variant="muted">
-                    <UiText>次级状态</UiText>
-                  </Surface>
-                  <Surface variant="page">
-                    <UiText>边界分组</UiText>
-                  </Surface>
-                  <Surface variant="cinema">
-                    <UiText tone="cinema">影院内容</UiText>
-                  </Surface>
+                  <Card>
+                    <CardContent>
+                      <UiText>内容表面</UiText>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent>
+                      <UiText>次级状态</UiText>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent>
+                      <UiText>边界分组</UiText>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent>
+                      <UiText tone="cinema">影院内容</UiText>
+                    </CardContent>
+                  </Card>
                 </View>
                 <Separator />
                 <View class="flex-row flex-wrap items-center gap-4">
-                  <Badge label="已完结" />
-                  <Badge label="已选择" tone="selected" icon={Check} />
-                  <Badge label="加载失败" tone="error" icon={CircleAlert} />
+                  <Badge variant="secondary">{'已完结'}</Badge>
+                  <Badge variant={'default'}>
+                    <Icon icon={Check} />
+                    {'已选择'}
+                  </Badge>
+                  <Badge variant={'destructive'}>
+                    <Icon icon={CircleAlert} />
+                    {'加载失败'}
+                  </Badge>
                   <Avatar name="游客" />
                   <Avatar name="林" size="lg" />
-                  <Icon icon={Search} />
-                  <Spinner label="加载中" />
+                  <Icon icon={Search} class="text-foreground" />
+                  <Spinner accessibilityLabel="加载中" />
                 </View>
               </Section>
               <Section title="控件档位">
                 <View class="flex-row flex-wrap items-center" style={{ gap: space('lg') }}>
                   <Checkbox
-                    label="小号"
                     size="sm"
                     checked={checked()}
                     onChange={({ checked: value }) => checked.set(value)}
-                  />
+                    accessibilityLabel="小号"
+                  >
+                    {'小号'}
+                  </Checkbox>
                   <Checkbox
-                    label="中号"
                     size="md"
                     checked={checked()}
                     onChange={({ checked: value }) => checked.set(value)}
-                  />
+                    accessibilityLabel="中号"
+                  >
+                    {'中号'}
+                  </Checkbox>
                   <Checkbox
-                    label="大号"
                     size="lg"
                     checked={checked()}
                     onChange={({ checked: value }) => checked.set(value)}
-                  />
+                    accessibilityLabel="大号"
+                  >
+                    {'大号'}
+                  </Checkbox>
                   <Switch
-                    label="小号"
                     size="sm"
                     checked={checked()}
                     onChange={({ checked: value }) => checked.set(value)}
-                  />
+                    accessibilityLabel="小号"
+                  >
+                    {'小号'}
+                  </Switch>
                   <Switch
-                    label="中号"
                     size="md"
                     checked={checked()}
                     onChange={({ checked: value }) => checked.set(value)}
-                  />
+                    accessibilityLabel="中号"
+                  >
+                    {'中号'}
+                  </Switch>
                   <Switch
-                    label="大号"
                     size="lg"
                     checked={checked()}
                     onChange={({ checked: value }) => checked.set(value)}
-                  />
+                    accessibilityLabel="大号"
+                  >
+                    {'大号'}
+                  </Switch>
                 </View>
                 <Slider
-                  label="小号音量"
-                  size="sm"
                   value={volume()}
                   max={100}
-                  onChange={({ value }) => volume.set(value)}
+                  onChange={({ value }) => {
+                    if (typeof value === 'number') volume.set(value);
+                  }}
+                  accessibilityLabel="小号音量"
                 />
                 <Slider
-                  label="中号音量"
                   value={volume()}
                   max={100}
-                  onChange={({ value }) => volume.set(value)}
+                  onChange={({ value }) => {
+                    if (typeof value === 'number') volume.set(value);
+                  }}
+                  accessibilityLabel="中号音量"
                 />
                 <Slider
-                  label="大号音量"
-                  size="lg"
                   value={volume()}
                   max={100}
-                  onChange={({ value }) => volume.set(value)}
+                  onChange={({ value }) => {
+                    if (typeof value === 'number') volume.set(value);
+                  }}
+                  accessibilityLabel="大号音量"
                 />
               </Section>
             </If>
@@ -347,71 +406,171 @@ export function ComponentGallery(props: ComponentGalleryProps) {
               <Section title="按钮状态" viewRef={(ref) => anchors.set('controls', ref)}>
                 <View class="flex-row flex-wrap items-center gap-3">
                   <Button
-                    label="开始观看"
-                    variant="primary"
-                    icon={Play}
+                    variant="default"
+
                     onPress={() => result.set('已选择开始观看')}
-                  />
-                  <Button label="查看详情" onPress={() => result.set('已选择查看详情')} />
-                  <Button label="取消" variant="quiet" onPress={() => result.set('已取消')} />
+                    accessibilityLabel="开始观看"
+                  >
+                    <Icon icon={Play} />
+                    {'开始观看'}
+                  </Button>
                   <Button
-                    label="移除记录"
+                    variant="outline"
+
+                    onPress={() => result.set('已选择查看详情')}
+                    accessibilityLabel="查看详情"
+                  >
+                    {'查看详情'}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onPress={() => result.set('已取消')}
+                    accessibilityLabel="取消"
+                  >
+                    {'取消'}
+                  </Button>
+                  <Button
                     variant="destructive"
                     onPress={() => confirm.set(true)}
-                  />
-                  <IconButton label="关闭" icon={X} onPress={() => result.set('已关闭')} />
+                    accessibilityLabel="移除记录"
+                  >
+                    {'移除记录'}
+                  </Button>
+                  <Button
+                    variant="outline"
+
+                    onPress={() => result.set('已关闭')}
+                    iconOnly={true}
+                    accessibilityLabel="关闭"
+                    icon="x"
+                  ></Button>
                 </View>
                 <View class="flex-row flex-wrap items-center gap-3">
-                  <Button label="已选择" selected onPress={() => {}} />
+                  <Button variant="outline" selected onPress={() => {}} accessibilityLabel="已选择">
+                    {'已选择'}
+                  </Button>
                   <Button
-                    label="不可用"
+                    variant="outline"
+
                     disabled
                     testID="gallery-disabled"
                     onPress={() => result.set('不应触发')}
-                  />
+                    accessibilityLabel="不可用"
+                  >
+                    {'不可用'}
+                  </Button>
                   <Button
-                    label="保存"
-                    pending
+                    variant="outline"
+
+                    loading
                     testID="gallery-pending"
                     onPress={() => result.set('不应触发')}
-                  />
-                  <Button label="小按钮" size="sm" onPress={() => result.set('小按钮已触发')} />
-                  <Button label="大按钮" size="lg" onPress={() => result.set('大按钮已触发')} />
-                </View>
-                <View class="flex-row flex-wrap items-center gap-3">
-                  <Button label="sm" size="sm" onPress={() => result.set('sm')} />
-                  <Button label="md" onPress={() => result.set('md')} />
-                  <Button label="lg" size="lg" onPress={() => result.set('lg')} />
+                    accessibilityLabel="保存"
+                  >
+                    {'保存'}
+                  </Button>
+                  <Button
+                    variant="outline"
+
+                    size="sm"
+                    onPress={() => result.set('小按钮已触发')}
+                    accessibilityLabel="小按钮"
+                  >
+                    {'小按钮'}
+                  </Button>
+                  <Button
+                    variant="outline"
+
+                    size="lg"
+                    onPress={() => result.set('大按钮已触发')}
+                    accessibilityLabel="大按钮"
+                  >
+                    {'大按钮'}
+                  </Button>
                 </View>
                 <View class="flex-row flex-wrap items-center gap-3">
                   <Button
-                    label={selectedAction() ? '已选择观看' : '选择观看'}
-                    variant="primary"
-                    icon={selectedAction() ? Check : Play}
+                    variant="outline"
+                    size="sm"
+                    onPress={() => result.set('sm')}
+                    accessibilityLabel="sm"
+                  >
+                    {'sm'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onPress={() => result.set('md')}
+                    accessibilityLabel="md"
+                  >
+                    {'md'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    onPress={() => result.set('lg')}
+                    accessibilityLabel="lg"
+                  >
+                    {'lg'}
+                  </Button>
+                </View>
+                <View class="flex-row flex-wrap items-center gap-3">
+                  <Button
+                    variant="default"
+
                     selected={selectedAction()}
-                    pending={pendingAction()}
+                    loading={pendingAction()}
                     testID="gallery-primary-selected"
                     onPress={() => selectedAction.set(!selectedAction())}
-                  />
+                    accessibilityLabel={selectedAction() ? '已选择观看' : '选择观看'}
+                  >
+                    <If when={selectedAction() ? Check : Play}>
+                      <Icon icon={selectedAction() ? Check : Play!} />
+                    </If>
+                    {selectedAction() ? '已选择观看' : '选择观看'}
+                  </Button>
                   <Button
-                    label="切换等待"
-                    variant="quiet"
+                    variant="ghost"
                     testID="gallery-toggle-pending"
                     onPress={() => pendingAction.set(!pendingAction())}
-                  />
-                  <Button label="已选择移除" variant="destructive" selected onPress={() => {}} />
+                    accessibilityLabel="切换等待"
+                  >
+                    {'切换等待'}
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    selected
+                    onPress={() => {}}
+                    accessibilityLabel="已选择移除"
+                  >
+                    {'已选择移除'}
+                  </Button>
                 </View>
                 <ActionBar label="记录操作">
                   <ActionBarGroup label="选择">
-                    <Button label="选择全部" onPress={() => result.set('已选择全部')} />
                     <Button
-                      label="取消选择"
-                      variant="quiet"
+                      variant="outline"
+
+                      onPress={() => result.set('已选择全部')}
+                      accessibilityLabel="选择全部"
+                    >
+                      {'选择全部'}
+                    </Button>
+                    <Button
+                      variant="ghost"
                       onPress={() => result.set('已取消选择')}
-                    />
+                      accessibilityLabel="取消选择"
+                    >
+                      {'取消选择'}
+                    </Button>
                   </ActionBarGroup>
                   <ActionBarSeparator />
-                  <Button label="完成" variant="primary" onPress={() => result.set('已完成')} />
+                  <Button
+                    variant="default"
+                    onPress={() => result.set('已完成')}
+                    accessibilityLabel="完成"
+                  >
+                    {'完成'}
+                  </Button>
                 </ActionBar>
               </Section>
             </If>
@@ -429,46 +588,50 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                   pending={searchPending()}
                 />
                 <Button
-                  label="切换搜索等待"
                   testID="gallery-query-pending"
-                  variant="quiet"
+                  variant="ghost"
                   onPress={() => searchPending.set(!searchPending())}
-                />
-                <FieldGroup label="输入档位">
-                  <TextInput
-                    label="小号输入框"
+                  accessibilityLabel="切换搜索等待"
+                >
+                  {'切换搜索等待'}
+                </Button>
+                <FieldSet>
+                  <FieldLegend>{'输入档位'}</FieldLegend>
+                  <Input
+                    accessibilityLabel="小号输入框"
                     value={title()}
                     onChange={({ value }) => title.set(value)}
                     size="sm"
                   />
-                  <TextInput
-                    label="中号输入框"
+                  <Input
+                    accessibilityLabel="中号输入框"
                     value={title()}
                     onChange={({ value }) => title.set(value)}
                   />
-                  <TextInput
-                    label="大号输入框"
+                  <Input
+                    accessibilityLabel="大号输入框"
                     value={title()}
                     onChange={({ value }) => title.set(value)}
                     size="lg"
                   />
-                </FieldGroup>
-                <FieldGroup label="输入状态">
-                  <TextInput
+                </FieldSet>
+                <FieldSet>
+                  <FieldLegend>{'输入状态'}</FieldLegend>
+                  <RemoteTextEntry
                     activation={props.target === 'tv' ? 'confirm' : 'direct'}
                     label="短剧名称"
                     value={title()}
                     onChange={({ value }) => title.set(value)}
                     testID="gallery-title"
                   />
-                  <TextInput
+                  <RemoteTextEntry
                     activation={props.target === 'tv' ? 'confirm' : 'direct'}
                     label="只读信息"
                     value="共 80 集"
                     readonly
                     onChange={() => {}}
                   />
-                  <TextInput
+                  <RemoteTextEntry
                     activation={props.target === 'tv' ? 'confirm' : 'direct'}
                     label="不可编辑"
                     value="暂不可用"
@@ -476,8 +639,9 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                     onChange={() => {}}
                     testID="gallery-input-disabled"
                   />
-                  <Field label="短剧名称错误示例" error="请输入短剧名称">
-                    <TextInput
+                  <Field invalid>
+                    <FieldLabel>{'短剧名称错误示例'}</FieldLabel>
+                    <RemoteTextEntry
                       activation={props.target === 'tv' ? 'confirm' : 'direct'}
                       label="短剧名称错误示例"
                       value=""
@@ -486,8 +650,11 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                       onChange={() => {}}
                       testID="gallery-input-invalid"
                     />
+                    <If when="请输入短剧名称">
+                      <FieldError>{'请输入短剧名称'}</FieldError>
+                    </If>
                   </Field>
-                </FieldGroup>
+                </FieldSet>
                 <If when={props.target === 'tv'}>
                   <RemoteKeyboard
                     testID="gallery-remote-keyboard"
@@ -501,10 +668,16 @@ export function ComponentGallery(props: ComponentGalleryProps) {
               </Section>
               <Section title="选择与调整">
                 <Select
-                  label="题材"
                   value={genre()}
-                  options={options}
+
                   disabled={selectDisabled()}
+                  onOpen={() => {
+                    if (disableNextSelectOpen()) {
+                      disableNextSelectOpen.set(false);
+                      result.set('题材选择已打开并禁用');
+                      selectDisabled.set(true);
+                    }
+                  }}
                   onChange={({ value }) => {
                     genre.set(value);
                     result.set(
@@ -512,87 +685,132 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                     );
                   }}
                   testID="gallery-select"
+                  accessibilityLabel="题材"
+                  items={options.map((option) => ({
+                    value: option.value,
+                    title: option.label,
+                    disabled: 'disabled' in option ? !!option.disabled : undefined,
+                  }))}
                 />
                 <Button
-                  label="打开后禁用题材选择"
-                  variant="quiet"
+                  variant="ghost"
                   testID="gallery-select-disable-after-open"
-                  onPress={() => setTimeout(() => selectDisabled.set(true), 400)}
-                />
+                  onPress={() => disableNextSelectOpen.set(true)}
+                  accessibilityLabel="打开后禁用题材选择"
+                >
+                  {'打开后禁用题材选择'}
+                </Button>
                 <View class="flex-row flex-wrap items-center gap-6">
                   <Checkbox
-                    label="选择这条记录"
                     checked={checked()}
                     onChange={({ checked: value }) => checked.set(value)}
                     testID="gallery-checkbox"
-                  />
+                    accessibilityLabel="选择这条记录"
+                  >
+                    {'选择这条记录'}
+                  </Checkbox>
                   <Checkbox
-                    label="部分选择"
                     checked={false}
                     indeterminate={mixed()}
                     onChange={() => mixed.set(false)}
-                  />
+                    accessibilityLabel="部分选择"
+                  >
+                    {'部分选择'}
+                  </Checkbox>
                   <Checkbox
-                    label="不可选择"
                     checked={false}
                     disabled
                     onChange={() => {}}
                     testID="gallery-disabled-unchecked"
-                  />
+                    accessibilityLabel="不可选择"
+                  >
+                    {'不可选择'}
+                  </Checkbox>
                   <Checkbox
-                    label="已选且禁用"
                     checked
                     disabled
                     onChange={() => result.set('不应触发')}
                     testID="gallery-disabled-checked"
-                  />
+                    accessibilityLabel="已选且禁用"
+                  >
+                    {'已选且禁用'}
+                  </Checkbox>
                   <Checkbox
-                    label="部分选中且禁用"
                     checked={false}
                     indeterminate
                     disabled
                     onChange={() => result.set('不应触发')}
                     testID="gallery-disabled-mixed"
-                  />
+                    accessibilityLabel="部分选中且禁用"
+                  >
+                    {'部分选中且禁用'}
+                  </Checkbox>
                   <Switch
-                    label="开启且禁用"
                     checked
                     disabled
                     onChange={() => result.set('不应触发')}
                     testID="gallery-disabled-switch"
-                  />
+                    accessibilityLabel="开启且禁用"
+                  >
+                    {'开启且禁用'}
+                  </Switch>
                   <Switch
-                    label="关闭且禁用"
                     checked={false}
                     disabled
                     onChange={() => result.set('不应触发')}
                     testID="gallery-disabled-switch-off"
-                  />
+                    accessibilityLabel="关闭且禁用"
+                  >
+                    {'关闭且禁用'}
+                  </Switch>
                   <Switch
-                    label="自动连播"
                     checked={enabled()}
                     onChange={({ checked: value }) => enabled.set(value)}
                     testID="gallery-switch"
-                  />
+                    accessibilityLabel="自动连播"
+                  >
+                    {'自动连播'}
+                  </Switch>
                 </View>
                 <UiText testID="gallery-form-state">{`${checked() ? '已选择 1 项' : '未选择记录'} · 自动连播${enabled() ? '开启' : '关闭'}`}</UiText>
-                <ChoiceGroup
-                  label="题材单选"
+                <RadioGroup
                   value={choice()}
-                  options={options}
-                  disabled={selectionDisabled()}
+
                   onChange={({ value }) => choice.set(value)}
+
+                  accessibilityLabel="题材单选"
+                  size={undefined}
+                  disabled={selectionDisabled()}
                   testID="gallery-choice"
-                />
+                >
+                  <Each of={options} key={(option) => option.value}>
+                    {(option) => (
+                      <RadioGroupItem
+                        value={option().value}
+                        disabled={
+                          selectionDisabled() || (option() as { disabled?: boolean }).disabled
+                        }
+                        testID={`${'gallery-choice'}-${option().value}`}
+                      >
+                        {option().label}
+                      </RadioGroupItem>
+                    )}
+                  </Each>
+                </RadioGroup>
                 <Button
-                  label="切换选择组可用性"
+                  variant="outline"
+
                   testID="gallery-choice-disabled"
                   onPress={() => selectionDisabled.set(!selectionDisabled())}
-                />
+                  accessibilityLabel="切换选择组可用性"
+                >
+                  {'切换选择组可用性'}
+                </Button>
                 <Button
-                  label="重置音量"
+                  variant="outline"
+
                   testID="gallery-slider-reset"
-                  buttonRef={(ref) => (sliderReset = ref)}
+                  ref={(ref) => (sliderReset = ref)}
                   onPress={() => {
                     slider.set(35);
                     sliderCommitted.set(35);
@@ -601,16 +819,17 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                     sliderCancels.set(0);
                     sliderReset?.focus();
                   }}
-                />
-                <Slider
-                  activation={props.target === 'tv' ? 'confirm' : 'direct'}
-                  label="音量"
+                  accessibilityLabel="重置音量"
+                >
+                  {'重置音量'}
+                </Button>
+                <RemoteSlider
                   value={slider()}
                   min={0}
                   max={100}
                   disabled={sliderDisabled()}
                   onChange={({ value }) => {
-                    slider.set(value);
+                    slider.set(Number(value));
                     sliderPreviews.set(sliderPreviews() + 1);
                   }}
                   onChangeEnd={({ value }) => {
@@ -619,13 +838,16 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                   }}
                   onCancel={() => sliderCancels.set(sliderCancels() + 1)}
                   testID="gallery-slider"
+                  label="音量"
                 />
                 <Button
-                  label="调整中禁用音量"
-                  variant="quiet"
+                  variant="ghost"
                   testID="gallery-slider-disable-after-edit"
                   onPress={() => setTimeout(() => sliderDisabled.set(true), 400)}
-                />
+                  accessibilityLabel="调整中禁用音量"
+                >
+                  {'调整中禁用音量'}
+                </Button>
                 <UiText testID="gallery-slider-state">{`当前 ${slider()} · 已确认 ${sliderCommitted()}`}</UiText>
                 <UiText
                   role="meta"
@@ -637,19 +859,38 @@ export function ComponentGallery(props: ComponentGalleryProps) {
             <If when={shown('navigation')}>
               <Section title="导航与内容组织" viewRef={(ref) => anchors.set('navigation', ref)}>
                 <Tabs
-                  label="内容分类"
                   value={tab()}
-                  options={options}
-                  disabled={selectionDisabled()}
+
                   onChange={({ value }) => tab.set(value)}
+
                   testID="gallery-tabs"
-                />
+                >
+                  <TabsList accessibilityLabel="内容分类" size={undefined}>
+                    <Each of={options} key={(option) => option.value}>
+                      {(option) => (
+                        <TabsTrigger
+                          value={option().value}
+                          disabled={
+                            selectionDisabled() || (option() as { disabled?: boolean }).disabled
+                          }
+                          testID={`${'gallery-tabs'}-${option().value}`}
+                        >
+                          {option().label}
+                        </TabsTrigger>
+                      )}
+                    </Each>
+                  </TabsList>
+                </Tabs>
                 <Button
+                  variant="outline"
                   class="self-start"
-                  label="切换标签组可用性"
+
                   testID="gallery-tabs-disabled"
                   onPress={() => selectionDisabled.set(!selectionDisabled())}
-                />
+                  accessibilityLabel="切换标签组可用性"
+                >
+                  {'切换标签组可用性'}
+                </Button>
                 <Accordion
                   value={accordion()}
                   items={[
@@ -683,12 +924,10 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                 </Disclosure>
                 <Link label="项目文档" href="https://github.com/aston314/hongguo-tv" />
                 <Link label="链接不可用" disabled />
-                <KeyHint
-                  keyLabel="Enter"
-                  remoteLabel="确认"
-                  remote={props.target === 'tv'}
-                  label="打开所选内容"
-                />
+                <View class="flex-row items-center gap-2">
+                  <Kbd>{props.target === 'tv' ? '确认' : 'Enter'}</Kbd>
+                  <UiText tone="muted">打开所选内容</UiText>
+                </View>
               </Section>
               <GalleryNavigationRecipes />
             </If>
@@ -696,77 +935,122 @@ export function ComponentGallery(props: ComponentGalleryProps) {
               <Section title="弹层与轻反馈" viewRef={(ref) => anchors.set('layers', ref)}>
                 <View class="flex-row flex-wrap gap-3">
                   <Button
-                    label="打开对话框"
+                    variant="outline"
+
                     onPress={() => dialog.set(true)}
-                    buttonRef={(ref) => (dialogSource = ref)}
+                    ref={(ref) => (dialogSource = ref)}
                     testID="gallery-open-dialog"
-                  />
+                    accessibilityLabel="打开对话框"
+                  >
+                    {'打开对话框'}
+                  </Button>
                   <Button
-                    label="移除观看记录"
+                    variant="outline"
+
                     onPress={() => {
                       confirmError.set(undefined);
                       confirm.set(true);
                     }}
-                    buttonRef={(ref) => (confirmSource = ref)}
+                    ref={(ref) => (confirmSource = ref)}
                     testID="gallery-open-confirm"
-                  />
+                    accessibilityLabel="移除观看记录"
+                  >
+                    {'移除观看记录'}
+                  </Button>
                   <Button
-                    label="打开侧栏"
+                    variant="outline"
+
                     onPress={() => panel.set(true)}
-                    buttonRef={(ref) => (panelSource = ref)}
+                    ref={(ref) => (panelSource = ref)}
                     testID="gallery-open-panel"
-                  />
-                  <Button label="保存设置" onPress={notify} testID="gallery-toast" />
+                    accessibilityLabel="打开侧栏"
+                  >
+                    {'打开侧栏'}
+                  </Button>
+                  <Button
+                    variant="outline"
+
+                    onPress={notify}
+                    testID="gallery-toast"
+                    accessibilityLabel="保存设置"
+                  >
+                    {'保存设置'}
+                  </Button>
                 </View>
                 <View class="flex-row flex-wrap gap-3">
-                  <Menu
-                    label="更多操作"
-                    items={[
-                      { id: 'details', label: '查看详情' },
-                      { id: 'unavailable', label: '暂不可用', disabled: true },
-                      {
-                        id: 'remove',
-                        label: '移除记录',
-                        separatorBefore: true,
-                        destructive: true,
-                      },
-                    ]}
-                    onSelect={({ id }) => result.set(`已选择：${id}`)}
-                    testID="gallery-menu"
-                  />
-                  <Popover label="观看记录说明" testID="gallery-popover">
+                  <DropdownMenu
+                    trigger={
+                      <Button testID="gallery-menu-trigger" variant="outline">
+                        更多操作
+                      </Button>
+                    }
+                  >
+                    <DropdownMenuItem
+                      testID="gallery-menu-details"
+                      onSelect={() => result.set('已选择：details')}
+                    >
+                      查看详情
+                    </DropdownMenuItem>
+                    <DropdownMenuItem testID="gallery-menu-unavailable" disabled>
+                      暂不可用
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      testID="gallery-menu-remove"
+                      variant="destructive"
+                      onSelect={() => result.set('已选择：remove')}
+                    >
+                      移除记录
+                    </DropdownMenuItem>
+                  </DropdownMenu>
+                  <Popover
+                    trigger={
+                      <Button testID="gallery-popover-trigger" variant="outline">
+                        观看记录说明
+                      </Button>
+                    }
+                  >
                     <UiText>记录保存在当前设备，可随时移除。</UiText>
                   </Popover>
                   <View
                     tooltip={
-                      <Tooltip
-                        label="关闭当前面板"
-                        testID="gallery-tooltip"
-                        disabled={props.target === 'tv'}
-                      />
+                      <Tooltip testID="gallery-tooltip" disabled={props.target === 'tv'}>
+                        {'关闭当前面板'}
+                      </Tooltip>
                     }
                   >
-                    <IconButton
-                      label="关闭面板"
-                      icon={X}
+                    <Button
+                      variant="outline"
+
                       testID="gallery-tooltip-trigger"
                       onPress={() => result.set('面板已关闭')}
-                    />
+                      iconOnly={true}
+                      accessibilityLabel="关闭面板"
+                      icon="x"
+                    ></Button>
                   </View>
                 </View>
                 <Button
+                  variant="outline"
                   class="self-start"
-                  label="确认等待示例"
+
                   onPress={() => pendingConfirm.set(true)}
                   testID="gallery-open-confirm-pending"
-                />
+                  accessibilityLabel="确认等待示例"
+                >
+                  {'确认等待示例'}
+                </Button>
                 <Button
+                  variant="outline"
                   class="self-start"
-                  label={confirmFailure() ? '确认失败已开启' : '切换确认失败'}
+
                   selected={confirmFailure()}
                   onPress={() => confirmFailure.set(!confirmFailure())}
                   testID="gallery-toggle-confirm-failure"
-                />
+                  accessibilityLabel={confirmFailure() ? '确认失败已开启' : '切换确认失败'}
+                >
+                  {confirmFailure() ? '确认失败已开启' : '切换确认失败'}
+                </Button>
                 <Notice
                   message="网络暂时不可用，请稍后重试。"
                   error
@@ -840,11 +1124,11 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                   >
                     <Switch
                       testID="gallery-settings-toggle"
-                      label="内容区自动连播"
-                      labelHidden
+
                       checked={enabled()}
                       onChange={({ checked: value }) => enabled.set(value)}
-                    />
+                      accessibilityLabel="内容区自动连播"
+                    ></Switch>
                   </SettingsRow>
                   <SettingsRow label="内容源" description="来自当前内容库" value="当前内容源" />
                 </SettingsSection>
@@ -853,7 +1137,11 @@ export function ComponentGallery(props: ComponentGalleryProps) {
             </If>
             <If when={shown('cinema')}>
               <Section title="影院控件" viewRef={(ref) => anchors.set('cinema', ref)}>
-                <View class="bg-cinema" style={{ padding: unit(32), borderRadius: unit(12) }}>
+                <ThemeScope
+                  appearance="dark"
+                  class="bg-cinema"
+                  style={{ padding: unit(32), borderRadius: unit(12) }}
+                >
                   <View
                     class="flex-row items-center justify-between"
                     style={{ gap: unit(24), marginBottom: unit(32) }}
@@ -911,7 +1199,10 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                         onPress={() => episode.set(Math.min(18, episode() + 1))}
                       />
                       <View class="flex-row items-center" style={{ gap: unit(20) }}>
-                        <Icon icon={volume() === 0 ? VolumeX : Volume2} tone="cinema-foreground" />
+                        <Icon
+                          icon={volume() === 0 ? VolumeX : Volume2}
+                          class="text-cinema-foreground"
+                        />
                         <View style={{ width: unit(120) }}>
                           <CinemaSlider
                             label="音量"
@@ -951,7 +1242,7 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                       />
                     </View>
                   </View>
-                </View>
+                </ThemeScope>
                 <UiText role="meta">
                   {`${props.target === 'tv' ? '确认进入调整，左右预览，再次确认提交，返回取消。' : '可拖动或用方向键调整，结束调整后提交。'}样例进度 00:36 / 02:00，无真实视频。`}
                 </UiText>
@@ -965,11 +1256,15 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                           {(column) => (
                             <View class="flex-1">
                               <Button
-                                label={String(row() * 6 + column())}
-                                episode
+                                variant="outline"
+
+                                size="lg"
                                 selected={episode() === row() * 6 + column()}
                                 onPress={() => episode.set(row() * 6 + column())}
-                              />
+                                accessibilityLabel={String(row() * 6 + column())}
+                              >
+                                {String(row() * 6 + column())}
+                              </Button>
                             </View>
                           )}
                         </Each>
@@ -980,7 +1275,16 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                     class="flex-row items-center"
                     style={{ gap: unit(16), marginTop: unit(12) }}
                   >
-                    <Button label="下一集" icon={SkipForward} disabled onPress={() => {}} />
+                    <Button
+                      variant="outline"
+
+                      disabled
+                      onPress={() => {}}
+                      accessibilityLabel="下一集"
+                    >
+                      <Icon icon={SkipForward} />
+                      {'下一集'}
+                    </Button>
                     <UiText role="meta">已是最后一集</UiText>
                   </View>
                 </View>
@@ -1022,24 +1326,24 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                   message="加载失败"
                   action={{ label: '重试', onPress: () => result.set('已请求重试') }}
                 />
-                <Progress value={35} max={100} label="传输进度" detail="35 / 100" />
-                <Progress indeterminate label="正在连接" />
+                <MediaProgress value={35} max={100} label="传输进度" detail="35 / 100" />
+                <MediaProgress indeterminate label="正在连接" />
                 <View class="flex-row gap-6">
                   <View class="flex-1">
-                    <Skeleton variant="result" />
+                    <ContentSkeleton variant="result" />
                   </View>
                   <View style={{ width: unit(140, 180) }}>
-                    <Skeleton variant="poster" />
+                    <ContentSkeleton variant="poster" />
                   </View>
                 </View>
-                <Skeleton variant="text" />
+                <ContentSkeleton variant="text" />
                 <SkeletonRegion label="正在加载片库" class="flex-row" style={{ gap: unit(20) }}>
                   <Each of={[1, 2, 3]}>
                     {() => (
                       <View style={{ width: unit(160, 180), gap: unit(12) }}>
-                        <SkeletonBlock width="100%" height={unit(216, 243)} radius={unit(12)} />
-                        <SkeletonBlock width="72%" height={unit(14, 18)} radius={unit(4)} />
-                        <SkeletonBlock width="42%" height={unit(12, 16)} radius={unit(4)} />
+                        <Skeleton style={{ width: '100%', height: unit(216, 243) }} />
+                        <Skeleton style={{ width: '72%', height: unit(14, 18) }} />
+                        <Skeleton style={{ width: '42%', height: unit(12, 16) }} />
                       </View>
                     )}
                   </Each>
@@ -1072,14 +1376,34 @@ export function ComponentGallery(props: ComponentGalleryProps) {
         </Scroll>
         <Dialog
           open={dialog()}
-          title="观看记录"
-          description="记录保存在当前设备。"
+
           onOpenChange={({ open }) => dialog.set(open)}
-          returnFocus={() => dialogSource?.focus()}
-          testID="gallery-dialog"
-          footer={<Button label="完成" variant="primary" onPress={() => dialog.set(false)} />}
+
+          accessibilityLabel="观看记录"
+          onClose={() => {
+            (() => dialogSource?.focus())();
+          }}
         >
-          <UiText>春山不负 · 第 12 集</UiText>
+          <DialogContent testID="gallery-dialog">
+            <DialogHeader>
+              <DialogTitle>
+                <Text testID="gallery-dialog">{'观看记录'}</Text>
+              </DialogTitle>
+              <DialogDescription>{'记录保存在当前设备。'}</DialogDescription>
+            </DialogHeader>
+            <UiText>春山不负 · 第 12 集</UiText>
+            <DialogFooter>
+              {
+                <Button
+                  variant="default"
+                  onPress={() => dialog.set(false)}
+                  accessibilityLabel="完成"
+                >
+                  {'完成'}
+                </Button>
+              }
+            </DialogFooter>
+          </DialogContent>
         </Dialog>
         <ConfirmDialog
           open={confirm()}
@@ -1111,13 +1435,17 @@ export function ComponentGallery(props: ComponentGalleryProps) {
         >
           <UiText>共 80 集 · 已完结</UiText>
           <Button
-            label="第 12 集"
+            variant="outline"
+
             selected
             onPress={() => {
               result.set('选择第 12 集');
               panel.set(false);
             }}
-          />
+            accessibilityLabel="第 12 集"
+          >
+            {'第 12 集'}
+          </Button>
         </SidePanel>
         <ConfirmDialog
           open={pendingConfirm()}
@@ -1130,11 +1458,7 @@ export function ComponentGallery(props: ComponentGalleryProps) {
           onConfirm={() => {}}
           testID="gallery-confirm-pending"
         />
-        <ToastRegion
-          items={toasts()}
-          onDismiss={({ id }) => toasts.set(toasts().filter((item) => item.id !== id))}
-          testID="gallery-toasts"
-        />
+        <Toaster />
       </View>
     </>
   );
@@ -1153,7 +1477,9 @@ function HostMetrics() {
         onLayout={({ bounds }) => measured.set(bounds.size)}
         style={{ width: 120, minHeight: 36 }}
       >
-        <Button label="度量按钮" onPress={() => {}} />
+        <Button variant="outline" onPress={() => {}} accessibilityLabel="度量按钮">
+          {'度量按钮'}
+        </Button>
       </View>
     </View>
   );

@@ -1,8 +1,15 @@
 import { expect, open, test } from 'nsh/test';
 
-export function registerReservationStateTests(entry: string) {
+export function registerReservationStateTests(entry = './Preview.tsx') {
   const start = () =>
-    open(entry, { width: 1440, height: 1080, platform: 'macos', clock: {}, reducedMotion: true });
+    open(entry, {
+      width: 1440,
+      height: 1080,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      host: { params: { preview: 'reservation' } },
+    });
   test('reservation state fences old epoch reads and never infers item identity from a series', async () => {
     const app = await start();
     await app.waitFor('text:reads:1');

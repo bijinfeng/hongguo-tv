@@ -1,53 +1,78 @@
 # 官方组件兼容性门槛
 
-状态：**迁移计划已暂停，仓库保持原有工具链**。2026-12-01 曾按用户选择核验官方 nightly，但未将 nightly、官方依赖或生产组件改动保留在仓库；本文件保留核验结果，作为后续恢复迁移时的兼容性依据。未修改 NSH 或 Longbridge 上游源码，也未引入手工 Cargo patch。
+状态：**当前使用 NSH 0.8.1；三端 check/build、工具与 Rust 测试、安全检查、Web 53/53 通过。完整 verify 的唯一业务失败是官方 AlertDialog 默认取消焦点；官方 Menu、Select、DataTable 的独立失败仍开放，最终迁移尚未完成。** 图标包使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [VALIDATION](../../../docs/VALIDATION.md#基础组件还原)。
 
 ## 已核对的版本
 
-| 对象                | 实际来源                                                                                                               |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 仓库当前渠道        | `.nsh-version` = `0.7.0`；nightly 未写入仓库                                                                           |
-| 核验过的 CLI        | `nsh 0.7.2 (b36c783 nightly 2026-12-01)`；仅为本地核验                                                                 |
-| 官方 nightly 元数据 | `nsh-release.json`：`b36c78397f009d65c96a3e9b24488216f77884f8`                                                         |
-| Android/Web runtime | `~/.nsh/components/{android,web}.json`：version `0.7.2`、commit `b36c783`                                              |
-| 根 Cargo 工作区     | crates.io `nsh-* =0.7.2`；不是 nightly 提交的源码                                                                      |
-| NSH 生成宿主        | CLI 自动从 `b36c78397f009d65c96a3e9b24488216f77884f8` 解析 NSH crates，与 runtime 对齐                                 |
-| 官方组件 probe      | Longbridge `0ab58f3cf2c4b412ddd2c9a5730af589abf34d37`；独立 Git 依赖和 lock                                            |
-| 官方较早提交试验    | Longbridge `72a782dd26e2e5bc83b28260064e1523f4780144`；同一 nightly 上失败                                             |
-| 当前组件库 main     | Longbridge `4499ff558b519eba5ca783d5aff3e9b4dfab4255`；Cargo patch 指向 NSH `ee450f12e83a32cfa20f5b4b786855f4ffa8dcb0` |
+| 对象              | 实际来源                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| 仓库 CLI          | `.nsh-version` = `0.8.1`；本地 CLI `nsh 0.8.1 (98b97b1)`，macOS 与 Android runtime 已安装并校验               |
+| NSH release       | tag `v0.8.1` → `98b97b1cca7ee1a316e22747458d11c112b44c47`                                                     |
+| Android embedding | `nsh-embed-android.zip` SHA-256 `f507c3695f00cbfbdecf0341a8e6212648d0097722378b37841d59dfcf40e93e`            |
+| 官方组件库        | Longbridge `b159552b5532b9b9a870dc76c20e6e9ce1d46c45`，本次核对的 NSH 0.8 兼容提交                            |
+| 官方组件库 API    | `nsh-core` / `nsh-base` `0.8`；`Button`、`Input`、`Select`、`Dialog` 可在 NSH 0.8 上编译                      |
+| 官方图标包        | `nsh-icon`／`nsh-icon-lucide` `0.2.3`，crates.io 发布；来源 commit `9fe25cd866122ad509f1ce94067c9c8b667d7f0a` |
 
-nightly 渠道会滚动；工程检查同时验证版本、渠道和 `tooling/tv-toolchain.json` 中的提交。安装下一夜的 CLI 后，未经重新核验不能直接通过检查。Android embedding 下载也绑定该提交对应的 SHA-256，缓存按提交隔离，不能复用旧版 AAR。
+官方组件库最新 `main` 已加入 `Dialog.autoFocus`，而 NSH 0.8.1 尚无该方法；因此锁定 `b159552`，不使用当前 main，也不修改上游源码绕过 API 差异。
 
-## 构建结果
+## NSH 0.8.1 升级验证
 
-本次曾建立临时 probe，使用未经修改的官方 Button、Input、Dialog 和 Select；它不是产品路由，现已随 nightly 接线一并撤回。核验结果为 `nsh check` 和 `nsh build` 均退出码 1，失败发生在原生模块编译阶段，不能宣称整个类型检查或构建通过。
+2026-12-04，macOS arm64，稳定 HEAD `bf6e67c0a` 加工作树迁移。NSH release、Android runtime 与 embedding 的官方摘要均已校验；Longbridge 和图标来源未变。正式 TV APK 已重建并安装，产品和宿主证据见 VALIDATION，不将构建成功视为行为通过。
 
-| 组合                                          | 实际结果                                                                                                                                 |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| NSH 0.7.0 + Longbridge `0ab58f3`              | 缺少 `Button.has_popup`、`Tab.hit_slop` 和 `Child.is_text`                                                                               |
-| NSH v0.7.2 正式 tag 源码                      | 同样缺少上述 Longbridge 所需的完整 API                                                                                                   |
-| 官方 nightly `b36c783` + Longbridge `0ab58f3` | `has_popup`、`hit_slop` 已满足；三处 `Child.is_text` 调用仍报 Rust E0599                                                                 |
-| 官方 nightly `b36c783` + Longbridge `72a782d` | Button 的旧 `.expanded(move \|s\| ...)` 样式调用与 nightly 属性 API 冲突，报 E0282                                                       |
-| 现有红果应用 + nightly                        | `pnpm setup:workspace`、三端 `pnpm check` 和 `pnpm build` 均通过                                                                         |
-| 完整工程门禁                                  | `pnpm verify` 退出码 0；Rust 420 通过、1 跳过；NSH harness 185 通过、desktop 267 通过、TV 196 通过和 2 跳过；release metadata check 通过 |
-| 工程回归与安全                                | `pnpm test:tooling` 230/230，通过；`pnpm security` advisory/bans/licenses/sources 与 pnpm audit 均通过                                   |
+| 命令／范围 | 结果 |
+| --- | --- |
+| 三端 check／build、格式、lint、设计漂移与发行元数据 | 通过 |
+| `pnpm verify` 工具／Rust | 工具 247/247；Rust 434 通过、1 项既有跳过 |
+| `pnpm verify` 业务 headless | harness 184/185、desktop 268/269、TV 198 通过／1 失败／2 既有跳过；三端唯一失败均为官方 AlertDialog 默认取消焦点，verify 退出 1 |
+| `pnpm security` | advisories、bans、licenses、sources 与 pnpm audit 通过，保留 duplicate warning |
+| Web `pnpm ui:test --browser <Chromium>` | Google Chrome for Testing 158.0.8127.107，53/53；与系统 Chrome 同主版本，未出现启动 SIGBUS |
+| 纯官方 `Focus.test.tsx` | headless 0/2；初始 Cancel 与菜单返回后重开均失败 |
+| 纯官方 `DisabledSelect.test.tsx` | headless 0/1；打开后禁用仍能修改受控值 |
+| 纯官方 `TableFocus.test.tsx --target web` | 0/1；焦点交给 Button 后 Enter 仍激活旧表格行 |
+| 纯官方 `NativeFocus.test.tsx --target android` | API34 arm64，1/2；Cancel 失败、菜单返回重开通过 |
+| 纯官方 `DisabledSelect.test.tsx --target android` | API34 arm64，0/1；禁用后仍选中 `period` |
 
-TV 两项跳过为现有的 suggestion Escape/Tab/outside/Up 与 favorite detail-return reading-context 用例，未新增跳过；Rust 为显式联网 probe。测试含合成错误请求和无效分类数据的 warning；安全检查有未命中许可证例外及重复依赖 warning，均未作为无警告通过。真实 macOS/Android 宿主、Windows/Linux CI、遥控/IME、播放与安装升级本轮未验。
+日志根 `artifacts/nsh-0.8.1-2026-12-04/`：`verify-stable-final.log`、`security-rebased-final.log`、`ui-test-cft158-final.log`、`official-{focus,disabled,table-web-final,native-focus-final,native-disabled-final}.log`。正向要求未 skip、未弱化。系统 Chrome 158.0.8127.108 的启动 SIGBUS 与旧 Chromium 148 的失败仍保留为不同宿主结果，不作为产品回归结论。`ui:test --browser` 只透传官方参数并记录浏览器路径／版本。
 
-正式 tag 核对的源码提交为 `v0.7.2` → `0c29b5e3351128f489fe53bfb167160801707191`。另读过的 NSH `main` 提交 `28c886b509e3b6632eb8127f90b2318ee1ae5e0a` 已有 `Child::is_text`，但本次已发布 nightly 的 `b36c783` 没有。`main` 的 API 不能当作已下载 nightly 的 API。
 
-进一步核对官方组件库当前 `main` 后，结论更明确：它仍声明 NSH 0.7 这一发布线，但源码注释要求安装它的应用使用包含 `Child::is_text` 的 CLI；组件库工作区临时 patch 到 `ee450f12`。该提交相对 nightly `b36c783` 领先 20 个 NSH 提交，当前没有一个可下载的正式版本号可以填写为“兼容版本”。因此可兼容的目标是**下一份包含 `ee450f12` 或更晚相关 API 的 NSH nightly/0.7.x 发布**，仍需用 probe 实测确认；`0.7.2` stable 和当前 nightly `b36c783` 都不满足。
+## 依赖接入基线（4fd65208e）
 
-## 本次核验（不作为当前仓库接线）
+2026-12-02，macOS arm64。可复跑的独立官方组件 probe 位于 `tooling/fixtures/nsh-longbridge-compatibility/`，使用 Button、Input、Select、Dialog，在该目录运行 `nsh check` 和 `nsh build` 均通过，类型由 CLI 生成。生产入口使用官方图标包后的本轮验证结果：
 
-- 曾安装并核验官方 CLI、Android/Web runtime；验证结果保留在本记录和忽略的本地日志中。
-- 曾验证 nightly 所需的版本检查、Android embedding 和宿主构建路径；这些实现改动已撤回，避免在等待官方版本期间影响后续迭代。
-- 官方依赖未接入三个产品/验收应用，生产主题、组件外观和状态拥有者未改变。
+| 命令                                           | 结果                                                                                                                              |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm setup:workspace`                         | 通过；两个官方图标包和三端 native crate 均检查通过                                                                                |
+| `pnpm check --target desktop`                  | 通过                                                                                                                              |
+| `pnpm check --target harness`                  | 通过                                                                                                                              |
+| `pnpm check --target tv`                       | 通过                                                                                                                              |
+| `pnpm build --target desktop`                  | 通过                                                                                                                              |
+| `pnpm build --target harness`                  | 通过                                                                                                                              |
+| `pnpm build --target tv`                       | 通过                                                                                                                              |
+| `pnpm security`                                | advisories、bans、licenses、sources 全部通过；保留 duplicate warning                                                              |
+| `pnpm fmt:check` / `pnpm lint`                 | 通过                                                                                                                              |
+| `pnpm verify`                                  | 退出码 0；工具测试 232／232、Rust 420 过／1 既有跳过、harness 185／185、Desktop 269／269、TV 198 过／2 既有跳过；release 检查通过 |
+| `node --test tooling/test/ui-package.test.mjs` | 5／5 通过，含三端官方版本与来源校验                                                                                               |
 
-原先的 `nsh update nightly` 未正确完成且一度使安装链接失效，随后使用官方安装器恢复安装；最初“原本就是断链”的判断不准确。上表以恢复后实际版本和 runtime 元数据为准。
+三个入口的 `nsh.json` 固定 `=0.2.3`，`nsh.lock` 记录 crates.io 来源与 checksum；native Cargo 和根 lock 使用同一发布包。许可证和 Lucide 资源来源仍由 `THIRD_PARTY_NOTICES.md` 与 `packages/ui/assets/lucide/provenance.json` 维护。本地 fork 及其专用资源校验已移除。
 
-完整日志曾保存在本地忽略目录 `artifacts/nsh-longbridge-compatibility/`，不属于提交内容。当前 probe 构建失败不影响现有产品入口；由于 probe 和 nightly 接线均已撤回，不将迁移任务 1.2 或 1.6 标记完成。
+TV 集合重置回归从判断单元是否挂载改为断言真实视口几何：NSH 0.8 保留的视口外单元不代表仍显示在视口内。先确认末项完整可见，再检查新集合首项完整可见、末项位于视口外；未跳过用例或修改产品行为。
 
-## 继续条件
+真实 macOS/Android 宿主、Windows/Linux CI、遥控/IME、播放和安装升级仍未由本次 headless check/build 验证。
 
-需要官方可下载 nightly 包含 `Child::is_text`，或出现与 `b36c783` 可直接构建的官方组件库提交，再用同一 probe 复验。不以修改官方源码、删减官方行为或忽略构建错误代替兼容性门槛。根 Cargo 的正式版检查和 headless 回归不代表 nightly 原生宿主、Android TV 遥控、读屏、播放或安装包已经验收。
+## 行为阻塞的来源与 0.8.0 基线
+
+NSH 0.8.0 能编译当前锁定的 Longbridge，**不能据此认定弹层焦点兼容**。锁定提交的 [Cargo.toml](https://github.com/longbridge/nsh-longbridge/blob/b159552b5532b9b9a870dc76c20e6e9ce1d46c45/Cargo.toml#L48) 明确说明：官方仓库自身用 `bfaa90d030918a6d70b2b11412bc3db15a646b86` patch 修复独立 overlay 中的对话框焦点，该 patch 不会传递到安装库的应用。2026-12-02 查询官方最新正式 release 仍为 `v0.8.0`。
+
+可复跑的纯官方行为门槛：在 `tooling/fixtures/nsh-longbridge-compatibility` 执行 `nsh test Focus.test.tsx`。本机 macOS arm64、NSH 0.8.0 的 headless 结果为 **0/2**：AlertDialog 打开后 Enter 没有触发默认 Cancel；菜单 Escape 关闭后 Enter 不能从来源重新打开。显式按 Cancel 可以关闭；没有本项目组件包装、样式覆盖、应用服务或网络参与。这是行为测试，不是物理 TV 或原生宿主通过证据。
+
+固定 API34 arm64 AVD 上执行 `nsh test NativeFocus.test.tsx --target android`，纯官方结果为 **1/2**：AlertDialog 的默认 Cancel 焦点同样失败，菜单返回来源并重新打开通过。使用真实 Android 宿主，没有伪造 platform、时钟或网络；不能将菜单这一项通过外推为全部弹层兼容。
+
+2026-12-03 再次通过官方仓库 API 核对：最新正式 release 仍为 0.8.0；Longbridge main 仍为 `7a574a9`，其[依赖更新](https://github.com/longbridge/nsh-longbridge/commit/9919345792a223ec6f622df0889a67a81aa37968)继续依赖未发布的 NSH `2e2afa01d` patch。[官方画廊测试说明](https://github.com/longbridge/nsh-longbridge/commit/0e5247833841cc8063c81f81706603a8ccf9214b)也记录了页面销毁后绑定继续读取信号的框架问题，仍待 NSH 修复。没有据此升级本仓锁定提交或加入 patch；当前宿主的独立失败见 VALIDATION。
+
+**Select 禁用后仍可提交已打开列表的选项。** `DisabledSelect.tsx` 仅用官方 Select，在 `onOpen` 生命周期把受控 `disabled` 设为 true。执行 `nsh test DisabledSelect.test.tsx` 及同命令加 `--target android`，headless 与 API34 原生均为 **0/1**：触发器已不可用，列表的 `Period` 仍能把受控值从 `all` 改为 `period`。没有业务包装、样式或定时器参与。锁定 NSH `nsh-base` 的 `select.rs` 中，打开请求检查 `disabled`，选项 `choose` 只检查选项自身的禁用状态，没有再次检查整个 Select。保留正向回归，不通过应用补丁改变官方行为来使其通过。
+
+**DataTable 在焦点移给 Button 后仍抢占 Enter。** `TableFocus.tsx` 仅使用原样官方 DataTable／Button：先验证按钮直接按压可用，再聚焦表格并以 Enter 激活一次，最后调用目标 Button 的 `ViewRef.focus()` 并按 Enter。`nsh test TableFocus.test.tsx --target web` 为 **0/1**，现场为 `table:2`，证明第二次 Enter 再次激活表格而非按钮。没有应用导航、网络、业务包装或自定义按键处理；对应 Web 雷达旅程的账号返回后错误重开旧详情。probe 的 check／build 通过，失败日志在 `artifacts/ui/longbridge-final-2026-12-03/hongguo-followup-table-focus-final.log`。仅确认 Web 行为，不外推原生平台；不在应用侧修改官方行为绕过。
+
+组件板保留对应正向要求，不 skip、不修改官方组件焦点行为绕过。基础组件已改为直接导出官方 API，相关行为验收和最终归档门槛仍未满足，其他页面迁移与独立验收继续推进。依赖接入基线表中的 verify、安全与宿主结果不覆盖本轮 UI 源码。
+
+NSH 0.8.0 的业务 headless 分端基线：harness 184/185、desktop 268/269、TV 197 过／1 失败／2 既有跳过，失败均是同一导入确认默认取消焦点。组件板显式分端：desktop 与 harness 各 16/20、TV 17/21；四个失败是三个焦点要求加 Select 禁用后提交。原先的定时器夹具会在慢宿主打开 Select 前就禁用；现改为官方 `onOpen` 后禁用，并把遥控滑条禁用回滚拆为独立用例，避免其被 Select 失败遮蔽。其余定向门禁与宿主限制统一见 [VALIDATION](../../../docs/VALIDATION.md#基础组件还原)，不将依赖接入基线的全量通过记录用于当前源码。

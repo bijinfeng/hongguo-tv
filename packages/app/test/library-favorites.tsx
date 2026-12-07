@@ -1,5 +1,7 @@
 import { openHistory } from './navigation';
-import { expect, open, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, open, type StubRequest, type StubResponse } from 'nsh/test';
+import { hostTests, type TestMode } from './host-tests';
+
 import type { Account, Drama, Library, LibraryChange } from '@hongguo/core-client';
 
 // Production App/store with explicit synthetic receipts; not real account or cloud acceptance.
@@ -93,7 +95,13 @@ function fixture(lost = false) {
   return { network, writes, account, observations: () => observations, library: () => library };
 }
 
-export function registerLibraryFavoritesTests(target: 'desktop' | 'tv', entry: string) {
+export function registerLibraryFavoritesTests(
+  target: 'desktop' | 'tv',
+  entry: string,
+  mode: TestMode = 'all',
+) {
+  // The native entry owns the lifecycle assertions; the shared run skips them.
+  const { native, shared } = hostTests(mode);
   const start = async (f: ReturnType<typeof fixture>) => {
     const app = await open(entry, {
       width: target === 'tv' ? 1920 : 1440,
@@ -111,89 +119,98 @@ export function registerLibraryFavoritesTests(target: 'desktop' | 'tv', entry: s
     await app.waitFor('id:detail-favorite');
     return app;
   };
-  test('detail favorites use the exact browsed season and never create a viewing history entry', async () => {
-    const f = fixture();
-    const app = await start(f);
-    await app.press('id:detail-favorite');
-    await app.waitFor('已收藏');
-    await app.press('id:season-124');
-    await app.waitFor('收藏');
-    await app.press('id:detail-favorite');
-    await app.waitFor('已收藏');
-    expect(f.writes.map(({ change }) => change.action)).toEqual(['favorite', 'favorite']);
-    expect(
-      f.writes.map(({ change }) => change.action === 'favorite' && change.drama.series_id),
-    ).toEqual(['123', '124']);
-    expect(
-      f.writes.every(({ change }) => change.action !== 'favorite' || !change.drama.episodes),
-    ).toBe(true);
-    expect(f.library().entries).toEqual([]);
-    await app.back();
-    await openHistory(app, target);
-    await app.press('id:library-tabs-favorites');
-    await app.waitFor('id:history-124');
-    expect(app.texts().some((text) => text.includes('看到 '))).toBe(false);
-    await app.press('id:history-124');
-    await app.waitFor('返回收藏');
-    await app.back();
-    await app.waitFor('id:history-124');
-    await app.press('id:history-manage');
-    await app.press('id:history-remove-124');
-    await app.waitFor('取消收藏会同步到当前账号；观看记录保留。');
-    await app.press('id:history-confirm-confirm');
-    await app.waitFor('id:history-124', { state: 'gone' });
-    expect(f.writes.at(-1)?.change).toEqual({
-      action: 'remove',
-      kind: 'favorites',
-      owner_id: '123',
-      series_id: '124',
-    });
-    await app.press('id:history-clear');
-    await app.waitFor('仅清空本机收藏，不取消账号云端收藏；观看记录保留。');
-    await app.press('id:history-confirm-confirm');
-    await app.waitFor('还没有收藏的短剧');
-    expect(f.writes.at(-1)?.change).toEqual({
-      action: 'clear',
-      kind: 'favorites',
-      owner_id: '123',
-    });
-    expect(f.library().entries).toEqual([]);
-  });
-  test('a lost favorite receipt remains unselected and explicit recovery reuses its original identity', async () => {
-    const f = fixture(true);
-    const app = await start(f);
-    await app.press('id:detail-favorite');
-    await app.waitFor('id:detail-favorite-retry');
-    expect(app.enabled('id:detail-favorite')).toBe(false);
-    expect(app.texts()).toContain('收藏');
-    await app.press('id:season-124');
-    expect(app.enabled('id:detail-favorite')).toBe(false);
-    await app.waitFor('确认上一条收藏结果');
-    expect(f.writes.length).toBe(1);
-    await app.press('id:detail-favorite-retry');
-    await app.waitFor('id:detail-favorite-retry', { state: 'gone' });
-    expect(f.library().favorites.map((entry) => entry.drama.series_id)).toEqual(['123']);
-    expect(app.texts()).toContain('收藏');
-    await app.press('id:season-123');
-    await app.waitFor('已收藏');
-    expect(f.writes.length).toBe(2);
-    expect(f.writes[0]).toEqual(f.writes[1]);
-    expect(f.library().entries).toEqual([]);
-  });
-  test('detail observes account sync failures without cloud writes and pauses observation in background', async () => {
-    const f = fixture();
-    const app = await start(f);
-    await app.waitFor('账号有 1 项待同步。');
-    f.account.sync = { state: 'error', pending: 1, error: '合成云端同步失败' };
-    await app.waitFor('合成云端同步失败');
-    expect(f.writes).toEqual([]);
-    await app.setLifecycle('background');
-    const before = f.observations();
-    await app.wait(20000);
-    expect(f.observations()).toBe(before);
-    await app.setLifecycle('active');
-    await app.press('id:detail-library-sync >> role:button');
-    await app.waitFor('id:account-sync');
-    expect(f.writes).toEqual([]);
-  });
+  shared(
+    'detail favorites use the exact browsed season and never create a viewing history entry',
+    async () => {
+      const f = fixture();
+      const app = await start(f);
+      await app.press('id:detail-favorite');
+      await app.waitFor('已收藏');
+      await app.press('id:season-124');
+      await app.waitFor('收藏');
+      await app.press('id:detail-favorite');
+      await app.waitFor('已收藏');
+      expect(f.writes.map(({ change }) => change.action)).toEqual(['favorite', 'favorite']);
+      expect(
+        f.writes.map(({ change }) => change.action === 'favorite' && change.drama.series_id),
+      ).toEqual(['123', '124']);
+      expect(
+        f.writes.every(({ change }) => change.action !== 'favorite' || !change.drama.episodes),
+      ).toBe(true);
+      expect(f.library().entries).toEqual([]);
+      await app.back();
+      await openHistory(app, target);
+      await app.press('id:library-tabs-favorites');
+      await app.waitFor('id:history-124');
+      expect(app.texts().some((text) => text.includes('看到 '))).toBe(false);
+      await app.press('id:history-124');
+      await app.waitFor('返回收藏');
+      await app.back();
+      await app.waitFor('id:history-124');
+      await app.press('id:history-manage');
+      await app.press('id:history-remove-124');
+      await app.waitFor('取消收藏会同步到当前账号；观看记录保留。');
+      await app.press('id:history-confirm-confirm');
+      await app.waitFor('id:history-124', { state: 'gone' });
+      expect(f.writes.at(-1)?.change).toEqual({
+        action: 'remove',
+        kind: 'favorites',
+        owner_id: '123',
+        series_id: '124',
+      });
+      await app.press('id:history-clear');
+      await app.waitFor('仅清空本机收藏，不取消账号云端收藏；观看记录保留。');
+      await app.press('id:history-confirm-confirm');
+      await app.waitFor('还没有收藏的短剧');
+      expect(f.writes.at(-1)?.change).toEqual({
+        action: 'clear',
+        kind: 'favorites',
+        owner_id: '123',
+      });
+      expect(f.library().entries).toEqual([]);
+    },
+  );
+  shared(
+    'a lost favorite receipt remains unselected and explicit recovery reuses its original identity',
+    async () => {
+      const f = fixture(true);
+      const app = await start(f);
+      await app.press('id:detail-favorite');
+      await app.waitFor('id:detail-favorite-retry');
+      expect(app.enabled('id:detail-favorite')).toBe(false);
+      expect(app.texts()).toContain('收藏');
+      await app.press('id:season-124');
+      expect(app.enabled('id:detail-favorite')).toBe(false);
+      await app.waitFor('确认上一条收藏结果');
+      expect(f.writes.length).toBe(1);
+      await app.press('id:detail-favorite-retry');
+      await app.waitFor('id:detail-favorite-retry', { state: 'gone' });
+      expect(f.library().favorites.map((entry) => entry.drama.series_id)).toEqual(['123']);
+      expect(app.texts()).toContain('收藏');
+      await app.press('id:season-123');
+      await app.waitFor('已收藏');
+      expect(f.writes.length).toBe(2);
+      expect(f.writes[0]).toEqual(f.writes[1]);
+      expect(f.library().entries).toEqual([]);
+    },
+  );
+  native(
+    'detail observes account sync failures without cloud writes and pauses observation in background',
+    async () => {
+      const f = fixture();
+      const app = await start(f);
+      await app.waitFor('账号有 1 项待同步。');
+      f.account.sync = { state: 'error', pending: 1, error: '合成云端同步失败' };
+      await app.waitFor('合成云端同步失败');
+      expect(f.writes).toEqual([]);
+      await app.setLifecycle('background');
+      const before = f.observations();
+      await app.wait(20000);
+      expect(f.observations()).toBe(before);
+      await app.setLifecycle('active');
+      await app.press('id:detail-library-sync >> role:button');
+      await app.waitFor('id:account-sync');
+      expect(f.writes).toEqual([]);
+    },
+  );
 }

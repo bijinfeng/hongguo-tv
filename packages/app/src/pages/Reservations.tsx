@@ -1,3 +1,18 @@
+import { Icon } from 'nsh-icon';
+import {
+  CardControl,
+  Button,
+  CardControls,
+  ContentArrival,
+  Cover,
+  Empty,
+  Notice,
+  Skeleton,
+  SkeletonRegion,
+  UiText,
+  radius,
+  space,
+} from '@hongguo/ui';
 import {
   List,
   View,
@@ -6,46 +21,27 @@ import {
   fontScale,
   lifecycle,
   signal,
+  type JSX,
   type ListRef,
   type ViewRef,
 } from 'nsh';
-import {
-  Button,
-  CardControls,
-  ContentArrival,
-  Cover,
-  Notice,
-  SkeletonBlock,
-  SkeletonRegion,
-  UiText,
-  space,
-} from '@hongguo/ui';
-import type { ReservationItem } from '@hongguo/core-client';
-import type { Store } from '../store';
 import { ReservationNotice, sameReservationTarget } from '../ReservationAction';
 import { PageScroll } from '../shell/PageScroll';
 import { rowCoverSize, rowGap, rowTextGap } from '../business-row';
 import { SignedOut } from '../SignedOut';
-import { RefreshCw } from 'nsh-icon-lucide';
+import { CalendarDays, ChevronRight, RefreshCw } from 'nsh-icon-lucide';
+
+import type { ReservationItem } from '@hongguo/core-client';
+import type { Store } from '../store';
+import { reservationItemId, reservationPublishLabel } from './reservation-labels';
+
+export { reservationItemId, reservationPublishLabel } from './reservation-labels';
 
 type Mode = 'upcoming' | 'online';
 type Action = 'open' | 'cancel';
 
-/** Missing reservation identity never falls back to a series write. */
-export function reservationItemId(item: ReservationItem): string {
-  return item.reservation_id ? `item-${item.reservation_id}` : `series-${item.series_id}`;
-}
-
-/** Public labels win; timestamps are exact upstream Unix seconds in China time. */
-export function reservationPublishLabel(item: ReservationItem): string {
-  if (item.publish_text) return item.publish_text;
-  if (!item.publish_time) return '';
-  const date = new Date((item.publish_time + 8 * 3600) * 1000);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getUTCFullYear()}年${date.getUTCMonth() + 1}月${date.getUTCDate()}日 ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} 上线`;
-}
-
 export function Reservations(props: { store: Store }) {
+  const desktop = props.store.target === 'desktop';
   const reservations = props.store.reservations;
   const mode = signal<Mode>('upcoming');
   const signedIn = () => props.store.account()?.logged_in === true;
@@ -55,6 +51,15 @@ export function Reservations(props: { store: Store }) {
     !disposed && props.store.activePage('reservations') && lifecycle() === 'active';
   const items = () =>
     (reservations.snapshot()?.items ?? []).filter((item) => item.online === (mode() === 'online'));
+  const emptyMessage = () => {
+    const status = mode() === 'online' ? '已上线' : '待上线';
+    return reservations.stale() ? `上次读取时没有${status}预约。` : `暂无${status}的预约。`;
+  };
+  const openCalendar = () => {
+    props.store.noteFocusIntent();
+    props.store.navigate('calendar');
+    props.store.restoreFocus();
+  };
   let disposed = false;
   let generation = 0;
   let frame = 0;
@@ -258,21 +263,19 @@ export function Reservations(props: { store: Store }) {
       target={props.store.target}
       testID="reservations-page"
       top={24}
-      gap={props.store.target === 'tv' ? 8 : 16}
+      gap={space(desktop ? 'md' : 'xs')}
       onScrollSettled={capture}
     >
       <View
         class="flex-row flex-wrap items-center justify-between"
-        style={{ gap: props.store.target === 'tv' ? 8 : 16 }}
+        style={{ gap: space(desktop ? 'md' : 'xs') }}
       >
-        <If when={props.store.target !== 'tv'}>
-          <UiText role="page">预约</UiText>
-        </If>
+        <UiText role="page">预约</UiText>
         <Button
-          label="刷新"
-          icon={RefreshCw}
+          variant="outline"
+
           testID="reservations-refresh"
-          pending={reservations.loading()}
+          loading={reservations.loading()}
           disabled={!signedIn() || !active() || reservations.mutation()?.state === 'pending'}
           onPress={() => {
             if (active()) {
@@ -280,85 +283,134 @@ export function Reservations(props: { store: Store }) {
               void reservations.refresh().catch(() => {});
             }
           }}
-        />
+          accessibilityLabel="刷新"
+        >
+          <Icon icon={RefreshCw} />
+          {'刷新'}
+        </Button>
       </View>
-      <CardControls label="预约状态" onNavigate={props.store.noteFocusIntent}>
-        <Each of={['upcoming', 'online'] as Mode[]} key={(value) => value}>
-          {(value) => (
-            <Button
-              label={value() === 'online' ? '已上线' : '待上线'}
-              selected={mode() === value()}
-              testID={`reservations-mode-${value()}`}
-              buttonRef={(ref) => {
-                modeRefs.set(value(), ref);
-                if (props.store.target === 'tv' && mode() === value())
-                  props.store.primaryRef('reservations', ref);
-              }}
-              onPress={() => {
-                props.store.noteFocusIntent();
-                modeRefs.get(value())?.focus();
-                mode.set(value());
-              }}
-            />
-          )}
-        </Each>
-      </CardControls>
+      <View
+        class={desktop ? 'self-start rounded-lg bg-muted/50' : undefined}
+        style={desktop ? { padding: space('xxs') } : undefined}
+      >
+        <CardControls
+          label="预约状态"
+          onNavigate={props.store.noteFocusIntent}
+          gap={space(desktop ? 'xxs' : 'sm')}
+        >
+          <Each of={['upcoming', 'online'] as Mode[]} key={(value) => value}>
+            {(value) => (
+              <CardControl
+                enabled={() => true}
+                render={(control) => (
+                  <Button
+                    variant={desktop ? (mode() === value() ? 'secondary' : 'ghost') : 'outline'}
+                    size={desktop ? 'sm' : undefined}
+
+                    selected={mode() === value()}
+                    testID={`reservations-mode-${value()}`}
+
+                    onPress={() => {
+                      props.store.noteFocusIntent();
+                      modeRefs.get(value())?.focus();
+                      mode.set(value());
+                    }}
+                    accessibilityLabel={value() === 'online' ? '已上线' : '待上线'}
+                    ref={(controlNode) => {
+                      control.ref(controlNode);
+                      modeRefs.set(value(), controlNode);
+                      if (!desktop && mode() === value())
+                        props.store.primaryRef('reservations', controlNode);
+                    }}
+                    onFocus={() => {
+                      control.onFocus();
+                    }}
+                    onBlur={() => {
+                      control.onBlur();
+                    }}
+                  >
+                    {value() === 'online' ? '已上线' : '待上线'}
+                  </Button>
+                )}
+              />
+            )}
+          </Each>
+        </CardControls>
+      </View>
       <If when={!signedIn()}>
-        <SignedOut
-          testID="reservations-signed-out"
-          subject="reservations"
-          benefit="在未上线的剧集上点「预约」，上线时会提醒你。"
-        />
+        <View class="rounded-xl bg-muted/30">
+          <SignedOut
+            store={props.store}
+            testID="reservations-signed-out"
+            subject="reservations"
+            benefit="在未上线的剧集上点「预约」，上线时会提醒你。"
+          />
+        </View>
       </If>
-      <ReservationNotice store={props.store} active={active()} testID="reservations-state" />
+      <ReservationNotice
+        store={props.store}
+        active={active()}
+        testID="reservations-state"
+        showInitialLoading={!desktop}
+      />
       {/* First load: the row geometry it is about to replace, so nothing jumps when data lands. */}
       <If when={signedIn() && reservations.loading() && !reservations.snapshot()}>
         <SkeletonRegion
           label="正在读取预约"
           testID="reservations-pending"
           class="flex-col"
-          style={{ gap: space('sm') }}
+          style={{ gap: space('sm'), paddingVertical: desktop ? space('xs') : undefined }}
         >
           <Each of={[0, 1, 2]}>
             {() => (
-              <View
-                accessibilityElementsHidden
-                class="flex-row items-center border-b border-border"
-                style={{
-                  gap: rowTextGap(props.store.target === 'tv'),
-                  paddingVertical: space('sm'),
-                }}
-              >
-                <SkeletonBlock {...rowCoverSize('row', props.store.target === 'tv')} radius={6} />
+              <ReservationRowFrame desktop={desktop} skeleton>
+                <Skeleton
+                  style={{
+                    ...rowCoverSize(desktop ? 'compact' : 'row', !desktop),
+                    borderRadius: desktop ? radius('xl') : undefined,
+                  }}
+                />
                 <View class="flex-1" style={{ gap: space('xs') }}>
-                  <SkeletonBlock width="40%" height={16} radius={4} />
-                  <SkeletonBlock width="26%" height={12} radius={4} />
+                  <Skeleton style={{ width: '40%', height: 16 }} />
+                  <Skeleton style={{ width: '26%', height: 12 }} />
                 </View>
-              </View>
+              </ReservationRowFrame>
             )}
           </Each>
         </SkeletonRegion>
       </If>
       <If when={signedIn() && reservations.snapshot() && !items().length}>
-        <Notice
-          message={
-            reservations.stale()
-              ? `上次读取时没有${mode() === 'online' ? '已上线' : '待上线'}预约。`
-              : `暂无${mode() === 'online' ? '已上线' : '待上线'}的预约。`
+        <If
+          when={desktop}
+          else={
+            <>
+              <Notice message={emptyMessage()} />
+              <View class="self-start">
+                <Button
+                  variant="outline"
+                  testID="reservations-empty-calendar"
+                  onPress={openCalendar}
+                  accessibilityLabel="去上新日历"
+                >
+                  {'去上新日历'}
+                </Button>
+              </View>
+            </>
           }
-        />
-        {/* An empty list states the next step instead of leaving only a caption. */}
-        <View class="self-start">
-          <Button
-            label="去上新日历"
-            testID="reservations-empty-calendar"
-            onPress={() => {
-              props.store.noteFocusIntent();
-              props.store.navigate('calendar');
-              props.store.restoreFocus();
-            }}
-          />
-        </View>
+        >
+          <View class="rounded-xl bg-muted/30">
+            <Empty
+              testID="reservations-empty"
+              title={emptyMessage()}
+              icon={CalendarDays}
+              action={{
+                label: '去上新日历',
+                testID: 'reservations-empty-calendar',
+                onPress: openCalendar,
+              }}
+            />
+          </View>
+        </If>
       </If>
       <If when={signedIn() && reservations.snapshot()}>
         <ContentArrival class="flex-1">
@@ -370,15 +422,25 @@ export function Reservations(props: { store: Store }) {
             viewport={props.store.target === 'tv' ? 'own' : 'parent'}
             each={items()}
             keyExtractor={reservationItemId}
-            estimatedItemSize={(props.store.target === 'tv' ? 120 : 200) * fontScale()}
+            estimatedItemSize={
+              desktop ? rowCoverSize('compact', false).height + 2 * space('sm') : 120 * fontScale()
+            }
             class={props.store.target === 'tv' ? 'flex-1' : 'w-full'}
-            contentStyle={{ padding: space('xs'), gap: space('sm') }}
+            contentStyle={{
+              paddingVertical: space('xs'),
+              paddingHorizontal: desktop ? undefined : space('xs'),
+              gap: space('sm'),
+            }}
             onLayout={() => {
               if (waiting) reveal();
             }}
-            onScroll={() => {
-              if (props.store.target === 'tv' && active()) void capture();
-            }}
+            onScroll={
+              desktop
+                ? undefined
+                : () => {
+                    if (active()) void capture();
+                  }
+            }
           >
             {(item) => (
               <ReservationRow
@@ -396,6 +458,32 @@ export function Reservations(props: { store: Store }) {
   );
 }
 
+function ReservationRowFrame(props: {
+  desktop: boolean;
+  children: JSX.Element;
+  testID?: string;
+  skeleton?: boolean;
+}) {
+  return (
+    <View
+      testID={props.testID}
+      accessibilityElementsHidden={props.skeleton}
+      class={
+        props.desktop
+          ? 'flex-row items-center rounded-xl bg-muted/30'
+          : 'flex-row flex-wrap items-center rounded-xl bg-muted/30'
+      }
+      style={{
+        gap: props.desktop ? space('md') : rowGap('row', true),
+        paddingHorizontal: space(props.desktop ? 'md' : 'sm'),
+        paddingVertical: props.desktop || props.skeleton ? space('sm') : rowGap('row', true),
+      }}
+    >
+      {props.children}
+    </View>
+  );
+}
+
 function ReservationRow(props: {
   item: ReservationItem;
   store: Store;
@@ -403,6 +491,7 @@ function ReservationRow(props: {
   open: () => void;
   cancel: () => void;
 }) {
+  const desktop = props.store.target === 'desktop';
   const references = new Map<Action, ViewRef>();
   const title = () => props.item.title || props.item.drama?.title || '内容暂不可用';
   const pending = () =>
@@ -422,72 +511,133 @@ function ReservationRow(props: {
     props.register(`${kind}:${reservationItemId(props.item)}`, ref);
   };
   return (
-    <View
+    <ReservationRowFrame
       testID={`reservations-row-${reservationItemId(props.item)}`}
-      class="flex-row flex-wrap items-center border-b border-border"
-      style={{
-        gap: rowGap('row', props.store.target === 'tv'),
-        paddingVertical: rowGap('row', props.store.target === 'tv'),
-      }}
+      desktop={desktop}
     >
-      <View style={rowCoverSize('row', props.store.target === 'tv')}>
+      <View class="shrink-0" style={rowCoverSize(desktop ? 'compact' : 'row', !desktop)}>
         <Cover
           src={props.item.cover_fallback || props.item.cover}
           title={title()}
           class="w-full h-full"
+          compactPlaceholder={desktop}
         />
       </View>
-      <View class="flex-1 min-w-0" style={{ gap: rowTextGap(props.store.target === 'tv') }}>
-        <UiText role="content-title">{title()}</UiText>
-        <If when={reservationPublishLabel(props.item)}>
-          <UiText tone="muted">{reservationPublishLabel(props.item)}</UiText>
-        </If>
-        <If when={props.item.tags.length}>
-          <UiText role="meta" tone="muted">
-            {props.item.tags.join(' · ')}
-          </UiText>
-        </If>
-        <If when={props.item.intro}>
-          <UiText role="meta" lines={3}>
-            {props.item.intro}
-          </UiText>
-        </If>
-        <CardControls
-          label={`${title()}的预约操作`}
-          onNavigate={props.store.noteFocusIntent}
-          class="flex-wrap"
+      <View
+        class={desktop ? 'flex-1 min-w-0 flex-row flex-wrap items-center' : 'flex-1 min-w-0'}
+        style={{ gap: desktop ? space('sm') : rowTextGap(true) }}
+      >
+        <View
+          class={desktop ? 'min-w-0 grow shrink basis-48' : undefined}
+          style={{ gap: desktop ? space('xxs') : rowTextGap(true) }}
         >
-          <If when={props.item.online && props.item.drama}>
-            <Button
-              label={`查看${title()}详情`}
-              displayLabel="查看详情"
-              testID={`reservations-open-${reservationItemId(props.item)}`}
-              buttonRef={(ref) => register('open', ref)}
-              onPress={props.open}
-            />
+          <UiText role="content-title">{title()}</UiText>
+          <If when={reservationPublishLabel(props.item)}>
+            <UiText role={desktop ? 'meta' : 'body'} tone="muted">
+              {reservationPublishLabel(props.item)}
+            </UiText>
           </If>
-          <If when={props.item.reservation_id}>
-            <Button
-              label={`取消预约${title()}`}
-              displayLabel="取消预约"
-              testID={`reservations-cancel-${reservationItemId(props.item)}`}
-              buttonRef={(ref) => register('cancel', ref)}
-              pending={pending()}
-              disabled={
-                props.store.reservations.loading() ||
-                props.store.reservations.busy() ||
-                props.store.reservations.stale()
-              }
-              onPress={props.cancel}
-            />
+          <If when={props.item.tags.length}>
+            <UiText role="meta" tone="muted">
+              {props.item.tags.join(' · ')}
+            </UiText>
           </If>
-        </CardControls>
-        <If when={!props.item.reservation_id}>
+          <If when={props.item.intro}>
+            <UiText role="meta" lines={3}>
+              {props.item.intro}
+            </UiText>
+          </If>
+          <If when={desktop && !props.item.reservation_id}>
+            <UiText role="meta" tone="muted">
+              暂时无法取消预约
+            </UiText>
+          </If>
+        </View>
+        <If when={!desktop || props.item.reservation_id || (props.item.online && props.item.drama)}>
+          <CardControls
+            label={`${title()}的预约操作`}
+            onNavigate={props.store.noteFocusIntent}
+            class={desktop ? 'flex-wrap max-w-full' : 'flex-wrap'}
+          >
+            <If when={props.item.online && props.item.drama}>
+              <CardControl
+                enabled={() => true}
+                render={(control) => (
+                  <Button
+                    variant={desktop ? 'ghost' : 'outline'}
+                    size={desktop ? 'sm' : undefined}
+
+                    testID={`reservations-open-${reservationItemId(props.item)}`}
+
+                    onPress={props.open}
+                    accessibilityLabel={`查看${title()}详情`}
+                    ref={(controlNode) => {
+                      control.ref(controlNode);
+                      register('open', controlNode);
+                    }}
+                    onFocus={() => {
+                      control.onFocus();
+                    }}
+                    onBlur={() => {
+                      control.onBlur();
+                    }}
+                  >
+                    {'查看详情'}
+                    <If when={desktop}>
+                      <Icon icon={ChevronRight} />
+                    </If>
+                  </Button>
+                )}
+              />
+            </If>
+            <If when={props.item.reservation_id}>
+              <CardControl
+                enabled={() =>
+                  !(
+                    props.store.reservations.loading() ||
+                    props.store.reservations.busy() ||
+                    props.store.reservations.stale()
+                  )
+                }
+                render={(control) => (
+                  <Button
+                    variant="outline"
+                    size={desktop ? 'sm' : undefined}
+
+                    testID={`reservations-cancel-${reservationItemId(props.item)}`}
+
+                    loading={pending()}
+                    disabled={
+                      props.store.reservations.loading() ||
+                      props.store.reservations.busy() ||
+                      props.store.reservations.stale()
+                    }
+                    onPress={props.cancel}
+                    accessibilityLabel={`取消预约${title()}`}
+                    ref={(controlNode) => {
+                      control.ref(controlNode);
+                      register('cancel', controlNode);
+                    }}
+                    onFocus={() => {
+                      control.onFocus();
+                    }}
+                    onBlur={() => {
+                      control.onBlur();
+                    }}
+                  >
+                    {'取消预约'}
+                  </Button>
+                )}
+              />
+            </If>
+          </CardControls>
+        </If>
+        <If when={!desktop && !props.item.reservation_id}>
           <UiText role="meta" tone="muted">
             暂时无法取消预约
           </UiText>
         </If>
       </View>
-    </View>
+    </ReservationRowFrame>
   );
 }

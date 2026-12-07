@@ -31,7 +31,7 @@ See proposal.md for motivation. The repository currently has three NSH projects 
 - 18 tooling scripts change working directory → a missed path fails loudly (`ENOENT` on `runtime.generated.json`), and the acceptance scripts are opt-in, so the failure surfaces on the next run rather than silently. `pnpm test:tooling` covers the classification and option parsing that a path typo would break.
 - The harness's browser tests stop gating pull requests → they run in local `pnpm test` and in `pnpm verify`; `workspace` still compiles the harness, so the risk is a behavioural regression in two control tests, not a broken build.
 - Active OpenSpec changes contain 11 tasks that name Web → re-scoping them edits someone else's in-flight change. Each edit only replaces the host noun and leaves the acceptance intent, so the tasks stay checkable rather than being deleted.
-- Renaming `services/web-api` touches `Cargo.lock` and every spawn site → verified by `cargo metadata`, `pnpm codegen:check` (the OpenAPI must be byte-identical) and `pnpm release:check`.
+- Renaming `services/web-api` touches `Cargo.lock` and every spawn site → verified by `cargo metadata`, `pnpm codegen --check` (the OpenAPI must be byte-identical) and `pnpm release check`.
 
 ## Migration Plan
 

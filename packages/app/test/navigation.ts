@@ -9,7 +9,11 @@ export async function openHistory(app: App, target: 'desktop' | 'tv') {
 }
 
 export async function openAccount(app: App, target: 'desktop' | 'tv', name = '登录') {
-  if (target === 'desktop') return app.press(`label:账号与记录 >> role:button[${name}]`);
+  if (target === 'desktop') {
+    await app.press('id:nav-account');
+    if (name !== '登录') await app.waitFor(`id:account-summary >> text:${name}`);
+    return;
+  }
   for (let depth = 0; depth < 4 && !app.shows('id:nav-mine'); depth++) await app.back();
   await app.press('id:nav-mine');
   await app.press('id:mine-account');

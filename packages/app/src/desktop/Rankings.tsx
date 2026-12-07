@@ -1,6 +1,7 @@
-import type { Store } from '../store';
 import { Rankings as SharedRankings } from '../pages/Rankings';
 import { Radar } from './Radar';
+
+import type { Store } from '../store';
 
 /** Desktop ranking composition keeps the wide table and pointer scrolling contract. */
 export function Rankings(props: { store: Store }) {

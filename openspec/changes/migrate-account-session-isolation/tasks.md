@@ -8,7 +8,7 @@
 
 ## 2. Shared production integration
 
-- [x] 2.1 Generate Rust-owned account DTOs and wire HTTP/native state/command routes and active library selection; verify transport parity, origin restrictions and `pnpm codegen:check`.
+- [x] 2.1 Generate Rust-owned account DTOs and wire HTTP/native state/command routes and active library selection; verify transport parity, origin restrictions and `pnpm codegen --check`.
 - [x] 2.2 Support owner-specific TSX writers and atomic transitions with checkpoint draining; verify old reads/receipts, unresolved writes and lost-command reconciliation regressions.
 - [x] 2.3 Replace compatibility account page with shared QR/phone/MFA/logout states; verify cancellation, cooldown, keyboard/DPAD, light/dark and platform forms with check/build and focused tests; keep usage and motion inventory current.
 

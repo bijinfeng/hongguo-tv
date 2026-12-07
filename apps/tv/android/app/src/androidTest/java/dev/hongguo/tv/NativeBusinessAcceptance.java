@@ -12,6 +12,7 @@ import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -67,6 +68,26 @@ final class NativeBusinessAcceptance {
         for (int i = 0; i < node.getChildCount(); i++) { AccessibilityNodeInfo found = firstResult(node.getChild(i)); if (found != null) return found; }
         return null;
     }
+    private AccessibilityNodeInfo focusedContinuation(AccessibilityNodeInfo node) {
+        if (node == null || !node.isVisibleToUser()) return null;
+        String id = node.getViewIdResourceName();
+        if (node.isFocused() && id != null && id.matches("home-continue-[0-9]+")) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo found = focusedContinuation(node.getChild(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+    private AccessibilityNodeInfo firstHistoryEntry(AccessibilityNodeInfo node) {
+        if (node == null || !node.isVisibleToUser()) return null;
+        String id = node.getViewIdResourceName();
+        if (id != null && id.matches("history-[0-9]+") && node.isClickable()) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo found = firstHistoryEntry(node.getChild(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
     private AccessibilityNodeInfo findId(AccessibilityNodeInfo node, String id) {
         if (node == null || !node.isVisibleToUser()) return null;
         if (id.equals(node.getViewIdResourceName())) return node;
@@ -79,14 +100,14 @@ final class NativeBusinessAcceptance {
     private void clickId(String id) {
         AccessibilityNodeInfo node = findId(root(), id);
         if (node == null || !node.isEnabled() || !node.isClickable()
-                || !node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                || (!node.isFocused() && !node.performAction(AccessibilityNodeInfo.ACTION_FOCUS))
                 || !node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) throw new AssertionError("click " + id);
         SystemClock.sleep(300);
     }
     private void confirmId(String id) {
         AccessibilityNodeInfo node = findId(root(), id);
         if (node == null || !node.isEnabled() || !node.isClickable()
-                || !node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) throw new AssertionError("focus " + id);
+                || (!node.isFocused() && !node.performAction(AccessibilityNodeInfo.ACTION_FOCUS))) throw new AssertionError("focus " + id);
         long until = SystemClock.uptimeMillis() + 5000;
         while (true) {
             AccessibilityNodeInfo focused = findId(root(), id);
@@ -94,7 +115,8 @@ final class NativeBusinessAcceptance {
             if (SystemClock.uptimeMillis() > until) throw new AssertionError("actual focus " + id);
             SystemClock.sleep(50);
         }
-        runner.waitForIdleSync();
+        // Drain queued focus dispatch without waiting for continuous rendering to become idle.
+        runner.runOnMainSync(() -> {});
         confirm();
     }
     private boolean has(String label) { return find(root(), label) != null; }
@@ -179,6 +201,8 @@ final class NativeBusinessAcceptance {
     private void awaitClock(String title, int episode, int minimum) throws Exception {
         long until = SystemClock.uptimeMillis() + 60000;
         while (!(position() >= minimum && (enabled("播放") || enabled("暂停")) && has(title + " · 第 " + episode + " 集"))) {
+            // Playback can hide its controls before a slow real-media preparation completes.
+            if (enabled("显示播放控制")) confirm();
             if (has("播放遇到问题") && enabled("重试")) {
                 capture("playback-error-" + (mediaRetried ? "2" : "1"));
                 if (mediaRetried) throw new AssertionError("media failed after one UI retry in this phase");
@@ -208,12 +232,43 @@ final class NativeBusinessAcceptance {
         key(KeyEvent.KEYCODE_BACK); key(KeyEvent.KEYCODE_BACK);
         check("layered Back returns to detail", () -> has("继续第 2 集"));
     }
-    private void watch(Intent launch) throws Exception {
+    private void openSearchInput() {
         for (int i = 0; i < 10 && !focused("搜索短剧"); i++) key(KeyEvent.KEYCODE_DPAD_RIGHT);
         if (!focused("搜索短剧")) throw new AssertionError("remote search tool unreachable");
         confirm();
         check("remote opens search", () -> has("搜索短剧"));
         check("remote enters native input", () -> activity.getCurrentFocus() instanceof EditText);
+    }
+    private boolean inputMethodVisible() {
+        android.view.WindowInsets insets = activity.getWindow().getDecorView().getRootWindowInsets();
+        return insets != null && insets.isVisible(android.view.WindowInsets.Type.ime());
+    }
+    private void ime() throws Exception {
+        openSearchInput();
+        runner.runOnMainSync(() -> ((InputMethodManager) activity.getSystemService(Activity.INPUT_METHOD_SERVICE))
+                .showSoftInput(activity.getCurrentFocus(), InputMethodManager.SHOW_IMPLICIT));
+        check("installed system IME is visible", this::inputMethodVisible);
+        capture("opened");
+        String before = input(activity.getWindow().getDecorView()).getText().toString();
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        verify("visible IME owns vertical navigation before composing", inputMethodVisible()
+                && activity.getCurrentFocus() instanceof EditText);
+        verify("IME direction preserves the caller draft", before.contentEquals(input(activity.getWindow().getDecorView()).getText()));
+        capture("direction");
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        check("system IME confirmation commits native text", () -> !before.contentEquals(input(activity.getWindow().getDecorView()).getText()));
+        String committed = input(activity.getWindow().getDecorView()).getText().toString();
+        capture("committed");
+        key(KeyEvent.KEYCODE_BACK);
+        check("Back first dismisses the system IME", () -> !inputMethodVisible());
+        verify("IME Back keeps the search page", findId(root(), "search-input") != null);
+        verify("IME Back retains the committed draft", committed.contentEquals(input(activity.getWindow().getDecorView()).getText()));
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check("hidden IME restores ordinary page navigation", () -> !(activity.getCurrentFocus() instanceof EditText));
+        capture("returned");
+    }
+    private void watch(Intent launch) throws Exception {
+        openSearchInput();
         runner.runOnMainSync(() -> {
             EditText edit = input(activity.getWindow().getDecorView());
             InputConnection connection = edit.onCreateInputConnection(new EditorInfo());
@@ -233,9 +288,14 @@ final class NativeBusinessAcceptance {
         for (int i = 0; i < 8 && !focused(title); i++) key(KeyEvent.KEYCODE_DPAD_LEFT);
         check("remote focuses first real result", () -> focused(title));
         confirm();
-        check("real detail exposes its watch action", () -> enabled("开始观看"));
+        check("real detail exposes its watch action", () -> {
+            AccessibilityNodeInfo action = findId(root(), "detail-start");
+            return action != null && action.isEnabled() && action.isClickable();
+        });
         capture("detail");
-        click("开始观看");
+        // Repeated profiles keep real history; explicitly select episode one instead of resuming it.
+        for (int i = 0; i < 40 && !enabled("第 1 集"); i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
+        click("第 1 集");
         awaitClock(title, 1, 1); key(KeyEvent.KEYCODE_MEDIA_PAUSE);
         check("actual first episode media clock advances", () -> has(title + " · 第 1 集") && position() >= 1 && has("播放"));
         int paused = position(); SystemClock.sleep(1500);
@@ -264,7 +324,8 @@ final class NativeBusinessAcceptance {
         check("return restores real source focus", () -> focused(title));
         click("我的");
         click("观看记录");
-        check("native history includes committed second episode", () -> has(title + " · 第 2 集 · " + saved + " 秒"));
+        String savedTime = String.format(java.util.Locale.ROOT, "%02d:%02d", saved / 60, saved % 60);
+        check("native history includes committed second episode", () -> has(title + " · 第 2 集 · " + savedTime));
         capture("history");
         JSONObject state = new JSONObject(); state.put("title", title); state.put("episode", 2); state.put("position", saved);
         Files.write(stateFile().toPath(), state.toString(2).getBytes(StandardCharsets.UTF_8));
@@ -274,6 +335,8 @@ final class NativeBusinessAcceptance {
         JSONObject state = new JSONObject(new String(Files.readAllBytes(stateFile().toPath()), StandardCharsets.UTF_8));
         String title = state.getString("title"); int saved = state.getInt("position");
         click("我的");
+        // At large text the card footer is below the viewport; reach it as a remote user does.
+        for (int step = 0; step < 12 && !has("选集与详情"); step++) key(KeyEvent.KEYCODE_DPAD_DOWN);
         check("restart retains native continuation", () -> has(title) && has("选集与详情"));
         capture("home"); click("选集与详情");
         check("restart detail retains same episode", () -> has("继续第 2 集"));
@@ -295,18 +358,8 @@ final class NativeBusinessAcceptance {
         check("native settings content opens", () -> has("界面主题"));
         confirmId("settings-panel-appearance");
         check("settings sidebar receives focus", () -> focused("外观"));
-        for (int i = 0; i < 15 && !focused("应用推荐"); i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
-        check("remote reaches the final settings category", () -> focused("应用推荐"));
-        confirm();
-        check("recommendations stays honestly unavailable", () -> has("暂时没有应用推荐"));
-        capture("recommendations");
-        key(KeyEvent.KEYCODE_DPAD_UP);
-        check("remote returns to support", () -> focused("支持与打赏"));
-        confirm();
-        check("support stays honestly unavailable", () -> has("暂未开放支持与打赏渠道"));
-        capture("support");
-        key(KeyEvent.KEYCODE_DPAD_UP);
-        check("remote reaches about", () -> focused("关于"));
+        for (int i = 0; i < 15 && !focused("关于"); i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check("remote reaches the final settings category", () -> focused("关于"));
         confirm();
         check("real build metadata is readable", () -> has("构建版本"));
         capture("about-top");
@@ -320,6 +373,16 @@ final class NativeBusinessAcceptance {
         capture("about-end");
         key(KeyEvent.KEYCODE_DPAD_LEFT);
         check("reading region exits back to its category", () -> focused("关于"));
+        for (int i = 0; i < 15 && !focused("播放"); i++) key(KeyEvent.KEYCODE_DPAD_UP);
+        check("remote returns to playback", () -> focused("播放"));
+        confirm();
+        check("playback preferences are readable", () -> has("默认倍速"));
+        capture("playback");
+        key(KeyEvent.KEYCODE_DPAD_UP);
+        check("remote returns to appearance", () -> focused("外观"));
+        confirm();
+        check("appearance preferences are readable", () -> has("界面主题"));
+        capture("appearance");
         key(KeyEvent.KEYCODE_BACK);
         check("settings Back restores its header source", () -> focused("设置") && has("精选"));
         int returnedOffset = scrollY("home-scroll");
@@ -327,23 +390,199 @@ final class NativeBusinessAcceptance {
         capture("return");
     }
 
+    private void personalPage() {
+        for (int i = 0; i < 5 && findId(root(), "mine-account") == null; i++) {
+            if (findId(root(), "nav-mine") != null) confirmId("nav-mine");
+            else key(KeyEvent.KEYCODE_BACK);
+        }
+        check("personal page is available", () -> findId(root(), "mine-account") != null);
+    }
+    private void historyDetail(String source) {
+        personalPage();
+        confirmId("mine-history");
+        check("the same real history entry is available", () -> findId(root(), source) != null);
+        confirmId(source);
+        check("real detail favorite action is ready", () -> {
+            AccessibilityNodeInfo node = findId(root(), "detail-favorite");
+            return node != null && node.isEnabled();
+        });
+    }
+    private void favoriteRoundTrip(String source) throws Exception {
+        historyDetail(source);
+        verify("favorite round trip starts with an unfavorited real drama", has("收藏") && !has("已收藏"));
+        boolean restore = false;
+        try {
+            restore = true;
+            confirmId("detail-favorite");
+            check("real favorite addition is acknowledged", () -> enabled("已收藏"));
+            personalPage();
+            confirmId("mine-favorites");
+            check("favorite list contains the exact real drama", () -> findId(root(), source) != null);
+            capture("favorite-added");
+            confirmId(source);
+            check("favorite detail retains selected state", () -> enabled("已收藏"));
+            confirmId("detail-favorite");
+            check("real favorite removal is acknowledged", () -> enabled("收藏") && !has("已收藏"));
+            restore = false;
+            key(KeyEvent.KEYCODE_BACK);
+            check("favorite removal reaches the list", () -> findId(root(), "history-page") != null
+                    && findId(root(), "library-pending") == null && findId(root(), source) == null);
+            capture("favorite-restored");
+        } catch (Exception | AssertionError error) {
+            Bundle status = new Bundle(); status.putString("stream", "FAIL favorite round trip: " + error + "\n"); runner.sendStatus(0, status);
+            throw error;
+        } finally {
+            if (restore) {
+                historyDetail(source);
+                if (has("已收藏")) {
+                    confirmId("detail-favorite");
+                    check("cleanup restores only the test drama's favorite state", () -> enabled("收藏") && !has("已收藏"));
+                }
+            }
+            personalPage();
+        }
+    }
+    private void account() throws Exception {
+        click("我的");
+        check("native personal page exposes its account entry", () -> findId(root(), "mine-account") != null);
+        confirmId("mine-account");
+        check("native account identity settles", () -> findId(root(), "account-logout") != null || enabled("登录账号"));
+        capture("identity");
+        verify("account acceptance uses an existing signed-in session", findId(root(), "account-logout") != null);
+        key(KeyEvent.KEYCODE_BACK);
+        check("account Back restores the personal page", () -> findId(root(), "mine-account") != null);
+
+        String historySource = null;
+        for (String kind : new String[] { "history", "favorites" }) {
+            String source = "mine-" + kind;
+            confirmId(source);
+            check("native " + kind + " page opens", () -> findId(root(), "history-page") != null);
+            check("native " + kind + " read settles", () -> findId(root(), "library-pending") == null
+                    && (findId(root(), "library-empty") != null || findId(root(), "history-list") != null)
+                    && !has("记录加载失败，请重试"));
+            capture(kind);
+            if ("history".equals(kind)) {
+                AccessibilityNodeInfo entry = firstHistoryEntry(root());
+                verify("favorite journey uses an actual visible history entry", entry != null);
+                historySource = entry.getViewIdResourceName();
+            }
+            key(KeyEvent.KEYCODE_BACK);
+            check(kind + " Back restores its exact personal source", () -> {
+                AccessibilityNodeInfo node = findId(root(), source);
+                return node != null && node.isFocused();
+            });
+        }
+
+        confirmId("mine-following");
+        check("signed-in following page opens", () -> findId(root(), "following-refresh") != null
+                && findId(root(), "following-signed-out") == null);
+        confirmId("following-refresh");
+        check("real following read completes", () -> findId(root(), "following-pending") == null
+                && findId(root(), "following-state") == null
+                && !has("上次读取时没有追更")
+                && (has("还没有追更的剧") || findId(root(), "following-list") != null));
+        capture("following");
+        key(KeyEvent.KEYCODE_BACK);
+        check("following Back restores its exact personal source", () -> {
+            AccessibilityNodeInfo node = findId(root(), "mine-following");
+            return node != null && node.isFocused();
+        });
+        favoriteRoundTrip(historySource);
+        for (String section : new String[] { "reservations", "notifications" }) {
+            String source = "mine-" + section;
+            confirmId(source);
+            check("signed-in " + section + " page opens", () -> findId(root(), section + "-refresh") != null
+                    && findId(root(), section + "-signed-out") == null);
+            confirmId(section + "-refresh");
+            check("real " + section + " read completes", () -> findId(root(), section + "-pending") == null
+                    && findId(root(), section + "-state") == null && findId(root(), section + "-error") == null
+                    && (findId(root(), section + "-list") != null || findId(root(), section + "-empty") != null
+                    || findId(root(), "reservations-empty-calendar") != null)
+                    && !has("显示上次读取的更新提醒。") && !has("上次读取时没有待上线预约。"));
+            capture(section);
+            key(KeyEvent.KEYCODE_BACK);
+            check(section + " Back restores its exact personal source", () -> {
+                AccessibilityNodeInfo node = findId(root(), source);
+                return node != null && node.isFocused();
+            });
+        }
+        confirmId("mine-account");
+        check("account sync action is ready", () -> {
+            AccessibilityNodeInfo node = findId(root(), "account-sync");
+            return findId(root(), "account-logout") != null && node != null && node.isEnabled();
+        });
+        confirmId("account-sync");
+        check("explicit account sync settles successfully", () -> {
+            AccessibilityNodeInfo node = findId(root(), "account-sync");
+            return node != null && node.isEnabled() && has("已同步");
+        });
+        capture("synced");
+        key(KeyEvent.KEYCODE_BACK);
+        check("synced account returns to its exact personal source", () -> {
+            AccessibilityNodeInfo node = findId(root(), "mine-account");
+            return node != null && node.isFocused();
+        });
+    }
+
+    private void homeSources() throws Exception {
+        check("real home exposes the featured detail action", () -> findId(root(), "home-hero-detail") != null);
+        confirmId("home-hero-detail");
+        check("featured detail opens", () -> findId(root(), "detail-scroll") != null);
+        key(KeyEvent.KEYCODE_BACK);
+        check("featured detail returns focus to its own action", () -> {
+            AccessibilityNodeInfo source = findId(root(), "home-hero-detail");
+            return source != null && source.isFocused();
+        });
+        confirm();
+        check("confirm reopens the featured detail", () -> findId(root(), "detail-scroll") != null);
+        key(KeyEvent.KEYCODE_BACK);
+        clickId("nav-mine");
+        check("personal continuation is available", () -> findId(root(), "mine-account") != null);
+        for (int step = 0; step < 16 && focusedContinuation(root()) == null; step++) key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check("remote reaches a continuation card through scrolling", () -> focusedContinuation(root()) != null);
+        capture("continuation-focused");
+        String sourceId = focusedContinuation(root()).getViewIdResourceName() + "-detail";
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check("Right reaches the same card's detail action", () -> {
+            AccessibilityNodeInfo detail = findId(root(), sourceId);
+            return detail != null && detail.isFocused();
+        });
+        confirm();
+        check("continuation detail opens", () -> findId(root(), "detail-scroll") != null);
+        key(KeyEvent.KEYCODE_BACK);
+        check("continuation returns focus to the exact detail source", () -> {
+            AccessibilityNodeInfo source = findId(root(), sourceId);
+            return source != null && source.isFocused();
+        });
+        capture("returned");
+        confirm();
+        check("confirm reopens continuation detail rather than playback", () -> findId(root(), "detail-scroll") != null);
+        key(KeyEvent.KEYCODE_BACK);
+    }
+
     void run() {
         Bundle result = new Bundle();
         try {
             if (!"watch".equals(phase) && !"resume".equals(phase) && !"settings".equals(phase)
-                    && !"settings-accessibility".equals(phase)) throw new IllegalArgumentException("phase watch|resume|settings|settings-accessibility required");
+                    && !"settings-accessibility".equals(phase) && !"account".equals(phase) && !"ime".equals(phase)
+                    && !"home-source".equals(phase)) throw new IllegalArgumentException("phase watch|resume|settings|settings-accessibility|account|ime|home-source required");
             Intent launch = runner.getTargetContext().getPackageManager().getLeanbackLaunchIntentForPackage(runner.getTargetContext().getPackageName());
             if (launch == null) throw new AssertionError("missing TV launcher");
             activity = runner.startActivitySync(new Intent(launch).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             check("native production home opens", () -> has("精选") && has("找剧"));
             if ("watch".equals(phase)) watch(launch);
             else if ("resume".equals(phase)) resume();
+            else if ("account".equals(phase)) account();
+            else if ("ime".equals(phase)) ime();
+            else if ("home-source".equals(phase)) homeSources();
             else settings();
             result.putString("stream", "TV native business " + phase + ": " + checks + " checks passed\n");
             runner.finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
-            try { capture("failure"); } catch (Exception ignored) { /* Preserve the assertion. */ }
-            result.putString("stream", "FAIL " + error + " after " + checks + " checks\n");
+            String failure = "FAIL " + error + " after " + checks + " checks\n";
+            Bundle status = new Bundle(); status.putString("stream", failure); runner.sendStatus(0, status);
+            try { capture("failure"); } catch (Throwable evidenceError) { failure += "Evidence capture failed: " + evidenceError + "\n"; }
+            result.putString("stream", failure);
             runner.finish(Activity.RESULT_CANCELED, result);
         }
     }

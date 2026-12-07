@@ -74,7 +74,7 @@ progress、整个所选 job、clear 和失败 checkpoint 重试共用写 tail，
 
 先完成 library 顺序／失效状态，再接管理页面，随后用现有 Rust 核心和严格 HTTP/native 回归确认契约边界，最后跑共享状态与三端实际宿主。无需数据迁移、导入 legacy 或增加依赖；回退 UI 仍能读取同一数据库，但已确认删除没有“恢复旧记录”的承诺。
 
-开发与验收仅在主项目目录，保留详情切片及基础组件并行改动。批次完成后运行对应 check 和 build、codegen:check、完整 verify、严格 OpenSpec；安全既有阻塞单列，依赖变化才补本批 security。更新台账／路线／VALIDATION 并做范围内本地提交，不推送、归档或发布。
+开发与验收仅在主项目目录，保留详情切片及基础组件并行改动。批次完成后运行对应 check 和 build、codegen --check、完整 verify、严格 OpenSpec；安全既有阻塞单列，依赖变化才补本批 security。更新台账／路线／VALIDATION 并做范围内本地提交，不推送、归档或发布。
 
 ## Acceptance and readiness review · 2026-11-15
 

@@ -1,12 +1,13 @@
 import { cleanup, effect, View, type ViewRef } from 'nsh';
-import { Button, DownloadProgress, UiText } from '@hongguo/ui';
-import type { Updates } from '../../updates';
+import { Button, DownloadProgress, UiText, useErrorToast } from '@hongguo/ui';
 import {
   isUpdateBusy,
   updatePrimaryAction,
   updateSizeText,
   updateTitles,
 } from '../../updates-flow';
+
+import type { Updates } from '../../updates';
 
 /**
  * The settings row's stable primary action; the label and treatment follow the phase and the
@@ -40,17 +41,20 @@ export function UpdatePrimaryButton(props: {
   return (
     <Button
       testID="navigation-primary-update"
-      buttonRef={(ref) => {
+      ref={(ref) => {
         primary = ref;
       }}
-      label={label()}
-      variant={action()?.variant ?? 'default'}
+
+      variant={action()?.variant === 'primary' ? 'default' : 'ghost'}
       disabled={busy()}
       onPress={() => {
         if (!busy()) pendingFocus = props.focusGuard?.() ?? (() => true);
         action()?.run(state);
       }}
-    />
+      accessibilityLabel={label()}
+    >
+      {label()}
+    </Button>
   );
 }
 
@@ -60,6 +64,7 @@ export function UpdatePrimaryButton(props: {
  */
 export function UpdateInlineFacts(props: { updates: Updates }) {
   const state = props.updates;
+  const toastErrors = useErrorToast(state.error);
   return (
     <View class="gap-4" testID="update-inline-facts">
       <If when={['downloading', 'cancelling'].includes(state.phase())}>
@@ -70,7 +75,7 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
           {`安装包 ${updateSizeText(state.update()!.size!)}`}
         </UiText>
       </If>
-      <If when={state.error()}>
+      <If when={!toastErrors && state.error()}>
         <UiText role="body" tone="error">
           {state.error()}
         </UiText>
@@ -88,23 +93,27 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
       <If when={state.canCancel && state.phase() === 'downloading'}>
         <View>
           <Button
-            label="取消下载"
-            variant="quiet"
-            compact
+            variant="ghost"
+            size="sm"
             testID="update-cancel-download"
             onPress={state.cancel}
-          />
+            accessibilityLabel="取消下载"
+          >
+            {'取消下载'}
+          </Button>
         </View>
       </If>
       <If when={state.phase() === 'installError' && state.update()}>
         <View>
           <Button
-            label="重新下载"
-            variant="quiet"
-            compact
+            variant="ghost"
+            size="sm"
             testID="update-redownload"
             onPress={() => void state.redownload()}
-          />
+            accessibilityLabel="重新下载"
+          >
+            {'重新下载'}
+          </Button>
         </View>
       </If>
       <If when={state.update()?.notes}>

@@ -15,7 +15,7 @@
 ## 3. Shared transport contract
 
 - [x] 3.1 为 GET／POST `/api/v1/follow` 接入相同 Rust DTO／用例及 native 分派；HTTP／native parity 测试覆盖正常列表、确认／未确认结果、来源限制、错 scope、畸形输入、取消和安全错误，确认无凭据或任意 endpoint 暴露。
-- [x] 3.2 执行 pnpm codegen 与 pnpm codegen:check，提交对应 OpenAPI／generated.ts；core-client 增加必要 wire 校验与导出，测试错 owner／epoch、部分／畸形快照和非法 mutation result 被拒绝，更新所属 API 文档。
+- [x] 3.2 执行 pnpm codegen 与 pnpm codegen --check，提交对应 OpenAPI／generated.ts；core-client 增加必要 wire 校验与导出，测试错 owner／epoch、部分／畸形快照和非法 mutation result 被拒绝，更新所属 API 文档。
 
 ## 4. Formal application flow
 

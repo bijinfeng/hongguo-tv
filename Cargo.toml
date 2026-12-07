@@ -8,6 +8,7 @@ members = [
   "crates/updater",
   "services/core-api",
   "services/status",
+  "tooling/theme-tokens",
 ]
 exclude = ["fuzz"]
 resolver = "3"
@@ -29,7 +30,7 @@ axum = "=0.8.9"
 futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
 tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "net", "signal"] }
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 base64 = "=0.22.1"
 aes = "=0.9.4"
 cbc = { version = "=0.2.1", features = ["alloc", "block-padding"] }
@@ -43,9 +44,10 @@ rustls = { version = "=0.23.46", default-features = false, features = ["ring", "
 rusqlite = { version = "=0.42.0", default-features = false, features = ["bundled"] }
 webpki-roots = "=1.0.12"
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs"] }
-nsh-base = { version = "=0.7.2", default-features = false }
-nsh-core = "=0.7.2"
-nsh-engine = { version = "=0.7.2", default-features = false }
+nsh-base = { version = "=0.8.1", default-features = false }
+nsh-core = "=0.8.1"
+nsh-longbridge = { git = "https://github.com/longbridge/nsh-longbridge", rev = "b159552b5532b9b9a870dc76c20e6e9ce1d46c45", version = "0.1.0" }
+nsh-engine = { version = "=0.8.1", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

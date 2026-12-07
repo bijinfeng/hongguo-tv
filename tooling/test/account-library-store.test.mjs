@@ -5,6 +5,12 @@ import { registerHooks } from 'node:module';
 // Production store orchestration only; these ports do not establish NSH or real account acceptance.
 const port = (source) => 'data:text/javascript,' + encodeURIComponent(source);
 const reactivePort = port(`
+  const storedPreferences = new Map();
+  export const Storage = {
+    getItem: async (key) => storedPreferences.get(key) ?? null,
+    setItem: async (key, value) => { storedPreferences.set(key, value); },
+  };
+  export const setColorScheme = () => {};
   export const signal = (initial) => {
     let value = initial;
     return Object.assign(() => value, {

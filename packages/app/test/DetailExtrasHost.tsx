@@ -35,17 +35,14 @@ export function registerDetailExtrasHostTests(
           reducedMotion: width === 1180,
           network: 'live',
         });
+        await app.setViewport(width, height);
         const capture = async (name: string) => {
           await app.wait(180);
           await app.screenshot(`${artifacts}/${name}-${suffix}.png`);
         };
         try {
-          if (host === 'macos')
-            await app.waitUntil(() => app.window('main').state()?.focused === true, {
-              timeout: 60000,
-            });
-          await app.waitFor('选集与详情');
-          await app.press('选集与详情');
+          await app.press('id:nav-history');
+          await app.press('id:history-123');
           await app.waitFor('id:episode-1231');
           await capture('detail-original');
           await app.scroll('id:detail-scroll', 500);
@@ -54,8 +51,9 @@ export function registerDetailExtrasHostTests(
           expect(app.count('id:detail-actor-name-1')).toBe(1);
           await capture('actors-and-related');
           await app.press('id:detail-actor-9007199254740993');
-          await app.waitFor('id:actor-results');
-          await reveal(app, 'actor-results', 'drama-204');
+          await app.waitFor('id:actor-works');
+          await capture('actor-works');
+          await reveal(app, 'actor-works', 'drama-204');
           await capture('later-actor-work');
           await app.press('id:drama-204');
           await app.waitFor('id:episode-2041');
@@ -74,7 +72,7 @@ export function registerDetailExtrasHostTests(
           await app.wait(180);
           await capture('actor-source-return');
           await app.keyboard.press('enter');
-          await app.waitFor('id:actor-results');
+          await app.waitFor('id:actor-works');
           await app.back();
           await app.waitFor('id:detail-actor-9007199254740993');
           await reveal(app, 'detail-scroll', 'drama-343');

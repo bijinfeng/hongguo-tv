@@ -156,7 +156,13 @@ try {
   failure = error;
 } finally {
   await restore(() => device(['shell', 'cmd', 'uimode', 'night', night]));
-  await restore(() => device(['shell', 'settings', 'put', 'system', 'font_scale', scale]));
+  await restore(() =>
+    device(
+      scale === 'null'
+        ? ['shell', 'settings', 'delete', 'system', 'font_scale']
+        : ['shell', 'settings', 'put', 'system', 'font_scale', scale],
+    ),
+  );
   for (const [index, key] of animationKeys.entries())
     await restore(() =>
       device([
@@ -171,7 +177,7 @@ try {
   await restore(() => writeFile(runtimePath, previousRuntime));
   if (touched) {
     await restore(async () => {
-      await run('pnpm', ['package:tv'], {
+      await run('pnpm', ['package', '--target', 'tv'], {
         env: {
           ...process.env,
           HONGGUO_RUNTIME_MODE: original.mode,

@@ -107,7 +107,7 @@ TV系统安全区与overscan只有一个拥有者：TV根的SafeFrame按两者�
 | 输入与字段       | TextInput／SearchField／SearchInput／Field                               | TV确认编辑、IME、错误说明、可增长的行框，原输入边界保留                  |
 | 遥控键盘         | 新增RemoteKeyboard                                                       | 受控按键布局与字母／退格／清空事件；不持有查询或搜索结果                 |
 | 分类／选择       | FilterChoices／ChoiceGroup／Tabs／Segmented／Select                      | 真实选项与稳定ID，焦点移动不等于提交，不重复同义筛选入口                 |
-| 海报／续播／结果 | Cover／PosterCard／ContinueCard／ResultCard／RankingCard                 | 补完整画幅的有限呈现模式与紧凑几何，保留旧默认以保护桌面                 |
+| 海报／续播／结果 | Cover／PosterCard／ContinueCard／ResultCard／RankingCard                 | 共用封面铺满规则，按宿主和用途适配卡片尺寸                               |
 | 日期／季／选集   | DateChoice／SeasonChoice／EpisodeRange／EpisodeRail／CinemaEpisodeButton | 倍率下的减列、范围条滚动、播放／浏览／锁定／禁用状态分开                 |
 | 进度／影院       | Progress／Slider／CinemaStage／CinemaControls等                          | 保持真实媒体surface，只改控制层、完整竖片与稳定影院角色                  |
 | 设置             | SettingsRow／SettingsSection／Switch                                     | 控件和值受控，超大字允许换行，不嵌入设置持久化                           |
@@ -117,7 +117,7 @@ TV系统安全区与overscan只有一个拥有者：TV根的SafeFrame按两者�
 
 内容组件只有表现和回调。收藏、追更、预约不封装成同一种“喜欢”状态；卡片主目标和独立管理动作各自有语义，不用嵌套按钮造成重复焦点。
 
-Cover增加明确的完整显示模式，TV布局使用它及受控海报槽；图片加载失败保留剧名、占位与可达动作。旧桌面裁切／取景默认不随TV修改。CinemaStage保留当前媒体身份／surface与桌面背景行为，通过有限模式适配v4，不在app里重写媒体宿主。
+所有海报沿用 DESIGN.md「内容图片」的共享铺满规则。图片加载失败保留剧名、占位与可达动作。CinemaStage 保留当前媒体身份、surface 与桌面背景行为。
 
 ### 5. 业务组件：复用store，按真实复用位置提升
 
@@ -179,6 +179,7 @@ PosterCollection继续作为唯一集合实现，增加grid／shelf呈现选项�
 ### 8. 视觉还原服从真实能力
 
 - 新网格仍保留服务提供的short／comic、分类／排序、榜单树和分页。不能把原型五个固定分类或三个榜别当作完整服务目录。
+- 续载的方向、反馈与焦点遵循 DESIGN.md「列表续载」。分类和榜单的现有控制器拥有游标、去重及重试。
 - 榜位只显示明确rank；原型按数组index生成的序号不能复制到正式榜单。缺字段时保留无编号卡片，不由热度推算评分。
 - 遥控字母键盘只编辑现有query；中文仍使用已有IME。是否可提示“拼音首字母”需真实接口证据，不增加本地音译协议。
 - 收藏／追更／预约／清空按既有提交结果反馈；pending／失败保留原状态与重试，不抄原型直接改Set的成功路径。
@@ -195,7 +196,7 @@ PosterCollection继续作为唯一集合实现，增加grid／shelf呈现选项�
 | 页面       | 同任务同数据的v4与NSH对照             | 字级、几何、对齐、图片、信息层级、单一焦点和无冗余入口逐项核对             |
 | 正式流程   | 真实入口＋真实数据＋实际宿主          | 搜索／详情／播放／返回、管理、账号、偏好等逐项记录来源、平台、源码和限制   |
 
-实现批次按影响运行三端check和build、相关UI／app测试；主题／图标分别运行design:check、ui:icons:check，DTO或依赖实际变化才额外执行相应生成／安全检查。最终执行pnpm verify，不能降低旧门禁或把TV已有skip消失当作修复。
+实现批次按影响运行三端check和build、相关UI／app测试；主题／图标分别运行design:codegen --check、ui:icons:check，DTO或依赖实际变化才额外执行相应生成／安全检查。最终执行pnpm verify，不能降低旧门禁或把TV已有skip消失当作修复。
 
 验收矩阵包括标准／保守安全区，浅深主题，100%／130%／200%文字，720p／1080p输出与可用4K场景，长剧名、图片失败、1000集、长选择树、回收后返回、焦点项删除、IME与减少动效。4K面板不等于4K UI画布。MVP 的 TV 验收宿主是固定 API34 AVD 模拟器，其注入的遥控、IME 与焦点矩阵即验收依据；headless 不替代该模拟器或原生读屏，物理电视、硬解与真实 4K 输出按平台限制记录。
 

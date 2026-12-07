@@ -1,8 +1,15 @@
 import { expect, open, test } from 'nsh/test';
 
-export function registerNotificationsStateTests(entry: string) {
+export function registerNotificationsStateTests(entry = './Preview.tsx') {
   const start = () =>
-    open(entry, { width: 1440, height: 1080, platform: 'macos', clock: {}, reducedMotion: true });
+    open(entry, {
+      width: 1440,
+      height: 1080,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      host: { params: { preview: 'notifications' } },
+    });
 
   test('first notification read establishes a baseline and publishes a real unread count', async () => {
     const app = await start();

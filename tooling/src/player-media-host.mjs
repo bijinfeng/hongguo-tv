@@ -72,11 +72,15 @@ try {
       env: tvHostEnvironment(),
     });
   let trace = '';
-  const host = child(executable('nsh'), ['test', file, '--target', target, '--trace'], {
-    cwd: directory,
-    env: rustEnvironment(target === 'android' ? tvHostEnvironment() : process.env),
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const host = child(
+    executable('nsh'),
+    ['test', file, '--target', target, '--trace', ...(target === 'macos' ? ['--foreground'] : [])],
+    {
+      cwd: directory,
+      env: rustEnvironment(target === 'android' ? tvHostEnvironment() : process.env),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
   for (const [stream, destination] of [
     [host.stdout, process.stdout],
     [host.stderr, process.stderr],

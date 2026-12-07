@@ -6,19 +6,19 @@
 
 pnpm 提供统一入口，各语言工具保留自身职责。开发机和 CI 使用相同的版本文件、参数与报告格式。
 
-| 范围 | 版本/配置入口                    | 策略                                                         |
-| ---- | -------------------------------- | ------------------------------------------------------------ |
-| Node | `.node-version`、`engines`       | 初始锁定当前已验证的 26.12.1；其他版本经矩阵验证后再声明支持 |
-| pnpm | 根 `package.json#packageManager` | 初始锁定已验证的 `pnpm@11.1.3`；提交单一 `pnpm-lock.yaml`    |
-| NSH  | `.nsh-version`                   | 保持 0.7.2；CLI、runtime、Rust `nsh-*` 依赖保持一致          |
+| 范围         | 版本/配置入口                              | 策略                                                                               |
+| ------------ | ------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Node         | `.node-version`、`engines`                 | 初始锁定当前已验证的 26.12.1；其他版本经矩阵验证后再声明支持                       |
+| pnpm         | 根 `package.json#packageManager`           | 初始锁定已验证的 `pnpm@11.1.3`；提交单一 `pnpm-lock.yaml`                          |
+| NSH          | `.nsh-version`                             | CLI、runtime、Rust `nsh-*` 依赖保持与该版本一致                                    |
+| Rust         | `rust-toolchain.toml`                      | 固定 1.97.0，包含 rustfmt、clippy；宿主兼容性按目标实际构建与验收                  |
+| Rust 包      | 根 `Cargo.toml`、`Cargo.lock`              | Edition 2024、resolver 3；显式成员、共享依赖与 lints；应用锁文件提交               |
+| JS 工具      | 根 devDependencies + pnpm lock             | Oxlint、Oxfmt、Lefthook、commitlint、契约生成器使用精确版本                        |
+| 原生辅助工具 | `tooling/tools.json`                       | nextest、cargo-deny、cargo-llvm-cov、cargo-fuzz、扫描/发布工具锁定版本与下载校验值 |
+| 契约         | Rust DTO/路由 + 生成的 OpenAPI/TS types    | utoipa 与 openapi-typescript 锁定版本；离线导出，不启动真实服务                    |
+| Android      | Gradle Wrapper、版本目录、SDK/NDK/JDK 清单 | 与选定 NSH Android 宿主实际兼容后锁定所有精确版本，不能使用动态 `+` 版本           |
 
 NSH 上游修复是否可用，只认「该修复的提交是目标 tag 的祖先」这一条证据，且必须对 tag 源码树核对，不看 release notes、issue 状态或 PR 合并状态：nsh 的 release notes 由 `main` 生成，发行 tag 却打在 `release/<minor>` 分支上，两者可以长期分叉（0.7.2 与 `main` 分叉 217 个提交）；issue 也会因指向 `main` 的 PR 合并而自动关闭，尚未随任何 tag 发布。核对用 `gh api repos/longbridge/nsh/compare/<fix-sha>...<tag>`（`behind_by` 为 0 才是已发布），再用 tag 源码树确认修复代码与测试存在。
-| Rust | `rust-toolchain.toml` | 固定 1.97.0，包含 rustfmt、clippy；宿主兼容性按目标实际构建与验收 |
-| Rust 包 | 根 `Cargo.toml`、`Cargo.lock` | Edition 2024、resolver 3；显式成员、共享依赖与 lints；应用锁文件提交 |
-| JS 工具 | 根 devDependencies + pnpm lock | Oxlint、Oxfmt、Lefthook、commitlint、契约生成器使用精确版本 |
-| 原生辅助工具 | `tooling/tools.json` | nextest、cargo-deny、cargo-llvm-cov、cargo-fuzz、扫描/发布工具锁定版本与下载校验值 |
-| 契约 | Rust DTO/路由 + 生成的 OpenAPI/TS types | utoipa 与 openapi-typescript 锁定版本；离线导出，不启动真实服务 |
-| Android | Gradle Wrapper、版本目录、SDK/NDK/JDK 清单 | 与选定 NSH Android 宿主实际兼容后锁定所有精确版本，不能使用动态 `+` 版本 |
 
 版本文件是工具链要求，不代表所有平台已验收。Android 的 JDK、AGP、Gradle、NDK 组合在宿主工程固定，按目标通过干净环境构建；不以 `latest`、滚动 `stable` 或不明全局版本代替锁定。
 
@@ -52,19 +52,20 @@ Oxfmt 初期关闭未验证的 import/class 自动排序，避免重排有副作
 
 NSH 基础组件使用单一 `@hongguo/ui`，设计依据见 [DESIGN](../DESIGN.md)和[组件交接](./design/component-design.md)，实际公共 API／用法见 [包规范](../packages/ui/README.md)，覆盖与宿主证据见 [实施验收](./design/component-implementation.md)。
 
-- 应用图标仅使用 Lucide 官方 SVG，视觉与使用规则以 [DESIGN.md「统一图标」](../DESIGN.md#统一图标) 为准。NSH 侧经 `nsh-icon` 的 `<Icon>` 绘制，图标集为 `nsh-icon-lucide`；调用方从图标集导入常量再交给 `packages/ui` 的 `Icon`（`<Icon icon={Search} />` 或 `icon={Search}`），`packages/ui` 只适配尺寸与颜色。业务页面和各端入口不复制图标路径。
-- 三端 `nsh.json` 声明 `nsh-icon`／`nsh-icon-lucide`（`^0.2.2`），解析结果由各端 `nsh.lock` 锁定并随应用提交；`nsh add` 同时写入应用 crate 的 Cargo 依赖。只打包实际使用的图标，不依赖运行时 CDN；升级时用 `nsh upgrade` 更新锁文件，并跑 `pnpm ui:icons:check` 确认随源提交的官方 SVG 与记录哈希一致。
-- 不引入 `lucide-react`、DOM 图标运行时或其他 npm UI 依赖。不在 `packages/ui` 维护名称到图形的清单，也不按计算出的名称取图标：NSH 由导入静态裁剪，字符串查表会让整个图标集进包。图标常量直接出现在 JSX 与数据行里，打包内容因此等于实际引用。颜色经 `tone` 映射到 `text-*` 类字面量，由文字色继承。
-- Lucide 官方 SVG 源位于 `packages/ui/assets/lucide/`（Lucide 1.43.0、ISC 许可证、逐图 SHA256）；`pnpm ui:icons` 与 `pnpm ui:icons:check` 都只做校验：逐图重算 SHA 与来源清单比对，禁止手工修改几何数据。
+- 应用图标仅使用 Lucide 官方 SVG，视觉与使用规则以 [DESIGN.md「统一图标」](../DESIGN.md#统一图标) 为准。调用方从 `nsh-icon-lucide` 导入常量，直接使用 `nsh-icon` 的 `<Icon icon={Search} />`；不保留 `packages/ui` 图标包装或名称表。业务页面和各端入口不复制图标路径。
+- 三端 `nsh.json` 声明官方 `nsh-icon`／`nsh-icon-lucide` 精确版本，来源与 checksum 由 `nsh.lock` 和 Cargo.lock 管理；升级走正常依赖审查与 `pnpm security`。不再复制 SVG 或维护独立生成／哈希校验命令，许可证保留在第三方声明中。
 - 迁移时核对每个语义名称、主题颜色、尺寸、状态及可访问名称，执行对应 NSH check **和** build，并在实际宿主观察。新增依赖执行 `pnpm security`；依赖或资源落地前，本规则仅表示已确定的约束，不表示已完成迁移或验收。
 
 ### 基础组件工程边界
 
 - `packages/ui/src/index.tsx` 仅导出；内部直接导入组件所属模块，禁止循环回引自身入口。`./preview` 与 `./testing` 仅用于显式开发入口。
 - 一个package共用API／值／状态，端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，由 DESIGN.md 生成），尺寸集中于 foundation 并读主题 token；组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
-- `pnpm ui:check` 同时检查并构建全部验收入口（desktop、tv 与 harness）；`pnpm ui:test` 检验公共控件行为；`pnpm ui:host:desktop`／`ui:host:tv` 在macOS分别观察桌面临时密度与TV密度，一条命令只开一个后台窗口、不抢键盘；`pnpm ui:preview` 才激活前台，每个端复用固定端口，重复启动替换上一次预览，不再叠加窗口。它不代表Android TV或遥控／输入法验收。
-- `pnpm visual:tv` 是常规视觉验收入口：TV 页面与组件板一次出齐，默认无头 Chrome 零窗口，`--android` 在固定模拟器上验证 Android 自身绘制。截图不等于逐帧动效、读屏、遥控或真实数据验收；`ui:host:*` 只在需要观察 AppKit 窗口时使用。
-- 不维护与产品并行的 HTML/CSS 设计稿：视觉真相只在本文件的契约与产品代码里（见 [DESIGN：没有第二份渲染](../DESIGN.md)）。要看或改界面就走真实入口——`ui:host:*`、`ui:preview`、`visual:tv`、`dev --target`。浏览器实现不导入NSH运行时，NSH不导入DOM/CSS库。
+- 日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`：统一使用 NSH Web 宿主，复用生产 TSX；预览可用 `--data live` 接真实 Rust API，自动测试固定合成 HTTP；`--target desktop|tv` 选择产品布局，`ui:test` 默认覆盖两端。预览可切换页面／业务组合、桌面／TV 与浅深主题，默认端口 8798，可用 `--port` 更换。
+- 每个 App 只有一个原生测试入口 `App.test.tsx`；共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载，不为每个套件保留独立预览页。`nsh test` 每个入口只跑一个文件，避免并行启动多个客户端；新增套件时在共享 `Preview.tsx` 加分支，不复制页面。原生入口只保留浏览器引擎无法证明的 host-specific 套件（原生启动／更新器／诊断 host、窗口控制、Android／IME、真实媒体）。
+- `ui:test` 按引擎分两块。行为套件（业务组合与共享页面套件：应用／浏览／日历／榜单／雷达／选季／详情扩展／历史／通知／预约）跑 **headless 引擎**，不需要浏览器：同一批 120 项在 headless 上 3.9 秒、Chromium 上 4.5 分钟。截图套件（Pages、Preview）跑 **Web（Chromium）**，因为 headless 不绘制，`screenshot()` 画不出东西。截图按视口×外观（桌面 4 个）和外观（TV 2 个）拆成独立文件并行，两端全量约 100 秒（桌面 65 秒、TV 39 秒）。产物在 `artifacts/ui/web/<target>/`；不重复官方基础组件和图标的通用测试。类型与编译检查归常规 `pnpm check`／`pnpm build`，不另设组件板三端构建门禁。
+- 原生 IME、DPAD／Back、原生弹层、窗口状态、生命周期和媒体解码只在相关改动时运行对应宿主验收；浏览器引擎不证明这些能力，`ui:test` 中被 gate 的用例是这条边界的可执行记录。官方依赖的最小兼容 probe 用于升级排查，不加入日常 UI 回归；开放问题仍记入 VALIDATION。
+- 本地迭代用 `pnpm ui:test --target <端> --filter <子串>` 只跑相关套件；全量套件是批次门禁，两端合计约 100 秒。
+- 不维护与产品并行的 HTML/CSS 实现：视觉真相是 DESIGN 契约与产品代码。浏览器只作为生产 NSH 的验收宿主，不增加 Web 产品。
 
 ## 3. Rust
 
@@ -116,6 +117,7 @@ TV 工程包含真正可重复构建的原生宿主，而不止 `--target androi
 - 提交 Gradle Wrapper、精确的 AGP/Kotlin 版本、依赖锁定与校验配置；JDK/SDK/build-tools/NDK/CMake 按实际需求列入目标清单。
 - Kotlin/Android 代码启用 Android Lint 与对应版本的静态检查/格式规则；新增原生代码时立即接入，不留为事后任务。
 - Rust Android target、NDK linker、JNI/NSH embedding 的工具版本和 ABI 显式指定；归档 Rust native library 与 Android 宿主产物的来源及校验值。
+- Android 主题资源统一由 `tooling/src/tv-host.mjs` 的 `writeTvThemeResources` 投影：官方数值尺寸写为 dp，RGBA 色值转换为 Android ARGB，只输出宿主引用的颜色角色；不改主题 token，也不恢复带 `px` 的旧尺寸假设。
 - 建立 Android TV 模拟器验收，ABI 不作为验收条件：可使用固定 API34 arm64 AVD，或本机可运行的 API36 x86_64 TV AVD；验收记录必须写明实际 API／ABI，但两种模拟器结果都算 TV 验证。按实际设备需求决定是否发布 armv7；物理电视验收保留为平台限制，不是 MVP 条件。
 - 验证 Leanback 入口、触屏非必需、遥控键路由、焦点恢复、视频 surface 生命周期、后台恢复、音频焦点及内存压力。
 - Android API 26 是当前 NSH 范围下限；最终 min/target SDK 与分发渠道要求分别管理，不能把最低运行版本当成 target SDK。
@@ -156,7 +158,7 @@ macOS 使用 Xcode CLT/SDK 与签名工具；Windows 使用匹配的 MSVC/SDK；
 | `pnpm install --frozen-lockfile`                | 只安装锁定的 JS/工程依赖；CI 不改 lockfile                        |
 | `pnpm setup:workspace --target <target>`        | 准备目标工具、校验 fixtures 来源、生成类型/配置；可重复且保留数据 |
 | `pnpm doctor:workspace --target <...> [--json]` | 精确检查目标环境与支持状态                                        |
-| `pnpm dev:desktop` / `dev:tv`                   | 启动指定产品，隔离运行配置、清理本次子进程                        |
+| `pnpm dev --target desktop\|tv`                 | 启动指定产品，隔离运行配置、清理本次子进程                        |
 | `pnpm fmt` / `fmt:check`                        | 调用 Oxfmt、rustfmt、Android 格式工具；写入与只读分离             |
 | `pnpm lint`                                     | 按 profile 调用 Oxlint、Clippy、Android Lint；不自动修复          |
 | `pnpm check`                                    | 契约/包边界、各入口 NSH 类型、目标 Rust 编译检查                  |
@@ -164,15 +166,17 @@ macOS 使用 Xcode CLT/SDK 与签名工具；Windows 使用匹配的 MSVC/SDK；
 | `pnpm test`                                     | Node、NSH、Rust 的自动化行为测试，报告按责任层分组                |
 | `pnpm verify --target <...>`                    | doctor → 格式 → lint → check → build → test；目标缺失失败         |
 | `pnpm security`                                 | JS/Rust/Android 依赖与首方代码扫描；网络失败标为检查未完成        |
-| `pnpm codegen` / `codegen:check`                | 生成提交的契约代码 / 验证无漂移                                   |
-| `pnpm package:<target>`                         | 形成完整目标产物；开发前端包另有显式标记                          |
+| `pnpm codegen` / `pnpm codegen --check`         | 生成提交的契约代码 / 验证无漂移                                   |
+| `pnpm package --target desktop\|tv`             | 形成完整目标产物；开发前端包另有显式标记                          |
 | `pnpm hooks:install`                            | 仅在当前仓库安装 Lefthook；无 Git 的源码包也能开发构建            |
+
+打包统一为 `package --target desktop|tv`；发行工具统一为 `release check|sync|metadata|record|verify-record`。契约和主题生成器使用各自的 `--check` 只读模式，不另设检查别名。`test:tooling`、`test:rust`、`test`、覆盖率和安全检查覆盖不同层；原生专项覆盖独立 APK、桥接、输入、重试和更新安装，不能用 Web UI 测试替代。
 
 所有命令具备稳定退出码、清晰的阶段/目标日志；不得出现“没安装工具就跳过测试并返回通过”。需要调用系统命令时使用参数数组和明确 cwd，避免依赖 Unix shell 拼接、绝对开发机路径或隐式环境变量。
 
 `verify` 不默认要求其他操作系统的 SDK。CI 汇聚所有支持目标的结果，才构成全产品门禁。pnpm workspace 的拓扑排序只管理 JS 包图；Rust 编译、契约导出与 NSH 类型生成的先后依赖由小型编排脚本显式处理。
 
-`check`、`build`、`test` 中的各端 NSH 调用按端并行：每个工程（desktop、tv、harness）各有独立的 fixtures、端口、临时存储与 `.nsh` 产物，不存在共享状态。每端的输出在结束时整段打印，失败仍带完整日志并让阶段以非零退出；任一端失败不影响其余端跑完，最终汇总报出失败项。Rust 侧只跑一次 Clippy 驱动类型检查，不再先跑一遍 `cargo check` 重复编译同一批产物。单端可用 `--target` 只跑该端。改动门禁编排后须实测一次全量 `pnpm verify` 确认总时长与并行前的用例数一致。
+`check`、`build`、`test` 中各端的 fixtures、端口、临时存储与 `.nsh` 产物独立，但 NSH 0.8 首次安装模块会写入共享的全局缓存且没有安装锁。因此先运行一个端，再并行运行其余端，避免同时 clone 同一 Longbridge 仓库；不重复执行首端，单端 `--target` 仍只跑该端。每端的输出在结束时整段打印，失败仍带完整日志并让阶段以非零退出；首端或任一后续端失败都不影响其余端跑完，最终汇总报出失败项。Rust 侧只跑一次 Clippy 驱动类型检查，不再先跑一遍 `cargo check` 重复编译同一批产物。改动门禁编排后须实测一次全量 `pnpm verify` 确认总时长与并行前的用例数一致。
 
 ## 7. Git 与协作
 
@@ -214,17 +218,18 @@ hooks 不执行 `git add`、不隐式 `--fix`、不批量 stash/reset，不将�
 
 ## 8. CI 矩阵与必需门禁
 
-| Job               | 环境                | 必需内容                                                                     |
-| ----------------- | ------------------- | ---------------------------------------------------------------------------- |
-| `scope`           | 固定 Linux runner   | 按改动路径判定哪些 job 适用；无法判定时回退完整矩阵                          |
-| `checks`          | 固定 Linux runner   | frozen install、格式、Oxlint、契约生成检查、包边界、提交/PR 标题、工具测试   |
-| `rust-core`       | Linux               | 根锁检查、core/http-api 的 Clippy/nextest/doctest/覆盖率、测试向量与并发场景 |
-| `desktop-macos`   | macOS               | mixed 原生构建、Rust/NSH 测试、进程内核心生命周期、无开发服务安装包冒烟      |
-| `desktop-windows` | Windows             | MSVC 构建、同类生命周期/安装冒烟、路径/退出兼容；仅合并后的 push 运行        |
-| `desktop-linux`   | 固定 Linux/GTK 基线 | 原生构建、同类冒烟、动态库依赖验证                                           |
-| `tv-android`      | 固定 JDK/SDK/NDK    | Rust/JNI 编译、Android Lint、桥接/宿主测试、APK 产物与模拟器可自动化场景     |
-| `security`        | 受限权限 Linux      | pnpm audit、cargo-deny、secret scan、Android 依赖及许可策略                  |
-| `required`        | 汇聚 job            | 检查所有适用 job 的结果；不把失败、取消或不应跳过的 job 当作通过             |
+| Job               | 环境                     | 必需内容                                                                     |
+| ----------------- | ------------------------ | ---------------------------------------------------------------------------- |
+| `scope`           | 固定 Linux runner        | 按改动路径判定哪些 job 适用；无法判定时回退完整矩阵                          |
+| `checks`          | 固定 Linux runner        | frozen install、格式、Oxlint、契约生成检查、包边界、提交/PR 标题、工具测试   |
+| `rust-core`       | Linux                    | 根锁检查、core/http-api 的 Clippy/nextest/doctest/覆盖率、测试向量与并发场景 |
+| `desktop-macos`   | macOS                    | mixed 原生构建、Rust/NSH 测试、进程内核心生命周期、无开发服务安装包冒烟      |
+| `desktop-windows` | Windows                  | MSVC 构建、同类生命周期/安装冒烟、路径/退出兼容；仅合并后的 push 运行        |
+| `desktop-linux`   | 固定 Linux/GTK 基线      | 原生构建、同类冒烟、动态库依赖验证                                           |
+| `tv-android`      | 固定 JDK/SDK/NDK         | Rust/JNI 编译、Android Lint、桥接/宿主测试、APK 产物与模拟器可自动化场景     |
+| `ui`              | 固定 Linux + 固定 Chrome | `ui:test --target all`（共享页面套件），并编译两端原生 bundle                |
+| `security`        | 受限权限 Linux           | pnpm audit、cargo-deny、secret scan、Android 依赖及许可策略                  |
+| `required`        | 汇聚 job                 | 检查所有适用 job 的结果；不把失败、取消或不应跳过的 job 当作通过             |
 
 只有已经接通并验收的目标才宣称受支持；支持的目标失败不能改成 allow-failure。新增目标先完成工作流与验收，再加入支持矩阵。
 
@@ -232,7 +237,11 @@ hooks 不执行 `git add`、不隐式 `--fix`、不批量 stash/reset，不将�
 
 共享状态、公共 UI、契约、锁文件、工具链、CI 配置或核心变更触发完整适用矩阵。已归入 `packages/app/src/desktop/` 的 Desktop 编排和 `packages/app/src/tv/` 的 TV 编排可缩减到对应端与公共检查；`packages/app/src/shared/`、迁移区旧混合文件和未登记路径仍回退完整矩阵。Rust crate 图不能只用 pnpm 的 changed filter 推导影响。
 
-路径过滤由 `tooling/src/ci-paths.mjs` 实现，目录事实由 `tooling/src/target-ownership.mjs` 共享，`pnpm ci:jobs` 输出 `rust`／`security`／`desktop`／`tv` 和 entry 矩阵及分类理由。规则只允许「可证明受限」的裁剪：`docs/`、`design/`、`openspec/`、`upstream/` 与根级声明文档不触发产品构建；`apps/harness/` 不触发目标 job；`apps/{desktop,tv}/` 只触发该端；`packages/app/src/desktop/` 与 `packages/app/src/tv/` 只触发对应端；`apps/{desktop,tv}/native/` 属于 Rust 工作区成员，触发 Rust／安全矩阵。`packages/app/src/shared/`、迁移区旧混合文件、公共 `packages/ui`、contracts、crates、services、tooling、根配置与锁文件一律返回完整矩阵，Git 范围不可用时同样回退完整矩阵——判错只会多跑，不会少跑。
+路径过滤由 `tooling/src/ci-paths.mjs` 实现，目录事实由 `tooling/src/target-ownership.mjs` 共享，`pnpm ci:jobs` 输出 `rust`／`security`／`desktop`／`tv`／`ui` 和 entry 矩阵及分类理由。规则只允许「可证明受限」的裁剪：`docs/`、`design/`、`openspec/`、`upstream/` 与根级声明文档不触发产品构建；`apps/{desktop,tv}/` 触发该端的原生 job 与 `ui`；`packages/app/src/desktop/` 与 `packages/app/src/tv/` 触发对应端与 `ui`；`apps/harness/` 只触发 `ui`（Web 入口读取它的清单、锁文件与 logo，但不产生目标二进制）；`apps/{desktop,tv}/native/` 属于 Rust 工作区成员，只触发 Rust／安全矩阵，不触发 `ui`。`packages/app/src/shared/`、迁移区旧混合文件、公共 `packages/ui`、contracts、crates、services、tooling、根配置与锁文件一律返回完整矩阵（含 `ui`），Git 范围不可用时同样回退完整矩阵——判错只会多跑，不会少跑。
+
+`ui` job 覆盖原先由原生 entry 执行的大部分断言，并固定 Chrome for Testing 版本供截图套件使用；运行前编译两端原生 bundle，因此 UI-only 改动不再等待 Rust/平台矩阵，同时也不会漏掉“页面改动能编译、原生产物不能编译”的回归。
+
+原生 entry 以 `native` 模式运行：`packages/app/test/host-tests.ts` 把每个声明分成 `shared`（任何引擎都能证明的页面行为）和 `native`（需要原生生命周期、窗口、音频或 Android 平台）；`shared` 在 `native` 模式报告为 skipped，`native` 在 `shared` 模式报告为 skipped。不带参数的本机 `nsh test` 是 `all`，两半都会跑，因此本地覆盖不缩水。CI 由此在 `ui` job 和原生 entry 上分别跑各自那一半，不再重复执行同一断言。
 
 `required` 同时校验两个方向：需要跑的 job 必须 `success`，被判定不适用的 job 必须是 `skipped`；某 job 实际跑了但 `scope` 判定不需要也算失败。这样裁剪逻辑本身出错时会在汇聚 job 暴露，而不是悄悄放行。对应回归在 `tooling/test/ci-paths.test.mjs` 与 `tooling/test/ci-gate.test.mjs`。
 
@@ -294,7 +303,7 @@ PR 使用 fuzz corpus 回归；定期运行限时 cargo-fuzz，所需 nightly �
 
 ## 10. 版本、构建与发布
 
-产品使用统一 SemVer 与递增 build number，唯一编辑源为 `product-version.json`，通过显式release:sync同步NSH manifest／宿主版本。内部 workspace 包保持 private；暂不需要独立 npm 发布或 Changesets 多包版本流程。Rust 核心与产品绑定发行，API/bridge 版本及行为参考来源单独记录。
+产品使用统一 SemVer 与递增 build number，唯一编辑源为 `product-version.json`，通过显式release sync同步NSH manifest／宿主版本。内部 workspace 包保持 private；暂不需要独立 npm 发布或 Changesets 多包版本流程。Rust 核心与产品绑定发行，API/bridge 版本及行为参考来源单独记录。
 
 发布流水线按以下顺序执行：
 

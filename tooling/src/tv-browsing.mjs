@@ -63,7 +63,7 @@ console.log(`TV ${suite} fixture: ${fixture.origin}`);
 const errors = [];
 try {
   // This is an external-core preview; adb reverse is deliberately not independent-install evidence.
-  await run('pnpm', ['package:tv'], {
+  await run('pnpm', ['package', '--target', 'tv'], {
     env: {
       ...process.env,
       HONGGUO_RUNTIME_MODE: 'http-preview',

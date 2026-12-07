@@ -9,45 +9,62 @@ import {
   textLineHeight,
   textSize,
 } from '@hongguo/ui';
+
 import type { Store } from '../../store';
 
 /** Recent terms retain their existing persistence owner and explicit clear scope. */
 export function SearchHistory(props: { store: Store }) {
   const confirmClear = signal(false);
+  const desktop = props.store.target === 'desktop';
   return (
     <View style={{ gap: space('sm') }}>
       <If when={!props.store.query()}>
-        <View class="gap-4" style={{ gap: space('sm') }}>
+        <View
+          class={
+            desktop && props.store.recent.items().length ? 'rounded-xl bg-muted/50' : undefined
+          }
+          style={{
+            gap: space('sm'),
+            ...(desktop && props.store.recent.items().length
+              ? { paddingHorizontal: space('md'), paddingVertical: space('sm') }
+              : {}),
+          }}
+        >
           <View class="flex-row items-center justify-between">
             <UiText role="section">最近搜索</UiText>
             <If when={props.store.recent.items().length}>
               <Button
                 testID="clear-recent-searches"
-                label="清空搜索记录"
-                variant="quiet"
-                compact
+
+                variant="ghost"
+                size="sm"
                 disabled={props.store.recent.saving()}
                 onPress={() => confirmClear.set(true)}
-              />
+                accessibilityLabel="清空搜索记录"
+              >
+                {'清空搜索记录'}
+              </Button>
             </If>
           </View>
           <Controls label="最近搜索">
             <Each of={props.store.recent.items()} key={(term) => term}>
               {(term) => (
                 <Button
-                  label={term()}
+                  variant={desktop ? 'secondary' : 'outline'}
+
                   testID={`recent-search-${term()}`}
-                  compact
-                  displayLabel={
-                    Array.from(term()).length > 18
-                      ? Array.from(term()).slice(0, 18).join('') + '…'
-                      : term()
-                  }
+                  size="sm"
+
                   onPress={() => {
-                    props.store.draft.set(term());
+                    props.store.setSearchDraft(term());
                     props.store.submit();
                   }}
-                />
+                  accessibilityLabel={term()}
+                >
+                  {(Array.from(term()).length > 18
+                    ? Array.from(term()).slice(0, 18).join('') + '…'
+                    : term()) ?? term()}
+                </Button>
               )}
             </Each>
           </Controls>

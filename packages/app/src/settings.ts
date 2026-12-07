@@ -1,5 +1,4 @@
-import { signal, type Signal } from 'nsh';
-import * as platform from 'nsh';
+import { batch, signal, Storage, setColorScheme, type Accessor } from 'nsh';
 import { bindDiagnosticsConsent } from './diagnostics';
 
 /** Appearance follows the system by default; the two fixed schemes stay explicit choices. */
@@ -71,15 +70,6 @@ export interface SettingsStorage {
   setItem(key: string, value: string): Promise<void>;
 }
 
-type HostStorage = SettingsStorage;
-
-/** The device storage is absent when the module runs in a plain Node tooling test. */
-const hostStorage = (): HostStorage | undefined => (platform as { Storage?: HostStorage }).Storage;
-
-const hostColorScheme = (theme: ThemeMode): void => {
-  (platform as { setColorScheme?: (scheme: ThemeMode) => void }).setColorScheme?.(theme);
-};
-
 export interface SettingsOptions {
   storage?: SettingsStorage;
   /** Applying appearance is the host's job; tests can observe it without a native window. */
@@ -92,19 +82,19 @@ export interface SettingsOptions {
 }
 
 export interface Settings {
-  theme: Signal<ThemeMode>;
-  autoplayNext: Signal<boolean>;
-  rememberPosition: Signal<boolean>;
-  defaultRate: Signal<PlaybackRate>;
-  quietWatching: Signal<boolean>;
-  autoCheckUpdates: Signal<boolean>;
-  diagnosticsReporting: Signal<boolean>;
+  readonly theme: Accessor<ThemeMode>;
+  readonly autoplayNext: Accessor<boolean>;
+  readonly rememberPosition: Accessor<boolean>;
+  readonly defaultRate: Accessor<PlaybackRate>;
+  readonly quietWatching: Accessor<boolean>;
+  readonly autoCheckUpdates: Accessor<boolean>;
+  readonly diagnosticsReporting: Accessor<boolean>;
   /** True once stored values (or their absence) were read; writes wait for it. */
-  loaded: Signal<boolean>;
+  readonly loaded: Accessor<boolean>;
   /** Last read or write failure, shown next to the setting it affects. */
-  error: Signal<string>;
+  readonly error: Accessor<string>;
   /** The preference whose save failed, or undefined when the failure is a read. */
-  failedKey: Signal<keyof Preferences | undefined>;
+  readonly failedKey: Accessor<keyof Preferences | undefined>;
   setTheme(theme: ThemeMode): void;
   setAutoplayNext(value: boolean): void;
   setRememberPosition(value: boolean): void;
@@ -130,15 +120,8 @@ export interface Settings {
  * surface never claims success the storage did not confirm.
  */
 export function createSettings(options: SettingsOptions = {}): Settings {
-  const memory = new Map<string, string>();
-  const storage = options.storage ??
-    hostStorage() ?? {
-      getItem: async (key: string) => memory.get(key) ?? null,
-      setItem: async (key: string, value: string) => {
-        memory.set(key, value);
-      },
-    };
-  const applyColorScheme = options.applyColorScheme ?? hostColorScheme;
+  const storage = options.storage ?? Storage;
+  const applyColorScheme = options.applyColorScheme ?? setColorScheme;
   const applyDiagnosticsConsent = options.applyDiagnosticsConsent;
   const theme = signal<ThemeMode>(defaultPreferences.theme);
   const autoplayNext = signal(defaultPreferences.autoplayNext);
@@ -188,8 +171,10 @@ export function createSettings(options: SettingsOptions = {}): Settings {
         }
       } catch {
         if (owned === revision) {
-          error.set('设置未能保存，请重试');
-          failedKey.set(key);
+          batch(() => {
+            failedKey.set(key);
+            error.set('设置未能保存，请重试');
+          });
         }
       }
     });
@@ -242,16 +227,16 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   // Report sites live in feature modules far from here; they read this one signal.
   bindDiagnosticsConsent(() => diagnosticsReporting());
   return {
-    theme,
-    autoplayNext,
-    rememberPosition,
-    defaultRate,
-    quietWatching,
-    autoCheckUpdates,
-    diagnosticsReporting,
-    loaded,
-    error,
-    failedKey,
+    theme: () => theme(),
+    autoplayNext: () => autoplayNext(),
+    rememberPosition: () => rememberPosition(),
+    defaultRate: () => defaultRate(),
+    quietWatching: () => quietWatching(),
+    autoCheckUpdates: () => autoCheckUpdates(),
+    diagnosticsReporting: () => diagnosticsReporting(),
+    loaded: () => loaded(),
+    error: () => error(),
+    failedKey: () => failedKey(),
     setTheme(value) {
       change('theme', value);
     },

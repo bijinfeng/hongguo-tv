@@ -1,18 +1,33 @@
-import { View, type ViewRef } from 'nsh';
+import { Icon } from 'nsh-icon';
 import {
+  CardControl,
   Button,
   CardControls,
+  ChoiceList,
   FilterChoices,
-  IconButton,
-  SkeletonBlock,
   SkeletonRegion,
-  Tabs,
   UiText,
+  space,
+  tvFocusClass,
   type ProductTarget,
 } from '@hongguo/ui';
+import { Skeleton, Tabs, TabsList, TabsTrigger } from '@hongguo/ui';
+import { View, token, type ViewRef } from 'nsh';
+import { RefreshCw } from 'nsh-icon-lucide';
+
 import type { RadarKind } from '@hongguo/core-client';
 import type { RadarCategory, RadarController, RadarMetric, RadarView } from '../../radar';
-import { ChevronLeft, ChevronRight, RefreshCw } from 'nsh-icon-lucide';
+
+const radarViews = [
+  { value: 'snapshot', title: '官方快照' },
+  { value: 'growth', title: '飙升榜' },
+];
+export const radarMetrics = {
+  d_hot: '热度增量',
+  d_fav: '收藏增量',
+  r_hot: '热度增长率',
+} satisfies Record<RadarMetric, string>;
+const radarMetricOptions = Object.entries(radarMetrics).map(([value, title]) => ({ value, title }));
 
 /** The radar control band: source meta, refresh, view tabs, filters and column controls. */
 export function RadarToolbar(props: {
@@ -31,21 +46,36 @@ export function RadarToolbar(props: {
   /** TV rows and filters share one band: a table that shows a single row is not a comparison. */
   if (tv())
     return (
-      <View class="gap-3" style={{ flexShrink: 0 }}>
-        <View class="flex-row items-center gap-4">
+      <View
+        class="shrink-0 rounded-xl bg-muted/50"
+        style={{ padding: space('sm'), gap: space('xs') }}
+      >
+        <View class="flex-row items-center" style={{ gap: space('sm') }}>
+          <ChoiceList
+            target="tv"
+            label="雷达视图"
+            testID="radar-view"
+            value={props.radar.view()}
+            items={radarViews}
+            onChange={(value) => {
+              props.onNavigate();
+              props.radar.changeView(value as RadarView);
+            }}
+          />
           <View class="min-w-0 flex-1">
-            <UiText role="meta" lines={1}>
+            <UiText role="meta" lines={2}>
               {props.meta || '来源：第三方榜单快照'}
             </UiText>
           </View>
           <Button
+            class={tvFocusClass()}
+            variant="outline"
             testID="radar-refresh"
-            icon={RefreshCw}
-            label="刷新"
+
             size="sm"
-            pending={props.radar.loading()}
-            displayLabel={props.radar.loading() ? '正在刷新…' : undefined}
-            buttonRef={(ref) => {
+            loading={props.radar.loading()}
+
+            ref={(ref) => {
               refresh = ref;
               props.onPrimary(ref);
             }}
@@ -58,159 +88,194 @@ export function RadarToolbar(props: {
               props.onNavigate();
               props.radar.refresh();
             }}
-          />
+            accessibilityLabel="刷新"
+          >
+            <Icon icon={RefreshCw} />
+            {(props.radar.loading() ? '正在刷新…' : undefined) ?? '刷新'}
+          </Button>
         </View>
-        <Tabs
-          label="雷达视图"
-          testID="radar-view"
-          value={props.radar.view()}
-          options={[
-            { value: 'snapshot', label: '官方快照' },
-            { value: 'growth', label: '飙升榜' },
-          ]}
-          onChange={({ value }) => {
-            props.onNavigate();
-            props.radar.changeView(value as RadarView);
-          }}
-        />
         {tvFilters(props)}
       </View>
     );
   return (
-    <View class={tv() ? 'gap-4' : 'gap-3'} style={{ flexShrink: 0 }}>
-      <View class="flex-row flex-wrap items-center justify-between gap-4">
-        <View class="min-w-0 flex-1">
-          <UiText role="meta">
-            {props.meta ? `${props.meta} · 来源：第三方榜单快照` : '来源：第三方榜单快照'}
-          </UiText>
+    <View class="shrink-0" style={{ gap: space('xs') }}>
+      <View
+        class="rounded-xl bg-muted/50"
+        style={{ padding: space('md'), paddingBottom: space('xs'), gap: space('xs') }}
+      >
+        <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
+          <Tabs
+            value={props.radar.view()}
+
+            onChange={({ value }) => {
+              props.onNavigate();
+              props.radar.changeView(value as RadarView);
+            }}
+            testID="radar-view"
+          >
+            <TabsList accessibilityLabel="雷达视图">
+              <Each of={radarViews} key={(option) => option.value}>
+                {(option) => (
+                  <TabsTrigger value={option().value} testID={`radar-view-${option().value}`}>
+                    {option().title}
+                  </TabsTrigger>
+                )}
+              </Each>
+            </TabsList>
+          </Tabs>
+          <Button
+            variant="outline"
+            testID="radar-refresh"
+
+            size="sm"
+            loading={props.radar.loading()}
+
+            ref={(ref) => {
+              refresh = ref;
+              props.onPrimary(ref);
+            }}
+            onFocus={() =>
+              props.onSource(() => {
+                if (props.active) refresh?.focus();
+              })
+            }
+            onPress={() => {
+              props.onNavigate();
+              props.radar.refresh();
+            }}
+            accessibilityLabel="刷新"
+          >
+            <Icon icon={RefreshCw} />
+            {(props.radar.loading() ? '正在刷新…' : undefined) ?? '刷新'}
+          </Button>
         </View>
-        <Button
-          testID="radar-refresh"
-          icon={RefreshCw}
-          label="刷新"
-          size="sm"
-          pending={props.radar.loading()}
-          displayLabel={props.radar.loading() ? '正在刷新…' : undefined}
-          buttonRef={(ref) => {
-            refresh = ref;
-            props.onPrimary(ref);
-          }}
-          onFocus={() =>
-            props.onSource(() => {
-              if (props.active) refresh?.focus();
-            })
+        <UiText role="meta">
+          {props.meta ? `${props.meta} · 来源：第三方榜单快照` : '来源：第三方榜单快照'}
+        </UiText>
+        <If
+          when={props.radar.view() === 'snapshot'}
+          else={
+            <View>
+              <FilterChoices
+                variant="chips"
+                compactLabel
+                label="排序"
+                testID="radar-metric"
+                value={props.radar.metric()}
+                active={props.active}
+                items={radarMetricOptions}
+                onSource={props.onSource}
+                onNavigate={props.onNavigate}
+                onChange={(value) => {
+                  props.onNavigate();
+                  props.radar.changeMetric(value as RadarMetric);
+                }}
+              />
+              <FilterChoices
+                variant="chips"
+                compactLabel
+                label="类型"
+                testID="radar-type"
+                value={props.radar.type()}
+                active={props.active}
+                items={[
+                  { value: 'all', title: '全部' },
+                  { value: 'real', title: '真人' },
+                  { value: 'ai', title: 'AI' },
+                  { value: 'comic', title: '漫剧' },
+                  { value: 'unknown', title: '未知' },
+                ]}
+                onSource={props.onSource}
+                onNavigate={props.onNavigate}
+                onChange={(value) => {
+                  props.onNavigate();
+                  props.radar.changeType(value as RadarKind | 'all');
+                }}
+              />
+            </View>
           }
-          onPress={() => {
-            props.onNavigate();
-            props.radar.refresh();
-          }}
-        />
-      </View>
-      <View class="flex-row items-center justify-between gap-4">
-        <Tabs
-          label="雷达视图"
-          testID="radar-view"
-          value={props.radar.view()}
-          options={[
-            { value: 'snapshot', label: '官方快照' },
-            { value: 'growth', label: '飙升榜' },
-          ]}
-          onChange={({ value }) => {
-            props.onNavigate();
-            props.radar.changeView(value as RadarView);
-          }}
-        />
-        <If when={props.showColumns}>
-          <CardControls label="表格列" onNavigate={props.onNavigate}>
-            <IconButton
-              testID="radar-columns-prev"
-              label="显示前面的列"
-              icon={ChevronLeft}
-              variant="quiet"
-              size="sm"
-              onPress={() => {
-                props.onNavigate();
-                props.onColumns('start');
-              }}
-            />
-            <IconButton
-              testID="radar-columns-next"
-              label="显示后面的列"
-              icon={ChevronRight}
-              variant="quiet"
-              size="sm"
-              onPress={() => {
-                props.onNavigate();
-                props.onColumns('end');
-              }}
-            />
-          </CardControls>
+        >
+          <FilterChoices
+            variant="chips"
+            compactLabel
+            label="分类"
+            testID="radar-category"
+            value={props.radar.category()}
+            active={props.active}
+            items={[
+              { value: 'hot', title: '综合' },
+              { value: 'real', title: '真人' },
+              { value: 'ai', title: 'AI' },
+              { value: 'comic', title: '漫剧' },
+            ]}
+            onSource={props.onSource}
+            onNavigate={props.onNavigate}
+            onChange={(value) => {
+              props.onNavigate();
+              props.radar.changeCategory(value as RadarCategory);
+            }}
+          />
         </If>
       </View>
-      <If
-        when={props.radar.view() === 'snapshot'}
-        else={
-          <View class="gap-3">
-            <FilterChoices
-              variant="chips"
-              label="排序"
-              testID="radar-metric"
-              value={props.radar.metric()}
-              active={props.active}
-              items={[
-                { value: 'd_hot', title: '热度增量' },
-                { value: 'd_fav', title: '收藏增量' },
-                { value: 'r_hot', title: '热度增长率' },
-              ]}
-              onSource={props.onSource}
-              onNavigate={props.onNavigate}
-              onChange={(value) => {
-                props.onNavigate();
-                props.radar.changeMetric(value as RadarMetric);
-              }}
+      <If when={props.showColumns}>
+        <View class="flex-row justify-end">
+          <CardControls label="表格列" onNavigate={props.onNavigate}>
+            <CardControl
+              enabled={() => true}
+              render={(control) => (
+                <Button
+                  testID="radar-columns-prev"
+
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => {
+                    props.onNavigate();
+                    props.onColumns('start');
+                  }}
+                  iconOnly={true}
+                  accessibilityLabel="显示前面的列"
+                  ref={(controlNode) => {
+                    control.ref(controlNode);
+                  }}
+                  onFocus={() => {
+                    control.onFocus();
+                  }}
+                  onBlur={() => {
+                    control.onBlur();
+                  }}
+                  icon="chevron-left"
+                ></Button>
+              )}
             />
-            <FilterChoices
-              variant="chips"
-              label="类型"
-              testID="radar-type"
-              value={props.radar.type()}
-              active={props.active}
-              items={[
-                { value: 'all', title: '全部' },
-                { value: 'real', title: '真人' },
-                { value: 'ai', title: 'AI' },
-                { value: 'comic', title: '漫剧' },
-                { value: 'unknown', title: '未知' },
-              ]}
-              onSource={props.onSource}
-              onNavigate={props.onNavigate}
-              onChange={(value) => {
-                props.onNavigate();
-                props.radar.changeType(value as RadarKind | 'all');
-              }}
+            <CardControl
+              enabled={() => true}
+              render={(control) => (
+                <Button
+                  testID="radar-columns-next"
+
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => {
+                    props.onNavigate();
+                    props.onColumns('end');
+                  }}
+                  iconOnly={true}
+                  accessibilityLabel="显示后面的列"
+                  ref={(controlNode) => {
+                    control.ref(controlNode);
+                  }}
+                  onFocus={() => {
+                    control.onFocus();
+                  }}
+                  onBlur={() => {
+                    control.onBlur();
+                  }}
+                  icon="chevron-right"
+                ></Button>
+              )}
             />
-          </View>
-        }
-      >
-        <FilterChoices
-          variant="chips"
-          label="分类"
-          testID="radar-category"
-          value={props.radar.category()}
-          active={props.active}
-          items={[
-            { value: 'hot', title: '综合' },
-            { value: 'real', title: '真人' },
-            { value: 'ai', title: 'AI' },
-            { value: 'comic', title: '漫剧' },
-          ]}
-          onSource={props.onSource}
-          onNavigate={props.onNavigate}
-          onChange={(value) => {
-            props.onNavigate();
-            props.radar.changeCategory(value as RadarCategory);
-          }}
-        />
+          </CardControls>
+        </View>
       </If>
     </View>
   );
@@ -228,22 +293,20 @@ function tvFilters(props: {
 }) {
   const snapshot = props.radar.view() === 'snapshot';
   return (
-    <View class="gap-3">
+    <View>
       <If
         when={snapshot}
         else={
           <>
             <FilterChoices
+              target="tv"
+              compactLabel
               variant="chips"
               label="排序"
               testID="radar-metric"
               value={props.radar.metric()}
               active={props.active}
-              items={[
-                { value: 'd_hot', title: '热度增量' },
-                { value: 'd_fav', title: '收藏增量' },
-                { value: 'r_hot', title: '热度增长率' },
-              ]}
+              items={radarMetricOptions}
               onSource={props.onSource}
               onNavigate={props.onNavigate}
               onChange={(value) => {
@@ -252,6 +315,8 @@ function tvFilters(props: {
               }}
             />
             <FilterChoices
+              target="tv"
+              compactLabel
               variant="chips"
               label="类型"
               testID="radar-type"
@@ -275,6 +340,8 @@ function tvFilters(props: {
         }
       >
         <FilterChoices
+          target="tv"
+          compactLabel
           variant="chips"
           label="分类"
           testID="radar-category"
@@ -301,7 +368,7 @@ function tvFilters(props: {
 /** Static geometry for the first radar read: control band, header and five row shapes. */
 export function RadarPending(props: { target: ProductTarget }) {
   const tv = props.target === 'tv';
-  const rowHeight = tv ? 60 : 84;
+  const rowHeight = tv ? 60 : token('table-row-height-md');
   const safe = tv ? 4 : 8;
   const gap = tv ? 8 : 16;
   // The control band above already renders for real, so this skeleton draws only the table it
@@ -309,16 +376,24 @@ export function RadarPending(props: { target: ProductTarget }) {
   // (the real rows are text-only).
   return (
     <SkeletonRegion label="正在加载榜单" testID="radar-pending" class="flex-1 min-h-0">
-      <View class="flex-1 min-h-0 border-t border-border">
+      <View
+        class={
+          tv ? 'flex-1 min-h-0 border-t border-border' : 'flex-1 min-h-0 rounded-lg bg-muted/30'
+        }
+      >
         <View
           class="flex-row items-center border-b border-border"
-          style={{ minHeight: tv ? 36 : 48, gap, paddingHorizontal: safe }}
+          style={{
+            minHeight: tv ? 36 : token('table-head-height-md'),
+            gap,
+            paddingHorizontal: safe,
+          }}
         >
-          <SkeletonBlock width={56} height={14} radius={4} />
-          <SkeletonBlock width={56} height={14} radius={4} />
-          <SkeletonBlock width="32%" height={14} radius={4} />
-          <SkeletonBlock width={72} height={14} radius={4} />
-          <SkeletonBlock width={72} height={14} radius={4} />
+          <Skeleton style={{ width: 56, height: 14 }} />
+          <Skeleton style={{ width: 56, height: 14 }} />
+          <Skeleton style={{ width: '32%', height: 14 }} />
+          <Skeleton style={{ width: 72, height: 14 }} />
+          <Skeleton style={{ width: 72, height: 14 }} />
         </View>
         <Each of={[0, 1, 2, 3, 4]}>
           {() => (
@@ -326,13 +401,15 @@ export function RadarPending(props: { target: ProductTarget }) {
               class="flex-row items-center border-b border-border"
               style={{ minHeight: rowHeight, gap, paddingHorizontal: safe }}
             >
-              <SkeletonBlock width={24} height={18} radius={4} />
+              <Skeleton style={{ width: 24, height: 18 }} />
               <View class="flex-1 gap-2">
-                <SkeletonBlock width="62%" height={18} radius={4} />
-                <SkeletonBlock width="38%" height={12} radius={4} />
+                <Skeleton style={{ width: '62%', height: tv ? 18 : 12 }} />
+                <If when={tv}>
+                  <Skeleton style={{ width: '38%', height: 12 }} />
+                </If>
               </View>
-              <SkeletonBlock width={72} height={16} radius={4} />
-              <SkeletonBlock width={72} height={16} radius={4} />
+              <Skeleton style={{ width: 72, height: 16 }} />
+              <Skeleton style={{ width: 72, height: 16 }} />
             </View>
           )}
         </Each>

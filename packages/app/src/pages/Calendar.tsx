@@ -1,35 +1,38 @@
 import {
+  CardControl,
+  Button,
+  CardControls,
+  ContentArrival,
+  Cover,
+  DateChoice,
+  Empty,
+  ExpandableText,
+  LabeledChoiceList,
+  Notice,
+  SkeletonRegion,
+  UiText,
+  PosterCard,
+  space,
+  controlMetrics,
+  tvFocusClass,
+  type ProductTarget,
+} from '@hongguo/ui';
+import { Skeleton } from '@hongguo/ui';
+import {
   List,
   Scroll,
   View,
   signal,
   effect,
   cleanup,
-  fontScale,
   lifecycle,
   platform,
   keymap,
+  windowSize,
   type ListRef,
   type ScrollRef,
   type ViewRef,
 } from 'nsh';
-import {
-  Button,
-  CardControls,
-  ContentArrival,
-  Cover,
-  DateChoice,
-  ExpandableText,
-  LabeledChoiceList,
-  Notice,
-  SkeletonBlock,
-  SkeletonRegion,
-  UiText,
-  PosterCard,
-  space,
-  type ProductTarget,
-} from '@hongguo/ui';
-import type { CalendarItem, Drama } from '@hongguo/core-client';
 import {
   calendarDateLabel,
   calendarItemId,
@@ -39,9 +42,13 @@ import {
 import { LoadMore } from '../LoadMore';
 import { ReservationAction, ReservationNotice, type ReservationStore } from '../ReservationAction';
 import { tvColumns } from '../shell/tv-layout';
-import { POSTER_GAP, posterGrid } from '../shell/poster-grid';
+import { POSTER_ROW_INSET, posterGap, posterGrid } from '../shell/poster-grid';
 import { PageScroll } from '../shell/PageScroll';
+import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
 import { collectionTargetVisible } from '../collection-visibility';
+import { CalendarDays } from 'nsh-icon-lucide';
+
+import type { CalendarItem, Drama } from '@hongguo/core-client';
 
 /** Approved shared release browsing. The parent owns navigation and the controller lifetime. */
 export function Calendar(props: {
@@ -57,12 +64,32 @@ export function Calendar(props: {
   reservation?: ReservationStore;
 }) {
   const calendar = props.calendar;
+  const desktop = props.target === 'desktop';
   const width = signal(0);
   const height = signal(0);
   const dateContentHeight = signal(0);
+  const announcementContentHeight = signal(0);
   const announcementFocused = signal(false);
   const refs = new Map<string, ViewRef>();
   const dateRefs = new Map<string, ViewRef>();
+  let initialDateRevealed = false;
+  effect(() => {
+    if (!desktop) return;
+    if (calendar.mode() !== 'calendar') {
+      initialDateRevealed = false;
+      return;
+    }
+    const date = calendar.effectiveDate();
+    if (initialDateRevealed || !props.active || !dateContentHeight() || !date) return;
+    const frame = requestAnimationFrame(() => {
+      const choice = dateRefs.get(date);
+      if (!choice) return;
+      initialDateRevealed = true;
+      // Reveal the selected day without moving keyboard focus or changing the chosen date.
+      choice.reveal({ horizontal: 'center', vertical: 'nearest', animated: false });
+    });
+    cleanup(() => cancelAnimationFrame(frame));
+  });
   const anchors = new Map<string, { id: string; offset: number }>();
   let list: ListRef | undefined;
   let primary: ViewRef | undefined;
@@ -86,17 +113,22 @@ export function Calendar(props: {
   // The desktop grid takes the shared page geometry, so a release lands in the same column as the
   // home and 找剧 grids. Four hard-coded columns made these posters 31% wider than the same card
   // elsewhere and shifted both edges.
-  const grid = () => posterGrid(props.target);
+  const grid = () => posterGrid();
   const columns = () =>
     props.target === 'tv' ? tvColumns('collection', width() - 12) : grid().columns;
   const cardWidth = () =>
     props.target === 'tv'
       ? Math.max(1, (width() - 12 - 16 * (columns() - 1)) / columns())
       : grid().cardWidth;
-  /** The announcement row's cover, shared by its real and pending frames so neither jumps. */
-  const coverSize = () =>
-    props.target === 'tv' ? { width: 50, height: 70 } : { width: 80, height: 112 };
+  /** Portrait preview for the announcement, with room for the copy beside it. */
+  const coverSize = () => (desktop ? { width: 112, height: 152 } : { width: 50, height: 70 });
   const items = () => calendar.data()?.items ?? [];
+  const emptyMessage = () =>
+    calendar.data()?.has_more
+      ? '本页暂无内容，可以继续浏览'
+      : calendar.mode() === 'new'
+        ? '暂时没有新剧'
+        : '这天暂未安排上新';
   /** Where the reader is, read once per settled gesture. A parent-viewport grid hands the gesture
    * to the page, so the page calls this; TV keeps its own scroll and calls it from there. */
   const capturePosition = () => {
@@ -216,6 +248,8 @@ export function Calendar(props: {
     <If when={calendar.data()?.has_more && !announcement()}>
       <LoadMore
         testID="calendar-more"
+        buttonClass={desktop ? undefined : tvFocusClass()}
+        inlineError={desktop}
         // The lane's bottom edge is the viewport; extra footer padding pushed the action's
         // lower edge past it on Android. The list's own row gap supplies the separation.
         buttonRef={(ref) => {
@@ -321,13 +355,9 @@ export function Calendar(props: {
   };
   const caption = (item: CalendarItem) =>
     item.entry.kind === 'upcoming'
-      ? // `· 查看安排` is a pointer affordance: on the web it tells a mouse user the card opens a
-        // schedule. On TV the card is the focus target itself — a remote user pressing it expects
-        // that — so the suffix only consumed the caption's single line and pushed the publish time
-        // into an ellipsis. The accessible name keeps it.
-        props.target === 'tv'
-        ? calendarPublishLabel(item)
-        : `${calendarPublishLabel(item)} · 查看安排`
+      ? desktop
+        ? `${calendarPublishLabel(item)}\n查看安排`
+        : calendarPublishLabel(item)
       : item.publish_text ||
         (item.entry.drama.episode_count ? `${item.entry.drama.episode_count} 集` : '已上线');
   const body = () => (
@@ -337,84 +367,157 @@ export function Calendar(props: {
           rail lights the destination and the column needs a name at its top. */}
       <View
         class={
-          props.target === 'tv' ? 'flex-row flex-wrap items-center justify-end gap-3' : 'gap-6'
+          desktop
+            ? 'flex-row flex-wrap items-center justify-between'
+            : 'flex-row flex-wrap items-center justify-between gap-3'
         }
+        style={desktop ? { gap: space('sm') } : undefined}
       >
-        <If when={props.target !== 'tv'}>
-          <UiText role="page">上新日历</UiText>
-        </If>
-        <CardControls label="上新日历视图" onNavigate={props.onNavigate} class="gap-3">
-          <Button
-            label="上新日历"
-            testID="calendar-mode-calendar"
-            selected={calendar.mode() === 'calendar'}
-            buttonRef={(ref) => {
-              primary = ref;
-              props.onPrimary?.(ref);
-            }}
-            onFocus={() => props.onSource(focusPrimary)}
-            onPress={() => {
-              props.onNavigate();
-              primary?.focus();
-              calendar.setMode('calendar');
-              props.onSource(focusPrimary);
-            }}
-          />
-          <Button
-            label="新剧"
-            testID="calendar-mode-new"
-            selected={calendar.mode() === 'new'}
-            buttonRef={(ref) => {
-              newMode = ref;
-            }}
-            onFocus={() => props.onSource(focusNew)}
-            onPress={() => {
-              props.onNavigate();
-              newMode?.focus();
-              calendar.setMode('new');
-              props.onSource(focusNew);
-            }}
-          />
-        </CardControls>
+        <UiText role="page">{desktop ? '上新日历' : '上新'}</UiText>
+        <View
+          class={desktop ? 'rounded-lg bg-muted/50' : undefined}
+          style={desktop ? { padding: space('xxs') } : undefined}
+        >
+          <CardControls
+            label="上新日历视图"
+            onNavigate={props.onNavigate}
+            gap={desktop ? space('xxs') : space('sm')}
+          >
+            <CardControl
+              enabled={() => true}
+              render={(control) => (
+                <Button
+                  variant={
+                    desktop ? (calendar.mode() === 'calendar' ? 'secondary' : 'ghost') : 'outline'
+                  }
+                  size={desktop ? 'sm' : undefined}
+                  class={desktop ? undefined : tvFocusClass()}
+
+                  testID="calendar-mode-calendar"
+                  selected={calendar.mode() === 'calendar'}
+
+                  onPress={() => {
+                    props.onNavigate();
+                    primary?.focus();
+                    calendar.setMode('calendar');
+                    props.onSource(focusPrimary);
+                  }}
+                  accessibilityLabel="上新日历"
+                  ref={(controlNode) => {
+                    control.ref(controlNode);
+                    ((ref) => {
+                      primary = ref;
+                      props.onPrimary?.(ref);
+                    })(controlNode);
+                  }}
+                  onFocus={() => {
+                    control.onFocus();
+                    (() => props.onSource(focusPrimary))();
+                  }}
+                  onBlur={() => {
+                    control.onBlur();
+                  }}
+                >
+                  {'上新日历'}
+                </Button>
+              )}
+            />
+            <CardControl
+              enabled={() => true}
+              render={(control) => (
+                <Button
+                  variant={
+                    desktop ? (calendar.mode() === 'new' ? 'secondary' : 'ghost') : 'outline'
+                  }
+                  size={desktop ? 'sm' : undefined}
+                  class={desktop ? undefined : tvFocusClass()}
+
+                  testID="calendar-mode-new"
+                  selected={calendar.mode() === 'new'}
+
+                  onPress={() => {
+                    props.onNavigate();
+                    newMode?.focus();
+                    calendar.setMode('new');
+                    props.onSource(focusNew);
+                  }}
+                  accessibilityLabel="新剧"
+                  ref={(controlNode) => {
+                    control.ref(controlNode);
+                    ((ref) => {
+                      newMode = ref;
+                    })(controlNode);
+                  }}
+                  onFocus={() => {
+                    control.onFocus();
+                    (() => props.onSource(focusNew))();
+                  }}
+                  onBlur={() => {
+                    control.onBlur();
+                  }}
+                >
+                  {'新剧'}
+                </Button>
+              )}
+            />
+          </CardControls>
+        </View>
       </View>
       <If
         when={calendar.mode() === 'calendar'}
         else={
           /* Three options: every one belongs on the row, on both targets. A remote that opens a
              list for three values pays a modal scope and a reopen to change its mind. */
-          <LabeledChoiceList
-            title="人群"
-            label="人群"
-            testID="calendar-gender"
-            value={calendar.gender()}
-            items={[
-              { value: '0', title: '全部' },
-              { value: '1', title: '男生' },
-              { value: '2', title: '女生' },
-            ]}
-            onNavigate={props.onNavigate}
-            onSource={props.onSource}
-            onChange={(value) => {
-              props.onNavigate();
-              calendar.setGender(value);
-            }}
-          />
+          <View
+            class="rounded-xl bg-muted/50"
+            style={{ paddingHorizontal: space('md'), paddingVertical: space('xxs') }}
+          >
+            <LabeledChoiceList
+              compactLabel
+              target={desktop ? undefined : 'tv'}
+              title="人群"
+              label="人群"
+              testID="calendar-gender"
+              value={calendar.gender()}
+              items={[
+                { value: '0', title: '全部' },
+                { value: '1', title: '男生' },
+                { value: '2', title: '女生' },
+              ]}
+              onNavigate={props.onNavigate}
+              onSource={props.onSource}
+              onChange={(value) => {
+                props.onNavigate();
+                calendar.setGender(value);
+              }}
+            />
+          </View>
         }
       >
         <If when={calendar.schema()?.dates.length}>
           <Scroll
             horizontal
             testID="calendar-dates"
+            class="rounded-xl bg-muted/50"
+            scrollbar={
+              desktop
+                ? {
+                    mode: 'always',
+                    horizontal: {
+                      class: 'absolute inset-x-2 bottom-0 h-2 px-1 py-0.5',
+                      thumbClass: 'rounded-full bg-muted-foreground/60',
+                    },
+                  }
+                : undefined
+            }
             style={{
-              height: Math.max(
-                (props.target === 'tv' ? 36 : 112) * fontScale(),
-                dateContentHeight() + (props.target === 'tv' ? 8 : 16),
-              ),
+              height: Math.max(controlMetrics('sm').height, dateContentHeight()) + space('md'),
               flexShrink: 0,
             }}
             contentStyle={{
               minWidth: '100%',
-              padding: props.target === 'tv' ? 4 : 8,
+              paddingVertical: space('xs'),
+              paddingHorizontal: space('xs'),
             }}
           >
             <View
@@ -424,7 +527,8 @@ export function Calendar(props: {
               <CardControls
                 label="上新日期"
                 onNavigate={props.onNavigate}
-                class="gap-3 flex-nowrap w-full"
+                class="flex-nowrap w-full"
+                gap={space(desktop ? 'xxs' : 'sm')}
               >
                 <Each
                   of={Array.from(
@@ -451,7 +555,9 @@ export function Calendar(props: {
                     };
                     return (
                       <DateChoice
-                        presentation={props.target === 'tv' ? 'inline' : undefined}
+                        size="sm"
+                        target={desktop ? undefined : 'tv'}
+                        strip={desktop}
                         value={value()}
                         label={dayLabel(value())}
                         testID={`calendar-date-${value()}`}
@@ -460,7 +566,15 @@ export function Calendar(props: {
                           ref = node;
                           dateRefs.set(value(), node);
                         }}
-                        onFocus={() => props.onSource(restoreDate())}
+                        onFocus={() => {
+                          if (desktop)
+                            ref?.reveal({
+                              horizontal: 'nearest',
+                              vertical: 'nearest',
+                              animated: false,
+                            });
+                          props.onSource(restoreDate());
+                        }}
                         onPress={() => {
                           const restore = restoreDate();
                           props.onNavigate();
@@ -486,27 +600,46 @@ export function Calendar(props: {
       </If>
       <If when={announcement()}>
         {(item) => (
-          <View class="flex-1" testID="focus-entry-calendar-announcement">
-            <ContentArrival class="flex-1 gap-4">
+          <View
+            class={`rounded-xl bg-muted/50 ${desktop ? '' : 'flex-1 min-h-0'}`}
+            style={{ padding: space('md') }}
+            testID="focus-entry-calendar-announcement"
+          >
+            <ContentArrival class={desktop ? 'gap-2' : 'flex-1 gap-4'}>
               <View class="items-end">
                 <Button
-                  label="收起安排"
                   testID="calendar-announcement-close"
-                  variant="quiet"
-                  buttonRef={(ref) => {
+                  class={desktop ? undefined : tvFocusClass()}
+                  variant="ghost"
+                  ref={(ref) => {
                     closeAnnouncement = ref;
                   }}
                   onFocus={() => announcementFocused.set(true)}
                   onBlur={() => announcementFocused.set(false)}
                   onPress={dismissAnnouncement}
-                />
+                  accessibilityLabel="收起安排"
+                >
+                  {'收起安排'}
+                </Button>
               </View>
               <Scroll
                 ref={(ref) => {
                   announcementScroll = ref;
                   announcementOffset = 0;
                 }}
-                class="flex-1"
+                class={desktop ? undefined : 'flex-1'}
+                // The page Scroll leaves its descendants unbounded. Give the announcement's
+                // own keyboard-readable scroll region a viewport so its body can paint.
+                style={
+                  desktop
+                    ? {
+                        height: Math.min(
+                          Math.max(200, Math.min(360, windowSize().height * 0.38)),
+                          Math.max(coverSize().height, announcementContentHeight()),
+                        ),
+                      }
+                    : undefined
+                }
                 testID="focus-region-calendar-announcement-content"
                 focusable
                 role="region"
@@ -520,13 +653,37 @@ export function Calendar(props: {
                   announcementOffset = offset.y;
                 }}
               >
-                <View class="flex-row gap-5 items-start">
-                  <View style={coverSize()}>
-                    <Cover src={cover(item())} title={title(item())} class="w-full h-full" />
+                <View
+                  class={`flex-row items-start ${desktop ? '' : 'rounded-xl bg-muted/50'}`}
+                  style={{
+                    gap: space(desktop ? 'lg' : 'md'),
+                    padding: desktop ? undefined : space('md'),
+                  }}
+                  onLayout={
+                    desktop
+                      ? ({ bounds }) => announcementContentHeight.set(bounds.size.height)
+                      : undefined
+                  }
+                >
+                  <View class="shrink-0" style={coverSize()}>
+                    <Cover
+                      src={cover(item())}
+                      title={title(item())}
+                      class="w-full h-full"
+                      compactPlaceholder={desktop}
+                    />
                   </View>
-                  <View class="flex-1 gap-2">
-                    <UiText role="title">{title(item())}</UiText>
-                    <UiText tone="muted">{calendarPublishLabel(item())}</UiText>
+                  <View
+                    class="flex-1 min-w-0"
+                    style={{
+                      gap: space(desktop ? 'sm' : 'xs'),
+                      maxWidth: desktop ? 560 : undefined,
+                    }}
+                  >
+                    <UiText role={desktop ? 'section' : 'title'}>{title(item())}</UiText>
+                    <UiText role={desktop ? 'meta' : 'body'} tone="muted">
+                      {calendarPublishLabel(item())}
+                    </UiText>
                     {/* The action stays above the prose: a long intro must not push 预约 off the
                         first screen. Prose is body copy, not a caption. */}
                     <If when={props.reservation}>
@@ -571,47 +728,51 @@ export function Calendar(props: {
         )}
       </If>
       <If when={calendar.loading() && !calendar.data()}>
-        {/* The date strip and the list it governs, in the geometry they will occupy. */}
-        <SkeletonRegion
-          label="正在加载上新"
-          testID="calendar-pending"
-          class="flex-col"
-          style={{ gap: props.target === 'tv' ? 12 : 20 }}
+        <If
+          when={!desktop}
+          else={
+            <PosterGridSkeleton
+              label="正在加载上新"
+              testID="calendar-pending"
+              rowGap={posterGap()}
+            />
+          }
         >
-          <View class="flex-row" style={{ gap: space('sm') }}>
+          <SkeletonRegion
+            label="正在加载上新"
+            testID="calendar-pending"
+            class="flex-col"
+            style={{ gap: props.target === 'tv' ? 12 : 20 }}
+          >
+            <View class="flex-row" style={{ gap: space('sm') }}>
+              <Each of={[0, 1, 2]}>
+                {() => (
+                  <Skeleton style={{ width: props.target === 'tv' ? 120 : 180, height: 84 }} />
+                )}
+              </Each>
+            </View>
             <Each of={[0, 1, 2]}>
               {() => (
-                <SkeletonBlock width={props.target === 'tv' ? 120 : 180} height={84} radius={10} />
+                <View
+                  accessibilityElementsHidden
+                  class="flex-row items-center"
+                  style={{ gap: space('lg'), paddingVertical: space('sm') }}
+                >
+                  <Skeleton {...coverSize()} style={{ width: undefined, height: undefined }} />
+                  <View class="flex-1" style={{ gap: space('xs') }}>
+                    <Skeleton style={{ width: '45%', height: 20 }} />
+                    <Skeleton style={{ width: '30%', height: 14 }} />
+                  </View>
+                </View>
               )}
             </Each>
-          </View>
-          <Each of={[0, 1, 2]}>
-            {() => (
-              <View
-                accessibilityElementsHidden
-                class="flex-row items-center"
-                style={{ gap: space('lg'), paddingVertical: space('sm') }}
-              >
-                <SkeletonBlock {...coverSize()} radius={8} />
-                <View class="flex-1" style={{ gap: space('xs') }}>
-                  <SkeletonBlock width="45%" height={20} radius={4} />
-                  <SkeletonBlock width="30%" height={14} radius={4} />
-                </View>
-              </View>
-            )}
-          </Each>
-        </SkeletonRegion>
+          </SkeletonRegion>
+        </If>
       </If>
       <If when={calendar.data() && !items().length && !calendar.loading()}>
-        <Notice
-          message={
-            calendar.data()?.has_more
-              ? '本页暂无内容，可以继续浏览'
-              : calendar.mode() === 'new'
-                ? '暂时没有新剧'
-                : '这天暂未安排上新'
-          }
-        />
+        <If when={desktop} else={<Notice message={emptyMessage()} />}>
+          <Empty icon={CalendarDays} title={emptyMessage()} />
+        </If>
       </If>
       {/* A first load owns this notice and its retry. A continuation keeps the list and states its
           failure next to the action that retries the same cursor, inside the list's footer. */}
@@ -620,7 +781,7 @@ export function Calendar(props: {
       </If>
       <If when={calendar.data()}>
         <View
-          class={announcement() ? 'hidden' : 'flex-1'}
+          class={announcement() ? 'hidden' : 'flex-1 min-h-0'}
           disabled={!!announcement()}
           accessibilityElementsHidden={!!announcement()}
         >
@@ -633,7 +794,7 @@ export function Calendar(props: {
             // date strip and the paging action travel with the cards. TV keeps the bounded lane
             // its remote walks.
             viewport={props.target === 'tv' ? 'own' : 'parent'}
-            class={props.target === 'tv' ? 'flex-1' : 'w-full'}
+            class={props.target === 'tv' ? 'flex-1 min-h-0' : 'w-full'}
             onLayout={({ bounds }) => {
               if (bounds.size.width > 0) width.set(bounds.size.width);
               if (bounds.size.height > 0) height.set(bounds.size.height);
@@ -650,8 +811,8 @@ export function Calendar(props: {
             estimatedItemSize={cardWidth() * 1.35 + 84}
             style={props.target === 'desktop' ? { width: '100%' } : undefined}
             contentStyle={{
-              gap: props.target === 'tv' ? 6 : POSTER_GAP,
-              paddingHorizontal: 0,
+              gap: props.target === 'tv' ? 6 : posterGap(),
+              paddingHorizontal: desktop ? POSTER_ROW_INSET : 0,
               paddingVertical: props.target === 'tv' ? 4 : 0,
             }}
             footer={moreSlot()}
@@ -668,7 +829,7 @@ export function Calendar(props: {
                   label="上新短剧"
                   onNavigate={props.onNavigate}
                   class="w-full"
-                  gap={props.target === 'tv' ? 16 : 28}
+                  gap={desktop ? posterGap() : 16}
                 >
                   <Each of={Array.from({ length: columns() }, (_, index) => index)}>
                     {(slot) => (
@@ -704,7 +865,6 @@ export function Calendar(props: {
                                 width={
                                   props.target === 'tv' ? Math.min(132, cardWidth()) : cardWidth()
                                 }
-                                fit={props.target === 'tv' ? 'contain' : undefined}
                                 buttonRef={(node) => {
                                   ref = node;
                                   refs.set(calendarItemId(item()), node);
@@ -753,7 +913,11 @@ export function Calendar(props: {
       <View
         testID="release-calendar"
         class="flex-1"
-        style={{ paddingTop: space('md'), gap: space('sm') }}
+        style={{
+          paddingTop: space('md'),
+          paddingHorizontal: platform.os === 'web' ? space('xs') : undefined,
+          gap: space('sm'),
+        }}
       >
         {body()}
       </View>
@@ -763,7 +927,7 @@ export function Calendar(props: {
       target={props.target}
       testID="release-calendar"
       top={space('lg')}
-      gap={space('lg')}
+      gap={space('md')}
       onScrollSettled={capturePosition}
     >
       {body()}

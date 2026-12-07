@@ -1,16 +1,7 @@
-import { Text, reduceMotion, token, type ViewRef } from 'nsh';
-import { CardRoot } from './card-controls';
-import {
-  border,
-  controlMetrics,
-  radius,
-  space,
-  weight,
-  type ControlSize,
-  focusRingClass,
-} from './foundation';
-import { motionTokens } from './motion';
-import { textLineHeight, textSize, textWeight } from './typography';
+import { Button } from 'nsh-longbridge';
+import { Text, View, type ViewRef } from 'nsh';
+import { useCardControl } from './card-controls';
+import { tvFocusClass, type ControlSize } from './foundation';
 
 function dateParts(value: string) {
   if (!/^\d{8}$/.test(value)) return;
@@ -23,7 +14,7 @@ function dateParts(value: string) {
     return { year, month, day };
 }
 
-/** Public date selection: real day, large date and month share one keyboard/accessible stop. */
+/** A product date with its release label; selection stays with the caller. */
 export interface DateChoiceProps {
   value: string;
   selected: boolean;
@@ -31,90 +22,51 @@ export interface DateChoiceProps {
   onPress: () => void;
   buttonRef?: (ref: ViewRef) => void;
   onFocus?: () => void;
-  /** Control density; the calendar cell keeps its larger date inside the tier. */
   size?: ControlSize;
-  /** Inline dates leave room for the result list on a television. */
-  presentation?: 'calendar' | 'inline';
+  /** Stacked date and filled selection for a date strip with its own surface. */
+  strip?: boolean;
+  target?: 'tv';
   testID?: string;
 }
 export function DateChoice(props: DateChoiceProps) {
-  const size = () => controlMetrics(props.size);
   const parts = () => dateParts(props.value);
-  const foreground = () => token(props.selected ? 'accent-foreground' : 'foreground');
-  const muted = () => token(props.selected ? 'accent-foreground' : 'muted-foreground');
+  const member = useCardControl(() => !!parts());
   return (
     <If when={parts()}>
       {(date) => (
-        <CardRoot
-          ref={(ref) => props.buttonRef?.(ref)}
+        <Button
+          variant={props.strip ? (props.selected ? 'default' : 'ghost') : 'outline'}
+          size={props.size}
+          class={props.target === 'tv' ? tvFocusClass() : undefined}
+          ref={(ref) => {
+            if (member) member.ref = ref;
+            props.buttonRef?.(ref);
+          }}
           testID={props.testID}
           accessibilityLabel={`${date().year}年${date().month}月${date().day}日 ${props.label}`}
           selected={props.selected}
           onPress={props.onPress}
-          onFocus={props.onFocus}
-          // selected: wins over hover/active, or the chosen day loses its accent fill on pointer.
-          class={`items-center justify-center border border-input bg-card hover:bg-muted active:bg-border selected:bg-accent selected:border-transparent ${focusRingClass(4)}`}
-          style={{
-            minWidth: size().height * 2,
-            minHeight: size().height * (props.presentation === 'inline' ? 1 : 2.4),
-            borderRadius: props.presentation === 'inline' ? size().radius : radius('xl'),
-            borderWidth: border,
-            flexShrink: 0,
-            padding: space('sm'),
-            gap: space('xxs'),
-            transitionProperty: 'colors',
-            transitionDuration: reduceMotion() ? 0 : motionTokens.fast,
+          onFocus={() => {
+            member?.focus();
+            props.onFocus?.();
           }}
+          onBlur={() => member?.blur()}
         >
-          <If
-            when={props.presentation === 'inline'}
-            else={
-              <>
-                <Text
-                  style={{
-                    fontSize: textSize('meta'),
-                    lineHeight: textLineHeight('meta'),
-                    fontWeight: textWeight('meta'),
-                    color: muted(),
-                  }}
-                >
-                  {props.label}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: textSize('title'),
-                    lineHeight: textLineHeight('title'),
-                    fontWeight: weight.strong(),
-                    color: foreground(),
-                  }}
-                >
-                  {String(date().day)}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: textSize('meta'),
-                    lineHeight: textLineHeight('meta'),
-                    fontWeight: textWeight('meta'),
-                    color: muted(),
-                  }}
-                >
-                  {`${date().month} 月`}
-                </Text>
-              </>
-            }
-          >
-            <Text
-              style={{
-                fontSize: size().fontSize,
-                lineHeight: size().lineHeight,
-                fontWeight: props.selected ? weight.strong() : weight.regular(),
-                color: foreground(),
-              }}
-            >
-              {`${date().month}月${date().day}日 ${props.label}`}
-            </Text>
+          <If when={props.strip} else={`${date().month}月${date().day}日 ${props.label}`}>
+            <View class="items-center" accessibilityElementsHidden>
+              <Text
+                class={`text-xs leading-none ${props.selected ? 'text-primary-foreground' : 'text-muted-foreground'}`}
+              >
+                {props.label}
+              </Text>
+              <Text
+                class={`text-sm leading-none font-semibold ${props.selected ? 'text-primary-foreground' : 'text-foreground'}`}
+              >
+                {`${date().month}/${date().day}`}
+              </Text>
+            </View>
           </If>
-        </CardRoot>
+        </Button>
       )}
     </If>
   );

@@ -1,8 +1,9 @@
-import { View, cleanup, effect, type ViewRef } from 'nsh';
-import { Button } from './button';
-import { CardControls } from './card-controls';
+import { CardControl, CardControls } from './card-controls';
+import { Button } from 'nsh-longbridge';
+import { View, cleanup, effect, fontScale, type ViewRef } from 'nsh';
 import { UiText } from './display';
-import { controlMetrics, space } from './foundation';
+import { controlMetrics, space, tvFocusClass } from './foundation';
+import { textSize } from './typography';
 
 /** One stable, selectable option. */
 export interface ChoiceListOption {
@@ -36,6 +37,7 @@ export interface ChoiceListProps {
   /** Layout-only additions for the wrapping row. */
   class?: string;
   orientation?: 'horizontal' | 'vertical';
+  target?: 'tv';
 }
 
 /**
@@ -80,28 +82,43 @@ export function ChoiceList(props: ChoiceListProps) {
             });
             return (
               <If when={!!item()}>
-                <Button
-                  buttonRef={(node) => {
-                    ref = node;
-                  }}
-                  onFocus={() => {
-                    if (ref) props.onOptionFocus?.(ref);
-                    props.onSource?.(source(item().value));
-                  }}
-                  size="sm"
-                  variant="quiet"
-                  testID={props.testID ? `${props.testID}-${item().value || 'all'}` : undefined}
-                  label={item()?.title ?? ''}
-                  labelLines={props.orientation === 'vertical' ? 2 : 1}
-                  align={props.orientation === 'vertical' ? 'start' : undefined}
-                  class={props.orientation === 'vertical' ? 'w-full' : undefined}
-                  disabled={item()?.disabled}
-                  selected={props.value === item()?.value}
-                  onPress={() => {
-                    const restore = source(item().value);
-                    props.onChange(item().value);
-                    props.onSource?.(restore);
-                  }}
+                <CardControl
+                  enabled={() => !item()?.disabled}
+                  render={(control) => (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      testID={props.testID ? `${props.testID}-${item().value || 'all'}` : undefined}
+
+                      class={`${props.orientation === 'vertical' ? (props.target === 'tv' ? 'w-full justify-start' : 'w-full') : ''} ${props.target === 'tv' ? tvFocusClass() : ''}`}
+                      disabled={item()?.disabled}
+                      selected={props.value === item()?.value}
+                      onPress={() => {
+                        const restore = source(item().value);
+                        props.onChange(item().value);
+                        props.onSource?.(restore);
+                      }}
+                      accessibilityLabel={item()?.title ?? ''}
+                      ref={(controlNode) => {
+                        control.ref(controlNode);
+                        ((node) => {
+                          ref = node;
+                        })(controlNode);
+                      }}
+                      onFocus={() => {
+                        control.onFocus();
+                        (() => {
+                          if (ref) props.onOptionFocus?.(ref);
+                          props.onSource?.(source(item().value));
+                        })();
+                      }}
+                      onBlur={() => {
+                        control.onBlur();
+                      }}
+                    >
+                      {item()?.title ?? ''}
+                    </Button>
+                  )}
                 />
               </If>
             );
@@ -117,18 +134,25 @@ export function ChoiceList(props: ChoiceListProps) {
  * meeting the row out of context still knows the dimension; it sits on the first option line
  * rather than centred against a wrapped block that may be two lines tall.
  */
-export function LabeledChoiceList(props: ChoiceListProps & { title: string }) {
+export function LabeledChoiceList(
+  props: ChoiceListProps & { title: string; compactLabel?: boolean },
+) {
   return (
     <View
       class={props.orientation === 'vertical' ? 'flex-col' : 'flex-row items-start'}
-      style={{ gap: space(props.orientation === 'vertical' ? 'xs' : 'md') }}
+      style={{ gap: space(props.orientation === 'vertical' || props.compactLabel ? 'xs' : 'md') }}
     >
       <View
         class="justify-center"
         style={
           props.orientation === 'vertical'
             ? undefined
-            : { width: LABEL_GUTTER, height: optionHeight() + RING_RESERVE * 2 }
+            : {
+                width: props.compactLabel
+                  ? Math.ceil(textSize('meta') * 2 * fontScale()) + space('xs')
+                  : LABEL_GUTTER,
+                height: optionHeight() + RING_RESERVE * 2,
+              }
         }
       >
         <UiText role="meta" tone="muted" lines={1}>

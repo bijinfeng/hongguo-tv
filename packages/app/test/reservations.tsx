@@ -1,5 +1,8 @@
 import { openAccount } from './navigation';
-import { expect, open, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, open, type StubRequest, type StubResponse } from 'nsh/test';
+import { hostTests, type TestMode } from './host-tests';
+import { reservationItemId, reservationPublishLabel } from '../src/pages/reservation-labels';
+
 import type {
   Account,
   Drama,
@@ -7,7 +10,6 @@ import type {
   ReservationMutationRequest,
   ReservationSnapshot,
 } from '@hongguo/core-client';
-import { reservationItemId, reservationPublishLabel } from '../src/pages/Reservations';
 
 // Synthetic boundaries around the formal App; never evidence of real account acceptance.
 const owner = '9007199254740993';
@@ -206,9 +208,15 @@ function fixture(
   };
 }
 
-export function registerReservationTests(target: 'desktop' | 'tv', entry: string) {
-  const start = async (f: ReturnType<typeof fixture>, colorScheme: 'light' | 'dark' = 'light') => {
-    const app = await open(entry, {
+export function registerReservationTests(
+  target: 'desktop' | 'tv',
+  entry: string,
+  mode: TestMode = 'all',
+) {
+  // This virtualized return path stays in the native entry.
+  const { native, shared } = hostTests(mode);
+  const openFixture = (f: ReturnType<typeof fixture>, colorScheme: 'light' | 'dark' = 'light') =>
+    open(entry, {
       width: target === 'tv' ? 1920 : 1440,
       height: 1080,
       platform: 'macos',
@@ -217,6 +225,8 @@ export function registerReservationTests(target: 'desktop' | 'tv', entry: string
       reducedMotion: true,
       network: { '*': f.network, 'POST *': f.network },
     });
+  const start = async (f: ReturnType<typeof fixture>, colorScheme: 'light' | 'dark' = 'light') => {
+    const app = await openFixture(f, colorScheme);
     await openAccount(app, target, f.account.profile?.name || '登录');
     await app.press('id:account-reservations');
     return app;
@@ -226,106 +236,124 @@ export function registerReservationTests(target: 'desktop' | 'tv', entry: string
   const viewingWrites = (app: Awaited<ReturnType<typeof start>>) =>
     app.requests().some(({ method, url }) => method === 'POST' && url.includes('/library'));
 
-  test('reservation labels preserve real fields and distinguish item identity from a playable series', () => {
-    expect(reservationItemId(online('777', '888'))).toBe('item-777');
-    expect(reservationItemId({ ...online('777', '888'), reservation_id: undefined })).toBe(
-      'series-888',
-    );
-    expect(reservationPublishLabel({ ...upcoming('777'), publish_text: undefined })).toBe('');
-    expect(
-      reservationPublishLabel({
-        ...upcoming('777'),
-        publish_text: '预计春节上线',
-        publish_time: 1,
-      }),
-    ).toBe('预计春节上线');
-  });
-  test('guest reservation page states why it is empty without account reads or writes', async () => {
-    const f = fixture(false);
-    const app = await start(f);
-    // The empty state explains the page and stops there; the account entry is the rail's own, so
-    // nothing here reads the reservation list before the reader signs in.
-    await app.waitFor('id:reservations-signed-out');
-    expect(app.shows('预约需要登录')).toBe(true);
-    expect(f.reads()).toBe(0);
-    expect(f.writes).toEqual([]);
-  });
-  test('guest calendar reservation returns to the action and keyboard activation keeps its exact item', async () => {
-    const f = fixture(false, []);
-    const app = await start(f);
-    if (target === 'tv') {
-      await app.press('id:nav-discover');
-      await app.press('id:discover-calendar');
-    } else await app.press('id:nav-calendar');
-    await app.waitFor('id:calendar-upcoming-777');
-    await app.press('id:calendar-upcoming-777');
-    await app.waitFor('id:calendar-reservation');
-    await app.press('id:calendar-reservation');
-    await app.waitFor('id:account-login-open');
-    expect(f.reads()).toBe(0);
-    f.acceptLogin();
-    await app.press('id:account-login-open');
-    await app.press('id:account-qr-start');
-    await app.waitFor('id:account-logout');
-    await app.back();
-    await app.waitUntil(() => app.enabled('id:calendar-reservation'));
-    await app.keyboard.press('enter');
-    await app.waitFor('id:calendar-reservation >> text:已预约');
-    expect(goals(f)).toEqual([['item', '777', true]]);
-  });
-  for (const theme of ['light', 'dark'] as const)
-    test(`reservation ${theme} groups retain real metadata and only online summaries open details`, async () => {
-      const f = fixture();
-      const app = await start(f, theme);
-      await app.waitFor('id:reservations-cancel-item-777');
-      expect(app.shows('上线时间待定')).toBe(true);
-      expect(app.shows('id:reservations-open-item-777')).toBe(false);
-      expect(app.shows('id:reservations-open-item-400')).toBe(false);
-      await app.press('id:reservations-mode-online');
-      await app.waitFor('id:reservations-open-item-400');
-      expect(app.shows('id:reservations-cancel-item-777')).toBe(false);
-      await app.press('id:reservations-open-item-400');
-      await app.waitFor('id:detail-start');
-      expect(app.requests().some(({ url }) => url.includes('/series/detail?series_id=123'))).toBe(
-        true,
+  shared(
+    'reservation labels preserve real fields and distinguish item identity from a playable series',
+    () => {
+      expect(reservationItemId(online('777', '888'))).toBe('item-777');
+      expect(reservationItemId({ ...online('777', '888'), reservation_id: undefined })).toBe(
+        'series-888',
       );
-      expect(app.requests().some(({ url }) => url.includes('series_id=400'))).toBe(false);
+      expect(reservationPublishLabel({ ...upcoming('777'), publish_text: undefined })).toBe('');
+      expect(
+        reservationPublishLabel({
+          ...upcoming('777'),
+          publish_text: '预计春节上线',
+          publish_time: 1,
+        }),
+      ).toBe('预计春节上线');
+    },
+  );
+  shared(
+    'guest reservation page states why it is empty without account reads or writes',
+    async () => {
+      const f = fixture(false);
+      const app = await start(f);
+      // The empty state explains the page and stops there; the account entry is the rail's own, so
+      // nothing here reads the reservation list before the reader signs in.
+      await app.waitFor('id:reservations-signed-out');
+      expect(app.shows('预约需要登录')).toBe(true);
+      expect(f.reads()).toBe(0);
       expect(f.writes).toEqual([]);
-      expect(viewingWrites(app)).toBe(false);
-    });
-  test('missing metadata retains exact cancellation and absent item IDs never invent a cancellation target', async () => {
-    const f = fixture(true, [
-      { ...upcoming('777'), title: undefined },
-      { ...upcoming('778'), reservation_id: undefined, series_id: '124' },
-    ]);
-    const app = await start(f);
-    await app.waitFor('内容暂不可用');
-    expect(app.shows('id:reservations-cancel-series-124')).toBe(false);
-    expect(app.shows('暂时无法取消预约')).toBe(true);
-    await app.press('id:reservations-cancel-item-777');
-    await app.waitFor('id:reservations-row-item-777', { state: 'gone' });
-    await app.wait(80);
-    await app.keyboard.press('enter');
-    expect(goals(f)).toEqual([['item', '777', false]]);
-    expect(app.shows('id:reservations-row-series-124')).toBe(true);
-    expect(app.requests().some(({ url }) => url.includes('/series/detail'))).toBe(false);
-  });
-  test('failed refresh preserves stale rows without claiming an empty list and recovery only reads', async () => {
-    const f = fixture();
-    const app = await start(f);
-    await app.waitFor('id:reservations-cancel-item-777');
-    f.fail(true);
-    await app.press('id:reservations-refresh');
-    await app.waitFor('id:reservations-state');
-    expect(app.shows('id:reservations-row-item-777')).toBe(true);
-    expect(app.enabled('id:reservations-cancel-item-777')).toBe(false);
-    expect(app.shows('暂无待上线的预约。')).toBe(false);
-    f.fail(false);
-    await app.press('id:reservations-state >> role:button[刷新状态]');
-    await app.waitUntil(() => app.enabled('id:reservations-cancel-item-777'));
-    expect(f.writes).toEqual([]);
-  });
-  test('initial failure stays distinct from a confirmed empty reservation group', async () => {
+    },
+  );
+  shared(
+    'guest calendar reservation returns to the action and keyboard activation keeps its exact item',
+    async () => {
+      const f = fixture(false, []);
+      const app = await openFixture(f);
+      if (target === 'tv') {
+        await app.press('id:nav-discover');
+        await app.press('id:discover-calendar');
+      } else await app.press('id:nav-calendar');
+      await app.waitFor('id:calendar-upcoming-777');
+      await app.press('id:calendar-upcoming-777');
+      await app.waitFor('id:calendar-reservation');
+      await app.press('id:calendar-reservation');
+      await app.waitFor('id:account-login-open');
+      expect(f.reads()).toBe(0);
+      f.acceptLogin();
+      await app.press('id:account-login-open');
+      await app.press('id:account-qr-start');
+      await app.waitFor('id:account-logout');
+      await app.back();
+      await app.waitUntil(() => app.enabled('id:calendar-reservation'));
+      await app.keyboard.press('enter');
+      await app.waitFor('id:calendar-reservation >> text:已预约');
+      expect(goals(f)).toEqual([['item', '777', true]]);
+    },
+  );
+  for (const theme of ['light', 'dark'] as const)
+    shared(
+      `reservation ${theme} groups retain real metadata and only online summaries open details`,
+      async () => {
+        const f = fixture();
+        const app = await start(f, theme);
+        await app.waitFor('id:reservations-cancel-item-777');
+        expect(app.shows('上线时间待定')).toBe(true);
+        expect(app.shows('id:reservations-open-item-777')).toBe(false);
+        expect(app.shows('id:reservations-open-item-400')).toBe(false);
+        await app.press('id:reservations-mode-online');
+        await app.waitFor('id:reservations-open-item-400');
+        expect(app.shows('id:reservations-cancel-item-777')).toBe(false);
+        await app.press('id:reservations-open-item-400');
+        await app.waitFor('id:detail-start');
+        expect(app.requests().some(({ url }) => url.includes('/series/detail?series_id=123'))).toBe(
+          true,
+        );
+        expect(app.requests().some(({ url }) => url.includes('series_id=400'))).toBe(false);
+        expect(f.writes).toEqual([]);
+        expect(viewingWrites(app)).toBe(false);
+      },
+    );
+  shared(
+    'missing metadata retains exact cancellation and absent item IDs never invent a cancellation target',
+    async () => {
+      const f = fixture(true, [
+        { ...upcoming('777'), title: undefined },
+        { ...upcoming('778'), reservation_id: undefined, series_id: '124' },
+      ]);
+      const app = await start(f);
+      await app.waitFor('内容暂不可用');
+      expect(app.shows('id:reservations-cancel-series-124')).toBe(false);
+      expect(app.shows('暂时无法取消预约')).toBe(true);
+      await app.press('id:reservations-cancel-item-777');
+      await app.waitFor('id:reservations-row-item-777', { state: 'gone' });
+      await app.wait(80);
+      await app.keyboard.press('enter');
+      expect(goals(f)).toEqual([['item', '777', false]]);
+      expect(app.shows('id:reservations-row-series-124')).toBe(true);
+      expect(app.requests().some(({ url }) => url.includes('/series/detail'))).toBe(false);
+    },
+  );
+  shared(
+    'failed refresh preserves stale rows without claiming an empty list and recovery only reads',
+    async () => {
+      const f = fixture();
+      const app = await start(f);
+      await app.waitFor('id:reservations-cancel-item-777');
+      f.fail(true);
+      await app.press('id:reservations-refresh');
+      await app.waitFor('id:reservations-state');
+      expect(app.shows('id:reservations-row-item-777')).toBe(true);
+      expect(app.enabled('id:reservations-cancel-item-777')).toBe(false);
+      expect(app.shows('暂无待上线的预约。')).toBe(false);
+      f.fail(false);
+      await app.press('id:reservations-state >> role:button[刷新状态]');
+      await app.waitUntil(() => app.enabled('id:reservations-cancel-item-777'));
+      expect(f.writes).toEqual([]);
+    },
+  );
+  shared('initial failure stays distinct from a confirmed empty reservation group', async () => {
     const f = fixture();
     f.fail(true);
     const app = await start(f);
@@ -337,136 +365,159 @@ export function registerReservationTests(target: 'desktop' | 'tv', entry: string
     await app.waitFor('id:reservations-row-item-777');
     expect(f.writes).toEqual([]);
   });
-  test('lost cancellation replies never automatically replay and explicit retry retains the exact item target', async () => {
-    const f = fixture();
-    const app = await start(f);
-    await app.waitFor('id:reservations-cancel-item-777');
-    f.lose(true);
-    await app.press('id:reservations-cancel-item-777');
-    await app.waitFor('id:reservations-state-retry');
-    await app.wait(1500);
-    expect(f.writes.length).toBe(1);
-    expect(app.shows('id:reservations-row-item-777')).toBe(true);
-    f.lose(false);
-    await app.press('id:reservations-state-retry');
-    await app.waitFor('暂无待上线的预约。');
-    expect(goals(f)).toEqual([
-      ['item', '777', false],
-      ['item', '777', false],
-    ]);
-  });
-  test('an unconfirmed ACK keeps old membership and a refresh does not silently replay the write', async () => {
-    const f = fixture();
-    const app = await start(f);
-    await app.waitFor('id:reservations-cancel-item-777');
-    f.unconfirmed(true);
-    await app.press('id:reservations-cancel-item-777');
-    await app.waitFor('请求已提交，预约结果待确认。');
-    expect(app.shows('id:reservations-row-item-777')).toBe(true);
-    await app.press('id:reservations-state >> role:button[刷新状态]');
-    await app.wait(800);
-    expect(f.writes.length).toBe(1);
-    expect(app.shows('id:reservations-state-retry')).toBe(true);
-  });
-  test('calendar reserves the exact item without using its optional series as playable media', async () => {
-    const f = fixture(true, []);
-    const app = await start(f);
-    if (target === 'tv') {
-      await app.press('id:nav-discover');
-      await app.press('id:discover-calendar');
-    } else await app.press('id:nav-calendar');
-    await app.waitFor('id:calendar-upcoming-777');
-    await app.press('id:calendar-upcoming-777');
-    await app.waitUntil(() => app.enabled('id:calendar-reservation'));
-    await app.press('id:calendar-reservation');
-    await app.waitFor('id:calendar-reservation >> text:已预约');
-    expect(goals(f)).toEqual([['item', '777', true]]);
-    expect(app.requests().some(({ url }) => url.includes('/series/detail'))).toBe(false);
-    expect(app.requests().some(({ url }) => url.includes('/play/info'))).toBe(false);
-    expect(viewingWrites(app)).toBe(false);
-    await app.back();
-    await app.waitFor('id:calendar-upcoming-777');
-  });
-  test('upcoming season reservation uses its explicit series identity while unopened seasons remain nonplayable', async () => {
-    const f = fixture(true, [online('400', '123')]);
-    const app = await start(f);
-    await app.press('id:reservations-mode-online');
-    await app.waitFor('id:reservations-open-item-400');
-    await app.press('id:reservations-open-item-400');
-    await app.waitFor('id:season-124');
-    await app.press('id:season-124');
-    await app.waitUntil(() => app.enabled('id:detail-reservation'));
-    expect(app.enabled('id:detail-start')).toBe(false);
-    await app.press('id:detail-reservation');
-    await app.waitFor('id:detail-reservation >> text:已预约');
-    expect(goals(f)).toEqual([['series', '124', true]]);
-    await app.press('id:season-125');
-    await app.waitFor('尚未开放预约');
-    expect(app.enabled('id:detail-reservation')).toBe(false);
-    expect(app.enabled('id:detail-start')).toBe(false);
-    expect(app.requests().some(({ url }) => url.includes('/series/detail?series_id=124'))).toBe(
-      false,
-    );
-    expect(app.requests().some(({ url }) => url.includes('/play/info'))).toBe(false);
-    expect(viewingWrites(app)).toBe(false);
-  });
-  test('ambiguous membership permits only an explicit absolute add after a complete snapshot', async () => {
-    const f = fixture(true, [{ ...upcoming('778'), reservation_id: undefined, series_id: '999' }]);
-    const app = await start(f);
-    if (target === 'tv') {
-      await app.press('id:nav-discover');
-      await app.press('id:discover-calendar');
-    } else await app.press('id:nav-calendar');
-    await app.waitFor('id:calendar-upcoming-777');
-    await app.press('id:calendar-upcoming-777');
-    await app.waitUntil(() => app.enabled('id:calendar-reservation'));
-    expect(app.shows('id:calendar-reservation >> text:预约')).toBe(true);
-    expect(f.writes).toEqual([]);
-    await app.press('id:calendar-reservation');
-    await app.waitFor('id:calendar-reservation >> text:已预约');
-    expect(goals(f)).toEqual([['item', '777', true]]);
-  });
-  test('virtualized online detail returns preserve the exact source without writing viewing progress', async () => {
-    const f = fixture(true, [
-      ...Array.from({ length: 30 }, (_, index) =>
-        online(String(8000 + index), String(9000 + index)),
-      ),
-      online('400', '123'),
-    ]);
-    const app = await start(f);
-    await app.press('id:reservations-mode-online');
-    await app.waitFor('id:reservations-list');
-    await app.scroll('id:reservations-list', 16000);
-    await app.waitFor('id:reservations-open-item-400');
-    await app.scroll('id:reservations-list', 600);
-    await app.press('id:reservations-open-item-400');
-    await app.waitFor('id:detail-start');
-    await app.back();
-    await app.waitFor('id:reservations-open-item-400');
-    await app.wait(80);
-    await app.keyboard.press('enter');
-    await app.waitFor('id:detail-start');
-    await app.waitFor('合成预约作品123');
-    expect(f.writes).toEqual([]);
-    expect(viewingWrites(app)).toBe(false);
-  });
-  test('a newer group and detail return prevent delayed cancellation from stealing focus', async () => {
-    const f = fixture();
-    const app = await start(f);
-    await app.waitFor('id:reservations-cancel-item-777');
-    f.delayMutation(1000);
-    await app.press('id:reservations-cancel-item-777');
-    expect(f.writes.length).toBe(1);
-    await app.press('id:reservations-mode-online');
-    expect(app.enabled('id:reservations-cancel-item-400')).toBe(false);
-    await app.press('id:reservations-open-item-400');
-    await app.waitFor('id:detail-start');
-    await app.back();
-    await app.waitFor('id:reservations-open-item-400');
-    await app.wait(1100);
-    await app.keyboard.press('enter');
-    await app.waitFor('id:detail-start');
-    expect(goals(f)).toEqual([['item', '777', false]]);
-    expect(viewingWrites(app)).toBe(false);
-  });
+  shared(
+    'lost cancellation replies never automatically replay and explicit retry retains the exact item target',
+    async () => {
+      const f = fixture();
+      const app = await start(f);
+      await app.waitFor('id:reservations-cancel-item-777');
+      f.lose(true);
+      await app.press('id:reservations-cancel-item-777');
+      await app.waitFor('id:reservations-state-retry');
+      await app.wait(1500);
+      expect(f.writes.length).toBe(1);
+      expect(app.shows('id:reservations-row-item-777')).toBe(true);
+      f.lose(false);
+      await app.press('id:reservations-state-retry');
+      await app.waitFor('暂无待上线的预约。');
+      expect(goals(f)).toEqual([
+        ['item', '777', false],
+        ['item', '777', false],
+      ]);
+    },
+  );
+  shared(
+    'an unconfirmed ACK keeps old membership and a refresh does not silently replay the write',
+    async () => {
+      const f = fixture();
+      const app = await start(f);
+      await app.waitFor('id:reservations-cancel-item-777');
+      f.unconfirmed(true);
+      await app.press('id:reservations-cancel-item-777');
+      await app.waitFor('请求已提交，预约结果待确认。');
+      expect(app.shows('id:reservations-row-item-777')).toBe(true);
+      await app.press('id:reservations-state >> role:button[刷新状态]');
+      await app.wait(800);
+      expect(f.writes.length).toBe(1);
+      expect(app.shows('id:reservations-state-retry')).toBe(true);
+    },
+  );
+  native(
+    'calendar reserves the exact item without using its optional series as playable media',
+    async () => {
+      const f = fixture(true, []);
+      const app = await openFixture(f);
+      if (target === 'tv') {
+        await app.press('id:nav-discover');
+        await app.press('id:discover-calendar');
+      } else await app.press('id:nav-calendar');
+      await app.waitFor('id:calendar-upcoming-777');
+      await app.press('id:calendar-upcoming-777');
+      await app.waitUntil(() => app.enabled('id:calendar-reservation'));
+      await app.press('id:calendar-reservation');
+      await app.waitFor('id:calendar-reservation >> text:已预约');
+      expect(goals(f)).toEqual([['item', '777', true]]);
+      expect(app.requests().some(({ url }) => url.includes('/series/detail'))).toBe(false);
+      expect(app.requests().some(({ url }) => url.includes('/play/info'))).toBe(false);
+      expect(viewingWrites(app)).toBe(false);
+      await app.back();
+      await app.waitFor('id:calendar-upcoming-777');
+    },
+  );
+  shared(
+    'upcoming season reservation uses its explicit series identity while unopened seasons remain nonplayable',
+    async () => {
+      const f = fixture(true, [online('400', '123')]);
+      const app = await start(f);
+      await app.press('id:reservations-mode-online');
+      await app.waitFor('id:reservations-open-item-400');
+      await app.press('id:reservations-open-item-400');
+      await app.waitFor('id:season-124');
+      await app.press('id:season-124');
+      await app.waitUntil(() => app.enabled('id:detail-reservation'));
+      expect(app.enabled('id:detail-start')).toBe(false);
+      await app.press('id:detail-reservation');
+      await app.waitFor('id:detail-reservation >> text:已预约');
+      expect(goals(f)).toEqual([['series', '124', true]]);
+      await app.press('id:season-125');
+      await app.waitFor('尚未开放预约');
+      expect(app.enabled('id:detail-reservation')).toBe(false);
+      expect(app.enabled('id:detail-start')).toBe(false);
+      expect(app.requests().some(({ url }) => url.includes('/series/detail?series_id=124'))).toBe(
+        false,
+      );
+      expect(app.requests().some(({ url }) => url.includes('/play/info'))).toBe(false);
+      expect(viewingWrites(app)).toBe(false);
+    },
+  );
+  shared(
+    'ambiguous membership permits only an explicit absolute add after a complete snapshot',
+    async () => {
+      const f = fixture(true, [
+        { ...upcoming('778'), reservation_id: undefined, series_id: '999' },
+      ]);
+      const app = await start(f);
+      if (target === 'tv') {
+        await app.press('id:nav-discover');
+        await app.press('id:discover-calendar');
+      } else await app.press('id:nav-calendar');
+      await app.waitFor('id:calendar-upcoming-777');
+      await app.press('id:calendar-upcoming-777');
+      await app.waitUntil(() => app.enabled('id:calendar-reservation'));
+      expect(app.shows('id:calendar-reservation >> text:预约')).toBe(true);
+      expect(f.writes).toEqual([]);
+      await app.press('id:calendar-reservation');
+      await app.waitFor('id:calendar-reservation >> text:已预约');
+      expect(goals(f)).toEqual([['item', '777', true]]);
+    },
+  );
+  native(
+    'virtualized online detail returns preserve the exact source without writing viewing progress',
+    async () => {
+      const f = fixture(true, [
+        ...Array.from({ length: 30 }, (_, index) =>
+          online(String(8000 + index), String(9000 + index)),
+        ),
+        online('400', '123'),
+      ]);
+      const app = await start(f);
+      await app.press('id:reservations-mode-online');
+      await app.waitFor('id:reservations-list');
+      await app.scroll('id:reservations-list', 16000);
+      await app.waitFor('id:reservations-open-item-400');
+      await app.press('id:reservations-open-item-400');
+      await app.waitFor('id:detail-start');
+      await app.back();
+      await app.waitFor('id:reservations-open-item-400');
+      await app.wait(80);
+      await app.keyboard.press('enter');
+      await app.waitFor('id:detail-start');
+      await app.waitFor('合成预约作品123');
+      expect(f.writes).toEqual([]);
+      expect(viewingWrites(app)).toBe(false);
+    },
+    90_000,
+  );
+  shared(
+    'a newer group and detail return prevent delayed cancellation from stealing focus',
+    async () => {
+      const f = fixture();
+      const app = await start(f);
+      await app.waitFor('id:reservations-cancel-item-777');
+      f.delayMutation(1000);
+      await app.press('id:reservations-cancel-item-777');
+      expect(f.writes.length).toBe(1);
+      await app.press('id:reservations-mode-online');
+      expect(app.enabled('id:reservations-cancel-item-400')).toBe(false);
+      await app.press('id:reservations-open-item-400');
+      await app.waitFor('id:detail-start');
+      await app.back();
+      await app.waitFor('id:reservations-open-item-400');
+      await app.wait(1100);
+      await app.keyboard.press('enter');
+      await app.waitFor('id:detail-start');
+      expect(goals(f)).toEqual([['item', '777', false]]);
+      expect(viewingWrites(app)).toBe(false);
+    },
+  );
 }

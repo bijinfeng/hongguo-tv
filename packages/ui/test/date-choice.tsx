@@ -1,8 +1,12 @@
 import { expect, open, test, type OpenOptions } from 'nsh/test';
+
 import type { ProductTarget } from '../src/foundation';
 
 /** Public date choice contract; the fixture owns selected values and selection acceptance. */
-export function registerDateChoiceTests(entry: string, target: ProductTarget = 'desktop') {
+export function registerDateChoiceTests(
+  entry = './Preview.tsx',
+  target: ProductTarget = 'desktop',
+) {
   const settings = (colorScheme: 'light' | 'dark' = 'light'): OpenOptions => ({
     platform: 'macos',
     width: target === 'tv' ? 1920 : 1440,
@@ -11,10 +15,8 @@ export function registerDateChoiceTests(entry: string, target: ProductTarget = '
     reducedMotion: true,
     clock: {},
     network: {},
+    host: { params: { preview: 'date-choice', target } },
   });
-  const dayColor = (app: Awaited<ReturnType<typeof open>>, value: string, day: string) =>
-    app.spanStyle(`id:date-choice-${value} >> text:${day}`).color;
-
   test('inline date preserves the full date name and controlled selection', async () => {
     const app = await open(entry, settings());
     expect(app.shows('id:date-choice-inline >> text:3月1日 周五')).toBe(true);
@@ -28,19 +30,14 @@ export function registerDateChoiceTests(entry: string, target: ProductTarget = '
   test('date choice keeps external ownership and updates selected presentation in both themes', async () => {
     for (const theme of ['light', 'dark'] as const) {
       const app = await open(entry, settings(theme));
-      const selectedColor = dayColor(app, '20240228', '28');
-      const normalColor = dayColor(app, '20240229', '29');
-      expect(selectedColor === normalColor).toBe(false);
+      expect(app.accessibility('id:date-choice-20240228')?.selected).toBe(true);
       await app.press('id:date-choice-hold');
       await app.press('id:date-choice-20240229');
       await app.waitFor('text:requested:20240229 · presses:1');
       expect(app.shows('text:selected:20240228')).toBe(true);
-      expect(dayColor(app, '20240228', '28')).toBe(selectedColor);
-      expect(dayColor(app, '20240229', '29')).toBe(normalColor);
       await app.press('id:date-choice-external');
       await app.waitFor('text:selected:20240229');
-      expect(dayColor(app, '20240229', '29')).toBe(selectedColor);
-      expect(dayColor(app, '20240228', '28')).toBe(normalColor);
+      expect(app.accessibility('id:date-choice-20240229')?.selected).toBe(true);
       expect(app.shows('text:requested:20240229 · presses:1')).toBe(true);
       expect(app.requests().length).toBe(0);
       app.dispose();

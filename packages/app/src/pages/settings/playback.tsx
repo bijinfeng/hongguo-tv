@@ -1,6 +1,8 @@
-import { Segmented, Select, SettingsRow, SettingsSection, Switch } from '@hongguo/ui';
-import type { Store } from '../../store';
+import { Select, Switch, ToggleGroup, ToggleGroupItem } from '@hongguo/ui';
+import { SettingsRow, SettingsSection } from '@hongguo/ui';
 import { PLAYBACK_RATES, type PlaybackRate } from '../../settings';
+
+import type { Store } from '../../store';
 
 const rateOptions = PLAYBACK_RATES.map((rate) => ({ value: rate, label: `${rate}×` }));
 
@@ -20,13 +22,12 @@ export function SettingsPlayback(props: { store: Store; tv: boolean }) {
         retryLabel="重试保存"
       >
         <Switch
-          label="自动播放下一集"
-          labelHidden
           checked={settings.autoplayNext()}
           disabled={!settings.loaded()}
           onChange={(event) => settings.setAutoplayNext(event.checked)}
           testID="settings-autoplay"
-        />
+          accessibilityLabel="自动播放下一集"
+        ></Switch>
       </SettingsRow>
       <SettingsRow
         label="记住播放位置"
@@ -37,13 +38,12 @@ export function SettingsPlayback(props: { store: Store; tv: boolean }) {
         retryLabel="重试保存"
       >
         <Switch
-          label="记住播放位置"
-          labelHidden
           checked={settings.rememberPosition()}
           disabled={!settings.loaded()}
           onChange={(event) => settings.setRememberPosition(event.checked)}
           testID="settings-remember"
-        />
+          accessibilityLabel="记住播放位置"
+        ></Switch>
       </SettingsRow>
       <SettingsRow
         label="默认倍速"
@@ -58,24 +58,42 @@ export function SettingsPlayback(props: { store: Store; tv: boolean }) {
           when={props.tv}
           else={
             <Select
-              label="默认倍速"
               value={settings.defaultRate()}
-              options={rateOptions}
+
               disabled={!settings.loaded()}
               onChange={(event) => settings.setDefaultRate((event.value as PlaybackRate) ?? '1')}
               testID="settings-rate"
               style={{ minWidth: 200 }}
+              accessibilityLabel="默认倍速"
+              items={rateOptions.map((option) => ({
+                value: option.value,
+                title: option.label,
+                disabled: 'disabled' in option ? !!option.disabled : undefined,
+              }))}
             />
           }
         >
-          <Segmented
-            label="默认倍速"
-            value={settings.defaultRate()}
-            options={rateOptions}
+          <ToggleGroup
+            value={[settings.defaultRate()]}
+            onChange={({ value }) => {
+              if (value[0] !== undefined) settings.setDefaultRate(value[0] as PlaybackRate);
+            }}
+            accessibilityLabel="默认倍速"
             disabled={!settings.loaded()}
-            onChange={(event) => settings.setDefaultRate((event.value as PlaybackRate) ?? '1')}
             testID="settings-rate"
-          />
+          >
+            <Each of={rateOptions} key={(option) => option.value}>
+              {(option) => (
+                <ToggleGroupItem
+                  value={option().value}
+                  disabled={!settings.loaded() || (option() as { disabled?: boolean }).disabled}
+                  testID={`${'settings-rate'}-${option().value}`}
+                >
+                  {option().label}
+                </ToggleGroupItem>
+              )}
+            </Each>
+          </ToggleGroup>
         </If>
       </SettingsRow>
       <If when={!props.tv}>
@@ -88,13 +106,12 @@ export function SettingsPlayback(props: { store: Store; tv: boolean }) {
           retryLabel="重试保存"
         >
           <Switch
-            label="安静观看"
-            labelHidden
             checked={settings.quietWatching()}
             disabled={!settings.loaded()}
             onChange={(event) => settings.setQuietWatching(event.checked)}
             testID="settings-quiet"
-          />
+            accessibilityLabel="安静观看"
+          ></Switch>
         </SettingsRow>
       </If>
     </SettingsSection>
