@@ -371,6 +371,9 @@ jobs:
             "https://storage.googleapis.com/chrome-for-testing-public/${CFT_VERSION}/linux64/chrome-linux64.zip" \
             -o "$RUNNER_TEMP/chrome-linux64.zip"
           unzip -q "$RUNNER_TEMP/chrome-linux64.zip" -d "$RUNNER_TEMP"
+          sudo install -o root -g root -m 4755 \
+            "$RUNNER_TEMP/chrome-linux64/chrome_sandbox" /usr/local/sbin/hongguo-chrome-sandbox
+          echo "CHROME_DEVEL_SANDBOX=/usr/local/sbin/hongguo-chrome-sandbox" >> "$GITHUB_ENV"
           echo "CFT_BROWSER=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
 
       # `nsh` compiles its Web runtime into `~/.nsh/target/wasm32-unknown-unknown`, outside the

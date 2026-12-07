@@ -1,7 +1,6 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer, request as httpRequest } from 'node:http';
-import { cpus } from 'node:os';
 import { browsingFixture } from './browsing-fixture.mjs';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { radarFixture } from './radar-fixture.mjs';
@@ -212,15 +211,8 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
         Preview: previewTestEntry(product, artifacts),
         ...sharedTestEntries(product),
       };
-      // Only the screenshot and visual-sweep suites need a real browser. The behavior suites
-      // run on the headless engine, which is 50-100x faster per test (3.7s vs 4m31s for the
-      // same 120 declarations) and needs no browser at all; the Web host stays for what only
-      // it can prove. Files run concurrently because they share no mutable state: each test
-      // opens its own app and artifacts are written by name.
+      // Only screenshot and visual suites need a graphical browser. Behavior runs headless.
       const browserSuites = (suite) => suite.startsWith('Pages') || suite === 'Preview';
-      // Screenshot files are the long pole and each drives its own browser page, so the limit
-      // follows the machine: a 2-core CI runner keeps to 2, a workstation opens more.
-      const concurrency = Math.max(2, Math.min(4, cpus().length));
       const entries = Object.entries(tests);
       // Drop files from an earlier generation: a renamed or split suite must not keep running
       // from a stale file while the new ones run beside it.
@@ -256,13 +248,8 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
           failures.push(new Error(`${product}/${suite}: ${error.message}`));
         }
       };
-      // NSH installs modules and initializes its Web runtime in a shared cache.
-      // Finish one browser suite before the others can build against a cold cache.
-      const warmup = entries.find(([suite]) => browserSuites(suite));
-      if (warmup) await runSuite(warmup);
-      const remaining = entries.filter((entry) => entry !== warmup);
-      for (let index = 0; index < remaining.length; index += concurrency)
-        await Promise.all(remaining.slice(index, index + concurrency).map(runSuite));
+      // NSH writes bundles and runtime state for all these suites into the same project.
+      for (const entry of entries) await runSuite(entry);
       await writeFile(
         resolve(artifacts, 'manifest.json'),
         JSON.stringify(
