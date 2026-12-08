@@ -15,6 +15,7 @@ import {
   type JSX,
 } from 'nsh';
 import { currentWindow, isAvailable, type WindowMode } from 'nsh/desktop';
+import { Icon } from 'nsh-icon';
 import { CoreError, play, type Drama, type Episode } from '@hongguo/core-client';
 import { type Store } from '../store';
 import { playbackActivity, playbackLease, progressSession } from '../playback';
@@ -29,7 +30,6 @@ import {
   ThemeScope,
   BackButton,
   Notice,
-  Controls,
   CinemaButton,
   CinemaChips,
   CinemaSlider,
@@ -41,6 +41,7 @@ import {
   CinemaSettingRow,
   EpisodePanel,
   useErrorToast,
+  controlMetrics,
   radius,
   space,
 } from '@hongguo/ui';
@@ -60,6 +61,7 @@ import { desktopSidebarWidth } from '../shell/ContentColumn';
 import {
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
   List,
   Maximize,
   Minimize,
@@ -99,6 +101,12 @@ const prepareErrorCodes = new Set([
   'CORE_NOT_IMPLEMENTED',
 ]);
 const videoErrorCodes = new Set(['ERR_ACCESS_DENIED', 'ERR_FEATURE_UNAVAILABLE_ON_PLATFORM']);
+
+/** The failure mark matches the empty-state ring: one control plus one large space. */
+const failureMarkSide = () => controlMetrics().height + space('lg');
+
+/** Bounds the centered overlay copy so a long failure sentence wraps instead of spanning the stage. */
+const overlayMeasure = 420;
 
 /** One keyed representation; callbacks retain their owner even after a new source wins. */
 function MediaView(props: {
@@ -475,9 +483,9 @@ export function Player(props: {
       hideControls();
       return;
     }
-    // A failed stream has no playback to guard: BACK means the same thing as the error card's
-    // own 返回详情, not "hide the controls" — that would strand focus on the full-stage action
-    // and draw its outline across the whole picture.
+    // A failed stream has no playback to guard: BACK leaves the player instead of hiding
+    // controls — that would strand focus on the full-stage action and draw its outline across
+    // the whole picture. The error card keeps only retry; return stays on this Back affordance.
     if (tv && layer() === 'controls' && !error()) {
       hideControls();
       return;
@@ -892,55 +900,52 @@ export function Player(props: {
                     }
                   />
                   <If when={preparing() || buffering() || error() || completed()}>
-                    <View class="absolute inset-0 items-center justify-center bg-cinema/70 gap-4 p-5">
+                    <View class="absolute inset-0 items-center justify-center bg-cinema/70 p-6">
                       <View
-                        class={
-                          tv ? 'items-center gap-4' : 'items-center rounded-xl bg-cinema-control'
-                        }
-                        style={
-                          tv
-                            ? undefined
-                            : { gap: space('sm'), padding: space('lg'), maxWidth: '100%' }
-                        }
+                        class="items-center w-full"
+                        style={{ gap: space('lg'), maxWidth: overlayMeasure }}
                       >
-                        <If when={!error() || !toastErrors}>
-                          <CinemaText variant="title">
-                            {error()
-                              ? '播放遇到问题'
-                              : completed()
-                                ? '本集已播完'
-                                : preparing()
-                                  ? '正在准备播放…'
-                                  : '正在缓冲…'}
-                          </CinemaText>
-                        </If>
                         <If when={error()}>
-                          <If when={!toastErrors}>
-                            <CinemaText>{error()}</CinemaText>
-                          </If>
-                          <Controls
-                            label="播放恢复"
-                            class={tv ? undefined : 'flex-wrap justify-center'}
+                          <View
+                            accessibilityElementsHidden
+                            class="items-center justify-center rounded-full bg-destructive/15 shrink-0"
+                            style={{ width: failureMarkSide(), height: failureMarkSide() }}
                           >
-                            <CinemaButton label="重试" onPress={refresh} />
-                            <CinemaButton
-                              testID="player-error-back"
-                              label={props.store.backLabel()}
-                              icon={ChevronLeft}
-                              onPress={leave}
+                            <Icon
+                              icon={CircleAlert}
+                              class="text-destructive"
+                              size={controlMetrics('lg').iconSize}
                             />
-                          </Controls>
+                          </View>
+                          <View class="items-center w-full" style={{ gap: space('xs') }}>
+                            <CinemaText variant="title" align="center">
+                              播放遇到问题
+                            </CinemaText>
+                            <If when={!toastErrors}>
+                              <CinemaText align="center">{error()}</CinemaText>
+                            </If>
+                          </View>
+                          <CinemaButton label="重试" onPress={refresh} />
+                        </If>
+                        <If when={!error()}>
+                          <CinemaText variant="title" align="center">
+                            {completed()
+                              ? '本集已播完'
+                              : preparing()
+                                ? '正在准备播放…'
+                                : '正在缓冲…'}
+                          </CinemaText>
                         </If>
                         <If when={completed() && !next()}>
                           <If when={seasons.nextLoading()}>
-                            <CinemaText>正在加载下一季…</CinemaText>
+                            <CinemaText align="center">正在加载下一季…</CinemaText>
                           </If>
                           <If when={seasons.nextStatus()}>
-                            <CinemaText>{seasons.nextStatus()}</CinemaText>
+                            <CinemaText align="center">{seasons.nextStatus()}</CinemaText>
                           </If>
                           <If when={seasons.nextError()}>
                             <If when={!toastErrors}>
-                              <CinemaText>{seasons.nextError()}</CinemaText>
+                              <CinemaText align="center">{seasons.nextError()}</CinemaText>
                             </If>
                             <CinemaButton
                               testID="player-next-season-retry"
