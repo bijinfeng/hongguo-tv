@@ -1,6 +1,6 @@
 # 服务状态服务
 
-只读的 VPS 状态服务：每 60 秒调用 `hongguo-core` 的真实目录/播放代码检查接口，读取一小段媒体，写入 SQLite，并通过 JSON/SSE 提供给静态站。
+只读的 VPS 状态服务：每 60 秒调用 `hongguo-core` 的真实目录/播放代码检查接口，读取一小段媒体，写入 SQLite，并通过 JSON 提供给静态站。
 
 ## 运行
 
@@ -27,13 +27,11 @@ sudo sh /tmp/hongguo-status-install.sh <version>
 
 3. 首次安装后编辑 `/etc/hongguo-status/status.env` 的 `SITE_ORIGIN`（站点 origin，即 `PUBLIC_STATUS_API_URL` 对应的 CORS allowlist）与 `VANTAGE_LABEL`（页面显示的监控点名称），然后 `systemctl restart hongguo-status`。`DATA_DIR` 由 unit 设为 `/var/lib/hongguo-status`，SQLite 与 canary 状态都在这里，需要纳入备份；不要在 env 文件里覆盖它。
 4. 用外部 uptime 轮询 `/readyz`；服务不宣称能告警自己的死亡。
-5. 若在服务前放反向代理，`/api/status/stream`（SSE）必须关闭缓冲并透传，否则实时推送会延迟。
 
 ## 接口
 
 - `GET /api/status.json`
 - `GET /api/incidents.json`（首期空列表）
-- `GET /api/status/stream`（SSE）
 - `GET /healthz`、`GET /readyz`
 
 ## 边界

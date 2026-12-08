@@ -1714,11 +1714,6 @@ body:has(.status-page) .site-footer {
   box-shadow: 0 0 0 4px var(--ok-bg);
 }
 
-.status-updated .live-dot[data-state='polling'] {
-  background: var(--warn);
-  box-shadow: 0 0 0 4px var(--warn-bg);
-}
-
 .status-updated .live-dot[data-state='unreachable'],
 .status-updated .live-dot[data-state='connecting'] {
   background: var(--nodata);
@@ -1780,10 +1775,6 @@ body:has(.status-page) .site-footer {
   height: 6px;
   border-radius: 50%;
   background: var(--ok);
-}
-
-.status-connection[data-state='polling']::before {
-  background: var(--warn);
 }
 
 .status-connection[data-state='unreachable']::before,
