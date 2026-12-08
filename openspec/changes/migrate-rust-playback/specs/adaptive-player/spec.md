@@ -22,12 +22,12 @@ Desktop SHALL present a video stage and episode sidebar using the approved proto
 
 ### Requirement: Playback exposes real and recoverable states
 
-The player SHALL distinguish preparation, buffering, playing, paused, completed and failed states. Failed preparation or decoding SHALL provide retry and return actions. Controls requiring loaded media MUST remain disabled until usable; retry MUST NOT allow an earlier result to replace the current episode.
+The player SHALL distinguish preparation, buffering, playing, paused, completed and failed states. Failed preparation or decoding SHALL provide a retry action; return stays on the player's Back affordance rather than a separate failure control. Controls requiring loaded media MUST remain disabled until usable; retry MUST NOT allow an earlier result to replace the current episode.
 
 #### Scenario: Preparation fails
 
 - **WHEN** playback resolution fails
-- **THEN** no simulated video is substituted and retry and return remain reachable
+- **THEN** no simulated video is substituted and retry remains reachable while the player's Back affordance still leaves playback
 - **AND** the selected drama and episode remain identifiable
 
 #### Scenario: Decoder fails after loading

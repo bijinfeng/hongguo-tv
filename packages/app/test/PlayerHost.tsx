@@ -153,9 +153,8 @@ export function registerPlayerHost(
         expect(app.shows('id:desktop-sidebar')).toBe(!quietMode.quietWatching);
         await app.wait(850);
       }
-      // Back consumes TV controls first, then leaves the player without losing detail context.
-      if (target === 'macos' && !reducedMotion) await app.press('id:player-error-back');
-      else await app.keyboard.press('escape');
+      // Back leaves the player without losing detail context; the error card keeps only retry.
+      await app.keyboard.press('escape');
       if (target === 'android') await app.keyboard.press('escape');
       await app.waitFor('开始观看');
       await app.keyboard.press('escape');

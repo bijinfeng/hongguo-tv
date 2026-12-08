@@ -273,6 +273,8 @@ export function CinemaText(props: {
   children?: JSX.Element;
   variant?: 'title' | 'stage' | 'time' | 'preview';
   appearance?: 'cinema' | 'page';
+  /** Centered copy for a stage-level state sitting on the picture, such as a playback failure. */
+  align?: 'start' | 'center' | 'end';
   testID?: string;
   lines?: number;
   headingLevel?: number;
@@ -297,6 +299,7 @@ export function CinemaText(props: {
         fontSize: roleSize(),
         lineHeight: textLineHeight(role()),
         numberOfLines: props.lines,
+        textAlign: props.align,
         fontWeight:
           props.variant === 'stage' || props.variant === 'title'
             ? textWeight('section')
