@@ -25,7 +25,7 @@ export const defaultPreferences: Preferences = {
   autoplayNext: true,
   rememberPosition: true,
   defaultRate: '1',
-  quietWatching: true,
+  quietWatching: false,
   autoCheckUpdates: true,
   diagnosticsReporting: false,
 };

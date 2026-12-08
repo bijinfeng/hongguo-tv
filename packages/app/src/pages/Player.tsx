@@ -194,8 +194,10 @@ export function Player(props: {
   const interaction = signal(0);
   const window = isAvailable ? currentWindow() : undefined;
   const fullScreen = () => window?.state()?.placement.mode === 'fullScreen';
+  const quietWatching = () => !tv && props.store.settings.quietWatching();
+  const cinema = () => tv || fullScreen() || quietWatching();
   const playerWidth = () =>
-    windowSize().width - (props.store.settings.quietWatching() ? 0 : desktopSidebarWidth());
+    windowSize().width - (tv || fullScreen() || quietWatching() ? 0 : desktopSidebarWidth());
   const gutter = () => playerGutter(playerWidth());
   const contentWidth = () => Math.max(0, playerWidth() - gutter() * 2);
   const compactEpisodes = () => {
@@ -659,13 +661,18 @@ export function Player(props: {
       compact={compact}
       playingId={playingId()}
       resume={props.store.resume}
+      cinema={cinema()}
       onBrowse={cancelSuccessor}
       onSelect={selectEpisode}
     />
   );
 
   return (
-    <ThemeScope appearance="dark" testID="player" class="flex-1 bg-cinema">
+    <ThemeScope
+      appearance={cinema() ? 'dark' : undefined}
+      testID="player"
+      class={`flex-1 ${cinema() ? 'bg-cinema' : 'bg-background'}`}
+    >
       <If when={!tv && !fullScreen()}>
         <View
           testID="player-heading"
@@ -688,11 +695,11 @@ export function Player(props: {
             accessibilityLabel={`${props.drama.title} · 第 ${props.episode.index} 集`}
           >
             <If when={stacked()}>
-              <CinemaText variant="stage" lines={2}>
+              <CinemaText appearance={cinema() ? 'cinema' : 'page'} variant="stage" lines={2}>
                 {props.drama.title}
               </CinemaText>
             </If>
-            <CinemaText variant="time" lines={1}>
+            <CinemaText appearance={cinema() ? 'cinema' : 'page'} variant="time" lines={1}>
               {playbackMeta()}
             </CinemaText>
           </View>
@@ -1140,19 +1147,30 @@ export function Player(props: {
               <View style={{ paddingTop: space('md'), gap: space('sm') }}>
                 <If when={compactEpisodes()}>{desktopEpisodes(true)}</If>
                 <PlayerActions store={props.store} drama={props.drama} active={active} />
-                <CinemaText variant="time">
-                  空格 播放／暂停 · ←／→ 调整进度 · Esc 退出影院
+                <CinemaText appearance={cinema() ? 'cinema' : 'page'} variant="time">
+                  空格 播放／暂停 · ←／→ 调整进度 · Esc 返回详情
                 </CinemaText>
               </View>
             </If>
             <If when={props.store.warning()}>
-              <Notice error message={props.store.warning()} retry={session.retry} tone="cinema" />
+              <Notice
+                error
+                message={props.store.warning()}
+                retry={session.retry}
+                tone={cinema() ? 'cinema' : undefined}
+              />
             </If>
           </View>
           <If when={!tv && !fullScreen() && !compactEpisodes()}>{desktopEpisodes(false)}</If>
         </View>
       </Scroll>
-      <EpisodePanel open={panel()} onClose={closePanel} cinema desktop={!tv} label="选集">
+      <EpisodePanel
+        open={panel()}
+        onClose={closePanel}
+        cinema={cinema()}
+        desktop={!tv}
+        label="选集"
+      >
         <View class="flex-row items-center justify-between">
           <CinemaText variant="title">选集</CinemaText>
           <CinemaButton

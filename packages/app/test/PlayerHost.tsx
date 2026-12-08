@@ -1,4 +1,5 @@
 import { expect, open, test } from 'nsh/test';
+import { TITLE_BAR_HEIGHT } from '../src/desktop/title-bar-metrics';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
 
 /** Production routes with deliberate preparation failure: layout proof, never decoding proof. */
@@ -7,8 +8,20 @@ export function registerPlayerHost(
   artifacts: string,
   target: 'web' | 'macos' | 'android',
 ) {
-  for (const reducedMotion of [false, true]) {
-    test(`player layout, segments and recovery (reduced motion: ${reducedMotion})`, async () => {
+  const quietModes =
+    target === 'android'
+      ? [
+          { name: 'tv', reducedMotion: false },
+          { name: 'tv', reducedMotion: true },
+        ]
+      : [
+          { name: 'default', reducedMotion: false },
+          { name: 'explicit-off', quietWatching: false, reducedMotion: true },
+          { name: 'explicit-on', quietWatching: true, reducedMotion: false },
+        ];
+  for (const quietMode of quietModes) {
+    const { reducedMotion } = quietMode;
+    test(`player layout, segments and recovery (${quietMode.name}, reduced motion: ${reducedMotion})`, async () => {
       const episodes = Array.from({ length: 75 }, (_, i) => ({
         index: i + 1,
         video_id: String(1000 + i),
@@ -28,8 +41,14 @@ export function registerPlayerHost(
           : { width: reducedMotion ? 1180 : 1440, height: reducedMotion ? 780 : 1000 }),
         reducedMotion,
         colorScheme: 'light',
-        ...(target !== 'android' && reducedMotion
-          ? { storage: { [SETTINGS_STORAGE_KEY]: JSON.stringify({ quietWatching: false }) } }
+        ...(target !== 'android' && 'quietWatching' in quietMode
+          ? {
+              storage: {
+                [SETTINGS_STORAGE_KEY]: JSON.stringify({
+                  quietWatching: quietMode.quietWatching,
+                }),
+              },
+            }
           : {}),
         network: {
           '*': (request) => {
@@ -60,7 +79,9 @@ export function registerPlayerHost(
       if (target !== 'android')
         await app.setViewport(reducedMotion ? 600 : 1440, reducedMotion ? 720 : 1000);
       if (target === 'macos')
-        await app.waitUntil(() => app.window('main').state()?.focused === true, { timeout: 10000 });
+        await app.waitUntil(() => app.window('main').state()?.focused === true, {
+          timeout: 10000,
+        });
       if (target === 'android') await app.press('id:nav-search');
       await app.type('id:search-input', '长夜');
       await app.submit('id:search-input');
@@ -69,8 +90,8 @@ export function registerPlayerHost(
       await app.waitFor('开始观看');
       await app.waitUntil(() => app.enabled('开始观看'));
       await app.press('开始观看');
-      await app.waitFor('播放遇到问题');
-      const suffix = reducedMotion ? '-reduced-motion' : '';
+      await app.waitFor('重试');
+      const suffix = `${quietMode.name}${reducedMotion ? '-reduced-motion' : ''}`;
       if (target !== 'android') {
         const heading = app.layout('id:player-heading')!;
         const frame = app.layout('id:player-media-frame')!;
@@ -88,14 +109,18 @@ export function registerPlayerHost(
           expect(app.shows('id:player-episode-story')).toBe(true);
         }
         expect(app.layout('label:清晰度')?.clipped).toBe(false);
-        expect(app.shows('id:desktop-sidebar')).toBe(reducedMotion);
+        expect(app.shows('id:desktop-sidebar')).toBe(!quietMode.quietWatching);
+        // The cinema bar keeps its drag strip only where a window has controls to keep; a browser
+        // has neither, so the page starts at the top instead of under a blank band.
+        if (target === 'web')
+          expect(heading.y).toBe(quietMode.quietWatching ? 0 : TITLE_BAR_HEIGHT);
       }
-      await app.screenshot(`${artifacts}/player-light${suffix}.png`);
+      await app.screenshot(`${artifacts}/player-light-${suffix}.png`);
       await app.setColorScheme('dark');
-      await app.screenshot(`${artifacts}/player-dark${suffix}.png`);
+      await app.screenshot(`${artifacts}/player-dark-${suffix}.png`);
       expect(app.enabled('播放进度')).toBe(false);
       await app.press('重试');
-      await app.waitFor('播放遇到问题');
+      await app.waitFor('重试');
       expect(app.requests().filter((request) => request.url.includes('/play/info')).length).toBe(2);
       if (target === 'android') await app.press('选集');
       if (target !== 'android' && reducedMotion) await app.scroll('id:player-media-scroll', 620);
@@ -106,14 +131,15 @@ export function registerPlayerHost(
       expect(app.enabled('第 60 集 · 未开放')).toBe(false);
       if (target !== 'android' && !reducedMotion)
         expect(app.layout('id:player-episode-1071')?.clipped).toBe(false);
-      await app.screenshot(`${artifacts}/episodes-dark${suffix}.png`);
+      await app.screenshot(`${artifacts}/episodes-dark-${suffix}.png`);
       await app.press('id:player-episode-1058');
       await app.waitFor('长夜之后 · 第 59 集');
-      await app.waitFor('播放遇到问题');
+      await app.waitFor('重试');
       expect(app.enabled('下一集')).toBe(false);
       if (target === 'macos' && !reducedMotion) {
         await app.press('id:player-fullscreen');
         await app.waitFor('label:退出全屏');
+        expect(app.shows('id:desktop-sidebar')).toBe(false);
         await app.waitFor('id:player-episode-rail', { state: 'gone' });
         await app.press('id:player-episode-panel');
         await app.waitFor('label:关闭选集');
@@ -124,6 +150,7 @@ export function registerPlayerHost(
         await app.waitFor('label:关闭选集', { state: 'gone' });
         await app.press('id:player-fullscreen');
         await app.waitFor('id:player-episode-rail');
+        expect(app.shows('id:desktop-sidebar')).toBe(!quietMode.quietWatching);
         await app.wait(850);
       }
       // Back consumes TV controls first, then leaves the player without losing detail context.
