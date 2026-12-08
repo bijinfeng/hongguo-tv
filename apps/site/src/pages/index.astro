@@ -1,6 +1,11 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
+import releases from '../data/releases.json';
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const updated = new Date(releases.desktop.publishedAt ?? releases.fetchedAt);
+const updatedLabel = Number.isNaN(updated.getTime())
+  ? '—'
+  : updated.toISOString().slice(0, 10);
 ---
 <SiteLayout title="红果 · 桌面与 Android TV 客户端" description="红果桌面与 Android TV 客户端。下载客户端，查看服务状态，安静观看，接着上次的进度。">
   <section class="hero">
@@ -20,8 +25,8 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
           </a>
         </div>
         <dl class="meta-row">
-          <div><dt>当前版本</dt><dd>0.1.6</dd></div>
-          <div><dt>更新日期</dt><dd>2026-12-01</dd></div>
+          <div><dt>当前版本</dt><dd>{releases.desktop.version}</dd></div>
+          <div><dt>更新日期</dt><dd>{updatedLabel}</dd></div>
           <div><dt>许可证</dt><dd>MIT</dd></div>
         </dl>
         <p class="platform-note">macOS 可用 · Windows / Linux / Android TV 预览</p>
