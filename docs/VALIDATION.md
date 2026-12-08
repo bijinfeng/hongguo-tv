@@ -86,6 +86,7 @@ MVP 桌面验收平台为 macOS 真机（见 [ENGINEERING §9](./ENGINEERING.md#
 - 完整管理、后台、全屏、稳定性继续待验；这些需在 macOS 真机上补齐才算 MVP 通过。
 - **NSH 0.7.0 的 Linux `lifecycle()` 恒报 `background` 使数据页停在骨架屏（Linux 平台限制，不阻塞 MVP）**：上游已修并合入 `main`（[#3239](https://github.com/longbridge/nsh/issues/3239)／PR [#3252](https://github.com/longbridge/nsh/pull/3252)），但**不在 0.7.1，也不在 0.7.2**——0.7.2 的发布树里 `lifecycle()` 仍只读宿主隐藏窗口，且该段源码与 0.7.1 逐字节相同。macOS 按整个应用计算不受影响，Windows 有同类缺陷（[#3287](https://github.com/longbridge/nsh/issues/3287)／[#3300](https://github.com/longbridge/nsh/pull/3300)）。定位过程与逐条核对见[平台限制排查归档](./history/2026-11-27/linux-platform-limits.md)。
 - **Linux 隐藏标题栏时 GTK 窗口按钮在浅色下不可见（Linux 平台限制，已报上游 [#3381](https://github.com/longbridge/nsh/issues/3381)）**：浅色字形纯白 `#ffffff` 落在 `#f9f9f9` 栏面，对比度 1.05:1；深色 9.1:1 且有实心圆底。上游修复 PR [#3399](https://github.com/longbridge/nsh/pull/3399) 已合入 `main` 并自动关闭该 issue，但**同样不在 0.7.2**：issue 关闭不等于已发布。像素测量与最小复现见[平台限制排查归档](./history/2026-11-27/linux-platform-limits.md)。
+- **Linux 的 GTK 窗口按钮尺寸与间距不可由应用调整（官方结论，[#4927](https://github.com/longbridge/nsh/issues/4927)，已关闭 Done）**：`titleBar.height` 只把按钮重新居中、不改变其大小，控件不带 size request，唯一的水平内距是硬编码常量；`controlsOffset` 在 Linux 无效，caption 按钮仅 Windows。官方明确不再提供度量 API。因此 Linux 改为无边框窗口（运行时 `frame: "none"`）并由应用自绘最小化／最大化／关闭按钮（各标 `desktop={{ windowControl }}`）与八条缩放边（`desktop={{ windowResize }}`），macOS／Windows 仍保留原生控件。实现与真机复验状态见活跃 OpenSpec `desktop-window-chrome`；自绘按钮在浅深两色的真机复验待完成。
 - **2026-12-04 Linux 客户端真实播放已跑通，但依赖临时绕过上述 `lifecycle()` 缺陷**：在 NSH 0.7.2 Linux 宿主上，先用临时放开 `seasons.ts`／`season-detail.ts`／`Detail.tsx`／`Player.tsx` 的 `lifecycle()` 守卫，再以真实 `nsh test --target linux --foreground` 驱动产品入口。真实搜索「重生」→ 详情补全 81 集 → 第 1 集播放：画面出画，进度 `0→3s`，暂停后 `3→3s` 稳定，恢复后到 `5s`。截图与日志在 `artifacts/linux-playback/2026-12-04/`；临时守卫改动已还原。**不能据此说 Linux 正式客户端开箱可播**：未绕过时详情／选集不加载，原因仍是 NSH 0.7.2 的 `lifecycle()` 平台缺陷。
 - 该轮播放器显示的媒体为真实上游 HEVC 源；`play/info` 冷启动首次曾 504、重试成功的问题见下方取源协议记录。首帧画面、暂停／恢复已观察，但没有做长时间播放、切集、后台或硬解验收。
 
@@ -246,7 +247,7 @@ macOS 正式入口用包内 Rust 搜索并播放真实剧集《重生1978：这�
 
 同日布局重排。Chrome for Testing 的最终源码在 1440 与 600 点宽窗口通过 2/2，验证标题在画面上方，宽窗选集首段全可见，窄窗选集排到画面下方。合成媒体通过暂停、480P 切换、定位、切集和重播回归。macOS 已观察新版布局和全屏选集，正式入口真实短剧出画、暂停、菜单与返回通过，随后调整了画面高度和控件分组。最终源码的 macOS 重跑在窗口未获得键盘焦点时停止。TV 播放器定向用例与三端 check／build、lint、设计生成校验通过。最终浏览器截图见 `artifacts/ui/player-reflow-2026-12-05/`。
 
-2026-12-08。窗口模式播放改为沿用公共外壳：普通播放显示标题栏与侧栏并使用应用背景，影院黑色只留在媒体画面及其补边；安静观看仍由用户选择（默认关闭，已保存的开启值继续生效），开启后才收起外壳，且没有系统窗口控件的宿主不再为它预留那条空标题栏行。桌面 Web 宿主播放器 3/3（合成 503 媒体）通过：默认、显式关闭（减少动态）、显式开启三态分别断言侧栏与画面起点（0／64 点），设置持久化回归 1/1 确认开启值会被读回。页面扫描 4 组按普通窗口外壳断言。desktop check／build、lint 与桌面 Web UI 套件（22／8／121／15／16／82，0 失败）通过；本轮未跑 TV 目标（上一轮 check 因 `nsh-core` 0.7.2／0.8.1 依赖冲突阻塞）。真实媒体播放、macOS 原生全屏与 TV 真机布局未复验；截图见 `artifacts/playback/player-web/`。
+2026-12-08。窗口模式播放改为沿用公共外壳：普通播放显示标题栏与侧栏并使用应用背景，影院黑色只留在媒体画面及其补边；安静观看仍由用户选择（默认关闭，已保存的开启值继续生效），开启后才收起外壳，且没有系统窗口控件的宿主不再为它预留那条空标题栏行。桌面 Web 宿主播放器 3/3（合成 503 媒体）通过：默认、显式关闭（减少动态）、显式开启三态分别断言侧栏与画面起点（0／48 点），设置持久化回归 1/1 确认开启值会被读回。页面扫描 4 组按普通窗口外壳断言。desktop check／build、lint 与桌面 Web UI 套件（22／8／121／15／16／82，0 失败）通过；本轮未跑 TV 目标（上一轮 check 因 `nsh-core` 0.7.2／0.8.1 依赖冲突阻塞）。真实媒体播放、macOS 原生全屏与 TV 真机布局未复验；截图见 `artifacts/playback/player-web/`。
 
 ### 基础组件／还原
 

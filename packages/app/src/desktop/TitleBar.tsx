@@ -1,11 +1,23 @@
-import { View, token, type JSX } from 'nsh';
+import { View, token, platform, type JSX } from 'nsh';
 import { TitleBar as NativeTitleBar } from 'nsh/base';
+import { Icon } from 'nsh-icon';
+import { Minus, Square, X } from 'nsh-icon-lucide';
 import { isAvailable, titleBar } from 'nsh/desktop';
-import { space } from '@hongguo/ui';
+import { controlMetrics, space } from '@hongguo/ui';
 import { contentGutter } from '../shell/ContentColumn';
 import { TITLE_BAR_HEIGHT } from './title-bar-metrics';
 
 export { TITLE_BAR_HEIGHT } from './title-bar-metrics';
+
+/**
+ * Linux's GTK window controls ignore the app's sizing and spacing: the desktop theme owns their
+ * size, and `titleBar.height` only moves them ([longbridge/nsh#4927]). So on Linux the window is
+ * frameless and the app draws its own buttons; macOS and Windows keep the platform's controls,
+ * which already match the platform. The NSH Web host — the browser preview and test surface, with
+ * no window of its own — draws the same row as Linux, so the controls stay visible while working
+ * on them without a native host. Read at module load: the platform does not change at runtime.
+ */
+const useCustomWindowControls = platform.os === 'linux' || platform.os === 'web';
 
 /** Inline breathing room between the system's window controls and our own content. Read at call
  * time: `space` resolves through the current theme, so it must not be captured at module load. */
@@ -13,10 +25,9 @@ const controlGap = () => space('sm');
 
 /**
  * Reserved width the system's window controls take on one side.
- * macOS puts traffic lights left, Windows puts caption buttons right, and GTK follows the user's
- * `gtk-decoration-layout`, which can be either. Reading the reported area instead of a per-platform
- * constant keeps a Linux user's switched layout from overlapping our content, and returns 0 while
- * the system title bar is visible, off desktops, and in full screen where there are no controls.
+ * macOS puts traffic lights left and Windows puts caption buttons right; both report their width
+ * through `titleBar()`. It returns 0 while the system title bar is visible, off desktops, in full
+ * screen, and in Linux's frameless window, where the app's own buttons take the right instead.
  */
 export function controlInset(side: 'left' | 'right'): number {
   if (!isAvailable) return 0;
@@ -24,15 +35,86 @@ export function controlInset(side: 'left' | 'right'): number {
   return (side === 'left' ? area.left : area.right) + controlGap();
 }
 
+/** The hit area of one app window button: the official md control square, so a press is easier to
+ * land than on GTK's overlay and the three never crowd each other. Read at call time. */
+const windowButton = () => controlMetrics('md');
+
+/** One of the app's window buttons. The platform carries out the press through
+ * `desktop={{ windowControl }}`; the view only supplies the hit area, icon and hover feedback.
+ * `windowDrag: false` keeps the title bar's drag from swallowing the press, and the icon takes no
+ * pointer events so the button itself is the hit target. */
+function WindowButton(props: { control: 'minimize' | 'maximize' | 'close'; icon: string }) {
+  const metrics = windowButton();
+  const accent = () => (props.control === 'close' ? token('destructive') : token('sidebar-accent'));
+  return (
+    <View
+      desktop={{ windowDrag: false, windowControl: props.control }}
+      class="items-center justify-center"
+      style={{ width: metrics.height, height: metrics.height, borderRadius: metrics.radius }}
+      hoverStyle={{ backgroundColor: accent() }}
+      activeStyle={{ backgroundColor: accent() }}
+    >
+      <Icon
+        icon={props.icon}
+        size={metrics.iconSize}
+        class="text-sidebar-foreground"
+        style={{ pointerEvents: 'none' }}
+      />
+    </View>
+  );
+}
+
+/** The app's own minimize, maximize and close buttons, drawn where the platform's cannot be sized
+ * to the shared title bar (Linux) or where there is no window to supply them (Web). */
+function WindowControls() {
+  return (
+    <View
+      testID="window-controls"
+      class="flex-row items-center"
+      style={{ gap: space('xs'), paddingHorizontal: space('sm') }}
+    >
+      <WindowButton control="minimize" icon={Minus} />
+      <WindowButton control="maximize" icon={Square} />
+      <WindowButton control="close" icon={X} />
+    </View>
+  );
+}
+
 /**
  * The desktop window's title bar: one drag row across the window with the brand, page name, search
  * and account actions inside it. Content never draws the window's controls; it only steps aside
- * for them.
+ * for them. On Linux the window is frameless and the app draws the controls at the row's end.
  *
  * `collapsed` is the cinema and quiet-watching state, where the bar keeps a transparent drag strip
- * so the window can still be moved while only the system's controls show.
+ * so the window can still be moved while only the window controls show.
  */
 export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean }) {
+  // Linux and the Web host draw their own control row. Checked before `isAvailable`: a browser
+  // reports no window, and a native window can still be opening, so choosing by window state
+  // would keep the fallback forever.
+  if (useCustomWindowControls) {
+    return (
+      <View
+        desktop={{ windowDrag: true }}
+        class="w-full flex-row items-center"
+        style={{
+          height: TITLE_BAR_HEIGHT,
+          backgroundColor: props.collapsed ? undefined : token('sidebar'),
+        }}
+      >
+        <View
+          class={props.collapsed ? 'hidden' : 'flex-1 min-w-0'}
+          style={{ paddingHorizontal: controlGap() }}
+          disabled={props.collapsed}
+          accessibilityElementsHidden={props.collapsed}
+        >
+          {props.children}
+        </View>
+        <WindowControls />
+      </View>
+    );
+  }
+
   // A native window can still be opening here. Its TitleBar owns reactive control insets;
   // choosing the browser fallback from the initial window state would keep it forever.
   if (!isAvailable) {
@@ -58,6 +140,7 @@ export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean })
       </View>
     );
   }
+
   return (
     <NativeTitleBar
       class="w-full flex-row items-center gap-3"

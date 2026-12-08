@@ -10,6 +10,8 @@
 ## 2. Shell composition
 
 - [x] 2.1 Add `packages/app/src/shell/TitleBar.tsx`: read `isAvailable` and `titleBar()`, apply the shared drag row, reserve `left`/`right` plus the shared inline padding, take the 48 height from a single constant, and skip window behaviour on web; verify with a component test that zero-reported areas produce no extra padding and that web rendering does not set `windowDrag`.
+
+  Superseded 2026-12-08: the Web host now shares the Linux custom-control row (`platform.os === "linux" || platform.os === "web"`) so the app-drawn buttons stay visible without a native host; the earlier "skip window behaviour on web" reading no longer holds. Web still has no window, so the drag/control markers have no window to act on. See section 5.
 - [x] 2.2 Reduce `Topbar.tsx` to the content row (brand, page crumb, search, account) without its own height or platform inset; verify the search field keeps its accessible name and the account action stays reachable.
 - [x] 2.3 Rewrite `DesktopShell.tsx` to compose `TitleBar`, the two-column body and the existing pages, keeping the current `cinema()` rule for collapse; verify fullscreen and cinema states collapse the bar to a drag strip and restore on exit.
 - [x] 2.4 Remove the brand block from `Sidebar.tsx` so navigation starts under the bar; verify the 176 rail keeps its width, its pulse on navigation focus, and that no vertical dead row remains.
@@ -39,11 +41,20 @@
   An earlier reading of "Minimize is missing" was wrong: the minimal repro draws all three `− □ ×`, and in the product window the account icon happens to overlap the Minimize position.
 
   Observed: light and dark appearance, with the buttons on the right. Not observed: window focused versus unfocused, maximized, fullscreen. The left-side case is out of scope by product decision — Windows and Linux keep controls on the right, macOS on the left — so the original task's "both sides" wording reads as macOS-left plus Windows/Linux-right.
+
+  Superseded 2026-12-08: the native GTK controls cannot be sized by the app at all — `titleBar.height` only moves them, they carry no size request, and the one horizontal inset is a hard-coded `MARGIN = 6` ([longbridge/nsh#4927](https://github.com/longbridge/nsh/issues/4927), closed Done with the official position that no measurement API will be added; `controlsOffset` is a no-op on Linux and `captionButtons` is Windows-only). Linux therefore leaves the native-control path: the window is now frameless with app-drawn controls and resize edges (section 5). The observations above stand as the evidence that led to the decision.
 - [ ] 4.4 Leave macOS and Windows as implemented-pending-real-acceptance until observed on real machines, recording the specific unverified items: traffic-light vertical centring, caption button hit areas, Snap layout hover, and double-click behaviour.
 
   Still unverified: this machine is Linux only, `pnpm ui:host:desktop` requires `nsh-macos-host` (absent), and there is no Windows host. macOS traffic-light centring in 48, Windows caption hit areas, Snap layout hover and double-click on either platform remain implemented-pending-real-acceptance. The bar is gated on `isAvailable && windowState() !== null`, so a headless host never exercises the native bar; the app suites pass 257/257 desktop, 174/174 web and 180 with 2 skipped on tv, covering the content row and both themes but none of the window behaviour.
 
   A separate NSH 0.7.0 defect limits what this host can show: Linux reports `lifecycle()` as `background` for the whole run (upstream [#3239](https://github.com/longbridge/nsh/issues/3239), fixed by [#3252](https://github.com/longbridge/nsh/pull/3252) on `main` but **not in 0.7.1 nor 0.7.2**), so every data page stays on its skeleton and cannot be visually accepted on this platform until the fix ships. Verified unrelated to the title bar: removing `titleBar` from `nsh.json` leaves `lifecycle` at `background`, and the same value appears under both X11 and Wayland. See the project's VALIDATION for the full trace.
+
+## 5. Linux frameless controls
+
+- [ ] 5.1 In `packages/app/src/desktop/TitleBar.tsx`, draw the app's own minimize / maximize / close buttons at the end of the bar on Linux, each marked `desktop={{ windowControl }}` and drawn from the `nsh-icon-lucide` constants (`Minus`, `Square`, `X`); verify each press reaches the platform's window-button handling and the icons come from the fixed Lucide set.
+- [ ] 5.2 In `packages/app/src/desktop/DesktopShell.tsx`, set `window.set({ frame: "none" })` on Linux before the first frame and render eight `desktop={{ windowResize }}` handles (four edges, four corners) at the window's outer edges; verify resizing works from each edge and corner, and that no handle is drawn off Linux or in full screen.
+- [ ] 5.3 Observe the app-drawn buttons on the real Linux host in light and dark, record their size and spacing against the previous GTK overlay, and confirm no GTK native controls remain and the app no longer loses the CSD frame's resize behaviour.
+- [ ] 5.4 Keep macOS and Windows on the native path (frame kept, controls native), and keep them as implemented-pending-real-acceptance with the same unverified items as 4.4.
 
 ## Workflow follow-up
 
