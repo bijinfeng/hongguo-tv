@@ -1,11 +1,17 @@
-import { Avatar, Button, controlMetrics, radius, space } from '@hongguo/ui';
+import { Avatar, Button, controlMetrics, radius } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { User } from 'nsh-icon-lucide';
 import type { ViewRef } from 'nsh';
 
+import { ACCOUNT_AVATAR_SIZE } from './sidebar-metrics';
 import type { Store } from '../store';
 
-/** Desktop account entry with profile artwork and a return focus target. */
+/**
+ * Desktop account entry with profile artwork and a return focus target.
+ *
+ * The entry is the avatar's own size, so the picture neither grows under the pointer nor shows a
+ * hover circle larger than itself; its left edge is the rail's gutter, on the nav pills' axis.
+ */
 export function AccountButton(props: { store: Store }) {
   const account = () => props.store.account();
   const profile = () => account()?.profile;
@@ -17,10 +23,10 @@ export function AccountButton(props: { store: Store }) {
     <Button
       testID="nav-account"
       variant="ghost"
-      size="lg"
+      size="md"
       style={{
-        width: space('3xl'),
-        height: space('3xl'),
+        width: ACCOUNT_AVATAR_SIZE,
+        height: ACCOUNT_AVATAR_SIZE,
         paddingHorizontal: 0,
         borderRadius: radius('full'),
       }}
@@ -38,6 +44,7 @@ export function AccountButton(props: { store: Store }) {
         name={name()}
         fallback={name() ? undefined : <Icon icon={User} size={controlMetrics('md').iconSize} />}
         size="md"
+        style={{ width: ACCOUNT_AVATAR_SIZE, height: ACCOUNT_AVATAR_SIZE }}
         accessibilityLabel=""
       />
     </Button>

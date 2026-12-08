@@ -3,7 +3,7 @@ import { Button } from 'nsh-longbridge';
 import { signal, type ViewRef } from 'nsh';
 
 import { useCardControl } from './card-controls';
-import { controlMetrics, tvFocusClass, type ProductTarget } from './foundation';
+import { space, tvFocusClass, type ProductTarget } from './foundation';
 
 export interface NavigationItemProps {
   label: string;
@@ -31,11 +31,7 @@ export function NavigationItem(props: NavigationItemProps) {
       variant={bar() && focused() ? 'default' : 'ghost'}
       size={bar() ? 'md' : 'lg'}
       labelClass={rail() ? `flex-1 text-left ${props.current ? 'font-semibold' : ''}` : undefined}
-      style={
-        rail() && props.icon
-          ? { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }
-          : undefined
-      }
+      style={rail() && props.icon ? { paddingHorizontal: space('sm') } : undefined}
       selected={props.current}
       disabled={props.disabled}
       accessibilityLabel={props.label}

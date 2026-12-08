@@ -1,6 +1,7 @@
 import { expect, open, type App } from 'nsh/test';
 import { hostTests, type TestMode } from './host-tests';
 import { controlMetrics, space } from '@hongguo/ui/foundation';
+import { ACCOUNT_AVATAR_SIZE } from '../src/desktop/sidebar-metrics';
 import { tvInsets } from '../src/shell/tv-layout';
 
 /**
@@ -197,11 +198,12 @@ export function registerDesktopLayoutContractTests(entry: string, mode: TestMode
       expect(theme!.h).toBe(medium);
       expect(settings!.y).toBe(theme!.y);
       expect(theme!.x - settings!.x - settings!.w).toBe(space('sm'));
-      expect(account.w).toBe(space('3xl'));
+      expect(account.w).toBe(ACCOUNT_AVATAR_SIZE);
       expect(account.h).toBe(account.w);
       expect(account.x).toBe(navigation.x);
       expect(theme!.x + theme!.w).toBe(navigation.x + navigation.w);
       expect(account.y + account.h / 2).toBe(theme!.y + theme!.h / 2);
+      expect(theme!.y + theme!.h).toBe(780 - space('xs'));
       expect(app.count('role:button[我的账号]')).toBe(1);
     } finally {
       app.dispose();

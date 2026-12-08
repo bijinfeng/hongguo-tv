@@ -19,7 +19,7 @@ export function Sidebar(props: { store: Store }) {
       style={{
         width: desktopSidebarWidth(),
         paddingHorizontal: space('md'),
-        paddingBottom: space('md'),
+        paddingBottom: space('xs'),
         paddingTop: space('lg'),
         gap: space('lg'),
       }}
