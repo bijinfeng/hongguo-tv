@@ -297,11 +297,15 @@ export function registerDesktopVisualSweep(
             await app.waitFor('id:history-confirm-cancel', { state: 'gone' });
           }
           if (screen.name === 'settings') {
-            for (const [name, id] of [
-              ['playback', 'settings-autoplay-row'],
-              ['local-data', 'settings-local-data-row'],
-              ['about', 'settings-about'],
+            // Desktop settings shows one category per tab; a category that is not selected has no
+            // layout to measure.
+            for (const [name, id, tab] of [
+              ['playback', 'settings-autoplay-row', 'playback'],
+              ['local-data', 'settings-local-data-row', 'local-data'],
+              ['about', 'settings-about', 'about'],
             ]) {
+              await app.press(`id:settings-tab-${tab}`);
+              await app.waitFor(`id:${id}`);
               for (let attempt = 0; attempt < 8; attempt++) {
                 const bounds = app.layout(`id:${id}`);
                 const lane = app.layout('id:settings-content');
@@ -309,10 +313,10 @@ export function registerDesktopVisualSweep(
                 // The native host scrolls the inner view directly. On the Web host a programmatic
                 // scroll is a no-op, but taking the scroll surface first and then paging moves it;
                 // try the direct scroll and fall back to that combination when nothing moved.
-                // Focus a row inside the settings page, then page it: the Web host scrolls
-                // the focused page, while the native host also scrolls the inner view directly.
+                // Focus the selected tab, then page it: the Web host scrolls the focused page,
+                // while the native host also scrolls the inner view directly.
                 const before = app.layout(`id:${id}`)?.y;
-                await app.press('id:settings-theme-row');
+                await app.press(`id:settings-tab-${tab}`);
                 await app.keyboard.press('pagedown');
                 if (app.layout(`id:${id}`)?.y === before)
                   await app.scroll('id:settings-content', 350);
