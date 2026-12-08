@@ -126,22 +126,24 @@ export function registerSettingsTests(
     expect(second.texts().some((text) => text.includes('1.5×'))).toBe(true);
   });
 
-  shared(
-    'settings: quiet watching defaults off and a saved choice survives remounting',
-    async () => {
-      const first = await openSettings();
-      await selectPanel(first, 'playback');
-      await first.waitUntil(() => first.enabled('id:settings-quiet'));
-      await first.press('id:settings-quiet');
-      await first.waitUntil(() => stored(first)?.quietWatching === true);
+  // Quiet watching belongs to the desktop window player, so the TV player never lists the row.
+  if (target === 'desktop')
+    shared(
+      'settings: quiet watching defaults off and a saved choice survives remounting',
+      async () => {
+        const first = await openSettings();
+        await selectPanel(first, 'playback');
+        await first.waitUntil(() => first.enabled('id:settings-quiet'));
+        await first.press('id:settings-quiet');
+        await first.waitUntil(() => stored(first)?.quietWatching === true);
 
-      const second = await openSettings({ storage: first.storage() });
-      await selectPanel(second, 'playback');
-      await second.waitUntil(() => second.enabled('id:settings-quiet'));
-      await second.press('id:settings-quiet');
-      await second.waitUntil(() => stored(second)?.quietWatching === false);
-    },
-  );
+        const second = await openSettings({ storage: first.storage() });
+        await selectPanel(second, 'playback');
+        await second.waitUntil(() => second.enabled('id:settings-quiet'));
+        await second.press('id:settings-quiet');
+        await second.waitUntil(() => stored(second)?.quietWatching === false);
+      },
+    );
 
   native(
     'settings: failed saves keep their row and retry the intended value until it survives reopening',
