@@ -6,6 +6,11 @@ import {
   NavigationItem,
   Notice,
   SettingsPanels,
+  SettingsSectionHeadings,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   UiText,
   space,
 } from '@hongguo/ui';
@@ -17,7 +22,7 @@ import { SettingsAbout } from './settings/about';
 import { SettingsLocalData } from './settings/local-data';
 import { SettingsPlayback } from './settings/playback';
 import { SettingsUpdates } from './settings/updates';
-import { desktopContentFrame } from '../shell/ContentColumn';
+import { PageScroll } from '../shell/PageScroll';
 
 import type { Store } from '../store';
 import type { Updates } from '../updates';
@@ -40,76 +45,152 @@ const panels: { id: SettingsPanel; label: string; icon: string }[] = [
   { id: 'about', label: '关于', icon: Info },
 ];
 
-/** TV modules keep their controls in a bounded content pane; preference state stays in the store. */
+/** TV keeps a bounded rail and content pane; desktop switches categories with one tab row. */
 export function SettingsPage(props: { store: Store; updates?: Updates; tv: boolean }) {
   const panel = signal<SettingsPanel>('appearance');
   const readingAbout = () => props.tv && panel() === 'about';
-  return (
-    <View
-      testID="settings-page"
-      class="flex-1 min-h-0"
-      style={props.tv ? { gap: space('md') } : desktopContentFrame({ gap: space('md') })}
-    >
-      <View style={{ gap: props.tv ? undefined : space('xs') }}>
-        <BackButton
-          testID="settings-back"
-          label={props.store.backLabel()}
-          onPress={props.store.back}
-        />
-        <If when={!props.tv}>
-          <UiText role="page">设置</UiText>
+  const visiblePanels = () =>
+    panels.filter(
+      (item) =>
+        (item.id !== 'updates' || !!props.updates) &&
+        (item.id !== 'diagnostics' || diagnosticsAvailable()),
+    );
+  const header = () => (
+    <View style={{ gap: props.tv ? undefined : space('xs') }}>
+      <BackButton
+        testID="settings-back"
+        label={props.store.backLabel()}
+        target={props.store.target}
+        onPress={props.store.back}
+      />
+      <If when={!props.tv}>
+        <UiText role="page" testID="settings-title">
+          设置
+        </UiText>
+      </If>
+    </View>
+  );
+  const failure = () => (
+    <If when={props.store.settings.error() && !props.store.settings.failedKey()}>
+      <Notice
+        error
+        message={props.store.settings.error()}
+        retry={props.store.settings.retry}
+        testID="settings-save-error"
+      />
+    </If>
+  );
+  const content = () => (
+    <SettingsPanels.Provider value={true}>
+      <View style={{ gap: space(props.tv ? 'xl' : 'lg') }}>
+        <If when={panel() === 'appearance'}>
+          <SettingsAppearance store={props.store} />
+        </If>
+        <If when={panel() === 'playback'}>
+          <SettingsPlayback store={props.store} tv={props.tv} />
+        </If>
+        <If when={panel() === 'account'}>
+          <SettingsAccount store={props.store} />
+        </If>
+        <If when={panel() === 'updates' && !!props.updates}>
+          <SettingsUpdates store={props.store} updates={props.updates!} tv={props.tv} />
+        </If>
+        <If when={panel() === 'local-data'}>
+          <SettingsLocalData store={props.store} />
+        </If>
+        <If when={panel() === 'diagnostics'}>
+          <SettingsDiagnostics store={props.store} />
+        </If>
+        <If when={panel() === 'about'}>
+          <SettingsAbout updates={props.updates} />
         </If>
       </View>
-      <If when={props.store.settings.error() && !props.store.settings.failedKey()}>
-        <Notice
-          error
-          message={props.store.settings.error()}
-          retry={props.store.settings.retry}
-          testID="settings-save-error"
-        />
-      </If>
-      <View
-        class={props.tv ? 'flex-1 min-h-0 flex-row' : 'flex-1 min-h-0'}
-        style={{ gap: space('lg') }}
-      >
-        <If when={props.tv}>
-          <Scroll
-            testID="settings-navigation"
-            class="min-h-0 shrink-0 rounded-xl bg-muted/50"
-            style={{ width: fontScale() >= 1.25 ? 208 : 176 }}
-            contentStyle={{ padding: space('xs') }}
+    </SettingsPanels.Provider>
+  );
+  if (!props.tv) {
+    return (
+      <View testID="settings-page" class="flex-1 min-h-0">
+        <PageScroll
+          target="desktop"
+          testID="settings-content"
+          top={space('lg')}
+          bottom={space('2xl')}
+          gap={space('md')}
+        >
+          {header()}
+          {failure()}
+          <Tabs
+            value={panel()}
+            onChange={({ value }) => panel.set(value as SettingsPanel)}
+            testID="settings-tabs"
           >
-            <CardControls
-              label="设置分类"
-              vertical
-              onNavigate={props.store.noteFocusIntent}
-              gap={space('xs')}
+            <View
+              class="bg-background w-full border-b border-border"
+              style={{ position: 'sticky', top: 0, zIndex: 2 }}
             >
-              <Each
-                of={panels.filter(
-                  (item) =>
-                    (item.id !== 'updates' || !!props.updates) &&
-                    (item.id !== 'diagnostics' || diagnosticsAvailable()),
-                )}
-                key={(item) => item.id}
+              <TabsList
+                variant="line"
+                size="md"
+                accessibilityLabel="设置分类"
+                style={{ gap: space('md'), height: 40 }}
               >
-                {(item) => (
-                  <NavigationItem
-                    testID={`settings-panel-${item().id}`}
-                    label={item().label}
-                    icon={item().icon}
-                    presentation="rail"
-                    target="tv"
-                    current={panel() === item().id}
+                <Each of={visiblePanels()} key={(item) => item.id}>
+                  {(item) => (
+                    <TabsTrigger value={item().id} testID={`settings-tab-${item().id}`}>
+                      {item().label}
+                    </TabsTrigger>
+                  )}
+                </Each>
+              </TabsList>
+            </View>
+            <Each of={visiblePanels()} key={(item) => item.id}>
+              {(item) => (
+                <TabsContent value={item().id}>
+                  <SettingsSectionHeadings.Provider value={false}>
+                    {content()}
+                  </SettingsSectionHeadings.Provider>
+                </TabsContent>
+              )}
+            </Each>
+          </Tabs>
+        </PageScroll>
+      </View>
+    );
+  }
+  return (
+    <View testID="settings-page" class="flex-1 min-h-0" style={{ gap: space('md') }}>
+      {header()}
+      {failure()}
+      <View class="flex-1 min-h-0 flex-row" style={{ gap: space('lg') }}>
+        <Scroll
+          testID="settings-navigation"
+          class="min-h-0 shrink-0 rounded-xl bg-muted/50"
+          style={{ width: fontScale() >= 1.25 ? 208 : 176 }}
+          contentStyle={{ padding: space('xs') }}
+        >
+          <CardControls
+            label="设置分类"
+            vertical
+            onNavigate={props.store.noteFocusIntent}
+            gap={space('xs')}
+          >
+            <Each of={visiblePanels()} key={(item) => item.id}>
+              {(item) => (
+                <NavigationItem
+                  testID={`settings-panel-${item().id}`}
+                  label={item().label}
+                  icon={item().icon}
+                  presentation="rail"
+                  target="tv"
+                  current={panel() === item().id}
 
-                    class="w-full"
-                    onPress={() => panel.set(item().id)}
-                  />
-                )}
-              </Each>
-            </CardControls>
-          </Scroll>
-        </If>
+                  class="w-full"
+                  onPress={() => panel.set(item().id)}
+                />
+              )}
+            </Each>
+          </CardControls>
+        </Scroll>
         <View
           testID={readingAbout() ? 'focus-region-settings-about' : undefined}
           focusable={readingAbout()}
@@ -117,44 +198,8 @@ export function SettingsPage(props: { store: Store; updates?: Updates; tv: boole
           accessibilityLabel={readingAbout() ? '关于内容' : undefined}
           class="flex-1 min-h-0"
         >
-          <Scroll
-            testID="settings-content"
-            class="flex-1 min-h-0"
-            contentStyle={{ padding: props.tv ? 6 : 0 }}
-          >
-            <SettingsPanels.Provider value={true}>
-              <View
-                style={{ gap: space(props.tv ? 'xl' : 'lg'), maxWidth: props.tv ? undefined : 800 }}
-              >
-                <If when={!props.tv || panel() === 'appearance'}>
-                  <SettingsAppearance store={props.store} />
-                </If>
-                <If when={!props.tv || panel() === 'playback'}>
-                  <SettingsPlayback store={props.store} tv={props.tv} />
-                </If>
-                <If when={!props.tv || panel() === 'account'}>
-                  <SettingsAccount store={props.store} />
-                </If>
-                <If when={props.updates && (!props.tv || panel() === 'updates')}>
-                  {() => (
-                    <SettingsUpdates store={props.store} updates={props.updates!} tv={props.tv} />
-                  )}
-                </If>
-                <If when={!props.tv || panel() === 'local-data'}>
-                  <SettingsLocalData store={props.store} />
-                </If>
-                <If when={!props.tv || panel() === 'diagnostics'}>
-                  <SettingsDiagnostics store={props.store} />
-                </If>
-                <If when={props.tv && panel() === 'about'}>
-                  <SettingsAbout updates={props.updates} />
-                </If>
-                {/* Desktop stacks every module on one page, so the version closes it. */}
-                <If when={!props.tv}>
-                  <SettingsAbout updates={props.updates} />
-                </If>
-              </View>
-            </SettingsPanels.Provider>
+          <Scroll testID="settings-content" class="flex-1 min-h-0" contentStyle={{ padding: 6 }}>
+            {content()}
           </Scroll>
         </View>
       </View>

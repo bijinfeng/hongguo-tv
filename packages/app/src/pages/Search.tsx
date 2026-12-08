@@ -108,6 +108,7 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
         <BackButton
           testID="search-back"
           label={props.store.backLabel()}
+          target={props.store.target}
           onPress={props.store.back}
         />
       </If>

@@ -39,7 +39,7 @@ export function registerSettingsTests(
   // `modules` stand-ins are headless-only; the storage-failure case stays in the native entry.
   const { native, shared } = hostTests(mode);
   const selectPanel = async (app: Awaited<ReturnType<typeof open>>, panel: string) => {
-    if (target === 'tv') await app.press(`id:settings-panel-${panel}`);
+    await app.press(`id:${target === 'tv' ? 'settings-panel' : 'settings-tab'}-${panel}`);
   };
   const dimensions = {
     width: target === 'tv' ? 1920 : 1440,
@@ -68,10 +68,11 @@ export function registerSettingsTests(
     shared(
       'desktop settings close with the app version and offer no dead auxiliary entries',
       async () => {
-        // Desktop stacks every module on one page instead of offering a panel rail. The version is
-        // the last thing there; tipping and third-party app promotion were removed by product
-        // decision, so neither may reappear as a label, a panel or a placeholder row.
+        // Desktop switches modules with one tab row; the version is its own tab. Tipping and
+        // third-party app promotion were removed by product decision, so neither may reappear as
+        // a label, a panel or a placeholder row.
         const app = await openSettings();
+        await selectPanel(app, 'about');
         await app.waitFor('id:settings-about');
         expect(app.texts().some((text) => /构建版本|开源许可/.test(text))).toBe(true);
         expect(app.texts().some((text) => /打赏|应用推荐/.test(text))).toBe(false);
@@ -234,6 +235,23 @@ export function registerSettingsTests(
     expect(
       app.texts().some((text) => text.includes(target === 'tv' ? '返回精选' : '返回发现')),
     ).toBe(true);
+    // The back's leading edge is the page's content edge, not its own padded box.
+    const back = app.layout('id:settings-back');
+    expect(back).not.toBeNull();
+    if (target === 'tv') {
+      const navigation = app.layout('id:settings-navigation');
+      expect(navigation).not.toBeNull();
+      expect(back!.x).toBe(navigation!.x);
+    } else {
+      const title = app.layout('id:settings-title');
+      expect(title).not.toBeNull();
+      expect(back!.x).toBe(title!.x);
+      // The header travels with the page: it sits inside the scroll surface, not above it.
+      const lane = app.layout('id:settings-content');
+      expect(lane).not.toBeNull();
+      expect(back!.y).toBeGreaterThanOrEqual(lane!.y);
+      expect(back!.y).toBeLessThan(lane!.y + lane!.height);
+    }
     await app.press('id:settings-back');
     await app.waitFor('id:settings-page', { state: 'gone' });
     const reopened = await openSettings();

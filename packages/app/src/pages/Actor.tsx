@@ -34,6 +34,7 @@ export function Actor(props: { store: Store; actorId: string; title: string; act
         }}
         testID="actor-back"
         label={props.store.backLabel()}
+        target={props.store.target}
         onPress={() => props.store.back()}
       />
       <View
