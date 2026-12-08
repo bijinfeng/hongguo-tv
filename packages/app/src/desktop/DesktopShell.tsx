@@ -1,5 +1,5 @@
-import { View, type ImageAsset } from 'nsh';
-import { currentWindow, isAvailable } from 'nsh/desktop';
+import { effect, platform, View, type ImageAsset, type ViewStyle } from 'nsh';
+import { currentWindow, isAvailable, type ResizeEdge } from 'nsh/desktop';
 import { ErrorToasts, Toaster, radius } from '@hongguo/ui';
 import { Pages } from './Pages';
 import { Sidebar } from './Sidebar';
@@ -8,6 +8,50 @@ import { Topbar } from './Topbar';
 
 import type { Store } from '../store';
 import type { Updates } from '../updates';
+
+/** GTK's window controls cannot be sized to the shared title bar, so on Linux the window
+ * is made frameless and the app draws its own controls and resize edges. Elsewhere the platform's
+ * frame and controls are kept. Read at module load: the platform does not change. */
+const frameless = platform.os === 'linux';
+
+/** Thickness of the window's resize edges, in points. */
+const RESIZE_EDGE = 8;
+/** Size of the corner resize hit areas, in points (larger than the edge for diagonal grabs). */
+const RESIZE_CORNER = 12;
+
+/** One transparent resize handle at an edge or corner of a frameless window. `position: fixed`
+ * lays it in the window root and mounts it above the content, so a press at the very edge starts
+ * the resize instead of reaching a view under it. */
+function ResizeHandle(props: { edge: ResizeEdge; style: ViewStyle }) {
+  return (
+    <View desktop={{ windowResize: props.edge }} style={{ position: 'fixed', ...props.style }} />
+  );
+}
+
+/** The eight resize handles of a frameless window: four edges and four corners. Rendered above the
+ * content at the very edges, where they do not steal clicks from the page. */
+function ResizeHandles() {
+  const edge = RESIZE_EDGE;
+  const corner = RESIZE_CORNER;
+  return (
+    <>
+      <ResizeHandle edge="top" style={{ top: 0, left: 0, right: 0, height: edge }} />
+      <ResizeHandle edge="bottom" style={{ bottom: 0, left: 0, right: 0, height: edge }} />
+      <ResizeHandle edge="left" style={{ top: 0, bottom: 0, left: 0, width: edge }} />
+      <ResizeHandle edge="right" style={{ top: 0, bottom: 0, right: 0, width: edge }} />
+      <ResizeHandle edge="topLeft" style={{ top: 0, left: 0, width: corner, height: corner }} />
+      <ResizeHandle edge="topRight" style={{ top: 0, right: 0, width: corner, height: corner }} />
+      <ResizeHandle
+        edge="bottomLeft"
+        style={{ bottom: 0, left: 0, width: corner, height: corner }}
+      />
+      <ResizeHandle
+        edge="bottomRight"
+        style={{ bottom: 0, right: 0, width: corner, height: corner }}
+      />
+    </>
+  );
+}
 
 /**
  * Desktop and web outer frame: the window's title bar across the top, then the fixed rail beside
@@ -23,6 +67,14 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
   const cinema = () => props.store.playing() && (fullScreen() || quiet());
   /** Only a real window has controls and a drag region, so only it keeps the collapsed strip. */
   const bar = () => !fullScreen() && !(cinema() && !isAvailable);
+
+  // Drop GTK's frame and window-control overlay on Linux so the app can draw its own title bar
+  // buttons (TitleBar) and resize edges. Set before the first frame paints: the window is hidden
+  // until then, so no native chrome flashes.
+  if (frameless && window) {
+    effect(() => window.set({ frame: 'none' }));
+  }
+
   return (
     <ErrorToasts.Provider value={true}>
       // The shell owns the surface behind the window bar. In the cinema the bar keeps a transparent
@@ -30,7 +82,7 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
       // above a black picture in the light theme.
       <View class={`flex-1 flex-col ${cinema() ? 'bg-cinema' : 'bg-sidebar'}`}>
         {/* Full screen drops the bar outright; quiet watching keeps a transparent strip so a native
-          window can still be dragged and the system's controls still work. A browser has neither,
+          window can still be dragged and the window's controls still work. A browser has neither,
           so it drops the row too rather than opening on a blank band above the picture. */}
         <If when={bar()}>
           <TitleBar collapsed={cinema()}>
@@ -49,6 +101,11 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
             <Pages store={props.store} updates={props.updates} />
           </View>
         </View>
+        {/* A frameless window has no system resize borders, so the app supplies its own. Full
+          screen owns the whole display and needs none. */}
+        <If when={frameless && !fullScreen()}>
+          <ResizeHandles />
+        </If>
       </View>
       <Toaster placement="bottomRight" />
     </ErrorToasts.Provider>

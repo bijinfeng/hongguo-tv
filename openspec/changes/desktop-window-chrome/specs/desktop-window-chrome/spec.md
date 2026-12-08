@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义桌面窗口的标题栏行为：隐藏系统标题栏后，应用自绘的顶带如何与三端原生窗口控件共存、如何保持拖拽与窗口菜单、以及在全屏与影院态下如何收束，同时让 Web 无窗口目标保持等价布局。
+定义桌面窗口的标题栏行为：隐藏系统标题栏后，应用自绘的顶带如何与窗口控件共存（macOS 红绿灯与 Windows caption 按钮归平台保留；Linux 的 GTK 控件尺寸不可调，改为无边框窗口由应用自绘控件与缩放边；Web 宿主没有窗口，复用同一自绘控件行）、如何保持拖拽与窗口菜单、以及在全屏与影院态下如何收束，同时让 Web 无窗口目标保持等价布局。
 
 ## ADDED Requirements
 
@@ -23,15 +23,20 @@
 #### Scenario: Web target keeps the same content
 
 - **WHEN** 同一套界面在 Web 目标打开
-- **THEN** 标题栏内容行与桌面一致，但不预留窗口控件安全区，也不参与窗口拖拽
+- **THEN** 标题栏内容行与桌面一致，并同样绘制应用自绘的最小化、最大化、关闭三个按钮（Web 没有窗口，标记不触发真实窗口行为），不预留原生控件安全区，也不参与窗口拖拽
 
-### Requirement: Native window controls are reserved, not redrawn
+### Requirement: The platform owns the window controls, and the app draws them where the platform cannot size them
 
-标题栏 SHALL 保留平台原生窗口控件，并按其实际占用宽度让出内容：macOS 为左上角红绿灯，Windows 为右侧 caption 按钮，Linux 为跟随 `gtk-decoration-layout` 的 GTK 控件（可能在左也可能在右）。应用 MUST NOT 自行绘制、替换或模仿这些控件。
+标题栏 SHALL 保留平台原生窗口控件，并按其实际占用宽度让出内容：macOS 为左上角红绿灯，Windows 为右侧 caption 按钮；这两端的控件尺寸、位置与外观归平台，应用 MUST NOT 自绘、替换或模仿。Linux 的 GTK 控件尺寸与间距由桌面主题决定、`titleBar` 的 `height` 只移动其位置（[longbridge/nsh#4927](https://github.com/longbridge/nsh/issues/4927)，官方结论为不提供度量 API），因此 Linux SHALL 改为无边框窗口（运行时 `frame: "none"`）并由应用自绘最小化、最大化、关闭三个按钮，各以 `desktop={{ windowControl }}` 标记为对应的系统窗口按钮，由平台完成按压并暴露无障碍角色。Web 宿主没有自己的窗口，SHALL 复用同一个自绘控件行，使这组按钮在无原生宿主时仍可见。
+
+#### Scenario: macOS and Windows keep the native controls
+
+- **WHEN** 同一构建在 macOS 或 Windows 运行
+- **THEN** 窗口保留该平台的原生控件，应用不绘制任何窗口按钮，内容按 `titleBar().left`/`right` 让位
 
 #### Scenario: Controls reported at either edge
 
-- **WHEN** 平台把窗口控件放在左侧或右侧，或用户把 GTK 按钮改到另一边
+- **WHEN** macOS 或 Windows 把窗口控件放在左侧或右侧
 - **THEN** 标题栏内容让出对应一侧的宽度，控件不与品牌、搜索或账号重叠
 
 #### Scenario: Control widths change at runtime
@@ -42,7 +47,36 @@
 #### Scenario: Content never sits under a control
 
 - **WHEN** 窗口被缩到最小允许尺寸
-- **THEN** 品牌、搜索与账号仍在可用区域内，不被原生控件遮挡
+- **THEN** 品牌、搜索与账号仍在可用区域内，不被窗口控件遮挡
+
+#### Scenario: Linux draws its own controls
+
+- **WHEN** 同一构建在 Linux 运行
+- **THEN** 窗口没有系统边框，标题栏末端是应用自绘的最小化、最大化、关闭按钮，各自是系统窗口按钮的命中目标，且不再出现 GTK 原生控件
+
+#### Scenario: Web host draws the same controls
+
+- **WHEN** 同一套界面在 Web 宿主打开
+- **THEN** 标题栏末端是应用自绘的最小化、最大化、关闭按钮，与 Linux 一致；因为没有窗口，按压不改变任何窗口状态
+
+### Requirement: A frameless window supplies its own resize edges
+
+无边框窗口 SHALL 由应用自绘八条缩放边（上、下、左、右四边与四个角），各以 `desktop={{ windowResize }}` 标记，使窗口仍可由用户缩放；缩放边 MUST 只压在窗口最外缘，MUST NOT 覆盖标题栏按钮或页面可点区域。保留系统边框的平台与没有窗口的 Web 宿主 MUST NOT 增加自绘缩放边。
+
+#### Scenario: Resizing from an edge
+
+- **WHEN** 用户从窗口任一边或角拖动
+- **THEN** 窗口按该边或角缩放
+
+#### Scenario: Fullscreen has no edges
+
+- **WHEN** 窗口进入全屏
+- **THEN** 应用不再绘制缩放边
+
+#### Scenario: Kept-frame platforms add none
+
+- **WHEN** 同一构建在 macOS、Windows 或 Web 运行
+- **THEN** 缩放由系统边框提供（Web 没有窗口可缩放），应用不绘制缩放边
 
 ### Requirement: Blank title bar area drags and maximizes
 
@@ -65,12 +99,12 @@
 
 ### Requirement: Title bar height stays shared across platforms
 
-标题栏高度 SHALL 由单一共享值给出，并同时满足：容纳控件、让原生控件垂直居中、且不因平台不同而各自变形。原生控件所在高度 MUST 与该共享高度一致。
+标题栏高度 SHALL 由单一共享值给出，并同时满足：容纳控件、让窗口控件垂直居中、且不因平台不同而各自变形。保留原生控件的平台上，原生控件所在高度 MUST 与该共享高度一致；Linux 与 Web 上应用自绘的按钮同样在该高度内居中。
 
 #### Scenario: All platforms share one height
 
-- **WHEN** 同一构建在 macOS、Windows、Linux 运行
-- **THEN** 三端标题栏高度相同，原生控件在该高度内居中
+- **WHEN** 同一构建在 macOS、Windows、Linux 或 Web 运行
+- **THEN** 各端标题栏高度相同，macOS／Windows 的原生控件与 Linux／Web 的自绘控件都在该高度内居中
 
 #### Scenario: System text scaling
 
@@ -79,7 +113,7 @@
 
 ### Requirement: Fullscreen and cinema collapse the bar
 
-全屏时标题栏 SHALL 收起到不占内容高度；窗口模式下的影院／安静观看态 SHALL 只保留一条透明拖拽带，原生控件仍可操作，其余标题栏内容隐藏。
+全屏时标题栏 SHALL 收起到不占内容高度；窗口模式下的影院／安静观看态 SHALL 只保留一条透明拖拽带，窗口控件仍可操作，其余标题栏内容隐藏。
 
 #### Scenario: Fullscreen removes the bar
 

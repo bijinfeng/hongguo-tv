@@ -4,47 +4,54 @@
 
 See `proposal.md` — Why. Current desktop shell is `<DesktopShell>` = 176 侧栏 + 一个 `flex-1` 右列，右列里 `Topbar`（86 高）再叠 `Pages`。`apps/desktop/nsh.json` 目前只有一个 `window.defaultSize`，没有 `titleBar`，所以系统标题栏仍在。`apps/web/App.tsx` 复用同一个 `DesktopShell`，因此任何外壳改动会同时作用于 Web。
 
-NSH 0.7 的类型已确认这批能力存在（`apps/desktop/.nsh/types/`）：
+NSH 0.8.1 的类型已确认这批能力存在（`apps/desktop/.nsh/types/`）：
 
 - `WindowAttributes.titleBar: { style: "default" | "hidden", height?: number | null, controlsOffset?: Point | null }`
-- `TitleBarArea { height, left, right }`，由 `titleBar()` 响应式返回；系统标题栏可见或非桌面端时全为 0
-- `TitleBar` 组件：整行可拖拽、双击执行系统标题栏行为、只在与原生控件重叠的左右边缘自动补内距
+- `WindowAttributes.frame: "default" | "none"`：`none` 去掉系统边框连同其控件与缩放边，可运行时经 `window.set()` 切换
+- `TitleBarArea { height, left, right }`，由 `titleBar()` 响应式返回；系统标题栏可见、非桌面端或无边框窗口时全为 0
 - `desktop={{ windowDrag }}`：任意视图可作为拖拽区，内部输入框与带按压处理器的视图保持可点击
-- `desktop={{ windowControl }}`：把自绘视图当作系统窗口按钮命中（本变更不使用）
+- `desktop={{ windowControl }}` / `desktop={{ windowResize }}`：把自绘视图当作系统窗口按钮命中 / 按某条边或角缩放窗口
 
-`titleBar()` 的 `left` / `right` 是“控件实际占用宽度”，不是平台常量：macOS 红绿灯在左，Windows caption 在右，GTK 跟随 `gtk-decoration-layout` 可左可右。这是让位逻辑必须读它而不是写死平台判断的原因。
+`titleBar()` 的 `left` / `right` 是“控件实际占用宽度”，不是平台常量：macOS 红绿灯在左，Windows caption 在右，GTK 跟随 `gtk-decoration-layout` 可左可右。这是让位逻辑必须读它而不是写死平台判断的原因。Linux 的 GTK 控件不读应用的尺寸请求，`height` 只移动其位置（[#4927](https://github.com/longbridge/nsh/issues/4927)，官方结论为不提供度量 API），因此这一端改用无边框自绘。
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- 一条横贯窗口的标题栏，品牌、页面名、搜索、账号在三种原生控件布局下都不被遮挡。
-- 拖拽、双击最大化、右键窗口菜单、输入框可点这些系统行为全部保留，不靠自绘按钮补。
+- 一条横贯窗口的标题栏，品牌、页面名、搜索、账号在 macOS／Windows 的原生控件与 Linux、Web 的自绘控件下都不被遮挡。
+- 拖拽、双击最大化、右键窗口菜单、输入框可点这些系统行为全部保留。
+- Linux 的窗口按钮尺寸与间距由应用决定，不再受 GTK 主题限制。
 - 全屏与影院态有明确收束规则，且标题栏高度是唯一来源，播放器常量从它推导。
-- Web 目标零窗口依赖：同一组件在 Web 下无拖拽、无安全区、不炸。
+- Web 目标零窗口依赖：同一组件在 Web 下不依赖窗口 API，由应用自绘同一组窗口按钮，无安全区、不炸。
 
 **Non-Goals:**
 
-- 不实现 frameless（`frame: "none"`）。这会同时丢掉 Linux 的 CSD 圆角、阴影与窗口管理器缩放边，需要自绘 8 条 resize 边，收益只是自绘按钮。用户诉求是自绘标题栏，不是自绘按钮。
+- 不在 macOS／Windows 上自绘窗口控件：这两端原生控件已与平台一致，frameless 只会带来缩放、Snap、DPI 与失焦态的重做。
 - 不做 `controlsOffset` 微调（只在 macOS 红绿灯位置需要偏离居中时用），首版信任 NSH 居中。
 - 不改 TV 外壳、不改 `packages/ui` 控件几何。
 
 ## Decisions
 
-### 隐藏系统标题栏，保留 frame
+### 隐藏系统标题栏，frame 按平台
 
-`nsh.json` 写 `window.titleBar: { style: "hidden", height: 48 }`，`frame` 保持默认。
+`nsh.json` 写 `window.titleBar: { style: "hidden", height: 48 }`，首帧即无系统标题栏。`frame` 保持默认；Linux 在运行时改为 `none`（见下条）。
 
-- 保留 frame 换来：Linux 仍有 CSD 圆角、阴影、窗口管理器缩放；Windows 仍由 NSH 绘制 Win11 caption 按钮（含 Snap 布局悬停、DPI、失焦变暗、深色跟随）；macOS 仍由 AppKit 绘制红绿灯。
-- 备选 `frame: "none"` + 自绘按钮被否：需要自绘 8 条 resize 边、自己处理 Snap 布局、自己适配 DPI 与失焦态，且 Linux 失去窗口管理器缩放。用户确认要“自定义标题栏”，未要求自绘按钮。
+- 保留 frame 换来：Windows 仍由 NSH 绘制 Win11 caption 按钮（含 Snap 布局悬停、DPI、失焦变暗、深色跟随）；macOS 仍由 AppKit 绘制红绿灯；Linux 在改 `none` 前保留窗口管理器缩放。
 - 高度写进 `nsh.json` 而不是仅由组件决定，是为了首帧就无系统标题栏，避免启动闪一下原生标题栏。
 
-### 48 而非 52 或 32
+### 标题栏高度 48
 
-- 微软 Fluent 给“含搜索框或头像”的标题栏 48，给纯标题 32；VS Code 用 35 容器 + 22 控件。
-- 本界面在标题栏内同时放搜索与账号，取 48。
-- 搜索框按 `control-md` 的 40 高（DESIGN 把 44 标注为移动端触控例外），48 减去 40 留 4+4。
-- 早期稿件曾按搜索 44 推出 52；确认采用 40 后回到 48，减少 4 个点的垂直占用。
+- 唯一来源是 `DESIGN.md §桌面公共外框` 与 `packages/app/src/desktop/title-bar-metrics.ts`；`nsh.json` 的 `titleBar.height` MUST 与它一致。
+- 48 同时容纳标题栏内的 md 搜索框与账号动作，并给窗口控件留出垂直居中空间。
+
+### Linux 自绘窗口控件与缩放边（官方推荐）
+
+- 起因：Linux 的 GTK 控件尺寸与间距由桌面主题决定，`titleBar.height` 只移动其位置，应用无法调整（[#4927](https://github.com/longbridge/nsh/issues/4927)，官方明确不提供度量 API，只把 `height` 不改变控件大小写进文档）。
+- 做法：Linux 运行时 `window.set({ frame: "none" })` 去掉系统边框，应用在标题栏末端自绘最小化／最大化／关闭三个按钮，各以 `desktop={{ windowControl }}` 标记；窗口改由八条 `desktop={{ windowResize }}` 缩放边缩放。
+- 按钮尺寸、间距与 hover 归应用（用官方控件尺度 token），平台仍完成按压、无障碍与窗口行为，不是纯视觉模仿。
+- 只对 Linux 生效；macOS／Windows 走原生分支，避免重做各自的缩放、Snap、DPI 与失焦态。
+- Web 宿主没有自己的窗口，复用同一个自绘控件行（`platform.os === "linux" || platform.os === "web"`）；它不绘缩放边，因为没有窗口可缩放。
+- 代价：Linux 失去 CSD 圆角与阴影，窗口管理器缩放改由应用缩放边承担（见 Risks）。
 
 ### 让位读 `titleBar()`，不判断平台
 
@@ -56,13 +63,14 @@ right = titleBar().right + 12
 - `titleBar()` 在系统标题栏可见、非桌面、全屏无控件时返回 0，公式自然退化，无需分支。
 - 用响应式读取而非启动时快照：全屏进出、GTK 布局切换都会改变占用宽度，读响应式值即自动跟随。
 - 备选：按 `process.platform` 查表写 90 / 138 / 84。被否：Linux 用户可改按钮位置，写死会重叠或留大空白；且平台常量会随 NSH 版本漂移。
+- Linux 改无边框后 `titleBar()` 的 `left`/`right` 为 0，让位退化为常规内距；右侧宽度改由自绘按钮组占用（见上条）。
 
 ### `TitleBar` 组件 + `Topbar` 降为内容行
 
-- `<TitleBar>`（新）负责：整行拖拽、让位内距、48 高度、影院态收束。
+- `<TitleBar>`（新）负责：整行拖拽、让位内距、48 高度、影院态收束；Linux 与 Web 上另绘最小化／最大化／关闭按钮组。
 - `<Topbar>`（改）只负责内容：品牌、页面名、搜索、账号，横向排布，不再自带 86 高度与自己的 inset。
 - 拆分理由：拖拽与让位是窗口语义，内容排布是页面语义。合成一个组件会让 Web 分支必须带一堆 `if (desktop)`。
-- 影院态由 `TitleBar` 判断（复用 `DesktopShell` 已有的 `cinema()`），内容行整体不渲染。
+- 影院态由 `TitleBar` 判断（复用 `DesktopShell` 已有的 `cinema()`），内容行整体不渲染，仅保留按钮组与拖拽带。
 
 ### 品牌从侧栏移到标题栏
 
@@ -70,13 +78,15 @@ right = titleBar().right + 12
 - 品牌移到标题栏左侧（原生控件安全区之后），侧栏成为纯导航。
 - 备选：加宽侧栏到 232 让两者同行。被否：内容区变窄 56px，且 15%→20% 的轨道占比过高。
 
-### Web 走同一组件、不同能力
+### Web 走同一组件、同一自绘控件行
 
-`<TitleBar>` 内读 `isAvailable`（`nsh/desktop`）：
+`<TitleBar>` 以 `platform.os` 选择分支（`nsh`）：
 
-- 桌面：`windowDrag` 开，读 `titleBar()`，`boxShadow` 等窗口级效果交给宿主。
-- Web：不设置 `windowDrag`，`titleBar()` 返回 0，内容行仍然渲染。
-- 影院态在 Web 下整条隐藏（与现状一致）。
+- 桌面（macOS／Windows）：`windowDrag` 开，读 `titleBar()` 让位，控件归平台，`boxShadow` 等窗口级效果交给宿主。
+- Linux 与 Web：走同一个自绘分支（`platform.os === "linux" || platform.os === "web"`）。Linux 无边框故系统不提供控件，Web 宿主没有窗口故无控件可让位，两者都绘制同一组最小化／最大化／关闭按钮（`testID="window-controls"`），内容行取 `controlGap()` 常规内距，不读 `titleBar()`。
+- 该分支在 `isAvailable` 之前判断：浏览器恒 `isAvailable === false`，原生窗口也可能尚未就绪，按窗口状态选择会永久停在回退分支。
+- 影院态在 Web 与 Linux 下整条折叠到只剩按钮与拖拽带（与桌面一致）。
+- 回退分支（`!isAvailable` 且非 Linux／Web 自绘，例如原生窗口尚未就绪）保留一条无按钮的普通顶栏。
 
 ## Risks / Trade-offs
 
@@ -85,7 +95,7 @@ right = titleBar().right + 12
 - **[双击最大化在 Linux 上依赖窗口管理器]** → 交给 `TitleBar` 的系统行为，不自实现；真机分别在有/无窗口管理器合成下观察。
 - **[删除 86 顶栏影响播放器画面高度]** → `player/layout.ts` 的 `CHROME` 常量同步收窄，必须在 1180×780 与 1440×1000 两个尺寸重算，不能只在放大窗口下看。
 - **[红绿灯在 48 内的实际垂直居中未验]** → 依赖 NSH 的居中实现，列入真机待验；若偏移，用 `controlsOffset` 修正而不是改标题栏高度。
-- **[Web 与桌面共用组件导致桌面逻辑泄漏到浏览器]** → 所有窗口 API 经 `isAvailable` 守卫；Web 侧的 `titleBar()` 恒 0 已写入 spec 场景。
+- **[Web 与桌面共用组件导致桌面逻辑泄漏到浏览器]** → 所有窗口 API 经 `isAvailable` 守卫；Web 与 Linux 共用自绘按钮行，`windowControl`／`windowDrag` 标记在 Web 宿主下不产生窗口行为，spec 场景已写明。
 
 ## Migration Plan
 

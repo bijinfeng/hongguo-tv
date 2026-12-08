@@ -5,14 +5,14 @@ import { TITLE_BAR_HEIGHT } from '../src/desktop/title-bar-metrics';
 /**
  * The title bar contract that can be checked without a real window: one shared height, and no
  * reserved width when the platform reports no window controls (a browser, or a system title bar
- * still visible). The bar itself is native, so dragging and control hit areas are verified on a
- * real host instead.
+ * still visible). A browser draws the app's own controls; a native host reports the platform's
+ * insets instead, and dragging and control hit areas are verified there.
  */
 export function registerTitleBarTests(entry = './Preview.tsx', mode: TestMode = 'all') {
   // The two Web-host rows prove the shared content row; the native host adds the control insets.
   const { shared } = hostTests(mode);
   shared(
-    'title bar keeps one height and reserves nothing when no controls are reported',
+    'title bar keeps one height, draws its own controls, and reserves no width on Web',
     async () => {
       const app = await open(entry, {
         platform: 'web',
@@ -24,6 +24,7 @@ export function registerTitleBarTests(entry = './Preview.tsx', mode: TestMode = 
         host: { params: { preview: 'title-bar' } },
       });
       expect(app.shows('id:titlebar-brand')).toBe(true);
+      expect(app.shows('id:window-controls')).toBe(true);
       const texts = app.texts();
       expect(texts).toContain(String(TITLE_BAR_HEIGHT));
       expect(texts.filter((text) => text === '0').length).toBe(2);
