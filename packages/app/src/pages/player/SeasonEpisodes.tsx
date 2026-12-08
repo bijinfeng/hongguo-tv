@@ -279,9 +279,11 @@ export function SeasonEpisodes(props: SeasonEpisodesProps) {
       </If>
       <If when={!props.cinema}>
         <RailSeasons {...props} />
-        <Text role="header" accessibilityLevel={2} class="text-lg font-semibold text-foreground">
-          {summary()?.title ?? props.drama.title}
-        </Text>
+        <If when={!props.inPage}>
+          <Text role="header" accessibilityLevel={2} class="text-lg font-semibold text-foreground">
+            {summary()?.title ?? props.drama.title}
+          </Text>
+        </If>
       </If>
       <If when={props.detail.loading()}>
         <Notice message="正在加载选集…" />

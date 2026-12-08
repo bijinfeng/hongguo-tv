@@ -278,16 +278,13 @@ export function registerDesktopVisualSweep(
           console.log('DESKTOP_VISUAL_SCREEN', suffix, screen.name);
           await screen.open(app);
           await app.waitFor(screen.ready, { timeout: 20_000 });
-          if (screen.name === 'player') {
-            fits('player-back');
-            expect(app.shows('id:search-field')).toBe(false);
-            expect(app.shows('id:nav-account')).toBe(false);
-          } else {
-            fits('desktop-sidebar');
-            fits('search-field');
-            fits('nav-account');
-            fits('nav-theme');
-          }
+          // Windowed playback keeps the public shell; only the quiet-watching state drops it, and
+          // that state is covered by the player host suite.
+          if (screen.name === 'player') fits('player-back');
+          fits('desktop-sidebar');
+          fits('search-field');
+          fits('nav-account');
+          fits('nav-theme');
           await capture(screen.name);
           if (screen.name === 'history') {
             await app.press('id:history-manage');

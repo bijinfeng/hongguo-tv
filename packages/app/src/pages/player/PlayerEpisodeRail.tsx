@@ -1,5 +1,5 @@
 import { View } from 'nsh';
-import { CinemaText, Cover, EpisodeRail, space } from '@hongguo/ui';
+import { CinemaText, Cover, EpisodeRail, UiText, space } from '@hongguo/ui';
 import { SeasonEpisodes } from './SeasonEpisodes';
 import { playerEpisodeLabelWidth } from './layout';
 
@@ -22,6 +22,7 @@ export type PlayerEpisodeRailProps = {
   width: number;
   stacked: boolean;
   compact: boolean;
+  cinema?: boolean;
   playingId?: string;
   resume: Store['resume'];
   onBrowse: () => void;
@@ -33,7 +34,7 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
   const coverWidth = () => space('3xl');
   const coverHeight = () => Math.round(coverWidth() * 1.35);
   return (
-    <EpisodeRail width={props.width} inline={props.compact}>
+    <EpisodeRail width={props.width} inline={props.compact} cinema={props.cinema}>
       <View
         class={props.compact ? 'flex-row items-center' : ''}
         style={{ padding: props.compact ? 0 : space('md'), gap: space('sm') }}
@@ -55,19 +56,37 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
               </View>
             </If>
             <View class="flex-1 min-w-0">
-              <CinemaText variant="stage" lines={2}>
-                {props.drama.title}
-              </CinemaText>
+              <If
+                when={props.cinema}
+                else={
+                  <UiText role="section" lines={2}>
+                    {props.drama.title}
+                  </UiText>
+                }
+              >
+                <CinemaText variant="stage" lines={2}>
+                  {props.drama.title}
+                </CinemaText>
+              </If>
             </View>
           </View>
         </If>
         <View style={{ width: props.compact ? playerEpisodeLabelWidth() : undefined }}>
-          <CinemaText variant="title" headingLevel={2} testID="player-episodes-title">
-            选集
-          </CinemaText>
+          <If
+            when={props.cinema}
+            else={
+              <UiText role="title" accessibilityLevel={2} testID="player-episodes-title">
+                选集
+              </UiText>
+            }
+          >
+            <CinemaText variant="title" headingLevel={2} testID="player-episodes-title">
+              选集
+            </CinemaText>
+          </If>
         </View>
         <SeasonEpisodes
-          cinema
+          cinema={props.cinema}
           inPage
           seasons={props.seasons}
           detail={props.detail}

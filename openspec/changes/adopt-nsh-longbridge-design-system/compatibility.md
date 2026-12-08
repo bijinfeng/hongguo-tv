@@ -1,6 +1,6 @@
 # 官方组件兼容性门槛
 
-状态：**当前使用 NSH 0.8.1；三端 check/build、工具与 Rust 测试、安全检查、Web 53/53 通过。完整 verify 的唯一业务失败是官方 AlertDialog 默认取消焦点；官方 Menu、Select、DataTable 的独立失败仍开放，最终迁移尚未完成。** 图标包使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [VALIDATION](../../../docs/VALIDATION.md#基础组件还原)。
+状态：**当前使用 NSH 0.8.1；三端 check/build、工具与 Rust 测试、安全检查、Web 53/53 通过。完整 verify 的唯一业务失败是官方 AlertDialog 默认取消焦点；官方 Menu、Select、DataTable 的独立失败仍开放，最终迁移尚未完成。** 图标包使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [VALIDATION](../../../docs/VALIDATION.md#基础组件还原)。上游 `main` 已领先锁定提交 83 个 commit（含 15 个新组件与 2 个失败项修复），整条线待 NSH 下一个 0.8.x 正式版才可接入，见下文「上游新版本门槛」。
 
 ## 已核对的版本
 
@@ -9,11 +9,30 @@
 | 仓库 CLI          | `.nsh-version` = `0.8.1`；本地 CLI `nsh 0.8.1 (98b97b1)`，macOS 与 Android runtime 已安装并校验               |
 | NSH release       | tag `v0.8.1` → `98b97b1cca7ee1a316e22747458d11c112b44c47`                                                     |
 | Android embedding | `nsh-embed-android.zip` SHA-256 `f507c3695f00cbfbdecf0341a8e6212648d0097722378b37841d59dfcf40e93e`            |
-| 官方组件库        | Longbridge `b159552b5532b9b9a870dc76c20e6e9ce1d46c45`，本次核对的 NSH 0.8 兼容提交                            |
+| 官方组件库        | Longbridge `b159552b5532b9b9a870dc76c20e6e9ce1d46c45`，本次核对的 NSH 0.8 兼容提交；上游 `main` 为 `6a78f98b`（领先 83 commit） |
 | 官方组件库 API    | `nsh-core` / `nsh-base` `0.8`；`Button`、`Input`、`Select`、`Dialog` 可在 NSH 0.8 上编译                      |
 | 官方图标包        | `nsh-icon`／`nsh-icon-lucide` `0.2.3`，crates.io 发布；来源 commit `9fe25cd866122ad509f1ce94067c9c8b667d7f0a` |
 
 官方组件库最新 `main` 已加入 `Dialog.autoFocus`，而 NSH 0.8.1 尚无该方法；因此锁定 `b159552`，不使用当前 main，也不修改上游源码绕过 API 差异。
+
+## 上游新版本门槛（2026-12-08 核对，待 NSH 发布）
+
+`nsh-longbridge` 上游 `main` 现为 `6a78f98b`，比锁定提交 `b159552` 领先 83 个 commit。`b159552` 的紧邻下一提交 `b5bc3aee`（`Dialog.autoFocus` #94）即引用 NSH 0.8.1 缺少的 API，其后新增组件与修复同样依赖未发布的 NSH 改动。上游 `Cargo.toml` 仍以 `[patch.crates-io]` 指向 nsh git `0b172b6e3a3145dc55602dd3ef4302f026080b80`，并注明该 patch 只在做 workspace 时生效，安装本 crate 的 App 必须使用 CLI 自带的 nsh 版本；当前 NSH 最新正式版仍为 `v0.8.1`，只有 `nightly`。因此**整条新线在 NSH 下一个 0.8.x 正式版发布前不可接入**，届时需同时升级 `.nsh-version`、三端 `nsh.json` 的 rev 与 `nsh.lock`。
+
+新增官方组件（15）：`Accordion`、`HoverCard`、`Breadcrumb`、`Empty`、`ScrollArea`、`NumberInput`、`ButtonGroup`、`TimeField`、`ResizablePanelGroup`／`ResizablePanel`、`Stepper`、`Tree`、`Command`／`CommandDialog`、`Shimmer`、`Alert`／`AlertTitle`／`AlertDescription`／`AlertAction`、`Sheet`。
+
+与本仓手搓组件对应、待新版本发布后迁移的目标：
+
+| 本仓现状                                   | 官方替代    | 备注                                                        |
+| ------------------------------------------ | ----------- | ----------------------------------------------------------- |
+| `Accordion`／`Disclosure`（overlay.tsx）    | `Accordion` | 直接替换；`Disclosure` 用单段 `Accordion` 表达               |
+| `Empty`（display.tsx）                      | `Empty`     | `EmptyMedia` default／icon 对应现有图标环                    |
+| `Notice`／部分 `InlineStatus`（display.tsx） | `Alert`     | 保留业务重试 owner；错误态用 `variant=destructive`           |
+| `SidePanel`（overlay.tsx）                  | `Sheet`     | 由垫在 `nsh/base` Sheet 改为官方 Sheet 样式层                |
+
+不对口、不迁移：`ContentSkeleton` 已用官方 `Skeleton`（`Shimmer` 是等待中的文字，非骨架）；`ActionBar` 保持 `nsh/base` `Toolbar`（官方 `ButtonGroup` 明确工具栏仍用 `Toolbar`）；`SearchPicker`／`SearchInput` 是内容搜索建议，官方 `Command` 面向动作面板。`Breadcrumb`、`HoverCard`、`NumberInput`、`TimeField`、`Stepper`、`Tree`、`Resizable*`、`ScrollArea`、`Command`、`Shimmer` 本仓暂无对应用法。
+
+同版本还收敛两个开放失败项：`AlertDialog` 默认取消焦点（#96 `autoFocus`、#107 聚焦 Cancel 一次）与 `DataTable` 焦点／选中行（#105、#155）。升级后需重新核对 `Select` 禁用后仍可提交（属 `nsh-base` 缺陷，需 nsh 修复）及上述行为门槛。本段为依赖门槛记录，不含行为验收结论。
 
 ## NSH 0.8.1 升级验证
 

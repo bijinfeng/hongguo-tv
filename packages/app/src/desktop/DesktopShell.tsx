@@ -21,15 +21,18 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
   // Quiet watching asks a windowed player for the same bare picture that full screen gives.
   const quiet = () => props.store.playing() && !!props.store.settings.quietWatching();
   const cinema = () => props.store.playing() && (fullScreen() || quiet());
+  /** Only a real window has controls and a drag region, so only it keeps the collapsed strip. */
+  const bar = () => !fullScreen() && !(cinema() && !isAvailable);
   return (
     <ErrorToasts.Provider value={true}>
       // The shell owns the surface behind the window bar. In the cinema the bar keeps a transparent
       // drag strip, so without this the strip showed the page `background` — a white 48-point band
       // above a black picture in the light theme.
       <View class={`flex-1 flex-col ${cinema() ? 'bg-cinema' : 'bg-sidebar'}`}>
-        {/* Full screen drops the bar outright; quiet watching keeps a transparent strip so the window
-          can still be dragged and the system's controls still work. */}
-        <If when={!fullScreen()}>
+        {/* Full screen drops the bar outright; quiet watching keeps a transparent strip so a native
+          window can still be dragged and the system's controls still work. A browser has neither,
+          so it drops the row too rather than opening on a blank band above the picture. */}
+        <If when={bar()}>
           <TitleBar collapsed={cinema()}>
             <Topbar store={props.store} logoMark={props.logoMark} />
           </TitleBar>

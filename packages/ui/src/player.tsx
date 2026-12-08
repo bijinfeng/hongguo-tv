@@ -272,6 +272,7 @@ export function CinemaControls(props: {
 export function CinemaText(props: {
   children?: JSX.Element;
   variant?: 'title' | 'stage' | 'time' | 'preview';
+  appearance?: 'cinema' | 'page';
   testID?: string;
   lines?: number;
   headingLevel?: number;
@@ -300,7 +301,10 @@ export function CinemaText(props: {
           props.variant === 'stage' || props.variant === 'title'
             ? textWeight('section')
             : textWeight('meta'),
-        color: token(props.variant === 'time' ? 'cinema-muted' : 'cinema-foreground'),
+        color:
+          props.appearance === 'page'
+            ? token(props.variant === 'time' ? 'muted-foreground' : 'foreground')
+            : token(props.variant === 'time' ? 'cinema-muted' : 'cinema-foreground'),
       }}
     >
       {props.children}
@@ -427,11 +431,21 @@ export function CinemaSettingRow(props: { label: string; children?: JSX.Element 
 }
 
 /** The page scrolls the rail with the picture, so its height follows the visible episodes. */
-export function EpisodeRail(props: { children?: JSX.Element; width: number; inline?: boolean }) {
+export function EpisodeRail(props: {
+  children?: JSX.Element;
+  width: number;
+  inline?: boolean;
+  cinema?: boolean;
+}) {
+  const cinema = () => props.cinema !== false;
   return (
     <View
       testID="player-episode-rail"
-      class={props.inline ? 'shrink-0' : 'shrink-0 overflow-hidden bg-cinema-control'}
+      class={
+        props.inline
+          ? 'shrink-0'
+          : `shrink-0 overflow-hidden ${cinema() ? 'bg-cinema-control' : 'bg-card'}`
+      }
       style={{
         width: props.width,
         borderRadius: props.inline ? 0 : radius('xl'),
