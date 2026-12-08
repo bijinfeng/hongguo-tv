@@ -102,6 +102,7 @@ export function Account(props: {
             <BackButton
               testID="account-back"
               label={props.store.backLabel()}
+              target={props.store.target}
               onPress={() => props.store.back()}
             />
             <If when={!props.tv}>

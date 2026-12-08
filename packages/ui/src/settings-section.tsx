@@ -5,6 +5,9 @@ import { UiText } from './display';
 /** Selects the appearance of desktop section surfaces and their rows. */
 export const SettingsPanels = context(false);
 
+/** Whether a section draws its own heading; a tab that already names it can leave it out. */
+export const SettingsSectionHeadings = context(true);
+
 /** A settings section owns its title and the rhythm between the rows below it. */
 export interface SettingsSectionProps {
   title: string;
@@ -17,10 +20,13 @@ export interface SettingsSectionProps {
 /** @description Groups setting rows under one heading without prescribing row content. */
 export function SettingsSection(props: SettingsSectionProps) {
   const panel = SettingsPanels();
+  const headings = SettingsSectionHeadings();
   const divided = () => props.variant !== 'card';
   return (
     <View testID={props.testID} style={{ gap: space('sm') }}>
-      <UiText role="section">{props.title}</UiText>
+      <If when={headings}>
+        <UiText role="section">{props.title}</UiText>
+      </If>
       <View
         class={panel ? 'rounded-xl bg-muted/30' : undefined}
         style={{

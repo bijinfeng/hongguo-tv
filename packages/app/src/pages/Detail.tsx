@@ -187,6 +187,7 @@ export function Detail(props: {
           <BackButton
             testID="detail-back"
             label={props.store.backLabel()}
+            target={props.store.target}
             onPress={() => props.store.back()}
           />
           <If
