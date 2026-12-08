@@ -3,32 +3,26 @@
 //! The scheduler runs the core diagnostic once per interval. The HTTP surface is public and
 //! read-only; the static site consumes it. No media, credentials or upstream URLs are stored.
 
-use async_stream::stream;
 use axum::{
     Json, Router,
     extract::State,
     http::{HeaderMap, HeaderValue, StatusCode, header},
-    response::{
-        IntoResponse, Response,
-        sse::{Event, KeepAlive, Sse},
-    },
+    response::{IntoResponse, Response},
     routing::get,
 };
-use futures_util::Stream;
 use hongguo_core::diagnostic::{
     self, DiagnosticClients, DiagnosticReport, DiagnosticStep, StepOutcome,
 };
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 use std::{
-    convert::Infallible,
     env,
     net::SocketAddr,
     path::PathBuf,
     sync::{Arc, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tokio::{net::TcpListener, sync::broadcast};
+use tokio::net::TcpListener;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use tracing::{error, info, warn};
 
@@ -53,7 +47,6 @@ struct App {
     config: Config,
     db: Mutex<Connection>,
     snapshot: Mutex<Option<Snapshot>>,
-    tx: broadcast::Sender<String>,
 }
 
 #[derive(Clone)]
@@ -83,12 +76,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
         CREATE INDEX IF NOT EXISTS runs_checked_at ON runs(checked_at_ms);",
     )?;
-    let (tx, _) = broadcast::channel(64);
     let app = Arc::new(App {
         config: config.clone(),
         db: Mutex::new(db),
         snapshot: Mutex::new(load_latest(&config)?),
-        tx,
     });
 
     let scheduler = {
@@ -107,7 +98,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/status.json", get(status_json))
         .route("/api/history.json", get(history_json))
         .route("/api/incidents.json", get(incidents_json))
-        .route("/api/status/stream", get(status_stream))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(Arc::clone(&app));
@@ -196,7 +186,6 @@ async fn run_once(app: &App) {
             checked_at_ms,
         });
     }
-    let _ = app.tx.send(text);
     info!(
         elapsed_ms = started
             .elapsed()
@@ -460,32 +449,6 @@ async fn history_json(State(app): State<Arc<App>>) -> Json<Value> {
         "generatedAt": now,
         "steps": steps,
     }))
-}
-
-async fn status_stream(
-    State(app): State<Arc<App>>,
-) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    let initial = app.snapshot.lock().ok().and_then(|value| value.clone());
-    let mut receiver = app.tx.subscribe();
-    let stream = stream! {
-        if let Some(snapshot) = initial {
-            yield Ok(Event::default().event("snapshot").data(snapshot.value.to_string()));
-        }
-        let mut heartbeat = tokio::time::interval(Duration::from_secs(20));
-        loop {
-            tokio::select! {
-                _ = heartbeat.tick() => {
-                    yield Ok(Event::default().event("heartbeat").data("{}"));
-                }
-                message = receiver.recv() => match message {
-                    Ok(text) => yield Ok(Event::default().event("snapshot").data(text)),
-                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
-                    Err(_) => break,
-                }
-            }
-        }
-    };
-    Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
 async fn check_github() -> DiagnosticStep {

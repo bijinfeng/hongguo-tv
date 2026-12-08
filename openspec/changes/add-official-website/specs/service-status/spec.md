@@ -65,19 +65,19 @@ A step/component SHALL be `operational`, `degraded`, `outage`, `no_data` or `mai
 - **WHEN** no check has completed for 2.5 intervals
 - **THEN** the page shows stale/unknown and never an all-green summary.
 
-### Requirement: Public API and realtime delivery
+### Requirement: Public API
 
-The service SHALL expose `GET /api/status.json`, `GET /api/incidents.json`, SSE `GET /api/status/stream`, `/healthz` and `/readyz`. JSON responses SHALL be bounded, include `generatedAt`, `vantage`, `stale`, and documented status enums. SSE SHALL send an initial snapshot, change events, heartbeats, `retry`, and support `Last-Event-ID` without unbounded replay.
+The service SHALL expose `GET /api/status.json`, `GET /api/incidents.json`, `/healthz` and `/readyz`. JSON responses SHALL be bounded, include `generatedAt`, `vantage`, `stale`, and documented status enums. The static site SHALL poll the JSON endpoints at a fixed interval.
 
 #### Scenario: External consumer
 
 - **WHEN** an unauthenticated client requests the status JSON
 - **THEN** it receives a bounded snapshot with cache headers and no secrets or raw upstream bodies.
 
-#### Scenario: Stream drops
+#### Scenario: Polling continuity
 
-- **WHEN** the SSE connection closes
-- **THEN** the page reconnects with backoff and falls back to polling; the live indicator does not continue claiming a live stream.
+- **WHEN** a poll fails or returns no new data
+- **THEN** the page keeps the last snapshot, marks it stale when it ages out, and retries on the next interval without claiming a live stream.
 
 ### Requirement: Cross-origin access is explicit
 
@@ -85,7 +85,7 @@ The service SHALL allow only configured site origins, echo the matching `Access-
 
 #### Scenario: Allowed Pages origin
 
-- **WHEN** the Pages site requests status JSON or opens SSE
+- **WHEN** the Pages site requests status JSON
 - **THEN** the response carries the allowed origin and works without cookies.
 
 #### Scenario: Foreign origin

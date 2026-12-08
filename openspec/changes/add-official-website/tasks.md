@@ -43,18 +43,18 @@
 - [ ] 4.3 实现调度器：每 60s 一轮、单轮不重叠、`SIGTERM` 排空、失败有界退避；记录 heartbeat。
 - [ ] 4.4 实现 SQLite schema／migrations：`runs`、`steps`、`component_states`、`incidents`、`incident_updates`、`rollups`、`maintenance_windows`；WAL、busy timeout、保留清理。
 - [ ] 4.5 实现状态机：连续 2 次 partial → degraded；3 次 fail → outage；2 次 pass 恢复；2.5 周期无结果 → no_data；维护窗口。
-- [x] 4.6 实现 `GET /api/status.json`、`GET /api/incidents.json`、SSE `/api/status/stream`、`/healthz`、`/readyz`；JSON 有界、ETag、CORS allowlist、`Vary: Origin`。
+- [x] 4.6 实现 `GET /api/status.json`、`GET /api/incidents.json`、`/healthz`、`/readyz`；JSON 有界、ETag、CORS allowlist、`Vary: Origin`。
 - [ ] 4.7 实现事件与告警：自动开启/升级/恢复、30 分钟合并、10 分钟冷却、维护静默；webhook 失败不回滚状态。
 - [ ] 4.8 实现备份：每日 `.backup` 到 VPS 外目录或对象存储；上线前恢复演练；日志不含 URL/key/media 字节。
-- [ ] 4.9 fixture/集成测试：调度单轮不重叠、SQLite 写入/rollup、状态机、SSE、CORS、ETag、告警去重、`/readyz`。
+- [ ] 4.9 fixture/集成测试：调度单轮不重叠、SQLite 写入/rollup、状态机、CORS、ETag、告警去重、`/readyz`。
 
 ## 5. 站点状态页
 
-- [x] 5.1 实现 `/status` 页：总体横幅（接口与媒体源正常/解码未验证、部分失败、数据过期）、步骤行、监控点、最后检查、失败类别、SSE + 轮询回退。
+- [x] 5.1 实现 `/status` 页：总体横幅（接口与媒体源正常/解码未验证、部分失败、数据过期）、步骤行、监控点、最后检查、失败类别、定时轮询刷新。
 - [x] 5.2 步骤行展示：内容站、目录接口、播放取源、媒体段、GitHub 分发；媒体段显示字节数/状态，并注明“解码/播放未验证”。
 - [x] 5.3 实现 `/status` 的 stale/不可达：数据过期显示未知，API 不可达显示“服务检查不可达”，不显示绿色。
 - [x] 5.4 更新首页/下载/FAQ 入口：统一“查看服务状态”；FAQ 解释 VPS 检查、媒体段不等于播放、数据过期含义。
-- [ ] 5.5 可访问性/响应式：结果不只靠颜色、SSE 变化只播报总体、键盘、reduced motion、390/768/1024/1440 无溢出。
+- [ ] 5.5 可访问性/响应式：结果不只靠颜色、只在数据变化时更新、键盘、reduced motion、390/768/1024/1440 无溢出。
 - [x] 5.6 无 JS：`/status` 说明需要 JavaScript，给下载页/API 链接，不显示伪造结果。
 
 ## 6. 部署
@@ -78,15 +78,15 @@
 ## 8. 上线
 
 - [ ] 8.1 确认 VPS 地区/域名、证书、品牌授权、免责声明、LICENSE／THIRD_PARTY_NOTICES。
-- [ ] 8.2 部署 Pages 与 VPS，检查首页、下载、`/status`、SSE、`/readyz` 和四个下载链接；失败回滚上一版。
+- [ ] 8.2 部署 Pages 与 VPS，检查首页、下载、`/status`、`/readyz` 和四个下载链接；失败回滚上一版。
 - [ ] 8.3 观察首个 24h 的误报率和延迟分布，按 p95 校准阈值；把校准值、VPS 地区和解码未验证写进 VALIDATION。
 
 ## Implementation status (2026-12-04)
 
-- `apps/site` 静态骨架、首页、下载、服务状态、404 已实现；`astro check`、`astro build`、站点测试（3/3，含边界测试）通过。下载页与状态页在本地 1440/390 预览核对，状态页读取运行中服务的 JSON/SSE；构建时的状态 API 地址由 `PUBLIC_STATUS_API_URL` 配置。
+- `apps/site` 静态骨架、首页、下载、服务状态、404 已实现；`astro check`、`astro build`、站点测试（3/3，含边界测试）通过。下载页与状态页在本地 1440/390 预览核对，状态页读取运行中服务的 JSON；构建时的状态 API 地址由 `PUBLIC_STATUS_API_URL` 配置。
 - `.github/workflows/site.yml` 已加入：PR 只构建，`push` master／`workflow_dispatch`／每日定时／`Publish release` 完成后的 `workflow_run`／`repository_dispatch` 构建并部署 Pages。发布前校验已发布清单、`check:site`、`test:site`、`build:site` 已在本地按 workflow 的环境变量核对；权限按 job 分离（build 只读，deploy 才拿 `pages: write`）。尚未在真实 runner 运行：需先启用 Pages（source=GitHub Actions）并设置仓库变量 `PUBLIC_STATUS_API_URL`，`SITE_URL`／`BASE_PATH` 缺省按项目站推导。
 - status 二进制随客户端一起发布：`release-publish.yml` 的 `status` job 加 `musl-tools` 构建 `x86_64-unknown-linux-musl` 全静态二进制（`ldd` 断言为静态，否则失败），打包二进制／unit／`install.sh`／`SOURCE`，与桌面包、TV APK 一起上传到同一个 `v<version>` Release。`install.sh` 首次安装与后续更新同一条命令：校验 SHA256、创建服务用户/unit/`/etc/hongguo-status/status.env`（不覆盖已有文件）、替换二进制、重启并轮询 `/readyz`，失败回滚上一版。反向代理不在仓库内，TLS／缓冲由 VPS 自行处理；musl 静态仍需 `ca-certificates`。`status-v0.1.6` 是独立发布的过渡产物（客户端 v0.1.6 已发布，无法再合并），从 v0.1.7 起 status 二进制随客户端 Release 一起发布。VPS 侧安装、CORS、外部 uptime 与备份仍待做（6.4／6.5）。
 - `crates/core` 诊断入口已实现，复用 `CatalogClient`、playback provider/model、`MediaStore`；真实上游的内容站、目录 feed/detail、播放取源和媒体 Range 全部执行成功。GitHub 清单检查在状态服务内实现。
-- `services/status` Rust 服务已可运行：SQLite runs、60 秒调度、CORS、ETag、SSE、`/healthz`、`/readyz`；单元测试通过，SSE/CORS/readiness 已本地手动验证。
+- `services/status` Rust 服务已可运行：SQLite runs、60 秒调度、CORS、ETag、`/healthz`、`/readyz`；单元测试通过，CORS/readiness 已本地手动验证。
 - 上游 #52 已在 `CatalogClient::detail` 中合并匿名 App 选集目录，详情返回数字 `vid`；诊断不再停在 `INVALID_PLAYBACK_QUERY`。2026-12-04 真实运行：内容站、目录、详情（655 集）、播放取源（720P HEVC）、媒体段（64 KB Range）和 GitHub 清单均通过；`decodeVerified` 仍为 `false`，解码与实际播放未验证。
 - 未完成：fixture 覆盖全部失败分支、告警/incidents/rollup、Pages 真实 runner 运行与启用、`release-publish.yml` 的 status job 随下次客户端发布真实运行、VPS 实际安装与 CORS／uptime／备份配置、24h 真实验收、`pnpm verify` 全量门禁。

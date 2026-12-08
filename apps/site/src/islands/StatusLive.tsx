@@ -74,7 +74,7 @@ const OUTCOME_LABEL: Record<Outcome, string> = {
   no_data: '无数据',
 };
 
-type Connection = 'connecting' | 'live' | 'polling' | 'unreachable';
+type Connection = 'connecting' | 'ok' | 'unreachable';
 
 function formatLatency(ms: number): string {
   return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms} ms`;
@@ -146,7 +146,7 @@ export default function StatusLive(props: Props) {
       const payload = (await response.json()) as StatusPayload;
       setSnapshot(payload);
       setNow(Date.now());
-      setConnection((current) => (current === 'live' ? current : 'polling'));
+      setConnection('ok');
     } catch {
       if (!snapshot()) setConnection('unreachable');
     }
@@ -166,43 +166,17 @@ export default function StatusLive(props: Props) {
   }
 
   onSettled(() => {
-    let source: EventSource | undefined;
     let pollTimer: ReturnType<typeof setInterval> | undefined;
     let historyTimer: ReturnType<typeof setInterval> | undefined;
     let clockTimer: ReturnType<typeof setInterval> | undefined;
-    let disposed = false;
 
-    function connect() {
-      if (disposed) return;
-      try {
-        source = new EventSource(`${root()}/api/status/stream`);
-      } catch {
-        setConnection('polling');
-        return;
-      }
-      source.addEventListener('snapshot', (event) => {
-        try {
-          setSnapshot(JSON.parse((event as MessageEvent).data) as StatusPayload);
-          setNow(Date.now());
-          setConnection('live');
-        } catch {
-          setConnection('polling');
-        }
-      });
-      source.addEventListener('error', () => {
-        if (!disposed) setConnection((current) => (current === 'live' ? 'polling' : current));
-      });
-    }
-
-    void refresh().then(connect);
+    void refresh();
     void refreshHistory();
     pollTimer = setInterval(() => void refresh(), POLL_MS);
     historyTimer = setInterval(() => void refreshHistory(), POLL_MS * 2);
     clockTimer = setInterval(() => setNow(Date.now()), 10_000);
 
     return () => {
-      disposed = true;
-      source?.close();
       if (pollTimer) clearInterval(pollTimer);
       if (historyTimer) clearInterval(historyTimer);
       if (clockTimer) clearInterval(clockTimer);
@@ -266,10 +240,8 @@ export default function StatusLive(props: Props) {
 
   const connectionLabel = () => {
     switch (connection()) {
-      case 'live':
-        return '实时推送';
-      case 'polling':
-        return '轮询回退';
+      case 'ok':
+        return '已同步';
       case 'unreachable':
         return '不可达';
       default:
@@ -401,14 +373,6 @@ export default function StatusLive(props: Props) {
             rel="noreferrer"
           >
             状态 JSON
-          </a>
-          <a
-            class="btn btn-ghost btn-small"
-            href={`${root()}/api/status/stream`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            SSE 流
           </a>
         </div>
       </div>

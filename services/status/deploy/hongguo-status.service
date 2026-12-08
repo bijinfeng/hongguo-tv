@@ -1,9 +1,8 @@
 # Install as /etc/systemd/system/hongguo-status.service.
 #
-# The unit makes no assumptions about a reverse proxy: TLS termination, buffering and the public
+# The unit makes no assumptions about a reverse proxy: TLS termination and the public
 # origin are the VPS's own concern. The service binds 0.0.0.0:$PORT and is safe to expose directly
-# or behind whatever the operator runs. If a proxy is placed in front, it must not buffer the SSE
-# endpoint (/api/status/stream).
+# or behind whatever the operator runs.
 [Unit]
 Description=Hongguo service status canary
 Documentation=https://github.com/bijinfeng/hongguo-tv
@@ -25,7 +24,7 @@ ExecStart=/usr/local/bin/hongguo-status
 # journald keeps the log and rotates it.
 StandardOutput=journal
 StandardError=journal
-# SIGTERM drains the scheduler and closes SSE connections before exit.
+# SIGTERM drains the scheduler before exit.
 KillSignal=SIGTERM
 TimeoutStopSec=30
 Restart=on-failure
