@@ -84,10 +84,10 @@ MVP 桌面验收平台为 macOS 真机（见 [ENGINEERING §9](./ENGINEERING.md#
 - 旧 409 仍未解释，首帧截图／远端原始进度回读未验。
 - 随后重开遇到热更新后进程存活但零窗口，未能观察续播入口。
 - 完整管理、后台、全屏、稳定性继续待验；这些需在 macOS 真机上补齐才算 MVP 通过。
-- **NSH 0.7.0 的 Linux `lifecycle()` 恒报 `background` 使数据页停在骨架屏（Linux 平台限制，不阻塞 MVP）**：上游已修并合入 `main`（[#3239](https://github.com/longbridge/nsh/issues/3239)／PR [#3252](https://github.com/longbridge/nsh/pull/3252)），但**不在 0.7.1，也不在 0.7.2**——0.7.2 的发布树里 `lifecycle()` 仍只读宿主隐藏窗口，且该段源码与 0.7.1 逐字节相同。macOS 按整个应用计算不受影响，Windows 有同类缺陷（[#3287](https://github.com/longbridge/nsh/issues/3287)／[#3300](https://github.com/longbridge/nsh/pull/3300)）。定位过程与逐条核对见[平台限制排查归档](./history/2026-11-27/linux-platform-limits.md)。
+- **NSH 0.7.0 的 Linux `lifecycle()` 恒报 `background` 使数据页停在骨架屏（Linux 平台限制，不阻塞 MVP）**：上游已修并合入 `main`（[#3239](https://github.com/longbridge/nsh/issues/3239)／PR [#3252](https://github.com/longbridge/nsh/pull/3252)），并随当前 `.nsh-version` 0.8.1 发布——0.7.1／0.7.2 的发布树里 `lifecycle()` 仍只读宿主隐藏窗口、与 0.7.0 逐字节相同，0.8.1 起已含修复，**待 Linux 真机复验**。macOS 按整个应用计算不受影响，Windows 有同类缺陷（[#3287](https://github.com/longbridge/nsh/issues/3287)／[#3300](https://github.com/longbridge/nsh/pull/3300)）。定位过程与逐条核对见[平台限制排查归档](./history/2026-11-27/linux-platform-limits.md)。
 - **Linux 隐藏标题栏时 GTK 窗口按钮在浅色下不可见（Linux 平台限制，已报上游 [#3381](https://github.com/longbridge/nsh/issues/3381)）**：浅色字形纯白 `#ffffff` 落在 `#f9f9f9` 栏面，对比度 1.05:1；深色 9.1:1 且有实心圆底。上游修复 PR [#3399](https://github.com/longbridge/nsh/pull/3399) 已合入 `main` 并自动关闭该 issue，但**同样不在 0.7.2**：issue 关闭不等于已发布。像素测量与最小复现见[平台限制排查归档](./history/2026-11-27/linux-platform-limits.md)。
 - **Linux 的 GTK 窗口按钮尺寸与间距不可由应用调整（官方结论，[#4927](https://github.com/longbridge/nsh/issues/4927)，已关闭 Done）**：`titleBar.height` 只把按钮重新居中、不改变其大小，控件不带 size request，唯一的水平内距是硬编码常量；`controlsOffset` 在 Linux 无效，caption 按钮仅 Windows。官方明确不再提供度量 API。因此 Linux 改为无边框窗口（运行时 `frame: "none"`）并由应用自绘最小化／最大化／关闭按钮（各标 `desktop={{ windowControl }}`）与八条缩放边（`desktop={{ windowResize }}`），macOS／Windows 仍保留原生控件。实现与真机复验状态见活跃 OpenSpec `desktop-window-chrome`；自绘按钮在浅深两色的真机复验待完成。
-- **2026-12-04 Linux 客户端真实播放已跑通，但依赖临时绕过上述 `lifecycle()` 缺陷**：在 NSH 0.7.2 Linux 宿主上，先用临时放开 `seasons.ts`／`season-detail.ts`／`Detail.tsx`／`Player.tsx` 的 `lifecycle()` 守卫，再以真实 `nsh test --target linux --foreground` 驱动产品入口。真实搜索「重生」→ 详情补全 81 集 → 第 1 集播放：画面出画，进度 `0→3s`，暂停后 `3→3s` 稳定，恢复后到 `5s`。截图与日志在 `artifacts/linux-playback/2026-12-04/`；临时守卫改动已还原。**不能据此说 Linux 正式客户端开箱可播**：未绕过时详情／选集不加载，原因仍是 NSH 0.7.2 的 `lifecycle()` 平台缺陷。
+- **2026-12-04 Linux 客户端真实播放已跑通，但依赖临时绕过上述 `lifecycle()` 缺陷**：在 NSH 0.7.2 Linux 宿主上，先用临时放开 `seasons.ts`／`season-detail.ts`／`Detail.tsx`／`Player.tsx` 的 `lifecycle()` 守卫，再以真实 `nsh test --target linux --foreground` 驱动产品入口。真实搜索「重生」→ 详情补全 81 集 → 第 1 集播放：画面出画，进度 `0→3s`，暂停后 `3→3s` 稳定，恢复后到 `5s`。截图与日志在 `artifacts/linux-playback/2026-12-04/`；临时守卫改动已还原。**不能据此说 Linux 正式客户端开箱可播**：该轮未绕过时详情／选集不加载，原因即上述 NSH 0.7.2 的 `lifecycle()` 平台缺陷；该缺陷已随当前 `.nsh-version` 0.8.1 修复，开箱详情／选集与播放仍**待 Linux 真机复验**。
 - 该轮播放器显示的媒体为真实上游 HEVC 源；`play/info` 冷启动首次曾 504、重试成功的问题见下方取源协议记录。首帧画面、暂停／恢复已观察，但没有做长时间播放、切集、后台或硬解验收。
 
 ### TV native
@@ -360,7 +360,7 @@ macOS 开放问题：部分真实详情的系列／季元数据仍显示加载�
 
 - fixture 未制造继续观看失败与精选区隐藏。
 - 读屏实际播报、真实慢网／失败、正式 harness／Desktop 宿主截图未验证；骨架高度差只有视觉复核，未逐像素测量。遥控输入由模拟器覆盖；物理设备按平台限制记录。
-- Desktop 上骨架屏永不退出的成因不是本节的加载态缺陷，而是 NSH 0.7.0 的 Linux `lifecycle()` 恒为 `background` 使读取从未发起，见[Desktop native](#desktop-native)；这是 Linux 平台限制，需在含上游修复的 NSH 版本上重新观察（该修复截至 0.7.2 仍未随任何发行发布），macOS 真机验收不受影响。
+- Desktop 上骨架屏永不退出的成因不是本节的加载态缺陷，而是 NSH 0.7.0 的 Linux `lifecycle()` 恒为 `background` 使读取从未发起，见[Desktop native](#desktop-native)；这是 Linux 平台限制，该修复已随当前 `.nsh-version` 0.8.1 发布，Linux 重新观察**待真机复验**，macOS 真机验收不受影响。
 
 ### 排行榜／榜单雷达（统一设计）
 

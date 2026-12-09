@@ -95,7 +95,7 @@ A 分段／锁定恢复与 D 系列切季已接；actors/related 共享页面已
 ### 播放／切集／进度／后台
 
 Rust 准备／Range 与定稿 Player 已接；宿主上的官网闭环、TV native 三主题观看／后台／重启续播已验；macOS 本机真实播放／暂停恢复已观察（8→87→160 秒），重开后的续播入口未观察。
-2026-12-04 Linux 客户端真实播放：临时绕过 NSH 0.7.2 Linux `lifecycle()` 恒报 `background` 的缺陷后，真实搜索「重生」→ 81 集详情 → 第 1 集出画，进度 0→3 秒、暂停稳定、恢复至 5 秒，证据在 `artifacts/linux-playback/2026-12-04/`。未绕过时详情／选集不加载，因此 Linux 正式客户端仍受该平台缺陷阻塞；长播、切集、后台与硬解未验。
+2026-12-04 Linux 客户端真实播放：临时绕过 NSH 0.7.2 Linux `lifecycle()` 恒报 `background` 的缺陷后，真实搜索「重生」→ 81 集详情 → 第 1 集出画，进度 0→3 秒、暂停稳定、恢复至 5 秒，证据在 `artifacts/linux-playback/2026-12-04/`。未绕过时详情／选集不加载。该缺陷上游已修并随当前 `.nsh-version` 0.8.1 发布（修复与逐条核对见 [VALIDATION 的 Desktop native](./VALIDATION.md#desktop-native)）；因此 Linux 正式客户端不再记为受该平台缺陷阻塞，改为**待 Linux 真机复验**——0.8.1 上不绕过守卫的开箱详情／选集与播放、长播、切集、后台、硬解均未验。
 
 取源新增 [Mobile-v5 链路](./playback-v5.md)：`crates/core/src/playback/provider/mobile_v5.rs` 位于 `video_tab` 之后、旧 multi 之前，独立身份槽，仅确认 HTTP 200 空正文时轮换一次。签名层 `crates/core/src/playback/sign_v5.rs` 以 40 组固定向量逐字节校验通过（32 组 F13 旋转、4 组 carrier、4 组 wire），`cargo nextest -p hongguo-core` 除一条既有账号同步时序抖动外全过、clippy 零告警。
 
