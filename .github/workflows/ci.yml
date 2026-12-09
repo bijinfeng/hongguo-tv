@@ -377,13 +377,21 @@ jobs:
           echo "CHROME_DEVEL_SANDBOX=/usr/local/sbin/hongguo-chrome-sandbox" >> "$GITHUB_ENV"
           echo "CFT_BROWSER=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
 
-      # `nsh` compiles its Web runtime into `~/.nsh/target/wasm32-unknown-unknown`, outside the
-      # repository, so rust-cache's workspace pruning never sees it. Without this entry every
-      # run rebuilds zstd and the rest of the runtime from scratch.
+      # `ui:test` runs `nsh test` from a generated `apps/harness/.nsh/ui-*` project, which has no
+      # target of its own, so nsh compiles into two global trees that rust-cache's workspace
+      # pruning never sees: the nshm crates (nsh-icon, nsh-icon-lucide, nsh-longbridge) and the
+      # headless runner under `~/.nsh/target/debug`, and the Web runtime under
+      # `~/.nsh/target/wasm32-unknown-unknown`. Without this entry the suite step rebuilt all
+      # three on every run (`3 Rust crates` 4m14s + `headless runner` 6m58s + `web runtime`
+      # 3m49s of the 19m24s step, run 48234310423). The key moves with the pinned NSH, the Rust
+      # toolchain and `apps/harness/nsh.lock`, which is what pins the nshm revision the crates
+      # are built from, so a change to any of them invalidates what the cache holds.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.nsh/target/wasm32-unknown-unknown
-          key: ui-wasm-${{ runner.os }}-${{ hashFiles('.nsh-version', 'apps/harness/nsh.lock') }}
+          path: |
+            ~/.nsh/target/debug
+            ~/.nsh/target/wasm32-unknown-unknown
+          key: ui-nsh-${{ runner.os }}-${{ hashFiles('.nsh-version', 'rust-toolchain.toml', 'apps/harness/nsh.lock') }}
       # Same generation and directories as `workspace`: both jobs compile the app crates, and
       # two keys would make each one cold. Only master writes, for the reason stated there.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
