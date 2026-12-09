@@ -378,19 +378,26 @@ jobs:
           echo "CFT_BROWSER=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
 
       # `ui:test` runs `nsh test` from a generated `apps/harness/.nsh/ui-*` project, which has no
-      # target of its own, so nsh compiles into two global trees that rust-cache's workspace
-      # pruning never sees: the nshm crates (nsh-icon, nsh-icon-lucide, nsh-longbridge) and the
-      # headless runner under `~/.nsh/target/debug`, and the Web runtime under
-      # `~/.nsh/target/wasm32-unknown-unknown`. Without this entry the suite step rebuilt all
-      # three on every run (`3 Rust crates` 4m14s + `headless runner` 6m58s + `web runtime`
-      # 3m49s of the 19m24s step, run 48234310423). The key moves with the pinned NSH, the Rust
-      # toolchain and `apps/harness/nsh.lock`, which is what pins the nshm revision the crates
-      # are built from, so a change to any of them invalidates what the cache holds.
+      # target of its own, so nsh compiles the nshm crates (nsh-icon, nsh-icon-lucide,
+      # nsh-longbridge) and the headless runner into `~/.nsh/target/debug`, a global tree that
+      # rust-cache's workspace pruning never sees. Without this entry the suite step rebuilt them
+      # on every run (`3 Rust crates` 4m14s + `headless runner` 6m58s of the 19m24s step, run
+      # 48234310423). `deps` holds the artifacts, `build` the build-script output and
+      # `.fingerprint` the freshness records cargo compares before it trusts them: artifacts
+      # without the fingerprints are dirty again, so all three are needed for the restore to
+      # spare the rebuild. Together they were 1.19 GB on run 48239414977, close enough to the
+      # repository's 10 GB allowance to evict the Rust caches that share it, so the Web runtime
+      # under `~/.nsh/target/wasm32-unknown-unknown` is deliberately left out: it is rebuilt once
+      # per suite run (3m49s) but is the bulk of what the wider entry used to pack. The key moves
+      # with the pinned NSH, the Rust toolchain and `apps/harness/nsh.lock`, which is what pins
+      # the nshm revision the crates are built from, so a change to any of them invalidates what
+      # the cache holds.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            ~/.nsh/target/debug
-            ~/.nsh/target/wasm32-unknown-unknown
+            ~/.nsh/target/debug/deps
+            ~/.nsh/target/debug/build
+            ~/.nsh/target/debug/.fingerprint
           key: ui-nsh-${{ runner.os }}-${{ hashFiles('.nsh-version', 'rust-toolchain.toml', 'apps/harness/nsh.lock') }}
       # Same generation and directories as `workspace`: both jobs compile the app crates, and
       # two keys would make each one cold. Only master writes, for the reason stated there.
