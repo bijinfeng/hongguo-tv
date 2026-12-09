@@ -12,6 +12,7 @@ import {
   space,
   textLineHeight,
   textSize,
+  tvFocusClass,
   useErrorToast,
 } from '@hongguo/ui';
 import { View, Text, signal, effect, cleanup, keymap, fontScale, type ViewRef } from 'nsh';
@@ -206,6 +207,7 @@ export function SearchForm(props: { store: Store }) {
             expanded={suggestions.open()}
             invalid={!!props.store.searchError()}
             description={props.store.searchError() || undefined}
+            tv={props.store.target !== 'desktop'}
           />
           <If when={props.store.target === 'desktop' && !props.store.draft().trim()}>
             <InputGroupAddon align="inlineEnd" accessibilityElementsHidden>
@@ -214,7 +216,12 @@ export function SearchForm(props: { store: Store }) {
           </If>
         </InputGroup>
         <If when={props.store.target !== 'desktop'}>
-          <Button testID="search-submit" onPress={submit} accessibilityLabel="搜索">
+          <Button
+            testID="search-submit"
+            class={tvFocusClass('action')}
+            onPress={submit}
+            accessibilityLabel="搜索"
+          >
             搜索
           </Button>
         </If>

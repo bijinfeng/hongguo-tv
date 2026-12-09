@@ -50,21 +50,21 @@ export function ActionRow(props: ActionRowProps) {
         }}
         onBlur={() => member?.blur()}
         onPress={props.onPress}
-        class={`w-full ${props.leadingIcon ? 'justify-start' : ''} ${props.target === 'tv' ? tvFocusClass() : ''}`}
+        class={`group w-full ${props.leadingIcon ? 'justify-start' : ''} ${props.target === 'tv' ? tvFocusClass('row') : ''}`}
         labelClass="flex-1 text-left"
         labelStyle={{ numberOfLines: 1 }}
       >
         <If when={props.leadingIcon}>
           <Icon
             icon={props.leadingIcon!}
-            class="text-muted-foreground"
+            class="text-muted-foreground group-focus:text-foreground"
             size={token('icon-size-sm')}
           />
         </If>
         {props.label}
         <Icon
           icon={props.trailingIcon ?? ChevronRight}
-          class="text-muted-foreground"
+          class="text-muted-foreground group-focus:text-foreground"
           size={token('icon-size-sm')}
         />
       </Button>

@@ -11,6 +11,7 @@ import {
   UiText,
   radius,
   space,
+  tvFocusClass,
 } from '@hongguo/ui';
 import {
   List,
@@ -178,7 +179,7 @@ export function Notifications(props: { store: Store }) {
     <If when={signedIn() && items().some((item) => !item.read)}>
       <Button
         variant="ghost"
-        class={desktop ? undefined : 'self-start'}
+        class={desktop ? undefined : `self-start ${tvFocusClass('action')}`}
         testID="notifications-mark-all"
         loading={notifications.mutation()?.all === true}
         disabled={notifications.busy() || !active()}
@@ -200,7 +201,10 @@ export function Notifications(props: { store: Store }) {
         class="flex-row flex-wrap items-center justify-between"
         style={{ gap: props.store.target === 'tv' ? space('xs') : space('md') }}
       >
-        <View class="flex-row flex-wrap items-center" style={{ gap: desktop ? space('sm') : 6 }}>
+        <View
+          class="flex-row flex-wrap items-center"
+          style={{ gap: desktop ? space('sm') : space('xs') }}
+        >
           <UiText role="page">更新提醒</UiText>
           <If
             when={
@@ -222,6 +226,7 @@ export function Notifications(props: { store: Store }) {
             {desktop ? markAllAction() : undefined}
             <Button
               variant="outline"
+              class={desktop ? undefined : tvFocusClass('action')}
 
               testID="notifications-refresh"
               loading={notifications.loading()}
@@ -416,9 +421,12 @@ function NotificationRow(props: {
       >
         <View
           class={props.desktop ? 'min-w-0 grow shrink basis-48' : 'flex-1 min-w-0'}
-          style={{ gap: props.desktop ? space('xxs') : 2 }}
+          style={{ gap: space('xxs') }}
         >
-          <View class="flex-row items-center" style={{ gap: props.desktop ? space('xs') : 4 }}>
+          <View
+            class="flex-row items-center"
+            style={{ gap: props.desktop ? space('xs') : space('xxs') }}
+          >
             <View class="min-w-0 shrink">
               <UiText role="content-title" lines={2}>
                 {item().title}
@@ -439,11 +447,12 @@ function NotificationRow(props: {
         </View>
         <View
           class={props.desktop ? 'flex-row flex-wrap max-w-full items-center' : 'shrink-0'}
-          style={{ gap: props.desktop ? space('xs') : 6 }}
+          style={{ gap: space('xs') }}
         >
           <If when={!!item().drama}>
             <Button
               variant={props.desktop ? 'ghost' : 'outline'}
+              class={props.desktop ? undefined : tvFocusClass('action')}
 
               size={props.desktop ? 'sm' : undefined}
               testID={`notification-detail-${item().id}`}
@@ -461,6 +470,7 @@ function NotificationRow(props: {
             <Button
               variant={props.desktop ? 'outline' : 'ghost'}
               size={props.desktop ? 'sm' : undefined}
+              class={props.desktop ? undefined : tvFocusClass('action')}
               testID={`notification-read-${item().id}`}
               ref={(ref) => readRef.set(ref)}
               loading={props.pending}

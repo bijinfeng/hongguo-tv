@@ -1,5 +1,5 @@
 import { Icon } from 'nsh-icon';
-import { Button, CinemaButton, Notice, UiText } from '@hongguo/ui';
+import { Button, CinemaButton, Notice, UiText, controlMetrics } from '@hongguo/ui';
 import { View, cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
 import { CalendarDays } from 'nsh-icon-lucide';
 
@@ -115,7 +115,7 @@ export function ReservationAction(props: {
           onPress={press}
           accessibilityLabel={label()}
         >
-          <Icon icon={CalendarDays} />
+          <Icon icon={CalendarDays} size={controlMetrics('md').iconSize} />
           {label()}
         </Button>
       }

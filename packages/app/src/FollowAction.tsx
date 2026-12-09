@@ -62,7 +62,7 @@ export function FollowAction(props: {
           onPress={press}
           accessibilityLabel={label()}
         >
-          <Icon icon={Bell} size={desktop ? controlMetrics('lg').iconSize : undefined} />
+          <Icon icon={Bell} size={controlMetrics(desktop ? 'lg' : 'md').iconSize} />
           {label() ?? label()}
         </Button>
       }

@@ -391,7 +391,7 @@ export function Calendar(props: {
                     desktop ? (calendar.mode() === 'calendar' ? 'secondary' : 'ghost') : 'outline'
                   }
                   size={desktop ? 'sm' : undefined}
-                  class={desktop ? undefined : tvFocusClass()}
+                  class={desktop ? undefined : tvFocusClass('chip')}
 
                   testID="calendar-mode-calendar"
                   selected={calendar.mode() === 'calendar'}
@@ -430,7 +430,7 @@ export function Calendar(props: {
                     desktop ? (calendar.mode() === 'new' ? 'secondary' : 'ghost') : 'outline'
                   }
                   size={desktop ? 'sm' : undefined}
-                  class={desktop ? undefined : tvFocusClass()}
+                  class={desktop ? undefined : tvFocusClass('chip')}
 
                   testID="calendar-mode-new"
                   selected={calendar.mode() === 'new'}
@@ -742,7 +742,7 @@ export function Calendar(props: {
             label="正在加载上新"
             testID="calendar-pending"
             class="flex-col"
-            style={{ gap: props.target === 'tv' ? 12 : 20 }}
+            style={{ gap: props.target === 'tv' ? space('xs') : posterGap() }}
           >
             <View class="flex-row" style={{ gap: space('sm') }}>
               <Each of={[0, 1, 2]}>
@@ -811,8 +811,8 @@ export function Calendar(props: {
             estimatedItemSize={cardWidth() * 1.35 + 84}
             style={props.target === 'desktop' ? { width: '100%' } : undefined}
             contentStyle={{
-              gap: props.target === 'tv' ? 6 : posterGap(),
-              paddingVertical: props.target === 'tv' ? 4 : 0,
+              gap: props.target === 'tv' ? space('xs') : posterGap(),
+              paddingVertical: props.target === 'tv' ? space('xxs') : 0,
             }}
             footer={moreSlot()}
           >
@@ -828,7 +828,7 @@ export function Calendar(props: {
                   label="上新短剧"
                   onNavigate={props.onNavigate}
                   class="w-full"
-                  gap={desktop ? posterGap() : 16}
+                  gap={desktop ? posterGap() : space('md')}
                 >
                   <Each of={Array.from({ length: columns() }, (_, index) => index)}>
                     {(slot) => (

@@ -128,7 +128,7 @@ export function InlineStatus(props: InlineStatusProps) {
       </If>
       <Text
         android={{ accessibilityLiveRegion: 'polite' }}
-        style={{ fontSize: textSize(), lineHeight: textSize() * 1.5 }}
+        style={{ fontSize: textSize(), lineHeight: textLineHeight() }}
         class={props.status === 'error' ? 'text-destructive' : 'text-foreground'}
       >
         {props.message}

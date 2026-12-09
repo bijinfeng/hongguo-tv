@@ -1,7 +1,7 @@
 import { Icon } from 'nsh-icon';
 import { Card, CardContent, Skeleton } from '@hongguo/ui';
 import { Search } from 'nsh-icon-lucide';
-import { View, signal, type JSX, type ViewRef } from 'nsh';
+import { View, fontScale, signal, type JSX, type ViewRef } from 'nsh';
 import {
   Button,
   CardControls,
@@ -14,6 +14,7 @@ import {
   MediaProgress,
   space,
   SkeletonRegion,
+  textLineHeight,
   tvFocusClass,
   UiText,
 } from '@hongguo/ui';
@@ -139,7 +140,7 @@ function ContinueEmpty(props: { store: Store }) {
           >
             <Icon icon={Search} class="text-foreground" />
           </View>
-          <View class="min-w-0 flex-1" style={{ gap: tv() ? 2 : 4 }}>
+          <View class="min-w-0 flex-1" style={{ gap: space('xxs') }}>
             <UiText role="title">还没有观看记录</UiText>
             <UiText role="body" tone="muted" lines={2}>
               挑一部剧，之后可以从这里接着看。
@@ -197,10 +198,16 @@ function ContinueSkeleton(props: { store: Store; width: number; count: number })
               >
                 <Skeleton style={{ width: 48, height: 64 }} />
                 <View class="flex-1 min-w-0" style={{ gap: space('xs') }}>
-                  <View class="justify-center" style={{ height: 24 }}>
+                  <View
+                    class="justify-center"
+                    style={{ height: textLineHeight('content-title') * fontScale() }}
+                  >
                     <Skeleton style={{ width: '64%', height: 14 }} />
                   </View>
-                  <View class="justify-center" style={{ height: 21 }}>
+                  <View
+                    class="justify-center"
+                    style={{ height: textLineHeight('meta') * fontScale() }}
+                  >
                     <Skeleton style={{ width: '42%', height: 12 }} />
                   </View>
                   <Skeleton style={{ width: '100%', height: 2 }} />

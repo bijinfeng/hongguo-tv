@@ -9,7 +9,7 @@ import {
 } from 'nsh-longbridge';
 
 import { View, signal, effect, cleanup, keymap, type InputHostProps, type ViewRef } from 'nsh';
-import { type ControlSize, space } from './foundation';
+import { type ControlSize, space, tvFocusClass } from './foundation';
 
 export type { InputRef } from 'nsh-longbridge';
 
@@ -80,6 +80,7 @@ function InputFrame(props: RemoteTextEntryProps) {
           variant="outline"
           size={props.size}
           disabled={props.disabled}
+          class={tvFocusClass('action')}
           testID={props.testID ? `${props.testID}-activate` : undefined}
           ref={(ref) => {
             source = ref;
@@ -102,6 +103,7 @@ function InputFrame(props: RemoteTextEntryProps) {
           props.inputRef?.(ref);
         }}
         testID={props.testID}
+        class={tvFocusClass('input')}
         accessibilityLabel={props.label}
         accessibilityDescription={props.description}
         value={props.value}
@@ -160,6 +162,7 @@ export function SearchField(props: SearchFieldProps) {
               size={props.size}
               disabled={props.disabled}
               testID={props.testID ? `${props.testID}-clear` : undefined}
+              class={tvFocusClass('icon')}
               onPress={() => (props.onClear ? props.onClear() : props.onChange({ value: '' }))}
               iconOnly={true}
               accessibilityLabel="清空搜索"
@@ -171,6 +174,7 @@ export function SearchField(props: SearchFieldProps) {
             disabled={props.disabled}
             loading={props.pending}
             testID={props.testID ? `${props.testID}-submit` : undefined}
+            class={tvFocusClass('action')}
             onPress={() => props.onSubmit?.()}
             accessibilityLabel="搜索"
           >

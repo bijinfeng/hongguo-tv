@@ -122,15 +122,31 @@ export async function loadOfficialTheme(source) {
 /** Official defaults are immutable here; the app may add only its documented missing roles. */
 export function compile(source, official, { current, check = false } = {}) {
   const blocks = readBlocks(source);
-  keysOnly(blocks, ['official', 'red-product', 'red-typography'], 'design');
+  keysOnly(
+    blocks,
+    ['official', 'red-product', 'red-typography', 'red-typography-tv', 'red-tv'],
+    'design',
+  );
   keysOnly(blocks.official, ['commit', 'theme-sha256'], 'official');
   keysOnly(blocks['red-product'], ['colors', 'spacing'], 'red-product');
   keysOnly(blocks['red-product'].spacing, spaceNames, 'red-product.spacing');
   keysOnly(blocks['red-typography'], typeRoles, 'red-typography');
+  if (blocks['red-typography-tv'])
+    keysOnly(blocks['red-typography-tv'], typeRoles, 'red-typography-tv');
+  if (blocks['red-tv']) keysOnly(blocks['red-tv'], ['tokens'], 'red-tv');
   const theme = structuredClone(official);
   delete theme.name;
   const ratios = {};
   const known = new Set(Object.values(official.cssVars).flatMap(Object.keys));
+  const fontValue = (size, owner) => {
+    const reference = String(size).match(/^var\(--([a-z0-9-]+)\)$/);
+    if (
+      !/^\d+(\.\d+)?px$/.test(size) &&
+      !(reference && typeof official.cssVars.theme[reference[1]] === 'number')
+    )
+      throw drift(`invalid ${owner}`);
+    return reference ? `${official.cssVars.theme[reference[1]]}px` : size;
+  };
   const add = (section, name, value) => {
     if (known.has(name)) throw drift(`red-product must not override official token ${name}`);
     theme.cssVars[section][name] = value;
@@ -163,17 +179,11 @@ export function compile(source, official, { current, check = false } = {}) {
       `typography.${role}`,
     );
     const size = entry['font-size'];
-    const reference = String(size).match(/^var\(--([a-z0-9-]+)\)$/);
-    if (
-      !/^\d+(\.\d+)?px$/.test(size) &&
-      !(reference && typeof official.cssVars.theme[reference[1]] === 'number')
-    )
-      throw drift(`invalid typography.${role}.font-size`);
     const fontWeight = entry['font-weight'];
     const lineHeight = entry['line-height'];
     if (![400, 500, 600].includes(fontWeight) || !Number.isFinite(lineHeight) || lineHeight < 1)
       throw drift(`invalid typography.${role} metrics`);
-    add('theme', `text-${role}`, reference ? `${official.cssVars.theme[reference[1]]}px` : size);
+    add('theme', `text-${role}`, fontValue(size, `typography.${role}.font-size`));
     ratios[role] = {
       fontWeight,
       lineHeight,
@@ -184,6 +194,29 @@ export function compile(source, official, { current, check = false } = {}) {
     };
   }
   const themes = { desktop: theme, tv: structuredClone(theme) };
+  if (blocks['red-typography-tv']) {
+    for (const role of typeRoles) {
+      const entry = blocks['red-typography-tv'][role];
+      if (!entry) throw drift(`missing typography-tv.${role}`);
+      keysOnly(entry, ['font-size'], `typography-tv.${role}`);
+      themes.tv.cssVars.theme[`text-${role}`] = fontValue(
+        entry['font-size'],
+        `typography-tv.${role}.font-size`,
+      );
+    }
+  }
+  for (const [name, value] of Object.entries(blocks['red-tv']?.tokens ?? {})) {
+    const control = /^control-height(?:-touch)?(?:-(?:xs|sm|md|lg))?$/;
+    const button = /^button-height(?:-(?:xs|sm|md|lg))?(?:-touch)?$/;
+    const icon = /^icon-size-(?:xs|sm|md|lg)$/;
+    if (
+      (!control.test(name) && !button.test(name) && !icon.test(name)) ||
+      typeof official.cssVars.theme[name] !== 'number'
+    )
+      throw drift(`unsupported TV token ${name}`);
+    if (!Number.isFinite(value) || value < 0) throw drift(`invalid TV token ${name}`);
+    themes.tv.cssVars.theme[name] = value;
+  }
   if (check && JSON.stringify(current) !== JSON.stringify(themes))
     throw drift('generated themes do not match the official theme and red-product source');
   return { themes, ratios };

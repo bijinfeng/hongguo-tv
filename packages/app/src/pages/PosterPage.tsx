@@ -155,7 +155,7 @@ export function PosterPage(props: {
       horizontal={tv()}
       estimatedItemSize={tv() ? 138 : posterGrid().cardWidth * 1.35 + 84}
       class={tv() ? 'flex-1' : 'w-full'}
-      contentStyle={{ gap: tv() ? 6 : POSTER_PAGE_ROW_GAP }}
+      contentStyle={{ gap: tv() ? space('xs') : POSTER_PAGE_ROW_GAP }}
     >
       {(entry) => (
         <View

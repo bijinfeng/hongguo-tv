@@ -8,6 +8,7 @@ import {
   space,
   textLineHeight,
   textSize,
+  tvFocusClass,
 } from '@hongguo/ui';
 
 import type { Store } from '../../store';
@@ -38,6 +39,7 @@ export function SearchHistory(props: { store: Store }) {
 
                 variant="ghost"
                 size="sm"
+                class={desktop ? undefined : tvFocusClass('action')}
                 disabled={props.store.recent.saving()}
                 onPress={() => confirmClear.set(true)}
                 accessibilityLabel="清空搜索记录"
@@ -51,6 +53,7 @@ export function SearchHistory(props: { store: Store }) {
               {(term) => (
                 <Button
                   variant={desktop ? 'secondary' : 'outline'}
+                  class={desktop ? undefined : tvFocusClass('chip')}
 
                   testID={`recent-search-${term()}`}
                   size="sm"

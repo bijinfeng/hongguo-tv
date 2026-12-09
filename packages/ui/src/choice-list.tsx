@@ -90,7 +90,7 @@ export function ChoiceList(props: ChoiceListProps) {
                       variant="ghost"
                       testID={props.testID ? `${props.testID}-${item().value || 'all'}` : undefined}
 
-                      class={`${props.orientation === 'vertical' ? (props.target === 'tv' ? 'w-full justify-start' : 'w-full') : ''} ${props.target === 'tv' ? tvFocusClass() : ''}`}
+                      class={`${props.orientation === 'vertical' ? (props.target === 'tv' ? 'w-full justify-start' : 'w-full') : ''} ${props.target === 'tv' ? tvFocusClass('chip') : ''}`}
                       disabled={item()?.disabled}
                       selected={props.value === item()?.value}
                       onPress={() => {

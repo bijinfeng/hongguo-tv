@@ -1,3 +1,5 @@
+import { space } from '@hongguo/ui';
+
 /**
  * Geometry shared by the business rows: a cover beside a title, one meta line and the row's own
  * actions. History, Following, Reservations and Notifications each used to spell this out, so the
@@ -19,9 +21,9 @@ export function rowCoverSize(density: RowDensity = 'row', tv: boolean) {
 
 /** Inner spacing of a business row, from the same two densities. */
 export const rowGap = (density: RowDensity = 'row', tv: boolean) => {
-  if (density === 'compact') return tv ? 8 : 12;
-  return tv ? 10 : 20;
+  if (density === 'compact') return tv ? space('xs') : space('sm');
+  return tv ? space('sm') : space('md');
 };
 
 /** The text column's own gap: title, meta and any badge stay tighter than the row's outer gap. */
-export const rowTextGap = (tv: boolean) => (tv ? 6 : 12);
+export const rowTextGap = (tv: boolean) => (tv ? space('xs') : space('sm'));

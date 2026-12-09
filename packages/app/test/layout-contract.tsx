@@ -90,7 +90,7 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
         expect(content!.w).toBe(screen.width - insets.left - insets.right);
 
         const toolHeight = controlMetrics('lg', 'pointer').height;
-        const navHeight = controlMetrics('md', 'pointer').height;
+        const navHeight = controlMetrics('lg', 'pointer').height;
         const search = boxOf(app, 'id:nav-search');
         const settings = boxOf(app, 'id:nav-settings');
         expect(search).not.toBeNull();
@@ -100,7 +100,8 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
 
         const destination = boxOf(app, 'id:nav-home');
         expect(destination!.h).toBe(navHeight);
-        expect(search!.h).toBeGreaterThan(destination!.h);
+        // The TV contract puts channels and tools on the same large height.
+        expect(search!.h).toBe(destination!.h);
 
         // Only the current destination and a focused tool get a filled surface.
         const toolBg = app.viewStyle('id:nav-search')?.backgroundColor;

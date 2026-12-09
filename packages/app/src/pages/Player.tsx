@@ -991,6 +991,7 @@ export function Player(props: {
                   <CinemaSlider
                     testID="player-timeline"
                     label="播放进度"
+                    tv={tv}
                     value={preview() ?? position()}
                     max={duration()}
                     disabled={!enabled()}
@@ -1245,6 +1246,7 @@ export function Player(props: {
             <CinemaSlider
               label="音量"
               compact
+              tv={tv}
               value={volume()}
               max={1}
               disabled={!enabled()}

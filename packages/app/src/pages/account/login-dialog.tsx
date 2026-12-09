@@ -24,6 +24,7 @@ import {
   UiText,
   radius,
   space,
+  tvFocusClass,
 } from '@hongguo/ui';
 import { accountCountries, type AccountUiState } from '../../account-state';
 
@@ -168,6 +169,7 @@ export function LoginDialog(props: {
                 >
                   <Button
                     variant="default"
+                    class={props.tv ? tvFocusClass('action') : undefined}
 
                     loading={props.view.busy}
                     disabled={props.blocked || !props.qrAllowed}
@@ -185,6 +187,7 @@ export function LoginDialog(props: {
                   <If when={login() && !props.view.expired}>
                     <Button
                       variant="ghost"
+                      class={props.tv ? tvFocusClass('action') : undefined}
                       onPress={() => {
                         void props.flow.cancel().catch(() => {});
                       }}
@@ -303,6 +306,7 @@ export function LoginDialog(props: {
                   </View>
                   <Button
                     variant="outline"
+                    class={props.tv ? tvFocusClass('action') : undefined}
 
                     disabled={props.blocked || !props.phoneAllowed || props.view.retryIn > 0}
                     onPress={() => {
@@ -324,7 +328,7 @@ export function LoginDialog(props: {
               </Field>
               <Button
                 variant="ghost"
-                class={props.tv ? undefined : 'self-start'}
+                class={props.tv ? `self-start ${tvFocusClass('action')}` : 'self-start'}
                 disabled={props.blocked || !props.phoneAllowed}
                 onPress={() => {
                   void props.flow.useExistingCode();
@@ -346,6 +350,7 @@ export function LoginDialog(props: {
               <If when={login()?.state !== 'mfa'}>
                 <Button
                   variant="default"
+                  class={props.tv ? tvFocusClass('action') : undefined}
 
                   loading={props.view.busy}
                   disabled={props.blocked || !props.phoneAllowed || props.view.expired}
@@ -374,6 +379,7 @@ export function LoginDialog(props: {
                   </If>
                   <Button
                     variant="default"
+                    class={props.tv ? tvFocusClass('action') : undefined}
 
                     loading={props.view.busy}
                     disabled={props.blocked || props.view.expired}
@@ -390,6 +396,7 @@ export function LoginDialog(props: {
               <If when={login()}>
                 <Button
                   variant="ghost"
+                  class={props.tv ? tvFocusClass('action') : undefined}
                   onPress={() => {
                     void props.flow.cancel().catch(() => {});
                   }}

@@ -251,7 +251,7 @@ export function HomeHero(props: { store: Store }) {
                       control.onBlur();
                     }}
                   >
-                    <Icon icon={Play} />
+                    <Icon icon={Play} size={controlMetrics('lg').iconSize} />
                     {watchLabel()}
                   </Button>
                 )}
@@ -283,7 +283,7 @@ export function HomeHero(props: { store: Store }) {
                       control.onBlur();
                     }}
                   >
-                    <Icon icon={ArrowUpRight} />
+                    <Icon icon={ArrowUpRight} size={controlMetrics('lg').iconSize} />
                     {'查看详情'}
                   </Button>
                 )}

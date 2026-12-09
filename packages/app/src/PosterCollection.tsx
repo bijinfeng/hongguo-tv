@@ -266,7 +266,7 @@ function Collection(props: PosterCollectionProps) {
         ...(shelf() ? { height: shelfHeight() } : {}),
       }}
       contentStyle={{
-        gap: props.target === 'tv' ? (shelf() ? 16 : 20) : posterGap(),
+        gap: props.target === 'tv' ? space('md') : posterGap(),
         // Desktop rows span the page column like the heading above them; the TV scroller keeps its
         // own inset for a focused card's ring.
         paddingHorizontal: props.target === 'tv' ? 6 : undefined,
@@ -287,7 +287,7 @@ function Collection(props: PosterCollectionProps) {
             onNavigate={props.onNavigate}
             label={props.label}
             class="w-full"
-            gap={props.target === 'tv' ? 16 : posterGap()}
+            gap={props.target === 'tv' ? space('md') : posterGap()}
           >
             <Each of={Array.from({ length: rowSize() }, (_, i) => i)}>
               {(slot) => (

@@ -98,7 +98,9 @@ MVP 验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌
 
 ### 工程门禁
 
-当前使用 NSH 0.8.1（`98b97b1`）。三端 check／build、格式、lint、设计漂移与发行元数据通过；`pnpm verify` 工具 247/247、Rust 434 通过／1 既有跳过，业务 harness 184/185、Desktop 268/269、TV 198 通过／1 失败／2 既有跳过，唯一业务失败均为官方 AlertDialog 默认取消焦点，故完整 verify 未通过。`pnpm security` 通过。Web 完整回归 53/53 通过（Chrome for Testing 158.0.8127.107）。证据与官方纯组件失败见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)、`artifacts/nsh-0.8.1-2026-12-04/`。
+当前使用 NSH 0.8.1（`98b97b1`），源码 `be61550d2`（干净工作树）。2026-12-09 完整 `pnpm verify` 退出码 0：格式、Oxlint、包边界、契约与设计生成、三端 check／build 通过；工具 259/259，Rust 434 通过／1 既有跳过，业务 harness 5/5、Desktop 246 项（118 通过／128 跳过）、TV 195 项（103 通过／92 跳过）；`pnpm release check` 返回 `0.1.8` build 9。日志与命令见 `artifacts/alert-focus-2026-12-09/verify.log` 和[本轮记录](./history/2026-12-09/gate.md)。`pnpm security` 与 Web 完整回归 53/53 的最近结果仍只覆盖其对应源码。
+
+2026-12-04 的旧源码（稳定 HEAD `bf6e67c0a` 加工作树）曾在三端业务各失败 1 项，均为官方 AlertDialog 默认取消焦点；2026-12-07 的 `onOpen` 焦点回落后，当前业务确认流程通过。官方裸组件 probe（AlertDialog 默认焦点、Select 禁用后提交、Web DataTable 焦点）仍失败，不能据此宣称上游缺陷已修复；版本、复现与边界见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)。0.8.0 及更早结果只覆盖对应源码。
 
 - Rust 显式联网 probe 跳过 1 项，headless 有 warning。
 - 门禁只覆盖本机工作树的根工作区，不含签名、安装、升级与真实流程。
@@ -131,7 +133,9 @@ MVP 验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌
 
 MVP 桌面验收平台为 macOS 真机（见 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)），以下 Linux 记录作为平台限制保留，不阻塞 MVP。
 
-正式入口真实搜索／详情成功；最新同账号同剧实际播放 8→87 秒、暂停后恢复至 160 秒，SQLite 进度和同步 ACK 已观察。
+2026-12-09 当前源码 `be61550d2`：正式桌面入口（包内 Rust、真实上游）在 macOS 完成只读浏览（首页、搜索“重生”、详情、返回重开、排行榜、日历、设置、账号、观看记录）和游客真实播放（第 1 集 3→6 秒、暂停 6→6、恢复 8 秒、seek 8→18 秒、下一集重新起播 3 秒、同会话记录“看到 00:08”）。账号页显示“还未登录”，没有登录、云写或游客合并。全屏进入后画面仍在但进度停在 00:18，三十秒内不推进，和 2026-12-05 的观察一致；重启续播、清晰度切换、后台、长播和真实失败恢复仍未验。命令、截图与限制见[本轮记录](./history/2026-12-09/macos-live-playback.md)。
+
+此前同账号同剧实际播放 8→87 秒、暂停后恢复至 160 秒，SQLite 进度和同步 ACK 已观察。
 
 - 旧 409 仍未解释，首帧截图／远端原始进度回读未验。
 - 完整管理、后台、全屏、稳定性继续待验；这些需在 macOS 真机上补齐才算 MVP 通过。
@@ -157,10 +161,16 @@ A 浏览基线保留；B4c 生产 APK 的 DPAD／媒体键／硬件 Escape 已�
 
 ### TV v4 组件化重设计
 
+2026-12-09 TV 字号与控件契约恢复（rebase 前源码）。`DESIGN.md` 新增 `red-typography-tv`／`red-tv`，生成 `theme.tv.json`：导航 18／高 40、片名 14、辅助 12、区块 18、重点 28，控件 32／36／40，图标 16／18／20；顶部导航改用 `lg` 按钮和 18 标签，其余控件文字保持官方 14。设计生成检查、TV check／build／package 通过；tooling 258/258；TV native 195 项中 103 通过、92 跳过、0 失败（含 layout-contract 2/2）；Web 深色整页扫描 1/1，浅色轮在本机 Chrome SIGBUS 未执行。API34 arm64、1920×1080、density 320 的本地 debug APK 使用真实目录与本机观看记录核对首页、找剧、榜单、我的，截图见 `artifacts/ui/tv-type-compare/android/final-tv-*.png`。限制：Preview 套件本机 Chrome SIGBUS，未证明预览工具栏；130%／200% 字号、物理电视、读屏与真实播放流程未在本轮复验。
+
+2026-12-09 TV 规范审计修复（rebase 前源码）。`back-button` 透明悬停色改用 `token('cinema-transparent')`；详情开始观看、关注、收藏、预约、刷新、Sheet 折叠行、搜索建议行和“新剧”图标按控件档位取尺寸；商业行、提醒、详情、日历、海报和骨架间距归到 `space()` 或角色行高。三端 check／build、fmt、lint 通过；tooling 258/258；TV native 195 项 103 通过／92 跳过／0 失败。修复后 Web Pages-dark 整页 1/1，Pages-light 在本机 Chrome SIGBUS 未执行；API34 arm64 正式 debug APK 实拍首页与详情见 `artifacts/ui/tv-type-compare/android/final-audit-*.png`。桌面商业行外间距由 20 收到 16，未在本轮做桌面视觉复验；130%／200%、物理电视、读屏与真实播放仍未复验。
+
+2026-12-09 TV 焦点语言（当前工作树，未提交）。焦点改为控件自身变化：`tvFocusClass(role)` 为按钮、图标、chip、行、键盘、播放器、输入框提供 `focus:`（Web TV 预览同）填充／底片／放大；海报由 `PosterCard` 的 `focused` 信号给封面贴边描边并轻抬 1.05，标题不缩放；`TvRemote` 不再给 Button、EditText、range 和 CompoundButton 画环，海报也交给 CSS，仅保留续看／分屏／阅读停靠点的原生提示。二元设置改为 `SettingsToggleRow`：整行 Button 承担 switch 焦点和 checked 语义，右侧官方 Switch `focusable=false` 只做状态指示，确认键切换；桌面仍使用官方 Switch。`pnpm check --target tv` 通过，debug APK 打包通过（SHA256 `ccbec60643fe0017ba69881dd9b8355555919b4d0b9d9b51e938084d23668ac5`）。API34 arm64、1920×1080、density 320 真实宿主核对：首页主按钮放大、集数格填充且选中与焦点分离、我的行整行底片、搜索输入框自身加粗边界、播放器“选集”白底反色、海报贴边描边＋轻抬且标题不动、设置分类行底片、整行 Switch 行底片且确认键切换；浅色和深色各留一张设置行截图，见忽略的 `artifacts/ui/tv-focus-2026-12-09/`。原生 `native-business settings` 16/16 通过。TV settings Web 套件 8 项 7 通过、0 失败、1 跳过；desktop 10 项 9 通过、0 失败、1 跳过（跳过为既有失败保存/重试路径）。限制：键盘键因 Gboard 占用未复验；播放器进度条因无媒体未复验；未跑完整 `pnpm verify`／Web 全量 UI 回归，物理电视 3 米、TalkBack、减少动态未验。构建时固定 NSH git 源不可达，临时使用本机缓存的 0.8.1 crates.io 和本地 Longbridge 源完成 check／package，随后已恢复 `.cargo/config.toml` 与 `Cargo.lock`；因此这次 check／package 不能当作官方锁定源的门禁通过，锁定源构建仍待 GitHub 可达后复跑。
+
 精选、顶部导航、找剧与上新、续看横卡、横排海报铺满、桌面滚动续载与 TV 方向键预取已完成 Web 与 API34 arm64 真机核对。三端 check／build、lint、设计生成校验、TV 资源测试通过；API34 arm64 正式／本地 debug APK 以真实目录与本机观看记录核对浅深色、默认与 130% 字号顶部几何、返回来源与遥控聚焦，设置回归 96/96。Web 预览与整页套件使用合成数据。
 
 - 开放：上游真实 `/play/info` 在正式入口曾播放失败，未取得首帧；账号写读仅覆盖局部；完整 TalkBack 播报与遍历、其他 IME、逐帧动效未验；物理电视、200% 字号、读屏与真实播放未复验；4K 输出与物理设备按平台限制记录。
-- `test:tv-native-business` 的原生观看主链被上游匿名详情挑战页阻塞（核心把 `data-sdk-glue-default` 挑战页归类为 `VerificationRequired`，界面显示「内容来源需要验证」，不绕过），停在 6 项，不能宣称原生观看主链通过。
+- 2026-12-09 当前源码 `be61550d2` 的 `native-business watch` 在固定 API34 arm64 浅色／深色／130% 各 18/18；自动 resume 旧断言因 APK 文案过期失败，当前宿主手工续播通过；TalkBack 语义 12/12，实际语音与完整遍历、深色／大字 resume、长播和中文 IME 候选未验。命令、APK SHA、截图与限制见[本轮记录](./history/2026-12-09/tv-native-business.md)。
 - 逐项设备读数与排查过程见[验收详情归档](./history/2026-11-27/tv-v4-acceptance-detail.md)。
 
 ### 游客历史 E1
@@ -412,6 +422,9 @@ NSH 0.8 根依赖图的 `pnpm security` 通过（advisories／bans／licenses／
 | [返回动作文字化](./history/2026-12-08/back-button-quiet-text.md)                                                   | 2026-12-08 共享 `BackButton` 页头文字化；check／build 与 Web settings 套件通过；真实 macOS／TV 视觉与悬停待验                    |
 | [设置页整页滚动](./history/2026-12-08/settings-page-scroll.md)                                                     | 2026-12-08 桌面设置页改由 `PageScroll` 承载整页；settings Web 套件与页头在滚动区断言通过；真实宿主滚动与视觉待验                 |
 | [设置分类标签](./history/2026-12-08/settings-tabs.md)                                                              | 2026-12-08 桌面设置改为官方 line Tabs 单类内容；settings Web 套件通过；真实宿主标签吸顶、键盘与视觉待验                          |
+| [2026-12-09 全量门禁](./history/2026-12-09/gate.md)                                                                | 当前源码完整 verify 结果、日志与限制；官方裸组件 probe 仍失败                                                                    |
+| [macOS 正式桌面真实浏览与游客播放](./history/2026-12-09/macos-live-playback.md)                                    | 当前源码真实数据只读浏览、游客播放／暂停／seek／切集／同会话记录；全屏停播、重启续播未验                                         |
+| [TV 当前源码真实观看与重启续播](./history/2026-12-09/tv-native-business.md)                                        | API34 arm64 浅色 watch 18/18、手工续播；自动 resume 旧断言、深色／大字／IME／TalkBack／长播未验                                  |
 | [设置页还原批次](./history/2026-11-17/settings-page.md)                                                            | 单列设置页与真实偏好、NSH Storage 持久化、当批源码三端套件与 Web／macOS／Android TV 模拟器截图；物理端、真实播放与签名升级仍待验 |
 | [最新播放与最终工程检查](./history/2026-11-15/VALIDATION.md#实际播放进度确认--2026-11-15局部真实流程)              | Web 真实轮次失败、原生 409、一次原生诊断恢复、实际图像复核与最终 verify；诊断不算完整验收                                        |
 | [播放状态与早期失败](./history/2026-11-15/VALIDATION.md#播放状态与原始失败诊断--2026-11-15真实复验未通过)          | 合成四态、搜索 504、只读准备 probe、磁盘不足和前序工程失败分开保留                                                               |
