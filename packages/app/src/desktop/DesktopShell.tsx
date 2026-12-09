@@ -68,11 +68,15 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
   /** Only a real window has controls and a drag region, so only it keeps the collapsed strip. */
   const bar = () => !fullScreen() && !(cinema() && !isAvailable);
 
-  // Drop GTK's frame and window-control overlay on Linux so the app can draw its own title bar
-  // buttons (TitleBar) and resize edges. Set before the first frame paints: the window is hidden
-  // until then, so no native chrome flashes.
+  // Linux draws its own title bar buttons (TitleBar) and resize edges, so the window must carry
+  // no system chrome. `frame: "none"` drops the frame, but NSH still overlays GTK's window
+  // controls whenever `titleBar.style` is "hidden" — it adds them in `chrome::apply_title_bar`
+  // without looking at the frame, so a hidden title bar and a frameless window overlap. Report the
+  // title bar as the system's (the default) instead: NSH then removes that overlay, while
+  // `frame: "none"` keeps the window undecorated, so the app's own bar is the only chrome. Set
+  // before the first frame paints: the window is hidden until then, so no native chrome flashes.
   if (frameless && window) {
-    effect(() => window.set({ frame: 'none' }));
+    effect(() => window.set({ frame: 'none', titleBar: { style: 'default' } }));
   }
 
   return (

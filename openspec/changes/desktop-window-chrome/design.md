@@ -47,7 +47,8 @@ NSH 0.8.1 的类型已确认这批能力存在（`apps/desktop/.nsh/types/`）�
 ### Linux 自绘窗口控件与缩放边（官方推荐）
 
 - 起因：Linux 的 GTK 控件尺寸与间距由桌面主题决定，`titleBar.height` 只移动其位置，应用无法调整（[#4927](https://github.com/longbridge/nsh/issues/4927)，官方明确不提供度量 API，只把 `height` 不改变控件大小写进文档）。
-- 做法：Linux 运行时 `window.set({ frame: "none" })` 去掉系统边框，应用在标题栏末端自绘最小化／最大化／关闭三个按钮，各以 `desktop={{ windowControl }}` 标记；窗口改由八条 `desktop={{ windowResize }}` 缩放边缩放。
+- 做法：Linux 运行时 `window.set({ frame: "none", titleBar: { style: "default" } })` 去掉系统边框与原生控件，应用在标题栏末端自绘最小化／最大化／关闭三个按钮，各以 `desktop={{ windowControl }}` 标记；窗口改由八条 `desktop={{ windowResize }}` 缩放边缩放。
+- 为什么还要把 `titleBar.style` 改回 `default`：`nsh-platform-linux` 在 `chrome::apply_title_bar` 里只要 `titleBar.style === "hidden"` 就无条件往 `GtkOverlay` 加一对 `gtk::WindowControls`，**不看 frame**；GTK 的 `update_window_buttons` 也不读窗口装饰状态。因此只设 `frame: "none"` 会让 GTK 覆盖控件和应用自绘按钮重叠。把 style 报成 `default` 后 NSH 走 `show_header` 分支移除该覆盖层；`frame: "none"` 仍让窗口无装饰、无系统标题栏，二者组合才是“完全自绘”。
 - 按钮尺寸、间距与 hover 归应用（用官方控件尺度 token），平台仍完成按压、无障碍与窗口行为，不是纯视觉模仿。
 - 只对 Linux 生效；macOS／Windows 走原生分支，避免重做各自的缩放、Snap、DPI 与失焦态。
 - Web 宿主没有自己的窗口，复用同一个自绘控件行（`platform.os === "linux" || platform.os === "web"`）；它不绘缩放边，因为没有窗口可缩放。
