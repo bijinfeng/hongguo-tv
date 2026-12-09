@@ -42,7 +42,7 @@ import {
 import { LoadMore } from '../LoadMore';
 import { ReservationAction, ReservationNotice, type ReservationStore } from '../ReservationAction';
 import { tvColumns } from '../shell/tv-layout';
-import { POSTER_ROW_INSET, posterGap, posterGrid } from '../shell/poster-grid';
+import { posterGap, posterGrid } from '../shell/poster-grid';
 import { PageScroll } from '../shell/PageScroll';
 import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
 import { collectionTargetVisible } from '../collection-visibility';
@@ -812,7 +812,6 @@ export function Calendar(props: {
             style={props.target === 'desktop' ? { width: '100%' } : undefined}
             contentStyle={{
               gap: props.target === 'tv' ? 6 : posterGap(),
-              paddingHorizontal: desktop ? POSTER_ROW_INSET : 0,
               paddingVertical: props.target === 'tv' ? 4 : 0,
             }}
             footer={moreSlot()}

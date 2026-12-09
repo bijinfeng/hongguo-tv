@@ -49,11 +49,15 @@ function ExtrasContent(props: DetailExtrasProps) {
   const relatedColumns = () => (target === 'desktop' && windowSize().width <= 800 ? 2 : 4);
   const relatedGap = () => (target === 'tv' ? 12 : 28);
   const width = signal(0);
+  /** The ring-safe inset a focused card keeps. The TV pane is its own focus surface, so its rows
+   * pad both axes; desktop rows span the section like the 相关作品 heading above them, so only the
+   * vertical inset stays. */
   const inset = () => (target === 'tv' ? 4 : 8);
+  const rowInset = () => (target === 'tv' ? inset() : 0);
   const cardWidth = () =>
     Math.max(
       96,
-      (width() - inset() * 2 - (relatedColumns() - 1) * relatedGap()) / relatedColumns(),
+      (width() - rowInset() * 2 - (relatedColumns() - 1) * relatedGap()) / relatedColumns(),
     );
   const selected = signal('');
   const refs = new Map<string, ViewRef>();
@@ -275,7 +279,8 @@ function ExtrasContent(props: DetailExtrasProps) {
             estimatedItemSize={cardWidth() * 1.35 + (target === 'tv' ? 50 : 84)}
             class="w-full"
             contentStyle={{
-              padding: inset(),
+              paddingVertical: inset(),
+              paddingHorizontal: rowInset(),
               rowGap: relatedGap(),
             }}
             onViewableItemsChange={() => {

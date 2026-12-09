@@ -9,9 +9,8 @@ import { contentGutter, desktopSidebarWidth, DESKTOP_CONTENT_MAX } from './Conte
 const MIN_CARD = 144;
 const MAX_COLUMNS = 8;
 
-/** Column gap, and the row's side inset that keeps a card's focus ring inside the scroller. */
+/** Column gap. */
 export const posterGap = () => space('md');
-export const POSTER_ROW_INSET = 8;
 
 /** The column's inset, from the one place that owns it. */
 export function contentInset() {
@@ -24,9 +23,11 @@ export function contentGridWidth() {
   return Math.max(0, windowSize().width - desktopSidebarWidth() - contentInset() * 2);
 }
 
-/** Cards grow to fill their column instead of wrapping early into a narrower grid. */
+/** Cards grow to fill their column instead of wrapping early into a narrower grid. The grid spans
+ * the page's content column exactly, so its first card shares the left edge the heading and the
+ * filter band above it already use. */
 export function posterGrid() {
-  const usable = Math.max(0, contentGridWidth() - POSTER_ROW_INSET * 2);
+  const usable = Math.max(0, contentGridWidth());
   const gap = posterGap();
   const columns = Math.max(1, Math.min(MAX_COLUMNS, Math.floor((usable + gap) / (MIN_CARD + gap))));
   return {

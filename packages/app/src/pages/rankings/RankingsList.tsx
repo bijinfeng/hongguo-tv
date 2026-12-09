@@ -16,9 +16,12 @@ import { tvColumns } from '../../shell/tv-layout';
 
 import type { Drama, RankItem } from '@hongguo/core-client';
 
+/** TV rows pad the ring gutter on both sides, so the lane fits that much fewer columns. */
 const rankingColumns = (width: number) => tvColumns('ranking', width - RANKING_ROW_SAFE * 2);
-const rankingCardWidth = (width: number, columns: number) =>
-  Math.max(1, (width - RANKING_ROW_SAFE * 2 - space('md') * (columns - 1)) / columns);
+/** The gutter a TV card yields to its row's ring padding; desktop's list widens by it instead. */
+const rankingGutter = (target: ProductTarget) => (target === 'tv' ? RANKING_ROW_SAFE : 0);
+const rankingCardWidth = (width: number, columns: number, gutter: number) =>
+  Math.max(1, (width - gutter * 2 - space('md') * (columns - 1)) / columns);
 
 export interface RankingsListProps {
   rankings: RankingsController;
@@ -39,7 +42,7 @@ export function RankingsList(props: RankingsListProps) {
   const width = signal(0);
   const items = () => props.rankings.data()?.items ?? [];
   const columns = () => (props.target === 'tv' ? rankingColumns(width()) : 1);
-  const cardWidth = () => rankingCardWidth(width(), columns());
+  const cardWidth = () => rankingCardWidth(width(), columns(), rankingGutter(props.target));
   const refs = new Map<string, ViewRef>();
   let list: ListRef | undefined;
   let anchor: { id: string; offset: number } | undefined;
@@ -167,7 +170,10 @@ export function RankingsList(props: RankingsListProps) {
       }}
       testID="ranking-results"
       class="flex-1"
-      style={{ width: '100%' }}
+      // Desktop rows span the page column. This list is its own scroller, so it reaches past the
+      // column by the same gutter the rows pad with: the cards keep the band's edges and a focused
+      // row's outline still stays inside the scroller instead of being clipped.
+      style={props.target === 'tv' ? { width: '100%' } : { marginHorizontal: -RANKING_ROW_SAFE }}
       onLayout={({ bounds }) => {
         if (bounds.size.width > 0) width.set(bounds.size.width);
         if (cardIntent) restoreCard();
@@ -193,9 +199,9 @@ export function RankingsList(props: RankingsListProps) {
       contentStyle={{ gap: props.target === 'tv' ? 4 : 0 }}
     >
       {(row, index) => (
-        // The focus ring needs 6 outside the row and a scroller clips its content, so each row
-        // keeps that gutter itself: the outline stays visible and the hairline still reaches the
-        // band's edge.
+        // Each row carries the ring gutter itself: this list is its own scroller and clips its own
+        // content, so the outline needs the room inside the row's box. On desktop the list widens
+        // by that same gutter, so the rows' padding walks back to the filter band's edges.
         <View
           style={{
             paddingVertical: RANKING_ROW_SAFE,
@@ -280,7 +286,8 @@ export function RankingsList(props: RankingsListProps) {
 export function RankingsPending(props: { target: ProductTarget }) {
   const width = signal(0);
   const columns = () => rankingColumns(width());
-  const cardWidth = () => Math.min(132, rankingCardWidth(width(), columns()));
+  const cardWidth = () =>
+    Math.min(132, rankingCardWidth(width(), columns(), rankingGutter(props.target)));
   if (props.target === 'tv')
     return (
       <SkeletonRegion label="正在加载榜单" testID="ranking-pending" class="flex-1">
@@ -304,25 +311,31 @@ export function RankingsPending(props: { target: ProductTarget }) {
   const cover = { width: 70, height: 94 };
   return (
     <SkeletonRegion label="正在加载榜单" testID="ranking-pending" class="flex-1">
-      <View style={{ paddingHorizontal: space('xs') }}>
+      {/* Mirrors the loaded list: the rows carry the same gutter, and the surrounding view reaches
+          past the column by it, so the rounded rows land on the filter band's edges. */}
+      <View style={{ marginHorizontal: -RANKING_ROW_SAFE }}>
         <Each of={[0, 1, 2, 3, 4]}>
           {(slot) => (
             <View
-              style={{
-                paddingVertical: space('sm'),
-                paddingHorizontal: space('md'),
-                gap: space('sm'),
-                flexDirection: 'row',
-                alignItems: 'center',
-              }}
-              class="rounded-xl bg-muted/30"
+              style={{ paddingVertical: RANKING_ROW_SAFE, paddingHorizontal: RANKING_ROW_SAFE }}
             >
-              <Skeleton style={{ width: 36, height: space('lg') }} />
-              <Skeleton style={{ width: cover.width, height: cover.height }} />
-              <View style={{ flex: 1, gap: space('xs') }}>
-                <Skeleton style={{ width: slot() % 2 ? '52%' : '38%', height: 20 }} />
-                <Skeleton style={{ width: '82%', height: space('md') }} />
-                <Skeleton style={{ width: '64%', height: space('md') }} />
+              <View
+                style={{
+                  paddingVertical: space('sm'),
+                  paddingHorizontal: space('md'),
+                  gap: space('sm'),
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                }}
+                class="rounded-xl bg-muted/30"
+              >
+                <Skeleton style={{ width: 36, height: space('lg') }} />
+                <Skeleton style={{ width: cover.width, height: cover.height }} />
+                <View style={{ flex: 1, gap: space('xs') }}>
+                  <Skeleton style={{ width: slot() % 2 ? '52%' : '38%', height: 20 }} />
+                  <Skeleton style={{ width: '82%', height: space('md') }} />
+                  <Skeleton style={{ width: '64%', height: space('md') }} />
+                </View>
               </View>
             </View>
           )}

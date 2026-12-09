@@ -26,12 +26,14 @@ function RailSeasons(props: {
   seasons: SeasonsController;
   playingId?: string;
   resume: Store['resume'];
+  target: 'desktop' | 'tv';
   onBrowse: () => void;
 }) {
   return (
     <SeasonPicker
       seasons={props.seasons}
       compact
+      target={props.target}
       playingId={props.playingId}
       resume={props.resume}
       onChange={props.onBrowse}

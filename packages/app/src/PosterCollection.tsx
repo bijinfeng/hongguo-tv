@@ -11,7 +11,7 @@ import {
 } from 'nsh';
 import { CardControls, PosterCard, textLineHeight, space, type ProductTarget } from '@hongguo/ui';
 import { tvColumns } from './shell/tv-layout';
-import { POSTER_ROW_INSET, posterGap, posterGrid } from './shell/poster-grid';
+import { posterGap, posterGrid } from './shell/poster-grid';
 import { collectionTargetVisible } from './collection-visibility';
 import type { BrowsePagination } from './browse-pagination';
 
@@ -267,7 +267,9 @@ function Collection(props: PosterCollectionProps) {
       }}
       contentStyle={{
         gap: props.target === 'tv' ? (shelf() ? 16 : 20) : posterGap(),
-        paddingHorizontal: props.target === 'tv' ? 6 : POSTER_ROW_INSET,
+        // Desktop rows span the page column like the heading above them; the TV scroller keeps its
+        // own inset for a focused card's ring.
+        paddingHorizontal: props.target === 'tv' ? 6 : undefined,
         paddingVertical: props.target === 'tv' ? 4 : 0,
       }}
     >

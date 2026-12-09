@@ -373,6 +373,7 @@ export function Detail(props: {
           <UiText role="section">选集</UiText>
           <SeasonPicker
             seasons={seasons}
+            target={props.store.target}
             resume={props.store.resume}
             onChange={() => {
               segmentChosen = false;

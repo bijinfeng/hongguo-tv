@@ -1,6 +1,6 @@
 import { View } from 'nsh';
 import { PosterCardSkeleton, SkeletonRegion, space } from '@hongguo/ui';
-import { POSTER_ROW_INSET, posterGap, posterGrid } from './poster-grid';
+import { posterGap, posterGrid } from './poster-grid';
 
 /** The first two rows of the desktop page's regular poster grid. */
 export function PosterGridSkeleton(props: { testID: string; label: string; rowGap: number }) {
@@ -14,7 +14,6 @@ export function PosterGridSkeleton(props: { testID: string; label: string; rowGa
             style={{
               gap: posterGap(),
               paddingVertical: space('xs'),
-              paddingHorizontal: POSTER_ROW_INSET,
             }}
           >
             <Each of={Array.from({ length: grid().columns }, (_, index) => index)}>
