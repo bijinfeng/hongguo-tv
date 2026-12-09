@@ -6,7 +6,7 @@
 - [ ] 0.2 确认 GitHub Pages 地址：项目站 `https://<owner>.github.io/<repo>/`、用户站还是自有域名；确认 `site`／`base`。
 - [ ] 0.3 确认应用图标的公开授权；未确认时生产构建只用文字字标，不把 `app-icon.png` 放进站点或社交分享图。
 - [ ] 0.4 确认告警通道（飞书／Discord／Slack／通用 webhook）与接收人。
-- [ ] 0.5 复核 `docs/VALIDATION.md` 当前平台状态，把 macOS／Windows／Linux／Android TV 的“可用／预览”标签写进下载页。
+- [ ] 0.5 复核 `docs/feature-ledger.md` 当前平台状态，把 macOS／Windows／Linux／Android TV 的“可用／预览”标签写进下载页。
 
 ## 1. 静态站骨架与边界
 
@@ -64,7 +64,7 @@
 - [x] 6.3 编写 systemd unit：SQLite 数据目录、journald 日志、`SIGTERM` 排空；反向代理由 VPS 自行处理，不内置。
 - [ ] 6.4 配置 CORS `SITE_ORIGIN`、外部 uptime `/readyz`、dead-man 心跳；做一次停服务演练，确认 Pages 仍可下载、`/status` 显示不可达。
 - [ ] 6.5 配置 SQLite 备份与恢复演练；确认媒体 URL/key/凭据不进入日志、数据库或 API。
-- [ ] 6.6 更新 `docs/ARCHITECTURE.md`、`docs/ENGINEERING.md`、`docs/VALIDATION.md` 和功能台账；写清 VPS 监控点、媒体段验证边界和解码未验证。
+- [ ] 6.6 更新 `docs/ARCHITECTURE.md`、`docs/ENGINEERING.md`、`docs/feature-ledger.md` 和功能台账；写清 VPS 监控点、媒体段验证边界和解码未验证。
 
 ## 7. 验收
 
@@ -79,7 +79,7 @@
 
 - [ ] 8.1 确认 VPS 地区/域名、证书、品牌授权、免责声明、LICENSE／THIRD_PARTY_NOTICES。
 - [ ] 8.2 部署 Pages 与 VPS，检查首页、下载、`/status`、`/readyz` 和四个下载链接；失败回滚上一版。
-- [ ] 8.3 观察首个 24h 的误报率和延迟分布，按 p95 校准阈值；把校准值、VPS 地区和解码未验证写进 VALIDATION。
+- [ ] 8.3 观察首个 24h 的误报率和延迟分布，按 p95 校准阈值；把校准值、VPS 地区和解码未验证写进功能台账。
 
 ## Implementation status (2026-12-04)
 

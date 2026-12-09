@@ -13,7 +13,7 @@ import { tvInsets } from '../src/shell/tv-layout';
  * expectation with the implementation instead of pinning yesterday's numbers.
  *
  * Only what a token owns is asserted. Composition (which column a poster lands in, how a page
- * divides its height) has no token and is left to the host observations in VALIDATION.
+ * divides its height) has no token and is left to the host observations in the feature ledger.
  */
 
 /** Synthetic responses for the shell around the home page; no real account or catalog. */

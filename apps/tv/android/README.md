@@ -109,7 +109,7 @@ media key names are used. The T0 probe does not claim complete business
 navigation, all overlays/virtualized lists, TalkBack, hardware decoding, production
 signing or a migrated native business core. Extend and test those in their slices.
 Android/Gradle dependencies have checksum verification; that is not a vulnerability
-or license audit. Existing Rust security findings are recorded in `VALIDATION.md`.
+or license audit. Existing Rust security findings are recorded in `feature-ledger.md`.
 
 The optional `nsh test --target android --filter 'TV T0'` development host was also
 tested successfully. Its debug APK contains all three ABIs and can exceed 2.7 GB;

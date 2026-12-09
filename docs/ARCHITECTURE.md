@@ -1,6 +1,6 @@
 # 多端工程架构
 
-本文维护稳定的分层、依赖、状态所有权和宿主边界；已实现／未实现看[功能台账](./feature-ledger.md)，实际通过范围看[VALIDATION](./VALIDATION.md)，开发顺序看[实施路线](./implementation-roadmap.md)。早期提案与阶段记录见[历史快照](./history/2026-11-15/ARCHITECTURE.md)。
+本文维护稳定的分层、依赖、状态所有权和宿主边界；已实现／未实现看[功能台账](./feature-ledger.md)，实际通过范围看[功能台账](./feature-ledger.md)，开发顺序看[实施路线](./implementation-roadmap.md)。早期提案与阶段记录见[历史快照](./history/2026-11-15/ARCHITECTURE.md)。
 
 ## 核心决策
 

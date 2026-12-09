@@ -74,8 +74,8 @@ progress、整个所选 job、clear 和失败 checkpoint 重试共用写 tail，
 
 先完成 library 顺序／失效状态，再接管理页面，随后用现有 Rust 核心和严格 HTTP/native 回归确认契约边界，最后跑共享状态与三端实际宿主。无需数据迁移、导入 legacy 或增加依赖；回退 UI 仍能读取同一数据库，但已确认删除没有“恢复旧记录”的承诺。
 
-开发与验收仅在主项目目录，保留详情切片及基础组件并行改动。批次完成后运行对应 check 和 build、codegen --check、完整 verify、严格 OpenSpec；安全既有阻塞单列，依赖变化才补本批 security。更新台账／路线／VALIDATION 并做范围内本地提交，不推送、归档或发布。
+开发与验收仅在主项目目录，保留详情切片及基础组件并行改动。批次完成后运行对应 check 和 build、codegen --check、完整 verify、严格 OpenSpec；安全既有阻塞单列，依赖变化才补本批 security。更新台账／路线并做范围内本地提交，不推送、归档或发布。
 
 ## Acceptance and readiness review · 2026-11-15
 
-按最新用户约束，主验收必须使用正式入口、真实内容实际播放产生的历史及真实 SQLite／重启结果；合成条目仅用于长列表、部分失败和竞态等边界回归，不能单独关闭 E1。独立源码审查已确认读取令牌需在等待 tail 前捕获、owner 不猜测、失败 checkpoint 保留原序号、所有写路径共用序列。原操作完成边界以新增 session／operation 身份及精确终态回执实现，按任务 1.4 同步生成契约；Library／HistoryChange 载荷不变。GET 或幂等本身仍不是客户端完成证明，实际实施与验证进度以 tasks 和 VALIDATION 为准，整体 MVP 不缩减。
+按最新用户约束，主验收必须使用正式入口、真实内容实际播放产生的历史及真实 SQLite／重启结果；合成条目仅用于长列表、部分失败和竞态等边界回归，不能单独关闭 E1。独立源码审查已确认读取令牌需在等待 tail 前捕获、owner 不猜测、失败 checkpoint 保留原序号、所有写路径共用序列。原操作完成边界以新增 session／operation 身份及精确终态回执实现，按任务 1.4 同步生成契约；Library／HistoryChange 载荷不变。GET 或幂等本身仍不是客户端完成证明，实际实施与验证进度以 tasks 和功能台账为准，整体 MVP 不缩减。

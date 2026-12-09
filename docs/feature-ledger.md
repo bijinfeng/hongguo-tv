@@ -1,6 +1,6 @@
 # 首期功能台账
 
-当前实现台账（2026-12-02）。验收要求见 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实际通过范围见 [VALIDATION](./VALIDATION.md)。合成回归不计真实功能验收。
+当前实现台账（2026-12-02）。验收要求见 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实际通过范围见本文「未验与阻塞」各节与「证据索引」。合成回归不计真实功能验收。
 
 行为基线：`upstream.lock.json` 固定 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`。上游指针均相对于 `upstream/hongguo/core/cmd/hongguotv/`，只读参考，不执行 Go。批次见[实施路线](./implementation-roadmap.md)，设计见[页面地图](./design/ui-map.md)。状态只代表新工作区，不继承原型或旧链路的成功。
 
@@ -8,182 +8,47 @@
 
 MVP 验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌面只认 macOS 真机，TV 只认 Android TV AVD 模拟器；TV 的 API／ABI 需记录，但 ABI 不作为通过门槛。物理电视（真实遥控、硬解、4K、overscan、观看距离）与 Windows／Linux 真机安装升级是平台限制，保留在证据里但不阻塞 MVP；各缺口小节仍照实写出这些未验事实。
 
-基础 UI 正在迁移到官方 Longbridge（NSH 0.8.1）：重复基础组件与同名薄包装已删除，调用处使用官方 API；Web 两端 53/53 通过，TV 正式 APK 的真实搜索／播放／重启续播、已登录账号／收藏／同步、设置与系统 Gboard 方向／确认输入已验。中文 IME 候选、完整 TalkBack、macOS 已登录账号／持久偏好／前台播放与官方组件缺陷仍开放。兼容性与真实服务阻塞按子任务记录，其余工作继续推进。当前证据、上游弹层焦点／Select 禁用阻塞与宿主限制见 [VALIDATION](./VALIDATION.md#基础组件还原)。
+基础 UI 正在迁移到官方 Longbridge（NSH 0.8.1）：重复基础组件与同名薄包装已删除，调用处使用官方 API；Web 两端 53/53 通过，TV 正式 APK 的真实搜索／播放／重启续播、已登录账号／收藏／同步、设置与系统 Gboard 方向／确认输入已验。中文 IME 候选、完整 TalkBack、macOS 已登录账号／持久偏好／前台播放与官方组件缺陷仍开放。兼容性与真实服务阻塞按子任务记录，其余工作继续推进。当前证据、上游弹层焦点／Select 禁用阻塞与宿主限制见 [功能台账](#基础组件还原)。
+
+2026-11-26 起 Web 不再是产品端，原 `apps/web` 改名 `apps/harness`；本文与历史记录里的「Web 轮次」「Web fixture」「Web 套件」指的都是这个无头 Chromium 验收宿主，其源码、命令与产物路径按当时名称保留，向下按「宿主」读即可。
 
 ## 状态总览
 
-| 功能／页面                     | 批次／端             | 状态                 | 证据                                                                                                                                                                               |
-| ------------------------------ | -------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TV v4组件化重设计              | TV／共享组件         | 已实现待完整真实验收 | [设计](./design/tv-redesign.md)、[实施映射](../openspec/changes/compose-tv-v4-from-shared-components/design.md#实施映射与功能保留)、[当前验收](./VALIDATION.md#tv-v4-组件化重设计) |
-| 首页续播                       | A／三端              | 部分验收             | app/testing、[VALIDATION](./VALIDATION.md)                                                                                                                                         |
-| 搜索／结果／追加               | A 首批、D 分页／三端 | 已实现待真实验收     | contracts/fixtures/catalog、app/testing                                                                                                                                            |
-| 联想／热搜／搜索历史           | D／三端              | 已实现待真实验收     | catalog suggestions fixtures、HTTP/native、Host／TV 验收                                                                                                                           |
-| 演员作品                       | D／三端              | 已实现待真实验收     | catalog actor-works fixture、HTTP/native、共享 Host／TV 验收                                                                                                                       |
-| 分类／筛选                     | D／三端              | 已实现待真实验收     | category-state／SourceControls／Host／TV 分类 fixture                                                                                                                              |
-| 加载／占位（共享 UI 状态）     | —／三端              | 已实现待真实验收     | [批次记录](./history/2026-11-17/home-loading-unification.md)、ui:test、宿主 fixture                                                                                                |
-| 表面阶梯／浮层／字体／图标     | A／桌面、TV          | 已验收（桌面宿主）   | [VALIDATION](./VALIDATION.md#基础组件还原)；2026-12-03 Linux 桌面 1180／1440 浅深，TV 视觉矩阵另行记录                                                                             |
-| 排行榜／榜单雷达               | D／三端              | 已实现待真实验收     | [批次记录](./history/2026-11-17/rankings-radar-unified-design.md)、rankings fixtures                                                                                               |
-| 新剧／上新日历                 | D，预约写入 E／三端  | 部分验收             | calendar controller／Host／真实 HTTP 宿主／TV 输入适配                                                                                                                             |
-| 详情／选集／演员／相关         | A/D／三端            | 已实现待真实验收     | [详情演员与相关作品批次](./history/2026-11-16/detail-actors-related.md)、series-detail fixture                                                                                     |
-| 系列／季／自动下一季           | D／三端              | 已实现待真实验收     | seasons 状态／缓存／控件、HTTP Host／TV 验收                                                                                                                                       |
-| 播放／切集／进度／后台         | B／三端，C 原生      | 部分验收             | app playback/library、PlayerMediaHost、[VALIDATION](./VALIDATION.md) B4b                                                                                                           |
-| 倍速／音量／清晰度／全屏／偏好 | B/F／适用端          | 部分验收             | PlayerMediaHost；宿主上的暂停／seek／质量证据                                                                                                                                      |
-| 历史／续播／管理／清空         | A 展示、E 管理／三端 | 已实现待真实验收     | `crates/core/tests/library.rs`、app/testing、live-history-host                                                                                                                     |
-| 观看统计                       | E／三端              | 部分验收             | [观看统计批次](./history/2026-11-16/account-watch-statistics.md)                                                                                                                   |
-| 收藏                           | E／三端              | 已实现待完整验收     | [真实证据](./history/2026-11-15/account-library-sync.md)                                                                                                                           |
-| 追更                           | E／三端              | 已实现待真实验收     | [追更记录](./history/2026-11-15/account-follow.md)、VALIDATION                                                                                                                     |
-| 更新提醒                       | E／三端              | 已实现待真实验收     | [更新提醒批次](./history/2026-11-16/account-notifications.md)                                                                                                                      |
-| 预约                           | E／三端              | 已实现待真实验收     | [预约批次](./history/2026-11-16/account-reservations.md)                                                                                                                           |
-| 扫码／手机／验证               | E／三端              | 部分验收             | [真实证据](./history/2026-11-15/account-session.md)                                                                                                                                |
-| 我的账号页面构图               | E／桌面、TV          | 已实现待正式验收     | 四轮视觉复评（PASS 8.17）、三端 NSH 回归；[记录](./history/2026-11-20/gate-and-release.md)                                                                                         |
-| 恢复／退出／切号／同步／合并   | E／三端              | 已实现待真实验收     | [会话](./history/2026-11-15/account-session.md)、[同步证据](./history/2026-11-15/account-library-sync.md)                                                                          |
-| 设置／外观／播放偏好           | F／三端              | 部分验收             | [设置页批次](./history/2026-11-17/settings-page.md)                                                                                                                                |
-| 诊断／更新／版本／许可         | F/G／适用端          | 部分验收             | 共享更新状态回归 8／8；TV 模拟器弹窗验收 9／9（light/dark/large）；启动自动弹出真机待验                                                                                            |
-| TV 遥控／媒体键／返回／输入    | A 输入；B 播控／TV   | 部分验收             | T0Acceptance／BrowsingAcceptance／PlayerAcceptance；VALIDATION B4c；模拟器覆盖，物理遥控为平台限制                                                                                 |
-| 原生业务 bridge／独立安装      | C／Desktop/TV        | 部分验收             | [原生收尾审查](./history/2026-11-16/native-core-review.md)、native-bridge／mixed tests                                                                                             |
-| 隔离／发行                     | G／各端              | 部分验收             | [门禁与发布记录](./history/2026-11-20/gate-and-release.md)、安全／安装／无 Go 构建；macOS 与 TV 模拟器为 MVP 验收端                                                                |
-| 刷剧／频道推荐                 | 不提供独立页面／三端 | 不提供               | contracts/fixtures/feed、feed_probe；旧 UI 证据仅作历史                                                                                                                            |
-| 社交能力                       | 不实施               | 不提供               | 仅保留源码事实与历史验证                                                                                                                                                           |
-| 离线下载／任务管理             | F／能力适用端        | 待核对               | 原行为、文件／离线读取／任务取消待核对                                                                                                                                             |
-| 支持／打赏／应用推荐           | 不实施／三端         | 不提供               | 用户排除；入口、信息页与未配置占位均已移除                                                                                                                                         |
-| TV 系统首页频道／外部卡片      | F／TV                | 待核对               | 真实 TV 系统能力待验                                                                                                                                                               |
-
-## 当前缺口
-
-### 首页续播
-
-A 续播入口已接通；B4b 宿主上的官网播放及重启续播通过。macOS 真机是 MVP 桌面验收端，重启后的续播入口仍待在该平台观察。
-
-### 搜索／结果／追加
-
-D1 分页、同页重试、去重／取消和来源恢复已有合成回归；macOS 末页焦点已修复。TV 正式入口已观察真实中文查询、追加分页、故障注入后的重试和第二页精确来源恢复，续页重试后的分页按钮焦点已在 x86_64 模拟器浅色／深色各 76／76 通过，范围见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)；TV 模拟器验收不限制 ABI，官网核心 probe 仍不代替正式入口验收。
-
-### 联想／热搜／搜索历史
-
-D2／D3 实现及合成回归通过，正式入口真实流程待验收；D4 共享联想、三种动作、防抖／组合输入和 100／80 字／UTF16 边界已接；三端 fixture 通过，人工 IME 与辅助技术待验。
-
-### 演员作品
-
-D4 core／严格契约／共享作品 UI 已实现待真实验收；82 项虚拟列表、精确来源与较新用户焦点通过 fixture，非官网演员页 UI／全网全集验收。
-
-### 分类／筛选
-
-D5 core 与定稿三维分类 UI 已接；分页／来源／清除、动态选项与键盘有合成回归；TV 正式入口已有真实筛选与恢复流程证据，x86_64 模拟器分类套件浅色／深色各 25／25，见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)；完整真实分页与关键词组合仍开放。
-
-### 加载／占位（共享 UI 状态）
-
-首页精选／继续观看／题材筛选／片库网格已统一：未知不渲染空态，刷新保留旧内容，失败原位重试；fixture 浅深色与 TV 首屏 4／4 通过。TV 正式入口的网络时延注入、失败／重试和真实内容证据见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)；其他平台、完整读屏及全部状态仍待验。
-
-### 排行榜／榜单雷达
-
-匿名核心与共享榜单已接；统一设计已落地，macOS 宿主 radar 4／4、rankings 8／8（1440／1180 浅深，截图不在本机），TV 960×540dp 浅深视觉捕获 2／2；TV 隔离适配层在 API36 x86_64 AVD 通过九组 suite 与播放器回归，见 [VALIDATION](./VALIDATION.md#排行榜榜单雷达统一设计)。2026-11-19 按真实接口核对字段：行字段改读 `title`／`video_desc`／`episode_cnt`／`sub_title`／`RecommendText`，服务端不提供名次，行内不显示。正式入口真实账号流程、读屏与时延边界待验收；物理电视为平台限制；五轴演示评分已取消。
-
-### 新剧／上新日历
-
-共享日期／新剧、独立缓存／双游标与公告阅读已接，三端合成数据宿主通过；TV 正式入口已有局部真实验收，见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)。其他平台完整流程、全天遍历及跨 owner／季预约仍开放。
-
-### 详情／选集／演员／相关
-
-A 分段／锁定恢复与 D 系列切季已接；actors/related 共享页面已完成源码与视觉审查，fixture 4/4、TV 输入适配三档通过；TV 正式入口已有真实详情浏览与来源返回证据；当前上游匿名详情返回 JS 挑战页，核心归类为 `VerificationRequired` 且不绕过，真实详情／选集与 native watch 仍开放，见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)。剧评按用户指令排除。
-2026-12-03：官网详情改为 3 集预览且 `vid_list` 为 `v1_` 网页 ID；已接匿名 App 目录补全，只以完整、唯一、连续的数字目录替换选集并保留官网元数据，fixture 与 catalog 回归通过。
-2026-12-04：实测可用的目录路径是 `POST /novel/player/multi_video_detail/v1`（与 `OOIUa/hongguo-android` 一致）；上游 `b8ff3da` 的 `multi_video_detail/preload/v1` 在本机为空正文。切换后「重生」「甜宠」「逆袭」分别补全 81／97／134 集，正式 `GET /api/v1/play/info` 返回 HEVC 720P，媒体 Range 与全片解码通过。冷启动首次请求曾 504、重试成功；各宿主首帧／进度／暂停恢复和稳定性仍待验，不能据此宣称完整播放验收通过。
-
-### 系列／季／自动下一季
-
-共享切季／严格紧邻后继已接；浏览隔离、迟到取消、同季确认及来源恢复有合成回归；TV 隔离适配层 details／mismatch／player-browse 在四档字级通过，播放器面板紧凑季 chips 以 `player-season-*` 驱动，见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)。正式入口真实切季／自动续季待验收，账号预约仍开放。
-
-### 播放／切集／进度／后台
-
-Rust 准备／Range 与定稿 Player 已接；宿主上的官网闭环、TV native 三主题观看／后台／重启续播已验；macOS 本机真实播放／暂停恢复已观察（8→87→160 秒），重开后的续播入口未观察。
-2026-12-04 Linux 客户端真实播放：临时绕过 NSH 0.7.2 Linux `lifecycle()` 恒报 `background` 的缺陷后，真实搜索「重生」→ 81 集详情 → 第 1 集出画，进度 0→3 秒、暂停稳定、恢复至 5 秒，证据在 `artifacts/linux-playback/2026-12-04/`。未绕过时详情／选集不加载。该缺陷上游已修并随当前 `.nsh-version` 0.8.1 发布（修复与逐条核对见 [VALIDATION 的 Desktop native](./VALIDATION.md#desktop-native)）；因此 Linux 正式客户端不再记为受该平台缺陷阻塞，改为**待 Linux 真机复验**——0.8.1 上不绕过守卫的开箱详情／选集与播放、长播、切集、后台、硬解均未验。
-
-取源新增 [Mobile-v5 链路](./playback-v5.md)：`crates/core/src/playback/provider/mobile_v5.rs` 位于 `video_tab` 之后、旧 multi 之前，独立身份槽，仅确认 HTTP 200 空正文时轮换一次。签名层 `crates/core/src/playback/sign_v5.rs` 以 40 组固定向量逐字节校验通过（32 组 F13 旋转、4 组 carrier、4 组 wire），`cargo nextest -p hongguo-core` 除一条既有账号同步时序抖动外全过、clippy 零告警。
-
-2026-11-24 修正两个协议字段后，v5 已取得真实模型：`manifest_version_code=74332` 必须随最终 query 签名，播放证明字段 21 使用 wire 值 `738`；旧值 `754` 会返回 HTTP 200 空正文。修复前「重生」在 9 路来源全部空响应后失败；修复后四个真实入口（重生／甜宠／逆袭／穿越）均准备出 HEVC 媒体（720P–1080P，3.94–10.16 MB），正式 `GET /api/v1/play/info` 返回 `ok:true`，代理 Range 为 `206 video/mp4`，`ffprobe` 与 `ffmpeg` 全片解码通过。这是取源与媒体准备证据，各宿主播放器首帧／进度／暂停恢复仍按 VALIDATION 待验。许可归属见 [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md)，公开发行前待确认。
-
-### 倍速／音量／清晰度／全屏／偏好
-
-倍速／音量／质量已接；B4c TV 遥控与嵌套选择已验。全屏只有窗口模式：浏览器宿主 `window` 不可用且 NSH 生成类型里没有元素级全屏 API（`apps/harness/.nsh/types/nsh/desktop.d.ts:564`），因此宿主不渲染全屏按钮而不是画一个常禁用的；退出全屏（按钮或宿主 Escape）后焦点回到触发器。macOS 真实交互全屏与持久偏好未验。
-
-### 历史／续播／管理／清空
-
-E1 管理 UI／写屏障已接，当前管理切片 12／13；共享 History 回归 headless 25／25 通过（唯一跳过项 `detail return restores…` 在 TV 目标为 `test.skip`：960×540dp 下 detail-flow 信号在 NSH 0.7.0 不落定，`9bc20a4` 引入，Desktop 仍覆盖该行为；`packages/app/test/history-management.tsx:483`），冻结源码 `pnpm verify` 通过；真实宿主上的管理与持久化有局部证据，后续播放错误／详情超时保留；完整真实焦点／后台及 macOS 桌面／当前 TV 包待验，整体未验收。
-
-### 观看统计
-
-工程实现与共享 UI 已接；完整 `pnpm verify` 通过，按实际播放推进分段累计类型／题材，独立于云历史，不用进度或记录条数推算，不伪造跨设备统计。真实宿主浅色首播约 30.6 秒已累计并显示；该轮因上游重播失败未通过，Desktop／TV、重启恢复与重置仍待验收。
-
-### 收藏
-
-已实现待完整验收：独立收藏、精确 series、本机清空与远端取消分离；macOS 桌面已验添加／重开／同步／取消往返；当前 TV 正式入口已验添加／列表／重开／取消，证据见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)，完整视觉仍待验。点赞按用户决定排除。
-
-### 追更
-
-已实现；HTTP/native 共用 DTO／用例，已登录 loopback 正向 parity 覆盖空列表、ACK 未确认和后续读回，scope／凭证 CAS、共享 UI 有工程回归；正式真实列表／云写与可见宿主仍待验。
-
-### 更新提醒
-
-工程实现与 UI 状态已接；真实账号追更／预约变化、单条／全部已读、重启与 owner 隔离仍待 harness／Desktop／TV 正式入口验收，不宣称系统推送。
-
-### 预约
-
-工程实现、身份区分、失败对账、HTTP/native 已登录 parity 和共享 UI 已接；TV 正式入口已观察日历预约、列表读取、重开保留、取消与刷新为空，证据及剩余边界见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)。季入口与跨 owner／跨端完整流程仍待验。
-
-### 扫码／手机／验证
-
-Rust QR／手机号／MFA 状态与正式入口已接；Desktop 真实扫码成功；当前 TV 已由用户完成正式入口登录并验证重启保留，具体方式未单独留证；手机号／短信／MFA 完整链仍未验。
-
-### 我的账号页面构图
-
-已实现待正式验收：桌面与 TV 构图、深浅色、登录弹窗已截图复核；真实登录、真实同步与系统大字仍按本表其他行验收；遥控由模拟器覆盖，物理电视为平台限制；TV 以轻标题＋按钮带替代第二列与卡片容器。
-
-### 恢复／退出／切号／同步／合并
-
-私有持久凭证、账号隔离、云历史／进度双写、outbox、显式游客导入已接。正常 Desktop 关闭重开自动登录、云历史拉取及收藏往返已验；当前 TV 已验登录保留、真实记录读取与收藏往返。真实账号播放／进度上传仍失败或待验，游客导入未获授权，跨端及冲突场景未完整验收。
-
-### 设置／外观／播放偏好
-
-主题（跟随系统／深／浅）、自动播放、记住位置、默认倍速、安静观看（桌面收起侧栏／顶栏）、账号入口、应用更新（仅宿主有 updater）、恢复默认已接；语言／缓存／预取无真实数据源不展示。TV 新布局保留同一偏好owner，普通偏好保存失败可在原行重试；关于展示构建元数据与项目MIT许可，桌面与 TV 的最后一节都是关于。支持与打赏、应用推荐已由用户排除，不留入口或占位。当前宿主证据与剩余限制见 [VALIDATION](./VALIDATION.md#tv-v4-组件化重设计)，物理 Android TV 设备验收待补。
-
-### 诊断／更新／版本／许可
-
-应用更新没有独立二级页：桌面在设置一级菜单原位完成检查／下载／安装／暂存与错误恢复，TV 用共享弹窗承载同一流程，账号页入口在 TV 打开弹窗、在桌面转到设置分区。TV 启动自动检查发现可安装或已就绪候选时自动弹窗（播放中延迟、每会话一次、不自动下载），桌面不弹窗。桌面经 NSH `installOnQuit` 暂存并在退出时换入，可提前重启；回执在启动时报告已更新或上次未完成。诊断接线见下段，关于许可仅为项目MIT许可，不代表第三方依赖许可审计；启动自动弹出与真实退出换入／签名升级待真实验收，不以安装器打开计成功。
-
-诊断上报（`add-diagnostics-reporting`）已在 TV 宿主接通：设置页「诊断数据 → 发送诊断数据」默认关闭，打开才初始化官方 `sentry-android-core`（不用伞包 `sentry-android`：其 NDK、replay、session、trace 都在代码里关闭，伞包只会多带未用的原生崩溃库与 Kotlin stdlib）；关闭时 SDK 不初始化、无网络请求。事件契约固定 `category`／`code`／`operation` 加发行版标识，脱敏在 TSX 侧完成（剥离 URL 查询串与片段、Bearer／JWT、邮箱、手机号）。DSN 经 `TV_SENTRY_DSN` 注入 `BuildConfig`，不进仓库。已在 TV 入口用真实分类失败验证：未同意零上报，同意后一次失败恰好一条脱敏上报且恢复界面不变；模拟器上验证了 SDK 初始化、`release`／`environment` 落盘与重启后同意重放。**未验证**：引擎致命错误转发、后端不可达时的可见行为、未捕获异常接管后的进程收敛（需可精确注入网络故障的环境，列为平台限制）；ANR 与 NDK 崩溃不在范围；Desktop／验收宿主／iOS 无上报。
-
-### TV 遥控／媒体键／返回／输入
-
-A 浏览基线保留；B4c 生产 APK 的 DPAD／媒体键／硬件 Escape 已接，模拟器证据见 VALIDATION；物理遥控为平台限制，不阻塞 MVP。
-
-### 原生业务 bridge／独立安装
-
-C1／C2 已接默认原生入口、写队列关闭与显式 preview；TV 原生官网观看／后台／SQLite／重启续播三组通过；独立 T0 安装包在 x86_64 模拟器浅深各 13／13、bridge 1／1；C3.3 工程门禁与 strict 已完成；macOS 实际宿主与安全仍待验，物理电视为平台限制。
-
-### 公网隔离／发行
-
-未完成。2026-11-20 `tooling/deny.toml` 按精确版本补齐 4 项许可证与 2 项 unmaintained advisory 例外后根工作区 `pnpm security` 通过，`v0.1.0` 已在该门禁下首次正式发布；但两条 advisory 无修复版本、生成宿主锁文件不在根图内、Windows／Linux 安装与签名公证仍未做，完整产品矩阵与 N-1 升级未验。2026-11-24 发布流水线扩为 macOS／Windows／Linux 三平台桌面归档与一份合并签名的 `latest.json`（新增 `desktop-manifest` job），preview 与 publish 共用归档布局校验；这改变的是流水线形状，Windows／Linux 真机安装与升级仍未验收。
-
-### 刷剧／频道推荐（用户取消页面）
-
-2026-11-17 按用户要求移除正式入口、频道页面和专用 UI 验收套件；不再列为待补页面，产品范围见 [PRODUCT](./PRODUCT.md)。Rust `FeedResult` 核心保留，app 刷剧状态、页面及播放器嵌入分支移除。
-
-### 社交能力（用户排除）
-
-用户主动排除评论、回复、弹幕、剧评和点赞及其入口／设置；不是不可实现，也不再列为 MVP 待迁移或缺失项。
-
-### 离线下载／任务管理（待核对）
-
-未定位离线剧集任务队列依据；不确认创建／暂停／恢复／离线播放／仅 Wi-Fi，不保留默认下载导航；继续核对，不将预取／更新或应用下载当成离线能力证明。
-
-2026-12-02 按固定上游源码核对：`upstream/hongguo` 只有 Go 核心与 Web UI，没有离线下载队列、离线播放状态或任务取消协议；`ui/episode-prefetch.js` 与 `media_cache` 只证明切集预取／缓存。没有可迁移的离线契约，保持待核对，不新增占位入口或自造队列。
-
-### 支持／打赏／应用推荐（用户排除）
-
-2026-11-27 按用户要求移除设置中的两个入口、信息页与未配置态占位；不再列为待核对或 MVP 待迁移项，也不以空状态“诚实不可用”等形式继续展示。上游 `ui/recommended-apps.js` 仅为行为参考，本项目不消费其资产或安装流程。
-
-### TV 系统首页频道／外部卡片
-
-待核对，不要求浏览器支持。2026-12-02 按固定上游源码核对：`upstream/hongguo` 不含 Android 宿主、Manifest 或频道 Provider，只有 Go 核心与 Web UI；本项目的 TV 宿主也只有 Leanback launcher，没有系统频道实现。缺原始行为依据，不凭产品猜测补频道或外部卡片。
+| 功能／页面                     | 批次／端             | 状态                 | 证据                                                                                                                                                                                               |
+| ------------------------------ | -------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TV v4组件化重设计              | TV／共享组件         | 已实现待完整真实验收 | [设计](./design/tv-redesign.md)、[实施映射](../openspec/changes/compose-tv-v4-from-shared-components/design.md#实施映射与功能保留)、[当前验收](#tv-v4-组件化重设计)                                |
+| 首页续播                       | A／三端              | 部分验收             | app/testing、[功能台账](#未验与阻塞)                                                                                                                                                               |
+| 搜索／结果／追加               | A 首批、D 分页／三端 | 已实现待真实验收     | contracts/fixtures/catalog、app/testing                                                                                                                                                            |
+| 联想／热搜／搜索历史           | D／三端              | 已实现待真实验收     | catalog suggestions fixtures、HTTP/native、Host／TV 验收                                                                                                                                           |
+| 演员作品                       | D／三端              | 已实现待真实验收     | catalog actor-works fixture、HTTP/native、共享 Host／TV 验收                                                                                                                                       |
+| 分类／筛选                     | D／三端              | 已实现待真实验收     | category-state／SourceControls／Host／TV 分类 fixture                                                                                                                                              |
+| 加载／占位（共享 UI 状态）     | —／三端              | 已实现待真实验收     | [批次记录](./history/2026-11-17/home-loading-unification.md)、ui:test、宿主 fixture                                                                                                                |
+| 表面阶梯／浮层／字体／图标     | A／桌面、TV          | 已验收（桌面宿主）   | [功能台账](#基础组件还原)；2026-12-03 Linux 桌面 1180／1440 浅深，TV 视觉矩阵另行记录；2026-12-09 Linux 窗口外壳（自绘最小化／最大化／关闭 + 八条缩放边）浅深真机复验，[功能台账](#desktop-native) |
+| 排行榜／榜单雷达               | D／三端              | 已实现待真实验收     | [批次记录](./history/2026-11-17/rankings-radar-unified-design.md)、rankings fixtures                                                                                                               |
+| 新剧／上新日历                 | D，预约写入 E／三端  | 部分验收             | calendar controller／Host／真实 HTTP 宿主／TV 输入适配                                                                                                                                             |
+| 详情／选集／演员／相关         | A/D／三端            | 已实现待真实验收     | [详情演员与相关作品批次](./history/2026-11-16/detail-actors-related.md)、series-detail fixture                                                                                                     |
+| 系列／季／自动下一季           | D／三端              | 已实现待真实验收     | seasons 状态／缓存／控件、HTTP Host／TV 验收                                                                                                                                                       |
+| 播放／切集／进度／后台         | B／三端，C 原生      | 部分验收             | app playback/library、PlayerMediaHost、[功能台账](#未验与阻塞) B4b                                                                                                                                 |
+| 倍速／音量／清晰度／全屏／偏好 | B/F／适用端          | 部分验收             | PlayerMediaHost；宿主上的暂停／seek／质量证据                                                                                                                                                      |
+| 历史／续播／管理／清空         | A 展示、E 管理／三端 | 已实现待真实验收     | `crates/core/tests/library.rs`、app/testing、live-history-host                                                                                                                                     |
+| 观看统计                       | E／三端              | 部分验收             | [观看统计批次](./history/2026-11-16/account-watch-statistics.md)                                                                                                                                   |
+| 收藏                           | E／三端              | 已实现待完整验收     | [真实证据](./history/2026-11-15/account-library-sync.md)                                                                                                                                           |
+| 追更                           | E／三端              | 已实现待真实验收     | [追更记录](./history/2026-11-15/account-follow.md)                                                                                                                                                 |
+| 更新提醒                       | E／三端              | 已实现待真实验收     | [更新提醒批次](./history/2026-11-16/account-notifications.md)                                                                                                                                      |
+| 预约                           | E／三端              | 已实现待真实验收     | [预约批次](./history/2026-11-16/account-reservations.md)                                                                                                                                           |
+| 扫码／手机／验证               | E／三端              | 部分验收             | [真实证据](./history/2026-11-15/account-session.md)                                                                                                                                                |
+| 我的账号页面构图               | E／桌面、TV          | 已实现待正式验收     | 四轮视觉复评（PASS 8.17）、三端 NSH 回归；[记录](./history/2026-11-20/gate-and-release.md)                                                                                                         |
+| 恢复／退出／切号／同步／合并   | E／三端              | 已实现待真实验收     | [会话](./history/2026-11-15/account-session.md)、[同步证据](./history/2026-11-15/account-library-sync.md)                                                                                          |
+| 设置／外观／播放偏好           | F／三端              | 部分验收             | [设置页批次](./history/2026-11-17/settings-page.md)                                                                                                                                                |
+| 诊断／更新／版本／许可         | F/G／适用端          | 部分验收             | 共享更新状态回归 8／8；TV 模拟器弹窗验收 9／9（light/dark/large）；启动自动弹出真机待验                                                                                                            |
+| TV 遥控／媒体键／返回／输入    | A 输入；B 播控／TV   | 部分验收             | T0Acceptance／BrowsingAcceptance／PlayerAcceptance；[功能台账](#tv-遥控媒体键返回输入)；模拟器覆盖，物理遥控为平台限制                                                                             |
+| 原生业务 bridge／独立安装      | C／Desktop/TV        | 部分验收             | [原生收尾审查](./history/2026-11-16/native-core-review.md)、native-bridge／mixed tests                                                                                                             |
+| 隔离／发行                     | G／各端              | 部分验收             | [门禁与发布记录](./history/2026-11-20/gate-and-release.md)、安全／安装／无 Go 构建；macOS 与 TV 模拟器为 MVP 验收端                                                                                |
+| 刷剧／频道推荐                 | 不提供独立页面／三端 | 不提供               | contracts/fixtures/feed、feed_probe；旧 UI 证据仅作历史                                                                                                                                            |
+| 社交能力                       | 不实施               | 不提供               | 仅保留源码事实与历史验证                                                                                                                                                                           |
+| 离线下载／任务管理             | F／能力适用端        | 待核对               | 原行为、文件／离线读取／任务取消待核对                                                                                                                                                             |
+| 支持／打赏／应用推荐           | 不实施／三端         | 不提供               | 用户排除；入口、信息页与未配置占位均已移除                                                                                                                                                         |
+| TV 系统首页频道／外部卡片      | F／TV                | 待核对               | 真实 TV 系统能力待验                                                                                                                                                                               |
 
 ## 上游指针与状态所有者
 
@@ -225,6 +90,340 @@ C1／C2 已接默认原生入口、写队列关闭与显式 preview；TV 原生�
 
 ## 状态更新规则
 
-真实／合成、入口／平台和源码范围按[工程验收标准](./ENGINEERING.md#9-安全测试与可观测性)分别判断；验证结果及开放失败只维护在 [VALIDATION](./VALIDATION.md)。
+真实／合成、入口／平台和源码范围按[工程验收标准](./ENGINEERING.md#9-安全测试与可观测性)分别判断；验证结果及开放失败只维护在本文「未验与阻塞」。
 
 每次只更新受影响行的当前实现／缺口与证据入口，不追加日期进度。共享控件归 ui，业务归 app，持久状态归 Rust；设计与 API 链接其唯一来源。历史阶段记录见[台账快照](./history/2026-11-15/feature-ledger.md)，不能覆盖表中当前状态。
+
+## 未验与阻塞
+
+### 工程门禁
+
+当前使用 NSH 0.8.1（`98b97b1`）。三端 check／build、格式、lint、设计漂移与发行元数据通过；`pnpm verify` 工具 247/247、Rust 434 通过／1 既有跳过，业务 harness 184/185、Desktop 268/269、TV 198 通过／1 失败／2 既有跳过，唯一业务失败均为官方 AlertDialog 默认取消焦点，故完整 verify 未通过。`pnpm security` 通过。Web 完整回归 53/53 通过（Chrome for Testing 158.0.8127.107）。证据与官方纯组件失败见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)、`artifacts/nsh-0.8.1-2026-12-04/`。
+
+- Rust 显式联网 probe 跳过 1 项，headless 有 warning。
+- 门禁只覆盖本机工作树的根工作区，不含签名、安装、升级与真实流程。
+
+### 验收宿主内容发现／详情
+
+`apps/harness` 在 macOS 图形宿主及 Chromium 的部分真实搜索、详情／相关返回已有证据；演员／相关共享页面 fixture 4/4 通过。TV 正式入口已观察真实中文查询、追加分页、故障注入重试与第二页精确来源恢复（x86_64 模拟器浅／深各 76／76），见 [功能台账](#tv-v4-组件化重设计)；TV 模拟器不限制 ABI，官网 core probe 不代替正式入口验收。
+
+- 联想／热搜／搜索历史：共享联想、三种动作、防抖／组合输入与 100／80 字／UTF16 边界已接，三端 fixture 通过；人工 IME 与辅助技术待验。
+- 分类／筛选：三维分类 UI 与分页／来源／清除、动态选项、键盘有合成回归，TV 正式入口已有真实筛选与恢复证据（浅／深各 25／25）；完整真实分页与关键词组合仍开放。
+- 演员作品：共享作品 UI 已实现待真实验收；82 项虚拟列表、精确来源与较新用户焦点通过 fixture；非官网演员页 UI 与全网全集待验。
+- 完整分类／分页／榜单／日历／推荐、真实切季／自动续季等逐项待验。
+
+### 验收宿主真实播放
+
+最新 Chromium 浅色三次真实播放有进度增长，暂停稳定、恢复增长，季状态同步。当前源码的无头 Chromium 播放器宿主回归（`player-host.mjs web` 2／2、`player-media-host.mjs web` 1／1）与 TV `PlayerAcceptance` 32／32 × 浅／深／130%／200% 是宿主回归与视觉证据。
+
+- 后续详情／系列超时使整轮失败，深色与后续清空未执行；播放稳定性与真实后台未关闭，也不等于真实官网播放、macOS 交互全屏或真实账号流程。
+
+### 取源协议（跨端共享 Rust core）
+
+可靠目录路径为 `POST /novel/player/multi_video_detail/v1`；官网 3 集预览时用独立匿名身份补全数字目录，只接受身份一致、集数完整、`vid_index` 连续、数字 VID 唯一的目录，再保留官网元数据。`playback_probe --live` 对「重生」「甜宠」「逆袭」「穿越」四个真实入口均取得模型并准备出 HEVC 媒体；正式 `GET /api/v1/play/info` 返回 `ok:true`，媒体代理 Range 为 `206` + `video/mp4`，`ffprobe` 与 `ffmpeg -f null` 全片解码无错误。
+
+- 修复前同一入口在「重生」上 9 路来源全部 `PLAYBACK_SOURCE_EMPTY`；`video_tab` 修复后仍为空，取得模型的是 v5，不能外推到其它来源。
+- 这是取源与媒体准备证据，不视为各宿主播放器首帧／进度／暂停恢复或硬解通过；硬解与物理设备限制单列。
+- `play/info` 冷启动（身份未就绪）首次曾 504，重试才成功，不能据此宣称稳定。官网网页播放器仍被登录弹窗阻止；`fallback-play-info` 只是公开兜底，不是 App 正式播放链路。
+- 取源已新增 [Mobile-v5 链路](./playback-v5.md)（独立身份槽，确认 HTTP 200 空正文时轮换一次）。
+
+### Desktop native
+
+MVP 桌面验收平台为 macOS 真机（见 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)），以下 Linux 记录作为平台限制保留，不阻塞 MVP。
+
+正式入口真实搜索／详情成功；最新同账号同剧实际播放 8→87 秒、暂停后恢复至 160 秒，SQLite 进度和同步 ACK 已观察。
+
+- 旧 409 仍未解释，首帧截图／远端原始进度回读未验。
+- 完整管理、后台、全屏、稳定性继续待验；这些需在 macOS 真机上补齐才算 MVP 通过。
+- 开箱详情／选集与播放本身未在 0.8.1 复验；长播、切集、后台、硬解均未验。
+- **NSH Linux `lifecycle()` 平台缺陷已随 `.nsh-version` 0.8.1 修复**（0.7.1／0.7.2 仍恒报 `background`），并已于 2026-12-09 在真机 Linux 宿主（Ubuntu GNOME，Wayland，`GDK_BACKEND=x11`）复验：真实入口数据页不再停在骨架屏，`app.texts()` 返回真实产品文案。macOS 按整个应用计算不受影响，Windows 有同类缺陷（[#3287](https://github.com/longbridge/nsh/issues/3287)）。定位过程见[平台限制排查归档](./history/2026-11-27/linux-platform-limits.md)。
+- **Linux 隐藏标题栏时 GTK 窗口按钮在浅色下不可见**（[#3381](https://github.com/longbridge/nsh/issues/3381)，浅色对比度 1.05:1）；修复 PR 已合入上游 `main`，不在 0.8.1。**Linux 的 GTK 窗口按钮尺寸与间距不可由应用调整**（[#4927](https://github.com/longbridge/nsh/issues/4927)，已关闭 Done），因此 Linux 改为无边框窗口（运行时 `frame: "none"` 且 `titleBar.style` 报 `default`，NSH 走 `show_header` 移除 GTK 覆盖层）并由应用自绘最小化／最大化／关闭与八条缩放边，macOS／Windows 仍保留原生控件。实现与复验状态见活跃 OpenSpec `desktop-window-chrome`。
+
+2026-12-09 Linux 窗口外壳真机复验（NSH 0.8.1，`nsh test apps/desktop/.nsh/WindowChromeHost.test.tsx --target linux`）：浅深两组 **2 passed 0 failed**。自绘控件行 `id:window-controls`（浅深几何一致）与八条 `window-resize-*` 手柄齐备，与栏面对比度浅色 6.6:1／18.1:1／19.0:1、深色 7.3:1／14.6:1／15.4:1，右上角无 GTK 原生控件残留，窗口不再报告 `_GTK_FRAME_EXTENTS`；EWMH 驱动 `normal` 1180×780 → `maximized` 1863×1048 → `fullScreen` 1920×1080（手柄与控件行消失，符合设计）。截图 `artifacts/window-chrome/2026-12-09/chrome-{light,dark}.png`。同时复验 `lifecycle()`：数据页不停在骨架屏。
+
+- 限制：本机无可注入指针的工具。`nsh test --target linux` 的 `input::simulate` 不走平台窗口路径；`xdotool`（XTest）合成指针在本会话不投递给应用。因此**按下到达平台窗口按钮处理（任务 5.1）与每条边的实际缩放拖拽（5.2／5.3）仍需真鼠标人工确认**，本轮不记通过。
+
+### TV native
+
+TV 的 MVP 验收宿主为 Android TV AVD 模拟器，API／ABI 需记录、但不作为通过条件；物理电视相关项记为平台限制。C3.1 的固定 API34 模拟器三组真实观看／切集／后台／重启续播有证据。
+
+- 仅对应当时 APK 和所列操作；当前包完整新功能／E1 主链、纯遥控全流程／长播未验。
+- 原生业务 bridge／独立安装：默认原生入口、写队列关闭与显式 preview 已接，独立 T0 安装包在 x86_64 模拟器浅深各 13／13、bridge 1／1，C3.3 工程门禁与 strict 已完成；macOS 实际宿主与安全仍待验。
+- 物理电视上的真实遥控、硬解、4K、overscan 与观看距离未验，按平台限制记录，不阻塞 MVP。
+
+### TV 遥控／媒体键／返回／输入
+
+A 浏览基线保留；B4c 生产 APK 的 DPAD／媒体键／硬件 Escape 已接，模拟器覆盖（`T0Acceptance`／`BrowsingAcceptance`／`PlayerAcceptance`）；物理遥控为平台限制，不阻塞 MVP。
+
+### TV v4 组件化重设计
+
+精选、顶部导航、找剧与上新、续看横卡、横排海报铺满、桌面滚动续载与 TV 方向键预取已完成 Web 与 API34 arm64 真机核对。三端 check／build、lint、设计生成校验、TV 资源测试通过；API34 arm64 正式／本地 debug APK 以真实目录与本机观看记录核对浅深色、默认与 130% 字号顶部几何、返回来源与遥控聚焦，设置回归 96/96。Web 预览与整页套件使用合成数据。
+
+- 开放：上游真实 `/play/info` 在正式入口曾播放失败，未取得首帧；账号写读仅覆盖局部；完整 TalkBack 播报与遍历、其他 IME、逐帧动效未验；物理电视、200% 字号、读屏与真实播放未复验；4K 输出与物理设备按平台限制记录。
+- `test:tv-native-business` 的原生观看主链被上游匿名详情挑战页阻塞（核心把 `data-sdk-glue-default` 挑战页归类为 `VerificationRequired`，界面显示「内容来源需要验证」，不绕过），停在 6 项，不能宣称原生观看主链通过。
+- 逐项设备读数与排查过程见[验收详情归档](./history/2026-11-27/tv-v4-acceptance-detail.md)。
+
+### 游客历史 E1
+
+管理实现与写屏障已接；共享 History 管理回归 headless 25／25 通过（唯一跳过项是 TV 目标的 `detail return restores…`，原因与替代覆盖见[功能台账](./feature-ledger.md)）；冻结源码 `pnpm verify` 通过；验收宿主有真实记录、取消／单删／所选删／清空、部分跨重启证据；真实键盘管理有局部证据。
+
+- 管理切片当前 12／13；后续运行的播放错误和详情超时保留。
+- 完整真实焦点／长列表／后台、Desktop native／当前 TV 包未整体验收。
+
+### 桌面发现页与公共外框
+
+发现页与公共标题栏／侧栏／内容容器视觉调整已完成，待用户确认后再继续下一页：标题栏收到 48、侧栏行距与账号入口按 token 对齐，桌面片库在 900／1057／1440 宽度为四／五／七列。macOS 原生标题栏与整页浅深矩阵、桌面 Web 整页扫描通过；账户与片库多用合成数据。
+
+- 真实播放、读屏、系统大字号、VoiceOver 与 TV 原生未复验；1440 宽度部分整页扫描曾超时。
+
+### 桌面找剧与搜索
+
+找剧占位列宽、错误 Toast、筛选与分页重试、搜索联想已接并有三端 check／build 与 macOS／Web 定向证据；真实数据 Web 预览已加载目录并切换至漫剧。
+
+- 顶部放大镜与回车承担不同动作（输入后点击放大镜只交还焦点）待确认，界面出现 CDN 封面回退；正式 macOS 真实数据流程、VoiceOver、系统大字号和 TV 原生未复验。
+
+### 桌面上新日历
+
+macOS 图形宿主在 1180×780 与 1440×1000 浅深 4/4 通过；桌面 headless 日历／返回／预约 13/13、日期控件 4/4；正式 macOS 入口已用真实排期核对进入详情、返回原卡片、长公告与日期居中。
+
+- 真实账号预约写入、系统大字号、读屏和 TV 原生待复验；其他平台完整流程、全天遍历及跨 owner／季预约仍开放。
+
+### 桌面观看记录
+
+桌面 headless 记录与收藏管理 25/25、统计来源焦点 1/1、日历回归 13/13（共 39/39）；macOS 图形宿主两档窗口合成用例 2/2。正式 macOS 入口用真实账号只读核对观看记录、进度和统计空周期。首页续播入口与宿主上的官网播放／重启续播已通过，macOS 真机重启后的续播入口仍待观察。
+
+- 真实账号的删除和统计重置待验；确认弹窗仍有 Longbridge 既有诊断警告。
+
+### 桌面追更
+
+追更定向回归桌面 13/13、TV 15/15；macOS 图形宿主合成场景 2/2、Chrome for Testing 键盘补验 2/2。正式入口读取真实账号，追更列表为空。
+
+- 真实账号追更写入、系统大字号、读屏和 TV 原生待验。
+
+### 桌面更新提醒
+
+桌面和 TV 通知状态回归各 6/6；macOS 图形宿主合成场景 2/2、Chrome for Testing 键盘补验 2/2。正式入口读取真实账号，提醒列表为空。
+
+- 真实账号已读写入、原生键盘、系统大字号、读屏和 TV 原生待验。
+
+### 桌面我的账号
+
+macOS 图形宿主合成场景 2/2（含游客页、扫码状态、短信二次验证、已登录同步入口、合并确认及 Escape 取消）；桌面账号定向回归 10/11、TV 11/12，两端唯一失败均为 Longbridge 已知的合并确认默认取消焦点。正式 macOS 入口只读核对已登录身份、同步状态、预约入口和返回。
+
+- 真实扫码、短信登录、退出、同步或合并写入以及系统大字号和读屏未复验。
+
+### 桌面预约
+
+桌面与 TV 预约回归各 15/15；macOS 图形宿主合成场景 2/2 与 Chrome for Testing 键盘补验通过。正式入口读取真实账号，待上线和已上线列表均为空。
+
+- 真实账号写入、系统大字号、读屏和 TV 原生未复验。
+
+### 桌面设置
+
+桌面设置 9/9、TV 设置 8/8 和更新相关定向回归 9/9；macOS 图形宿主合成场景 2/2、键盘补验通过。正式 macOS 入口已只读核对主题、播放偏好、更新区和返回。
+
+- 真实下载与安装、系统大字号和读屏未复验。
+
+### 桌面剧集详情
+
+macOS 正式入口已核对详情、集数区间菜单与返回日历重开；演员作品、相关剧、切季和返回浏览器 4/4、macOS 两档浅深通过，桌面详情定向 20/20、选季 3/3、预约 7/7；600×780 窄窗长简介展开／收起补验 1/1。
+
+- 真实播放、账号写入、系统大字号、读屏和 TV 原生未复验。
+- 共享切季／严格紧邻后继已接，浏览隔离、迟到取消、同季确认与来源恢复有合成回归；TV 隔离适配层 details／mismatch／player-browse 四档字级通过，播放器面板紧凑季 chips 以 `player-season-*` 驱动；正式入口真实切季／自动续季待验收，账号预约仍开放。
+
+### 桌面演员作品
+
+macOS 图形宿主 4/4（详情、演员作品末项、键盘返回）与三行折叠／展开补验通过；真实数据 Web 预览已进入演员作品列表。
+
+- 真实头像和封面仍待 macOS 正式入口复验。
+
+### 桌面播放器
+
+macOS 与 Web 播放器布局及错误恢复各 2/2；窗口模式沿用公共外壳，影院黑色只留在媒体画面，安静观看默认关闭且状态持久化。正式 macOS 入口已用真实剧集出画、暂停稳定、打开关闭倍速菜单后返回。
+
+- 全屏只有窗口模式：宿主 `window` 不可用且 NSH 生成类型无元素级全屏 API（`apps/harness/.nsh/types/nsh/desktop.d.ts:564`），故不渲染常禁用的全屏按钮；退出全屏（按钮或宿主 Escape）后焦点回到触发器。
+- 真实片源全屏连续播放、清晰度切换、读屏与 TV 原生未复验；曾遇真实取源返回 `UNSUPPORTED_CONTENT_TYPE` 显示播放失败。
+
+### 基础组件／还原
+
+基础组件已直接使用锁定 Longbridge（NSH 0.8.1），重复基础组件与同名薄包装删除，调用处使用官方 API；保留现有大布局与登录空态。整体迁移未完成、未归档，任务 5.2／5.3／5.4 保持部分验收。
+
+- Web 宿主（Chrome for Testing 158）：桌面业务 22、TV 业务 24、桌面四档页面、TV 浅深扫描与两端预览共 **53/53**；截图与清单在 `artifacts/ui/web/{desktop,tv}/`。
+- TV 正式 APK（API34 arm64，1536 MiB／2 cores，真实上游与媒体，无 adb reverse）：浅／深／130% 字号搜索→详情→播放→分层返回→重启续播，加真实已登录账号／收藏往返／同步共 **180/180**。
+- TV 设置入口与 IME **128/128**（浅／深／130%／200% × 遥控／无障碍），最终包 Gboard 方向、确认输入、Back 隐藏保留草稿 **11/11**；仅验证英语 Gboard，中文候选未验，API26–29 保持原路径未设备验证。200% 字号深色系统 IME、真实播放与重启续播共 **36/36**。
+- 空关键词搜索发现区在实际 strict-DNS 故障下显示加载失败，恢复网络后 DPAD 重试加载真实推荐成功；不是关键词搜索重试或媒体错误恢复证据。
+- macOS 正式包：CUA 观察真实账号会话、续播出画、切集、自动连播、观看记录与偏好持久化；重启后片库读取未启动。该包早于首页来源修复；前台连续播放、全屏与完整失败重试仍未取得通过证据。
+- 首页来源恢复：精选／续播／推荐卡改为持有实际触发器的 ViewRef，修复重复调度；三端各 4/4。
+- macOS 浏览套件 1/1（正式 `apps/desktop/App.tsx`、真实 native core／网络）；锁屏曾使 CUA 报 `cgWindowNotFound`，任务 5.3 保持未完成。
+
+**开放问题**：官方 AlertDialog 默认取消焦点、Menu／Popover 返回焦点、Select 打开后禁用仍可提交、DataTable 键盘焦点，NSH 0.8.1 仍有纯官方复现；中文 IME 候选、完整 TalkBack 播报与遍历、macOS 上述真实流程均未验。物理 TV（真实遥控／硬解／4K／overscan）与 Windows／Linux 按平台限制记录。编译通过不关闭行为问题，不加补丁绕过。
+
+证据：兼容性记录 `openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md`；APK 与日志索引 `artifacts/nsh-0.8.1-2026-12-04/tv-native-evidence.json`；组件来源归属见[覆盖矩阵](./design/component-implementation.md)。
+
+开发入口已收敛为 Web `ui:preview`／`ui:test` 与原生 `dev --target desktop|tv [--data live|fixture]`，复用生产 TSX；`ui:check`／`ui:icons*`／`ui:host:*`／`visual:tv`／`dev:web*` 与重复 SVG 资源链已删除，图标直接用官方 Lucide 常量。真实模式走 Rust `/healthz` 与真实匿名搜索；本地预览尊重应用恢复的保存／系统主题。
+
+- 桌面整页 Web 合成矩阵（1180×780／1440×1000 浅深）通过，覆盖首页、找剧、榜单、雷达、详情、日历、观看记录、追更、通知、搜索、账号、设置与播放器；合成数据证据，不代替真实 macOS／真实数据。
+- TV 合成服务视觉扫描（浅深、130／200% 字号）通过；4K override 档因宿主窗口尺寸（实际 480×270 points，未达预期 960×540）未取得 4K 页面验收，保留宿主尺寸问题，不改官方控件适配。
+- 雷达较后行详情返回可执行，但「账号返回后 Enter 激活刷新」会再次进入既选详情，独立保留失败；仅含官方 DataTable／Button 的正向 probe 同样失败。见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md#当前行为阻塞基础组件删除与直接接入后)。
+- 真实详情／系列（季）元数据仍曾显示加载失败（预检中 `/series/seasons` 返回 504／502）；macOS 前台连续播放／全屏曾出现切集无响应，原因未定，不列为已确认 NSH 缺陷。任务 5.3 保持部分验收。
+
+### 目标级 CI 选择
+
+`tooling/src/target-ownership.mjs`、`tooling/src/ci-paths.mjs` 与 `ci-gate` 回归已覆盖 Desktop-only、TV-only、共享、文档、未知路径、Git 范围失败以及 pull request／merge queue／push 的 entry 矩阵。目标-only scope 只证明 job 选择和工程命令边界；它不替代对应端的真实宿主、账号、媒体、读屏或物理 TV 验收。迁移区旧混合页面仍按共享影响处理，直到完成目录迁移。
+
+### 首页加载／占位（共享 UI）
+
+统一为静帧骨架模型，含 `skeleton`／`skeleton-surface` token 与 `SkeletonBlock`／`SkeletonRegion`；当批三端应用回归与宿主 fixture 截图见[批次记录](./history/2026-11-17/home-loading-unification.md)。
+
+- fixture 未制造继续观看失败与精选区隐藏；TV 正式入口的网络时延注入、失败／重试与真实内容证据见 [功能台账](#tv-v4-组件化重设计)，其他平台与全部状态仍待验。
+- 读屏实际播报、真实慢网／失败、正式 harness／Desktop 宿主截图未验证；骨架高度差只有视觉复核，未逐像素测量。遥控输入由模拟器覆盖；物理设备按平台限制记录。
+- Desktop 上骨架屏永不退出的成因不是本节的加载态缺陷，而是 NSH 0.7.0 的 Linux `lifecycle()` 恒为 `background` 使读取从未发起，见[Desktop native](#desktop-native)；这是 Linux 平台限制，该修复已随当前 `.nsh-version` 0.8.1 发布，并已于 2026-12-09 在真机 Linux 宿主复验数据页可正常加载，macOS 真机验收不受影响。
+
+### 排行榜／榜单雷达（统一设计）
+
+桌面使用来源 Tabs 与官方表格。TV 使用按钮切换榜单来源和雷达视图，雷达列宽按可用空间分配，整行接收遥控焦点。早期 macOS 与 TV 视觉捕获见[批次记录](./history/2026-11-17/rankings-radar-unified-design.md)。
+
+- 桌面 Web 套件 27/27，macOS 两档窗口定向 2/2；TV API34 arm64 用真实 Android 遥控适配器与合成 HTTP，雷达浅／深／130% 各 44/44，红果榜筛选与分页、飙升榜三种列切换回归通过。原有完整 macOS 套件仍在不透明筛选 ID 与原生表格单元格定位处失败。
+- 雷达详情返回按 `RadarController` 保存表格 ref，返回时由当前挂载表格恢复；长列表返回按产品规则居中，要求同一阅读区域、完整焦点环与同一身份。
+- 曾以真实匿名榜单接口（热播榜／演员粉丝／新剧榜）在 macOS 宿主渲染真实条目；行字段读 `title`／`video_desc`／`episode_cnt`／`sub_title`／`RecommendText`，服务端不提供名次、行内不显示；五轴演示评分已取消。
+- 未验：正式入口真实账号流程、读屏播报、真实慢网与真实上游时延、真实列宽可读性、TV 榜首屏密度。雷达横向翻列会把剧名带出视野，固定剧名列待交互确认。
+- 本机 `cargo nextest` 全量并行时目录锁时序用例偶发失败（单跑 50／50 通过），与榜单链路无关。
+
+### 账号／云同步／个人记录
+
+私有持久凭证、账号隔离、云历史／进度双写、outbox 与显式游客导入已接；正常 Desktop 私有目录保留凭证，关闭重开无需扫码，真实云端历史拉取及收藏添加／重开／同步／取消往返已验。
+
+- 收藏：独立收藏、精确 series、本机清空与远端取消分离；macOS 桌面已验添加／重开／同步／取消往返，TV 正式入口已验添加／列表／重开／取消，完整视觉仍待验；点赞按用户决定排除。
+- 扫码／手机／验证：Rust QR／手机号／MFA 状态与正式入口已接，Desktop 真实扫码成功；手机号／短信／MFA 完整链仍未验。
+- 账号播放／进度上传整轮仍未通过；本轮仅原生 AX 交互，截图权限不足。
+- TV 正式入口用户已完成登录；身份、同步状态、重启持久与收藏往返见本页 TV v4 项。短信验证码曾进入 MFA，查询遇到过期；用户最终采用的登录方式未单独留证，不宣称短信／MFA 全流程通过。游客合并未授权；跨设备冲突、追更写入、完整预约及统计仍未完整验收。
+
+### 我的账号页面构图
+
+桌面与 TV 构图、深浅色、登录弹窗已截图并完成四轮视觉复评；过程、评语与三端账号回归见[门禁与发布记录](./history/2026-11-20/gate-and-release.md)。
+
+- TV「我的」用片库侧栏与续看并排，账号页与个人列表使用浅深语义底色；浅深整页套件 2/2，API34 arm64 深色遥控浏览 76/76，已登录账号返回焦点 1/1。
+- 未验：真实账号系统大字与完整同步、物理遥控、读屏；旧构图评审使用合成服务响应。
+
+### 账号追更／预约／更新提醒
+
+追更与预约真实来源比较、预约身份／分页／失败对账、通知本机持久化、HTTP/native parity、已登录 loopback 正向／未确认 parity、core-client scope fencing、Desktop／TV 共享列表和首次加载／返回焦点回归通过。
+
+- TV 正式入口的单条预约写入／列表／重开／取消／刷新为空见本页 TV v4 项；追更写入、单条／全部已读、owner 隔离及 harness／Desktop 对应完整流程仍待验，合成回归不替代真实验收。
+- 追更正式真实列表／云写、更新提醒的真实账号变化／单条及全部已读／重启与 owner 隔离、预约季入口与跨 owner／跨端完整流程仍待验，不宣称系统推送。
+
+### 观看统计
+
+独立 owner／epoch SQLite、批次幂等／重置围栏、真实 Player advancing stream 接入、History 共享页面、HTTP/native parity、三端 check、core／app 边界回归、完整 verify 通过；真实宿主浅色首播约 30.6 秒已产生统计并在面板显示。
+
+- 正式宿主整轮因后续上游 `/play/info` 重播失败而未通过。
+- Desktop／TV、跨主题／重启恢复、重置后不删历史、账号切换尚未验收；合成数据不作为功能通过依据。
+
+### 设置／维护／更新
+
+设置页已实现主题、自动播放、记住位置、默认倍速、安静观看、账号入口、应用更新（仅宿主有 updater）与恢复默认；偏好经 NSH Storage 本机持久化；桌面经 NSH `installOnQuit` 暂存安装。TV 新布局保留同一偏好 owner，普通偏好保存失败可在原行重试；关于展示构建元数据与项目 MIT 许可，桌面与 TV 最后一节都是关于；语言／缓存／预取／诊断／许可无真实数据源不展示。
+
+- 三端 app settings 回归各 4／4；共享更新状态回归 7／7（含暂存、提前重启失败仍保留暂存、回执只报告一次）。设置页截图见 `artifacts/tv-visual/web/tv-settings-{light,dark}.png`。
+- 未验：模拟器设置与遥控操作、安静观看／自动播放／续播的真实播放实看、macOS 正式签名升级、桌面「准备安装 → 退出 → 下次启动为新版本」、强杀后回执报告「上次更新未完成」、立即重启失败后退出仍完成换入。物理 Android TV 与 Windows／Linux 桌面真机按平台限制记录。
+- 离线剧集能力待核对，不以预取代证。
+
+### TV 诊断上报
+
+TV 设置页「诊断数据 → 发送诊断数据」默认关闭；打开后宿主以官方 `io.sentry:sentry-android-core:8.65.1` 初始化上报，创建／搜索记录／播放准备三类失败经 `diagnostics.report` 交给宿主。事件字段固定为 `category`／`code`／`operation` 加发行版标识，脱敏在 TSX 侧完成（URL 查询串与片段、Bearer／JWT、邮箱、手机号）；DSN 经 `TV_SENTRY_DSN` 注入，不进仓库。
+
+- TSX→宿主契约（TV 入口 `apps/tv/App.test.tsx`，用真实 category 失败路径，不是 mock）：未同意时零 `diagnostics.report`；同意后一次失败恰好一条上报，`category=catalog`、`operation=加载分类`，序列化结果不含 `http://`、`sign=` 或 `/api/v1/`，且 `category-error` 恢复界面照常出现。
+- 设备侧：同意关闭时启动无 `cache/sentry`、无 SDK 初始化；开关打开后 SDK 初始化，`.options-cache/release.json` 为 `"0.1.5+6"`、`environment.json` 为 `"production"`；重启后已存同意自动重放。直接向 DSN 投递 envelope 返回 `200` 与 event id，Sentry 出现对应条目。宿主仅依赖 `io.sentry:sentry-android-core`（无 ndk／replay）。
+- **未验**：引擎致命错误经 `NshView` 转发到 Sentry 的设备侧证据；后端不可达时用户可见行为不变；未捕获异常被 SDK 接管后的进程收敛。需能精确注入网络故障的环境（当前模拟器无 root，`/etc/hosts` 与 iptables 均不可用），保留为未验项与平台限制，不阻塞 MVP。ANR 与 NDK 崩溃不在本变更范围。
+- 设计更正：纯 Java `io.sentry:sentry` 在 Android 上拒绝初始化；`sentry-android` 的 `SentryInitProvider` 会绕过同意，须以 `io.sentry.auto-init=false` 关闭。
+- 桌面 `nsh.json` 未声明 `capabilities`，而 NSH 一旦出现该块就默认拒绝未列出的能力；因此诊断宿主测试注册在 TV 入口（TV 已有完整能力白名单），桌面 manifest 保持原样，不为其引入能力收紧风险。
+
+### 平台与发行
+
+`v0.1.0`（tag 在功能分支上，不符合发布规范）与 `v0.1.1`（master 首个发布，源码 `722cbd8`）均已发布并实测：APK 证书 `8d34d7e8…` 与 `tooling/release-policy.json` 一致（`CN=Hongguo TV Release`），两端 SHA-256 与清单一致，两份更新清单的 Ed25519 签名以配置公钥验签通过。发布细节见[门禁与发布记录](./history/2026-11-20/gate-and-release.md)。
+
+- TV release 包已压缩（APK 46.50 → 19.42 MiB，`libnsh.so` 改压缩存储，`classes.dex` 1.75 → 1.08 MiB；代价是安装后占用 52.6 → 71.6 MiB）；`zipalign -c -P 16 4` 与 `apksigner verify` 通过。**限制**：只用本机自签测试证书，未走正式发行签名；arm64 包只在 x86_64 模拟器经 NDK translation 启动，未经原生 arm64 设备运行。
+- 桌面发布流水线已扩到三平台（macOS／Windows／Linux 矩阵 + 三平台 `latest.json`，`tooling/src/desktop-archive.mjs` 复核归档）。**证据只到工具层**（`update-manifest` 7 项、`desktop-archive` 2 项通过；临时密钥跑通三平台归档签名与「删掉 Windows 平台键即拒」）。**Windows runner 打包、三平台同时发布、Windows／Linux 真机安装与 N-1 → N 升级均未验。**
+- Linux x64 源码构建与打包已在本机 Ubuntu 26.04（GTK 4.22／WebKitGTK 6.0 2.52）通过：`pnpm check`／`build`／`package:desktop` 退出码 0，产出 `红果` 与 `红果.tar.gz`，`ldd` 无缺失库，GTK 窗口渲染首页骨架并发出真实上游请求。**限制**：构建借用 `/tmp` 外隔离 sysroot 而非系统安装，不等于「干净宿主按文档可构建」；安装包交互、真实数据界面加载与窗口装饰仍未验收。
+- 桌面默认窗口尺寸已修正为 `window.defaultSize` 1180×780（此前 NSH Linux 宿主回退 390×844，与 DESIGN 冲突），X11 实测生效。**仅在 X11／XWayland 量化确认，GNOME Wayland 原生窗口未取得几何证据。**
+- Linux 窗口无边框／阴影（Linux 平台限制，不阻塞 MVP）：0.6.1 未改变，Yaru 归因已被受控实验证伪；本机 X 会话无合成器，装饰未取得可靠视觉证据。如需支持该平台，在带合成器环境取 32 位 ARGB 截图后报 NSH 上游。
+- macOS 为 ad hoc 签名，无 Developer ID／公证，按已确认决定由用户手动放行；MVP 发行验收需在 macOS 真机补齐签名路径。
+- N-1 → N 桌面升级已在真实宿主机通过（本机 `Applications/红果.app`，`0.1.0`→`0.1.1`，服务端 `releases/latest` 与 `latest.json` 同步核对）。**只覆盖 macOS arm64 与应用内更新路径**；强制终止后回执报「上次更新未完成」、立即重启失败后退出仍完成换入两条分支待补，Windows／Linux 升级按平台限制记录。
+- **未完成**：Windows／Linux 实际安装与真机验收、完整产品矩阵与 N-1 升级、正式签名／公证／SBOM、无 Go 干净环境；不阻塞 MVP，但不得宣称两平台已支持。`release-signing` environment 保护为空，发布 job 不挂 environment。
+
+### 安全
+
+NSH 0.8 根依赖图的 `pnpm security` 通过（advisories／bans／licenses／sources 全 ok，pnpm audit 无已知漏洞）。策略以 `tooling/deny.toml` 和[依赖检查](./dependencies/native-release-security.md)为准。
+
+- `pnpm security` 只按根工作区跑 `cargo deny --locked --config tooling/deny.toml check`（`tooling/src/cli.mjs:357-360`，cwd 固定为仓库根），NSH 生成宿主锁文件（`apps/*/.nsh/rust/Cargo.lock`，含 bincode 1.3.3、syntect、two-face）不在其范围。
+- 保留 chrono unmaintained 例外（RUSTSEC-2026-0543，无修复版本，到期 2027-02-28）；ttf-parser 与 curve25519-dalek 4 例外已移除。官方图标包许可证例外限定到精确版本；Longbridge Git 来源获准且由 lock 固定提交，重复版本警告保留。宿主锁文件仍未纳入同一策略。
+- **未完成**：SBOM／provenance／NOTICE 与 Gitleaks 均未接入 `.github`（`grep -rIl` 为空）。单独 `pnpm audit --audit-level moderate` 此前实测 exit 0。
+
+### 待核对与不提供项
+
+- 离线下载／任务管理（待核对）：未定位离线剧集任务队列依据，不确认创建／暂停／恢复／离线播放／仅 Wi-Fi，不保留默认下载导航，不以预取／更新或应用下载当离线能力证明。固定上游源码 `upstream/hongguo` 只有 Go 核心与 Web UI，`ui/episode-prefetch.js` 与 `media_cache` 只证明切集预取／缓存；保持待核对，不新增占位入口或自造队列。
+- TV 系统首页频道／外部卡片（待核对）：不要求浏览器支持。`upstream/hongguo` 不含 Android 宿主、Manifest 或频道 Provider，本项目 TV 宿主只有 Leanback launcher，无系统频道实现；缺原始行为依据，不凭猜测补频道。
+- 刷剧／频道推荐（用户取消）：已移除正式入口、频道页面和专用 UI 验收套件（范围见 [PRODUCT](./PRODUCT.md)）；Rust `FeedResult` 核心保留，app 刷剧状态、页面及播放器嵌入分支已移除。
+- 社交能力（用户排除）：评论、回复、弹幕、剧评和点赞及其入口／设置均排除；不是不可实现，不再列为待迁移或缺失项。
+- 支持／打赏／应用推荐（用户排除）：设置中两个入口、信息页与未配置态占位均已移除；上游 `ui/recommended-apps.js` 仅作行为参考，不消费其资产或安装流程。
+
+## 开放问题与下一步
+
+| 问题                                 | 证据／影响                                                                                                                                                                                                                                                                                             | 下一步                                                                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 原生 409／PLAYBACK_IDENTITY_MISMATCH | `desktop-native-2026-11-15T10-19-31Z/` 及 `account-live/public-media-probe-diagnostic-2026-11-15.log`                                                                                                                                                                                                  | 保留身份校验；用已有诊断区分来源；后来的成功不解释旧失败                                                                                            |
+| 真实详情／系列超时                   | 最新 Web 轮次 `2026-11-15T09-27-22-243Z/` 在管理后打开保留项详情超时                                                                                                                                                                                                                                   | 最小复现并区分上游／产品／环境，针对受影响路径补验                                                                                                  |
+| 真实播放间歇失败                     | `2026-11-15T08-21-31-073Z/` 和 `08-29-22-483Z/`，后者一次 UI 重试恢复但整轮仍失败                                                                                                                                                                                                                      | 保留原始失败与安全诊断，单列恢复路径；不宣称稳定性通过                                                                                              |
+| 封面加载与 UI 证据不足               | 最新 Web 历史和失败详情仍有灰占位，原生错误页焦点仍在搜索框                                                                                                                                                                                                                                            | 补实际成功加载与错误／重试焦点观察；不从 JSON 或静态图推断                                                                                          |
+| E1／平台剩余流程                     | 当前通知变更任务除 4.3 外已完成；三端 NSH 检查／构建／测试及通知功能／UI 审查通过                                                                                                                                                                                                                      | 按端补正式入口真实流程；账号通知 4.3 仍开放，不自动关闭 E1                                                                                          |
+| 供应链与发行阻塞                     | 根 `pnpm security` 通过，但 chrono advisory 无修复版本、宿主锁文件不在根图；Windows／Linux 无安装包                                                                                                                                                                                                    | 按依赖责任处理并保留门禁；macOS 与 TV 模拟器的签名、安装与升级通道按 §9 矩阵验收；两平台桌面按平台限制记录                                          |
+| Linux 窗口无边框／阴影               | 0.6.1 未修复（`system.rs` 与 0.6.0 逐字节相同）；Yaru 归因已被受控实验证伪；本机无合成器，装饰未取得可靠视觉证据                                                                                                                                                                                       | 平台限制，不阻塞 MVP；如需支持该平台，在带合成器环境取 32 位 ARGB 截图后报 NSH 上游                                                                 |
+| TV 套件 flaky，根因未定              | `apps/tv` headless 套件曾连跑四次得到 11／0／0／10 个失败；同批含共享套件缺 target 分支（`nav-history` 9 项：TV 导航只有 `nav-home`／`nav-discover`／`nav-rank`／`nav-mine`，桌面才有 `nav-history`）                                                                                                  | 未修，根因未定：逐项判定 `nav-history` 该走 TV 层级还是只在桌面跑，并确认共享套件在 TV 的模块加载顺序                                               |
+| 本机 web target 编不了 TV crate      | `apps/tv` 下 `nsh test --target web` 必然失败：`nsh.json` 只有 `"rust": "native"`，NSH 生成的 web crate 无条件依赖该 crate，`native-bridge` → `http-api` → `tokio/net` 进了 wasm，`mio` 报 `crate::sys::*` unresolved（`UdpSocket::from_raw_fd` 类型不符等 48 处）；NSH 没有按 target 限定依赖的配置项 | 无需修：`nsh test` 不带 `--target` 即 headless，走 host 编译，TV 套件正常跑。**不要用 `--target web` 跑 `apps/tv`**；`apps/harness` web target 正常 |
+
+### 在本机跑各端套件
+
+| 端      | 命令                          | 说明                                                            |
+| ------- | ----------------------------- | --------------------------------------------------------------- |
+| harness | `cd apps/harness && nsh test` | headless；也可 `--target web`                                   |
+| desktop | `cd apps/desktop && nsh test` | headless                                                        |
+| TV      | `cd apps/tv && nsh test`      | headless，走 host target。**不要加 `--target web`**，见上一条   |
+| 单文件  | `nsh test App.test.tsx`       | 只跑一个文件；与跑整个目录的结果不必一致，判断 flaky 要连跑多轮 |
+| 并行度  | `nsh test -j 1`               | 默认按核数并行，每个文件一个引擎。限制并行度可排除资源竞争      |
+
+`nsh test` 会先跑该目录 Rust crate 的 `cargo test`。`apps/tv` 首次编译约 40s，之后增量。CI 里 `nsh test` 前会先跑 `pnpm setup:runtime`，因为它直接跑测试、跳过了 `nsh check`／`build` 这两个本来会写 `runtime.generated.json` 的命令。
+
+## 证据索引
+
+下表指向保留的历史章节；artifact 在忽略目录中，换机器时可能不可用。缺失产物时保持证据不可复现／待补，不凭文字继承通过。
+
+| 证据                                                                                                               | 来源与限制                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| [门禁与发布记录](./history/2026-11-20/gate-and-release.md)                                                         | 2026-11-20 工程门禁、master CI、首次发布产物实测与账号页构图评语；当前状态见本页矩阵                                             |
+| [账号会话批次](./history/2026-11-15/account-session.md)                                                            | 真实扫码／同库恢复／退出的局部成功、账号历史整轮失败、游客公开路径与浅深色四图；工程门禁另记，不代证完整账号验收                 |
+| [账号片库同步批次](./history/2026-11-15/account-library-sync.md)                                                   | 正常应用目录持久登录、真实云端历史及收藏往返已验；离线回归单列，播放、游客合并与平台视觉仍开放                                   |
+| [账号追更批次](./history/2026-11-15/account-follow.md)                                                             | 固定协议、scope／凭证／失响应审查与正式共享入口；合成边界、真实只读及授权云写分开记账                                            |
+| [账号更新提醒批次](./history/2026-11-16/account-notifications.md)                                                  | 真实来源协议与本机通知工程实现、三端 UI／状态回归；未替代正式账号变化、已读、重启和 owner 隔离验收                               |
+| [账号预约批次](./history/2026-11-16/account-reservations.md)                                                       | 两组预约读取、item／series 身份、失败对账和共享 UI 的工程／源码审查；真实列表、云写、宿主和物理 TV 仍待验                        |
+| [原生核心收尾审查](./history/2026-11-16/native-core-review.md)                                                     | C3.3 完整 verify、codegen、OpenSpec strict 与安全门禁结果；Desktop C3.2、物理 TV、安全发行仍待验                                 |
+| [观看统计批次](./history/2026-11-16/account-watch-statistics.md)                                                   | 独立存储、真实 Player 采集、共享 History UI、完整 verify 和三端回归；真实播放、重启／重置和物理 TV 仍待验                        |
+| [详情演员与相关作品批次](./history/2026-11-16/detail-actors-related.md)                                            | Web fixture 4/4、TV 输入适配 light/dark/1.3 通过；正式匿名 Web 因锁屏未进入搜索，不能代替真实验收                                |
+| [排行榜与雷达统一设计批次](./history/2026-11-17/rankings-radar-unified-design.md)                                  | 原型桌面／TV 与产品端统一结构、macOS 宿主 radar 4／4 与 rankings 8／8、TV 视觉捕获 2／2；真实流程、物理 TV 与读屏仍未验          |
+| [首页加载态统一批次](./history/2026-11-17/home-loading-unification.md)                                             | 静帧骨架状态模型、共享原语与 token、三端构建与组件回归；宿主 fixture 浅深色／TV 首屏 4／4；失败路径、读屏与正式宿主仍未验        |
+| [返回动作文字化](./history/2026-12-08/back-button-quiet-text.md)                                                   | 2026-12-08 共享 `BackButton` 页头文字化；check／build 与 Web settings 套件通过；真实 macOS／TV 视觉与悬停待验                    |
+| [设置页整页滚动](./history/2026-12-08/settings-page-scroll.md)                                                     | 2026-12-08 桌面设置页改由 `PageScroll` 承载整页；settings Web 套件与页头在滚动区断言通过；真实宿主滚动与视觉待验                 |
+| [设置分类标签](./history/2026-12-08/settings-tabs.md)                                                              | 2026-12-08 桌面设置改为官方 line Tabs 单类内容；settings Web 套件通过；真实宿主标签吸顶、键盘与视觉待验                          |
+| [设置页还原批次](./history/2026-11-17/settings-page.md)                                                            | 单列设置页与真实偏好、NSH Storage 持久化、当批源码三端套件与 Web／macOS／Android TV 模拟器截图；物理端、真实播放与签名升级仍待验 |
+| [最新播放与最终工程检查](./history/2026-11-15/VALIDATION.md#实际播放进度确认--2026-11-15局部真实流程)              | Web 真实轮次失败、原生 409、一次原生诊断恢复、实际图像复核与最终 verify；诊断不算完整验收                                        |
+| [播放状态与早期失败](./history/2026-11-15/VALIDATION.md#播放状态与原始失败诊断--2026-11-15真实复验未通过)          | 合成四态、搜索 504、只读准备 probe、磁盘不足和前序工程失败分开保留                                                               |
+| [真实键盘管理](./history/2026-11-15/VALIDATION.md#e1-真实键盘取消与阅读锚点增量--2026-11-15仍为-713)               | 浅深各 10 段走完但发生播放重试，passed=false；合成长列表／锚点另记                                                               |
+| [早期完整 Web 历史主链](./history/2026-11-15/VALIDATION.md#e1-chromium-真实主链终轮与清理复审--2026-11-15仍为-713) | 当轮 18 段真实流程与持久快照通过，仅对应其源码及范围，不能覆盖后来的失败                                                         |
+| [详情真实流程](./history/2026-11-15/VALIDATION.md#真实数据验收标准与详情正向补验--2026-11-15)                      | 正式入口真实搜索／相关返回；演员、切季及平台边界分别保留                                                                         |
+| [TV 独立真实业务](./history/2026-11-15/VALIDATION.md#c31--tv-原生官网观看与持久续播)                               | 固定 API34、当时 APK、无电脑 API／reverse、三组 watch18＋resume7 及 SQLite，含有限重试；非物理 TV                                |
+| [旧工程／T0／迁移前结果](./history/2026-11-15/VALIDATION.md)                                                       | 只保留当时平台、入口、源码与数据来源，不能当作当前产品已验收                                                                     |
+| [组件还原与覆盖](./design/component-implementation.md)                                                             | 当前公共实现及已知限制；逐轮审查从该页进入历史，不重复维护全局完成状态                                                           |
+
+## 后续怎样更新
+
+只更新受影响范围的状态与未验要点；一个结果只维护一处，不向 README、路线、每份设计交接同步长篇叙事。需要保留新完整运行记录时放在 `docs/history/` 的对应批次文件或忽略的 artifact，并从本页链接。证据关联源码身份、入口／包、真实／合成数据来源、平台、时间、操作、结果和限制。
+
+产品／契约／共享控件／宿主变化后按影响更新适用证据；纯文档整理不重跑产品构建，也不改写 OpenSpec 任务或验收结论。下一开发批次遵循[实施路线](./implementation-roadmap.md)。

@@ -20,7 +20,7 @@ const NATIVE = /^apps\/(?:desktop|tv)\/native\//;
 
 // Documentation, history and read-only references never reach a build or a type check.
 const DOCS = /^(?:docs\/|design\/|openspec\/|upstream\/)/;
-// Root-level docs that carry no build: PRODUCT and VALIDATION now live under docs/, which the
+// Root-level docs that carry no build: PRODUCT now lives under docs/, which the
 // prefix rule above already covers, so only these remain.
 const DOC_FILES = /^(?:README\.md|LICENSE|THIRD_PARTY_NOTICES\.md|AGENTS\.md|DESIGN\.md)$/i;
 // Documentation files in any directory carry no build logic. READMEs, LICENSE files and agent

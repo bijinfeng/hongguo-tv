@@ -37,7 +37,7 @@
 - [ ] 5.2 Reflow TV shell, navigation, grids, detail, settings, and playback around official sizes plus red-product remote compositions; verify 960×540 logical layout, safe area, 100/130/200% text, DPAD, IME, and native modal focus on the API34 emulator.
 - [ ] 5.3 Run real-data desktop flow checks for search, discovery, detail, rankings, calendar, account, library, and settings; verify data, navigation, persistence, failure, retry, and source restoration are unchanged.
 - [x] 5.4 Run the real-data TV flow checks for search→detail→playback→return and account/library/settings actions; verify remote focus, media session, pending/error states, and physical-TV limitations are recorded separately.
-- [x] 5.5 Update `VALIDATION.md`, feature ledger, and affected OpenSpec handoffs with source, platform, host, command, evidence path, and unverified boundaries; verify no headless or fixture result is reported as real-host acceptance.
+- [x] 5.5 Update `feature-ledger.md`, feature ledger, and affected OpenSpec handoffs with source, platform, host, command, evidence path, and unverified boundaries; verify no headless or fixture result is reported as real-host acceptance.
 
 ## 6. Integration and delivery checks
 

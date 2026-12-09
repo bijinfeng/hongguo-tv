@@ -1,6 +1,6 @@
 # 开发运行手册
 
-本文件只维护可执行的环境、运行与诊断方法。工具与工程要求见 [ENGINEERING](./ENGINEERING.md)，当前结果见 [VALIDATION](./VALIDATION.md)，版本以仓库版本文件为准。
+本文件只维护可执行的环境、运行与诊断方法。工具与工程要求见 [ENGINEERING](./ENGINEERING.md)，当前结果见 [功能台账](./feature-ledger.md)，版本以仓库版本文件为准。
 
 ## 环境准备
 
@@ -84,7 +84,7 @@ node tooling/src/live-history-host.mjs macos --anonymous-live
 node tooling/src/live-history-host.mjs web --anonymous-live
 ```
 
-macos 参数在 `apps/harness` 里用原生窗口跑 HTTP 入口，不是 Desktop native；web 参数用 Chromium 和精确 Origin。历史来自实际媒体进度并核对持久结果；每段结果和整轮结果分别记录，重试恢复不抹去原失败。当前证明了哪些流程，查 VALIDATION，勿从命令存在推断通过。
+macos 参数在 `apps/harness` 里用原生窗口跑 HTTP 入口，不是 Desktop native；web 参数用 Chromium 和精确 Origin。历史来自实际媒体进度并核对持久结果；每段结果和整轮结果分别记录，重试恢复不抹去原失败。当前证明了哪些流程，查功能台账，勿从命令存在推断通过。
 
 真实 runner 每次 API 启动保留独立 stderr，附件位置在 `result.json` 的 `apiStarts[].diagnostics`。诊断只记安全阶段／来源／错误分类；内部来源失败可能随后恢复，不等于最终播放失败。原生专项诊断需 `NSH_VERBOSE=1`，默认 NSH test 隐藏原生 stderr。不得记录签名媒体 URL、凭据或原始敏感错误；准备成功也不代替实际解码／播放。
 
@@ -103,7 +103,7 @@ pnpm package --target tv
 
 宿主模式与安装包边界见 [Android 宿主](../apps/tv/android/README.md)；各专项命令能证明什么、不能证明什么见该 README。T0 内置视频不能代替真实媒体，headless 不能代替 Android 输入，HTTP fixture 不能代替 native 独立业务。
 
-`test:tv-native-business` 重新打包并核对实际安装 APK／bytecode，使用 Android TV AVD 模拟器（API34 arm64 或 API36 x86_64，记录实际 API／ABI）、真实目录／媒体和宿主 SQLite。分阶段强停后取新 SQLite／WAL／SHM 快照，检查实际时钟增长、暂停稳定、定位和重启持久化；播放错误有限重试且保留原失败。正常／失败／SIGINT／SIGTERM 恢复所属配置，SIGKILL 不保证清理；不把强停测试用于用户正在观看的会话。当前结果和重试边界在 VALIDATION。
+`test:tv-native-business` 重新打包并核对实际安装 APK／bytecode，使用 Android TV AVD 模拟器（API34 arm64 或 API36 x86_64，记录实际 API／ABI）、真实目录／媒体和宿主 SQLite。分阶段强停后取新 SQLite／WAL／SHM 快照，检查实际时钟增长、暂停稳定、定位和重启持久化；播放错误有限重试且保留原失败。正常／失败／SIGINT／SIGTERM 恢复所属配置，SIGKILL 不保证清理；不把强停测试用于用户正在观看的会话。当前结果和重试边界在功能台账。
 
 ## 发行与迁移对照
 

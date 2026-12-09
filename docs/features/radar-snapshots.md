@@ -26,7 +26,7 @@ HTTP／native 使用同一 `GET /api/v1/radar`。只接受空查询与无请求�
 
 正式入口是 `apps/*/App.tsx` → `@hongguo/app` → `src/pages/Rankings.tsx`／`Radar.tsx`，请求经 core-client 进入 Rust。`package.json` 的 `testing/*` 只显式导出 `test/` 中的状态夹具和验收脚本，不供正式入口加载；宿主验收使用同一生产 App 注入本地 HTTP 样本，组件样例则单独验证 UI 契约，不将样例数据放进产品路由。
 
-三端使用同一个 RadarTable，内部直接组合官方 DataTable，由官方管理横纵虚拟化、表头、单元格、数值对齐和键盘选择。列内容通过官方列 API 适配：自动列宽计入官方内距，短列保留可读空间，长标题限制宽度并按官方方式截断；不再维护兄弟 Scroll／List、`translateX` 或逐行 Button。业务 wrapper 只保留精确字符串 ID、详情意图和来源恢复；切换集合重挂载，同一集合刷新保留位置，返回通过官方 ref 揭示标题列和对应行并恢复 grid 焦点。来源恢复仍受当前视图、活动页面、组件生命周期和较新输入约束；当前通过与开放失败以 [VALIDATION](../VALIDATION.md#基础组件还原) 为准。
+三端使用同一个 RadarTable，内部直接组合官方 DataTable，由官方管理横纵虚拟化、表头、单元格、数值对齐和键盘选择。列内容通过官方列 API 适配：自动列宽计入官方内距，短列保留可读空间，长标题限制宽度并按官方方式截断；不再维护兄弟 Scroll／List、`translateX` 或逐行 Button。业务 wrapper 只保留精确字符串 ID、详情意图和来源恢复；切换集合重挂载，同一集合刷新保留位置，返回通过官方 ref 揭示标题列和对应行并恢复 grid 焦点。来源恢复仍受当前视图、活动页面、组件生命周期和较新输入约束；当前通过与开放失败以 [功能台账](../feature-ledger.md#基础组件还原) 为准。
 
 筛选、日期、加载、错误重试和缓存反馈共用 `radar-controls` 滚动区；过期、增长分支与缓存提示紧凑排列并自动换行。控件区上限为 TV `tvUnit(360)`／桌面 256，并根据页面测得的高度收缩，为正文预留 TV `tvUnit(280)`／桌面 200 及 16 的区间间距，以容纳列导航、表头和至少一条完整行。状态叠加增加滚动内容，不继续侵占正文。
 
@@ -52,4 +52,4 @@ HTTP／native 使用同一 `GET /api/v1/radar`。只接受空查询与无请求�
 
 最终完整 `pnpm verify` 已通过：工程工具 37／37、Rust 224／224（默认跳过显式联网 probe）、Web 126／126、Desktop／TV 各 128／128，并含三端正式入口 check／build 和新列宽表格各 3 项回归。独立表格 preview 又完成三端最终 build；严格 OpenSpec 校验通过，日志见 `verify-final.log`、`table-build-warning-final.log`、`openspec-final.log`。609 个主仓源码／契约／测试输入的摘要见 `artifacts/radar-ui/source-manifest.json`，最终 TV 输入哈希与主仓逐项一致。
 
-最终列宽另独立复核 8 张 TV／macOS／Web 关键图，确认状态、完整数值、较后长标题与焦点外圈可读。两端 mixed headless runner 的 warning 已以 `-v` 展开，均为 macOS linker 的 `__eh_frame` 超过 compact unwind 编码上限提示；不是零警告构建，不修改 NSH 或放宽门禁。截图不证明全部动效／减少动态、连续 hover／pressed、完整横向滚轮行为或读屏；物理观看距离按平台限制记录。本批宿主与合成 HTTP 也不代表媒体、正式安装包或发行通过。最终实际范围见 VALIDATION.md。
+最终列宽另独立复核 8 张 TV／macOS／Web 关键图，确认状态、完整数值、较后长标题与焦点外圈可读。两端 mixed headless runner 的 warning 已以 `-v` 展开，均为 macOS linker 的 `__eh_frame` 超过 compact unwind 编码上限提示；不是零警告构建，不修改 NSH 或放宽门禁。截图不证明全部动效／减少动态、连续 hover／pressed、完整横向滚轮行为或读屏；物理观看距离按平台限制记录。本批宿主与合成 HTTP 也不代表媒体、正式安装包或发行通过。最终实际范围见 feature-ledger.md。

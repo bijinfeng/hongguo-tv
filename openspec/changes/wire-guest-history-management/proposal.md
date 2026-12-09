@@ -25,4 +25,4 @@ Rust 已有真实游客历史的删除／清空契约，生产“继续观看”
 
 ## Impact
 
-主要涉及 `packages/app/src/pages/History.tsx`、`store.ts` 及必要的小型共享 library 状态模块和对应测试／显式宿主夹具；`packages/ui` 只在现有公共控件确需补足时调整。HTTP/native 与 Rust SQLite `Library/HistoryChange` 已具备基础能力，预期不改 DTO、数据库版本或新增依赖；若实际需要改 Rust DTO，必须另按现有 codegen 流程生成并检查契约。更新功能台账、路线、VALIDATION 与可重复验收说明；不读取旧客户端数据，不把本机删除称为云端删除，不推送、归档或发行。
+主要涉及 `packages/app/src/pages/History.tsx`、`store.ts` 及必要的小型共享 library 状态模块和对应测试／显式宿主夹具；`packages/ui` 只在现有公共控件确需补足时调整。HTTP/native 与 Rust SQLite `Library/HistoryChange` 已具备基础能力，预期不改 DTO、数据库版本或新增依赖；若实际需要改 Rust DTO，必须另按现有 codegen 流程生成并检查契约。更新功能台账、路线与可重复验收说明；不读取旧客户端数据，不把本机删除称为云端删除，不推送、归档或发行。
