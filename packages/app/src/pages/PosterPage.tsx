@@ -10,7 +10,7 @@ import {
   type ViewRef,
 } from 'nsh';
 import { CardControls, PosterCard, space, type ProductTarget } from '@hongguo/ui';
-import { POSTER_ROW_INSET, posterGap, posterGrid } from '../shell/poster-grid';
+import { posterGap, posterGrid } from '../shell/poster-grid';
 import { PageScroll, TV_TOP } from '../shell/PageScroll';
 import { PosterCollection } from '../PosterCollection';
 import type { BrowsePagination, scrollPagination } from '../browse-pagination';
@@ -162,7 +162,7 @@ export function PosterPage(props: {
           style={
             tv()
               ? { width: 138, paddingHorizontal: space('xxs') }
-              : { paddingVertical: space('xs'), paddingHorizontal: POSTER_ROW_INSET }
+              : { paddingVertical: space('xs') }
           }
         >
           <CardControls

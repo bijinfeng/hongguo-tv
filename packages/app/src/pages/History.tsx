@@ -125,6 +125,16 @@ export function HistoryItem(props: {
       surface="card"
       onPress={props.managing ? undefined : open}
     >
+      <If when={props.managing}>
+        <Checkbox
+          testID={`history-select-${props.entry.drama.series_id}`}
+          checked={props.checked ?? false}
+          disabled={props.disabled}
+          onChange={(event) => props.select?.(props.entry.drama.series_id, event.checked)}
+          accessibilityLabel={props.entry.drama.title}
+          ref={(ref) => selectRef.set(ref.node)}
+        />
+      </If>
       <View style={rowCoverSize(desktop ? 'compact' : 'row', !desktop)}>
         <Cover
           src={props.entry.drama.cover_fallback || props.entry.drama.cover}
@@ -134,26 +144,9 @@ export function HistoryItem(props: {
         />
       </View>
       <View class="flex-1 min-w-0 justify-center" style={{ gap: space(desktop ? 'xxs' : 'xs') }}>
-        <If
-          when={props.managing}
-          else={
-            <UiText role="content-title" lines={1}>
-              {props.entry.drama.title}
-            </UiText>
-          }
-        >
-          <Checkbox
-            testID={`history-select-${props.entry.drama.series_id}`}
-            checked={props.checked ?? false}
-            disabled={props.disabled}
-
-            onChange={(event) => props.select?.(props.entry.drama.series_id, event.checked)}
-            accessibilityLabel={props.entry.drama.title}
-            ref={(ref) => selectRef.set(ref.node)}
-          >
-            {props.entry.drama.title}
-          </Checkbox>
-        </If>
+        <UiText role="content-title" lines={1}>
+          {props.entry.drama.title}
+        </UiText>
         <If when={progress()}>
           {/* The progress value is a measurement: numeric keeps the tabular figures. */}
           <UiText role="numeric" tone="muted" lines={1}>
@@ -1188,7 +1181,13 @@ export function History(props: { store: Store }) {
         keyExtractor={(entry) => `${category()}:${entry.drama.series_id}`}
         estimatedItemSize={props.store.target === 'desktop' ? 116 : managing() ? 210 : 154}
         class={props.store.target === 'tv' ? 'flex-1' : 'w-full'}
-        contentStyle={{ gap: space('sm'), padding: space('xs') }}
+        contentStyle={{
+          gap: space('sm'),
+          paddingVertical: space('xs'),
+          // Desktop rows span the page like the manage bar above them; TV keeps the inset that
+          // reserves room for a focused card's ring inside its own scroller.
+          paddingHorizontal: props.store.target === 'desktop' ? undefined : space('xs'),
+        }}
       >
         {(entry) => (
           <HistoryItem

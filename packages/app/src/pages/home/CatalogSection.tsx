@@ -13,7 +13,7 @@ import {
 import { tvColumns, tvInsets } from '../../shell/tv-layout';
 import { BrowsePaginationTail } from '../../LoadMore';
 import { PosterCollection } from '../../PosterCollection';
-import { POSTER_ROW_INSET, posterGap, posterGrid } from '../../shell/poster-grid';
+import { posterGap, posterGrid } from '../../shell/poster-grid';
 
 import type { BrowsePagination } from '../../browse-pagination';
 import type { Store } from '../../store';
@@ -101,7 +101,6 @@ function PosterSkeleton(props: { store: Store }) {
       class="flex-row flex-wrap"
       style={{
         gap: tv() ? 16 : posterGap(),
-        paddingHorizontal: tv() ? undefined : POSTER_ROW_INSET,
       }}
     >
       <Each
@@ -208,10 +207,7 @@ export function CatalogSection(props: { store: Store; paging: BrowsePagination }
         <If
           when={tv()}
           else={
-            <View
-              class="flex-row flex-wrap"
-              style={{ gap: posterGap(), paddingHorizontal: POSTER_ROW_INSET }}
-            >
+            <View class="flex-row flex-wrap" style={{ gap: posterGap() }}>
               {/* All loaded pages are rendered: the header counts them and 加载更多 appends to them. */}
               <Each of={items()} key={(drama) => drama.series_id}>
                 {(drama) => {

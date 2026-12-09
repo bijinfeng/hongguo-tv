@@ -1,5 +1,12 @@
 import { Scroll, View, fontScale, reduceMotion, signal, type ViewRef } from 'nsh';
-import { CardControls, Notice, SeasonChoice, controlMetrics, space } from '@hongguo/ui';
+import {
+  CardControls,
+  Notice,
+  SeasonChoice,
+  controlMetrics,
+  space,
+  type ProductTarget,
+} from '@hongguo/ui';
 
 import type { SeasonsController } from './seasons';
 import type { Drama, SeriesSeason } from '@hongguo/core-client';
@@ -10,6 +17,8 @@ export interface SeasonPickerProps {
   compact?: boolean;
   playingId?: string;
   resume?: (drama: Drama) => { video_id?: string; completed?: boolean } | undefined;
+  /** Which surface owns the row: desktop shares the page column, TV's pane owns its own ring gap. */
+  target?: ProductTarget;
 }
 
 /** Browse the complete service order; confirming a season never starts playback. */
@@ -17,6 +26,14 @@ export function SeasonPicker(props: SeasonPickerProps) {
   const contentHeight = signal(0);
   const size = () => (props.compact ? 'sm' : 'md');
   const inset = () => space('xs');
+  /**
+   * The 选集 heading sits on the page column. The choices themselves are a horizontal scroller that
+   * clips its own content, so on desktop the frame reaches past the column by the gutter the choices
+   * pad with: the first choice lands on the heading's own left edge and its focus ring still fits
+   * inside the scroller. TV's page body already clips at that edge and keeps the gutter for the
+   * ring, so its frame stays put.
+   */
+  const frameMargin = () => (props.target === 'tv' ? undefined : -inset());
   const choose = (id: string) => {
     if (props.seasons.select(id)) props.onChange?.(id);
   };
@@ -52,6 +69,9 @@ export function SeasonPicker(props: SeasonPickerProps) {
                 contentHeight() + inset() * 2,
               ),
               flexShrink: 0,
+              // The scroller's own frame supplies the gutter its rows pad with, so the choices land
+              // on the 选集 heading's edge without the clipped first ring.
+              marginHorizontal: frameMargin(),
             }}
             contentStyle={{ padding: inset() }}
           >
