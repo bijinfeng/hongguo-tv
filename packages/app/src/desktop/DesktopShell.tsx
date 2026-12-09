@@ -24,7 +24,11 @@ const RESIZE_CORNER = 12;
  * the resize instead of reaching a view under it. */
 function ResizeHandle(props: { edge: ResizeEdge; style: ViewStyle }) {
   return (
-    <View desktop={{ windowResize: props.edge }} style={{ position: 'fixed', ...props.style }} />
+    <View
+      testID={`window-resize-${props.edge}`}
+      desktop={{ windowResize: props.edge }}
+      style={{ position: 'fixed', ...props.style }}
+    />
   );
 }
 
