@@ -47,7 +47,7 @@
 
   Still unverified: this machine is Linux only, `pnpm ui:host:desktop` requires `nsh-macos-host` (absent), and there is no Windows host. macOS traffic-light centring in 48, Windows caption hit areas, Snap layout hover and double-click on either platform remain implemented-pending-real-acceptance. The bar is gated on `isAvailable && windowState() !== null`, so a headless host never exercises the native bar; the app suites pass 257/257 desktop, 174/174 web and 180 with 2 skipped on tv, covering the content row and both themes but none of the window behaviour.
 
-  A separate NSH 0.7.0 defect limits what this host can show: Linux reports `lifecycle()` as `background` for the whole run (upstream [#3239](https://github.com/longbridge/nsh/issues/3239), fixed by [#3252](https://github.com/longbridge/nsh/pull/3252) on `main` but **not in 0.7.1 nor 0.7.2**), so every data page stays on its skeleton and cannot be visually accepted on this platform until the fix ships. Verified unrelated to the title bar: removing `titleBar` from `nsh.json` leaves `lifecycle` at `background`, and the same value appears under both X11 and Wayland. See the project's VALIDATION for the full trace.
+  A separate NSH 0.7.0 defect limits what this host can show: Linux reports `lifecycle()` as `background` for the whole run (upstream [#3239](https://github.com/longbridge/nsh/issues/3239), fixed by [#3252](https://github.com/longbridge/nsh/pull/3252) on `main` but **not in 0.7.1 nor 0.7.2**), so every data page stays on its skeleton and cannot be visually accepted on this platform until the fix ships. Verified unrelated to the title bar: removing `titleBar` from `nsh.json` leaves `lifecycle` at `background`, and the same value appears under both X11 and Wayland. See the project's feature ledger for the full trace.
 
 ## 5. Linux frameless controls
 
@@ -64,5 +64,5 @@
 
 ## Workflow follow-up
 
-- Update the feature ledger row and VALIDATION entry for the desktop shell once real-host evidence exists.
+- Update the feature ledger row for the desktop shell once real-host evidence exists.
 - Archive the change after review requirements are satisfied.

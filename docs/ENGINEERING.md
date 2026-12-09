@@ -1,6 +1,6 @@
 # 工程工具链与交付规范
 
-现行工程要求；实际命令以根package.json／工程脚本及[运行手册](./development.md)为准，实现状态看[台账](./feature-ledger.md)，实际结果看[功能台账](./feature-ledger.md)。本文件不维护每日实施进度；TV 验收分层见 §5，定向命令见[运行手册](./development.md#tv-定向验证)。
+现行工程要求；实际命令以根package.json／工程脚本及[运行手册](./development.md)为准，实现状态与实际结果见[功能台账](./feature-ledger.md)。本文件不维护每日实施进度；TV 验收分层见 §5，定向命令见[运行手册](./development.md#tv-定向验证)。
 
 ## 1. 工具链所有权与版本
 
