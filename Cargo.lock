@@ -1863,8 +1863,7 @@ dependencies = [
 [[package]]
 name = "nsh-core"
 version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad4d1b16bf80a42175276b5e918fe38babab810f735cad7b72a7253d9d7515b3"
+source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
 dependencies = [
  "cap-std",
  "crc32fast",
@@ -1980,8 +1979,7 @@ dependencies = [
 [[package]]
 name = "nsh-macros"
 version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "17f709be388ca04b7ea856357b3ebbfb7f3970b655ed0793439a28be4b08553d"
+source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
 dependencies = [
  "imagesize",
  "proc-macro2",
@@ -2009,8 +2007,7 @@ dependencies = [
 [[package]]
 name = "nsh-updater"
 version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79a049d30d04949cd59c69c7cf3cd8fe8f5192f0ef2bc56c832ab756a01db295"
+source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",

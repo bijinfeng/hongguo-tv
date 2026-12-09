@@ -1688,3 +1688,13 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[patch.unused]]
+name = "nsh-core"
+version = "0.8.1"
+source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+
+[[patch.unused]]
+name = "nsh-updater"
+version = "0.8.1"
+source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
