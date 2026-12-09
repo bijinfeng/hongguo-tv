@@ -316,7 +316,7 @@ function TvRadarTable(props: RadarTableProps) {
                       if (waiting?.id === row().id) restoreVisible();
                     }}
                     variant="ghost"
-                    class={`w-full p-0 ${index() % 2 ? 'bg-muted/40' : ''} ${tvFocusClass()}`}
+                    class={`w-full p-0 ${index() % 2 ? 'bg-muted/40' : ''} ${tvFocusClass('row')}`}
                     style={{ minHeight: rowHeight() }}
                     selected={props.selected === row().id}
                     accessibilityLabel={row().title}

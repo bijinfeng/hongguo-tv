@@ -61,7 +61,7 @@ export function Mine(props: { store: Store }) {
             testID="mine-account"
             size="lg"
             variant="ghost"
-            class={`w-full justify-start ${tvFocusClass()}`}
+            class={`w-full justify-start ${tvFocusClass('row')}`}
             disabled={!account() && account.loading()}
             ref={(ref) => {
               accountEntry = ref;

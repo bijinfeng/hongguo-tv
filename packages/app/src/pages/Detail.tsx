@@ -179,11 +179,17 @@ export function Detail(props: {
       contentStyle={
         desktop
           ? desktopContentFrame({ top: space('md') })
-          : { paddingBottom: 16, paddingTop: 6, gap: 24, width: '100%', alignItems: 'stretch' }
+          : {
+              paddingBottom: space('md'),
+              paddingTop: space('xxs'),
+              gap: space('lg'),
+              width: '100%',
+              alignItems: 'stretch',
+            }
       }
     >
-      <View class="w-full" style={{ gap: desktop ? space('xl') : 24 }}>
-        <View style={{ gap: desktop ? space('sm') : 24 }}>
+      <View class="w-full" style={{ gap: desktop ? space('xl') : space('lg') }}>
+        <View style={{ gap: desktop ? space('sm') : space('lg') }}>
           <BackButton
             testID="detail-back"
             label={props.store.backLabel()}
@@ -300,7 +306,7 @@ export function Detail(props: {
                     }}
                     accessibilityLabel={startLabel()}
                   >
-                    <Icon icon={Play} />
+                    <Icon icon={Play} size={controlMetrics('lg').iconSize} />
                     {startLabel()}
                   </Button>
                   <FavoriteButton favorite={favorite} />
@@ -369,7 +375,7 @@ export function Detail(props: {
         <If when={browse.drama() && resume()?.video_id && !saved()}>
           <Notice message="原观看集已不可用，可选择其他已开放集数从头观看。" />
         </If>
-        <View testID="detail-episodes" style={{ gap: desktop ? space('sm') : 12 }}>
+        <View testID="detail-episodes" style={{ gap: space('sm') }}>
           <UiText role="section">选集</UiText>
           <SeasonPicker
             seasons={seasons}
@@ -446,7 +452,10 @@ export function Detail(props: {
               </Button>
             </View>
           </If>
-          <View class="flex-row flex-wrap" style={desktop ? { gap: episodeGap() } : { rowGap: 10 }}>
+          <View
+            class="flex-row flex-wrap"
+            style={desktop ? { gap: episodeGap() } : { rowGap: space('sm') }}
+          >
             <Each
               of={episodes().slice(segment() * pageSize, (segment() + 1) * pageSize)}
               key={(episode) => episode.video_id}
@@ -458,12 +467,12 @@ export function Detail(props: {
                     style={
                       desktop
                         ? { width: episodeWidth(), flexShrink: 0 }
-                        : { width: `${100 / columns()}%`, paddingRight: 10 }
+                        : { width: `${100 / columns()}%`, paddingRight: space('xs') }
                     }
                   >
                     <Button
                       variant={episode().video_id === resume()?.video_id ? 'default' : 'secondary'}
-                      class={desktop ? undefined : tvFocusClass()}
+                      class={desktop ? undefined : tvFocusClass('chip')}
                       ref={(node) => {
                         ref = node;
                       }}
@@ -546,7 +555,7 @@ function FavoriteButton(props: {
           onPress={() => void props.favorite.press()}
           accessibilityLabel={props.favorite.selected() ? '已收藏' : '收藏'}
         >
-          <Icon icon={Bookmark} size={props.desktop ? controlMetrics('lg').iconSize : undefined} />
+          <Icon icon={Bookmark} size={controlMetrics(props.desktop ? 'lg' : 'md').iconSize} />
           {props.favorite.selected() ? '已收藏' : '收藏'}
         </Button>
       }

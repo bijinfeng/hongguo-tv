@@ -1,5 +1,5 @@
 import { Icon } from 'nsh-icon';
-import { focusRingClass } from './foundation';
+import { focusRingClass, tvFocusClass } from './foundation';
 import { Select, Slider, Button, ThemeScope } from 'nsh-longbridge';
 import { Lock, Play } from 'nsh-icon-lucide';
 import { bindModalEscape } from './modal-dismiss';
@@ -60,6 +60,7 @@ export function CinemaButton(props: {
       loading={props.pending}
       disabled={props.disabled || !enabled()}
       testID={props.testID}
+      class={props.transport ? undefined : tvFocusClass('player')}
       ref={(node) => props.buttonRef?.(node)}
       onPress={props.onPress}
       style={
@@ -127,6 +128,8 @@ export function CinemaSlider(props: {
   max: number;
   disabled?: boolean;
   compact?: boolean;
+  /** TV uses the thumb/track focus language; the desktop keeps the official focus ring. */
+  tv?: boolean;
   testID?: string;
   onChange: (value: number) => void;
   onCommit?: (value: number) => void;
@@ -148,7 +151,9 @@ export function CinemaSlider(props: {
       onChangeEnd={({ value }) => {
         if (typeof value === 'number') props.onCommit?.(value);
       }}
-      class="flex-1 min-w-0"
+      class={`flex-1 min-w-0 ${props.tv ? `group ${tvFocusClass('slider')}` : focusRingClass(4)}`}
+      trackClass={props.tv ? 'group-focus:h-1.5 group-focus:bg-foreground' : undefined}
+      thumbClass={props.tv ? 'group-focus:scale-150 group-focus:bg-foreground' : undefined}
     />
   );
 }
@@ -410,6 +415,7 @@ export function CinemaEpisodeButton(props: {
       disabled={props.disabled || props.locked || !enabled()}
       selected={props.selected}
       variant={props.desktop ? (props.selected ? 'default' : 'secondary') : 'outline'}
+      class={props.desktop ? undefined : tvFocusClass('chip')}
       testID={props.testID}
       onPress={props.onPress}
       accessibilityLabel={props.label}

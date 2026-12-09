@@ -1,7 +1,7 @@
 import { Button, ThemeScope } from 'nsh-longbridge';
 import { token, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
-import { type ControlSize, type ProductTarget } from './foundation';
+import { tvFocusClass, type ControlSize, type ProductTarget } from './foundation';
 
 export type BackButtonTone = 'page' | 'cinema';
 
@@ -30,7 +30,7 @@ export function BackButton(props: BackButtonProps) {
   const quiet = () => props.tone !== 'cinema';
   const quietTokens = () => {
     if (!quiet()) return undefined;
-    const tokens: Record<string, string> = { 'button-ghost-hover': '#00000000' };
+    const tokens: Record<string, string> = { 'button-ghost-hover': token('cinema-transparent') };
     if (props.target !== 'tv') {
       tokens['button-ghost-foreground'] = token('muted-foreground');
       tokens['button-ghost-hover-foreground'] = token('foreground');
@@ -47,6 +47,7 @@ export function BackButton(props: BackButtonProps) {
         variant="ghost"
         size={props.size ?? 'sm'}
         icon="chevron-left"
+        class={props.target === 'tv' ? tvFocusClass('back') : undefined}
         style={quiet() ? { paddingLeft: 0 } : undefined}
         accessibilityLabel={props.label}
         disabled={props.disabled}

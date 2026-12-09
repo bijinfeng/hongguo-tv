@@ -1,5 +1,5 @@
 import { Select, Switch, ToggleGroup, ToggleGroupItem } from '@hongguo/ui';
-import { SettingsRow, SettingsSection } from '@hongguo/ui';
+import { SettingsRow, SettingsSection, SettingsToggleRow } from '@hongguo/ui';
 import { PLAYBACK_RATES, type PlaybackRate } from '../../settings';
 
 import type { Store } from '../../store';
@@ -14,37 +14,31 @@ export function SettingsPlayback(props: { store: Store; tv: boolean }) {
     settings.failedKey() === key ? settings.error() : undefined;
   return (
     <SettingsSection title="播放">
-      <SettingsRow
+      <SettingsToggleRow
         label="自动播放下一集"
-        testID="settings-autoplay-row"
+        rowTestID="settings-autoplay-row"
+        testID="settings-autoplay"
+        checked={settings.autoplayNext()}
+        disabled={!settings.loaded()}
+        tv={props.tv}
+        onChange={(checked) => settings.setAutoplayNext(checked)}
         error={rowError('autoplayNext')}
         onRetry={settings.retry}
         retryLabel="重试保存"
-      >
-        <Switch
-          checked={settings.autoplayNext()}
-          disabled={!settings.loaded()}
-          onChange={(event) => settings.setAutoplayNext(event.checked)}
-          testID="settings-autoplay"
-          accessibilityLabel="自动播放下一集"
-        ></Switch>
-      </SettingsRow>
-      <SettingsRow
+      />
+      <SettingsToggleRow
         label="记住播放位置"
         description="重新打开剧集时从上次观看的位置继续。"
-        testID="settings-remember-row"
+        rowTestID="settings-remember-row"
+        testID="settings-remember"
+        checked={settings.rememberPosition()}
+        disabled={!settings.loaded()}
+        tv={props.tv}
+        onChange={(checked) => settings.setRememberPosition(checked)}
         error={rowError('rememberPosition')}
         onRetry={settings.retry}
         retryLabel="重试保存"
-      >
-        <Switch
-          checked={settings.rememberPosition()}
-          disabled={!settings.loaded()}
-          onChange={(event) => settings.setRememberPosition(event.checked)}
-          testID="settings-remember"
-          accessibilityLabel="记住播放位置"
-        ></Switch>
-      </SettingsRow>
+      />
       <SettingsRow
         label="默认倍速"
         description="进入播放器时使用的初始速度。"

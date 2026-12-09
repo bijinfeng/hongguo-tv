@@ -37,7 +37,7 @@ import {
   ToolbarGroup,
   ToolbarSeparator,
 } from 'nsh/base';
-import { controlMetrics, space, weight, focusRingClass } from './foundation';
+import { controlMetrics, space, weight, focusRingClass, tvFocusClass } from './foundation';
 
 import { textLineHeight, textSize, textWeight } from './typography';
 
@@ -135,6 +135,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         <AlertDialogFooter>
           <AlertDialogCancel
             testID={props.testID ? `${props.testID}-cancel` : undefined}
+            class={tvFocusClass('action')}
             ref={(ref) => {
               cancel = ref;
             }}
@@ -145,6 +146,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             variant={props.destructive ? 'destructive' : 'default'}
             loading={props.pending}
             testID={props.testID ? `${props.testID}-confirm` : undefined}
+            class={tvFocusClass('action')}
             onPress={props.onConfirm}
             accessibilityLabel={props.confirmLabel}
           >
@@ -230,6 +232,7 @@ export function SidePanel(props: SidePanelProps) {
         <Button
           variant="ghost"
           testID={props.testID ? `${props.testID}-close` : undefined}
+          class={tvFocusClass('icon')}
           onPress={() => props.onOpenChange({ open: false, reason: 'cancel' })}
           iconOnly={true}
           accessibilityLabel="关闭"
@@ -359,7 +362,11 @@ export function Accordion(props: AccordionProps) {
                 <View
                   class={`group-aria-expanded:rotate-180 ${reduceMotion() ? '' : 'transition-transform duration-100'}`}
                 >
-                  <Icon icon={ChevronDown} class="text-foreground" />
+                  <Icon
+                    icon={ChevronDown}
+                    size={controlMetrics().iconSize}
+                    class="text-foreground"
+                  />
                 </View>
               </AccordionTrigger>
             </AccordionHeader>

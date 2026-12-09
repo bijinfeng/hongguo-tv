@@ -1,7 +1,7 @@
 import { Button } from 'nsh-longbridge';
 import { Text, View, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
-import { type ControlSize } from './foundation';
+import { tvFocusClass, type ControlSize } from './foundation';
 
 /** A caller-owned season choice; availability, playback and history stay outside UI. */
 export interface SeasonChoiceProps {
@@ -30,6 +30,7 @@ export function SeasonChoice(props: SeasonChoiceProps) {
         testID={props.testID}
         accessibilityLabel={[props.title, props.status].filter(Boolean).join('，')}
         selected={props.selected}
+        class={tvFocusClass('chip')}
         onPress={props.onPress}
         onFocus={() => {
           member?.focus();

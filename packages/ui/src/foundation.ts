@@ -87,11 +87,47 @@ export function focusRingClass(offset?: 2 | 4, tone: 'ring' | 'cinema-focus' = '
   return offset === undefined ? width : `${width} focus-visible:outline-offset-${offset}`;
 }
 
-/** TV preview uses the same contrast and clearance as the Android remote indicator. */
-export function tvFocusClass() {
-  return platform.os === 'android'
-    ? 'focus-visible:outline-0'
-    : 'focus-visible:outline-3 focus-visible:outline-foreground focus-visible:outline-offset-2';
+/** TV focus roles: the component that owns the state chooses its own visual language. */
+export type TvFocusRole =
+  | 'action'
+  | 'primary'
+  | 'secondary'
+  | 'icon'
+  | 'chip'
+  | 'row'
+  | 'back'
+  | 'key'
+  | 'player'
+  | 'avatar'
+  | 'slider'
+  | 'input';
+
+const TV_FOCUS_RESET = 'focus:outline-0 focus:ring-0 focus-visible:outline-0 focus-visible:ring-0';
+
+const TV_FOCUS_CLASSES: Record<TvFocusRole, string> = {
+  action: `${TV_FOCUS_RESET} focus:scale-110 focus:bg-foreground focus:text-background focus:shadow-lg`,
+  primary: `${TV_FOCUS_RESET} focus:scale-110 focus:bg-foreground focus:text-background focus:shadow-lg`,
+  secondary: `${TV_FOCUS_RESET} focus:scale-105 focus:bg-foreground focus:text-background focus:border-foreground focus-visible:border-foreground`,
+  icon: `${TV_FOCUS_RESET} focus:scale-110 focus:bg-foreground focus:text-background`,
+  chip: `${TV_FOCUS_RESET} focus:scale-105 focus:bg-foreground focus:text-background`,
+  row: `${TV_FOCUS_RESET} focus:bg-muted focus:text-foreground`,
+  back: `${TV_FOCUS_RESET} focus:bg-muted focus:text-foreground`,
+  key: `${TV_FOCUS_RESET} focus:scale-105 focus:bg-foreground focus:text-background`,
+  player: `${TV_FOCUS_RESET} focus:scale-105 focus:bg-foreground focus:text-background`,
+  avatar: `${TV_FOCUS_RESET} focus:scale-105 focus:ring-2 focus:ring-foreground`,
+  slider: TV_FOCUS_RESET,
+  input:
+    'focus:outline-2 focus:outline-foreground focus:outline-offset-0 focus:border-foreground focus-visible:outline-2 focus-visible:outline-foreground focus-visible:outline-offset-0 focus-visible:ring-0',
+};
+
+/**
+ * TV focus visuals: the component changes itself instead of drawing a detached ring.
+ * Android remote focus sets `focus:` (not `focus-visible` when the D-pad adapter moves it);
+ * the Web TV preview uses the same classes so both hosts show one language.
+ */
+export function tvFocusClass(role: TvFocusRole = 'action') {
+  if (platform.os === 'android' || platform.os === 'web') return TV_FOCUS_CLASSES[role];
+  return 'focus-visible:outline-3 focus-visible:outline-foreground focus-visible:outline-offset-2';
 }
 
 /** The two label weights the type scale defines. */

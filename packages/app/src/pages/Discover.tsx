@@ -151,7 +151,7 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
             onPress={() => props.store.navigate('calendar')}
             accessibilityLabel="新剧"
           >
-            <Icon icon={CalendarDays} />
+            <Icon icon={CalendarDays} size={controlMetrics('sm').iconSize} />
             {'新剧'}
           </Button>
         </View>

@@ -37,7 +37,7 @@ export function DateChoice(props: DateChoiceProps) {
         <Button
           variant={props.strip ? (props.selected ? 'default' : 'ghost') : 'outline'}
           size={props.size}
-          class={props.target === 'tv' ? tvFocusClass() : undefined}
+          class={props.target === 'tv' ? tvFocusClass('chip') : undefined}
           ref={(ref) => {
             if (member) member.ref = ref;
             props.buttonRef?.(ref);

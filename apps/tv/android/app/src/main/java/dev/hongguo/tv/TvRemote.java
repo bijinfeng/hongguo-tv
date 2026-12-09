@@ -2,6 +2,7 @@ package dev.hongguo.tv;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.util.Log;
@@ -34,6 +35,7 @@ final class TvRemote extends View {
     private final android.view.ViewTreeObserver.OnPreDrawListener drawListener;
     private final android.view.ViewTreeObserver.OnWindowFocusChangeListener windowFocusListener;
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint rowSurface = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect drawingBounds = new Rect();
     private final int[] drawingOrigin = new int[2];
     private final Rect lastBounds = new Rect();
@@ -98,14 +100,15 @@ final class TvRemote extends View {
         accessibility = (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
         accessibility.addTouchExplorationStateChangeListener(screenReader);
         float scale = getResources().getDisplayMetrics().widthPixels / 1920f;
-        ringOffset = 7 * scale;
+        ringOffset = 4 * scale;
         radius = getResources().getDimension(R.dimen.tv_radius) * scale
                 / getResources().getDisplayMetrics().density;
         posterRadius = getResources().getDimension(R.dimen.tv_radius_lg);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setFocusable(false);
         ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeWidth(6 * scale);
+        ring.setStrokeWidth(4 * scale);
+        rowSurface.setStyle(Paint.Style.FILL);
         layoutListener = this::restore;
         root.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
         scrollListener = () -> {
@@ -892,6 +895,33 @@ final class TvRemote extends View {
         return rect;
     }
 
+    /** The setting row around a focused switch, not the switch alone. */
+    private View rowFor(View view) {
+        Rect switchBounds = bounds(view);
+        View candidate = view;
+        for (View parent = view.getParent() instanceof View ? (View) view.getParent() : null;
+             parent != null;
+             parent = parent.getParent() instanceof View ? (View) parent.getParent() : null) {
+            Rect parentBounds = bounds(parent);
+            if (parentBounds.width() > switchBounds.width() && parentBounds.height() >= switchBounds.height()) {
+                candidate = parent;
+                if (parentBounds.width() >= root.getWidth() * 0.5f) break;
+            }
+        }
+        return candidate;
+    }
+
+    /** A setting row draws its own surface; never a second outline around the switch. */
+    private void drawRowFocus(Canvas canvas, View view) {
+        Rect rect = bounds(rowFor(view));
+        if (rect.isEmpty()) return;
+        getLocationOnScreen(drawingOrigin);
+        rect.offset(-drawingOrigin[0], -drawingOrigin[1]);
+        boolean dark = Color.luminance(getContext().getColor(R.color.tv_background)) < 0.5f;
+        rowSurface.setColor(dark ? Color.argb(22, 255, 255, 255) : Color.argb(12, 0, 0, 0));
+        canvas.drawRoundRect(rect.left, rect.top, rect.right, rect.bottom, radius, radius, rowSurface);
+    }
+
     @Override protected void onDraw(Canvas canvas) {
         // A screen reader owns the system accessibility indicator while touch exploration is active.
         if (accessibility.isTouchExplorationEnabled()) return;
@@ -934,11 +964,33 @@ final class TvRemote extends View {
             android.view.ViewParent next = parent.getParent();
             parent = next instanceof View ? (View) next : null;
         }
-        ring.setColor(getContext().getColor(cinemaSurface ? R.color.tv_cinema_focus : R.color.tv_foreground));
-        ring.setAlpha(namedReadingRegion(current, focusedNode) ? 96 : 255);
+        int focusColor = getContext().getColor(cinemaSurface ? R.color.tv_cinema_focus : R.color.tv_foreground);
+        boolean reading = namedReadingRegion(current, focusedNode);
+        if (poster && !reading) return;
+        float scale = getResources().getDisplayMetrics().widthPixels / 1920f;
         // The poster stroke starts at the artwork edge and follows the artwork's corner curve.
         float offset = poster ? ring.getStrokeWidth() / 2f : ringOffset;
         float corner = poster ? posterRadius + offset : radius;
+        // Product buttons and text fields draw their own focus fill/scale or edge. Drawing here
+        // as well would put a second boundary around the control, which is exactly what the TV
+        // focus contract forbids.
+        boolean button = focusedNode != null
+                && "android.widget.Button".equals(String.valueOf(focusedNode.getClassName()))
+                && indicator == current;
+        boolean editable = focusedNode != null && focusedNode.isEditable();
+        boolean range = focusedNode != null && focusedNode.getRangeInfo() != null;
+        String focusedClass = focusedNode == null ? "" : String.valueOf(focusedNode.getClassName());
+        boolean compound = focusedClass.contains("Switch")
+                || focusedClass.contains("CheckBox")
+                || focusedClass.contains("RadioButton");
+        if (compound && !poster && !reading) {
+            drawRowFocus(canvas, current);
+            return;
+        }
+        if ((button || editable || range) && !poster && !reading) return;
+        ring.setStrokeWidth(4 * scale);
+        ring.setColor(focusColor);
+        ring.setAlpha(reading ? 96 : 255);
         canvas.drawRoundRect(rect.left - offset, rect.top - offset, rect.right + offset, rect.bottom + offset,
                 corner, corner, ring);
     }

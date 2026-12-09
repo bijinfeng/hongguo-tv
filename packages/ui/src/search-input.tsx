@@ -1,6 +1,6 @@
 import { Input as OfficialInput, type InputRef } from 'nsh-longbridge';
 import { type InputHostProps } from 'nsh';
-import { type ControlSize } from './foundation';
+import { tvFocusClass, type ControlSize } from './foundation';
 
 /** Shared application-search input; the caller supplies the current validation explanation. */
 export interface SearchInputProps {
@@ -13,6 +13,8 @@ export interface SearchInputProps {
   size?: ControlSize;
   invalid?: boolean;
   description?: string;
+  /** TV focus is the field's own edge, with a caret; desktop keeps the official input state. */
+  tv?: boolean;
   onFocus?: () => void;
   onBlur?: () => void;
   onCompositionChange?: InputHostProps['onCompositionChange'];
@@ -35,7 +37,7 @@ export function SearchInput(props: SearchInputProps) {
       placeholder="搜索短剧、演员"
       accessibilityLabel="搜索短剧、演员"
       accessibilityDescription={props.description}
-      class="flex-1 min-w-0"
+      class={`flex-1 min-w-0 ${props.tv ? tvFocusClass('input') : ''}`}
     />
   );
 }

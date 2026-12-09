@@ -1,6 +1,6 @@
 # 官方组件兼容性门槛
 
-状态：**当前使用 NSH 0.8.1；三端 check/build、工具与 Rust 测试、安全检查、Web 53/53 通过。完整 verify 的唯一业务失败是官方 AlertDialog 默认取消焦点；官方 Menu、Select、DataTable 的独立失败仍开放，最终迁移尚未完成。** 图标包使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [功能台账](../../../docs/feature-ledger.md#基础组件还原)。上游 `main` 已领先锁定提交 83 个 commit（含 15 个新组件与 2 个失败项修复），整条线待 NSH 下一个 0.8.x 正式版才可接入，见下文「上游新版本门槛」。
+状态：**当前使用 NSH 0.8.1；三端 check/build、工具与 Rust 测试、安全检查、Web 53/53 与完整 verify 通过（2026-12-09，源码 `be61550d2`）。官方裸组件 `AlertDialog` 默认取消焦点、`Select` 禁用后提交与 `DataTable` 焦点仍开放；产品 `ConfirmDialog` 在 `onOpen` 重新聚焦取消，使业务确认流程通过，不表示上游缺陷已修复。最终迁移尚未归档。** 图标包使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [功能台账](../../../docs/feature-ledger.md#基础组件还原)。上游 `main` 已领先锁定提交 83 个 commit（含 15 个新组件与 2 个失败项修复），整条线待 NSH 下一个 0.8.x 正式版才可接入，见下文「上游新版本门槛」。
 
 ## 已核对的版本
 
@@ -34,7 +34,13 @@
 
 同版本还收敛两个开放失败项：`AlertDialog` 默认取消焦点（#96 `autoFocus`、#107 聚焦 Cancel 一次）与 `DataTable` 焦点／选中行（#105、#155）。升级后需重新核对 `Select` 禁用后仍可提交（属 `nsh-base` 缺陷，需 nsh 修复）及上述行为门槛。本段为依赖门槛记录，不含行为验收结论。
 
-## NSH 0.8.1 升级验证
+## 当前源码复验（2026-12-09）
+
+源码 `be61550d20cd7566ab9b5bdd1554c6da86eff5ef`，干净工作树，macOS arm64。完整 `pnpm verify` 退出码 0：格式、Oxlint、包边界、契约／设计生成、三端 check／build 通过；工具 259/259，Rust 434 通过／1 既有跳过，业务 harness 5/5、Desktop 246 项（118 通过／128 跳过）、TV 195 项（103 通过／92 跳过）；`pnpm release check` 返回 `0.1.8` build 9。日志 `artifacts/alert-focus-2026-12-09/verify.log`。
+
+2026-12-04 的唯一业务失败是官方 AlertDialog 默认取消焦点；2026-12-07 的 `onOpen` 焦点回落后，当前业务确认流程通过。2026-12-09 复跑官方裸组件 probe：`Focus.test.tsx` 0/2、`DisabledSelect.test.tsx` 0/1、`TableFocus.test.tsx --target web` 0/1，仍全部失败，不能把业务通过外推为上游默认行为已修复。定向复跑 5/5 与桌面全量原生套件 0 失败的结果见 `artifacts/alert-focus-2026-12-09/run-*.log`、`desktop-full.log`；官方 probe 日志见 `artifacts/macos-live-2026-12-09/official-{focus,disabled-select,table-focus}.log`。
+
+## NSH 0.8.1 升级验证（2026-12-04 旧源码）
 
 2026-12-04，macOS arm64，稳定 HEAD `bf6e67c0a` 加工作树迁移。NSH release、Android runtime 与 embedding 的官方摘要均已校验；Longbridge 和图标来源未变。正式 TV APK 已重建并安装，产品和宿主证据见功能台账，不将构建成功视为行为通过。
 
@@ -93,5 +99,7 @@ NSH 0.8.0 能编译当前锁定的 Longbridge，**不能据此认定弹层焦点
 **DataTable 在焦点移给 Button 后仍抢占 Enter。** `TableFocus.tsx` 仅使用原样官方 DataTable／Button：先验证按钮直接按压可用，再聚焦表格并以 Enter 激活一次，最后调用目标 Button 的 `ViewRef.focus()` 并按 Enter。`nsh test TableFocus.test.tsx --target web` 为 **0/1**，现场为 `table:2`，证明第二次 Enter 再次激活表格而非按钮。没有应用导航、网络、业务包装或自定义按键处理；对应 Web 雷达旅程的账号返回后错误重开旧详情。probe 的 check／build 通过，失败日志在 `artifacts/ui/longbridge-final-2026-12-03/hongguo-followup-table-focus-final.log`。仅确认 Web 行为，不外推原生平台；不在应用侧修改官方行为绕过。
 
 组件板保留对应正向要求，不 skip、不修改官方组件焦点行为绕过。基础组件已改为直接导出官方 API，相关行为验收和最终归档门槛仍未满足，其他页面迁移与独立验收继续推进。依赖接入基线表中的 verify、安全与宿主结果不覆盖本轮 UI 源码。
+
+2026-12-09 当前源码复验：完整 `pnpm verify` 通过，业务确认弹窗的默认取消焦点回归通过（`onOpen` 焦点回落）。官方裸组件 probe 仍按上述结果失败；业务通过不等于上游默认行为已修复。以下 0.8.0 业务基线只作历史。
 
 NSH 0.8.0 的业务 headless 分端基线：harness 184/185、desktop 268/269、TV 197 过／1 失败／2 既有跳过，失败均是同一导入确认默认取消焦点。组件板显式分端：desktop 与 harness 各 16/20、TV 17/21；四个失败是三个焦点要求加 Select 禁用后提交。原先的定时器夹具会在慢宿主打开 Select 前就禁用；现改为官方 `onOpen` 后禁用，并把遥控滑条禁用回滚拆为独立用例，避免其被 Select 失败遮蔽。其余定向门禁与宿主限制统一见 [功能台账](../../../docs/feature-ledger.md#基础组件还原)，不将依赖接入基线的全量通过记录用于当前源码。

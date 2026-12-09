@@ -1,4 +1,12 @@
-import { CardControl, ActionRow, Button, CardControls, UiText, space } from '@hongguo/ui';
+import {
+  CardControl,
+  ActionRow,
+  Button,
+  CardControls,
+  UiText,
+  space,
+  tvFocusClass,
+} from '@hongguo/ui';
 import { View, type JSX, type ViewRef } from 'nsh';
 import { AccountCard } from './card';
 import { Bell, BellRing, CalendarDays, Download } from 'nsh-icon-lucide';
@@ -69,6 +77,7 @@ export function AccountContentActions(props: AccountContentActions): JSX.Element
         render={(control) => (
           <Button
             variant="outline"
+            class={tvFocusClass('action')}
 
             testID="account-following"
             onPress={props.onFollowing}
@@ -92,6 +101,7 @@ export function AccountContentActions(props: AccountContentActions): JSX.Element
         render={(control) => (
           <Button
             variant="outline"
+            class={tvFocusClass('action')}
 
             testID="account-reservations"
             onPress={props.onReservations}
@@ -116,6 +126,7 @@ export function AccountContentActions(props: AccountContentActions): JSX.Element
           render={(control) => (
             <Button
               variant="outline"
+              class={tvFocusClass('action')}
 
               testID="account-notifications"
               onPress={props.onNotifications!}
@@ -141,6 +152,7 @@ export function AccountContentActions(props: AccountContentActions): JSX.Element
           render={(control) => (
             <Button
               variant="outline"
+              class={tvFocusClass('action')}
 
               testID="account-updates"
 

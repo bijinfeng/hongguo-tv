@@ -29,8 +29,14 @@ export function NavigationItem(props: NavigationItemProps) {
   return (
     <Button
       variant={bar() && focused() ? 'default' : 'ghost'}
-      size={bar() ? 'md' : 'lg'}
-      labelClass={rail() ? `flex-1 text-left ${props.current ? 'font-semibold' : ''}` : undefined}
+      size="lg"
+      labelClass={
+        rail()
+          ? `flex-1 text-left ${props.current ? 'font-semibold' : ''}`
+          : bar()
+            ? 'text-lg'
+            : undefined
+      }
       style={rail() && props.icon ? { paddingHorizontal: space('sm') } : undefined}
       selected={props.current}
       disabled={props.disabled}
@@ -38,7 +44,7 @@ export function NavigationItem(props: NavigationItemProps) {
       accessibilityHint={props.accessibilityDescription}
       accessibilityState={{ current: props.current ? 'page' : undefined }}
       testID={props.testID}
-      class={`${props.class ?? ''} ${bar() ? 'focus-visible:outline-0 focus-visible:ring-0' : props.target === 'tv' ? tvFocusClass() : ''}`}
+      class={`${props.class ?? ''} ${bar() ? 'focus-visible:outline-0 focus-visible:ring-0' : props.target === 'tv' ? `group ${tvFocusClass('row')}` : ''}`}
       ref={(ref) => {
         if (member) member.ref = ref;
         props.buttonRef?.(ref);
@@ -58,7 +64,11 @@ export function NavigationItem(props: NavigationItemProps) {
       <If when={props.icon}>
         <Icon
           icon={props.icon!}
-          class={rail() && !props.current ? 'text-muted-foreground' : undefined}
+          class={
+            rail() && !props.current
+              ? 'text-muted-foreground group-focus:text-foreground'
+              : undefined
+          }
         />
       </If>
       {props.label}

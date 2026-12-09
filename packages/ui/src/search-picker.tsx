@@ -12,7 +12,7 @@ import {
 import { Button } from 'nsh-longbridge';
 import { CardControls, useCardControl } from './card-controls';
 
-import { border, radius, space } from './foundation';
+import { border, controlMetrics, radius, space } from './foundation';
 import { motionTokens } from './motion';
 
 /** Enough rows to scan before the list itself scrolls. */
@@ -107,7 +107,7 @@ export function SearchSuggestionRow(props: {
       onPress={props.onPress}
       class="w-full"
     >
-      <Icon icon={props.icon} />
+      <Icon icon={props.icon} size={controlMetrics().iconSize} />
       <View class="flex-1 min-w-0 flex-row items-center" style={{ gap: space('xs') }}>
         <Text class="flex-1" style={{ numberOfLines: 1 }}>
           {props.label}

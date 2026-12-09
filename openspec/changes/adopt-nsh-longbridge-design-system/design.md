@@ -56,7 +56,7 @@ packages/ui adapter --> packages/app combinations --> apps/* hosts
 - 官方 semantic：`background`、`foreground`、`card`、`popover`、`primary`、`secondary`、`muted`、`accent`、`destructive`、`border`、`input`、`ring` 及官方派生色；
 - 红果补充：品牌身份色、`cinema-*`、中文状态词、内容/影院所需且官方未定义的产品语义；品牌不覆盖官方 primary 等已有角色。
 
-不再保留当前桌面 32/40/60 与 TV 32/36/40 的独立基础控件表；官方 `xs/sm/md/lg` 和 touch 派生值是唯一几何来源。页面布局只消费官方 token 或红果组合 token，不在页面写控件内距、字号和圆角。
+不保留另一套基础控件表。桌面沿用官方默认；TV 通过 `theme.tv.json` 覆盖官方 `control-height-*`／`button-height-*`／`icon-size-*` 的取值来表达已确认的 32／36／40 与 16／18／20 契约，官方 `xs/sm/md/lg`、pointer/touch 派生关系和组件 API 仍是唯一机制。TV 内容角色通过 `red-typography-tv` 覆盖字号；页面布局只消费官方 token 或红果组合 token，不在页面写控件内距、字号和圆角。
 
 ### 4. 迁移顺序按基础风险分层
 
@@ -74,7 +74,7 @@ packages/ui adapter --> packages/app combinations --> apps/* hosts
 
 ### 5. TV 和影院通过组合层补充
 
-TV 继续使用官方基础组件，但 `CardControls`、`RemoteFocusScope`、`RemoteKeyboard`、来源恢复和 Android 宿主桥接保留在红果层。它们只管理方向键、确认、返回、焦点和输入边界，不改变官方基础组件的 selected/disabled/loading/focus 语义。
+TV 继续使用官方基础组件，但 `CardControls`、`RemoteFocusScope`、`RemoteKeyboard`、来源恢复和 Android 宿主桥接保留在红果层。它们只管理方向键、确认、返回、焦点和输入边界，不改变官方基础组件的 selected/disabled/loading/focus 语义。TV 的 10-foot 字号与控件契约落在 `red-typography-tv`／`red-tv`，经官方主题生成 `theme.tv.json`；不覆盖官方颜色或状态角色，也不新建基础组件。
 
 影院控件继续保留 `CinemaButton`、`CinemaSlider`、`CinemaSelect`、`CinemaStage` 等产品组合。影院颜色、播放状态、缓冲和媒体身份由产品语义 owner 提供；内部基础操作仍通过官方 token、状态优先级和无障碍规则呈现。
 

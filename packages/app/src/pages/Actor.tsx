@@ -27,7 +27,7 @@ export function Actor(props: { store: Store; actorId: string; title: string; act
   const loading = () => result.loading() && !data();
   const empty = () => data()?.items.length === 0;
   const header = () => (
-    <View style={{ gap: desktop ? space('sm') : 14 }}>
+    <View style={{ gap: space('sm') }}>
       <BackButton
         buttonRef={(ref) => {
           back = ref;

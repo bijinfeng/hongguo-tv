@@ -1,5 +1,5 @@
 import { Skeleton, Select } from '@hongguo/ui';
-import { View, windowSize, type ViewRef } from 'nsh';
+import { View, fontScale, windowSize, type ViewRef } from 'nsh';
 import {
   Button,
   ChoiceList,
@@ -7,7 +7,9 @@ import {
   PosterCard,
   SkeletonRegion,
   UiText,
+  controlMetrics,
   space,
+  textLineHeight,
   tvFocusClass,
 } from '@hongguo/ui';
 import { tvColumns, tvInsets } from '../../shell/tv-layout';
@@ -82,10 +84,10 @@ function FilterSkeleton() {
     >
       <View class="flex-row min-w-0 flex-wrap items-center" style={{ gap: space('xs') }}>
         <Each of={[52, 64, 56, 60]}>
-          {(width) => <Skeleton style={{ width: width(), height: 32 }} />}
+          {(width) => <Skeleton style={{ width: width(), height: controlMetrics('sm').height }} />}
         </Each>
       </View>
-      <Skeleton style={{ width: 132, height: 36 }} />
+      <Skeleton style={{ width: 132, height: controlMetrics('sm').height }} />
     </View>
   );
 }
@@ -100,7 +102,7 @@ function PosterSkeleton(props: { store: Store }) {
       testID="home-catalog-pending"
       class="flex-row flex-wrap"
       style={{
-        gap: tv() ? 16 : posterGap(),
+        gap: tv() ? space('md') : posterGap(),
       }}
     >
       <Each
@@ -108,13 +110,19 @@ function PosterSkeleton(props: { store: Store }) {
         key={(index: number) => `poster-${index}`}
       >
         {() => (
-          <View accessibilityElementsHidden style={{ width: width(), gap: tv() ? 7 : 12 }}>
+          <View
+            accessibilityElementsHidden
+            style={{ width: width(), gap: tv() ? space('xs') : space('sm') }}
+          >
             <Skeleton style={{ width: width(), height: width() * 1.35 }} />
             <View style={{ gap: space('xxs') }}>
-              <View class="justify-center" style={{ height: tv() ? 18 : 27 }}>
+              <View
+                class="justify-center"
+                style={{ height: textLineHeight('content-title') * fontScale() }}
+              >
                 <Skeleton style={{ width: '72%', height: tv() ? 9 : 14 }} />
               </View>
-              <View class="justify-center" style={{ height: tv() ? 15 : 21 }}>
+              <View class="justify-center" style={{ height: textLineHeight('meta') * fontScale() }}>
                 <Skeleton style={{ width: '42%', height: tv() ? 8 : 12 }} />
               </View>
             </View>
@@ -180,7 +188,10 @@ export function CatalogSection(props: { store: Store; paging: BrowsePagination }
   const upToDate = () => !blank() && !failed();
   return (
     <View>
-      <View class="flex-row items-center justify-between" style={{ marginBottom: tv() ? 4 : 16 }}>
+      <View
+        class="flex-row items-center justify-between"
+        style={{ marginBottom: tv() ? space('xxs') : space('md') }}
+      >
         <UiText role="section">{tv() ? '今晚，想看什么' : '短剧片库'}</UiText>
         <If when={!tv() && counting()}>
           <UiText role="meta">

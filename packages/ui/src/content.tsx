@@ -173,14 +173,14 @@ export function PosterCard(props: {
         gap: space('sm'),
         ...(props.density === 'compact' ? { width: props.width ?? 132, maxWidth: '100%' } : {}),
       }}
-      class={`group ${compact() ? 'focus-visible:outline-0' : `flex-1 ${focusRingClass(4)}`}`}
+      class={`group ${compact() ? 'focus-visible:outline-0' : platform.os === 'android' || platform.os === 'web' ? 'flex-1 focus-visible:outline-0' : `flex-1 ${focusRingClass(4)}`}`}
     >
       <Cover
-        testID={compact() ? `${props.testID}-focus-art` : undefined}
+        testID={`${props.testID}-focus-art`}
         src={props.cover}
         title={props.title}
         variant={props.density === 'compact' ? 'compact-poster' : 'poster'}
-        class={`w-full group-hover:opacity-95 group-active:opacity-85 ${reduceMotion() ? '' : 'transition-opacity duration-100'} ${compact() && platform.os !== 'android' && focused() ? 'outline-3 outline-foreground outline-offset-0' : ''}`}
+        class={`w-full group-hover:opacity-95 group-active:opacity-85 ${reduceMotion() ? '' : 'transition-opacity duration-100'} ${(platform.os === 'android' || platform.os === 'web') && focused() ? 'ring-2 ring-foreground scale-105 origin-bottom shadow-lg' : ''}`}
         height={
           // Compact cards keep the portrait ratio of their column. The viewport may cap
           // regular cards to account for their text and surrounding controls.
@@ -474,7 +474,7 @@ export function ContinueCard(props: {
             size={CONTINUE_DETAIL_SIZE}
             variant="ghost"
             iconOnly
-            class={`shrink-0 hover:bg-transparent ${tvFocusClass()}`}
+            class={`shrink-0 hover:bg-transparent ${tvFocusClass('icon')}`}
             testID={props.testID ? `${props.testID}-detail` : undefined}
             onPress={() => props.onDetail?.()}
             ref={(ref) => props.detailButtonRef?.(ref)}

@@ -1,5 +1,4 @@
-import { Switch } from '@hongguo/ui';
-import { Button, SettingsRow, SettingsSection } from '@hongguo/ui';
+import { Button, SettingsRow, SettingsSection, SettingsToggleRow } from '@hongguo/ui';
 import { isUpdateBusy, updateStatusCopy } from '../../updates-flow';
 import { UpdateInlineFacts, UpdatePrimaryButton } from '../updates/UpdateInline';
 
@@ -21,10 +20,15 @@ export function SettingsUpdates(props: { store: Store; updates: Updates; tv: boo
   };
   return (
     <SettingsSection title="应用更新">
-      <SettingsRow
+      <SettingsToggleRow
         label="自动检查更新"
         description="打开应用后检查是否有新的安装包。"
-        testID="settings-auto-updates-row"
+        rowTestID="settings-auto-updates-row"
+        testID="settings-auto-updates"
+        checked={props.store.settings.autoCheckUpdates()}
+        disabled={!props.store.settings.loaded()}
+        tv={props.tv}
+        onChange={(checked) => props.store.settings.setAutoCheckUpdates(checked)}
         error={
           props.store.settings.failedKey() === 'autoCheckUpdates'
             ? props.store.settings.error()
@@ -32,15 +36,7 @@ export function SettingsUpdates(props: { store: Store; updates: Updates; tv: boo
         }
         onRetry={props.store.settings.retry}
         retryLabel="重试保存"
-      >
-        <Switch
-          checked={props.store.settings.autoCheckUpdates()}
-          disabled={!props.store.settings.loaded()}
-          onChange={(event) => props.store.settings.setAutoCheckUpdates(event.checked)}
-          testID="settings-auto-updates"
-          accessibilityLabel="自动检查更新"
-        ></Switch>
-      </SettingsRow>
+      />
       <SettingsRow label="应用版本" value={versionText()} testID="settings-version-row">
         <If
           when={props.tv}

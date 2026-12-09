@@ -10,8 +10,10 @@ import {
   Skeleton,
   SkeletonRegion,
   UiText,
+  controlMetrics,
   radius,
   space,
+  tvFocusClass,
 } from '@hongguo/ui';
 import {
   List,
@@ -273,7 +275,7 @@ export function Reservations(props: { store: Store }) {
         <UiText role="page">预约</UiText>
         <Button
           variant="outline"
-
+          class={desktop ? undefined : tvFocusClass('action')}
           testID="reservations-refresh"
           loading={reservations.loading()}
           disabled={!signedIn() || !active() || reservations.mutation()?.state === 'pending'}
@@ -285,7 +287,7 @@ export function Reservations(props: { store: Store }) {
           }}
           accessibilityLabel="刷新"
         >
-          <Icon icon={RefreshCw} />
+          <Icon icon={RefreshCw} size={controlMetrics('md').iconSize} />
           {'刷新'}
         </Button>
       </View>
@@ -306,6 +308,7 @@ export function Reservations(props: { store: Store }) {
                   <Button
                     variant={desktop ? (mode() === value() ? 'secondary' : 'ghost') : 'outline'}
                     size={desktop ? 'sm' : undefined}
+                    class={desktop ? undefined : tvFocusClass('chip')}
 
                     selected={mode() === value()}
                     testID={`reservations-mode-${value()}`}
@@ -388,6 +391,7 @@ export function Reservations(props: { store: Store }) {
               <View class="self-start">
                 <Button
                   variant="outline"
+                  class={tvFocusClass('action')}
                   testID="reservations-empty-calendar"
                   onPress={openCalendar}
                   accessibilityLabel="去上新日历"
@@ -566,6 +570,7 @@ function ReservationRow(props: {
                   <Button
                     variant={desktop ? 'ghost' : 'outline'}
                     size={desktop ? 'sm' : undefined}
+                    class={desktop ? undefined : tvFocusClass('action')}
 
                     testID={`reservations-open-${reservationItemId(props.item)}`}
 
@@ -603,6 +608,7 @@ function ReservationRow(props: {
                   <Button
                     variant="outline"
                     size={desktop ? 'sm' : undefined}
+                    class={desktop ? undefined : tvFocusClass('action')}
 
                     testID={`reservations-cancel-${reservationItemId(props.item)}`}
 

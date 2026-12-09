@@ -38,7 +38,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
                             testID={props.testID ? `${props.testID}-${key()}` : undefined}
 
                             size="md"
-                            class={`w-full ${tvFocusClass()}`}
+                            class={`w-full bg-muted/40 ${tvFocusClass('key')}`}
                             variant="ghost"
                             disabled={props.disabled}
                             onPress={() => press(key())}
@@ -73,7 +73,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
               testID={props.testID ? `${props.testID}-backspace` : undefined}
 
               size="sm"
-              class={tvFocusClass()}
+              class={`bg-muted/40 ${tvFocusClass('key')}`}
               variant="ghost"
               disabled={props.disabled || !props.value}
               onPress={props.onBackspace}
@@ -99,7 +99,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
               testID={props.testID ? `${props.testID}-clear` : undefined}
 
               size="sm"
-              class={tvFocusClass()}
+              class={`bg-muted/40 ${tvFocusClass('key')}`}
               variant="ghost"
               disabled={props.disabled || !props.value}
               onPress={props.onClear}
@@ -127,6 +127,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
 
                 size="sm"
                 variant="default"
+                class={tvFocusClass('action')}
                 disabled={props.disabled || !props.value.trim()}
                 onPress={() => props.onSubmit?.()}
                 accessibilityLabel="提交搜索"
