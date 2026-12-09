@@ -167,4 +167,7 @@ wildcards = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-allow-git = ["https://github.com/longbridge/nsh-longbridge"]
+# nsh-longbridge is a pinned git dependency of the app crates; nsh-core/nsh-macros/nsh-updater
+# come from the same upstream project, patched to the nsh v0.8.1 tag by the root
+# `.cargo/config.toml` (see that file for why the pin is needed and why it lives at the root).
+allow-git = ["https://github.com/longbridge/nsh", "https://github.com/longbridge/nsh-longbridge"]
