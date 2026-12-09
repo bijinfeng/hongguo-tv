@@ -1863,7 +1863,7 @@ dependencies = [
 [[package]]
 name = "nsh-core"
 version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+source = "git+https://github.com/longbridge/nsh?tag=v0.8.1#98b97b1cca7ee1a316e22747458d11c112b44c47"
 dependencies = [
  "cap-std",
  "crc32fast",
@@ -1979,7 +1979,7 @@ dependencies = [
 [[package]]
 name = "nsh-macros"
 version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+source = "git+https://github.com/longbridge/nsh?tag=v0.8.1#98b97b1cca7ee1a316e22747458d11c112b44c47"
 dependencies = [
  "imagesize",
  "proc-macro2",
@@ -2007,7 +2007,7 @@ dependencies = [
 [[package]]
 name = "nsh-updater"
 version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?rev=98b97b1cca7ee1a316e22747458d11c112b44c47#98b97b1cca7ee1a316e22747458d11c112b44c47"
+source = "git+https://github.com/longbridge/nsh?tag=v0.8.1#98b97b1cca7ee1a316e22747458d11c112b44c47"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",

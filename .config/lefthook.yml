@@ -14,6 +14,6 @@ commit-msg:
       run: pnpm exec commitlint --edit {1}
 pre-push:
   commands:
-    # The full gate: whole-tree formats, lint, contract drift, and package boundaries.
+    # The full gate: whole-tree formats, lint, contract drift, dependency pins, and boundaries.
     quality:
       run: pnpm hooks:check

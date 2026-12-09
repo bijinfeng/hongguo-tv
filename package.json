@@ -25,6 +25,8 @@
     "security": "node tooling/src/cli.mjs security",
     "codegen": "node tooling/src/codegen.mjs",
     "design:codegen": "node tooling/src/design-tokens.mjs",
+    "deps:pin": "node tooling/src/nsh-pin.mjs",
+    "deps:check": "node tooling/src/nsh-pin.mjs --check",
     "package": "node tooling/src/cli.mjs package",
     "release": "node tooling/src/release.mjs",
     "hooks:install": "lefthook install",
