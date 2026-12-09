@@ -362,7 +362,7 @@ jobs:
             libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
       # Chrome for Testing pinned by exact version, the same channel the local UI evidence used.
       # A runner image update must not silently change rendering under the suite; the version
-      # below is the one recorded in `docs/VALIDATION.md`, and `ui:test --browser` takes the path.
+      # below is the one recorded in `docs/feature-ledger.md`, and `ui:test --browser` takes the path.
       - name: Install Chrome for Testing
         env:
           CFT_VERSION: 148.0.7778.96

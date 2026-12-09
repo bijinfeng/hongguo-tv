@@ -1,6 +1,6 @@
 # GitHub构建、分发与更新
 
-本文件维护同仓库Releases的发行方案与操作边界；当前门禁、安装／升级及远端运行结果只维护在[VALIDATION](./VALIDATION.md)。客户端状态和宿主安装细节见[客户端更新](./client-updates.md)，产品内界面规则见[DESIGN](../DESIGN.md)。早期调研、签名工具实验和逐轮实施／远端结果保存在[历史记录](./history/2026-11-15/github-delivery-and-updates.md)。
+本文件维护同仓库Releases的发行方案与操作边界；当前门禁、安装／升级及远端运行结果只维护在[功能台账](./feature-ledger.md)。客户端状态和宿主安装细节见[客户端更新](./client-updates.md)，产品内界面规则见[DESIGN](../DESIGN.md)。早期调研、签名工具实验和逐轮实施／远端结果保存在[历史记录](./history/2026-11-15/github-delivery-and-updates.md)。
 
 源码、版本与工作流使用bijinfeng/hongguo-tv，桌面和TV从同仓库公开Release资产下载，客户端无GitHub token，不新增发行仓库、Pages或业务API依赖。单通道不保证所有地区家庭网络可达，发行前实际测量。
 
@@ -99,7 +99,7 @@ https://github.com/bijinfeng/hongguo-tv/releases/latest/download/tv-latest.json.
 
 ### 发行源码的可追溯性
 
-`v0.1.0` 由 `workflow_dispatch` 指定 `source_sha=f19a6af` 构建，tag 指向该提交。该提交经 PR #1 **squash 合并**进入 `master`，因此不在 `master` 历史中：两个树的内容差异只有一条 `VALIDATION.md` 记录和 `crates/native-bridge/src/mixed_tests.rs` 的 Windows 清理重试，源码语义一致。合并后 feature 分支已删除，目前只有 tag 使该提交可达。
+`v0.1.0` 由 `workflow_dispatch` 指定 `source_sha=f19a6af` 构建，tag 指向该提交。该提交经 PR #1 **squash 合并**进入 `master`，因此不在 `master` 历史中：两个树的内容差异只有一条 `feature-ledger.md` 记录和 `crates/native-bridge/src/mixed_tests.rs` 的 Windows 清理重试，源码语义一致。合并后 feature 分支已删除，目前只有 tag 使该提交可达。
 
 约定：发行源码若取自未合并分支，tag 本身是唯一锚点，`git clone` 默认不拉取不在默认分支历史里的 tag。要按源码复现产物，需显式 `git fetch origin tag v0.1.0`。后续发行应从默认分支的提交发起，或使用 merge commit 而非 squash，使 tag 始终位于 `master` 历史内。不改写已发布的 tag 和提交。
 
@@ -126,7 +126,7 @@ https://github.com/bijinfeng/hongguo-tv/releases/latest/download/tv-latest.json.
 
 ## 构建与发布流水线
 
-现有CI及发行工作流定义在.github/workflows；Android／各桌面真实宿主和设备矩阵的缺口以VALIDATION为准，接通的产品目标纳入required。工程入口沿用 pnpm/Cargo，不新增 Go 发行依赖。干净 runner 执行 frozen install、setup、setup:tools、doctor、verify；发行另外执行 security、包检查和安装/升级验收。缺工具、缺报告、缺平台或安全失败都应阻止正式晋级。
+现有CI及发行工作流定义在.github/workflows；Android／各桌面真实宿主和设备矩阵的缺口以功能台账为准，接通的产品目标纳入required。工程入口沿用 pnpm/Cargo，不新增 Go 发行依赖。干净 runner 执行 frozen install、setup、setup:tools、doctor、verify；发行另外执行 security、包检查和安装/升级验收。缺工具、缺报告、缺平台或安全失败都应阻止正式晋级。
 
 | 工作流                                  | 触发与权限                                                                                   | 交付                                                                          |
 | --------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |

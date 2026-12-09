@@ -101,7 +101,7 @@ TV 继续使用官方基础组件，但 `CardControls`、`RemoteFocusScope`、`R
 4. 删除重复基础控件，从 `@hongguo/ui` 直接转出官方 API 并迁移调用处；每组完成测试和 check/build。
 5. 迁移红果组合，删除被官方规范取代的本地尺寸、状态和绘制重复代码。
 6. 按 Desktop/Web、TV、影院顺序迁移页面与宿主；完成浅深主题、系统字号、键盘/遥控、IME、减少动态和弹层焦点验收。
-7. 更新 `DESIGN.md`、UI 包文档、覆盖矩阵、VALIDATION 和 feature ledger；只记录真实宿主和真实流程证据。
+7. 更新 `DESIGN.md`、UI 包文档、覆盖矩阵和功能台账；只记录真实宿主和真实流程证据。
 8. 失败回滚按组进行；不得恢复已经明确废弃的第二套设计规范。
 
 ## Open Questions

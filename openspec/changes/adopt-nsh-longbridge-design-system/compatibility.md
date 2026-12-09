@@ -1,6 +1,6 @@
 # 官方组件兼容性门槛
 
-状态：**当前使用 NSH 0.8.1；三端 check/build、工具与 Rust 测试、安全检查、Web 53/53 通过。完整 verify 的唯一业务失败是官方 AlertDialog 默认取消焦点；官方 Menu、Select、DataTable 的独立失败仍开放，最终迁移尚未完成。** 图标包使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [VALIDATION](../../../docs/VALIDATION.md#基础组件还原)。上游 `main` 已领先锁定提交 83 个 commit（含 15 个新组件与 2 个失败项修复），整条线待 NSH 下一个 0.8.x 正式版才可接入，见下文「上游新版本门槛」。
+状态：**当前使用 NSH 0.8.1；三端 check/build、工具与 Rust 测试、安全检查、Web 53/53 通过。完整 verify 的唯一业务失败是官方 AlertDialog 默认取消焦点；官方 Menu、Select、DataTable 的独立失败仍开放，最终迁移尚未完成。** 图标包使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [功能台账](../../../docs/feature-ledger.md#基础组件还原)。上游 `main` 已领先锁定提交 83 个 commit（含 15 个新组件与 2 个失败项修复），整条线待 NSH 下一个 0.8.x 正式版才可接入，见下文「上游新版本门槛」。
 
 ## 已核对的版本
 
@@ -36,7 +36,7 @@
 
 ## NSH 0.8.1 升级验证
 
-2026-12-04，macOS arm64，稳定 HEAD `bf6e67c0a` 加工作树迁移。NSH release、Android runtime 与 embedding 的官方摘要均已校验；Longbridge 和图标来源未变。正式 TV APK 已重建并安装，产品和宿主证据见 VALIDATION，不将构建成功视为行为通过。
+2026-12-04，macOS arm64，稳定 HEAD `bf6e67c0a` 加工作树迁移。NSH release、Android runtime 与 embedding 的官方摘要均已校验；Longbridge 和图标来源未变。正式 TV APK 已重建并安装，产品和宿主证据见功能台账，不将构建成功视为行为通过。
 
 | 命令／范围 | 结果 |
 | --- | --- |
@@ -86,7 +86,7 @@ NSH 0.8.0 能编译当前锁定的 Longbridge，**不能据此认定弹层焦点
 
 固定 API34 arm64 AVD 上执行 `nsh test NativeFocus.test.tsx --target android`，纯官方结果为 **1/2**：AlertDialog 的默认 Cancel 焦点同样失败，菜单返回来源并重新打开通过。使用真实 Android 宿主，没有伪造 platform、时钟或网络；不能将菜单这一项通过外推为全部弹层兼容。
 
-2026-12-03 再次通过官方仓库 API 核对：最新正式 release 仍为 0.8.0；Longbridge main 仍为 `7a574a9`，其[依赖更新](https://github.com/longbridge/nsh-longbridge/commit/9919345792a223ec6f622df0889a67a81aa37968)继续依赖未发布的 NSH `2e2afa01d` patch。[官方画廊测试说明](https://github.com/longbridge/nsh-longbridge/commit/0e5247833841cc8063c81f81706603a8ccf9214b)也记录了页面销毁后绑定继续读取信号的框架问题，仍待 NSH 修复。没有据此升级本仓锁定提交或加入 patch；当前宿主的独立失败见 VALIDATION。
+2026-12-03 再次通过官方仓库 API 核对：最新正式 release 仍为 0.8.0；Longbridge main 仍为 `7a574a9`，其[依赖更新](https://github.com/longbridge/nsh-longbridge/commit/9919345792a223ec6f622df0889a67a81aa37968)继续依赖未发布的 NSH `2e2afa01d` patch。[官方画廊测试说明](https://github.com/longbridge/nsh-longbridge/commit/0e5247833841cc8063c81f81706603a8ccf9214b)也记录了页面销毁后绑定继续读取信号的框架问题，仍待 NSH 修复。没有据此升级本仓锁定提交或加入 patch；当前宿主的独立失败见功能台账。
 
 **Select 禁用后仍可提交已打开列表的选项。** `DisabledSelect.tsx` 仅用官方 Select，在 `onOpen` 生命周期把受控 `disabled` 设为 true。执行 `nsh test DisabledSelect.test.tsx` 及同命令加 `--target android`，headless 与 API34 原生均为 **0/1**：触发器已不可用，列表的 `Period` 仍能把受控值从 `all` 改为 `period`。没有业务包装、样式或定时器参与。锁定 NSH `nsh-base` 的 `select.rs` 中，打开请求检查 `disabled`，选项 `choose` 只检查选项自身的禁用状态，没有再次检查整个 Select。保留正向回归，不通过应用补丁改变官方行为来使其通过。
 
@@ -94,4 +94,4 @@ NSH 0.8.0 能编译当前锁定的 Longbridge，**不能据此认定弹层焦点
 
 组件板保留对应正向要求，不 skip、不修改官方组件焦点行为绕过。基础组件已改为直接导出官方 API，相关行为验收和最终归档门槛仍未满足，其他页面迁移与独立验收继续推进。依赖接入基线表中的 verify、安全与宿主结果不覆盖本轮 UI 源码。
 
-NSH 0.8.0 的业务 headless 分端基线：harness 184/185、desktop 268/269、TV 197 过／1 失败／2 既有跳过，失败均是同一导入确认默认取消焦点。组件板显式分端：desktop 与 harness 各 16/20、TV 17/21；四个失败是三个焦点要求加 Select 禁用后提交。原先的定时器夹具会在慢宿主打开 Select 前就禁用；现改为官方 `onOpen` 后禁用，并把遥控滑条禁用回滚拆为独立用例，避免其被 Select 失败遮蔽。其余定向门禁与宿主限制统一见 [VALIDATION](../../../docs/VALIDATION.md#基础组件还原)，不将依赖接入基线的全量通过记录用于当前源码。
+NSH 0.8.0 的业务 headless 分端基线：harness 184/185、desktop 268/269、TV 197 过／1 失败／2 既有跳过，失败均是同一导入确认默认取消焦点。组件板显式分端：desktop 与 harness 各 16/20、TV 17/21；四个失败是三个焦点要求加 Select 禁用后提交。原先的定时器夹具会在慢宿主打开 Select 前就禁用；现改为官方 `onOpen` 后禁用，并把遥控滑条禁用回滚拆为独立用例，避免其被 Select 失败遮蔽。其余定向门禁与宿主限制统一见 [功能台账](../../../docs/feature-ledger.md#基础组件还原)，不将依赖接入基线的全量通过记录用于当前源码。

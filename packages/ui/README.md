@@ -50,4 +50,4 @@ pnpm ui:test --target tv              # 只验证 TV 布局；仍使用 Web 宿�
 
 基础组件与图标通用行为交由官方库测试；本包负责业务值、来源身份、确认／取消及失败恢复。普通类型与编译检查使用根 `check`／`build`，许可证和依赖锁由正常依赖流程管理，不维护重复 SVG 资源链。截图及来源清单位于 `artifacts/ui/web/<target>/`，合成数据不能证明真实功能验收。
 
-原生遥控、IME、弹层和媒体能力保留对应定向宿主验收。历史原生适配 fixture 仅通过 `@hongguo/ui/testing/gallery` 显式装配，不作为日常基础组件门禁；官方兼容 probe 在依赖升级时按需执行。开放问题和证据统一见 [VALIDATION](../../docs/VALIDATION.md)。
+原生遥控、IME、弹层和媒体能力保留对应定向宿主验收。历史原生适配 fixture 仅通过 `@hongguo/ui/testing/gallery` 显式装配，不作为日常基础组件门禁；官方兼容 probe 在依赖升级时按需执行。开放问题和证据统一见 [功能台账](../../docs/feature-ledger.md)。

@@ -41,7 +41,7 @@ pnpm security
 - TV 生产入口独立 debug APK 重设计后模拟器验收 9/9（light／dark／1.3 字号三轮，`artifacts/client-updates/tv/`）：实际 Android 版本桥接、非法私有路径拒绝且不创建 session、合成回执不能冒称成功／实际版本匹配只消费一次、账号页入口打开更新弹窗并显示真实版本、检查结果对当前 Release 状态诚实（无可用 Release 报可重试失败；已有旧 Release 报「已是最新版本」）、弹窗主按钮原生聚焦、遥控 BACK 关闭弹窗并恢复入口焦点。该模拟器状态下主机焦点引擎拒绝外部 ACTION_FOCUS 且吞页面内方向键（摘除本次新增根弹窗的对照构建同样复现，非本次回归），脚本重试后以系统指针点击兜底激活，真实遥控走查确认弹窗可开、可关、焦点恢复。启动自动弹出、真实升级路径尚未验收；测试 `adb install -r` 保留应用数据并恢复主题／字号，没有把打开安装器或模拟回执计为真实升级。
 - 圆角、字阶、间距、对齐和浅深表面复用既有主题与控件，并检查上述实屏；hover 已在 macOS 观察，键盘和遥控主动作通过。页面入场与按钮反馈复用共享动效，进度原位变化；静态截图不证明逐帧动效、减少动态或 VoiceOver／TalkBack 人工验收。
 
-当前源码验证结果与开放问题统一见 [VALIDATION](./VALIDATION.md)，旧运行细节按批次保存在历史／artifact，不继续在根文档追加完整日志。更新专项日志和截图保存在 ignored `artifacts/client-updates/`，不会进入源码或 Release。
+当前源码验证结果与开放问题统一见 [功能台账](./feature-ledger.md)，旧运行细节按批次保存在历史／artifact，不继续在根文档追加完整日志。更新专项日志和截图保存在 ignored `artifacts/client-updates/`，不会进入源码或 Release。
 
 ## 正式发布通道
 
@@ -67,4 +67,4 @@ pnpm security
 
 已推送确认的 46 个提交至 `2611c0b`，运行 [CI](https://github.com/bijinfeng/hongguo-tv/actions/runs/43588795384) 和 [Release preview](https://github.com/bijinfeng/hongguo-tv/actions/runs/43588833793)。CI 的 Linux／macOS Rust 矩阵通过，Windows 因 Unix 专用可变绑定触发 `unused_mut`；工作区测试因 runner 的 Cargo 不在 `~/.cargo/bin` 失败；TV 预览因 adb 未加入 PATH 失败。安全门禁仍按前述依赖策略失败。
 
-修正使用跨平台目录构建绑定、通过 rustup 解析 Cargo 路径，以及在共享 TV action 显式安装 platform-tools 并导出 PATH。TV 预览改为包内 Rust 的原生业务入口，保留本地显式 T0 验证；两端预览均不读取生产签名 secrets、不创建 Release、不进入 stable。首轮 macOS 预览已成功；下载后回验 release.json 的源码 SHA、大小和 SHA256，解包确认 arm64 原生 bundle／应用身份／版本及有效 ad-hoc 签名。它尚非 Developer ID／公证的正式发行，详见 VALIDATION。
+修正使用跨平台目录构建绑定、通过 rustup 解析 Cargo 路径，以及在共享 TV action 显式安装 platform-tools 并导出 PATH。TV 预览改为包内 Rust 的原生业务入口，保留本地显式 T0 验证；两端预览均不读取生产签名 secrets、不创建 Release、不进入 stable。首轮 macOS 预览已成功；下载后回验 release.json 的源码 SHA、大小和 SHA256，解包确认 arm64 原生 bundle／应用身份／版本及有效 ad-hoc 签名。它尚非 Developer ID／公证的正式发行，详见功能台账。

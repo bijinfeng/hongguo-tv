@@ -2,7 +2,7 @@
 
 NSH TSX + Rust 的桌面和 Android TV 客户端，采用 pnpm／Cargo 工作区。两端共享业务与基础组件，按键鼠和遥控器适配界面，默认使用包内 Rust。MVP 的验收宿主是 macOS 真机与 Android TV AVD 模拟器（API／ABI 记录，ABI 不作为门槛），Windows／Linux 与物理电视按平台限制记录（见 [ENGINEERING §9](./docs/ENGINEERING.md#验收宿主矩阵)）。官方产品已有 Web 端，本仓库不重复实现：`apps/harness` 只是无头浏览器验收宿主，不是产品入口。
 
-完整 MVP 尚未完成。当前实现见[功能台账](./docs/feature-ledger.md)，真实验收、开放失败和平台限制见[VALIDATION.md](./docs/VALIDATION.md)，下一批见[实施路线](./docs/implementation-roadmap.md)。
+完整 MVP 尚未完成。当前实现、真实验收、开放失败和平台限制统一见[功能台账](./docs/feature-ledger.md)，下一批见[实施路线](./docs/implementation-roadmap.md)。
 
 ## 开始开发
 
@@ -40,7 +40,7 @@ pnpm security         # 安全门禁单列
 | 理解依赖和状态所有权   | [ARCHITECTURE](./docs/ARCHITECTURE.md)                                                        |
 | 修改界面或基础组件     | [DESIGN](./DESIGN.md)、[UI 包用法](./packages/ui/README.md)                                   |
 | 查工程、安全与验收标准 | [ENGINEERING](./docs/ENGINEERING.md)                                                          |
-| 判断做到了哪一步       | [功能台账](./docs/feature-ledger.md)、[当前验收](./docs/VALIDATION.md)                        |
+| 判断做到了哪一步       | [功能台账](./docs/feature-ledger.md)                                                          |
 | 开始下一批             | [实施路线](./docs/implementation-roadmap.md)、对应活跃 OpenSpec                               |
 | TV 开发与设备验收      | [Android 宿主](./apps/tv/android/README.md)、[TV 定向验证](./docs/development.md#tv-定向验证) |
 | 构建、更新和发行       | [GitHub 分发](./docs/github-delivery-and-updates.md)、[客户端更新](./docs/client-updates.md)  |

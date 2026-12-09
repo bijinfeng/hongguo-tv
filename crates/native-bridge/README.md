@@ -34,7 +34,7 @@ pnpm verify
 
 另有四项 `real_mixed` 测试，使用锁定 `nsh-engine` 的公开 Engine／Bundle／HostChannel，在真实 QuickJS 中调用同一注册函数导出的三个 class/module。覆盖宿主应用目录与 SQLite 重开、缺目录／损坏库明确失败且保留字节、pending result 的 cancel／call.dispose／session.dispose，以及未 accept 媒体释放／accept 后保留／close 后释放。测试专用 BridgeFixture 只在 cfg(test) 注册，用于合成 loopback 上游；生产 NativeCore.open 不接受上游或存储路径注入。
 
-Desktop mixed 与 TV 现有 native crate 只调用共享 register；各端 `pnpm check` 生成的声明验证其真实导出签名。C2.1 切片时生产页面仍经 HTTP；C2.2 之后由 NativeApp 选择模式并装配。真实 engine 测试不等同两端安装包、官网或宿主销毁验收。新增 engine 测试依赖的安全结果单独记录于 VALIDATION，不因功能测试通过宣称安全门禁通过。
+Desktop mixed 与 TV 现有 native crate 只调用共享 register；各端 `pnpm check` 生成的声明验证其真实导出签名。C2.1 切片时生产页面仍经 HTTP；C2.2 之后由 NativeApp 选择模式并装配。真实 engine 测试不等同两端安装包、官网或宿主销毁验收。新增 engine 测试依赖的安全结果单独记录于功能台账，不因功能测试通过宣称安全门禁通过。
 
 ## 应用装配
 

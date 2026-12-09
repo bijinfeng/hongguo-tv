@@ -1,6 +1,6 @@
 # 基础组件当前实现与覆盖
 
-这是组件归属与覆盖矩阵；视觉规范见 [DESIGN](../../DESIGN.md)，API 见 [UI 包](../../packages/ui/README.md)，真实证据与开放失败统一见 [VALIDATION](../VALIDATION.md#基础组件还原)。画廊数据不代表产品真实流程通过。
+这是组件归属与覆盖矩阵；视觉规范见 [DESIGN](../../DESIGN.md)，API 见 [UI 包](../../packages/ui/README.md)，真实证据与开放失败统一见 [功能台账](../feature-ledger.md#基础组件还原)。画廊数据不代表产品真实流程通过。
 
 ## 八组覆盖矩阵
 
@@ -23,4 +23,4 @@
 
 主题默认值来自锁定 Longbridge 的 Rust registry／resolver；红果只增加官方缺失的品牌、影视、影院与内容语义。生成器测试与来源一致性检查不代表原生组件和页面已全部验收。
 
-本轮基础 API 删除、源码接线与雷达表来源／身份回归已有定向检查；页面、组件板与大字号已有 Android 绘制证据，原生弹层初始／返回焦点及 Select 禁用后提交在 NSH 0.8.0 上仍有开放失败。全页面重排、真实数据、API34 遥控／IME 与播放器真实流程验收未完成，不能把旧组件板截图或依赖接入阶段的 verify 结果套用到本轮源码。确切结果见 [当前验收](../VALIDATION.md#基础组件还原)与[活跃任务](../../openspec/changes/adopt-nsh-longbridge-design-system/tasks.md)。
+本轮基础 API 删除、源码接线与雷达表来源／身份回归已有定向检查；页面、组件板与大字号已有 Android 绘制证据，原生弹层初始／返回焦点及 Select 禁用后提交在 NSH 0.8.0 上仍有开放失败。全页面重排、真实数据、API34 遥控／IME 与播放器真实流程验收未完成，不能把旧组件板截图或依赖接入阶段的 verify 结果套用到本轮源码。确切结果见 [当前验收](../feature-ledger.md#基础组件还原)与[活跃任务](../../openspec/changes/adopt-nsh-longbridge-design-system/tasks.md)。

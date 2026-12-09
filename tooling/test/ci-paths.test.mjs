@@ -54,7 +54,7 @@ test('documentation is the only class that skips every build job', () => {
     'docs/PRODUCT.md',
     'docs/ARCHITECTURE.md',
     'docs/ENGINEERING.md',
-    'docs/VALIDATION.md',
+    'docs/feature-ledger.md',
   ]) {
     assert.deepEqual(classify(path), none, path);
   }

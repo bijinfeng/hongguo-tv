@@ -13,4 +13,4 @@
 
 升级版本需要重新检查原包许可证、`cargo deny --locked check` 和本地网络边界测试。正式包的 notices 汇集属于发行门禁，当前未声明已生成正式包。
 
-并行 TV mixed 工作区引入的 NSH 依赖另有许可证与停止维护告警，保留失败，不用此表豁免。当前结果见根目录 VALIDATION.md。Android/JNI TLS 初始化、真实网络和发行环境仍需单独验证；本机 anonymous probe 不替代 Android 验收。
+并行 TV mixed 工作区引入的 NSH 依赖另有许可证与停止维护告警，保留失败，不用此表豁免。当前结果见根目录 feature-ledger.md。Android/JNI TLS 初始化、真实网络和发行环境仍需单独验证；本机 anonymous probe 不替代 Android 验收。

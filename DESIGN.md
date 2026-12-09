@@ -14,14 +14,14 @@ description: 使用官方 NSH Longbridge 设计规范，只补充影视内容、
 
 ### 来源与维护
 
-| 内容                       | 唯一来源                                                                                                                    |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 官方规范、默认值与派生关系 | 锁定 Longbridge 提交中的 `docs/tokens.md`、`docs/components/`、`themes/default.json` 和 Rust 实现                           |
-| 本仓采用版本               | 各端 `nsh.lock` 与本文件 `official` 块；生成器校验三端一致和主题摘要                                                        |
-| 红果缺失语义               | 本文件 `red-product`、`red-typography` 块；禁止覆盖官方已有键                                                               |
-| 运行时主题与内容字级       | `pnpm design:codegen` 生成 `packages/ui/theme.json`、`theme.tv.json`、`src/tokens.generated.ts`                             |
-| 产品范围与能力             | [PRODUCT](./docs/PRODUCT.md)、[功能台账](./docs/feature-ledger.md)                                                          |
-| 实际 API 与已验范围        | [UI 包](./packages/ui/README.md)、[组件覆盖](./docs/design/component-implementation.md)、[VALIDATION](./docs/VALIDATION.md) |
+| 内容                       | 唯一来源                                                                                                                      |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 官方规范、默认值与派生关系 | 锁定 Longbridge 提交中的 `docs/tokens.md`、`docs/components/`、`themes/default.json` 和 Rust 实现                             |
+| 本仓采用版本               | 各端 `nsh.lock` 与本文件 `official` 块；生成器校验三端一致和主题摘要                                                          |
+| 红果缺失语义               | 本文件 `red-product`、`red-typography` 块；禁止覆盖官方已有键                                                                 |
+| 运行时主题与内容字级       | `pnpm design:codegen` 生成 `packages/ui/theme.json`、`theme.tv.json`、`src/tokens.generated.ts`                               |
+| 产品范围与能力             | [PRODUCT](./docs/PRODUCT.md)、[功能台账](./docs/feature-ledger.md)                                                            |
+| 实际 API 与已验范围        | [UI 包](./packages/ui/README.md)、[组件覆盖](./docs/design/component-implementation.md)、[功能台账](./docs/feature-ledger.md) |
 
 官方主题来自已安装的锁定依赖，由官方 Rust registry／resolver 解析后输出为 NSH 0.8 可读取的数值与色值；不复制公式或手工默认值。首次运行先 `pnpm setup:workspace`；缺依赖、提交不一致或摘要变化必须失败。升级先核对官方变更，再更新 lock 与本节摘要，禁止仅改摘要掩盖本地修改。
 
@@ -49,7 +49,7 @@ official:
 
 ### 真实能力边界
 
-基础库不生成业务成功、身份、日期、媒体资格或保存结果。真实接口成功也不代替实际流程验收；范围和未验项分别见 PRODUCT、功能台账及 VALIDATION。
+基础库不生成业务成功、身份、日期、媒体资格或保存结果。真实接口成功也不代替实际流程验收；范围和未验项见 PRODUCT 与功能台账。
 
 ## Colors
 
