@@ -28,6 +28,7 @@ import { codegen } from './codegen.mjs';
 import { designTokens } from './design-tokens.mjs';
 import { dev } from './dev.mjs';
 import { fixtureDev } from './fixture-dev.mjs';
+import { nshPin } from './nsh-pin.mjs';
 import { packageTvHost, tvAbi, tvHostEnvironment } from './tv-host.mjs';
 
 const tvToolchain = JSON.parse(readFileSync(resolve(root, 'tooling/tv-toolchain.json'), 'utf8'));
@@ -353,6 +354,7 @@ try {
       await lint();
       await codegen(true);
       await designTokens(true);
+      await nshPin(true);
       await check();
       await build();
       await test();

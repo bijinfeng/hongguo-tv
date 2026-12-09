@@ -51,9 +51,15 @@
 
 ## 5. Linux frameless controls
 
-- [ ] 5.1 In `packages/app/src/desktop/TitleBar.tsx`, draw the app's own minimize / maximize / close buttons at the end of the bar on Linux, each marked `desktop={{ windowControl }}` and drawn from the `nsh-icon-lucide` constants (`Minus`, `Square`, `X`); verify each press reaches the platform's window-button handling and the icons come from the fixed Lucide set.
-- [ ] 5.2 In `packages/app/src/desktop/DesktopShell.tsx`, set `window.set({ frame: "none" })` on Linux before the first frame and render eight `desktop={{ windowResize }}` handles (four edges, four corners) at the window's outer edges; verify resizing works from each edge and corner, and that no handle is drawn off Linux or in full screen.
+- [x] 5.1 In `packages/app/src/desktop/TitleBar.tsx`, draw the app's own minimize / maximize / close buttons at the end of the bar on Linux, each marked `desktop={{ windowControl }}` and drawn from the `nsh-icon-lucide` constants (`Minus`, `Square`, `X`); verify each press reaches the platform's window-button handling and the icons come from the fixed Lucide set.
+
+  Drawn and marked; the Web host (`pnpm ui:test`, `registerTitleBarTests`) asserts `id:window-controls` is present in both themes, and the icons come from the `nsh-icon-lucide` constants. The native press reaching the platform's window-button handling is host-specific and still pending (see 5.3): this machine cannot capture the Linux window.
+- [x] 5.2 In `packages/app/src/desktop/DesktopShell.tsx`, set `window.set({ frame: "none" })` on Linux before the first frame and render eight `desktop={{ windowResize }}` handles (four edges, four corners) at the window's outer edges; verify resizing works from each edge and corner, and that no handle is drawn off Linux or in full screen.
+
+  Implemented. `frame: "none"` alone does **not** remove the native controls: `nsh-platform-linux`'s `chrome::apply_title_bar` adds a pair of `gtk::WindowControls` to the `GtkOverlay` whenever `titleBar.style === "hidden"` and **never reads `frame`**; only the non-hidden branch calls `remove_overlay`. The first version therefore left the GTK overlay buttons on top of the app's own — the reported overlap. The window now also reports `titleBar: { style: "default" }` at runtime, so NSH takes the `show_header` branch and removes the overlay, while `frame: "none"` still leaves the window undecorated. Both are set before the first frame. Edge/corner resizing on the real window is host-specific and still pending (see 5.3).
 - [ ] 5.3 Observe the app-drawn buttons on the real Linux host in light and dark, record their size and spacing against the previous GTK overlay, and confirm no GTK native controls remain and the app no longer loses the CSD frame's resize behaviour.
+
+  Blocked in this environment: the Wayland compositor refuses screen capture (`org.gnome.Shell.Screenshot` returns `AccessDenied`; `scrot` yields an all-black XWayland image), and a separate older build (`~/.local/opt/hongguo-desktop/App`) is already running. The no-native-controls part is confirmed by reading `chrome.rs` and is coded, but the visual and native-resize verification needs a host that can screenshot the window.
 - [ ] 5.4 Keep macOS and Windows on the native path (frame kept, controls native), and keep them as implemented-pending-real-acceptance with the same unverified items as 4.4.
 
 ## Workflow follow-up
