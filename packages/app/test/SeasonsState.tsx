@@ -119,9 +119,13 @@ export function SeasonsStateFixture() {
       task.resolve(mode === 'invalid' ? { items: [season('300', 3, true, true)] } : list(mode));
     else if (path.endsWith('/next-season'))
       task.resolve({
-        current_season: 1,
+        current_season: mode === 'zero' ? 0 : 1,
         next:
-          mode === 'none' ? null : mode === 'upcoming' ? season('300', 3, true) : season('200', 2),
+          mode === 'none' || mode === 'zero'
+            ? null
+            : mode === 'upcoming'
+              ? season('300', 3, true)
+              : season('200', 2),
       });
     else
       task.resolve({
@@ -270,6 +274,13 @@ export function SeasonsStateFixture() {
           accessibilityLabel="无下一季"
         >
           {'无下一季'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => complete(count, 'zero')}
+          accessibilityLabel="零季关系"
+        >
+          {'零季关系'}
         </Button>
         <Button
           variant="outline"

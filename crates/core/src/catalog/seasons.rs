@@ -7,6 +7,10 @@ use utoipa::{IntoParams, ToSchema};
 
 pub(crate) const ENDPOINT: &str = "https://api5-normal-lq.fqnovel.com/reading/bookapi/plan/v";
 const BODY_LIMIT: usize = 4 * 1024 * 1024;
+/// Upstream `plan/v` reports a series that belongs to no same-IP collection as a
+/// non-zero business code with a null payload instead of an empty list. That is
+/// a valid "no seasons" answer, not malformed data.
+const NO_SAME_IP_SEASONS: u32 = 101_116;
 
 /// Shared strict input for both public season endpoints.
 #[derive(Debug, Deserialize, IntoParams)]
@@ -164,9 +168,15 @@ fn parse(body: &[u8], relation: bool) -> Result<SeriesSeasonsResult, CatalogErro
         return Err(CatalogError::TooLarge);
     }
     let root: Value = serde_json::from_slice(body).map_err(|_| CatalogError::InvalidData)?;
-    if number(&root["code"]) != Some(0)
-        || root.get("error_code").is_some_and(|v| number(v) != Some(0))
+    let code = number(&root["code"]);
+    // A null or empty payload with the "no same-IP series" code is an authoritative
+    // empty selector; only a payload that contradicts it stays invalid data.
+    if code == Some(NO_SAME_IP_SEASONS)
+        && (root["data"].is_null() || root["data"].as_array().is_some_and(Vec::is_empty))
     {
+        return Ok(SeriesSeasonsResult { items: Vec::new() });
+    }
+    if code != Some(0) || root.get("error_code").is_some_and(|v| number(v) != Some(0)) {
         return Err(CatalogError::InvalidData);
     }
     let mut items: Vec<SeriesSeason> = Vec::new();

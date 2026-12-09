@@ -220,14 +220,19 @@ async fn every_fixed_provider_emits_its_own_profile_and_exact_episode_bytes() {
         let lower = head.to_ascii_lowercase();
         assert!(head.contains("device_id=111"));
         assert!(head.contains("iid=222"));
-        assert!(!lower.contains("x-medusa"));
         assert!(!lower.contains("account"));
         if source == PlaybackSource::VideoTab {
             assert!(head.starts_with("GET /reading/bookapi/video_tab/multi_video_model/v1/"));
             assert!(head.contains("video_id=90071992547409931234"));
             assert!(body.is_empty());
+            assert!(lower.contains("x-khronos:"));
+            assert!(lower.contains("x-helios:"));
+            assert!(lower.contains("x-medusa:"));
+            assert!(!lower.contains("x-ss-stub:"));
             assert!(!lower.contains("x-argus:"));
+            assert!(!lower.contains("content-encoding: gzip"));
         } else {
+            assert!(!lower.contains("x-medusa"));
             assert!(lower.contains("x-argus:"));
             assert!(lower.contains("x-ladon:"));
             assert!(lower.contains("x-gorgon:"));

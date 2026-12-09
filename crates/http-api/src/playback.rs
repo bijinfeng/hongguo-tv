@@ -59,7 +59,7 @@ pub struct ReleaseResult {
 }
 
 #[utoipa::path(get,path="/api/v1/play/info",
-params(("series_id"=String,Query,description="Exact drama ID"),("vid"=String,Query,description="Exact episode ID"),("content_type"=Option<String>,Query,description="Ordinary drama: 1004"),("quality"=Option<String>,Query,description="Automatic or exact resolution"),("codec_mode"=Option<String>,Query,description="default, auto or software"),("mode"=Option<String>,Query,description="range; unsupported layouts use bounded file preparation")),
+params(("series_id"=String,Query,description="Exact drama ID"),("vid"=String,Query,description="Exact episode ID"),("content_type"=Option<String>,Query,description="Supported drama family: 1, 7 or 1004 (empty also resolves)"),("quality"=Option<String>,Query,description="Automatic or exact resolution"),("codec_mode"=Option<String>,Query,description="default, auto or software"),("mode"=Option<String>,Query,description="range; unsupported layouts use bounded file preparation")),
 responses((status=200,body=PlayResponse),(status=400,body=ApiError),(status=403,body=ApiError),(status=409,body=ApiError),(status=410,body=ApiError),(status=422,body=ApiError),(status=500,body=ApiError),(status=501,body=ApiError),(status=502,body=ApiError),(status=503,body=ApiError),(status=504,body=ApiError)))]
 pub(crate) async fn info(
     State(state): State<ApiState>,

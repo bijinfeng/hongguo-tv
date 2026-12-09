@@ -1644,7 +1644,7 @@
           {
             "name": "content_type",
             "in": "query",
-            "description": "Ordinary drama: 1004",
+            "description": "Supported drama family: 1, 7 or 1004 (empty also resolves)",
             "required": false,
             "schema": {
               "type": "string"

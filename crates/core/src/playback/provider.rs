@@ -1,10 +1,9 @@
 use super::{
     PlaybackClient, PlaybackError, PlaybackModel, PlaybackRequest,
     identity::{
-        Identity, Profile, SINGLE_UA, device_query, encode_query, network_error, read_limited,
-        timestamp,
+        Identity, Profile, SINGLE_UA, device_query, network_error, read_limited, timestamp,
     },
-    parse_model, sign,
+    parse_model, protocol, sign, sign_v5,
 };
 use reqwest::{Url, header};
 use serde_json::json;
@@ -19,6 +18,7 @@ const ALTERNATE: &str = "https://api5-normal-hl.fqnovel.com/novel/player/multi_v
 const REGISTERED: &str = "https://api5-normal-sinfonlineb.fqnovel.com/novel/player/video_model/v1/";
 const SINGLE: &str = "https://api5-normal-sinfonlinea.fqnovel.com/novel/player/video_model/v1/";
 const PLAYBACK_UA: &str = "com.phoenix.read/71532 (Linux; U; Android 9; SM-N9860; Build/PQ3A.190705.10241111;tt-ok/3.12.13.20)";
+const TAB_UA: &str = "com.phoenix.read/73932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)";
 const REGISTERED_UA: &str = "com.phoenix.read/73532 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)";
 
 /// Fixed anonymous providers, not caller-controlled endpoints or plugins.
@@ -105,33 +105,28 @@ impl PlaybackClient {
             production
         };
         let stamp = timestamp()?;
-        let mut q = match source {
-            PlaybackSource::LegacySingle => {
-                device_query(Profile::Single, &identity.cdid, &identity.openudid)
-            }
-            _ => playback_query(identity),
-        };
         let builder = if source == PlaybackSource::VideoTab {
-            for (k, v) in [
-                ("video_id", request.vid()),
-                ("video_id_type", "0"),
-                ("device_level", "1"),
-                ("need_all_video_definition", "1"),
-                ("need_mp4_align", "0"),
-                ("use_os_player", "0"),
-                ("video_platform", "1024"),
-                ("source", "0"),
-                ("from_video_id", ""),
-            ] {
-                q.insert(k.into(), v.into());
-            }
-            q.insert("_rticket".into(), stamp.to_string());
-            url.set_query(Some(&encode_query(&q)));
+            let query = tab_query(request, identity);
+            let nonce = [
+                u32::from_le_bytes(protocol::random()?),
+                u32::from_le_bytes(protocol::random()?),
+                u32::from_le_bytes(protocol::random()?),
+                u32::from_le_bytes(protocol::random()?),
+            ];
+            let (raw, headers) = sign_v5::sign_tab(&query, stamp, sign_v5::process(), nonce)?;
+            url.set_query(Some(&raw));
             self.http
                 .get(url)
-                .header(header::USER_AGENT, PLAYBACK_UA)
-                .header(header::ACCEPT, "application/json; charset=utf-8")
+                .headers(headers)
+                .header(header::USER_AGENT, TAB_UA)
+                .header(header::ACCEPT, "application/json")
         } else {
+            let mut q = match source {
+                PlaybackSource::LegacySingle => {
+                    device_query(Profile::Single, &identity.cdid, &identity.openudid)
+                }
+                _ => playback_query(identity),
+            };
             let body = match source {
                 PlaybackSource::RegisteredLegacy | PlaybackSource::RegisteredLegacyAlternate => {
                     json!({"biz_param":{"detail_page_version":0,"device_level":3,"disable_digg_stat":false,"need_all_video_definition":true,"need_mp4_align":false,"use_os_player":false,"use_server_dns":false,"video_platform":1024},"mixed_video_id_map":{request.content_type():[request.vid()]}})
@@ -374,4 +369,52 @@ fn playback_query(identity: &Identity) -> BTreeMap<String, String> {
         q.insert(k.into(), v.into());
     }
     q
+}
+
+/// The tab-gate query: the fixed device profile followed by the tab fields, in `TAB_QUERY_ORDER`.
+/// Values mirror the upstream signed profile; `klink_egdi` is omitted because it is empty.
+fn tab_query(request: &PlaybackRequest, identity: &Identity) -> BTreeMap<String, String> {
+    [
+        ("device_platform", "android"),
+        ("os", "android"),
+        ("ssmix", "a"),
+        ("cdid", identity.cdid.as_str()),
+        ("channel", "vivo_8662_64"),
+        ("aid", "8662"),
+        ("app_name", "novelread"),
+        ("version_code", "74332"),
+        ("version_name", "7.4.3.32"),
+        ("manifest_version_code", "74332"),
+        ("update_version_code", "74332"),
+        ("resolution", "1920*1080"),
+        ("dpi", "280"),
+        ("device_type", "PGT-AN10"),
+        ("device_brand", "HONOR"),
+        ("language", "zh"),
+        ("os_api", "31"),
+        ("os_version", "12"),
+        ("ac", "wifi"),
+        ("host_abi", "arm64-v8a"),
+        ("dragon_device_type", "phone"),
+        ("pv_player", "74332"),
+        ("compliance_status", "0"),
+        ("need_personal_recommend", "1"),
+        ("player_so_load", "1"),
+        ("is_android_pad_screen", "0"),
+        ("rom_version", "V417IR+release-keys"),
+        ("iid", identity.install_id.as_str()),
+        ("device_id", identity.device_id.as_str()),
+        ("video_id", request.vid()),
+        ("video_id_type", "0"),
+        ("device_level", "1"),
+        ("need_all_video_definition", "1"),
+        ("need_mp4_align", "0"),
+        ("use_os_player", "0"),
+        ("video_platform", "1024"),
+        ("source", "0"),
+        ("from_video_id", ""),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect()
 }
