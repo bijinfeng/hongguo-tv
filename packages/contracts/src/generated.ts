@@ -3171,7 +3171,7 @@ export interface operations {
                 series_id: string;
                 /** @description Exact episode ID */
                 vid: string;
-                /** @description Ordinary drama: 1004 */
+                /** @description Supported drama family: 1, 7 or 1004 (empty also resolves) */
                 content_type?: string;
                 /** @description Automatic or exact resolution */
                 quality?: string;

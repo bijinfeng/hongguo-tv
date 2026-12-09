@@ -130,6 +130,86 @@ fn signatures_bind_the_final_query_body_and_identity() {
 }
 
 #[test]
+fn tab_signer_emits_only_the_three_gate_headers_over_the_tab_order() {
+    let query: BTreeMap<String, String> = [
+        ("device_platform", "android"),
+        ("os", "android"),
+        ("ssmix", "a"),
+        ("cdid", "synthetic"),
+        ("channel", "vivo_8662_64"),
+        ("aid", "8662"),
+        ("app_name", "novelread"),
+        ("version_code", "74332"),
+        ("version_name", "7.4.3.32"),
+        ("manifest_version_code", "74332"),
+        ("update_version_code", "74332"),
+        ("resolution", "1920*1080"),
+        ("dpi", "280"),
+        ("device_type", "PGT-AN10"),
+        ("device_brand", "HONOR"),
+        ("language", "zh"),
+        ("os_api", "31"),
+        ("os_version", "12"),
+        ("ac", "wifi"),
+        ("host_abi", "arm64-v8a"),
+        ("dragon_device_type", "phone"),
+        ("pv_player", "74332"),
+        ("compliance_status", "0"),
+        ("need_personal_recommend", "1"),
+        ("player_so_load", "1"),
+        ("is_android_pad_screen", "0"),
+        ("rom_version", "V417IR+release-keys"),
+        ("iid", "456"),
+        ("device_id", "123"),
+        ("video_id", "789"),
+        ("video_id_type", "0"),
+        ("device_level", "1"),
+        ("need_all_video_definition", "1"),
+        ("need_mp4_align", "0"),
+        ("use_os_player", "0"),
+        ("video_platform", "1024"),
+        ("source", "0"),
+        ("from_video_id", ""),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect();
+    let process = Process {
+        nonce: "synthetic".into(),
+        started: 1_800_000_000_000,
+    };
+    for ts in 1_800_000_000u32..1_800_000_032 {
+        let (raw, headers) =
+            sign_tab(&query, u64::from(ts) * 1000, &process, [1, 2, 3, 4]).expect("signature");
+        // The tab request has no body; the empty-body branch selects on `md5("")`.
+        let (iv, _, _) = branch(&raw, &[], ts);
+        assert_eq!(iv & 15, u32::from(BRANCH), "branch at {ts}");
+        assert_eq!(
+            headers.len(),
+            3,
+            "the tab gate sends only the three profile headers"
+        );
+        assert!(headers.contains_key("x-khronos") && headers.contains_key("x-helios"));
+        assert!(headers.contains_key("x-medusa"));
+        assert!(
+            raw.starts_with("device_platform=android&os=android&ssmix=a&cdid=synthetic&"),
+            "device profile leads the tab query"
+        );
+        assert!(raw.contains("&rom_version=V417IR%2Brelease-keys&"));
+        assert!(
+            raw.contains("&resolution=1920*1080&"),
+            "the asterisk stays literal"
+        );
+        assert!(raw.contains("&video_id=789&"));
+        assert!(raw.contains("&from_video_id=&_rticket="));
+        assert!(
+            !raw.contains("klink_egdi"),
+            "an empty klink_egdi is skipped"
+        );
+    }
+}
+
+#[test]
 fn wire_vectors_match_the_recorded_signer() {
     let rows: Vec<WireRow> = vector("wire");
     assert_eq!(rows.len(), 4, "recorded wire vectors");

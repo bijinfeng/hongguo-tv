@@ -182,3 +182,20 @@ fn seasons_malformed_and_raw_bounds_fail_instead_of_fabricated_empty_results() {
             .is_empty()
     );
 }
+#[test]
+fn seasons_no_same_ip_plan_is_an_empty_selector_not_invalid_data() {
+    for body in [
+        br#"{"code":101116,"message":"SERVICE_ERROR","data":null}"#.as_slice(),
+        br#"{"code":101116,"data":[]}"#.as_slice(),
+    ] {
+        assert!(parse_series_seasons(body).unwrap().items.is_empty());
+        assert!(parse_season_relations(body).unwrap().items.is_empty());
+    }
+    for body in [
+        br#"{"code":101116,"data":[false]}"#.as_slice(),
+        br#"{"code":101116,"data":{}}"#.as_slice(),
+        br#"{"code":101117,"data":null}"#.as_slice(),
+    ] {
+        assert_eq!(parse_series_seasons(body), Err(CatalogError::InvalidData));
+    }
+}

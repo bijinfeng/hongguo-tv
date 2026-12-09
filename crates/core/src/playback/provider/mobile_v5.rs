@@ -7,12 +7,7 @@ use super::super::{
 use flate2::{Compression, write::GzEncoder};
 use reqwest::{Url, header};
 use serde_json::json;
-use std::{
-    collections::BTreeMap,
-    io::Write,
-    sync::{Mutex, OnceLock},
-    time::Duration,
-};
+use std::{collections::BTreeMap, io::Write, time::Duration};
 use tokio::time::timeout;
 
 const ENDPOINT: &str =
@@ -82,7 +77,7 @@ impl PlaybackClient {
             u32::from_le_bytes(super::super::protocol::random()?),
             u32::from_le_bytes(super::super::protocol::random()?),
         ];
-        let (raw, headers) = sign_v5::sign(&query, &body, stamp, process(), nonce)?;
+        let (raw, headers) = sign_v5::sign(&query, &body, stamp, sign_v5::process(), nonce)?;
         url.set_query(Some(&raw));
         let mut response = self
             .http
@@ -117,17 +112,6 @@ impl PlaybackClient {
         }
         parse_model(&bytes, request)
     }
-}
-
-/// Process-stable nonce/start pair for the signature envelope.
-fn process() -> &'static sign_v5::Process {
-    static PROCESS: OnceLock<Option<sign_v5::Process>> = OnceLock::new();
-    static LOCK: Mutex<()> = Mutex::new(());
-    let _guard = LOCK.lock().unwrap_or_else(|error| error.into_inner());
-    PROCESS
-        .get_or_init(|| sign_v5::Process::new().ok())
-        .as_ref()
-        .expect("mobile-v5 process identity")
 }
 
 fn gzip(value: &serde_json::Value) -> Result<Vec<u8>, PlaybackError> {

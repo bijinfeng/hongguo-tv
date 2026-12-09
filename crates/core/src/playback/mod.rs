@@ -50,7 +50,10 @@ impl PlaybackRequest {
         if quality.len() > 32 || codec.len() > 32 || content_type.len() > 32 {
             return Err(PlaybackError::InvalidInput);
         }
-        if !matches!(content_type.trim(), "" | "1004") {
+        // The catalog labels ordinary dramas "1"/"7" and comics "1004"; every
+        // supported family resolves through the same default playback family.
+        // Albums and unknown families stay unsupported.
+        if !matches!(content_type.trim(), "" | "1" | "7" | "1004") {
             return Err(PlaybackError::UnsupportedContent);
         }
         let quality = normalize_quality(quality)?;
@@ -75,7 +78,7 @@ impl PlaybackRequest {
     pub fn vid(&self) -> &str {
         &self.vid
     }
-    /// Supported drama family; album and other families are not migrated.
+    /// Default playback family shared by every supported drama and comic.
     pub fn content_type(&self) -> &str {
         "1004"
     }

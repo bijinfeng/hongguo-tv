@@ -4,13 +4,16 @@
 //! and `docs/playback-v5.md`; the implementation here is this project's own Rust expression.
 use super::{
     PlaybackError,
-    identity::encode_query,
+    identity::{encode_query, timestamp},
     protocol::{hex, md5, random},
     sign::{blob, sm3, text, unhex, varint},
 };
 use base64::{Engine, engine::general_purpose};
 use reqwest::header::{HeaderMap, HeaderValue};
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    sync::{Mutex, OnceLock},
+};
 
 include!("sign_v5/tables.rs");
 
@@ -37,7 +40,8 @@ fn iv_hash(data: &[u8], mut iv: u32) -> u32 {
 /// Branch selection shared with the generated wire vectors.
 fn branch(query: &str, body: &[u8], ts: u32) -> (u32, [u8; 32], [u8; 16]) {
     let q = sm3(query.as_bytes());
-    let m = if body.is_empty() { [0; 16] } else { md5(body) };
+    // Blob digest of the exact body; an empty GET body hashes to `md5("")`, never an all-zero block.
+    let m = md5(body);
     let iv = iv_hash(&le_bytes(ts), iv_hash(&m, iv_hash(&q, 0x20230928)));
     (iv, q, m)
 }
@@ -402,8 +406,52 @@ const QUERY_ORDER: [&str; 14] = [
     "_rticket",
 ];
 
-fn ordered_query(query: &BTreeMap<String, String>, ticket: u64) -> String {
-    QUERY_ORDER
+/// The tab GET's fixed field order: the shared device profile, then the tab query.
+/// `klink_egdi` is omitted because this client never registers one (upstream skips it when empty).
+const TAB_QUERY_ORDER: [&str; 39] = [
+    "device_platform",
+    "os",
+    "ssmix",
+    "cdid",
+    "channel",
+    "aid",
+    "app_name",
+    "version_code",
+    "version_name",
+    "manifest_version_code",
+    "update_version_code",
+    "resolution",
+    "dpi",
+    "device_type",
+    "device_brand",
+    "language",
+    "os_api",
+    "os_version",
+    "ac",
+    "host_abi",
+    "dragon_device_type",
+    "pv_player",
+    "compliance_status",
+    "need_personal_recommend",
+    "player_so_load",
+    "is_android_pad_screen",
+    "rom_version",
+    "iid",
+    "device_id",
+    "video_id",
+    "video_id_type",
+    "device_level",
+    "need_all_video_definition",
+    "need_mp4_align",
+    "use_os_player",
+    "video_platform",
+    "source",
+    "from_video_id",
+    "_rticket",
+];
+
+fn ordered_query(order: &[&str], query: &BTreeMap<String, String>, ticket: u64) -> String {
+    order
         .iter()
         .map(|name| {
             let value = if *name == "_rticket" {
@@ -439,9 +487,55 @@ impl Process {
         let raw = random::<18>()?;
         Ok(Self {
             nonce: general_purpose::URL_SAFE_NO_PAD.encode(raw),
-            started: i64::try_from(super::identity::timestamp()?).unwrap_or(0),
+            started: i64::try_from(timestamp()?).unwrap_or(0),
         })
     }
+}
+
+/// Process-stable nonce/start pair shared by every anonymous v5 request.
+pub(super) fn process() -> &'static Process {
+    static PROCESS: OnceLock<Option<Process>> = OnceLock::new();
+    static LOCK: Mutex<()> = Mutex::new(());
+    let _guard = LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    PROCESS
+        .get_or_init(|| Process::new().ok())
+        .as_ref()
+        .expect("playback v5 process identity")
+}
+
+/// Solved query parts: raw query, ticket, timestamp, `sm3(query)` and `md5(body)`.
+type Solved = (String, u64, u32, [u8; 32], [u8; 16]);
+
+/// Search the sub-second ticket whose signed query selects the F13 branch.
+fn solve(
+    order: &[&str],
+    query: &BTreeMap<String, String>,
+    body: &[u8],
+    stamp: u64,
+) -> Result<Solved, PlaybackError> {
+    let ts = (stamp / 1000) as u32;
+    for offset in 0..1024u64 {
+        let ticket = stamp.saturating_add(offset);
+        let raw = ordered_query(order, query, ticket);
+        let (iv, q, m) = branch(&raw, body, ts);
+        if iv & 15 == u32::from(BRANCH) {
+            return Ok((raw, ticket, ts, q, m));
+        }
+    }
+    Err(PlaybackError::Configuration)
+}
+
+fn signed_headers<const N: usize>(
+    entries: [(&'static str, String); N],
+) -> Result<HeaderMap, PlaybackError> {
+    let mut headers = HeaderMap::new();
+    for (name, value) in entries {
+        headers.insert(
+            name,
+            HeaderValue::from_str(&value).map_err(|_| PlaybackError::Configuration)?,
+        );
+    }
+    Ok(headers)
 }
 
 /// Signed mobile-v5 request parts. The caller adds the transport headers.
@@ -452,20 +546,8 @@ pub(super) fn sign(
     process: &Process,
     nonce: [u32; 4],
 ) -> Result<(String, HeaderMap), PlaybackError> {
-    let ts = (stamp / 1000) as u32;
-    let mut selected = None;
-    for offset in 0..1024u64 {
-        let ticket = stamp.saturating_add(offset);
-        let raw = ordered_query(query, ticket);
-        let (iv, q, m) = branch(&raw, body, ts);
-        if iv & 15 == u32::from(BRANCH) {
-            selected = Some((raw, ticket, q, m));
-            break;
-        }
-    }
-    let (raw, ticket, q, m) = selected.ok_or(PlaybackError::Configuration)?;
-    let mut headers = HeaderMap::new();
-    for (name, value) in [
+    let (raw, ticket, ts, q, m) = solve(&QUERY_ORDER, query, body, stamp)?;
+    let headers = signed_headers([
         ("x-khronos", ts.to_string()),
         ("x-ss-req-ticket", ticket.to_string()),
         ("x-helios", helios(ts, nonce[3])),
@@ -474,12 +556,26 @@ pub(super) fn sign(
             medusa(query, ts, &q, &m, [nonce[0], nonce[1], nonce[2]], process)?,
         ),
         ("x-ss-stub", hex(&m).to_ascii_uppercase()),
-    ] {
-        headers.insert(
-            name,
-            HeaderValue::from_str(&value).map_err(|_| PlaybackError::Configuration)?,
-        );
-    }
+    ])?;
+    Ok((raw, headers))
+}
+
+/// Tab-gate variant of the same signer: a bodyless GET carries only the three fixed headers.
+pub(super) fn sign_tab(
+    query: &BTreeMap<String, String>,
+    stamp: u64,
+    process: &Process,
+    nonce: [u32; 4],
+) -> Result<(String, HeaderMap), PlaybackError> {
+    let (raw, _ticket, ts, q, m) = solve(&TAB_QUERY_ORDER, query, &[], stamp)?;
+    let headers = signed_headers([
+        ("x-khronos", ts.to_string()),
+        ("x-helios", helios(ts, nonce[3])),
+        (
+            "x-medusa",
+            medusa(query, ts, &q, &m, [nonce[0], nonce[1], nonce[2]], process)?,
+        ),
+    ])?;
     Ok((raw, headers))
 }
 

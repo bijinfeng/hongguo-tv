@@ -204,6 +204,12 @@ export function createSeasons(
           controller.signal,
         );
         if (!owns()) return;
+        // A series outside any same-IP collection answers with a zero current season
+        // and no successor; that is a finished run, not an invalid relation.
+        if (relation?.current_season === 0 && relation.next == null) {
+          nextStatus.set('本季已播放完，暂无下一季。');
+          return;
+        }
         if (
           !Number.isInteger(relation?.current_season) ||
           relation.current_season < 1 ||

@@ -17,6 +17,24 @@
       "codec_mode": "mpv_software",
       "expected_quality": "",
       "expected_codec": "software"
+    },
+    {
+      "series_id": "90071992547409939999",
+      "vid": "90071992547409931234",
+      "content_type": "1",
+      "quality": "720p",
+      "codec_mode": "default",
+      "expected_quality": "720P",
+      "expected_codec": "default"
+    },
+    {
+      "series_id": "90071992547409939999",
+      "vid": "90071992547409931234",
+      "content_type": "7",
+      "quality": "720p",
+      "codec_mode": "default",
+      "expected_quality": "720P",
+      "expected_codec": "default"
     }
   ],
   "invalid": [

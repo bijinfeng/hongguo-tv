@@ -211,6 +211,24 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
     },
   );
 
+  shared('zero current season reports a finished run instead of an invalid relation', async () => {
+    const app = await open(entry, { host: { params: { preview: 'seasons-state' } } });
+    await app.press('激活系列');
+    await app.waitUntil(() => app.texts().some((value) => value.includes('read1:')));
+    await app.press('完成当前');
+    await app.waitFor('text:ids:200,100,300,400');
+    await app.press('解析下一季');
+    await app.waitUntil(() =>
+      app.texts().some((value) => value.includes('read2:/api/v1/series/next-season')),
+    );
+    await app.press('零季关系');
+    await app.waitFor('text:next-loading:false');
+    expect(app.shows('next-error')).toBe(false);
+    await app.waitFor('text:next-status:本季已播放完，暂无下一季。');
+    expect(app.shows('text:next:none:none')).toBe(true);
+    expect(app.texts().some((value) => value.includes('/series/detail?'))).toBe(false);
+  });
+
   shared(
     'series failures use shared safe copy while retaining retryable error categories',
     async () => {
