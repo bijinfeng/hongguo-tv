@@ -243,7 +243,7 @@ const lint = async () => {
   ]);
   await boundaries();
 };
-// NSH 0.8 installs modules in a shared cache without locking. Let the first app finish
+// NSH installs modules in a shared cache without locking. Let the first app finish
 // before the others start; later failures must still be collected across all targets.
 const check = async () => {
   // Clippy drives the same type-check pass, so a separate `cargo check` only compiles twice.

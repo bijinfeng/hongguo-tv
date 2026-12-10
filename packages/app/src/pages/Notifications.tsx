@@ -5,6 +5,10 @@ import {
   ContentArrival,
   Cover,
   Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Notice,
   Skeleton,
   SkeletonRegion,
@@ -300,12 +304,15 @@ export function Notifications(props: { store: Store }) {
         when={signedIn() && notifications.snapshot() && !items().length && !notifications.loading()}
       >
         <View class="rounded-xl bg-muted/30">
-          <Empty
-            testID="notifications-empty"
-            icon={BellRing}
-            title="还没有更新提醒"
-            description={emptyDescription}
-          />
+          <Empty testID="notifications-empty">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Icon icon={BellRing} />
+              </EmptyMedia>
+              <EmptyTitle>还没有更新提醒</EmptyTitle>
+              <EmptyDescription>{emptyDescription}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         </View>
       </If>
       <If when={signedIn() && notifications.snapshot()}>

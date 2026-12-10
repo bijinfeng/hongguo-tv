@@ -24,7 +24,7 @@ export const controlMetrics = (
   input: 'pointer' | 'touch' = platform.desktop ? 'pointer' : 'touch',
 ) => {
   const height = token(`control-height-${input === 'pointer' ? '' : 'touch-'}${size}`);
-  const fontSize = Number(token(`font-size-${size}`));
+  const fontSize = Number(token(`text-control-${size}`));
   const lineHeight = controlLineHeight(fontSize);
   const paddingHorizontal = token(`button-padding-x-${size}`);
   return {

@@ -111,6 +111,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "async-trait"
+version = "0.1.92"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -382,6 +393,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
+name = "chacha20"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
+dependencies = [
+ "cfg-if",
+ "cpufeatures",
+ "rand_core 0.10.1",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -576,6 +598,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "darling"
+version = "0.24.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ed17f5901b6630b993ca003def43f2f8ef4014fc13b047b57aad617ff32bc2ec"
+dependencies = [
+ "darling_core",
+ "darling_macro",
+]
+
+[[package]]
+name = "darling_core"
+version = "0.24.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6837e2cf7485aaae18f86181d2f0e9a7ed297a025e220aeabf63fdebd3a2ddff"
+dependencies = [
+ "ident_case",
+ "proc-macro2",
+ "quote",
+ "strsim",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "darling_macro"
+version = "0.24.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2ac7135c3ef02b2f7833bbeb1be5ba7f966dcde8a87c6b87f65a778d71a02785"
+dependencies = [
+ "darling_core",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "data-url"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -612,6 +668,12 @@ dependencies = [
  "quote",
  "syn 3.0.10",
 ]
+
+[[package]]
+name = "dyn-clone"
+version = "1.0.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "ed25519"
@@ -857,12 +919,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "futures"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
+dependencies = [
+ "futures-channel",
+ "futures-core",
+ "futures-executor",
+ "futures-io",
+ "futures-sink",
+ "futures-task",
+ "futures-util",
+]
+
+[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
 dependencies = [
  "futures-core",
+ "futures-sink",
 ]
 
 [[package]]
@@ -870,6 +948,40 @@ name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e"
+
+[[package]]
+name = "futures-executor"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432"
+dependencies = [
+ "futures-core",
+ "futures-task",
+ "futures-util",
+]
+
+[[package]]
+name = "futures-io"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed"
+
+[[package]]
+name = "futures-macro"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "futures-sink"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d"
 
 [[package]]
 name = "futures-task"
@@ -883,8 +995,13 @@ version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
 dependencies = [
+ "futures-channel",
  "futures-core",
+ "futures-io",
+ "futures-macro",
+ "futures-sink",
  "futures-task",
+ "memchr",
  "pin-project-lite",
  "slab",
 ]
@@ -914,14 +1031,15 @@ dependencies = [
 
 [[package]]
 name = "getrandom"
-version = "0.4.3"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
+checksum = "5f75376cdd048a779756122d303fbc591883b726d51683b0d6f681990d188f3f"
 dependencies = [
  "cfg-if",
  "js-sys",
  "libc",
- "r-efi 6.0.0",
+ "r-efi 7.2.0",
+ "rand_core 0.10.1",
  "wasm-bindgen",
 ]
 
@@ -1101,7 +1219,10 @@ dependencies = [
  "axum",
  "hongguo-core",
  "reqwest",
+ "ring",
+ "rmcp",
  "rusqlite",
+ "rustls",
  "serde",
  "serde_json",
  "tokio",
@@ -1383,6 +1504,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "ident_case"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
+
+[[package]]
 name = "idna"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1511,6 +1638,41 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "jiff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "jni"
 version = "0.22.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1565,7 +1727,7 @@ version = "0.1.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3"
 dependencies = [
- "getrandom 0.4.3",
+ "getrandom 0.4.4",
  "libc",
 ]
 
@@ -1842,9 +2004,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-base"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1b3a7027e64e2c3eb90011eac9ba2a5153612fc94ce708a82b3dbcd4d341e92"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
 dependencies = [
  "chrono",
  "html5ever",
@@ -1862,8 +2023,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-core"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?tag=v0.8.1#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
 dependencies = [
  "cap-std",
  "crc32fast",
@@ -1884,7 +2045,6 @@ dependencies = [
  "sha2",
  "simplecss",
  "skrifa",
- "slab",
  "taffy",
  "tokio",
  "unicode-linebreak",
@@ -1896,9 +2056,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-engine"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aea589dc4582b5fee191295d276443af28f0175584bcf0165bc05dd1aa782c9e"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
 dependencies = [
  "crossbeam-channel",
  "env_filter",
@@ -1919,9 +2078,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-i18n"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eb2ef31fd4486d86dc11a8e5ba44be427149fbb4a394be2f0428f3966bdbbc21"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
 
 [[package]]
 name = "nsh-icon"
@@ -1944,11 +2102,10 @@ dependencies = [
 
 [[package]]
 name = "nsh-js"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3889aec286c72bd5cc7a1847244d44ca0e591c826e9dc619a18910ffc03b0f9"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
 dependencies = [
- "getrandom 0.4.3",
+ "getrandom 0.4.4",
  "libc",
  "log",
  "nsh-core",
@@ -1967,7 +2124,7 @@ dependencies = [
 [[package]]
 name = "nsh-longbridge"
 version = "0.1.0"
-source = "git+https://github.com/longbridge/nsh-longbridge?rev=b159552b5532b9b9a870dc76c20e6e9ce1d46c45#b159552b5532b9b9a870dc76c20e6e9ce1d46c45"
+source = "git+https://github.com/longbridge/nsh-longbridge?rev=a430e34fc24ef80eb630e0f2afe8a5a75974e771#a430e34fc24ef80eb630e0f2afe8a5a75974e771"
 dependencies = [
  "chrono",
  "log",
@@ -1978,8 +2135,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-macros"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?tag=v0.8.1#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
 dependencies = [
  "imagesize",
  "proc-macro2",
@@ -1991,9 +2148,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-package"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4aa4cb6fe8131f192125061b88a2e9954f3e93645d02e6d6d4614624d1461f4e"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -2006,8 +2162,8 @@ dependencies = [
 
 [[package]]
 name = "nsh-updater"
-version = "0.8.1"
-source = "git+https://github.com/longbridge/nsh?tag=v0.8.1#98b97b1cca7ee1a316e22747458d11c112b44c47"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -2141,6 +2297,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "pastey"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2182,7 +2344,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c80231409c20246a13fddb31776fb942c38553c51e871f8cbd687a4cfb5843d"
 dependencies = [
  "phf_shared 0.11.3",
- "rand",
+ "rand 0.8.8",
 ]
 
 [[package]]
@@ -2264,6 +2426,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "50596ddc09eb5ad5f75cacd40209568e66df71baf86e1499a0e99c4cff12a5a6"
 dependencies = [
  "arrayvec",
+]
+
+[[package]]
+name = "portable-atomic"
+version = "1.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
+
+[[package]]
+name = "portable-atomic-util"
+version = "0.2.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "10ab3eb7f3becc3a1cbc4f2c6f20267996cfc1a6467a873763411b136a122715"
+dependencies = [
+ "portable-atomic",
 ]
 
 [[package]]
@@ -2403,9 +2580,9 @@ checksum = "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f"
 
 [[package]]
 name = "r-efi"
-version = "6.0.0"
+version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
+checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
 name = "rand"
@@ -2413,7 +2590,18 @@ version = "0.8.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e058c7de0b26af77780c769414d6257830bb240f3c38477dbc2c16e5f54d6d4c"
 dependencies = [
- "rand_core",
+ "rand_core 0.6.4",
+]
+
+[[package]]
+name = "rand"
+version = "0.10.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
+dependencies = [
+ "chacha20",
+ "getrandom 0.4.4",
+ "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -2421,6 +2609,12 @@ name = "rand_core"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ec0be4795e2f6a28069bec0b5ff3e2ac9bafc99e6a9a7dc3547996c5c816922c"
+
+[[package]]
+name = "rand_core"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
 name = "read-fonts"
@@ -2440,6 +2634,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d"
 dependencies = [
  "bitflags 2.13.2",
+]
+
+[[package]]
+name = "ref-cast"
+version = "1.0.27"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e440fb4e4b4147295338efb76001ab9e4efc0e5839df2c47fc5ac2381d365c3"
+dependencies = [
+ "ref-cast-impl",
+]
+
+[[package]]
+name = "ref-cast-impl"
+version = "1.0.27"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92ecd8964f8453721699a1ed72037b0db49ce2f5a5138486ee89bed6f67cdf3a"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -2489,6 +2703,7 @@ dependencies = [
  "base64 0.23.1",
  "bytes",
  "futures-core",
+ "futures-util",
  "http",
  "http-body",
  "http-body-util",
@@ -2502,15 +2717,19 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "rustls-platform-verifier",
+ "serde",
+ "serde_json",
  "sync_wrapper",
  "tokio",
  "tokio-rustls",
+ "tokio-util",
  "tower",
  "tower-http",
  "tower-service",
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "wasm-streams",
  "web-sys",
 ]
 
@@ -2553,6 +2772,57 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rmcp"
+version = "3.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3649431065fbd379791432dfdf5568c27223f07b1ee12f3f911242c8766f2fe7"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bytes",
+ "futures",
+ "http",
+ "http-body",
+ "http-body-util",
+ "indexmap",
+ "jiff",
+ "libc",
+ "pastey",
+ "percent-encoding",
+ "pin-project-lite",
+ "rand 0.10.5",
+ "reqwest",
+ "rmcp-macros",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sse-stream",
+ "thiserror",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
+ "tower-service",
+ "tracing",
+ "unicode-general-category",
+ "unicode-normalization",
+ "uuid",
+]
+
+[[package]]
+name = "rmcp-macros"
+version = "3.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "03d22c4a0b99627a9517664b6d23ca9f641cc0c1aa25a3a48d100056592874fb"
+dependencies = [
+ "darling",
+ "proc-macro2",
+ "quote",
+ "serde_json",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -2773,6 +3043,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "schemars"
+version = "1.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab508826f74a77ca9d5aba6ff19b522583ee3eaf28a19384ff3d0e5835fadf6e"
+dependencies = [
+ "dyn-clone",
+ "ref-cast",
+ "schemars_derive",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "schemars_derive"
+version = "1.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1c3a92094fa7d61aa124645844facb6b554dfc797136d0f5fd1f890e2bffc69"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde_derive_internals",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2848,6 +3143,17 @@ name = "serde_derive"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "serde_derive_internals"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f852137cce035d6a4df67ccce505ff6b3e9fd3a10e3e52b24dc71e650bb1a9bd"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3026,6 +3332,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sse-stream"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c25ac7aff0abd1dbc474536e40416e1102c7dd9bfba0b9861c6d357f835dcfb4"
+dependencies = [
+ "bytes",
+ "futures-util",
+ "http-body",
+ "http-body-util",
+ "pin-project-lite",
+]
+
+[[package]]
 name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3064,6 +3383,12 @@ dependencies = [
  "proc-macro2",
  "quote",
 ]
+
+[[package]]
+name = "strsim"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "subtle"
@@ -3260,6 +3585,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db"
 dependencies = [
  "rustls",
+ "tokio",
+]
+
+[[package]]
+name = "tokio-stream"
+version = "0.1.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a3d06f0b082ba57c26b79407372e57cf2a1e28124f78e9479fe80322cf53420b"
+dependencies = [
+ "futures-core",
+ "pin-project-lite",
+ "tokio",
+]
+
+[[package]]
+name = "tokio-util"
+version = "0.7.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e464cf451ba96ebfc6f9b6542f17ee8b8956e33f1e40d9690624e59d7a7f8a4b"
+dependencies = [
+ "bytes",
+ "futures-core",
+ "futures-sink",
+ "libc",
+ "pin-project-lite",
  "tokio",
 ]
 
@@ -3479,6 +3829,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5"
 
 [[package]]
+name = "unicode-general-category"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b993bddc193ae5bd0d623b49ec06ac3e9312875fdae725a975c51db1cc1677f"
+
+[[package]]
 name = "unicode-id"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3495,6 +3851,15 @@ name = "unicode-linebreak"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b09c83c3c29d37506a3e260c08c03743a6bb66a9cd432c6934ab501a190571f"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-properties"
@@ -3616,6 +3981,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "uuid"
+version = "1.29.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
+dependencies = [
+ "getrandom 0.4.4",
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "valuable"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3726,6 +4102,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "wasm-streams"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d1ec4f6517c9e11ae630e200b2b65d193279042e28edd4a2cda233e46670bbb"
+dependencies = [
+ "futures-util",
+ "js-sys",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
@@ -4106,7 +4495,7 @@ dependencies = [
  "constant_time_eq",
  "crc32fast",
  "flate2",
- "getrandom 0.4.3",
+ "getrandom 0.4.4",
  "indexmap",
  "libc",
  "memchr",
@@ -4183,3 +4572,93 @@ checksum = "27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296"
 dependencies = [
  "zune-core",
 ]
+
+[[patch.unused]]
+name = "nsh-dev"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-gpu"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-ios-app"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-ios-host"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-linux-app"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-linux-host"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-macos-app"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-macos-host"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-platform-android"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-platform-apple"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-platform-ios"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-platform-linux"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-platform-macos"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-platform-web"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-platform-windows"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-testing"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-windows-app"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"
+
+[[patch.unused]]
+name = "nsh-windows-host"
+version = "0.9.0"
+source = "git+https://github.com/longbridge/nsh?rev=4a665bc457510b87f1aeff0ab7d3489ac2c5853f#4a665bc457510b87f1aeff0ab7d3489ac2c5853f"

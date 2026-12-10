@@ -485,6 +485,9 @@ jobs:
           # The idempotent installer travels with the release: it can also be fetched on its own and
           # re-run, and it verifies the archive against the published SHA256 before installing.
           install -m755 services/status/deploy/install.sh "$bundle/install.sh"
+          install -m644 services/status/README.md "$bundle/README.md"
+          install -m644 THIRD_PARTY_NOTICES.md "$bundle/THIRD_PARTY_NOTICES.md"
+          cp -R services/status/licenses "$bundle/licenses"
           printf 'version=%s\nsourceSha=%s\ntarget=x86_64-unknown-linux-musl\n' "$version" "$sha" > "$bundle/SOURCE"
           mkdir -p "$RUNNER_TEMP/status-release"
           tar -C "$bundle" -czf "$archive" .

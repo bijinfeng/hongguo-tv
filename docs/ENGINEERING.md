@@ -20,7 +20,7 @@ pnpm 提供统一入口，各语言工具保留自身职责。开发机和 CI �
 
 NSH 上游修复是否可用，只认「该修复的提交是目标 tag 的祖先」这一条证据，且必须对 tag 源码树核对，不看 release notes、issue 状态或 PR 合并状态：nsh 的 release notes 由 `main` 生成，发行 tag 却打在 `release/<minor>` 分支上，两者可以长期分叉（0.7.2 与 `main` 分叉 217 个提交）；issue 也会因指向 `main` 的 PR 合并而自动关闭，尚未随任何 tag 发布。核对用 `gh api repos/longbridge/nsh/compare/<fix-sha>...<tag>`（`behind_by` 为 0 才是已发布），再用 tag 源码树确认修复代码与测试存在。
 
-`nsh-icon`／`nsh-icon-lucide` 声明的 `nsh-core` 无上界：crates.io 一发布更新的 `nsh-core`，它就会和 CLI 固定的版本并存，把应用构建带到 E0308。根 `.cargo/config.toml` 的 `[patch.crates-io]` 把所有 crates.io `nsh-*` 钉到 `.nsh-version` 对应的 tag（nsh 每次发行打 `v<version>`）；该文件由 `pnpm deps:pin` 生成，`pnpm deps:check` 在它与 `.nsh-version` 漂移时报错，升级 NSH 只需改 `.nsh-version` 再重跑。
+`nsh-icon`／`nsh-icon-lucide` 声明的 `nsh-core` 无上界：crates.io 一发布更新的 `nsh-core`，它就会和 CLI 固定的版本并存，把应用构建带到 E0308。根 `.cargo/config.toml` 的 `[patch.crates-io]` 把所有 crates.io `nsh-*` 钉到 `.nsh-version` 对应的 tag（nsh 每次发行打 `v<version>`）；该文件由 `pnpm deps:pin` 生成，`pnpm deps:check` 在它与 `.nsh-version` 漂移时报错，升级 NSH 只需改 `.nsh-version` 再重跑。唯一的例外是 `tooling/src/nsh-pin.mjs` 中按版本键控的 `wasmFixes` 表：若某发行版自带阻断构建的上游缺陷而其修复尚未发版，该版本把整套 crates 钉到修复提交（整组一起钉——上游是一个 workspace、彼此用 path 依赖，只钉一个会编出第二份共享 crate 并报 E0308）。`.nsh-version` 移过该版本后配置即回到 tag pin，此时要删掉该行、重生成 `Cargo.lock`／`fuzz/Cargo.lock` 并移除对应兼容记录。
 
 版本文件是工具链要求，不代表所有平台已验收。Android 的 JDK、AGP、Gradle、NDK 组合在宿主工程固定，按目标通过干净环境构建；不以 `latest`、滚动 `stable` 或不明全局版本代替锁定。
 
@@ -178,7 +178,7 @@ macOS 使用 Xcode CLT/SDK 与签名工具；Windows 使用匹配的 MSVC/SDK；
 
 `verify` 不默认要求其他操作系统的 SDK。CI 汇聚所有支持目标的结果，才构成全产品门禁。pnpm workspace 的拓扑排序只管理 JS 包图；Rust 编译、契约导出与 NSH 类型生成的先后依赖由小型编排脚本显式处理。
 
-`check`、`build`、`test` 中各端的 fixtures、端口、临时存储与 `.nsh` 产物独立，但 NSH 0.8 首次安装模块会写入共享的全局缓存且没有安装锁。因此先运行一个端，再并行运行其余端，避免同时 clone 同一 Longbridge 仓库；不重复执行首端，单端 `--target` 仍只跑该端。每端的输出在结束时整段打印，失败仍带完整日志并让阶段以非零退出；首端或任一后续端失败都不影响其余端跑完，最终汇总报出失败项。Rust 侧只跑一次 Clippy 驱动类型检查，不再先跑一遍 `cargo check` 重复编译同一批产物。改动门禁编排后须实测一次全量 `pnpm verify` 确认总时长与并行前的用例数一致。
+`check`、`build`、`test` 中各端的 fixtures、端口、临时存储与 `.nsh` 产物独立，但 NSH 首次安装模块会写入共享的全局缓存且没有安装锁。因此先运行一个端，再并行运行其余端，避免同时 clone 同一 Longbridge 仓库；不重复执行首端，单端 `--target` 仍只跑该端。每端的输出在结束时整段打印，失败仍带完整日志并让阶段以非零退出；首端或任一后续端失败都不影响其余端跑完，最终汇总报出失败项。Rust 侧只跑一次 Clippy 驱动类型检查，不再先跑一遍 `cargo check` 重复编译同一批产物。改动门禁编排后须实测一次全量 `pnpm verify` 确认总时长与并行前的用例数一致。
 
 ## 7. Git 与协作
 

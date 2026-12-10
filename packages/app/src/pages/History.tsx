@@ -1,3 +1,4 @@
+import { Icon } from 'nsh-icon';
 import {
   MediaProgress,
   SourceFocus,
@@ -6,6 +7,11 @@ import {
   ConfirmDialog,
   Cover,
   Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Notice,
   ResultCard,
   SkeletonRegion,
@@ -223,25 +229,33 @@ export function LibraryStatus(props: {
           />
         </If>
         <If when={empty()}>
-          <Empty
-            testID="library-empty"
-            icon={favorites() ? Heart : HistoryIcon}
-            title={favorites() ? '还没有收藏的短剧' : '还没有观看记录'}
-            description={
-              favorites()
-                ? '在详情页点「收藏」，这部剧就会保存在这里。'
-                : '看过的短剧会保存在这里，下次可以从上次的位置接着看。'
-            }
-            action={{
-              label: '去找剧',
-              testID: 'history-empty-discover',
-              buttonRef: props.emptyRef,
-              onPress: () => {
-                props.store.navigate('discover');
-                props.store.restoreFocus();
-              },
-            }}
-          />
+          <Empty testID="library-empty">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Icon icon={favorites() ? Heart : HistoryIcon} />
+              </EmptyMedia>
+              <EmptyTitle>{favorites() ? '还没有收藏的短剧' : '还没有观看记录'}</EmptyTitle>
+              <EmptyDescription>
+                {favorites()
+                  ? '在详情页点「收藏」，这部剧就会保存在这里。'
+                  : '看过的短剧会保存在这里，下次可以从上次的位置接着看。'}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button
+                variant="outline"
+                testID="history-empty-discover"
+                ref={props.emptyRef}
+                onPress={() => {
+                  props.store.navigate('discover');
+                  props.store.restoreFocus();
+                }}
+                accessibilityLabel="去找剧"
+              >
+                {'去找剧'}
+              </Button>
+            </EmptyContent>
+          </Empty>
         </If>
       </View>
     </If>

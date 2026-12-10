@@ -4,7 +4,7 @@
 
 See `proposal.md` — Why. Current desktop shell is `<DesktopShell>` = 176 侧栏 + 一个 `flex-1` 右列，右列里 `Topbar`（86 高）再叠 `Pages`。`apps/desktop/nsh.json` 目前只有一个 `window.defaultSize`，没有 `titleBar`，所以系统标题栏仍在。`apps/web/App.tsx` 复用同一个 `DesktopShell`，因此任何外壳改动会同时作用于 Web。
 
-NSH 0.8.1 的类型已确认这批能力存在（`apps/desktop/.nsh/types/`）：
+当前 NSH（0.9.0）的类型已确认这批能力存在（`apps/desktop/.nsh/types/`）：
 
 - `WindowAttributes.titleBar: { style: "default" | "hidden", height?: number | null, controlsOffset?: Point | null }`
 - `WindowAttributes.frame: "default" | "none"`：`none` 去掉系统边框连同其控件与缩放边，可运行时经 `window.set()` 切换

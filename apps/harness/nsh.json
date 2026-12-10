@@ -22,7 +22,7 @@
     "nsh-icon-lucide": "=0.2.3",
     "nsh-longbridge": {
       "github": "longbridge/nsh-longbridge",
-      "rev": "b159552b5532b9b9a870dc76c20e6e9ce1d46c45"
+      "rev": "a430e34fc24ef80eb630e0f2afe8a5a75974e771"
     }
   }
 }

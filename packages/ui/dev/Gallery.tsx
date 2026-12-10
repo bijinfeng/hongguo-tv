@@ -41,6 +41,7 @@ import { MediaProgress } from '../src';
 import {
   Check,
   CircleAlert,
+  History,
   Maximize,
   Pause,
   Play,
@@ -76,6 +77,9 @@ import {
   ConfirmDialog,
   SidePanel,
   Accordion,
+  AccordionItem,
+  AccordionPanel,
+  AccordionTrigger,
   Disclosure,
   Link,
   Kbd,
@@ -83,6 +87,11 @@ import {
   InlineStatus,
   Notice,
   Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   SkeletonRegion,
   ResultRow,
   ExpandableText,
@@ -893,27 +902,28 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                 </Button>
                 <Accordion
                   value={accordion()}
-                  items={[
-                    {
-                      id: 'about',
-                      title: '关于这部短剧',
-                      content: <UiText>春山不负，共 80 集，已完结。</UiText>,
-                    },
-                    {
-                      id: 'history',
-                      title: '观看记录如何保存',
-                      content: <UiText>观看记录保存在当前设备。</UiText>,
-                    },
-                    {
-                      id: 'disabled',
-                      title: '暂不可用',
-                      disabled: true,
-                      content: <UiText>暂无内容</UiText>,
-                    },
-                  ]}
                   onChange={({ value }) => accordion.set(value)}
                   testID="gallery-accordion"
-                />
+                >
+                  <AccordionItem value="about">
+                    <AccordionTrigger>关于这部短剧</AccordionTrigger>
+                    <AccordionPanel>
+                      <UiText>春山不负，共 80 集，已完结。</UiText>
+                    </AccordionPanel>
+                  </AccordionItem>
+                  <AccordionItem value="history">
+                    <AccordionTrigger>观看记录如何保存</AccordionTrigger>
+                    <AccordionPanel>
+                      <UiText>观看记录保存在当前设备。</UiText>
+                    </AccordionPanel>
+                  </AccordionItem>
+                  <AccordionItem value="disabled" disabled>
+                    <AccordionTrigger>暂不可用</AccordionTrigger>
+                    <AccordionPanel>
+                      <UiText>暂无内容</UiText>
+                    </AccordionPanel>
+                  </AccordionItem>
+                </Accordion>
                 <Disclosure
                   title="更多信息"
                   open={disclosure()}
@@ -1350,17 +1360,42 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                 </SkeletonRegion>
               </Section>
               <Section title="空状态与恢复">
-                <Empty
-                  title="暂无观看记录"
-                  description="看过的短剧会出现在这里。"
-                  action={{ label: '浏览短剧', onPress: () => result.set('已选择浏览短剧') }}
-                />
-                <Empty
-                  title="短剧加载失败"
-                  description="请检查网络后重试。"
-                  error
-                  action={{ label: '重新加载', onPress: () => result.set('已请求重新加载') }}
-                />
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Icon icon={History} />
+                    </EmptyMedia>
+                    <EmptyTitle>暂无观看记录</EmptyTitle>
+                    <EmptyDescription>看过的短剧会出现在这里。</EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <Button
+                      variant="outline"
+                      onPress={() => result.set('已选择浏览短剧')}
+                      accessibilityLabel="浏览短剧"
+                    >
+                      {'浏览短剧'}
+                    </Button>
+                  </EmptyContent>
+                </Empty>
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Icon icon={CircleAlert} class="text-destructive" />
+                    </EmptyMedia>
+                    <EmptyTitle>短剧加载失败</EmptyTitle>
+                    <EmptyDescription>请检查网络后重试。</EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <Button
+                      variant="outline"
+                      onPress={() => result.set('已请求重新加载')}
+                      accessibilityLabel="重新加载"
+                    >
+                      {'重新加载'}
+                    </Button>
+                  </EmptyContent>
+                </Empty>
                 <Notice
                   message="正在显示上次加载的内容。"
                   retry={() => result.set('已请求刷新')}
