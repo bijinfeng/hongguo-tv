@@ -1,8 +1,8 @@
 # 首期功能台账
 
-当前实现台账（2026-12-02）。验收要求见 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实际通过范围见本文「未验与阻塞」各节与「证据索引」。合成回归不计真实功能验收。
+当前实现台账（2026-12-10）。验收要求见 [ENGINEERING §9](./ENGINEERING.md#9-安全测试与可观测性)，实际通过范围见本文「未验与阻塞」各节与「证据索引」。合成回归不计真实功能验收。
 
-行为基线：`upstream.lock.json` 固定 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`。上游指针均相对于 `upstream/hongguo/core/cmd/hongguotv/`，只读参考，不执行 Go。批次见[实施路线](./implementation-roadmap.md)，设计见[页面地图](./design/ui-map.md)。状态只代表新工作区，不继承原型或旧链路的成功。
+行为基线：固定外部提交 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`（`aston314/hongguo-tv`）。Go 源码快照已于 2026-12-10 退役，上游指针均相对该提交的 `core/cmd/hongguotv/`。批次见[实施路线](./implementation-roadmap.md)，设计见[页面地图](./design/ui-map.md)。状态只代表新工作区，不继承原型或旧链路的成功。
 
 状态取值：“待核对、待实现、已实现待真实验收、已验收、平台不适用”。任务勾选数不代表功能完成率。
 
@@ -361,7 +361,8 @@ TV 设置页「诊断数据 → 发送诊断数据」默认关闭；打开后宿
 - Linux 窗口无边框／阴影（Linux 平台限制，不阻塞 MVP）：0.6.1 未改变，Yaru 归因已被受控实验证伪；本机 X 会话无合成器，装饰未取得可靠视觉证据。如需支持该平台，在带合成器环境取 32 位 ARGB 截图后报 NSH 上游。
 - macOS 为 ad hoc 签名，无 Developer ID／公证，按已确认决定由用户手动放行；MVP 发行验收需在 macOS 真机补齐签名路径。
 - N-1 → N 桌面升级已在真实宿主机通过（本机 `Applications/红果.app`，`0.1.0`→`0.1.1`，服务端 `releases/latest` 与 `latest.json` 同步核对）。**只覆盖 macOS arm64 与应用内更新路径**；强制终止后回执报「上次更新未完成」、立即重启失败后退出仍完成换入两条分支待补，Windows／Linux 升级按平台限制记录。
-- **未完成**：Windows／Linux 实际安装与真机验收、完整产品矩阵与 N-1 升级、正式签名／公证／SBOM、无 Go 干净环境；不阻塞 MVP，但不得宣称两平台已支持。`release-signing` environment 保护为空，发布 job 不挂 environment。
+- 2026-12-10 Go 迁移链与 `upstream/` 快照退役。在 PATH 完全不含 Go 的环境（Homebrew 目录排除 `go`／`gofmt`，`command -v go` 为空）中，`pnpm setup:workspace`、`pnpm verify`、`pnpm package --target desktop`、`pnpm package --target tv` 均退出码 0；产出 `红果.app`、macOS 归档与 `红果.apk`。macOS release runner 需在打包命令（`tooling/src/process.mjs::packageCargoEnv`）保持 `CARGO_PROFILE_RUNNER_STRIP=none`，否则 NSH 0.8.1 + Rust 1.97 会把 proc-macro dylib 裁成非法 Mach-O（`mis-aligned LINKEDIT string pool`）。**限制**：不是全新未安装 Go 的主机，只验证 PATH 中无 Go；打包仍为未签名开发包。日志：`.local/verify-final-true-no-go.log`、`.local/package-workaround-final.log`、`.local/package-true-no-go-tv.log`。
+- **未完成**：Windows／Linux 实际安装与真机验收、完整产品矩阵与 N-1 升级、正式签名／公证／SBOM；不阻塞 MVP，但不得宣称两平台已支持。`release-signing` environment 保护为空，发布 job 不挂 environment。
 
 ### 安全
 
@@ -373,8 +374,8 @@ NSH 0.8 根依赖图的 `pnpm security` 通过（advisories／bans／licenses／
 
 ### 待核对与不提供项
 
-- 离线下载／任务管理（待核对）：未定位离线剧集任务队列依据，不确认创建／暂停／恢复／离线播放／仅 Wi-Fi，不保留默认下载导航，不以预取／更新或应用下载当离线能力证明。固定上游源码 `upstream/hongguo` 只有 Go 核心与 Web UI，`ui/episode-prefetch.js` 与 `media_cache` 只证明切集预取／缓存；保持待核对，不新增占位入口或自造队列。
-- TV 系统首页频道／外部卡片（待核对）：不要求浏览器支持。`upstream/hongguo` 不含 Android 宿主、Manifest 或频道 Provider，本项目 TV 宿主只有 Leanback launcher，无系统频道实现；缺原始行为依据，不凭猜测补频道。
+- 离线下载／任务管理（待核对）：未定位离线剧集任务队列依据，不确认创建／暂停／恢复／离线播放／仅 Wi-Fi，不保留默认下载导航，不以预取／更新或应用下载当离线能力证明。已退役的固定参考只有 Go 核心与 Web UI，`ui/episode-prefetch.js` 与 `media_cache` 只证明切集预取／缓存；保持待核对，不新增占位入口或自造队列。
+- TV 系统首页频道／外部卡片（待核对）：不要求浏览器支持。已退役的固定参考不含 Android 宿主、Manifest 或频道 Provider，本项目 TV 宿主只有 Leanback launcher，无系统频道实现；缺原始行为依据，不凭猜测补频道。
 - 刷剧／频道推荐（用户取消）：已移除正式入口、频道页面和专用 UI 验收套件（范围见 [PRODUCT](./PRODUCT.md)）；Rust `FeedResult` 核心保留，app 刷剧状态、页面及播放器嵌入分支已移除。
 - 社交能力（用户排除）：评论、回复、弹幕、剧评和点赞及其入口／设置均排除；不是不可实现，不再列为待迁移或缺失项。
 - 支持／打赏／应用推荐（用户排除）：设置中两个入口、信息页与未配置态占位均已移除；上游 `ui/recommended-apps.js` 仅作行为参考，不消费其资产或安装流程。

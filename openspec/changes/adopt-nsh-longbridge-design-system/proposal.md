@@ -28,4 +28,4 @@
 
 ## Impact
 
-涉及 `packages/ui` 全部基础控件与公共 API、`packages/ui/theme*.json`、`DESIGN.md`、设计 token 生成器、各端 `nsh.json`/锁文件、`apps/*/native/Cargo.toml`、UI/页面测试、真实宿主验收和第三方许可证记录。迁移不新增业务协议、DTO、存储或网络能力，不修改 `upstream/hongguo/`。
+涉及 `packages/ui` 全部基础控件与公共 API、`packages/ui/theme*.json`、`DESIGN.md`、设计 token 生成器、各端 `nsh.json`/锁文件、`apps/*/native/Cargo.toml`、UI/页面测试、真实宿主验收和第三方许可证记录。迁移不新增业务协议、DTO、存储或网络能力，不重新引入 Go 或 vendored 上游源码。

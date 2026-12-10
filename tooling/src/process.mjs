@@ -256,9 +256,9 @@ export async function runtimeConfig(target, origin, base = root, mode) {
   await mkdir(resolve(base, 'apps', target), { recursive: true });
   await writeFile(file, JSON.stringify(config, null, 2) + '\n');
 }
-export async function nsh(command, target, args = []) {
+export async function nsh(command, target, args = [], env = {}) {
   await prepareNsh(target);
-  const { command: cli, args: argv, options } = nshSpec(command, target, args);
+  const { command: cli, args: argv, options } = nshSpec(command, target, args, env);
   await run(cli, argv, options);
 }
 /** Checks the pinned NSH and writes the target's runtime config; call before spawning jobs. */
@@ -270,13 +270,22 @@ export async function prepareNsh(target) {
   await runtimeConfig(target);
 }
 /** The spawn descriptor for one NSH command, so independent apps can run at once. */
-export function nshSpec(command, target, args = []) {
+export function nshSpec(command, target, args = [], env = {}) {
   return {
     name: `nsh ${command} ${target}`,
     command: executable('nsh'),
     args: [command, ...args],
-    options: { cwd: resolve(root, 'apps', target), env: rustEnvironment() },
+    options: { cwd: resolve(root, 'apps', target), env: { ...rustEnvironment(), ...env } },
   };
+}
+/**
+ * Cargo overrides for `nsh package`. The pinned NSH/Rust pair strips macOS release-runner
+ * proc-macro dylibs into a malformed Mach-O, so that profile keeps its symbols.
+ */
+export function packageCargoEnv(target, platform = process.platform) {
+  return target === 'desktop' && platform === 'darwin'
+    ? { CARGO_PROFILE_RUNNER_STRIP: 'none' }
+    : {};
 }
 export function baseDoctor() {
   const results = [];

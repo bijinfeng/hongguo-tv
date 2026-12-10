@@ -1,9 +1,10 @@
 # Anonymous recommendation vectors
 
 Synthetic, credential-free vectors derived from the pinned reference behavior in
-`upstream/hongguo/core/cmd/hongguotv/lists.go` (`Recommendations`, `parseFeedDramas`)
-and `discussion_test.go` (`TestFeedChannelPhaseTransition`). Channel mapping and
-session/cell/plan carryover follow `ui/app.js` (`recommendationChannel`, list cursor).
+`aston314/hongguo-tv@de9712bf358d`'s `core/cmd/hongguotv/lists.go` (`Recommendations`,
+`parseFeedDramas`) and `discussion_test.go` (`TestFeedChannelPhaseTransition`). Channel
+mapping and session/cell/plan carryover follow `ui/app.js` (`recommendationChannel`, list
+cursor).
 They are not live captures. Decimal IDs above JavaScript's safe integer range
 exercise lossless parsing; wrapper series IDs must not replace video_detail IDs.
 

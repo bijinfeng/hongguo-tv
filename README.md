@@ -46,4 +46,4 @@ pnpm security         # 安全门禁单列
 | 构建、更新和发行       | [GitHub 分发](./docs/github-delivery-and-updates.md)、[客户端更新](./docs/client-updates.md)  |
 | 追溯旧结论和失败       | [历史索引](./docs/history/README.md)                                                          |
 
-`upstream/hongguo/` 是固定的只读行为参考；`legacy:*` 仅用于迁移对照，不属于目标产品的正常构建和发行依赖。缓存、运行配置、产物和凭据不入库。安全、安装、签名与升级的剩余项以当前验收为准，不把预览包当作正式交付。
+Go 迁移链与 `upstream/` 快照已退役；固定行为参考按 [PRODUCT 证据](./docs/PRODUCT.md#evidence-on-hand) 中的外部提交追溯。缓存、运行配置、产物和凭据不入库。安全、安装、签名与升级的剩余项以当前验收为准，不把预览包当作正式交付。

@@ -1,6 +1,6 @@
 # Anonymous public search discovery
 
-`passport-vectors.json` is the fixed synthetic passport signing vector from the pinned, read-only reference listed with file hashes in `manifest.json`. Rust validates IV derivation, SM3/F13/protobuf bytes, Helios/Gorgon, all four AESV3 branches and final Medusa bytes. The copied JSON is formatted with the workspace formatter; its values match the reference. No Go process or toolchain is used. `plan.input.json` contains only synthetic public cells and an intentionally large decimal identity; native/HTTP parity tests use it through isolated loopback servers. Unit tests also generate mixed/wrapped/bounded/malformed plans.
+`passport-vectors.json` is the fixed synthetic passport signing vector from the pinned external reference recorded with file hashes in `manifest.json`; the Go source snapshot is retired. Rust validates IV derivation, SM3/F13/protobuf bytes, Helios/Gorgon, all four AESV3 branches and final Medusa bytes. The copied JSON is formatted with the workspace formatter; its values match the reference. No Go process or toolchain is used. `plan.input.json` contains only synthetic public cells and an intentionally large decimal identity; native/HTTP parity tests use it through isolated loopback servers. Unit tests also generate mixed/wrapped/bounded/malformed plans.
 
 Offline checks:
 

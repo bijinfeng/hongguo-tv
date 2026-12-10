@@ -18,8 +18,8 @@ export const none = Object.freeze({
 // The Rust workspace members inside the apps; their sources are crates, not app code.
 const NATIVE = /^apps\/(?:desktop|tv)\/native\//;
 
-// Documentation, history and read-only references never reach a build or a type check.
-const DOCS = /^(?:docs\/|design\/|openspec\/|upstream\/)/;
+// Documentation, history and design records never reach a build or a type check.
+const DOCS = /^(?:docs\/|design\/|openspec\/)/;
 // Root-level docs that carry no build: PRODUCT now lives under docs/, which the
 // prefix rule above already covers, so only these remain.
 const DOC_FILES = /^(?:README\.md|LICENSE|THIRD_PARTY_NOTICES\.md|AGENTS\.md|DESIGN\.md)$/i;
@@ -34,9 +34,9 @@ const VCS_CONFIG = /^(?:\.editorconfig|\.gitattributes|\.gitignore)$/;
 // it cannot change Rust clippy, the NSH build or any product behavior.
 const FORMAT_LINT_CONFIG = /^(?:\.oxfmtrc\.json|\.oxlintrc\.json|rustfmt\.toml)$/;
 
-// Dependency-bot and lock files for non-build tooling: Renovate config and the skill/upstream
-// lockfiles carry no code or dependency that the product build consumes.
-const BOT_CONFIG = /^(?:renovate\.json|skills-lock\.json|upstream\.lock\.json)$/;
+// Dependency-bot and lock files for non-build tooling: Renovate config and the skill lockfile
+// carry no code or dependency that the product build consumes.
+const BOT_CONFIG = /^(?:renovate\.json|skills-lock\.json)$/;
 
 // IDE and agent configuration lives outside the build graph entirely.
 const IDE_CONFIG = /^(?:\.agents\/|\.codex\/|\.config\/|\.impeccable\/|\.vscode\/)/;
@@ -86,9 +86,6 @@ export function classify(path) {
   // Fuzz targets live in an excluded Cargo workspace (`Cargo.toml#workspace.exclude`) and
   // are exercised only by the `extended` coverage/fuzz workflow, never by the CI matrix.
   if (/^fuzz\//.test(normalized)) return none;
-  // Development and tooling helper scripts are wired only to `legacy:*` package scripts and
-  // never invoked by the CI matrix (`nsh check`/`nsh build`/`cargo nextest`).
-  if (/^scripts\//.test(normalized)) return none;
   // Contract fixtures are read by Rust integration tests, so a change reaches the Rust matrix
   // and the security audit, but no app build or the Web UI suite.
   if (/^contracts\/fixtures\//.test(normalized)) return { ...none, rust: true, security: true };
@@ -190,12 +187,6 @@ export function classifyReason(path) {
       path: normalized,
       category: 'checks-only',
       reason: 'fuzz targets, covered by extended.yml',
-    };
-  if (/^scripts\//.test(normalized))
-    return {
-      path: normalized,
-      category: 'checks-only',
-      reason: 'legacy dev/tooling scripts outside the CI matrix',
     };
   if (/^contracts\/fixtures\//.test(normalized))
     return {

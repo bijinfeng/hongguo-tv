@@ -104,8 +104,22 @@ pnpm package --target tv
 
 `test:tv-native-business` 重新打包并核对实际安装 APK／bytecode，使用 Android TV AVD 模拟器（API34 arm64 或 API36 x86_64，记录实际 API／ABI）、真实目录／媒体和宿主 SQLite。分阶段强停后取新 SQLite／WAL／SHM 快照，检查实际时钟增长、暂停稳定、定位和重启持久化；播放错误有限重试且保留原失败。正常／失败／SIGINT／SIGTERM 恢复所属配置，SIGKILL 不保证清理；不把强停测试用于用户正在观看的会话。当前结果和重试边界在功能台账。
 
+## 重任务与内存
+
+按设备实际可用内存决定并发度，不把低内存工作站的限制套到性能足够的机器：
+
+- 运行前查 `free -h` 和目标磁盘；以 `available` 为准，不以主机总内存推断。低于约 3 GiB 时不要启动新的重任务，先停模拟器、Gradle daemon 和日志采集。
+- TV AVD 内存按宿主分级：内存紧张的机器用 `-memory 1536 -cores 2`；内存充足（可用 ≥ 8 GiB）的机器可用默认值或更高。同一任务复用一个带可操作窗口的常驻模拟器，正常结束、失败或任务暂停时不自动执行 `adb emu kill`。仅在用户要求关闭、模拟器自身故障／硬件配置必须重启，或实际可用内存不足需要释放时关闭；保留应用数据与登录状态。
+- 低内存机器同一时刻只跑一个重任务（模拟器、Gradle、Rust/Node 全量构建、`pnpm verify`、TV 验收套件），不要并行开多个后台测试或构建。内存充足时可并行构建与模拟器，但同一测试套件和 adb 设备仍串行，避免结果互相污染。
+- 测试期间不要开实时 `adb logcat`；失败后用 `adb logcat -d > 文件` 一次性取日志。内存充足的机器也优先用文件采集，避免日志缓冲无界增长。
+- 低内存机器为重任务限内存：`NODE_OPTIONS=--max-old-space-size=1536`、`GRADLE_OPTS='-Dorg.gradle.jvmargs=-Xmx1024m -Dorg.gradle.workers.max=1'`、`CARGO_BUILD_JOBS=2`；内存充足时按需放宽，但要留下可诊断的失败输出。
+- TV 验收在低内存机器上先不启模拟器 `pnpm package:tv`，再启动 AVD 跑 instrumentation；不要一边打包一边跑模拟器测试。内存充足时可按正常流程执行。
+- 中断或失败时先清理本轮残留的构建、验收和日志进程（Gradle daemon、tv-browsing、`adb logcat`）；qemu 按上述常驻规则处理。确认可用内存后再继续；把实际 API／ABI、输入配置、内存条件和限制写进验收记录。
+
 ## 发行与迁移对照
 
 版本唯一编辑源为 `product-version.json`。`pnpm release check|sync|metadata|record|verify-record` 的参数、工作流、签名和晋级规则见[分发方案](./github-delivery-and-updates.md)、[发行摘要](./release-metadata-validation.md)及[客户端更新](./client-updates.md)，不在此复制发布流程。
 
-`pnpm legacy:setup`、`legacy:dev [--target web]`、`legacy:verify` 只用于旧行为对照，仅这条链路需要 Go。新工程不执行 Go，不读取旧客户端数据，不修改固定上游。旧链路退役条件见 ARCHITECTURE。
+Go 迁移链已退役，不再提供 `legacy:*` 脚本；新工程只使用 Rust／Node／NSH／pnpm，不执行 Go，不读取旧客户端数据。固定行为参考按外部提交追溯，见 [PRODUCT](./PRODUCT.md#evidence-on-hand)。
+
+macOS 桌面打包通过 `packageCargoEnv` 对 runner profile 设置 `CARGO_PROFILE_RUNNER_STRIP=none`；这是规避 NSH 0.8.1 + Rust 1.97 将 proc-macro dylib 裁成非法 Mach-O 的必需覆盖，不要删除。

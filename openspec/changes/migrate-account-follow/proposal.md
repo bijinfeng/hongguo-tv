@@ -26,6 +26,6 @@
 
 影响 `crates/core/src/account`、目录摘要的可选真实完结字段、HTTP／native 适配、OpenAPI／generated.ts、core-client 与 `packages/app`。基础控件、图标、主题、动效仍归 `packages/ui`。不新增 crate、Go 依赖、UI 工具链或泛化任务框架。
 
-依据 `upstream.lock.json` 的 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`，重点为 `follow.go`、`follow_test.go`、`main.go::follow` 和对应 UI；本地关键文件 blob 已匹配锁文件。其他版本的产品盘点不是本批 wire 来源。
+依据固定外部提交 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`（`aston314/hongguo-tv`），重点为 `follow.go`、`follow_test.go`、`main.go::follow` 和对应 UI；本地关键文件 blob 已匹配该提交。其他版本的产品盘点不是本批 wire 来源。
 
 预约、提醒、系统通知、后台轮询、统计、关注内容频道、批量取消、游客追更、离线写队列与旧客户端数据导入不在本批。不复用收藏 outbox，不把未确认远端操作称为成功。

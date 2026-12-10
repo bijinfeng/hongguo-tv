@@ -12,6 +12,7 @@ import {
   output,
   parallel,
   parseArgs,
+  packageCargoEnv,
   pnpm,
   prepareNsh,
   nshSpec,
@@ -416,12 +417,17 @@ try {
         await rm(resolve(root, 'apps', target, '.nsh/out'), { recursive: true, force: true });
         await nsh('build', target, entry);
         console.log(`Packaging ${target}: ${mode}`);
-        await nsh('package', target, [
-          ...entry,
-          '--target',
-          nativeTarget(target),
-          ...(target === 'tv' ? ['--abi', tvAbi()] : []),
-        ]);
+        await nsh(
+          'package',
+          target,
+          [
+            ...entry,
+            '--target',
+            nativeTarget(target),
+            ...(target === 'tv' ? ['--abi', tvAbi()] : []),
+          ],
+          packageCargoEnv(target),
+        );
       }
       if (target === 'tv') await packageTvHost();
       break;

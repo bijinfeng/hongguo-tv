@@ -2,13 +2,20 @@
 
 本文件记录随本项目源码或二进制分发、但不是本项目自有代码的来源与许可要求。
 
+## 迁移期行为参考（已退役，不再分发）
+
+迁移期曾以 [`aston314/hongguo-tv`](https://github.com/aston314/hongguo-tv) 固定提交
+`de9712bf358dcbdf8a188e26cba711e3e5354e8a` 的 Go 源码作为只读行为参考。该快照与
+`legacy:*` 链路已于 2026-12-10 从本仓库移除，不再随本项目分发；当前及历史文档中的
+`upstream/...` 路径默认指该外部提交下的文件，另行标注提交的向量按标注。需要复核时按对应提交读取，不重新引入 Go 构建。
+
 ## Mobile-v5 播放取源
 
 `crates/core/src/playback/sign_v5.rs`、`crates/core/src/playback/provider/mobile_v5.rs` 与
 `crates/core/src/playback/sign_v5/tables.rs` 实现了红果移动端 v5 播放取源协议。
 
 - 协议形状、互操作常量（magic、key、SBox、hash 表、F13 seed 与初值）以及固定测试向量，
-  来自 [`aston314/hongguo-tv`](https://github.com/aston314/hongguo-tv) 的
+  来自 [`aston314/hongguo-tv@de9712bf`](https://github.com/aston314/hongguo-tv/tree/de9712bf358dcbdf8a188e26cba711e3e5354e8a) 的
   `core/cmd/hongguotv/playback_v5_{sign,carrier,constants}.go` 与 `testdata/signing-v5-*.json`；
   该上游文件标注 `SPDX-License-Identifier: GPL-3.0-only`，其自身又源自
   [`N3urda/hongguoTV`](https://github.com/N3urda/hongguoTV) commit `18c37c2`。

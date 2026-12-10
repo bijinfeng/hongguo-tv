@@ -55,7 +55,7 @@ Windows／Linux 仍是构建目标并继续产出未签名预览包，但真机�
 | 下载与附属入口 | 区分播放缓存/下一集预取、更新包下载与应用安装；离线剧集下载待行为核对。打赏与应用推荐已由用户排除                      |
 | 平台专属能力   | Android TV 遥控/媒体键、系统电视首页频道及原客户端其他宿主能力；为适用端验收，不为验收宿主补造系统不具备的能力         |
 
-功能基线从 `upstream.lock.json` 固定的上游提交开始，已有证据见 `upstream/hongguo/README.md` 和 `upstream/hongguo/core/cmd/hongguotv/ui/`。实施前需要形成逐项功能与行为验收清单；更新基线时显式记录范围变化。
+功能基线为 [`aston314/hongguo-tv@de9712bf`](https://github.com/aston314/hongguo-tv/tree/de9712bf358dcbdf8a188e26cba711e3e5354e8a)。Go 源码快照与 legacy 链路已于 2026-12-10 从本仓库移除，行为指针按该提交的 `core/cmd/hongguotv/` 外部追溯。实施前需要形成逐项功能与行为验收清单；更新基线时显式记录范围变化。
 
 ### 设计与真实能力的边界
 
@@ -68,7 +68,7 @@ Windows／Linux 仍是构建目标并继续产出未签名预览包，但真机�
 
 ### 技术与行为约束
 
-- 产品采用 NSH TSX + Rust、pnpm/Cargo 工作区；不引入 React、Vite 或依赖 DOM 的 UI 库。Go 只作为迁移期行为参考，不进入目标产品的业务、正常开发和发行依赖。
+- 产品采用 NSH TSX + Rust、pnpm/Cargo 工作区；不引入 React、Vite 或依赖 DOM 的 UI 库。Go 迁移链已退役，不进入目标产品的业务、正常开发和发行依赖。
 - 共享业务归 `packages/app`，控件、主题和动效归 `packages/ui`，各端保持薄入口。目标中持久状态归 Rust，页面状态归 TSX；当前迁移进展以 `README.md` 和 `ARCHITECTURE.md` 为准。
 - 两端保持业务含义与记录规则一致，保留必要宿主差异。Android 不自动等于 TV，不能只按操作系统名称决定输入方式。
 - 真正开始播放后才记录观看进度；分页、切集、返回、后台恢复和过期请求取消必须保留明确行为。加载、播放错误和同步失败不能互相伪装。
@@ -88,7 +88,7 @@ Windows／Linux 仍是构建目标并继续产出未签名预览包，但真机�
 
 ## Evidence on Hand
 
-- `upstream.lock.json`：固定行为参考来源；`upstream/hongguo/` 是只读快照。
+- [`aston314/hongguo-tv@de9712bf`](https://github.com/aston314/hongguo-tv/tree/de9712bf358dcbdf8a188e26cba711e3e5354e8a)：固定行为参考来源；Go 源码快照已退役，历史记录中的 `upstream/...` 路径均相对该提交。
 - `README.md`、`ARCHITECTURE.md`、`ENGINEERING.md`：目标结构、当前实现和工程约束。
 - `DESIGN.md`：现有验证界面的视觉、输入和动效约束；其中的阶段范围不代替本文件确认的首期完整功能目标。
 - `feature-ledger.md`：工程基线和迁移前 harness／macOS 播放证据，以及尚未完成的 Android TV、账号、平台和交付验收。
