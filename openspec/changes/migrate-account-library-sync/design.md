@@ -4,7 +4,7 @@
 
 动机见 proposal。当前 `AccountService` 已拥有 `SavedSession`、活动 `LibraryStore` 和 owner epoch；`AccountCommandResult` 返回同一协调器下的 account＋library。`LibraryStore` 的游客 v2／账号 v3 只有 history、recent_searches 和账号 owner，注册操作仍接受 `HistoryChange`。`Entry` 只表达历史，不能把仅收藏的卡片塞进其历史数组。当前正式 `Account.tsx` 有账号／历史入口，`History.tsx` 有虚拟列表和管理，详情尚无正式收藏功能。
 
-基于当前源码，不把活跃账号变更或正在进行的扫码验收视作整批通过。固定上游：`de9712bf358dcbdf8a188e26cba711e3e5354e8a`；下述行指针均相对该提交的 `upstream/hongguo/core/cmd/hongguotv/`。
+基于当前源码，不把活跃账号变更或正在进行的扫码验收视作整批通过。固定外部提交：`de9712bf358dcbdf8a188e26cba711e3e5354e8a`（`aston314/hongguo-tv`）；下述行指针均相对该提交的 `core/cmd/hongguotv/`。
 
 ## Goals / Non-Goals
 

@@ -6,7 +6,7 @@
 
 `crates/core/src/library/{mod.rs,store.rs,README.md}` 已定义 generated `Library/HistoryChange`：只支持 guest，`remove(kind=history, series_id)` 与 `clear(kind=history)` 幂等，事务 commit 后返回完整快照。HTTP/native 已接相同逻辑，数据库版本为 2；取消 future 不能撤销已经开始的 SQLite 阻塞事务。现有 core/HTTP 测试已覆盖删除、清空、owner 冲突、失败和重启，不重建存储。
 
-固定行为依据为 `upstream/hongguo/core/cmd/hongguotv/library.go` 的分类删除、`ui/app.js::changeLibrary/renderLibrary/confirmClearLibrary` 的写序列和焦点，以及当前 `design/prototype/app.js::historyPage` 的管理选择与确认。原型的统计、账号状态和模拟成功不进入生产。`migrate-guest-history` 与 `implement-approved-browsing-ui/continue-watching` 保持原有语义。
+固定行为依据为 `aston314/hongguo-tv@de9712bf358d` 的 `core/cmd/hongguotv/library.go` 分类删除、`ui/app.js::changeLibrary/renderLibrary/confirmClearLibrary` 的写序列和焦点，以及当前 `design/prototype/app.js::historyPage` 的管理选择与确认。原型的统计、账号状态和模拟成功不进入生产。`migrate-guest-history` 与 `implement-approved-browsing-ui/continue-watching` 保持原有语义。
 
 ## Goals / Non-Goals
 

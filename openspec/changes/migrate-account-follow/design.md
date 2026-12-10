@@ -4,7 +4,7 @@
 
 见 proposal。当前 `AccountService` 已拥有活动账号、owner／epoch、私有会话与同步生命周期；`account/passport/cloud.rs` 已有固定 endpoint、签名、有界响应、账号凭据校验和安全错误。`packages/app/src/store.ts` 的账号状态、导航／焦点意图与 Detail／Account 可直接扩展，但还没有 follow 状态或页面。
 
-本批固定来源是 `upstream.lock.json` 的 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`。本地 `follow.go`、`notifications.go`、`lists.go`、`library.go`、`ui/app.js`、`ui/index.html` 的 blob 匹配锁文件。`docs/reference-product-inventory.md` 引用的较新版本不替代本批 wire；不运行或修改 vendored Go。
+本批固定来源是固定外部提交 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`（`aston314/hongguo-tv`）。本地 `follow.go`、`notifications.go`、`lists.go`、`library.go`、`ui/app.js`、`ui/index.html` 的 blob 匹配该提交。`docs/reference-product-inventory.md` 引用的较新版本不替代本批 wire；不运行或修改已退役的 Go 参考。
 
 ## Goals / Non-Goals
 

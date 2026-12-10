@@ -6,7 +6,6 @@
   "ignorePatterns": [
     ".agents/**",
     ".claude/**",
-    "upstream/**",
     ".local/**",
     "artifacts/**",
     "**/.nsh/**",
@@ -14,7 +13,6 @@
     "**/target/**",
     "**/runtime.generated.json",
     "skills-lock.json",
-    "upstream.lock.json",
     "pnpm-lock.yaml",
     "packages/contracts/src/generated.ts",
     "contracts/openapi.json",

@@ -1,4 +1,4 @@
-//! Follow wire pinned to upstream.lock.json de9712bf358d, separate from favorites/reservations.
+//! Follow wire pinned to aston314/hongguo-tv@de9712bf358d, separate from favorites/reservations.
 use super::{CloudError, PassportClient, PassportError, cloud::Endpoint, valid_id};
 use crate::{account::FollowItem, catalog};
 use serde_json::{Map, Value, json};

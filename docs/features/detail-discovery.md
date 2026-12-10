@@ -8,7 +8,7 @@
 
 ## 来源与边界
 
-固定来源为 `upstream/hongguo/core/cmd/hongguotv/hongguo_client.go` 的 SeriesDetail、normalizeSeriesActors、normalizeRelatedDramas 和 extractDeferredRecommendations。只从精确详情 loader 与合格延迟 JSON 读取数据，不执行网页 JavaScript，不迁移剧评。
+固定来源为 `aston314/hongguo-tv@de9712bf358d` 的 `core/cmd/hongguotv/hongguo_client.go`：SeriesDetail、normalizeSeriesActors、normalizeRelatedDramas 和 extractDeferredRecommendations。只从精确详情 loader 与合格延迟 JSON 读取数据，不执行网页 JavaScript，不迁移剧评。
 
 完整详情响应上限 12 MiB；延迟 JSON 上限 8 MiB；演员与相关推荐原始数组各最多 2048 行，超限失败而非静默截断。姓名最多 100 Unicode 字符，图片地址最多 2048 字节并经过公开 HTTPS 白名单。演员按有效 ID 或无 ID 姓名去重，相关作品按精确系列 ID 去重、排除当前作品及不支持类型；演员编号不当成系列编号，摘要不带选集。
 

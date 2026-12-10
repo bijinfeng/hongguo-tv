@@ -8,6 +8,7 @@ import { boundaries } from '../src/boundaries.mjs';
 import {
   nativeTarget,
   nshDistribution,
+  packageCargoEnv,
   parseArgs,
   runtimeConfig,
   runtimeMode,
@@ -102,6 +103,14 @@ test('TV host build type is explicit and fail-closed', () => {
     () => tvBuildType({ HONGGUO_TV_BUILD_TYPE: 'profile' }),
     /must be debug or release/,
   );
+});
+
+test('macOS desktop packaging keeps runner symbols for valid proc-macro dylibs', () => {
+  assert.deepEqual(packageCargoEnv('desktop', 'darwin'), {
+    CARGO_PROFILE_RUNNER_STRIP: 'none',
+  });
+  assert.deepEqual(packageCargoEnv('desktop', 'linux'), {});
+  assert.deepEqual(packageCargoEnv('tv', 'darwin'), {});
 });
 
 test('NSH child environment finds Cargo without changing the caller PATH', () =>

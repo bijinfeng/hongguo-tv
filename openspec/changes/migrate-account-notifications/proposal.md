@@ -28,4 +28,4 @@
 - `crates/core`：账号作用域通知 DTO、来源快照比较、独立 SQLite 持久化、owner/generation fencing。
 - `crates/http-api`、`crates/native-bridge`、`packages/contracts`：GET/POST 通知接口、错误映射和生成契约。
 - `packages/core-client`、`packages/app`、`packages/ui`：共享通知查询/已读状态、账号活动入口和桌面/TV 布局适配。
-- 不新增依赖，不修改 `upstream/hongguo/`，保留未完成的真实账号与真实数据验收台账。
+- 不新增依赖，不重新引入 Go 或 vendored 上游源码，保留未完成的真实账号与真实数据验收台账。

@@ -42,7 +42,6 @@ test('documentation is the only class that skips every build job', () => {
     'docs/history/2026-11-20/gate-and-release.md',
     'docs/design/tv-redesign.md',
     'openspec/specs/playback/spec.md',
-    'upstream/hongguo/core/cmd/hongguotv/minireel.go',
     'README.md',
     'THIRD_PARTY_NOTICES.md',
     'LICENSE',
@@ -68,7 +67,7 @@ test('non-build configuration files skip the full matrix', () => {
   for (const path of ['.oxfmtrc.json', '.oxlintrc.json', 'rustfmt.toml'])
     assert.deepEqual(classify(path), none, path);
   // Dependency-bot and non-build lock files.
-  for (const path of ['renovate.json', 'skills-lock.json', 'upstream.lock.json'])
+  for (const path of ['renovate.json', 'skills-lock.json'])
     assert.deepEqual(classify(path), none, path);
   // IDE and agent configuration directories.
   for (const path of [

@@ -9,7 +9,7 @@
 - `crates/core/src/media.rs` 只有 ByteRange，尚无媒体网络或存储实现；`http-api/src/lib.rs` 的 `/api/v1/play/info` 为 501，未注册媒体路由。`services/core-api`（本批写作时为 `services/web-api`）只装配 CatalogClient 与 LibraryStore。
 - `packages/contracts/src/index.ts` 的 PlayInfo 为手写兼容类型；core-client 固定请求 range/default，并只允许同源 `/minireel-proxy/media/`。此 URL 安全边界保留。
 - `packages/app/src/pages/Player.tsx` 已有 Video、暂停／seek／下一集及 progressSession，但未实现定稿的两端播放器布局、选集面板、控制层或质量切换。业务 store 与 NavStack 现已按挂载隔离，不能引入新的模块级播放器状态。
-- 固定参考为 `upstream.lock.json` 的 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`。本次只读检查了 `minireel.go`、`minireel_source_sequence.go`、`minireel_single_model.go`、`minireel_single_registered.go`、`minireel_sign.go`、`minireel_range.go` 和播放器原型规格。它不是一个无状态 URL 转发：身份注册、来源预算、编解码及媒体准备均影响成功。
+- 固定参考为固定外部提交 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`（`aston314/hongguo-tv`）。本次只读检查了 `minireel.go`、`minireel_source_sequence.go`、`minireel_single_model.go`、`minireel_single_registered.go`、`minireel_sign.go`、`minireel_range.go` 和播放器原型规格。它不是一个无状态 URL 转发：身份注册、来源预算、编解码及媒体准备均影响成功。
 - 设计真值是 `design/prototype/{desktop,tv}.{js,css}` 与 `docs/design/prototype-system.md`，不是当前兼容 Player；各入口 Video 的生成类型已有 volume/rate 和 seek。全屏需核对相应宿主公开 API，不能套用 DOM 或私有接口。
 
 ## Goals / Non-Goals

@@ -1,6 +1,6 @@
 # Anonymous release calendar fixtures
 
-Synthetic public metadata follows the fixed reference paths in `upstream/hongguo/core/cmd/hongguotv/lists.go` and its independent-cursor test. No account state, credentials, sessions from live services, tracking payloads, or full episode details are captured.
+Synthetic public metadata follows the fixed reference paths in `aston314/hongguo-tv@de9712bf358d`'s `core/cmd/hongguotv/lists.go` and its independent-cursor test. No account state, credentials, sessions from live services, tracking payloads, or full episode details are captured.
 
 Run `cargo test --locked -p hongguo-core calendar`, `cargo test --locked -p hongguo-native-bridge calendar`, and `pnpm codegen:check`. The opt-in `calendar_probe -- --anonymous-live` prints aggregate counts only; it does not prove UI, selected-day completeness, account reservations, or playback.
 

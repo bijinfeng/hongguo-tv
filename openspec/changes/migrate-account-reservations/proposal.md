@@ -23,4 +23,4 @@
 
 ## Impact
 
-涉及 account 核心、HTTP／native、contracts／core-client 和共享 app。不新增依赖、crate、UI 工具链或离线写队列；不修改 upstream。固定 wire 依据 `upstream.lock.json` 的 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`，重点为 `lists.go`、`lists_test.go`、`series_seasons.go` 和相关 UI。更新提醒、统计及其他剩余 MVP 功能仍在后续批次，不因此移出产品范围。
+涉及 account 核心、HTTP／native、contracts／core-client 和共享 app。不新增依赖、crate、UI 工具链或离线写队列；不重新引入 Go 或 vendored 上游源码。固定 wire 依据固定外部提交 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`（`aston314/hongguo-tv`），重点为 `lists.go`、`lists_test.go`、`series_seasons.go` 和相关 UI。更新提醒、统计及其他剩余 MVP 功能仍在后续批次，不因此移出产品范围。

@@ -1,5 +1,5 @@
 {
-  "reference": "upstream/hongguo (read only)",
+  "reference": "aston314/hongguo-tv@de9712bf358dcbdf8a188e26cba711e3e5354e8a (read only; source retired)",
   "revision": "69f93dc610450803a34ec427b6db2dc3dd18d030",
   "files": {
     "search_discovery.go": "b3e281516d2d13bbace9c267ce55ea51e6ce6767ba881aaed575fcbb39219eac",
@@ -11,5 +11,5 @@
     "testdata/passport-vectors.json": "644b9c43ac565e73e993544ed9164ca64557d2e4043ed7b55087604e95058f20"
   },
   "fixture": "passport-vectors.json contains fixed synthetic device IDs, no captured client state; copied without executing Go, whitespace formatted only",
-  "revision_kind": "containing workspace commit; upstream behavior pin remains upstream.lock.json"
+  "revision_kind": "containing workspace commit; upstream behavior pin remains de9712bf358dcbdf8a188e26cba711e3e5354e8a"
 }

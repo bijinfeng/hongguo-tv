@@ -112,7 +112,7 @@ async function manifest(name) {
     .filter(Boolean)
     .filter(
       (path) =>
-        !/^(?:upstream|artifacts|target|\.local)\//.test(path) &&
+        !/^(?:artifacts|target|\.local)\//.test(path) &&
         !path.includes('/.nsh/') &&
         !path.endsWith('/runtime.generated.json'),
     )

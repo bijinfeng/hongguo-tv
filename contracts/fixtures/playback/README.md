@@ -1,6 +1,6 @@
 # Playback fixtures
 
-These hand-authored envelopes contain synthetic IDs and `.invalid` media URLs. `manifest.json` pins the read-only behavior reference and records each inspected file digest. Crypto/signature vectors copied from the pinned reference retain their independent provenance; no test executes Go or imports client data.
+These hand-authored envelopes contain synthetic IDs and `.invalid` media URLs. `manifest.json` pins the external behavior reference and records each inspected file digest; the Go source snapshot is retired. Crypto/signature vectors copied from the pinned reference retain their independent provenance; no test executes Go or imports client data.
 
 Current domain boundary: only ordinary drama content type `1004`, exact nonzero decimal string IDs up to 32 digits, automatic or 100P–9999P quality, and the documented default/auto/software aliases. The aliases select a capability profile; they do not prove a host decoder works. Unsupported content families fail before I/O.
 
