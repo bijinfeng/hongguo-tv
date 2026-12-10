@@ -26,7 +26,7 @@ Button 的文案是 children，等待用 `loading`，原生引用用 `ref`；Sel
 
 TV 焦点由 `foundation.tvFocusClass(role)` 描述：角色只改变控件自身（按钮、图标、chip、行、键盘、播放器、输入框），海报由 `PosterCard` 的 `focused` 状态贴边描边并轻抬封面；页面不另画外环，原生 `TvRemote` 也不叠加。二元设置使用 `SettingsToggleRow`：整行是 switch 焦点，右侧官方 Switch 只显示状态，确认键切换。
 | 异步确认、官方 Sheet 上的侧板、工具栏与折叠内容 | [overlay](./src/overlay.tsx)；确认使用官方 AlertDialog，侧板使用官方 Sheet，普通 Dialog／Popover／DropdownMenu／Tooltip／Toaster 直接使用官方组件 |
-| 设置、筛选、日期、选季与榜单 | 对应 SettingsRow／SettingsSection／FilterChoices／ChoiceList／DateChoice／SeasonChoice／RankingCard／RadarTable 源文件 |
+| 设置、筛选、日期、选季与榜单 | 对应 SettingsRow／SettingsSection／FilterChoices／ChoiceList／DateChoice／SeasonChoice／RankingCard 源文件 |
 | 影视封面、继续观看、选集与影院布局 | [content](./src/content.tsx)、[player](./src/player.tsx)；内部动作和滑杆使用官方组件 |
 
 图标直接从 `nsh-icon` 导入 `Icon`，从 `nsh-icon-lucide` 导入图标常量；不经本包包装或转出。与 Longbridge 控件的有限 `IconName` 区分，尺寸和颜色规则见 [统一图标](../../DESIGN.md#统一图标)。
@@ -34,8 +34,6 @@ TV 焦点由 `foundation.tvFocusClass(role)` 描述：角色只改变控件自�
 业务状态与请求留在 `packages/app`；本包不读取网络、账号、存储或媒体服务。内部直接导入对应 owner，不循环导入包根。官方组件不够用时先确认确实缺失，再新增有明确业务职责的组合，不重建基础控件。
 
 返回、目的地、日期、选季、搜索建议和设置入口组合使用官方 Button。DateChoice 默认显示一行，`strip` 将星期与月日上下排列，辅助功能名称始终包含完整日期。选季状态和长说明放在固定高度的动作外并自然增高。影视卡片的 CardRoot 不用于普通按钮。 ContinueCard 的 `buttonRef` 与 `detailButtonRef` 分别提供续播和详情入口的来源引用，调用方将返回焦点交还实际触发入口。影院中的官方控件通过 ThemeScope 采用官方深色外观，不覆盖其颜色。
-
-RadarTable 使用官方 DataTable 的默认表头、单元格和数字对齐；业务列通过官方 `autoFit`／`fitPadding`／宽度边界描述内容空间，内距来自官方 token。读取详情的状态附在原有标题后，不替换行身份，不创建第二套表格绘制。
 
 ## 主题与验收
 

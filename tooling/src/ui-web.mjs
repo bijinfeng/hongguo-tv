@@ -67,7 +67,7 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
       fixtures.push(radar);
       const routes = [
         { matches: /^\/api\/v1\/lists\/(?:calendar|new)(?:\?|$)/, origin: calendar.origin },
-        { matches: /^\/api\/v1\/(?:lists\/rank|radar)(?:\?|$)/, origin: radar.origin },
+        { matches: /^\/api\/v1\/lists\/rank(?:\?|$)/, origin: radar.origin },
         // These synthetic identities belong only to the rankings fixture. Browsing owns
         // the shared detail path for its own IDs, including the overlapping drama 201.
         { matches: /^\/api\/v1\/actors\/works\?actor_id=(?:101|202)$/, origin: radar.origin },
@@ -95,7 +95,7 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
         });
         upstream.end(chunks.length ? Buffer.concat(chunks) : undefined);
       });
-      // All routes not owned by calendar or radar belong to the shared browsing fixture.
+      // All routes not owned by calendar or rankings belong to the shared browsing fixture.
       routes.push({ matches: /./, origin: browsing.origin });
       await new Promise((done, reject) => {
         proxy.once('error', reject);
@@ -179,7 +179,6 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
         ['Dates', 'CalendarChoices', '@hongguo/ui/preview/date-choice', false],
         ['Seasons', 'SeasonChoices', '@hongguo/ui/preview/season-choice', false],
         ['Rankings', 'RankingRows', '@hongguo/ui/preview/ranking-card', true],
-        ['Radar', 'RadarTables', '@hongguo/ui/preview/radar-table', true],
       ];
       for (const [file, component, module, targeted] of samples)
         await writeFile(
@@ -366,13 +365,11 @@ export function businessTestEntry(product) {
   return `import {registerComponentTests,registerOverlayTests,registerDateChoiceTests} from '@hongguo/ui/testing';
 import {registerSeasonChoiceTests} from '@hongguo/ui/testing/season-choice';
 import {registerRankingCardTests} from '@hongguo/ui/testing/ranking-card';
-import {registerRadarTableTests} from '@hongguo/ui/testing/radar-table';
 registerComponentTests('./Gallery.tsx', {target:'${product}'});
 registerOverlayTests('./Gallery.tsx', {target:'${product}'});
 registerDateChoiceTests('./Dates.tsx','${product}');
 registerSeasonChoiceTests('./Seasons.tsx','${product}');
 registerRankingCardTests('./Rankings.tsx','${product}');
-registerRadarTableTests('./Radar.tsx','${product}');
 `;
 }
 

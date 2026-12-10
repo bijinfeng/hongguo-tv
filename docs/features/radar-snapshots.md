@@ -26,9 +26,9 @@ HTTP／native 使用同一 `GET /api/v1/radar`。只接受空查询与无请求�
 
 后端保留快照／飙升榜、分类／指标／类型筛选及刷新的数据能力；产品界面已不再提供入口，也没有前端 controller 或表格。以下布局、输入、动效和验证记录是移除前的历史资料，不再代表当前产品范围。
 
-正式入口是 `apps/*/App.tsx` → `@hongguo/app` → `src/pages/Rankings.tsx`／`Radar.tsx`，请求经 core-client 进入 Rust。`package.json` 的 `testing/*` 只显式导出 `test/` 中的状态夹具和验收脚本，不供正式入口加载；宿主验收使用同一生产 App 注入本地 HTTP 样本，组件样例则单独验证 UI 契约，不将样例数据放进产品路由。
+移除前的正式入口曾是 `apps/*/App.tsx` → `@hongguo/app` → `src/pages/Rankings.tsx`／`Radar.tsx`，请求经 core-client 进入 Rust；这些前端文件已删除。`package.json` 的 `testing/*` 只显式导出 `test/` 中的状态夹具和验收脚本，不供正式入口加载；宿主验收使用同一生产 App 注入本地 HTTP 样本，组件样例则单独验证 UI 契约，不将样例数据放进产品路由。
 
-三端使用同一个 RadarTable，内部直接组合官方 DataTable，由官方管理横纵虚拟化、表头、单元格、数值对齐和键盘选择。列内容通过官方列 API 适配：自动列宽计入官方内距，短列保留可读空间，长标题限制宽度并按官方方式截断；不再维护兄弟 Scroll／List、`translateX` 或逐行 Button。业务 wrapper 只保留精确字符串 ID、详情意图和来源恢复；切换集合重挂载，同一集合刷新保留位置，返回通过官方 ref 揭示标题列和对应行并恢复 grid 焦点。来源恢复仍受当前视图、活动页面、组件生命周期和较新输入约束；当前通过与开放失败以 [功能台账](../feature-ledger.md#基础组件还原) 为准。
+移除前，三端使用同一个 RadarTable，内部直接组合官方 DataTable，由官方管理横纵虚拟化、表头、单元格、数值对齐和键盘选择。列内容通过官方列 API 适配：自动列宽计入官方内距，短列保留可读空间，长标题限制宽度并按官方方式截断；不再维护兄弟 Scroll／List、`translateX` 或逐行 Button。业务 wrapper 只保留精确字符串 ID、详情意图和来源恢复；切换集合重挂载，同一集合刷新保留位置，返回通过官方 ref 揭示标题列和对应行并恢复 grid 焦点。来源恢复仍受当前视图、活动页面、组件生命周期和较新输入约束；当前通过与开放失败以 [功能台账](../feature-ledger.md#基础组件还原) 为准。
 
 筛选、日期、加载、错误重试和缓存反馈共用 `radar-controls` 滚动区；过期、增长分支与缓存提示紧凑排列并自动换行。控件区上限为 TV `tvUnit(360)`／桌面 256，并根据页面测得的高度收缩，为正文预留 TV `tvUnit(280)`／桌面 200 及 16 的区间间距，以容纳列导航、表头和至少一条完整行。状态叠加增加滚动内容，不继续侵占正文。
 
@@ -39,7 +39,7 @@ HTTP／native 使用同一 `GET /api/v1/radar`。只接受空查询与无请求�
 - 读取真实详情期间保留所选行与原标题，在标题后附读取状态，错误与重试在表格附近反馈；确认成功才导航。返回按精确 ID 恢复表格位置和 grid 焦点，较新用户输入取消迟到恢复；reveal 遵守减少动态设置。
 - 不新增弹层、装饰动效或声音。浅深、TV 大字、键盘／DPAD、减少动态与来源返回分别验收；截图不作为逐帧动效或读屏通过证据。
 - 雷达控件带位于表格上方，由来源／日期 meta、刷新、视图 Tabs、筛选与列导航组成；不为控件区单独限高，表格按剩余高度伸展。过期、增长分支、缓存提示与错误重试合并为紧凑可换行状态行，在原处即时更新，不扩张控件带挤压正文，也不新增滚动或布局动效。
-- 三端复用同一个 RadarTable：表头与数据行共用同一组列宽，表头 hairline、无卡片容器、行间 hairline。桌面列宽固定，列导航 ‹ › 或横向滚轮移动同一列窗口；TV 按视口分配列宽、不横向滚动，整行是一个焦点动作（保留标题作为可访问名称），DPAD 只上下移动行。List 保持独立可测量视口，来源恢复按精确 ID 与标题；该结构仍须经最终宿主矩阵验收。
+- 移除前，三端复用同一个 RadarTable：表头与数据行共用同一组列宽，表头 hairline、无卡片容器、行间 hairline。桌面列宽固定，列导航 ‹ › 或横向滚轮移动同一列窗口；TV 按视口分配列宽、不横向滚动，整行是一个焦点动作（保留标题作为可访问名称），DPAD 只上下移动行。List 保持独立可测量视口，来源恢复按精确 ID 与标题；该结构仍须经最终宿主矩阵验收。
 
 ## 当前验证边界
 
@@ -47,7 +47,7 @@ HTTP／native 使用同一 `GET /api/v1/radar`。只接受空查询与无请求�
 - `cargo clippy --workspace --all-targets -- -D warnings` 与 `pnpm codegen:check` 已通过。日志：`artifacts/radar-ui/logs/clippy-final.log`、`codegen-check-final.log`。
 - 固定生产来源的显式只读 probe 通过，见 `artifacts/radar-ui/logs/core-live-probe.log`：四个榜单桶各 100 项，榜单日期 2026-11-14／前期 2026-11-13；增长 760 项，日期亦为 2026-11-14／2026-11-13。两分支均非 stale，缓存写入成功且可重新打开。该时点聚合结果只证明服务读取与缓存，不证明持续可用或 App 详情、输入与返回链路。
 - 新数值列宽下，Web 与 macOS 真实 HTTP 宿主各 4／4，覆盖 1180×780／1440×1000 浅深；macOS 以 `--foreground` 运行。日志：`web-host-width-final.log`、`macos-host-width-final.log`，均位于 `artifacts/radar-ui/logs/`。覆盖精确详情身份、迟到拒绝、分支缓存／重试、列切换及较后来源返回。
-- `table-three-targets-current.log` 中三端独立 RadarTable check、build 与每端 3／3 测试通过；这是数值列宽修复前的结果，不能当作新列宽最终验证。`ui-three-targets-current.log` 的公共 UI check／test 三端各 16／16，包含当前 Button `labelLines`；`prototype-current.log` 的原型 28／28 通过。
+- 历史记录：`table-three-targets-current.log` 中三端独立 RadarTable check、build 与每端 3／3 测试通过；这是数值列宽修复前的结果，不能当作新列宽最终验证。`ui-three-targets-current.log` 的公共 UI check／test 三端各 16／16，包含当前 Button `labelLines`；`prototype-current.log` 的原型 28／28 通过。
 - TV 基线在 API34 独立宿主浅色 1.0／深色 1.0／深色 1.3 各 48 项通过，证据 `artifacts/rankings-ui/android-real-adapter/2026-11-15T00-48-36-570Z/`；官方榜身份回归同三档各 21 项通过，证据 `2026-11-15T00-51-02-363Z/`。新列宽最终 TV 全组也已通过，同三档各 48 项，日志 `tv-all-width-final.log`，证据 `2026-11-15T01-02-08-666Z/`。最终 `restoration.json` 三组 passed／nativePassed 均为 true、11 项 cleanup 成功、errors 为空，生产 APK 路径／SHA、字号、主题、前台和 reverse 前后相同，独立验收包已卸载。
 
 独立视觉复核实际查看 TV 浅色的快照、缓存、身份错误、末列、较后行来源／返回、增长和刷新错误 8 张，以及深色／大字号各缓存、末列、返回 3 张，共 14 张；这些图属于列宽修复前源码。新列宽桌面另看 1180×780 浅色快照、标题 hover、末列、stale 与较后行返回 5 张：完整 i64 已单行，数值对齐、状态换行和完整行可读性可接受。顶层雷达 Tab 的 hover 背景仍有覆盖选中下划线的轻微视觉发现，选中文字继续可读；未将全部 finishing 项记为通过。

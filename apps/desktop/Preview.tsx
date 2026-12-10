@@ -29,7 +29,6 @@ import {
 } from '@hongguo/app/testing/suggestions-state';
 import { UpdatesStateFixture } from '@hongguo/app/testing/updates-state';
 import { CalendarChoices } from '@hongguo/ui/preview/date-choice';
-import { RadarTables } from '@hongguo/ui/preview/radar-table';
 import { RankingRows } from '@hongguo/ui/preview/ranking-card';
 import { SeasonChoices } from '@hongguo/ui/preview/season-choice';
 import logoMark from './assets/hongguo-logo.png';
@@ -73,8 +72,6 @@ mount(() => {
       return <CalendarChoices target={target} />;
     case 'ranking-card':
       return <RankingRows target={target} />;
-    case 'radar-table':
-      return <RadarTables target={target} />;
     case 'season-choice':
       return <SeasonChoices target={target} />;
     case 'season-components':

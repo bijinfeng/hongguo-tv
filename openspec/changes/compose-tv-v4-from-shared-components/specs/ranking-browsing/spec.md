@@ -19,7 +19,7 @@ The system SHALL present desktop ranked media rows and a TV selector sidebar wit
 #### Scenario: Prototype demonstration has no real capability
 
 - **WHEN** a prototype presents a five-axis rating without supporting upstream behavior or real data
-- **THEN** the rating is cancelled rather than rendered, synthesized from heat or tracked as a missing MVP protocol; the fixed upstream radar.go third-party ranking snapshots and growth lists remain a separate migration limited to their existing behavior and fields
+- **THEN** the rating is cancelled rather than rendered, synthesized from heat or tracked as a missing MVP protocol
 
 #### Scenario: Dense valid selectors retain access to content
 

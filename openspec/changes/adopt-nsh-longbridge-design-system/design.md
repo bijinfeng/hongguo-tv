@@ -66,7 +66,7 @@ packages/ui adapter --> packages/app combinations --> apps/* hosts
 2. Button、Input、Field、Checkbox、Switch、Slider、Tabs、Select；
 3. Dialog、AlertDialog、Popover、Menu、Toast、Pagination、Progress、Skeleton、Avatar、Card；
 4. SearchField、SettingsRow、ActionRow、NavigationItem 等红果组合；
-5. PosterCard、RankingCard、SeasonChoice、DateChoice、RadarTable 和影院家族；
+5. PosterCard、RankingCard、SeasonChoice、DateChoice 和影院家族；
 6. Desktop/Web 页面排版；
 7. TV 页面、遥控、IME、影院和真实流程。
 

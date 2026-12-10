@@ -521,88 +521,6 @@ public final class RankingsAcceptance extends Instrumentation {
         check("dense retry advances without losing results", () -> !has("ranking-more") && focused("ranking-drama:901"));
     }
 
-    private boolean completeRadar(String id) {
-        Rect item = bounds(id);
-        Rect viewport = bounds("radar-table");
-        // TV rows are one full-width action: the focus ring is drawn inside the row, so only the
-        // vertical lane has to prove the ring fits. The horizontal edge equals the table edge.
-        return !item.isEmpty() && !viewport.isEmpty()
-            && item.left >= viewport.left && item.right <= viewport.right
-            && item.top >= viewport.top + 4 && item.bottom <= viewport.bottom - 4;
-    }
-
-    private void radar() throws Exception {
-        activate("ranking-view-radar");
-        check("radar uses independent snapshot source", () -> has("radar-entry-101"));
-        check("subsequent radar rows are laid out and accessible", () -> has("radar-entry-102"));
-        check("both source dates remain visible", () -> hasText("快照日期 2026-11-13 · 指标日期 2026-11-14"));
-        capture("radar-snapshot");
-        // TV shows its own complete column set; the desktop's extra columns and arrow controls are
-        // deliberately absent rather than clipped behind an invisible edge.
-        check("TV keeps one visible column set with all rendered metrics", () -> has("radar-column-rank")
-            && has("radar-column-title") && has("radar-column-hot") && has("radar-column-d_hot")
-            && !has("radar-column-d_fav") && !has("radar-columns-next") && !has("radar-columns-prev"));
-        capture("radar-columns");
-        focus("radar-entry-101");
-        key(KeyEvent.KEYCODE_DPAD_DOWN);
-        check("table arrow moves to the next title", () -> focused("radar-entry-102"));
-        confirm();
-        check("mismatched detail cannot navigate", () -> has("radar-detail-retry") && !has("episode-1011"));
-        capture("radar-wrong-identity");
-        activate("radar-detail-retry");
-        check("detail failure remains recoverable", () -> has("radar-detail-retry") && !has("episode-1021"));
-        activate("radar-detail-retry");
-        check("exact detail retry opens actual series", () -> has("episode-1021"));
-        back();
-        check("detail returns focus to the exact table title", () -> focused("radar-entry-102"));
-        check("restored table title keeps its full focus ring", () -> completeRadar("radar-entry-102"));
-        activate("radar-entry-101");
-        check("first radar title opens actual detail", () -> has("episode-1011"));
-        back();
-        check("first radar title returns with visible ring", () -> focused("radar-entry-101") && completeRadar("radar-entry-101"));
-        walk("radar-entry-540", KeyEvent.KEYCODE_DPAD_DOWN, 95);
-        check("later virtual row remains fully visible", () -> completeRadar("radar-entry-540"));
-        capture("radar-later-source");
-        confirm();
-        check("later exact ID opens its own detail", () -> has("episode-5401"));
-        back();
-        check("later table return preserves exact ID and full focus ring", () -> focused("radar-entry-540") && completeRadar("radar-entry-540"));
-        capture("radar-later-return");
-        confirm();
-        check("restored later title remains activatable", () -> has("episode-5401"));
-        back();
-        check("second table return preserves identity", () -> focused("radar-entry-540"));
-        activate("radar-view-growth");
-        check("growth is a separate shared table", () -> has("radar-type-all") && has("radar-metric-d_hot") && has("radar-entry-102"));
-        check("heat increment is the visible default sort column", () -> has("radar-column-d_hot") && !has("radar-column-d_fav") && !has("radar-column-r_hot"));
-        capture("radar-growth");
-        activate("radar-type-real");
-        check("native type filter applies real source kind", () -> selected("radar-type-real") && has("radar-entry-101") && !has("radar-entry-102"));
-        activate("radar-metric-d_fav");
-        check("native growth metric filter changes the shared sort", () -> selected("radar-metric-d_fav"));
-        check("favorite increment replaces the sort column and shows its exact value", () -> has("radar-column-d_fav")
-            && !has("radar-column-d_hot") && textIn("radar-entry-101", "0"));
-        capture("radar-filtered-growth");
-        activate("radar-metric-r_hot");
-        check("growth rate replaces the sort column", () -> has("radar-column-r_hot") && !has("radar-column-d_fav"));
-        activate("radar-view-snapshot");
-        check("snapshot selection survives growth browsing", () -> has("radar-entry-101"));
-        activate("radar-refresh");
-        check("partial refresh keeps ranks and identifies stale joined growth", () -> has("radar-entry-101") && has("radar-growth-status"));
-        capture("radar-partial");
-        activate("radar-refresh");
-        check("independent cached branch and failed save are visible", () -> has("radar-stale") && has("radar-cache-warning") && has("radar-entry-101"));
-        capture("radar-cached");
-        activate("radar-refresh");
-        check("refresh failure keeps readable prior content", () -> has("radar-retry") && has("radar-entry-101"));
-        capture("radar-refresh-error");
-        activate("radar-retry");
-        check("refresh retry recovers without invented write", () -> !has("radar-retry") && !has("radar-stale") && has("radar-entry-101"));
-        activate("ranking-view-official");
-        check("official actor and drama ranking remain intact", () -> has("ranking-drama:101") && has("ranking-actor:101"));
-        capture("radar-official-return");
-    }
-
     private AccessibilityNodeInfo labeledControl(AccessibilityNodeInfo node, String value) {
         if (node == null || !node.isVisibleToUser()) return null;
         if (node.isFocusable() && node.isClickable() && text(node, value)) return node;
@@ -781,7 +699,6 @@ public final class RankingsAcceptance extends Instrumentation {
                     case "newer-focus": newerFocus(); break;
                     case "later": later(); break;
                     case "dense": dense(); break;
-                    case "radar": radar(); break;
                     default: throw new AssertionError("Unknown suite");
                 }
             }

@@ -2,7 +2,7 @@
 
 ## Context
 
-See `proposal.md` — Why. Current desktop shell is `<DesktopShell>` = 176 侧栏 + 一个 `flex-1` 右列，右列里 `Topbar`（86 高）再叠 `Pages`。`apps/desktop/nsh.json` 目前只有一个 `window.defaultSize`，没有 `titleBar`，所以系统标题栏仍在。`apps/web/App.tsx` 复用同一个 `DesktopShell`，因此任何外壳改动会同时作用于 Web。
+See `proposal.md` — Why. Current desktop shell is `<DesktopShell>` = 176 侧栏 + 一个 `flex-1` 右列，右列里 `Topbar`（86 高）再叠 `Pages`。`apps/desktop/nsh.json` 目前只有一个 `window.defaultSize`，没有 `titleBar`，所以系统标题栏仍在。`apps/harness/App.tsx` 复用同一个 `DesktopShell`，因此任何外壳改动会同时作用于 Web 宿主。
 
 当前 NSH（0.9.0）的类型已确认这批能力存在（`apps/desktop/.nsh/types/`）：
 

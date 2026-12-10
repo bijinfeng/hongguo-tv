@@ -13,7 +13,7 @@
 | 单端 UI 回归 | `pnpm ui:test --target desktop` 或 `--target tv` | 选择产品布局，渲染宿主仍为 Web       |
 | 产品实际流程 | `pnpm dev --target desktop\|tv`                  | 真实 core 与平台能力，按影响定向验收 |
 
-业务组合按搜索与内容、日期、选季、榜单、雷达和影院组织。官方基础控件与图标不再重复制作通用门禁；类型与编译归根 `check`／`build`。输出与限制见 [ENGINEERING](../ENGINEERING.md#2-typescriptnsh-与-node) 和 [功能台账](../feature-ledger.md)。
+业务组合按搜索与内容、日期、选季、榜单和影院组织。官方基础控件与图标不再重复制作通用门禁；类型与编译归根 `check`／`build`。输出与限制见 [ENGINEERING](../ENGINEERING.md#2-typescriptnsh-与-node) 和 [功能台账](../feature-ledger.md)。
 
 ## 组件与页面各管什么
 
