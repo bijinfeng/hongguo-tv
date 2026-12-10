@@ -122,4 +122,4 @@ pnpm package --target tv
 
 Go 迁移链已退役，不再提供 `legacy:*` 脚本；新工程只使用 Rust／Node／NSH／pnpm，不执行 Go，不读取旧客户端数据。固定行为参考按外部提交追溯，见 [PRODUCT](./PRODUCT.md#evidence-on-hand)。
 
-macOS 桌面打包通过 `packageCargoEnv` 对 runner profile 设置 `CARGO_PROFILE_RUNNER_STRIP=none`；这是规避 NSH 0.8.1 + Rust 1.97 将 proc-macro dylib 裁成非法 Mach-O 的必需覆盖，不要删除。
+macOS 桌面打包通过 `packageCargoEnv` 对 runner profile 设置 `CARGO_PROFILE_RUNNER_STRIP=none`；这是规避当前锁定的 NSH/Rust 组合将 proc-macro dylib 裁成非法 Mach-O 的必需覆盖，不要删除。
