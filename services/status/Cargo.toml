@@ -10,13 +10,26 @@ license.workspace = true
 axum = { workspace = true }
 hongguo-core = { workspace = true }
 reqwest = { workspace = true }
-rusqlite = { workspace = true }
+ring = { workspace = true }
+rmcp = { version = "=3.13.0", default-features = false, features = [
+  "server",
+  "macros",
+  "transport-streamable-http-server",
+] }
+rusqlite = { workspace = true, features = ["hooks"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "signal", "time"] }
 tower-http = { version = "=0.6.8", features = ["cors", "trace"] }
 tracing = "=0.1.41"
 tracing-subscriber = { version = "=0.3.20", features = ["env-filter"] }
+
+[dev-dependencies]
+rustls = { workspace = true }
+rmcp = { version = "=3.13.0", default-features = false, features = [
+  "client",
+  "transport-streamable-http-client-reqwest",
+] }
 
 [lints]
 workspace = true

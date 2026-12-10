@@ -3,6 +3,9 @@
 //! The scheduler runs the core diagnostic once per interval. The HTTP surface is public and
 //! read-only; the static site consumes it. No media, credentials or upstream URLs are stored.
 
+mod evidence;
+mod mcp;
+
 use axum::{
     Json, Router,
     extract::State,
@@ -41,10 +44,12 @@ struct Config {
     vantage_label: String,
     interval: Duration,
     stale_after: Duration,
+    mcp: Option<mcp::Config>,
 }
 
 struct App {
     config: Config,
+    identity: evidence::Identity,
     db: Mutex<Connection>,
     snapshot: Mutex<Option<Snapshot>>,
 }
@@ -65,19 +70,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let config = Config::from_env()?;
     std::fs::create_dir_all(config.data_dir.join("canary"))?;
-    let db = Connection::open(config.data_dir.join("status.sqlite3"))?;
-    db.pragma_update(None, "journal_mode", "WAL")?;
-    db.pragma_update(None, "busy_timeout", 5_000)?;
-    db.execute_batch(
-        "CREATE TABLE IF NOT EXISTS runs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            checked_at_ms INTEGER NOT NULL,
-            report_json TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS runs_checked_at ON runs(checked_at_ms);",
-    )?;
+    let mut db = Connection::open(config.data_dir.join("status.sqlite3"))?;
+    evidence::migrate(&mut db)?;
     let app = Arc::new(App {
         config: config.clone(),
+        identity: evidence::Identity::new()?,
         db: Mutex::new(db),
         snapshot: Mutex::new(load_latest(&config)?),
     });
@@ -87,12 +84,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tokio::spawn(async move { scheduler_loop(app).await })
     };
 
-    let origins = config.site_origins.clone();
+    let router = router(Arc::clone(&app));
+
+    let address = SocketAddr::from(([0, 0, 0, 0], config.port));
+    let listener = TcpListener::bind(address).await?;
+    app.event("info", "SERVICE_STARTED", None, "startup", None);
+    info!("status listening on {address}");
+    axum::serve(listener, router)
+        .with_graceful_shutdown(shutdown_signal())
+        .await?;
+    scheduler.abort();
+    app.event("warn", "SERVICE_STOPPED", None, "shutdown", None);
+    Ok(())
+}
+
+fn router(app: Arc<App>) -> Router {
+    let origins = app.config.site_origins.clone();
     let cors = CorsLayer::new()
         .allow_origin(origins)
         .allow_methods([axum::http::Method::GET])
         .allow_headers([header::ACCEPT, header::IF_NONE_MATCH, header::CONTENT_TYPE]);
-    let router = Router::new()
+    let public = Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/api/status.json", get(status_json))
@@ -101,15 +113,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(Arc::clone(&app));
-
-    let address = SocketAddr::from(([0, 0, 0, 0], config.port));
-    let listener = TcpListener::bind(address).await?;
-    info!("status listening on {address}");
-    axum::serve(listener, router)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
-    scheduler.abort();
-    Ok(())
+    match app.config.mcp.clone() {
+        Some(config) => public.merge(mcp::router(app, config)),
+        None => public,
+    }
 }
 
 impl Config {
@@ -140,7 +147,8 @@ impl Config {
             vantage_id: env::var("VANTAGE_ID").unwrap_or_else(|_| "vps".into()),
             vantage_label: env::var("VANTAGE_LABEL").unwrap_or_else(|_| "VPS".into()),
             interval: Duration::from_secs(interval_seconds),
-            stale_after: Duration::from_secs(interval_seconds * STALE_MULTIPLIER),
+            stale_after: Duration::from_secs(interval_seconds.saturating_mul(STALE_MULTIPLIER)),
+            mcp: mcp::Config::from_env()?,
         })
     }
 }
@@ -154,12 +162,82 @@ async fn scheduler_loop(app: Arc<App>) {
     }
 }
 
+impl App {
+    fn event(
+        &self,
+        level: &str,
+        code: &str,
+        run_id: Option<i64>,
+        request_id: &str,
+        step: Option<&evidence::SafeStep>,
+    ) {
+        let result = self.db.lock().map_err(|_| ()).and_then(|db| {
+            evidence::append_event(
+                &db,
+                &self.identity,
+                evidence::NewEvent {
+                    level,
+                    code,
+                    run_id,
+                    request_id,
+                    step,
+                },
+            )
+            .map_err(|_| ())
+        });
+        match level {
+            "error" => {
+                error!(build_id = %self.identity.build_id, instance_id = %self.identity.instance_id, request_id, run_id, code, step = step.map(|s| s.id.as_str()), "status event")
+            }
+            "warn" => {
+                warn!(build_id = %self.identity.build_id, instance_id = %self.identity.instance_id, request_id, run_id, code, step = step.map(|s| s.id.as_str()), "status event")
+            }
+            _ => {
+                info!(build_id = %self.identity.build_id, instance_id = %self.identity.instance_id, request_id, run_id, code, "status event")
+            }
+        }
+        if result.is_err() {
+            error!(
+                code = "EVENT_STORE_FAILED",
+                "structured event could not be stored"
+            );
+        }
+    }
+}
+
 async fn run_once(app: &App) {
     let started = SystemTime::now();
+    let at = now_ms();
+    let request_id = format!("{}-{at}", app.identity.instance_id);
+    let run_id = app.db.lock().ok().and_then(|db| {
+        db.execute(
+            "INSERT INTO runs (checked_at_ms, report_json, completed) VALUES (?1, ?2, 0)",
+            params![at as i64, r#"{"overall":"running"}"#],
+        )
+        .ok()?;
+        let id = db.last_insert_rowid();
+        if evidence::prune(&db, at).is_err() {
+            error!(code = "RETENTION_FAILED", "evidence cleanup failed");
+        }
+        Some(id)
+    });
+    app.event("info", "CHECK_STARTED", run_id, &request_id, None);
     let clients = match DiagnosticClients::production(&app.config.data_dir.join("canary")) {
         Ok(clients) => clients,
-        Err(error) => {
-            error!(%error, "diagnostic clients could not be initialized");
+        Err(_) => {
+            app.event("error", "DIAGNOSTIC_INIT_FAILED", run_id, &request_id, None);
+            let stored = run_id.is_some_and(|id| {
+                app.db.lock().is_ok_and(|db| {
+                    db.execute(
+                        "UPDATE runs SET report_json=?1 WHERE id=?2",
+                        params![r#"{"overall":"failed"}"#, id],
+                    )
+                    .is_ok()
+                })
+            });
+            if !stored {
+                app.event("error", "CHECK_STORE_FAILED", run_id, &request_id, None);
+            }
             return;
         }
     };
@@ -168,17 +246,14 @@ async fn run_once(app: &App) {
     let mut steps = report.steps.clone();
     steps.push(check_github().await);
     let overall = overall(&steps);
-    let value = build_snapshot(app, &report, &steps, overall, false);
-    let text = value.to_string();
-    if let Ok(db) = app.db.lock() {
-        if let Err(error) = db.execute(
-            "INSERT INTO runs (checked_at_ms, report_json) VALUES (?1, ?2)",
-            params![checked_at_ms as i64, text],
-        ) {
-            error!(%error, "failed to store diagnostic run");
-        }
-        let cutoff = checked_at_ms.saturating_sub(14 * 24 * 60 * 60 * 1000) as i64;
-        let _ = db.execute("DELETE FROM runs WHERE checked_at_ms < ?1", params![cutoff]);
+    let mut value = build_snapshot(app, &report, &steps, overall, false);
+    value["runId"] = json!(run_id);
+    let safe_steps = evidence::safe_steps(&value);
+    let stored = run_id
+        .ok_or(rusqlite::Error::InvalidQuery)
+        .and_then(|id| evidence::complete_run(app, id, &value, &request_id));
+    if stored.is_err() {
+        app.event("error", "CHECK_STORE_FAILED", run_id, &request_id, None);
     }
     if let Ok(mut snapshot) = app.snapshot.lock() {
         *snapshot = Some(Snapshot {
@@ -186,13 +261,21 @@ async fn run_once(app: &App) {
             checked_at_ms,
         });
     }
-    info!(
-        elapsed_ms = started
-            .elapsed()
-            .map(|value| value.as_millis())
-            .unwrap_or(0),
-        overall, "diagnostic run completed"
-    );
+    info!(build_id = %app.identity.build_id, instance_id = %app.identity.instance_id, request_id, run_id,
+        elapsed_ms = started.elapsed().map(|v| v.as_millis()).unwrap_or(0), overall, "diagnostic run completed");
+    for step in &safe_steps {
+        if step.outcome == "failed" {
+            warn!(
+                run_id,
+                request_id,
+                step = step.id,
+                error_code = step.error_code,
+                http_status = step.http_status,
+                latency_ms = step.latency_ms,
+                "diagnostic step failed"
+            );
+        }
+    }
 }
 
 fn build_snapshot(
@@ -239,7 +322,7 @@ fn overall(steps: &[DiagnosticStep]) -> &'static str {
 fn load_latest(config: &Config) -> Result<Option<Snapshot>, Box<dyn std::error::Error>> {
     let db = Connection::open(config.data_dir.join("status.sqlite3"))?;
     let mut statement = db.prepare(
-        "SELECT checked_at_ms, report_json FROM runs ORDER BY checked_at_ms DESC LIMIT 1",
+        "SELECT checked_at_ms, report_json, id FROM runs WHERE completed=1 ORDER BY checked_at_ms DESC LIMIT 1",
     )?;
     let mut rows = statement.query([])?;
     let Some(row) = rows.next()? else {
@@ -248,6 +331,7 @@ fn load_latest(config: &Config) -> Result<Option<Snapshot>, Box<dyn std::error::
     let checked_at_ms: i64 = row.get(0)?;
     let text: String = row.get(1)?;
     let mut value: Value = serde_json::from_str(&text)?;
+    value["runId"] = json!(row.get::<_, i64>(2)?);
     let stale =
         now_ms().saturating_sub(checked_at_ms as u64) > config.stale_after.as_millis() as u64;
     value["stale"] = json!(stale);
@@ -373,7 +457,7 @@ async fn history_json(State(app): State<Arc<App>>) -> Json<Value> {
 
     if let Ok(db) = app.db.lock() {
         let mut statement = match db.prepare(
-            "SELECT checked_at_ms, report_json FROM runs WHERE checked_at_ms >= ?1 ORDER BY checked_at_ms ASC",
+            "SELECT checked_at_ms, report_json FROM runs WHERE completed=1 AND checked_at_ms >= ?1 ORDER BY checked_at_ms ASC",
         ) {
             Ok(statement) => statement,
             Err(_) => {
@@ -600,3 +684,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod agent_tests;

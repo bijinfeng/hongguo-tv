@@ -62,6 +62,10 @@ VANTAGE_ID=vps
 VANTAGE_LABEL=VPS
 INTERVAL_SECONDS=60
 RUST_LOG=info
+# MCP is disabled until MCP_TOKEN is set (32..256 visible ASCII characters).
+# MCP_TOKEN=
+# MCP_HOSTS=status.example.com,localhost,127.0.0.1
+# MCP_ORIGINS=https://agent.example.com
 ENV
   chmod 600 "$config_file"
 fi
