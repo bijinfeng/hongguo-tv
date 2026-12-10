@@ -12,20 +12,20 @@ import { Button, Input, Checkbox } from '@hongguo/ui';
 
 Button 的文案是 children，等待用 `loading`，原生引用用 `ref`；Select 使用 `items: { value, title, disabled? }[]`。Tabs、Field、Dialog 等按官方子组件组合，不再接受旧的 `label/options/footer` 等二次 API。官方内置图标使用 `Button iconOnly icon="x"` 并提供可访问名称；完整 Lucide SVG 或头像放入普通 Button 的内容槽，不能用会隐藏 children 的 iconOnly。页面只提供布局和业务值，不覆盖基础控件的颜色、圆角、内距或行为。
 
-完整基础 API 以各入口生成的 `.nsh/types/nsh-longbridge.d.ts` 为准；[官方组件说明](https://github.com/longbridge/nsh-longbridge/tree/b159552b5532b9b9a870dc76c20e6e9ce1d46c45/docs/components)是设计与行为依据。不要编辑 `.nsh/`。
+完整基础 API 以各入口生成的 `.nsh/types/nsh-longbridge.d.ts` 为准；[官方组件说明](https://github.com/longbridge/nsh-longbridge/tree/a430e34fc24ef80eb630e0f2afe8a5a75974e771/docs/components)是设计与行为依据。不要编辑 `.nsh/`。
 
 ## 本包保留什么
 
 | 业务／官方缺失能力                    | 代码 owner                                                                                                                                                        |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 中文内容字号、业务状态与错误／空内容  | [UiText、Notice、Empty](./src/display.tsx)                                                                                                                        |
+| 中文内容字号、业务状态与错误／提示    | [UiText](./src/display.tsx)；Notice／InlineStatus 是官方 Alert 的业务组合                                                                                         |
 | 影视骨架、媒体比例和状态组合          | [ContentSkeleton、MediaProgress](./src/display.tsx)，内部使用官方 Skeleton／Progress                                                                              |
 | 搜索建议与提交、TV 确认编辑／遥控键盘 | [SearchInput](./src/search-input.tsx)、[SearchField／RemoteTextEntry](./src/remote-text-entry.tsx)、[RemoteKeyboard](./src/remote-keyboard.tsx)                   |
 | TV 预览／应用／取消调整               | [RemoteSlider](./src/remote-slider.tsx)；普通滑杆直接用官方 Slider                                                                                                |
 | 目的地、来源和集合方向键              | [NavigationItem](./src/navigation-item.tsx)、[CardControls](./src/card-controls.tsx)、[SourceFocus](./src/source-focus.tsx)；后两者只管理业务焦点，不绘制基础控件 |
 
 TV 焦点由 `foundation.tvFocusClass(role)` 描述：角色只改变控件自身（按钮、图标、chip、行、键盘、播放器、输入框），海报由 `PosterCard` 的 `focused` 状态贴边描边并轻抬封面；页面不另画外环，原生 `TvRemote` 也不叠加。二元设置使用 `SettingsToggleRow`：整行是 switch 焦点，右侧官方 Switch 只显示状态，确认键切换。
-| 异步确认、缺失的原生侧板、工具栏与折叠内容 | [overlay](./src/overlay.tsx)；确认使用官方 AlertDialog，普通 Dialog／Popover／DropdownMenu／Tooltip／Toaster 直接使用官方组件 |
+| 异步确认、官方 Sheet 上的侧板、工具栏与折叠内容 | [overlay](./src/overlay.tsx)；确认使用官方 AlertDialog，侧板使用官方 Sheet，普通 Dialog／Popover／DropdownMenu／Tooltip／Toaster 直接使用官方组件 |
 | 设置、筛选、日期、选季与榜单 | 对应 SettingsRow／SettingsSection／FilterChoices／ChoiceList／DateChoice／SeasonChoice／RankingCard／RadarTable 源文件 |
 | 影视封面、继续观看、选集与影院布局 | [content](./src/content.tsx)、[player](./src/player.tsx)；内部动作和滑杆使用官方组件 |
 

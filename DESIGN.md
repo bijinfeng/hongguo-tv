@@ -23,12 +23,12 @@ description: 使用官方 NSH Longbridge 设计规范，只补充影视内容、
 | 产品范围与能力             | [PRODUCT](./docs/PRODUCT.md)、[功能台账](./docs/feature-ledger.md)                                                            |
 | 实际 API 与已验范围        | [UI 包](./packages/ui/README.md)、[组件覆盖](./docs/design/component-implementation.md)、[功能台账](./docs/feature-ledger.md) |
 
-官方主题来自已安装的锁定依赖，由官方 Rust registry／resolver 解析后输出为 NSH 0.8 可读取的数值与色值；不复制公式或手工默认值。首次运行先 `pnpm setup:workspace`；缺依赖、提交不一致或摘要变化必须失败。升级先核对官方变更，再更新 lock 与本节摘要，禁止仅改摘要掩盖本地修改。
+官方主题来自已安装的锁定依赖，由官方 Rust registry／resolver 解析后输出为 NSH 0.9 可读取的数值与色值；不复制公式或手工默认值。首次运行先 `pnpm setup:workspace`；缺依赖、提交不一致或摘要变化必须失败。升级先核对官方变更，再更新 lock 与本节摘要，禁止仅改摘要掩盖本地修改。
 
 ```yaml
 official:
-  commit: b159552b5532b9b9a870dc76c20e6e9ce1d46c45
-  theme-sha256: 8fb1b1b4bfba1c20548ca829d85370c5cdc127d621d8de74ada27c44e2e0a118
+  commit: a430e34fc24ef80eb630e0f2afe8a5a75974e771
+  theme-sha256: 0a2d13bd1e2dea27e7a2edf130c7e6e59ecb5a8300cc1cfbef138284ec607bc8
 ```
 
 ### 没有第二份渲染
@@ -462,11 +462,11 @@ app 装配 desktop／tv 和宿主输入策略；基础组件不从 size 推断 T
 
 官方唯一尺寸为 `xs`／`sm`／`md`／`lg`。桌面指针高度 24／28／32／36，触控高度 32／36／40／48；TV 主题把 `sm`／`md`／`lg` 设为 32／36／40，导航和主播放使用 `lg` 40，触控最小命中目标仍由官方 hit slop 补足，不把视觉高度强制改成命中高度。控件的内距、图标、字号、圆角与高度协调变化；输入的触控文字遵循官方 input 规格。
 
-`controlMetrics(size)` 供红果组合度量，读取官方 `control-height-*`／`control-height-touch-*`、`font-size-*`、`button-padding-x-*`、`icon-size-*` 和 `button-radius`，不得重新输出 `control-sm/md/lg-*` 表。 对于无法通过官方图标槽传入的 Lucide 图标，`iconPaddingHorizontal` 按锁定 Longbridge 的 Button 公式获得同等内距。TV 确认输入、行焦点、返回、来源恢复都是显式行为 props。
+`controlMetrics(size)` 供红果组合度量，读取官方 `control-height-*`／`control-height-touch-*`、`text-control-*`、`button-padding-x-*`、`icon-size-*` 和 `button-radius`，不得重新输出 `control-sm/md/lg-*` 表。 对于无法通过官方图标槽传入的 Lucide 图标，`iconPaddingHorizontal` 按锁定 Longbridge 的 Button 公式获得同等内距。TV 确认输入、行焦点、返回、来源恢复都是显式行为 props。
 
 ### 标签列表
 
-Button、Input、Field、Checkbox、Switch、Slider、Tabs、RadioGroup、Select、Dialog、AlertDialog、Popover、DropdownMenu、Tooltip、Toaster、Pagination、Progress、Skeleton、Avatar、Badge、Card、Separator 等官方已有组件从包根直接转出；删除重复文件与同名包装，调用方使用官方 API。Sheet 尚未由锁定版本导出，侧板只补缺失能力。
+Button、Input、Field、Checkbox、Switch、Slider、Tabs、RadioGroup、Select、Dialog、AlertDialog、Popover、DropdownMenu、Tooltip、Toaster、Pagination、Progress、Skeleton、Avatar、Badge、Card、Separator、Empty、Accordion、Alert／AlertTitle／AlertDescription／AlertAction、Sheet 等官方已有组件从包根直接转出；删除重复文件与同名包装，调用方使用官方 API。侧板与异步确认是本仓在官方 Sheet／AlertDialog 上的业务组合（标题、滚动区、动作区与重试 owner），不再垫 `nsh/base` 自绘面板；`Notice`／`InlineStatus` 是官方 Alert 的业务组合，等待态用官方 Spinner（减少动态下仍转动并自报 busy）。
 
 影视缺失组合为 Cover、PosterCard、ContinueCard、RankingCard、SeasonChoice、DateChoice、RadarTable、SettingsRow、ActionRow、导航和 Cinema 家族；它们消费官方 token 与基础控件。公开 props、受控值、媒体身份、取消和焦点恢复以 UI 包和功能契约为准。
 

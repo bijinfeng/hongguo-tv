@@ -1,5 +1,8 @@
-import { Icon } from 'nsh-icon';
 import {
+  Accordion,
+  AccordionItem,
+  AccordionPanel,
+  AccordionTrigger,
   AlertDialogCancel,
   AlertDialog,
   AlertDialogContent,
@@ -9,37 +12,18 @@ import {
   AlertDialogFooter,
   type OpenChangeReason,
   Button,
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
 } from 'nsh-longbridge';
-import { ChevronDown } from 'nsh-icon-lucide';
 import { bindModalEscape } from './modal-dismiss';
 import { RemoteFocusScope } from './remote-focus-scope';
 import { useErrorToast } from './error-toast';
-import {
-  Scroll,
-  Text,
-  View,
-  cleanup,
-  effect,
-  reduceMotion,
-  windowSize,
-  type JSX,
-  type ViewRef,
-} from 'nsh';
-import {
-  Accordion as BaseAccordion,
-  AccordionHeader,
-  AccordionItem,
-  AccordionPanel,
-  AccordionTrigger,
-  Link as BaseLink,
-  Sheet as BaseSheet,
-  Toolbar as BaseToolbar,
-  ToolbarGroup,
-  ToolbarSeparator,
-} from 'nsh/base';
+import { Scroll, Text, View, cleanup, effect, type JSX, type ViewRef } from 'nsh';
+import { Link as BaseLink, Toolbar as BaseToolbar, ToolbarGroup, ToolbarSeparator } from 'nsh/base';
 import { controlMetrics, space, weight, focusRingClass, tvFocusClass } from './foundation';
-
-import { textLineHeight, textSize, textWeight } from './typography';
 
 /** A controlled popup's requested state; the caller commits it before a later opening. */
 export interface PopupChangeEvent {
@@ -191,21 +175,11 @@ export function SidePanel(props: SidePanelProps) {
   const cancel = () => props.onOpenChange({ open: false, reason: 'cancel' });
   bindModalEscape(() => props.open, cancel);
   return (
-    <BaseSheet
+    <Sheet
       open={props.open}
-      side="right"
-      testID={props.testID}
       closeOnEscape={false}
-      onCancel={cancel}
       closeOnBackdropPress
-      closeOnSwipe={false}
-      popupClass="bg-popover shadow-lg"
-      popupStyle={{
-        width: Math.min(440, windowSize().width),
-        padding: space('xl'),
-        gap: space('lg'),
-      }}
-      backdropClass="bg-cinema/40"
+      onCancel={cancel}
       onOpenChange={props.onOpenChange}
       onOpen={() => {
         props.initialFocus?.();
@@ -216,34 +190,32 @@ export function SidePanel(props: SidePanelProps) {
         props.returnFocus?.();
       }}
     >
-      <RemoteFocusScope />
-      <View class="flex-row items-center justify-between" style={{ gap: space('md') }}>
-        <Text
-          role="header"
-          class="flex-1 text-popover-foreground"
-          style={{
-            fontSize: textSize('section'),
-            lineHeight: textLineHeight('section'),
-            fontWeight: textWeight('section'),
-          }}
-        >
-          {props.title}
-        </Text>
-        <Button
-          variant="ghost"
-          testID={props.testID ? `${props.testID}-close` : undefined}
-          class={tvFocusClass('icon')}
-          onPress={() => props.onOpenChange({ open: false, reason: 'cancel' })}
-          iconOnly={true}
-          accessibilityLabel="关闭"
-          icon="x"
-        ></Button>
-      </View>
-      <Scroll class="flex-1 min-h-0" contentStyle={{ gap: space('md'), padding: space('xs') }}>
-        {props.children}
-      </Scroll>
-      <If when={props.footer}>{props.footer}</If>
-    </BaseSheet>
+      {/* The official `Sheet` root draws nothing and forwards no host props, so the selector
+          belongs on the panel the app can see. */}
+      <SheetContent testID={props.testID} side="right" showCloseButton={false}>
+        <RemoteFocusScope />
+        <SheetHeader>
+          <View class="flex-row items-center justify-between" style={{ gap: space('md') }}>
+            <SheetTitle class="flex-1 min-w-0">{props.title}</SheetTitle>
+            <Button
+              variant="ghost"
+              testID={props.testID ? `${props.testID}-close` : undefined}
+              class={tvFocusClass('icon')}
+              onPress={cancel}
+              iconOnly={true}
+              accessibilityLabel="关闭"
+              icon="x"
+            ></Button>
+          </View>
+        </SheetHeader>
+        <Scroll class="flex-1 min-h-0" contentStyle={{ gap: space('md'), padding: space('md') }}>
+          {props.children}
+        </Scroll>
+        <If when={props.footer}>
+          <SheetFooter>{props.footer}</SheetFooter>
+        </If>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -292,103 +264,6 @@ export function ActionBarSeparator() {
   return <ToolbarSeparator class="w-px bg-border" style={{ height: space('lg') }} />;
 }
 
-/** A stable, controlled expandable section. */
-export interface AccordionSection {
-  /** Stable state identity, independent of translated title. */
-  id: string;
-  /** Visible section title. */
-  title: string;
-  /** Unavailable sections cannot be activated. */
-  disabled?: boolean;
-  /** Section content, retained while folded and excluded from focus. */
-  content: JSX.Element;
-}
-
-/** The caller owns the expanded ids and content. */
-export interface AccordionProps {
-  /** Expanded section identities. */
-  value: string[];
-  /** Stable sections. */
-  items: AccordionSection[];
-  /** Allow several sections open, true by default. */
-  multiple?: boolean;
-  /** Disable section triggers. */
-  disabled?: boolean;
-  /** Reports requested expanded identities. */
-  onChange: (event: { value: string[] }) => void;
-  /** Stable selector prefix. */
-  testID?: string;
-}
-
-/** Styled disclosure sections, keeping base heading, region and focus semantics. */
-export function Accordion(props: AccordionProps) {
-  return (
-    <BaseAccordion
-      value={props.value}
-      multiple={props.multiple ?? true}
-      disabled={props.disabled}
-      onChange={props.onChange}
-      testID={props.testID}
-    >
-      <Each of={props.items} key={(section) => section.id}>
-        {(section) => (
-          <AccordionItem
-            value={section().id}
-            disabled={section().disabled}
-            class="border-b border-border"
-          >
-            <AccordionHeader level={3}>
-              <AccordionTrigger
-                accessibilityLabel={section().title}
-                testID={props.testID ? `${props.testID}-${section().id}` : undefined}
-                class={`group flex-row items-center justify-between hover:bg-muted active:bg-border ${focusRingClass(2)} disabled:bg-muted`}
-                style={{
-                  minHeight: controlMetrics().height,
-                  paddingHorizontal: controlMetrics().paddingHorizontal,
-                  gap: controlMetrics().gap,
-                  borderRadius: controlMetrics().radius,
-                }}
-              >
-                <Text
-                  class="flex-1 text-foreground group-disabled:text-muted-foreground"
-                  style={{
-                    fontSize: controlMetrics().fontSize,
-                    lineHeight: controlMetrics().lineHeight,
-                    fontWeight: weight.strong(),
-                  }}
-                >
-                  {section().title}
-                </Text>
-                <View
-                  class={`group-aria-expanded:rotate-180 ${reduceMotion() ? '' : 'transition-transform duration-100'}`}
-                >
-                  <Icon
-                    icon={ChevronDown}
-                    size={controlMetrics().iconSize}
-                    class="text-foreground"
-                  />
-                </View>
-              </AccordionTrigger>
-            </AccordionHeader>
-            <AccordionPanel keepMounted reveal={false} accessibilityLabel={section().title}>
-              <View
-                style={{
-                  gap: space('md'),
-                  paddingHorizontal: controlMetrics().paddingHorizontal,
-                  paddingTop: space('xs'),
-                  paddingBottom: space('lg'),
-                }}
-              >
-                {section().content}
-              </View>
-            </AccordionPanel>
-          </AccordionItem>
-        )}
-      </Each>
-    </BaseAccordion>
-  );
-}
-
 /** One independently controlled disclosure, using the same accordion semantics. */
 export interface DisclosureProps {
   /** Visible heading. */
@@ -410,12 +285,19 @@ export function Disclosure(props: DisclosureProps) {
   return (
     <Accordion
       value={props.open ? ['section'] : []}
-      items={[
-        { id: 'section', title: props.title, disabled: props.disabled, content: props.children },
-      ]}
       onChange={({ value }) => props.onOpenChange({ open: value.includes('section') })}
       testID={props.testID}
-    />
+    >
+      <AccordionItem value="section" disabled={props.disabled}>
+        <AccordionTrigger
+          accessibilityLabel={props.title}
+          testID={props.testID ? `${props.testID}-trigger` : undefined}
+        >
+          {props.title}
+        </AccordionTrigger>
+        <AccordionPanel accessibilityLabel={props.title}>{props.children}</AccordionPanel>
+      </AccordionItem>
+    </Accordion>
   );
 }
 

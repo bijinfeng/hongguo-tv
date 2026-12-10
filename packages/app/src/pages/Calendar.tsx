@@ -1,3 +1,4 @@
+import { Icon } from 'nsh-icon';
 import {
   CardControl,
   Button,
@@ -6,6 +7,9 @@ import {
   Cover,
   DateChoice,
   Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   ExpandableText,
   LabeledChoiceList,
   Notice,
@@ -893,7 +897,14 @@ export function Calendar(props: {
       </If>
       <If when={calendar.data() && !items().length && !calendar.loading()}>
         <If when={desktop} else={<Notice message={emptyMessage()} />}>
-          <Empty icon={CalendarDays} title={emptyMessage()} />
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Icon icon={CalendarDays} />
+              </EmptyMedia>
+              <EmptyTitle>{emptyMessage()}</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
         </If>
       </If>
       {/* A first load owns this notice and its retry. A continuation keeps the list and states its

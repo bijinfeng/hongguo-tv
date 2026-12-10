@@ -13,6 +13,11 @@ import {
   Button,
   ContentArrival,
   Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Notice,
   UiText,
   controlMetrics,
@@ -20,6 +25,7 @@ import {
   tvFocusClass,
   type ProductTarget,
 } from '@hongguo/ui';
+import { Icon } from 'nsh-icon';
 import { BrowsePaginationTail } from '../LoadMore';
 import { browsePagination, scrollPagination } from '../browse-pagination';
 import { RankingsPending, RankingsList } from './rankings/RankingsList';
@@ -242,18 +248,27 @@ function OfficialRankings(props: RankingsProps) {
         <If
           when={tv}
           else={
-            <Empty
-              icon={ListOrdered}
-              title="这个榜单暂时没有内容"
-              description={
-                props.rankings.data()?.has_more ? '本页暂无内容，可以继续浏览。' : undefined
-              }
-              action={{
-                label: '换个榜单',
-                testID: 'ranking-empty-switch',
-                onPress: switchBoard,
-              }}
-            />
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Icon icon={ListOrdered} />
+                </EmptyMedia>
+                <EmptyTitle>这个榜单暂时没有内容</EmptyTitle>
+                <If when={!!props.rankings.data()?.has_more}>
+                  <EmptyDescription>本页暂无内容，可以继续浏览。</EmptyDescription>
+                </If>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button
+                  variant="outline"
+                  testID="ranking-empty-switch"
+                  onPress={switchBoard}
+                  accessibilityLabel="换个榜单"
+                >
+                  {'换个榜单'}
+                </Button>
+              </EmptyContent>
+            </Empty>
           }
         >
           <View

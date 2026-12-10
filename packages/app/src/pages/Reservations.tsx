@@ -6,6 +6,10 @@ import {
   ContentArrival,
   Cover,
   Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Notice,
   Skeleton,
   SkeletonRegion,
@@ -403,16 +407,24 @@ export function Reservations(props: { store: Store }) {
           }
         >
           <View class="rounded-xl bg-muted/30">
-            <Empty
-              testID="reservations-empty"
-              title={emptyMessage()}
-              icon={CalendarDays}
-              action={{
-                label: '去上新日历',
-                testID: 'reservations-empty-calendar',
-                onPress: openCalendar,
-              }}
-            />
+            <Empty testID="reservations-empty">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Icon icon={CalendarDays} />
+                </EmptyMedia>
+                <EmptyTitle>{emptyMessage()}</EmptyTitle>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button
+                  variant="outline"
+                  testID="reservations-empty-calendar"
+                  onPress={openCalendar}
+                  accessibilityLabel="去上新日历"
+                >
+                  {'去上新日历'}
+                </Button>
+              </EmptyContent>
+            </Empty>
           </View>
         </If>
       </If>

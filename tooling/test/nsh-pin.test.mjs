@@ -16,4 +16,34 @@ test('the root pin is derived from the version, not a hand-picked commit', () =>
   assert.doesNotMatch(config, /\brev =/);
 });
 
+test('a release whose nsh-testing cannot build for wasm32 pins its whole crate set to the fix', () => {
+  // 0.9.0's `nsh-testing` does not build for wasm32 and the fix is unreleased, so it is a commit:
+  // the one hand-picked pin the file may carry, keyed by version so it goes when the CLI moves.
+  // The upstream crates are one workspace reaching each other by path, so the set moves together —
+  // pinning only `nsh-testing` builds a second `nsh-core`/`nsh-dev` and fails with E0308.
+  const rev = '4a665bc457510b87f1aeff0ab7d3489ac2c5853f';
+  const config = pinConfig('0.9.0');
+  const pinned =
+    config.match(
+      /\bnsh-[\w-]+ = \{ git = "https:\/\/github\.com\/longbridge\/nsh", rev = "[0-9a-f]{40}" \}/g,
+    ) ?? [];
+  assert.equal(pinned.length, 25);
+  assert.ok(
+    pinned.every((line) => line.includes(`rev = "${rev}"`)),
+    'every crate uses the fix',
+  );
+  assert.match(
+    config,
+    /\bnsh-testing = \{ git = "https:\/\/github\.com\/longbridge\/nsh", rev = "[0-9a-f]{40}" \}/,
+  );
+  assert.match(
+    config,
+    /\bnsh-dev = \{ git = "https:\/\/github\.com\/longbridge\/nsh", rev = "[0-9a-f]{40}" \}/,
+  );
+  // Nothing may keep resolving the released tag while the rest is on the fix, or Cargo compiles two
+  // copies of the shared crates.
+  assert.doesNotMatch(config, /tag =/);
+  assert.doesNotMatch(pinConfig('0.9.1'), /nsh-testing/);
+});
+
 test('the committed pin still matches .nsh-version', () => nshPin(true));

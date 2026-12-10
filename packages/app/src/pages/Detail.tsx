@@ -6,6 +6,10 @@ import {
   Cover,
   ContentSkeleton,
   Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   EpisodeRange,
   ExpandableText,
   Notice,
@@ -500,12 +504,15 @@ export function Detail(props: {
           </View>
         </View>
         <If when={browse.drama() && !episodes().length}>
-          <Empty
-            testID="detail-empty-episodes"
-            icon={Clapperboard}
-            title="暂时没有可观看的选集"
-            description="这一季还没上线，或者片源还没准备好。"
-          />
+          <Empty testID="detail-empty-episodes">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Icon icon={Clapperboard} />
+              </EmptyMedia>
+              <EmptyTitle>暂时没有可观看的选集</EmptyTitle>
+              <EmptyDescription>这一季还没上线，或者片源还没准备好。</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         </If>
         {/* The extras block is at the page's end, so its own loading state belongs here. */}
         <If when={browse.loading() && !!episodes().length}>

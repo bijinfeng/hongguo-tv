@@ -1,4 +1,13 @@
-import { Empty } from '@hongguo/ui';
+import {
+  Button,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@hongguo/ui';
+import { Icon } from 'nsh-icon';
 import { Bell, BellRing, CalendarDays } from 'nsh-icon-lucide';
 import type { ViewRef } from 'nsh';
 import type { Store } from './store';
@@ -29,24 +38,30 @@ export function SignedOut(props: {
   const subject = () => subjects[props.subject];
   let login: ViewRef | undefined;
   return (
-    <Empty
-      testID={props.testID}
-      icon={subject().icon}
-      title={`${subject().label}需要登录`}
-      description={props.benefit}
-      action={
-        props.store.target === 'tv'
-          ? {
-              label: '登录账号',
-              testID: `${props.subject}-login`,
-              buttonRef: (ref) => {
-                login = ref;
-                props.store.primaryRef(props.subject, ref);
-              },
-              onPress: () => props.store.accountPage(() => login?.focus(), { openLogin: true }),
-            }
-          : undefined
-      }
-    />
+    <Empty testID={props.testID}>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Icon icon={subject().icon} />
+        </EmptyMedia>
+        <EmptyTitle>{`${subject().label}需要登录`}</EmptyTitle>
+        <EmptyDescription>{props.benefit}</EmptyDescription>
+      </EmptyHeader>
+      <If when={props.store.target === 'tv'}>
+        <EmptyContent>
+          <Button
+            variant="outline"
+            testID={`${props.subject}-login`}
+            ref={(ref) => {
+              login = ref;
+              props.store.primaryRef(props.subject, ref);
+            }}
+            onPress={() => props.store.accountPage(() => login?.focus(), { openLogin: true })}
+            accessibilityLabel="登录账号"
+          >
+            {'登录账号'}
+          </Button>
+        </EmptyContent>
+      </If>
+    </Empty>
   );
 }
