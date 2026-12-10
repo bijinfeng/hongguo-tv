@@ -7,3 +7,6 @@ strictDepBuilds: true
 onlyBuiltDependencies: []
 allowBuilds:
   lefthook: true
+overrides:
+  # Astro's svgo still pins css-what 7; 8.1.0 carries the parser-advisory fix.
+  css-what: 8.1.0
