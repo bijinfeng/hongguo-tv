@@ -68,7 +68,6 @@ export const rankingOptions: RankOption[] = [
 function drama(id: string): RankItem {
   return {
     entry: { kind: 'drama', drama: { series_id: id, title: `作品${id}`, cover: '', intro: '' } },
-    rank: 9,
   };
 }
 function actor(id: string): RankItem {

@@ -27,6 +27,12 @@ export interface RankingsListProps {
   rankings: RankingsController;
   target: ProductTarget;
   active: boolean;
+  /** Which scroll owner the list answers to. `own` keeps its own scrolling frame (TV); `parent`
+   * lays it out in full inside the page's `Scroll`, so the page chrome travels with the rows. */
+  viewport?: 'own' | 'parent';
+  /** Receives the anchor capture, so the page that owns the gesture can call it when scrolling
+   * settles. A parent-viewport list never hears its own scroll events. */
+  onCapture?: (capture: () => void) => void;
   /** Continuation control that belongs to the rows, so it scrolls with them. */
   footer?: JSX.Element;
   pagination?: BrowsePagination;
@@ -41,8 +47,17 @@ export interface RankingsListProps {
 export function RankingsList(props: RankingsListProps) {
   const width = signal(0);
   const items = () => props.rankings.data()?.items ?? [];
+  /** Keep the rank column only when the board actually uses it; a rankless board starts at the edge. */
+  const ranked = () => items().some((item) => Number.isInteger(item.rank) && (item.rank ?? 0) > 0);
+  /**
+   * Source rows can be filtered or deduplicated, so a visible list position is not an official
+   * rank. When the board supplies no ranks at all, number its current order instead; once any row
+   * has a real rank, keep only those values rather than mixing derived and supplied positions.
+   */
+  const rankFor = (item: RankItem, index: number) => (ranked() ? item.rank : index + 1);
   const columns = () => (props.target === 'tv' ? rankingColumns(width()) : 1);
   const cardWidth = () => rankingCardWidth(width(), columns(), rankingGutter(props.target));
+  const parent = () => (props.viewport ?? 'own') === 'parent';
   const refs = new Map<string, ViewRef>();
   let list: ListRef | undefined;
   let anchor: { id: string; offset: number } | undefined;
@@ -54,6 +69,20 @@ export function RankingsList(props: RankingsListProps) {
   let disposed = false;
   let measurement = 0;
   const owns = () => !disposed && props.active;
+  /** Records where the reader is from the list's content position. Runs on a settled scroll
+   * whichever view owns the gesture, so the page-level capture calls the same function. */
+  const captureScroll = () => {
+    if (!owns()) return;
+    const current = ++measurement;
+    void list?.measureScrollPosition().then((position) => {
+      if (!owns() || current !== measurement || !position) return;
+      const first = items()[position.index * columns()];
+      if (first) anchor = { id: rankingIdentity(first), offset: position.offset };
+    });
+  };
+  effect(() => {
+    props.onCapture?.(captureScroll);
+  });
   const restoreScroll = (source?: string) => {
     if (!owns()) return;
     const index = items().findIndex((item) => rankingIdentity(item) === (source ?? anchor?.id));
@@ -121,7 +150,8 @@ export function RankingsList(props: RankingsListProps) {
     // new selection loads, so without this the reader would land mid-list on an unrelated board.
     anchor = undefined;
     cardIntent = undefined;
-    list?.scrollToOffset({ offset: 0, animated: false });
+    // The page scrolls a parent-viewport list, so the page returns to the top instead.
+    if (!parent()) list?.scrollToOffset({ offset: 0, animated: false });
   });
   effect(() => {
     measurement++;
@@ -169,24 +199,19 @@ export function RankingsList(props: RankingsListProps) {
         list = ref;
       }}
       testID="ranking-results"
-      class="flex-1"
-      // Desktop rows span the page column. This list is its own scroller, so it reaches past the
-      // column by the same gutter the rows pad with: the cards keep the band's edges and a focused
-      // row's outline still stays inside the scroller instead of being clipped.
+      class={parent() ? 'w-full' : 'flex-1'}
+      viewport={parent() ? 'parent' : 'own'}
+      // Desktop rows span the page column. The page scroll owns the gesture, so the list wraps
+      // the same gutter the rows pad with: the cards keep the band's edges and a focused row's
+      // outline still stays inside the scroll viewport instead of being clipped.
       style={props.target === 'tv' ? { width: '100%' } : { marginHorizontal: -RANKING_ROW_SAFE }}
       onLayout={({ bounds }) => {
         if (bounds.size.width > 0) width.set(bounds.size.width);
         if (cardIntent) restoreCard();
       }}
-      onScroll={() => {
-        if (!owns()) return;
-        const current = ++measurement;
-        void list?.measureScrollPosition().then((position) => {
-          if (!owns() || current !== measurement || !position) return;
-          const first = items()[position.index * columns()];
-          if (first) anchor = { id: rankingIdentity(first), offset: position.offset };
-        });
-      }}
+      // A parent-viewport list is scrolled by the page around it and ignores its own scroll
+      // events, so the anchor is captured from the page's settled scroll instead.
+      onScroll={parent() ? undefined : captureScroll}
       each={Array.from({ length: Math.ceil(items().length / columns()) }, (_, index) => ({
         id: rankingIdentity(items()[index * columns()]),
         items: items().slice(index * columns(), (index + 1) * columns()),
@@ -237,7 +262,8 @@ export function RankingsList(props: RankingsListProps) {
                           cover={cover(item())}
                           subtitle={subtitle(item())}
                           metadata={metadata(item())}
-                          rank={item().rank}
+                          rank={rankFor(item(), index() * columns() + slot())}
+                          reserveRankLane={ranked()}
                           actionLabel={item().entry.kind === 'drama' ? '查看详情' : '查看作品'}
                           actionPlacement={props.target === 'tv' ? 'none' : 'trailing'}
                           density="compact"

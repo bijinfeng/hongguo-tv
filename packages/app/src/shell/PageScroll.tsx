@@ -37,6 +37,8 @@ export function PageScroll(props: {
   bottom?: number;
   gap?: number;
   onScrollSettled?: () => void;
+  /** The page viewport's height, for chrome that budgets itself against it. */
+  onViewportLayout?: (height: number) => void;
   pagination?: ReturnType<typeof scrollPagination>;
   scrollRef?: (ref: ScrollRef) => void;
   children?: JSX.Element;
@@ -69,7 +71,10 @@ export function PageScroll(props: {
       testID={props.testID}
       class="flex-1 min-h-0"
       onScroll={props.pagination?.onScroll}
-      onLayout={({ bounds }) => props.pagination?.onViewportLayout(bounds.size.height)}
+      onLayout={({ bounds }) => {
+        props.pagination?.onViewportLayout(bounds.size.height);
+        props.onViewportLayout?.(bounds.size.height);
+      }}
       // Read the resting position after the last frame is laid out, so the measurement sees the
       // page where the reader left it.
       onScrollEnd={() => {

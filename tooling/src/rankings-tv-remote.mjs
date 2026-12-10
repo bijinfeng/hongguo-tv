@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, statfs, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { rankingsFixture } from './rankings-fixture.mjs';
-import { radarFixture } from './radar-fixture.mjs';
 import { playerFixture } from './player-fixture.mjs';
 import { detailExtrasFixture, verifyDetailExtrasRequests } from './detail-extras-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
@@ -19,26 +18,6 @@ import {
 
 // Server-side evidence complements native keyboard assertions: selectors remain opaque IDs.
 function verifyRequests(requests, suite) {
-  if (suite === 'radar') {
-    const urls = requests.map(({ url }) => new URL(url, 'http://fixture'));
-    const snapshots = urls.filter((url) => url.pathname === '/api/v1/radar');
-    assert(snapshots.length >= 3, 'Radar must exercise independent partial and stale refresh');
-    assert(
-      snapshots.every((url) => url.search === ''),
-      'Radar refresh must not invent parameters',
-    );
-    for (const id of ['101', '540'])
-      assert(
-        urls.some(
-          (url) =>
-            url.pathname === '/api/v1/series/detail' && url.searchParams.get('series_id') === id,
-        ),
-        `Exact radar detail ${id} must be read`,
-      );
-    assert(!urls.some((url) => /\/play\//.test(url.pathname)));
-    assert(requests.every((entry) => entry.method === 'GET'));
-    return { suite, passed: true, snapshotReads: snapshots.length, exactDetail: true };
-  }
   if (suite === 'player') {
     const urls = requests.map(({ url }) => new URL(url, 'http://fixture'));
     for (const vid of ['456', '457'])
@@ -149,14 +128,13 @@ const suiteNames = [
   'newer-focus',
   'later',
   'dense',
-  'radar',
   'detail-extras',
 ];
 const flags = new Map();
 for (let index = 0; index < args.length; index += 2) {
   if (!['--suite', '--profile'].includes(args[index]) || !args[index + 1] || flags.has(args[index]))
     throw new Error(
-      'Expected prepare|run [--suite all|identity|selectors|pagination|newer-selector|newer-focus|later|dense|radar|detail-extras|player] [--profile all|light|dark|large-text]',
+      'Expected prepare|run [--suite all|identity|selectors|pagination|newer-selector|newer-focus|later|dense|detail-extras|player] [--profile all|light|dark|large-text]',
     );
   flags.set(args[index], args[index + 1]);
 }
@@ -325,11 +303,7 @@ if (mode === 'prepare') {
   console.log(`Rankings real TV adapter artifacts: ${artifacts}`);
   try {
     fixture =
-      selectedSuite === 'detail-extras'
-        ? await detailExtrasFixture()
-        : selectedSuite === 'radar'
-          ? await radarFixture()
-          : await rankingsFixture();
+      selectedSuite === 'detail-extras' ? await detailExtrasFixture() : await rankingsFixture();
     port = new URL(fixture.origin).port;
     if (initial.reverse.split('\n').some((line) => line.split(/\s+/).includes(`tcp:${port}`)))
       throw new Error('Fixture reverse mapping already owned');
@@ -403,12 +377,8 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
           'tooling/src/detail-extras-fixture.mjs',
           'tooling/src/browsing-fixture.mjs',
           'packages/ui/src/ranking-card.tsx',
-          'packages/app/src/radar.ts',
-          'packages/app/src/pages/Radar.tsx',
-          'packages/app/src/pages/rankings/RadarToolbar.tsx',
           'packages/ui/src/choice-list.tsx',
           'packages/ui/src/filter-choices.tsx',
-          'packages/ui/src/radar-table.tsx',
           'packages/ui/src/index.tsx',
           'packages/ui/src/foundation.ts',
           'packages/ui/src/typography.ts',
@@ -488,9 +458,7 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
             ? await playerFixture({ port: Number(port) })
             : suite === 'detail-extras'
               ? await detailExtrasFixture({ port: Number(port) })
-              : suite === 'radar'
-                ? await radarFixture({ port: Number(port) })
-                : await rankingsFixture({ port: Number(port), terminalDelayMs: 2400 });
+              : await rankingsFixture({ port: Number(port), terminalDelayMs: 2400 });
         device(['shell', 'cmd', 'uimode', 'night', profile.night]);
         device(['shell', 'settings', 'put', 'system', 'font_scale', profile.font]);
         if (

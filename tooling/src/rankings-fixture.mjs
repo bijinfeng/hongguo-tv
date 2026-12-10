@@ -169,9 +169,14 @@ export async function rankingsFixture({ port = 0, terminalDelayMs = 1600 } = {})
     )
       return invalid(path, 'Unknown or duplicate ranking parameters');
     const rank = params.get('rank') ?? ids.weekly;
-    const sub = params.get('rank_sub');
     const panel = params.get('rank_panel');
-    if ((sub !== null || panel !== null) && !params.has('rank'))
+    // The first request may omit the server's selected sub ranking; continuations carry it, so
+    // the session owner is keyed by the effective selection on both.
+    const defaultSub = menus()
+      .find((option) => option.id === rank)
+      ?.children.find((option) => option.selected)?.id;
+    const sub = params.get('rank_sub') ?? defaultSub ?? null;
+    if ((params.has('rank_sub') || params.has('rank_panel')) && !params.has('rank'))
       return invalid(path, 'An explicit descendant must preserve its root identity');
     if (![ids.weekly, ids.actor, ids.later, ids.dense, ''].includes(rank))
       return invalid(path, 'A ranking ID was invented or normalized');

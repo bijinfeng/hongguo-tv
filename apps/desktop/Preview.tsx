@@ -16,7 +16,6 @@ import { LibraryLifecycleFixture } from '@hongguo/app/testing/library-lifecycle'
 import { LibraryStateFixture } from '@hongguo/app/testing/library-state';
 import { NativeStartupFixture } from '@hongguo/app/testing/native-startup';
 import { NotificationsStateFixture } from '@hongguo/app/testing/notifications-state';
-import { RadarStateFixture } from '@hongguo/app/testing/radar-state';
 import { RankingsStateFixture } from '@hongguo/app/testing/rankings-state';
 import { RecentSearchStateFixture } from '@hongguo/app/testing/recent-search-state';
 import { ReservationStateFixture } from '@hongguo/app/testing/reservations-state';
@@ -102,8 +101,6 @@ mount(() => {
       return <LibraryLifecycleFixture />;
     case 'native-startup':
       return <NativeStartupFixture logoMark={logoMark} />;
-    case 'radar':
-      return <RadarStateFixture />;
     case 'rankings':
       return <RankingsStateFixture />;
     case 'title-bar':

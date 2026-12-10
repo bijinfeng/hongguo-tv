@@ -62,13 +62,9 @@ const screens: Screen[] = [
   },
   {
     name: 'rankings',
-    open: async (app) => {
-      await section(app, 'nav-rank');
-      await app.press('id:ranking-view-official');
-    },
+    open: (app) => section(app, 'nav-rank'),
     ready: 'id:ranking-results',
   },
-  { name: 'radar', open: (app) => app.press('id:ranking-view-radar'), ready: 'id:radar-page' },
   { name: 'mine', open: (app) => mine(app), ready: 'id:mine-scroll' },
   {
     name: 'history',
@@ -195,9 +191,7 @@ export function registerDesktopVisualSweep(
   variant?: { width: number; height: number; colorScheme: 'light' | 'dark' },
 ) {
   const desktopScreens: Screen[] = [
-    ...screens.filter((screen) =>
-      ['home', 'discover', 'rankings', 'radar', 'detail'].includes(screen.name),
-    ),
+    ...screens.filter((screen) => ['home', 'discover', 'rankings', 'detail'].includes(screen.name)),
     { name: 'calendar', open: (app) => section(app, 'nav-calendar'), ready: 'id:release-calendar' },
     { name: 'history', open: (app) => section(app, 'nav-history'), ready: 'id:history-page' },
     { name: 'following', open: (app) => section(app, 'nav-following'), ready: 'id:following-page' },

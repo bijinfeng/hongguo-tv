@@ -20,16 +20,19 @@ test('the mount entry configures the fixture origin and mounts the desktop App',
 
 test('the register call names the module, the sibling entry and the artifacts directory', () => {
   const file = testEntry({
-    register: 'registerRadarHostTests',
-    module: 'radar-host',
-    name: 'RadarHost-web',
+    register: 'registerRankingsHostTests',
+    module: 'rankings-host',
+    name: 'RankingsHost-web',
     artifacts: '/tmp/artifacts',
     host: 'web',
   });
-  assert.match(file, /import \{registerRadarHostTests\} from '@hongguo\/app\/testing\/radar-host'/);
   assert.match(
     file,
-    /registerRadarHostTests\('\.\/RadarHost-web\.tsx', "\/tmp\/artifacts", 'web'\)/,
+    /import \{registerRankingsHostTests\} from '@hongguo\/app\/testing\/rankings-host'/,
+  );
+  assert.match(
+    file,
+    /registerRankingsHostTests\('\.\/RankingsHost-web\.tsx', "\/tmp\/artifacts", 'web'\)/,
   );
 });
 

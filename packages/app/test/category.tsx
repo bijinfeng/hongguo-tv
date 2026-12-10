@@ -83,7 +83,7 @@ export function registerCategoryTests(entry = './Preview.tsx', mode: TestMode = 
   native('a visible inactive category owner still reads its first page', async () => {
     // `inactive` means another window has focus, not that the page is out of sight: the reader can
     // still see this grid, so it must not sit on a skeleton until they click. Only `background`
-    // cancels. Category shares this rule with calendar, rankings, radar and season browsing.
+    // cancels. Category shares this rule with calendar, rankings and season browsing.
     const app = await open(entry, { host: { params: { preview: 'category' } } });
     await app.setLifecycle('inactive');
     await app.press('激活分类');

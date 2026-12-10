@@ -16,7 +16,6 @@ import {
 import { registerCategoryTests } from '@hongguo/app/testing/category';
 import { registerDetailExtrasStateTests } from '@hongguo/app/testing/detail-extras-state-tests';
 import { registerHistoryManagementTests } from '@hongguo/app/testing/history-management';
-import { registerRadarTests } from '@hongguo/app/testing/radar';
 import { registerLibraryFavoritesTests } from '@hongguo/app/testing/library-favorites';
 import { registerRankingsTests } from '@hongguo/app/testing/rankings';
 
@@ -47,7 +46,6 @@ registerUpdateTests('./Preview.tsx');
 registerCalendarTests('./Preview.tsx', mode);
 registerCalendarBackTests('./Preview.tsx');
 registerRankingsTests('./Preview.tsx', mode);
-registerRadarTests('./Preview.tsx', mode);
 registerLibraryLifecycleTests('./Preview.tsx');
 registerAccountTests('desktop', './HttpFixture.tsx', { mode });
 registerSettingsTests('desktop', './HttpFixture.tsx', mode);

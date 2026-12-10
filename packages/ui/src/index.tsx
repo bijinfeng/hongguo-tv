@@ -17,7 +17,7 @@ export { Logo } from './branding';
 export * from 'nsh-longbridge';
 export { NavigationItem, type NavigationItemProps } from './navigation-item';
 export { SafeFrame, safeFrameInsets, type SafeFrameProps } from './safe-frame';
-export { textLineHeight, textSize } from './typography';
+export { textLineHeight, textSize, textWeight } from './typography';
 export { RemoteKeyboard, type RemoteKeyboardProps } from './remote-keyboard';
 export { ActionRow, type ActionRowProps } from './action-row';
 export { BackButton, type BackButtonProps, type BackButtonTone } from './back-button';

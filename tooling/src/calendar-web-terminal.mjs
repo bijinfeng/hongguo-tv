@@ -44,8 +44,8 @@ function verifyRequests(fixture, newerIntent) {
   );
   assert.deepEqual(
     fixture.reads.filter((path) => path.startsWith('/api/v1/lists/new')),
-    newerIntent ? [] : ['/api/v1/lists/new?gender=2'],
-    'Keyboard activation reaches only the intended destination',
+    [],
+    'Paging never enters the new-series mode',
   );
   assert(
     fixture.reads.every((path) => !/\/play\/|\/series\/|\/lists\/rank/.test(path)),

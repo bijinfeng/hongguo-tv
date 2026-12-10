@@ -29,7 +29,6 @@ import { createCategory } from './category';
 import { errorMessage } from './error-messages';
 import { createCalendar } from './calendar';
 import { createRankings } from './rankings';
-import { createRadar } from './radar';
 import { isPlaybackCommand, type PlaybackCommand, type PlaybackCommandSource } from './playback';
 import { createWatchStatisticsState } from './watch-statistics-state';
 import { backLabelFor } from './sections';
@@ -110,12 +109,7 @@ export function createStore(
   /** Home reads the same catalog feed as discovery, but owns its own selection state. */
   const homeCatalog = createCategory(request, () => activePage('home'));
   const calendar = createCalendar(request, () => activePage('calendar'));
-  const rankingView = signal<'official' | 'radar'>('official');
-  const rankings = createRankings(
-    request,
-    () => activePage('rankings') && rankingView() === 'official',
-  );
-  const radar = createRadar(request, () => activePage('rankings') && rankingView() === 'radar');
+  const rankings = createRankings(request, () => activePage('rankings'));
   const handleCalendarBack = () => activePage('calendar') && (calendarBack?.() ?? false);
   let searchSource: Section = 'home';
   let categorySource: { restore: () => void; key: string } | undefined;
@@ -571,13 +565,6 @@ export function createStore(
     homeCatalog,
     calendar,
     rankings,
-    rankingView: () => rankingView(),
-    radar,
-    selectRankingView(view: 'official' | 'radar') {
-      if (rankingView() === view) return;
-      sources.delete(nav.routes().length);
-      rankingView.set(view);
-    },
     searchFromCategory: () => section() === 'search' && searchSource === 'discover',
     categorySource(restore: () => void) {
       categorySource = { restore, key: category.key() };

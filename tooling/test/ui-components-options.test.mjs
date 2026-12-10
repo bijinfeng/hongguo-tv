@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { uiComponentsOptions } from '../src/ui-components-options.mjs';
 import { pageEntry, previewEntry, businessTestEntry, sweepTestEntries } from '../src/ui-web.mjs';
 
-test('routine tests cover both product layouts and previews default to desktop', () => {
+test('routine tests cover both product layouts and previews default to desktop and live data', () => {
   assert.deepEqual(uiComponentsOptions(['test']), {
     command: 'test',
     target: 'all',
@@ -14,15 +14,11 @@ test('routine tests cover both product layouts and previews default to desktop',
     command: 'preview',
     target: 'desktop',
     port: 8798,
-    data: 'fixture',
+    data: 'live',
   });
   assert.equal(uiComponentsOptions(['test', '--target', 'tv']).target, 'tv');
   assert.equal(uiComponentsOptions(['preview', '--port', '8810']).port, 8810);
-  assert.equal(uiComponentsOptions(['preview', '--data', 'live']).data, 'live');
-  assert.equal(
-    uiComponentsOptions(['preview', '--target', 'tv', '--data', 'fixture']).data,
-    'fixture',
-  );
+  assert.equal(uiComponentsOptions(['preview', '--target', 'tv']).data, 'live');
 });
 
 test('obsolete hosts, malformed arguments and native targets fail before starting a host', () => {
@@ -38,6 +34,8 @@ test('obsolete hosts, malformed arguments and native targets fail before startin
     ['preview', '--port', '65536'],
     ['preview', '--target'],
     ['preview', '--data', 'unknown'],
+    ['preview', '--data', 'live'],
+    ['preview', '--data', 'fixture'],
     ['test', '--data', 'live'],
     ['preview', '--data'],
     ['preview', '--browser', '/path/to/chromium'],

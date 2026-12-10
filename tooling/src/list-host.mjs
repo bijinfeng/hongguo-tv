@@ -1,20 +1,16 @@
 /**
- * The list-style host suites: rankings and radar.
+ * The rankings host suite.
  *
- * Both start a read-only fixture, render the desktop App against it, run one register function,
- * then write the request log and assert the fixture saw no writes. After `runHostSuite` absorbed
- * the scaffolding they differed only in six values, so the values are the table and the rest is
- * shared.
- *
- * The two entry files stay as wrappers because their exact commands appear in frozen history
- * records, and a record whose command no longer runs is not evidence.
+ * It starts a read-only fixture, renders the desktop App against it, runs one register function,
+ * then writes the request log and asserts the fixture saw no writes. The entry file stays a wrapper
+ * because its exact command appears in frozen history records, and a record whose command no
+ * longer runs is not evidence.
  */
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { root } from './process.mjs';
 import { hostArgs } from './host-args.mjs';
 import { runHostSuite } from './host-suite.mjs';
-import { radarFixture } from './radar-fixture.mjs';
 import { rankingsFixture } from './rankings-fixture.mjs';
 
 const SUITES = {
@@ -27,21 +23,12 @@ const SUITES = {
     register: 'registerRankingsHostTests',
     module: 'rankings-host',
   },
-  radar: {
-    hosts: ['web', 'macos'],
-    message: 'Expected --foreground and/or --filter text',
-    fixture: radarFixture,
-    artifacts: (host) => `artifacts/radar-ui/${host}/desktop`,
-    file: (host) => `RadarHost-${host}`,
-    register: 'registerRadarHostTests',
-    module: 'radar-host',
-  },
 };
 
 /**
- * Runs a list-style host suite end to end.
+ * Runs the rankings host suite end to end.
  *
- * @param {'rankings'|'radar'} suite
+ * @param {'rankings'} suite
  */
 export async function listHost(suite) {
   const spec = SUITES[suite];

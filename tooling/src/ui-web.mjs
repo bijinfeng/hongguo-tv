@@ -128,7 +128,9 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
             dependencies: manifest.dependencies,
             theme: `../../../../packages/ui/theme${product === 'tv' ? '.tv' : ''}.json`,
             appearance: 'system',
-            capabilities: { network: { hosts: ['127.0.0.1'] } },
+            // The live preview renders real upstream artwork; the generated harness shares the
+            // TV host's network policy, not a loopback-only allowlist.
+            capabilities: { network: { hosts: ['*'] } },
             ...(previewRemoteKeys && { web: { host: 'tv-preview-keys.mjs' } }),
           },
           null,
@@ -431,7 +433,7 @@ registerTargetShellTests('${product}', '${app}', 'shared');
 ${product === 'desktop' ? `registerTitleBarTests('${preview}', 'shared');\nregisterTopbarTests('${app}', 'shared');\n` : ''}
 `,
     SharedCalendar: `import { registerCalendarTests, registerCalendarBackTests } from '@hongguo/app/testing';\nimport { registerCategoryTests } from '@hongguo/app/testing/category';\nregisterCalendarTests('${preview}', 'shared');\nregisterCalendarBackTests('${preview}');\nregisterCategoryTests('${preview}', 'shared');\n`,
-    SharedRankings: `import { registerRankingsTests } from '@hongguo/app/testing';\nimport { registerRadarTests } from '@hongguo/app/testing/radar';\nregisterRankingsTests('${preview}', 'shared');\nregisterRadarTests('${preview}', 'shared');\n`,
+    SharedRankings: `import { registerRankingsTests } from '@hongguo/app/testing';\nregisterRankingsTests('${preview}', 'shared');\n`,
     SharedSeasons: `import { registerSeasonsTests } from '@hongguo/app/testing/seasons';
 import { registerSeasonDetailTests } from '@hongguo/app/testing/season-detail';
 import { registerSeasonPickerTests } from '@hongguo/app/testing/season-picker';

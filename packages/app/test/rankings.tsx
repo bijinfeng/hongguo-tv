@@ -60,6 +60,10 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
       expect(params(app, 2).get('offset')).toBe('20');
       expect(params(app, 2).get('session_id')).toBe('session-1');
       expect(params(app, 2).get('shown')).toBe('1');
+      // Upstream continuation needs the effective selectors even though the first page omitted
+      // the server's defaults.
+      expect(params(app, 2).get('rank')).toBe('weekly & raw');
+      expect(params(app, 2).get('rank_sub')).toBe('sub-default');
       expect(path(app, 3)).toBe('');
       await app.press('第二子榜');
       await read(app, 3);
@@ -234,10 +238,8 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
         await app.waitFor('text:opened:drama:1');
         // TV continuation is driven by native card focus and covered by RankingsAcceptance.
         if (target === 'tv') return;
-        await app.press('id:ranking-more');
-        await app.waitFor('重试加载更多');
-        expect(app.shows('id:ranking-drama:1')).toBe(true);
-        await app.press('id:ranking-more');
+        // The dense filter block bounds its own height, so the page still fits the viewport; the
+        // page's fill check asks for the next page without a scroll.
         await app.waitFor('id:ranking-drama:2');
         expect(app.shows('id:ranking-more')).toBe(false);
       },

@@ -131,6 +131,17 @@ export function createRankings(request: ReturnType<typeof captureRequest>, activ
     for (const [dimension, value] of Object.entries(selection()))
       if (value !== undefined) params.set(dimension, value);
     if (prior) {
+      // The first page may omit the server's default selectors, but the upstream continuation
+      // rejects a cursor without the effective root and sub ranking. Send the selected defaults
+      // only on continuations, so the first request still carries no invented selection.
+      const root = ranks().find((option) =>
+        selection().rank === undefined ? option.selected : option.id === selection().rank,
+      );
+      if (selection().rank === undefined && root) params.set('rank', root.id);
+      if (selection().rank_sub === undefined && root) {
+        const [sub] = branch(root.children, undefined);
+        if (sub) params.set('rank_sub', sub.id);
+      }
       params.set('offset', String(offset));
       params.set('session_id', prior.session_id);
       const ids = prior.items.map((item) =>
