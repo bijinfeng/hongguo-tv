@@ -4,9 +4,9 @@
 
 See `proposal.md` and `specs/official-ui-foundation/spec.md`. 当前项目把基础组件实现放在 `packages/ui/src`，业务页面从 `@hongguo/ui` 包根导入；`DESIGN.md` 生成 `packages/ui/theme.json`、`theme.tv.json` 和类型 token。项目固定用户指定的正式 NSH（版本以 `.nsh-version` 为准），桌面、TV 和 harness 共用 TSX 组件，但 TV 另有遥控焦点、确认编辑、影院表面和来源恢复适配。
 
-官方 `nsh-longbridge` 是 Rust 组件库，通过 NSH module 同时提供 TSX 和 Rust 组件，行为建立在 `nsh/base` 上。当前锁定已核对兼容的 `b159552`，较新 main 的 `Dialog.autoFocus` 尚不属于 NSH 0.8.1 的发布 API。不得在应用里修改 NSH 或 Longbridge 源码绕过差异，也不能把主分支宣称为稳定发行。
+官方 `nsh-longbridge` 是 Rust 组件库，通过 NSH module 同时提供 TSX 和 Rust 组件，行为建立在 `nsh/base` 上。当前锁定已核对兼容的 `a430e34f`，其 `Dialog.autoFocus` 已属发布 API，随 NSH 0.9.0 一并接入。不得在应用里修改 NSH 或 Longbridge 源码绕过差异，也不能把主分支宣称为稳定发行。
 
-图标包使用已支持 NSH 0.8 的官方 `nsh-icon`／`nsh-icon-lucide` 0.2.3 发布版，三端声明精确版本、锁定 crates.io checksum；不保留本地 fork。Lucide 内容仍为 1.43.0，生产直接使用 `nsh-icon` 的 `Icon` 与 `nsh-icon-lucide` 常量，不保留本地图标包装。版本和验证证据见 `compatibility.md`。
+图标包使用官方 `nsh-icon`／`nsh-icon-lucide` 0.2.3 发布版，三端声明精确版本、锁定 crates.io checksum；不保留本地 fork。Lucide 内容仍为 1.43.0，生产直接使用 `nsh-icon` 的 `Icon` 与 `nsh-icon-lucide` 常量，不保留本地图标包装。版本和验证证据见 `compatibility.md`。
 
 ## Goals / Non-Goals
 

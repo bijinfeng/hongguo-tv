@@ -4,9 +4,9 @@
     {
       "name": "nsh-longbridge",
       "version": "0.1.0",
-      "source": "git+https://github.com/longbridge/nsh-longbridge?rev=b159552b5532b9b9a870dc76c20e6e9ce1d46c45",
-      "commit": "b159552b5532b9b9a870dc76c20e6e9ce1d46c45",
-      "dir": "github.com/longbridge/nsh-longbridge/b159552b5532",
+      "source": "git+https://github.com/longbridge/nsh-longbridge?rev=a430e34fc24ef80eb630e0f2afe8a5a75974e771",
+      "commit": "a430e34fc24ef80eb630e0f2afe8a5a75974e771",
+      "dir": "github.com/longbridge/nsh-longbridge/a430e34fc24e",
       "module": "nsh-longbridge"
     }
   ]

@@ -901,6 +901,10 @@ export function registerBrowsingTests(
       await app.press('id:clear-recent-confirm-confirm');
       await app.waitFor('搜索记录未清空：服务暂时不可用，请稍后重试');
       expect(app.shows('id:recent-search-古装')).toBe(true);
+      // A failed clear keeps the dialog open by design; leave it before the page's retry, which the
+      // dialog's scrim covers until the dismissal commits.
+      await app.press('id:clear-recent-confirm-cancel');
+      await app.waitFor('id:clear-recent-confirm', { state: 'gone' });
       await app.press('重试清空');
       await app.waitFor('暂无搜索记录');
       expect(app.shows('id:clear-recent-searches')).toBe(false);

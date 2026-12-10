@@ -1,5 +1,18 @@
 import { View, resource, signal, effect, lifecycle, type ViewRef } from 'nsh';
-import { Avatar, BackButton, Empty, ExpandableText, Notice, UiText, space } from '@hongguo/ui';
+import {
+  Avatar,
+  BackButton,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  ExpandableText,
+  Notice,
+  UiText,
+  space,
+} from '@hongguo/ui';
+import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';
 import { captureRequest, type ActorWorksResult } from '@hongguo/core-client';
 import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
@@ -83,12 +96,17 @@ export function Actor(props: { store: Store; actorId: string; title: string; act
       </If>
       <If when={empty()}>
         <View class="bg-muted/50 rounded-xl">
-          <Empty
-            testID="actor-empty"
-            icon={Clapperboard}
-            title={desktop ? '暂无作品' : '这位演员还没有可播放的作品'}
-            description={desktop ? undefined : '作品上线后会出现在这里。'}
-          />
+          <Empty testID="actor-empty">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Icon icon={Clapperboard} />
+              </EmptyMedia>
+              <EmptyTitle>{desktop ? '暂无作品' : '这位演员还没有可播放的作品'}</EmptyTitle>
+              <If when={!desktop}>
+                <EmptyDescription>作品上线后会出现在这里。</EmptyDescription>
+              </If>
+            </EmptyHeader>
+          </Empty>
         </View>
       </If>
     </View>

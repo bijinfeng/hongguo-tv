@@ -6,6 +6,11 @@ import {
   ContentArrival,
   Cover,
   Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Skeleton,
   SkeletonRegion,
   UiText,
@@ -329,24 +334,32 @@ export function Following(props: { store: Store }) {
       </If>
       <If when={signedIn() && follow.snapshot() && !items().length}>
         <View class="rounded-xl bg-muted/30">
-          <Empty
-            testID="following-empty"
-            icon={Bell}
-            title={follow.stale() ? '上次读取时没有追更' : '还没有追更的剧'}
-            description="在详情页点「追更」，就能在这里查看更新。"
-            action={{
-              label: '去找剧',
-              testID: 'following-empty-discover',
-              buttonRef: (ref) => {
-                emptyRef = ref;
-              },
-              onPress: () => {
-                props.store.noteFocusIntent();
-                props.store.navigate('discover');
-                props.store.restoreFocus();
-              },
-            }}
-          />
+          <Empty testID="following-empty">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Icon icon={Bell} />
+              </EmptyMedia>
+              <EmptyTitle>{follow.stale() ? '上次读取时没有追更' : '还没有追更的剧'}</EmptyTitle>
+              <EmptyDescription>在详情页点「追更」，就能在这里查看更新。</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button
+                variant="outline"
+                testID="following-empty-discover"
+                ref={(ref) => {
+                  emptyRef = ref;
+                }}
+                onPress={() => {
+                  props.store.noteFocusIntent();
+                  props.store.navigate('discover');
+                  props.store.restoreFocus();
+                }}
+                accessibilityLabel="去找剧"
+              >
+                {'去找剧'}
+              </Button>
+            </EmptyContent>
+          </Empty>
         </View>
       </If>
       <If when={signedIn() && follow.snapshot()}>

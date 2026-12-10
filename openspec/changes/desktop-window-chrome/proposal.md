@@ -4,7 +4,7 @@
 
 桌面端当前仍使用系统默认标题栏，窗口顶部出现两层 chrome：系统标题栏（约 28–32）叠加应用自己的 86 顶栏。用户看到窗口标题“红果”和应用的品牌／页面名重复，垂直空间被吃掉，且系统标题栏与深色页面不成一体。macOS、Windows、Linux 三个平台的系统标题栏外观互不相同，无法与页面背景连续。
 
-NSH 0.8.1 提供 `window.titleBar: { style: "hidden", height }` 与 `TitleBar` 组件：隐藏系统标题栏后，macOS 仍保留原生红绿灯并垂直居中在给定高度内，Windows 由 NSH 按 Win11 风格绘制 caption 按钮。Linux 由 GTK overlay 绘制 `WindowControls`，但其尺寸与间距由桌面主题决定、不读应用的任何设置，`titleBar.height` 只移动其位置（[longbridge/nsh#4927](https://github.com/longbridge/nsh/issues/4927)，官方结论为不提供度量 API）。因此 Linux 改用官方推荐的无边框 + 自绘方案，其余平台保留原生控件。
+当前 NSH（0.9.0）提供 `window.titleBar: { style: "hidden", height }` 与 `TitleBar` 组件：隐藏系统标题栏后，macOS 仍保留原生红绿灯并垂直居中在给定高度内，Windows 由 NSH 按 Win11 风格绘制 caption 按钮。Linux 由 GTK overlay 绘制 `WindowControls`，但其尺寸与间距由桌面主题决定、不读应用的任何设置，`titleBar.height` 只移动其位置（[longbridge/nsh#4927](https://github.com/longbridge/nsh/issues/4927)，官方结论为不提供度量 API）。因此 Linux 改用官方推荐的无边框 + 自绘方案，其余平台保留原生控件。
 
 ## What Changes
 

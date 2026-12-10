@@ -9,6 +9,38 @@
 # `.cargo/config` walking up from the working directory, and `nsh` runs from `apps/<target>`,
 # so an `apps/`-scoped patch would also rewrite the root lockfile and break
 # `cargo build --locked`.
+#
+# Temporary: this release's `nsh-testing` does not build for wasm32 (`hit_pointer_for`
+# calls `Screen::chain`, which is `#[cfg(not(target_arch = "wasm32"))]`), so every Web
+# host (`ui:preview`, `ui:test`) fails. Upstream fixed it on `main` (#5115) with no
+# release yet, so the whole set is pinned to that commit; it goes when `.nsh-version`
+# moves past this release.
+#
+# Cargo prints a `patch ... was not used in the crate graph` warning for the crates a
+# given build never reaches; that is expected and not a problem to fix.
 [patch.crates-io]
-nsh-core = { git = "https://github.com/longbridge/nsh", tag = "v0.8.1" }
-nsh-updater = { git = "https://github.com/longbridge/nsh", tag = "v0.8.1" }
+nsh-base = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-core = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-dev = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-engine = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-gpu = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-i18n = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-ios-app = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-ios-host = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-js = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-linux-app = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-linux-host = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-macos-app = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-macos-host = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-package = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-platform-android = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-platform-apple = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-platform-ios = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-platform-linux = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-platform-macos = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-platform-web = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-platform-windows = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-testing = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-updater = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-windows-app = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }
+nsh-windows-host = { git = "https://github.com/longbridge/nsh", rev = "4a665bc457510b87f1aeff0ab7d3489ac2c5853f" }

@@ -1,9 +1,14 @@
 import { Text, View, Scroll, cleanup, effect, fontScale, platform, type ViewRef } from 'nsh';
+import { Icon } from 'nsh-icon';
 import {
   BackButton,
   Button,
   Controls,
   Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Notice,
   UiText,
   space,
@@ -208,12 +213,15 @@ export function Search(props: { store: Store; layout: 'desktop' | 'tv' }) {
           <If
             when={props.store.query() && props.store.results.state() === 'ready' && !items().length}
           >
-            <Empty
-              testID="search-empty"
-              icon={SearchX}
-              title="没有找到相关的短剧"
-              description="换个关键词试试，或者只搜剧名的一部分。"
-            />
+            <Empty testID="search-empty">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Icon icon={SearchX} />
+                </EmptyMedia>
+                <EmptyTitle>没有找到相关的短剧</EmptyTitle>
+                <EmptyDescription>换个关键词试试，或者只搜剧名的一部分。</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           </If>
           <If when={!props.store.query()}>
             <If when={suggestions().length || discoveries().length}>

@@ -4,6 +4,10 @@ import {
   Button,
   controlMetrics,
   Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   FilterChoices,
   LabeledChoiceList,
   Notice,
@@ -249,16 +253,26 @@ export function Discover(props: { store: Store; layout: 'desktop' | 'tv' }) {
         />
       </If>
       <If when={empty()}>
-        <Empty
-          testID="category-empty"
-          icon={SearchX}
-          title={emptyTitle()}
-          action={
-            hasFilters()
-              ? { label: '清除筛选', testID: 'category-clear', onPress: clearFilters }
-              : undefined
-          }
-        />
+        <Empty testID="category-empty">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Icon icon={SearchX} />
+            </EmptyMedia>
+            <EmptyTitle>{emptyTitle()}</EmptyTitle>
+          </EmptyHeader>
+          <If when={hasFilters()}>
+            <EmptyContent>
+              <Button
+                variant="outline"
+                testID="category-clear"
+                onPress={clearFilters}
+                accessibilityLabel="清除筛选"
+              >
+                {'清除筛选'}
+              </Button>
+            </EmptyContent>
+          </If>
+        </Empty>
       </If>
     </>
   );

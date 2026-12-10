@@ -69,7 +69,9 @@ function InputFrame(props: RemoteTextEntryProps) {
   cleanup(() => cancelAnimationFrame(frame));
   effect(() => {
     if (!confirm() || !editing()) return;
-    const unbind = keymap.bind('escape', restore, { when: 'always' });
+    // TV returns from editing, so this outranks the field's own Escape (closing the dialog):
+    // overFocused puts it ahead of the views' bindings, which is the only place it can win.
+    const unbind = keymap.bind('escape', restore, { when: 'always', overFocused: true });
     cleanup(unbind);
   });
   return (
