@@ -105,6 +105,9 @@ jobs:
           sudo apt-get install --no-install-recommends --yes libgtk-4-dev clang \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
       - if: steps.ci-evidence.outputs.reuse != 'true'
+        name: Prepare the workspace for fallback verification
+        run: pnpm setup:workspace
+      - if: steps.ci-evidence.outputs.reuse != 'true'
         run: pnpm verify
 
   security:
