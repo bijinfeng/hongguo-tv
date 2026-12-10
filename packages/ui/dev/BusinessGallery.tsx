@@ -4,7 +4,6 @@ import { UiText, space, type ProductTarget } from '../src';
 import { CalendarChoices } from './CalendarChoices';
 import { RankingRows } from './RankingRows';
 import { SeasonChoices } from './SeasonChoices';
-import { RadarTables } from './RadarTables';
 import { GallerySearchRecipe, GalleryBusinessRecipes, GalleryCinemaRecipe } from './GalleryExtras';
 
 const groups = [
@@ -12,7 +11,6 @@ const groups = [
   { id: 'dates', label: '日期' },
   { id: 'seasons', label: '选季' },
   { id: 'rankings', label: '榜单' },
-  { id: 'radar', label: '雷达表' },
   { id: 'cinema', label: '影院' },
 ];
 
@@ -50,9 +48,6 @@ export function BusinessGallery(props: { target: ProductTarget }) {
       </If>
       <If when={group() === 'rankings'}>
         <RankingRows target={props.target} />
-      </If>
-      <If when={group() === 'radar'}>
-        <RadarTables target={props.target} />
       </If>
       <If when={group() === 'cinema'}>
         <Scroll class="flex-1 min-h-0" contentStyle={{ padding: space('md') }}>

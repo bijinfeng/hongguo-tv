@@ -16,7 +16,7 @@
 | `ui/content.tsx`                                                | 海报、续播、结果行有旧固定数值，Cover使用object-cover             | 海报完整显示、比例、紧凑续播及大字高度需在共享拥有者修正   |
 | `shell/Pages.tsx`／`store.ts`                                   | 单个NavStack、保留的浏览页面、来源Map和异步资源                   | 扩展TV导航投影，保留同一store及请求生命周期                |
 | `pages/home`、`pages/player`、`pages/account`、`pages/settings` | 已存在业务组件拆分                                                | 保留有效拆分，不另建平行features框架                       |
-| 当前活跃功能                                                    | 演员／季、提醒、雷达、账号写屏障、原生播放、诊断设置等            | 原型18页不是功能删减清单，真实能力继续可达                 |
+| 当前活跃功能                                                    | 演员／季、提醒、账号写屏障、原生播放、诊断设置等                  | 原型18页不是功能删减清单，真实能力继续可达                 |
 
 上述为设计时的迁移基线，不代表重设计后的现状。当前实现归功能台账，视觉源归DESIGN及生成主题，实际验收归功能台账。
 
@@ -33,13 +33,12 @@
 | 详情、演员与相关作品   | Detail → DetailExtras → Actor／相关详情                         | detail-extras／演员请求与 typed route，使用真实 ID                    |
 | 系列／季、选集与相邻季 | Detail／Player → SeasonPicker／SeasonEpisodes                   | seasons／season-detail，浏览不创建播放或观看事件                      |
 | 播放与参数             | 原 Player／playback／mediaHost；EpisodePanel 参数层             | 原 lease、surface、checkpoint、解码与串行写队列                       |
-| 官方榜单与榜单雷达     | 榜单 → official／radar 两个独立入口                             | rankings／radar，选择树、分页与 kind:id 保留，不造排名                |
 | 新剧／日历             | 找剧 → 新剧 → Calendar                                          | calendar 的日期、游标与发布身份；预约使用原账号写入                   |
 | 账号与登录／同步       | 我的账号入口 → Account／LoginDialog                             | 原 account controller、扫码／短信能力门控、合并与同步，不伪造登录     |
 | 设置、更新与诊断       | 设置分类 → 原 settings 模块；更新仍由根对话框承载               | 原 preferences／updates／diagnostics consent；诊断默认关闭            |
 | 关于、支持、推荐       | 设置中的信息分类                                                | 真实 appInfo 与许可；未配置链接或资产明确不可用                       |
 
-三层落点保持：控件、主题、原生浮层适配在 `packages/ui`；布局策略、上述组合与页面在 `packages/app`；Android 只把公开原生窗口接入同一 `TvRemote`，`apps/tv` 不持有业务副本。页面地图中的演员、雷达、诊断、系列／季及提醒没有因18页原型被删减。
+三层落点保持：控件、主题、原生浮层适配在 `packages/ui`；布局策略、上述组合与页面在 `packages/app`；Android 只把公开原生窗口接入同一 `TvRemote`，`apps/tv` 不持有业务副本。页面地图中的演员、诊断、系列／季及提醒没有因18页原型被删减；榜单雷达已于 2026-12-10 按产品决定退出范围。
 
 ## Goals / Non-Goals
 
@@ -157,7 +156,7 @@ PosterCollection继续作为唯一集合实现，增加grid／shelf呈现选项�
 | ------------ | ---------------------- | ---------------------------------------------- |
 | 精选         | Home                   | 真实推荐、紧凑Hero、续播／目录                 |
 | 找剧         | Discover               | 真实类型／题材／排序；同一条件只有一个入口     |
-| 榜单         | Rankings               | 真实选择、rank与混合目标；雷达保留为同域子入口 |
+| 榜单         | Rankings               | 真实选择、rank 与混合目标                     |
 | 我的         | 新Mine组合             | 账号摘要＋四类片库，复用既有数据拥有者         |
 | 搜索         | Search＋SearchForm     | 受控遥控键盘、IME、真实联想与结果              |
 | 新剧         | Calendar               | 真实日期／页游标／预约，保留日历返回契约       |
@@ -172,7 +171,7 @@ PosterCollection继续作为唯一集合实现，增加grid／shelf呈现选项�
 | 关于         | 信息页组合             | 真实版本、许可与既有维护入口                   |
 | 组件规范     | apps/tv的显式预览      | 与产品导入同一UI实现，样例不挂生产路由         |
 
-原型未覆盖的Actor、Notifications、Radar、系列／季、版本许可等继续按原身份及能力保留；不新增一级导航，也不把真实能力藏到不可达页面。
+原型未覆盖的 Actor、Notifications、系列／季、版本许可等继续按原身份及能力保留；不新增一级导航，也不把真实能力藏到不可达页面。榜单雷达已按产品决定退出范围。
 
 返回优先由当前语义拥有者处理：模态／确认输入 → 播放面板／滑杆预览 → 播控 → 子route → 根退出确认。复用现有BackHandler、播放器返回注册和原生模态机制，不能再绑定一个全局键盘监听器抢返回。主导航焦点移动不立即切页；确认才提交。原生输入、菜单和slider继续保留已验证的activation／preview／cancel行为。
 

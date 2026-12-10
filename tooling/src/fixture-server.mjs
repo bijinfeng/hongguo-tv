@@ -49,7 +49,7 @@ export async function closeFixtureServer(server) {
  * Creates a fixture server plus the bind/close pair, for fixtures with no extra teardown.
  *
  * `handler` is the request listener. The returned `close` replaces the hand-written copy that
- * appeared in the calendar, rankings and radar fixtures.
+ * appeared in the calendar and rankings fixtures.
  */
 export async function loopbackFixture(handler, { port = 0 } = {}) {
   const server = createServer(handler);

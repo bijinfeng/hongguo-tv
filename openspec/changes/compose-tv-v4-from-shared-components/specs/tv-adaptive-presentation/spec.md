@@ -58,11 +58,11 @@ The television presentation SHALL use the shared control family with consistent 
 
 ### Requirement: Four primary destinations preserve all supported entry points
 
-Television SHALL offer Featured, Discover, Rankings and Mine as primary destinations, with search and settings as distinct tools. Existing actor works, seasons, calendar, reminders, ranking radar, account and maintenance capabilities MUST remain reachable through appropriate secondary entries. Moving navigation focus MUST NOT change destinations until activation.
+Television SHALL offer Featured, Discover, Rankings and Mine as primary destinations, with search and settings as distinct tools. Existing actor works, seasons, calendar, reminders, account and maintenance capabilities MUST remain reachable through appropriate secondary entries. Moving navigation focus MUST NOT change destinations until activation.
 
 #### Scenario: Reach an existing secondary capability
 
-- **WHEN** a user opens reminders, actor works or ranking radar through its owning destination
+- **WHEN** a user opens reminders or actor works through its owning destination
 - **THEN** the existing capability remains available and Back restores its source without resetting the shared session or collection
 
 ### Requirement: Collections restore identity after reflow and removal

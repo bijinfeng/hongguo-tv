@@ -28,7 +28,7 @@
 
 - [ ] 4.1 Rebase `CardControls`, `RemoteFocusScope`, `RemoteKeyboard`, source-focus recovery, and native modal adapters on the official controls; verify TV direction movement, confirm editing, Back/Escape dismissal, disabled recovery, and single-focus ownership.
 - [x] 4.2 Rebase `CinemaButton`, `CinemaSlider`, `CinemaSelect`, `CinemaControls`, `CinemaStage`, episode controls, and cinema semantic tokens on the official token/state rules; verify media identity, preview/apply/cancel, buffering/pending, and readable names remain product-owned.
-- [x] 4.3 Rebase `Cover`, `PosterCard`, `ContinueCard`, `RankingCard`, `SeasonChoice`, `DateChoice`, `RadarTable`, `SettingsRow`, `ActionRow`, and navigation combinations without changing business state owners; verify existing fixtures and source-identity/focus-return tests pass.
+- [x] 4.3 Rebase `Cover`, `PosterCard`, `ContinueCard`, `RankingCard`, `SeasonChoice`, `DateChoice`, `SettingsRow`, `ActionRow`, and navigation combinations without changing business state owners; verify existing fixtures and source-identity/focus-return tests pass.
 - [x] 4.4 Update extension API docs and coverage matrix to distinguish official primitives from red-product combinations; verify no extension exposes arbitrary base-control styling or imports app/network/storage code.
 
 ## 5. Page and host migration

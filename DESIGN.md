@@ -468,7 +468,7 @@ app 装配 desktop／tv 和宿主输入策略；基础组件不从 size 推断 T
 
 Button、Input、Field、Checkbox、Switch、Slider、Tabs、RadioGroup、Select、Dialog、AlertDialog、Popover、DropdownMenu、Tooltip、Toaster、Pagination、Progress、Skeleton、Avatar、Badge、Card、Separator、Empty、Accordion、Alert／AlertTitle／AlertDescription／AlertAction、Sheet 等官方已有组件从包根直接转出；删除重复文件与同名包装，调用方使用官方 API。侧板与异步确认是本仓在官方 Sheet／AlertDialog 上的业务组合（标题、滚动区、动作区与重试 owner），不再垫 `nsh/base` 自绘面板；`Notice`／`InlineStatus` 是官方 Alert 的业务组合，等待态用官方 Spinner（减少动态下仍转动并自报 busy）。
 
-影视缺失组合为 Cover、PosterCard、ContinueCard、RankingCard、SeasonChoice、DateChoice、RadarTable、SettingsRow、ActionRow、导航和 Cinema 家族；它们消费官方 token 与基础控件。公开 props、受控值、媒体身份、取消和焦点恢复以 UI 包和功能契约为准。
+影视缺失组合为 Cover、PosterCard、ContinueCard、RankingCard、SeasonChoice、DateChoice、SettingsRow、ActionRow、导航和 Cinema 家族；它们消费官方 token 与基础控件。公开 props、受控值、媒体身份、取消和焦点恢复以 UI 包和功能契约为准。
 
 ### 动作层级与状态组合
 

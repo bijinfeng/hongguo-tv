@@ -90,7 +90,6 @@ test('generated Web entries mount production code without native runtime configu
       'registerDateChoiceTests',
       'registerSeasonChoiceTests',
       'registerRankingCardTests',
-      'registerRadarTableTests',
     ])
       assert.ok(tests.includes(name));
     // The behavior suites run on the headless engine; only the screenshot sweep needs Chromium.
