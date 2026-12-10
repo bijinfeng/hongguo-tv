@@ -1,0 +1,462 @@
+bytes	category	path
+1204	always-on instruction	AGENTS.md
+926	always-on instruction	packages/ui/AGENTS.md
+1111	architecture note	docs/architecture/adr/ADR-001-rust-core.md
+1363	architecture note	docs/architecture/adr/ADR-002-native-session.md
+5845	architecture note	docs/architecture/target-ui-migration.md
+1861	ci	.github/actions/setup-tv/action.yml
+283	ci	.github/hooks/impeccable.json
+1186	ci	.github/pull_request_template.md
+27809	ci	.github/workflows/ci.yml
+794	ci	.github/workflows/extended.yml
+14137	ci	.github/workflows/release-preview.yml
+28363	ci	.github/workflows/release-publish.yml
+1970	ci	.github/workflows/release-validation.yml
+4983	ci	.github/workflows/site.yml
+5604	ci	.github/workflows/tv-release-candidate.yml
+1084	config	.codex/hooks.json
+192	config	.zcode/config.json
+42946	config	DESIGN.md
+998	config	openspec/config.yaml
+495	config	skills-lock.json
+11919	contract/runbook	docs/ARCHITECTURE.md
+53228	contract/runbook	docs/ENGINEERING.md
+12202	contract/runbook	docs/PRODUCT.md
+11771	contract/runbook	docs/client-updates.md
+9397	contract/runbook	docs/development.md
+77015	contract/runbook	docs/feature-ledger.md
+20596	contract/runbook	docs/github-delivery-and-updates.md
+17401	contract/runbook	docs/implementation-roadmap.md
+4369	contract/runbook	docs/playback-v5.md
+5806	contract/runbook	docs/release-metadata-validation.md
+1780	dependency note	docs/dependencies/catalog-tls.md
+811	dependency note	docs/dependencies/guest-sqlite.md
+23311	dependency note	docs/dependencies/native-release-security.md
+3802	design reference	docs/design/component-design.md
+5024	design reference	docs/design/component-implementation.md
+2222	design reference	docs/design/component-roadmap.md
+16594	design reference	docs/design/tv-redesign.md
+34103	design reference	docs/design/tv-reference-research.md
+9072	design reference	docs/design/ui-map.md
+13286	design reference	docs/design/ui-reference-products.md
+7565	feature handoff	docs/features/calendar-browsing.md
+9983	feature handoff	docs/features/detail-discovery.md
+2420	feature handoff	docs/features/following.md
+17355	feature handoff	docs/features/guest-history-management.md
+2971	feature handoff	docs/features/library-favorites.md
+10293	feature handoff	docs/features/radar-snapshots.md
+7880	feature handoff	docs/features/rankings-browsing.md
+2407	feature handoff	docs/features/reservations.md
+6991	feature handoff	docs/features/season-browsing.md
+24719	frozen history	docs/history/2026-11-15/ARCHITECTURE.md
+17246	frozen history	docs/history/2026-11-15/README.md
+22285	frozen history	docs/history/2026-11-15/TV_DEVELOPMENT.md
+264128	frozen history	docs/history/2026-11-15/VALIDATION.md
+7058	frozen history	docs/history/2026-11-15/account-follow.md
+8950	frozen history	docs/history/2026-11-15/account-library-sync.md
+6354	frozen history	docs/history/2026-11-15/account-session.md
+2565	frozen history	docs/history/2026-11-15/app-branding.md
+18532	frozen history	docs/history/2026-11-15/design/component-completeness-state-audit.md
+25153	frozen history	docs/history/2026-11-15/design/component-coverage-audit.md
+16455	frozen history	docs/history/2026-11-15/design/component-design.md
+26122	frozen history	docs/history/2026-11-15/design/component-implementation.md
+8377	frozen history	docs/history/2026-11-15/design/component-native-review.md
+9420	frozen history	docs/history/2026-11-15/design/component-review.md
+13721	frozen history	docs/history/2026-11-15/design/component-roadmap.md
+9268	frozen history	docs/history/2026-11-15/design/component-spec-conformance-fixes.md
+27741	frozen history	docs/history/2026-11-15/design/design-system-accessibility-state-copy-audit.md
+49096	frozen history	docs/history/2026-11-15/design/design-system-history-2026-11-15.md
+4060	frozen history	docs/history/2026-11-15/design/desktop-polish-review.md
+4562	frozen history	docs/history/2026-11-15/design/desktop-review-fixes.md
+28100	frozen history	docs/history/2026-11-15/design/nsh-components-plan.md
+12038	frozen history	docs/history/2026-11-15/design/prototype-comprehensive-review.md
+6313	frozen history	docs/history/2026-11-15/design/redesign-brief.md
+5836	frozen history	docs/history/2026-11-15/design/redesign-review.md
+4643	frozen history	docs/history/2026-11-15/design/tv-design-brief.md
+6703	frozen history	docs/history/2026-11-15/design/tv-review-fixes.md
+25120	frozen history	docs/history/2026-11-15/feature-ledger.md
+42007	frozen history	docs/history/2026-11-15/github-delivery-and-updates.md
+2701	frozen history	docs/history/2026-11-16/account-notifications.md
+3871	frozen history	docs/history/2026-11-16/account-reservations.md
+4299	frozen history	docs/history/2026-11-16/account-watch-statistics.md
+2416	frozen history	docs/history/2026-11-16/detail-actors-related.md
+2417	frozen history	docs/history/2026-11-16/guest-history-live-recheck.md
+2368	frozen history	docs/history/2026-11-16/native-core-review.md
+1556	frozen history	docs/history/2026-11-16/player-ui-polish.md
+4825	frozen history	docs/history/2026-11-17/home-loading-unification.md
+4587	frozen history	docs/history/2026-11-17/rankings-radar-unified-design.md
+5094	frozen history	docs/history/2026-11-17/settings-page.md
+4912	frozen history	docs/history/2026-11-20/gate-and-release.md
+485	frozen history	docs/history/2026-11-26/design/prototype-brief.md
+6342	frozen history	docs/history/2026-11-26/design/prototype-components.md
+13565	frozen history	docs/history/2026-11-26/design/prototype-system.md
+8049	frozen history	docs/history/2026-11-26/design/reality-audit.md
+4066	frozen history	docs/history/2026-11-27/linux-platform-limits.md
+28035	frozen history	docs/history/2026-11-27/reference-product-inventory.md
+23192	frozen history	docs/history/2026-11-27/tv-v4-acceptance-detail.md
+14464	frozen history	docs/history/2026-11-27/ui-ux-research.md
+10438	frozen history	docs/history/2026-11-27/update-ui-prototype.md
+8413	frozen history	docs/history/2026-12-04/desktop-discovery-polish.md
+1726	frozen history	docs/history/2026-12-08/back-button-quiet-text.md
+1505	frozen history	docs/history/2026-12-08/settings-page-scroll.md
+1668	frozen history	docs/history/2026-12-08/settings-tabs.md
+2290	frozen history	docs/history/2026-12-09/gate.md
+3826	frozen history	docs/history/2026-12-09/macos-live-playback.md
+4664	frozen history	docs/history/2026-12-09/tv-native-business.md
+7762	frozen history	docs/history/README.md
+31481	frozen history	docs/history/implementation-roadmap-2026-11-15.md
+40	openspec active	openspec/changes/add-official-website/.openspec.yaml
+14860	openspec active	openspec/changes/add-official-website/design.md
+3702	openspec active	openspec/changes/add-official-website/proposal.md
+6599	openspec active	openspec/changes/add-official-website/specs/official-site/spec.md
+6908	openspec active	openspec/changes/add-official-website/specs/service-status/spec.md
+11722	openspec active	openspec/changes/add-official-website/tasks.md
+40	openspec active	openspec/changes/adopt-nsh-longbridge-design-system/.openspec.yaml
+1992	openspec active	openspec/changes/adopt-nsh-longbridge-design-system/baseline.md
+16341	openspec active	openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md
+11212	openspec active	openspec/changes/adopt-nsh-longbridge-design-system/design.md
+2671	openspec active	openspec/changes/adopt-nsh-longbridge-design-system/proposal.md
+6121	openspec active	openspec/changes/adopt-nsh-longbridge-design-system/specs/official-ui-foundation/spec.md
+8373	openspec active	openspec/changes/adopt-nsh-longbridge-design-system/tasks.md
+40	openspec active	openspec/changes/compose-tv-v4-from-shared-components/.openspec.yaml
+29742	openspec active	openspec/changes/compose-tv-v4-from-shared-components/design.md
+3187	openspec active	openspec/changes/compose-tv-v4-from-shared-components/proposal.md
+2360	openspec active	openspec/changes/compose-tv-v4-from-shared-components/specs/ranking-browsing/spec.md
+1094	openspec active	openspec/changes/compose-tv-v4-from-shared-components/specs/search-discovery-surface/spec.md
+7853	openspec active	openspec/changes/compose-tv-v4-from-shared-components/specs/tv-adaptive-presentation/spec.md
+9411	openspec active	openspec/changes/compose-tv-v4-from-shared-components/tasks.md
+40	openspec active	openspec/changes/desktop-window-chrome/.openspec.yaml
+10200	openspec active	openspec/changes/desktop-window-chrome/design.md
+3730	openspec active	openspec/changes/desktop-window-chrome/proposal.md
+7849	openspec active	openspec/changes/desktop-window-chrome/specs/desktop-window-chrome/spec.md
+14714	openspec active	openspec/changes/desktop-window-chrome/tasks.md
+40	openspec active	openspec/changes/embed-native-core/.openspec.yaml
+4950	openspec active	openspec/changes/embed-native-core/design.md
+1852	openspec active	openspec/changes/embed-native-core/proposal.md
+3824	openspec active	openspec/changes/embed-native-core/specs/native-core-session/spec.md
+2337	openspec active	openspec/changes/embed-native-core/tasks.md
+40	openspec active	openspec/changes/implement-approved-browsing-ui/.openspec.yaml
+9141	openspec active	openspec/changes/implement-approved-browsing-ui/design.md
+2594	openspec active	openspec/changes/implement-approved-browsing-ui/proposal.md
+4212	openspec active	openspec/changes/implement-approved-browsing-ui/specs/adaptive-navigation/spec.md
+4029	openspec active	openspec/changes/implement-approved-browsing-ui/specs/catalog-browsing/spec.md
+3519	openspec active	openspec/changes/implement-approved-browsing-ui/specs/continue-watching/spec.md
+5368	openspec active	openspec/changes/implement-approved-browsing-ui/tasks.md
+40	openspec active	openspec/changes/migrate-account-follow/.openspec.yaml
+15314	openspec active	openspec/changes/migrate-account-follow/design.md
+2106	openspec active	openspec/changes/migrate-account-follow/proposal.md
+8985	openspec active	openspec/changes/migrate-account-follow/specs/account-follow/spec.md
+5177	openspec active	openspec/changes/migrate-account-follow/tasks.md
+40	openspec active	openspec/changes/migrate-account-library-sync/.openspec.yaml
+16671	openspec active	openspec/changes/migrate-account-library-sync/design.md
+2079	openspec active	openspec/changes/migrate-account-library-sync/proposal.md
+5454	openspec active	openspec/changes/migrate-account-library-sync/specs/account-library-sync/spec.md
+3826	openspec active	openspec/changes/migrate-account-library-sync/specs/guest-history-import/spec.md
+4252	openspec active	openspec/changes/migrate-account-library-sync/specs/library-favorites/spec.md
+7273	openspec active	openspec/changes/migrate-account-library-sync/tasks.md
+40	openspec active	openspec/changes/migrate-account-notifications/.openspec.yaml
+3566	openspec active	openspec/changes/migrate-account-notifications/design.md
+1905	openspec active	openspec/changes/migrate-account-notifications/proposal.md
+5350	openspec active	openspec/changes/migrate-account-notifications/specs/account-update-notifications/spec.md
+2464	openspec active	openspec/changes/migrate-account-notifications/tasks.md
+40	openspec active	openspec/changes/migrate-account-reservations/.openspec.yaml
+5656	openspec active	openspec/changes/migrate-account-reservations/design.md
+1414	openspec active	openspec/changes/migrate-account-reservations/proposal.md
+4061	openspec active	openspec/changes/migrate-account-reservations/specs/account-reservations/spec.md
+2076	openspec active	openspec/changes/migrate-account-reservations/tasks.md
+40	openspec active	openspec/changes/migrate-account-session-isolation/.openspec.yaml
+5463	openspec active	openspec/changes/migrate-account-session-isolation/design.md
+1539	openspec active	openspec/changes/migrate-account-session-isolation/proposal.md
+2616	openspec active	openspec/changes/migrate-account-session-isolation/specs/account-session/spec.md
+1612	openspec active	openspec/changes/migrate-account-session-isolation/specs/library-owner-isolation/spec.md
+1767	openspec active	openspec/changes/migrate-account-session-isolation/tasks.md
+40	openspec active	openspec/changes/migrate-rust-playback/.openspec.yaml
+11069	openspec active	openspec/changes/migrate-rust-playback/design.md
+2514	openspec active	openspec/changes/migrate-rust-playback/proposal.md
+6365	openspec active	openspec/changes/migrate-rust-playback/specs/adaptive-player/spec.md
+4623	openspec active	openspec/changes/migrate-rust-playback/specs/media-delivery/spec.md
+4314	openspec active	openspec/changes/migrate-rust-playback/specs/playback-resolution/spec.md
+9664	openspec active	openspec/changes/migrate-rust-playback/tasks.md
+40	openspec active	openspec/changes/migrate-watch-statistics/.openspec.yaml
+7491	openspec active	openspec/changes/migrate-watch-statistics/design.md
+1591	openspec active	openspec/changes/migrate-watch-statistics/proposal.md
+7480	openspec active	openspec/changes/migrate-watch-statistics/specs/watch-statistics/spec.md
+1994	openspec active	openspec/changes/migrate-watch-statistics/tasks.md
+40	openspec active	openspec/changes/wire-detail-actors-related/.openspec.yaml
+4187	openspec active	openspec/changes/wire-detail-actors-related/design.md
+1446	openspec active	openspec/changes/wire-detail-actors-related/proposal.md
+4378	openspec active	openspec/changes/wire-detail-actors-related/specs/detail-discovery/spec.md
+1916	openspec active	openspec/changes/wire-detail-actors-related/tasks.md
+40	openspec active	openspec/changes/wire-guest-history-management/.openspec.yaml
+10636	openspec active	openspec/changes/wire-guest-history-management/design.md
+2488	openspec active	openspec/changes/wire-guest-history-management/proposal.md
+9514	openspec active	openspec/changes/wire-guest-history-management/specs/guest-history-management/spec.md
+6039	openspec active	openspec/changes/wire-guest-history-management/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-fix-terminal-search-focus/.openspec.yaml
+3813	openspec archive	openspec/changes/archive/2026-11-20-fix-terminal-search-focus/design.md
+1210	openspec archive	openspec/changes/archive/2026-11-20-fix-terminal-search-focus/proposal.md
+1609	openspec archive	openspec/changes/archive/2026-11-20-fix-terminal-search-focus/specs/search-continuation-focus/spec.md
+1121	openspec archive	openspec/changes/archive/2026-11-20-fix-terminal-search-focus/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-implement-recent-searches/.openspec.yaml
+4247	openspec archive	openspec/changes/archive/2026-11-20-implement-recent-searches/design.md
+1567	openspec archive	openspec/changes/archive/2026-11-20-implement-recent-searches/proposal.md
+2739	openspec archive	openspec/changes/archive/2026-11-20-implement-recent-searches/specs/recent-searches/spec.md
+1444	openspec archive	openspec/changes/archive/2026-11-20-implement-recent-searches/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-implement-search-pagination/.openspec.yaml
+3727	openspec archive	openspec/changes/archive/2026-11-20-implement-search-pagination/design.md
+1461	openspec archive	openspec/changes/archive/2026-11-20-implement-search-pagination/proposal.md
+2781	openspec archive	openspec/changes/archive/2026-11-20-implement-search-pagination/specs/search-continuation/spec.md
+1234	openspec archive	openspec/changes/archive/2026-11-20-implement-search-pagination/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-migrate-actor-works-core/.openspec.yaml
+2526	openspec archive	openspec/changes/archive/2026-11-20-migrate-actor-works-core/design.md
+972	openspec archive	openspec/changes/archive/2026-11-20-migrate-actor-works-core/proposal.md
+2775	openspec archive	openspec/changes/archive/2026-11-20-migrate-actor-works-core/specs/actor-works/spec.md
+727	openspec archive	openspec/changes/archive/2026-11-20-migrate-actor-works-core/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-calendar/.openspec.yaml
+2858	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-calendar/design.md
+1140	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-calendar/proposal.md
+2686	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-calendar/specs/anonymous-release-calendar/spec.md
+919	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-calendar/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-discovery-core/.openspec.yaml
+4668	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-discovery-core/design.md
+1278	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-discovery-core/proposal.md
+2669	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-discovery-core/specs/anonymous-search-discovery/spec.md
+1319	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-discovery-core/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-feed/.openspec.yaml
+3170	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-feed/design.md
+1138	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-feed/proposal.md
+2797	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-feed/specs/anonymous-recommendation-feed/spec.md
+1020	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-feed/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-rankings/.openspec.yaml
+3235	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-rankings/design.md
+1206	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-rankings/proposal.md
+2227	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-rankings/specs/anonymous-rankings/spec.md
+958	openspec archive	openspec/changes/archive/2026-11-20-migrate-anonymous-rankings/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-migrate-category-core/.openspec.yaml
+4079	openspec archive	openspec/changes/archive/2026-11-20-migrate-category-core/design.md
+1064	openspec archive	openspec/changes/archive/2026-11-20-migrate-category-core/proposal.md
+3107	openspec archive	openspec/changes/archive/2026-11-20-migrate-category-core/specs/category-catalog/spec.md
+1119	openspec archive	openspec/changes/archive/2026-11-20-migrate-category-core/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-migrate-guest-history/.openspec.yaml
+3447	openspec archive	openspec/changes/archive/2026-11-20-migrate-guest-history/design.md
+1295	openspec archive	openspec/changes/archive/2026-11-20-migrate-guest-history/proposal.md
+3961	openspec archive	openspec/changes/archive/2026-11-20-migrate-guest-history/specs/guest-history/spec.md
+1605	openspec archive	openspec/changes/archive/2026-11-20-migrate-guest-history/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-migrate-rust-catalog/.openspec.yaml
+4095	openspec archive	openspec/changes/archive/2026-11-20-migrate-rust-catalog/design.md
+1635	openspec archive	openspec/changes/archive/2026-11-20-migrate-rust-catalog/proposal.md
+4950	openspec archive	openspec/changes/archive/2026-11-20-migrate-rust-catalog/specs/catalog-query/spec.md
+1935	openspec archive	openspec/changes/archive/2026-11-20-migrate-rust-catalog/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-migrate-series-seasons/.openspec.yaml
+2946	openspec archive	openspec/changes/archive/2026-11-20-migrate-series-seasons/design.md
+1147	openspec archive	openspec/changes/archive/2026-11-20-migrate-series-seasons/proposal.md
+2034	openspec archive	openspec/changes/archive/2026-11-20-migrate-series-seasons/specs/series-seasons/spec.md
+829	openspec archive	openspec/changes/archive/2026-11-20-migrate-series-seasons/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-migrate-typed-search-suggestions/.openspec.yaml
+4675	openspec archive	openspec/changes/archive/2026-11-20-migrate-typed-search-suggestions/design.md
+1556	openspec archive	openspec/changes/archive/2026-11-20-migrate-typed-search-suggestions/proposal.md
+3220	openspec archive	openspec/changes/archive/2026-11-20-migrate-typed-search-suggestions/specs/typed-search-suggestions/spec.md
+1081	openspec archive	openspec/changes/archive/2026-11-20-migrate-typed-search-suggestions/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-calendar-ui/.openspec.yaml
+6571	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-calendar-ui/design.md
+1319	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-calendar-ui/proposal.md
+2160	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-calendar-ui/specs/release-calendar-browsing/spec.md
+916	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-calendar-ui/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-feed-ui/.openspec.yaml
+2900	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-feed-ui/design.md
+1641	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-feed-ui/proposal.md
+2475	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-feed-ui/specs/recommendation-browsing/spec.md
+827	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-feed-ui/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-rankings-ui/.openspec.yaml
+4125	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-rankings-ui/design.md
+1396	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-rankings-ui/proposal.md
+4216	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-rankings-ui/specs/ranking-browsing/spec.md
+903	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-rankings-ui/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-search-discovery/.openspec.yaml
+4957	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-search-discovery/design.md
+1700	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-search-discovery/proposal.md
+2326	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-search-discovery/specs/search-discovery-surface/spec.md
+1270	openspec archive	openspec/changes/archive/2026-11-20-wire-approved-search-discovery/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-wire-category-browsing/.openspec.yaml
+3175	openspec archive	openspec/changes/archive/2026-11-20-wire-category-browsing/design.md
+1141	openspec archive	openspec/changes/archive/2026-11-20-wire-category-browsing/proposal.md
+2811	openspec archive	openspec/changes/archive/2026-11-20-wire-category-browsing/specs/category-browsing/spec.md
+1005	openspec archive	openspec/changes/archive/2026-11-20-wire-category-browsing/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-wire-radar-snapshots/.openspec.yaml
+4449	openspec archive	openspec/changes/archive/2026-11-20-wire-radar-snapshots/design.md
+1401	openspec archive	openspec/changes/archive/2026-11-20-wire-radar-snapshots/proposal.md
+4375	openspec archive	openspec/changes/archive/2026-11-20-wire-radar-snapshots/specs/radar-snapshots/spec.md
+1532	openspec archive	openspec/changes/archive/2026-11-20-wire-radar-snapshots/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-wire-series-seasons-ui/.openspec.yaml
+3688	openspec archive	openspec/changes/archive/2026-11-20-wire-series-seasons-ui/design.md
+1524	openspec archive	openspec/changes/archive/2026-11-20-wire-series-seasons-ui/proposal.md
+3835	openspec archive	openspec/changes/archive/2026-11-20-wire-series-seasons-ui/specs/season-browsing/spec.md
+1793	openspec archive	openspec/changes/archive/2026-11-20-wire-series-seasons-ui/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-20-wire-typed-search-suggestions/.openspec.yaml
+5034	openspec archive	openspec/changes/archive/2026-11-20-wire-typed-search-suggestions/design.md
+1403	openspec archive	openspec/changes/archive/2026-11-20-wire-typed-search-suggestions/proposal.md
+3790	openspec archive	openspec/changes/archive/2026-11-20-wire-typed-search-suggestions/specs/typed-search-interaction/spec.md
+1244	openspec archive	openspec/changes/archive/2026-11-20-wire-typed-search-suggestions/tasks.md
+40	openspec archive	openspec/changes/archive/2026-11-24-add-diagnostics-reporting/.openspec.yaml
+8945	openspec archive	openspec/changes/archive/2026-11-24-add-diagnostics-reporting/design.md
+2697	openspec archive	openspec/changes/archive/2026-11-24-add-diagnostics-reporting/proposal.md
+4007	openspec archive	openspec/changes/archive/2026-11-24-add-diagnostics-reporting/specs/diagnostics-reporting/spec.md
+4741	openspec archive	openspec/changes/archive/2026-11-24-add-diagnostics-reporting/tasks.md
+3933	openspec archive	openspec/changes/archive/2026-12-03-narrow-mvp-acceptance-hosts/design.md
+3186	openspec archive	openspec/changes/archive/2026-12-03-narrow-mvp-acceptance-hosts/proposal.md
+1003	openspec archive	openspec/changes/archive/2026-12-03-narrow-mvp-acceptance-hosts/specs/category-catalog/spec.md
+1188	openspec archive	openspec/changes/archive/2026-12-03-narrow-mvp-acceptance-hosts/specs/radar-snapshots/spec.md
+1279	openspec archive	openspec/changes/archive/2026-12-03-narrow-mvp-acceptance-hosts/specs/typed-search-interaction/spec.md
+3534	openspec archive	openspec/changes/archive/2026-12-03-narrow-mvp-acceptance-hosts/tasks.md
+5640	openspec archive	openspec/changes/archive/2026-12-03-remove-web-product/design.md
+2174	openspec archive	openspec/changes/archive/2026-12-03-remove-web-product/proposal.md
+941	openspec archive	openspec/changes/archive/2026-12-03-remove-web-product/specs/guest-history/spec.md
+3620	openspec archive	openspec/changes/archive/2026-12-03-remove-web-product/tasks.md
+40	openspec archive	openspec/changes/archive/2026-12-03-split-target-ui-selective-ci/.openspec.yaml
+9443	openspec archive	openspec/changes/archive/2026-12-03-split-target-ui-selective-ci/design.md
+2907	openspec archive	openspec/changes/archive/2026-12-03-split-target-ui-selective-ci/proposal.md
+7029	openspec archive	openspec/changes/archive/2026-12-03-split-target-ui-selective-ci/tasks.md
+40	openspec archive	openspec/changes/archive/2026-12-03-visual-system-direction-c/.openspec.yaml
+7095	openspec archive	openspec/changes/archive/2026-12-03-visual-system-direction-c/design.md
+3466	openspec archive	openspec/changes/archive/2026-12-03-visual-system-direction-c/proposal.md
+4202	openspec archive	openspec/changes/archive/2026-12-03-visual-system-direction-c/specs/visual-surface-system/spec.md
+7357	openspec archive	openspec/changes/archive/2026-12-03-visual-system-direction-c/tasks.md
+2797	openspec main spec	openspec/specs/actor-works/spec.md
+2261	openspec main spec	openspec/specs/anonymous-rankings/spec.md
+2837	openspec main spec	openspec/specs/anonymous-recommendation-feed/spec.md
+2709	openspec main spec	openspec/specs/anonymous-release-calendar/spec.md
+2692	openspec main spec	openspec/specs/anonymous-search-discovery/spec.md
+4976	openspec main spec	openspec/specs/catalog-query/spec.md
+2839	openspec main spec	openspec/specs/category-browsing/spec.md
+3413	openspec main spec	openspec/specs/category-catalog/spec.md
+4026	openspec main spec	openspec/specs/diagnostics-reporting/spec.md
+3979	openspec main spec	openspec/specs/guest-history/spec.md
+4911	openspec main spec	openspec/specs/radar-snapshots/spec.md
+4229	openspec main spec	openspec/specs/ranking-browsing/spec.md
+2751	openspec main spec	openspec/specs/recent-searches/spec.md
+2182	openspec main spec	openspec/specs/release-calendar-browsing/spec.md
+1631	openspec main spec	openspec/specs/search-continuation-focus/spec.md
+2797	openspec main spec	openspec/specs/search-continuation/spec.md
+2355	openspec main spec	openspec/specs/search-discovery-surface/spec.md
+3847	openspec main spec	openspec/specs/season-browsing/spec.md
+2045	openspec main spec	openspec/specs/series-seasons/spec.md
+4333	openspec main spec	openspec/specs/typed-search-interaction/spec.md
+3241	openspec main spec	openspec/specs/typed-search-suggestions/spec.md
+4221	openspec main spec	openspec/specs/visual-surface-system/spec.md
+5526	package doc	packages/app/README.md
+3323	package doc	packages/app/package.json
+708	package doc	packages/app/test/.nsh/tsconfig.json
+142	package doc	packages/contracts/package.json
+3686	package doc	packages/core-client/README.md
+244	package doc	packages/core-client/package.json
+6755	package doc	packages/ui/README.md
+1512	package doc	packages/ui/assets/brand/README.md
+704	package doc	packages/ui/package.json
+32627	package doc	packages/ui/theme.json
+32627	package doc	packages/ui/theme.tv.json
+3888	routing	README.md
+8803	routing	docs/README.md
+11762	skill	.agents/skills/impeccable/SKILL.md
+236	skill	.agents/skills/impeccable/agents/openai.yaml
+11313	skill	.agents/skills/impeccable/reference/adapt.md
+3910	skill	.agents/skills/impeccable/reference/adapt.native.md
+4203	skill	.agents/skills/impeccable/reference/android.md
+5236	skill	.agents/skills/impeccable/reference/animate.md
+9584	skill	.agents/skills/impeccable/reference/audit.md
+8326	skill	.agents/skills/impeccable/reference/audit.native.md
+3566	skill	.agents/skills/impeccable/reference/bolder.md
+4590	skill	.agents/skills/impeccable/reference/clarify.md
+4537	skill	.agents/skills/impeccable/reference/colorize.md
+8017	skill	.agents/skills/impeccable/reference/component-review.md
+5532	skill	.agents/skills/impeccable/reference/craft-floor.md
+555	skill	.agents/skills/impeccable/reference/craft.md
+48958	skill	.agents/skills/impeccable/reference/critique.md
+8630	skill	.agents/skills/impeccable/reference/degraded/asset-producer.md
+3733	skill	.agents/skills/impeccable/reference/degraded/documenter.md
+15880	skill	.agents/skills/impeccable/reference/degraded/finish-reviewer.md
+7685	skill	.agents/skills/impeccable/reference/degraded/manual-edit-applier.md
+3716	skill	.agents/skills/impeccable/reference/delight.md
+5598	skill	.agents/skills/impeccable/reference/distill.md
+5617	skill	.agents/skills/impeccable/reference/doctor.md
+27526	skill	.agents/skills/impeccable/reference/document.md
+3406	skill	.agents/skills/impeccable/reference/extract.md
+13221	skill	.agents/skills/impeccable/reference/generate.md
+10748	skill	.agents/skills/impeccable/reference/harden.md
+17337	skill	.agents/skills/impeccable/reference/hooks.md
+12229	skill	.agents/skills/impeccable/reference/init.md
+3812	skill	.agents/skills/impeccable/reference/ios.md
+5161	skill	.agents/skills/impeccable/reference/layout.md
+8186	skill	.agents/skills/impeccable/reference/live-setup.md
+37579	skill	.agents/skills/impeccable/reference/live.md
+4716	skill	.agents/skills/impeccable/reference/mode-operate.md
+3638	skill	.agents/skills/impeccable/reference/mode-persuade.md
+4396	skill	.agents/skills/impeccable/reference/mode-read.md
+63005	skill	.agents/skills/impeccable/reference/new-work.md
+7688	skill	.agents/skills/impeccable/reference/onboard.md
+4145	skill	.agents/skills/impeccable/reference/operate.md
+7577	skill	.agents/skills/impeccable/reference/optimize.md
+9079	skill	.agents/skills/impeccable/reference/overdrive.md
+6646	skill	.agents/skills/impeccable/reference/polish.md
+5020	skill	.agents/skills/impeccable/reference/quieter.md
+3361	skill	.agents/skills/impeccable/reference/region-map.md
+3336	skill	.agents/skills/impeccable/reference/routing.md
+3547	skill	.agents/skills/impeccable/reference/shape.md
+6263	skill	.agents/skills/impeccable/reference/typeset.md
+13956	skill	.agents/skills/impeccable/reference/visualize.md
+8318	skill	.agents/skills/impeccable/scripts/command-metadata.json
+2437	skill	.agents/skills/impeccable/scripts/data/font-index-failures.json
+1100013	skill	.agents/skills/impeccable/scripts/data/font-index.json
+5506	skill	.agents/skills/nsh-design-guides/SKILL.md
+105280	skill	.agents/skills/nsh-design-guides/references/design-guides.md
+18154	skill	.agents/skills/nsh/SKILL.md
+65629	skill	.agents/skills/nsh/references/coding-guides.md
+22908	skill	.agents/skills/nsh/references/mixed.md
+18531	skill	.agents/skills/nsh/references/rust-recipe.md
+13099	skill	.agents/skills/nsh/references/rust-testing.md
+35658	skill	.agents/skills/nsh/references/rust-ui.md
+34757	skill	.agents/skills/nsh/references/rust.md
+18648	skill	.agents/skills/nsh/references/tooling.md
+8705	skill	.agents/skills/nsh/references/tsx-recipe.md
+24833	skill	.agents/skills/nsh/references/tsx.md
+11433	skill	.agents/skills/openspec-apply-change/SKILL.md
+16599	skill	.agents/skills/openspec-archive-change/SKILL.md
+23507	skill	.agents/skills/openspec-explore/SKILL.md
+16715	skill	.agents/skills/openspec-propose/SKILL.md
+15784	skill	.agents/skills/openspec-sync-specs/SKILL.md
+11578	skill	.agents/skills/openspec-update-change/SKILL.md
+26	tool state	.impeccable/config.json
+46	tool state	.impeccable/config.local.json
+5139	tool state	.impeccable/critique/2026-11-13T09-15-09Z__design-prototype-index-html.md
+8962	tool state	.impeccable/critique/2026-11-13T10-01-51Z__design-prototype-tv-js.md
+10891	tool state	.impeccable/critique/2026-11-15T15-09-31Z__design-prototype-index-html.md
+13378	tool state	.impeccable/critique/2026-11-16T14-35-14Z__packages-app-src-shell.md
+4123	tool state	.impeccable/critique/2026-11-21T16-11-07Z__apps-tv.md
+5335	tool state	.impeccable/critique/2026-12-03T07-00-55Z__packages-app-src-desktop-desktopshell-tsx.md
+28396	tool state	.impeccable/design.json
+25356	tool state	.impeccable/hook.cache.json
+1855	tool state	.impeccable/mocks/decision/options.json
+417	tool state	.impeccable/mocks/decision/structures.json
+3815	tool state	.impeccable/questions/7db67755.hand.json
+540	tool state	.impeccable/questions/7db67755.state.json
+1673	tool state	.impeccable/questions/roll.json
+471	tool state	.impeccable/questions/seeds/56ef5b842742722f.json
+504	tool state	.impeccable/questions/seeds/7fe19087dc452c8f.json
+444	tool state	.impeccable/questions/seeds/938943e89e0eb204.json
+483	tool state	.impeccable/questions/seeds/b2a23594b9a0f453.json
+404	tool state	.impeccable/review/components/checkbox-enter-proof.json
+11174	tool state	.impeccable/review/components/detect.json
+33596	tool state	.impeccable/review/detector.json
+8169	tool state	.impeccable/review/independent-a-review.md
+33051	tool state	.impeccable/review/independent-b-detector.json
+5124	tool state	.impeccable/review/independent-b-review.md
+1824	tool state	.impeccable/review/manifest.json
+1765	tool state	.impeccable/review/polish-manifest.json
+629	tool state	.impeccable/review/polish-qa-results.json
+732	tool state	.impeccable/review/qa-results.json
+11422	tool state	.impeccable/review/tv-independent-a-review.md
+33051	tool state	.impeccable/review/tv-independent-b-detector.json
+6352	tool state	.impeccable/review/tv-independent-b-review.md
+1696	tool state	.impeccable/review/tv-source-reproductions.json
+4350	tool state	.impeccable/review/tv-v4/detector.json
+342	tool state	.impeccable/review/tv-v4/fix-verification.json
+8889	tool state	.impeccable/review/tv-v4/state-matrix.json

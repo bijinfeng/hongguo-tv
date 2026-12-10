@@ -94,3 +94,11 @@ test('keyboard navigation moves through history without wrapping', () => {
   assert.equal(getNextHistoryBucketIndex(20, 'End', 56), 55);
   assert.equal(getNextHistoryBucketIndex(20, 'Escape', 56), null);
 });
+
+test('a tooltip wider than the track stays centred instead of leaving it', () => {
+  // The narrow viewport cannot fit both gutters; clamping clientX alone produced a
+  // negative left position in the audit's edge probe. The tooltip centre must stay at 50.
+  assert.equal(getHistoryTooltipLeft(150, { left: 100, width: 100 }, 260), 50);
+  assert.equal(getHistoryTooltipLeft(0, { left: 100, width: 100 }, 260), 50);
+  assert.equal(getHistoryTooltipLeft(999, { left: 100, width: 100 }, 260), 50);
+});
