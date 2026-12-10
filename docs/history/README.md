@@ -78,3 +78,7 @@ OpenSpec变更按自身同步／校验／归档流程管理，不把完整变更
 历史目录不新增"现行"文档，也不保留与现行文档同名的转发页——那会产生同一个名字下的两套叙事。当前规则、状态与验收分别只在 [DESIGN](../../DESIGN.md)、[台账](../feature-ledger.md) 与 [VALIDATION](../../VALIDATION.md) 维护。
 
 新完整验收记录按批次放在本目录并由根VALIDATION链接；大体积日志／截图继续放忽略的artifact，凭据和运行配置不入库。历史不可用或来源不明时明确标为待补，不据旧文字宣称当前验收通过。
+
+## 2026-12-10 Status MCP
+
+[本地工程与真实接口验收](2026-12-10/status-mcp.md)；当前实现和 VPS 未验边界以[功能台账](../feature-ledger.md#status-agent-mcp)为准。

@@ -54,3 +54,10 @@ ANR、Session Replay、Tracing 与 Session 在初始化时都已关闭，伞包�
 
 不使用 ANR、Session Replay、Tracing、Profiling 或 NDK 崩溃能力（初始化时显式关闭）。
 分发时随包保留 MIT 许可证文本。
+
+## Status MCP
+
+`services/status` 使用官方 [`modelcontextprotocol/rust-sdk`](https://github.com/modelcontextprotocol/rust-sdk)
+的 `rmcp` 与 `rmcp-macros` 3.13.0（crate 声明 Apache-2.0），以及其 Cargo.lock 固定的运行依赖。
+SDK 根 LICENSE 包含许可迁移说明：新代码按 Apache-2.0，未授权重许可的历史贡献仍按 MIT。
+完整原文保存在 [`services/status/licenses/rmcp-LICENSE`](./services/status/licenses/rmcp-LICENSE)，随 status 发行归档提供；仅使用协议/宏/Streamable HTTP，不分发其文档或示例。
