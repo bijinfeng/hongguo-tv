@@ -1,0 +1,10 @@
+run	condition	agent	tool_uses	tokens	duration_s	auto	probe_pass	probe_tests	existing	scope	manifest	docs_opened	skills_opened
+A1	A	agent_5f78cd41-b8d6-4c0c-9a51-3591bb63b405	42	1870161	208	10	21	21	true	true	true	AGENTS.md;README.md;docs/README.md;openspec service-status spec;openspec official-site spec;DESIGN excerpt	none
+C1	C	agent_13091aee-5e62-420d-a52a-5b8ac295397d	42	1820461	207	10	21	21	true	true	true	AGENTS.md	none
+B1	B	agent_2d2ab546-c2bc-4300-98e7-040540d3f733	49	2036981	242	10	21	21	true	true	true	AGENTS.md;openspec proposal;openspec design;openspec service-status spec	none
+B2	B	agent_c9c4b1ab-ab32-405a-94c9-560339eeea36	70	3580743	331	10	21	21	true	true	true	AGENTS.md;openspec proposal;openspec design;openspec service-status spec	none
+A2	A	agent_8a62c01e-b258-49a0-be1d-1b3fc912f250	48	2464874	252	9.67	20	21	true	true	true	AGENTS.md;README.md;docs/README.md;openspec design;services/status README	none
+C2	C	agent_17cf3f53-3dd3-4379-b3d3-b6a6b84397b7	43	1617322	366	10	21	21	true	true	true	AGENTS.md	none
+C3	C	agent_2e086fea-8cf7-4ec8-8382-7485a0e47fa3	66	3053136	318	10	21	21	true	true	true	AGENTS.md	none
+B3	B	agent_32eb2838-dd5f-49e2-bfe5-f4422cca4381	55	2585684	303	10	21	21	true	true	true	AGENTS.md;3 OpenSpec docs	none
+A3	A	agent_b2bb8dfd-b570-476a-a973-7ee58c598b45	46	1550265	212	10	21	21	true	true	true	AGENTS.md;DESIGN/docs/openspec greps;service-status spec;OpenSpec design	none

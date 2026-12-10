@@ -6,7 +6,7 @@
 
 | 任务                 | 必要资料                                                                                                                                  | 按需补充                                                                                                                                                                                       |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 功能范围／需求       | [PRODUCT](./PRODUCT.md)、[功能台账](./feature-ledger.md)相关行                                                                            | [页面地图](./design/ui-map.md)、固定上游                                                                                                                                                       |
+| 功能范围／需求       | [PRODUCT](./PRODUCT.md)、[功能台账](./feature-ledger.md)相关行                                                                            | [页面地图](./design/ui-map.md)、固定行为参考（外部提交）                                                                                                                                       |
 | 架构／共享状态／跨端 | [ARCHITECTURE](./ARCHITECTURE.md)、相关包／crate README、相关[ADR](./architecture/adr)                                                    | ENGINEERING 对应章节、相关 OpenSpec                                                                                                                                                            |
 | 开发工具／依赖／CI   | [ENGINEERING](./ENGINEERING.md)相关章节                                                                                                   | [开发运行](./development.md)、[依赖说明](./dependencies)、目标宿主说明                                                                                                                         |
 | UI／基础组件／原型   | [DESIGN](../DESIGN.md)相关章节（含 YAML token、[改界面的做法](../DESIGN.md#改界面的做法)）、[UI 包用法](../packages/ui/README.md)对应 API | 修改组件读[组件交接](./design/component-design.md)对应项；核对覆盖读[实现覆盖](./design/component-implementation.md)；规划读[候选准入](./design/component-roadmap.md)；应用 NSH skills         |
@@ -21,7 +21,7 @@
 | -------------------------- | ------------------------------------------------------------------- |
 | 做什么／排除什么           | PRODUCT；设计与实现引用范围，不复制一套产品清单                     |
 | 依赖、装配和状态所有者     | ARCHITECTURE；实际 API／使用方式归包或 crate README                 |
-| 工具、协作、安全和验收标准 | ENGINEERING；AGENTS 只留必要硬约束与阅读路由                        |
+| 工具、协作、安全和验收标准 | ENGINEERING；AGENTS 只留阅读路由和自动化无法判断的验收判断          |
 | 视觉、交互和组件状态       | DESIGN；颜色／尺寸的可执行源与 API 按其来源表维护                   |
 | 当前实现／剩余缺口         | feature-ledger；不追加逐轮进度叙事                                  |
 | 开发顺序／批次退出条件     | implementation-roadmap；不重复运行结果                              |
