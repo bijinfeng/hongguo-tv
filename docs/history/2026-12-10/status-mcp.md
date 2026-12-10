@@ -38,6 +38,12 @@
 - `/readyz=200`，未提供 MCP 凭证的请求为 401；查询后正常 SIGTERM 结束，保留验收数据库用于检查。
 - 去敏结果见 `artifacts/status-mcp-2026-12-10/evidence.json`；服务输出 `service.log`，运行摘要 `live.log`，源码和实际二进制身份 `source-manifest.json`。
 
+## 提交前独立基线复验
+
+MCP 从尚未合并的 NSH 升级分支分离，独立基于 master `bdc9b78cf83ed0c72d2e0ddb57309beec5b46df7`；未带入 NSH 版本、根 Cargo.toml、核心实现或许可例外变更。锁文件冲突按 master 的依赖图重新解析，最终源码组合指纹 `89e2f37302dceef0cd73a4398b691738641f8a3aff84870cba5a5f097d81945d`。
+
+该基线重新执行 status check、10/10 回归、Clippy（-D warnings）、本机 build 与 pnpm security，均通过。正式二进制连接真实上游，等待该进程的新轮次 `run_id=1`，六步全部 ok，四个 MCP 工具查询与 8 条关联事件一致，readyz=200、未鉴权=401。独立证据/日志/逐文件与二进制 SHA256 保存在 `artifacts/status-mcp-2026-12-10/master/`；首次实现基线的证据保留原目录。
+
 ## 限制
 
 未执行全量 `pnpm verify`、musl 交叉构建/发行归档、VPS 安装升级、systemd/journald 或反向代理/公网 HTTPS 连接，也未验长期定时巡检和外部告警。`get_status` 的数据库健康只验证可读性，不证明写入/备份可恢复。MCP 与服务共享故障域；仍需独立外部 uptime。媒体 Range 成功不证明完整解码、实际客户端播放或其他地区的网络可达性。
