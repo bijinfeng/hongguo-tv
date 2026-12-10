@@ -121,6 +121,11 @@ The service SHALL retain bounded raw checks, roll up fixed buckets, compute upti
 - **WHEN** a component has no checks
 - **THEN** uptime is “—” and no percentage is invented.
 
+#### Scenario: Historical status bucket details
+
+- **WHEN** a visitor hovers, focuses or taps a bucket in the seven-day status timeline
+- **THEN** the page shows that bucket's three-hour interval in the visitor's local time with its UTC offset and the worst recorded outcome for that interval; empty or skipped results remain “no data” and no individual check time or latency is invented.
+
 ### Requirement: Readiness and external monitoring
 
 The service SHALL expose readiness covering SQLite writability, scheduler heartbeat and last successful check. A separate external uptime check MUST be documented for VPS/service outage; the service MUST NOT claim to alert on its own death.

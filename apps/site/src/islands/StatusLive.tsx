@@ -1,4 +1,13 @@
-import { createSignal, onSettled } from 'solid-js';
+import { createMemo, createSignal, onSettled } from 'solid-js';
+import {
+  formatHistoryInterval,
+  getHistoryBucketIndex,
+  getHistoryBucketLabel,
+  getHistoryBucketRange,
+  getHistoryTooltipLeft,
+  getNextHistoryBucketIndex,
+} from '../lib/history-timeline';
+import { getStatusHeadline } from '../lib/status-headline';
 
 interface Step {
   id: string;
@@ -76,6 +85,14 @@ const OUTCOME_LABEL: Record<Outcome, string> = {
 
 type Connection = 'connecting' | 'ok' | 'unreachable';
 
+interface ActiveHistoryBucket {
+  stepId: string;
+  index: number;
+  source: 'pointer' | 'keyboard' | 'touch';
+  tooltipLeft: number;
+  placement: 'above' | 'below';
+}
+
 function formatLatency(ms: number): string {
   return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms} ms`;
 }
@@ -118,10 +135,8 @@ function stepOutcome(step: Step): Outcome {
   }
 }
 
-interface Headline {
-  state: Outcome | 'unknown';
-  title: string;
-  summary: string;
+function placeholderStep(id: string): Step {
+  return { id, outcome: 'skipped', latencyMs: 0, detail: '本次检查未执行' };
 }
 
 export default function StatusLive(props: Props) {
@@ -129,6 +144,9 @@ export default function StatusLive(props: Props) {
   const [history, setHistory] = createSignal<HistoryPayload | null>(null);
   const [connection, setConnection] = createSignal<Connection>('connecting');
   const [now, setNow] = createSignal(Date.now());
+  const [activeHistoryBucket, setActiveHistoryBucket] = createSignal<ActiveHistoryBucket | null>(
+    null,
+  );
 
   const root = () => props.apiBase.replace(/\/+$/, '');
   const stale = () => {
@@ -183,60 +201,11 @@ export default function StatusLive(props: Props) {
     };
   });
 
-  const stepsById = () => {
-    const byId = new Map((snapshot()?.steps ?? []).map((step) => [step.id, step]));
-    return byId;
-  };
+  const stepsById = createMemo(
+    () => new Map((snapshot()?.steps ?? []).map((step) => [step.id, step])),
+  );
 
-  const headline: Headline = (() => {
-    if (!snapshot()) {
-      return connection() === 'unreachable'
-        ? {
-            state: 'unknown',
-            title: '服务状态不可达',
-            summary: '状态 API 暂时无法连接。下载与页面内容不受影响。',
-          }
-        : {
-            state: 'unknown',
-            title: '正在读取服务状态',
-            summary: '等待 VPS 返回最近一次检查结果。',
-          };
-    }
-    if (stale()) {
-      return {
-        state: 'unknown',
-        title: '数据已过期',
-        summary: '最近一次检查超过三个周期没有更新，不把缓存结果当作正常。',
-      };
-    }
-    switch (snapshot()!.overall) {
-      case 'operational':
-        return {
-          state: 'operational',
-          title: '所有服务运行正常',
-          summary:
-            '内容、目录、播放与分发接口在 VPS 监控点均可访问；媒体段可获取，解码与实际播放未验证。',
-        };
-      case 'degraded':
-        return {
-          state: 'degraded',
-          title: '部分服务异常',
-          summary: '核心接口仍可访问，但至少一个步骤失败或未执行。详见下方各组。',
-        };
-      case 'outage':
-        return {
-          state: 'outage',
-          title: '核心服务中断',
-          summary: '内容站、目录、详情或播放取源中出现失败，客户端可能无法正常使用。',
-        };
-      default:
-        return {
-          state: 'unknown',
-          title: '状态未知',
-          summary: '服务返回了无法识别的总体状态。',
-        };
-    }
-  })();
+  const headline = createMemo(() => getStatusHeadline(snapshot(), stale(), connection()));
 
   const connectionLabel = () => {
     switch (connection()) {
@@ -251,17 +220,130 @@ export default function StatusLive(props: Props) {
 
   const bars = (id: string): (string | null)[] => history()?.steps[id] ?? [];
 
+  function activateHistoryBucket(
+    stepId: string,
+    index: number,
+    source: ActiveHistoryBucket['source'],
+    track: HTMLDivElement,
+  ) {
+    const count = bars(stepId).length;
+    if (index < 0 || index >= count) return;
+
+    const rect = track.getBoundingClientRect();
+    const center = rect.left + (index + 0.5) * (rect.width / count);
+    setActiveHistoryBucket({
+      stepId,
+      index,
+      source,
+      tooltipLeft: getHistoryTooltipLeft(center, { left: rect.left, width: rect.width }, 260),
+      placement: rect.top < 64 ? 'below' : 'above',
+    });
+  }
+
+  function handleHistoryPointerMove(
+    event: PointerEvent & { currentTarget: HTMLDivElement },
+    stepId: string,
+  ) {
+    if (event.pointerType === 'touch') return;
+    const index = getHistoryBucketIndex(
+      event.clientX,
+      event.currentTarget.getBoundingClientRect(),
+      bars(stepId).length,
+    );
+    if (index !== null) activateHistoryBucket(stepId, index, 'pointer', event.currentTarget);
+  }
+
+  function handleHistoryPointerUp(
+    event: PointerEvent & { currentTarget: HTMLDivElement },
+    stepId: string,
+  ) {
+    if (event.pointerType !== 'touch') return;
+    const index = getHistoryBucketIndex(
+      event.clientX,
+      event.currentTarget.getBoundingClientRect(),
+      bars(stepId).length,
+    );
+    if (index !== null) activateHistoryBucket(stepId, index, 'touch', event.currentTarget);
+  }
+
+  function handleHistoryPointerLeave(
+    event: PointerEvent & { currentTarget: HTMLDivElement },
+    stepId: string,
+  ) {
+    const active = activeHistoryBucket();
+    if (
+      event.pointerType !== 'touch' &&
+      active?.stepId === stepId &&
+      active.source === 'pointer' &&
+      document.activeElement !== event.currentTarget
+    ) {
+      setActiveHistoryBucket(null);
+    }
+  }
+
+  function handleHistoryFocus(
+    event: FocusEvent & { currentTarget: HTMLDivElement },
+    stepId: string,
+  ) {
+    const active = activeHistoryBucket();
+    const count = bars(stepId).length;
+    if (count > 0 && active?.stepId !== stepId) {
+      activateHistoryBucket(stepId, count - 1, 'keyboard', event.currentTarget);
+    }
+  }
+
+  function handleHistoryBlur(stepId: string) {
+    const active = activeHistoryBucket();
+    if (active?.stepId === stepId && active.source !== 'touch') {
+      setActiveHistoryBucket(null);
+    }
+  }
+
+  function handleHistoryKeyDown(
+    event: KeyboardEvent & { currentTarget: HTMLDivElement },
+    stepId: string,
+  ) {
+    const active = activeHistoryBucket();
+    if (event.key === 'Escape') {
+      if (active?.stepId === stepId) {
+        event.preventDefault();
+        setActiveHistoryBucket(null);
+      }
+      return;
+    }
+
+    const count = bars(stepId).length;
+    if (count === 0) return;
+    const current = active?.stepId === stepId ? active.index : count - 1;
+    const next = getNextHistoryBucketIndex(current, event.key, count);
+    if (next === null) return;
+
+    event.preventDefault();
+    activateHistoryBucket(stepId, next, 'keyboard', event.currentTarget);
+  }
+
   return (
-    <div class="status-page">
-      <header class="status-head" data-state={headline.state}>
+    <div
+      class="status-page"
+      onPointerDown={(event) => {
+        if (
+          activeHistoryBucket()?.source === 'touch' &&
+          event.target instanceof Element &&
+          !event.target.closest('.bars[role="listbox"]')
+        ) {
+          setActiveHistoryBucket(null);
+        }
+      }}
+    >
+      <header class="status-head" data-state={headline().state}>
         <p class="status-updated">
           <span class="live-dot" data-state={connection()} aria-hidden="true"></span>
           {snapshot()
             ? `最后更新 ${relativeTime(snapshot()!.generatedAt, now())}`
             : '正在连接状态服务'}
         </p>
-        <h2>{headline.title}</h2>
-        <p class="status-summary">{headline.summary}</p>
+        <h2>{headline().title}</h2>
+        <p class="status-summary">{headline().summary}</p>
         <div class="status-meta">
           <span>
             监控点 <strong>{snapshot()?.vantage.label ?? 'VPS'}</strong>
@@ -292,59 +374,125 @@ export default function StatusLive(props: Props) {
       )}
 
       <div class="status-groups">
-        {GROUPS.map((group) => {
-          const byId = stepsById();
-          const rows = group.steps.map((id) => {
-            const step = byId.get(id) ?? {
-              id,
-              outcome: 'skipped' as const,
-              latencyMs: 0,
-              detail: '本次检查未执行',
-            };
-            const info = STEPS[id] ?? { name: id, note: '' };
-            return { id, step, info };
-          });
-          return (
-            <section class="status-group-block">
-              <div class="group-axis">
-                <h3>{group.title}</h3>
-                <span class="axis">
-                  <span>7 天前</span>
-                  <span>现在</span>
-                </span>
-              </div>
-              <div class="group-rows">
-                {rows.map(({ id, step, info }) => {
-                  const outcome = stepOutcome(step);
-                  return (
-                    <div class="component">
-                      <div class="component-name">
-                        <h4>{info.name}</h4>
-                        <p>{info.note}</p>
-                      </div>
-                      <div class="component-latency">
-                        <strong>
-                          {step.outcome === 'skipped' ? '—' : formatLatency(step.latencyMs)}
-                        </strong>
-                      </div>
-                      <div class="bars-wrap">
-                        <div class="bars" aria-hidden="true">
-                          {bars(id).map((state) => (
-                            <span data-status={state ?? 'no_data'}></span>
-                          ))}
-                        </div>
-                      </div>
-                      <span class="status-pill" data-status={outcome}>
-                        <i aria-hidden="true"></i>
-                        {OUTCOME_LABEL[outcome]}
-                      </span>
+        {GROUPS.map((group) => (
+          <section class="status-group-block">
+            <div class="group-axis">
+              <h3>{group.title}</h3>
+              <span class="axis">
+                <span>7 天前</span>
+                <span>现在</span>
+              </span>
+            </div>
+            <div class="group-rows">
+              {group.steps.map((id) => {
+                const info = STEPS[id] ?? { name: id, note: '' };
+                const step = () => stepsById().get(id) ?? placeholderStep(id);
+                const outcome = () => stepOutcome(step());
+                const timelineId = `status-history-${id}`;
+                const tooltipId = `${timelineId}-tooltip`;
+                const historyValues = () => bars(id);
+                const selectedIndex = () =>
+                  activeHistoryBucket()?.stepId === id ? activeHistoryBucket()!.index : null;
+                const tooltip = () => {
+                  const active = activeHistoryBucket();
+                  const payload = history();
+                  const state = active?.stepId === id ? historyValues()[active.index] : undefined;
+                  const range =
+                    payload && active?.stepId === id
+                      ? getHistoryBucketRange(payload, active.index)
+                      : null;
+                  if (state === undefined || !range) return null;
+                  return {
+                    ...getHistoryBucketLabel(state),
+                    interval: formatHistoryInterval(range.startMs, range.endMs),
+                  };
+                };
+                return (
+                  <div
+                    class={[
+                      'component',
+                      { 'history-active': activeHistoryBucket()?.stepId === id },
+                    ]}
+                  >
+                    <div class="component-name">
+                      <h4>{info.name}</h4>
+                      <p>{info.note}</p>
                     </div>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
+                    <div class="component-latency">
+                      <strong>
+                        {step().outcome === 'skipped' ? '—' : formatLatency(step().latencyMs)}
+                      </strong>
+                    </div>
+                    <div class="bars-wrap">
+                      {historyValues().length > 0 ? (
+                        <div
+                          id={timelineId}
+                          class="bars"
+                          role="listbox"
+                          tabindex="0"
+                          aria-label={`${info.name} 最近 7 天状态历史`}
+                          aria-activedescendant={
+                            selectedIndex() === null
+                              ? undefined
+                              : `${timelineId}-bucket-${selectedIndex()}`
+                          }
+                          aria-describedby={tooltip() ? tooltipId : undefined}
+                          data-active={selectedIndex() === null ? 'false' : 'true'}
+                          onPointerMove={(event) => handleHistoryPointerMove(event, id)}
+                          onPointerUp={(event) => handleHistoryPointerUp(event, id)}
+                          onPointerLeave={(event) => handleHistoryPointerLeave(event, id)}
+                          onFocus={(event) => handleHistoryFocus(event, id)}
+                          onBlur={() => handleHistoryBlur(id)}
+                          onKeyDown={(event) => handleHistoryKeyDown(event, id)}
+                        >
+                          {historyValues().map((state, index) => {
+                            const payload = history();
+                            const range = payload ? getHistoryBucketRange(payload, index) : null;
+                            const bucket = getHistoryBucketLabel(state);
+                            const label = range
+                              ? `${formatHistoryInterval(range.startMs, range.endMs)}，${bucket.label}`
+                              : bucket.label;
+                            return (
+                              <span
+                                id={`${timelineId}-bucket-${index}`}
+                                role="option"
+                                aria-selected={selectedIndex() === index ? 'true' : 'false'}
+                                aria-label={label}
+                                data-status={bucket.status}
+                              ></span>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p class="history-empty">历史数据暂不可用</p>
+                      )}
+                      {tooltip() && activeHistoryBucket()?.stepId === id && (
+                        <div
+                          id={tooltipId}
+                          class="history-tooltip"
+                          role="tooltip"
+                          data-status={tooltip()!.status}
+                          data-placement={activeHistoryBucket()!.placement}
+                          style={{ left: `${activeHistoryBucket()!.tooltipLeft}px` }}
+                        >
+                          <span class="history-tooltip-period">{tooltip()!.interval}</span>
+                          <span class="history-tooltip-state" data-status={tooltip()!.status}>
+                            <i aria-hidden="true"></i>
+                            {tooltip()!.label}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <span class="status-pill" data-status={outcome()}>
+                      <i aria-hidden="true"></i>
+                      {OUTCOME_LABEL[outcome()]}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
 
       <div class="status-toolbar">
