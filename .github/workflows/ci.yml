@@ -172,12 +172,17 @@ jobs:
       # The cache entry above saves `apps/*/target`; a check that builds somewhere else would
       # make every run cold while all of this still passed. `web` has no Rust crate, so only the
       # two native apps are asserted.
+      #
+      # NSH 0.9 builds `nsh check` under its own `describe` profile, so the crate lands in
+      # `target/describe/deps` rather than `target/debug/deps`. Match the profile directory
+      # instead of its name: every profile under `target/` is inside what the cache saves, and
+      # staying inside the cache is the property this assertion exists to protect.
       - name: Assert the app checks landed in the cached directories
         run: |
           set -euo pipefail
           missing=0
           for app in desktop tv; do
-            if ! compgen -G "apps/$app/target/debug/deps/*nsh_app*" > /dev/null; then
+            if ! compgen -G "apps/$app/target/*/deps/*nsh_app*" > /dev/null; then
               echo "::error::nsh check for $app did not build into apps/$app/target"
               find "apps/$app" .nsh -maxdepth 4 -name '*nsh_app*' -print 2>/dev/null | head
               missing=1
