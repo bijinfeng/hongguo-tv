@@ -1,5 +1,4 @@
 import { Rankings as SharedRankings } from '../pages/Rankings';
-import { Radar } from './Radar';
 
 import type { Store } from '../store';
 
@@ -8,9 +7,6 @@ export function Rankings(props: { store: Store }) {
   return (
     <SharedRankings
       rankings={props.store.rankings}
-      radar={props.store.radar}
-      view={props.store.rankingView()}
-      onView={props.store.selectRankingView}
       target="tv"
       active={props.store.activePage('rankings')}
       onOpen={props.store.open}
@@ -19,7 +15,6 @@ export function Rankings(props: { store: Store }) {
       onNavigate={props.store.noteFocusIntent}
       focusGuard={props.store.focusGuard}
       onPrimary={(ref) => props.store.primaryRef('rankings', ref)}
-      radarRenderer={(radarProps) => <Radar {...radarProps} />}
     />
   );
 }

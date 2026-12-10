@@ -12,6 +12,9 @@ import {
   SkeletonRegion,
   UiText,
   PosterCard,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   space,
   controlMetrics,
   tvFocusClass,
@@ -33,13 +36,9 @@ import {
   type ScrollRef,
   type ViewRef,
 } from 'nsh';
-import {
-  calendarDateLabel,
-  calendarItemId,
-  calendarPublishLabel,
-  type ReleaseCalendar,
-} from '../calendar';
-import { LoadMore } from '../LoadMore';
+import { calendarItemId, calendarPublishLabel, type ReleaseCalendar } from '../calendar';
+import { BrowsePaginationTail, LoadMore } from '../LoadMore';
+import { browsePagination, scrollPagination } from '../browse-pagination';
 import { ReservationAction, ReservationNotice, type ReservationStore } from '../ReservationAction';
 import { tvColumns } from '../shell/tv-layout';
 import { posterGap, posterGrid } from '../shell/poster-grid';
@@ -68,6 +67,8 @@ export function Calendar(props: {
   const width = signal(0);
   const height = signal(0);
   const dateContentHeight = signal(0);
+  const dateContentWidth = signal(0);
+  const dateViewportWidth = signal(0);
   const announcementContentHeight = signal(0);
   const announcementFocused = signal(false);
   const refs = new Map<string, ViewRef>();
@@ -80,13 +81,27 @@ export function Calendar(props: {
       return;
     }
     const date = calendar.effectiveDate();
-    if (initialDateRevealed || !props.active || !dateContentHeight() || !date) return;
+    if (
+      initialDateRevealed ||
+      !props.active ||
+      !dateContentHeight() ||
+      !dateContentWidth() ||
+      !dateViewportWidth() ||
+      !date
+    )
+      return;
     const frame = requestAnimationFrame(() => {
       const choice = dateRefs.get(date);
       if (!choice) return;
       initialDateRevealed = true;
-      // Reveal the selected day without moving keyboard focus or changing the chosen date.
-      choice.reveal({ horizontal: 'center', vertical: 'nearest', animated: false });
+      // Reveal the selected day without moving keyboard focus or changing the chosen date. A
+      // strip that already fits must stay at its leading edge instead of centering and clipping
+      // the first day against the month label.
+      choice.reveal({
+        horizontal: dateContentWidth() > dateViewportWidth() + 1 ? 'center' : 'nearest',
+        vertical: 'nearest',
+        animated: false,
+      });
     });
     cleanup(() => cancelAnimationFrame(frame));
   });
@@ -106,10 +121,26 @@ export function Calendar(props: {
     | { key: string; id: string; owns: () => boolean; restorePosition: boolean; checked: boolean }
     | undefined;
   let moreFrame = 0;
+  let checkFrame = 0;
   let moreIntent: { key: string; owns: () => boolean } | undefined;
   let disposed = false;
   let positionRevision = 0;
   let previous = calendar.key();
+  /** The page owns desktop scrolling, so its own settled gesture asks for the next page. */
+  const paging = browsePagination(
+    {
+      data: () => calendar.data(),
+      key: () => calendar.key(),
+      stale: () => false,
+      loading: () => calendar.loading(),
+      error: () => calendar.error(),
+      loadMore: async () => calendar.loadMore(),
+      retry: async () => calendar.retry(),
+    },
+    () => props.active,
+  );
+  const scroll = desktop ? scrollPagination(paging) : undefined;
+  let previousData = calendar.data();
   // The desktop grid takes the shared page geometry, so a release lands in the same column as the
   // home and 找剧 grids. Four hard-coded columns made these posters 31% wider than the same card
   // elsewhere and shifted both edges.
@@ -151,14 +182,20 @@ export function Calendar(props: {
   const restorePosition = (key: string, source?: string) => {
     if (disposed || !props.active || key !== calendar.key()) return;
     const anchor = anchors.get(key);
-    const index = items().findIndex((item) => calendarItemId(item) === (source ?? anchor?.id));
-    if (index >= 0)
+    const id = source ?? anchor?.id;
+    const index = items().findIndex((item) => calendarItemId(item) === id);
+    if (index >= 0) {
       list?.scrollToIndex({
         index: Math.floor(index / columns()),
         viewPosition: source ? 0.5 : 0,
         viewOffset: source ? 0 : -(anchor?.offset ?? 0),
         animated: false,
       });
+      // A parent-viewport list is laid out in the page's Scroll; reveal the restored row there.
+      if (props.target !== 'tv' && id) {
+        refs.get(id)?.reveal({ vertical: 'center', animated: false });
+      }
+    }
   };
   const focusPrimary = () => {
     if (props.active && !disposed) primary?.focus();
@@ -220,6 +257,10 @@ export function Calendar(props: {
   };
   const source = (id: string) => {
     const key = calendar.key();
+    // The card the reader last focused is the return source, even if virtualization had not yet
+    // placed it when the page's settled gesture captured a row.
+    const anchor = anchors.get(key);
+    if (!anchor || anchor.id !== id) anchors.set(key, { id, offset: 0 });
     return () => {
       if (!props.active || disposed || key !== calendar.key()) return;
       cardIntent = { key, id, owns: props.focusGuard(), restorePosition: true, checked: false };
@@ -242,34 +283,45 @@ export function Calendar(props: {
   };
   const append = () => page(() => calendar.loadMore());
   const retryMore = () => page(() => calendar.retry());
-  // The paging action is the list's own tail: it scrolls with the rows, and an open announcement
-  // owns the pane instead of leaving a reachable retry behind it.
-  const moreSlot = () => (
-    <If when={calendar.data()?.has_more && !announcement()}>
-      <LoadMore
-        testID="calendar-more"
-        buttonClass={desktop ? undefined : tvFocusClass()}
-        inlineError={desktop}
-        // The lane's bottom edge is the viewport; extra footer padding pushed the action's
-        // lower edge past it on Android. The list's own row gap supplies the separation.
-        buttonRef={(ref) => {
-          more = ref;
-        }}
-        onFocus={moreSource}
-        pending={calendar.loading()}
-        error={calendar.error()}
-        onLoadMore={append}
-        onRetry={retryMore}
-        onFocusedRemoval={
-          platform.os === 'macos'
-            ? () => {
-                if (!calendar.data()?.has_more && !calendar.error()) focusPrimary();
-              }
-            : undefined
-        }
-      />
-    </If>
-  );
+  // The paging tail is the list's own footer: desktop fills the page and retries there, TV keeps
+  // its focus-driven action at the lane's edge.
+  const moreSlot = () =>
+    desktop ? (
+      <BrowsePaginationTail paging={paging} testID="calendar-more" focusGuard={props.focusGuard} />
+    ) : (
+      <If when={calendar.data()?.has_more && !announcement()}>
+        <LoadMore
+          testID="calendar-more"
+          buttonClass={tvFocusClass()}
+          // The lane's bottom edge is the viewport; extra footer padding pushed the action's
+          // lower edge past it on Android. The list's own row gap supplies the separation.
+          buttonRef={(ref) => {
+            more = ref;
+          }}
+          onFocus={moreSource}
+          pending={calendar.loading()}
+          error={calendar.error()}
+          onLoadMore={append}
+          onRetry={retryMore}
+          onFocusedRemoval={
+            platform.os === 'macos'
+              ? () => {
+                  if (!calendar.data()?.has_more && !calendar.error()) focusPrimary();
+                }
+              : undefined
+          }
+        />
+      </If>
+    );
+  effect(() => {
+    const data = calendar.data();
+    if (data === previousData) return;
+    previousData = data;
+    // A new day or mode can leave the page's measured height unchanged; re-check whether its
+    // first page already fits the viewport.
+    cancelAnimationFrame(checkFrame);
+    checkFrame = requestAnimationFrame(() => scroll?.check());
+  });
   effect(() => {
     const key = calendar.key();
     positionRevision++;
@@ -283,7 +335,12 @@ export function Calendar(props: {
       return;
     }
     cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => restorePosition(key));
+    // A parent-viewport list can mount its rows after the first frame; put the anchor back once
+    // more before the reader's next gesture.
+    frame = requestAnimationFrame(() => {
+      restorePosition(key);
+      frame = requestAnimationFrame(() => restorePosition(key));
+    });
   });
   effect(() => {
     if (calendar.loading()) return;
@@ -302,6 +359,7 @@ export function Calendar(props: {
     cancelAnimationFrame(frame);
     cancelAnimationFrame(cardFrame);
     cancelAnimationFrame(moreFrame);
+    cancelAnimationFrame(checkFrame);
     cancelAnimationFrame(announcementFrame);
   });
   const announcement = () =>
@@ -353,6 +411,15 @@ export function Calendar(props: {
     ).getUTCDay();
     return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][day];
   };
+  /** The rail shows day numbers only under the selected month's fixed label. */
+  const sameMonth = (value: string) => {
+    const selected = calendar.effectiveDate();
+    return value.slice(0, 4) === selected.slice(0, 4) && value.slice(4, 6) === selected.slice(4, 6);
+  };
+  const effectiveYear = () => calendar.effectiveDate().slice(0, 4);
+  const effectiveMonthDay = () =>
+    `${Number(calendar.effectiveDate().slice(4, 6))}月${Number(calendar.effectiveDate().slice(6))}日`;
+  const effectiveWeekday = () => dayLabel(calendar.effectiveDate());
   const caption = (item: CalendarItem) =>
     item.entry.kind === 'upcoming'
       ? desktop
@@ -374,94 +441,117 @@ export function Calendar(props: {
         style={desktop ? { gap: space('sm') } : undefined}
       >
         <UiText role="page">{desktop ? '上新日历' : '上新'}</UiText>
-        <View
-          class={desktop ? 'rounded-lg bg-muted/50' : undefined}
-          style={desktop ? { padding: space('xxs') } : undefined}
+        <If
+          when={desktop}
+          else={
+            <View>
+              <CardControls label="上新日历视图" onNavigate={props.onNavigate} gap={space('sm')}>
+                <CardControl
+                  enabled={() => true}
+                  render={(control) => (
+                    <Button
+                      variant="outline"
+                      class={tvFocusClass('chip')}
+                      testID="calendar-mode-calendar"
+                      selected={calendar.mode() === 'calendar'}
+                      onPress={() => {
+                        props.onNavigate();
+                        primary?.focus();
+                        calendar.setMode('calendar');
+                        props.onSource(focusPrimary);
+                      }}
+                      accessibilityLabel="上新日历"
+                      ref={(controlNode) => {
+                        control.ref(controlNode);
+                        ((ref) => {
+                          primary = ref;
+                          props.onPrimary?.(ref);
+                        })(controlNode);
+                      }}
+                      onFocus={() => {
+                        control.onFocus();
+                        (() => props.onSource(focusPrimary))();
+                      }}
+                      onBlur={() => {
+                        control.onBlur();
+                      }}
+                    >
+                      {'上新日历'}
+                    </Button>
+                  )}
+                />
+                <CardControl
+                  enabled={() => true}
+                  render={(control) => (
+                    <Button
+                      variant="outline"
+                      class={tvFocusClass('chip')}
+                      testID="calendar-mode-new"
+                      selected={calendar.mode() === 'new'}
+                      onPress={() => {
+                        props.onNavigate();
+                        newMode?.focus();
+                        calendar.setMode('new');
+                        props.onSource(focusNew);
+                      }}
+                      accessibilityLabel="新剧"
+                      ref={(controlNode) => {
+                        control.ref(controlNode);
+                        ((ref) => {
+                          newMode = ref;
+                        })(controlNode);
+                      }}
+                      onFocus={() => {
+                        control.onFocus();
+                        (() => props.onSource(focusNew))();
+                      }}
+                      onBlur={() => {
+                        control.onBlur();
+                      }}
+                    >
+                      {'新剧'}
+                    </Button>
+                  )}
+                />
+              </CardControls>
+            </View>
+          }
         >
-          <CardControls
-            label="上新日历视图"
-            onNavigate={props.onNavigate}
-            gap={desktop ? space('xxs') : space('sm')}
+          <Tabs
+            value={calendar.mode()}
+            testID="calendar-mode"
+            onChange={({ value }) => {
+              if (value !== 'calendar' && value !== 'new') return;
+              props.onNavigate();
+              calendar.setMode(value);
+              props.onSource(value === 'calendar' ? focusPrimary : focusNew);
+            }}
           >
-            <CardControl
-              enabled={() => true}
-              render={(control) => (
-                <Button
-                  variant={
-                    desktop ? (calendar.mode() === 'calendar' ? 'secondary' : 'ghost') : 'outline'
-                  }
-                  size={desktop ? 'sm' : undefined}
-                  class={desktop ? undefined : tvFocusClass('chip')}
-
-                  testID="calendar-mode-calendar"
-                  selected={calendar.mode() === 'calendar'}
-
-                  onPress={() => {
-                    props.onNavigate();
-                    primary?.focus();
-                    calendar.setMode('calendar');
-                    props.onSource(focusPrimary);
-                  }}
-                  accessibilityLabel="上新日历"
-                  ref={(controlNode) => {
-                    control.ref(controlNode);
-                    ((ref) => {
-                      primary = ref;
-                      props.onPrimary?.(ref);
-                    })(controlNode);
-                  }}
-                  onFocus={() => {
-                    control.onFocus();
-                    (() => props.onSource(focusPrimary))();
-                  }}
-                  onBlur={() => {
-                    control.onBlur();
-                  }}
-                >
-                  {'上新日历'}
-                </Button>
-              )}
-            />
-            <CardControl
-              enabled={() => true}
-              render={(control) => (
-                <Button
-                  variant={
-                    desktop ? (calendar.mode() === 'new' ? 'secondary' : 'ghost') : 'outline'
-                  }
-                  size={desktop ? 'sm' : undefined}
-                  class={desktop ? undefined : tvFocusClass('chip')}
-
-                  testID="calendar-mode-new"
-                  selected={calendar.mode() === 'new'}
-
-                  onPress={() => {
-                    props.onNavigate();
-                    newMode?.focus();
-                    calendar.setMode('new');
-                    props.onSource(focusNew);
-                  }}
-                  accessibilityLabel="新剧"
-                  ref={(controlNode) => {
-                    control.ref(controlNode);
-                    ((ref) => {
-                      newMode = ref;
-                    })(controlNode);
-                  }}
-                  onFocus={() => {
-                    control.onFocus();
-                    (() => props.onSource(focusNew))();
-                  }}
-                  onBlur={() => {
-                    control.onBlur();
-                  }}
-                >
-                  {'新剧'}
-                </Button>
-              )}
-            />
-          </CardControls>
-        </View>
+            <TabsList accessibilityLabel="上新日历视图" size="sm">
+              <TabsTrigger
+                value="calendar"
+                testID="calendar-mode-calendar"
+                ref={(ref) => {
+                  primary = ref;
+                  props.onPrimary?.(ref);
+                }}
+                onFocus={() => props.onSource(focusPrimary)}
+              >
+                {'上新日历'}
+              </TabsTrigger>
+              <TabsTrigger
+                value="new"
+                testID="calendar-mode-new"
+                ref={(ref) => {
+                  newMode = ref;
+                }}
+                onFocus={() => props.onSource(focusNew)}
+              >
+                {'新剧'}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </If>
       </View>
       <If
         when={calendar.mode() === 'calendar'}
@@ -495,107 +585,139 @@ export function Calendar(props: {
         }
       >
         <If when={calendar.schema()?.dates.length}>
-          <Scroll
-            horizontal
-            testID="calendar-dates"
-            class="rounded-xl bg-muted/50"
-            scrollbar={
-              desktop
-                ? {
-                    mode: 'always',
-                    horizontal: {
-                      class: 'absolute inset-x-2 bottom-0 h-2 px-1 py-0.5',
-                      thumbClass: 'rounded-full bg-muted-foreground/60',
-                    },
-                  }
-                : undefined
+          <View
+            class={
+              desktop ? 'flex-row items-stretch rounded-xl bg-muted/50 overflow-hidden' : 'w-full'
             }
-            style={{
-              height: Math.max(controlMetrics('sm').height, dateContentHeight()) + space('md'),
-              flexShrink: 0,
-            }}
-            contentStyle={{
-              minWidth: '100%',
-              paddingVertical: space('xs'),
-              paddingHorizontal: space('xs'),
-            }}
           >
-            <View
-              class="w-full"
-              onLayout={({ bounds }) => dateContentHeight.set(bounds.size.height)}
-            >
-              <CardControls
-                label="上新日期"
-                onNavigate={props.onNavigate}
-                class="flex-nowrap w-full"
-                gap={space(desktop ? 'xxs' : 'sm')}
+            <If when={desktop}>
+              <View
+                class="justify-center border-r border-border"
+                style={{ width: 64, flexShrink: 0, paddingHorizontal: space('xs') }}
               >
-                <Each
-                  of={Array.from(
-                    { length: calendar.schema()?.dates.length ?? 0 },
-                    (_, index) => index,
-                  )}
+                <UiText role="title" weight="strong" lines={1}>
+                  {`${Number(calendar.effectiveDate().slice(4, 6))}月`}
+                </UiText>
+                <UiText role="meta" tone="muted" lines={1}>
+                  {calendar.effectiveDate().slice(0, 4)}
+                </UiText>
+              </View>
+            </If>
+            <Scroll
+              horizontal
+              testID="calendar-dates"
+              class={desktop ? 'flex-1 min-w-0' : 'rounded-xl bg-muted/50'}
+              scrollbar={desktop ? false : undefined}
+              onLayout={({ bounds }) => dateViewportWidth.set(bounds.size.width)}
+              style={
+                desktop
+                  ? {
+                      height:
+                        Math.max(controlMetrics('lg').height, dateContentHeight()) +
+                        space('xxs') * 2,
+                      flexShrink: 0,
+                    }
+                  : {
+                      height:
+                        Math.max(controlMetrics('sm').height, dateContentHeight()) + space('md'),
+                      flexShrink: 0,
+                    }
+              }
+              contentStyle={
+                desktop
+                  ? {
+                      minWidth: '100%',
+                      paddingVertical: space('xxs'),
+                      paddingHorizontal: space('xxs'),
+                    }
+                  : {
+                      minWidth: '100%',
+                      paddingVertical: space('xs'),
+                      paddingHorizontal: space('xs'),
+                    }
+              }
+            >
+              <View
+                class="w-full"
+                onLayout={({ bounds }) => {
+                  dateContentHeight.set(bounds.size.height);
+                  dateContentWidth.set(bounds.size.width);
+                }}
+              >
+                <CardControls
+                  label="上新日期"
+                  onNavigate={props.onNavigate}
+                  class="flex-nowrap w-full"
+                  gap={space(desktop ? 'xxs' : 'sm')}
                 >
-                  {(slot) => {
-                    let ref: ViewRef | undefined;
-                    const value = () => calendar.schema()!.dates[slot()];
-                    effect(() => {
-                      const id = value();
-                      if (ref) dateRefs.set(id, ref);
-                      cleanup(() => {
-                        if (dateRefs.get(id) === ref) dateRefs.delete(id);
+                  <Each
+                    of={Array.from(
+                      { length: calendar.schema()?.dates.length ?? 0 },
+                      (_, index) => index,
+                    )}
+                  >
+                    {(slot) => {
+                      let ref: ViewRef | undefined;
+                      const value = () => calendar.schema()!.dates[slot()];
+                      effect(() => {
+                        const id = value();
+                        if (ref) dateRefs.set(id, ref);
+                        cleanup(() => {
+                          if (dateRefs.get(id) === ref) dateRefs.delete(id);
+                        });
                       });
-                    });
-                    const restoreDate = () => {
-                      const id = value();
-                      return () => {
-                        if (props.active && calendar.mode() === 'calendar')
-                          dateRefs.get(id)?.focus();
+                      const restoreDate = () => {
+                        const id = value();
+                        return () => {
+                          if (props.active && calendar.mode() === 'calendar')
+                            dateRefs.get(id)?.focus();
+                        };
                       };
-                    };
-                    return (
-                      <DateChoice
-                        size="sm"
-                        target={desktop ? undefined : 'tv'}
-                        strip={desktop}
-                        value={value()}
-                        label={dayLabel(value())}
-                        testID={`calendar-date-${value()}`}
-                        selected={calendar.effectiveDate() === value()}
-                        buttonRef={(node) => {
-                          ref = node;
-                          dateRefs.set(value(), node);
-                        }}
-                        onFocus={() => {
-                          if (desktop)
-                            ref?.reveal({
-                              horizontal: 'nearest',
-                              vertical: 'nearest',
-                              animated: false,
-                            });
-                          props.onSource(restoreDate());
-                        }}
-                        onPress={() => {
-                          const restore = restoreDate();
-                          props.onNavigate();
-                          ref?.focus();
-                          calendar.setDate(value());
-                          props.onSource(restore);
-                        }}
-                      />
-                    );
-                  }}
-                </Each>
-              </CardControls>
-            </View>
-          </Scroll>
+                      return (
+                        <DateChoice
+                          size={desktop ? 'lg' : 'sm'}
+                          target={desktop ? undefined : 'tv'}
+                          strip={desktop}
+                          stripDay={desktop && sameMonth(value())}
+                          value={value()}
+                          label={dayLabel(value())}
+                          testID={`calendar-date-${value()}`}
+                          selected={calendar.effectiveDate() === value()}
+                          buttonRef={(node) => {
+                            ref = node;
+                            dateRefs.set(value(), node);
+                          }}
+                          onFocus={() => {
+                            if (desktop)
+                              ref?.reveal({
+                                horizontal: 'nearest',
+                                vertical: 'nearest',
+                                animated: false,
+                              });
+                            props.onSource(restoreDate());
+                          }}
+                          onPress={() => {
+                            const restore = restoreDate();
+                            props.onNavigate();
+                            ref?.focus();
+                            calendar.setDate(value());
+                            props.onSource(restore);
+                          }}
+                        />
+                      );
+                    }}
+                  </Each>
+                </CardControls>
+              </View>
+            </Scroll>
+          </View>
         </If>
       </If>
       <If
         when={props.target !== 'tv' && calendar.mode() === 'calendar' && calendar.effectiveDate()}
       >
         <UiText role="section">
-          {`${calendar.effectiveDate().slice(0, 4)}年 · ${calendarDateLabel(calendar.effectiveDate(), calendar.schema()?.current_date)}`}
+          {`${effectiveYear()}年 · ${effectiveWeekday()} · ${effectiveMonthDay()}`}
         </UiText>
       </If>
       <If when={announcement()}>
@@ -928,6 +1050,7 @@ export function Calendar(props: {
       top={space('lg')}
       gap={space('md')}
       onScrollSettled={capturePosition}
+      pagination={scroll}
     >
       {body()}
     </PageScroll>

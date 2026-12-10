@@ -31,7 +31,7 @@
 
 ## 功能资料与就近说明
 
-- 功能契约：[详情](./features/detail-discovery.md)、[日历](./features/calendar-browsing.md)、[系列／季](./features/season-browsing.md)、[排行榜](./features/rankings-browsing.md)、[榜单雷达](./features/radar-snapshots.md)、[历史管理](./features/guest-history-management.md)、[追更](./features/following.md)、[观看记录与收藏](./features/library-favorites.md)、[预约](./features/reservations.md)。每个页面一份，承接该页的接线、数据边界、动效清单与验证边界，不重复维护全局状态。
+- 功能契约：[详情](./features/detail-discovery.md)、[日历](./features/calendar-browsing.md)、[系列／季](./features/season-browsing.md)、[排行榜](./features/rankings-browsing.md)、[历史管理](./features/guest-history-management.md)、[追更](./features/following.md)、[观看记录与收藏](./features/library-favorites.md)、[预约](./features/reservations.md)。每个页面一份，承接该页的接线、数据边界、动效清单与验证边界，不重复维护全局状态。榜单雷达已退出产品范围，后端资料见[榜单雷达（后端资料）](./features/radar-snapshots.md)。
 - 核心实现：[历史存储](../crates/core/src/library/README.md)、[播放](../crates/core/src/playback/README.md)、[媒体](../crates/core/src/media/README.md)、[Mobile-v5 取源](./playback-v5.md)。fixture 说明留在 [contracts](../contracts/fixtures) 旁，包用法留在包内。
 - 设计参考：[页面地图](./design/ui-map.md)、[参考产品](./design/ui-reference-products.md)。历史简报、早期调研与原型规格从 [history](./history/README.md) 进入。
 - 依赖核查：[原生发行依赖](./dependencies/native-release-security.md)、[目录 HTTP/TLS](./dependencies/catalog-tls.md)、[游客 SQLite](./dependencies/guest-sqlite.md)。记录固定版本的原因与许可证边界，不复制 `tooling/deny.toml` 规则。

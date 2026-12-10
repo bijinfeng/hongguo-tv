@@ -142,6 +142,7 @@ export function BrowsePaginationTail(props: {
             testID={props.testID}
             buttonClass={props.tv ? tvFocusClass() : undefined}
             pending={props.paging.busy()}
+            disabled={props.paging.busy()}
             error={props.paging.error()}
             onLoadMore={action}
             onRetry={action}

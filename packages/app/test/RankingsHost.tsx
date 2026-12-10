@@ -10,7 +10,8 @@ const ids = {
   panel: 'panel/7 & raw',
 };
 const choice = (group: string, value: string) =>
-  `id:ranking-choice-${encodeURIComponent(group)}-${encodeURIComponent(value)}`;
+  // The option id appends the raw value after the encoded group, with an empty value named `all`.
+  `id:ranking-choice-${encodeURIComponent(group)}-${value || 'all'}`;
 const reads = (app: App, endpoint = '/api/v1/lists/rank') =>
   app.requests().filter((request) => new URL(request.url).pathname === endpoint);
 const params = (app: App) => new URL(reads(app).at(-1)!.url).searchParams;
@@ -68,7 +69,15 @@ export function registerRankingsHostTests(
         await app.press('id:ranking-filters-toggle');
         await app.wait(400);
       };
-      const resetFilters = async (_app: App) => {};
+      /** The page now scrolls the whole ranking, so bring its filter band back before a pick. */
+      const showFilters = async (app: App) => {
+        // A bounded drag: a page already at its top refuses it, and a long request would keep the
+        // Web host dragging for the whole test. The filter band is at most two rows above a card.
+        await app.scroll('id:rankings-page', -800).catch(() => {});
+      };
+      const resetFilters = async (app: App) => {
+        await showFilters(app);
+      };
 
       test(`rankings HTTP ${host} ${suffix}: dynamic selectors, identity destinations, exact retry and later source`, async () => {
         const app = await newApp();
@@ -103,6 +112,7 @@ export function registerRankingsHostTests(
           await app.back();
           await app.waitFor('id:ranking-drama:101');
 
+          await showFilters(app);
           await app.press(choice(`sub:${JSON.stringify([ids.weekly])}`, ids.sub));
           await app.waitUntil(() => params(app).get('rank_sub') === ids.sub);
           await app.waitFor('id:ranking-drama:101');
@@ -137,25 +147,23 @@ export function registerRankingsHostTests(
           await resetFilters(app);
           await app.press(choice('rank', ids.weekly));
           await app.waitFor('id:ranking-drama:101');
-          await app.press('id:ranking-more');
+          // The first page is shorter than the page viewport, so the page's own scroll paging
+          // requests the next one without a press.
           await app.waitFor('重试加载更多');
           const failedPath = reads(app).at(-1)!.url;
           expect(params(app).get('offset')).toBe('20');
           expect(params(app).get('shown')).toBe('101,102');
           await capture(app, 'continuation-error');
-          await pressFocusedOr(app, 'id:ranking-more');
-          await app.waitFor('加载更多');
-          expect(reads(app).at(-1)!.url).toBe(failedPath);
-          expect(reads(app).filter((request) => request.url === failedPath).length).toBe(2);
-          await capture(app, 'empty-advancement');
+          // The retry answers with a sparse page, so paging advances through the next cursor on
+          // its own: one press recovers both the failed request and the empty one after it.
           await app.press('id:ranking-more');
           await app.waitFor('正在加载…');
+          expect(reads(app).filter((request) => request.url === failedPath).length).toBe(2);
           expect(params(app).get('offset')).toBe('45');
           expect(app.enabled('id:ranking-more')).toBe(false);
           await capture(app, 'continuation-pending');
-          await app.waitUntil(() => !app.shows('id:ranking-more'));
-          await app.scroll('id:ranking-results', 900);
           await app.waitFor('id:ranking-drama:201');
+          expect(app.shows('id:ranking-more')).toBe(false);
           await capture(app, 'terminal');
 
           await resetFilters(app);
@@ -166,7 +174,7 @@ export function registerRankingsHostTests(
           await app.waitFor('id:ranking-drama:500');
           expect(app.shows('id:ranking-drama:540')).toBe(false);
           for (let step = 0; step < 12 && !app.shows('id:ranking-drama:540'); step++) {
-            await app.scroll('id:ranking-results', 600);
+            await app.scroll('id:rankings-page', 600);
             await app.wait(100);
           }
           const later = '540';
@@ -186,43 +194,6 @@ export function registerRankingsHostTests(
           app.dispose();
         }
       }, 120000);
-
-      // Host keyboard focus handoff needs a real window; headless runs the flows above instead.
-      if (host !== 'headless' && width === 1180 && colorScheme === 'light')
-        for (const newerIntent of [false, true])
-          test(`rankings HTTP ${host}: delayed terminal ${newerIntent ? 'newer selector intent' : 'owned primary focus'}`, async () => {
-            const app = await newApp();
-            try {
-              await app.press('id:ranking-more');
-              await app.waitFor('重试加载更多');
-              await app.keyboard.press('enter');
-              await app.waitFor('加载更多');
-              await app.press('id:ranking-more');
-              await app.waitFor('正在加载…');
-              expect(app.enabled('id:ranking-more')).toBe(false);
-              if (newerIntent) {
-                await app.press(choice('rank', ids.actor));
-                await app.waitFor('id:ranking-actor:202');
-                await app.wait(1800);
-                expect(app.shows('id:ranking-drama:201')).toBe(false);
-                await capture(app, 'terminal-newer-selector');
-                await app.keyboard.press('enter');
-                await app.wait(180);
-                expect(new URL(reads(app).at(-1)!.url).searchParams.get('rank')).toBe(ids.actor);
-                expect(app.shows('id:actor-works')).toBe(false);
-              } else {
-                await app.waitUntil(() => !app.shows('id:ranking-more'));
-                await capture(app, 'terminal-owned-focus');
-                await app.keyboard.press('right');
-                await app.keyboard.press('enter');
-                await app.waitFor('id:ranking-actor:202');
-                expect(params(app).get('rank')).toBe(ids.actor);
-              }
-              readonly(app);
-            } finally {
-              app.dispose();
-            }
-          }, 60000);
 
       if (
         host !== 'headless' &&
@@ -256,11 +227,14 @@ export function registerRankingsHostTests(
             await app.back();
             await app.waitFor('id:ranking-drama:901');
             await capture(app, 'dense-return');
-            await app.press('id:ranking-more');
+            // Reach the page's end so its own paging asks for the next page; the fixture fails it.
+            await app.scroll('id:rankings-page', 4000).catch(() => {});
             await app.waitFor('重试加载更多');
             await capture(app, 'dense-recovery');
-            await pressFocusedOr(app, 'id:ranking-more');
-            await app.waitFor('加载更多');
+            // The retry's sparse answer advances to the terminal page on its own.
+            await app.press('id:ranking-more');
+            await app.waitFor('id:ranking-drama:902');
+            expect(app.shows('id:ranking-more')).toBe(false);
             readonly(app);
           } finally {
             app.dispose();

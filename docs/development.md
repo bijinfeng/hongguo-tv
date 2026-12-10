@@ -32,8 +32,7 @@ Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不�
 **开发在 web 端，验收在真实端。** 两端的界面开发与状态核对走 `apps/harness`（浏览器里跑同一份产品代码），原生能力验收使用 `desktop`／`tv` 的真实宿主。日常 UI 预览与渲染测试统一使用 NSH Web，不依赖本机桌面窗口或 Android 设备。
 
 ```sh
-pnpm ui:preview              # 合成数据：页面／业务组合、桌面／TV、浅深主题可切换
-pnpm ui:preview --data live  # 产品页接真实 Rust core；仍可切换两种布局
+pnpm ui:preview              # 真实 Rust core：页面可切换桌面／TV 与浅深主题
 pnpm ui:test                 # 合成数据自动回归；截图在 artifacts/ui/web/
 pnpm ui:test --filter 日期   # 只跑名称匹配的用例，本地迭代用
 ```
@@ -48,7 +47,7 @@ pnpm dev --target tv                # 真实 TV 宿主
 pnpm dev --target tv --data fixture # 原生宿主接合成服务
 ```
 
-`ui:preview` 的 `--data fixture|live` 默认 `fixture`。真实模式自动构建并启动 loopback Rust API，配置预览 URL 的精确 Origin，退出时一并停止；不伪造业务响应。业务组合样例始终是合成状态，真实模式只改变产品页的数据来源。`ui:test` 固定使用合成数据，不接受真实模式。不同预览端口／数据模式使用独立的生成目录；`--port` 默认 8798。TV 预览同时切端型和主题，harness 不进发行包。
+`ui:preview` 始终构建并启动 loopback Rust API，配置预览 URL 的精确 Origin，退出时一并停止；不伪造业务响应，也不接受切换数据源。预览中的业务组合样例是组件板，不是产品页数据。`ui:test` 固定使用合成 HTTP，不接受真实模式。不同预览端口使用独立的生成目录；`--port` 默认 8798。TV 预览同时切端型和主题，harness 不进发行包。
 
 TV 产品页可在控件获得焦点后用四向键跨区移动，按 Enter 确认。输入框和有自身方向键语义的复合控件由各自组件处理，Tab 仍可按原顺序访问。Android TV 的按键路径使用原生适配器验收。
 

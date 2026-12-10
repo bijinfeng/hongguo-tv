@@ -62,9 +62,9 @@ NSH 基础组件使用单一 `@hongguo/ui`，设计依据见 [DESIGN](../DESIGN.
 
 - `packages/ui/src/index.tsx` 仅导出；内部直接导入组件所属模块，禁止循环回引自身入口。`./preview` 与 `./testing` 仅用于显式开发入口。
 - 一个package共用API／值／状态，端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，由 DESIGN.md 生成），尺寸集中于 foundation 并读主题 token；组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
-- 日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`：统一使用 NSH Web 宿主，复用生产 TSX；预览可用 `--data live` 接真实 Rust API，自动测试固定合成 HTTP；`--target desktop|tv` 选择产品布局，`ui:test` 默认覆盖两端。预览可切换页面／业务组合、桌面／TV 与浅深主题，默认端口 8798，可用 `--port` 更换。
+- 日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`：统一使用 NSH Web 宿主，复用生产 TSX；预览始终接真实 Rust API，自动测试固定合成 HTTP；`--target desktop|tv` 选择产品布局，`ui:test` 默认覆盖两端。预览可切换页面／业务组合、桌面／TV 与浅深主题，默认端口 8798，可用 `--port` 更换。
 - 每个 App 只有一个原生测试入口 `App.test.tsx`；共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载，不为每个套件保留独立预览页。`nsh test` 每个入口只跑一个文件，避免并行启动多个客户端；新增套件时在共享 `Preview.tsx` 加分支，不复制页面。原生入口只保留浏览器引擎无法证明的 host-specific 套件（原生启动／更新器／诊断 host、窗口控制、Android／IME、真实媒体）。
-- `ui:test` 按引擎分两块。行为套件（业务组合与共享页面套件：应用／浏览／日历／榜单／雷达／选季／详情扩展／历史／通知／预约）跑 **headless 引擎**，不需要浏览器：同一批 120 项在 headless 上 3.9 秒、Chromium 上 4.5 分钟。截图套件（Pages、Preview）跑 **Web（Chromium）**，因为 headless 不绘制，`screenshot()` 画不出东西。截图按视口×外观（桌面 4 个）和外观（TV 2 个）拆成独立文件并行，两端全量约 100 秒（桌面 65 秒、TV 39 秒）。产物在 `artifacts/ui/web/<target>/`；不重复官方基础组件和图标的通用测试。类型与编译检查归常规 `pnpm check`／`pnpm build`，不另设组件板三端构建门禁。
+- `ui:test` 按引擎分两块。行为套件（业务组合与共享页面套件：应用／浏览／日历／榜单／选季／详情扩展／历史／通知／预约）跑 **headless 引擎**，不需要浏览器：同一批 120 项在 headless 上 3.9 秒、Chromium 上 4.5 分钟。截图套件（Pages、Preview）跑 **Web（Chromium）**，因为 headless 不绘制，`screenshot()` 画不出东西。截图按视口×外观（桌面 4 个）和外观（TV 2 个）拆成独立文件并行，两端全量约 100 秒（桌面 65 秒、TV 39 秒）。产物在 `artifacts/ui/web/<target>/`；不重复官方基础组件和图标的通用测试。类型与编译检查归常规 `pnpm check`／`pnpm build`，不另设组件板三端构建门禁。
 - 原生 IME、DPAD／Back、原生弹层、窗口状态、生命周期和媒体解码只在相关改动时运行对应宿主验收；浏览器引擎不证明这些能力，`ui:test` 中被 gate 的用例是这条边界的可执行记录。官方依赖的最小兼容 probe 用于升级排查，不加入日常 UI 回归；开放问题仍记入功能台账。
 - 本地迭代用 `pnpm ui:test --target <端> --filter <子串>` 只跑相关套件；全量套件是批次门禁，两端合计约 100 秒。
 - 不维护与产品并行的 HTML/CSS 实现：视觉真相是 DESIGN 契约与产品代码。浏览器只作为生产 NSH 的验收宿主，不增加 Web 产品。

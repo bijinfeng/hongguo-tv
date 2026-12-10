@@ -120,6 +120,8 @@ export function scrollPagination(paging: BrowsePagination) {
     if (contentHeight > 0 && viewportHeight > 0 && contentHeight <= viewportHeight) paging.append();
   };
   return {
+    /** Re-run the fill check after a board change that kept the measured height. */
+    check: fillViewport,
     onScroll({ offset, contentSize, size }: ScrollEvent) {
       nearEnd = size.height > 0 && contentSize.height - offset.y - size.height <= size.height / 2;
     },

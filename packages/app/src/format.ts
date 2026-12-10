@@ -18,7 +18,7 @@ export function historyProgress(entry?: {
   return `${episode}${entry?.completed ? '本集已看完' : `看到 ${playbackTime(entry?.position)}`}`;
 }
 
-/** The source publishes China-time stamps; one formatter keeps calendar and radar consistent. */
+/** The source publishes China-time stamps; one formatter keeps calendar and detail times consistent. */
 const CHINA_OFFSET_SECONDS = 8 * 3600;
 
 /** An instant in the source's China time, as `2026年11月14日 18:00`. */

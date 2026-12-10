@@ -22,6 +22,12 @@ export interface RankingCardProps {
   metadata?: string;
   /** A real positive integer rank; missing or invalid positions are omitted. */
   rank?: number;
+  /**
+   * Reserve the rank lane for a row without a position when another row in the same list has one.
+   * A board whose rows all lack a position starts its posters at the leading edge instead of
+   * leaving an empty column.
+   */
+  reserveRankLane?: boolean;
   /** Actors use the shared Avatar; drama entries use the shared Cover. */
   kind?: 'actor' | 'drama';
   /** Controlled selection is independent of keyboard focus. */
@@ -141,7 +147,7 @@ export function RankingCard(props: RankingCardProps) {
               </Text>
             </View>
           </If>
-          <If when={card() && rank() === undefined}>
+          <If when={card() && rank() === undefined && props.reserveRankLane}>
             <View accessibilityElementsHidden style={{ width: row().lane }} />
           </If>
           <View accessibilityElementsHidden class="shrink-0" style={{ width: row().cover }}>

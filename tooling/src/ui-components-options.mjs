@@ -6,7 +6,9 @@ export function uiComponentsOptions(argv) {
     command,
     target: command === 'test' ? 'all' : 'desktop',
     port: 8798,
-    data: 'fixture',
+    // The preview is a product view: it always reads the real Rust API. The test runner sets
+    // synthetic HTTP fixtures for `ui:test` itself.
+    data: command === 'test' ? 'fixture' : 'live',
   };
   for (let index = 0; index < rest.length; index += 2) {
     const flag = rest[index];
@@ -15,8 +17,6 @@ export function uiComponentsOptions(argv) {
     if (flag === '--target' && ['desktop', 'tv', 'all'].includes(value)) {
       if (command === 'preview' && value === 'all') throw new Error('Preview needs desktop|tv');
       options.target = value;
-    } else if (flag === '--data' && command === 'preview' && ['fixture', 'live'].includes(value)) {
-      options.data = value;
     } else if (flag === '--browser' && command === 'test') {
       options.browser = value;
     } else if (flag === '--filter' && command === 'test') {

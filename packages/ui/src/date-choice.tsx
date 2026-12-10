@@ -1,7 +1,7 @@
 import { Button } from 'nsh-longbridge';
 import { Text, View, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
-import { tvFocusClass, type ControlSize } from './foundation';
+import { tvFocusClass, controlMetrics, space, type ControlSize } from './foundation';
 
 function dateParts(value: string) {
   if (!/^\d{8}$/.test(value)) return;
@@ -25,6 +25,8 @@ export interface DateChoiceProps {
   size?: ControlSize;
   /** Stacked date and filled selection for a date strip with its own surface. */
   strip?: boolean;
+  /** Strip day number only: the caller shows the month once beside the rail. */
+  stripDay?: boolean;
   target?: 'tv';
   testID?: string;
 }
@@ -38,6 +40,19 @@ export function DateChoice(props: DateChoiceProps) {
           variant={props.strip ? (props.selected ? 'default' : 'ghost') : 'outline'}
           size={props.size}
           class={props.target === 'tv' ? tvFocusClass('chip') : undefined}
+          style={
+            props.strip
+              ? {
+                  width: space('3xl') + space('xs'),
+                  minWidth: space('3xl') + space('xs'),
+                  maxWidth: space('3xl') + space('xs'),
+                  flexBasis: space('3xl') + space('xs'),
+                  flexGrow: 0,
+                  flexShrink: 0,
+                  height: controlMetrics('lg').height + space('xxs') * 2,
+                }
+              : undefined
+          }
           ref={(ref) => {
             if (member) member.ref = ref;
             props.buttonRef?.(ref);
@@ -60,9 +75,9 @@ export function DateChoice(props: DateChoiceProps) {
                 {props.label}
               </Text>
               <Text
-                class={`text-sm leading-none font-semibold ${props.selected ? 'text-primary-foreground' : 'text-foreground'}`}
+                class={`text-base leading-none font-semibold ${props.selected ? 'text-primary-foreground' : 'text-foreground'}`}
               >
-                {`${date().month}/${date().day}`}
+                {props.stripDay ? String(date().day) : `${date().month}/${date().day}`}
               </Text>
             </View>
           </If>

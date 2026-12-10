@@ -56,9 +56,9 @@ export function hostSuiteArgs({ name, host, headless, foreground, filter }) {
  * Writes the entry and test files, then runs them.
  *
  * @param {object} config
- * @param {string} config.name       Prefix for the generated files, e.g. `RadarHost-web`.
- * @param {string} config.register   Exported register function, e.g. `registerRadarHostTests`.
- * @param {string} config.module     Testing module that exports it, e.g. `radar-host`.
+ * @param {string} config.name       Prefix for the generated files, e.g. `RankingsHost-web`.
+ * @param {string} config.register   Exported register function, e.g. `registerRankingsHostTests`.
+ * @param {string} config.module     Testing module that exports it, e.g. `rankings-host`.
  * @param {string} config.host       `headless` | `web` | `macos` | `android`.
  * @param {string} config.origin     Fixture origin the client is configured against.
  * @param {string} config.artifacts  Absolute artifacts directory, already created by the caller.

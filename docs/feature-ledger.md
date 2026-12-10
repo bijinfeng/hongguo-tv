@@ -24,7 +24,7 @@ MVP 验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌
 | 分类／筛选                     | D／三端              | 已实现待真实验收     | category-state／SourceControls／Host／TV 分类 fixture                                                                                                                                              |
 | 加载／占位（共享 UI 状态）     | —／三端              | 已实现待真实验收     | [批次记录](./history/2026-11-17/home-loading-unification.md)、ui:test、宿主 fixture                                                                                                                |
 | 表面阶梯／浮层／字体／图标     | A／桌面、TV          | 已验收（桌面宿主）   | [功能台账](#基础组件还原)；2026-12-03 Linux 桌面 1180／1440 浅深，TV 视觉矩阵另行记录；2026-12-09 Linux 窗口外壳（自绘最小化／最大化／关闭 + 八条缩放边）浅深真机复验，[功能台账](#desktop-native) |
-| 排行榜／榜单雷达               | D／三端              | 已实现待真实验收     | [批次记录](./history/2026-11-17/rankings-radar-unified-design.md)、rankings fixtures                                                                                                               |
+| 排行榜（红果榜）               | D／三端              | 已实现待真实验收     | [批次记录](./history/2026-11-17/rankings-radar-unified-design.md)、rankings fixtures；2026-12-10 起不再提供榜单雷达                                                                                |
 | 新剧／上新日历                 | D，预约写入 E／三端  | 部分验收             | calendar controller／Host／真实 HTTP 宿主／TV 输入适配                                                                                                                                             |
 | 详情／选集／演员／相关         | A/D／三端            | 已实现待真实验收     | [详情演员与相关作品批次](./history/2026-11-16/detail-actors-related.md)、series-detail fixture                                                                                                     |
 | 系列／季／自动下一季           | D／三端              | 已实现待真实验收     | seasons 状态／缓存／控件、HTTP Host／TV 验收                                                                                                                                                       |
@@ -62,7 +62,7 @@ MVP 验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌
 | 演员作品                       | hongguo_client.go::ActorWorks、main.go::actorWorks、ui/app.js                                               | core catalog 演员身份／作品；app 导航                                |
 | 分类／筛选                     | ui/search-discovery.js、ui/index.html                                                                       | core 查询语义；app 筛选                                              |
 | 加载／占位（共享 UI 状态）     | 无上游页面指针（跨区域数据状态）                                                                            | app 区域状态判断；ui SkeletonBlock／SkeletonRegion                   |
-| 排行榜／榜单雷达               | lists.go::RankList、radar.go、rank_badge.go、radar_test.go                                                  | Rust RankResult；app 动态选择／游标／来源                            |
+| 排行榜（红果榜）               | lists.go::RankList、rank_badge.go                                                                           | Rust RankResult；app 动态选择／游标／来源                            |
 | 新剧／上新日历                 | lists.go::NewSeries/SubscriptionList(calendar)、lists_test.go 独立游标                                      | Rust typed new/calendar；app 模式／日期／游标／来源                  |
 | 详情／选集／演员／相关         | hongguo_client.go::SeriesDetail、search_web.go、ui/app.js::renderDetailActors                               | core 独立 SeriesDetail；app 选集／完整元数据／来源                   |
 | 系列／季／自动下一季           | series_seasons.go、seasons.go、ui/next-season-hint.js                                                       | Rust 系列契约；app 浏览／媒体独立身份                                |
@@ -196,6 +196,9 @@ A 浏览基线保留；B4c 生产 APK 的 DPAD／媒体键／硬件 Escape 已�
 
 macOS 图形宿主在 1180×780 与 1440×1000 浅深 4/4 通过；桌面 headless 日历／返回／预约 13/13、日期控件 4/4；正式 macOS 入口已用真实排期核对进入详情、返回原卡片、长公告与日期居中。
 
+- 2026-12-10 桌面改为整页滚动并在接近页底时自动续页，列表末尾只保留失败或稀疏页的重试；TV 保持独立滚动车道。headless 桌面与 TV 各 10/10、HTTP terminal 8/8 通过。
+- 2026-12-10 桌面日期条改为固定月份块加日号、等宽日期格，去掉常驻滚动条；下方日期行改为单行章节字号，模式切换改用官方 Tabs default 分段控件。headless 桌面与 TV 各 10/10、日期控件与日历 UI 回归通过；正式 live 预览在 1180 用真实 15 日期观察月份块单行、日期格 56×44、选中今天实底和官方分段切换，与参考设计稿在逻辑尺寸上对齐。
+- Web 图形宿主 20/24：主流程与自动续页通过，`virtualized offscreen detail and cached date/mode scroll anchors` 四档失败——整页滚动后源卡片焦点与日期切换的缓存锚点没有稳定恢复。该场景待修，不能算桌面深度返回通过。
 - 真实账号预约写入、系统大字号、读屏和 TV 原生待复验；其他平台完整流程、全天遍历及跨 owner／季预约仍开放。
 
 ### 桌面观看记录
@@ -220,7 +223,8 @@ macOS 图形宿主在 1180×780 与 1440×1000 浅深 4/4 通过；桌面 headle
 
 macOS 图形宿主合成场景 2/2（含游客页、扫码状态、短信二次验证、已登录同步入口、合并确认及 Escape 取消）；桌面账号定向回归 10/11、TV 11/12，两端唯一失败均为 Longbridge 已知的合并确认默认取消焦点。正式 macOS 入口只读核对已登录身份、同步状态、预约入口和返回。
 
-- 真实扫码、短信登录、退出、同步或合并写入以及系统大字号和读屏未复验。
+- 2026-12-10 v0.1.9 正式 macOS 入口真实账号退出后重新登录，身份行显示真实昵称与头像，本机会话写入阅读接口返回的 `name`／`avatar`。升级前保存的会话不会在启动时刷新资料，仍显示 Passport 占位名和无头像，需要重新登录。
+- 真实扫码、短信登录、同步或合并写入以及系统大字号和读屏未复验。
 
 ### 桌面预约
 
@@ -270,11 +274,10 @@ macOS 与 Web 播放器布局及错误恢复各 2/2；窗口模式沿用公共�
 
 证据：兼容性记录 `openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md`；APK 与日志索引 `artifacts/nsh-0.8.1-2026-12-04/tv-native-evidence.json`；组件来源归属见[覆盖矩阵](./design/component-implementation.md)。
 
-开发入口已收敛为 Web `ui:preview`／`ui:test` 与原生 `dev --target desktop|tv [--data live|fixture]`，复用生产 TSX；`ui:check`／`ui:icons*`／`ui:host:*`／`visual:tv`／`dev:web*` 与重复 SVG 资源链已删除，图标直接用官方 Lucide 常量。真实模式走 Rust `/healthz` 与真实匿名搜索；本地预览尊重应用恢复的保存／系统主题。
+开发入口已收敛为 Web `ui:preview`／`ui:test` 与原生 `dev --target desktop|tv [--data live|fixture]`，复用生产 TSX；`ui:check`／`ui:icons*`／`ui:host:*`／`visual:tv`／`dev:web*` 与重复 SVG 资源链已删除，图标直接用官方 Lucide 常量。`ui:preview` 固定走 Rust `/healthz` 与真实匿名搜索，不再提供 mock 数据入口；本地预览尊重应用恢复的保存／系统主题。
 
-- 桌面整页 Web 合成矩阵（1180×780／1440×1000 浅深）通过，覆盖首页、找剧、榜单、雷达、详情、日历、观看记录、追更、通知、搜索、账号、设置与播放器；合成数据证据，不代替真实 macOS／真实数据。
+- 桌面整页 Web 合成矩阵（1180×780／1440×1000 浅深）通过，覆盖首页、找剧、榜单、详情、日历、观看记录、追更、通知、搜索、账号、设置与播放器；合成数据证据，不代替真实 macOS／真实数据。
 - TV 合成服务视觉扫描（浅深、130／200% 字号）通过；4K override 档因宿主窗口尺寸（实际 480×270 points，未达预期 960×540）未取得 4K 页面验收，保留宿主尺寸问题，不改官方控件适配。
-- 雷达较后行详情返回可执行，但「账号返回后 Enter 激活刷新」会再次进入既选详情，独立保留失败；仅含官方 DataTable／Button 的正向 probe 同样失败。见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md#当前行为阻塞基础组件删除与直接接入后)。
 - 真实详情／系列（季）元数据仍曾显示加载失败（预检中 `/series/seasons` 返回 504／502）；macOS 前台连续播放／全屏曾出现切集无响应，原因未定，不列为已确认 NSH 缺陷。任务 5.3 保持部分验收。
 
 ### 目标级 CI 选择
@@ -289,14 +292,14 @@ macOS 与 Web 播放器布局及错误恢复各 2/2；窗口模式沿用公共�
 - 读屏实际播报、真实慢网／失败、正式 harness／Desktop 宿主截图未验证；骨架高度差只有视觉复核，未逐像素测量。遥控输入由模拟器覆盖；物理设备按平台限制记录。
 - Desktop 上骨架屏永不退出的成因不是本节的加载态缺陷，而是 NSH 0.7.0 的 Linux `lifecycle()` 恒为 `background` 使读取从未发起，见[Desktop native](#desktop-native)；这是 Linux 平台限制，该修复已随当前 `.nsh-version` 0.8.1 发布，并已于 2026-12-09 在真机 Linux 宿主复验数据页可正常加载，macOS 真机验收不受影响。
 
-### 排行榜／榜单雷达（统一设计）
+### 排行榜（红果榜）
 
-桌面使用来源 Tabs 与官方表格。TV 使用按钮切换榜单来源和雷达视图，雷达列宽按可用空间分配，整行接收遥控焦点。早期 macOS 与 TV 视觉捕获见[批次记录](./history/2026-11-17/rankings-radar-unified-design.md)。
+桌面红果榜与找剧一样整页滚动：标题、筛选和条目一起移动，接近页底自动续页，失败或稀疏页在列表末尾重试；TV 保持独立滚动的筛选区和结果车道。2026-12-10 按产品决定移除榜单雷达的来源切换、雷达页面和前端测试，只保留红果榜；后端 radar API 暂留未用。早期雷达视觉捕获见[批次记录](./history/2026-11-17/rankings-radar-unified-design.md)。
 
-- 桌面 Web 套件 27/27，macOS 两档窗口定向 2/2；TV API34 arm64 用真实 Android 遥控适配器与合成 HTTP，雷达浅／深／130% 各 44/44，红果榜筛选与分页、飙升榜三种列切换回归通过。原有完整 macOS 套件仍在不透明筛选 ID 与原生表格单元格定位处失败。
-- 雷达详情返回按 `RadarController` 保存表格 ref，返回时由当前挂载表格恢复；长列表返回按产品规则居中，要求同一阅读区域、完整焦点环与同一身份。
-- 曾以真实匿名榜单接口（热播榜／演员粉丝／新剧榜）在 macOS 宿主渲染真实条目；行字段读 `title`／`video_desc`／`episode_cnt`／`sub_title`／`RecommendText`，服务端不提供名次、行内不显示；五轴演示评分已取消。
-- 未验：正式入口真实账号流程、读屏播报、真实慢网与真实上游时延、真实列宽可读性、TV 榜首屏密度。雷达横向翻列会把剧名带出视野，固定剧名列待交互确认。
+- 2026-12-10 红果榜 headless 宿主 4/4、Web 宿主 1180-light 2/2（主流程与密集筛选）通过。
+- 2026-12-10 修复 live 续页：真实上游要求续页携带有效根榜／子榜，首屏省略的服务端默认在续页补上；原先无 rank／rank_sub 的续页返回 `UPSTREAM_INVALID_DATA`。真实接口复核 `rank=all&rank_sub=ranklist_hot_sc` 续页 200；其余 Web 档位、macOS 与 TV 原生待复跑。
+- 曾以真实匿名榜单接口（热播榜／演员粉丝／新剧榜）在 macOS 宿主渲染真实条目；行字段读 `title`／`video_desc`／`episode_cnt`／`sub_title`／`RecommendText`，来源不提供名次时按当前显示顺序补位次，来源提供 `rank` 时只用真实值；五轴演示评分已取消。
+- 未验：正式入口真实账号流程、读屏播报、真实慢网与真实上游时延、真实列宽可读性、TV 榜首屏密度。
 - 本机 `cargo nextest` 全量并行时目录锁时序用例偶发失败（单跑 50／50 通过），与榜单链路无关。
 
 ### 账号／云同步／个人记录
