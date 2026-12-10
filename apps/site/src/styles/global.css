@@ -1563,6 +1563,11 @@ body:has(.status-page) .site-footer {
   border-bottom: none;
 }
 
+.component.history-active {
+  position: relative;
+  z-index: 5;
+}
+
 .component-name {
   grid-area: name;
   min-width: 0;
@@ -1596,38 +1601,119 @@ body:has(.status-page) .site-footer {
 }
 
 .bars-wrap {
+  position: relative;
   grid-area: bars;
   min-width: 0;
 }
 
 .bars {
   display: flex;
+  position: relative;
   width: 100%;
   height: 26px;
   gap: 2px;
-  align-items: stretch;
+  align-items: center;
+  touch-action: pan-y;
 }
 
-.bars span {
+.bars [role='option'] {
   flex: 1;
   min-width: 2px;
+  height: 100%;
   border-radius: 2px;
   background: var(--ok);
   opacity: 0.9;
+  cursor: pointer;
 }
 
-.bars span[data-status='degraded'] {
+.bars[data-active='true'] [role='option'][aria-selected='false'] {
+  opacity: 0.16;
+}
+
+.bars:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
+.bars [role='option'][data-status='degraded'] {
   background: var(--warn);
 }
 
-.bars span[data-status='outage'] {
+.bars [role='option'][data-status='outage'] {
   background: var(--down);
 }
 
-.bars span[data-status='no_data'],
-.bars span[data-status='maintenance'] {
+.bars [role='option'][data-status='no_data'],
+.bars [role='option'][data-status='maintenance'] {
   background: var(--nodata);
   opacity: 0.38;
+}
+
+.history-empty {
+  margin: 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.history-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  z-index: 10;
+  display: grid;
+  width: min(260px, calc(100% - 16px));
+  max-width: calc(100vw - 32px);
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  color: var(--fg-2);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24);
+  font-size: 12px;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.history-tooltip[data-placement='below'] {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
+.history-tooltip-period {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.history-tooltip-state {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--nodata);
+}
+
+.history-tooltip-state i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.history-tooltip-state[data-status='operational'] {
+  color: var(--ok);
+}
+
+.history-tooltip-state[data-status='degraded'] {
+  color: var(--warn);
+}
+
+.history-tooltip-state[data-status='outage'] {
+  color: var(--down);
+}
+
+.history-tooltip-state[data-status='maintenance'] {
+  color: var(--maint);
 }
 
 .component-uptime {
