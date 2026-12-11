@@ -14,6 +14,11 @@ const release = 'https://github.com/bijinfeng/hongguo-tv/releases/latest';
 export function desktopUpdates(): UpdateAdapter {
   let candidate: AppUpdate | null = null;
   let staged = false;
+  let downloadAbort: AbortController | undefined;
+  const stopDownload = () => {
+    downloadAbort?.abort();
+    downloadAbort = undefined;
+  };
   return {
     async initialize() {
       const info = shellInfo();
@@ -30,7 +35,17 @@ export function desktopUpdates(): UpdateAdapter {
       candidate = await checkForUpdate();
       return candidate;
     },
-    download: (progress) => downloadUpdate((value) => progress(value.received, value.total)),
+    async download(progress) {
+      const abort = new AbortController();
+      downloadAbort = abort;
+      try {
+        await downloadUpdate((value) => progress(value.received, value.total), {
+          signal: abort.signal,
+        });
+      } finally {
+        if (downloadAbort === abort) downloadAbort = undefined;
+      }
+    },
     async install() {
       if (!candidate) throw new Error('请先检查并下载更新');
       // NSH unpacks and checks the staged app now, so a bad package still fails here;
@@ -67,5 +82,7 @@ export function desktopUpdates(): UpdateAdapter {
     async openRelease() {
       if (!(await openUrl(release)).opened) throw new Error('无法打开下载页面');
     },
+    cancel: stopDownload,
+    dispose: stopDownload,
   };
 }
