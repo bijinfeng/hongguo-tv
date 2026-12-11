@@ -22,6 +22,7 @@
     "test:tv-native-business": "node tooling/src/tv-native-business.mjs",
     "test:tv-native-retry": "node tooling/src/native-startup-remote.mjs",
     "verify": "node tooling/src/cli.mjs verify && node tooling/src/release.mjs check",
+    "verify:quick": "node tooling/src/cli.mjs verify:quick",
     "security": "node tooling/src/cli.mjs security",
     "codegen": "node tooling/src/codegen.mjs",
     "design:codegen": "node tooling/src/design-tokens.mjs",

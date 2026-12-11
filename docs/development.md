@@ -76,6 +76,8 @@ HTTP 开发 API 仅监听 loopback，校验精确 Host／Origin，不能直接�
 
 check／build／test 可加 `--target harness|desktop|tv`，默认三个工程；`dev`／`package` 只接受 `desktop|tv`，Web 预览使用 `ui:preview`，harness 不发行。开发中运行改动层的专项检查；批次代码稳定后由一个执行者运行完整 verify，详见[批次流程](./implementation-roadmap.md#每批怎样执行)。纯文档调整只检查格式、链接和适用的 OpenSpec，不重跑产品构建。
 
+本地预检用 `pnpm verify:quick`：默认跑 doctor、格式、lint、契约／主题／依赖生成检查、发布版本检查和 tooling 测试；加 `--target harness|desktop|tv` 时再跑 workspace Clippy 与对应 NSH 类型检查。它不跑 `build` 或三端行为套件，不能替代完整 verify，适合 PR 迭代和低内存机器。
+
 真实匿名流程使用现有工具，不注入合成响应或直接伪造观看记录：
 
 ```sh

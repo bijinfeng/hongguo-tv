@@ -22,7 +22,8 @@
 
 ## 验证证据
 
-- [ ] `pnpm verify`
+- [ ] `pnpm verify`（批次／发布门禁）
+- [ ] 本地定向检查：`pnpm verify:quick --target <...>` + 相关行为测试（不替代完整门禁）
 - [ ] 涉及依赖时运行 `pnpm security`
 - [ ] 更新契约时运行 `pnpm codegen --check`
 - [ ] UI/TV 变化已完成真实宿主、键盘/遥控器验证并附截图或 artifact

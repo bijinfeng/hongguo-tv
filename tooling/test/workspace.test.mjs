@@ -40,6 +40,10 @@ test('target selection rejects unsupported targets and malformed options', () =>
     command: 'check',
     target: 'harness',
   });
+  assert.deepEqual(parseArgs(['verify:quick', '--target', 'desktop']), {
+    command: 'verify:quick',
+    target: 'desktop',
+  });
   for (const args of [
     ['dev', '--target'],
     ['dev', '--target', '../app'],
