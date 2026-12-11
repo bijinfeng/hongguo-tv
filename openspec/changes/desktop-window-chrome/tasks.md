@@ -75,6 +75,14 @@
   Not exercised: the actual press on Minimize / Maximize / Close and the drag of each handle — no tool on this host can inject pointer input into the app (see 5.1), so these stay pending a real mouse.
 - [ ] 5.4 Keep macOS and Windows on the native path (frame kept, controls native), and keep them as implemented-pending-real-acceptance with the same unverified items as 4.4.
 
+## 6. Visible edge and upstream migration
+
+- [x] 6.1 On Linux and the Web host, draw a 1 point `border` token edge at the window's outer bounds in `DesktopShell`; it must take no pointer events, must not change content layout, must be absent in full screen and on macOS／Windows, and must leave the resize handles and page presses working. Verify with the Web shared shell test and on the real Linux host in light and dark.
+
+  Verified 2026-12-11. The Web shared suite (`pnpm ui:test --target desktop --filter "a host without a system frame draws the app window edge"`) passed 1/1; `id:window-edge` sits at `{x:0,y:0,width:1180,height:780}`. The real Linux host suite (`nsh test apps/desktop/.nsh/WindowChromeHost.test.tsx --target linux`) passed 2/2; light and dark both report the same window-edge geometry, the eight resize handles keep their edge geometry, and the screenshots are `artifacts/window-chrome/2026-12-11/chrome-{light,dark}.png`. Pixel sampling reads the light edge as `#e5e5e5` at the outermost row/column, so the 1 point line is drawn. A separate Web-host screenshot (`nsh test apps/harness/.nsh/WindowEdgeWeb.test.tsx --target web`, 2/2) produced `artifacts/window-chrome/2026-12-11/web-{light,dark}.png` with fixture data; its live-data counterpart is the real Linux host suite above. A press on the resize handles or the page was not injected on this host (same pointer limitation as 5.1), so hit-testing the overlay remains covered by `pointerEvents: "none"` and the unchanged layout, not by a real mouse. Full screen uses the same `!fullScreen()` gate that 5.3 observed hiding the resize handles and control row; this run did not separately capture the edge there.
+
+- [ ] 6.2 When NSH ships the API proposed in [longbridge/nsh#5412](https://github.com/longbridge/nsh/issues/5412) (currently `titleBar.controls: "system" | "app"`; use the released name), migrate Linux back to the official frame: set the hidden title bar to app-drawn controls, restore `frame: "default"` (remove the runtime `frame: "none"` / `titleBar.style: "default"` workaround), delete the app-drawn resize handles and the 1 point window edge, and keep the app-drawn buttons. Re-verify on a real Linux host that GTK's CSD shadow, rounded corners and resize borders are back and coexist with the app's buttons; macOS and Windows stay on their native path.
+
 ## Workflow follow-up
 
 - Update the feature ledger row for the desktop shell once real-host evidence exists.

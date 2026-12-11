@@ -38,6 +38,28 @@ export function registerTopbarTests(entry = './App.tsx', mode: TestMode = 'all')
     expect(texts.slice(0, shortcut)).toContain('红果短剧');
     for (const label of Object.values(sectionLabels))
       expect(texts.slice(0, shortcut)).not.toContain(label);
+    expect(app.shows('id:window-edge')).toBe(false);
+    app.dispose();
+  });
+
+  shared('a host without a system frame draws the app window edge', async () => {
+    const app = await open(entry, {
+      width: 1180,
+      height: 780,
+      platform: 'web',
+      reducedMotion: true,
+      network: { '*': fixture, 'POST *': () => ok({}) },
+    });
+    await app.waitFor('id:search-input', { timeout: 20_000 });
+    expect(app.shows('id:window-edge')).toBe(true);
+    expect(app.layout('id:window-edge')).toEqual({
+      x: 0,
+      y: 0,
+      width: 1180,
+      height: 780,
+      hidden: false,
+      clipped: false,
+    });
     app.dispose();
   });
 }
