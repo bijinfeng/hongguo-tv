@@ -110,7 +110,33 @@ export function ReservationAction(props: {
     void reservations.set(target, membership() !== true).catch(() => {});
   };
   const disabled = () => !props.active || !props.target || (signedIn() && blocked());
-  const detailButton = (
+  if (props.rail)
+    return (
+      <CinemaRailButton
+        testID={props.testID}
+        label={label()}
+        icon={CalendarDays}
+        selected={membership() === true}
+        pending={pending()}
+        buttonRef={setActionRef}
+        disabled={disabled()}
+        onPress={press}
+      />
+    );
+  if (props.cinema)
+    return (
+      <CinemaButton
+        testID={props.testID}
+        label={label()}
+        icon={CalendarDays}
+        selected={membership() === true}
+        pending={pending()}
+        buttonRef={setActionRef}
+        disabled={disabled()}
+        onPress={press}
+      />
+    );
+  return (
     <Button
       variant="outline"
       testID={props.testID}
@@ -124,39 +150,6 @@ export function ReservationAction(props: {
       <Icon icon={CalendarDays} size={controlMetrics('md').iconSize} />
       {label()}
     </Button>
-  );
-  const cinemaButton = (
-    <CinemaButton
-      testID={props.testID}
-      label={label()}
-      icon={CalendarDays}
-      selected={membership() === true}
-      pending={pending()}
-      buttonRef={setActionRef}
-      disabled={disabled()}
-      onPress={press}
-    />
-  );
-  return (
-    <If
-      when={props.rail}
-      else={
-        <If when={props.cinema} else={detailButton}>
-          {cinemaButton}
-        </If>
-      }
-    >
-      <CinemaRailButton
-        testID={props.testID}
-        label={label()}
-        icon={CalendarDays}
-        selected={membership() === true}
-        pending={pending()}
-        buttonRef={setActionRef}
-        disabled={disabled()}
-        onPress={press}
-      />
-    </If>
   );
 }
 

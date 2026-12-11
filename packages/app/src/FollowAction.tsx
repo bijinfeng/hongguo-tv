@@ -52,7 +52,33 @@ export function FollowAction(props: {
     if (membership() === undefined || follow.stale() || follow.busy() || ended()) return;
     void follow.set(props.drama.series_id, !membership()).catch(() => {});
   };
-  const detailButton = (
+  if (props.rail)
+    return (
+      <CinemaRailButton
+        testID="detail-follow"
+        label={label()}
+        icon={Bell}
+        buttonRef={props.buttonRef}
+        selected={membership() === true}
+        pending={pending()}
+        disabled={blocked()}
+        onPress={press}
+      />
+    );
+  if (props.cinema)
+    return (
+      <CinemaButton
+        testID="detail-follow"
+        label={label()}
+        icon={Bell}
+        buttonRef={props.buttonRef}
+        selected={membership() === true}
+        pending={pending()}
+        disabled={blocked()}
+        onPress={press}
+      />
+    );
+  return (
     <Button
       variant={desktop ? 'secondary' : 'outline'}
       size={desktop ? 'lg' : undefined}
@@ -70,39 +96,6 @@ export function FollowAction(props: {
       <Icon icon={Bell} size={controlMetrics(desktop ? 'lg' : 'md').iconSize} />
       {label() ?? label()}
     </Button>
-  );
-  const cinemaButton = (
-    <CinemaButton
-      testID="detail-follow"
-      label={label()}
-      icon={Bell}
-      buttonRef={props.buttonRef}
-      selected={membership() === true}
-      pending={pending()}
-      disabled={blocked()}
-      onPress={press}
-    />
-  );
-  return (
-    <If
-      when={props.rail}
-      else={
-        <If when={props.cinema} else={detailButton}>
-          {cinemaButton}
-        </If>
-      }
-    >
-      <CinemaRailButton
-        testID="detail-follow"
-        label={label()}
-        icon={Bell}
-        buttonRef={props.buttonRef}
-        selected={membership() === true}
-        pending={pending()}
-        disabled={blocked()}
-        onPress={press}
-      />
-    </If>
   );
 }
 
