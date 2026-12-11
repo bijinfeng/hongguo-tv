@@ -1,20 +1,33 @@
-import { Logo, space } from '@hongguo/ui';
+import { Logo } from '@hongguo/ui';
 import { View, type ImageAsset } from 'nsh';
 import { SearchForm } from '../SearchForm';
+import { desktopSidebarWidth } from '../shell/ContentColumn';
+import { titleBarContentInset } from './TitleBar';
 
 import type { Store } from '../store';
 
-/** Match the side lanes so search stays centered in the usable title bar. */
+/**
+ * The title bar reads as the rail and the page below it, not as one equal-width toolbar. The brand
+ * keeps the rail's axis, and the search stays centered over the page content after both window
+ * control insets are removed. Centering over the whole window put the field visibly left of the
+ * page because the rail only occupies the window's leading edge.
+ */
 export function Topbar(props: { store: Store; logoMark: ImageAsset }) {
+  const brandLaneWidth = () =>
+    Math.max(
+      0,
+      desktopSidebarWidth() - titleBarContentInset('left') + titleBarContentInset('right'),
+    );
   return (
-    <View class="w-full flex-row items-center" style={{ gap: space('md') }}>
-      <View class="flex-1 items-start">
+    <View class="w-full flex-row items-center">
+      <View class="items-start" style={{ width: brandLaneWidth(), flexShrink: 0 }}>
         <Logo mark={props.logoMark} size="compact" />
       </View>
-      <View class="min-w-0" style={{ flex: 3, maxWidth: 480 }}>
-        <SearchForm store={props.store} />
+      <View class="flex-1 min-w-0 flex-row justify-center">
+        <View class="w-full" style={{ maxWidth: 480 }}>
+          <SearchForm store={props.store} />
+        </View>
       </View>
-      <View class="flex-1" accessibilityElementsHidden />
     </View>
   );
 }

@@ -42,6 +42,40 @@ export function registerTopbarTests(entry = './App.tsx', mode: TestMode = 'all')
     app.dispose();
   });
 
+  shared('the title bar search stays centered over the page content', async () => {
+    for (const [platform, width, height] of [
+      ['web', 1180, 780],
+      ['web', 1440, 1000],
+      ['macos', 1180, 780],
+      ['macos', 1440, 1000],
+    ] as const) {
+      const app = await open(entry, {
+        width,
+        height,
+        platform,
+        reducedMotion: true,
+        network: { '*': fixture, 'POST *': () => ok({}) },
+      });
+      try {
+        await app.waitFor('id:search-field', { timeout: 20_000 });
+        const sidebar = app.layout('id:desktop-sidebar');
+        const field = app.layout('id:search-field');
+        const controls = app.layout('id:window-controls');
+        expect(sidebar).not.toBeNull();
+        expect(field).not.toBeNull();
+        // The page starts where the rail ends. Its centre is independent of how much width the
+        // platform's or app's window buttons reserve at the top; the search starts at that lane.
+        const pageCenter = sidebar!.x + sidebar!.width + (width - sidebar!.width) / 2;
+        const searchCenter = field!.x + field!.width / 2;
+        expect(Math.round(searchCenter)).toBe(Math.round(pageCenter));
+        expect(field!.width).toBeLessThanOrEqual(480);
+        if (controls) expect(searchCenter).toBeLessThan(controls.x);
+      } finally {
+        app.dispose();
+      }
+    }
+  });
+
   shared('a host without a system frame draws the app window edge', async () => {
     const app = await open(entry, {
       width: 1180,
