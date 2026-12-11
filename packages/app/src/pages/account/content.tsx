@@ -1,12 +1,4 @@
-import {
-  CardControl,
-  ActionRow,
-  Button,
-  CardControls,
-  UiText,
-  space,
-  tvFocusClass,
-} from '@hongguo/ui';
+import { CardControl, ActionRow, Button, CardControls, space, tvFocusClass } from '@hongguo/ui';
 import { View, type JSX, type ViewRef } from 'nsh';
 import { AccountCard } from './card';
 import { Bell, BellRing, CalendarDays, Download } from 'nsh-icon-lucide';
@@ -19,7 +11,6 @@ export interface AccountContentActions {
   onUpdates?: () => void;
   /** The entry row itself, so closing the update dialog restores this exact source. */
   onUpdatesRef?: (ref: ViewRef) => void;
-  signedIn?: boolean;
 }
 
 /**
@@ -59,11 +50,6 @@ export function AccountContent(props: AccountContentActions) {
           />
         </If>
       </View>
-      <If when={props.signedIn === false}>
-        <UiText role="meta" tone="muted">
-          登录后可查看这些内容。
-        </UiText>
-      </If>
     </AccountCard>
   );
 }

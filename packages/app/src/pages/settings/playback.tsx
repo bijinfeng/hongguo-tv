@@ -28,7 +28,6 @@ export function SettingsPlayback(props: { store: Store; tv: boolean }) {
       />
       <SettingsToggleRow
         label="记住播放位置"
-        description="重新打开剧集时从上次观看的位置继续。"
         rowTestID="settings-remember-row"
         testID="settings-remember"
         checked={settings.rememberPosition()}
@@ -41,7 +40,6 @@ export function SettingsPlayback(props: { store: Store; tv: boolean }) {
       />
       <SettingsRow
         label="默认倍速"
-        description="进入播放器时使用的初始速度。"
         testID="settings-rate-row"
         error={rowError('defaultRate')}
         onRetry={settings.retry}

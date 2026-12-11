@@ -129,10 +129,7 @@ export function AccountLibrary(props: { store: Store; tv?: boolean }) {
       }}
     >
       <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('sm') }}>
-        <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
-          <If when={!props.tv}>
-            <UiText role="body">本机与账号同步</UiText>
-          </If>
+        <View class="flex-1 min-w-0">
           <UiText tone="muted" testID="account-sync-state">
             {syncLabel()}
           </UiText>
@@ -149,11 +146,6 @@ export function AccountLibrary(props: { store: Store; tv?: boolean }) {
           {account()?.sync.state === 'error' ? '重试同步' : '立即同步'}
         </Button>
       </View>
-      <If when={!props.tv}>
-        <UiText role="meta" tone="muted">
-          同步只更新当前账号的记录。
-        </UiText>
-      </If>
       <If when={available() > 0}>
         <View class="self-start">
           <Button
@@ -206,11 +198,6 @@ export function AccountLibrary(props: { store: Store; tv?: boolean }) {
                   retry={() => void props.store.refreshAccountLibraryState().catch(() => {})}
                 />
               </If>
-            </If>
-            <If when={!signedIn()}>
-              <UiText role="meta" tone="muted">
-                登录前的观看记录保留在本机，可在登录后手动合并。
-              </UiText>
             </If>
           </AccountCard>
         }
