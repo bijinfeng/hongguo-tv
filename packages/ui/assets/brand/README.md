@@ -7,5 +7,3 @@
 Android TV 自定义宿主由 `tooling/src/tv-host.mjs` 将同一文件复制到生成资源目录作为启动图标；应用名称直接读取 `apps/tv/nsh.json#name`。TV 启动器横幅是另一份独立素材（`apps/tv/android/app/src/main/res/drawable-*/tv_banner.png`，宽 320／480／640／960），用同一标志加字标组合，不修改应用 ID，保留原数据目录与升级身份。
 
 后续替换品牌资源时同步更新源图与各入口页面副本，保留同一图形；各安装尺寸由打包器生成，不将放大图当作更高分辨率原稿。品牌标识属于 DESIGN 的 Lucide 规则例外。
-
-本次包内资源检查与未验范围见[品牌配置检查记录](../../../../docs/history/2026-11-15/app-branding.md)。

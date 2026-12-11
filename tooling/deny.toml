@@ -13,7 +13,7 @@ version = 2
 # cwd fixed in tooling/src/process.mjs). The NSH-generated host workspaces (apps/*/.nsh/rust,
 # gitignored) have their own lockfiles and are not checked here; do not add an ignore for a crate
 # that is absent from the root Cargo.lock, because `unused-ignored-advisory = "deny"` turns that
-# into an error. Host-scope status lives in docs/dependencies/native-release-security.md.
+# into an error. Host-scope status lives in docs/RELEASE.md.
 unused-ignored-advisory = "deny"
 ignore = [
   { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.45 unmaintained, no safe upgrade; non-optional dependency of nsh-core (nsh-core-0.9.0/Cargo.toml; used in mobile.rs, storage.rs, ops.rs) and of nsh-base (nsh-base-0.9.0/Cargo.toml; date_picker.rs, time_field.rs, calendar.rs), so it is in the graph of both apps. Unmaintained scope stays at its default (all); only this crate+advisory is exempt. Owner: jfbi. Expires: 2027-02-28; before then re-check NSH's migration to jiff/time." },

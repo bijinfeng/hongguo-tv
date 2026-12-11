@@ -14,14 +14,14 @@ description: 使用官方 NSH Longbridge 设计规范，只补充影视内容、
 
 ### 来源与维护
 
-| 内容                       | 唯一来源                                                                                                                      |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 官方规范、默认值与派生关系 | 锁定 Longbridge 提交中的 `docs/tokens.md`、`docs/components/`、`themes/default.json` 和 Rust 实现                             |
-| 本仓采用版本               | 各端 `nsh.lock` 与本文件 `official` 块；生成器校验三端一致和主题摘要                                                          |
-| 红果缺失语义               | 本文件 `red-product`、`red-typography` 块；禁止覆盖官方已有键                                                                 |
-| 运行时主题与内容字级       | `pnpm design:codegen` 生成 `packages/ui/theme.json`、`theme.tv.json`、`src/tokens.generated.ts`                               |
-| 产品范围与能力             | [PRODUCT](./docs/PRODUCT.md)、[功能台账](./docs/feature-ledger.md)                                                            |
-| 实际 API 与已验范围        | [UI 包](./packages/ui/README.md)、[组件覆盖](./docs/design/component-implementation.md)、[功能台账](./docs/feature-ledger.md) |
+| 内容                       | 唯一来源                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------- |
+| 官方规范、默认值与派生关系 | 锁定 Longbridge 提交中的 `docs/tokens.md`、`docs/components/`、`themes/default.json` 和 Rust 实现 |
+| 本仓采用版本               | 各端 `nsh.lock` 与本文件 `official` 块；生成器校验三端一致和主题摘要                              |
+| 红果缺失语义               | 本文件 `red-product`、`red-typography` 块；禁止覆盖官方已有键                                     |
+| 运行时主题与内容字级       | `pnpm design:codegen` 生成 `packages/ui/theme.json`、`theme.tv.json`、`src/tokens.generated.ts`   |
+| 产品范围与能力             | [PRODUCT](./docs/PRODUCT.md)、[功能台账](./docs/feature-ledger.md)                                |
+| 实际 API 与已验范围        | [UI 包](./packages/ui/README.md)、[功能台账](./docs/feature-ledger.md)                            |
 
 官方主题来自已安装的锁定依赖，由官方 Rust registry／resolver 解析后输出为 NSH 0.9 可读取的数值与色值；不复制公式或手工默认值。首次运行先 `pnpm setup:workspace`；缺依赖、提交不一致或摘要变化必须失败。升级先核对官方变更，再更新 lock 与本节摘要，禁止仅改摘要掩盖本地修改。
 
@@ -253,7 +253,7 @@ app 装配 desktop／tv 和宿主输入策略；基础组件不从 size 推断 T
 | 播放／暂停、缓冲／待确认、影院控制层显隐           | 媒体与 Cinema 组合，状态由真实会话提供     | 取消位移和装饰循环，状态仍可辨认   |
 | 方向键移动与确认编辑                               | RemoteFocusScope／RemoteKeyboard，焦点独立 | 即时可见焦点，不自动提交值         |
 
-页面专项清单继续见 [详情](./docs/features/detail-discovery.md#动效清单)、[历史管理](./docs/features/guest-history-management.md#动效清单)、[追更](./docs/features/following.md#动效与交互清单)及[预约](./docs/features/reservations.md#动效与交互清单)。每项需在运行宿主验证，文档不代表动效已验。
+页面专项动效在本文对应页面小节维护；跨页面的控件、状态和验证边界见 [FEATURES](./docs/FEATURES.md) 与[功能台账](./docs/feature-ledger.md)。每项需在运行宿主验证，文档不代表动效已验。
 
 ### 桌面发现页
 

@@ -1,0 +1,54 @@
+# 发行、更新与依赖
+
+本页维护稳定发行通道、客户端更新、元数据、安全门禁和依赖边界。当前安装／升级结果与开放缺口见[功能台账](./feature-ledger.md)；命令参数和工作流细节以 `package.json`、`tooling/` 与 `.github/workflows/` 为准。
+
+## 发行通道
+
+- 产品版本唯一编辑源是 `product-version.json`。正式通道只生成 stable：桌面产出 macOS arm64、Windows x64、Linux x64 归档，TV 产出 Android arm64 APK；同一发布还上传 status 二进制、更新清单、签名、release record 和 SHA256SUMS。
+- 发布输入必须是确定的源码 SHA 和指向该 SHA 的 tag。不存在时只创建新 tag ref；已存在但指向其他提交时拒绝；不改写已发布 tag。
+- 预览渠道使用独立应用身份、预览签名和独立 Release，不能让预览包覆盖 stable。流水线存在不等于平台受支持。
+- 发布前从同一源码 SHA 复用成功 CI；没有可复用记录时执行完整验证。网络查询失败阻断发布，不能当作验证通过。
+
+## 桌面更新
+
+桌面使用 NSH updater 和 `installOnQuit`，只读取公开 GitHub Releases，并在正式安装环境自动检查。
+
+- “准备安装”阶段保存进度、写入期望版本回执，由 NSH 解包并校验暂存应用；包无效在该阶段失败，可回到下载或重试。
+- 真正换入发生在退出应用时，只做重命名；用户也可选择“立即重启更新”。准备完成后暂存不能取消，界面必须说明“退出应用后完成”。
+- 启动时回执只消费一次：实际版本匹配显示“应用已更新”，不匹配显示“上次更新未完成”。`.nsh-updater-staged-*` 由 NSH 清理，本仓不自行删除。
+
+## TV 更新
+
+TV 使用 `crates/updater` 与 Android PackageInstaller。
+
+- Rust 对原始 APK 字节做域分隔 Ed25519 验签，再核对应用身份、渠道、固定 tag URL、versionCode、SDK、ABI、证书、大小和 SHA256。下载限长、只允许 HTTPS、限制 GitHub 跳转、原子暂存。
+- 重启恢复后重新验签并核对实际 build 与 APK 摘要。Android 再核对 package／versionCode／versionName／minSdk、完整 signer 集合、当前安装证书和 native ABI。
+- 只有重启后的实际安装版本匹配预期 build 才算成功。打开安装器、系统授权通过或写入安装流都不等于安装完成。自定义打包必须保留并回读 NSH 的 `capabilities.json`、`bundle.nshc` 与 `app.json`。
+
+## 发行元数据
+
+```sh
+pnpm release check
+pnpm release sync
+pnpm release metadata --artifact <路径> --target <平台> --source-sha <SHA>
+pnpm release record
+pnpm release verify-record --record <文件> --artifact-dir <目录> --repository <owner/repo> --source-sha <SHA>
+```
+
+发行记录至少包含产品版本、源码 SHA、NSH／Rust／Node／pnpm、target／ABI／SDK、协议版本、构建 job、摘要和验收范围。清单签名、平台代码签名与供应链 provenance 分别验证，互不替代。Release 资产使用原始字节；日志、产物和映射公开前必须去敏。调试符号和 source map 按版本归档，不得包含凭据、私人路径或测试数据。
+
+发布流水线按以下顺序执行：受保护 tag → 复用或执行完整质量与兼容门禁 → 各平台原生构建 → 安装与升级冒烟 → 平台签名（MVP macOS 为 ad hoc） → 验签与最终产物冒烟 → SBOM／来源证明 → 草稿发布与验收 → 受保护环境发布。桌面／TV 完整产物链接匹配的 Rust 核心；用户不需要 Node、Rust 编译器、NSH CLI 或本地开发服务。签名与发布只在受保护环境使用短期凭据／受控密钥，开发与 PR 不自动部署或发布。
+
+macOS MVP 使用 NSH ad hoc 签名，不要求 Apple Developer 账号、Developer ID、公证或 stapling；首次启动由用户在系统设置中手动放行。ad hoc 包的安装、启动、应用内更新与 N-1 → N 仍须在 macOS 真机验收；Developer ID／公证只作为后续增强，不阻塞 MVP，也不得写成已通过。NSH 更新清单签名、平台代码签名与供应链 provenance 分别验证，互不替代。
+
+## 安全门禁
+
+`pnpm security` 由根 `cargo deny` 和 `pnpm audit --audit-level moderate` 组成。例外按精确版本写入 [`tooling/deny.toml`](../tooling/deny.toml)，不扩大全局 `allow`；当前 chrono unmaintained 例外到期前需随 NSH 上游迁移处理。2026-12-11 复跑退出 0：Rust `advisories／bans／licenses／sources` 均 ok，JS audit 无已知漏洞。该检查只覆盖根 `Cargo.lock` 与 JS 锁，不覆盖 `apps/*/.nsh/rust/Cargo.lock` 或最终安装包；不能从根图无漏洞推断发行二进制已移除某依赖。
+
+目录 HTTP 使用固定 `reqwest`／`rustls`，关闭默认 feature，使用 rustls-no-provider 与 ring；独立进程需显式安装 CryptoProvider，网络 client 构造失败不能发布 ready。游客历史使用固定 `rusqlite`／`libsqlite3-sys`，关闭默认 feature，只启用 bundled，不要求系统 SQLite。版本决定和例外以 `Cargo.toml`、`Cargo.lock`、`pnpm-workspace.yaml` 与 `tooling/deny.toml` 为准，本页不复制完整依赖表。
+
+供应链门禁已接入 CI 与发布工作流：Gitleaks 扫描提交范围及完整历史；发布用锁定 `syft v1.57.2` 生成 SPDX SBOM，用 `actions/attest-build-provenance` 为桌面归档、TV APK 与 status 归档生成构建证明，并上传 `sbom.spdx.json` 与 `THIRD_PARTY_NOTICES.md`。仓库根已跟踪 MIT `LICENSE`。仍未完成：发布工作流尚未在 GitHub Actions 实跑；完整第三方 NOTICE 仍需核对；NSH 生成宿主锁未接入同一策略；Android `verification-metadata.xml` 只提供校验和锁定，尚未汇入 SBOM 或统一扫描。剩余缺口在功能台账维护。
+
+## 当前边界
+
+`v0.1.0`（2026-11-20）是首个公开 Release，当前产品版本为 `0.1.10` / build 11。macOS 为 ad hoc 签名；2026-12-11 已在真机用正式 `0.1.9 → 0.1.10` 通过安装、应用内下载／校验、退出后换入、强杀回执与立即重启，仅“立即重启失败后回退到退出时安装”未人为制造故障验证。Windows／Linux 真机安装、应用内更新和 N-1 → N 未验。TV 未知来源授权、系统拒绝、厂商安装器、进程重启升级和真实网络未验。N-1 → N、数据保留和恢复必须使用相同生产签名及真实安装包，不能由后续版本存在推断升级通过。

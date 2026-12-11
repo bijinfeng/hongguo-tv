@@ -4,6 +4,31 @@
 
 Model identity is established by the exact outer episode key or a matching direct episode ID. An exact keyed episode can carry a distinct 32-character alphanumeric internal CDN video ID. A different decimal episode, malformed identity or unbound direct CDN identity is rejected. Fallback media must retain that internal ID and the original duration. Bytevc2 remains unsupported even with an hvc1 wrapper.
 
+## Mobile-v5 source
+
+`provider/mobile_v5.rs` is the second model source, ordered after `video_tab` and before legacy `multi_video_model`. It exists because some anonymous identities receive HTTP 200 with an empty body from the earlier sources; only that confirmed case rotates the Mobile-v5 identity once.
+
+- The request is `POST https://api5-normal-sinfonlinea.fqnovel.com/novel/player/multi_video_model/player/v1`, with no trailing slash and a gzip JSON body.
+- The final query keeps the selected content type and the fixed 13 mobile fields. `manifest_version_code=74332` participates in signing, and proof field 21 uses wire value `738`; reverting either yields an empty HTTP 200 body.
+- `X-SS-STUB` is the MD5 of the actual compressed bytes. Signing adjusts only `_rticket`, using F13 branch low nibble 12.
+- Mobile-v5 owns a separate identity slot. It does not reuse account cookies, tab identity or legacy multi identity.
+
+Focused tests:
+
+```sh
+cargo test -p hongguo-core --lib playback::sign_v5
+```
+
+The fixed vectors cover F13 time rotation, carrier time variants and complete wire requests. A live request can be made with the preparation probe:
+
+```sh
+cargo run -p hongguo-core --example playback_probe -- --live <query> .local/playback-probe
+```
+
+The 2026-11-24 live comparison resolved and prepared HEVC media for four real queries; the HTTP path returned 1080P/720P and Range `206`. It proves source resolution and media preparation only, not host decoding or first frame.
+
+Interoperability constants and protocol shape came from the reference implementation; see `THIRD_PARTY_NOTICES.md`. `sign_v5.rs` and `provider/mobile_v5.rs` are not clean-room implementations, so their license status must be confirmed before public release.
+
 Two preparation jobs may run per instance. Equal requests share a revision-fenced job; every waiter has an owner lease. Dropping the last owner aborts owned network/preparation work. Shutdown aborts all jobs; an obsolete revision cannot publish. Successful waiters receive independent random local handles, so releasing one does not invalidate another. Media leases, limits and expiry are documented in `../media/README.md`.
 
 Only time spent resolving models consumes the 30-second source budget: video_tab 8 seconds, registered legacy 14 seconds, single profiles 8 seconds. The registered single variant has a 4-second sub-budget; attempts and anonymous refreshes remain finite. The complete job has a 95-second deadline. A parsed model is only a candidate: failed media preparation may advance the finite sequence, while explicit access denial, identity mismatch, storage/capacity failure, invalid selection or unsupported requested quality stops recovery. Nothing bypasses a business or CDN access rejection.

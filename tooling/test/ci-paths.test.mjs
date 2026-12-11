@@ -38,8 +38,8 @@ async function repository() {
 
 test('documentation is the only class that skips every build job', () => {
   for (const path of [
-    'docs/playback-v5.md',
-    'docs/history/2026-11-20/gate-and-release.md',
+    'docs/FEATURES.md',
+    'docs/development.md',
     'docs/design/tv-redesign.md',
     'openspec/specs/playback/spec.md',
     'README.md',

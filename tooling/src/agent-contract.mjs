@@ -6,7 +6,7 @@ import { nshVersion, root, satisfies } from './process.mjs';
 /** Root instructions stay routing and judgment; checked rules live in code. */
 export const AGENTS_MAX_BYTES = 3072;
 
-/** Markdown a reader reaches from the current docs; history keeps its frozen links. */
+/** Markdown a reader reaches from the current docs. */
 export const CURRENT_DOCS = [
   'AGENTS.md',
   'packages/ui/AGENTS.md',
@@ -18,16 +18,15 @@ export const CURRENT_DOCS = [
   'docs/ENGINEERING.md',
   'docs/feature-ledger.md',
   'docs/development.md',
-  'docs/implementation-roadmap.md',
-  'docs/github-delivery-and-updates.md',
-  'docs/client-updates.md',
-  'docs/release-metadata-validation.md',
-  'docs/playback-v5.md',
+  'docs/FEATURES.md',
+  'docs/RELEASE.md',
+  'docs/design/tv-redesign.md',
   'packages/ui/README.md',
   'packages/app/README.md',
   'packages/core-client/README.md',
   'contracts/README.md',
   'services/status/README.md',
+  'crates/core/src/playback/README.md',
   'crates/native-bridge/README.md',
 ];
 
@@ -124,7 +123,7 @@ export async function agentContract(base = root) {
         failures.push(`${file}: link target does not exist: ${link}`);
         continue;
       }
-      if (fragment && /\.md$/i.test(resolved) && !resolved.includes('/docs/history/')) {
+      if (fragment && /\.md$/i.test(resolved)) {
         const anchors = headingSlugs(await readFile(resolved, 'utf8'));
         if (!anchors.has(fragment)) failures.push(`${file}: anchor does not exist: ${link}`);
       }
