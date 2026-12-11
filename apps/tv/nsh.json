@@ -4,26 +4,17 @@
   "icon": "../../packages/ui/assets/brand/app-icon.png",
   "version": "0.1.10",
   "build": 11,
+  "nsh": ">=0.9, <0.10",
   "rust": "native",
   "theme": "../../packages/ui/theme.tv.json",
   "appearance": "system",
   "capabilities": {
     "network": {
-      "hosts": ["*"]
+      "hosts": ["127.0.0.1", "*.byteimg.com", "*.byteacctimg.com", "*.fqnovelpic.com"]
     },
-    "webview": {
-      "hosts": ["*"]
+    "openUrl": {
+      "schemes": ["https"]
     },
-    "statusBar": true,
-    "clipboard": true,
-    "picker": true,
-    "speech": true,
-    "notifications": true,
-    "audio": true,
-    "openUrl": true,
-    "windows": true,
-    "application": true,
-    "homeDir": true,
     "host": [
       "update.info",
       "update.permission",

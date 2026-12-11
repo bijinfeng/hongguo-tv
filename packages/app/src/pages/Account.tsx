@@ -135,7 +135,7 @@ export function Account(props: {
                 <AccountLibrary store={props.store} />
               </View>
               <View class="grow basis-64 min-w-0">
-                <AccountContent {...content} signedIn={props.store.account()?.logged_in} />
+                <AccountContent {...content} />
               </View>
             </View>
           </If>

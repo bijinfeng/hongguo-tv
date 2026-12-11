@@ -12,11 +12,7 @@ export function SettingsLocalData(props: { store: Store }) {
   let source: ViewRef | undefined;
   return (
     <SettingsSection title="本机数据">
-      <SettingsRow
-        label="恢复默认设置"
-        description="清除本机保存的偏好，恢复到首次启动时的选项。"
-        testID="settings-local-data-row"
-      >
+      <SettingsRow label="恢复默认设置" testID="settings-local-data-row">
         <Button
           variant="ghost"
           size="sm"

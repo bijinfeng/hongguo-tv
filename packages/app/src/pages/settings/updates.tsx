@@ -22,7 +22,6 @@ export function SettingsUpdates(props: { store: Store; updates: Updates; tv: boo
     <SettingsSection title="应用更新">
       <SettingsToggleRow
         label="自动检查更新"
-        description="打开应用后检查是否有新的安装包。"
         rowTestID="settings-auto-updates-row"
         testID="settings-auto-updates"
         checked={props.store.settings.autoCheckUpdates()}

@@ -166,13 +166,14 @@ macOS 使用 Xcode CLT/SDK 与签名工具；Windows 使用匹配的 MSVC/SDK；
 | `pnpm check`                                    | 契约/包边界、各入口 NSH 类型、目标 Rust 编译检查                  |
 | `pnpm build`                                    | 当前 profile 的 NSH bundle、Rust 核心/宿主/服务构建；不等于发行包 |
 | `pnpm test`                                     | Node、NSH、Rust 的自动化行为测试，报告按责任层分组                |
+| `pnpm coverage:ui`                              | 三端入口自身 headless TSX 覆盖率与 JUnit；缺／空报告失败          |
 | `pnpm verify --target <...>`                    | doctor → 格式 → lint → check → build → test；目标缺失失败         |
 | `pnpm security`                                 | JS/Rust/Android 依赖与首方代码扫描；网络失败标为检查未完成        |
 | `pnpm codegen` / `pnpm codegen --check`         | 生成提交的契约代码 / 验证无漂移                                   |
 | `pnpm package --target desktop\|tv`             | 形成完整目标产物；开发前端包另有显式标记                          |
 | `pnpm hooks:install`                            | 仅在当前仓库安装 Lefthook；无 Git 的源码包也能开发构建            |
 
-打包统一为 `package --target desktop|tv`；发行工具统一为 `release check|sync|metadata|record|verify-record`。契约和主题生成器使用各自的 `--check` 只读模式，不另设检查别名。`test:tooling`、`test:rust`、`test`、覆盖率和安全检查覆盖不同层；原生专项覆盖独立 APK、桥接、输入、重试和更新安装，不能用 Web UI 测试替代。
+打包统一为 `package --target desktop|tv`；发行工具统一为 `release check|sync|metadata|record|verify-record`。契约和主题生成器使用各自的 `--check` 只读模式，不另设检查别名。`test:tooling`、`test:rust`、`test`、覆盖率和安全检查覆盖不同层；原生专项覆盖独立 APK、桥接、输入、重试和更新安装，不能用 Web UI 测试替代。`coverage:ui` 只汇总 `App.test.tsx` 的 headless TSX 覆盖率与 JUnit，按入口分别保存；NSH 当前只记录入口工程内的源码，`packages/app`、`packages/ui` 等 workspace 模块不进入 LCOV。它不是产品代码总覆盖率，也不是 Web 渲染、原生宿主、真实数据或真实操作流程的验收。
 
 所有命令具备稳定退出码、清晰的阶段/目标日志；不得出现“没安装工具就跳过测试并返回通过”。需要调用系统命令时使用参数数组和明确 cwd，避免依赖 Unix shell 拼接、绝对开发机路径或隐式环境变量。
 

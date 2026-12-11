@@ -23,7 +23,7 @@ const nodeEngine = packageManifest.engines.node;
 export function satisfies(version, range) {
   const parts = (text) => text.split('.').map(Number);
   const at = parts(version);
-  for (const clause of range.trim().split(/\s+/)) {
+  for (const clause of range.trim().split(/[\s,]+/)) {
     const match = clause.match(/^(>=|<=|>|<|=)\s*(\d+(?:\.\d+){0,2})$/);
     if (!match) throw new Error(`Unsupported engine clause: ${clause}`);
     const bound = parts(match[2]);

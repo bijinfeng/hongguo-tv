@@ -14,8 +14,6 @@ export function SettingsAccount(props: { store: Store }) {
   const unready = () => !props.store.account() && props.store.account.loading();
   const displayName = () =>
     unready() ? '正在读取账号状态…' : signedIn() ? name() || '已登录' : '未登录';
-  const hint = () =>
-    unready() ? '请稍候。' : signedIn() ? '观看记录会同步到该账号。' : '观看记录只保存在本机。';
   return (
     <SettingsSection title="账号">
       <View
@@ -31,12 +29,9 @@ export function SettingsAccount(props: { store: Store }) {
             accessibilityLabel=""
             fallback={<Icon icon={UserRound} />}
           />
-          <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
+          <View class="flex-1 min-w-0">
             <UiText role="title" lines={1}>
               {displayName()}
-            </UiText>
-            <UiText role="meta" tone="muted">
-              {hint()}
             </UiText>
           </View>
         </View>
