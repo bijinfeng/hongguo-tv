@@ -27,7 +27,7 @@ The current generated API includes `nsh/base.d.ts`, `nsh/types.d.ts`, platform m
 
 ## UI coverage source
 
-The current shared component coverage matrix is `docs/design/component-implementation.md`. It records eight groups: foundation, buttons/selection, input/forms, navigation, overlays, content, viewing, and feedback. Current implementation lives in `packages/ui/src/`; product pages consume the package root rather than importing base controls directly.
+The current shared component coverage is recorded in `packages/ui/README.md`. It covers foundation, buttons/selection, input/forms, navigation, overlays, content, viewing, and feedback. Current implementation lives in `packages/ui/src/`; product pages consume the package root rather than importing base controls directly.
 
 ## Baseline conclusion
 

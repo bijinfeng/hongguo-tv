@@ -1,7 +1,7 @@
 //! Fixed anonymous mobile-v5 playback profile. Never touches the account or passport profile.
 //!
 //! Interoperability constants and protocol semantics are described in `THIRD_PARTY_NOTICES.md`
-//! and `docs/playback-v5.md`; the implementation here is this project's own Rust expression.
+//! and `crates/core/src/playback/README.md`; the implementation here is this project's own Rust expression.
 use super::{
     PlaybackError,
     identity::{encode_query, timestamp},

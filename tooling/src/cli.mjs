@@ -207,9 +207,7 @@ const fmt = async (check) => {
         'DESIGN.md',
         'THIRD_PARTY_NOTICES.md',
         // The four contracts live here now; without this the format gate stops covering them.
-        // History is frozen evidence and keeps whatever formatting it was written with.
         'docs/**/*.md',
-        '!docs/history/**',
         'package.json',
         'pnpm-workspace.yaml',
         '.config/lefthook.yml',

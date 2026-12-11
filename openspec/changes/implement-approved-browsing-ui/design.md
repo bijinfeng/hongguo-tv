@@ -2,7 +2,7 @@
 
 ## Context
 
-动机与范围见 `proposal.md`；全量批次见 `docs/implementation-roadmap.md`。当前 `packages/app/src/index.tsx` 直接创建 store，使用模块级 nav，按 Android OS 决定顶栏；三个入口均 configure HTTP client 后 mount 同一 App。Search 是纵向 List，Detail 固定四列，History 是长文字按钮。Rust 搜索／详情／游客历史可用，播放与账号为未迁移兼容接口。
+动机与范围见 `proposal.md`；全量范围见 `docs/PRODUCT.md` 与 `docs/FEATURES.md`。当前 `packages/app/src/index.tsx` 直接创建 store，使用模块级 nav，按 Android OS 决定顶栏；三个入口均 configure HTTP client 后 mount 同一 App。Search 是纵向 List，Detail 固定四列，History 是长文字按钮。Rust 搜索／详情／游客历史可用，播放与账号为未迁移兼容接口。
 
 现有 `packages/ui` 已提供 Button、SearchInput、Surface、Notice、Controls、ResultCard、主题及入场动效。共享应用测试覆盖搜索→详情→播放器、错误／过时响应、历史恢复；library／playback 测试保留裁剪、实际播放前不写记录和完成状态。TV Android 已有 T0 技术宿主与最终 APK 模拟器测试，不能将其当成业务视图验收。
 
