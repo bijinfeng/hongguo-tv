@@ -446,9 +446,27 @@ jobs:
         with:
           tool: cargo-deny@0.20.2
       - run: pnpm security
+  secrets:
+    name: Scan the commit range and history for credentials
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          # Push, pull_request and merge_group scans need the incoming commits, and the
+          # scheduled/dispatched run checks the whole history before a first release.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Read-only workflow permissions: no PR comments or SARIF uploads, but the job still
+          # fails and its summary lists findings.
+          GITLEAKS_ENABLE_COMMENTS: false
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
   required:
     if: ${{ always() }}
-    needs: [scope, checks, rust, workspace, entry, security, ui]
+    needs: [scope, checks, rust, workspace, entry, security, secrets, ui]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every gate that had work to do
@@ -461,6 +479,7 @@ jobs:
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
           ENTRY_RESULT: ${{ needs.entry.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
+          SECRETS_RESULT: ${{ needs.secrets.result }}
           UI_RESULT: ${{ needs.ui.result }}
           SELECTION: ${{ toJSON(needs.scope.outputs) }}
         run: |
@@ -468,7 +487,7 @@ jobs:
           import json, os
           results = {
               name: os.environ[f'{name.upper()}_RESULT']
-              for name in ('scope', 'checks', 'rust', 'workspace', 'entry', 'security', 'ui')
+              for name in ('scope', 'checks', 'rust', 'workspace', 'entry', 'security', 'secrets', 'ui')
           }
           selection = json.loads(os.environ['SELECTION'] or '{}')
           # `scope` decides what runs, so a failed or missing decision invalidates the run.
@@ -486,6 +505,8 @@ jobs:
           assert results['security'] == ('success' if security_needed else 'skipped'), (
               f"security ran as {results['security']} while needed={security_needed}"
           )
+          # The secret scan has no path scope: a credential can land in any file.
+          assert results['secrets'] == 'success', f"secrets did not pass: {results['secrets']}"
           assert results['ui'] == ('success' if ui_needed else 'skipped'), (
               f"ui ran as {results['ui']} while needed={ui_needed}"
           )

@@ -1,0 +1,20 @@
+[extend]
+useDefault = true
+
+# Test vectors and a fixed acceptance name, not credentials. Keep each entry narrow so a real
+# secret in the same file still fails the scan.
+[[allowlists]]
+description = "Deterministic playback and passport fixtures"
+paths = [
+  '''^contracts/fixtures/playback/device-crypto\.json$''',
+  '''^crates/core/src/account/passport/fixtures/passport-device-vector\.json$''',
+  '''^upstream/hongguo/core/cmd/hongguotv/testdata/passport-device-vector\.json$''',
+]
+
+[[allowlists]]
+description = "Published test examples and the fixed AVD name"
+regexTarget = "match"
+regexes = [
+  '''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxMjM0NTY3ODkwIn0\.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U''',
+  '''hongguo-tv-api(34|36)-(x86_64|arm64)''',
+]

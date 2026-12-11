@@ -93,6 +93,17 @@ cargo-deny 0.20.2 的 `IgnoreId` 只接受 `id` 与 `reason`（[0.20.2 源码](h
 
 这些条目的共同点是：不是策略未定，而是没有任何生成或上传步骤。`release-publish.yml:362-373` 的上传清单只有归档、APK、两个清单及其签名、两个 `*-release.json` 与两个 `SHA256SUMS`，没有 SBOM／NOTICE。要在本仓库内补齐，需要新增生成步骤并把它接进同一个发布 job；SBOM 与 NOTICE 可完全本仓实现，provenance 需要仓库的 `id-token: write` 与可用的 sigstore 端点，secret scan 只需在现有 job 里加一步。
 
+### 2026-12-11 更新
+
+上表保留为复核当时的快照。当前工作树已接入：
+
+- `.gitleaks.toml` + CI `secrets` job + 发布前 `secrets` job；本地 `gitleaks 8.30.1` 全历史 574 commits 无泄漏，白名单只覆盖确定性测试向量与固定 AVD 名称。
+- 发布 `sbom` job 用锁定 `syft v1.57.2` 生成 SPDX JSON，`publish` job 上传 `sbom.spdx.json`。
+- `actions/attest-build-provenance` 为 macOS／Windows／Linux 桌面归档、TV APK 和 status 归档生成构建证明；`publish` job 已声明 `id-token: write` 与 `attestations: write`。
+- Release 资产增加 `THIRD_PARTY_NOTICES.md`。
+
+仍未完成：工作流未在 GitHub Actions 实跑；完整第三方 NOTICE 汇总与仓库根 `LICENSE` 仍需项目所有者确认。详细证据见[供应链门禁接入](../history/2026-12-11/supply-chain-gates.md)。
+
 ## 尚未完成的验证
 
 2026-11-19 在 NSH 0.6.0 上复跑，`pnpm security` 实际 exit 1：4 项许可证拒绝、2 项 unmaintained advisory，bans／sources 通过。相对 0.5.1 的差异：许可证拒绝从 5 项降到 4 项（foldhash、webpki-roots、winx、zlib-rs 不变，此前单独计数的一项已随依赖图变化消失）；新增 chrono（RUSTSEC-2026-0543），版本在升级前后都是 0.4.45，属于新发布的 advisory 而非 0.6.0 引入。单独 `pnpm audit --audit-level moderate` 实际 exit 0；完整命令在 cargo-deny 失败后退出，不能把单独 audit 的成功说成完整 security 通过。

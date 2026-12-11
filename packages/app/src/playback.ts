@@ -12,6 +12,22 @@ export type PlaybackCommand =
 
 export type PlaybackCommandSource = (receive: (command: unknown) => void) => () => void;
 
+/**
+ * macOS can report the app outside active during the system fullscreen transition even while its
+ * window keeps focus. A focused window is still in use; only a real loss of window focus pauses.
+ */
+export function playbackForeground(
+  lifecycle: 'active' | 'inactive' | 'background',
+  pageActive: boolean,
+  windowFocused: boolean | undefined,
+  modeChanging = false,
+) {
+  if (!pageActive) return false;
+  if (lifecycle === 'active') return true;
+  if (modeChanging && windowFocused === true) return true;
+  return lifecycle === 'inactive' && (windowFocused === true || modeChanging);
+}
+
 export function isPlaybackCommand(value: unknown): value is PlaybackCommand {
   return (
     typeof value === 'string' &&

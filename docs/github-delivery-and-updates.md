@@ -109,14 +109,14 @@ https://github.com/bijinfeng/hongguo-tv/releases/latest/download/tv-latest.json.
 
 首个发行演练优先 macOS arm64 与 TV arm64，`v0.1.0` 即按此矩阵发布。从 `v0.1.5` 起 `release-publish.yml` 的 `desktop` job 改为 macOS／Windows／Linux 矩阵，三者各自构建归档后由 `desktop-manifest` job 合并成一份三平台 `latest.json`；`release-preview.yml` 的 `windows-preview`/`linux-preview` 使用同一套归档名与同一布局校验。**流水线存在不等于平台受支持**：Windows／Linux 仍须各自完成真机安装、应用内更新和 N-1 → N 升级验收后才能转成已支持，不能由三系统 CI 或 Rust 构建通过推定。
 
-| 平台                     | 初装文件                                  | 应用内更新资产                                                | 候选验证重点                                                       |
-| ------------------------ | ----------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------ |
-| macOS arm64，后续 x86_64 | 已签名、公证的 app 归档；需要时再提供 DMG | NSH 识别的 `*-macos-aarch64.tar.gz` / `*-macos-x86_64.tar.gz` | Developer ID、notarization/staple、Gatekeeper、可写/不可写安装位置 |
-| Windows x64              | NSH 输出的 `*-windows-x86_64.zip`         | 同一个 ZIP                                                    | Authenticode、时间戳、文件占用、安装目录权限、重启 helper          |
-| Linux x64                | NSH 目录归档 `*-linux-x86_64.tar.gz`      | 同一个 `.tar.gz`                                              | 动态库/系统基线；系统包管理安装不承诺自行替换                      |
-| Android TV arm64-v8a     | 最终 Gradle release APK                   | 同一个完整 APK                                                | APK 签名、applicationId、versionCode、minSdk、ABI、TV 安装器遥控   |
+| 平台                     | 初装文件                                                          | 应用内更新资产                                                | 候选验证重点                                                                                            |
+| ------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| macOS arm64，后续 x86_64 | ad hoc 签名的 app 归档（MVP；首次启动手动放行）；需要时再提供 DMG | NSH 识别的 `*-macos-aarch64.tar.gz` / `*-macos-x86_64.tar.gz` | Gatekeeper 手动放行、可写/不可写安装位置；Developer ID／notarization/staple 为后续增强，不作为 MVP 门槛 |
+| Windows x64              | NSH 输出的 `*-windows-x86_64.zip`                                 | 同一个 ZIP                                                    | Authenticode、时间戳、文件占用、安装目录权限、重启 helper                                               |
+| Linux x64                | NSH 目录归档 `*-linux-x86_64.tar.gz`                              | 同一个 `.tar.gz`                                              | 动态库/系统基线；系统包管理安装不承诺自行替换                                                           |
+| Android TV arm64-v8a     | 最终 Gradle release APK                                           | 同一个完整 APK                                                | APK 签名、applicationId、versionCode、minSdk、ABI、TV 安装器遥控                                        |
 
-三种桌面归档都由 `nsh package` 产出，`tooling/src/desktop-archive.mjs` 在签名前按 `nsh-updater` 的暂存规则复核：只有一个顶层目录、目录内有该应用的可执行文件、`nsh/app.json` 的 id 与 `dev.hongguo.desktop` 一致。归档没有 Authenticode／Developer ID 签名时，更新来源由清单签名与系统 Gatekeeper／SmartScreen 决定，不能把“清单已验签”当成平台代码签名。
+三种桌面归档都由 `nsh package` 产出，`tooling/src/desktop-archive.mjs` 在签名前按 `nsh-updater` 的暂存规则复核：只有一个顶层目录、目录内有该应用的可执行文件、`nsh/app.json` 的 id 与 `dev.hongguo.desktop` 一致。归档没有 Authenticode／Developer ID 签名时（macOS MVP 即此情况），更新来源由清单签名与系统 Gatekeeper／SmartScreen 决定，不能把“清单已验签”当成平台代码签名。
 
 以 NSH 实际产物名为准，统一归档显示名宜使用稳定 ASCII，避免中文/空格 URL 与脚本解析问题。macOS universal 的更新平台键映射须单独实验，不先承诺通用包。首发不额外增加 AppImage、deb/rpm、MSIX 或双播放器包矩阵。
 
@@ -142,7 +142,7 @@ https://github.com/bijinfeng/hongguo-tv/releases/latest/download/tv-latest.json.
 顺序约束：
 
 1. 检查版本唯一性、源码/tag、锁文件、门禁和候选身份；仓库配置定义本次必需平台集合。
-2. 各平台原生 runner 构建，生产签名完成后形成候选。macOS 公证/装订、Windows 签名/时间戳、TV 最终宿主 release 签名都在最终摘要之前完成。
+2. 各平台原生 runner 构建，生产签名完成后形成候选。macOS MVP 使用 ad hoc 签名（公证/装订为后续增强）、Windows 签名/时间戳、TV 最终宿主 release 签名都在最终摘要之前完成。
 3. 安装这些最终文件，执行 N-1 → N 升级、数据兼容与观看恢复；人工 TV 真机证据绑定 APK SHA256。
 4. 由最终文件计算摘要，生成并签名清单；验证清单签名、包摘要、版本和平台身份。
 5. 上传草稿的完整资产，鉴权下载回验；先发布为非 latest，匿名复验同一组 Release 资产后再晋级 latest。

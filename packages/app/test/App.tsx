@@ -7,6 +7,7 @@ import { registerFocusedRemovalTests, registerSearchFocusTests } from './focused
 import { registerCategoryTests } from './category';
 import { CoreError, libraryDrama } from '@hongguo/core-client';
 import { historyProgress, playbackTime } from '../src/format';
+import { playbackForeground } from '../src/playback';
 import { errorMessage } from '../src/error-messages';
 import { openHistory, openAccount } from './navigation';
 
@@ -1392,6 +1393,16 @@ export function registerApplicationTests(
       expect(historyProgress({ episode: 2, position: 12 })).toBe('第 2 集 · 看到 00:12');
     },
   );
+  shared('fullscreen lifecycle keeps playback while its window has focus', () => {
+    expect(playbackForeground('active', true, true)).toBe(true);
+    expect(playbackForeground('inactive', true, true)).toBe(true);
+    expect(playbackForeground('inactive', true, false)).toBe(false);
+    expect(playbackForeground('inactive', true, undefined)).toBe(false);
+    expect(playbackForeground('inactive', true, false, true)).toBe(true);
+    expect(playbackForeground('background', true, true)).toBe(false);
+    expect(playbackForeground('background', true, true, true)).toBe(true);
+    expect(playbackForeground('active', false, true)).toBe(false);
+  });
   shared(
     'request copy uses error categories, keeps raw details for diagnostics and ignores cancellation',
     () => {

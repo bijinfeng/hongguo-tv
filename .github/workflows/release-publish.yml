@@ -128,6 +128,43 @@ jobs:
       - run: cargo install --locked cargo-deny --version 0.20.2
       - run: pnpm security
 
+  secrets:
+    name: Scan the exact release source history for credentials
+    needs: [quality]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+
+  sbom:
+    name: Generate the release SPDX SBOM
+    needs: [quality]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: ${{ runner.temp }}/sbom.spdx.json
+          artifact-name: sbom
+          syft-version: v1.57.2
+          upload-artifact: true
+          upload-release-assets: false
+
   desktop:
     name: Build desktop archive (${{ matrix.platform }})
     needs: [quality, security]
@@ -505,9 +542,11 @@ jobs:
 
   publish:
     name: Publish GitHub Release and update metadata
-    needs: [desktop-manifest, tv, status]
+    needs: [desktop-manifest, tv, status, sbom, secrets]
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -536,6 +575,15 @@ jobs:
             --tv-dir "$RUNNER_TEMP/release/tv-release" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$SOURCE_SHA"
+      - name: Attest the built release assets
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/release/desktop-release/hongguo-desktop-*-macos-aarch64.tar.gz
+            ${{ runner.temp }}/release/desktop-release/hongguo-desktop-*-windows-x86_64.zip
+            ${{ runner.temp }}/release/desktop-release/hongguo-desktop-*-linux-x86_64.tar.gz
+            ${{ runner.temp }}/release/tv-release/hongguo-tv-*-android-arm64.apk
+            ${{ runner.temp }}/release/status-release/hongguo-status-*-linux-x86_64.tar.gz
       - name: Ensure release tag matches source
         env:
           GH_TOKEN: ${{ github.token }}
@@ -558,6 +606,7 @@ jobs:
           desktop="$RUNNER_TEMP/release/desktop-release"
           tv="$RUNNER_TEMP/release/tv-release"
           status="$RUNNER_TEMP/release/status-release"
+          sbom="$RUNNER_TEMP/release/sbom"
           gh release create "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
@@ -573,6 +622,8 @@ jobs:
             "$tv/hongguo-tv-${version}-android-arm64.apk" \
             "$status/hongguo-status-${version}-linux-x86_64.tar.gz" \
             "$status/hongguo-status-${version}-linux-x86_64.tar.gz.sha256" \
+            "$sbom/sbom.spdx.json" \
+            "THIRD_PARTY_NOTICES.md" \
             "$desktop/latest.json" \
             "$desktop/latest.json.sig" \
             "$tv/tv-latest.json" \

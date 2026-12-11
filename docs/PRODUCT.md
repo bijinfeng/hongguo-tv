@@ -8,7 +8,7 @@ adaptive
 
 本文件是桌面端和 Android TV 的共享产品上下文，适用于 `apps/desktop`、`apps/tv`、`apps/harness`、`packages/app` 和 `packages/ui`。两端共享功能语义，按键鼠或遥控器适配操作；桌面以 macOS 真机为 MVP 验收平台，Android TV 以 Android TV AVD 模拟器为验收环境，API／ABI 需记录但 ABI 不作为门槛。这里的 adaptive 不表示已支持 iOS、tvOS、webOS 或 Tizen。
 
-Windows／Linux 仍是构建目标并继续产出未签名预览包，但真机安装、签名与升级不属于 MVP 验收条件；物理 Android TV 的遥控、硬解、4K 与观看距离同样记为平台限制，不作为 MVP 条件。验收宿主矩阵见 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)。
+Windows／Linux 仍是构建目标并继续产出未签名预览包，但真机安装、签名与升级不属于 MVP 验收条件；物理 Android TV 的遥控、硬解、4K 与观看距离同样记为平台限制，不作为 MVP 条件。macOS MVP 发行包使用 ad hoc 签名，首次启动由用户手动放行；Developer ID、公证与 stapling 不属于 MVP 条件。验收宿主矩阵见 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)。
 
 官方产品已有 Web 端，本仓库不提供 Web 客户端。`apps/harness` 是无头浏览器验收宿主，用来在真实 UI 上跑 fixture 与 HTTP 证据，不是可交付的端，也不对外承诺任何 Web 部署。
 
@@ -78,7 +78,7 @@ Windows／Linux 仍是构建目标并继续产出未签名预览包，但真机�
 ### 尚待确定
 
 - 逐项确认原客户端中下载、账号写操作及其他证据不足能力的实际可用行为；未确认项保留在首期范围核对中，不虚构实现或成功结果。
-- MVP 内需独立验证的播放与安装范围：macOS 真机的播放器／解码兼容与安装更新路径，以及 TV 模拟器上的解码与安装。Windows／Linux 真机与物理电视的解码、最低系统版本和更新渠道保留为平台限制核对，不照搬上游的双播放器版本或兼容包方案。
+- MVP 内需独立验证的播放与安装范围：macOS 真机的播放器／解码兼容与 ad hoc 包安装更新路径，以及 TV 模拟器上的解码与安装。Windows／Linux 真机与物理电视的解码、最低系统版本和更新渠道保留为平台限制核对，不照搬上游的双播放器版本或兼容包方案。
 - 账号同步冲突规则及真实设备覆盖，随对应功能设计和验收细化。
 - 最终品牌资产未确认，不能将上游对应资产自动视作本项目的品牌授权；打赏与第三方应用推荐已排除，不再等待其资产确认。
 

@@ -51,7 +51,7 @@ pnpm security
 
 2026-11-20 按精确版本补齐 `tooling/deny.toml` 例外后，根工作区 `pnpm security` 通过，`v0.1.0` 即在 `quality`／`security` 两前置 job 通过后签名构建；独立 `pnpm audit --audit-level moderate` 无已知漏洞。NSH CLI 生成的宿主工作区锁文件不在根门禁内，不能把根图结论外推成发行二进制已移除某依赖，分析与剩余范围见 [原生发行依赖检查](./dependencies/native-release-security.md)。签名 environment 的六个 secret 名称已只读确认，未输出或提交值。
 
-正式签名 N-1 → N、macOS 实际退出换入／Developer ID 与公证、Android 真正未知来源授权／系统安装／拒绝／进程重启升级、人工读屏和减少动态仍未验收；物理 TV／硬解／长播与 Windows／Linux 按平台限制记录。`v0.1.0`（2026-11-20）是首个公开 Release，同时是唯一一版；N-1 → N 升级、回执与真实安装仍未验，不能宣称自动更新端到端完成。`v0.1.0` 的 tag 指向 `f19a6af`，经 PR #1 squash 合并后不在 `master` 历史，内容已随 `0ecca76` 进入 `master`。
+TV 正式签名 N-1 → N、macOS ad hoc 包实际退出换入、Android 真正未知来源授权／系统安装／拒绝／进程重启升级、人工读屏和减少动态仍未验收；macOS Developer ID／公证不再作为 MVP 门槛。物理 TV／硬解／长播与 Windows／Linux 按平台限制记录。`v0.1.0`（2026-11-20）是首个公开 Release，同时是唯一一版；N-1 → N 升级、回执与真实安装仍未验，不能宣称自动更新端到端完成。`v0.1.0` 的 tag 指向 `f19a6af`，经 PR #1 squash 合并后不在 `master` 历史，内容已随 `0ecca76` 进入 `master`。
 
 ## 产物与候选边界
 
@@ -67,4 +67,4 @@ pnpm security
 
 已推送确认的 46 个提交至 `2611c0b`，运行 [CI](https://github.com/bijinfeng/hongguo-tv/actions/runs/43588795384) 和 [Release preview](https://github.com/bijinfeng/hongguo-tv/actions/runs/43588833793)。CI 的 Linux／macOS Rust 矩阵通过，Windows 因 Unix 专用可变绑定触发 `unused_mut`；工作区测试因 runner 的 Cargo 不在 `~/.cargo/bin` 失败；TV 预览因 adb 未加入 PATH 失败。安全门禁仍按前述依赖策略失败。
 
-修正使用跨平台目录构建绑定、通过 rustup 解析 Cargo 路径，以及在共享 TV action 显式安装 platform-tools 并导出 PATH。TV 预览改为包内 Rust 的原生业务入口，保留本地显式 T0 验证；两端预览均不读取生产签名 secrets、不创建 Release、不进入 stable。首轮 macOS 预览已成功；下载后回验 release.json 的源码 SHA、大小和 SHA256，解包确认 arm64 原生 bundle／应用身份／版本及有效 ad-hoc 签名。它尚非 Developer ID／公证的正式发行，详见功能台账。
+修正使用跨平台目录构建绑定、通过 rustup 解析 Cargo 路径，以及在共享 TV action 显式安装 platform-tools 并导出 PATH。TV 预览改为包内 Rust 的原生业务入口，保留本地显式 T0 验证；两端预览均不读取生产签名 secrets、不创建 Release、不进入 stable。首轮 macOS 预览已成功；下载后回验 release.json 的源码 SHA、大小和 SHA256，解包确认 arm64 原生 bundle／应用身份／版本及有效 ad-hoc 签名。MVP 接受该 ad hoc 签名方式；它仍不是 Developer ID／公证的正式发行，不能这样宣称，详见功能台账。
