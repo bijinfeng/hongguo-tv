@@ -1,7 +1,7 @@
 import { access, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { root } from './process.mjs';
+import { nshVersion, root, satisfies } from './process.mjs';
 
 /** Root instructions stay routing and judgment; checked rules live in code. */
 export const AGENTS_MAX_BYTES = 3072;
@@ -51,6 +51,13 @@ export function trackedFiles(base = root) {
 }
 
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
+
+/** The one NSH minor a workspace pinned to `version` may run. */
+export function nshRequirement(version) {
+  const match = /^(\d+)\.(\d+)\./.exec(version);
+  if (!match) throw new Error(`Unsupported NSH version: ${version}`);
+  return `>=${match[1]}.${match[2]}, <${match[1]}.${Number(match[2]) + 1}`;
+}
 
 /** Inline Markdown links only; reference definitions and code fences are not routing. */
 export function markdownLinks(text) {
@@ -152,6 +159,13 @@ export async function agentContract(base = root) {
     if (app !== 'harness' && !(await exists(resolve(base, `apps/${app}/Preview.tsx`))))
       failures.push(`apps/${app}/Preview.tsx: shared suite entry is missing`);
     const manifest = JSON.parse(await readFile(resolve(base, `apps/${app}/nsh.json`), 'utf8'));
+    const requirement = nshRequirement(nshVersion);
+    if (manifest.nsh !== requirement)
+      failures.push(
+        `apps/${app}/nsh.json: "nsh" must be ${JSON.stringify(requirement)} for .nsh-version ${nshVersion}`,
+      );
+    else if (!satisfies(nshVersion, manifest.nsh))
+      failures.push(`apps/${app}/nsh.json: "nsh" does not accept .nsh-version ${nshVersion}`);
     for (const dependency of Object.keys(manifest.dependencies ?? {}))
       if (!dependency.startsWith('nsh-'))
         failures.push(`apps/${app}/nsh.json: ${dependency} is not an official nsh package`);

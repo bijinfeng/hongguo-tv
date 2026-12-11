@@ -19,6 +19,12 @@ test('a bound naming fewer components still compares the rest as zero', () => {
   assert.equal(satisfies('24.1.9', '>=24.2'), false);
 });
 
+test('comma-separated requirements read as one range', () => {
+  assert.equal(satisfies('0.9.0', '>=0.9, <0.10'), true);
+  assert.equal(satisfies('0.9.9', '>=0.9, <0.10'), true);
+  assert.equal(satisfies('0.10.0', '>=0.9, <0.10'), false);
+});
+
 test('the declared engine range matches what the project actually promises', async () => {
   const manifest = JSON.parse(
     await readFile(resolve(import.meta.dirname, '../../package.json'), 'utf8'),

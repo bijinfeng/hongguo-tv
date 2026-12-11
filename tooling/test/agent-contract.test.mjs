@@ -5,6 +5,7 @@ import {
   agentContract,
   headingSlugs,
   markdownLinks,
+  nshRequirement,
 } from '../src/agent-contract.mjs';
 
 test('heading slugs follow GitHub for current documentation', () => {
@@ -25,6 +26,11 @@ test('routing links skip external and same-page anchors', () => {
     ),
     ['./README.md', 'docs/X.md#part', 'a.png'],
   );
+});
+
+test('the NSH manifest guard follows the pinned minor', () => {
+  assert.equal(nshRequirement('0.9.0'), '>=0.9, <0.10');
+  assert.equal(nshRequirement('0.10.3'), '>=0.10, <0.11');
 });
 
 test('the committed agent contract holds', async () => {
