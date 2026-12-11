@@ -102,7 +102,7 @@ cargo-deny 0.20.2 的 `IgnoreId` 只接受 `id` 与 `reason`（[0.20.2 源码](h
 - `actions/attest-build-provenance` 为 macOS／Windows／Linux 桌面归档、TV APK 和 status 归档生成构建证明；`publish` job 已声明 `id-token: write` 与 `attestations: write`。
 - Release 资产增加 `THIRD_PARTY_NOTICES.md`。
 
-仍未完成：工作流未在 GitHub Actions 实跑；完整第三方 NOTICE 汇总与仓库根 `LICENSE` 仍需项目所有者确认。详细证据见[供应链门禁接入](../history/2026-12-11/supply-chain-gates.md)。
+根目录已跟踪 MIT `LICENSE`，上表的缺失结论不再适用。仍未完成：发布工作流未在 GitHub Actions 实跑；完整第三方 NOTICE 汇总仍需核对。详细证据见[供应链门禁接入](../history/2026-12-11/supply-chain-gates.md)。
 
 ## 尚未完成的验证
 
