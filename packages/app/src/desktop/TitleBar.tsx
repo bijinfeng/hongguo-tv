@@ -39,6 +39,26 @@ export function controlInset(side: 'left' | 'right'): number {
  * land than on GTK's overlay and the three never crowd each other. Read at call time. */
 const windowButton = () => controlMetrics('md');
 
+/** The app-drawn controls share one gap and one outer inset. */
+const windowControlsGap = () => space('xs');
+const windowControlsPadding = () => space('sm');
+
+/** Width of the three app-drawn window buttons, including their internal spacing. */
+const windowControlsWidth = () =>
+  windowButton().height * 3 + windowControlsGap() * 2 + windowControlsPadding() * 2;
+
+/**
+ * Where the title bar's content row starts on one side. The browser fallback and app-drawn
+ * controls add their own inner padding, while a native window reports the system controls' area.
+ * Topbar uses this to line the search column up with the page below instead of the whole window.
+ */
+export function titleBarContentInset(side: 'left' | 'right'): number {
+  if (useCustomWindowControls)
+    return side === 'left' ? controlGap() : windowControlsWidth() + controlGap();
+  if (!isAvailable) return contentGutter();
+  return controlInset(side);
+}
+
 /** One of the app's window buttons. The platform carries out the press through
  * `desktop={{ windowControl }}`; the view only supplies the hit area, icon and hover feedback.
  * `windowDrag: false` keeps the title bar's drag from swallowing the press, and the icon takes no
@@ -71,7 +91,7 @@ function WindowControls() {
     <View
       testID="window-controls"
       class="flex-row items-center"
-      style={{ gap: space('xs'), paddingHorizontal: space('sm') }}
+      style={{ gap: windowControlsGap(), paddingHorizontal: windowControlsPadding() }}
     >
       <WindowButton control="minimize" icon={Minus} />
       <WindowButton control="maximize" icon={Square} />
