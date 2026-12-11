@@ -38,6 +38,7 @@
     "test:desktop-updates": "node tooling/src/desktop-updates.mjs",
     "ui:test": "node tooling/src/ui-components.mjs test",
     "ui:preview": "node tooling/src/ui-components.mjs preview",
+    "coverage:ui": "node tooling/src/ui-coverage.mjs",
     "coverage": "node tooling/src/cli.mjs coverage",
     "dev": "node tooling/src/cli.mjs dev",
     "setup:runtime": "node tooling/src/cli.mjs prepare",

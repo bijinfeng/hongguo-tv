@@ -35,9 +35,10 @@ Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不�
 pnpm ui:preview              # 真实 Rust core：页面可切换桌面／TV 与浅深主题
 pnpm ui:test                 # 合成数据自动回归；截图在 artifacts/ui/web/
 pnpm ui:test --filter 日期   # 只跑名称匹配的用例，本地迭代用
+pnpm coverage:ui             # 三端入口 headless 覆盖率与 JUnit，报告在 coverage/ui/
 ```
 
-两条 UI 命令不单独测试官方基础组件或图标；原生 IME、DPAD、Back、弹层和媒体能力仍按下文定向验收。Web 工具链要求见上文。
+`ui:*` 命令不单独测试官方基础组件或图标；`coverage:ui` 只采集 headless TSX 覆盖，且 NSH 只记录入口工程内的源码，`packages/app`、`packages/ui` 不在 LCOV 中，不代表 Web 渲染或原生宿主已验收。原生 IME、DPAD、Back、弹层和媒体能力仍按下文定向验收。Web 工具链要求见上文。
 
 原生宿主专项验收使用：
 
