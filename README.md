@@ -24,6 +24,7 @@ pnpm dev --target tv       # 原生宿主，需要 Android TV 设备环境
 pnpm dev:api          # 宿主验收用的 loopback Rust API
 pnpm check --target desktop
 pnpm build --target desktop
+pnpm verify:quick --target desktop  # 本地预热；不跑三端 build/test
 pnpm verify           # 完整工程门禁；不等于真实功能验收
 pnpm security         # 安全门禁单列
 ```

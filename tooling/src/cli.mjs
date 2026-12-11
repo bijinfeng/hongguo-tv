@@ -31,6 +31,7 @@ import { dev } from './dev.mjs';
 import { fixtureDev } from './fixture-dev.mjs';
 import { nshPin } from './nsh-pin.mjs';
 import { packageTvHost, tvAbi, tvHostEnvironment } from './tv-host.mjs';
+import { checkReleaseVersion } from './release.mjs';
 
 const tvToolchain = JSON.parse(readFileSync(resolve(root, 'tooling/tv-toolchain.json'), 'utf8'));
 
@@ -273,6 +274,24 @@ const test = async () => {
     { serialFirst: true },
   );
 };
+const verifyQuick = async () => {
+  await doctor();
+  await fmt(true);
+  await lint();
+  await codegen(true);
+  await designTokens(true);
+  await nshPin(true);
+  const product = await checkReleaseVersion();
+  console.log(JSON.stringify({ release: { ok: true, ...product } }));
+  await run(process.execPath, ['--test', 'tooling/test/*.test.mjs']);
+  if (target) {
+    await check();
+    return;
+  }
+  console.log(
+    'verify:quick skipped cargo clippy and NSH checks; pass --target harness|desktop|tv to include them. Build and behavior suites never run in quick mode.',
+  );
+};
 try {
   switch (command) {
     case 'doctor':
@@ -359,6 +378,9 @@ try {
       await check();
       await build();
       await test();
+      break;
+    case 'verify:quick':
+      await verifyQuick();
       break;
     case 'coverage':
       await mkdir(resolve(root, 'coverage'), { recursive: true });
