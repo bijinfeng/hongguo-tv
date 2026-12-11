@@ -44,7 +44,7 @@ See `proposal.md` — Why. Current desktop shell is `<DesktopShell>` = 176 侧�
 - 唯一来源是 `DESIGN.md §桌面公共外框` 与 `packages/app/src/desktop/title-bar-metrics.ts`；`nsh.json` 的 `titleBar.height` MUST 与它一致。
 - 48 同时容纳标题栏内的 md 搜索框与账号动作，并给窗口控件留出垂直居中空间。
 
-### Linux 自绘窗口控件与缩放边（官方推荐）
+### Linux 自绘窗口控件与缩放边（官方替代路径）
 
 - 起因：Linux 的 GTK 控件尺寸与间距由桌面主题决定，`titleBar.height` 只移动其位置，应用无法调整（[#4927](https://github.com/longbridge/nsh/issues/4927)，官方明确不提供度量 API，只把 `height` 不改变控件大小写进文档）。
 - 做法：Linux 运行时 `window.set({ frame: "none", titleBar: { style: "default" } })` 去掉系统边框与原生控件，应用在标题栏末端自绘最小化／最大化／关闭三个按钮，各以 `desktop={{ windowControl }}` 标记；窗口改由八条 `desktop={{ windowResize }}` 缩放边缩放。
@@ -52,7 +52,14 @@ See `proposal.md` — Why. Current desktop shell is `<DesktopShell>` = 176 侧�
 - 按钮尺寸、间距与 hover 归应用（用官方控件尺度 token），平台仍完成按压、无障碍与窗口行为，不是纯视觉模仿。
 - 只对 Linux 生效；macOS／Windows 走原生分支，避免重做各自的缩放、Snap、DPI 与失焦态。
 - Web 宿主没有自己的窗口，复用同一个自绘控件行（`platform.os === "linux" || platform.os === "web"`）；它不绘缩放边，因为没有窗口可缩放。
-- 代价：Linux 失去 CSD 圆角与阴影，窗口管理器缩放改由应用缩放边承担（见 Risks）。
+- 代价：Linux 失去 CSD 圆角与阴影，窗口管理器缩放改由应用缩放边承担（见 Risks）；可见边界由下一条的 1 point `border` 补足。
+
+### 无边框窗口的可见边界与上游迁移
+
+- 现状：`frame: "none"` 在 Linux 上去掉 GTK CSD 的阴影、圆角与缩放边；Web 没有窗口。两者都没有系统边界，浅色桌面上应用会融进背景。`shadow` 属性只控制系统装饰的阴影，不能给无边框窗口补外投影。
+- 短期：应用在窗口最外缘绘制 1 point 的 `border` token 边（`DesktopShell` 的 `WindowEdge`，`position: fixed; inset: 0; pointerEvents: none`），不占布局、不挡缩放边与页面按压；全屏不画，macOS／Windows 的原生 frame 已提供边框与阴影，不画。官方 gallery 的无边框 `DocumentWindow` 同样用 1 point border，这是无边框窗口的官方示例做法，不是 NSH 对普通窗口的外阴影 API。
+- 长期：NSH [#5412](https://github.com/longbridge/nsh/issues/5412) 提案 `titleBar.controls: "system" | "app"`（以最终发布 API 为准），让应用在保留 GTK CSD 阴影、圆角、缩放边的情况下关闭 GTK overlay 控件。等该 API 发布并进入项目固定的 NSH 版本后，按 `tasks.md` 6.2 迁移：Linux 恢复 `frame: "default"`（删除运行时 `frame: "none"` 与 `titleBar.style: "default"` workaround），`titleBar` 保持 hidden、`controls: "app"`，删除自绘八条缩放边与 1 point 窗口边，改由系统 frame 提供；macOS／Windows 不变。
+- 触发条件：升级 NSH 版本后 `titleBar.controls` 在 `.nsh/types` 中存在，并在真实 Linux 宿主上确认 CSD 阴影、圆角、缩放边和自绘按钮共存。
 
 ### 让位读 `titleBar()`，不判断平台
 

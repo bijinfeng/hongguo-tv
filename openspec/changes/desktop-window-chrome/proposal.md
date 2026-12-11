@@ -15,8 +15,11 @@
 - 左右安全区取自 `titleBar().left` / `titleBar().right` 再追加共享内距，随平台、全屏与原生控件的占用宽度变化；Linux 改无边框后该值为 0，右侧改由自绘按钮组占用。
 - 影院／安静观看态：标题栏退化为一条 48 高的透明拖拽带，品牌、页面名、搜索与账号隐藏，窗口控件仍浮于其上。
 - Linux 运行时改 `window.set({ frame: "none" })` 去掉系统边框，标题栏末端自绘最小化／最大化／关闭三个按钮（各标 `desktop={{ windowControl }}`），窗口改由八条 `desktop={{ windowResize }}` 缩放边缩放；macOS／Windows 保留原生 frame 与控件，不自绘。
+- Linux 与 Web 的窗口由应用拥有一圈 1 point `border` token 可见边界，补足无边框窗口失去的系统阴影轮廓；全屏与保留原生 frame 的平台不绘制。
 - 播放器画面高度常量按新的 chrome 高度同步收窄，并在 1180×780、1440×1000 复核。
 - Web 目标没有自己的窗口，复用 Linux 的自绘控件行：同一套内容布局外加同一组最小化／最大化／关闭按钮，不参与窗口拖拽、不绘缩放边；浏览器自带标题栏仍在其上。
+
+上游 [nsh#5412](https://github.com/longbridge/nsh/issues/5412) 计划提供 `titleBar.controls: "app"`（以最终发布 API 为准）；该 API 发布后，Linux 恢复默认 frame 并由 GTK CSD 提供阴影、圆角与缩放边，应用删除自绘边界和缩放边、保留自绘按钮。迁移条件与步骤记录在 `design.md` 与 `tasks.md` 6.2。
 
 ## Capabilities
 

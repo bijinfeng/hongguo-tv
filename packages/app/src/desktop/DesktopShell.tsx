@@ -13,6 +13,9 @@ import type { Updates } from '../updates';
  * is made frameless and the app draws its own controls and resize edges. Elsewhere the platform's
  * frame and controls are kept. Read at module load: the platform does not change. */
 const frameless = platform.os === 'linux';
+/** Linux owns the whole frame, and the Web host has no window at all. Both need the app to draw the
+ * window's visible edge; macOS and Windows keep the system frame, shadow and rounded corners. */
+const appOwnsFrame = frameless || platform.os === 'web';
 
 /** Thickness of the window's resize edges, in points. */
 const RESIZE_EDGE = 8;
@@ -57,6 +60,27 @@ function ResizeHandles() {
   );
 }
 
+/** The one-point edge of a window whose frame the app owns. Linux's `frame: "none"` drops GTK's
+ * CSD shadow and corners, and the Web host has no window; the border keeps the surface from
+ * disappearing into a light desktop. It takes no pointer events, so resize handles and page
+ * content keep every press. */
+function WindowEdge() {
+  return (
+    <View
+      testID="window-edge"
+      class="border border-border"
+      style={{
+        position: 'fixed',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        pointerEvents: 'none',
+      }}
+    />
+  );
+}
+
 /**
  * Desktop and web outer frame: the window's title bar across the top, then the fixed rail beside
  * the scrolled content column. The rail and the content both start at the bar's edge, so the window
@@ -79,6 +103,9 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
   // title bar as the system's (the default) instead: NSH then removes that overlay, while
   // `frame: "none"` keeps the window undecorated, so the app's own bar is the only chrome. Set
   // before the first frame paints: the window is hidden until then, so no native chrome flashes.
+  // When NSH ships `titleBar.controls: "app"` (longbridge/nsh#5412), keep the frame and hidden
+  // title bar again, remove this effect, the app-drawn resize handles and the window edge, and let
+  // GTK's CSD supply the shadow, rounded corners and resize borders.
   if (frameless && window) {
     effect(() => window.set({ frame: 'none', titleBar: { style: 'default' } }));
   }
@@ -113,6 +140,11 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
           screen owns the whole display and needs none. */}
         <If when={frameless && !fullScreen()}>
           <ResizeHandles />
+        </If>
+        {/* The app-owned frame needs an edge because Linux's frameless window has no CSD shadow
+          and the Web host has no window frame. Full screen owns the display. */}
+        <If when={appOwnsFrame && !fullScreen()}>
+          <WindowEdge />
         </If>
       </View>
       <Toaster placement="bottomRight" />

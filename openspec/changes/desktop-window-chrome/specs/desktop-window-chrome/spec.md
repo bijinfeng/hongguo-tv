@@ -78,6 +78,25 @@
 - **WHEN** 同一构建在 macOS、Windows 或 Web 运行
 - **THEN** 缩放由系统边框提供（Web 没有窗口可缩放），应用不绘制缩放边
 
+### Requirement: A window without a system frame paints its own visible edge
+
+Linux 的无边框窗口与没有窗口的 Web 宿主 SHALL 在最外缘绘制 1 point 的 `border` token 边，使应用在浅色桌面上仍有可见轮廓；该边 MUST NOT 接收指针事件，MUST NOT 改变内容布局。macOS／Windows 保留系统 frame 时不绘制该边；原生窗口进入全屏时 MUST NOT 绘制。
+
+#### Scenario: Linux keeps a visible edge
+
+- **WHEN** Linux 以无边框窗口运行
+- **THEN** 窗口最外缘有一圈不接收指针的 1 point 边界，页面与缩放边保持原布局
+
+#### Scenario: Web host keeps the same edge
+
+- **WHEN** 同一套界面在 Web 宿主打开
+- **THEN** 应用在最外缘绘制同一条边界；因为 Web 没有窗口，这条边界只定义页面轮廓
+
+#### Scenario: Kept frame and native full screen draw none
+
+- **WHEN** 同一构建在 macOS／Windows 运行，或原生窗口进入全屏
+- **THEN** 应用不绘制该边，分别由系统 frame 与全屏自身负责边界
+
 ### Requirement: Blank title bar area drags and maximizes
 
 标题栏的空白区域 SHALL 作为窗口拖拽区，并保留系统的双击行为；标题栏内的交互控件 MUST 保持可点击，不因整条可拖拽而失效。
