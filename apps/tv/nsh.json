@@ -10,21 +10,11 @@
   "appearance": "system",
   "capabilities": {
     "network": {
-      "hosts": ["*"]
+      "hosts": ["127.0.0.1", "*.byteimg.com", "*.byteacctimg.com", "*.fqnovelpic.com"]
     },
-    "webview": {
-      "hosts": ["*"]
+    "openUrl": {
+      "schemes": ["https"]
     },
-    "statusBar": true,
-    "clipboard": true,
-    "picker": true,
-    "speech": true,
-    "notifications": true,
-    "audio": true,
-    "openUrl": true,
-    "windows": true,
-    "application": true,
-    "homeDir": true,
     "host": [
       "update.info",
       "update.permission",

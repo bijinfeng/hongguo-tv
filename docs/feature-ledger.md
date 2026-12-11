@@ -349,7 +349,7 @@ TV 设置页「诊断数据 → 发送诊断数据」默认关闭；打开后宿
 - 设备侧：同意关闭时启动无 `cache/sentry`、无 SDK 初始化；开关打开后 SDK 初始化，`.options-cache/release.json` 为 `"0.1.5+6"`、`environment.json` 为 `"production"`；重启后已存同意自动重放。直接向 DSN 投递 envelope 返回 `200` 与 event id，Sentry 出现对应条目。宿主仅依赖 `io.sentry:sentry-android-core`（无 ndk／replay）。
 - **未验**：引擎致命错误经 `NshView` 转发到 Sentry 的设备侧证据；后端不可达时用户可见行为不变；未捕获异常被 SDK 接管后的进程收敛。需能精确注入网络故障的环境（当前模拟器无 root，`/etc/hosts` 与 iptables 均不可用），保留为未验项与平台限制，不阻塞 MVP。ANR 与 NDK 崩溃不在本变更范围。
 - 设计更正：纯 Java `io.sentry:sentry` 在 Android 上拒绝初始化；`sentry-android` 的 `SentryInitProvider` 会绕过同意，须以 `io.sentry.auto-init=false` 关闭。
-- 桌面 `nsh.json` 未声明 `capabilities`，而 NSH 一旦出现该块就默认拒绝未列出的能力；因此诊断宿主测试注册在 TV 入口（TV 已有完整能力白名单），桌面 manifest 保持原样，不为其引入能力收紧风险。
+- 桌面 `nsh.json` 未声明 `capabilities`，而 NSH 一旦出现该块就默认拒绝未列出的能力；因此诊断宿主测试注册在 TV 入口（TV 已有能力白名单，含 `host` 诊断通道），桌面 manifest 保持原样，不为其引入能力收紧风险。
 
 ### Status Agent MCP
 
