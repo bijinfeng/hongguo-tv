@@ -204,15 +204,28 @@ export function Episodes(props: {
       }
     >
       <If when={!desktop || episodes().length > size}>
-        <EpisodeRange
-          value={page()}
-          count={episodes().length}
-          pageSize={size}
-          cinema={props.cinema}
-          // TV never opens a range list inside the 选集 sheet: the ranges sit on the row.
-          inline={!desktop}
-          onChange={segment.set}
-        />
+        <If
+          when={desktop}
+          else={
+            <EpisodeRange
+              value={page()}
+              count={episodes().length}
+              pageSize={size}
+              cinema={props.cinema}
+              inline
+              onChange={segment.set}
+            />
+          }
+        >
+          <EpisodeRange
+            value={page()}
+            count={episodes().length}
+            pageSize={size}
+            cinema={props.cinema}
+            tabs
+            onChange={segment.set}
+          />
+        </If>
       </If>
       {inPage ? (
         <View

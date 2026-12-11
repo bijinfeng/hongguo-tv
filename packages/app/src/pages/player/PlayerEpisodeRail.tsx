@@ -1,17 +1,27 @@
-import { View } from 'nsh';
-import { CinemaText, Cover, EpisodeRail, UiText, space } from '@hongguo/ui';
+import { Scroll, View } from 'nsh';
+import {
+  Avatar,
+  Badge,
+  CinemaButton,
+  CinemaText,
+  Cover,
+  EpisodeRail,
+  UiText,
+  space,
+} from '@hongguo/ui';
+import { X } from 'nsh-icon-lucide';
 import { SeasonEpisodes } from './SeasonEpisodes';
 import { playerEpisodeLabelWidth } from './layout';
 
-import type { Drama, Episode } from '@hongguo/core-client';
+import type { Drama, Episode, SeriesDetail } from '@hongguo/core-client';
 
 import type { Store } from '../../store';
 import type { createSeasonDetail } from '../../season-detail';
 import type { SeasonsController } from '../../seasons';
 
 /**
- * The desktop player's episode rail, beside the picture or in its footer. Season and episode
- * browsing reuse the shared `SeasonEpisodes` list, so the rail never invents its own paging,
+ * The desktop player's series panel, beside the picture or in its footer. Season and episode
+ * browsing reuse the shared `SeasonEpisodes` list, so the panel never invents its own paging,
  * availability or selection rules.
  */
 export type PlayerEpisodeRailProps = {
@@ -20,6 +30,8 @@ export type PlayerEpisodeRailProps = {
   drama: Drama;
   episode: Episode;
   width: number;
+  /** A bounded panel beside the picture; compact footers keep their content height. */
+  height?: number;
   stacked: boolean;
   compact: boolean;
   cinema?: boolean;
@@ -27,80 +39,199 @@ export type PlayerEpisodeRailProps = {
   resume: Store['resume'];
   onBrowse: () => void;
   onSelect: (drama: Drama, episode: Episode) => void;
+  /** The wide desktop rail can be dismissed; compact footers do not pass this. */
+  onClose?: () => void;
 };
 
 export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
-  const cover = () => props.drama.cover_fallback || props.drama.cover;
-  const coverWidth = () => space('3xl');
-  const coverHeight = () => Math.round(coverWidth() * 1.35);
-  return (
-    <EpisodeRail width={props.width} inline={props.compact} cinema={props.cinema}>
-      <View
-        class={props.compact ? 'flex-row items-center' : ''}
-        style={{ padding: props.compact ? 0 : space('md'), gap: space('sm') }}
-      >
-        <If when={!props.stacked}>
-          <View
-            testID="player-episode-story"
-            class="flex-row items-center shrink-0"
-            style={{ gap: space('sm'), paddingBottom: space('xs') }}
-          >
-            <If when={cover()}>
-              <View class="shrink-0" style={{ width: coverWidth() }}>
-                <Cover
-                  src={cover()}
-                  title={props.drama.title}
-                  height={coverHeight()}
-                  variant="compact-poster"
-                />
-              </View>
-            </If>
-            <View class="flex-1 min-w-0">
-              <If
-                when={props.cinema}
-                else={
-                  <UiText role="section" lines={2}>
-                    {props.drama.title}
-                  </UiText>
-                }
-              >
-                <CinemaText variant="stage" lines={2}>
-                  {props.drama.title}
-                </CinemaText>
-              </If>
-            </View>
-          </View>
+  const cinema = () => props.cinema === true;
+  /** The selected season may differ from the playing one while the rail is browsing. */
+  const shown = () => props.detail.summary() ?? props.drama;
+  const full = () => props.detail.drama();
+  const cover = () => shown().cover_fallback || shown().cover;
+  const title = () => shown().title;
+  const intro = () => full()?.intro || shown().intro;
+  const tags = () => (full()?.tags ?? shown().tags ?? []).slice(0, 4);
+  const actors = () => {
+    const value = full();
+    if (!value || !('actors' in value)) return [];
+    const list = (value as SeriesDetail).actors;
+    return Array.isArray(list) ? list.slice(0, 4) : [];
+  };
+  const episodeCount = () =>
+    shown().episode_count ?? shown().episodes?.length ?? props.drama.episodes?.length ?? 0;
+
+  const episodes = () => (
+    <SeasonEpisodes
+      cinema={props.cinema}
+      inPage
+      seasons={props.seasons}
+      detail={props.detail}
+      drama={props.drama}
+      episode={props.episode}
+      target="desktop"
+      stacked={props.stacked}
+      compact={props.compact}
+      playingId={props.playingId}
+      resume={props.resume}
+      onBrowse={props.onBrowse}
+      onSelect={props.onSelect}
+    />
+  );
+  const compact = () => (
+    <View class="flex-row items-center" style={{ gap: space('sm') }}>
+      <View style={{ width: playerEpisodeLabelWidth() }}>
+        <If
+          when={cinema()}
+          else={
+            <UiText role="title" accessibilityLevel={2} testID="player-episodes-title">
+              选集
+            </UiText>
+          }
+        >
+          <CinemaText variant="title" headingLevel={2} testID="player-episodes-title">
+            选集
+          </CinemaText>
         </If>
-        <View style={{ width: props.compact ? playerEpisodeLabelWidth() : undefined }}>
+      </View>
+      {episodes()}
+    </View>
+  );
+  const story = () => (
+    <View style={{ gap: space('md') }}>
+      <View testID="player-episode-story" class="flex-row items-start" style={{ gap: space('md') }}>
+        <View class="shrink-0" style={{ width: space('3xl') * 2 }}>
+          <Cover
+            src={cover()}
+            title={title()}
+            height={space('3xl') * 2 * 1.35}
+            variant="compact-poster"
+          />
+        </View>
+        <View class="flex-1 min-w-0" style={{ gap: space('xs') }}>
           <If
-            when={props.cinema}
+            when={cinema()}
             else={
-              <UiText role="title" accessibilityLevel={2} testID="player-episodes-title">
-                选集
+              <UiText role="section" lines={2}>
+                {title()}
               </UiText>
             }
           >
-            <CinemaText variant="title" headingLevel={2} testID="player-episodes-title">
-              选集
+            <CinemaText variant="stage" lines={2} headingLevel={2}>
+              {title()}
             </CinemaText>
           </If>
+          <If when={tags().length > 0}>
+            <View class="flex-row flex-wrap" style={{ gap: space('xxs') }}>
+              <Each of={tags()} key={(tag) => tag}>
+                {(tag) => <Badge variant="secondary">{tag()}</Badge>}
+              </Each>
+            </View>
+          </If>
         </View>
-        <SeasonEpisodes
-          cinema={props.cinema}
-          inPage
-          seasons={props.seasons}
-          detail={props.detail}
-          drama={props.drama}
-          episode={props.episode}
-          target="desktop"
-          stacked={props.stacked}
-          compact={props.compact}
-          playingId={props.playingId}
-          resume={props.resume}
-          onBrowse={props.onBrowse}
-          onSelect={props.onSelect}
-        />
+        <If when={props.onClose}>
+          <CinemaButton
+            testID="player-episode-rail-close"
+            label="关闭剧集侧栏"
+            icon={X}
+            iconOnly
+            quiet
+            transport
+            onPress={() => props.onClose?.()}
+          />
+        </If>
       </View>
+      <If when={intro()}>
+        <UiText role="body" tone={cinema() ? 'cinema' : undefined} lines={3}>
+          {intro()}
+        </UiText>
+      </If>
+      <If when={actors().length > 0}>
+        <View style={{ gap: space('sm') }}>
+          <If
+            when={cinema()}
+            else={
+              <UiText role="meta" tone="muted">
+                演员
+              </UiText>
+            }
+          >
+            <CinemaText variant="time">演员</CinemaText>
+          </If>
+          <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
+            <Each of={actors()} key={(actor) => actor.actor_id ?? actor.name}>
+              {(actor) => (
+                <View class="items-center" style={{ width: 56, gap: space('xxs') }}>
+                  <Avatar
+                    src={actor().avatar}
+                    name={actor().name}
+                    size="md"
+                    accessibilityLabel=""
+                  />
+                  <If
+                    when={cinema()}
+                    else={
+                      <UiText role="meta" tone="muted" lines={1}>
+                        {actor().name}
+                      </UiText>
+                    }
+                  >
+                    <CinemaText variant="time" lines={1}>
+                      {actor().name}
+                    </CinemaText>
+                  </If>
+                </View>
+              )}
+            </Each>
+          </View>
+        </View>
+      </If>
+      <View class={`h-px w-full ${cinema() ? 'bg-cinema-active' : 'bg-border'}`} />
+    </View>
+  );
+  const panel = () => (
+    <View style={{ padding: space('md'), gap: space('lg') }}>
+      <If when={!props.stacked}>{story()}</If>
+      <View class="flex-row items-center justify-between">
+        <If
+          when={cinema()}
+          else={
+            <UiText role="title" accessibilityLevel={2} testID="player-episodes-title">
+              选集
+            </UiText>
+          }
+        >
+          <CinemaText variant="title" headingLevel={2} testID="player-episodes-title">
+            选集
+          </CinemaText>
+        </If>
+        <If
+          when={cinema()}
+          else={
+            <UiText role="meta" tone="muted">
+              共 {episodeCount()} 集
+            </UiText>
+          }
+        >
+          <CinemaText variant="time">共 {episodeCount()} 集</CinemaText>
+        </If>
+      </View>
+      {episodes()}
+    </View>
+  );
+  return (
+    <EpisodeRail
+      width={props.width}
+      height={props.height}
+      inline={props.compact}
+      cinema={props.cinema}
+    >
+      <If
+        when={props.compact}
+        else={props.height ? <Scroll class="flex-1 min-h-0">{panel()}</Scroll> : panel()}
+      >
+        {compact()}
+      </If>
     </EpisodeRail>
   );
 }

@@ -1,47 +1,117 @@
-import { View, lifecycle } from 'nsh';
-import { CinemaButton, Notice, space } from '@hongguo/ui';
+import { View, lifecycle, token } from 'nsh';
+import { CinemaButton, CinemaRailButton, Notice, space } from '@hongguo/ui';
 import { createDetailFavorite } from '../../detail-favorite';
 import { FollowAction, FollowNotice } from '../../FollowAction';
 import { ReservationAction, ReservationNotice } from '../../ReservationAction';
-import { Bookmark } from 'nsh-icon-lucide';
+import { Bookmark, Star } from 'nsh-icon-lucide';
 
 import type { Drama } from '@hongguo/core-client';
 
 import type { Store } from '../../store';
 
 /**
- * The player's own action line: bookmark, follow and reserve for the drama currently playing.
+ * The player's own actions: bookmark, follow and reserve for the drama currently playing.
  * Membership and writes stay with the shared controllers, as on the detail page, so the two
- * surfaces cannot disagree about what the reader already owns.
+ * surfaces cannot disagree about what the reader already owns. Over the picture the real actions
+ * take the official player's vertical icon rail; no comment or like control is invented when the
+ * service supplies neither.
  */
-export function PlayerActions(props: { store: Store; drama: Drama; active: () => boolean }) {
+export function PlayerActions(props: {
+  store: Store;
+  drama: Drama;
+  active: () => boolean;
+  overlay?: boolean;
+  visible?: boolean;
+  onInteract?: () => void;
+  onHoverStart?: () => void;
+  onHoverEnd?: () => void;
+}) {
   const favorite = createDetailFavorite(
     props.store,
     () => props.drama,
     () => props.active() && lifecycle() === 'active',
   );
   const live = () => props.active() && lifecycle() === 'active';
+  const rail = () => props.overlay === true;
+  const favoriteButton = () =>
+    rail() ? (
+      <CinemaRailButton
+        testID="player-favorite"
+        label={favorite.selected() ? '已收藏' : '收藏'}
+        icon={Star}
+        selected={favorite.selected()}
+        pending={favorite.pending()}
+        disabled={favorite.disabled()}
+        onPress={() => void favorite.press()}
+      />
+    ) : (
+      <CinemaButton
+        testID="player-favorite"
+        label={favorite.selected() ? '已收藏' : '收藏'}
+        icon={Bookmark}
+        selected={favorite.selected()}
+        pending={favorite.pending()}
+        disabled={favorite.disabled()}
+        onPress={() => void favorite.press()}
+      />
+    );
   return (
-    <View style={{ gap: space('sm') }}>
-      <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
-        <CinemaButton
-          testID="player-favorite"
-          label={favorite.selected() ? '已收藏' : '收藏'}
-          icon={Bookmark}
-          selected={favorite.selected()}
-          pending={favorite.pending()}
-          disabled={favorite.disabled()}
-          onPress={() => void favorite.press()}
-        />
-        <FollowAction cinema store={props.store} drama={props.drama} active={live()} />
-        <ReservationAction
-          cinema
-          store={props.store}
-          target={{ kind: 'series', id: props.drama.series_id }}
-          active={live()}
-          testID="player-reservation"
-        />
-      </View>
+    <View
+      testID="player-actions"
+      class={props.overlay ? 'items-end' : undefined}
+      onPressDown={props.overlay ? props.onInteract : undefined}
+      onMouseEnter={props.overlay ? props.onHoverStart : undefined}
+      onMouseLeave={props.overlay ? props.onHoverEnd : undefined}
+      style={
+        props.overlay
+          ? {
+              position: 'absolute',
+              right: space('lg'),
+              bottom: space('3xl') * 2,
+              zIndex: 10,
+              maxWidth: 260,
+              gap: space('sm'),
+            }
+          : { gap: space('sm') }
+      }
+    >
+      <If when={props.visible !== false}>
+        <If when={rail()}>
+          <View
+            accessibilityElementsHidden
+            style={{
+              position: 'absolute',
+              top: -space('lg'),
+              right: -space('lg'),
+              bottom: -space('lg'),
+              width: space('3xl') * 2,
+              pointerEvents: 'none',
+              backgroundImage: `linear-gradient(to left, color-mix(in srgb, ${token('cinema')} 72%, transparent), transparent)`,
+            }}
+          />
+        </If>
+        <View
+          class={rail() ? 'flex-col items-center' : 'flex-row flex-wrap items-center'}
+          style={{ gap: space('xs') }}
+        >
+          {favoriteButton()}
+          <FollowAction
+            cinema
+            rail={rail()}
+            store={props.store}
+            drama={props.drama}
+            active={live()}
+          />
+          <ReservationAction
+            cinema
+            rail={rail()}
+            store={props.store}
+            target={{ kind: 'series', id: props.drama.series_id }}
+            active={live()}
+            testID="player-reservation"
+          />
+        </View>
+      </If>
       <If when={favorite.message()}>
         <View style={{ gap: space('sm') }}>
           <Notice testID="player-favorite-error" error message={favorite.message() ?? ''} />

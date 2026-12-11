@@ -1,5 +1,13 @@
 import { Icon } from 'nsh-icon';
-import { Select as OfficialSelect, Button, Skeleton } from 'nsh-longbridge';
+import {
+  Select as OfficialSelect,
+  Button,
+  Skeleton,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  ThemeScope,
+} from 'nsh-longbridge';
 import { ChevronRight, ImageOff } from 'nsh-icon-lucide';
 import {
   Image,
@@ -241,11 +249,76 @@ export function EpisodeRange(props: {
    * remote must enter, walk and leave.
    */
   inline?: boolean;
+  /** The player's plain-text range row; each range filters the one episode grid below it. */
+  tabs?: boolean;
   onChange: (value: number) => void;
 }) {
+  const rangeTabLabel = (index: number) =>
+    `${index * props.pageSize + 1}-${Math.min((index + 1) * props.pageSize, props.count)}`;
   const rangeTitle = (index: number) =>
     `${index * props.pageSize + 1}–${Math.min((index + 1) * props.pageSize, props.count)} 集`;
   const ranges = () => Array.from({ length: Math.ceil(props.count / props.pageSize) }, (_, i) => i);
+  if (props.tabs)
+    return (
+      <View class="flex-row items-center w-full" style={{ gap: space('sm') }}>
+        <View class="flex-1 min-w-0">
+          <ThemeScope
+            tokens={{
+              'tabs-line-indicator-width': 0,
+              'tabs-list-padding': 0,
+              'tabs-trigger-padding-x': 0,
+            }}
+          >
+            <Tabs
+              value={String(props.value)}
+              onChange={({ value }) => {
+                const index = Number(value);
+                if (Number.isInteger(index) && index !== props.value) props.onChange(index);
+              }}
+            >
+              <TabsList
+                testID="episode-range-tabs"
+                variant="line"
+                size="md"
+                role="radiogroup"
+                accessibilityLabel="集数区间"
+                class="w-full justify-start"
+                style={{ gap: space('xl') }}
+              >
+                <Each of={ranges()} key={(index) => String(index)}>
+                  {(index) => (
+                    <TabsTrigger
+                      testID={`episode-range-${index()}`}
+                      value={String(index())}
+                      accessibilityLabel={rangeTitle(index())}
+                      class="flex-none"
+                      labelStyle={{
+                        fontSize: textSize('body'),
+                        lineHeight: textLineHeight('body'),
+                        fontWeight:
+                          props.value === index() ? textWeight('display') : textWeight('body'),
+                      }}
+                    >
+                      {rangeTabLabel(index())}
+                    </TabsTrigger>
+                  )}
+                </Each>
+              </TabsList>
+            </Tabs>
+          </ThemeScope>
+        </View>
+        <Button
+          testID="episode-range-next"
+          variant="ghost"
+          size="md"
+          iconOnly
+          accessibilityLabel="下一组选集"
+          onPress={() => props.onChange((props.value + 1) % ranges().length)}
+        >
+          <Icon icon={ChevronRight} size={controlMetrics('md').iconSize} />
+        </Button>
+      </View>
+    );
   if (props.inline)
     return (
       <View

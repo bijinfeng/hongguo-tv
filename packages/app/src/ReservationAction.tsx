@@ -1,5 +1,12 @@
 import { Icon } from 'nsh-icon';
-import { Button, CinemaButton, Notice, UiText, controlMetrics } from '@hongguo/ui';
+import {
+  Button,
+  CinemaButton,
+  CinemaRailButton,
+  Notice,
+  UiText,
+  controlMetrics,
+} from '@hongguo/ui';
 import { View, cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
 import { CalendarDays } from 'nsh-icon-lucide';
 
@@ -27,6 +34,8 @@ export function ReservationAction(props: {
   testID: string;
   /** Draws the cinema pairing for the dark player band; the detail page keeps the page button. */
   cinema?: boolean;
+  /** The player's vertical action rail: icon over label. */
+  rail?: boolean;
   buttonRef?: (ref: ViewRef) => void;
 }) {
   const reservations = props.store.reservations;
@@ -100,34 +109,51 @@ export function ReservationAction(props: {
     // Undefined membership is not a confirmed absence; explicitly request add.
     void reservations.set(target, membership() !== true).catch(() => {});
   };
+  const disabled = () => !props.active || !props.target || (signedIn() && blocked());
+  const detailButton = (
+    <Button
+      variant="outline"
+      testID={props.testID}
+      selected={membership() === true}
+      loading={pending()}
+      ref={setActionRef}
+      disabled={disabled()}
+      onPress={press}
+      accessibilityLabel={label()}
+    >
+      <Icon icon={CalendarDays} size={controlMetrics('md').iconSize} />
+      {label()}
+    </Button>
+  );
+  const cinemaButton = (
+    <CinemaButton
+      testID={props.testID}
+      label={label()}
+      icon={CalendarDays}
+      selected={membership() === true}
+      pending={pending()}
+      buttonRef={setActionRef}
+      disabled={disabled()}
+      onPress={press}
+    />
+  );
   return (
     <If
-      when={props.cinema}
+      when={props.rail}
       else={
-        <Button
-          variant="outline"
-          testID={props.testID}
-
-          selected={membership() === true}
-          loading={pending()}
-          ref={setActionRef}
-          disabled={!props.active || !props.target || (signedIn() && blocked())}
-          onPress={press}
-          accessibilityLabel={label()}
-        >
-          <Icon icon={CalendarDays} size={controlMetrics('md').iconSize} />
-          {label()}
-        </Button>
+        <If when={props.cinema} else={detailButton}>
+          {cinemaButton}
+        </If>
       }
     >
-      <CinemaButton
+      <CinemaRailButton
         testID={props.testID}
         label={label()}
         icon={CalendarDays}
         selected={membership() === true}
         pending={pending()}
         buttonRef={setActionRef}
-        disabled={!props.active || !props.target || (signedIn() && blocked())}
+        disabled={disabled()}
         onPress={press}
       />
     </If>

@@ -8,6 +8,8 @@ import {
   lifecycle,
   keymap,
   untracked,
+  colorScheme,
+  token,
   windowSize,
   type VideoHostProps,
   type VideoRef,
@@ -18,7 +20,7 @@ import { currentWindow, isAvailable, type WindowMode } from 'nsh/desktop';
 import { Icon } from 'nsh-icon';
 import { CoreError, play, type Drama, type Episode } from '@hongguo/core-client';
 import { type Store } from '../store';
-import { playbackActivity, playbackForeground, playbackLease, progressSession } from '../playback';
+import { playbackActivity, playbackLease, progressSession } from '../playback';
 import { createWatchStatisticsCollector, watchContentType } from '../watch-statistics';
 import { playbackTime as timeLabel } from '../format';
 import { errorMessage } from '../error-messages';
@@ -33,29 +35,33 @@ import {
   CinemaButton,
   CinemaChips,
   CinemaSlider,
-  CinemaSelect,
+  CinemaMenu,
   CinemaControls,
   CinemaText,
   CinemaStage,
   CinemaStageAction,
   CinemaSettingRow,
   EpisodePanel,
+  UiText,
   useErrorToast,
   controlMetrics,
   radius,
+  safeFrameInsets,
   space,
 } from '@hongguo/ui';
 import { SeasonEpisodes, type SeasonEpisodesProps } from './player/SeasonEpisodes';
 import { PlayerActions } from './player/PlayerActions';
 import { PlayerEpisodeRail, type PlayerEpisodeRailProps } from './player/PlayerEpisodeRail';
+import { PlayerVolume } from './player/PlayerVolume';
 import {
   fullScreenPictureHeight,
-  pictureHeight,
   playerEpisodeColumns,
   playerEpisodeLabelWidth,
   playerGutter,
   playerRailWidth,
+  stackedPictureHeight,
   stackedPlayer,
+  theatrePictureHeight,
 } from './player/layout';
 import { desktopSidebarWidth } from '../shell/ContentColumn';
 import {
@@ -69,8 +75,6 @@ import {
   Play,
   Settings,
   SkipForward,
-  Volume2,
-  VolumeX,
   X,
 } from 'nsh-icon-lucide';
 
@@ -164,6 +168,7 @@ export function Player(props: {
 }) {
   const tv = props.store.target === 'tv';
   const active = () => props.active !== false;
+  const dark = () => colorScheme() === 'dark';
   const seasons = createSeasons(props.store.request, () => props.drama, active);
   const seasonDetail = createSeasonDetail(props.store.request, seasons, active);
   let disposed = false;
@@ -195,16 +200,17 @@ export function Player(props: {
   const rate = signal(props.store.settings.defaultRate());
   const panel = signal(false);
   const more = signal(false);
+  const railOpen = signal(true);
   const menuOpen = signal(false);
   const layer = signal<TvLayer>('controls');
   const preview = signal<number | undefined>(undefined);
   const keyboardEngaged = signal(false);
-  const modeTransition = signal(false);
+  const controlsHovered = signal(false);
   const interaction = signal(0);
   const window = isAvailable ? currentWindow() : undefined;
   const fullScreen = () => window?.state()?.placement.mode === 'fullScreen';
   const quietWatching = () => !tv && props.store.settings.quietWatching();
-  const cinema = () => tv || fullScreen() || quietWatching();
+  const panelCinema = () => tv || dark();
   const playerWidth = () =>
     windowSize().width - (tv || fullScreen() || quietWatching() ? 0 : desktopSidebarWidth());
   const gutter = () => playerGutter(playerWidth());
@@ -221,16 +227,14 @@ export function Player(props: {
     );
   };
   const stacked = () => stackedPlayer(playerWidth()) || compactEpisodes();
-  const stageWidth = () =>
-    stacked() ? contentWidth() : contentWidth() - playerRailWidth() - space('lg');
+  /** The portrait picture reads from window height in the theatre; full screen owns the window. */
+  const stageHeight = () =>
+    fullScreen()
+      ? fullScreenPictureHeight()
+      : stacked()
+        ? stackedPictureHeight(contentWidth())
+        : theatrePictureHeight();
   let previousMode: WindowMode = 'normal';
-  let modeTransitionTimer: ReturnType<typeof setTimeout> | undefined;
-  /** macOS can report the app non-active across a window-mode animation, even with it focused. */
-  const beginFullScreenTransition = () => {
-    modeTransition.set(true);
-    clearTimeout(modeTransitionTimer);
-    modeTransitionTimer = setTimeout(() => modeTransition.set(false), 1000);
-  };
   let video: VideoRef | undefined;
   let playRef: ViewRef | undefined;
   let panelRef: ViewRef | undefined;
@@ -243,7 +247,6 @@ export function Player(props: {
   let seekingTo: number | undefined;
   let hadBackground = false;
   let firstLoad = true;
-  let savedVolume = 0.8;
   const playingDrama = props.drama;
   const playingEpisode = props.episode;
   /** The service cover, preferring the website-safe fallback when one was supplied. */
@@ -263,6 +266,16 @@ export function Player(props: {
   const episodeTotal = () => {
     const total = props.drama.episode_count ?? props.drama.episodes?.length;
     return total ? `共 ${total} 集` : '';
+  };
+  const episodeCount = () =>
+    props.drama.episode_count ?? props.drama.episodes?.length ?? seasons.items().length;
+  /** Real cast when the detail supplied it; otherwise the service's own genre tags. */
+  const stageBadges = () => {
+    const detail = seasonDetail.drama();
+    const actors =
+      detail && 'actors' in detail && Array.isArray(detail.actors) ? detail.actors : [];
+    if (actors.length > 0) return actors.slice(0, 3).map((actor) => `演员·${actor.name}`);
+    return (props.drama.tags ?? []).slice(0, 3);
   };
   const session = progressSession((time, total, finished) => {
     void props.store.save(playingDrama, playingEpisode, time, total, finished);
@@ -452,20 +465,63 @@ export function Player(props: {
     keyboardEngaged.set(true);
     requestAnimationFrame(() => panelRef?.focus());
   };
+  const sideRail = () => !tv && !fullScreen() && !stacked() && !compactEpisodes();
+  const closeRail = () => {
+    railOpen.set(false);
+    layer.set('controls');
+    keyboardEngaged.set(true);
+    interaction.update((value) => value + 1);
+    requestAnimationFrame(() => panelRef?.focus());
+  };
+  const openEpisodes = () => {
+    if (sideRail()) {
+      railOpen.set(true);
+      layer.set('controls');
+      keyboardEngaged.set(true);
+      interaction.update((value) => value + 1);
+      return;
+    }
+    panel.set(true);
+    layer.set('episode-panel');
+  };
   const showControls = () => {
     layer.set('controls');
     keyboardEngaged.set(true);
     requestAnimationFrame(() => (enabled() ? playRef : panelRef)?.focus());
+  };
+  /** Pointer motion reveals the picture's chrome without taking keyboard focus from the page. */
+  const revealControls = () => {
+    if (panel() || more()) return;
+    if (layer() !== 'controls') layer.set('controls');
+    keyboardEngaged.set(false);
+    interaction.update((value) => value + 1);
+  };
+  const holdControls = () => {
+    if (panel() || more()) return;
+    controlsHovered.set(true);
+    interaction.update((value) => value + 1);
+  };
+  const releaseControls = () => {
+    controlsHovered.set(false);
+    interaction.update((value) => value + 1);
+  };
+  /** Keyboard entry reveals the chrome even when the pointer never moved over it. */
+  const engageControls = () => {
+    if (panel() || more()) return;
+    if (layer() !== 'controls') layer.set('controls');
+    keyboardEngaged.set(true);
+    interaction.update((value) => value + 1);
   };
   const closeMore = () => {
     more.set(false);
     keyboardEngaged.set(true);
     requestAnimationFrame(() => moreRef?.focus());
   };
-  const hideControls = () => {
+  const hideControls = (focusStage = true) => {
+    controlsHovered.set(false);
     layer.set('hidden');
     keyboardEngaged.set(false);
-    requestAnimationFrame(() => stageRef?.focus());
+    if (focusStage) requestAnimationFrame(() => stageRef?.focus());
   };
   const leave = () => {
     cancelSuccessor();
@@ -546,7 +602,6 @@ export function Player(props: {
   });
   const fullscreen = () => {
     if (!window) return;
-    beginFullScreenTransition();
     if (fullScreen()) window.setMode(previousMode);
     else {
       previousMode = window.state()?.placement.mode ?? 'normal';
@@ -561,7 +616,6 @@ export function Player(props: {
   effect(() => {
     const current = fullScreen();
     untracked(() => {
-      if (current !== wasFullScreen) beginFullScreenTransition();
       if (current) {
         wasFullScreen = true;
         return;
@@ -576,12 +630,7 @@ export function Player(props: {
     });
   });
   effect(() => {
-    const foreground = playbackForeground(
-      lifecycle(),
-      active(),
-      window?.state()?.focused,
-      modeTransition(),
-    );
+    const foreground = lifecycle() === 'active' && active();
     untracked(() => {
       if (!foreground) {
         cancelSuccessor();
@@ -606,7 +655,6 @@ export function Player(props: {
   });
   effect(() => {
     if (
-      !tv ||
       !active() ||
       layer() !== 'controls' ||
       paused() ||
@@ -616,31 +664,56 @@ export function Player(props: {
       more() ||
       menuOpen() ||
       preview() !== undefined ||
-      keyboardEngaged()
+      keyboardEngaged() ||
+      controlsHovered() ||
+      completed()
     )
       return;
     interaction();
-    const timer = setTimeout(hideControls, 4000);
+    const timer = setTimeout(() => hideControls(tv), tv ? 4000 : 3000);
     return () => clearTimeout(timer);
   });
   effect(() => {
     if (!active() || panel() || more() || menuOpen()) return;
     const removers = [
-      keymap.bind('tab', () => keyboardEngaged.set(true), {
+      keymap.bind('tab', engageControls, {
         when: 'notEditing',
         passThrough: true,
       }),
     ];
     // Focused sliders, selects and buttons own their arrows and Space after keyboard navigation.
     if (!keyboardEngaged()) {
-      removers.push(keymap.bind('space', toggle, { when: 'notEditing' }));
+      removers.push(
+        keymap.bind(
+          'space',
+          () => {
+            revealControls();
+            toggle();
+          },
+          { when: 'notEditing' },
+        ),
+      );
     }
     if (!tv && !keyboardEngaged()) {
       removers.push(
-        keymap.bind('left', () => seek(position() - 10), { when: 'notEditing', repeat: true }),
+        keymap.bind(
+          'left',
+          () => {
+            revealControls();
+            seek(position() - 10);
+          },
+          { when: 'notEditing', repeat: true },
+        ),
       );
       removers.push(
-        keymap.bind('right', () => seek(position() + 10), { when: 'notEditing', repeat: true }),
+        keymap.bind(
+          'right',
+          () => {
+            revealControls();
+            seek(position() + 10);
+          },
+          { when: 'notEditing', repeat: true },
+        ),
       );
     }
     return () => removers.forEach((remove) => remove());
@@ -669,7 +742,6 @@ export function Player(props: {
     checkpoint();
     void statistics.dispose();
     lease.dispose();
-    clearTimeout(modeTransitionTimer);
     if (fullScreen()) window?.setMode(previousMode);
   });
 
@@ -681,22 +753,20 @@ export function Player(props: {
       drama={props.drama}
       episode={props.episode}
       width={stacked() ? contentWidth() : playerRailWidth()}
+      height={!compact && !stacked() ? stageHeight() : undefined}
       stacked={stacked()}
       compact={compact}
       playingId={playingId()}
       resume={props.store.resume}
-      cinema={cinema()}
+      cinema={dark()}
       onBrowse={cancelSuccessor}
       onSelect={selectEpisode}
+      onClose={compact || stacked() ? undefined : closeRail}
     />
   );
 
   return (
-    <ThemeScope
-      appearance={cinema() ? 'dark' : undefined}
-      testID="player"
-      class={`flex-1 ${cinema() ? 'bg-cinema' : 'bg-background'}`}
-    >
+    <ThemeScope appearance={colorScheme()} testID="player" class="flex-1 bg-background">
       <If when={!tv && !fullScreen()}>
         <View
           testID="player-heading"
@@ -718,12 +788,7 @@ export function Player(props: {
             accessible
             accessibilityLabel={`${props.drama.title} · 第 ${props.episode.index} 集`}
           >
-            <If when={stacked()}>
-              <CinemaText appearance={cinema() ? 'cinema' : 'page'} variant="stage" lines={2}>
-                {props.drama.title}
-              </CinemaText>
-            </If>
-            <CinemaText appearance={cinema() ? 'cinema' : 'page'} variant="time" lines={1}>
+            <CinemaText testID="player-heading-meta" appearance="page" variant="time" lines={1}>
               {playbackMeta()}
             </CinemaText>
           </View>
@@ -736,7 +801,8 @@ export function Player(props: {
           width: '100%',
           flexGrow: 1,
           paddingHorizontal: tv || fullScreen() ? 0 : gutter(),
-          paddingBottom: tv || fullScreen() ? 0 : space('lg'),
+          // The side rail ends with the picture; only the stacked episode grid needs room below.
+          paddingBottom: tv || fullScreen() || !stacked() ? 0 : space('3xl') * 5,
         }}
       >
         <View
@@ -750,6 +816,7 @@ export function Player(props: {
             <View
               testID="player-media-frame"
               class="relative bg-cinema overflow-hidden"
+              onMouseMove={tv ? undefined : revealControls}
               style={{
                 height: tv ? '100%' : undefined,
                 borderRadius: tv || fullScreen() ? 0 : radius('xl'),
@@ -761,13 +828,7 @@ export function Player(props: {
                 image={tv ? undefined : poster()}
                 imageTitle={props.drama.title}
                 posterVisible={!loaded()}
-                height={
-                  tv
-                    ? windowSize().height
-                    : fullScreen()
-                      ? fullScreenPictureHeight()
-                      : pictureHeight(stageWidth(), compactEpisodes())
-                }
+                height={tv ? windowSize().height : stageHeight()}
               >
                 <View class="absolute inset-0">
                   <Each of={media() ? [media()!] : []} key={(value) => value.revision}>
@@ -912,7 +973,14 @@ export function Player(props: {
                       stageRef = ref;
                     }}
                     onPress={
-                      tv ? (layer() === 'seek-preview' ? confirmPreview : showControls) : toggle
+                      tv
+                        ? layer() === 'seek-preview'
+                          ? confirmPreview
+                          : showControls
+                        : () => {
+                            revealControls();
+                            toggle();
+                          }
                     }
                   />
                   <If when={preparing() || buffering() || error() || completed()}>
@@ -976,6 +1044,18 @@ export function Player(props: {
                   </If>
                 </View>
               </CinemaStage>
+              <If when={!tv}>
+                <PlayerActions
+                  store={props.store}
+                  drama={props.drama}
+                  active={active}
+                  overlay
+                  visible={layer() !== 'hidden'}
+                  onInteract={revealControls}
+                  onHoverStart={holdControls}
+                  onHoverEnd={releaseControls}
+                />
+              </If>
               <If when={tv}>
                 <CinemaControls visible={layer() !== 'hidden'} variant="top-overlay">
                   <View class="flex-row items-center" style={{ gap: space('sm') }}>
@@ -993,50 +1073,42 @@ export function Player(props: {
                     <CinemaText>{episodeTotal()}</CinemaText>
                   </View>
                 </CinemaControls>
-              </If>
-              <CinemaControls
-                visible={!tv || layer() !== 'hidden'}
-                variant={tv ? 'overlay' : 'band'}
-              >
-                <If when={layer() === 'seek-preview'}>
-                  <CinemaText variant="preview">
-                    定位到 {timeLabel(preview() ?? position())} · 确认键应用，返回键取消
-                  </CinemaText>
-                </If>
-                <View class="flex-row items-center" style={{ gap: tv ? 14 : space('sm') }}>
-                  <CinemaSlider
-                    testID="player-timeline"
-                    label="播放进度"
-                    tv={tv}
-                    value={preview() ?? position()}
-                    max={duration()}
-                    disabled={!enabled()}
-                    onChange={(value) => {
-                      cancelSuccessor();
-                      preview.set(value);
-                      interaction.update((value) => value + 1);
-                    }}
-                    onCommit={seek}
-                  />
-                  <CinemaText variant={tv ? undefined : 'time'}>
-                    {timeLabel(preview() ?? position())} /{' '}
-                    {timeLabel(duration() > 0 ? duration() : undefined)}
-                  </CinemaText>
-                </View>
-                <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
-                  <CinemaButton
-                    transport={!tv}
-                    quiet={!tv}
-                    label={paused() || !enabled() ? '播放' : '暂停'}
-                    icon={paused() || !enabled() ? Play : Pause}
-                    iconOnly={!tv}
-                    disabled={!enabled()}
-                    buttonRef={(ref) => {
-                      playRef = ref;
-                    }}
-                    onPress={toggle}
-                  />
-                  <If when={tv}>
+                <CinemaControls visible={layer() !== 'hidden'} variant="overlay">
+                  <If when={layer() === 'seek-preview'}>
+                    <CinemaText variant="preview">
+                      定位到 {timeLabel(preview() ?? position())} · 确认键应用，返回键取消
+                    </CinemaText>
+                  </If>
+                  <View class="flex-row items-center" style={{ gap: 14 }}>
+                    <CinemaSlider
+                      testID="player-timeline"
+                      label="播放进度"
+                      tv
+                      value={preview() ?? position()}
+                      max={duration()}
+                      disabled={!enabled()}
+                      onChange={(value) => {
+                        cancelSuccessor();
+                        preview.set(value);
+                        interaction.update((value) => value + 1);
+                      }}
+                      onCommit={seek}
+                    />
+                    <CinemaText>
+                      {timeLabel(preview() ?? position())} /{' '}
+                      {timeLabel(duration() > 0 ? duration() : undefined)}
+                    </CinemaText>
+                  </View>
+                  <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
+                    <CinemaButton
+                      label={paused() || !enabled() ? '播放' : '暂停'}
+                      icon={paused() || !enabled() ? Play : Pause}
+                      disabled={!enabled()}
+                      buttonRef={(ref) => {
+                        playRef = ref;
+                      }}
+                      onPress={toggle}
+                    />
                     <CinemaButton
                       label="后退 10 秒"
                       icon={ChevronLeft}
@@ -1049,48 +1121,13 @@ export function Player(props: {
                       disabled={!enabled()}
                       onPress={() => seek(position() + 10)}
                     />
-                  </If>
-                  <CinemaButton
-                    transport={!tv}
-                    quiet={!tv}
-                    label="下一集"
-                    icon={SkipForward}
-                    iconOnly={!tv}
-                    disabled={!next()}
-                    onPress={nextEpisode}
-                  />
-                  <If when={tv}>
+                    <CinemaButton
+                      label="下一集"
+                      icon={SkipForward}
+                      disabled={!next()}
+                      onPress={nextEpisode}
+                    />
                     <View class="flex-1" />
-                  </If>
-                  <If when={!tv}>
-                    <View class="flex-row items-center" style={{ gap: space('xxs') }}>
-                      <CinemaButton
-                        transport
-                        quiet
-                        label={volume() ? '静音' : '取消静音'}
-                        icon={volume() ? Volume2 : VolumeX}
-                        iconOnly
-                        disabled={!enabled()}
-                        onPress={() => {
-                          if (volume()) {
-                            savedVolume = volume();
-                            volume.set(0);
-                          } else volume.set(savedVolume || 0.8);
-                        }}
-                      />
-                      <View class="w-[54px]">
-                        <CinemaSlider
-                          label="音量"
-                          compact
-                          value={volume()}
-                          max={1}
-                          disabled={!enabled()}
-                          onChange={volume.set}
-                        />
-                      </View>
-                    </View>
-                  </If>
-                  <If when={tv || fullScreen()}>
                     <CinemaButton
                       testID="player-episode-panel"
                       label="选集"
@@ -1103,8 +1140,6 @@ export function Player(props: {
                         layer.set('episode-panel');
                       }}
                     />
-                  </If>
-                  <If when={tv}>
                     <CinemaButton
                       testID="player-more"
                       label="更多"
@@ -1114,25 +1149,138 @@ export function Player(props: {
                       }}
                       onPress={() => more.set(true)}
                     />
-                  </If>
-                  <If when={!tv}>
-                    <View class="ml-auto flex-row items-center" style={{ gap: space('xs') }}>
-                      <CinemaSelect
-                        transport
-                        label="播放速度"
-                        value={rate()}
-                        items={PLAYBACK_RATES.map((value) => ({
-                          value,
-                          title: `${value}×`,
-                        }))}
-                        disabled={!enabled()}
-                        onChange={(value) => rate.set(value as PlaybackRate)}
-                        onOpenChange={menuOpen.set}
+                  </View>
+                </CinemaControls>
+              </If>
+              <If when={!tv}>
+                <CinemaControls
+                  visible={layer() !== 'hidden'}
+                  variant="media"
+                  onMouseEnter={holdControls}
+                  onMouseLeave={releaseControls}
+                >
+                  <View style={{ width: '100%' }}>
+                    <View
+                      style={{
+                        paddingLeft: Math.max(space('lg'), safeFrameInsets().left),
+                        paddingRight: Math.max(space('lg'), safeFrameInsets().right),
+                        paddingTop: space('md'),
+                        gap: space('sm'),
+                        maxWidth: Math.max(288, Math.min(368, contentWidth() - space('3xl') * 2)),
+                      }}
+                    >
+                      <CinemaText
+                        testID="player-stage-title"
+                        variant="stage-info"
+                        headingLevel={2}
+                        lines={1}
+                      >
+                        {props.drama.title}
+                      </CinemaText>
+                      <If when={stageBadges().length > 0}>
+                        <View class="flex-row flex-wrap" style={{ gap: 6 }}>
+                          <Each of={stageBadges()} key={(badge) => badge}>
+                            {(badge) => (
+                              <View
+                                style={{
+                                  paddingHorizontal: 6,
+                                  paddingVertical: 2,
+                                  borderRadius: 4,
+                                  backgroundColor: token('cinema-active'),
+                                }}
+                              >
+                                <CinemaText variant="tag" lines={1}>
+                                  {badge()}
+                                </CinemaText>
+                              </View>
+                            )}
+                          </Each>
+                        </View>
+                      </If>
+                      <CinemaButton
+                        testID="player-stage-episodes"
+                        label="选集"
+                        displayLabel={`选集 · 全${episodeCount()}集`}
+                        endIcon={ChevronRight}
+                        quiet
+                        labelStyle={{ color: token('cinema-foreground') }}
+                        iconClass="text-cinema-foreground"
+                        style={{
+                          width: '100%',
+                          height: controlMetrics('lg').height,
+                          borderRadius: radius('md'),
+                          backgroundColor: token('cinema-active'),
+                          justifyContent: 'space-between',
+                        }}
+                        buttonRef={(ref) => {
+                          panelRef = ref;
+                        }}
+                        onPress={openEpisodes}
                       />
-                      <CinemaSelect
-                        transport
+                    </View>
+                    <View
+                      class="flex-row"
+                      style={{
+                        paddingLeft: Math.max(space('lg'), safeFrameInsets().left),
+                        paddingRight: Math.max(space('lg'), safeFrameInsets().right),
+                      }}
+                    >
+                      <CinemaSlider
+                        testID="player-timeline"
+                        label="播放进度"
+                        media
+                        value={preview() ?? position()}
+                        max={duration()}
+                        disabled={!enabled()}
+                        onChange={(value) => {
+                          cancelSuccessor();
+                          preview.set(value);
+                          interaction.update((value) => value + 1);
+                        }}
+                        onCommit={seek}
+                      />
+                    </View>
+                    <View
+                      class="flex-row items-center"
+                      style={{
+                        paddingLeft: Math.max(space('lg'), safeFrameInsets().left),
+                        paddingRight: Math.max(space('lg'), safeFrameInsets().right),
+                        paddingTop: space('sm'),
+                        paddingBottom: Math.max(space('sm'), safeFrameInsets().bottom),
+                        gap: space('xs'),
+                      }}
+                    >
+                      <CinemaButton
+                        media
+                        iconOnly
+                        label={paused() || !enabled() ? '播放' : '暂停'}
+                        icon={paused() || !enabled() ? Play : Pause}
+                        disabled={!enabled()}
+                        buttonRef={(ref) => {
+                          playRef = ref;
+                        }}
+                        onPress={toggle}
+                      />
+                      <CinemaButton
+                        media
+                        iconOnly
+                        label="下一集"
+                        icon={SkipForward}
+                        disabled={!next()}
+                        onPress={nextEpisode}
+                      />
+                      <View style={{ paddingLeft: space('sm') }}>
+                        <CinemaText variant="preview">
+                          {timeLabel(preview() ?? position())}/
+                          {timeLabel(duration() > 0 ? duration() : undefined)}
+                        </CinemaText>
+                      </View>
+                      <View class="flex-1" />
+                      <CinemaMenu
+                        testID="player-quality"
                         label="清晰度"
                         value={quality()}
+                        displayValue={quality() || media()?.info.quality || '自动'}
                         items={[
                           { value: '', title: '自动' },
                           ...qualities().map((value) => ({ value, title: value })),
@@ -1144,16 +1292,33 @@ export function Player(props: {
                         }}
                         onOpenChange={menuOpen.set}
                       />
-                      <If when={!tv && !!window}>
-                        {/* The web has no window mode and the host exposes no element fullscreen, so
-                        the button is absent rather than drawn permanently disabled. */}
+                      <CinemaMenu
+                        testID="player-rate"
+                        label="播放速度"
+                        value={rate()}
+                        displayValue="倍速"
+                        items={PLAYBACK_RATES.map((value) => ({
+                          value,
+                          title: `${value}×`,
+                        }))}
+                        disabled={!enabled()}
+                        onChange={(value) => rate.set(value as PlaybackRate)}
+                        onOpenChange={menuOpen.set}
+                      />
+                      <PlayerVolume
+                        value={volume()}
+                        disabled={!enabled()}
+                        onChange={volume.set}
+                        onOpenChange={menuOpen.set}
+                      />
+                      <If when={!!window}>
+                        {/* A browser has no host window mode, so the control is absent there. */}
                         <CinemaButton
                           testID="player-fullscreen"
-                          transport
-                          quiet
+                          media
+                          iconOnly
                           label={fullScreen() ? '退出全屏' : '全屏'}
                           icon={fullScreen() ? Minimize : Maximize}
-                          iconOnly
                           buttonRef={(ref) => {
                             fullScreenRef = ref;
                           }}
@@ -1161,40 +1326,42 @@ export function Player(props: {
                         />
                       </If>
                     </View>
-                  </If>
-                </View>
-              </CinemaControls>
+                  </View>
+                </CinemaControls>
+              </If>
             </View>
-            <If when={!tv && !fullScreen()}>
-              <View style={{ paddingTop: space('md'), gap: space('sm') }}>
+            <If when={!tv && !fullScreen() && stacked()}>
+              <View style={{ paddingTop: space('md') }}>
                 <If when={compactEpisodes()}>{desktopEpisodes(true)}</If>
-                <PlayerActions store={props.store} drama={props.drama} active={active} />
-                <CinemaText appearance={cinema() ? 'cinema' : 'page'} variant="time">
-                  空格 播放／暂停 · ←／→ 调整进度 · Esc 返回详情
-                </CinemaText>
               </View>
             </If>
             <If when={props.store.warning()}>
               <Notice
                 error
                 message={props.store.warning()}
-                retry={session.retry}
-                tone={cinema() ? 'cinema' : undefined}
+                tone={tv || fullScreen() ? 'cinema' : 'page'}
               />
             </If>
           </View>
-          <If when={!tv && !fullScreen() && !compactEpisodes()}>{desktopEpisodes(false)}</If>
+          <If when={!tv && !fullScreen() && !compactEpisodes()}>
+            <If when={stacked() || railOpen()}>{desktopEpisodes(false)}</If>
+          </If>
         </View>
       </Scroll>
-      <EpisodePanel
-        open={panel()}
-        onClose={closePanel}
-        cinema={cinema()}
-        desktop={!tv}
-        label="选集"
-      >
+      <EpisodePanel open={panel()} onClose={closePanel} cinema={panelCinema()} label="选集">
         <View class="flex-row items-center justify-between">
-          <CinemaText variant="title">选集</CinemaText>
+          <If
+            when={panelCinema()}
+            else={
+              <UiText role="title" accessibilityLevel={2} testID="player-episodes-panel-title">
+                选集
+              </UiText>
+            }
+          >
+            <CinemaText variant="title" headingLevel={2} testID="player-episodes-panel-title">
+              选集
+            </CinemaText>
+          </If>
           <CinemaButton
             label="关闭选集"
             icon={X}
@@ -1206,7 +1373,7 @@ export function Player(props: {
         </View>
         {(props.seasonEpisodesRenderer ?? ((episodeProps) => <SeasonEpisodes {...episodeProps} />))(
           {
-            cinema: true,
+            cinema: panelCinema(),
             seasons,
             detail: seasonDetail,
             drama: props.drama,
@@ -1220,13 +1387,24 @@ export function Player(props: {
           },
         )}
       </EpisodePanel>
-      <EpisodePanel open={more()} onClose={closeMore} cinema label="播放设置">
+      <EpisodePanel open={more()} onClose={closeMore} cinema={panelCinema()} label="播放设置">
         <View class="flex-row items-center justify-between">
-          <CinemaText variant="title">播放设置</CinemaText>
+          <If
+            when={panelCinema()}
+            else={
+              <UiText role="title" accessibilityLevel={2} testID="player-settings-panel-title">
+                播放设置
+              </UiText>
+            }
+          >
+            <CinemaText variant="title" headingLevel={2} testID="player-settings-panel-title">
+              播放设置
+            </CinemaText>
+          </If>
           <CinemaButton label="关闭播放设置" icon={X} iconOnly onPress={closeMore} />
         </View>
         <View testID="focus-entry-playback-settings" style={{ gap: space('lg') }}>
-          <CinemaSettingRow label="倍速">
+          <CinemaSettingRow label="倍速" cinema={panelCinema()}>
             {/* Five rates, all on the row: the panel is already an overlay, so a popup here would be
                 a second overlay a remote has to enter, walk and leave. 清晰度 no longer closes the
                 panel on choice either, so both rows behave the same way. */}
@@ -1238,7 +1416,7 @@ export function Player(props: {
               onChange={(value) => rate.set(value as PlaybackRate)}
             />
           </CinemaSettingRow>
-          <CinemaSettingRow label="清晰度">
+          <CinemaSettingRow label="清晰度" cinema={panelCinema()}>
             <CinemaChips
               label="清晰度"
               value={quality()}
@@ -1258,7 +1436,7 @@ export function Player(props: {
               }}
             />
           </CinemaSettingRow>
-          <CinemaSettingRow label="音量">
+          <CinemaSettingRow label="音量" cinema={panelCinema()}>
             <CinemaSlider
               label="音量"
               compact

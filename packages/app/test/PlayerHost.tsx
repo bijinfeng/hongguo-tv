@@ -104,20 +104,94 @@ export function registerPlayerHost(
         } else {
           expect(Math.abs(frame.y - rail.y)).toBeLessThan(2);
           expect(rail.x).toBeGreaterThan(frame.x + frame.width);
-          expect(frame.height).toBeGreaterThan(rail.height);
+          expect(Math.abs(rail.height - frame.height)).toBeLessThan(2);
           expect(rail.clipped).toBe(false);
           expect(app.shows('id:player-episode-story')).toBe(true);
         }
+        expect(app.shows('id:player-actions')).toBe(true);
+        expect(app.shows('id:player-stage-title')).toBe(true);
+        expect(app.shows('id:player-stage-episodes')).toBe(true);
         expect(app.layout('label:清晰度')?.clipped).toBe(false);
+        expect(app.layout('id:player-volume')?.clipped).toBe(false);
         expect(app.shows('id:desktop-sidebar')).toBe(!quietMode.quietWatching);
         // The cinema bar keeps its drag strip only where a window has controls to keep; a browser
         // has neither, so the page starts at the top instead of under a blank band.
         if (target === 'web')
           expect(heading.y).toBe(quietMode.quietWatching ? 0 : TITLE_BAR_HEIGHT);
       }
+      const lightPlayer = app.viewStyle('id:player')?.backgroundColor;
+      expect(lightPlayer).toBeTruthy();
+      const desktop = target !== 'android';
+      const lightHeading = desktop
+        ? app.spanStyle('id:player-heading-meta >> text:第 1 集 · 共 75 集').color
+        : undefined;
+      const wideRail = desktop && !reducedMotion;
+      const lightRail = wideRail
+        ? app.viewStyle('id:player-episode-rail')?.backgroundColor
+        : undefined;
+      const lightRailTitle = wideRail
+        ? app.spanStyle('id:player-episodes-title >> text:选集').color
+        : undefined;
+      const lightStageTitle = desktop
+        ? app.spanStyle('id:player-stage-title >> text:长夜之后').color
+        : undefined;
+      const lightStageEpisodes = desktop
+        ? app.spanStyle('id:player-stage-episodes >> text:选集 · 全75集').color
+        : undefined;
+      if (wideRail) {
+        expect(lightRail).toBeTruthy();
+      }
+      if (desktop) {
+        expect(lightStageEpisodes).toBe(lightStageTitle);
+      }
       await app.screenshot(`${artifacts}/player-light-${suffix}.png`);
       await app.setColorScheme('dark');
+      expect(app.viewStyle('id:player')?.backgroundColor).not.toBe(lightPlayer);
+      if (desktop) {
+        expect(app.spanStyle('id:player-heading-meta >> text:第 1 集 · 共 75 集').color).not.toBe(
+          lightHeading,
+        );
+        expect(app.spanStyle('id:player-stage-episodes >> text:选集 · 全75集').color).toBe(
+          lightStageEpisodes,
+        );
+      }
+      if (wideRail) {
+        expect(app.viewStyle('id:player-episode-rail')?.backgroundColor).not.toBe(lightRail);
+        expect(app.spanStyle('id:player-episodes-title >> text:选集').color).not.toBe(
+          lightRailTitle,
+        );
+        const selectedRange = app.spanStyle('id:episode-range-0 >> text:1-30');
+        const inactiveRange = app.spanStyle('id:episode-range-1 >> text:31-60');
+        expect(selectedRange.fontWeight).toBeGreaterThan(inactiveRange.fontWeight);
+        expect(selectedRange.color).not.toBe(inactiveRange.color);
+        expect(app.viewStyle('id:episode-range-0')?.backgroundColor).toBeUndefined();
+      }
       await app.screenshot(`${artifacts}/player-dark-${suffix}.png`);
+      if (wideRail) {
+        const frameTop = app.layout('id:player-media-frame')!.y;
+        await app.scroll('id:player-media-scroll', 400);
+        expect(app.layout('id:player-media-frame')!.y).toBe(frameTop);
+        await app.waitFor('id:player-episode-rail-close');
+        await app.press('id:player-episode-rail-close');
+        await app.waitFor('id:player-episode-rail', { state: 'gone' });
+        await app.screenshot(`${artifacts}/player-rail-closed-${suffix}.png`);
+        await app.press('id:player-stage-episodes');
+        await app.waitFor('id:player-episode-rail');
+        await app.screenshot(`${artifacts}/player-rail-reopened-${suffix}.png`);
+      }
+      if (desktop && !wideRail) {
+        await app.press('id:player-stage-episodes');
+        await app.waitFor('label:关闭选集');
+        const darkPanelTitle = app.spanStyle('id:player-episodes-panel-title >> text:选集').color;
+        await app.screenshot(`${artifacts}/episode-panel-dark-${suffix}.png`);
+        await app.setColorScheme('light');
+        expect(app.spanStyle('id:player-episodes-panel-title >> text:选集').color).not.toBe(
+          darkPanelTitle,
+        );
+        await app.screenshot(`${artifacts}/episode-panel-light-${suffix}.png`);
+        await app.setColorScheme('dark');
+        await app.press('label:关闭选集');
+      }
       expect(app.enabled('播放进度')).toBe(false);
       await app.press('重试');
       await app.waitFor('重试');
@@ -125,12 +199,17 @@ export function registerPlayerHost(
       if (target === 'android') await app.press('选集');
       if (target !== 'android' && reducedMotion) await app.scroll('id:player-media-scroll', 620);
       await app.waitFor('id:player-episode-1000');
-      await app.press('id:episode-range');
-      await app.press(target === 'android' ? '49–60 集' : '49–72 集');
+      if (wideRail) {
+        await app.press('id:episode-range-next');
+        await app.waitFor('id:player-episode-1030');
+        await app.press('id:episode-range-0');
+        await app.waitFor('id:player-episode-1000');
+      }
+      await app.press('id:episode-range-1');
       await app.waitFor('id:player-episode-1058');
       expect(app.enabled('第 60 集 · 未开放')).toBe(false);
       if (target !== 'android' && !reducedMotion)
-        expect(app.layout('id:player-episode-1071')?.clipped).toBe(false);
+        expect(app.layout('id:player-episode-1059')?.clipped).toBe(false);
       await app.screenshot(`${artifacts}/episodes-dark-${suffix}.png`);
       await app.press('id:player-episode-1058');
       await app.waitFor('长夜之后 · 第 59 集');
