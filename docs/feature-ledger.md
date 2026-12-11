@@ -8,6 +8,8 @@
 
 MVP 验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌面只认 macOS 真机，TV 只认 Android TV AVD 模拟器；TV 的 API／ABI 需记录，但 ABI 不作为通过门槛。物理电视（真实遥控、硬解、4K、overscan、观看距离）与 Windows／Linux 真机安装升级是平台限制，保留在证据里但不阻塞 MVP；各缺口小节仍照实写出这些未验事实。
 
+MVP 的 macOS 发行包使用 ad hoc 签名，不要求开发者账号、Developer ID、公证或 stapling；首次启动由用户手动放行。ad hoc 包的安装、启动与更新仍须在 macOS 真机验收；Developer ID／公证／stapling 只作为后续增强，不阻塞 MVP。
+
 基础 UI 正在迁移到官方 Longbridge（NSH 0.9.0）：重复基础组件与同名薄包装已删除，调用处使用官方 API；Web 两端 53/53 通过，TV 正式 APK 的真实搜索／播放／重启续播、已登录账号／收藏／同步、设置与系统 Gboard 方向／确认输入已验。中文 IME 候选、完整 TalkBack、macOS 已登录账号／持久偏好／前台播放与官方组件缺陷仍开放。兼容性与真实服务阻塞按子任务记录，其余工作继续推进。当前证据、上游弹层焦点／Select 禁用阻塞与宿主限制见 [功能台账](#基础组件还原)。
 
 2026-11-26 起 Web 不再是产品端，原 `apps/web` 改名 `apps/harness`；本文与历史记录里的「Web 轮次」「Web fixture」「Web 套件」指的都是这个无头 Chromium 验收宿主，其源码、命令与产物路径按当时名称保留，向下按「宿主」读即可。
@@ -99,7 +101,7 @@ MVP 验收宿主按 [ENGINEERING §9](./ENGINEERING.md#验收宿主矩阵)：桌
 
 ### 工程门禁
 
-当前使用 NSH 0.9.0（`24aaed6`），升级改动为分支 `feat/nsh-0.9-design-system`（PR #85，基于 `master` `bdc9b78`）。2026-12-10 `pnpm verify` 有一次退出 0 的记录：格式、Oxlint、包边界、契约与设计生成、三端 check／build 通过；业务 harness 5/5、Desktop 247 项（118 通过／129 跳过）、TV 196 项（103 通过／93 跳过）；`pnpm release check` 返回 `0.1.9` build 10。手写组件迁移补齐后按阶段分次复跑（日志在 `artifacts/ui-migration-2026-12-10/`），未再单次跑完 verify（本机内存不足），分阶段结果见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)。`pnpm security` 的 Rust 侧 `cargo deny` 全 ok，JS `pnpm audit` 因 `apps/site` 的 `css-what` 告警退出 1（与升级无关）；`nsh-testing 0.9.0` 的 wasm 编译缺陷（`Screen::chain` 仅非 wasm 编译）使任何 Web 宿主（`ui:preview` 与 `ui:test --target web`）在 0.9.0 下都无法构建，已用根 `.cargo/config.toml` 把 crates.io `nsh-*` 全量 pin 到上游未发布修复 `4a665bc`（#5115）解除，`ui:preview` 实测启动并 HTTP 200，`ui:test` 复跑通过（83 项：39 通过／0 失败／44 跳过）；headless 行为套件不受影响。版本、命令与阻塞见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)；升级前的 0.8.1 门禁与 Web 完整回归 53/53 只覆盖对应旧源码。
+当前使用 NSH 0.9.0（`24aaed6`），升级改动为分支 `feat/nsh-0.9-design-system`（PR #85，基于 `master` `bdc9b78`）。2026-12-10 `pnpm verify` 有一次退出 0 的记录：格式、Oxlint、包边界、契约与设计生成、三端 check／build 通过；业务 harness 5/5、Desktop 247 项（118 通过／129 跳过）、TV 196 项（103 通过／93 跳过）；`pnpm release check` 返回 `0.1.9` build 10。手写组件迁移补齐后按阶段分次复跑（日志在 `artifacts/ui-migration-2026-12-10/`），未再单次跑完 verify（本机内存不足），分阶段结果见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)。2026-12-11 复跑 `pnpm security` 退出 0：Rust `cargo deny` 与 JS `pnpm audit --audit-level moderate` 均无已知问题（此前 `apps/site` 的 `css-what` 告警不再复现）；`nsh-testing 0.9.0` 的 wasm 编译缺陷（`Screen::chain` 仅非 wasm 编译）使任何 Web 宿主（`ui:preview` 与 `ui:test --target web`）在 0.9.0 下都无法构建，已用根 `.cargo/config.toml` 把 crates.io `nsh-*` 全量 pin 到上游未发布修复 `4a665bc`（#5115）解除，`ui:preview` 实测启动并 HTTP 200，`ui:test` 复跑通过（83 项：39 通过／0 失败／44 跳过）；headless 行为套件不受影响。版本、命令与阻塞见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)；升级前的 0.8.1 门禁与 Web 完整回归 53/53 只覆盖对应旧源码。
 
 2026-12-04 的旧源码（稳定 HEAD `bf6e67c0a` 加工作树）曾在三端业务各失败 1 项，均为官方 AlertDialog 默认取消焦点；2026-12-07 的 `onOpen` 焦点回落后，当前业务确认流程通过。官方裸组件 probe（AlertDialog 默认焦点、Select 禁用后提交、Web DataTable 焦点）仍失败，不能据此宣称上游缺陷已修复；版本、复现与边界见[兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)。0.8.0 及更早结果只覆盖对应源码。
 
@@ -136,10 +138,16 @@ MVP 桌面验收平台为 macOS 真机（见 [ENGINEERING §9](./ENGINEERING.md#
 
 2026-12-09 当前源码 `be61550d2`：正式桌面入口（包内 Rust、真实上游）在 macOS 完成只读浏览（首页、搜索“重生”、详情、返回重开、排行榜、日历、设置、账号、观看记录）和游客真实播放（第 1 集 3→6 秒、暂停 6→6、恢复 8 秒、seek 8→18 秒、下一集重新起播 3 秒、同会话记录“看到 00:08”）。账号页显示“还未登录”，没有登录、云写或游客合并。全屏进入后画面仍在但进度停在 00:18，三十秒内不推进，和 2026-12-05 的观察一致；重启续播、清晰度切换、后台、长播和真实失败恢复仍未验。命令、截图与限制见[本轮记录](./history/2026-12-09/macos-live-playback.md)。
 
+2026-12-11 已定位并修复全屏停播：全屏过渡期间 NSH 会短暂报告 `background`，但窗口同时为 `fullScreen`、可见且有焦点；播放器误把它当成真实后台并暂停。修复增加模式切换保护窗，只有窗口真实失焦或进入后台才暂停。macOS 真机窗口与本地真实媒体探针已验证全屏进度 3→6 秒、退出后继续到 10 秒，后台释放回归仍通过。屏幕解锁后，正式入口线上剧目探针通过：全屏 `00:06→00:12`、退出后继续到约 `00:16`；真实清晰度列表含 `360P/480P/540P/720P/1080P`，选择 `720P` 后进度继续到约 `00:19`，无播放错误。另用真实窗口焦点验证：切到 Finder 后进度停在 `00:04` 并显示“播放”，切回后手动恢复至 `00:06`，无失败。证据见[全屏修复记录](./history/2026-12-11/macos-fullscreen-playback.md)与[窗口失焦记录](./history/2026-12-11/macos-background-playback.md)。
+
+2026-12-11 正式安装包 `0.1.10`（ad hoc）完成 macOS 真机优雅退出重启续播：详情页从约 `00:44` 起播并推进到 `01:16`，`Cmd+Q` 后本地记录保留第 2 集 `76.0` 秒；重新打开并切到前台后，首页续播卡恢复 `第 2 集 · 01:16`，点击继续从 `01:16` 起播到 `01:18`，随后窗口失焦按策略暂停。记录见[重启续播验收](./history/2026-12-11/macos-live-restart-resume.md)。
+
+2026-12-11 正式安装包 `0.1.10` 完成 macOS 真机 10 分钟连续播放：从第 2 集 `01:20` 起播，5 分钟后到第 4 集 `00:12`，10 分钟后到第 5 集 `02:33 / 02:34`，期间自动完成第 2 → 3 → 4 → 5 集切集，无“播放遇到问题”；结束时的暂停来自窗口失焦策略。本地进度写为第 5 集 `153.69` 秒，`sync_outbox` 随后清空并推进 `last_sync`。记录见[长播验收](./history/2026-12-11/macos-long-playback.md)。
+
 此前同账号同剧实际播放 8→87 秒、暂停后恢复至 160 秒，SQLite 进度和同步 ACK 已观察。
 
 - 旧 409 仍未解释，首帧截图／远端原始进度回读未验。
-- 完整管理、后台、全屏、稳定性继续待验；这些需在 macOS 真机上补齐才算 MVP 通过。
+- 完整管理、最小化／隐藏后的媒体释放、30 分钟以上长播、强杀重启续播和失败恢复继续待验；10 分钟连续播放与自动切集、全屏、线上清晰度切换、窗口失焦暂停／恢复和正常退出重启续播已在 macOS 真机通过。
 - 开箱详情／选集与播放本身未在 0.8.1 复验；长播、切集、后台、硬解均未验。
 - **NSH Linux `lifecycle()` 平台缺陷已随 0.8.1 修复**（0.7.1／0.7.2 仍恒报 `background`，当前 `.nsh-version` 为 0.9.0），并已于 2026-12-09 在真机 Linux 宿主（Ubuntu GNOME，Wayland，`GDK_BACKEND=x11`）复验：真实入口数据页不再停在骨架屏，`app.texts()` 返回真实产品文案。macOS 按整个应用计算不受影响，Windows 有同类缺陷（[#3287](https://github.com/longbridge/nsh/issues/3287)）。定位过程见[平台限制排查归档](./history/2026-11-27/linux-platform-limits.md)。
 - **Linux 隐藏标题栏时 GTK 窗口按钮在浅色下不可见**（[#3381](https://github.com/longbridge/nsh/issues/3381)，浅色对比度 1.05:1）；修复 PR 已合入上游 `main`，不在 0.8.1。**Linux 的 GTK 窗口按钮尺寸与间距不可由应用调整**（[#4927](https://github.com/longbridge/nsh/issues/4927)，已关闭 Done），因此 Linux 改为无边框窗口（运行时 `frame: "none"` 且 `titleBar.style` 报 `default`，NSH 走 `show_header` 移除 GTK 覆盖层）并由应用自绘最小化／最大化／关闭与八条缩放边，macOS／Windows 仍保留原生控件。无边框同时移除了 GTK CSD 的阴影、圆角与缩放边；应用现在在 Linux／Web 最外缘绘制 1 point `border` token 边补足可见轮廓（全屏不绘）。上游 [#5412](https://github.com/longbridge/nsh/issues/5412) 提案 `titleBar.controls: "app"`，在保留 CSD 的同时关闭 GTK overlay 控件；发布后按活跃 OpenSpec `desktop-window-chrome` 任务 6.2 迁回官方 frame，并删除自绘边界与缩放边。实现与复验状态见该变更。
@@ -173,6 +181,7 @@ A 浏览基线保留；B4c 生产 APK 的 DPAD／媒体键／硬件 Escape 已�
 精选、顶部导航、找剧与上新、续看横卡、横排海报铺满、桌面滚动续载与 TV 方向键预取已完成 Web 与 API34 arm64 真机核对。三端 check／build、lint、设计生成校验、TV 资源测试通过；API34 arm64 正式／本地 debug APK 以真实目录与本机观看记录核对浅深色、默认与 130% 字号顶部几何、返回来源与遥控聚焦，设置回归 96/96。Web 预览与整页套件使用合成数据。
 
 - 开放：上游真实 `/play/info` 在正式入口曾播放失败，未取得首帧；账号写读仅覆盖局部；完整 TalkBack 播报与遍历、其他 IME、逐帧动效未验；物理电视、200% 字号、读屏与真实播放未复验；4K 输出与物理设备按平台限制记录。
+- 2026-12-11 API34 arm64／1920×1080／density 320：200% 浅深首页、单集真实播放、暂停／恢复、非零本地检查点恢复与播放设置展示取得部分证据；后续同集时间从 `01:37` 回到 `01:10` 原因未明，自动切集和长播未通过。AVD 启动时已清空数据，本批不含已登录验收。真实搜索失败，同机接口请求 HTTP `444` 支持上游限制判断。图库初始焦点与等待态已修复，合成组件套件首个 100% 浅色 profile 最多 20 项 PASS 后触发 120 秒总超时，清理后才出现 UiAutomation 断连；六档全量未通过，严格截图断言保留。详见[记录与限制](./history/2026-12-11/tv-200-percent-live.md)。
 - 2026-12-09 当前源码 `be61550d2` 的 `native-business watch` 在固定 API34 arm64 浅色／深色／130% 各 18/18；自动 resume 旧断言因 APK 文案过期失败，当前宿主手工续播通过；TalkBack 语义 12/12，实际语音与完整遍历、深色／大字 resume、长播和中文 IME 候选未验。命令、APK SHA、截图与限制见[本轮记录](./history/2026-12-09/tv-native-business.md)。
 - 逐项设备读数与排查过程见[验收详情归档](./history/2026-11-27/tv-v4-acceptance-detail.md)。
 
@@ -206,7 +215,7 @@ macOS 图形宿主在 1180×780 与 1440×1000 浅深 4/4 通过；桌面 headle
 
 ### 桌面观看记录
 
-桌面 headless 记录与收藏管理 25/25、统计来源焦点 1/1、日历回归 13/13（共 39/39）；macOS 图形宿主两档窗口合成用例 2/2。正式 macOS 入口用真实账号只读核对观看记录、进度和统计空周期。首页续播入口与宿主上的官网播放／重启续播已通过，macOS 真机重启后的续播入口仍待观察。
+桌面 headless 记录与收藏管理 25/25、统计来源焦点 1/1、日历回归 13/13（共 39/39）；macOS 图形宿主两档窗口合成用例 2/2。正式 macOS 入口用真实账号只读核对观看记录、进度和统计空周期。首页续播入口与宿主上的官网播放／重启续播已通过；2026-12-11 正式安装包正常退出重启后，首页卡片恢复第 2 集 `01:16`，点击继续从 `01:16` 起播到 `01:18`，详见[重启续播验收](./history/2026-12-11/macos-live-restart-resume.md)。强杀重启仍待观察。
 
 - 真实账号的删除和统计重置待验；确认弹窗仍有 Longbridge 既有诊断警告。
 
@@ -259,7 +268,7 @@ macOS 图形宿主 4/4（详情、演员作品末项、键盘返回）与三行�
 macOS 与 Web 播放器布局及错误恢复各 2/2；窗口模式沿用公共外壳，影院黑色只留在媒体画面，安静观看默认关闭且状态持久化。正式 macOS 入口已用真实剧集出画、暂停稳定、打开关闭倍速菜单后返回。
 
 - 全屏只有窗口模式：宿主 `window` 不可用且 NSH 生成类型无元素级全屏 API（`apps/harness/.nsh/types/nsh/desktop.d.ts:564`），故不渲染常禁用的全屏按钮；退出全屏（按钮或宿主 Escape）后焦点回到触发器。
-- 真实片源全屏连续播放、清晰度切换、读屏与 TV 原生未复验；曾遇真实取源返回 `UNSUPPORTED_CONTENT_TYPE` 显示播放失败。
+- 真实片源全屏连续播放与清晰度切换已在 macOS 真机通过；读屏与 TV 原生未复验，曾遇真实取源返回 `UNSUPPORTED_CONTENT_TYPE` 显示播放失败。
 
 ### 基础组件／还原
 
@@ -340,7 +349,7 @@ macOS 与 Web 播放器布局及错误恢复各 2/2；窗口模式沿用公共�
 设置页已实现主题、自动播放、记住位置、默认倍速、安静观看、账号入口、应用更新（仅宿主有 updater）与恢复默认；偏好经 NSH Storage 本机持久化；桌面经 NSH `installOnQuit` 暂存安装。TV 新布局保留同一偏好 owner，普通偏好保存失败可在原行重试；关于展示构建元数据与项目 MIT 许可，桌面与 TV 最后一节都是关于；语言／缓存／预取／诊断／许可无真实数据源不展示。
 
 - 三端 app settings 回归各 4／4；共享更新状态回归 7／7（含暂存、提前重启失败仍保留暂存、回执只报告一次）。设置页截图见 `artifacts/tv-visual/web/tv-settings-{light,dark}.png`。
-- 未验：模拟器设置与遥控操作、安静观看／自动播放／续播的真实播放实看、macOS 正式签名升级、桌面「准备安装 → 退出 → 下次启动为新版本」、强杀后回执报告「上次更新未完成」、立即重启失败后退出仍完成换入。物理 Android TV 与 Windows／Linux 桌面真机按平台限制记录。
+- 未验：模拟器设置与遥控操作、安静观看／自动播放／续播的真实播放实看、立即重启失败后回退到退出时安装。macOS ad hoc 包的安装与更新、桌面「准备安装 → 退出 → 下次启动为新版本」、强杀后回执报告「上次更新未完成」和“立即重启更新”已于 2026-12-11 在正式包 `0.1.9 → 0.1.10` 通过，见[更新验收](./history/2026-12-11/macos-adhoc-update.md)。物理 Android TV 与 Windows／Linux 桌面真机按平台限制记录。
 - 离线剧集能力待核对，不以预取代证。
 
 ### TV 诊断上报
@@ -370,18 +379,18 @@ TV 设置页「诊断数据 → 发送诊断数据」默认关闭；打开后宿
 - Linux x64 源码构建与打包已在本机 Ubuntu 26.04（GTK 4.22／WebKitGTK 6.0 2.52）通过：`pnpm check`／`build`／`package:desktop` 退出码 0，产出 `红果` 与 `红果.tar.gz`，`ldd` 无缺失库，GTK 窗口渲染首页骨架并发出真实上游请求。**限制**：构建借用 `/tmp` 外隔离 sysroot 而非系统安装，不等于「干净宿主按文档可构建」；安装包交互、真实数据界面加载与窗口装饰仍未验收。
 - 桌面默认窗口尺寸已修正为 `window.defaultSize` 1180×780（此前 NSH Linux 宿主回退 390×844，与 DESIGN 冲突），X11 实测生效。**仅在 X11／XWayland 量化确认，GNOME Wayland 原生窗口未取得几何证据。**
 - Linux 窗口无边框／阴影（Linux 平台限制，不阻塞 MVP）：0.6.1 未改变，Yaru 归因已被受控实验证伪；本机 X 会话无合成器，装饰未取得可靠视觉证据。如需支持该平台，在带合成器环境取 32 位 ARGB 截图后报 NSH 上游。
-- macOS 为 ad hoc 签名，无 Developer ID／公证，按已确认决定由用户手动放行；MVP 发行验收需在 macOS 真机补齐签名路径。
-- N-1 → N 桌面升级已在真实宿主机通过（本机 `Applications/红果.app`，`0.1.0`→`0.1.1`，服务端 `releases/latest` 与 `latest.json` 同步核对）。**只覆盖 macOS arm64 与应用内更新路径**；强制终止后回执报「上次更新未完成」、立即重启失败后退出仍完成换入两条分支待补，Windows／Linux 升级按平台限制记录。
+- macOS 为 ad hoc 签名，无 Developer ID／公证；按已确认决定，MVP 不要求开发者账号，首次启动由用户手动放行。2026-12-11 已在 macOS 真机用正式 `v0.1.9` → `v0.1.10` 通过 ad hoc 安装、应用内下载／校验、退出后换入、强杀回执与立即重启；仅“立即重启失败后回退到退出时安装”未人为制造故障。Developer ID／公证／stapling 只作为后续增强，不阻塞 MVP。
+- N-1 → N 桌面升级已在真实宿主机通过（本机 `Applications/红果.app`，`0.1.9`→`0.1.10`，GitHub 正式归档与校验文件）。**本轮覆盖 macOS arm64 与应用内更新主路径、强杀回执、立即重启成功**；立即重启失败后的退出回退、Windows／Linux 升级仍按平台限制记录。详见[更新验收](./history/2026-12-11/macos-adhoc-update.md)。
 - 2026-12-10 Go 迁移链与 `upstream/` 快照退役。在 PATH 完全不含 Go 的环境（Homebrew 目录排除 `go`／`gofmt`，`command -v go` 为空）、合并 NSH 0.9.0 + Rust 1.97 主干后，`pnpm setup:workspace`、`pnpm verify`、`pnpm package --target desktop`、`pnpm package --target tv` 均退出码 0；产出 `红果.app`、macOS 归档与 `红果.apk`。macOS release runner 需在打包命令（`tooling/src/process.mjs::packageCargoEnv`）保持 `CARGO_PROFILE_RUNNER_STRIP=none`，否则当前锁定的 NSH/Rust 组合会把 proc-macro dylib 裁成非法 Mach-O（`mis-aligned LINKEDIT string pool`）。**限制**：不是全新未安装 Go 的主机，只验证 PATH 中无 Go；打包仍为未签名开发包。日志：`.local/verify-merge-no-go.log`、`.local/package-merge-desktop.log`、`.local/package-merge-tv.log`。
-- **未完成**：Windows／Linux 实际安装与真机验收、完整产品矩阵与 N-1 升级、正式签名／公证／SBOM；不阻塞 MVP，但不得宣称两平台已支持。`release-signing` environment 保护为空，发布 job 不挂 environment。
+- **未完成**：Windows／Linux 实际安装与真机验收、完整产品矩阵与 N-1 升级、SBOM；macOS Developer ID／公证／stapling 不作为 MVP 门槛，也不阻塞 MVP。不得宣称两平台已支持。`release-signing` environment 保护为空，发布 job 不挂 environment。
 
 ### 安全
 
-NSH 0.9.0 根依赖图的 Rust 侧 `cargo deny` 通过（`advisories ok, bans ok, licenses ok, sources ok`，保留既有 duplicate／yanked 警告）；但 `pnpm security` 整体退出 1：其 `pnpm audit --audit-level moderate` 报 3 个 moderate，全部在 `apps/site > astro > svgo > css-what`（`GHSA-4x64-245j-54h4`／`GHSA-2xp8-p559-r942`／`GHSA-9j36-46c5-8qff`，修复版本 `>=8.1.0`）。CSS-what 是 Web 站点的 JS 传递依赖，`pnpm-lock.yaml` 未改，与本次 NSH 升级无关，属依赖告警库变动。策略以 `tooling/deny.toml` 和[依赖检查](./dependencies/native-release-security.md)为准。
+NSH 0.9.0 根依赖图的 Rust 侧 `cargo deny` 通过（`advisories ok, bans ok, licenses ok, sources ok`，保留既有 duplicate／yanked 警告）。2026-12-11 复跑 `pnpm security` 整体退出 0：JS `pnpm audit --audit-level moderate` 当前无已知漏洞（2026-12-10 曾在 `apps/site > astro > svgo > css-what` 报 3 个 moderate，现未复现；锁定版本仍为 `css-what@8.1.0`）。依赖告警库会随时间变化，门禁结果按运行日期保留。策略以 `tooling/deny.toml` 和[依赖检查](./dependencies/native-release-security.md)为准。
 
 - `pnpm security` 只按根工作区跑 `cargo deny --locked --config tooling/deny.toml check`（`tooling/src/cli.mjs:357-360`，cwd 固定为仓库根），NSH 生成宿主锁文件（`apps/*/.nsh/rust/Cargo.lock`，含 bincode 1.3.3、syntect、two-face）不在其范围。
 - 保留 chrono unmaintained 例外（RUSTSEC-2026-0543，无修复版本，到期 2027-02-28）；ttf-parser 与 curve25519-dalek 4 例外已移除。官方图标包许可证例外限定到精确版本；Longbridge Git 来源获准且由 lock 固定提交，重复版本警告保留。NSH 0.9.0 升级复核：`webpki-roots =0.26.11` 例外所依赖的 `tokio-tungstenite` 已退出依赖图，该过期例外删除；复核后 `cargo deny` 仍 advisories／bans／licenses／sources 全 ok。宿主锁文件仍未纳入同一策略。
-- **未完成**：SBOM／provenance／NOTICE 与 Gitleaks 均未接入 `.github`（`grep -rIl` 为空）。单独 `pnpm audit --audit-level moderate` 此前实测 exit 0；2026-12-10 复跑因 `css-what` 3 个 moderate 告警退出 1（见上），属依赖告警库变动。
+- 2026-12-11 已接入供应链门禁：CI 与发布前扫描完整提交历史（锁定 `gitleaks`），Release 生成 SPDX SBOM（锁定 `syft v1.57.2`）、为五个平台归档生成构建证明，并上传 `sbom.spdx.json` 与 `THIRD_PARTY_NOTICES.md`。本机已用 `gitleaks 8.30.1` 跑完整历史无泄漏、`actionlint 1.7.12` 通过、`syft` 扫描干净导出生成 SPDX-2.3（4989 packages）。**未完成**：发布工作流尚未在 GitHub Actions 实跑；`THIRD_PARTY_NOTICES.md` 仍是已核对组件的声明，不等于全量依赖许可证汇总。仓库根已有 MIT `LICENSE`，不将其列为缺口。证据见[供应链门禁接入](./history/2026-12-11/supply-chain-gates.md)。
 
 ### 待核对与不提供项
 
@@ -400,7 +409,7 @@ NSH 0.9.0 根依赖图的 Rust 侧 `cargo deny` 通过（`advisories ok, bans ok
 | 真实播放间歇失败                     | `2026-11-15T08-21-31-073Z/` 和 `08-29-22-483Z/`，后者一次 UI 重试恢复但整轮仍失败                                                                                                                                                                                                                      | 保留原始失败与安全诊断，单列恢复路径；不宣称稳定性通过                                                                                              |
 | 封面加载与 UI 证据不足               | 最新 Web 历史和失败详情仍有灰占位，原生错误页焦点仍在搜索框                                                                                                                                                                                                                                            | 补实际成功加载与错误／重试焦点观察；不从 JSON 或静态图推断                                                                                          |
 | E1／平台剩余流程                     | 当前通知变更任务除 4.3 外已完成；三端 NSH 检查／构建／测试及通知功能／UI 审查通过                                                                                                                                                                                                                      | 按端补正式入口真实流程；账号通知 4.3 仍开放，不自动关闭 E1                                                                                          |
-| 供应链与发行阻塞                     | 根 `pnpm security` 的 Rust 侧 `cargo deny` 通过、JS `pnpm audit` 因 `css-what` 退出 1；chrono advisory 无修复版本、宿主锁文件不在根图；Windows／Linux 无安装包                                                                                                                                         | 按依赖责任处理并保留门禁；macOS 与 TV 模拟器的签名、安装与升级通道按 §9 矩阵验收；两平台桌面按平台限制记录                                          |
+| 供应链与发行阻塞                     | 2026-12-11 `pnpm security` 退出 0；Gitleaks／SBOM／provenance／NOTICE 已接入工作流，发布工作流未在 GitHub Actions 实跑；chrono advisory 无修复版本、宿主锁文件不在根图；完整 NOTICE 待核对，根目录已有 MIT `LICENSE`；Windows／Linux 无安装包                                                          | 实跑工作流并核对发布资产；核对第三方许可证与完整 NOTICE；macOS 与 TV 模拟器的签名、安装与升级通道按 §9 矩阵验收；两平台桌面按平台限制记录           |
 | Linux 窗口无边框／阴影               | 0.6.1 未修复（`system.rs` 与 0.6.0 逐字节相同）；Yaru 归因已被受控实验证伪；本机无合成器，装饰未取得可靠视觉证据                                                                                                                                                                                       | 平台限制，不阻塞 MVP；如需支持该平台，在带合成器环境取 32 位 ARGB 截图后报 NSH 上游                                                                 |
 | TV 套件 flaky，根因未定              | `apps/tv` headless 套件曾连跑四次得到 11／0／0／10 个失败；同批含共享套件缺 target 分支（`nav-history` 9 项：TV 导航只有 `nav-home`／`nav-discover`／`nav-rank`／`nav-mine`，桌面才有 `nav-history`）                                                                                                  | 未修，根因未定：逐项判定 `nav-history` 该走 TV 层级还是只在桌面跑，并确认共享套件在 TV 的模块加载顺序                                               |
 | 本机 web target 编不了 TV crate      | `apps/tv` 下 `nsh test --target web` 必然失败：`nsh.json` 只有 `"rust": "native"`，NSH 生成的 web crate 无条件依赖该 crate，`native-bridge` → `http-api` → `tokio/net` 进了 wasm，`mio` 报 `crate::sys::*` unresolved（`UdpSocket::from_raw_fd` 类型不符等 48 处）；NSH 没有按 target 限定依赖的配置项 | 无需修：`nsh test` 不带 `--target` 即 headless，走 host 编译，TV 套件正常跑。**不要用 `--target web` 跑 `apps/tv`**；`apps/harness` web target 正常 |
@@ -438,7 +447,7 @@ NSH 0.9.0 根依赖图的 Rust 侧 `cargo deny` 通过（`advisories ok, bans ok
 | [设置页整页滚动](./history/2026-12-08/settings-page-scroll.md)                                                     | 2026-12-08 桌面设置页改由 `PageScroll` 承载整页；settings Web 套件与页头在滚动区断言通过；真实宿主滚动与视觉待验                 |
 | [设置分类标签](./history/2026-12-08/settings-tabs.md)                                                              | 2026-12-08 桌面设置改为官方 line Tabs 单类内容；settings Web 套件通过；真实宿主标签吸顶、键盘与视觉待验                          |
 | [2026-12-09 全量门禁](./history/2026-12-09/gate.md)                                                                | 当前源码完整 verify 结果、日志与限制；官方裸组件 probe 仍失败                                                                    |
-| [macOS 正式桌面真实浏览与游客播放](./history/2026-12-09/macos-live-playback.md)                                    | 当前源码真实数据只读浏览、游客播放／暂停／seek／切集／同会话记录；全屏停播、重启续播未验                                         |
+| [macOS 正式桌面真实浏览与游客播放](./history/2026-12-09/macos-live-playback.md)                                    | 当前源码真实数据只读浏览、游客播放／暂停／seek／切集／同会话记录；全屏停播已修复，真实剧目与正常退出重启续播已在 2026-12-11 补验 |
 | [TV 当前源码真实观看与重启续播](./history/2026-12-09/tv-native-business.md)                                        | API34 arm64 浅色 watch 18/18、手工续播；自动 resume 旧断言、深色／大字／IME／TalkBack／长播未验                                  |
 | [设置页还原批次](./history/2026-11-17/settings-page.md)                                                            | 单列设置页与真实偏好、NSH Storage 持久化、当批源码三端套件与 Web／macOS／Android TV 模拟器截图；物理端、真实播放与签名升级仍待验 |
 | [最新播放与最终工程检查](./history/2026-11-15/VALIDATION.md#实际播放进度确认--2026-11-15局部真实流程)              | Web 真实轮次失败、原生 409、一次原生诊断恢复、实际图像复核与最终 verify；诊断不算完整验收                                        |

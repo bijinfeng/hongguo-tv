@@ -237,6 +237,7 @@ export function ComponentGallery(props: ComponentGalleryProps) {
   const episode = signal(12);
   const episodePanel = signal(false);
   let dialogSource: ViewRef | undefined;
+  let dialogAction: ViewRef | undefined;
   let confirmSource: ViewRef | undefined;
   let panelSource: ViewRef | undefined;
   let scroll: ScrollRef | undefined;
@@ -528,6 +529,7 @@ export function ComponentGallery(props: ComponentGalleryProps) {
 
                     selected={selectedAction()}
                     loading={pendingAction()}
+                    disabled={pendingAction()}
                     testID="gallery-primary-selected"
                     onPress={() => selectedAction.set(!selectedAction())}
                     accessibilityLabel={selectedAction() ? '已选择观看' : '选择观看'}
@@ -1415,6 +1417,7 @@ export function ComponentGallery(props: ComponentGalleryProps) {
           onOpenChange={({ open }) => dialog.set(open)}
 
           accessibilityLabel="观看记录"
+          onOpen={() => dialogAction?.focus()}
           onClose={() => {
             (() => dialogSource?.focus())();
           }}
@@ -1433,6 +1436,9 @@ export function ComponentGallery(props: ComponentGalleryProps) {
                   variant="default"
                   onPress={() => dialog.set(false)}
                   accessibilityLabel="完成"
+                  ref={(ref) => {
+                    dialogAction = ref;
+                  }}
                 >
                   {'完成'}
                 </Button>

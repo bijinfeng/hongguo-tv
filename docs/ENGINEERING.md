@@ -295,6 +295,8 @@ TV 的遥控与输入验收在模拟器上完成：DPAD／媒体键／硬件 Esc
 
 桌面同理：macOS 真机通过即满足 MVP；Windows／Linux 仍是构建目标，产物继续出未签名预览包，但真机安装、签名与 N-1 升级不作为 MVP 验收条件，其状态与原因保留在未验要点中。NSH 在 Linux 上的宿主缺陷只影响该平台，不构成 MVP 阻塞。
 
+macOS 的 MVP 发行包使用 NSH ad hoc 签名，不要求 Apple Developer 账号、Developer ID、公证或 stapling；首次启动由用户在系统设置中手动放行。MVP 仍须验证 ad hoc 包的安装、启动、应用内更新与 N-1 → N；Developer ID／公证／stapling 只作为后续增强，不阻塞 MVP，也不得写成已通过。
+
 测试分为纯逻辑、语言集成、跨语言契约、宿主/安装、真机与真实媒体五层；其中宿主层对应上表，不再把未列入 MVP 的设备当成必验层。默认自动测试使用可重复 fixtures，不以随机的真实短剧标题和封面为断言。真实内容验证单独记录时间、平台和局限。
 
 按**保护对象**另分三类，判断一个测试该不该留时先看它属于哪类：产品测试保护用户能感知的行为或记录不变量（库写入、账号隔离、播放进度、发布签名），缺失时会静默出错，必须留；契约测试保护生成物与手写消费方之间的一致性（`design-tokens`、`codegen`、`update-manifest`），漂移会让构建产出错误但自洽的结果，必须留；**重构护栏**保护的是工具链自身的结构调整，例如参数解析、共享 runner、`*-host` 表驱动，删掉被测代码时它们不会失败——它们值得写，但不该被当作功能完成度的证据。改动工具链时先补前两类，护栏随重构一起删改，不单独扩写。
@@ -318,7 +320,7 @@ flowchart LR
   Tag[受保护版本标签] --> Verify[完整质量与兼容门禁]
   Verify --> Build[各平台原生构建]
   Build --> Smoke[安装与升级冒烟]
-  Smoke --> Sign[平台签名与公证]
+  Smoke --> Sign[平台签名（MVP macOS 为 ad hoc）]
   Sign --> FinalCheck[验签与最终产物冒烟]
   FinalCheck --> Evidence[摘要 SBOM 来源证明]
   Evidence --> Draft[草稿发布与验收]
@@ -329,7 +331,7 @@ flowchart LR
 
 桌面/TV 完整产物链接匹配的 Rust 核心。用户不需要 Node、Rust 编译器、NSH CLI 或本地开发服务。干净构建与发行环境不安装 Go；验收宿主与 `services/core-api` 只在本机运行，不构成发行物。
 
-macOS 使用 Developer ID 签名/公证，Windows 使用 Authenticode，Android 使用受保护 keystore；Linux 发布校验摘要及适用的签名。NSH 更新清单签名、平台代码签名、供应链来源证明分别验证，互不替代。MVP 的发行验收在 macOS 真机与 Android TV 模拟器上完成；Windows／Linux 产物按未签名预览归档继续产出，其签名、安装与 N-1 升级不阻塞 MVP，但也不得标成正式发行或已支持。
+macOS MVP 使用 NSH ad hoc 签名，不要求 Apple Developer 账号、Developer ID、公证或 stapling；首次启动由用户手动放行。Windows 使用 Authenticode，Android 使用受保护 keystore；Linux 发布校验摘要及适用的签名。NSH 更新清单签名、平台代码签名、供应链来源证明分别验证，互不替代。MVP 的发行验收在 macOS 真机与 Android TV 模拟器上完成；macOS 仍须验证 ad hoc 包的安装、启动、应用内更新与 N-1 → N；Developer ID／公证／stapling 只作为后续增强，不阻塞 MVP，也不得写成已通过。Windows／Linux 产物按未签名预览归档继续产出，其签名、安装与 N-1 升级不阻塞 MVP，但也不得标成正式发行或已支持。
 
 发布记录包含产品版本、Git SHA、行为参考来源、NSH 版本、Rust/Node/pnpm 版本、target/ABI/SDK、协议版本、构建 job、摘要与已完成的验收。使用锁定 Syft 生成覆盖实际 Rust/JS/Android/原生依赖的 SBOM，校验许可证和第三方 NOTICE。构建 provenance/签名通过受控 CI 身份生成。
 

@@ -58,4 +58,4 @@ workflow 顺序为：候选回验 → 上传草稿 → 鉴权下载回验 → �
 
 ## 剩余边界
 
-该元数据批次当时尚未接客户端；后续 Rust 验签／下载、APK 身份复核和安装 adapter 已实现，当前证据和未验范围见 [客户端更新](./client-updates.md)。2026-11-20 该通道随 `v0.1.0` 首次端到端实跑：两端候选回验、上传、鉴权下载回验、匿名下载比较与晋级 latest 均通过。桌面 N-1 → N、macOS Developer ID/公证、Windows/Linux、TV 真机安装器和真实网络仍未验收。该元数据批次无依赖变化，未重跑 security；工作区并行 UI/设计改动保留。
+该元数据批次当时尚未接客户端；后续 Rust 验签／下载、APK 身份复核和安装 adapter 已实现，当前证据和未验范围见 [客户端更新](./client-updates.md)。2026-11-20 该通道随 `v0.1.0` 首次端到端实跑：两端候选回验、上传、鉴权下载回验、匿名下载比较与晋级 latest 均通过。桌面 ad hoc 包 N-1 → N、Windows/Linux、TV 真机安装器和真实网络仍未验收；macOS Developer ID／公证不作为 MVP 条件。该元数据批次无依赖变化，未重跑 security；工作区并行 UI/设计改动保留。

@@ -18,7 +18,7 @@ import { currentWindow, isAvailable, type WindowMode } from 'nsh/desktop';
 import { Icon } from 'nsh-icon';
 import { CoreError, play, type Drama, type Episode } from '@hongguo/core-client';
 import { type Store } from '../store';
-import { playbackActivity, playbackLease, progressSession } from '../playback';
+import { playbackActivity, playbackForeground, playbackLease, progressSession } from '../playback';
 import { createWatchStatisticsCollector, watchContentType } from '../watch-statistics';
 import { playbackTime as timeLabel } from '../format';
 import { errorMessage } from '../error-messages';
@@ -199,6 +199,7 @@ export function Player(props: {
   const layer = signal<TvLayer>('controls');
   const preview = signal<number | undefined>(undefined);
   const keyboardEngaged = signal(false);
+  const modeTransition = signal(false);
   const interaction = signal(0);
   const window = isAvailable ? currentWindow() : undefined;
   const fullScreen = () => window?.state()?.placement.mode === 'fullScreen';
@@ -223,6 +224,13 @@ export function Player(props: {
   const stageWidth = () =>
     stacked() ? contentWidth() : contentWidth() - playerRailWidth() - space('lg');
   let previousMode: WindowMode = 'normal';
+  let modeTransitionTimer: ReturnType<typeof setTimeout> | undefined;
+  /** macOS can report the app non-active across a window-mode animation, even with it focused. */
+  const beginFullScreenTransition = () => {
+    modeTransition.set(true);
+    clearTimeout(modeTransitionTimer);
+    modeTransitionTimer = setTimeout(() => modeTransition.set(false), 1000);
+  };
   let video: VideoRef | undefined;
   let playRef: ViewRef | undefined;
   let panelRef: ViewRef | undefined;
@@ -538,6 +546,7 @@ export function Player(props: {
   });
   const fullscreen = () => {
     if (!window) return;
+    beginFullScreenTransition();
     if (fullScreen()) window.setMode(previousMode);
     else {
       previousMode = window.state()?.placement.mode ?? 'normal';
@@ -552,6 +561,7 @@ export function Player(props: {
   effect(() => {
     const current = fullScreen();
     untracked(() => {
+      if (current !== wasFullScreen) beginFullScreenTransition();
       if (current) {
         wasFullScreen = true;
         return;
@@ -566,7 +576,12 @@ export function Player(props: {
     });
   });
   effect(() => {
-    const foreground = lifecycle() === 'active' && active();
+    const foreground = playbackForeground(
+      lifecycle(),
+      active(),
+      window?.state()?.focused,
+      modeTransition(),
+    );
     untracked(() => {
       if (!foreground) {
         cancelSuccessor();
@@ -654,6 +669,7 @@ export function Player(props: {
     checkpoint();
     void statistics.dispose();
     lease.dispose();
+    clearTimeout(modeTransitionTimer);
     if (fullScreen()) window?.setMode(previousMode);
   });
 
