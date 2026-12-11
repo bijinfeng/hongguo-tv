@@ -1,6 +1,14 @@
 import { Icon } from 'nsh-icon';
-import { focusRingClass, tvFocusClass } from './foundation';
-import { Select, Slider, Button, ThemeScope } from 'nsh-longbridge';
+import { border, focusRingClass, tvFocusClass } from './foundation';
+import {
+  Select,
+  Slider,
+  Button,
+  ThemeScope,
+  DropdownMenu,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from 'nsh-longbridge';
 import { Lock, Play } from 'nsh-icon-lucide';
 import { bindModalEscape } from './modal-dismiss';
 import { RemoteFocusScope } from './remote-focus-scope';
@@ -19,7 +27,10 @@ import {
   token,
   windowSize,
   type JSX,
+  type StyleProp,
+  type TextStyle,
   type ViewRef,
+  type ViewProps,
 } from 'nsh';
 import { Sheet } from 'nsh/base';
 
@@ -41,6 +52,8 @@ export function CinemaButton(props: {
   quiet?: boolean;
   /** Desktop transport uses the official icon-button hit area and a pointer tooltip. */
   transport?: boolean;
+  /** The picture's transport: a larger, quiet hit area than a form action. */
+  media?: boolean;
   disabled?: boolean;
   pending?: boolean;
   selected?: boolean;
@@ -48,6 +61,12 @@ export function CinemaButton(props: {
   displayLabel?: string;
   /** A list trigger: the chevron trails the label instead of leading it. */
   dropdown?: boolean;
+  /** A trailing affordance after the label, such as the official 选集 chevron. */
+  endIcon?: string;
+  labelStyle?: StyleProp<TextStyle>;
+  iconClass?: string;
+  class?: string;
+  style?: ViewProps['style'];
   onPress: () => void;
   buttonRef?: (ref: ViewRef) => void;
   testID?: string;
@@ -60,22 +79,97 @@ export function CinemaButton(props: {
       loading={props.pending}
       disabled={props.disabled || !enabled()}
       testID={props.testID}
-      class={props.transport ? undefined : tvFocusClass('player')}
+      class={`${props.media || props.transport ? '' : tvFocusClass('player')} ${props.class ?? ''}`}
       ref={(node) => props.buttonRef?.(node)}
       onPress={props.onPress}
       style={
-        props.transport && props.iconOnly
-          ? { width: controlMetrics().height, paddingHorizontal: 0 }
-          : undefined
+        props.media && props.iconOnly
+          ? {
+              width: controlMetrics('lg').height,
+              paddingHorizontal: 0,
+              backgroundColor: 'transparent',
+            }
+          : props.transport && props.iconOnly
+            ? { width: controlMetrics().height, paddingHorizontal: 0 }
+            : props.style
       }
-      tooltip={props.transport && props.iconOnly ? props.label : undefined}
+      tooltip={props.media || (props.transport && props.iconOnly) ? props.label : undefined}
       accessibilityLabel={props.label}
       iconEnd={props.dropdown ? 'chevron-down' : undefined}
+      labelStyle={props.labelStyle}
     >
       <If when={props.icon && !props.dropdown}>
-        <Icon icon={props.icon!} size={props.transport ? controlMetrics().iconSize : undefined} />
+        <Icon
+          icon={props.icon!}
+          class={props.iconClass}
+          size={
+            props.media
+              ? controlMetrics('lg').iconSize
+              : props.transport
+                ? controlMetrics().iconSize
+                : undefined
+          }
+        />
       </If>
       <If when={!props.iconOnly}>{props.displayLabel ?? props.label}</If>
+      <If when={props.endIcon && !props.dropdown}>
+        <Icon icon={props.endIcon!} class={props.iconClass} size={controlMetrics('sm').iconSize} />
+      </If>
+    </Button>
+  );
+}
+
+/**
+ * The picture's vertical action: icon over a short label, like the official player's social
+ * rail. The Button still owns focus, disabled/loading and selected semantics.
+ */
+export function CinemaRailButton(props: {
+  label: string;
+  icon: string;
+  selected?: boolean;
+  disabled?: boolean;
+  pending?: boolean;
+  testID?: string;
+  onPress: () => void;
+  buttonRef?: (ref: ViewRef) => void;
+}) {
+  const enabled = CinemaEnabled();
+  return (
+    <Button
+      variant="ghost"
+      testID={props.testID}
+      ref={(node) => props.buttonRef?.(node)}
+      selected={props.selected}
+      loading={props.pending}
+      disabled={props.disabled || !enabled()}
+      onPress={props.onPress}
+      accessibilityLabel={props.label}
+      class="items-center"
+      style={{
+        minWidth: space('3xl') + space('sm'),
+        height: controlMetrics('lg').height + space('lg'),
+        paddingHorizontal: 0,
+        paddingVertical: 0,
+        flexDirection: 'column',
+        gap: space('xxs'),
+        backgroundColor: 'transparent',
+      }}
+    >
+      <Icon
+        icon={props.icon}
+        size={controlMetrics('lg').iconSize + space('xxs')}
+        class={props.selected ? 'text-cinema-foreground fill-current' : 'text-cinema-foreground'}
+      />
+      <Text
+        style={{
+          fontSize: textSize('caption'),
+          lineHeight: textLineHeight('caption'),
+          fontWeight: textWeight('body'),
+          color: token('cinema-foreground'),
+        }}
+      >
+        {props.label}
+      </Text>
     </Button>
   );
 }
@@ -128,6 +222,8 @@ export function CinemaSlider(props: {
   max: number;
   disabled?: boolean;
   compact?: boolean;
+  /** The picture's full-width timeline: a thin rail and a quiet pointer thumb. */
+  media?: boolean;
   /** TV uses the thumb/track focus language; the desktop keeps the official focus ring. */
   tv?: boolean;
   testID?: string;
@@ -151,9 +247,51 @@ export function CinemaSlider(props: {
       onChangeEnd={({ value }) => {
         if (typeof value === 'number') props.onCommit?.(value);
       }}
-      class={`flex-1 min-w-0 ${props.tv ? `group ${tvFocusClass('slider')}` : focusRingClass(4)}`}
-      trackClass={props.tv ? 'group-focus:h-1.5 group-focus:bg-foreground' : undefined}
-      thumbClass={props.tv ? 'group-focus:scale-150 group-focus:bg-foreground' : undefined}
+      class={`flex-1 min-w-0 ${
+        props.media
+          ? `group ${focusRingClass(2, 'cinema-focus')}`
+          : props.tv
+            ? `group ${tvFocusClass('slider')}`
+            : focusRingClass(4)
+      }`}
+      trackClass={
+        props.media
+          ? 'rounded-none'
+          : props.tv
+            ? 'group-focus:h-1.5 group-focus:bg-foreground'
+            : undefined
+      }
+      trackStyle={
+        props.media
+          ? {
+              height: border * 3,
+              borderRadius: border * 2,
+              backgroundColor: token('cinema-active'),
+            }
+          : undefined
+      }
+      rangeClass={props.media ? 'rounded-none' : undefined}
+      rangeStyle={
+        props.media ? { borderRadius: border * 2, backgroundColor: token('brand') } : undefined
+      }
+      thumbClass={
+        props.media
+          ? 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+          : props.tv
+            ? 'group-focus:scale-150 group-focus:bg-foreground'
+            : undefined
+      }
+      thumbStyle={
+        props.media
+          ? {
+              width: space('xs'),
+              height: space('xs'),
+              borderWidth: 0,
+              borderRadius: radius('full'),
+              backgroundColor: token('brand'),
+            }
+          : undefined
+      }
     />
   );
 }
@@ -165,8 +303,6 @@ export function CinemaSelect(props: {
   disabled?: boolean;
   onChange: (value: string) => void;
   onOpenChange?: (open: boolean) => void;
-  /** Align desktop transport menus inward, above their controls. */
-  transport?: boolean;
 }) {
   const enabled = CinemaEnabled();
   return (
@@ -174,9 +310,6 @@ export function CinemaSelect(props: {
       accessibilityLabel={props.label}
       value={props.value}
       items={props.items}
-      placement={props.transport ? 'top' : undefined}
-      align={props.transport ? 'end' : undefined}
-      cover={props.transport ? false : undefined}
       disabled={props.disabled || !enabled()}
       onOpenChange={({ open: value }) => {
         props.onOpenChange?.(value);
@@ -185,6 +318,68 @@ export function CinemaSelect(props: {
         if (value !== null && !props.disabled && enabled()) props.onChange(value);
       }}
     />
+  );
+}
+
+/**
+ * The picture's text choice: the current value (or a fixed word such as "倍速") opens a menu of
+ * the choices, as the official player's quality and speed controls do. A plain trigger, not a
+ * framed field: the picture's surface already draws the control's place.
+ */
+export function CinemaMenu(props: {
+  label: string;
+  value: string;
+  items: { value: string; title: string }[];
+  displayValue: string;
+  disabled?: boolean;
+  testID?: string;
+  onChange: (value: string) => void;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const enabled = CinemaEnabled();
+  const disabled = () => props.disabled || !enabled();
+  const selectedTitle = () =>
+    props.items.find((item) => item.value === props.value)?.title ?? props.value;
+  return (
+    <DropdownMenu
+      placement="top"
+      align="end"
+      onOpenChange={({ open }) => props.onOpenChange?.(open)}
+      trigger={
+        <Button
+          testID={props.testID}
+          variant="ghost"
+          size="md"
+          disabled={disabled()}
+          accessibilityLabel={props.label}
+          accessibilityValue={{ text: selectedTitle() }}
+          labelStyle={{ color: token('cinema-foreground') }}
+          style={{
+            height: controlMetrics().height,
+            paddingHorizontal: space('xs'),
+            backgroundColor: 'transparent',
+          }}
+          hoverStyle={{ backgroundColor: 'transparent' }}
+          activeStyle={{ backgroundColor: 'transparent' }}
+          focusVisibleStyle={{ outlineColor: token('cinema-focus') }}
+        >
+          {props.displayValue}
+        </Button>
+      }
+    >
+      <DropdownMenuRadioGroup
+        value={props.value}
+        onChange={({ value }) => {
+          if (!disabled()) props.onChange(value);
+        }}
+      >
+        <Each of={props.items} key={(item) => item.value}>
+          {(item) => (
+            <DropdownMenuRadioItem value={item().value}>{item().title}</DropdownMenuRadioItem>
+          )}
+        </Each>
+      </DropdownMenuRadioGroup>
+    </DropdownMenu>
   );
 }
 
@@ -201,10 +396,13 @@ export function CinemaSelect(props: {
 export function CinemaControls(props: {
   children?: JSX.Element;
   visible?: boolean;
-  variant?: 'band' | 'overlay' | 'top-overlay';
+  variant?: 'band' | 'overlay' | 'top-overlay' | 'media';
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
 }) {
   const top = () => props.variant === 'top-overlay';
-  const overlay = () => props.variant === 'overlay' || top();
+  const media = () => props.variant === 'media';
+  const overlay = () => props.variant === 'overlay' || top() || media();
   const band = () => props.variant === 'band';
   const motion = createMotion();
   const shown = signal(props.visible !== false);
@@ -226,9 +424,11 @@ export function CinemaControls(props: {
     <CinemaEnabled.Provider value={() => props.visible !== false}>
       <View
         testID={top() ? 'cinema-controls-top' : 'cinema-controls'}
-        style={{ opacity: motion.opacity }}
+        style={{ opacity: motion.opacity, zIndex: overlay() ? 5 : undefined }}
         accessibilityElementsHidden={props.visible === false}
         disabled={props.visible === false}
+        onMouseEnter={props.onMouseEnter}
+        onMouseLeave={props.onMouseLeave}
         class={
           !shown()
             ? 'hidden'
@@ -259,11 +459,19 @@ export function CinemaControls(props: {
           </If>
           <View
             style={{
-              paddingTop: top() ? Math.max(space('sm'), safeFrameInsets().top) : space('md'),
-              paddingBottom: top() ? space('lg') : Math.max(space('sm'), safeFrameInsets().bottom),
-              paddingLeft: Math.max(space('md'), safeFrameInsets().left),
-              paddingRight: Math.max(space('md'), safeFrameInsets().right),
-              gap: space('xs'),
+              paddingTop: media()
+                ? 0
+                : top()
+                  ? Math.max(space('sm'), safeFrameInsets().top)
+                  : space('md'),
+              paddingBottom: media()
+                ? 0
+                : top()
+                  ? space('lg')
+                  : Math.max(space('sm'), safeFrameInsets().bottom),
+              paddingLeft: media() ? 0 : Math.max(space('md'), safeFrameInsets().left),
+              paddingRight: media() ? 0 : Math.max(space('md'), safeFrameInsets().right),
+              gap: media() ? 0 : space('xs'),
             }}
           >
             {props.children}
@@ -276,7 +484,7 @@ export function CinemaControls(props: {
 
 export function CinemaText(props: {
   children?: JSX.Element;
-  variant?: 'title' | 'stage' | 'time' | 'preview';
+  variant?: 'title' | 'stage' | 'stage-info' | 'tag' | 'time' | 'preview';
   appearance?: 'cinema' | 'page';
   /** Centered copy for a stage-level state sitting on the picture, such as a playback failure. */
   align?: 'start' | 'center' | 'end';
@@ -288,11 +496,15 @@ export function CinemaText(props: {
   const role = () =>
     props.variant === 'stage'
       ? 'page'
-      : props.variant === 'title'
-        ? 'title'
-        : props.variant === 'preview'
-          ? 'body'
-          : 'meta';
+      : props.variant === 'stage-info'
+        ? 'body'
+        : props.variant === 'tag'
+          ? 'caption'
+          : props.variant === 'title'
+            ? 'title'
+            : props.variant === 'preview'
+              ? 'body'
+              : 'meta';
   const roleSize = () => textSize(role());
   return (
     <Text
@@ -308,11 +520,17 @@ export function CinemaText(props: {
         fontWeight:
           props.variant === 'stage' || props.variant === 'title'
             ? textWeight('section')
-            : textWeight('meta'),
+            : props.variant === 'stage-info'
+              ? textWeight('display')
+              : textWeight('meta'),
         color:
           props.appearance === 'page'
             ? token(props.variant === 'time' ? 'muted-foreground' : 'foreground')
-            : token(props.variant === 'time' ? 'cinema-muted' : 'cinema-foreground'),
+            : token(
+                props.variant === 'time' || props.variant === 'tag'
+                  ? 'cinema-muted'
+                  : 'cinema-foreground',
+              ),
       }}
     >
       {props.children}
@@ -324,7 +542,6 @@ export function EpisodePanel(props: {
   open: boolean;
   onClose: () => void;
   cinema?: boolean;
-  desktop?: boolean;
   /** Accessible name of the dialog; it must match the heading the panel shows. */
   label: string;
   children?: JSX.Element;
@@ -340,7 +557,7 @@ export function EpisodePanel(props: {
       onOpenChange={({ open }) => {
         if (!open) props.onClose();
       }}
-      popupClass={props.cinema || props.desktop ? 'bg-cinema-control' : 'bg-popover'}
+      popupClass={props.cinema ? 'bg-cinema-control' : 'bg-popover'}
       popupStyle={{ width: Math.min(440, windowSize().width) }}
       backdropClass="bg-cinema/40"
     >
@@ -428,11 +645,31 @@ export function CinemaEpisodeButton(props: {
   );
 }
 
-export function CinemaSettingRow(props: { label: string; children?: JSX.Element }) {
+export function CinemaSettingRow(props: {
+  label: string;
+  children?: JSX.Element;
+  cinema?: boolean;
+}) {
+  const cinema = () => props.cinema !== false;
   return (
     <View class="flex-row items-center" style={{ gap: space('md') }}>
       <View style={{ minWidth: EPISODE_SETTING_LABEL_WIDTH }}>
-        <CinemaText variant="preview">{props.label}</CinemaText>
+        <If
+          when={cinema()}
+          else={
+            <Text
+              style={{
+                fontSize: textSize('body'),
+                lineHeight: textLineHeight('body'),
+                color: token('foreground'),
+              }}
+            >
+              {props.label}
+            </Text>
+          }
+        >
+          <CinemaText variant="preview">{props.label}</CinemaText>
+        </If>
       </View>
       <View class="flex-1">{props.children}</View>
     </View>
@@ -443,6 +680,8 @@ export function CinemaSettingRow(props: { label: string; children?: JSX.Element 
 export function EpisodeRail(props: {
   children?: JSX.Element;
   width: number;
+  /** A bounded desktop panel; compact footers leave the height to their content. */
+  height?: number;
   inline?: boolean;
   cinema?: boolean;
 }) {
@@ -453,10 +692,13 @@ export function EpisodeRail(props: {
       class={
         props.inline
           ? 'shrink-0'
-          : `shrink-0 overflow-hidden ${cinema() ? 'bg-cinema-control' : 'bg-card'}`
+          : `shrink-0 overflow-hidden ${
+              cinema() ? 'bg-cinema-control' : 'bg-card border border-border'
+            }`
       }
       style={{
         width: props.width,
+        ...(props.height ? { height: props.height } : {}),
         borderRadius: props.inline ? 0 : radius('xl'),
       }}
     >
@@ -510,7 +752,7 @@ export function CinemaStage(props: {
         </View>
         <If when={props.posterVisible !== false}>
           <View
-            class="h-full overflow-hidden"
+            class="h-full max-w-full overflow-hidden"
             style={{ aspectRatio: '2/3', borderRadius: radius('sm') }}
           >
             <Image

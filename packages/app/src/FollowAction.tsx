@@ -1,5 +1,12 @@
 import { Icon } from 'nsh-icon';
-import { Button, CinemaButton, Notice, UiText, controlMetrics } from '@hongguo/ui';
+import {
+  Button,
+  CinemaButton,
+  CinemaRailButton,
+  Notice,
+  UiText,
+  controlMetrics,
+} from '@hongguo/ui';
 import { View, type ViewRef } from 'nsh';
 import { Bell } from 'nsh-icon-lucide';
 
@@ -13,6 +20,8 @@ export function FollowAction(props: {
   active: boolean;
   /** Draws the cinema pairing for the dark player band; the detail page keeps the page button. */
   cinema?: boolean;
+  /** The player's vertical action rail: icon over label. */
+  rail?: boolean;
   buttonRef?: (ref: ViewRef) => void;
 }) {
   const desktop = props.store.target === 'desktop';
@@ -43,30 +52,21 @@ export function FollowAction(props: {
     if (membership() === undefined || follow.stale() || follow.busy() || ended()) return;
     void follow.set(props.drama.series_id, !membership()).catch(() => {});
   };
-  return (
-    <If
-      when={props.cinema}
-      else={
-        <Button
-          variant={desktop ? 'secondary' : 'outline'}
-          size={desktop ? 'lg' : undefined}
-          style={
-            desktop ? { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal } : undefined
-          }
-          testID="detail-follow"
-
-          ref={(node) => props.buttonRef?.(node)}
-          selected={membership() === true}
-          loading={pending()}
-          disabled={blocked()}
-          onPress={press}
-          accessibilityLabel={label()}
-        >
-          <Icon icon={Bell} size={controlMetrics(desktop ? 'lg' : 'md').iconSize} />
-          {label() ?? label()}
-        </Button>
-      }
-    >
+  if (props.rail)
+    return (
+      <CinemaRailButton
+        testID="detail-follow"
+        label={label()}
+        icon={Bell}
+        buttonRef={props.buttonRef}
+        selected={membership() === true}
+        pending={pending()}
+        disabled={blocked()}
+        onPress={press}
+      />
+    );
+  if (props.cinema)
+    return (
       <CinemaButton
         testID="detail-follow"
         label={label()}
@@ -77,7 +77,25 @@ export function FollowAction(props: {
         disabled={blocked()}
         onPress={press}
       />
-    </If>
+    );
+  return (
+    <Button
+      variant={desktop ? 'secondary' : 'outline'}
+      size={desktop ? 'lg' : undefined}
+      style={
+        desktop ? { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal } : undefined
+      }
+      testID="detail-follow"
+      ref={(node) => props.buttonRef?.(node)}
+      selected={membership() === true}
+      loading={pending()}
+      disabled={blocked()}
+      onPress={press}
+      accessibilityLabel={label()}
+    >
+      <Icon icon={Bell} size={controlMetrics(desktop ? 'lg' : 'md').iconSize} />
+      {label() ?? label()}
+    </Button>
   );
 }
 

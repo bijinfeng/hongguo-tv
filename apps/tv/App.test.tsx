@@ -70,9 +70,10 @@ test('thousand-episode browsing retains playing identity and cannot activate the
     reducedMotion: true,
     network: {},
   });
-  // TV lays the ranges on the row, so the last of 42 is one press away. The old trigger walked a
-  // list; a per-range target also proves the row stays reachable at a thousand episodes.
-  await app.press('id:episode-range-41');
+  // TV lays the 30-episode ranges on the row, so the last of 34 is one press away. The old
+  // trigger walked a list; a per-range target also proves the row stays reachable at a thousand
+  // episodes.
+  await app.press('id:episode-range-33');
   await app.waitFor('id:player-episode-999');
   expect(app.shows('text:playing:1 · selected:0')).toBe(true);
   expect(app.enabled('id:player-episode-1000')).toBe(false);

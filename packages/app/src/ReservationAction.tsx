@@ -1,5 +1,12 @@
 import { Icon } from 'nsh-icon';
-import { Button, CinemaButton, Notice, UiText, controlMetrics } from '@hongguo/ui';
+import {
+  Button,
+  CinemaButton,
+  CinemaRailButton,
+  Notice,
+  UiText,
+  controlMetrics,
+} from '@hongguo/ui';
 import { View, cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
 import { CalendarDays } from 'nsh-icon-lucide';
 
@@ -27,6 +34,8 @@ export function ReservationAction(props: {
   testID: string;
   /** Draws the cinema pairing for the dark player band; the detail page keeps the page button. */
   cinema?: boolean;
+  /** The player's vertical action rail: icon over label. */
+  rail?: boolean;
   buttonRef?: (ref: ViewRef) => void;
 }) {
   const reservations = props.store.reservations;
@@ -100,26 +109,22 @@ export function ReservationAction(props: {
     // Undefined membership is not a confirmed absence; explicitly request add.
     void reservations.set(target, membership() !== true).catch(() => {});
   };
-  return (
-    <If
-      when={props.cinema}
-      else={
-        <Button
-          variant="outline"
-          testID={props.testID}
-
-          selected={membership() === true}
-          loading={pending()}
-          ref={setActionRef}
-          disabled={!props.active || !props.target || (signedIn() && blocked())}
-          onPress={press}
-          accessibilityLabel={label()}
-        >
-          <Icon icon={CalendarDays} size={controlMetrics('md').iconSize} />
-          {label()}
-        </Button>
-      }
-    >
+  const disabled = () => !props.active || !props.target || (signedIn() && blocked());
+  if (props.rail)
+    return (
+      <CinemaRailButton
+        testID={props.testID}
+        label={label()}
+        icon={CalendarDays}
+        selected={membership() === true}
+        pending={pending()}
+        buttonRef={setActionRef}
+        disabled={disabled()}
+        onPress={press}
+      />
+    );
+  if (props.cinema)
+    return (
       <CinemaButton
         testID={props.testID}
         label={label()}
@@ -127,10 +132,24 @@ export function ReservationAction(props: {
         selected={membership() === true}
         pending={pending()}
         buttonRef={setActionRef}
-        disabled={!props.active || !props.target || (signedIn() && blocked())}
+        disabled={disabled()}
         onPress={press}
       />
-    </If>
+    );
+  return (
+    <Button
+      variant="outline"
+      testID={props.testID}
+      selected={membership() === true}
+      loading={pending()}
+      ref={setActionRef}
+      disabled={disabled()}
+      onPress={press}
+      accessibilityLabel={label()}
+    >
+      <Icon icon={CalendarDays} size={controlMetrics('md').iconSize} />
+      {label()}
+    </Button>
   );
 }
 

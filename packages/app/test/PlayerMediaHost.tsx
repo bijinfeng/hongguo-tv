@@ -109,7 +109,8 @@ export function registerPlayerMediaHost(
       colorScheme: 'light',
       network: { '*': fixture, 'POST *': fixture },
     });
-    const displayedTime = () => app.texts().find((text) => /^\d{2}:\d{2} \/ /.test(text)) ?? '';
+    const displayedTime = () =>
+      app.texts().find((text) => /^\d{2}:\d{2}\s*\/\s*\d{2}:\d{2}$/.test(text)) ?? '';
     if (target === 'android') await app.press('id:nav-search');
     await app.type('id:search-input', '自制');
     await app.submit('id:search-input');
@@ -118,7 +119,16 @@ export function registerPlayerMediaHost(
     await app.waitUntil(() => app.enabled('开始观看'));
     await app.press('开始观看');
     await app.waitUntil(() => app.enabled('播放进度'), { timeout: 15000 });
-    await app.waitUntil(() => /^00:0[1-9] \/ 00:12/.test(displayedTime()), { timeout: 15000 });
+    await app.waitUntil(() => /^00:0[1-9]\/00:12$/.test(displayedTime()), { timeout: 15000 });
+    if (target !== 'android') {
+      await app.wait(3400);
+      expect(app.shows('id:player-timeline')).toBe(false);
+      await app.hover('id:player-media-frame');
+      await app.waitUntil(() => app.shows('id:player-timeline'), { timeout: 3000 });
+      await app.hover('id:player-timeline');
+      await app.wait(3400);
+      expect(app.shows('id:player-timeline')).toBe(true);
+    }
     // Keep the TV controls visible during subsequent keyboard actions.
     if (target === 'android' && !app.shows('暂停')) await app.keyboard.press('enter');
     await app.press('暂停');
@@ -137,9 +147,45 @@ export function registerPlayerMediaHost(
       expect(app.shows('id:episode-range')).toBe(false);
       expect(app.accessibility('id:player-episode-456')?.selected).toBe(true);
       expect(app.enabled('id:player-episode-458')).toBe(false);
+      const quality = app.layout('id:player-quality')!;
+      const rate = app.layout('id:player-rate')!;
+      const qualityLabel = app.layout('id:player-quality >> text:720P')!;
+      const rateLabel = app.layout('id:player-rate >> text:倍速')!;
+      const insets = (control: typeof quality, label: typeof qualityLabel) => ({
+        start: label.x - control.x,
+        end: control.x + control.width - (label.x + label.width),
+      });
+      const qualityInsets = insets(quality, qualityLabel);
+      const rateInsets = insets(rate, rateLabel);
+      expect(Math.abs(quality.y - rate.y)).toBeLessThan(1);
+      expect(Math.abs(quality.height - rate.height)).toBeLessThan(1);
+      expect(Math.abs(rate.height - app.layout('id:player-volume')!.height)).toBeLessThan(1);
+      expect(Math.abs(qualityInsets.start - qualityInsets.end)).toBeLessThan(1);
+      expect(Math.abs(rateInsets.start - rateInsets.end)).toBeLessThan(1);
     }
     await app.screenshot(`${artifacts}/paused-light.png`);
+    expect(app.enabled('id:player-volume')).toBe(true);
+    await app.hover('id:player-volume');
+    await app.waitFor('id:player-volume-popup');
+    const volumePopup = app.layout('id:player-volume-popup')!;
+    const volumeSlider = app.layout('id:player-volume-slider')!;
+    expect(volumePopup.clipped).toBe(false);
+    expect(volumeSlider.clipped).toBe(false);
+    expect(volumeSlider.height).toBeGreaterThan(volumeSlider.width);
+    expect(app.accessibility('label:音量')?.value).toBe('80');
+    await app.screenshot(`${artifacts}/volume-popup-light.png`);
+    await app.press('id:player-volume');
+    await app.waitFor('id:player-volume-popup', { state: 'gone' });
+    await app.press('id:player-volume');
+    await app.waitFor('id:player-volume-popup');
     await app.setColorScheme('dark');
+    await app.screenshot(`${artifacts}/volume-popup-dark.png`);
+    await app.drag('id:player-volume-popup >> label:音量', { x: 0, y: 160 });
+    await app.waitUntil(
+      () => app.accessibility('id:player-volume-popup >> label:音量')?.value === '0',
+    );
+    await app.hover('id:player-media-frame');
+    await app.waitFor('id:player-volume-popup', { state: 'gone' });
     await app.screenshot(`${artifacts}/paused-dark.png`);
     if (target === 'android') await app.press('更多');
     await app.press('播放速度');
@@ -150,7 +196,11 @@ export function registerPlayerMediaHost(
       if (!String(error).includes('has no native view') || !app.texts().includes('1.5×'))
         throw error;
     }
-    expect(app.texts().includes('1.5×')).toBe(true);
+    if (target === 'android') expect(app.texts().includes('1.5×')).toBe(true);
+    else {
+      expect(app.texts().includes('倍速')).toBe(true);
+      expect(app.accessibility('id:player-rate')?.value).toBe('1.5×');
+    }
     expect(app.requests().filter((request) => request.url.includes('/play/info')).length).toBe(1);
     if (target === 'android') {
       await app.screenshot(`${artifacts}/settings-dark.png`);
@@ -165,9 +215,6 @@ export function registerPlayerMediaHost(
       await app.screenshot(`${artifacts}/quality-menu.png`);
       await app.keyboard.press('escape');
       await app.waitFor('480P', { state: 'gone' });
-      await app.press('静音');
-      await app.waitFor('取消静音');
-      await app.press('取消静音');
     }
     if (target === 'android') {
       await app.press('选集');
@@ -180,6 +227,9 @@ export function registerPlayerMediaHost(
       await app.waitFor('播放');
       await app.press('前进 10 秒');
     } else {
+      await app.hover('id:player-media-frame');
+      await app.waitUntil(() => app.shows('id:player-timeline'), { timeout: 3000 });
+      await app.hover('id:player-timeline');
       await app.keyboard.press('tab');
       // Seek through the semantic slider. Global shortcuts must not steal its arrows.
       // Initial click focuses the slider without relying on page-wide Tab order.
@@ -190,7 +240,7 @@ export function registerPlayerMediaHost(
     await app.wait(400);
     // macOS Video is not a queryable test node; the host trace verifies node identity.
     expect(app.enabled('播放进度')).toBe(true);
-    expect(/^\d{2}:\d{2} \/ 00:12$/.test(displayedTime())).toBe(true);
+    expect(/^\d{2}:\d{2}\/00:12$/.test(displayedTime())).toBe(true);
     await app.press('下一集');
     await app.waitFor('自制媒体验收 · 第 2 集');
     await app.waitUntil(() => app.enabled('播放进度'), { timeout: 15000 });
