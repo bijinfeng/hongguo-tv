@@ -1,0 +1,70 @@
+import { CoreError } from '@hongguo/core-client';
+import { playbackLease } from '../../playback';
+import { errorMessage } from '../../error-messages';
+import { reportFailure } from '../../diagnostics';
+import { prepareErrorCodes, type Media, type Representation } from './media';
+
+/** The writable media signals the lease owns; the page only reads them. */
+export interface MediaLeaseSink {
+  media: { set(value: Representation | undefined): void };
+  preparing: { set(value: boolean): void };
+  loaded: { set(value: boolean): void };
+  buffering: { set(value: boolean): void };
+  error: { set(value: string): void };
+  qualities: { set(value: string[]): void };
+  /** The stage should forget the old video element before a new source prepares. */
+  onPending: () => void;
+  /** The stage should show its controls after a preparation failure. */
+  onFailed: () => void;
+}
+
+/**
+ * The media preparation lease: one pending source at a time, an old revision ignoring every
+ * late callback, and the last source released once. Failure copy and reporting live here, so
+ * the page never decides what a preparation error means.
+ */
+export function createMediaLease(sink: MediaLeaseSink) {
+  return playbackLease<Media>({
+    pending() {
+      sink.onPending();
+      sink.media.set(undefined);
+      sink.preparing.set(true);
+      sink.loaded.set(false);
+      sink.buffering.set(false);
+      sink.error.set('');
+    },
+    ready(info, revision) {
+      sink.media.set({ info, revision });
+      sink.qualities.set(info.qualities ?? []);
+      sink.preparing.set(false);
+      sink.buffering.set(true);
+    },
+    failed(reason) {
+      const failure = reason instanceof CoreError ? reason : undefined;
+      const status = failure?.status;
+      console.warn('播放准备失败', {
+        status:
+          status !== undefined && Number.isInteger(status) && status >= 100 && status <= 599
+            ? status
+            : undefined,
+        code:
+          failure && prepareErrorCodes.has(failure.code) ? failure.code : 'PLAYBACK_UNKNOWN_ERROR',
+      });
+      reportFailure('playback', '准备播放', reason);
+      sink.preparing.set(false);
+      sink.error.set(
+        reason instanceof CoreError && reason.status === 501
+          ? '当前服务暂不支持播放，请稍后重试。'
+          : errorMessage(reason, '播放失败'),
+      );
+      sink.onFailed();
+    },
+    release(info) {
+      void info
+        .release()
+        .catch(() =>
+          console.warn('Playback resource release failed; core idle expiry remains active'),
+        );
+    },
+  });
+}

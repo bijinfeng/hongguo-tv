@@ -1,9 +1,212 @@
-import { Detail as SharedDetail } from '../pages/Detail';
+import { Icon } from 'nsh-icon';
+import {
+  BackButton,
+  Button,
+  ContentSkeleton,
+  Cover,
+  EpisodeRange,
+  ExpandableText,
+  UiText,
+  controlMetrics,
+  space,
+} from '@hongguo/ui';
+import { Lock, Play } from 'nsh-icon-lucide';
+import { Scroll, View, lifecycle, type ViewRef } from 'nsh';
+import { FollowAction } from '../FollowAction';
+import { SeasonPicker } from '../SeasonPicker';
+import { desktopContentFrame } from '../shell/ContentColumn';
+import { contentGridWidth } from '../shell/poster-grid';
+import { DetailFavoriteButton } from '../pages/detail/actions';
+import {
+  DetailActionFeedback,
+  DetailBrowseFeedback,
+  DetailEmptyEpisodes,
+  DetailExtrasSection,
+  DetailSeasonAvailability,
+} from '../pages/detail/feedback';
+import {
+  episodeAccessibilityLabel,
+  episodeIdentity,
+  visibleEpisodes,
+} from '../pages/detail/episode-model';
+import {
+  createDetailPageState,
+  type DetailPageProps,
+  type DetailPageState,
+} from '../pages/detail/state';
 
-import type { Drama } from '@hongguo/core-client';
-import type { Store } from '../store';
+/** Desktop detail composition: one page scroll owns story, episodes and discovery extras. */
+export function Detail(props: DetailPageProps) {
+  const page = createDetailPageState(props);
+  let startRef: ViewRef | undefined;
+  const current = () => page.current();
+  const coverWidth = () => Math.max(88, Math.min(176, Math.floor(contentGridWidth() / 5)));
+  const storyInset = () => space(contentGridWidth() < 480 ? 'sm' : 'lg');
+  const play = (episode: Parameters<DetailPageState['play']>[0], source?: ViewRef) =>
+    page.play(episode, source);
 
-/** Desktop detail composition. Media state and source restoration remain shared. */
-export function Detail(props: { drama: Drama; autoplay?: boolean; store: Store; active: boolean }) {
-  return <SharedDetail {...props} />;
+  return (
+    <Scroll
+      testID="detail-scroll"
+      class="flex-1"
+      contentStyle={desktopContentFrame({ top: space('md') })}
+    >
+      <View class="w-full" style={{ gap: space('xl') }}>
+        <View style={{ gap: space('sm') }}>
+          <BackButton
+            testID="detail-back"
+            label={page.store.backLabel()}
+            target="desktop"
+            onPress={() => page.store.back()}
+          />
+          <View
+            testID="detail-story"
+            class="flex-row items-start rounded-xl bg-muted/50"
+            style={{ gap: storyInset(), padding: storyInset() }}
+          >
+            <View class="shrink-0" style={{ width: coverWidth() }}>
+              <Cover
+                src={current().cover_fallback || current().cover}
+                title={current().title}
+                height={Math.round(coverWidth() * 1.35)}
+              />
+            </View>
+            <View class="flex-1 min-w-0 self-center" style={{ maxWidth: 720, gap: space('sm') }}>
+              <UiText role="page">{current().title}</UiText>
+              <If when={page.meta()}>
+                <UiText role="meta">{page.meta()}</UiText>
+              </If>
+              <ExpandableText
+                testID="detail-intro"
+                text={current().intro || '暂无简介'}
+                collapsedLines={4}
+              />
+              <View
+                class="flex-row flex-wrap items-center"
+                style={{ gap: space('xs'), paddingTop: space('xs') }}
+              >
+                <Button
+                  variant="default"
+                  size="lg"
+                  style={{ paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }}
+                  testID="detail-start"
+                  ref={(ref) => {
+                    startRef = ref;
+                  }}
+                  disabled={!page.startEpisode()}
+                  onPress={() => {
+                    const episode = page.startEpisode();
+                    if (episode) play(episode, startRef);
+                  }}
+                  accessibilityLabel={page.startLabel()}
+                >
+                  <Icon icon={Play} size={controlMetrics('lg').iconSize} />
+                  {page.startLabel()}
+                </Button>
+                <DetailFavoriteButton favorite={page.favorite} appearance="desktop" />
+                <FollowAction
+                  store={page.store}
+                  drama={
+                    page.browse.summary()?.series_id === page.seasons.selectedId()
+                      ? page.browse.summary()
+                      : undefined
+                  }
+                  active={page.active() && lifecycle() === 'active'}
+                />
+              </View>
+            </View>
+          </View>
+        </View>
+        <DetailActionFeedback page={page} />
+        <If when={page.browse.loading() && !page.episodes().length}>
+          <ContentSkeleton testID="detail-episodes-loading" label="正在加载详情与选集" />
+        </If>
+        <DetailBrowseFeedback page={page} />
+        <View testID="detail-episodes" style={{ gap: space('sm') }}>
+          <UiText role="section">选集</UiText>
+          <SeasonPicker
+            seasons={page.seasons}
+            target="desktop"
+            resume={page.store.resume}
+            onChange={page.onSeasonChange}
+          />
+          <DetailSeasonAvailability page={page} />
+          <If when={page.episodes().length}>
+            <DesktopEpisodeGrid page={page} onSelect={play} />
+          </If>
+        </View>
+        <DetailEmptyEpisodes page={page} />
+        <DetailExtrasSection page={page} layout="desktop" />
+      </View>
+    </Scroll>
+  );
+}
+
+function DesktopEpisodeGrid(props: {
+  page: DetailPageState;
+  onSelect: (episode: Parameters<DetailPageState['play']>[0], source?: ViewRef) => void;
+}) {
+  const page = props.page;
+  const episodeGap = () => space('xs');
+  const columns = () => {
+    const minWidth = controlMetrics('lg').height + space('lg');
+    return Math.max(
+      1,
+      Math.min(8, Math.floor((contentGridWidth() + episodeGap()) / (minWidth + episodeGap()))),
+    );
+  };
+  const episodeWidth = () =>
+    Math.floor((contentGridWidth() - (columns() - 1) * episodeGap()) / columns());
+  return (
+    <>
+      <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
+        <EpisodeRange
+          value={page.segment()}
+          count={page.episodes().length}
+          pageSize={page.pageSize}
+          onChange={page.setSegment}
+        />
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!page.resume()}
+          onPress={page.locateSegment}
+          accessibilityLabel="定位当前集"
+        >
+          {'定位当前集'}
+        </Button>
+      </View>
+      <View class="flex-row flex-wrap" style={{ gap: episodeGap() }}>
+        <Each
+          of={visibleEpisodes(page.episodes(), page.segment(), page.pageSize)}
+          key={episodeIdentity}
+        >
+          {(episode) => {
+            let ref: ViewRef | undefined;
+            return (
+              <View style={{ width: episodeWidth(), flexShrink: 0 }}>
+                <Button
+                  variant={episode().video_id === page.resume()?.video_id ? 'default' : 'secondary'}
+                  ref={(node) => {
+                    ref = node;
+                  }}
+                  testID={`episode-${episode().video_id}`}
+                  size="lg"
+                  disabled={episode().locked}
+                  selected={episode().video_id === page.resume()?.video_id}
+                  onPress={() => props.onSelect(episode(), ref)}
+                  accessibilityLabel={episodeAccessibilityLabel(episode())}
+                >
+                  <If when={episode().locked ? Lock : undefined}>
+                    <Icon icon={Lock} />
+                  </If>
+                  {String(episode().index).padStart(2, '0')}
+                </Button>
+              </View>
+            );
+          }}
+        </Each>
+      </View>
+    </>
+  );
 }

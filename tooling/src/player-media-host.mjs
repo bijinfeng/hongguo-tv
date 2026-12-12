@@ -52,11 +52,11 @@ const entry = `.nsh/PlayerMedia-${target}.tsx`;
 await writeFile(
   resolve(directory, entry),
   `import { mount } from 'nsh';
-import { App } from '@hongguo/app';
+import { App } from '@hongguo/app/${target === 'android' ? 'tv' : 'desktop'}';
 import { configureClient } from '@hongguo/core-client';
 import logoMark from '../assets/hongguo-logo.png';
 configureClient('${origin}');
-mount(() => <App target="${target === 'android' ? 'tv' : 'desktop'}" logoMark={logoMark} />);
+mount(() => <App logoMark={logoMark} />);
 `,
 );
 const file = `.nsh/PlayerMedia-${target}.test.tsx`;

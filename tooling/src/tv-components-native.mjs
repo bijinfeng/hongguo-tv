@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { nsh, output, root, run } from './process.mjs';
+import { tvGradleArgs } from './tv-gradle.mjs';
 import {
   packageTvHost,
   tvAbi,
@@ -86,9 +87,13 @@ try {
       2,
     ) + '\n',
   );
-  await command('./gradlew', ['--no-daemon', 'assembleDebugAndroidTest', 'lintDebug'], {
-    cwd: resolve(root, 'apps/tv/android'),
-  });
+  await command(
+    './gradlew',
+    tvGradleArgs(['--no-daemon', 'assembleDebugAndroidTest', 'lintDebug']),
+    {
+      cwd: resolve(root, 'apps/tv/android'),
+    },
+  );
   touched = true;
   await command(adb, ['-s', serial, 'install', '-r', apk]);
   await command(adb, [

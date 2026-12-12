@@ -9,7 +9,8 @@ import { hostSuiteArgs, mountEntry, testEntry } from '../src/host-suite.mjs';
 test('the mount entry configures the fixture origin and mounts the desktop App', () => {
   const entry = mountEntry('http://127.0.0.1:4010');
   assert.match(entry, /configureClient\("http:\/\/127\.0\.0\.1:4010"\)/);
-  assert.match(entry, /mount\(\(\) => <App target="desktop" logoMark=\{logoMark\} \/>\)/);
+  assert.match(entry, /mount\(\(\) => <App logoMark=\{logoMark\} \/>\)/);
+  assert.match(entry, /import \{App\} from '@hongguo\/app\/desktop'/);
   assert.match(entry, /import \{mount\} from 'nsh'/);
   assert.match(
     entry,

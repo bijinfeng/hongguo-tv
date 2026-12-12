@@ -1,13 +1,8 @@
 import { host } from 'nsh';
+import { subscribeFocusEvents, type FocusEventListen } from '@hongguo/app/tv';
 
 /** Public Android focus IDs, forwarded without UI or business decisions. */
 export function subscribeFocus(receive: (id: string | undefined) => void) {
-  const focus = host.on('focus-identity', (value) => {
-    if (typeof value === 'string') receive(value);
-  });
-  const intent = host.on('focus-intent', () => receive(undefined));
-  return () => {
-    focus();
-    intent();
-  };
+  const listen: FocusEventListen = (name, listener) => host.on(name, listener);
+  return subscribeFocusEvents(listen, receive);
 }

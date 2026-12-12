@@ -95,26 +95,24 @@ export function SeasonPicker(props: SeasonPickerProps) {
                   }}
                 </If>
                 <Each
-                  of={Array.from({ length: props.seasons.items().length }, (_, index) => index)}
+                  of={props.seasons.items()}
+                  key={(item) =>
+                    JSON.stringify([item.drama.series_id, item.drama.content_type ?? ''])
+                  }
                 >
-                  {(slot) => {
-                    const row = () => props.seasons.items()[slot()];
+                  {(item) => {
                     let ref: ViewRef | undefined;
                     return (
-                      <If when={row()}>
-                        {(item) => (
-                          <SeasonChoice
-                            testID={`season-${item().drama.series_id}`}
-                            size={size()}
-                            title={item().label?.trim() || item().drama.title}
-                            status={status(item())}
-                            selected={props.seasons.selectedId() === item().drama.series_id}
-                            buttonRef={(value) => (ref = value)}
-                            onFocus={() => reveal(ref)}
-                            onPress={() => choose(item().drama.series_id)}
-                          />
-                        )}
-                      </If>
+                      <SeasonChoice
+                        testID={`season-${item().drama.series_id}`}
+                        size={size()}
+                        title={item().label?.trim() || item().drama.title}
+                        status={status(item())}
+                        selected={props.seasons.selectedId() === item().drama.series_id}
+                        buttonRef={(value) => (ref = value)}
+                        onFocus={() => reveal(ref)}
+                        onPress={() => choose(item().drama.series_id)}
+                      />
                     );
                   }}
                 </Each>

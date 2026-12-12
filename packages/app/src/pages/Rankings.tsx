@@ -1,14 +1,4 @@
-import {
-  View,
-  cleanup,
-  effect,
-  fontScale,
-  platform,
-  signal,
-  type JSX,
-  type ScrollRef,
-  type ViewRef,
-} from 'nsh';
+import { View, cleanup, effect, signal, type JSX, type ScrollRef, type ViewRef } from 'nsh';
 import {
   Button,
   ContentArrival,
@@ -23,14 +13,16 @@ import {
   controlMetrics,
   space,
   tvFocusClass,
-  type ProductTarget,
 } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { BrowsePaginationTail } from '../LoadMore';
 import { browsePagination, scrollPagination } from '../browse-pagination';
-import { RankingsPending, RankingsList } from './rankings/RankingsList';
-import { RankingsToolbar, RankingsToolbarSkeleton } from './rankings/RankingsToolbar';
-import { PageScroll, TV_TOP } from '../shell/PageScroll';
+import { RankingsPending, RankingsList, type RankingsListLayout } from './rankings/RankingsList';
+import {
+  RankingsToolbar,
+  RankingsToolbarSkeleton,
+  type RankingsToolbarLayout,
+} from './rankings/RankingsToolbar';
 import { ListOrdered } from 'nsh-icon-lucide';
 
 import type { Drama } from '@hongguo/core-client';
@@ -39,7 +31,7 @@ import type { RankingsController } from '../rankings';
 
 export type RankingsProps = {
   rankings: RankingsController;
-  target: ProductTarget;
+  layout: RankingsLayout;
   active: boolean;
   onOpen: (drama: Drama, restore: () => void) => void;
   onActor: (id: string, title: string, restore: () => void) => void;
@@ -49,8 +41,28 @@ export type RankingsProps = {
   onPrimary: (ref: ViewRef) => void;
 };
 
+export interface RankingsFrameProps {
+  title: JSX.Element;
+  toolbar: JSX.Element;
+  state: JSX.Element;
+  results: JSX.Element;
+  capture: () => void;
+  scroll: ReturnType<typeof scrollPagination> | undefined;
+  pageRef: (ref: ScrollRef) => void;
+  onHeight: (height: number) => void;
+}
+
+/** The target-owned page frame and row/toolbar geometry around the shared ranking model. */
+export interface RankingsLayout {
+  bounded: boolean;
+  rowExtra: number;
+  list: RankingsListLayout;
+  toolbar: RankingsToolbarLayout;
+  frame: (props: RankingsFrameProps) => JSX.Element;
+}
+
 function OfficialRankings(props: RankingsProps) {
-  const tv = props.target === 'tv';
+  const tv = props.layout.bounded;
   const availableHeight = signal(0);
   /** Collapsed by default: three rows cover the ranking, its sub-ranking and the first panel. */
   const filtersExpanded = signal(false);
@@ -67,7 +79,7 @@ function OfficialRankings(props: RankingsProps) {
     Math.max(
       controlMetrics('sm').height,
       ...props.rankings.groups().map((group) => selectorHeights()[group.id] ?? 0),
-    ) + (props.target === 'tv' ? 4 : 8);
+    ) + props.layout.rowExtra;
   const measureSelector = (id: string, height: number) => {
     const prior = selectorHeights();
     if (prior[id] === height) return;
@@ -171,11 +183,12 @@ function OfficialRankings(props: RankingsProps) {
   };
   effect(() => {
     const board = props.rankings.key();
+    const data = props.rankings.data();
     if (board === previousBoard) return;
     previousBoard = board;
-    // A different board starts at its top. Desktop scrolls the page; TV's own lane resets in
-    // RankingsList.
-    if (!tv) page?.scrollTo({ y: 0, animated: false });
+    // A root ranking replaces the visible board and starts at its top. Sub-ranking and panel
+    // choices keep the previous board stale while they load, so their page anchor stays put.
+    if (!tv && !data) page?.scrollTo({ y: 0, animated: false });
   });
   cleanup(() => {
     disposed = true;
@@ -193,14 +206,14 @@ function OfficialRankings(props: RankingsProps) {
       when={props.rankings.groups().length > 0}
       else={
         <If when={unknown()}>
-          <RankingsToolbarSkeleton target={props.target} rowHeight={rowHeight()} />
+          <RankingsToolbarSkeleton layout={props.layout.toolbar} rowHeight={rowHeight()} />
         </If>
       }
     >
       <RankingsToolbar
         groups={props.rankings.groups()}
         collection={props.rankings.key()}
-        target={props.target}
+        layout={props.layout.toolbar}
         active={props.active}
         height={filterHeight()}
         rowHeight={rowHeight()}
@@ -229,7 +242,7 @@ function OfficialRankings(props: RankingsProps) {
   const state = () => (
     <>
       <If when={props.rankings.loading() && !props.rankings.data() && !props.rankings.error()}>
-        <RankingsPending target={props.target} />
+        <RankingsPending layout={props.layout.list} />
       </If>
       {/* A kept board answers the previous selection; say so, but never by adding a row that
       shifts the list under the reader's focus. */}
@@ -300,7 +313,7 @@ function OfficialRankings(props: RankingsProps) {
       <ContentArrival class={tv ? 'flex-1 min-h-0' : 'w-full'}>
         <RankingsList
           rankings={props.rankings}
-          target={props.target}
+          layout={props.layout.list}
           active={props.active}
           viewport={tv ? 'own' : 'parent'}
           onCapture={(captureScroll) => {
@@ -325,71 +338,29 @@ function OfficialRankings(props: RankingsProps) {
       focusGuard={props.focusGuard}
     />
   );
-  if (!tv)
-    return (
-      <PageScroll
-        target={props.target}
-        testID="rankings-page"
-        top={space('lg')}
-        bottom={space('2xl')}
-        gap={space('sm')}
-        onViewportLayout={(height) => availableHeight.set(height)}
-        // Only a settled gesture costs a layout read; the page owns the scroll.
-        onScrollSettled={() => capture?.()}
-        pagination={scroll}
-        scrollRef={(ref) => {
-          page = ref;
-        }}
-      >
-        <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
-          <UiText role="page">{rankLabel()}</UiText>
-          <If when={props.rankings.stale()}>
-            <UiText role="meta" tone="muted">
-              {staleMessage()}
-            </UiText>
-          </If>
-        </View>
-        {toolbar()}
-        {state()}
-        {results(tail)}
-      </PageScroll>
-    );
-  return (
-    <View
-      testID="rankings-page"
-      onLayout={({ bounds }) => availableHeight.set(bounds.size.height)}
-      class="flex-1 min-h-0"
-      style={{ gap: space('xs') }}
-    >
-      <View class="flex-1 min-h-0 flex-row" style={{ gap: space('md') }}>
-        <View class="min-h-0" style={{ width: fontScale() >= 1.75 ? 184 : 144, flexShrink: 0 }}>
-          {toolbar()}
-        </View>
-        <View class="flex-1 min-h-0" style={{ gap: 12 }}>
-          {state()}
-          {results(tail)}
-        </View>
+  return props.layout.frame({
+    title: (
+      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
+        <UiText role="page">{rankLabel()}</UiText>
+        <If when={props.rankings.stale()}>
+          <UiText role="meta" tone="muted">
+            {staleMessage()}
+          </UiText>
+        </If>
       </View>
-    </View>
-  );
+    ),
+    toolbar: toolbar(),
+    state: state(),
+    results: results(tail),
+    capture: () => capture?.(),
+    scroll,
+    pageRef: (ref) => {
+      page = ref;
+    },
+    onHeight: (height) => availableHeight.set(height),
+  });
 }
 
 export function Rankings(props: RankingsProps) {
-  return (
-    <View
-      class="flex-1 min-h-0"
-      style={
-        props.target === 'tv'
-          ? // SafeFrame owns the TV content insets; the page top is the shared one.
-            {
-              paddingTop: TV_TOP,
-              paddingHorizontal: platform.os === 'web' ? space('xs') : undefined,
-              gap: space('sm'),
-            }
-          : undefined
-      }
-    >
-      <OfficialRankings {...props} />
-    </View>
-  );
+  return <OfficialRankings {...props} />;
 }

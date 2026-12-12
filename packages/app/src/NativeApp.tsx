@@ -1,13 +1,13 @@
-import { cleanup, resource, View, type ImageAsset } from 'nsh';
+import { cleanup, resource, View, type JSX } from 'nsh';
 import { configureClient, configureTransport, CoreError } from '@hongguo/core-client';
 import { createNativeTransport, type NativeSession } from '@hongguo/core-client/native';
 import { ErrorToasts, Notice, Toaster, type ProductTarget } from '@hongguo/ui';
-import { App } from './index';
+import type { AppProps } from './shared/AppRoot';
 
-import type { UpdateAdapter } from './updates';
-
-import type { FocusSource } from './store';
-import type { PlaybackCommandSource } from './playback';
+export type NativeAppProps = Omit<AppProps, 'onReady' | 'onShutdown'> & {
+  runtime: { mode: string; coreOrigin?: string };
+  openCore: () => Promise<NativeSession>;
+};
 
 function initializationError(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
@@ -24,15 +24,12 @@ function initializationError(error: unknown): Error {
 }
 
 /** Own one native core for the mounted application; failed opens never select an HTTP fallback. */
-export function NativeApp(props: {
-  target: ProductTarget;
-  logoMark: ImageAsset;
-  runtime: { mode: string; coreOrigin?: string };
-  openCore: () => Promise<NativeSession>;
-  updates?: UpdateAdapter;
-  subscribePlayerCommands?: PlaybackCommandSource;
-  subscribeFocus?: FocusSource;
-}) {
+export function NativeApp(
+  props: NativeAppProps & {
+    target: ProductTarget;
+    renderApp: (props: AppProps) => JSX.Element;
+  },
+) {
   let transport: ReturnType<typeof createNativeTransport> | undefined;
   let handedOff = false;
   const ready = resource(async ({ signal }) => {
@@ -98,25 +95,20 @@ export function NativeApp(props: {
       >
         {() => {
           const owner = transport;
-          return (
-            <App
-              target={props.target}
-              updates={props.updates}
-              logoMark={props.logoMark}
-              subscribePlayerCommands={props.subscribePlayerCommands}
-              subscribeFocus={props.subscribeFocus}
-              onReady={() => {
-                handedOff = !!owner;
-              }}
-              onShutdown={
-                owner
-                  ? (drained) => {
-                      void drained.finally(() => owner.close());
-                    }
-                  : undefined
-              }
-            />
-          );
+          return props.renderApp({
+            updates: props.updates,
+            logoMark: props.logoMark,
+            subscribePlayerCommands: props.subscribePlayerCommands,
+            subscribeFocus: props.subscribeFocus,
+            onReady: () => {
+              handedOff = !!owner;
+            },
+            onShutdown: owner
+              ? (drained) => {
+                  void drained.finally(() => owner.close());
+                }
+              : undefined,
+          });
         }}
       </If>
     </>

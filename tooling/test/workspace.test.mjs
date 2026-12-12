@@ -200,27 +200,40 @@ test('package boundaries prevent reverse imports and cross-package relative esca
     await boundaries();
   }));
 
-test('target UI roots prevent cross-target imports', () =>
+test('target UI roots allow shared imports but prevent reverse and cross-target imports', () =>
   temp(async (dir) => {
     for (const name of ['app', 'ui', 'core-client', 'contracts'])
       await mkdir(resolve(dir, 'packages', name, 'src'), { recursive: true });
     for (const name of ['shared', 'desktop', 'tv'])
       await mkdir(resolve(dir, 'packages/app/src', name), { recursive: true });
-    const file = resolve(dir, 'packages/app/src/shared/index.ts');
-    await writeFile(file, 'export const value = 1;\n');
+    const shared = resolve(dir, 'packages/app/src/shared/index.ts');
+    const desktop = resolve(dir, 'packages/app/src/desktop/index.ts');
+    const tv = resolve(dir, 'packages/app/src/tv/index.ts');
+    const desktopPolicy = resolve(dir, 'packages/app/src/desktop/navigation.ts');
+    const tvPolicy = resolve(dir, 'packages/app/src/tv/navigation.ts');
+    await writeFile(shared, 'export const value = 1;\n');
+    await writeFile(desktop, "import x from '../shared/index';\n");
+    await writeFile(tv, "import x from '../shared/index';\n");
+    await writeFile(desktopPolicy, "import x from '../shared/index';\n");
+    await writeFile(tvPolicy, "import x from '../shared/index';\n");
     await boundaries(dir);
-    for (const specifier of ['../desktop/index', '../tv/index']) {
-      await writeFile(file, `import x from '${specifier}';\n`);
-      await assert.rejects(boundaries(dir), /forbidden target dependency/);
+    for (const [file, specifiers] of [
+      [shared, ['../desktop/index', '../tv/index', '../desktop/navigation', '../tv/navigation']],
+      [desktop, ['../tv/index', '../tv/navigation']],
+      [tv, ['../desktop/index', '../desktop/navigation']],
+      [desktopPolicy, ['../tv/index', '../tv/navigation']],
+      [tvPolicy, ['../desktop/index', '../desktop/navigation']],
+    ]) {
+      for (const specifier of specifiers) {
+        await writeFile(file, `import x from '${specifier}';\n`);
+        await assert.rejects(boundaries(dir), /forbidden target dependency/);
+        await writeFile(
+          file,
+          file === shared ? 'export const value = 1;\n' : "import x from '../shared/index';\n",
+        );
+        await boundaries(dir);
+      }
     }
-    await writeFile(
-      resolve(dir, 'packages/app/src/desktop/index.ts'),
-      "import x from '../tv/index';\n",
-    );
-    await assert.rejects(boundaries(dir), /forbidden target dependency/);
-    await writeFile(resolve(dir, 'packages/app/src/desktop/index.ts'), 'export const value = 1;\n');
-    await writeFile(file, 'export const value = 1;\n');
-    await boundaries(dir);
     await boundaries();
   }));
 

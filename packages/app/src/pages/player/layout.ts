@@ -37,3 +37,34 @@ export function stackedPictureHeight(width: number): number {
 export function fullScreenPictureHeight(): number {
   return Math.max(0, windowSize().height);
 }
+
+/**
+ * Target-owned player presentation. The shared player keeps media and episode ownership; these
+ * flags say which frame, controls and input policies the target entry wants.
+ */
+export interface PlayerViewLayout {
+  /** The bounded TV stage; desktop keeps the window's page geometry. */
+  bounded: boolean;
+  /** The sidebar width the stage yields to, or zero when the target has no sidebar. */
+  sidebarWidth: () => number;
+  /** Desktop may hide chrome while watching quietly; TV always keeps its own frame. */
+  quietWatching: boolean;
+  /** Panels use the cinema surface regardless of the color scheme. */
+  forceCinema: boolean;
+  /** Desktop keeps the side episode rail when the stage is wide enough. */
+  sideRail: boolean;
+  hideDelay: number;
+  /** Desktop seeks with left/right arrows when the controls are not engaged. */
+  arrowSeek: boolean;
+  /** TV previews seek with left/right while its controls are hidden. */
+  previewKeys: boolean;
+  /** BACK in a TV seek preview returns to the controls instead of leaving. */
+  seekPreviewBack: boolean;
+  /** BACK on TV controls hides them instead of leaving the player. */
+  backHidesControls: boolean;
+  showPoster: boolean;
+  showPlay: boolean;
+  /** Desktop media controls and the separate actions overlay. */
+  transport: boolean;
+  episodesTarget: 'desktop' | 'tv';
+}

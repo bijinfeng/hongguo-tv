@@ -5,6 +5,7 @@ import { connect } from 'node:net';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { root } from './process.mjs';
+import { tvGradleArgs } from './tv-gradle.mjs';
 import { tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 
@@ -184,10 +185,14 @@ try {
   });
   if (JSON.parse(await readFile(runtime, 'utf8')).mode !== 'native')
     throw new Error('Expected native runtime');
-  await command('./gradlew', ['--no-daemon', 'assembleDebugAndroidTest', 'lintDebug'], {
-    cwd: resolve(root, 'apps/tv/android'),
-    env,
-  });
+  await command(
+    './gradlew',
+    tvGradleArgs(['--no-daemon', 'assembleDebugAndroidTest', 'lintDebug']),
+    {
+      cwd: resolve(root, 'apps/tv/android'),
+      env,
+    },
+  );
   const apk = resolve(root, 'apps/tv/.nsh/out/红果.apk');
   appTouched = true;
   await command(adb, ['-s', serial, 'install', '-r', apk]);

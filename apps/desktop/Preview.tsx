@@ -1,6 +1,6 @@
 import { host, mount, Text, View } from 'nsh';
 import { titleBar } from 'nsh/desktop';
-import { TitleBar, controlInset, TITLE_BAR_HEIGHT } from '@hongguo/app';
+import { TitleBar, controlInset, TITLE_BAR_HEIGHT } from '@hongguo/app/desktop';
 import {
   CardControlsStateFixture,
   SourceControlsStateFixture,

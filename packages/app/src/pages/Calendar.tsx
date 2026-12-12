@@ -22,7 +22,6 @@ import {
   space,
   controlMetrics,
   tvFocusClass,
-  type ProductTarget,
 } from '@hongguo/ui';
 import { Skeleton } from '@hongguo/ui';
 import {
@@ -36,6 +35,7 @@ import {
   platform,
   keymap,
   windowSize,
+  type JSX,
   type ListRef,
   type ScrollRef,
   type ViewRef,
@@ -44,19 +44,39 @@ import { calendarItemId, calendarPublishLabel, type ReleaseCalendar } from '../c
 import { BrowsePaginationTail, LoadMore } from '../LoadMore';
 import { browsePagination, scrollPagination } from '../browse-pagination';
 import { ReservationAction, ReservationNotice, type ReservationStore } from '../ReservationAction';
-import { tvColumns } from '../shell/tv-layout';
-import { posterGap, posterGrid } from '../shell/poster-grid';
-import { PageScroll } from '../shell/PageScroll';
 import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
 import { collectionTargetVisible } from '../collection-visibility';
 import { CalendarDays } from 'nsh-icon-lucide';
 
 import type { CalendarItem, Drama } from '@hongguo/core-client';
 
+/** Target-owned geometry and scroll frame around the shared release calendar body. */
+export interface CalendarLayout {
+  /** Desktop scrolls the page; TV owns a bounded lane. */
+  page: boolean;
+  columns: (width: number) => number;
+  columnWidth: (width: number, columns: number) => number;
+  cardWidth: (columnWidth: number) => number;
+  rowGap: number;
+  cardGap: number;
+  rowPadding: number;
+  density?: 'compact';
+  captionLines: 1 | 2;
+  descriptionLines: number;
+  skeletonWidth: number;
+  /** The target owns the scroll frame around the shared body. */
+  frame: (props: {
+    body: () => JSX.Element;
+    capture: () => void;
+    scroll: ReturnType<typeof scrollPagination> | undefined;
+    scrollRef: (ref: ScrollRef) => void;
+  }) => JSX.Element;
+}
+
 /** Approved shared release browsing. The parent owns navigation and the controller lifetime. */
 export function Calendar(props: {
   calendar: ReleaseCalendar;
-  target: ProductTarget;
+  layout: CalendarLayout;
   active: boolean;
   onOpen: (drama: Drama, restore: () => void) => void;
   onSource: (restore: () => void) => void;
@@ -67,7 +87,7 @@ export function Calendar(props: {
   reservation?: ReservationStore;
 }) {
   const calendar = props.calendar;
-  const desktop = props.target === 'desktop';
+  const desktop = props.layout.page;
   const width = signal(0);
   const height = signal(0);
   const dateContentHeight = signal(0);
@@ -111,6 +131,7 @@ export function Calendar(props: {
   });
   const anchors = new Map<string, { id: string; offset: number }>();
   let list: ListRef | undefined;
+  let pageScroll: ScrollRef | undefined;
   let primary: ViewRef | undefined;
   let newMode: ViewRef | undefined;
   let more: ViewRef | undefined;
@@ -148,13 +169,9 @@ export function Calendar(props: {
   // The desktop grid takes the shared page geometry, so a release lands in the same column as the
   // home and 找剧 grids. Four hard-coded columns made these posters 31% wider than the same card
   // elsewhere and shifted both edges.
-  const grid = () => posterGrid();
-  const columns = () =>
-    props.target === 'tv' ? tvColumns('collection', width() - 12) : grid().columns;
-  const cardWidth = () =>
-    props.target === 'tv'
-      ? Math.max(1, (width() - 12 - 16 * (columns() - 1)) / columns())
-      : grid().cardWidth;
+  const columns = () => props.layout.columns(width());
+  const cardWidth = () => props.layout.columnWidth(width(), columns());
+  const cardRenderWidth = () => props.layout.cardWidth(cardWidth());
   /** Portrait preview for the announcement, with room for the copy beside it. */
   const coverSize = () => (desktop ? { width: 112, height: 152 } : { width: 50, height: 70 });
   const items = () => calendar.data()?.items ?? [];
@@ -170,33 +187,41 @@ export function Calendar(props: {
     if (!props.active || disposed) return;
     const key = calendar.key();
     const revision = positionRevision;
+    const owns = props.focusGuard();
+    const data = calendar.data();
+    const snapshot = data?.items;
+    const rowSize = columns();
     void list?.measureScrollPosition().then((position) => {
       if (
         !disposed &&
         props.active &&
+        owns() &&
         revision === positionRevision &&
         key === calendar.key() &&
+        rowSize === columns() &&
+        snapshot === calendar.data()?.items &&
         position
       ) {
-        const item = items()[position.index * columns()];
+        const item = snapshot?.[position.index * rowSize];
         if (item) anchors.set(key, { id: calendarItemId(item), offset: position.offset });
       }
     });
   };
-  const restorePosition = (key: string, source?: string) => {
-    if (disposed || !props.active || key !== calendar.key()) return;
+  const restorePosition = (key: string, source: string | undefined, owns: () => boolean) => {
+    if (disposed || !props.active || !owns() || key !== calendar.key()) return;
     const anchor = anchors.get(key);
     const id = source ?? anchor?.id;
     const index = items().findIndex((item) => calendarItemId(item) === id);
     if (index >= 0) {
+      const rowSize = columns();
       list?.scrollToIndex({
-        index: Math.floor(index / columns()),
+        index: Math.floor(index / rowSize),
         viewPosition: source ? 0.5 : 0,
         viewOffset: source ? 0 : -(anchor?.offset ?? 0),
         animated: false,
       });
       // A parent-viewport list is laid out in the page's Scroll; reveal the restored row there.
-      if (props.target !== 'tv' && id) {
+      if (desktop && id) {
         refs.get(id)?.reveal({ vertical: 'center', animated: false });
       }
     }
@@ -218,19 +243,19 @@ export function Calendar(props: {
       }
       if (intent.restorePosition) {
         intent.restorePosition = false;
-        restorePosition(intent.key);
+        restorePosition(intent.key, undefined, intent.owns);
         restoreCard();
         return;
       }
       const ref = refs.get(intent.id);
       if (!ref) {
-        restorePosition(intent.key, intent.id);
+        restorePosition(intent.key, intent.id, intent.owns);
         return;
       }
       // A parent-viewport list has no viewport of its own to measure: it is laid out at full
       // length inside the page scroll, so the reading position was already restored above and the
       // card is reachable. Only the bounded TV lane has to prove the card sits inside it.
-      if (props.target !== 'tv') {
+      if (desktop) {
         ref.focus();
         return;
       }
@@ -249,7 +274,7 @@ export function Calendar(props: {
         ) {
           if (!intent.checked) {
             intent.checked = true;
-            restorePosition(intent.key, intent.id);
+            restorePosition(intent.key, intent.id, intent.owns);
             restoreCard();
           }
           // Retry once, then wait for layout/ref changes without focusing unsettled bounds.
@@ -332,18 +357,25 @@ export function Calendar(props: {
     if (key !== previous) {
       previous = key;
       cardIntent = undefined;
-      if (!anchors.has(key)) list?.scrollToOffset({ offset: 0, animated: false });
+      if (!anchors.has(key)) {
+        // A parent-viewport list cannot own the page offset. Reset the page itself when a date or
+        // mode has no cached reading position; TV keeps the reset in its bounded lane.
+        if (desktop) pageScroll?.scrollTo({ y: 0, animated: false });
+        else list?.scrollToOffset({ offset: 0, animated: false });
+      }
     }
     if (!props.active) {
       cardIntent = undefined;
       return;
     }
+    const owns = props.focusGuard();
     cancelAnimationFrame(frame);
     // A parent-viewport list can mount its rows after the first frame; put the anchor back once
-    // more before the reader's next gesture.
+    // more before the reader's next gesture. The guard prevents an old frame from taking focus or
+    // moving the page after a newer navigation intent.
     frame = requestAnimationFrame(() => {
-      restorePosition(key);
-      frame = requestAnimationFrame(() => restorePosition(key));
+      restorePosition(key, undefined, owns);
+      frame = requestAnimationFrame(() => restorePosition(key, undefined, owns));
     });
   });
   effect(() => {
@@ -717,9 +749,7 @@ export function Calendar(props: {
           </View>
         </If>
       </If>
-      <If
-        when={props.target !== 'tv' && calendar.mode() === 'calendar' && calendar.effectiveDate()}
-      >
+      <If when={desktop && calendar.mode() === 'calendar' && calendar.effectiveDate()}>
         <UiText role="section">
           {`${effectiveYear()}年 · ${effectiveWeekday()} · ${effectiveMonthDay()}`}
         </UiText>
@@ -841,7 +871,7 @@ export function Calendar(props: {
                       <ExpandableText
                         testID="calendar-announcement-intro"
                         text={intro(item())}
-                        collapsedLines={props.target === 'tv' ? 2 : 4}
+                        collapsedLines={props.layout.descriptionLines}
                         expandLabel="展开公告"
                         collapseLabel="收起公告"
                       />
@@ -860,7 +890,7 @@ export function Calendar(props: {
             <PosterGridSkeleton
               label="正在加载上新"
               testID="calendar-pending"
-              rowGap={posterGap()}
+              rowGap={props.layout.rowGap}
             />
           }
         >
@@ -868,13 +898,11 @@ export function Calendar(props: {
             label="正在加载上新"
             testID="calendar-pending"
             class="flex-col"
-            style={{ gap: props.target === 'tv' ? space('xs') : posterGap() }}
+            style={{ gap: props.layout.rowGap }}
           >
             <View class="flex-row" style={{ gap: space('sm') }}>
               <Each of={[0, 1, 2]}>
-                {() => (
-                  <Skeleton style={{ width: props.target === 'tv' ? 120 : 180, height: 84 }} />
-                )}
+                {() => <Skeleton style={{ width: props.layout.skeletonWidth, height: 84 }} />}
               </Each>
             </View>
             <Each of={[0, 1, 2]}>
@@ -926,8 +954,8 @@ export function Calendar(props: {
             // Desktop lays the grid out at full length inside the page scroll, so the heading, the
             // date strip and the paging action travel with the cards. TV keeps the bounded lane
             // its remote walks.
-            viewport={props.target === 'tv' ? 'own' : 'parent'}
-            class={props.target === 'tv' ? 'flex-1 min-h-0' : 'w-full'}
+            viewport={desktop ? 'parent' : 'own'}
+            class={desktop ? 'w-full' : 'flex-1 min-h-0'}
             onLayout={({ bounds }) => {
               if (bounds.size.width > 0) width.set(bounds.size.width);
               if (bounds.size.height > 0) height.set(bounds.size.height);
@@ -935,33 +963,33 @@ export function Calendar(props: {
             }}
             // A parent-viewport list is scrolled by the page around it and hears no scroll of its
             // own; the page's settled scroll calls `capturePosition` instead.
-            onScroll={props.target === 'tv' ? capturePosition : undefined}
+            onScroll={desktop ? undefined : capturePosition}
             each={Array.from({ length: Math.ceil(items().length / columns()) }, (_, index) => ({
               id: calendarItemId(items()[index * columns()]),
               items: items().slice(index * columns(), (index + 1) * columns()),
             }))}
             keyExtractor={(row) => row.id}
             estimatedItemSize={cardWidth() * 1.35 + 84}
-            style={props.target === 'desktop' ? { width: '100%' } : undefined}
+            style={desktop ? { width: '100%' } : undefined}
             contentStyle={{
-              gap: props.target === 'tv' ? space('xs') : posterGap(),
-              paddingVertical: props.target === 'tv' ? space('xxs') : 0,
+              gap: props.layout.rowGap,
+              paddingVertical: props.layout.rowPadding,
             }}
             footer={moreSlot()}
           >
             {(row) => (
               <View
                 style={
-                  props.target === 'tv'
-                    ? { width: '100%', padding: space('xxs') }
-                    : { paddingVertical: space('xs') }
+                  desktop
+                    ? { paddingVertical: space('xs') }
+                    : { width: '100%', padding: space('xxs') }
                 }
               >
                 <CardControls
                   label="上新短剧"
                   onNavigate={props.onNavigate}
                   class="w-full"
-                  gap={desktop ? posterGap() : space('md')}
+                  gap={props.layout.cardGap}
                 >
                   <Each of={Array.from({ length: columns() }, (_, index) => index)}>
                     {(slot) => (
@@ -979,7 +1007,7 @@ export function Calendar(props: {
                             });
                             return (
                               <PosterCard
-                                density={props.target === 'tv' ? 'compact' : undefined}
+                                density={props.layout.density}
                                 title={title(item())}
                                 cover={cover(item())}
                                 caption={caption(item())}
@@ -989,14 +1017,12 @@ export function Calendar(props: {
                                 // points past the lane's bottom edge — clipped, and out of reach of
                                 // the remote. The caption itself is short enough for one line on TV
                                 // because it no longer carries the pointer-only 查看安排 suffix.
-                                captionLines={props.target === 'tv' ? 1 : 2}
+                                captionLines={props.layout.captionLines}
                                 testID={`calendar-${calendarItemId(item())}`}
                                 selected={calendar.selected() === calendarItemId(item())}
                                 // A page scroll never caps a cover; only the bounded TV lane does.
                                 availableHeight={undefined}
-                                width={
-                                  props.target === 'tv' ? Math.min(132, cardWidth()) : cardWidth()
-                                }
+                                width={cardRenderWidth()}
                                 buttonRef={(node) => {
                                   ref = node;
                                   refs.set(calendarItemId(item()), node);
@@ -1039,31 +1065,14 @@ export function Calendar(props: {
     </>
   );
   // Desktop scrolls the whole page: the heading, the date strip and the paging action travel
-  // with the cards (DESIGN.md:373). TV keeps its bounded lane, which the remote walks.
-  if (props.target === 'tv')
-    return (
-      <View
-        testID="release-calendar"
-        class="flex-1"
-        style={{
-          paddingTop: space('md'),
-          paddingHorizontal: platform.os === 'web' ? space('xs') : undefined,
-          gap: space('sm'),
-        }}
-      >
-        {body()}
-      </View>
-    );
-  return (
-    <PageScroll
-      target={props.target}
-      testID="release-calendar"
-      top={space('lg')}
-      gap={space('md')}
-      onScrollSettled={capturePosition}
-      pagination={scroll}
-    >
-      {body()}
-    </PageScroll>
-  );
+  // with the cards (DESIGN.md:373). TV keeps its bounded lane, which the remote walks. The
+  // target entry owns that frame; this page only supplies the shared body and its capture.
+  return props.layout.frame({
+    body,
+    capture: capturePosition,
+    scroll,
+    scrollRef: (ref) => {
+      pageScroll = ref;
+    },
+  });
 }

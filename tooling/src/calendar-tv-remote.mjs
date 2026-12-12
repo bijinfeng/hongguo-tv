@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
+import { tvGradleArgs } from './tv-gradle.mjs';
 import {
   prepareTvBranding,
   tvAbi,
@@ -218,12 +219,12 @@ if (mode === 'prepare') {
     await writeFile(
       resolve(tsx, 'App.tsx'),
       `import {mount} from 'nsh';
-import {App} from '@hongguo/app';
+import {App} from '@hongguo/app/tv';
 import {configureClient} from '@hongguo/core-client';
 import {subscribeFocus} from '../../../focus';
 import logoMark from './hongguo-logo.png';
 configureClient('${fixture.origin}');
-mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus} />);
+mount(() => <App logoMark={logoMark} subscribeFocus={subscribeFocus} />);
 `,
     );
     inputs = Object.fromEntries(
@@ -256,13 +257,16 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
     await cp(resolve(tsx, '.nsh/out/assets'), resolve(assets, 'assets'), { recursive: true });
     await requireBuildSpace();
     const gradle = resolve(productionHost, 'gradlew');
-    await command(gradle, [
-      '--no-daemon',
-      '--project-dir',
-      project,
-      'assembleDebug',
-      'assembleDebugAndroidTest',
-    ]);
+    await command(
+      gradle,
+      tvGradleArgs([
+        '--no-daemon',
+        '--project-dir',
+        project,
+        'assembleDebug',
+        'assembleDebugAndroidTest',
+      ]),
+    );
     hostInstalled = true;
     await command(adb, [
       '-s',

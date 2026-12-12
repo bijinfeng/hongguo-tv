@@ -1,21 +1,14 @@
 import { Button, SettingsRow, SettingsSection, SettingsToggleRow } from '@hongguo/ui';
-import { isUpdateBusy, updateStatusCopy } from '../../updates-flow';
-import { UpdateInlineFacts, UpdatePrimaryButton } from '../updates/UpdateInline';
+import { updateStatusCopy } from '../../updates-flow';
 
 import type { ViewRef } from 'nsh';
 import type { Store } from '../../store';
 import type { Updates } from '../../updates';
 
-/**
- * Update preference and the existing update flow; only hosts with an update service get it.
- * Desktop completes every operation inline in this section; TV opens the shared dialog.
- */
-export function SettingsUpdates(props: { store: Store; updates: Updates; tv: boolean }) {
-  const busy = () => isUpdateBusy(props.updates.phase());
+/** TV updates: the compact row opens the shared dialog, which owns the whole flow. */
+export function SettingsUpdates(props: { store: Store; updates: Updates }) {
   const versionText = () => {
     const version = props.updates.version();
-    // While an operation runs, its title lives on the action button; the row keeps only the version.
-    if (!props.tv && busy()) return version;
     return [version, updateStatusCopy(props.updates)].filter(Boolean).join(' · ');
   };
   return (
@@ -26,7 +19,7 @@ export function SettingsUpdates(props: { store: Store; updates: Updates; tv: boo
         testID="settings-auto-updates"
         checked={props.store.settings.autoCheckUpdates()}
         disabled={!props.store.settings.loaded()}
-        tv={props.tv}
+        tv
         onChange={(checked) => props.store.settings.setAutoCheckUpdates(checked)}
         error={
           props.store.settings.failedKey() === 'autoCheckUpdates'
@@ -37,16 +30,8 @@ export function SettingsUpdates(props: { store: Store; updates: Updates; tv: boo
         retryLabel="重试保存"
       />
       <SettingsRow label="应用版本" value={versionText()} testID="settings-version-row">
-        <If
-          when={props.tv}
-          else={<UpdatePrimaryButton updates={props.updates} focusGuard={props.store.focusGuard} />}
-        >
-          {() => <TvUpdateEntry store={props.store} />}
-        </If>
+        <TvUpdateEntry store={props.store} />
       </SettingsRow>
-      <If when={!props.tv}>
-        <UpdateInlineFacts updates={props.updates} />
-      </If>
     </SettingsSection>
   );
 }

@@ -1,7 +1,108 @@
-import { Actor as SharedActor } from '../pages/Actor';
+import { View } from 'nsh';
+import {
+  Avatar,
+  BackButton,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  ExpandableText,
+  Notice,
+  UiText,
+  space,
+} from '@hongguo/ui';
+import { Icon } from 'nsh-icon';
+import { Clapperboard } from 'nsh-icon-lucide';
+import { PosterPage } from './PosterPage';
+import { createActorPageState, type ActorPageProps } from '../pages/actor/state';
 
-import type { Store } from '../store';
-
-export function Actor(props: { store: Store; actorId: string; title: string; active: boolean }) {
-  return <SharedActor {...props} />;
+/** TV actor page: profile chrome stays above the remote-owned poster lane. */
+export function Actor(props: ActorPageProps) {
+  const page = createActorPageState(props);
+  const header = () => (
+    <View style={{ gap: space('sm') }}>
+      <BackButton
+        buttonRef={page.setBack}
+        testID="actor-back"
+        label={props.store.backLabel()}
+        target="tv"
+        onPress={() => props.store.back()}
+      />
+      <View
+        testID="actor-profile"
+        class="flex-row items-start rounded-xl bg-muted/50"
+        style={{ gap: space('md'), padding: space('md') }}
+      >
+        <View class="shrink-0" style={{ paddingTop: space('xxs') }}>
+          <Avatar
+            src={page.data()?.actor.avatar}
+            name={page.name()}
+            size="lg"
+            accessibilityLabel=""
+          />
+        </View>
+        <View class="flex-1 min-w-0 gap-2">
+          <UiText role="page" lines={2} testID="actor-name">
+            {page.name()}
+          </UiText>
+          <If when={page.data()?.actor.description}>
+            {(description) => (
+              <ExpandableText
+                testID="actor-bio"
+                text={description()}
+                tone="muted"
+                collapsedLines={3}
+              />
+            )}
+          </If>
+        </View>
+      </View>
+      <UiText role="section" testID="actor-works-title">
+        作品
+      </UiText>
+      <If when={page.loading()}>
+        <Notice testID="actor-loading" message="正在加载作品…" />
+      </If>
+      <If when={page.error()}>
+        <Notice
+          testID="actor-load-error"
+          error
+          message="作品未能加载"
+          retry={page.result.refetch}
+        />
+      </If>
+      <If when={page.empty()}>
+        <View class="bg-muted/50 rounded-xl">
+          <Empty testID="actor-empty">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Icon icon={Clapperboard} />
+              </EmptyMedia>
+              <EmptyTitle>这位演员还没有可播放的作品</EmptyTitle>
+              <EmptyDescription>作品上线后会出现在这里。</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </View>
+      </If>
+    </View>
+  );
+  return (
+    <PosterPage
+      onEmptyFocus={page.focusBack}
+      active={props.active}
+      testID="actor-results"
+      pageTestID="actor-works"
+      collection={props.actorId}
+      label="演员作品"
+      items={page.data()?.items ?? []}
+      selected={page.selected()}
+      onNavigate={page.onNavigate}
+      focusGuard={page.focusGuard}
+      tvFrame={{ top: space('xxs'), gap: space('md') }}
+      caption={(drama) => (drama.episode_count ? `${drama.episode_count} 集` : undefined)}
+      onOpen={page.open}
+      header={header}
+    />
+  );
 }

@@ -319,14 +319,14 @@ test('preview switches product layout, business examples and appearance', async 
 }
 
 export function pageEntry(origin, product) {
-  return `import {mount} from 'nsh';\nimport {App} from '@hongguo/app';\nimport {configureClient} from '@hongguo/core-client';\nimport logo from './logo.png';\nconfigureClient(${JSON.stringify(origin)});\nmount(() => <App target="${product}" logoMark={logo} />);\n`;
+  return `import {mount} from 'nsh';\nimport {App} from '@hongguo/app/${product}';\nimport {configureClient} from '@hongguo/core-client';\nimport logo from './logo.png';\nconfigureClient(${JSON.stringify(origin)});\nmount(() => <App logoMark={logo} />);\n`;
 }
 
 export function previewEntry(origin, product) {
   return `import {mount, signal, View, colorScheme, setColorScheme, setTheme} from 'nsh';
 import {Button, Tabs, TabsList, TabsTrigger} from 'nsh-longbridge';
 import {BusinessGallery} from '@hongguo/ui/preview';
-import {App} from '@hongguo/app';
+import {App} from '@hongguo/app/testing/app';
 import {configureClient} from '@hongguo/core-client';
 import logo from './logo.png';
 import desktopTheme from './desktop-theme.json';
@@ -419,6 +419,7 @@ export function sharedTestEntries(product) {
   registerTitleBarTests,
   registerTopbarTests,
   registerTargetShellTests,
+  registerUpdateTests,
 } from '@hongguo/app/testing';
 registerBrowsingTests('${product}', '${app}', '${preview}', 'shared');
 registerAccountTests('${product}', '${app}', { mode: 'shared' });
@@ -427,6 +428,7 @@ registerLibraryTests('${preview}');
 registerPlaybackTests();
 registerWatchStatisticsTests();
 registerTargetShellTests('${product}', '${app}', 'shared');
+registerUpdateTests('${preview}');
 ${product === 'desktop' ? `registerTitleBarTests('${preview}', 'shared');\nregisterTopbarTests('${app}', 'shared');\n` : ''}
 `,
     SharedCalendar: `import { registerCalendarTests, registerCalendarBackTests } from '@hongguo/app/testing';\nimport { registerCategoryTests } from '@hongguo/app/testing/category';\nregisterCalendarTests('${preview}', 'shared');\nregisterCalendarBackTests('${preview}');\nregisterCategoryTests('${preview}', 'shared');\n`,

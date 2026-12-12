@@ -79,11 +79,7 @@ test('non-build configuration files skip the full matrix', () => {
   ])
     assert.deepEqual(classify(path), none, path);
   // GitHub configuration outside the CI matrix itself.
-  for (const path of [
-    '.github/actions/setup-tv/action.yml',
-    '.github/hooks/impeccable.json',
-    '.github/workflows/extended.yml',
-  ])
+  for (const path of ['.github/hooks/impeccable.json', '.github/workflows/extended.yml'])
     assert.deepEqual(classify(path), none, path);
   // ci.yml must stay undecidable: changing the selector or required gate exercises every gate.
   assert.equal(classify('.github/workflows/ci.yml'), null);
@@ -104,6 +100,7 @@ test('contract fixtures reach only the Rust matrix and security audit', () => {
     desktop: false,
     tv: false,
     security: true,
+    android: false,
     ui: false,
   });
 });
@@ -114,6 +111,7 @@ test('an app reaches its own target and never another', () => {
     desktop: true,
     tv: false,
     security: false,
+    android: false,
     ui: true,
   });
   assert.deepEqual(classify('apps/tv/fixtures/t0-a.mp4'), {
@@ -121,8 +119,33 @@ test('an app reaches its own target and never another', () => {
     desktop: false,
     tv: true,
     security: false,
+    android: false,
     ui: true,
   });
+});
+
+test('Android TV inputs keep TV and Web gates while selecting the Android gate', () => {
+  const host = {
+    rust: false,
+    desktop: false,
+    tv: true,
+    android: true,
+    security: false,
+    ui: true,
+  };
+  for (const path of [
+    'apps/tv/android/app/src/main/java/dev/hongguo/tv/MainActivity.java',
+    'apps/tv/android/app/src/main/AndroidManifest.xml',
+    'apps/tv/android/app/build.gradle',
+    'apps/tv/android/gradle/verification-metadata.xml',
+  ])
+    assert.deepEqual(classify(path), host, path);
+  assert.deepEqual(classify('apps/tv/nsh.json'), host);
+  assert.deepEqual(classify('.github/actions/setup-tv/action.yml'), { ...none, android: true });
+  assert.equal(classify('tooling/tv-toolchain.json'), null);
+  assert.deepEqual(classify('apps/tv/android/README.md'), none);
+  assert.equal(classifyReason('apps/tv/android/app/build.gradle').category, 'android');
+  assert.equal(classifyReason('.github/actions/setup-tv/action.yml').category, 'android');
 });
 
 test('the Web UI job follows the app and harness inputs it renders', () => {
@@ -151,7 +174,7 @@ test('a native crate still needs the Rust matrix', () => {
   for (const path of ['apps/desktop/native/src/lib.rs', 'apps/tv/native/src/lib.rs']) {
     assert.deepEqual(
       classify(path),
-      { rust: true, desktop: false, tv: false, security: true, ui: false },
+      { rust: true, desktop: false, tv: false, android: false, security: true, ui: false },
       path,
     );
   }
@@ -185,6 +208,7 @@ test('shared UI components reach every target and the Web suite but not Rust', (
     desktop: true,
     tv: true,
     security: false,
+    android: false,
     ui: true,
   });
   assert.deepEqual(classify('packages/ui/theme.json'), {
@@ -192,6 +216,7 @@ test('shared UI components reach every target and the Web suite but not Rust', (
     desktop: true,
     tv: true,
     security: false,
+    android: false,
     ui: true,
   });
   assert.deepEqual(classify('packages/ui/assets/brand/app-icon.png'), {
@@ -199,6 +224,7 @@ test('shared UI components reach every target and the Web suite but not Rust', (
     desktop: true,
     tv: true,
     security: false,
+    android: false,
     ui: true,
   });
   // The package manifest stays on the full matrix: a dependency change must exercise every gate.
@@ -212,6 +238,7 @@ test('standalone Rust services reach only the Rust matrix and security audit', (
     desktop: false,
     tv: false,
     security: true,
+    android: false,
     ui: false,
   });
   assert.deepEqual(classify('services/core-api/Cargo.toml'), {
@@ -219,6 +246,7 @@ test('standalone Rust services reach only the Rust matrix and security audit', (
     desktop: false,
     tv: false,
     security: true,
+    android: false,
     ui: false,
   });
   // Service docs, env examples and deployment files never reach a product build.
@@ -286,7 +314,8 @@ test('a package.json version bump reaches no build gate, but any other change do
 
 test('a release bump across nsh.json, package.json and product-version.json runs only the affected targets', async () => {
   // Reproduces PR #61: a version-only change to every manifest should build and test the two
-  // shipped targets plus the Web UI, but never the Rust matrix or the security audit.
+  // shipped targets, the Web UI and the Android package gate, but never the Rust matrix or the
+  // security audit.
   const dir = await repository();
   try {
     await mkdir(resolve(dir, 'apps/desktop'), { recursive: true });
@@ -322,6 +351,7 @@ test('a release bump across nsh.json, package.json and product-version.json runs
       rust: false,
       desktop: true,
       tv: true,
+      android: true,
       security: false,
       ui: true,
     });
@@ -336,6 +366,7 @@ test('a mix of paths merges, and one undecidable path restores the full matrix',
     desktop: false,
     tv: true,
     security: false,
+    android: false,
     ui: true,
   });
   assert.equal(combine([classify('apps/tv/App.tsx'), classify('crates/core/src/lib.rs')]), all);
@@ -349,6 +380,7 @@ test('an empty selection never silently skips the matrix', () => {
     desktop: false,
     tv: true,
     security: false,
+    android: false,
     ui: true,
   });
 });
@@ -359,6 +391,7 @@ test('composition roots are classified by the shared ownership table', () => {
     desktop: true,
     tv: false,
     security: false,
+    android: false,
     ui: true,
   });
   assert.deepEqual(classify('packages/app/src/tv/pages/Search.tsx'), {
@@ -366,6 +399,7 @@ test('composition roots are classified by the shared ownership table', () => {
     desktop: false,
     tv: true,
     security: false,
+    android: false,
     ui: true,
   });
   assert.equal(classify('packages/app/src/shared/store.ts'), null);

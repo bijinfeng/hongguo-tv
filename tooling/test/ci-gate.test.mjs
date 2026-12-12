@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { root } from '../src/process.mjs';
+import { tvGradleArgs } from '../src/tv-gradle.mjs';
 
 // The `required` job decides whether a run may merge. Its script is embedded in the workflow,
 // so it is extracted here and exercised against real result/selection combinations; a change
@@ -25,7 +26,17 @@ function run(scriptText, { results, selection }) {
   const env = { ...process.env, SELECTION: JSON.stringify(selection) };
   for (const [name, result] of Object.entries(results))
     env[`${name.toUpperCase()}_RESULT`] = result;
-  for (const name of ['scope', 'checks', 'rust', 'workspace', 'entry', 'security', 'secrets', 'ui'])
+  for (const name of [
+    'scope',
+    'checks',
+    'rust',
+    'workspace',
+    'entry',
+    'android',
+    'security',
+    'secrets',
+    'ui',
+  ])
     env[`${name.toUpperCase()}_RESULT`] ??= 'skipped';
   return spawnSync('python3', ['-c', scriptText], { env, encoding: 'utf8' });
 }
@@ -36,6 +47,7 @@ const passed = {
   rust: 'success',
   workspace: 'success',
   entry: 'success',
+  android: 'success',
   security: 'success',
   secrets: 'success',
   ui: 'success',
@@ -47,6 +59,7 @@ const full = {
   security: 'true',
   ui: 'true',
   entry: JSON.stringify({ include: [{ target: 'desktop', os: 'macos-15' }] }),
+  android: 'true',
 };
 const docs = {
   rust: 'false',
@@ -55,6 +68,7 @@ const docs = {
   security: 'false',
   ui: 'false',
   entry: '',
+  android: 'false',
 };
 
 const fast = docs;
@@ -71,6 +85,7 @@ test('a documentation-only run that skipped every build is accepted', async () =
     rust: 'skipped',
     workspace: 'skipped',
     entry: 'skipped',
+    android: 'skipped',
     security: 'skipped',
     ui: 'skipped',
   };
@@ -92,6 +107,7 @@ test('a selection without an entry key is treated as no target', async () => {
     rust: 'skipped',
     workspace: 'skipped',
     entry: 'skipped',
+    android: 'skipped',
     security: 'skipped',
     ui: 'skipped',
   };
@@ -105,6 +121,7 @@ test('a gate that was needed but did not run fails the run', async () => {
   for (const skipped of [
     { ...passed, rust: 'skipped' },
     { ...passed, entry: 'skipped' },
+    { ...passed, android: 'skipped' },
     { ...passed, rust: 'skipped', entry: 'skipped' },
   ]) {
     assert.notEqual(
@@ -120,6 +137,7 @@ test('a failed gate fails the run', async () => {
   for (const failed of [
     { ...passed, rust: 'failure' },
     { ...passed, entry: 'failure' },
+    { ...passed, android: 'failure' },
     { ...passed, workspace: 'failure' },
     { ...passed, security: 'failure' },
     { ...passed, secrets: 'failure' },
@@ -156,9 +174,51 @@ test('a target-only run requires its entry and skips global workspace gates', as
     ...passed,
     rust: 'skipped',
     workspace: 'skipped',
+    android: 'skipped',
     security: 'skipped',
   };
   assert.equal(run(gate, { results, selection }).status, 0);
+});
+
+test('an Android-only selection requires Android and skips unrelated product gates', async () => {
+  const gate = await script();
+  const selection = {
+    rust: 'false',
+    desktop: 'false',
+    tv: 'false',
+    android: 'true',
+    security: 'false',
+    ui: 'false',
+    entry: '',
+  };
+  const results = {
+    ...passed,
+    rust: 'skipped',
+    workspace: 'skipped',
+    entry: 'skipped',
+    security: 'skipped',
+    ui: 'skipped',
+  };
+  assert.equal(run(gate, { results, selection }).status, 0);
+  assert.notEqual(run(gate, { results: { ...results, android: 'skipped' }, selection }).status, 0);
+});
+
+test('TV Gradle arguments always select strict dependency verification', () => {
+  assert.deepEqual(tvGradleArgs(['--no-daemon', 'assembleDebug']), [
+    '--dependency-verification=strict',
+    '--no-daemon',
+    'assembleDebug',
+  ]);
+  assert.deepEqual(tvGradleArgs(['--dependency-verification', 'strict', 'lintDebug']), [
+    '--dependency-verification=strict',
+    'lintDebug',
+  ]);
+  for (const args of [
+    ['--dependency-verification=lenient'],
+    ['--dependency-verification', 'lenient'],
+    ['--write-verification-metadata', 'sha256'],
+  ])
+    assert.throws(() => tvGradleArgs(args));
 });
 
 test('CI reports required checks for merge queue groups', async () => {

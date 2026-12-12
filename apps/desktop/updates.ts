@@ -7,7 +7,7 @@ import {
   shellInfo,
 } from 'nsh/updater';
 import { DesktopUpdateReceipt } from 'hongguo-desktop/native';
-import type { AppUpdate, UpdateAdapter } from '@hongguo/app';
+import { mapShellReceipt, type AppUpdate, type UpdateAdapter } from '@hongguo/app';
 
 const release = 'https://github.com/bijinfeng/hongguo-tv/releases/latest';
 /** NSH retains the last checked target globally; only the root controller may call it. */
@@ -23,7 +23,9 @@ export function desktopUpdates(): UpdateAdapter {
     async initialize() {
       const info = shellInfo();
       // Reading the receipt consumes it: the next start reports each outcome once.
-      const receipt = info.version ? await DesktopUpdateReceipt.confirm(info.version) : 'none';
+      const receipt = mapShellReceipt(
+        info.version ? await DesktopUpdateReceipt.confirm(info.version) : 'none',
+      );
       return {
         version: info.version ?? '开发版本',
         supported: !!info.version,

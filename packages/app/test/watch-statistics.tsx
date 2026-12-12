@@ -1,9 +1,23 @@
 import { expect, test } from 'nsh/test';
+import { signal } from 'nsh';
+import type { Account, WatchStatisticsSnapshot } from '@hongguo/core-client';
 import {
   createWatchStatisticsCollector,
   type WatchStatisticsBatch,
   type WatchStatisticsScope,
 } from '../src/watch-statistics';
+import { createWatchStatisticsState } from '../src/watch-statistics-state';
+
+const accountFor = (ownerId: string, ownerEpoch: string) =>
+  ({ owner_id: ownerId, owner_epoch: ownerEpoch }) as unknown as Account;
+const snapshotOf = (marker: number) => ({ marker }) as unknown as WatchStatisticsSnapshot;
+const collected = (): WatchStatisticsBatch => ({
+  batchId: 'batch-0009',
+  ownerId: 'a',
+  ownerEpoch: 'epoch-a',
+  revision: 'revision-a',
+  items: [{ day: '2026-12-12', durationMs: 1000, type: 'real' }],
+});
 
 const sample = (at: number, position: number, extra = {}) => ({
   at,
@@ -98,5 +112,98 @@ export function registerWatchStatisticsTests() {
     await collector.drain();
     expect(batches.length).toBe(1);
     expect(batches[0].items[0].durationMs).toBe(1000);
+  });
+
+  test('state drops a late append captured under an older owner epoch', async () => {
+    const account = signal<Account | undefined>(accountFor('a', 'epoch-a'));
+    const first = snapshotOf(1);
+    const replacement = snapshotOf(2);
+    const stale = snapshotOf(3);
+    let reads = 0;
+    let release: ((value: { snapshot: WatchStatisticsSnapshot }) => void) | undefined;
+    const state = createWatchStatisticsState(() => account(), {
+      read: async () => {
+        reads++;
+        return reads === 1 ? first : replacement;
+      },
+      append: () =>
+        new Promise<{ snapshot: WatchStatisticsSnapshot }>((resolve) => {
+          release = resolve;
+        }),
+      reset: async () => first,
+    });
+
+    await state.refetch(true);
+    const pending = state.append(collected());
+    account.set(accountFor('a', 'epoch-a2'));
+    await state.refetch(true);
+    release!({ snapshot: stale });
+    await pending;
+
+    expect(state.snapshot()).toBe(replacement);
+  });
+
+  test('state ignores a late reset failure from an older owner epoch', async () => {
+    const account = signal<Account | undefined>(accountFor('a', 'epoch-a'));
+    const first = snapshotOf(1);
+    const replacement = snapshotOf(2);
+    let reads = 0;
+    let release: ((cause: unknown) => void) | undefined;
+    const state = createWatchStatisticsState(() => account(), {
+      read: async () => {
+        reads++;
+        return reads === 1 ? first : replacement;
+      },
+      append: async () => ({ snapshot: first }),
+      reset: () =>
+        new Promise<WatchStatisticsSnapshot>((_, reject) => {
+          release = reject;
+        }),
+    });
+
+    await state.refetch(true);
+    const pending = state.reset();
+    account.set(accountFor('a', 'epoch-a2'));
+    await state.refetch(true);
+    release!(new Error('offline'));
+    let failed = false;
+    try {
+      await pending;
+    } catch {
+      failed = true;
+    }
+
+    expect(failed).toBe(true);
+    expect(state.error()).toBe('');
+    expect(state.loading()).toBe(false);
+    expect(state.snapshot()).toBe(replacement);
+  });
+
+  test('state drops a read that resolves after a newer scope read', async () => {
+    const account = signal<Account | undefined>(accountFor('a', 'epoch-a'));
+    const old = snapshotOf(1);
+    const newer = snapshotOf(2);
+    let reads = 0;
+    let release: ((value: WatchStatisticsSnapshot) => void) | undefined;
+    const state = createWatchStatisticsState(() => account(), {
+      read: () => {
+        reads++;
+        if (reads === 1)
+          return new Promise<WatchStatisticsSnapshot>((resolve) => {
+            release = resolve;
+          });
+        return Promise.resolve(newer);
+      },
+      append: async () => ({ snapshot: old }),
+      reset: async () => old,
+    });
+
+    const pending = state.refetch(true);
+    account.set(accountFor('a', 'epoch-a2'));
+    await state.refetch(true);
+    release!(old);
+    await pending;
+
+    expect(state.snapshot()).toBe(newer);
   });
 }

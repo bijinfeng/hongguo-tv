@@ -1,8 +1,95 @@
-import { Search as SharedSearch } from '../pages/Search';
+import { PageScroll } from './PageScroll';
+import { PosterCollection } from './PosterCollection';
+import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
+import { posterGap } from '../shell/poster-grid';
+import { SearchHistory } from '../pages/search/SearchHistory';
+import { SearchResultColumn, SearchResultCollection, createSearchPage } from '../pages/Search';
+import { BackButton, Button, UiText, space } from '@hongguo/ui';
+import { Text, View, platform } from 'nsh';
 
 import type { Store } from '../store';
 
-/** Desktop search entry. Search state and request ownership remain shared during migration. */
+/** Desktop owns the page scroll, pointer heading and compact result controls. */
 export function Search(props: { store: Store }) {
-  return <SharedSearch store={props.store} layout="desktop" />;
+  const page = createSearchPage(props.store);
+  const results = (
+    <SearchResultCollection
+      store={props.store}
+      page={page}
+      resultsTestID="results-grid"
+      moreLabel="查看更多结果"
+      moreInlineError
+      moreCentered
+      onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}
+      collection={(collection) => <PosterCollection {...collection} />}
+    />
+  );
+  return (
+    <PageScroll
+      testID="results"
+      top={space('lg')}
+      gap={space('md')}
+      onScrollSettled={page.captureGrid}
+    >
+      <If when={props.store.searchFromCategory()}>
+        <BackButton
+          testID="search-back"
+          label={props.store.backLabel()}
+          target="desktop"
+          onPress={props.store.back}
+        />
+      </If>
+      <View class="w-full" style={{ gap: 16 }}>
+        <SearchResultColumn
+          store={props.store}
+          page={page}
+          collection={results}
+          class="flex-1 min-w-0"
+          gap={space('md')}
+          heading={
+            <View
+              class="flex-row flex-wrap items-center justify-between"
+              style={{ gap: space('xs') }}
+            >
+              <UiText role="page">搜索</UiText>
+              <If when={props.store.query()}>
+                <Button
+                  testID="clear-query"
+                  variant="ghost"
+                  size="sm"
+                  onPress={props.store.clearQuery}
+                  accessibilityLabel="清除搜索"
+                >
+                  {'清除搜索'}
+                </Button>
+              </If>
+            </View>
+          }
+          history={<SearchHistory store={props.store} target="desktop" />}
+          stale={
+            <UiText role="meta" tone="muted">
+              {page.staleMessage()}
+            </UiText>
+          }
+          pending={
+            <If
+              when={page.items().length > 0}
+              else={
+                <PosterGridSkeleton testID="search-pending" label="正在找剧" rowGap={posterGap()} />
+              }
+            >
+              <Text class="text-base text-muted-foreground">正在找剧…</Text>
+            </If>
+          }
+          discoveryVariant="secondary"
+          discoveryTitle={page.discoveryTitle}
+          resultsTestID="results-grid"
+          moreLabel="查看更多结果"
+          moreInlineError
+          moreCentered
+          onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}
+        />
+      </View>
+    </PageScroll>
+  );
 }

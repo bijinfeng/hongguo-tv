@@ -1,0 +1,31 @@
+import { SettingsSection, SettingsToggleRow } from '@hongguo/ui';
+import { diagnosticsAvailable } from '../../diagnostics';
+
+import type { Store } from '../../store';
+
+/**
+ * Diagnostics reporting is off until the user turns it on, and only hosts that can receive a
+ * report show the row: elsewhere the switch would promise something nothing implements.
+ */
+export function SettingsDiagnostics(props: { store: Store }) {
+  const settings = props.store.settings;
+  return (
+    <If when={diagnosticsAvailable()}>
+      <SettingsSection title="诊断数据">
+        <SettingsToggleRow
+          label="发送诊断数据"
+          description="把失败类别、错误码和操作名发给开发者，帮助定位问题。不包含账号信息、观看内容或输入的文字。"
+          rowTestID="settings-diagnostics-row"
+          testID="settings-diagnostics"
+          checked={settings.diagnosticsReporting()}
+          disabled={!settings.loaded()}
+          tv={false}
+          onChange={(checked) => {
+            void settings.setDiagnosticsReporting(checked);
+          }}
+          error={settings.failedKey() === 'diagnosticsReporting' ? settings.error() : undefined}
+        />
+      </SettingsSection>
+    </If>
+  );
+}

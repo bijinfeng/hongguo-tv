@@ -5,7 +5,6 @@ import {
   InputGroupAddon,
   InputGroupButton,
   Kbd,
-  RemoteKeyboard,
   SearchInput,
   SearchPicker,
   SearchSuggestionRow,
@@ -15,7 +14,7 @@ import {
   tvFocusClass,
   useErrorToast,
 } from '@hongguo/ui';
-import { View, Text, signal, effect, cleanup, keymap, fontScale, type ViewRef } from 'nsh';
+import { View, Text, signal, effect, cleanup, keymap, untracked, type ViewRef } from 'nsh';
 import { suggestionAction, suggestionIdentity } from './search-suggestions';
 import { Play, Search, User } from 'nsh-icon-lucide';
 
@@ -23,7 +22,7 @@ import type { SearchSuggestion } from '@hongguo/core-client';
 
 import type { Store } from './store';
 
-export function SearchForm(props: { store: Store }) {
+export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
   const suggestions = props.store.suggestions;
   const toastErrors = useErrorToast(() =>
     suggestions.open() && suggestions.error() ? '建议未能加载' : undefined,
@@ -131,24 +130,41 @@ export function SearchForm(props: { store: Store }) {
   });
   effect(() => {
     const id = props.store.hostFocus();
-    if (!id) return;
-    if (id === 'search-input' || id.startsWith('suggestion-') || id === 'suggestions-retry') {
-      ownFocus(id);
-    } else {
+    if (!id) {
+      if (!untracked(focused)) return;
       keepDismissed = false;
       focusOwner = undefined;
       focused.set(false);
       editing.set(false);
       dismiss();
+      return;
     }
+    // The host reports the field as focused when the remote enters it. That is the TV way of
+    // pressing the editor; only a new entry reopens suggestions, so native focus reports while
+    // typing do not restart the picker.
+    if (id === 'search-input') {
+      if (focusOwner !== 'search-input') inputFocus();
+      else ownFocus('search-input');
+      return;
+    }
+    if (id.startsWith('suggestion-') || id === 'suggestions-retry') {
+      ownFocus(id);
+      return;
+    }
+    keepDismissed = false;
+    focusOwner = undefined;
+    focused.set(false);
+    editing.set(false);
+    dismiss();
   });
   const activate = (item: SearchSuggestion) => {
     if (!suggestions.owns(item)) return;
     const raw = props.store.draft();
     const restore = () => {
       if (disposed || props.store.draft() !== raw) return;
-      focusInput();
       const ownsFocus = props.store.focusGuard();
+      if (!ownsFocus()) return;
+      focusInput();
       frame = requestAnimationFrame(() => {
         if (!disposed && ownsFocus() && props.store.draft() === raw && suggestions.open())
           rows.get(suggestionIdentity(item))?.focus();
@@ -177,7 +193,7 @@ export function SearchForm(props: { store: Store }) {
         style={{ gap: space('xs') }}
       >
         <InputGroup testID="search-field" size="md" class="flex-1 min-w-0">
-          <If when={props.store.target === 'desktop'}>
+          <If when={(props.target ?? props.store.target) === 'desktop'}>
             <InputGroupAddon align="inlineStart">
               <InputGroupButton
                 testID="nav-search"
@@ -207,15 +223,17 @@ export function SearchForm(props: { store: Store }) {
             expanded={suggestions.open()}
             invalid={!!props.store.searchError()}
             description={props.store.searchError() || undefined}
-            tv={props.store.target !== 'desktop'}
+            tv={(props.target ?? props.store.target) !== 'desktop'}
           />
-          <If when={props.store.target === 'desktop' && !props.store.draft().trim()}>
+          <If
+            when={(props.target ?? props.store.target) === 'desktop' && !props.store.draft().trim()}
+          >
             <InputGroupAddon align="inlineEnd" accessibilityElementsHidden>
               <Kbd>{keymap.label('mod+k')}</Kbd>
             </InputGroupAddon>
           </If>
         </InputGroup>
-        <If when={props.store.target !== 'desktop'}>
+        <If when={(props.target ?? props.store.target) !== 'desktop'}>
           <Button
             testID="search-submit"
             class={tvFocusClass('action')}
@@ -299,21 +317,5 @@ export function SearchForm(props: { store: Store }) {
         </SearchPicker>
       </If>
     </View>
-  );
-}
-
-/** The editor and keyboard share the existing draft; only SearchForm submits it. */
-export function SearchKeyboard(props: { store: Store }) {
-  return (
-    <RemoteKeyboard
-      testID="search-keyboard"
-      columns={fontScale() >= 1.75 ? 5 : 6}
-      value={props.store.draft()}
-      onInput={(value) => props.store.setSearchDraft(value)}
-      onBackspace={() =>
-        props.store.setSearchDraft(Array.from(props.store.draft()).slice(0, -1).join(''))
-      }
-      onClear={() => props.store.setSearchDraft('')}
-    />
   );
 }

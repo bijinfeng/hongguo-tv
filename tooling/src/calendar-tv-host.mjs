@@ -108,11 +108,11 @@ try {
   await writeFile(
     resolve(project, 'App.tsx'),
     `import {mount} from 'nsh';
-import {App} from '@hongguo/app';
+import {App} from '@hongguo/app/tv';
 import {configureClient} from '@hongguo/core-client';
 import logoMark from './hongguo-logo.png';
 configureClient('${fixture.origin}');
-mount(() => <App target="tv" logoMark={logoMark} />);
+mount(() => <App logoMark={logoMark} />);
 `,
   );
   const profiles = [

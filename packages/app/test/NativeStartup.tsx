@@ -3,7 +3,7 @@ import { Button } from '@hongguo/ui';
 import { configureTransport } from '@hongguo/core-client';
 import { createStore } from '../src/store';
 import { progressSession } from '../src/playback';
-import { NativeApp } from '../src/NativeApp';
+import { NativeApp } from './TargetApp';
 
 import type { NativeSession } from '@hongguo/core-client/native';
 

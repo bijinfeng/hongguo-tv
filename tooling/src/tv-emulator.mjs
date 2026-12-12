@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { nsh, output, root, run } from './process.mjs';
+import { tvGradleArgs } from './tv-gradle.mjs';
 import { tvAbi, tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 const env = tvHostEnvironment();
@@ -42,7 +43,7 @@ if (device(['reverse', '--list']))
 const host = resolve(root, 'apps/tv/android');
 await run(
   process.platform === 'win32' ? 'gradlew.bat' : './gradlew',
-  ['--no-daemon', 'assembleDebugAndroidTest', 'lintDebug'],
+  tvGradleArgs(['--no-daemon', 'assembleDebugAndroidTest', 'lintDebug']),
   { cwd: host, env },
 );
 const metadata = JSON.parse(await readFile(resolve(root, 'apps/tv/nsh.json'), 'utf8'));

@@ -1,7 +1,7 @@
 import { Button, Logo, space } from '@hongguo/ui';
 
 import { View, signal, type ImageAsset } from 'nsh';
-import { Navigation } from '../shell/Navigation';
+import { TvNavigation } from '../shell/Navigation';
 
 import type { Store } from '../store';
 
@@ -17,7 +17,7 @@ export function TvHeader(props: { store: Store; logoMark: ImageAsset }) {
       {/* Use the same compact brand lockup as the desktop window bar. */}
       <Logo mark={props.logoMark} size="compact" />
       <View style={{ flexGrow: 1, flexShrink: 0, flexBasis: 'max-content', maxWidth: '100%' }}>
-        <Navigation store={props.store} layout="tv" />
+        <TvNavigation store={props.store} />
       </View>
       <View class="flex-row items-center" style={{ gap: space('xs'), marginLeft: 'auto' }}>
         <Button

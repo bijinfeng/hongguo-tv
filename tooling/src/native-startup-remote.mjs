@@ -20,10 +20,10 @@ await writeFile(
   resolve(root, 'apps/tv', entry),
   `
 import { mount } from 'nsh';
-import { NativeApp } from '@hongguo/app';
+import { NativeApp } from '@hongguo/app/tv';
 import logoMark from './assets/hongguo-logo.png';
 let attempts = 0;
-mount(() => <NativeApp target="tv" logoMark={logoMark} runtime={{ mode: 'native' }} openCore={async () => {
+mount(() => <NativeApp logoMark={logoMark} runtime={{ mode: 'native' }} openCore={async () => {
   if (++attempts === 1) throw new Error(JSON.stringify({ body: { code: 'LIBRARY_STORAGE_UNAVAILABLE', error: '观看记录暂时无法读取，请重试' } }));
   return {
     origin: () => 'http://127.0.0.1:18765', close() {}, dispose() {},

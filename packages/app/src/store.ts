@@ -31,7 +31,12 @@ import { createCalendar } from './calendar';
 import { createRankings } from './rankings';
 import { isPlaybackCommand, type PlaybackCommand, type PlaybackCommandSource } from './playback';
 import { createWatchStatisticsState } from './watch-statistics-state';
-import { backLabelFor } from './sections';
+import {
+  createCompatibilityPolicy,
+  resolveBackPreflight,
+  type BackContext,
+  type TargetPolicy,
+} from './navigation-policy';
 
 // Native focus adapters report stable public IDs; undefined is a newer user navigation intent.
 export type FocusSource = (receive: (id: string | undefined) => void) => () => void;
@@ -60,9 +65,11 @@ export function createStore(
   target: ProductTarget,
   subscribePlayerCommands?: PlaybackCommandSource,
   subscribeFocus?: FocusSource,
+  policy?: TargetPolicy,
 ) {
   const request = captureRequest();
   const nav = createNavStack<Route>([{ name: 'browse' }]);
+  const targetPolicy = policy ?? createCompatibilityPolicy(target);
   // The host owns the reporter, so turning the switch on asks it first and keeps its refusal.
   const settings = createSettings({ applyDiagnosticsConsent: setDiagnosticsConsent });
   const section = signal<Section>('home');
@@ -87,8 +94,11 @@ export function createStore(
   if (subscribeFocus)
     cleanup(
       subscribeFocus((id) => {
-        if (id === undefined) focusIntent++;
-        else hostFocus.set(id);
+        if (id === undefined) {
+          focusIntent++;
+          // The host says no field owns focus now; a page holding an open editor must let it go.
+          hostFocus.set('');
+        } else hostFocus.set(id);
       }),
     );
   let searchInput: InputRef | undefined;
@@ -401,13 +411,12 @@ export function createStore(
   });
   const discoveryData = () => discovery() ?? discoverySnapshot();
   const recent = createRecentSearches(request, () => activePage('search') && !query());
-  const suggestions = createSearchSuggestions(
-    request,
-    draft,
-    () =>
-      nav.routes().at(-1)?.name === 'browse' &&
-      (target === 'desktop' || section() === 'search') &&
-      lifecycle() === 'active',
+  const suggestions = createSearchSuggestions(request, draft, () =>
+    targetPolicy.suggestionsActive({
+      route: () => nav.routes().at(-1),
+      section,
+      lifecycle: () => lifecycle(),
+    }),
   );
   const searchFailure = signal<{ raw: string; message: string } | undefined>(undefined);
   const searchError = () => (searchFailure()?.raw === draft() ? searchFailure()!.message : '');
@@ -428,6 +437,15 @@ export function createStore(
       });
     });
   };
+  const backContext = (): BackContext => ({
+    routes: () => nav.routes(),
+    section: () => section(),
+    searchSource: () => searchSource,
+    searchReturn: () => searchReturn,
+    searchFromCategory: () => section() === 'search' && searchSource === 'discover',
+    personalReturn: () => personalReturn,
+    libraryKind: () => libraryKind(),
+  });
   return {
     target,
     historyManagement: history.management,
@@ -465,49 +483,33 @@ export function createStore(
     navigate,
     handleCalendarBack,
     back() {
-      if (handleCalendarBack()) return;
-      if (playing() && playerBack) playerBack();
-      else if (nav.routes().length > 1) nav.pop();
-      else if (section() === 'search' && (searchSource === 'discover' || target === 'tv')) {
-        navigate(searchSource);
-        if (searchReturn) sources.set(1, searchReturn);
-        restoreFocus();
-      } else if (target === 'tv' && section() === 'calendar') {
-        navigate('discover');
-        restoreFocus();
-      } else if (
-        target === 'tv' &&
-        ['history', 'following', 'reservations', 'notifications'].includes(section())
-      ) {
-        const source = personalReturn;
-        navigate('mine');
-        if (source) sources.set(1, source);
-        restoreFocus();
-      } else if (target === 'tv' && section() === 'home') {
-        exitConfirmation.set(true);
-      } else {
-        navigate('home');
-        restoreFocus();
+      const preflight = resolveBackPreflight({
+        calendarBack: handleCalendarBack,
+        playing,
+        playerBack,
+        navDepth: () => nav.routes().length,
+      });
+      if (preflight.kind === 'handled') return;
+      if (preflight.kind === 'player') {
+        preflight.run();
+        return;
       }
+      if (preflight.kind === 'pop') {
+        nav.pop();
+        return;
+      }
+      const decision = targetPolicy.decideBack(backContext());
+      if (decision.kind === 'confirm-exit') {
+        exitConfirmation.set(true);
+        return;
+      }
+      navigate(decision.destination);
+      if (decision.restore) sources.set(1, decision.restore);
+      restoreFocus();
     },
     /** Names what `back()` returns to, so one back entry can serve every route. */
     backLabel() {
-      return backLabelFor(
-        nav.routes(),
-        section(),
-        section() === 'search' && searchSource === 'discover',
-        target,
-        target === 'tv'
-          ? section() === 'search'
-            ? searchSource
-            : section() === 'calendar'
-              ? 'discover'
-              : ['history', 'following', 'reservations', 'notifications'].includes(section())
-                ? 'mine'
-                : 'home'
-          : undefined,
-        libraryKind(),
-      );
+      return targetPolicy.backLabel(backContext());
     },
     registerPlayerCheckpoint(handler: () => void) {
       playerCheckpoint = handler;
@@ -656,9 +658,9 @@ export function createStore(
       updateDialogRestore = undefined;
       updateDialogOpen.set(true);
     },
-    // The account page's entry: TV opens the dialog in place, desktop routes to settings.
+    // The account page's entry is target policy: TV opens in place, desktop routes to settings.
     openUpdatesEntry(restore?: () => void) {
-      if (target === 'tv') {
+      if (targetPolicy.updatePresentation === 'dialog') {
         updateDialogRestore = restore;
         updateDialogOpen.set(true);
       } else {

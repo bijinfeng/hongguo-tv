@@ -26,11 +26,11 @@ const APPLICATION = resolve(root, 'apps/harness');
  */
 export function mountEntry(origin) {
   return `import {mount} from 'nsh';
-import {App} from '@hongguo/app';
+import {App} from '@hongguo/app/desktop';
 import {configureClient} from '@hongguo/core-client';
 import logoMark from '../assets/hongguo-logo.png';
 configureClient(${JSON.stringify(origin)});
-mount(() => <App target="desktop" logoMark={logoMark} />);
+mount(() => <App logoMark={logoMark} />);
 `;
 }
 

@@ -22,4 +22,4 @@ export type BusinessIdentity = `${string}:${string}` | string;
  * The navigation stack owns route lifetime; each target owns the view tree rendered for a route.
  * Keeping this callback in the shared contract prevents the shell from importing either target.
  */
-export type TargetRouteRenderer = (route: Route, active: boolean) => JSX.Element | undefined;
+export type TargetRouteRenderer = (route: Route, active: () => boolean) => JSX.Element;

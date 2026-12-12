@@ -20,29 +20,30 @@ import {
 import { Icon } from 'nsh-icon';
 import { platform, Scroll, signal, View, type ViewRef } from 'nsh';
 import { errorMessage } from '../error-messages';
-import { ContinueSection } from '../pages/home/ContinueSection';
-import { TV_TOP } from '../shell/PageScroll';
+import { createAccountIdentity } from '../pages/account/identity';
+import { accountContentLabels, openPersonalDestination } from '../pages/account/content';
+import { ContinueSection } from './Home';
+import { TV_TOP } from './PageFrame';
 
 import type { Store } from '../store';
 
 const destinations = [
   { id: 'history', label: '观看记录', icon: History },
   { id: 'favorites', label: '收藏', icon: Heart },
-  { id: 'following', label: '追更', icon: Bell },
-  { id: 'reservations', label: '预约', icon: CalendarDays },
-  { id: 'notifications', label: '更新提醒', icon: BellRing },
+  { id: 'following', label: accountContentLabels.following, icon: Bell },
+  { id: 'reservations', label: accountContentLabels.reservations, icon: CalendarDays },
+  { id: 'notifications', label: accountContentLabels.notifications, icon: BellRing },
 ] as const;
 
 export function Mine(props: { store: Store }) {
   const width = signal(0);
   const stacked = () => width() > 0 && width() < 620;
   const account = props.store.account;
-  const identity = () =>
-    account()?.logged_in
-      ? account()?.profile?.name || '账号与同步'
-      : account.loading()
-        ? '账号加载中'
-        : '登录账号';
+  const identity = createAccountIdentity(account);
+  const accountLabel = () => {
+    if (identity.signedIn()) return identity.name() || '账号与同步';
+    return identity.loading() ? '账号加载中' : '登录账号';
+  };
   let accountEntry: ViewRef | undefined;
   return (
     <Scroll
@@ -62,24 +63,24 @@ export function Mine(props: { store: Store }) {
             size="lg"
             variant="ghost"
             class={`w-full justify-start ${tvFocusClass('row')}`}
-            disabled={!account() && account.loading()}
+            disabled={identity.unready()}
             ref={(ref) => {
               accountEntry = ref;
             }}
             onPress={() => props.store.accountPage(() => accountEntry?.focus())}
-            accessibilityLabel={identity()}
+            accessibilityLabel={accountLabel()}
           >
             <View class="w-full flex-row items-center" style={{ gap: space('sm') }}>
               <Avatar
                 size="lg"
-                name={account()?.profile?.name}
-                src={account()?.profile?.avatar}
+                name={identity.name()}
+                src={identity.avatar()}
                 accessibilityLabel=""
                 fallback={<Icon icon={UserRound} />}
               />
               <View class="min-w-0 flex-1">
                 <UiText role="body" weight="strong" lines={1}>
-                  {identity()}
+                  {accountLabel()}
                 </UiText>
               </View>
               <Icon icon={ChevronRight} class="text-muted-foreground" />
@@ -112,12 +113,9 @@ export function Mine(props: { store: Store }) {
                       buttonRef={(ref) => {
                         entry = ref;
                       }}
-                      onPress={() => {
-                        const id = destination().id;
-                        if (id === 'history' || id === 'favorites')
-                          props.store.openLibrary(id, restore);
-                        else props.store.navigate(id, restore);
-                      }}
+                      onPress={() =>
+                        openPersonalDestination(props.store, destination().id, restore)
+                      }
                     />
                   );
                 }}

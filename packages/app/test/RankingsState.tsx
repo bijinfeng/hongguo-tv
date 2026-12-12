@@ -1,6 +1,8 @@
 import { Text, View, cleanup, signal } from 'nsh';
 import { Button, type ProductTarget } from '@hongguo/ui';
 import { Rankings } from '../src/pages/Rankings';
+import { desktopRankingsLayout } from '../src/desktop/Rankings';
+import { tvRankingsLayout } from '../src/tv/Rankings';
 import { createRankings, rankingIdentity, type RankingDimension } from '../src/rankings';
 
 import type { RankItem, RankOption, RankResult } from '@hongguo/core-client';
@@ -441,7 +443,7 @@ function RankingsLayoutFixture(props: { target: ProductTarget }) {
       <View class="flex-1 bg-background">
         <Rankings
           rankings={rankings}
-          target={props.target}
+          layout={props.target === 'tv' ? tvRankingsLayout : desktopRankingsLayout}
           active
           onOpen={(item) => opened.set(`opened:drama:${item.series_id}`)}
           onActor={(id) => opened.set(`opened:actor:${id}`)}

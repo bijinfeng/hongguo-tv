@@ -10,6 +10,7 @@ import {
   type NotificationSnapshot,
 } from '@hongguo/core-client';
 import { createNotificationsState } from '../src/notifications-state';
+import { createNotificationsPageState } from '../src/pages/Notifications';
 
 const owner = '9007199254740993';
 const itemId = 'follow:9007199254740993:2';
@@ -81,6 +82,25 @@ export function NotificationsStateFixture() {
     },
   });
   const state = createNotificationsState(captureRequest(), current, active);
+  const recoveryFocuses = signal(0);
+  let focusIntent = 0;
+  const page = createNotificationsPageState({
+    store: {
+      account: current,
+      notifications: state,
+      activePage: active,
+      noteFocusIntent: () => {
+        focusIntent++;
+      },
+      focusGuard: () => {
+        const owned = focusIntent;
+        return () => owned === focusIntent;
+      },
+      open: () => {
+        throw new Error('This fixture has no notification details');
+      },
+    },
+  });
   const finishRead = (latest = false) => {
     const read = latest ? pendingReads.pop() : pendingReads.shift();
     if (!read) return;
@@ -106,7 +126,26 @@ export function NotificationsStateFixture() {
       <UiText>{`unread:${state.unreadCount() ?? 'none'}`}</UiText>
       <UiText>{`row:${state.snapshot()?.items[0]?.read === true ? 'read' : state.snapshot() ? 'unread' : 'none'}`}</UiText>
       <UiText>{`mutation:${state.mutation()?.state ?? 'none'}`}</UiText>
+      <UiText>{`recovery-focuses:${recoveryFocuses()}`}</UiText>
       <View class="flex-row flex-wrap gap-3">
+        <Button
+          variant="outline"
+          testID="notifications-fixture-page-read"
+          onPress={() => {
+            const row = page.items()[0];
+            if (row) void page.markRead(row);
+          }}
+        >
+          {'通过页面标为已读'}
+        </Button>
+        <Button
+          variant="outline"
+          ref={page.refreshRef}
+          testID="notifications-fixture-recovery"
+          onFocus={() => recoveryFocuses.update((count) => count + 1)}
+        >
+          {'页面恢复焦点'}
+        </Button>
         <Button variant="outline" onPress={() => active.set(false)} accessibilityLabel="后台">
           {'后台'}
         </Button>

@@ -25,6 +25,8 @@ interface DetailExtrasProps {
   collection: string;
   active: boolean;
   store: Store;
+  /** Target view supplies its layout explicitly; the store fallback keeps old callers compatible. */
+  layout?: 'desktop' | 'tv';
 }
 
 /** Season-scoped metadata; switching a collection disposes its return anchors. */
@@ -37,6 +39,7 @@ export function DetailExtras(props: DetailExtrasProps) {
           collection={props.collection}
           active={props.active}
           store={props.store}
+          layout={props.layout}
         />
       )}
     </Each>
@@ -45,7 +48,7 @@ export function DetailExtras(props: DetailExtrasProps) {
 
 function ExtrasContent(props: DetailExtrasProps) {
   const collection = props.collection;
-  const target = props.store.target;
+  const target = props.layout ?? props.store.target;
   const relatedColumns = () => (target === 'desktop' && windowSize().width <= 800 ? 2 : 4);
   const relatedGap = () => (target === 'tv' ? 12 : 28);
   const width = signal(0);

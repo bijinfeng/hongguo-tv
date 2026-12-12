@@ -115,33 +115,33 @@ const tvRail: NavItem[] = [
   },
 ];
 
-/**
- * Primary navigation shared by the desktop rail and the TV header.
- * One toolbar keeps arrow navigation across desktop groups.
- */
-export function Navigation(props: { store: Store; layout: 'desktop' | 'tv' }) {
-  const groups = () =>
-    props.layout === 'tv'
-      ? [{ label: '主导航', items: tvRail }]
-      : [
-          { label: '主要导航', items: desktopRail },
-          { label: '我的片单', items: desktopLibrary },
-        ];
+type NavigationSpec = {
+  groups: { label: string; items: NavItem[] }[];
+  vertical: boolean;
+  presentation: 'rail' | 'bar';
+  class?: string;
+  groupClass: string;
+  groupGap: number;
+  gap: number;
+  itemClass?: 'w-full';
+};
+
+function NavigationTree(props: { store: Store; spec: NavigationSpec }) {
   return (
     <CardControls
       label="主导航"
       onNavigate={props.store.noteFocusIntent}
-      vertical={props.layout === 'desktop'}
-      class={props.layout === 'tv' ? 'items-center' : undefined}
-      gap={props.layout === 'tv' ? space('sm') : space('lg')}
+      vertical={props.spec.vertical}
+      class={props.spec.class}
+      gap={props.spec.gap}
     >
-      <Each of={groups()} key={(group) => group.label}>
+      <Each of={props.spec.groups} key={(group) => group.label}>
         {(group) => (
           <View
             role="group"
             accessibilityLabel={group().label}
-            class={props.layout === 'tv' ? 'flex-row flex-wrap items-center' : 'flex-col'}
-            style={{ gap: props.layout === 'tv' ? space('sm') : space('xxs') }}
+            class={props.spec.groupClass}
+            style={{ gap: props.spec.groupGap }}
           >
             <Each of={group().items} key={(item) => item.name}>
               {(item) => {
@@ -150,15 +150,13 @@ export function Navigation(props: { store: Store; layout: 'desktop' | 'tv' }) {
                 const on = () => item().selected(props.store);
                 return (
                   <NavigationItem
-                    presentation={props.layout === 'tv' ? 'bar' : 'rail'}
+                    presentation={props.spec.presentation}
                     testID={item().testID}
                     buttonRef={(ref) => props.store.primaryRef(item().name, ref)}
-
                     icon={item().icon}
                     label={item().label}
                     current={on()}
-
-                    class={props.layout === 'desktop' ? 'w-full' : undefined}
+                    class={props.spec.itemClass}
                     onPress={() => {
                       if (item().onPress) item().onPress!(props.store);
                       else props.store.navigate(item().name);
@@ -171,5 +169,53 @@ export function Navigation(props: { store: Store; layout: 'desktop' | 'tv' }) {
         )}
       </Each>
     </CardControls>
+  );
+}
+
+/** Desktop navigation owns the rail grouping and pointer-sized presentation. */
+export function DesktopNavigation(props: { store: Store }) {
+  return (
+    <NavigationTree
+      store={props.store}
+      spec={{
+        groups: [
+          { label: '主要导航', items: desktopRail },
+          { label: '我的片单', items: desktopLibrary },
+        ],
+        vertical: true,
+        presentation: 'rail',
+        groupClass: 'flex-col',
+        groupGap: space('xxs'),
+        gap: space('lg'),
+        itemClass: 'w-full',
+      }}
+    />
+  );
+}
+
+/** TV navigation owns the bar grouping and remote-sized presentation. */
+export function TvNavigation(props: { store: Store }) {
+  return (
+    <NavigationTree
+      store={props.store}
+      spec={{
+        groups: [{ label: '主导航', items: tvRail }],
+        vertical: false,
+        presentation: 'bar',
+        class: 'items-center',
+        groupClass: 'flex-row flex-wrap items-center',
+        groupGap: space('sm'),
+        gap: space('sm'),
+      }}
+    />
+  );
+}
+
+/** Compatibility entry while Sidebar/TvHeader migrate to explicit target navigation. */
+export function Navigation(props: { store: Store; layout: 'desktop' | 'tv' }) {
+  return props.layout === 'tv' ? (
+    <TvNavigation store={props.store} />
+  ) : (
+    <DesktopNavigation store={props.store} />
   );
 }

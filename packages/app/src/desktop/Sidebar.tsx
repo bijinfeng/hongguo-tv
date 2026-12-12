@@ -2,7 +2,7 @@ import { Button, CardControl, CardControls, controlMetrics, space } from '@hongg
 import { Icon } from 'nsh-icon';
 import { Moon, Sun } from 'nsh-icon-lucide';
 import { View } from 'nsh';
-import { Navigation } from '../shell/Navigation';
+import { DesktopNavigation } from '../shell/Navigation';
 import { desktopSidebarWidth } from '../shell/ContentColumn';
 import { AccountButton } from './AccountButton';
 
@@ -25,7 +25,7 @@ export function Sidebar(props: { store: Store }) {
       }}
     >
       <View class="flex-1">
-        <Navigation store={props.store} layout="desktop" />
+        <DesktopNavigation store={props.store} />
       </View>
       <View class="flex-row items-center justify-between">
         <AccountButton store={props.store} />

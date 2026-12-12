@@ -39,7 +39,7 @@ async function targetBoundaries(base) {
       const specifier = match[1];
       if (!specifier.startsWith('.')) continue;
       const other = targetRootForResolvedPath(base, file, specifier);
-      if (other && other !== target)
+      if (other && other !== target && !(other === 'shared' && target !== 'shared'))
         throw new Error(`${relative(base, file)}: forbidden target dependency ${specifier}`);
     }
   }

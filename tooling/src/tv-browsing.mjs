@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { browsingFixture } from './browsing-fixture.mjs';
 import { playerFixture } from './player-fixture.mjs';
 import { root, run } from './process.mjs';
+import { tvGradleArgs } from './tv-gradle.mjs';
 import { tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 const env = tvHostEnvironment();
@@ -71,7 +72,7 @@ try {
     },
   });
   console.log(`Packaged runtime: ${await readFile(runtime, 'utf8')}`);
-  await run('./gradlew', ['--no-daemon', 'assembleDebugAndroidTest', 'lintDebug'], {
+  await run('./gradlew', tvGradleArgs(['--no-daemon', 'assembleDebugAndroidTest', 'lintDebug']), {
     cwd: resolve(root, 'apps/tv/android'),
     env,
   });
