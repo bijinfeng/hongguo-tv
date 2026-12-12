@@ -32,6 +32,7 @@ function run(scriptText, { results, selection }) {
     'rust',
     'workspace',
     'entry',
+    'titlebar',
     'android',
     'security',
     'secrets',
@@ -47,6 +48,7 @@ const passed = {
   rust: 'success',
   workspace: 'success',
   entry: 'success',
+  titlebar: 'success',
   android: 'success',
   security: 'success',
   secrets: 'success',
@@ -85,6 +87,7 @@ test('a documentation-only run that skipped every build is accepted', async () =
     rust: 'skipped',
     workspace: 'skipped',
     entry: 'skipped',
+    titlebar: 'skipped',
     android: 'skipped',
     security: 'skipped',
     ui: 'skipped',
@@ -107,6 +110,7 @@ test('a selection without an entry key is treated as no target', async () => {
     rust: 'skipped',
     workspace: 'skipped',
     entry: 'skipped',
+    titlebar: 'skipped',
     android: 'skipped',
     security: 'skipped',
     ui: 'skipped',
@@ -121,6 +125,7 @@ test('a gate that was needed but did not run fails the run', async () => {
   for (const skipped of [
     { ...passed, rust: 'skipped' },
     { ...passed, entry: 'skipped' },
+    { ...passed, titlebar: 'skipped' },
     { ...passed, android: 'skipped' },
     { ...passed, rust: 'skipped', entry: 'skipped' },
   ]) {
@@ -174,6 +179,7 @@ test('a target-only run requires its entry and skips global workspace gates', as
     ...passed,
     rust: 'skipped',
     workspace: 'skipped',
+    titlebar: 'skipped',
     android: 'skipped',
     security: 'skipped',
   };
@@ -196,6 +202,7 @@ test('an Android-only selection requires Android and skips unrelated product gat
     rust: 'skipped',
     workspace: 'skipped',
     entry: 'skipped',
+    titlebar: 'skipped',
     security: 'skipped',
     ui: 'skipped',
   };

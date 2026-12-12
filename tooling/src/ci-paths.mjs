@@ -276,17 +276,17 @@ export function classifyReason(path) {
   };
 }
 
-// One runner per target; desktop additionally gates on the Windows and Linux hosts, matching
-// the ENGINEERING matrix's desktop-windows / desktop-linux rows.
+// One runner per target; desktop runs its native behavior suite on macOS, while the Windows
+// and Linux rows prove that the same target still checks and builds on those hosts.
 const ENTRY_HOSTS = {
   desktop: ['macos-15', 'windows-2025', 'ubuntu-24.04'],
   tv: ['macos-15'],
 };
 
 // A pull request keeps the Linux host, which is where the workspace gates already run, and
-// drops Windows: its cold desktop suite is 8m44s of Rust plus a 7m30s runner build, most of
-// a pull request's wall clock for a compatibility row a review is not reading. Windows still
-// gates every merge, on the `push` run for the merged commit.
+// drops Windows: its cold desktop compile is most of a pull request's wall clock for a
+// compatibility row a review is not reading. Windows still gates every merge, on the `push`
+// run for the merged commit.
 const PULL_REQUEST_HOSTS = new Set(['macos-15', 'ubuntu-24.04']);
 
 /**

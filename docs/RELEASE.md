@@ -7,7 +7,7 @@
 - 产品版本唯一编辑源是 `product-version.json`。正式通道只生成 stable：桌面产出 macOS arm64、Windows x64、Linux x64 归档，TV 产出 Android arm64 APK；同一发布还上传 status 二进制、更新清单、签名、release record 和 SHA256SUMS。
 - 发布输入必须是确定的源码 SHA 和指向该 SHA 的 tag。不存在时只创建新 tag ref；已存在但指向其他提交时拒绝；不改写已发布 tag。
 - 预览渠道使用独立应用身份、预览签名和独立 Release，不能让预览包覆盖 stable。流水线存在不等于平台受支持。
-- 发布前从同一源码 SHA 复用成功 CI；没有可复用记录时执行完整验证。网络查询失败阻断发布，不能当作验证通过。
+- 发布前从同一源码 SHA 复用成功 CI；该 SHA 的 CI 仍在运行时等待其完成，只有不存在 CI 记录时才执行完整验证；已完成的 CI 失败直接阻断发布。网络查询失败阻断发布，不能当作验证通过。
 
 ## 桌面更新
 

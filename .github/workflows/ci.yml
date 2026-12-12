@@ -193,10 +193,13 @@ jobs:
   entry:
     # One runner per target: they each compile Rust and start an NSH engine, so sharing a
     # 3-4 core runner made them contend — serial was 1245s and three-in-one was worse.
-    # Desktop behavior additionally gates on the Windows and Linux hosts (the ENGINEERING
-    # matrix's desktop-windows / desktop-linux rows); tv keeps the macOS host its development
-    # flows run on. The harness is not in this matrix: it ships nothing, and `workspace` already
-    # type-checks and builds it, so a browser-only suite does not deserve a runner of its own.
+    # Desktop behavior runs on macOS, where the native shell is developed; Windows and Linux
+    # prove the same target still checks and builds (their compile is part of what a PR or
+    # merge must not break), while the Web UI suite covers page behavior on Linux. The native
+    # title bar acceptance has its own macOS job so the two app compilations overlap instead
+    # of waiting for each other. tv keeps the macOS host its development flows run on. The
+    # harness is not in this matrix: it ships nothing, and `workspace` already type-checks and
+    # builds it, so a browser-only suite does not deserve a runner of its own.
     name: ${{ matrix.target }} (${{ matrix.os }})
     needs: [scope, checks]
     # Each target's suite runs only when the change can reach that app; `scope` builds this
@@ -293,47 +296,130 @@ jobs:
           # runner in it and then skip saving this one over the same key — every run cold
           # again, silently. The generation has to move with the contents.
           shared-key: entry-v2-${{ matrix.target }}-${{ matrix.os }}
-          cache-directories: ${{ format('{0}/apps/{1}/target', github.workspace, matrix.target) }}
+          # Desktop macOS uses the source-keyed rolling entry below instead: its stable key is
+          # immutable, so the app's Rust artifacts could never refresh after a source change.
+          # The other hosts keep the stable generation because they stop at check/build and are
+          # not on the critical path; their caches stay small and predictable.
+          cache-directories: ${{ (matrix.target == 'desktop' && matrix.os == 'macos-15') && '' || format('{0}/apps/{1}/target', github.workspace, matrix.target) }}
           # Only the master run writes, for the same reason as the rust job above: this cache
           # is the large one (the runner alone compresses to ~250 MB per app), so a generation
           # per pull request would evict itself before the next run could restore it.
           save-if: ${{ github.ref == 'refs/heads/master' }}
+      # The stable key above cannot refresh an immutable cache, so the app's Rust artifacts
+      # stayed at the generation that first wrote the key. This entry hashes the Rust inputs: a
+      # TSX-only change restores the last master build, while a Rust change falls back to the
+      # previous generation through `restore-keys` and rebuilds only the changed crates. The
+      # entry job saves it on master; the titlebar job restores the same key.
+      - id: desktop-target
+        if: matrix.target == 'desktop' && matrix.os == 'macos-15'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/apps/desktop/target
+          key: macos-desktop-target-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/**', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**') }}
+          restore-keys: macos-desktop-target-
       # Installs the pinned toolchain from rust-toolchain.toml before nsh reaches for cargo.
       - run: rustup show active-toolchain
       # `App.tsx` imports the gitignored `runtime.generated.json`; without it every test fails
       # to build. `nsh check`/`build` write it, but this job runs `nsh test` directly.
       - run: pnpm setup:runtime
-      # Target-only UI changes use the entry job for their own NSH check/build. Shared and Rust
-      # changes arrive here and retain the full workspace check/build before entry behavior tests.
-      - name: Target check (target-only scope)
-        if: needs.scope.outputs.rust != 'true'
+      # Windows and Linux stop after check/build: they prove the target still compiles on that
+      # host, and the Web UI suite owns cross-platform page behavior. macOS runs the full native
+      # behavior suite. Windows has no other compile gate (workspace runs on Ubuntu only), so it
+      # checks/builds even when the scope also selected rust; Linux repeats a gate it shares
+      # with workspace, which is cheap next to the native suite it used to run.
+      - name: Target check
+        if: matrix.os != 'macos-15' || needs.scope.outputs.rust != 'true'
         working-directory: apps/${{ matrix.target }}
         run: nsh check
-      - name: Target build (target-only scope)
-        if: needs.scope.outputs.rust != 'true'
+      - name: Target build
+        if: matrix.os != 'macos-15' || needs.scope.outputs.rust != 'true'
         working-directory: apps/${{ matrix.target }}
         run: nsh build
-      - name: Behavior in ${{ matrix.target }} on ${{ matrix.os }}
+      - name: Behavior in ${{ matrix.target }} on macOS
+        if: matrix.os == 'macos-15'
         working-directory: apps/${{ matrix.target }}
         run: nsh test
-      - name: Desktop title bar host acceptance
-        if: matrix.target == 'desktop' && matrix.os == 'macos-15' && hashFiles('tooling/src/titlebar-host.mjs') != ''
-        run: node tooling/src/titlebar-host.mjs
       # The cache entry above saves `apps/<app>/target`; a build that lands anywhere else would
       # make every run cold while all of this still passed.
-      - name: Assert the runner landed in the cached directory
+      - name: Assert the build landed in the cached directory
         working-directory: apps/${{ matrix.target }}
+        env:
+          MATRIX_OS: ${{ matrix.os }}
         run: |
           set -euo pipefail
-          # Windows names it `...-test.exe`; `-type f` keeps the dep file beside it from
-          # satisfying the check.
-          found=$(find target/debug -maxdepth 1 -type f \( -name 'nsh-app-*-test' -o -name 'nsh-app-*-test.exe' \) -print -quit)
+          # macOS runs the behavior suite, so its cached artifact is the headless runner.
+          # Windows and Linux stop at check/build; their proof is the describe/host binary.
+          # `-type f` keeps the dep file beside the binary from satisfying the check.
+          if [ "$MATRIX_OS" = 'macos-15' ]; then
+            found=$(find target/debug -maxdepth 1 -type f \( -name 'nsh-app-*-test' -o -name 'nsh-app-*-test.exe' \) -print -quit)
+          else
+            found=$(find target/debug -maxdepth 1 -type f -name 'nsh-app-*' ! -name '*.d' -print -quit)
+          fi
           if [ -z "$found" ]; then
             echo "::error::nsh did not build into apps/${{ matrix.target }}/target"
-            find . .nsh -maxdepth 5 \( -name 'nsh-app-*-test' -o -name 'nsh-app-*-test.exe' \) -print 2>/dev/null
+            find . .nsh -maxdepth 5 -name 'nsh-app-*' ! -name '*.d' -print 2>/dev/null
             exit 1
           fi
-          echo "Headless runner: $found"
+          echo "Cached build artifact: $found"
+      # A prefix hit (older Rust source) still needs the new generation saved; an exact hit does
+      # not. PR runs only restore, so the cache generations stay master-owned and bounded.
+      - if: matrix.target == 'desktop' && matrix.os == 'macos-15' && github.ref == 'refs/heads/master' && steps.desktop-target.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        # A concurrent master run may have saved the same key first; caching is best effort and
+        # must never turn a green behavior suite red.
+        continue-on-error: true
+        with:
+          path: ${{ github.workspace }}/apps/desktop/target
+          key: macos-desktop-target-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/**', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**') }}
+  titlebar:
+    # The native title bar suite must open a real macOS window, so `nsh test --foreground`
+    # builds a development host. That build is independent of the headless runner the behavior
+    # job builds; running both in one job serialized two ~15-minute app compilations and made
+    # the desktop job the whole pipeline's critical path. This job shares the entry cache (the
+    # dependencies are the same) and runs beside the behavior job instead.
+    name: titlebar (macos-15)
+    needs: [scope, checks]
+    if: needs.scope.outputs.desktop == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm install --global pnpm@11.1.3
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install pinned NSH (macOS)
+        run: |
+          curl --fail --silent --show-error --location https://nsh.dev/install.sh -o "$RUNNER_TEMP/nsh-install.sh"
+          NSH_VERSION="v$(cat .nsh-version)" sh "$RUNNER_TEMP/nsh-install.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+      # The registry/bin cache is the same generation as `desktop (macos-15)`; the app target
+      # comes from the source-keyed rolling entry that job owns. This job only restores it: the
+      # dev host is a different artifact and saving two writers under one key would race.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: entry-v2-desktop-macos-15
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/apps/desktop/target
+          key: macos-desktop-target-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/**', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**') }}
+          restore-keys: macos-desktop-target-
+      # The cached target may hold a development host built from an older TSX bundle. Remove
+      # its binary so the suite links the current bundle, while the Rust deps and rlibs from the
+      # cache stay reusable.
+      - run: rm -f apps/desktop/target/debug/nsh-app-*-macos-host*
+      - run: rustup show active-toolchain
+      - run: pnpm setup:runtime
+      - run: node tooling/src/titlebar-host.mjs
   android:
     needs: [scope, checks]
     if: needs.scope.outputs.android == 'true'
@@ -430,25 +516,26 @@ jobs:
       # `ui:test` runs `nsh test` from a generated `apps/harness/.nsh/ui-*` project, which has no
       # target of its own, so nsh compiles the nshm crates (nsh-icon, nsh-icon-lucide,
       # nsh-longbridge) and the headless runner into `~/.nsh/target/debug`, a global tree that
-      # rust-cache's workspace pruning never sees. Without this entry the suite step rebuilt them
-      # on every run (`3 Rust crates` 4m14s + `headless runner` 6m58s of the 19m24s step, run
-      # 48234310423). `deps` holds the artifacts, `build` the build-script output and
-      # `.fingerprint` the freshness records cargo compares before it trusts them: artifacts
-      # without the fingerprints are dirty again, so all three are needed for the restore to
-      # spare the rebuild. Together they were 1.19 GB on run 48239414977, close enough to the
-      # repository's 10 GB allowance to evict the Rust caches that share it, so the Web runtime
-      # under `~/.nsh/target/wasm32-unknown-unknown` is deliberately left out: it is rebuilt once
-      # per suite run (3m49s) but is the bulk of what the wider entry used to pack. The key moves
-      # with the pinned NSH, the Rust toolchain and `apps/harness/nsh.lock`, which is what pins
-      # the nshm revision the crates are built from, so a change to any of them invalidates what
-      # the cache holds.
+      # rust-cache's workspace pruning never sees. `deps` holds the artifacts, `build` the
+      # build-script output and `.fingerprint` the freshness records cargo compares before it
+      # trusts them: artifacts without the fingerprints are dirty again, so all of them are
+      # needed. The runner binaries live at `debug/nsh-app-*`, and the Web runtime under
+      # `~/.nsh/target/wasm32-unknown-unknown`; the old entry intentionally left the runtime out
+      # but that rebuilt 5m43s of the 20m34s suite step (run 48984481460). `v2` is the generation
+      # that includes it, plus the runner binaries and the wasm runtime; the previous entry stays
+      # until the repository's 10 GB allowance evicts it.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.nsh/target/debug/deps
             ~/.nsh/target/debug/build
             ~/.nsh/target/debug/.fingerprint
-          key: ui-nsh-${{ runner.os }}-${{ hashFiles('.nsh-version', 'rust-toolchain.toml', 'apps/harness/nsh.lock') }}
+            ~/.nsh/target/debug/nsh-app-*
+            ~/.nsh/target/wasm32-unknown-unknown
+          key: ui-nsh-v2-${{ runner.os }}-${{ hashFiles('.nsh-version', 'rust-toolchain.toml', 'apps/harness/nsh.lock') }}
+          # The old generation still holds the host deps and fingerprints; the first v2 run
+          # restores it, builds the wasm runtime it lacks, and saves the larger v2 entry.
+          restore-keys: ui-nsh-
       # Same generation and directories as `workspace`: both jobs compile the app crates, and
       # two keys would make each one cold. Only master writes, for the reason stated there.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -510,7 +597,8 @@ jobs:
           GITLEAKS_CONFIG: .gitleaks.toml
           # The action's bundled 8.24.3 predates the `[[allowlists]]` schema used by
           # `.gitleaks.toml`; it silently ignored the fixture allowlists. 8.30.1 understands
-          # the config, and the full-history scan sees the same deterministic test vectors.
+          # the config, and the full-history scan sees the same deterministic test vectors the
+          # range scan did.
           GITLEAKS_VERSION: 8.30.1
           # Read-only workflow permissions: no PR comments or SARIF uploads, but the job still
           # fails and its summary lists findings.
@@ -518,7 +606,7 @@ jobs:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
   required:
     if: ${{ always() }}
-    needs: [scope, checks, rust, workspace, entry, android, security, secrets, ui]
+    needs: [scope, checks, rust, workspace, entry, titlebar, android, security, secrets, ui]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every gate that had work to do
@@ -530,6 +618,7 @@ jobs:
           RUST_RESULT: ${{ needs.rust.result }}
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
           ENTRY_RESULT: ${{ needs.entry.result }}
+          TITLEBAR_RESULT: ${{ needs.titlebar.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
           SECRETS_RESULT: ${{ needs.secrets.result }}
@@ -540,7 +629,7 @@ jobs:
           import json, os
           results = {
               name: os.environ[f'{name.upper()}_RESULT']
-              for name in ('scope', 'checks', 'rust', 'workspace', 'entry', 'android', 'security', 'secrets', 'ui')
+              for name in ('scope', 'checks', 'rust', 'workspace', 'entry', 'titlebar', 'android', 'security', 'secrets', 'ui')
           }
           selection = json.loads(os.environ['SELECTION'] or '{}')
           # `scope` decides what runs, so a failed or missing decision invalidates the run.
@@ -573,6 +662,12 @@ jobs:
           target_needed = bool(matrix['include'])
           assert results['entry'] == ('success' if target_needed else 'skipped'), (
               f"entry ran as {results['entry']} while targets_needed={target_needed}"
+          )
+          # The native title bar acceptance runs on macOS whenever the desktop target is in
+          # scope, independently of the portable entry matrix.
+          titlebar_needed = selection.get('desktop') == 'true'
+          assert results['titlebar'] == ('success' if titlebar_needed else 'skipped'), (
+              f"titlebar ran as {results['titlebar']} while desktop_needed={titlebar_needed}"
           )
           android_needed = selection.get('android') == 'true'
           assert results['android'] == ('success' if android_needed else 'skipped'), (

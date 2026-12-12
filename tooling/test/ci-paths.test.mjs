@@ -481,8 +481,9 @@ test('the entry matrix lists one row per product host, filtered by selection', (
 });
 
 test('a pull request drops the Windows host but a push keeps it', () => {
-  // Windows desktop is 8m44s of cold Rust plus a 7m30s runner build — most of a PR's wall clock
-  // for a compatibility row no reviewer reads. It still gates every merge.
+  // Windows desktop spends most of a PR's wall clock compiling for a compatibility row no
+  // reviewer reads. It still gates every merge (check + build since the behavior suite moved
+  // to macOS).
   const pullRequest = entryMatrix({ ...none, desktop: true }, { event: 'pull_request' });
   assert.deepEqual(pullRequest, [
     { target: 'desktop', os: 'macos-15' },
