@@ -10,9 +10,12 @@ test('CI secret scan runs on every change and gates the required job', async () 
   const ci = await read('.github/workflows/ci.yml');
   assert.match(ci, /^ {2}secrets:$/m);
   assert.match(ci, /gitleaks\/gitleaks-action@[0-9a-f]{40} # v3\.0\.0/);
+  // The action's default 8.24.3 predates the `[[allowlists]]` schema; a pinned newer binary is
+  // what makes the fixture allowlists in `.gitleaks.toml` apply to the full-history scan.
+  assert.match(ci, /GITLEAKS_VERSION: 8\.30\.1/);
   assert.match(
     ci,
-    /needs: \[scope, checks, rust, workspace, entry, android, security, secrets, ui\]/,
+    /needs: \[scope, checks, rust, workspace, entry, titlebar, android, security, secrets, ui\]/,
   );
   assert.match(ci, /SECRETS_RESULT: \$\{\{ needs\.secrets\.result \}\}/);
   assert.match(ci, /results\['secrets'\] == 'success'/);
@@ -24,6 +27,7 @@ test('release publishes a pinned SBOM and build provenance', async () => {
   assert.match(release, /anchore\/sbom-action@[0-9a-f]{40} # v0\.24\.4/);
   assert.match(release, /syft-version: v1\.57\.2/);
   assert.match(release, /actions\/attest-build-provenance@[0-9a-f]{40} # v4\.2\.2/);
+  assert.match(release, /GITLEAKS_VERSION: 8\.30\.1/);
   assert.match(release, /needs: \[desktop-manifest, tv, status, sbom, secrets\]/);
   assert.match(release, /\$sbom\/sbom\.spdx\.json/);
   assert.match(release, /"THIRD_PARTY_NOTICES\.md"/);
