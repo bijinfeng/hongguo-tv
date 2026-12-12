@@ -1,37 +1,25 @@
 import { host, openUrl } from 'nsh';
 import { TvUpdates, type TvUpdater } from 'hongguo-tv/native';
-import type { AppUpdate, InstallState, UpdateAdapter } from '@hongguo/app';
-
-interface AndroidInfo {
-  version: string;
-  build: number;
-  freeBytes: number;
-  permission: boolean;
-  state: string;
-  message: string;
-}
-interface Snapshot {
-  ready: boolean;
-  received: number;
-  path?: string;
-  manifest?: {
-    version: string;
-    platforms: { android: { size: number } };
-  };
-}
+import {
+  hasUpdateSpace,
+  isUpdateCancelledOrClosed,
+  mapAndroidInstallation,
+  requiredUpdateBytes,
+  snapshotCandidate,
+  type AndroidUpdateInfo,
+  type AndroidUpdateSnapshot,
+  type AppUpdate,
+  type InstallState,
+  type UpdateAdapter,
+} from '@hongguo/app';
 export function tvUpdates(): UpdateAdapter {
   let native: TvUpdater | undefined;
   let closed = false;
   let awaitingPermission = false;
   let downloadCancelled = false;
-  const snapshot = () => JSON.parse(native!.snapshot()) as Snapshot;
-  const candidate = (): AppUpdate | undefined => {
-    const value = snapshot().manifest;
-    return value
-      ? { version: value.version, size: value.platforms.android.size, canInstall: true }
-      : undefined;
-  };
-  const info = () => host.call<AndroidInfo>('update.info');
+  const snapshot = () => JSON.parse(native!.snapshot()) as AndroidUpdateSnapshot;
+  const candidate = (): AppUpdate | undefined => snapshotCandidate(snapshot());
+  const info = () => host.call<AndroidUpdateInfo>('update.info');
   return {
     async initialize() {
       if (!host.available()) return { version: '开发版本', supported: false };
@@ -60,11 +48,11 @@ export function tvUpdates(): UpdateAdapter {
     async download(progress) {
       downloadCancelled = false;
       const size = candidate()?.size;
-      if (!size || (await info()).freeBytes < size * 2 + 32 * 1024 * 1024)
+      if (size === undefined || !hasUpdateSpace((await info()).freeBytes, size))
         throw new Error('空间不足，请清理空间后重试');
-      if (closed || downloadCancelled) throw new Error('下载已取消');
-      await host.call('update.allocate', size * 2 + 32 * 1024 * 1024);
-      if (closed || downloadCancelled) throw new Error('下载已取消');
+      if (isUpdateCancelledOrClosed(closed, downloadCancelled)) throw new Error('下载已取消');
+      await host.call('update.allocate', requiredUpdateBytes(size));
+      if (isUpdateCancelledOrClosed(closed, downloadCancelled)) throw new Error('下载已取消');
       const timer = setInterval(() => {
         if (closed) return;
         if (downloadCancelled) {
@@ -98,18 +86,10 @@ export function tvUpdates(): UpdateAdapter {
       await host.call('update.permission');
     },
     async installationState() {
-      const value = await info();
-      if (awaitingPermission) {
-        if (value.permission) {
-          awaitingPermission = false;
-          return 'ready';
-        }
-        return 'permission';
-      }
-      if (value.state === 'success') return 'success';
-      if (value.state === 'installError') throw new Error(value.message || '安装未完成，请重试');
-      if (value.state === 'installing') return 'installing';
-      return value.permission ? 'ready' : 'permission';
+      const result = mapAndroidInstallation(await info(), awaitingPermission);
+      awaitingPermission = result.awaitingPermission;
+      if (result.state === 'installError') throw new Error(result.message);
+      return result.state;
     },
     async openRelease() {
       if (!(await openUrl('https://github.com/bijinfeng/hongguo-tv/releases/latest')).opened)

@@ -596,6 +596,37 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
+  native(
+    'history retry admitted before background cannot focus after foreground resumes',
+    async () => {
+      const app = await open(entry, options);
+      await app.press('id:history-fixture-partial');
+      await app.press('id:history-manage');
+      await app.press(`id:history-select-${first}`);
+      await app.press(`id:history-select-${second}`);
+      await app.press('id:history-delete-selected');
+      await app.press('id:history-confirm-confirm');
+      await app.waitFor('text:重试剩余（1）');
+      await app.press('id:history-confirm-cancel');
+      await app.press('id:history-fixture-slow');
+      await app.press('id:history-operation-retry');
+      await app.press('id:history-fixture-native-focus');
+      await app.waitFor('text:alternate-focused:true');
+      await app.setLifecycle('background');
+      await app.setLifecycle('active');
+      // The controller's original job is still in flight while the new foreground visit starts.
+      expect(app.shows('text:synthetic · mode:slow · active:true · count:13 · opened:none')).toBe(
+        true,
+      );
+      await app.waitFor('text:synthetic · mode:slow · active:true · count:12 · opened:none');
+      await app.wait(80);
+      expect(app.texts()).toContain('alternate-focused:true');
+      await app.keyboard.press('enter');
+      await app.waitFor('text:alternate:1');
+      expect(app.texts()).toContain(`calls:remove:${first},${second}|retry:partial:${second}`);
+      expect(app.requests()).toEqual([]);
+    },
+  );
   native('detail source from an old owner cannot steal the new owner focus', async () => {
     const app = await open(entry, options);
     await app.press('id:history-fixture-detail-flow');

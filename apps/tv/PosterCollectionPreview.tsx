@@ -1,3 +1,3 @@
 import { mount } from 'nsh';
-import { PosterCollectionStateFixture } from '@hongguo/app/testing/poster-collection';
-mount(() => <PosterCollectionStateFixture />);
+import { CollectionStateFixture } from '@hongguo/app/testing/collection';
+mount(() => <CollectionStateFixture />);

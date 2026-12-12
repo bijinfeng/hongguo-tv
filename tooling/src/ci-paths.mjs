@@ -5,12 +5,20 @@ import { root } from './process.mjs';
 import { normalizePath, targetRootForPath } from './target-ownership.mjs';
 
 /** Everything: shared packages, contracts, Rust crates, toolchains and CI itself. */
-export const all = Object.freeze({ rust: true, desktop: true, tv: true, security: true, ui: true });
+export const all = Object.freeze({
+  rust: true,
+  desktop: true,
+  tv: true,
+  android: true,
+  security: true,
+  ui: true,
+});
 /** Nothing to build; only documentation-formatting checks still apply. */
 export const none = Object.freeze({
   rust: false,
   desktop: false,
   tv: false,
+  android: false,
   security: false,
   ui: false,
 });
@@ -42,8 +50,14 @@ const BOT_CONFIG = /^(?:renovate\.json|skills-lock\.json)$/;
 const IDE_CONFIG = /^(?:\.agents\/|\.codex\/|\.config\/|\.impeccable\/|\.vscode\/)/;
 
 // GitHub configuration that is not the CI matrix itself: composite actions, repo hooks and
-// the extended (coverage/fuzz) workflow. `ci.yml` stays undecidable on purpose.
+// the extended (coverage/fuzz) workflow. The TV setup action is the one exception: it is an
+// input to the Android build gate and is classified below. `ci.yml` stays undecidable on purpose.
 const GITHUB_AUX = /^\.github\/(?:actions\/|hooks\/|workflows\/extended\.yml$)/;
+const TV_ANDROID_ACTION = /^\.github\/actions\/setup-tv(?:\/|$)/;
+// Android host sources, Gradle inputs and manifests reach the TV/Web composition and the Android
+// package gate. Documentation under the host remains checks-only through ANY_DOC_FILE above.
+const TV_ANDROID_HOST = /^apps\/tv\/android(?:\/|$)/;
+const TV_MANIFEST = /^apps\/tv\/nsh\.json$/;
 
 // Release orchestration and the site/status publish workflows have their own contract tests in
 // `checks` (release metadata, archive identity, signing inputs, the static site, the status
@@ -74,10 +88,13 @@ export function classify(path) {
     VCS_CONFIG.test(normalized) ||
     FORMAT_LINT_CONFIG.test(normalized) ||
     BOT_CONFIG.test(normalized) ||
-    IDE_CONFIG.test(normalized) ||
-    GITHUB_AUX.test(normalized)
+    IDE_CONFIG.test(normalized)
   )
     return none;
+  if (TV_ANDROID_HOST.test(normalized) || TV_MANIFEST.test(normalized))
+    return { ...none, tv: true, android: true, ui: true };
+  if (TV_ANDROID_ACTION.test(normalized)) return { ...none, android: true };
+  if (GITHUB_AUX.test(normalized)) return none;
   if (FAST_PROCESS_FILES.test(normalized)) return none;
   if (VERSION_METADATA.test(normalized)) return none;
   // The static site is a separate Astro app with its own `site.yml` workflow; it is never
@@ -130,7 +147,14 @@ export function classify(path) {
 
 /** Merge per-path verdicts; an undecidable path forces the full matrix. */
 export function combine(verdicts) {
-  const merged = { rust: false, desktop: false, tv: false, security: false, ui: false };
+  const merged = {
+    rust: false,
+    desktop: false,
+    tv: false,
+    android: false,
+    security: false,
+    ui: false,
+  };
   for (const verdict of verdicts) {
     if (!verdict) return all;
     for (const name of Object.keys(merged)) if (verdict[name]) merged[name] = true;
@@ -148,7 +172,7 @@ export function select(paths) {
 export function classifyReason(path) {
   const normalized = normalizePath(path);
   if (!normalized) return { path: normalized, category: 'undecidable', reason: 'empty path' };
-  if (DOCS.test(normalized) || DOC_FILES.test(normalized))
+  if (DOCS.test(normalized) || DOC_FILES.test(normalized) || ANY_DOC_FILE.test(normalized))
     return { path: normalized, category: 'checks-only', reason: 'documentation or reference' };
   if (VCS_CONFIG.test(normalized))
     return { path: normalized, category: 'checks-only', reason: 'git or editor configuration' };
@@ -166,6 +190,12 @@ export function classifyReason(path) {
     };
   if (IDE_CONFIG.test(normalized))
     return { path: normalized, category: 'checks-only', reason: 'IDE or agent configuration' };
+  if (TV_ANDROID_ACTION.test(normalized))
+    return {
+      path: normalized,
+      category: 'android',
+      reason: 'Android TV CI toolchain setup',
+    };
   if (GITHUB_AUX.test(normalized))
     return {
       path: normalized,
@@ -176,6 +206,18 @@ export function classifyReason(path) {
     return { path: normalized, category: 'checks-only', reason: 'release process input' };
   if (VERSION_METADATA.test(normalized))
     return { path: normalized, category: 'checks-only', reason: 'version metadata only' };
+  if (TV_ANDROID_HOST.test(normalized))
+    return {
+      path: normalized,
+      category: 'android',
+      reason: 'Android TV host and Gradle inputs',
+    };
+  if (TV_MANIFEST.test(normalized))
+    return {
+      path: normalized,
+      category: 'tv',
+      reason: 'TV manifest also selects the Android gate',
+    };
   if (/^apps\/site\//.test(normalized))
     return {
       path: normalized,

@@ -37,6 +37,8 @@ docs/                      按任务导航、契约与当前状态
 App／UI／Client 为源码依赖，harness→API 为网络调用，bridge→core 为进程内调用。harness 注入 HTTP transport，原生入口打开生成的原生会话并注入结构化 native transport；adapter 共用 CoreClient 及错误／取消语义。原生媒体需要 URL 时只开放必要 loopback 媒体路由，业务调用不必绕回 HTTP。
 
 - `packages/app` 内部分层：共享状态与动作归 `src/shared/`，Desktop 页面编排归 `src/desktop/`，TV 页面编排归 `src/tv/`；仍含端型分支的 `src/shell/`、`src/pages/` 和混合文件按共享影响处理。`src/store.ts` 持有导航、请求与页面状态；页面只组合 `packages/ui` 控件。目标归属和 CI 分类以 [`target-ownership.mjs`](../tooling/src/target-ownership.mjs)、[`ci-paths.mjs`](../tooling/src/ci-paths.mjs) 为准。
+- 导航返回、根退出、搜索/日历/个人页回退、更新呈现和 suggestions 活跃范围由端型 `TargetPolicy` 决定；日历局部返回、播放器回退与 NavStack 弹栈仍是 store 的通用前置阶段。`src/navigation-policy.ts` 只定义中性上下文/决策与兼容工厂，`desktop/navigation.ts`／`tv/navigation.ts` 提供生产策略；策略读取当前 getter，不持有端型布尔或渲染期快照。
+- 生产入口分别使用 `@hongguo/app/desktop`／`@hongguo/app/tv`，各自拥有 App 和完整路由映射；根出口仅提供中性 API，不重导出两端页面。共享 AppRoot／NativeApp 拥有单次挂载的业务与 Core 生命周期，通过 renderer 注入端型视图；仅测试与交互预览可用 `@hongguo/app/testing/app` 动态切换目标。目标层可依赖 shared，shared 不可反向依赖目标层，两端不可互相依赖。
 - 入口仅负责 mount、配置和平台能力注入；共享包不反向导入 `apps/*`，不在模块顶层启动宿主。
 - UI 不请求业务接口；core-client 不依赖 NSH、Node 或宿主生成模块。原生 Session 的打开／关闭由装配层拥有。
 - contracts 只承载 wire DTO，不包含 UI 状态或接口实现。TS 包使用 `workspace:*` 和有限源码 exports，禁止跨包深层导入。

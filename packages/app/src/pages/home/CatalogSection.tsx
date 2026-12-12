@@ -1,297 +1,60 @@
-import { Skeleton, Select } from '@hongguo/ui';
-import { View, fontScale, windowSize, type ViewRef } from 'nsh';
-import {
-  Button,
-  ChoiceList,
-  Notice,
-  PosterCard,
-  SkeletonRegion,
-  UiText,
-  controlMetrics,
-  space,
-  textLineHeight,
-  tvFocusClass,
-} from '@hongguo/ui';
-import { tvColumns, tvInsets } from '../../shell/tv-layout';
-import { BrowsePaginationTail } from '../../LoadMore';
-import { PosterCollection } from '../../PosterCollection';
-import { posterGap, posterGrid } from '../../shell/poster-grid';
+import { Notice } from '@hongguo/ui';
 
-import type { BrowsePagination } from '../../browse-pagination';
+import type { Drama } from '@hongguo/core-client';
+import type { SourceRestore } from '../../shared/page-contract';
 import type { Store } from '../../store';
 
-function columns(store: Store) {
-  return store.target === 'tv' ? tvColumns('collection') : posterGrid().columns;
-}
-function cardWidth(store: Store) {
-  if (store.target !== 'tv') return posterGrid().cardWidth;
-  const insets = tvInsets();
-  const available = windowSize().width - insets.left - insets.right;
-  return Math.max(1, Math.floor((available - (columns(store) - 1) * 16) / columns(store)));
-}
+export const homePosterTestIDPrefix = 'home-poster';
 
-/** Filter chips own the query; the shared option row wraps before the grid. */
-function CatalogFilters(props: { store: Store }) {
-  const catalog = props.store.homeCatalog;
-  const sortChoices = () => catalog.choices('sort');
-  return (
-    <View style={{ marginBottom: space('lg') }}>
-      <View class="flex-row min-w-0 flex-wrap items-center" style={{ gap: space('sm') }}>
-        <View class="min-w-0 flex-1">
-          <ChoiceList
-            label="题材"
-            value={catalog.selection().category_dim_theme}
-            items={catalog.choices('category_dim_theme')}
-            testID="home-filter-theme"
-            onNavigate={props.store.noteFocusIntent}
-            onChange={(value) => catalog.change('category_dim_theme', value)}
-          />
-        </View>
-        <Select
-          testID="home-filter-sort"
-
-          value={catalog.selection().sort}
-
-          size="sm"
-          align="end"
-          onChange={({ value }) => {
-            if (value !== null) {
-              props.store.noteFocusIntent();
-              catalog.change('sort', value);
-            }
-          }}
-          accessibilityLabel="排序方式"
-          items={sortChoices()
-            .map((choice) => ({ value: choice.value, label: choice.title }))
-            .map((option) => ({
-              value: option.value,
-              title: option.label,
-              disabled: 'disabled' in option ? !!option.disabled : undefined,
-            }))}
-        />
-      </View>
-    </View>
-  );
-}
-
-/** Filter geometry before the first catalog page arrives; the grid owns the announcement. */
-function FilterSkeleton() {
-  return (
-    <View
-      accessibilityElementsHidden
-      class="flex-row min-w-0 flex-wrap items-center justify-between"
-      style={{ gap: space('sm'), marginBottom: space('lg'), paddingVertical: space('xxs') }}
-    >
-      <View class="flex-row min-w-0 flex-wrap items-center" style={{ gap: space('xs') }}>
-        <Each of={[52, 64, 56, 60]}>
-          {(width) => <Skeleton style={{ width: width(), height: controlMetrics('sm').height }} />}
-        </Each>
-      </View>
-      <Skeleton style={{ width: 132, height: controlMetrics('sm').height }} />
-    </View>
-  );
-}
-
-/** Poster cards keep the loaded geometry: cover, one title row and one caption row. */
-function PosterSkeleton(props: { store: Store }) {
-  const tv = () => props.store.target === 'tv';
-  const width = () => cardWidth(props.store);
-  return (
-    <SkeletonRegion
-      label="正在加载片库"
-      testID="home-catalog-pending"
-      class="flex-row flex-wrap"
-      style={{
-        gap: tv() ? space('md') : posterGap(),
-      }}
-    >
-      <Each
-        of={Array.from({ length: columns(props.store) * (tv() ? 1 : 3) }, (_, index) => index)}
-        key={(index: number) => `poster-${index}`}
-      >
-        {() => (
-          <View
-            accessibilityElementsHidden
-            style={{ width: width(), gap: tv() ? space('xs') : space('sm') }}
-          >
-            <Skeleton style={{ width: width(), height: width() * 1.35 }} />
-            <View style={{ gap: space('xxs') }}>
-              <View
-                class="justify-center"
-                style={{ height: textLineHeight('content-title') * fontScale() }}
-              >
-                <Skeleton style={{ width: '72%', height: tv() ? 9 : 14 }} />
-              </View>
-              <View class="justify-center" style={{ height: textLineHeight('meta') * fontScale() }}>
-                <Skeleton style={{ width: '42%', height: tv() ? 8 : 12 }} />
-              </View>
-            </View>
-          </View>
-        )}
-      </Each>
-    </SkeletonRegion>
-  );
-}
-
-/** A failed catalog keeps its filters above and offers one retry in place. */
-function CatalogFailure(props: { store: Store }) {
-  const catalog = props.store.homeCatalog;
-  return (
-    <Notice
-      title="片库加载失败"
-      message={catalog.error()}
-      error
-      retry={() => catalog.retry()}
-      testID="home-catalog-retry"
-    />
-  );
-}
-
-/** The settled empty page: no data, no failure, filters stay for recovery. */
-function CatalogEmpty(props: { store: Store }) {
-  const catalog = props.store.homeCatalog;
-  const tv = () => props.store.target === 'tv';
-  return (
-    <View
-      class="items-start"
-      style={{ gap: space('sm'), paddingVertical: tv() ? space('sm') : space('lg') }}
-    >
-      <UiText role="title">暂时没有找到这部剧</UiText>
-      <UiText role="meta" lines={2}>
-        {catalog.selection().category_dim_theme || catalog.selection().genre
-          ? '换一个题材，或重置筛选看看全部剧。'
-          : '片库正在更新，稍后再来。'}
-      </UiText>
-      <Button
-        class={props.store.target === 'tv' ? tvFocusClass() : undefined}
-        variant="ghost"
-        testID="home-catalog-reset"
-        onPress={() => catalog.clear()}
-        accessibilityLabel="重置筛选"
-      >
-        {'重置筛选'}
-      </Button>
-    </View>
-  );
-}
-
-/** “今晚，想看什么”: draft chips, poster grid and the discover entries. */
-export function CatalogSection(props: { store: Store; paging: BrowsePagination }) {
-  const tv = () => props.store.target === 'tv';
-  const catalog = props.store.homeCatalog;
+/** The grid and shelf share the visible catalog state, not their layout or scroll. */
+export function createHomeCatalogSection(store: Pick<Store, 'homeCatalog' | 'open'>) {
+  // The Store's catalog owns filters, cursors and the retained pages.
+  const catalog = store.homeCatalog;
   const data = () => catalog.data();
   const items = () => data()?.items ?? [];
   const unresolved = () => !data() && !catalog.error();
   const failed = () => !!catalog.error() && (!data() || catalog.stale());
   const blank = () => unresolved() || (catalog.stale() && items().length === 0);
-  const counting = () => !failed() && items().length > 0;
-  const upToDate = () => !blank() && !failed();
+  // While a filter settles, the previous nonempty page remains visible.
+  const settledContent = () => !blank() && !failed();
+  return {
+    catalog,
+    items,
+    collection: () => `home:${catalog.key()}`,
+    filtersPending: unresolved,
+    filtersReady: () => !!data(),
+    failed,
+    blank,
+    hasPosters: () => settledContent() && items().length > 0,
+    empty: () => settledContent() && items().length === 0,
+    countLabel: () => {
+      if (failed() || items().length === 0) return '';
+      return catalog.loading() && catalog.stale() ? '正在更新…' : `${items().length} 部剧`;
+    },
+    failure: () => catalog.error(),
+    emptyMessage: () =>
+      catalog.selection().category_dim_theme || catalog.selection().genre
+        ? '换一个题材，或重置筛选看看全部剧。'
+        : '片库正在更新，稍后再来。',
+    retry: () => catalog.retry(),
+    reset: () => catalog.clear(),
+    cover: (drama: Drama) => drama.cover_fallback || drama.cover,
+    caption: (drama: Drama) => (drama.episode_count ? `全 ${drama.episode_count} 集` : undefined),
+    open: (drama: Drama, restore: SourceRestore) => store.open(drama, restore),
+  };
+}
+
+export type HomeCatalogSection = ReturnType<typeof createHomeCatalogSection>;
+
+/** A failed catalog keeps its filters above and offers one retry in place. */
+export function CatalogFailure(props: { section: HomeCatalogSection }) {
   return (
-    <View>
-      <View
-        class="flex-row items-center justify-between"
-        style={{ marginBottom: tv() ? space('xxs') : space('md') }}
-      >
-        <UiText role="section">{tv() ? '今晚，想看什么' : '短剧片库'}</UiText>
-        <If when={!tv() && counting()}>
-          <UiText role="meta">
-            {catalog.loading() && catalog.stale() ? '正在更新…' : `${items().length} 部剧`}
-          </UiText>
-        </If>
-      </View>
-      <If when={!tv() && !data() && !catalog.error()}>
-        <FilterSkeleton />
-      </If>
-      <If when={!tv() && !!data()}>
-        <CatalogFilters store={props.store} />
-      </If>
-      <If when={blank()}>
-        <PosterSkeleton store={props.store} />
-      </If>
-      <If when={failed()}>
-        <CatalogFailure store={props.store} />
-      </If>
-      <If when={upToDate() && items().length === 0}>
-        <CatalogEmpty store={props.store} />
-      </If>
-      <If when={upToDate() && items().length > 0}>
-        <If
-          when={tv()}
-          else={
-            <View class="flex-row flex-wrap" style={{ gap: posterGap() }}>
-              {/* All loaded pages are rendered: the header counts them and 加载更多 appends to them. */}
-              <Each of={items()} key={(drama) => drama.series_id}>
-                {(drama) => {
-                  let source: ViewRef | undefined;
-                  return (
-                    <View style={{ width: cardWidth(props.store) }}>
-                      <PosterCard
-                        buttonRef={(ref) => {
-                          source = ref;
-                        }}
-                        density={tv() ? 'compact' : undefined}
-                        testID={`home-poster-${drama().series_id}`}
-                        title={drama().title}
-                        cover={drama().cover_fallback || drama().cover}
-                        caption={
-                          drama().episode_count ? `全 ${drama().episode_count} 集` : undefined
-                        }
-                        width={
-                          tv() ? Math.min(132, cardWidth(props.store)) : cardWidth(props.store)
-                        }
-                        onPress={() => props.store.open(drama(), () => source?.focus())}
-                      />
-                    </View>
-                  );
-                }}
-              </Each>
-            </View>
-          }
-        >
-          <PosterCollection
-            onEmptyFocus={props.store.focusPrimary}
-            target="tv"
-            layout="shelf"
-            pagination={props.paging}
-            footer={() => (
-              <BrowsePaginationTail
-                paging={props.paging}
-                testID="home-catalog-more"
-                tv
-                horizontal
-                focusGuard={props.store.focusGuard}
-              />
-            )}
-            active={props.store.activePage('home')}
-            testID="home-catalog-shelf"
-            itemTestIDPrefix="home-poster"
-            items={items()}
-            collection={`home:${catalog.key()}`}
-            label="精选短剧"
-            selected=""
-            caption={(drama) => (drama.episode_count ? `全 ${drama.episode_count} 集` : undefined)}
-            onNavigate={props.store.noteFocusIntent}
-            focusGuard={props.store.focusGuard}
-            onSource={props.store.rememberSource}
-            onOpen={(drama, restore) => props.store.open(drama, restore)}
-          />
-        </If>
-      </If>
-      <If when={!tv()}>
-        <BrowsePaginationTail
-          paging={props.paging}
-          testID="home-catalog-more"
-          focusGuard={props.store.focusGuard}
-        />
-      </If>
-      <If when={tv() && upToDate() && items().length === 0}>
-        <BrowsePaginationTail
-          paging={props.paging}
-          testID="home-catalog-more"
-          tv
-          focusGuard={props.store.focusGuard}
-        />
-      </If>
-    </View>
+    <Notice
+      title="片库加载失败"
+      message={props.section.failure()}
+      error
+      retry={props.section.retry}
+      testID="home-catalog-retry"
+    />
   );
 }

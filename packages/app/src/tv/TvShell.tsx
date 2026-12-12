@@ -1,10 +1,11 @@
-import { View, signal, type ImageAsset } from 'nsh';
+import { View, signal, cleanup, effect, type ImageAsset } from 'nsh';
 import { BackHandler } from 'nsh/mobile';
 import { ConfirmDialog, SafeFrame } from '@hongguo/ui';
 import { UpdateDialog } from '../pages/updates/UpdateDialog';
 import { Pages } from './Pages';
 import { TvHeader } from './TvHeader';
 import { tvInsets } from '../shell/tv-layout';
+import { canPromptUpdate } from '../updates-flow';
 
 import type { Store } from '../store';
 import type { Updates } from '../updates';
@@ -15,6 +16,15 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
   const edgeToEdge = () => rootPage() && props.store.section() === 'home';
   const exiting = signal(false);
   const exitError = signal('');
+  // An actionable startup update prompts once, never over playback.
+  effect(() => {
+    if (!props.updates || props.store.updateDialogOpen()) return;
+    if (!canPromptUpdate(props.updates.phase()) || props.store.playing()) return;
+    props.store.promptUpdateDialog();
+  });
+  // The Web runtime does not expose native back listeners.
+  if (typeof BackHandler?.on === 'function')
+    cleanup(BackHandler.on('press', () => props.store.handleCalendarBack()));
   return (
     <View class="flex-1">
       <SafeFrame insets={tvInsets()} edgeToEdge={edgeToEdge()} enabled={!props.store.playing()}>

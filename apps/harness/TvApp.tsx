@@ -1,5 +1,5 @@
 import { mount, setTheme } from 'nsh';
-import { App } from '@hongguo/app';
+import { App } from '@hongguo/app/tv';
 import { configureClient } from '@hongguo/core-client';
 import runtime from './runtime.generated.json';
 import logoMark from './assets/hongguo-logo.png';
@@ -11,8 +11,8 @@ import tvTheme from '../../packages/ui/theme.tv.json';
 //
 // A theme is a manifest property, not a prop, so `nsh.json` carries the desktop one; `setTheme`
 // swaps in `theme.tv.json` before the first frame, which is the same file `apps/tv` builds with.
-// Both halves are needed: `target` chooses `TvShell` and the TV interaction model, the theme
+// Both halves are needed: the TV entry chooses TvShell and its interaction model, the theme
 // chooses TV density. Setting only one gives a layout that is not what ships.
 setTheme({ cssVars: tvTheme.cssVars });
 configureClient(runtime.coreOrigin);
-mount(() => <App target="tv" logoMark={logoMark} />);
+mount(() => <App logoMark={logoMark} />);

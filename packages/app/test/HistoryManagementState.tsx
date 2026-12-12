@@ -1,6 +1,7 @@
 import { Text, View, signal, type ViewRef } from 'nsh';
 import { Button, type ProductTarget } from '@hongguo/ui';
-import { History } from '../src/pages/History';
+import { History as DesktopHistory } from '../src/desktop/History';
+import { History as TvHistory } from '../src/tv/History';
 
 import type { Library, LibraryKind } from '@hongguo/core-client';
 
@@ -395,7 +396,10 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
         <Text>{`alternate:${alternatePresses()}`}</Text>
         <Text>{`alternate-focused:${alternateFocused()}`}</Text>
         <View class="flex-1" style={{ display: detailFlow() && !active() ? 'none' : 'flex' }}>
-          <History store={ports} />
+          {/* The production composition of the selected target, as the product entry mounts it. */}
+          <If when={props.target === 'tv'} else={<DesktopHistory store={ports} />}>
+            <TvHistory store={ports} />
+          </If>
         </View>
       </View>
     </>

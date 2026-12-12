@@ -1,5 +1,4 @@
 import {
-  Video,
   Scroll,
   View,
   signal,
@@ -11,20 +10,19 @@ import {
   colorScheme,
   token,
   windowSize,
-  type VideoHostProps,
   type VideoRef,
   type ViewRef,
   type JSX,
 } from 'nsh';
-import { currentWindow, isAvailable, type WindowMode } from 'nsh/desktop';
+import type { PlayerWindow } from '../shared/player-window';
 import { Icon } from 'nsh-icon';
-import { CoreError, play, type Drama, type Episode } from '@hongguo/core-client';
+import { play, type Drama, type Episode } from '@hongguo/core-client';
 import { type Store } from '../store';
-import { playbackActivity, playbackLease, progressSession } from '../playback';
-import { createWatchStatisticsCollector, watchContentType } from '../watch-statistics';
+import { playbackActivity } from '../playback';
+import { createPlayerStatistics } from './player/statistics';
+import { createMediaLease } from './player/media-session';
+import { watchContentType } from '../watch-statistics';
 import { playbackTime as timeLabel } from '../format';
-import { errorMessage } from '../error-messages';
-import { reportFailure } from '../diagnostics';
 import { createSeasons, isFinalEpisode } from '../seasons';
 import { PLAYBACK_RATES, type PlaybackRate } from '../settings';
 import { createSeasonDetail, seasonEpisode } from '../season-detail';
@@ -62,8 +60,8 @@ import {
   stackedPictureHeight,
   stackedPlayer,
   theatrePictureHeight,
+  type PlayerViewLayout,
 } from './player/layout';
-import { desktopSidebarWidth } from '../shell/ContentColumn';
 import {
   ChevronLeft,
   ChevronRight,
@@ -77,96 +75,28 @@ import {
   SkipForward,
   X,
 } from 'nsh-icon-lucide';
+import {
+  MediaView,
+  failureMarkSide,
+  overlayMeasure,
+  videoErrorCodes,
+  type Representation,
+} from './player/media';
 
-type Media = Awaited<ReturnType<typeof play>>;
-type Representation = { info: Media; revision: number };
 type TvLayer = 'hidden' | 'controls' | 'seek-preview' | 'episode-panel';
-type VideoFailure = Parameters<NonNullable<VideoHostProps['onError']>>[0];
-const prepareErrorCodes = new Set([
-  'INVALID_PLAYBACK_QUERY',
-  'UNSUPPORTED_CONTENT_TYPE',
-  'PLAYBACK_ACCESS_DENIED',
-  'PLAYBACK_IDENTITY_MISMATCH',
-  'PLAYBACK_INVALID_MODEL',
-  'PLAYBACK_INVALID_MEDIA',
-  'PLAYBACK_MEDIA_TOO_LARGE',
-  'PLAYBACK_MEDIA_CHANGED',
-  'PLAYBACK_STORAGE_FAILED',
-  'PLAYBACK_SOURCE_EMPTY',
-  'PLAYBACK_UNSUPPORTED_MEDIA',
-  'PLAYBACK_QUALITY_UNAVAILABLE',
-  'PLAYBACK_TIMEOUT',
-  'PLAYBACK_UPSTREAM_UNAVAILABLE',
-  'PLAYBACK_CONFIGURATION_ERROR',
-  'PLAYBACK_RESOURCE_EXPIRED',
-  'PLAYBACK_CAPACITY_REACHED',
-  'CORE_RESPONSE_INVALID',
-  'CORE_REQUEST_FAILED',
-  'CORE_NOT_IMPLEMENTED',
-]);
-const videoErrorCodes = new Set(['ERR_ACCESS_DENIED', 'ERR_FEATURE_UNAVAILABLE_ON_PLATFORM']);
-
-/** The failure mark matches the empty-state ring: one control plus one large space. */
-const failureMarkSide = () => controlMetrics().height + space('lg');
-
-/** Bounds the centered overlay copy so a long failure sentence wraps instead of spanning the stage. */
-const overlayMeasure = 420;
-
-/** One keyed representation; callbacks retain their owner even after a new source wins. */
-function MediaView(props: {
-  representation: Representation;
-  paused: boolean;
-  volume: number;
-  rate: number;
-  current: (revision: number) => boolean;
-  onRef: (value: VideoRef) => void;
-  onLoad: (duration: number) => void;
-  onProgress: (position: number, duration: number) => void;
-  onBuffer: (value: boolean) => void;
-  onError: (failure: VideoFailure, revision: number) => void;
-  onEnd: () => void;
-}) {
-  const revision = props.representation.revision;
-  return (
-    <Video
-      testID="player-video"
-      src={props.representation.info.url}
-      ref={props.onRef}
-      paused={props.paused}
-      volume={props.volume}
-      rate={props.rate}
-      controls={false}
-      progressUpdateInterval={1000}
-      class="absolute inset-0"
-      style={{ objectFit: 'contain' }}
-      onLoad={({ duration }) => {
-        if (props.current(revision)) props.onLoad(duration);
-      }}
-      onProgress={({ currentTime, duration }) => {
-        if (props.current(revision)) props.onProgress(currentTime, duration);
-      }}
-      onBuffer={({ isBuffering }) => {
-        if (props.current(revision)) props.onBuffer(isBuffering);
-      }}
-      onError={(failure) => {
-        if (props.current(revision)) props.onError(failure, revision);
-      }}
-      onEnd={() => {
-        if (props.current(revision)) props.onEnd();
-      }}
-    />
-  );
-}
 
 export function Player(props: {
   drama: Drama;
   episode: Episode;
   store: Store;
   active?: boolean;
+  /** The target-owned frame, controls and input policies. */
+  layout: PlayerViewLayout;
+  window?: PlayerWindow;
   episodeRailRenderer?: (props: PlayerEpisodeRailProps) => JSX.Element;
   seasonEpisodesRenderer?: (props: SeasonEpisodesProps) => JSX.Element;
 }) {
-  const tv = props.store.target === 'tv';
+  const tv = props.layout.bounded;
   const active = () => props.active !== false;
   const dark = () => colorScheme() === 'dark';
   const seasons = createSeasons(props.store.request, () => props.drama, active);
@@ -207,12 +137,12 @@ export function Player(props: {
   const keyboardEngaged = signal(false);
   const controlsHovered = signal(false);
   const interaction = signal(0);
-  const window = isAvailable ? currentWindow() : undefined;
-  const fullScreen = () => window?.state()?.placement.mode === 'fullScreen';
-  const quietWatching = () => !tv && props.store.settings.quietWatching();
-  const panelCinema = () => tv || dark();
+  const window = props.window;
+  const fullScreen = () => window?.fullScreen() ?? false;
+  const quietWatching = () => props.layout.quietWatching && props.store.settings.quietWatching();
+  const panelCinema = () => props.layout.forceCinema || dark();
   const playerWidth = () =>
-    windowSize().width - (tv || fullScreen() || quietWatching() ? 0 : desktopSidebarWidth());
+    windowSize().width - (tv || fullScreen() || quietWatching() ? 0 : props.layout.sidebarWidth());
   const gutter = () => playerGutter(playerWidth());
   const contentWidth = () => Math.max(0, playerWidth() - gutter() * 2);
   const compactEpisodes = () => {
@@ -234,7 +164,6 @@ export function Player(props: {
       : stacked()
         ? stackedPictureHeight(contentWidth())
         : theatrePictureHeight();
-  let previousMode: WindowMode = 'normal';
   let video: VideoRef | undefined;
   let playRef: ViewRef | undefined;
   let panelRef: ViewRef | undefined;
@@ -277,88 +206,25 @@ export function Player(props: {
     if (actors.length > 0) return actors.slice(0, 3).map((actor) => `演员·${actor.name}`);
     return (props.drama.tags ?? []).slice(0, 3);
   };
-  const session = progressSession((time, total, finished) => {
-    void props.store.save(playingDrama, playingEpisode, time, total, finished);
-  });
-  let lastStatisticsAt = 0;
-  const performanceClock = (globalThis as unknown as { performance?: { now: () => number } })
-    .performance;
-  const performanceEpoch = Date.now() - (performanceClock?.now() ?? 0);
-  let statisticsScopeKey = '';
-  const statistics = createWatchStatisticsCollector({
-    scope: () => {
-      const account = props.store.account();
-      const current = props.store.watchStatistics.snapshot();
-      if (!account || !current) return undefined;
-      return {
-        ownerId: account.owner_id ?? '',
-        ownerEpoch: account.owner_epoch,
-        revision: current.revision,
-      };
-    },
-    send: async (batch) => {
-      await props.store.watchStatistics.append(batch);
-    },
-  });
-  const statisticsSampleTime = () => {
-    const next = performanceClock ? performanceEpoch + performanceClock.now() : Date.now();
-    lastStatisticsAt = Math.max(lastStatisticsAt, next);
-    return lastStatisticsAt;
-  };
-  effect(() => {
-    const account = props.store.account();
-    const current = account ? `${account.owner_id ?? ''}\u0000${account.owner_epoch}` : '';
-    if (current !== statisticsScopeKey) {
-      statisticsScopeKey = current;
-      statistics.setScope();
-    }
-    if (account) void props.store.watchStatistics.ensure();
-  });
+  const { session, statistics, statisticsSampleTime } = createPlayerStatistics(
+    props.store,
+    playingDrama,
+    playingEpisode,
+  );
   const checkpoint = () => {
     session.save();
   };
-  const lease = playbackLease<Media>({
-    pending() {
+  const lease = createMediaLease({
+    media,
+    preparing,
+    loaded,
+    buffering,
+    error,
+    qualities,
+    onPending: () => {
       video = undefined;
-      media.set(undefined);
-      preparing.set(true);
-      loaded.set(false);
-      buffering.set(false);
-      error.set('');
     },
-    ready(info, revision) {
-      media.set({ info, revision });
-      qualities.set(info.qualities ?? []);
-      preparing.set(false);
-      buffering.set(true);
-    },
-    failed(reason) {
-      const failure = reason instanceof CoreError ? reason : undefined;
-      const status = failure?.status;
-      console.warn('播放准备失败', {
-        status:
-          status !== undefined && Number.isInteger(status) && status >= 100 && status <= 599
-            ? status
-            : undefined,
-        code:
-          failure && prepareErrorCodes.has(failure.code) ? failure.code : 'PLAYBACK_UNKNOWN_ERROR',
-      });
-      reportFailure('playback', '准备播放', reason);
-      preparing.set(false);
-      error.set(
-        reason instanceof CoreError && reason.status === 501
-          ? '当前服务暂不支持播放，请稍后重试。'
-          : errorMessage(reason, '播放失败'),
-      );
-      layer.set('controls');
-    },
-    release(info) {
-      void info
-        .release()
-        .catch(() =>
-          console.warn('Playback resource release failed; core idle expiry remains active'),
-        );
-    },
+    onFailed: () => layer.set('controls'),
   });
   const enabled = () => loaded() && !error() && !preparing();
   const running = () =>
@@ -465,7 +331,7 @@ export function Player(props: {
     keyboardEngaged.set(true);
     requestAnimationFrame(() => panelRef?.focus());
   };
-  const sideRail = () => !tv && !fullScreen() && !stacked() && !compactEpisodes();
+  const sideRail = () => props.layout.sideRail && !fullScreen() && !stacked() && !compactEpisodes();
   const closeRail = () => {
     railOpen.set(false);
     layer.set('controls');
@@ -529,7 +395,7 @@ export function Player(props: {
     statistics.reset();
     void statistics.flush(true);
     leaving = true;
-    if (fullScreen()) window?.setMode(previousMode);
+    if (fullScreen()) window?.restore();
     props.store.nav.pop();
   };
   const back = () => {
@@ -542,7 +408,7 @@ export function Player(props: {
       closeMore();
       return;
     }
-    if (tv && layer() === 'seek-preview') {
+    if (props.layout.seekPreviewBack && tv && layer() === 'seek-preview') {
       preview.set(undefined);
       hideControls();
       return;
@@ -550,12 +416,12 @@ export function Player(props: {
     // A failed stream has no playback to guard: BACK leaves the player instead of hiding
     // controls — that would strand focus on the full-stage action and draw its outline across
     // the whole picture. The error card keeps only retry; return stays on this Back affordance.
-    if (tv && layer() === 'controls' && !error()) {
+    if (props.layout.backHidesControls && tv && layer() === 'controls' && !error()) {
       hideControls();
       return;
     }
     if (fullScreen()) {
-      window?.setMode(previousMode);
+      window?.restore();
       return;
     }
     leave();
@@ -602,11 +468,7 @@ export function Player(props: {
   });
   const fullscreen = () => {
     if (!window) return;
-    if (fullScreen()) window.setMode(previousMode);
-    else {
-      previousMode = window.state()?.placement.mode ?? 'normal';
-      window.setMode('fullScreen');
-    }
+    window.toggleFullScreen();
     keyboardEngaged.set(true);
   };
   // Leaving full screen rebuilds the page's top row and rail around the controls, whether the
@@ -670,7 +532,7 @@ export function Player(props: {
     )
       return;
     interaction();
-    const timer = setTimeout(() => hideControls(tv), tv ? 4000 : 3000);
+    const timer = setTimeout(() => hideControls(tv), props.layout.hideDelay);
     return () => clearTimeout(timer);
   });
   effect(() => {
@@ -694,7 +556,7 @@ export function Player(props: {
         ),
       );
     }
-    if (!tv && !keyboardEngaged()) {
+    if (props.layout.arrowSeek && !keyboardEngaged()) {
       removers.push(
         keymap.bind(
           'left',
@@ -720,7 +582,7 @@ export function Player(props: {
   });
   effect(() => {
     if (
-      !tv ||
+      !props.layout.previewKeys ||
       !active() ||
       panel() ||
       more() ||
@@ -742,7 +604,7 @@ export function Player(props: {
     checkpoint();
     void statistics.dispose();
     lease.dispose();
-    if (fullScreen()) window?.setMode(previousMode);
+    if (fullScreen()) window?.restore();
   });
 
   const Rail = props.episodeRailRenderer ?? PlayerEpisodeRail;
@@ -767,7 +629,7 @@ export function Player(props: {
 
   return (
     <ThemeScope appearance={colorScheme()} testID="player" class="flex-1 bg-background">
-      <If when={!tv && !fullScreen()}>
+      <If when={props.layout.transport && !fullScreen()}>
         <View
           testID="player-heading"
           class="flex-row items-center shrink-0"
@@ -967,7 +829,9 @@ export function Player(props: {
                           ? '播放画面'
                           : '暂停画面'
                     }
-                    showPlay={!tv && paused() && !buffering() && !completed() && !error()}
+                    showPlay={
+                      props.layout.showPlay && paused() && !buffering() && !completed() && !error()
+                    }
                     disabled={tv ? layer() !== 'hidden' && layer() !== 'seek-preview' : !enabled()}
                     buttonRef={(ref) => {
                       stageRef = ref;
@@ -1044,7 +908,7 @@ export function Player(props: {
                   </If>
                 </View>
               </CinemaStage>
-              <If when={!tv}>
+              <If when={props.layout.transport}>
                 <PlayerActions
                   store={props.store}
                   drama={props.drama}
@@ -1152,7 +1016,7 @@ export function Player(props: {
                   </View>
                 </CinemaControls>
               </If>
-              <If when={!tv}>
+              <If when={props.layout.transport}>
                 <CinemaControls
                   visible={layer() !== 'hidden'}
                   variant="media"
@@ -1330,7 +1194,7 @@ export function Player(props: {
                 </CinemaControls>
               </If>
             </View>
-            <If when={!tv && !fullScreen() && stacked()}>
+            <If when={props.layout.transport && !fullScreen() && stacked()}>
               <View style={{ paddingTop: space('md') }}>
                 <If when={compactEpisodes()}>{desktopEpisodes(true)}</If>
               </View>
@@ -1343,7 +1207,7 @@ export function Player(props: {
               />
             </If>
           </View>
-          <If when={!tv && !fullScreen() && !compactEpisodes()}>
+          <If when={props.layout.transport && !fullScreen() && !compactEpisodes()}>
             <If when={stacked() || railOpen()}>{desktopEpisodes(false)}</If>
           </If>
         </View>
@@ -1366,8 +1230,8 @@ export function Player(props: {
             label="关闭选集"
             icon={X}
             iconOnly
-            transport={!tv}
-            quiet={!tv}
+            transport={props.layout.transport}
+            quiet={props.layout.transport}
             onPress={closePanel}
           />
         </View>
@@ -1378,7 +1242,7 @@ export function Player(props: {
             detail: seasonDetail,
             drama: props.drama,
             episode: props.episode,
-            target: props.store.target,
+            target: props.layout.episodesTarget,
             playingId: playingId(),
             resume: props.store.resume,
             onBrowse: cancelSuccessor,

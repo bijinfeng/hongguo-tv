@@ -9,9 +9,8 @@ import type { Store } from '../../store';
  */
 export function SettingsDiagnostics(props: { store: Store }) {
   const settings = props.store.settings;
-  const available = () => diagnosticsAvailable();
   return (
-    <If when={available()}>
+    <If when={diagnosticsAvailable()}>
       <SettingsSection title="诊断数据">
         <SettingsToggleRow
           label="发送诊断数据"
@@ -20,7 +19,7 @@ export function SettingsDiagnostics(props: { store: Store }) {
           testID="settings-diagnostics"
           checked={settings.diagnosticsReporting()}
           disabled={!settings.loaded()}
-          tv={props.store.target !== 'desktop'}
+          tv
           onChange={(checked) => {
             void settings.setDiagnosticsReporting(checked);
           }}

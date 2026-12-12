@@ -1,7 +1,220 @@
-import { History as SharedHistory } from '../pages/History';
+import {
+  Button,
+  Checkbox,
+  Cover,
+  Notice,
+  ResultCard,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  UiText,
+  radius,
+  space,
+} from '@hongguo/ui';
+import { List, View } from 'nsh';
+import { LibrarySyncNotice } from '../LibrarySyncNotice';
+import { PageScroll } from './PageScroll';
+import { businessCover } from '../business-row';
+import {
+  HistoryConfirmation,
+  HistoryManageBar,
+  HistoryOperation,
+  HistoryRowActions,
+  HistoryRowSummary,
+  LibraryStatus,
+  WatchStatisticsPanel,
+  createHistoryPageState,
+  createHistoryRow,
+  historyLabel,
+  libraryTabs,
+  type HistoryPageState,
+  type LibraryItem,
+} from '../pages/History';
 
 import type { Store } from '../store';
 
+/**
+ * Desktop history composition. The page scrolls, so the heading, the tabs, the statistics and the
+ * rows travel together.
+ */
 export function History(props: { store: Store }) {
-  return <SharedHistory store={props.store} />;
+  const page = createHistoryPageState(props);
+  return (
+    <PageScroll
+      testID="history-page"
+      top={24}
+      gap={space('md')}
+      onScrollSettled={page.captureAnchor}
+    >
+      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
+        {/* The heading names the page, and the tab switches it: a fixed 观看记录 would mislabel the
+            收藏 view, and would repeat the tab a second time. */}
+        <UiText role="page">{page.favorites() ? '收藏' : '观看记录'}</UiText>
+        <View class="flex-row flex-wrap" style={{ gap: space('xs') }}>
+          <Button
+            variant="outline"
+            testID="history-statistics"
+            ref={page.statisticsRef}
+            onPress={page.toggleStatistics}
+            accessibilityLabel={page.statisticsOpen() ? '收起统计' : '观看统计'}
+          >
+            {page.statisticsOpen() ? '收起统计' : '观看统计'}
+          </Button>
+          <Button
+            variant="outline"
+            testID="history-manage"
+            ref={(ref) => page.register('manage', ref)}
+            disabled={!page.enabled() || (!page.managing() && !page.entries().length)}
+            onPress={() => void page.toggleManaging()}
+            accessibilityLabel={page.managing() ? '完成' : '管理'}
+          >
+            {page.managing() ? '完成' : '管理'}
+          </Button>
+        </View>
+      </View>
+      <Tabs
+        value={page.category()}
+        onChange={({ value }) => page.changeKind(value)}
+        testID="library-tabs"
+      >
+        <TabsList accessibilityLabel="片库">
+          <Each of={libraryTabs} key={(option) => option.value}>
+            {(option) => (
+              <TabsTrigger value={option().value} testID={`${'library-tabs'}-${option().value}`}>
+                {option().title}
+              </TabsTrigger>
+            )}
+          </Each>
+        </TabsList>
+      </Tabs>
+      <WatchStatisticsPanel
+        store={props.store}
+        focus={page.focus}
+        open={page.statisticsOpen()}
+        onClose={page.closeStatistics}
+        actionSize="sm"
+        gap={space('md')}
+        chart={{ height: 88, barHeight: 64, maxBarWidth: space('3xl') }}
+      />
+      <LibrarySyncNotice
+        store={props.store}
+        active={page.present()}
+        testID="history-library-sync"
+      />
+      <If when={page.managing()}>
+        <HistoryManageBar page={page} size="sm" paddingHorizontal={space('md')} />
+      </If>
+      <If when={page.otherBusy()}>
+        <Notice message="另一栏目仍有未完成的管理操作，请切换栏目确认。" />
+      </If>
+      <If when={page.operationMessage() || page.localError()}>
+        <HistoryOperation page={page}>
+          <If when={page.operationMessage()}>
+            <Notice message={page.operationMessage()} />
+          </If>
+          <If when={page.localError()}>
+            <Notice error message={page.localError()} />
+          </If>
+        </HistoryOperation>
+      </If>
+      <LibraryStatus
+        store={props.store}
+        kind={page.category()}
+        emptyRef={(ref) => page.register('empty', ref)}
+        frame={{
+          class: 'flex-row items-center rounded-xl bg-muted/30',
+          style: { gap: space('md'), paddingVertical: space('sm'), paddingHorizontal: space('md') },
+        }}
+        cover={{ ...businessCover.card, borderRadius: radius('xl') }}
+      />
+      {/* The page scrolls this list, so the page reports the resting position. Desktop rows span
+          the page like the manage bar above them. */}
+      <List
+        ref={page.list}
+        onLayout={page.onLayout}
+        testID="history-list"
+        viewport="parent"
+        each={page.entries()}
+        keyExtractor={(entry) => `${page.category()}:${entry.drama.series_id}`}
+        estimatedItemSize={116}
+        class="w-full"
+        contentStyle={{
+          gap: space('sm'),
+          paddingVertical: space('xs'),
+          paddingHorizontal: undefined,
+        }}
+      >
+        {(entry) => (
+          <DesktopHistoryRow
+            page={page}
+            entry={entry()}
+            managing={page.managing()}
+            checked={page.selected().has(entry().drama.series_id)}
+            disabled={!page.available()}
+          />
+        )}
+      </List>
+      <HistoryConfirmation page={page} />
+    </PageScroll>
+  );
+}
+
+/** The pointer row: in management, the row's actions sit after its record, on the same line. */
+function DesktopHistoryRow(props: {
+  page: HistoryPageState;
+  entry: LibraryItem;
+  managing?: boolean;
+  checked?: boolean;
+  disabled?: boolean;
+}) {
+  const row = createHistoryRow({
+    entry: () => props.entry,
+    managing: () => props.managing,
+    register: props.page.registerDetail,
+    controlRef: props.page.registerRow,
+  });
+  return (
+    <ResultCard
+      buttonRef={row.cardRef}
+      testID={`history-${props.entry.drama.series_id}`}
+      label={historyLabel(props.entry)}
+      selected={!!props.managing && !!props.checked}
+      surface="card"
+      onPress={props.managing ? undefined : () => void props.page.openDetail(props.entry)}
+    >
+      <If when={props.managing}>
+        <Checkbox
+          testID={`history-select-${props.entry.drama.series_id}`}
+          checked={props.checked ?? false}
+          disabled={props.disabled}
+          onChange={(event) => props.page.select(props.entry.drama.series_id, event.checked)}
+          accessibilityLabel={props.entry.drama.title}
+          ref={(ref) => row.selectRef.set(ref.node)}
+        />
+      </If>
+      <View style={businessCover.card}>
+        <Cover
+          src={props.entry.drama.cover_fallback || props.entry.drama.cover}
+          title={props.entry.drama.title}
+          class="w-full h-full"
+          compactPlaceholder
+        />
+      </View>
+      <View class="flex-1 min-w-0 justify-center" style={{ gap: space('xxs') }}>
+        <HistoryRowSummary entry={props.entry} progress={row.progress} />
+      </View>
+      <If when={props.managing}>
+        <HistoryRowActions
+          entry={props.entry}
+          progress={row.progress}
+          size="sm"
+          disabled={props.disabled}
+          open={() => void props.page.openDetail(props.entry)}
+          remove={() => props.page.remove(props.entry)}
+          detailRef={row.detailRef}
+          removeRef={row.removeRef}
+        />
+      </If>
+    </ResultCard>
+  );
 }

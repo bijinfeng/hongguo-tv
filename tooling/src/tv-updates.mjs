@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { root, run } from './process.mjs';
+import { tvGradleArgs } from './tv-gradle.mjs';
 import { tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 const env = tvHostEnvironment();
@@ -12,7 +13,7 @@ await mkdir(artifacts, { recursive: true });
 await run('pnpm', ['package', '--target', 'tv'], {
   env: { ...process.env, HONGGUO_RUNTIME_MODE: 'native' },
 });
-await run('./gradlew', [':app:assembleDebugAndroidTest', ':app:lintDebug'], {
+await run('./gradlew', tvGradleArgs([':app:assembleDebugAndroidTest', ':app:lintDebug']), {
   cwd: resolve(root, 'apps/tv/android'),
   env,
 });

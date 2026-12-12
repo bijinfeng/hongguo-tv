@@ -1,8 +1,106 @@
-import { Search as SharedSearch } from '../pages/Search';
+import { Scroll, Text, View, fontScale, platform } from 'nsh';
+import { BackButton, Button, Notice, RemoteKeyboard, space, tvFocusClass } from '@hongguo/ui';
+import { SearchForm } from '../SearchForm';
+import { SearchHistory } from '../pages/search/SearchHistory';
+import { SearchResultColumn, SearchResultCollection, createSearchPage } from '../pages/Search';
+import { PosterCollection } from './PosterCollection';
 
 import type { Store } from '../store';
 
-/** TV search entry. The remote editor/result pane remains the next extraction seam. */
+/** The remote editor shares the store draft; it does not own query or suggestion state. */
+function SearchKeyboard(props: { store: Store }) {
+  return (
+    <RemoteKeyboard
+      testID="search-keyboard"
+      columns={fontScale() >= 1.75 ? 5 : 6}
+      value={props.store.draft()}
+      onInput={(value) => props.store.setSearchDraft(value)}
+      onBackspace={() =>
+        props.store.setSearchDraft(Array.from(props.store.draft()).slice(0, -1).join(''))
+      }
+      onClear={() => props.store.setSearchDraft('')}
+    />
+  );
+}
+
+/** TV owns the remote editor, its scroll lane and the independent result lane. */
 export function Search(props: { store: Store }) {
-  return <SharedSearch store={props.store} layout="tv" />;
+  const page = createSearchPage(props.store);
+  const results = (
+    <SearchResultCollection
+      store={props.store}
+      page={page}
+      resultsTestID="results"
+      moreInlineError={false}
+      moreCentered={false}
+      onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}
+      collection={(collection) => <PosterCollection {...collection} density="search" />}
+    />
+  );
+  return (
+    <View class="flex-1 min-h-0" style={{ gap: space('md') }}>
+      <If when={props.store.searchFromCategory()}>
+        <BackButton
+          testID="search-back"
+          label={props.store.backLabel()}
+          target="tv"
+          onPress={props.store.back}
+        />
+      </If>
+      <View class="flex-1 min-h-0 flex-row" style={{ gap: 24 }}>
+        <View
+          class="min-h-0 rounded-xl bg-muted/40"
+          style={{
+            width: fontScale() >= 1.25 ? 332 : 292,
+            gap: space('sm'),
+            padding: space('xs'),
+          }}
+        >
+          <SearchForm store={props.store} target="tv" />
+          <Scroll
+            class="flex-1 min-h-0"
+            testID="search-editor-scroll"
+            contentStyle={{ gap: space('lg'), padding: space('xxs') }}
+          >
+            <SearchHistory store={props.store} target="tv" />
+            <SearchKeyboard store={props.store} />
+          </Scroll>
+        </View>
+        <SearchResultColumn
+          store={props.store}
+          page={page}
+          collection={results}
+          class="flex-1 min-w-0 min-h-0"
+          gap={space('sm')}
+          heading={
+            <View
+              class="flex-row flex-wrap items-center justify-between"
+              style={{ gap: space('xs') }}
+            >
+              <If when={props.store.query()}>
+                <Button
+                  testID="clear-query"
+                  class={tvFocusClass()}
+                  variant="ghost"
+                  size="sm"
+                  onPress={props.store.clearQuery}
+                  accessibilityLabel="清除搜索"
+                >
+                  {'清除搜索'}
+                </Button>
+              </If>
+            </View>
+          }
+          stale={<Notice message={page.staleMessage()} />}
+          pending={<Text class="text-base text-muted-foreground">正在找剧…</Text>}
+          discoveryVariant="outline"
+          discoveryTitle={() => '试试这些故事'}
+          resultsTestID="results"
+          moreInlineError={false}
+          moreCentered={false}
+          onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}
+        />
+      </View>
+    </View>
+  );
 }

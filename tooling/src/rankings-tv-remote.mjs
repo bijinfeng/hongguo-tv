@@ -7,6 +7,7 @@ import { playerFixture } from './player-fixture.mjs';
 import { detailExtrasFixture, verifyDetailExtrasRequests } from './detail-extras-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
+import { tvGradleArgs } from './tv-gradle.mjs';
 import {
   prepareTvBranding,
   tvAbi,
@@ -349,12 +350,12 @@ if (mode === 'prepare') {
     await writeFile(
       resolve(tsx, 'App.tsx'),
       `import {host, mount} from 'nsh';
-import {App} from '@hongguo/app';
+import {App} from '@hongguo/app/tv';
 import {configureClient} from '@hongguo/core-client';
 import {subscribeFocus} from '../../../focus';
 import logoMark from './hongguo-logo.png';
 configureClient('${fixture.origin}');
-mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus} subscribePlayerCommands={(receive) => host.on('player-command', receive)} />);
+mount(() => <App logoMark={logoMark} subscribeFocus={subscribeFocus} subscribePlayerCommands={(receive) => host.on('player-command', receive)} />);
 `,
     );
     inputs = Object.fromEntries(
@@ -367,12 +368,17 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
           'packages/app/src/index.tsx',
           'packages/app/src/store.ts',
           'packages/app/src/rankings.ts',
-          'packages/app/src/pages/Detail.tsx',
+          'packages/app/src/tv/Detail.tsx',
           'packages/app/src/DetailExtras.tsx',
           'packages/app/src/season-detail.ts',
           'packages/app/src/seasons.ts',
-          'packages/app/src/pages/Actor.tsx',
-          'packages/app/src/PosterCollection.tsx',
+          'packages/app/src/tv/Actor.tsx',
+          'packages/app/src/tv/PosterPage.tsx',
+          'packages/app/src/tv/PosterCollection.tsx',
+          'packages/app/src/tv/PageFrame.tsx',
+          'packages/app/src/pages/collection/state.tsx',
+          'packages/app/src/pages/collection/model.ts',
+          'packages/app/src/pages/collection/lane-target.ts',
           'packages/ui/src/content.tsx',
           'tooling/src/detail-extras-fixture.mjs',
           'tooling/src/browsing-fixture.mjs',
@@ -417,13 +423,16 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
     await cp(resolve(tsx, '.nsh/out/assets'), resolve(assets, 'assets'), { recursive: true });
     await requireBuildSpace();
     const gradle = resolve(productionHost, 'gradlew');
-    await command(gradle, [
-      '--no-daemon',
-      '--project-dir',
-      project,
-      'assembleDebug',
-      'assembleDebugAndroidTest',
-    ]);
+    await command(
+      gradle,
+      tvGradleArgs([
+        '--no-daemon',
+        '--project-dir',
+        project,
+        'assembleDebug',
+        'assembleDebugAndroidTest',
+      ]),
+    );
     hostInstalled = true;
     await command(adb, [
       '-s',

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { seasonsFixture } from './seasons-fixture.mjs';
 import { acceptanceCommand } from './acceptance-command.mjs';
 import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
+import { tvGradleArgs } from './tv-gradle.mjs';
 import {
   prepareTvBranding,
   tvAbi,
@@ -352,19 +353,19 @@ dependencies {
       await writeFile(
         resolve(tsx, 'App.tsx'),
         `import {host, mount} from 'nsh';
-import {App} from '@hongguo/app';
+import {App} from '@hongguo/app/tv';
 import {configureClient} from '@hongguo/core-client';
 import {subscribeFocus} from '../../../focus';
 import logoMark from './hongguo-logo.png';
 configureClient('${fixture.origin}');
-mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus} subscribePlayerCommands={(receive) => host.on('player-command', receive)} />);
+mount(() => <App logoMark={logoMark} subscribeFocus={subscribeFocus} subscribePlayerCommands={(receive) => host.on('player-command', receive)} />);
 `,
       );
       inputs = Object.fromEntries(
         await Promise.all(
           [
             'packages/app/src/index.tsx',
-            'packages/app/src/pages/Detail.tsx',
+            'packages/app/src/tv/Detail.tsx',
             'packages/app/src/pages/Player.tsx',
             'packages/app/src/seasons.ts',
             'packages/app/src/season-detail.ts',
@@ -384,7 +385,7 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
           ].map(async (path) => [path, hash(await readFile(resolve(root, path)))]),
         ),
       );
-      const sourceSha256 = inputs['packages/app/src/pages/Detail.tsx'];
+      const sourceSha256 = inputs['packages/app/src/tv/Detail.tsx'];
       const requireBuildSpace = async () => {
         const disk = await statfs(project);
         if (disk.bavail * disk.bsize < 1024 ** 3)
@@ -405,13 +406,16 @@ mount(() => <App target="tv" logoMark={logoMark} subscribeFocus={subscribeFocus}
       await cp(resolve(tsx, '.nsh/out/assets'), resolve(assets, 'assets'), { recursive: true });
       await requireBuildSpace();
       const gradle = resolve(productionHost, 'gradlew');
-      await command(gradle, [
-        '--no-daemon',
-        '--project-dir',
-        project,
-        'assembleDebug',
-        'assembleDebugAndroidTest',
-      ]);
+      await command(
+        gradle,
+        tvGradleArgs([
+          '--no-daemon',
+          '--project-dir',
+          project,
+          'assembleDebug',
+          'assembleDebugAndroidTest',
+        ]),
+      );
       hostInstalled = true;
       await command(adb, [
         '-s',

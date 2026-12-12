@@ -1,8 +1,6 @@
 import { View, windowSize, type JSX, type ViewProps } from 'nsh';
 import { space } from '@hongguo/ui';
 
-import type { Store } from '../store';
-
 /** The navigation lane is shared by the shell and every content-width calculation. */
 export const desktopSidebarWidth = () => space('3xl') * 3 + space('xl');
 export const DESKTOP_CONTENT_MAX = 1660;
@@ -33,32 +31,42 @@ export function desktopContentFrame(options?: { top?: number; bottom?: number; g
   };
 }
 
-/** The one content column shared by the browse pages; TV keeps the shell's own inset. */
-export function ContentColumn(props: {
-  store: Store;
+export type ContentColumnProps = {
   testID?: string;
   children?: JSX.Element;
   top?: number;
   bottom?: number;
   onLayout?: ViewProps['onLayout'];
-}) {
-  const gap = () => (props.store.target === 'tv' ? space('sm') : space('lg'));
+};
+
+/** Desktop owns the content frame and its page-column spacing. */
+export function DesktopContentColumn(props: ContentColumnProps) {
   return (
     <View
       testID={props.testID}
       onLayout={props.onLayout}
       class="w-full"
-      style={
-        props.store.target === 'tv'
-          ? { paddingBottom: props.bottom ?? 45, gap: gap() }
-          : {
-              ...desktopContentFrame({
-                top: props.top ?? space('lg'),
-                bottom: props.bottom ?? space('3xl'),
-              }),
-              gap: gap(),
-            }
-      }
+      style={{
+        ...desktopContentFrame({
+          top: props.top ?? space('lg'),
+          bottom: props.bottom ?? space('3xl'),
+        }),
+        gap: space('lg'),
+      }}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+/** TV owns the shell inset; the content column only supplies its lane spacing. */
+export function TvContentColumn(props: ContentColumnProps) {
+  return (
+    <View
+      testID={props.testID}
+      onLayout={props.onLayout}
+      class="w-full"
+      style={{ paddingBottom: props.bottom ?? 45, gap: space('sm') }}
     >
       {props.children}
     </View>

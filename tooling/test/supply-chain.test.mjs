@@ -10,7 +10,10 @@ test('CI secret scan runs on every change and gates the required job', async () 
   const ci = await read('.github/workflows/ci.yml');
   assert.match(ci, /^ {2}secrets:$/m);
   assert.match(ci, /gitleaks\/gitleaks-action@[0-9a-f]{40} # v3\.0\.0/);
-  assert.match(ci, /needs: \[scope, checks, rust, workspace, entry, security, secrets, ui\]/);
+  assert.match(
+    ci,
+    /needs: \[scope, checks, rust, workspace, entry, android, security, secrets, ui\]/,
+  );
   assert.match(ci, /SECRETS_RESULT: \$\{\{ needs\.secrets\.result \}\}/);
   assert.match(ci, /results\['secrets'\] == 'success'/);
 });
@@ -24,6 +27,40 @@ test('release publishes a pinned SBOM and build provenance', async () => {
   assert.match(release, /needs: \[desktop-manifest, tv, status, sbom, secrets\]/);
   assert.match(release, /\$sbom\/sbom\.spdx\.json/);
   assert.match(release, /"THIRD_PARTY_NOTICES\.md"/);
+});
+
+test('TV Gradle builds use strict dependency verification without metadata writes', async () => {
+  const files = [
+    '.github/workflows/ci.yml',
+    'tooling/src/tv-gradle.mjs',
+    'tooling/src/tv-host.mjs',
+    'tooling/src/tv-updates.mjs',
+    'tooling/src/tv-emulator.mjs',
+    'tooling/src/tv-browsing.mjs',
+    'tooling/src/tv-components-native.mjs',
+    'tooling/src/tv-native-business.mjs',
+    'tooling/src/calendar-tv-remote.mjs',
+    'tooling/src/rankings-tv-remote.mjs',
+    'tooling/src/seasons-tv-remote.mjs',
+  ];
+  const sources = await Promise.all(files.map(async (path) => [path, await read(path)]));
+  assert.match(
+    sources.find(([path]) => path === '.github/workflows/ci.yml')[1],
+    /--dependency-verification=strict/,
+  );
+  assert.match(
+    sources.find(([path]) => path === 'tooling/src/tv-gradle.mjs')[1],
+    /--dependency-verification=strict/,
+  );
+  for (const [path, source] of sources) {
+    assert.doesNotMatch(
+      source,
+      /write-verification-metadata|dependency-verification=(?:lenient|off)/i,
+      path,
+    );
+    if (path !== '.github/workflows/ci.yml' && path !== 'tooling/src/tv-gradle.mjs')
+      assert.match(source, /(?:tvGradleArgs|runTvGradle)/, `${path} bypasses the TV Gradle policy`);
+  }
 });
 
 test('workflow actions stay pinned to commits', async () => {

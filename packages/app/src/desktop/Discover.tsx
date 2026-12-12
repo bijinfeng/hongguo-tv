@@ -1,8 +1,126 @@
-import { Discover as SharedDiscover } from '../pages/Discover';
+import {
+  Button,
+  Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  FilterChoices,
+  Notice,
+  UiText,
+  space,
+} from '@hongguo/ui';
+import { Icon } from 'nsh-icon';
+import { View } from 'nsh';
+import { createDiscoverPage, DiscoverResults, discoverDimensions } from '../pages/Discover';
+import { POSTER_PAGE_ROW_GAP, PosterPage } from './PosterPage';
+import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
+import { BrowsePaginationTail } from '../LoadMore';
+import { scrollPagination } from '../browse-pagination';
 
 import type { Store } from '../store';
+import { SearchX } from 'nsh-icon-lucide';
 
-/** Desktop discovery entry. Its controls remain shared until the filter layout is extracted. */
+function DesktopFilters(props: { store: Store; page: ReturnType<typeof createDiscoverPage> }) {
+  const category = props.page.category;
+  return (
+    <View
+      testID="category-filters"
+      class="rounded-xl bg-muted/50"
+      style={{ paddingHorizontal: space('md'), paddingVertical: space('xs') }}
+    >
+      <Each of={discoverDimensions} key={(dimension) => dimension.key}>
+        {(dimension) => (
+          <FilterChoices
+            compactLabel
+            onSource={props.store.categorySource}
+            onNavigate={props.store.noteFocusIntent}
+            label={dimension().label}
+            active={props.store.activePage('discover')}
+            testID={`filter-${dimension().key}`}
+            value={category.selection()[dimension().key]}
+            items={category.choices(dimension().key)}
+            onChange={(value) => {
+              props.store.noteFocusIntent();
+              category.change(dimension().key, value);
+            }}
+          />
+        )}
+      </Each>
+    </View>
+  );
+}
+
+/** Desktop discovery keeps filters and the full result grid in one parent page scroll. */
 export function Discover(props: { store: Store }) {
-  return <SharedDiscover store={props.store} layout="desktop" />;
+  const page = createDiscoverPage(props.store);
+  const scroll = scrollPagination(page.paging);
+  const category = page.category;
+  const header = () => (
+    <View style={{ gap: space('md') }}>
+      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
+        <UiText role="page">找剧</UiText>
+        <If when={category.stale()}>
+          <UiText role="meta" tone="muted">
+            {page.staleMessage()}
+          </UiText>
+        </If>
+      </View>
+      <DesktopFilters store={props.store} page={page} />
+      <If when={page.pending()}>
+        <PosterGridSkeleton
+          label="正在找剧"
+          testID="category-pending"
+          rowGap={POSTER_PAGE_ROW_GAP}
+        />
+      </If>
+      <If when={page.empty()}>
+        <Empty testID="category-empty">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Icon icon={SearchX} />
+            </EmptyMedia>
+            <EmptyTitle>{page.emptyTitle()}</EmptyTitle>
+          </EmptyHeader>
+          <If when={page.hasFilters()}>
+            <EmptyContent>
+              <Button
+                variant="outline"
+                testID="category-clear"
+                onPress={page.clearFilters}
+                accessibilityLabel="清除筛选"
+              >
+                {'清除筛选'}
+              </Button>
+            </EmptyContent>
+          </If>
+        </Empty>
+      </If>
+      <If when={category.error() && (!category.data() || category.stale())}>
+        <Notice error message={category.error()} retry={category.retry} />
+      </If>
+    </View>
+  );
+  const footer = () => (
+    <BrowsePaginationTail
+      paging={page.paging}
+      testID="category-more"
+      focusGuard={props.store.focusGuard}
+    />
+  );
+  return (
+    <DiscoverResults
+      store={props.store}
+      page={page}
+      header={header}
+      footer={footer}
+      pageView={(collection) => (
+        <PosterPage
+          {...collection}
+          frame={{ top: space('lg'), gap: space('md') }}
+          scrollPagination={scroll}
+        />
+      )}
+    />
+  );
 }

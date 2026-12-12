@@ -764,7 +764,6 @@ export function registerBrowsingTests(
       await app.press('id:clear-query');
       await app.waitFor('id:recent-search-都市逆袭');
       await app.waitFor('id:drama-123');
-      await app.keyboard.press('tab');
       await app.press('id:drama-123');
       await app.waitFor(episodeRange());
       await app.back();

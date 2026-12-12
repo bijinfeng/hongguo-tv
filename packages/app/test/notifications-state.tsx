@@ -38,6 +38,28 @@ export function registerNotificationsStateTests(entry = './Preview.tsx') {
     await app.waitFor('text:mutation:none');
   });
 
+  test('notifications page restores a confirmed read only in its original foreground visit', async () => {
+    for (const interrupted of [false, true]) {
+      const app = await start();
+      await app.press('完成读取');
+      await app.waitFor('text:row:unread');
+      await app.press('id:notifications-fixture-page-read');
+      await app.waitFor('text:mutation:pending');
+      if (interrupted) {
+        // The fixture lets the controller finish on purpose, isolating the page's focus lease.
+        await app.setLifecycle('background');
+        await app.setLifecycle('active');
+        expect(app.shows('text:mutation:pending')).toBe(true);
+      }
+      await app.press('完成已读写入');
+      await app.waitFor('text:row:read');
+      await app.wait(100);
+      expect(app.shows(`text:recovery-focuses:${interrupted ? 0 : 1}`)).toBe(true);
+      expect(app.shows('text:writes:follow:9007199254740993:2')).toBe(true);
+      app.dispose();
+    }
+  });
+
   test('lost read response becomes unknown and explicit recovery reads without reposting', async () => {
     const app = await start();
     await app.press('完成读取');

@@ -1,181 +1,75 @@
 import { Icon } from 'nsh-icon';
 import {
-  MediaProgress,
-  SourceFocus,
+  Badge,
   Button,
-  ChoiceList,
   ConfirmDialog,
-  Cover,
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  MediaProgress,
   Notice,
-  ResultCard,
-  SkeletonRegion,
-  radius,
-  space,
-  tvFocusClass,
-  UiText,
-} from '@hongguo/ui';
-import {
-  Badge,
-  Card,
-  CardContent,
   Skeleton,
-  Checkbox,
+  SkeletonRegion,
+  SourceFocus,
   Tabs,
   TabsList,
   TabsTrigger,
+  UiText,
+  space,
 } from '@hongguo/ui';
-import { List, View, effect, cleanup, lifecycle, signal, type ListRef, type ViewRef } from 'nsh';
+import { Card, CardContent, Checkbox } from '@hongguo/ui';
+import {
+  View,
+  cleanup,
+  effect,
+  signal,
+  untracked,
+  type JSX,
+  type Signal,
+  type ViewProps,
+  type ViewRef,
+} from 'nsh';
 import { Heart, History as HistoryIcon } from 'nsh-icon-lucide';
 import { historyProgress, playbackTime } from '../format';
 import { errorMessage } from '../error-messages';
-import { LibrarySyncNotice } from '../LibrarySyncNotice';
-import { PageScroll } from '../shell/PageScroll';
-import { rowCoverSize } from '../business-row';
 
 import type { FavoriteEntry, Library, LibraryKind } from '@hongguo/core-client';
 import type { Store } from '../store';
+import {
+  afterPersonalLayout,
+  createPersonalList,
+  createPersonalPageFocus,
+  createPersonalRowFocus,
+  personalAccountScope,
+  type BusinessRowLayout,
+  type PersonalPageFocus,
+  type PersonalRowRegister,
+} from '../business-row';
+import { scrollToAnchor } from './personal-list';
 
 type Entry = Library['entries'][number];
-type LibraryItem = Entry | FavoriteEntry;
+export type LibraryItem = Entry | FavoriteEntry;
 export const historyLabel = (entry: LibraryItem) =>
   'favorite_at' in entry
     ? `${entry.drama.title} · 收藏`
     : `${entry.drama.title}${(entry.episode ?? 0) > 0 ? ` · 第 ${entry.episode} 集` : ''} · ${entry.completed ? '本集已看完' : playbackTime(entry.position)}`;
-export function HistoryItem(props: {
-  entry: LibraryItem;
-  store: Store;
-  register?: (id: string, ref?: ViewRef, previous?: ViewRef) => void;
-  open?: (entry: LibraryItem) => void;
-  managing?: boolean;
-  checked?: boolean;
-  disabled?: boolean;
-  select?: (id: string, checked: boolean) => void;
-  remove?: (entry: LibraryItem) => void;
-  controlRef?: (key: string, ref?: ViewRef, previous?: ViewRef) => void;
-}) {
-  let ref: ViewRef | undefined;
-  const detailRef = signal<ViewRef | undefined>(undefined);
-  const selectRef = signal<ViewRef | undefined>(undefined);
-  const removeRef = signal<ViewRef | undefined>(undefined);
-  const desktop = props.store.target === 'desktop';
-  const progress = () => ('favorite_at' in props.entry ? undefined : props.entry);
-  effect(() => {
-    const id = props.entry.drama.series_id;
-    const owned = props.managing ? detailRef() : ref;
-    if (owned) props.register?.(id, owned);
-    cleanup(() => props.register?.(id, undefined, owned));
-  });
-  const open = () => {
-    if (props.open) props.open(props.entry);
-    else props.store.open(props.entry.drama, () => (props.managing ? detailRef() : ref)?.focus());
-  };
-  effect(() => {
-    const id = props.entry.drama.series_id;
-    const nodes = props.managing ? { select: selectRef(), remove: removeRef() } : {};
-    for (const [kind, node] of Object.entries(nodes))
-      if (node) props.controlRef?.(`${kind}:${id}`, node);
-    cleanup(() => {
-      for (const [kind, node] of Object.entries(nodes))
-        if (node) props.controlRef?.(`${kind}:${id}`, undefined, node);
-    });
-  });
-  const managementActions = () => (
-    <If when={props.managing}>
-      <View class="flex-row flex-wrap shrink-0" style={{ gap: space('xs') }}>
-        <Button
-          testID={`history-open-${props.entry.drama.series_id}`}
-          variant="ghost"
-          size={desktop ? 'sm' : undefined}
-          ref={(node) => detailRef.set?.(node)}
-          onPress={open}
-          accessibilityLabel={`查看${props.entry.drama.title}的详情`}
-        >
-          {'查看详情'}
-        </Button>
-        <Button
-          variant="outline"
-          size={desktop ? 'sm' : undefined}
 
-          testID={`history-remove-${props.entry.drama.series_id}`}
-          disabled={props.disabled}
-          ref={(node) => removeRef.set?.(node)}
-          onPress={() => props.remove?.(props.entry)}
-          accessibilityLabel={
-            progress()
-              ? `移除${props.entry.drama.title}的观看记录`
-              : `取消收藏${props.entry.drama.title}`
-          }
-        >
-          {progress() ? '移除' : '取消收藏'}
-        </Button>
-      </View>
-    </If>
-  );
-  return (
-    <ResultCard
-      buttonRef={(node) => {
-        if (!props.managing) {
-          ref = node;
-          props.register?.(props.entry.drama.series_id, node);
-        }
-      }}
-      testID={`history-${props.entry.drama.series_id}`}
-      label={historyLabel(props.entry)}
-      selected={desktop && !!props.managing && !!props.checked}
-      surface="card"
-      onPress={props.managing ? undefined : open}
-    >
-      <If when={props.managing}>
-        <Checkbox
-          testID={`history-select-${props.entry.drama.series_id}`}
-          checked={props.checked ?? false}
-          disabled={props.disabled}
-          onChange={(event) => props.select?.(props.entry.drama.series_id, event.checked)}
-          accessibilityLabel={props.entry.drama.title}
-          ref={(ref) => selectRef.set(ref.node)}
-        />
-      </If>
-      <View style={rowCoverSize(desktop ? 'compact' : 'row', !desktop)}>
-        <Cover
-          src={props.entry.drama.cover_fallback || props.entry.drama.cover}
-          title={props.entry.drama.title}
-          class="w-full h-full"
-          compactPlaceholder={desktop}
-        />
-      </View>
-      <View class="flex-1 min-w-0 justify-center" style={{ gap: space(desktop ? 'xxs' : 'xs') }}>
-        <UiText role="content-title" lines={1}>
-          {props.entry.drama.title}
-        </UiText>
-        <If when={progress()}>
-          {/* The progress value is a measurement: numeric keeps the tabular figures. */}
-          <UiText role="numeric" tone="muted" lines={1}>
-            {historyProgress(progress())}
-          </UiText>
-        </If>
-        <If when={(progress()?.duration ?? 0) > 0}>
-          <View class="max-w-[220px]">
-            <MediaProgress position={progress()?.position ?? 0} duration={progress()?.duration} />
-          </View>
-        </If>
-        <If when={!desktop}>{managementActions()}</If>
-      </View>
-      <If when={desktop}>{managementActions()}</If>
-    </ResultCard>
-  );
-}
+/** The two groups the page splits a reader's library into. */
+export const libraryTabs = [
+  { value: 'history', title: '观看记录' },
+  { value: 'favorites', title: '收藏' },
+];
+
 export function LibraryStatus(props: {
   store: Store;
   kind?: LibraryKind;
   emptyRef?: (ref: ViewRef) => void;
+  frame: BusinessRowLayout;
+  cover: ViewProps['style'];
 }) {
-  const desktop = props.store.target === 'desktop';
   const favorites = () => props.kind === 'favorites';
   const empty = () =>
     !(favorites() ? props.store.favorites() : props.store.entries()).length &&
@@ -195,23 +89,10 @@ export function LibraryStatus(props: {
               {() => (
                 <View
                   accessibilityElementsHidden
-                  class={
-                    desktop
-                      ? 'flex-row items-center rounded-xl bg-muted/30'
-                      : 'flex-row items-center'
-                  }
-                  style={{
-                    gap: space('md'),
-                    paddingVertical: space('sm'),
-                    paddingHorizontal: desktop ? space('md') : undefined,
-                  }}
+                  class={props.frame.class}
+                  style={props.frame.style}
                 >
-                  <Skeleton
-                    style={{
-                      ...rowCoverSize(desktop ? 'compact' : 'row', !desktop),
-                      borderRadius: radius('xl'),
-                    }}
-                  />
+                  <Skeleton style={props.cover} />
                   <View class="flex-1" style={{ gap: space('xs') }}>
                     <Skeleton style={{ width: '40%', height: 16 }} />
                     <Skeleton style={{ width: '28%', height: 12 }} />
@@ -289,19 +170,49 @@ const statisticsContentTypeLabel: Record<string, string> = {
   unknown: '未知',
 };
 
-export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClose: () => void }) {
-  const desktop = props.store.target === 'desktop';
+type HistoryButtonSize = Parameters<typeof Button>[0]['size'];
+
+export function WatchStatisticsPanel(props: {
+  store: Store;
+  focus: PersonalPageFocus;
+  open: boolean;
+  onClose: () => void;
+  actionSize?: HistoryButtonSize;
+  gap: number;
+  chart: { height: number; barHeight: number; maxBarWidth?: number };
+}) {
   const period = signal<StatisticsPeriod>('week');
   const resetOpen = signal(false);
   const resetBusy = signal(false);
   const localError = signal('');
+  const readyScope = signal<string | undefined>(undefined);
   let resetRef: ViewRef | undefined;
+  let returnFocus: (() => boolean) | undefined;
   const state = () => props.store.watchStatistics;
+  const snapshotForOwner = () =>
+    readyScope() === props.focus.scope() ? state().snapshot() : undefined;
+  const load = (force: boolean) => {
+    const stamp = props.focus.stamp();
+    const scope = props.focus.scope();
+    void (force ? state().refetch() : state().ensure()).then((snapshot) => {
+      if (snapshot && stamp.sameOwner()) readyScope.set(scope);
+    });
+  };
+  let previousScope = props.focus.scope();
   effect(() => {
-    if (props.open) void state().ensure();
+    const scope = props.focus.scope();
+    if (scope !== previousScope) {
+      previousScope = scope;
+      readyScope.set(undefined);
+      returnFocus = undefined;
+      resetOpen.set(false);
+      resetBusy.set(false);
+      localError.set('');
+    }
+    if (props.open) untracked(() => load(false));
   });
   const days = () => {
-    const snapshot = state().snapshot();
+    const snapshot = snapshotForOwner();
     if (!snapshot) return [];
     const now = statisticsToday();
     const length = period() === 'today' ? 1 : period() === 'week' ? 7 : 31;
@@ -327,15 +238,25 @@ export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClo
     });
   };
   const maxBar = () => Math.max(1, ...bars().map((bar) => bar.value));
-  const reset = () => {
-    if (resetBusy()) return;
+  const closeReset = (owns: () => boolean) => {
+    returnFocus = owns;
+    localError.set('');
+    resetOpen.set(false);
+  };
+  const reset = async () => {
+    if (!props.focus.active() || resetBusy() || !snapshotForOwner()) return;
+    props.store.noteFocusIntent();
+    const stamp = props.focus.stamp();
     resetBusy.set(true);
     localError.set('');
-    void state()
-      .reset()
-      .then(() => resetOpen.set(false))
-      .catch((cause) => localError.set(errorMessage(cause, '统计重置失败，请重试')))
-      .finally(() => resetBusy.set(false));
+    try {
+      await state().reset();
+      if (stamp.sameOwner()) closeReset(stamp.live);
+    } catch (cause) {
+      if (stamp.sameOwner()) localError.set(errorMessage(cause, '统计重置失败，请重试'));
+    } finally {
+      if (stamp.sameOwner()) resetBusy.set(false);
+    }
   };
   /** A reset failure belongs to the dialog that owns the action, not to the panel behind it. */
   const resetError = () => (resetOpen() ? localError() : '');
@@ -343,7 +264,7 @@ export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClo
     <If when={props.open}>
       <Card testID="watch-statistics-panel">
         <CardContent>
-          <View style={{ gap: space(desktop ? 'md' : 'none') }}>
+          <View style={{ gap: props.gap }}>
             <View
               class="flex-row flex-wrap items-center justify-between"
               style={{ gap: space('sm') }}
@@ -353,9 +274,8 @@ export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClo
                 <Button
                   variant="outline"
                   testID="watch-statistics-reset"
-                  size={desktop ? 'sm' : undefined}
-
-                  disabled={state().loading() || !state().snapshot()}
+                  size={props.actionSize}
+                  disabled={state().loading() || !snapshotForOwner()}
                   ref={(ref) => (resetRef = ref)}
                   onPress={() => resetOpen.set(true)}
                   accessibilityLabel="重置统计"
@@ -365,8 +285,7 @@ export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClo
                 <Button
                   variant="outline"
                   testID="watch-statistics-close"
-                  size={desktop ? 'sm' : undefined}
-
+                  size={props.actionSize}
                   onPress={props.onClose}
                   accessibilityLabel="收起"
                 >
@@ -378,15 +297,14 @@ export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClo
               <Notice message="正在读取观看统计…" />
             </If>
             <If when={state().error()}>
-              <Notice error message={state().error()} retry={() => void state().refetch()} />
+              <Notice error message={state().error()} retry={() => load(true)} />
             </If>
-            <If when={!state().loading() && !state().error() && !state().snapshot()}>
+            <If when={!state().loading() && !state().error() && !snapshotForOwner()}>
               <Notice message="暂时没有可显示的观看统计。开始观看后会出现在这里。" />
             </If>
-            <If when={!!state().snapshot() && !state().loading()}>
+            <If when={!!snapshotForOwner() && !state().loading()}>
               <Tabs
                 value={period()}
-
                 onChange={(event) => period.set(event.value as StatisticsPeriod)}
                 testID="watch-statistics-period"
               >
@@ -426,7 +344,7 @@ export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClo
                     <UiText role="meta" tone="muted">
                       统计起点
                     </UiText>
-                    <UiText role="numeric">{state().snapshot()?.since ?? '—'}</UiText>
+                    <UiText role="numeric">{snapshotForOwner()?.since ?? '—'}</UiText>
                   </View>
                 </View>
                 <View style={{ gap: space('xs') }}>
@@ -435,7 +353,7 @@ export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClo
                   </UiText>
                   <View
                     class="flex-row items-end"
-                    style={{ height: props.store.target === 'tv' ? 56 : 88, gap: space('xs') }}
+                    style={{ height: props.chart.height, gap: space('xs') }}
                   >
                     <Each of={bars()} key={(bar) => bar.day}>
                       {(bar) => (
@@ -447,14 +365,10 @@ export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClo
                               // A zero day draws no bar: a forced 4px stub claims viewing that never
                               // happened. The bar is data, so it takes foreground, which clears 3:1 on
                               // the page surface in both themes without borrowing a control token.
-                              maxWidth: desktop ? space('3xl') : undefined,
+                              maxWidth: props.chart.maxBarWidth,
                               height:
                                 bar().value > 0
-                                  ? Math.max(
-                                      4,
-                                      (bar().value / maxBar()) *
-                                        (props.store.target === 'tv' ? 42 : 64),
-                                    )
+                                  ? Math.max(4, (bar().value / maxBar()) * props.chart.barHeight)
                                   : 0,
                             }}
                             accessible
@@ -504,85 +418,75 @@ export function WatchStatisticsPanel(props: { store: Store; open: boolean; onClo
         pending={resetBusy()}
         error={resetError()}
         onOpenChange={(event) => {
-          if (!event.open && !resetBusy()) {
-            localError.set('');
-            resetOpen.set(false);
-          }
+          if (!event.open && !resetBusy()) closeReset(props.focus.stamp().live);
         }}
-        returnFocus={() => resetRef?.focus()}
-        onConfirm={reset}
+        returnFocus={() => {
+          const owns = returnFocus;
+          returnFocus = undefined;
+          if (owns?.() && props.open) resetRef?.focus();
+        }}
+        onConfirm={() => void reset()}
         confirmLabel="重置统计"
       />
     </If>
   );
 }
+
 type Confirmation = {
   kind: 'single' | 'selected' | 'clear';
   ids: string[];
   title: string;
   source: string;
   index: number;
-  owner: string;
-  scope: string;
-  category: LibraryKind;
+  inVisit: () => boolean;
 };
 
-export function History(props: { store: Store }) {
+export type HistoryRegister = PersonalRowRegister;
+
+/**
+ * One history page's state, shared by both layouts: the group being read, its management
+ * selection and confirmations, and what a return or a settled write may still restore. Records,
+ * favorites and the write queue stay with the store's library controller, which keeps an
+ * unfinished job's original intent.
+ */
+export function createHistoryPageState(props: { store: Store }) {
   const managing = signal(false);
   const statisticsOpen = signal(false);
   const selected = signal<ReadonlySet<string>>(new Set());
   const confirmation = signal<Confirmation | undefined>(undefined);
   const localError = signal('');
-  let list: ListRef | undefined;
-  let statisticsRef: ViewRef | undefined;
-  const anchors: Partial<Record<LibraryKind, { id: string; offset: number }>> = {};
-  let frame = 0;
-  let disposed = false;
-  let epoch = 0;
-  let focusEpoch = 0;
-  let sourceEpoch = 0;
   let submitting = false;
+  let cancelLayout = () => {};
   const dialogJob = signal<number | undefined>(undefined);
-  let returnSource: { key: string; owner: string; epoch: number; owns: () => boolean } | undefined;
-  let waiting: (NonNullable<typeof returnSource> & { align: 'center' | 'nearest' }) | undefined;
+  let returnSource: { key: string; owns: () => boolean } | undefined;
   const refs = new Map<string, ViewRef>();
-  const rowRefs = new Map<string, Set<ViewRef>>();
   const category = () => props.store.libraryKind();
   const favorites = () => category() === 'favorites';
   const entries = (): LibraryItem[] =>
     favorites() ? props.store.favorites() : props.store.entries();
-  const closeStatistics = () => {
-    statisticsOpen.set(false);
-    requestAnimationFrame(() => {
-      if (props.store.activePage('history')) statisticsRef?.focus();
-    });
-  };
-  const management = () =>
-    favorites() ? props.store.favoritesManagement : props.store.historyManagement;
-  const scope = () => JSON.stringify([owner(), props.store.account()?.owner_epoch ?? '']);
-  const focusGuard = () => {
-    const version = focusEpoch;
-    const pageEpoch = epoch;
-    const pageScope = scope();
-    const pageCategory = category();
-    const owns = props.store.focusGuard();
-    return () =>
-      present() &&
-      pageEpoch === epoch &&
-      pageScope === scope() &&
-      pageCategory === category() &&
-      version === focusEpoch &&
-      lifecycle() !== 'background' &&
-      owns();
-  };
   const owner = () => props.store.library()?.owner_id ?? '';
-  const present = () => !disposed && props.store.activePage('history');
+  const present = () => props.store.activePage('history');
+  const focus = createPersonalPageFocus({
+    scope: () => personalAccountScope(props.store.account(), props.store.library()?.owner_id),
+    section: category,
+    present,
+    intent: props.store.focusGuard,
+  });
+  const list = createPersonalList({
+    focus,
+    items: entries,
+    id: (entry) => entry.drama.series_id,
+    snapshot: props.store.library,
+    section: category,
+  });
+  const rows = createPersonalRowFocus(list.list);
   const enabled = () =>
-    present() &&
-    lifecycle() !== 'background' &&
+    focus.active() &&
     !!props.store.library() &&
     !!props.store.account() &&
     (props.store.account()?.owner_id ?? '') === owner();
+  const management = () =>
+    favorites() ? props.store.favoritesManagement : props.store.historyManagement;
   const operation = () => {
     const job = management().operation();
     return job?.ownerId === owner() ? job : undefined;
@@ -592,6 +496,8 @@ export function History(props: { store: Store }) {
       (job) => job?.ownerId === owner() && job?.status !== 'complete',
     );
   const busy = () => !!outstanding();
+  /** The other group still owes work, which blocks this group without showing its progress here. */
+  const otherBusy = () => busy() && (!operation() || operation()?.status === 'complete');
   const available = () => enabled() && !busy();
   const availableIds = () => {
     const seen = new Set<string>();
@@ -625,191 +531,81 @@ export function History(props: { store: Store }) {
       ? `已处理 ${job.completedIds.length} 条，还有 ${job.remainingIds.length} 条未处理。`
       : `已删除 ${job.completedIds.length} 条，还有 ${job.remainingIds.length} 条未删除。`;
   };
-  const reveal = () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(async () => {
-      const plan = waiting;
-      if (!plan) return;
-      if (!present() || owner() !== plan.owner || epoch !== plan.epoch || !plan.owns()) {
-        waiting = undefined;
-        return;
-      }
-      const candidates = rowRefs.get(plan.key);
-      let ref = refs.get(plan.key);
-      if (candidates) {
-        ref = undefined;
-        const viewport = await list?.measure();
-        for (const candidate of candidates) {
-          const measured = await candidate.measure();
-          if (
-            measured &&
-            viewport &&
-            measured.bounds.size.width > 0 &&
-            measured.bounds.size.height > 0 &&
-            (plan.align === 'nearest'
-              ? measured.pagePosition.y < viewport.pagePosition.y + viewport.bounds.size.height &&
-                measured.pagePosition.y + measured.bounds.size.height > viewport.pagePosition.y
-              : measured.pagePosition.y >= viewport.pagePosition.y + 4 &&
-                measured.pagePosition.y + measured.bounds.size.height <=
-                  viewport.pagePosition.y + viewport.bounds.size.height - 4)
-          ) {
-            ref = candidate;
-            break;
-          }
-        }
-      }
-      if (
-        waiting !== plan ||
-        !present() ||
-        owner() !== plan.owner ||
-        epoch !== plan.epoch ||
-        !plan.owns() ||
-        (candidates && ref && !candidates.has(ref))
-      )
-        return;
-      if (!ref) return; // Recycled cells retry on registration/layout.
-      waiting = undefined;
-      ref.reveal({ vertical: plan.align, horizontal: 'nearest', animated: false });
-      ref.focus();
-    });
-  };
-  const queueFocus = (key: string, owns = focusGuard(), align: 'center' | 'nearest' = 'center') => {
-    if (!present() || !owns()) return;
-    waiting = { key, owner: owner(), epoch, owns, align };
+  const queueFocus = (
+    key: string,
+    owns: () => boolean = focus.stamp().live,
+    align: 'center' | 'nearest' = 'center',
+  ) => {
+    if (!owns()) return;
     const id = key.split(':')[1];
-    const index = entries().findIndex((entry) => entry.drama.series_id === id);
+    const index = id ? list.indexOf(id) : -1;
     if (index >= 0 && align === 'center')
-      list?.scrollToIndex({ index, viewPosition: 0.5, animated: false });
-    reveal();
+      list.list()?.scrollToIndex({ index, viewPosition: 0.5, animated: false });
+    rows.queue(owns, () => (id ? { row: key, align } : { ref: refs.get(key), align }));
   };
   const register = (key: string, ref: ViewRef) => {
     refs.set(key, ref);
-    if (waiting?.key === key) reveal();
+    rows.wake();
   };
-  const registerRow = (key: string, ref?: ViewRef, previous?: ViewRef) => {
-    const candidates = rowRefs.get(key) ?? new Set<ViewRef>();
-    if (ref) candidates.add(ref);
-    else if (previous) candidates.delete(previous);
-    // Recycling may briefly register the same identity in multiple cells.
-    if (candidates.size) {
-      rowRefs.set(key, candidates);
-      register(key, candidates.values().next().value!);
-    } else {
-      rowRefs.delete(key);
-      refs.delete(key);
-    }
-  };
-  const captureAnchor = () => {
-    if (!props.store.activePage('history')) return;
-    const snapshot = props.store.library();
-    const items = entries();
-    const currentCategory = category();
-    const pageEpoch = epoch;
-    void list?.measureScrollPosition().then((position) => {
-      const entry = position && items[position.index];
-      if (
-        present() &&
-        epoch === pageEpoch &&
-        snapshot === props.store.library() &&
-        entry &&
-        position
-      )
-        anchors[currentCategory] = { id: entry.drama.series_id, offset: position.offset };
-    });
-  };
-  const restoreAnchor = (
-    position: { id: string; offset: number } | undefined,
-    owns = focusGuard(),
-  ) => {
-    if (!owns()) return;
-    const index = position
-      ? entries().findIndex((entry) => entry.drama.series_id === position.id)
-      : 0;
-    if (index >= 0 && entries().length)
-      list?.scrollToIndex({ index, viewOffset: -(position?.offset ?? 0), animated: false });
+  const registerDetail = (id: string, ref?: ViewRef, previous?: ViewRef) =>
+    rows.register(`detail:${id}`, ref, previous);
+  const restoreTop = () => {
+    if (entries().length) scrollToAnchor(list.list(), 0, 0);
   };
   const openDetail = async (item: LibraryItem) => {
     props.store.noteFocusIntent();
-    const owns = focusGuard();
-    const ownedScope = scope();
-    const ownedCategory = category();
-    const ownedSourceEpoch = sourceEpoch;
-    const snapshot = props.store.library();
-    const ids = entries().map((entry) => entry.drama.series_id);
-    const position = await list?.measureScrollPosition();
-    if (!owns() || snapshot !== props.store.library()) return;
-    const anchorId = position && ids[position.index];
-    const saved =
-      anchorId && position ? { id: anchorId, offset: position.offset } : anchors[ownedCategory];
-    if (saved) anchors[ownedCategory] = saved;
+    const source = await list.capture();
+    if (!source?.stamp.live() || !source.ids.includes(item.drama.series_id)) return;
     let returned = false;
     props.store.open(item.drama, () => {
-      if (
-        returned ||
-        !present() ||
-        sourceEpoch !== ownedSourceEpoch ||
-        scope() !== ownedScope ||
-        category() !== ownedCategory
-      )
-        return;
+      if (returned || !focus.active() || !source.stamp.current()) return;
       returned = true;
-      const current = new Set(entries().map((entry) => entry.drama.series_id));
-      const surviving = (id: string) => {
-        const index = ids.indexOf(id);
-        return [
-          ...ids.slice(Math.max(0, index)),
-          ...ids.slice(0, Math.max(0, index)).reverse(),
-        ].find((candidate) => current.has(candidate));
-      };
-      const source = surviving(item.drama.series_id) ?? entries()[0]?.drama.series_id;
-      const anchor = saved && surviving(saved.id);
-      const restored = anchor ? { id: anchor, offset: saved!.offset } : undefined;
-      if (restored) anchors[ownedCategory] = restored;
-      const returnOwns = focusGuard();
-      restoreAnchor(restored, returnOwns);
-      queueFocus(source ? `detail:${source}` : 'empty', returnOwns, 'nearest');
+      // The detail may have removed rows. Keep reading from the nearest surviving anchor.
+      const destination = list.destination(source.ids, item.drama.series_id);
+      if (!list.restoreSource(source)) restoreTop();
+      queueFocus(destination ? `detail:${destination}` : 'empty', focus.stamp().live, 'nearest');
     });
   };
   const toggleManaging = async () => {
     props.store.noteFocusIntent();
-    const owns = focusGuard();
-    const snapshot = props.store.library();
-    const items = entries();
-    const position = await list?.measureScrollPosition();
-    if (!owns() || !enabled() || snapshot !== props.store.library()) return;
-    const entry = position && items[position.index];
-    if (entry && position)
-      anchors[category()] = { id: entry.drama.series_id, offset: position.offset };
-    const saved = anchors[category()];
+    const source = await list.capture();
+    if (!source?.stamp.live() || !enabled()) return;
     managing.set(!managing());
     selected.set(new Set());
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => restoreAnchor(saved, owns));
+    cancelLayout();
+    cancelLayout = afterPersonalLayout(focus, () => {
+      if (source.anchor) list.restoreAnchor(source.anchor);
+      else restoreTop();
+    });
+  };
+  const closeStatistics = () => {
+    const owns = focus.stamp().live;
+    statisticsOpen.set(false);
+    rows.queue(owns, () => ({ ref: refs.get('statistics') }));
   };
   const close = () => {
     const current = confirmation();
     if (!current) return;
-    returnSource = {
-      key: current.source,
-      owner: current.owner,
-      epoch,
-      owns: focusGuard(),
-    };
+    returnSource = current.inVisit()
+      ? { key: current.source, owns: focus.stamp().live }
+      : undefined;
     confirmation.set(undefined);
     localError.set('');
   };
   const restoreDialogSource = () => {
     const source = returnSource;
     returnSource = undefined; // Native close and the shared close frame may both call us.
-    if (!source || source.owner !== owner() || source.epoch !== epoch) return;
+    if (!source?.owns()) return;
     const sourceId = source.key.split(':')[1];
-    const sourceExists = !sourceId || entries().some((entry) => entry.drama.series_id === sourceId);
+    const availableSource = sourceId
+      ? list.indexOf(sourceId) >= 0 && rows.first(source.key)
+      : refs.get(source.key);
     const key =
       operation()?.status === 'partial' || operation()?.status === 'unresolved'
         ? 'retry'
         : busy()
           ? 'manage'
-          : sourceExists && refs.has(source.key)
+          : availableSource
             ? source.key
             : entries().length
               ? 'manage'
@@ -819,7 +615,7 @@ export function History(props: { store: Store }) {
   const ask = (kind: Confirmation['kind'], ids: string[], title: string, source: string) => {
     if (!available() || !ids.length) return;
     props.store.noteFocusIntent();
-    waiting = undefined;
+    rows.clear();
     returnSource = undefined;
     dialogJob.set(undefined);
     localError.set('');
@@ -832,19 +628,12 @@ export function History(props: { store: Store }) {
         0,
         entries().findIndex((entry) => ids.includes(entry.drama.series_id)),
       ),
-      owner: owner(),
-      scope: scope(),
-      category: category(),
+      inVisit: focus.stamp().inVisit,
     });
   };
   const run = async (retry = false) => {
     const current = confirmation();
-    if (
-      submitting ||
-      !enabled() ||
-      (current && (current.scope !== scope() || current.category !== category()))
-    )
-      return;
+    if (submitting || !enabled() || (current && !current.inVisit())) return;
     if (!retry && (!current || !available())) return;
     const job = operation();
     if (retry && (!job || !['partial', 'unresolved'].includes(job.status))) return;
@@ -856,33 +645,35 @@ export function History(props: { store: Store }) {
       );
     submitting = true;
     localError.set('');
-    const ownedEpoch = epoch;
-    const owns = focusGuard();
+    const stamp = focus.stamp();
     try {
       const result = retry
         ? management().retry(job!.id)
         : current!.kind === 'clear'
           ? management().clear()
           : management().remove(current!.ids);
-      dialogJob.set(management().operation()?.id);
+      const id = management().operation()?.id;
+      dialogJob.set(id);
       await result;
+      if (!stamp.inVisit()) return;
       const settled = operation();
-      if (settled?.status !== 'complete' || settled.id !== dialogJob()) return;
+      if (settled?.status !== 'complete' || settled.id !== id) return;
       selected.set(new Set(selectedIds()));
-      if (confirmation() !== current || ownedEpoch !== epoch || !enabled()) return;
+      if (confirmation() !== current || !enabled()) return;
       const items = entries();
       const survivor = items[Math.min(index, items.length - 1)];
       if (!items.length) managing.set(false);
       returnSource = undefined;
       confirmation.set(undefined);
-      // Wait for the native dialog to release focus, then restore only if no newer input won.
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        if (epoch === ownedEpoch && owns())
-          queueFocus(survivor ? `detail:${survivor.drama.series_id}` : 'empty', owns);
-      });
+      if (stamp.live()) {
+        // Give the native dialog a frame to release focus before scrolling to the survivor.
+        cancelLayout();
+        cancelLayout = afterPersonalLayout(focus, () =>
+          queueFocus(survivor ? `detail:${survivor.drama.series_id}` : 'empty', stamp.live),
+        );
+      }
     } catch (cause) {
-      if (ownedEpoch === epoch)
+      if (stamp.inVisit())
         localError.set(
           errorMessage(cause, favorites() ? '暂时无法处理收藏' : '暂时无法删除观看记录'),
         );
@@ -890,15 +681,57 @@ export function History(props: { store: Store }) {
       submitting = false;
     }
   };
-  let previousScope: string | undefined;
-  let previousCategory: LibraryKind | undefined;
-  let previousActive = false;
+  const retry = () => {
+    props.store.noteFocusIntent();
+    void run(true);
+  };
+  const toggleStatistics = () => {
+    props.store.noteFocusIntent();
+    if (statisticsOpen()) closeStatistics();
+    else statisticsOpen.set(true);
+  };
+  const changeKind = (value: string | undefined) => {
+    if (value === category()) return;
+    props.store.noteFocusIntent();
+    props.store.setLibraryKind(value === 'favorites' ? 'favorites' : 'history');
+  };
+  const select = (id: string, checked: boolean) => {
+    props.store.noteFocusIntent();
+    const next = new Set(selected());
+    if (checked) next.add(id);
+    else next.delete(id);
+    selected.set(next);
+  };
+  const selectAll = (checked: boolean) => {
+    props.store.noteFocusIntent();
+    selected.set(new Set(checked ? availableIds() : []));
+  };
+  const remove = (item: LibraryItem) =>
+    ask(
+      'single',
+      [item.drama.series_id],
+      favorites() ? `取消收藏《${item.drama.title}》？` : `移除《${item.drama.title}》的观看记录？`,
+      `remove:${item.drama.series_id}`,
+    );
+  const removeSelected = () =>
+    ask(
+      'selected',
+      selectedIds(),
+      favorites() ? '取消收藏所选短剧？' : '删除所选观看记录？',
+      'selected',
+    );
+  const clearAll = () =>
+    ask(
+      'clear',
+      entries().map((entry) => entry.drama.series_id),
+      favorites() ? '清空本机收藏？' : '清空本机观看记录？',
+      'clear',
+    );
   effect(() => {
-    if (lifecycle() !== 'background') return;
-    focusEpoch++;
-    waiting = undefined;
+    if (focus.active()) return;
+    rows.clear();
     returnSource = undefined;
-    cancelAnimationFrame(frame);
+    cancelLayout();
   });
   effect(() => {
     const current = selected();
@@ -906,388 +739,355 @@ export function History(props: { store: Store }) {
     const next = new Set([...current].filter((id) => ids.has(id)));
     if (next.size !== current.size) selected.set(next);
   });
+  // This effect depends only on the route, account scope and tab; a data refresh is not a visit.
+  let previousScope = focus.scope();
+  let previousCategory = category();
   effect(() => {
-    const active = props.store.activePage('history');
-    const currentScope = props.store.library() ? scope() : undefined;
-    const currentCategory = category();
-    const ownerChanged = previousScope !== currentScope;
-    const categoryChanged = previousCategory !== currentCategory;
-    if (ownerChanged || categoryChanged) sourceEpoch++;
-    if (ownerChanged) {
-      delete anchors.history;
-      delete anchors.favorites;
-    }
-    if (!active || ownerChanged || categoryChanged) {
-      epoch++;
+    const active = present();
+    const scope = focus.scope();
+    const section = category();
+    if (!active || scope !== previousScope || section !== previousCategory) {
       managing.set(false);
       selected.set(new Set());
       confirmation.set(undefined);
-      waiting = undefined;
+      dialogJob.set(undefined);
+      rows.clear();
       returnSource = undefined;
       localError.set('');
-      cancelAnimationFrame(frame);
     }
-    if (active && (!previousActive || categoryChanged || ownerChanged)) {
-      const owns = focusGuard();
-      const saved = anchors[currentCategory];
-      frame = requestAnimationFrame(() => restoreAnchor(saved, owns));
-    }
-    previousScope = currentScope;
-    previousCategory = currentCategory;
-    previousActive = active;
+    previousScope = scope;
+    previousCategory = section;
+    cancelLayout();
+    if (active)
+      cancelLayout = afterPersonalLayout(focus, () => {
+        if (list.anchor()) list.restoreAnchor();
+        else restoreTop();
+      });
   });
   cleanup(() => {
-    disposed = true;
-    cancelAnimationFrame(frame);
+    cancelLayout();
     refs.clear();
-    rowRefs.clear();
   });
-  const libraryOptions = [
-    { value: 'history', title: '观看记录' },
-    { value: 'favorites', title: '收藏' },
-  ];
-  const changeKind = (value: string | undefined) => {
-    if (value === category()) return;
-    props.store.noteFocusIntent();
-    props.store.setLibraryKind(value === 'favorites' ? 'favorites' : 'history');
+  return {
+    category,
+    favorites,
+    entries,
+    owner,
+    present,
+    enabled,
+    available,
+    availableIds,
+    selectedIds,
+    otherBusy,
+    operation,
+    retryLabel,
+    operationMessage,
+    managing,
+    selected,
+    confirmation,
+    dialogJob,
+    localError,
+    statisticsOpen,
+    focus,
+    register,
+    registerRow: rows.register,
+    registerDetail,
+    /** The page-level control registered under `key`, such as the manage or retry action. */
+    ref: (key: string) => refs.get(key),
+    list: list.attach,
+    statisticsRef: (ref: ViewRef) => register('statistics', ref),
+    closeStatistics,
+    toggleStatistics,
+    changeKind,
+    toggleManaging,
+    openDetail,
+    select,
+    selectAll,
+    remove,
+    removeSelected,
+    clearAll,
+    close,
+    restoreDialogSource,
+    retry,
+    confirm: () =>
+      void run(
+        operation()?.id === dialogJob() &&
+          ['partial', 'unresolved'].includes(operation()?.status ?? ''),
+      ),
+    captureAnchor: list.remember,
+    onLayout: rows.wake,
   };
-  const tabs = () =>
-    props.store.target === 'tv' ? (
-      <ChoiceList
-        target="tv"
-        label="片库"
-        testID="library-tabs"
-        value={category()}
-        items={libraryOptions}
-        onChange={changeKind}
-      />
-    ) : (
-      <Tabs
-        value={category()}
+}
 
-        onChange={({ value }) => changeKind(value)}
-        testID="library-tabs"
-      >
-        <TabsList accessibilityLabel="片库">
-          <Each of={libraryOptions} key={(option) => option.value}>
-            {(option) => (
-              <TabsTrigger value={option().value} testID={`${'library-tabs'}-${option().value}`}>
-                {option().title}
-              </TabsTrigger>
-            )}
-          </Each>
-        </TabsList>
-      </Tabs>
-    );
-  const actions = () => (
-    <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
-      {/* The heading names the page, and the tab switches it: a fixed 观看记录 would mislabel the
-          收藏 view, and would repeat the tab a second time. TV drops it outright —
-          the tab row already says which view this is, and the header bar lights 我的. */}
-      <If when={props.store.target !== 'tv'}>
-        <UiText role="page">{favorites() ? '收藏' : '观看记录'}</UiText>
+export type HistoryPageState = ReturnType<typeof createHistoryPageState>;
+
+/**
+ * One history row's own state: the controls the page may restore focus to. The card registers
+ * itself only outside management, where it is what a return lands on.
+ */
+export function createHistoryRow(props: {
+  entry: () => LibraryItem;
+  managing: () => boolean | undefined;
+  register: (id: string, ref?: ViewRef, previous?: ViewRef) => void;
+  controlRef: HistoryRegister;
+}) {
+  const card = signal<ViewRef | undefined>(undefined);
+  const detailRef = signal<ViewRef | undefined>(undefined);
+  const selectRef = signal<ViewRef | undefined>(undefined);
+  const removeRef = signal<ViewRef | undefined>(undefined);
+  const progress = () => {
+    const entry = props.entry();
+    return 'favorite_at' in entry ? undefined : entry;
+  };
+  const id = () => props.entry().drama.series_id;
+  effect(() => {
+    const series = id();
+    const owned = props.managing() ? detailRef() : card();
+    if (!owned) return;
+    props.register(series, owned);
+    cleanup(() => props.register(series, undefined, owned));
+  });
+  const cardRef = (node: ViewRef) => {
+    if (!props.managing()) card.set(node);
+  };
+  effect(() => {
+    const series = id();
+    const nodes = props.managing() ? { select: selectRef(), remove: removeRef() } : {};
+    for (const [kind, node] of Object.entries(nodes))
+      if (node) props.controlRef(`${kind}:${series}`, node);
+    cleanup(() => {
+      for (const [kind, node] of Object.entries(nodes))
+        if (node) props.controlRef(`${kind}:${series}`, undefined, node);
+    });
+  });
+  return { progress, detailRef, selectRef, removeRef, cardRef };
+}
+
+/** What a record says: its title, the saved position and, when known, how far in it is. */
+export function HistoryRowSummary(props: {
+  entry: LibraryItem;
+  progress: () => Entry | undefined;
+}) {
+  return (
+    <>
+      <UiText role="content-title" lines={1}>
+        {props.entry.drama.title}
+      </UiText>
+      <If when={props.progress()}>
+        {/* The progress value is a measurement: numeric keeps the tabular figures. */}
+        <UiText role="numeric" tone="muted" lines={1}>
+          {historyProgress(props.progress())}
+        </UiText>
       </If>
-      <View class="flex-row flex-wrap" style={{ gap: space('xs') }}>
-        <Button
-          class={props.store.target === 'tv' ? tvFocusClass() : undefined}
-          variant="outline"
-          testID="history-statistics"
+      <If when={(props.progress()?.duration ?? 0) > 0}>
+        <View class="max-w-[220px]">
+          <MediaProgress
+            position={props.progress()?.position ?? 0}
+            duration={props.progress()?.duration}
+          />
+        </View>
+      </If>
+    </>
+  );
+}
 
-          ref={(ref) => (statisticsRef = ref)}
-          onPress={() => {
-            props.store.noteFocusIntent();
-            if (statisticsOpen()) closeStatistics();
-            else statisticsOpen.set(true);
-          }}
-          accessibilityLabel={statisticsOpen() ? '收起统计' : '观看统计'}
+/** Management's two actions for one row: open its detail, and remove the record or favorite. */
+export function HistoryRowActions(props: {
+  entry: LibraryItem;
+  progress: () => Entry | undefined;
+  size?: HistoryButtonSize;
+  disabled?: boolean;
+  open: () => void;
+  remove: () => void;
+  detailRef: Signal<ViewRef | undefined>;
+  removeRef: Signal<ViewRef | undefined>;
+}) {
+  return (
+    <View class="flex-row flex-wrap shrink-0" style={{ gap: space('xs') }}>
+      <Button
+        testID={`history-open-${props.entry.drama.series_id}`}
+        variant="ghost"
+        size={props.size}
+        ref={(node) => props.detailRef.set?.(node)}
+        onPress={props.open}
+        accessibilityLabel={`查看${props.entry.drama.title}的详情`}
+      >
+        {'查看详情'}
+      </Button>
+      <Button
+        variant="outline"
+        size={props.size}
+        testID={`history-remove-${props.entry.drama.series_id}`}
+        disabled={props.disabled}
+        ref={(node) => props.removeRef.set?.(node)}
+        onPress={props.remove}
+        accessibilityLabel={
+          props.progress()
+            ? `移除${props.entry.drama.title}的观看记录`
+            : `取消收藏${props.entry.drama.title}`
+        }
+      >
+        {props.progress() ? '移除' : '取消收藏'}
+      </Button>
+    </View>
+  );
+}
+
+/** Management's toolbar: select the whole group, remove the selection, or clear the group. */
+export function HistoryManageBar(props: {
+  page: HistoryPageState;
+  paddingHorizontal: number;
+  size?: HistoryButtonSize;
+}) {
+  const page = props.page;
+  return (
+    <View
+      class="flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50"
+      style={{
+        gap: space('sm'),
+        paddingHorizontal: props.paddingHorizontal,
+        paddingVertical: space('xs'),
+      }}
+    >
+      <Checkbox
+        testID="history-select-all"
+        checked={
+          !!page.availableIds().length && page.selectedIds().length === page.availableIds().length
+        }
+        indeterminate={
+          page.selectedIds().length > 0 && page.selectedIds().length < page.availableIds().length
+        }
+        disabled={!page.available() || !page.availableIds().length}
+        onChange={(event) => page.selectAll(event.checked)}
+        accessibilityLabel="全选"
+      >
+        {'全选'}
+      </Checkbox>
+      <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
+        <Button
+          variant="outline"
+          testID="history-delete-selected"
+          size={props.size}
+          disabled={!page.available() || !page.selectedIds().length}
+          ref={(ref) => page.register('selected', ref)}
+          onPress={page.removeSelected}
+          accessibilityLabel={
+            page.favorites()
+              ? `取消收藏所选（${page.selectedIds().length}）`
+              : `删除所选（${page.selectedIds().length}）`
+          }
         >
-          {statisticsOpen() ? '收起统计' : '观看统计'}
+          {page.favorites()
+            ? `取消收藏所选（${page.selectedIds().length}）`
+            : `删除所选（${page.selectedIds().length}）`}
         </Button>
         <Button
-          class={props.store.target === 'tv' ? tvFocusClass() : undefined}
           variant="outline"
-          testID="history-manage"
-
-          ref={(ref) => register('manage', ref)}
-          disabled={!enabled() || (!managing() && !entries().length)}
-          onPress={() => void toggleManaging()}
-          accessibilityLabel={managing() ? '完成' : '管理'}
+          testID="history-clear"
+          size={props.size}
+          disabled={!page.available() || !page.entries().length}
+          ref={(ref) => page.register('clear', ref)}
+          onPress={page.clearAll}
+          accessibilityLabel={page.favorites() ? '清空本机收藏' : '清空本机记录'}
         >
-          {managing() ? '完成' : '管理'}
+          {page.favorites() ? '清空本机收藏' : '清空本机记录'}
         </Button>
       </View>
     </View>
   );
+}
+
+/** How the write queue stands: its progress, a failure, and the one action that resumes it. */
+export function HistoryOperation(props: { page: HistoryPageState; children: JSX.Element }) {
+  const page = props.page;
+  let retryScope: (() => boolean) | undefined;
+  const unresolved = () =>
+    page.operation()?.status === 'partial' || page.operation()?.status === 'unresolved';
   return (
-    <PageScroll
-      target={props.store.target}
-      testID="history-page"
-      top={24}
-      gap={space('md')}
-      onScrollSettled={captureAnchor}
-    >
-      <If when={props.store.target === 'tv'}>
-        <View
-          class="flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50"
-          style={{
-            paddingHorizontal: space('sm'),
-            paddingVertical: space('xxs'),
-            gap: space('xs'),
-          }}
-        >
-          {tabs()}
-          {actions()}
-        </View>
-      </If>
-      <If when={props.store.target !== 'tv'}>
-        {actions()}
-        {tabs()}
-      </If>
-      <WatchStatisticsPanel store={props.store} open={statisticsOpen()} onClose={closeStatistics} />
-      <LibrarySyncNotice store={props.store} active={present()} testID="history-library-sync" />
-      <If when={managing()}>
-        <View
-          class="flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50"
-          style={{
-            gap: space('sm'),
-            paddingHorizontal: space(props.store.target === 'tv' ? 'sm' : 'md'),
-            paddingVertical: space('xs'),
-          }}
-        >
-          <Checkbox
-            testID="history-select-all"
-            checked={!!availableIds().length && selectedIds().length === availableIds().length}
-            indeterminate={selectedIds().length > 0 && selectedIds().length < availableIds().length}
-            disabled={!available() || !availableIds().length}
-            onChange={(event) => {
-              props.store.noteFocusIntent();
-              selected.set(new Set(event.checked ? availableIds() : []));
+    <View testID="history-operation" style={{ gap: space('sm') }}>
+      {props.children}
+      <If when={unresolved()}>
+        <View class="flex-row">
+          <SourceFocus
+            // A retry which is now pending hands focus back to management, not a new account.
+            onRemoved={() => {
+              if (retryScope?.() && page.enabled() && page.operation()?.status === 'pending')
+                page.ref('manage')?.focus();
             }}
-            accessibilityLabel="全选"
-          >
-            {'全选'}
-          </Checkbox>
-          <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
-            <Button
-              variant="outline"
-              testID="history-delete-selected"
-              size={props.store.target === 'desktop' ? 'sm' : undefined}
-
-              disabled={!available() || !selectedIds().length}
-              ref={(ref) => register('selected', ref)}
-              onPress={() =>
-                ask(
-                  'selected',
-                  selectedIds(),
-                  favorites() ? '取消收藏所选短剧？' : '删除所选观看记录？',
-                  'selected',
-                )
-              }
-              accessibilityLabel={
-                favorites()
-                  ? `取消收藏所选（${selectedIds().length}）`
-                  : `删除所选（${selectedIds().length}）`
-              }
-            >
-              {favorites()
-                ? `取消收藏所选（${selectedIds().length}）`
-                : `删除所选（${selectedIds().length}）`}
-            </Button>
-            <Button
-              variant="outline"
-              testID="history-clear"
-              size={props.store.target === 'desktop' ? 'sm' : undefined}
-
-              disabled={!available() || !entries().length}
-              ref={(ref) => register('clear', ref)}
-              onPress={() =>
-                ask(
-                  'clear',
-                  entries().map((entry) => entry.drama.series_id),
-                  favorites() ? '清空本机收藏？' : '清空本机观看记录？',
-                  'clear',
-                )
-              }
-              accessibilityLabel={favorites() ? '清空本机收藏' : '清空本机记录'}
-            >
-              {favorites() ? '清空本机收藏' : '清空本机记录'}
-            </Button>
-          </View>
-        </View>
-      </If>
-      <If when={busy() && (!operation() || operation()?.status === 'complete')}>
-        <Notice message="另一栏目仍有未完成的管理操作，请切换栏目确认。" />
-      </If>
-      <If when={operationMessage() || localError()}>
-        <View testID="history-operation" style={{ gap: space('sm') }}>
-          <If
-            when={props.store.target === 'desktop'}
-            else={
-              <Notice
-                message={localError() || operationMessage()}
-                error={!!localError() || operation()?.status !== 'pending'}
-              />
-            }
-          >
-            <If when={operationMessage()}>
-              <Notice message={operationMessage()} />
-            </If>
-            <If when={localError()}>
-              <Notice error message={localError()} />
-            </If>
-          </If>
-          <If when={operation()?.status === 'partial' || operation()?.status === 'unresolved'}>
-            <View class="flex-row">
-              <SourceFocus
-                onRemoved={() =>
-                  (() => {
-                    if (enabled()) refs.get('manage')?.focus();
-                  })?.()
-                }
-                render={(source) => (
-                  <Button
-                    variant="outline"
-                    testID="history-operation-retry"
-
-                    disabled={!enabled()}
-                    ref={(ref) => register('retry', ref)}
-
-                    onPress={() => {
-                      props.store.noteFocusIntent();
-                      void run(true);
-                    }}
-                    accessibilityLabel={retryLabel()}
-                    onFocus={() => {
-                      source.onFocus();
-                    }}
-                    onBlur={() => {
-                      source.onBlur();
-                    }}
-                  >
-                    {retryLabel()}
-                  </Button>
-                )}
-              />
-            </View>
-          </If>
-        </View>
-      </If>
-      <LibraryStatus
-        store={props.store}
-        kind={category()}
-        emptyRef={(ref) => register('empty', ref)}
-      />
-      <List
-        ref={(ref) => {
-          list = ref;
-        }}
-        onLayout={() => {
-          if (waiting) reveal();
-        }}
-        // On desktop the page scrolls this list, so `onScroll` never fires here: the page calls
-        // `captureAnchor` instead. TV still scrolls the list itself.
-        onScroll={props.store.target === 'tv' ? captureAnchor : undefined}
-        testID="history-list"
-        // Desktop scrolls the page, so the rows scroll with the heading, tabs and statistics
-        // above them; TV keeps the lane the remote moves through.
-        viewport={props.store.target === 'tv' ? 'own' : 'parent'}
-        each={entries()}
-        keyExtractor={(entry) => `${category()}:${entry.drama.series_id}`}
-        estimatedItemSize={props.store.target === 'desktop' ? 116 : managing() ? 210 : 154}
-        class={props.store.target === 'tv' ? 'flex-1' : 'w-full'}
-        contentStyle={{
-          gap: space('sm'),
-          paddingVertical: space('xs'),
-          // Desktop rows span the page like the manage bar above them; TV keeps the inset that
-          // reserves room for a focused card's ring inside its own scroller.
-          paddingHorizontal: props.store.target === 'desktop' ? undefined : space('xs'),
-        }}
-      >
-        {(entry) => (
-          <HistoryItem
-            entry={entry()}
-            store={props.store}
-            managing={managing()}
-            checked={selected().has(entry().drama.series_id)}
-            disabled={!available()}
-            select={(id, checked) => {
-              props.store.noteFocusIntent();
-              const next = new Set(selected());
-              if (checked) next.add(id);
-              else next.delete(id);
-              selected.set(next);
-            }}
-            remove={(item) =>
-              ask(
-                'single',
-                [item.drama.series_id],
-                favorites()
-                  ? `取消收藏《${item.drama.title}》？`
-                  : `移除《${item.drama.title}》的观看记录？`,
-                `remove:${item.drama.series_id}`,
-              )
-            }
-            controlRef={registerRow}
-            register={(id, ref, previous) => {
-              registerRow(`detail:${id}`, ref, previous);
-            }}
-            open={(item) => void openDetail(item)}
+            render={(source) => (
+              <Button
+                variant="outline"
+                testID="history-operation-retry"
+                disabled={!page.enabled()}
+                ref={(ref) => page.register('retry', ref)}
+                onPress={page.retry}
+                accessibilityLabel={page.retryLabel()}
+                onFocus={() => {
+                  retryScope = page.focus.stamp().inVisit;
+                  source.onFocus();
+                }}
+                onBlur={() => {
+                  source.onBlur();
+                }}
+              >
+                {page.retryLabel()}
+              </Button>
+            )}
           />
-        )}
-      </List>
-      <ConfirmDialog
-        testID="history-confirm"
-        open={!!confirmation()}
-        title={confirmation()?.title ?? '删除观看记录？'}
-        description={
-          favorites()
-            ? confirmation()?.kind === 'clear'
-              ? owner()
-                ? '仅清空本机收藏，不取消账号云端收藏；观看记录保留。'
-                : '仅清空本机收藏，观看记录保留。'
-              : owner()
-                ? '取消收藏会同步到当前账号；观看记录保留。'
-                : '从本机收藏移除，观看记录保留。'
-            : confirmation()?.kind === 'single'
-              ? '仅删除本机观看记录和已保存的观看位置，再次播放会重新记录。'
-              : `将删除本机 ${confirmation()?.ids.length ?? 0} 条观看记录和已保存的观看位置，再次播放会重新记录。`
-        }
-        destructive
-        pending={operation()?.id === dialogJob() && operation()?.status === 'pending'}
-        cancelLabel={
-          operation()?.id === dialogJob() && operation()?.status === 'pending' ? '关闭' : '取消'
-        }
-        confirmLabel={
-          operation()?.id === dialogJob() &&
-          ['partial', 'unresolved'].includes(operation()?.status ?? '')
-            ? retryLabel()
-            : confirmation()?.kind === 'clear'
-              ? favorites()
-                ? '清空本机收藏'
-                : '清空本机记录'
-              : favorites()
-                ? '取消收藏'
-                : confirmation()?.kind === 'single'
-                  ? '移除记录'
-                  : '删除记录'
-        }
-        error={
-          localError() ||
-          (operation()?.id === dialogJob() && operation()?.status !== 'pending'
-            ? operation()?.error
-            : '')
-        }
-        onOpenChange={(event) => {
-          if (!event.open) close();
-        }}
-        returnFocus={restoreDialogSource}
-        onConfirm={() =>
-          void run(
-            operation()?.id === dialogJob() &&
-              ['partial', 'unresolved'].includes(operation()?.status ?? ''),
-          )
-        }
-      />
-    </PageScroll>
+        </View>
+      </If>
+    </View>
+  );
+}
+
+/** Asks before a removal, and stays open on a partial or unconfirmed result to offer the retry. */
+export function HistoryConfirmation(props: { page: HistoryPageState }) {
+  const page = props.page;
+  const operation = page.operation;
+  const job = () => operation()?.id === page.dialogJob();
+  const unresolved = () => job() && ['partial', 'unresolved'].includes(operation()?.status ?? '');
+  return (
+    <ConfirmDialog
+      testID="history-confirm"
+      open={!!page.confirmation()}
+      title={page.confirmation()?.title ?? '删除观看记录？'}
+      description={
+        page.favorites()
+          ? page.confirmation()?.kind === 'clear'
+            ? page.owner()
+              ? '仅清空本机收藏，不取消账号云端收藏；观看记录保留。'
+              : '仅清空本机收藏，观看记录保留。'
+            : page.owner()
+              ? '取消收藏会同步到当前账号；观看记录保留。'
+              : '从本机收藏移除，观看记录保留。'
+          : page.confirmation()?.kind === 'single'
+            ? '仅删除本机观看记录和已保存的观看位置，再次播放会重新记录。'
+            : `将删除本机 ${page.confirmation()?.ids.length ?? 0} 条观看记录和已保存的观看位置，再次播放会重新记录。`
+      }
+      destructive
+      pending={job() && operation()?.status === 'pending'}
+      cancelLabel={job() && operation()?.status === 'pending' ? '关闭' : '取消'}
+      confirmLabel={
+        unresolved()
+          ? page.retryLabel()
+          : page.confirmation()?.kind === 'clear'
+            ? page.favorites()
+              ? '清空本机收藏'
+              : '清空本机记录'
+            : page.favorites()
+              ? '取消收藏'
+              : page.confirmation()?.kind === 'single'
+                ? '移除记录'
+                : '删除记录'
+      }
+      error={
+        page.localError() || (job() && operation()?.status !== 'pending' ? operation()?.error : '')
+      }
+      onOpenChange={(event) => {
+        if (!event.open) page.close();
+      }}
+      returnFocus={page.restoreDialogSource}
+      onConfirm={page.confirm}
+    />
   );
 }

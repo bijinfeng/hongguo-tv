@@ -74,7 +74,7 @@ try {
         await writeFile(
           resolve(application, `.nsh/${entry}`),
           `import {mount${suite === 'pause-next' ? ',keymap' : ''}} from 'nsh';
-import {App} from '@hongguo/app';
+import {App} from '@hongguo/app/desktop';
 import {configureClient} from '@hongguo/core-client';
 import logoMark from '../assets/hongguo-logo.png';
 configureClient(${JSON.stringify(fixture.origin)});
@@ -83,12 +83,12 @@ ${
     ? `let receive: ((command: unknown) => void) | undefined;
 mount(() => {
   keymap.bind('mod+shift+p', () => receive?.('pause'), {when: 'always'});
-  return <App target="desktop" logoMark={logoMark} subscribePlayerCommands={(handler) => {
+  return <App logoMark={logoMark} subscribePlayerCommands={(handler) => {
     receive = handler;
     return () => { receive = undefined; };
   }} />;
 });`
-    : 'mount(() => <App target="desktop" logoMark={logoMark} />);'
+    : 'mount(() => <App logoMark={logoMark} />);'
 }
 `,
         );

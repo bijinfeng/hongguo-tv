@@ -1,6 +1,4 @@
-import { host, mount, Text, View } from 'nsh';
-import { titleBar } from 'nsh/desktop';
-import { TitleBar, controlInset, TITLE_BAR_HEIGHT } from '@hongguo/app';
+import { host, mount } from 'nsh';
 import {
   CardControlsStateFixture,
   SourceControlsStateFixture,
@@ -42,30 +40,6 @@ import logoMark from './assets/hongguo-logo.png';
 const preview = String(host?.params?.preview ?? 'date-choice');
 const target = host?.params?.target === 'tv' ? 'tv' : 'desktop';
 
-/** Fixture for the title bar contract: the constant height and the insets the bar reports. */
-function TitleBarPreview() {
-  return (
-    <View class="flex-1">
-      <TitleBar>
-        <View testID="titlebar-content">
-          <Text testID="titlebar-brand">红果短剧</Text>
-        </View>
-      </TitleBar>
-      <Text testID="titlebar-height">{String(TITLE_BAR_HEIGHT)}</Text>
-      <Text testID="titlebar-inset-left">{String(controlInset('left'))}</Text>
-      <Text testID="titlebar-inset-right">{String(controlInset('right'))}</Text>
-      <Text>
-        {'titlebar-area:' +
-          JSON.stringify({
-            ...titleBar(),
-            insetLeft: controlInset('left'),
-            insetRight: controlInset('right'),
-          })}
-      </Text>
-    </View>
-  );
-}
-
 mount(() => {
   switch (preview) {
     case 'date-choice':
@@ -100,8 +74,6 @@ mount(() => {
       return <NativeStartupFixture logoMark={logoMark} />;
     case 'rankings':
       return <RankingsStateFixture />;
-    case 'title-bar':
-      return <TitleBarPreview />;
     case 'updates':
       return <UpdatesStateFixture />;
     case 'library-state':

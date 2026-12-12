@@ -14,19 +14,19 @@ import {
 import type { Store } from '../../store';
 
 /** Recent terms retain their existing persistence owner and explicit clear scope. */
-export function SearchHistory(props: { store: Store }) {
+export function SearchHistory(props: { store: Store; target?: 'desktop' | 'tv' }) {
   const confirmClear = signal(false);
-  const desktop = props.store.target === 'desktop';
+  const desktop = () => (props.target ?? props.store.target) === 'desktop';
   return (
     <View style={{ gap: space('sm') }}>
       <If when={!props.store.query()}>
         <View
           class={
-            desktop && props.store.recent.items().length ? 'rounded-xl bg-muted/50' : undefined
+            desktop() && props.store.recent.items().length ? 'rounded-xl bg-muted/50' : undefined
           }
           style={{
             gap: space('sm'),
-            ...(desktop && props.store.recent.items().length
+            ...(desktop() && props.store.recent.items().length
               ? { paddingHorizontal: space('md'), paddingVertical: space('sm') }
               : {}),
           }}
@@ -39,7 +39,7 @@ export function SearchHistory(props: { store: Store }) {
 
                 variant="ghost"
                 size="sm"
-                class={desktop ? undefined : tvFocusClass('action')}
+                class={desktop() ? undefined : tvFocusClass('action')}
                 disabled={props.store.recent.saving()}
                 onPress={() => confirmClear.set(true)}
                 accessibilityLabel="清空搜索记录"
@@ -52,8 +52,8 @@ export function SearchHistory(props: { store: Store }) {
             <Each of={props.store.recent.items()} key={(term) => term}>
               {(term) => (
                 <Button
-                  variant={desktop ? 'secondary' : 'outline'}
-                  class={desktop ? undefined : tvFocusClass('chip')}
+                  variant={desktop() ? 'secondary' : 'outline'}
+                  class={desktop() ? undefined : tvFocusClass('chip')}
 
                   testID={`recent-search-${term()}`}
                   size="sm"

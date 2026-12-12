@@ -1,17 +1,25 @@
 import { Skeleton } from '@hongguo/ui';
-import {
-  Button,
-  LabeledChoiceList,
-  SkeletonRegion,
-  UiText,
-  space,
-  type ProductTarget,
-} from '@hongguo/ui';
+import { Button, LabeledChoiceList, SkeletonRegion, UiText, space } from '@hongguo/ui';
 import { Scroll, View, type ViewRef } from 'nsh';
 import { Icon } from 'nsh-icon';
 import { ChevronDown, ChevronUp } from 'nsh-icon-lucide';
 
 import type { RankingChoices } from '../../rankings';
+
+/** The target-owned filter rail geometry; the page keeps the ranking selection itself. */
+export interface RankingsToolbarLayout {
+  bounded: boolean;
+  choiceTarget?: 'tv';
+  orientation: 'vertical' | 'horizontal';
+  collapse: boolean;
+  skeleton: {
+    padTop: number;
+    padHorizontal: number;
+    chipHeight: number;
+    showLabel: boolean;
+    showToggle: boolean;
+  };
+}
 
 /**
  * One visible name per selector row. A sub-rank says "子榜" because its upstream label is the
@@ -25,7 +33,7 @@ const dimensionLabel = (group: RankingChoices) =>
 function RankingGroupSelector(props: {
   group: RankingChoices;
   collection: string;
-  target: ProductTarget;
+  layout: RankingsToolbarLayout;
   active: boolean;
   onChange: (group: string, value: string) => void;
   onSource: (restore: () => void) => void;
@@ -55,9 +63,9 @@ function RankingGroupSelector(props: {
       onLayout={({ bounds }) => props.onMeasureRow(bounds.size.height)}
     >
       <LabeledChoiceList
-        target={props.target === 'tv' ? 'tv' : undefined}
+        target={props.layout.choiceTarget}
         title={dimensionLabel(props.group)}
-        orientation={props.target === 'tv' ? 'vertical' : 'horizontal'}
+        orientation={props.layout.orientation}
         label={props.group.label}
         value={props.group.value ?? props.group.options[0]?.id ?? ''}
         items={props.group.options.map((option) => ({ value: option.id, title: option.label }))}
@@ -89,7 +97,7 @@ function RankingGroupSelector(props: {
 export function RankingsToolbar(props: {
   groups: RankingChoices[];
   collection: string;
-  target: ProductTarget;
+  layout: RankingsToolbarLayout;
   active: boolean;
   height: number;
   rowHeight: number;
@@ -110,14 +118,14 @@ export function RankingsToolbar(props: {
   const collapsed = () => !props.expanded && props.canExpand;
   /** Only the groups the reader asked for are measured and rendered. */
   const shown = () =>
-    props.target !== 'tv' && collapsed() ? props.groups.slice(0, props.visible) : props.groups;
+    props.layout.collapse && collapsed() ? props.groups.slice(0, props.visible) : props.groups;
   const rows = () => (
     <Each of={shown()} key={(group) => group.id}>
       {(group) => (
         <RankingGroupSelector
           group={group()}
           collection={props.collection}
-          target={props.target}
+          layout={props.layout}
           active={props.active}
           onChange={props.onChange}
           onSource={props.onSource}
@@ -140,7 +148,7 @@ export function RankingsToolbar(props: {
    * The expanded block is the same bounded scroller on both, because the budget is what keeps
    * the entries on screen when a ranking carries dozens of groups.
    */
-  if (props.target === 'tv')
+  if (props.layout.bounded)
     return (
       <Scroll
         testID="ranking-filters"
@@ -213,9 +221,12 @@ export function RankingsToolbar(props: {
 }
 
 /** Filter rows keep their shape while the first response is unknown: three collapsed rows. */
-export function RankingsToolbarSkeleton(props: { target: ProductTarget; rowHeight: number }) {
+export function RankingsToolbarSkeleton(props: {
+  layout: RankingsToolbarLayout;
+  rowHeight: number;
+}) {
   const rows = [0, 1, 2];
-  const tv = props.target === 'tv';
+  const layout = props.layout;
   const rowHeight = Math.max(props.rowHeight, 38);
   const widths = [
     [72, 64, 56, 68],
@@ -232,25 +243,27 @@ export function RankingsToolbarSkeleton(props: { target: ProductTarget; rowHeigh
       <View
         style={{
           gap: space('xxs'),
-          paddingTop: tv ? 0 : space('xs'),
+          paddingTop: layout.skeleton.padTop,
           paddingBottom: space('xs'),
-          paddingHorizontal: tv ? 0 : space('md'),
+          paddingHorizontal: layout.skeleton.padHorizontal,
         }}
       >
         <Each of={rows}>
           {(row) => (
             <View class="flex-row items-center gap-2" style={{ height: rowHeight }}>
-              <If when={!tv}>
+              <If when={layout.skeleton.showLabel}>
                 <Skeleton style={{ width: 72, height: 14 }} />
               </If>
               <Each of={widths[row()]}>
-                {(width) => <Skeleton style={{ width: width(), height: tv ? 36 : 28 }} />}
+                {(width) => (
+                  <Skeleton style={{ width: width(), height: layout.skeleton.chipHeight }} />
+                )}
               </Each>
             </View>
           )}
         </Each>
         {/* The collapsed view's own toggle keeps its line while the groups are unknown. */}
-        <If when={tv}>
+        <If when={layout.skeleton.showToggle}>
           <Skeleton style={{ width: 96, height: 32 }} />
         </If>
       </View>

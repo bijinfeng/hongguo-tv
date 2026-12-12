@@ -1,5 +1,5 @@
 import { signal } from 'nsh';
-import type { Account, WatchStatisticsSnapshot } from '@hongguo/core-client';
+import type { Account, WatchStatisticsQuery, WatchStatisticsSnapshot } from '@hongguo/core-client';
 import {
   appendWatchStatistics,
   readWatchStatistics,
@@ -7,6 +7,22 @@ import {
   type WatchStatisticsBatch,
 } from '@hongguo/core-client';
 import type { WatchStatisticsBatch as CollectedBatch } from './watch-statistics';
+
+/** The transport this state writes through; tests inject a fake to control response order. */
+export interface WatchStatisticsClient {
+  read(query: WatchStatisticsQuery): Promise<WatchStatisticsSnapshot>;
+  append(
+    query: WatchStatisticsQuery,
+    batch: WatchStatisticsBatch,
+  ): Promise<{ snapshot: WatchStatisticsSnapshot }>;
+  reset(query: WatchStatisticsQuery): Promise<WatchStatisticsSnapshot>;
+}
+
+const defaultClient: WatchStatisticsClient = {
+  read: (query) => readWatchStatistics(query),
+  append: (query, batch) => appendWatchStatistics(query, batch),
+  reset: (query) => resetWatchStatistics(query),
+};
 
 const today = () => {
   const value = new Date();
@@ -19,12 +35,17 @@ const today = () => {
 const message = (cause: unknown) =>
   cause instanceof Error ? cause.message : '观看统计暂时不可用，请重试。';
 
-export function createWatchStatisticsState(account: () => Account | undefined) {
+export function createWatchStatisticsState(
+  account: () => Account | undefined,
+  client: WatchStatisticsClient = defaultClient,
+) {
   const snapshot = signal<WatchStatisticsSnapshot | undefined>(undefined);
   const loading = signal(false);
   const error = signal('');
   let scopeKey = '';
   let revision = 0;
+  let writes = 0;
+  let loads = 0;
   let active: Promise<WatchStatisticsSnapshot | undefined> | undefined;
 
   const scope = () => {
@@ -34,6 +55,15 @@ export function createWatchStatisticsState(account: () => Account | undefined) {
   };
   const key = (value: ReturnType<typeof scope>) =>
     value ? `${value.ownerId}\u0000${value.ownerEpoch}` : '';
+  // Loading is shared by reads and resets, so the last one to finish must not hide a newer one.
+  const beginLoad = () => {
+    loads++;
+    loading.set(true);
+  };
+  const endLoad = () => {
+    loads = Math.max(0, loads - 1);
+    if (loads === 0) loading.set(false);
+  };
 
   const refetch = async (force = true) => {
     const current = scope();
@@ -41,13 +71,9 @@ export function createWatchStatisticsState(account: () => Account | undefined) {
     const currentKey = key(current);
     if (!force && snapshot() && scopeKey === currentKey) return snapshot();
     const owned = ++revision;
-    loading.set(true);
+    beginLoad();
     error.set('');
-    const request = readWatchStatistics({
-      ownerId: current.ownerId,
-      ownerEpoch: current.ownerEpoch,
-      day: today(),
-    });
+    const request = client.read({ ...current, day: today() });
     active = request;
     try {
       const result = await request;
@@ -60,7 +86,7 @@ export function createWatchStatisticsState(account: () => Account | undefined) {
       return undefined;
     } finally {
       if (active === request) active = undefined;
-      if (owned === revision) loading.set(false);
+      endLoad();
     }
   };
 
@@ -70,6 +96,11 @@ export function createWatchStatisticsState(account: () => Account | undefined) {
     const current = scope();
     if (!current || !snapshot() || scopeKey !== key(current))
       throw new Error('观看统计范围已变化，请重新加载。');
+    // Capture the scope and write order this batch belongs to. A response that lands after an
+    // owner switch (including A→B→A, which mints a new epoch) or after a newer write must not
+    // replace the snapshot it no longer describes.
+    const currentKey = key(current);
+    const owned = ++writes;
     const wire: WatchStatisticsBatch = {
       owner_id: batch.ownerId,
       owner_epoch: batch.ownerEpoch,
@@ -82,35 +113,30 @@ export function createWatchStatisticsState(account: () => Account | undefined) {
         ...(item.genre ? { genre: item.genre } : {}),
       })),
     };
-    const result = await appendWatchStatistics(
-      { ownerId: current.ownerId, ownerEpoch: current.ownerEpoch, day: today() },
-      wire,
-    );
-    if (key(scope()) === scopeKey) snapshot.set(result.snapshot);
+    const result = await client.append({ ...current, day: today() }, wire);
+    if (owned === writes && key(scope()) === currentKey) snapshot.set(result.snapshot);
     return result;
   };
 
   const reset = async () => {
     const current = scope();
     if (!current) throw new Error('账号状态尚未准备好，请稍后重试。');
-    loading.set(true);
+    const currentKey = key(current);
+    const owned = ++writes;
+    beginLoad();
     error.set('');
     try {
-      const result = await resetWatchStatistics({
-        ownerId: current.ownerId,
-        ownerEpoch: current.ownerEpoch,
-        day: today(),
-      });
-      if (key(scope()) === key(current)) {
-        scopeKey = key(current);
+      const result = await client.reset({ ...current, day: today() });
+      if (owned === writes && key(scope()) === currentKey) {
+        scopeKey = currentKey;
         snapshot.set(result);
       }
       return result;
     } catch (cause) {
-      error.set(message(cause));
+      if (owned === writes && key(scope()) === currentKey) error.set(message(cause));
       throw cause;
     } finally {
-      loading.set(false);
+      endLoad();
     }
   };
 

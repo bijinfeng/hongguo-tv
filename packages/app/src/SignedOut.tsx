@@ -9,8 +9,9 @@ import {
 } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { Bell, BellRing, CalendarDays } from 'nsh-icon-lucide';
-import type { ViewRef } from 'nsh';
+import type { JSX, ViewRef } from 'nsh';
 import type { Store } from './store';
+import { createPersonalPageFocus, personalAccountScope } from './business-row';
 
 /**
  * What a personal page holds, drawn as its own subject: the bell a reader presses on a detail
@@ -26,17 +27,18 @@ const subjects = {
 
 export type PersonalSubject = keyof typeof subjects;
 
-/** TV can open the existing sign-in flow directly from a guest-only page. */
+/** A guest-only page: its subject and what signing in makes available here. */
 export function SignedOut(props: {
-  store: Store;
   subject: PersonalSubject;
   /** What signing in makes available here, in one sentence. */
   benefit: string;
   /** The block's selector, so a suite can assert the state without naming its copy. */
   testID?: string;
+  /** The layout's own way into the sign-in flow; a layout without one leaves it out. */
+  action?: JSX.Element;
 }) {
   const subject = () => subjects[props.subject];
-  let login: ViewRef | undefined;
+  const action = props.action;
   return (
     <Empty testID={props.testID}>
       <EmptyHeader>
@@ -46,22 +48,51 @@ export function SignedOut(props: {
         <EmptyTitle>{`${subject().label}需要登录`}</EmptyTitle>
         <EmptyDescription>{props.benefit}</EmptyDescription>
       </EmptyHeader>
-      <If when={props.store.target === 'tv'}>
-        <EmptyContent>
-          <Button
-            variant="outline"
-            testID={`${props.subject}-login`}
-            ref={(ref) => {
-              login = ref;
-              props.store.primaryRef(props.subject, ref);
-            }}
-            onPress={() => props.store.accountPage(() => login?.focus(), { openLogin: true })}
-            accessibilityLabel="登录账号"
-          >
-            {'登录账号'}
-          </Button>
-        </EmptyContent>
+      <If when={action}>
+        <EmptyContent>{action}</EmptyContent>
       </If>
     </Empty>
+  );
+}
+
+/** Opens the guest page's sign-in dialog; the target owns where the button sits in its focus order. */
+export function SignedOutLogin(props: {
+  store: Pick<Store, 'account' | 'accountPage' | 'focusGuard' | 'noteFocusIntent'>;
+  subject: PersonalSubject;
+  active: boolean;
+  entryRef: (ref: ViewRef) => void;
+}) {
+  const focus = createPersonalPageFocus({
+    scope: () => personalAccountScope(props.store.account()),
+    present: () => props.active,
+    intent: props.store.focusGuard,
+  });
+  let login: ViewRef | undefined;
+  return (
+    <Button
+      variant="outline"
+      testID={`${props.subject}-login`}
+      ref={(ref) => {
+        login = ref;
+        props.entryRef(ref);
+      }}
+      onPress={() => {
+        if (!focus.active() || props.store.account()?.logged_in) return;
+        props.store.noteFocusIntent();
+        const source = focus.stamp();
+        let returned = false;
+        props.store.accountPage(
+          () => {
+            if (returned || !focus.active() || !source.current()) return;
+            returned = true;
+            login?.focus();
+          },
+          { openLogin: true },
+        );
+      }}
+      accessibilityLabel="登录账号"
+    >
+      {'登录账号'}
+    </Button>
   );
 }

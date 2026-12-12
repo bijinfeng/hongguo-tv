@@ -1,17 +1,489 @@
-import { Scroll, platform } from 'nsh';
-import { safeFrameInsets, space } from '@hongguo/ui';
-import { ContentColumn } from '../shell/ContentColumn';
-import { HomeHero } from '../pages/home/HomeHero';
-import { ContinueSection } from '../pages/home/ContinueSection';
-import { CatalogSection } from '../pages/home/CatalogSection';
+import { Icon } from 'nsh-icon';
+import { ArrowUpRight, Play, Search } from 'nsh-icon-lucide';
+import { Scroll, View, fontScale, platform, signal, windowSize, type ViewRef } from 'nsh';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardControl,
+  CardControls,
+  ContinueCard,
+  ContinueCardSkeleton,
+  Cover,
+  Skeleton,
+  SkeletonRegion,
+  UiText,
+  controlMetrics,
+  radius,
+  safeFrameInsets,
+  space,
+  textLineHeight,
+  tvFocusClass,
+} from '@hongguo/ui';
+import { BrowsePaginationTail } from '../LoadMore';
 import { browsePagination } from '../browse-pagination';
+// TV's own scrolling lane; the shared collection supplies identity, anchors and focus recovery.
+import { PosterCollection } from './PosterCollection';
+import { createHomeHero, type HomeHero as HomeHeroState } from '../pages/home/HomeHero';
+import {
+  ContinueFailure,
+  createContinueRail,
+  type ContinueEntry,
+  type ContinueRail,
+  type ContinueRailSource,
+} from '../pages/home/ContinueSection';
+import {
+  CatalogFailure,
+  createHomeCatalogSection,
+  homePosterTestIDPrefix,
+  type HomeCatalogSection,
+} from '../pages/home/CatalogSection';
+import { TvContentColumn } from '../shell/ContentColumn';
+import { tvColumns, tvInsets } from '../shell/tv-layout';
 
+import type { BrowsePagination } from '../browse-pagination';
+import type { CollectionProps } from '../pages/collection/state';
 import type { Store } from '../store';
 
-/** TV home composition starts at the hero; the header already names the destination. */
+const tvCoverWidth = 96;
+const tvCoverHeight = 128;
+const tvHeroStyle = () => ({
+  padding: space('md'),
+  gap: space('lg'),
+  minHeight: tvCoverHeight + space('md') * 2,
+});
+const showTvCover = () => fontScale() < 1.25;
+
+/** The shelf's cards divide the safe frame between the page insets. */
+function cardWidth(columns: number) {
+  const insets = tvInsets();
+  const available = windowSize().width - insets.left - insets.right;
+  return Math.max(1, Math.floor((available - (columns - 1) * 16) / columns));
+}
+
+/**
+ * Pending hero: the card and copy column keep the loaded geometry, so the featured drama lands
+ * without a reflow. Same announcement as the grid region.
+ */
+function HeroSkeleton() {
+  return (
+    <SkeletonRegion
+      label="正在加载精选内容"
+      testID="home-hero-pending"
+      class="bg-muted/50"
+      style={{
+        borderRadius: radius('xl'),
+        ...tvHeroStyle(),
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <View class="justify-center" style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ gap: space('sm') }}>
+          <Skeleton style={{ width: '62%', height: textLineHeight('display') * fontScale() }} />
+          <Skeleton style={{ width: 108, height: textLineHeight('meta') * fontScale() }} />
+          <View class="flex-row" style={{ gap: space('sm') }}>
+            <Skeleton style={{ width: 132, height: controlMetrics('lg').height }} />
+            <Skeleton style={{ width: 104, height: controlMetrics('lg').height }} />
+          </View>
+        </View>
+      </View>
+      <If when={showTvCover()}>
+        <Skeleton class="shrink-0" style={{ width: tvCoverWidth, height: tvCoverHeight }} />
+      </If>
+    </SkeletonRegion>
+  );
+}
+
+/** Featured drama from the home catalog: a compact recommendation with its cover beside the copy. */
+function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
+  const hero = props.hero;
+  let watchRef: ViewRef | undefined;
+  let detailRef: ViewRef | undefined;
+  return (
+    <If
+      when={hero.featured()}
+      else={
+        <If when={hero.unresolved()}>
+          <HeroSkeleton />
+        </If>
+      }
+    >
+      {(drama) => (
+        <View
+          class="bg-muted/50"
+          style={{
+            borderRadius: radius('xl'),
+            position: 'relative',
+            flexDirection: 'row',
+            alignItems: 'center',
+            ...tvHeroStyle(),
+          }}
+        >
+          <View class="min-w-0 justify-center" style={{ flex: 1, position: 'relative', zIndex: 1 }}>
+            <View style={{ marginBottom: space('xs') }}>
+              {/* The TV draft marks this title h1. */}
+              <UiText role="display" lines={2} accessibilityLevel={1}>
+                {drama().title}
+              </UiText>
+            </View>
+            <If when={hero.meta()}>
+              <View style={{ marginBottom: space('xs') }}>
+                <UiText role="meta">{hero.meta()}</UiText>
+              </View>
+            </If>
+            {/* Keep the TV recommendation compact so its actions stay in the first viewport. */}
+            <CardControls
+              label="精选"
+              onNavigate={props.onNavigate}
+              gap={space('sm')}
+              class="flex-wrap"
+            >
+              <CardControl
+                enabled={() => true}
+                render={(control) => (
+                  <Button
+                    variant="default"
+                    size="lg"
+                    class={tvFocusClass()}
+                    testID="home-hero-watch"
+                    onPress={() => hero.watch(drama(), () => watchRef?.focus())}
+                    accessibilityLabel={hero.watchLabel()}
+                    ref={(controlNode) => {
+                      control.ref(controlNode);
+                      watchRef = controlNode;
+                    }}
+                    onFocus={() => {
+                      control.onFocus();
+                    }}
+                    onBlur={() => {
+                      control.onBlur();
+                    }}
+                  >
+                    <Icon icon={Play} size={controlMetrics('lg').iconSize} />
+                    {hero.watchLabel()}
+                  </Button>
+                )}
+              />
+              <CardControl
+                enabled={() => true}
+                render={(control) => (
+                  <Button
+                    variant="ghost"
+                    size="lg"
+                    class={tvFocusClass()}
+                    testID="home-hero-detail"
+                    onPress={() => hero.open(drama(), () => detailRef?.focus())}
+                    accessibilityLabel="查看详情"
+                    ref={(controlNode) => {
+                      control.ref(controlNode);
+                      detailRef = controlNode;
+                    }}
+                    onFocus={() => {
+                      control.onFocus();
+                    }}
+                    onBlur={() => {
+                      control.onBlur();
+                    }}
+                  >
+                    <Icon icon={ArrowUpRight} size={controlMetrics('lg').iconSize} />
+                    {'查看详情'}
+                  </Button>
+                )}
+              />
+            </CardControls>
+          </View>
+          <If when={showTvCover()}>
+            <View accessibilityElementsHidden class="shrink-0" style={{ width: tvCoverWidth }}>
+              <Cover
+                src={hero.cover(drama())}
+                title={drama().title}
+                height={tvCoverHeight}
+                variant="compact-poster"
+              />
+            </View>
+          </If>
+        </View>
+      )}
+    </If>
+  );
+}
+
+/** Draft rail card: a stacked cover and copy with a separate detail destination. */
+function ContinueTile(props: { entry: ContinueEntry; width: number }) {
+  const entry = props.entry;
+  let resumeRef: ViewRef | undefined;
+  let detailRef: ViewRef | undefined;
+  return (
+    <View style={{ width: props.width }}>
+      <ContinueCard
+        density="compact"
+        testID={entry.testID()}
+        title={entry.title()}
+        image={entry.cover()}
+        subtitle={entry.subtitle()}
+        position={entry.position()}
+        duration={entry.duration()}
+        label="继续观看"
+        accessibilityLabel={entry.accessibilityLabel()}
+        onPress={() => entry.resume(() => resumeRef?.focus())}
+        onDetail={() => entry.detail(() => detailRef?.focus())}
+        buttonRef={(ref) => {
+          resumeRef = ref;
+        }}
+        detailButtonRef={(ref) => {
+          detailRef = ref;
+        }}
+      />
+    </View>
+  );
+}
+
+function ContinueEmpty(props: { rail: ContinueRail }) {
+  return (
+    <Card>
+      <CardContent>
+        <View class="flex-row items-center" style={{ gap: space('md') }}>
+          <View
+            class="shrink-0 items-center justify-center rounded-full bg-accent"
+            style={{ width: 32, height: 32 }}
+          >
+            <Icon icon={Search} class="text-foreground" />
+          </View>
+          <View class="min-w-0 flex-1" style={{ gap: space('xxs') }}>
+            <UiText role="title">还没有观看记录</UiText>
+            <UiText role="body" tone="muted" lines={2}>
+              挑一部剧，之后可以从这里接着看。
+            </UiText>
+          </View>
+          <Button
+            class={tvFocusClass()}
+            variant="default"
+            size="md"
+            testID="home-continue-discover"
+            onPress={props.rail.discover}
+            accessibilityLabel="去找剧"
+            icon="search"
+          >
+            {'去找剧'}
+          </Button>
+        </View>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Pending rail: one skeleton card per column the laid-out width fits. */
+function ContinueSkeleton(props: { width: number; count: number }) {
+  const count = () => props.count;
+  return (
+    <SkeletonRegion
+      label="正在加载观看记录"
+      testID="home-continue-pending"
+      class="flex-row"
+      style={{ gap: space('md') }}
+    >
+      <Each
+        of={Array.from({ length: count() }, (_, index) => index)}
+        key={(index: number) => index}
+      >
+        {() => (
+          <View
+            style={{
+              width: Math.max(1, (props.width - (count() - 1) * 16) / count()),
+            }}
+          >
+            <ContinueCardSkeleton />
+          </View>
+        )}
+      </Each>
+    </SkeletonRegion>
+  );
+}
+
+/**
+ * “继续观看” rail from the home draft. Mine reuses it without the library link; its columns
+ * follow the width it is actually laid out at, never the panel's resolution.
+ */
+export function ContinueSection(props: { store: ContinueRailSource; showAll?: boolean }) {
+  const width = signal(0);
+  const count = () => tvColumns('continue', width());
+  const rail = createContinueRail(props.store, count);
+  return (
+    <View
+      onLayout={({ bounds }) => {
+        if (bounds.size.width > 0) width.set(bounds.size.width);
+      }}
+    >
+      <View
+        class="flex-row flex-wrap items-center justify-between"
+        style={{ marginBottom: space('md') }}
+      >
+        <UiText role="section">继续观看</UiText>
+        <If when={props.showAll !== false}>
+          <Button
+            class={tvFocusClass()}
+            variant="ghost"
+            size="sm"
+            onPress={rail.showAll}
+            accessibilityLabel="全部记录"
+            iconEnd="chevron-right"
+          >
+            {'全部记录'}
+          </Button>
+        </If>
+      </View>
+      <If when={rail.status() === 'ready'}>
+        <View class="flex-row items-stretch" style={{ gap: space('md') }}>
+          <Each of={rail.entries()} key={(entry) => entry.drama.series_id}>
+            {(entry) => {
+              const tile = rail.tile(entry);
+              return <ContinueTile entry={tile} width={(width() - (count() - 1) * 16) / count()} />;
+            }}
+          </Each>
+        </View>
+      </If>
+      <If when={rail.status() === 'pending'}>
+        <ContinueSkeleton width={width()} count={count()} />
+      </If>
+      <If when={rail.status() === 'failed'}>
+        <ContinueFailure rail={rail} />
+      </If>
+      <If when={rail.status() === 'empty'}>
+        <ContinueEmpty rail={rail} />
+      </If>
+    </View>
+  );
+}
+
+/** Poster cards keep the loaded geometry: cover, one title row and one caption row. */
+function PosterSkeleton() {
+  const columns = () => tvColumns('collection');
+  const width = () => cardWidth(columns());
+  return (
+    <SkeletonRegion
+      label="正在加载片库"
+      testID="home-catalog-pending"
+      class="flex-row flex-wrap"
+      style={{ gap: space('md') }}
+    >
+      <Each
+        of={Array.from({ length: columns() }, (_, index) => index)}
+        key={(index: number) => `poster-${index}`}
+      >
+        {() => (
+          <View accessibilityElementsHidden style={{ width: width(), gap: space('xs') }}>
+            <Skeleton style={{ width: width(), height: width() * 1.35 }} />
+            <View style={{ gap: space('xxs') }}>
+              <View
+                class="justify-center"
+                style={{ height: textLineHeight('content-title') * fontScale() }}
+              >
+                <Skeleton style={{ width: '72%', height: 9 }} />
+              </View>
+              <View class="justify-center" style={{ height: textLineHeight('meta') * fontScale() }}>
+                <Skeleton style={{ width: '42%', height: 8 }} />
+              </View>
+            </View>
+          </View>
+        )}
+      </Each>
+    </SkeletonRegion>
+  );
+}
+
+/** The settled empty page: no data, no failure. */
+function CatalogEmpty(props: { section: HomeCatalogSection }) {
+  return (
+    <View class="items-start" style={{ gap: space('sm'), paddingVertical: space('sm') }}>
+      <UiText role="title">暂时没有找到这部剧</UiText>
+      <UiText role="meta" lines={2}>
+        {props.section.emptyMessage()}
+      </UiText>
+      <Button
+        class={tvFocusClass()}
+        variant="ghost"
+        testID="home-catalog-reset"
+        onPress={props.section.reset}
+        accessibilityLabel="重置筛选"
+      >
+        {'重置筛选'}
+      </Button>
+    </View>
+  );
+}
+
+/** “今晚，想看什么”: a horizontal shelf of loaded recommendations with TV focus and paging. */
+function CatalogSection(
+  props: { section: HomeCatalogSection; paging: BrowsePagination } & Pick<
+    CollectionProps,
+    'active' | 'onEmptyFocus' | 'onNavigate' | 'focusGuard' | 'onSource'
+  >,
+) {
+  const section = props.section;
+  return (
+    <View>
+      <View class="flex-row items-center justify-between" style={{ marginBottom: space('xxs') }}>
+        <UiText role="section">今晚，想看什么</UiText>
+      </View>
+      <If when={section.blank()}>
+        <PosterSkeleton />
+      </If>
+      <If when={section.failed()}>
+        <CatalogFailure section={section} />
+      </If>
+      <If when={section.empty()}>
+        <CatalogEmpty section={section} />
+      </If>
+      <If when={section.hasPosters()}>
+        <PosterCollection
+          onEmptyFocus={props.onEmptyFocus}
+          layout="shelf"
+          pagination={props.paging}
+          footer={() => (
+            <BrowsePaginationTail
+              paging={props.paging}
+              testID="home-catalog-more"
+              tv
+              horizontal
+              focusGuard={props.focusGuard}
+            />
+          )}
+          active={props.active}
+          testID="home-catalog-shelf"
+          itemTestIDPrefix={homePosterTestIDPrefix}
+          items={section.items()}
+          collection={section.collection()}
+          label="精选短剧"
+          selected=""
+          caption={section.caption}
+          onNavigate={props.onNavigate}
+          focusGuard={props.focusGuard}
+          onSource={props.onSource}
+          onOpen={section.open}
+        />
+      </If>
+      <If when={section.empty()}>
+        <BrowsePaginationTail
+          paging={props.paging}
+          testID="home-catalog-more"
+          tv
+          focusGuard={props.focusGuard}
+        />
+      </If>
+    </View>
+  );
+}
+
+/** TV home starts at the hero; the header already names the destination. */
 export function Home(props: { store: Store }) {
+  const store = props.store;
+  const hero = createHomeHero(store);
+  const catalog = createHomeCatalogSection(store);
+  const active = () => store.activePage('home');
   const outlineClearance = () => (platform.os === 'web' ? space('xs') : 0);
-  const paging = browsePagination(props.store.homeCatalog, () => props.store.activePage('home'));
+  const paging = browsePagination(store.homeCatalog, active);
   return (
     <Scroll
       testID="home-scroll"
@@ -30,11 +502,19 @@ export function Home(props: { store: Store }) {
         paddingBottom: safeFrameInsets().bottom,
       }}
     >
-      <ContentColumn store={props.store} testID="home-content">
-        <HomeHero store={props.store} />
-        <ContinueSection store={props.store} />
-        <CatalogSection store={props.store} paging={paging} />
-      </ContentColumn>
+      <TvContentColumn testID="home-content">
+        <HomeHero hero={hero} onNavigate={store.noteFocusIntent} />
+        <ContinueSection store={store} />
+        <CatalogSection
+          section={catalog}
+          paging={paging}
+          active={active()}
+          onEmptyFocus={store.focusPrimary}
+          onNavigate={store.noteFocusIntent}
+          focusGuard={store.focusGuard}
+          onSource={store.rememberSource}
+        />
+      </TvContentColumn>
     </Scroll>
   );
 }

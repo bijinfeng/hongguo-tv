@@ -4,6 +4,7 @@ import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { nshVersion, output, root, run } from './process.mjs';
+import { runTvGradle } from './tv-gradle.mjs';
 
 export function tvHostEnvironment() {
   const androidHome =
@@ -209,7 +210,7 @@ export async function packageTvHost() {
   await writeTvThemeResources(theme, generated);
   const env = tvHostEnvironment();
   const host = resolve(root, 'apps/tv/android');
-  await run(
+  await runTvGradle(
     process.platform === 'win32' ? 'gradlew.bat' : './gradlew',
     [
       '--no-daemon',

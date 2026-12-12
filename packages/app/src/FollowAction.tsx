@@ -13,22 +13,106 @@ import { Bell } from 'nsh-icon-lucide';
 import type { Drama } from '@hongguo/core-client';
 import type { Store } from './store';
 
-/** Shared detail action; membership and all network work belong to the store. */
-export function FollowAction(props: {
-  store: Store;
-  drama?: Drama;
-  active: boolean;
-  /** Draws the cinema pairing for the dark player band; the detail page keeps the page button. */
+/** The same account action rendered on a page, in a cinema band, or on the overlay rail. */
+export type ActionVariant = 'page' | 'cinema' | 'rail';
+
+type PageAppearance = 'outline' | 'emphasized';
+
+export type ActionSurface = {
+  variant?: ActionVariant;
+  /** Compatibility for callers not yet migrated to `variant="cinema"`. */
   cinema?: boolean;
-  /** The player's vertical action rail: icon over label. */
+  /** Compatibility for callers not yet migrated to `variant="rail"`. */
   rail?: boolean;
+};
+
+export function actionVariant(surface: ActionSurface): ActionVariant {
+  return surface.variant ?? (surface.rail ? 'rail' : surface.cinema ? 'cinema' : 'page');
+}
+
+/** One visual contract for both account actions; it neither reads membership nor writes. */
+export function AccountActionButton(props: {
+  variant: ActionVariant;
+  pageAppearance?: PageAppearance;
+  testID: string;
+  label: string;
+  icon: string;
+  selected: boolean;
+  pending: boolean;
+  disabled: boolean;
+  onPress: () => void;
   buttonRef?: (ref: ViewRef) => void;
 }) {
-  const desktop = props.store.target === 'desktop';
+  const emphasized = () => props.pageAppearance === 'emphasized';
+  return (
+    <If
+      when={props.variant === 'page'}
+      else={
+        <If
+          when={props.variant === 'rail'}
+          else={
+            <CinemaButton
+              testID={props.testID}
+              label={props.label}
+              icon={props.icon}
+              buttonRef={props.buttonRef}
+              selected={props.selected}
+              pending={props.pending}
+              disabled={props.disabled}
+              onPress={props.onPress}
+            />
+          }
+        >
+          <CinemaRailButton
+            testID={props.testID}
+            label={props.label}
+            icon={props.icon}
+            buttonRef={props.buttonRef}
+            selected={props.selected}
+            pending={props.pending}
+            disabled={props.disabled}
+            onPress={props.onPress}
+          />
+        </If>
+      }
+    >
+      <Button
+        variant={emphasized() ? 'secondary' : 'outline'}
+        size={emphasized() ? 'lg' : undefined}
+        style={
+          emphasized()
+            ? { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }
+            : undefined
+        }
+        testID={props.testID}
+        ref={(ref) => props.buttonRef?.(ref)}
+        selected={props.selected}
+        loading={props.pending}
+        disabled={props.disabled}
+        onPress={props.onPress}
+        accessibilityLabel={props.label}
+      >
+        <Icon icon={props.icon} size={controlMetrics(emphasized() ? 'lg' : 'md').iconSize} />
+        {props.label}
+      </Button>
+    </If>
+  );
+}
+
+/** Shared detail action; membership and all network work belong to the store. */
+export function FollowAction(
+  props: ActionSurface & {
+    store: Store;
+    drama?: Drama;
+    active: boolean;
+    /** The caller's page button treatment; player surfaces ignore it. */
+    pageAppearance?: PageAppearance;
+    buttonRef?: (ref: ViewRef) => void;
+  },
+) {
   const follow = props.store.follow;
   const signedIn = () => props.store.account()?.logged_in === true;
-  // Membership is only known while the list is current. `observed` reads the raw snapshot, which
-  // survives a refresh and after an owner change, so a stale list would still paint 已追更.
+  // The controller only knows membership while its list is current.
   const membership = () => (props.drama ? follow.membership(props.drama.series_id) : undefined);
   const ended = () => props.drama?.series_status === 'ended' && membership() !== true;
   const pending = () =>
@@ -42,90 +126,80 @@ export function FollowAction(props: {
     props.drama.content_type === '1003' ||
     (signedIn() && (membership() === undefined || follow.stale() || follow.busy() || ended()));
   const press = () => {
-    if (!props.active || !props.drama) return;
+    if (blocked() || !props.drama) return;
     props.store.noteFocusIntent();
     if (!signedIn()) {
       props.store.accountPage();
       props.store.restoreFocus();
       return;
     }
-    if (membership() === undefined || follow.stale() || follow.busy() || ended()) return;
     void follow.set(props.drama.series_id, !membership()).catch(() => {});
   };
-  if (props.rail)
-    return (
-      <CinemaRailButton
-        testID="detail-follow"
-        label={label()}
-        icon={Bell}
-        buttonRef={props.buttonRef}
-        selected={membership() === true}
-        pending={pending()}
-        disabled={blocked()}
-        onPress={press}
-      />
-    );
-  if (props.cinema)
-    return (
-      <CinemaButton
-        testID="detail-follow"
-        label={label()}
-        icon={Bell}
-        buttonRef={props.buttonRef}
-        selected={membership() === true}
-        pending={pending()}
-        disabled={blocked()}
-        onPress={press}
-      />
-    );
   return (
-    <Button
-      variant={desktop ? 'secondary' : 'outline'}
-      size={desktop ? 'lg' : undefined}
-      style={
-        desktop ? { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal } : undefined
+    <AccountActionButton
+      variant={actionVariant(props)}
+      pageAppearance={
+        props.pageAppearance ??
+        (props.variant === undefined && props.store.target === 'desktop' ? 'emphasized' : 'outline')
       }
       testID="detail-follow"
-      ref={(node) => props.buttonRef?.(node)}
+      label={label()}
+      icon={Bell}
       selected={membership() === true}
-      loading={pending()}
+      pending={pending()}
+      buttonRef={props.buttonRef}
       disabled={blocked()}
       onPress={press}
-      accessibilityLabel={label()}
-    >
-      <Icon icon={Bell} size={controlMetrics(desktop ? 'lg' : 'md').iconSize} />
-      {label() ?? label()}
-    </Button>
+    />
   );
 }
 
-/** Recovery always targets the controller's original intent, including after a season change. */
-export function FollowNotice(props: {
-  store: Store;
+type ActionRecovery = {
+  mutation: () => { state: 'pending' | 'unknown' | 'unconfirmed'; enabled: boolean } | undefined;
+  snapshot: () => unknown;
+  loading: () => boolean;
+  stale: () => boolean;
+  error: () => string;
+  refresh: () => Promise<unknown>;
+  retry: () => Promise<unknown>;
+};
+
+export type ActionNoticeProps = {
   active: boolean;
   testID: string;
   showInitialLoading?: boolean;
-}) {
-  const follow = props.store.follow;
-  const mutation = () => follow.mutation();
+};
+
+/** Recovery always targets the controller's original intent; refresh is a read, never a retry. */
+export function AccountActionNotice(
+  props: ActionNoticeProps & {
+    store: Pick<Store, 'account' | 'noteFocusIntent'>;
+    controller: ActionRecovery;
+    subject: '追更' | '预约';
+  },
+) {
+  const state = props.controller;
+  const mutation = () => state.mutation();
   const unresolved = () => ['unknown', 'unconfirmed'].includes(mutation()?.state ?? '');
   const message = () =>
     unresolved()
       ? mutation()?.state === 'unconfirmed'
-        ? '请求已提交，追更结果待确认。'
-        : '追更结果待确认，请先刷新状态。'
-      : follow.error() || (!follow.loading() && follow.stale() ? '当前追更列表尚未刷新。' : '');
+        ? `请求已提交，${props.subject}结果待确认。`
+        : `${props.subject}结果待确认，请先刷新状态。`
+      : state.error() ||
+        (!state.loading() && state.stale() ? `当前${props.subject}列表尚未刷新。` : '');
+  const retryLabel = () => `重试${mutation()?.enabled ? '' : '取消'}${props.subject}`;
   const refresh = () => {
     if (props.active && mutation()?.state !== 'pending') {
       props.store.noteFocusIntent();
-      void follow.refresh().catch(() => {});
+      void state.refresh().catch(() => {});
     }
   };
   return (
     <If when={props.store.account()?.logged_in}>
-      <If when={props.showInitialLoading !== false && follow.loading() && !follow.snapshot()}>
+      <If when={props.showInitialLoading !== false && state.loading() && !state.snapshot()}>
         <UiText tone="muted" testID={`${props.testID}-loading`}>
-          正在读取追更状态…
+          {`正在读取${props.subject}状态…`}
         </UiText>
       </If>
       <If when={message()}>
@@ -136,22 +210,34 @@ export function FollowNotice(props: {
               <Button
                 variant="outline"
                 testID={`${props.testID}-retry`}
-
-                disabled={!props.active || follow.loading()}
+                disabled={!props.active || state.loading()}
                 onPress={() => {
                   if (props.active) {
                     props.store.noteFocusIntent();
-                    void follow.retry().catch(() => {});
+                    void state.retry().catch(() => {});
                   }
                 }}
-                accessibilityLabel={mutation()?.enabled ? '重试追更' : '重试取消追更'}
+                accessibilityLabel={retryLabel()}
               >
-                {mutation()?.enabled ? '重试追更' : '重试取消追更'}
+                {retryLabel()}
               </Button>
             </View>
           </If>
         </View>
       </If>
     </If>
+  );
+}
+
+export function FollowNotice(props: ActionNoticeProps & { store: Store }) {
+  return (
+    <AccountActionNotice
+      store={props.store}
+      controller={props.store.follow}
+      subject="追更"
+      active={props.active}
+      testID={props.testID}
+      showInitialLoading={props.showInitialLoading}
+    />
   );
 }

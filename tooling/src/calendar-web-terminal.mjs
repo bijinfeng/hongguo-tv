@@ -70,11 +70,11 @@ for (const size of [
         await writeFile(
           resolve(application, `.nsh/${entry}.tsx`),
           `import {mount} from 'nsh';
-import {App} from '@hongguo/app';
+import {App} from '@hongguo/app/desktop';
 import {configureClient} from '@hongguo/core-client';
 import logoMark from '../assets/hongguo-logo.png';
 configureClient('${fixture.origin}');
-mount(() => <App target="desktop" logoMark={logoMark} />);
+mount(() => <App logoMark={logoMark} />);
 `,
         );
         await writeFile(

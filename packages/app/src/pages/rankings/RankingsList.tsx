@@ -1,14 +1,7 @@
 import { Skeleton } from '@hongguo/ui';
 import { List, View, cleanup, effect, signal, type JSX, type ListRef, type ViewRef } from 'nsh';
 import { collectionTargetVisible } from '../../collection-visibility';
-import {
-  CardControls,
-  PosterCardSkeleton,
-  RankingCard,
-  SkeletonRegion,
-  type ProductTarget,
-  space,
-} from '@hongguo/ui';
+import { CardControls, PosterCardSkeleton, RankingCard, SkeletonRegion, space } from '@hongguo/ui';
 import { rankingIdentity, type RankingsController } from '../../rankings';
 import type { BrowsePagination } from '../../browse-pagination';
 import { RANKING_ROW_SAFE } from './layout';
@@ -17,15 +10,34 @@ import { tvColumns } from '../../shell/tv-layout';
 import type { Drama, RankItem } from '@hongguo/core-client';
 
 /** TV rows pad the ring gutter on both sides, so the lane fits that much fewer columns. */
-const rankingColumns = (width: number) => tvColumns('ranking', width - RANKING_ROW_SAFE * 2);
+export const rankingColumns = (width: number) => tvColumns('ranking', width - RANKING_ROW_SAFE * 2);
 /** The gutter a TV card yields to its row's ring padding; desktop's list widens by it instead. */
-const rankingGutter = (target: ProductTarget) => (target === 'tv' ? RANKING_ROW_SAFE : 0);
-const rankingCardWidth = (width: number, columns: number, gutter: number) =>
+export const rankingGutter = (target: 'poster' | 'rows') =>
+  target === 'poster' ? RANKING_ROW_SAFE : 0;
+export const rankingCardWidth = (width: number, columns: number, gutter: number) =>
   Math.max(1, (width - gutter * 2 - space('md') * (columns - 1)) / columns);
+
+/** The target-owned ranking row/poster geometry; ranks and sources stay shared. */
+export interface RankingsListLayout {
+  columns: (width: number) => number;
+  columnWidth: (width: number, columns: number) => number;
+  cardWidth: (columnWidth: number) => number;
+  listStyle: { width: '100%' } | { marginHorizontal: number };
+  estimatedRow: (columnWidth: number) => number;
+  contentGap: number;
+  controlsClass: string;
+  controlsGap?: number;
+  slotClass: string;
+  presentation: 'poster' | 'row';
+  actionPlacement: 'none' | 'trailing';
+  surface?: 'card';
+  /** Pending rows keep the same geometry while the first answer is unknown. */
+  pending: 'poster' | 'rows';
+}
 
 export interface RankingsListProps {
   rankings: RankingsController;
-  target: ProductTarget;
+  layout: RankingsListLayout;
   active: boolean;
   /** Which scroll owner the list answers to. `own` keeps its own scrolling frame (TV); `parent`
    * lays it out in full inside the page's `Scroll`, so the page chrome travels with the rows. */
@@ -55,8 +67,9 @@ export function RankingsList(props: RankingsListProps) {
    * has a real rank, keep only those values rather than mixing derived and supplied positions.
    */
   const rankFor = (item: RankItem, index: number) => (ranked() ? item.rank : index + 1);
-  const columns = () => (props.target === 'tv' ? rankingColumns(width()) : 1);
-  const cardWidth = () => rankingCardWidth(width(), columns(), rankingGutter(props.target));
+  const columns = () => props.layout.columns(width());
+  const cardWidth = () => props.layout.columnWidth(width(), columns());
+  const renderWidth = () => props.layout.cardWidth(cardWidth());
   const parent = () => (props.viewport ?? 'own') === 'parent';
   const refs = new Map<string, ViewRef>();
   let list: ListRef | undefined;
@@ -64,7 +77,7 @@ export function RankingsList(props: RankingsListProps) {
   let frame = 0;
   let cardFrame = 0;
   let cardIntent:
-    | { id: string; owns: () => boolean; restorePosition: boolean; checked: boolean }
+    | { key: string; id: string; owns: () => boolean; restorePosition: boolean; checked: boolean }
     | undefined;
   let disposed = false;
   let measurement = 0;
@@ -74,21 +87,36 @@ export function RankingsList(props: RankingsListProps) {
   const captureScroll = () => {
     if (!owns()) return;
     const current = ++measurement;
+    const key = props.rankings.key();
+    const focus = props.focusGuard();
+    const data = props.rankings.data();
+    const snapshot = data?.items;
+    const rowSize = columns();
     void list?.measureScrollPosition().then((position) => {
-      if (!owns() || current !== measurement || !position) return;
-      const first = items()[position.index * columns()];
+      if (
+        !owns() ||
+        current !== measurement ||
+        !focus() ||
+        key !== props.rankings.key() ||
+        rowSize !== columns() ||
+        snapshot !== props.rankings.data()?.items ||
+        !position
+      )
+        return;
+      const first = snapshot?.[position.index * rowSize];
       if (first) anchor = { id: rankingIdentity(first), offset: position.offset };
     });
   };
   effect(() => {
     props.onCapture?.(captureScroll);
   });
-  const restoreScroll = (source?: string) => {
-    if (!owns()) return;
+  const restoreScroll = (source: string | undefined, focus: () => boolean, key: string) => {
+    if (!owns() || !focus() || key !== props.rankings.key()) return;
+    const rowSize = columns();
     const index = items().findIndex((item) => rankingIdentity(item) === (source ?? anchor?.id));
     if (index >= 0)
       list?.scrollToIndex({
-        index: Math.floor(index / columns()),
+        index: Math.floor(index / rowSize),
         viewPosition: source ? 0.5 : 0,
         viewOffset: source ? 0 : -(anchor?.offset ?? 0),
         animated: false,
@@ -99,23 +127,29 @@ export function RankingsList(props: RankingsListProps) {
     cardFrame = requestAnimationFrame(() => {
       const intent = cardIntent;
       if (!intent) return;
-      if (!owns() || !intent.owns()) {
+      if (!owns() || !intent.owns() || intent.key !== props.rankings.key()) {
         cardIntent = undefined;
         return;
       }
       if (intent.restorePosition) {
         intent.restorePosition = false;
-        restoreScroll();
+        restoreScroll(undefined, intent.owns, intent.key);
         restoreCard();
         return;
       }
       const ref = refs.get(intent.id);
       if (!ref) {
-        restoreScroll(intent.id);
+        restoreScroll(intent.id, intent.owns, intent.key);
         return;
       }
       void Promise.all([ref.measure(), list?.measure()]).then(([card, viewport]) => {
-        if (cardIntent !== intent || !owns() || !intent.owns() || refs.get(intent.id) !== ref)
+        if (
+          cardIntent !== intent ||
+          !owns() ||
+          !intent.owns() ||
+          intent.key !== props.rankings.key() ||
+          refs.get(intent.id) !== ref
+        )
           return;
         const inset = RANKING_ROW_SAFE;
         if (
@@ -131,7 +165,7 @@ export function RankingsList(props: RankingsListProps) {
         ) {
           if (!intent.checked) {
             intent.checked = true;
-            restoreScroll(intent.id);
+            restoreScroll(intent.id, intent.owns, intent.key);
             restoreCard();
           }
           // Ref/layout notifications resume unsettled geometry; never loop or focus a clipped row.
@@ -144,23 +178,27 @@ export function RankingsList(props: RankingsListProps) {
   let previousCollection = props.rankings.key();
   effect(() => {
     const next = props.rankings.key();
+    const data = props.rankings.data();
     if (next === previousCollection) return;
     previousCollection = next;
-    // A different board starts at its top. The page now keeps the old rows visible while the
-    // new selection loads, so without this the reader would land mid-list on an unrelated board.
-    anchor = undefined;
+    // A root ranking replaces the visible board and starts at its top. A sub-ranking or panel keeps
+    // the old board stale while it loads, so its reading anchor remains valid until the new answer.
+    const replacesBoard = !data;
+    if (replacesBoard) anchor = undefined;
     cardIntent = undefined;
     // The page scrolls a parent-viewport list, so the page returns to the top instead.
-    if (!parent()) list?.scrollToOffset({ offset: 0, animated: false });
+    if (replacesBoard && !parent()) list?.scrollToOffset({ offset: 0, animated: false });
   });
   effect(() => {
+    const key = props.rankings.key();
+    const focus = props.focusGuard();
     measurement++;
     if (!props.active) {
       cardIntent = undefined;
       return;
     }
     cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => restoreScroll());
+    frame = requestAnimationFrame(() => restoreScroll(undefined, focus, key));
   });
   cleanup(() => {
     disposed = true;
@@ -177,7 +215,13 @@ export function RankingsList(props: RankingsListProps) {
         !items().some((candidate) => rankingIdentity(candidate) === id)
       )
         return;
-      cardIntent = { id, owns: props.focusGuard(), restorePosition: true, checked: false };
+      cardIntent = {
+        key: collection,
+        id,
+        owns: props.focusGuard(),
+        restorePosition: true,
+        checked: false,
+      };
       restoreCard();
     };
   };
@@ -204,7 +248,7 @@ export function RankingsList(props: RankingsListProps) {
       // Desktop rows span the page column. The page scroll owns the gesture, so the list wraps
       // the same gutter the rows pad with: the cards keep the band's edges and a focused row's
       // outline still stays inside the scroll viewport instead of being clipped.
-      style={props.target === 'tv' ? { width: '100%' } : { marginHorizontal: -RANKING_ROW_SAFE }}
+      style={props.layout.listStyle}
       onLayout={({ bounds }) => {
         if (bounds.size.width > 0) width.set(bounds.size.width);
         if (cardIntent) restoreCard();
@@ -220,8 +264,8 @@ export function RankingsList(props: RankingsListProps) {
       footer={props.footer}
       onLoadMore={props.pagination?.append}
       loadMoreThreshold={0.35}
-      estimatedItemSize={props.target === 'tv' ? cardWidth() * 1.35 + 76 : 138}
-      contentStyle={{ gap: props.target === 'tv' ? 4 : 0 }}
+      estimatedItemSize={props.layout.estimatedRow(cardWidth())}
+      contentStyle={{ gap: props.layout.contentGap }}
     >
       {(row, index) => (
         // Each row carries the ring gutter itself: this list is its own scroller and clips its own
@@ -235,13 +279,13 @@ export function RankingsList(props: RankingsListProps) {
         >
           <CardControls
             label="榜单条目"
-            class={props.target === 'tv' ? 'w-full items-stretch gap-4' : 'w-full gap-6'}
+            class={props.layout.controlsClass}
             onNavigate={props.onNavigate}
-            gap={props.target === 'tv' ? 16 : undefined}
+            gap={props.layout.controlsGap}
           >
             <Each of={Array.from({ length: columns() }, (_, index) => index)}>
               {(slot) => (
-                <View class={props.target === 'tv' ? 'flex-1 flex-col' : 'flex-1'}>
+                <View class={props.layout.slotClass}>
                   <If when={row().items[slot()]}>
                     {(item) => {
                       let ref: ViewRef | undefined;
@@ -255,8 +299,8 @@ export function RankingsList(props: RankingsListProps) {
                       });
                       return (
                         <RankingCard
-                          presentation={props.target === 'tv' ? 'poster' : 'row'}
-                          width={props.target === 'tv' ? Math.min(132, cardWidth()) : cardWidth()}
+                          presentation={props.layout.presentation}
+                          width={renderWidth()}
                           kind={item().entry.kind}
                           title={title(item())}
                           cover={cover(item())}
@@ -265,9 +309,9 @@ export function RankingsList(props: RankingsListProps) {
                           rank={rankFor(item(), index() * columns() + slot())}
                           reserveRankLane={ranked()}
                           actionLabel={item().entry.kind === 'drama' ? '查看详情' : '查看作品'}
-                          actionPlacement={props.target === 'tv' ? 'none' : 'trailing'}
+                          actionPlacement={props.layout.actionPlacement}
                           density="compact"
-                          surface={props.target === 'desktop' ? 'card' : undefined}
+                          surface={props.layout.surface}
                           testID={`ranking-${rankingIdentity(item())}`}
                           selected={props.rankings.selected() === rankingIdentity(item())}
                           buttonRef={(node) => {
@@ -309,12 +353,12 @@ export function RankingsList(props: RankingsListProps) {
 }
 
 /** First-paint rows that keep the approved ranking row geometry; no shimmer or entrance. */
-export function RankingsPending(props: { target: ProductTarget }) {
+export function RankingsPending(props: { layout: RankingsListLayout }) {
   const width = signal(0);
-  const columns = () => rankingColumns(width());
-  const cardWidth = () =>
-    Math.min(132, rankingCardWidth(width(), columns(), rankingGutter(props.target)));
-  if (props.target === 'tv')
+  const columns = () => props.layout.columns(width());
+  const cardWidth = () => props.layout.columnWidth(width(), columns());
+  const renderWidth = () => props.layout.cardWidth(cardWidth());
+  if (props.layout.pending === 'poster')
     return (
       <SkeletonRegion label="正在加载榜单" testID="ranking-pending" class="flex-1">
         <View
@@ -325,8 +369,8 @@ export function RankingsPending(props: { target: ProductTarget }) {
           <Each of={Array.from({ length: width() > 0 ? columns() : 0 }, (_, index) => index)}>
             {() => (
               <View class="flex-1 min-w-0">
-                <View style={{ width: cardWidth() }}>
-                  <PosterCardSkeleton width={cardWidth()} />
+                <View style={{ width: renderWidth() }}>
+                  <PosterCardSkeleton width={renderWidth()} />
                 </View>
               </View>
             )}

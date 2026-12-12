@@ -1,0 +1,22 @@
+import { App as DesktopApp, NativeApp as DesktopNativeApp } from '../src/desktop/App';
+import { App as TvApp, NativeApp as TvNativeApp } from '../src/tv/App';
+import type { AppProps } from '../src/shared/AppRoot';
+import type { NativeAppProps } from '../src/NativeApp';
+import type { ProductTarget } from '@hongguo/ui';
+
+/** Only fixtures and the interactive gallery select a product at runtime. */
+export function App(props: AppProps & { target: ProductTarget }) {
+  return (
+    <If when={props.target === 'tv'} else={<DesktopApp {...props} />}>
+      <TvApp {...props} />
+    </If>
+  );
+}
+
+export function NativeApp(props: NativeAppProps & { target: ProductTarget }) {
+  return (
+    <If when={props.target === 'tv'} else={<DesktopNativeApp {...props} />}>
+      <TvNativeApp {...props} />
+    </If>
+  );
+}

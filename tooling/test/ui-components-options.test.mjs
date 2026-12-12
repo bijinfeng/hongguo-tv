@@ -79,10 +79,12 @@ test('generated Web entries mount production code without native runtime configu
   const origin = 'http://127.0.0.1:4010';
   for (const product of ['desktop', 'tv']) {
     const page = pageEntry(origin, product);
-    assert.match(page, /from '@hongguo\/app'/);
-    assert.ok(page.includes(`target="${product}"`));
+    assert.ok(page.includes(`from '@hongguo/app/${product}'`));
+    assert.doesNotMatch(page, /target=/);
+    assert.doesNotMatch(page, /testing\/app/);
     assert.ok(page.includes(`configureClient("${origin}")`));
     const preview = previewEntry(origin, product);
+    assert.match(preview, /from '@hongguo\/app\/testing\/app'/);
     assert.match(preview, /BusinessGallery/);
     assert.match(preview, /setColorScheme\(colorScheme\(\)/);
     const tests = businessTestEntry(product);

@@ -5,6 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.tsx",
+    "./desktop": "./src/desktop/index.ts",
+    "./tv": "./src/tv/index.ts",
+    "./testing/app": "./test/TargetApp.tsx",
     "./testing": "./test/index.tsx",
     "./preview": "./test/Preview.tsx",
     "./testing/host": "./test/host-tests.ts",
@@ -13,6 +16,7 @@
     "./testing/player-host": "./test/PlayerHost.tsx",
     "./testing/player-media-host": "./test/PlayerMediaHost.tsx",
     "./testing/episode-grid": "./test/EpisodeGrid.tsx",
+    "./testing/collection": "./test/CollectionState.tsx",
     "./testing/poster-collection": "./test/PosterCollectionState.tsx",
     "./testing/native-startup": "./test/NativeStartup.tsx",
     "./testing/search-state": "./test/SearchState.tsx",

@@ -2,7 +2,7 @@ import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from '@hongguo/ui';
 import { configureTransport } from '@hongguo/core-client';
 import { createStore, type Store } from '../src/store';
-import { Search } from '../src/pages/Search';
+import { Search } from '../src/desktop/Search';
 import { SearchForm } from '../src/SearchForm';
 
 /** Explicit synthetic transport ignores abort so lifetime guards are exercised independently. */
@@ -78,7 +78,7 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
         <If when={props.focus}>
           <SearchForm store={owned} />
           <If when={owned.activePage('search')}>
-            <Search store={owned} layout="desktop" />
+            <Search store={owned} />
           </If>
         </If>
         <Text testID="search-state">

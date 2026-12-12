@@ -87,6 +87,14 @@ function accountFixture(
       return ok({ items: [] });
     if (path === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
     if (path === '/api/v1/search') return ok({ items: [], has_more: false });
+    if (path === '/api/v1/category')
+      return ok({
+        items: [],
+        filters: [],
+        has_more: false,
+        session_id: 'account-fixture',
+        next_offset: 0,
+      });
     return { status: 404, body: { ok: false, error: 'Unexpected synthetic account request' } };
   };
   return { state, commands, network, recoveries: () => recoveries };
@@ -142,6 +150,67 @@ export function registerAccountTests(
     });
   }
 
+  test('guest account library keeps only its local destinations on either target', async () => {
+    const fixture = accountFixture(() => ({ error: 'unexpected account mutation' }));
+    const app = await open(entry, {
+      ...dimensions,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      network: { '*': fixture.network, 'POST *': fixture.network },
+    });
+    try {
+      await openAccount(app, target);
+      await app.waitFor('id:account-login-open');
+      await app.waitFor('id:account-library');
+      await app.waitFor('本机片库');
+      expect(app.shows('id:account-history')).toBe(true);
+      expect(app.shows('id:account-favorites')).toBe(true);
+      // Nothing is signed in: no sync, no account state and nothing to merge.
+      expect(app.shows('id:account-sync')).toBe(false);
+      expect(app.shows('id:account-sync-state')).toBe(false);
+      expect(app.shows('id:account-import-open')).toBe(false);
+      // Both layouts open the shared library on the tab the row names.
+      await app.press('id:account-favorites');
+      await app.waitFor('id:history-page');
+      await app.waitFor('还没有收藏的短剧');
+      expect(fixture.commands).toEqual([]);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  test('signed-in account library offers the same destinations, sync and import on either target', async () => {
+    const fixture = accountFixture(() => ({ error: 'unexpected account mutation' }));
+    fixture.state.account = { ...signedIn(), guest_history: { total: 2, available: 2 } };
+    fixture.state.library = library(accountId);
+    const app = await open(entry, {
+      ...dimensions,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      network: { '*': fixture.network, 'POST *': fixture.network },
+    });
+    try {
+      await app.waitFor(target === 'tv' ? 'id:nav-mine' : 'id:nav-history');
+      await openAccount(app, target, '集成账号');
+      await app.waitFor('id:account-history');
+      await app.waitFor('id:account-favorites');
+      await app.waitFor('id:account-sync');
+      await app.waitFor('id:account-import-open');
+      await app.waitFor('我的片库');
+      // The sync state and the guest count are read from the account snapshot, never guessed.
+      await app.waitFor('尚未同步');
+      expect(app.texts().some((text) => text.includes('合并登录前观看记录（2）'))).toBe(true);
+      await app.press('id:account-history');
+      await app.waitFor('id:history-202');
+      // Opening a library and showing the import entry are reads: no account command is sent.
+      expect(fixture.commands).toEqual([]);
+    } finally {
+      app.dispose();
+    }
+  });
+
   test('restored account keeps activity actions reachable at the approved desktop size', async () => {
     const fixture = accountFixture(() => ({ error: 'unexpected account mutation' }));
     fixture.state.account = signedIn();
@@ -159,6 +228,66 @@ export function registerAccountTests(
     expect(app.shows('id:account-notifications')).toBe(true);
     expect(app.shows('id:account-following')).toBe(true);
     expect(app.shows('id:account-reservations')).toBe(true);
+  });
+
+  test('account login keeps target editing activation and field validation without sending a request', async () => {
+    const fixture = accountFixture(() => ({ error: 'unexpected account mutation' }));
+    const app = await open(entry, {
+      ...dimensions,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      network: { '*': fixture.network, 'POST *': fixture.network },
+    });
+    try {
+      await openAccount(app, target);
+      await app.press('id:account-login-open');
+      await app.press('id:account-method-phone');
+      await app.waitFor(target === 'tv' ? 'id:account-phone-activate' : 'id:account-phone');
+      expect(app.shows('id:account-phone-activate')).toBe(target === 'tv');
+      if (target === 'tv') await app.press('id:account-phone-activate');
+      await app.type('id:account-phone', '12');
+      if (target === 'tv') await app.keyboard.press('escape');
+      await app.press('id:account-existing-code');
+      await app.waitFor('请输入正确的手机号。');
+      expect(app.shows('id:account-login-feedback')).toBe(false);
+      expect(fixture.commands).toEqual([]);
+      await app.press('role:button[Close]');
+      await app.waitFor('id:account-login-dialog', { state: 'gone' });
+      await app.press('id:account-login-open');
+      await app.waitFor(target === 'tv' ? 'id:account-phone-activate' : 'id:account-phone');
+      expect(fixture.commands).toEqual([]);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  test('account QR placeholder changes to expired without inventing an image or another attempt', async () => {
+    const fixture = accountFixture(({ command }, state) => {
+      expect(command.action).toBe('qr_start');
+      state.account = { ...guest(), login: { ...qr(), state: 'expired' } };
+      return ok(state);
+    });
+    const app = await open(entry, {
+      ...dimensions,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      network: { '*': fixture.network, 'POST *': fixture.network },
+    });
+    try {
+      await openAccount(app, target);
+      await app.press('id:account-login-open');
+      await app.waitFor('text:等待二维码');
+      await app.press('id:account-qr-start');
+      await app.waitFor('text:已过期');
+      await app.waitFor('登录已过期，请重新开始');
+      expect(app.shows('红果 App 登录二维码')).toBe(false);
+      await app.wait(4000);
+      expect(fixture.commands.map(({ command }) => command.action)).toEqual(['qr_start']);
+    } finally {
+      app.dispose();
+    }
   });
 
   test('synthetic account App QR buttons poll real shared state and show failures without starting another attempt', async () => {
@@ -485,6 +614,44 @@ export function registerAccountTests(
       app.dispose();
     },
   );
+
+  native('import that removes its entry returns focus to history', async () => {
+    const fixture = accountFixture(({ command }, state) => {
+      expect(command.action).toBe('import_guest_history');
+      state.account = { ...state.account, guest_history: { total: 1, available: 0 } };
+      state.library = {
+        ...state.library,
+        entries: [...state.library.entries, ...library().entries],
+      };
+      return ok({ ...state, import_history: { imported: 1, remaining: 0 } });
+    });
+    fixture.state.account = { ...signedIn(), guest_history: { total: 1, available: 1 } };
+    fixture.state.library = library(accountId);
+    const app = await open(entry, {
+      ...dimensions,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      network: { '*': fixture.network, 'POST *': fixture.network },
+    });
+    try {
+      await openAccount(app, target, '集成账号');
+      await app.waitUntil(() => app.enabled('id:account-import-open'));
+      await app.press('id:account-import-open');
+      await app.press('id:account-import-confirm');
+      await app.waitFor('已合并 1 条记录。');
+      await app.waitFor('id:account-import', { state: 'gone' });
+      expect(app.shows('id:account-import-open')).toBe(false);
+      await app.wait(80);
+      await app.keyboard.press('enter');
+      await app.waitFor('id:history-101');
+      expect(fixture.commands.map(({ command }) => command.action)).toEqual([
+        'import_guest_history',
+      ]);
+    } finally {
+      app.dispose();
+    }
+  });
 
   test('synthetic account import lost response reconciles state without inventing completion counts', async () => {
     const fixture = accountFixture(({ command }, state) => {
