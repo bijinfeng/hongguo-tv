@@ -56,7 +56,9 @@ function unpack(archive, into) {
   if (!isFile(archive)) throw new Error(`Missing desktop archive: ${basename(archive)}`);
   if (archive.endsWith('.zip')) {
     // Windows runners ship bsdtar but not Info-ZIP's unzip; tar reads zip on every platform here.
-    if (process.platform === 'win32') output('tar', ['-xf', archive, '-C', into]);
+    // Windows runners ship GNU tar, which reads a drive path as a remote host without this.
+    if (process.platform === 'win32')
+      output('tar', ['--force-local', '-xf', archive, '-C', into]);
     else output('unzip', ['-q', archive, '-d', into]);
   } else if (archive.endsWith('.tar.gz')) output('tar', ['-xzf', archive, '-C', into]);
   else throw new Error(`Unsupported desktop archive: ${basename(archive)}`);

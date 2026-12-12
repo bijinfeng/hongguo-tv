@@ -508,6 +508,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
+          # The action's bundled 8.24.3 predates the `[[allowlists]]` schema used by
+          # `.gitleaks.toml`; it silently ignored the fixture allowlists. 8.30.1 understands
+          # the config, and the full-history scan sees the same deterministic test vectors.
+          GITLEAKS_VERSION: 8.30.1
           # Read-only workflow permissions: no PR comments or SARIF uploads, but the job still
           # fails and its summary lists findings.
           GITLEAKS_ENABLE_COMMENTS: false
