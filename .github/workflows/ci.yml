@@ -307,8 +307,10 @@ jobs:
           # Desktop macOS uses the source-keyed rolling entry below instead: its stable key is
           # immutable, so the app's Rust artifacts could never refresh after a source change.
           # The other hosts keep the stable generation because they stop at check/build and are
-          # not on the critical path; their caches stay small and predictable.
-          cache-directories: ${{ (matrix.target == 'desktop' && matrix.os == 'macos-15') && '' || format('{0}/apps/{1}/target', github.workspace, matrix.target) }}
+          # not on the critical path; their caches stay small and predictable. The condition
+          # must return `''` for desktop macOS; `condition && '' || path` would fall through to
+          # the path because the empty string is falsy.
+          cache-directories: ${{ (matrix.target != 'desktop' || matrix.os != 'macos-15') && format('{0}/apps/{1}/target', github.workspace, matrix.target) || '' }}
           # Only the master run writes, for the same reason as the rust job above: this cache
           # is the large one (the runner alone compresses to ~250 MB per app), so a generation
           # per pull request would evict itself before the next run could restore it.
@@ -356,16 +358,18 @@ jobs:
         run: |
           set -euo pipefail
           # macOS runs the behavior suite, so its cached artifact is the headless runner.
-          # Windows and Linux stop at check/build; their proof is the describe/host binary.
+          # Windows and Linux stop at check/build; `nsh check` writes the proof under
+          # `target/<profile>/deps`, and `nsh build` may only emit the bundle, so looking at
+          # `target/debug` alone made a cold check/build fail the assert (run 49056437824).
           # `-type f` keeps the dep file beside the binary from satisfying the check.
           if [ "$MATRIX_OS" = 'macos-15' ]; then
             found=$(find target/debug -maxdepth 1 -type f \( -name 'nsh-app-*-test' -o -name 'nsh-app-*-test.exe' \) -print -quit)
           else
-            found=$(find target/debug -maxdepth 1 -type f -name 'nsh-app-*' ! -name '*.d' -print -quit)
+            found=$(find target -maxdepth 4 -type f \( -name '*nsh_app*' -o -name 'nsh-app-*' \) ! -name '*.d' -print -quit)
           fi
           if [ -z "$found" ]; then
             echo "::error::nsh did not build into apps/${{ matrix.target }}/target"
-            find . .nsh -maxdepth 5 -name 'nsh-app-*' ! -name '*.d' -print 2>/dev/null
+            find target .nsh -maxdepth 6 \( -name '*nsh_app*' -o -name 'nsh-app-*' \) ! -name '*.d' -print 2>/dev/null
             exit 1
           fi
           echo "Cached build artifact: $found"
