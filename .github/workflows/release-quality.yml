@@ -1,0 +1,178 @@
+# Shared release-source quality gate. `release-publish` calls it before building and
+# `release-validation` calls it as its whole verification; both used to carry a copy of this
+# job (one inline, one as a separate `pnpm verify` workflow).
+name: Release quality
+
+on:
+  workflow_call:
+    inputs:
+      source_sha:
+        description: Exact 40-character commit to verify
+        required: true
+        type: string
+      tag:
+        description: SemVer tag to match against the checked-out version; empty for validation
+        required: false
+        default: ''
+        type: string
+      record:
+        description: Write and upload the release-validation metadata artifact
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  quality:
+    name: Verify or reuse exact release source
+    runs-on: ubuntu-24.04
+    # Reuse the exact-source CI result on a general runner; wait for an in-flight run rather
+    # than duplicating it. A fallback verify covers a SHA with no CI run at all, and the
+    # platform-specific release builds start in parallel in the caller.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Validate release identity
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          # Validation is dispatched without a tag; publish always supplies one.
+          if [[ -n "$RELEASE_TAG" ]]; then
+            [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            test "$RELEASE_TAG" = "v$version"
+          fi
+      # Reuse the exact-source CI result so a publish does not compile and test the same tree
+      # again. macOS capacity cancellations are allowed here because release builds below still
+      # run the macOS desktop and TV jobs; every other required job must have passed.
+      #
+      # A publish is normally dispatched right after the version merge, while CI for that merge
+      # is still running. The old code checked once, found no completed run and fell back to a
+      # full `pnpm verify` (~85 minutes) that duplicated work CI was about to finish. Wait for
+      # the in-flight CI run instead. Only a SHA with no CI run at all (a manually selected or
+      # older commit) uses the fallback verification; a completed CI that did not pass fails the
+      # release, because re-verifying a tree CI rejected is not a second opinion.
+      - id: ci-evidence
+        name: Reuse successful CI for exact source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          response="$RUNNER_TEMP/ci-runs.json"
+          # CI takes 36-45 minutes on a warm cache. Leave the job's 90-minute budget room for
+          # the checks after the wait; a CI still running after this deadline is an operator
+          # problem, not a reason to duplicate 85 minutes of verification.
+          deadline=$((SECONDS + 4500))
+          while :; do
+            curl --fail --silent --show-error --location \
+              --header "Accept: application/vnd.github+json" \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SOURCE_SHA&per_page=100" \
+              > "$response"
+            pending=$(jq -r --arg source "$SOURCE_SHA" '
+              .workflow_runs[]
+              | select(.name == "CI" and .head_sha == $source and .status != "completed")
+              | .id
+            ' "$response")
+            [[ -z "$pending" ]] && break
+            if (( SECONDS >= deadline )); then
+              echo "::error::CI for $SOURCE_SHA is still running; rerun this publish after it completes."
+              exit 1
+            fi
+            echo "CI for $SOURCE_SHA is still running; waiting for it instead of verifying the same tree twice"
+            sleep 30
+          done
+          reusable=false
+          while read -r run_id; do
+            jobs="$RUNNER_TEMP/ci-jobs-$run_id.json"
+            curl --fail --silent --show-error --location \
+              --header "Accept: application/vnd.github+json" \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+              > "$jobs"
+            if jq -e '
+              [.jobs[] | select(.name != "required" and (.name | test("\\(macos-15\\)$") | not)) | .conclusion] as $required
+              | ($required | length > 0 and any(. == "success") and all(. == "success" or . == "skipped"))
+            ' "$jobs" > /dev/null; then
+              reusable=true
+              break
+            fi
+          done < <(jq -r --arg source "$SOURCE_SHA" \
+            '.workflow_runs[] | select(.name == "CI" and .head_sha == $source and .status == "completed") | .id' \
+            "$response")
+          if [[ "$reusable" == true ]]; then
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Reusing successful CI for $SOURCE_SHA"
+          elif jq -e --arg source "$SOURCE_SHA" \
+            '[.workflow_runs[] | select(.name == "CI" and .head_sha == $source)] | length > 0' \
+            "$response" > /dev/null; then
+            echo "::error::CI for $SOURCE_SHA completed without a reusable result; fix CI instead of re-verifying it."
+            exit 1
+          else
+            echo "reuse=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No CI run for $SOURCE_SHA; running full release verification"
+          fi
+      # Only the fallback verification needs pnpm, the pinned NSH and the Rust quality tools.
+      # Installing them before the evidence query cost 7m38s on every publish that reused CI
+      # (run 48969814938); the reuse path now pays only the checkout and the API query. The
+      # metadata record needs pnpm even when the source reuses CI, but never NSH or the tools.
+      - if: steps.ci-evidence.outputs.reuse != 'true' || inputs.record
+        run: npm install --global pnpm@11.1.3
+      - if: steps.ci-evidence.outputs.reuse != 'true' || inputs.record
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        name: Install pinned NSH
+        run: |
+          curl --fail --silent --show-error --location https://nsh.dev/install.sh -o "$RUNNER_TEMP/nsh-install.sh"
+          NSH_VERSION="v$(cat .nsh-version)" sh "$RUNNER_TEMP/nsh-install.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        run: pnpm setup:runtime
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        run: pnpm setup:tools
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        name: Install the Linux engine's GTK baseline for fallback verify
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes libgtk-4-dev clang \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        name: Prepare the workspace for fallback verification
+        run: pnpm setup:workspace
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        run: pnpm verify
+      # `release-validation` asks for this record; `release-publish` does not. It is written
+      # after the evidence/fallback decision and before the upload, so it always describes the
+      # exact checked-out source rather than a branch ref.
+      - if: inputs.record
+        id: source
+        name: Resolve checked out source
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - if: inputs.record
+        name: Write source validation metadata
+        run: pnpm release metadata --artifact product-version.json --target source-metadata --source-sha "${{ steps.source.outputs.sha }}" --out release-validation.json
+      - if: inputs.record
+        name: Upload validation record
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-validation-${{ github.run_id }}
+          path: release-validation.json
+          if-no-files-found: error
+          retention-days: 14

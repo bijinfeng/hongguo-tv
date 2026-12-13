@@ -9,6 +9,10 @@ const workflow = await readFile(
   new URL('../../.github/workflows/release-publish.yml', import.meta.url),
   'utf8',
 );
+const qualityWorkflow = await readFile(
+  new URL('../../.github/workflows/release-quality.yml', import.meta.url),
+  'utf8',
+);
 const step = workflow
   .split('      - name: Ensure release tag matches source\n')[1]
   ?.split('\n      - name:')[0];
@@ -80,10 +84,11 @@ if (args.includes('--method')) {
 });
 
 test('release quality reuses exact-source CI before falling back to verify', () => {
-  assert.match(workflow, /quality:[\s\S]*runs-on: ubuntu-24\.04/);
-  assert.match(workflow, /permissions:\n  actions: read\n  contents: read/);
-  assert.match(workflow, /actions\/runs\?head_sha=\$SOURCE_SHA&per_page=100/);
-  assert.match(workflow, /actions\/runs\/\$run_id\/jobs\?per_page=100/);
-  assert.match(workflow, /macos-15/);
-  assert.match(workflow, /if: steps\.ci-evidence\.outputs\.reuse != 'true'/);
+  assert.match(workflow, /uses: \.\/\.github\/workflows\/release-quality\.yml/);
+  assert.match(qualityWorkflow, /quality:[\s\S]*runs-on: ubuntu-24\.04/);
+  assert.match(qualityWorkflow, /permissions:\n  actions: read\n  contents: read/);
+  assert.match(qualityWorkflow, /actions\/runs\?head_sha=\$SOURCE_SHA&per_page=100/);
+  assert.match(qualityWorkflow, /actions\/runs\/\$run_id\/jobs\?per_page=100/);
+  assert.match(qualityWorkflow, /macos-15/);
+  assert.match(qualityWorkflow, /if: steps\.ci-evidence\.outputs\.reuse != 'true'/);
 });
