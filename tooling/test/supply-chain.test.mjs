@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -68,7 +68,13 @@ test('TV Gradle builds use strict dependency verification without metadata write
 });
 
 test('workflow actions stay pinned to commits', async () => {
-  for (const path of ['.github/workflows/ci.yml', '.github/workflows/release-publish.yml']) {
+  const workflows = (await readdir(resolve(root, '.github/workflows')))
+    .filter((name) => name.endsWith('.yml'))
+    .map((name) => `.github/workflows/${name}`);
+  const actions = (await readdir(resolve(root, '.github/actions'), { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => `.github/actions/${entry.name}/action.yml`);
+  for (const path of [...workflows, ...actions]) {
     const workflow = await read(path);
     for (const line of workflow.split('\n')) {
       const action = /^\s*-?\s*uses:\s*(\S+)/.exec(line)?.[1];

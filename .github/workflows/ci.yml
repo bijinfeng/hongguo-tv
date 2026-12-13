@@ -61,8 +61,10 @@ jobs:
     if: needs.scope.outputs.rust == 'true'
     strategy:
       fail-fast: false
+      # Ubuntu runs inside `workspace` so clippy executes once; the macOS and Windows rows
+      # still prove the host-specific Rust tests, which the workspace job cannot.
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        os: [macos-15, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -78,12 +80,9 @@ jobs:
           tool: cargo-nextest@0.9.151
       - run: rustup show active-toolchain
       - run: cargo fmt --all -- --check
-      # Shares one cache with the workspace job on the same OS, which is why the key carries the
-      # generation: `cache-directories` (the app crates' `nsh check` output, added there) is not
-      # part of rust-cache's key, so both jobs must name the same generation or the shared entry
-      # is split in two. Only the master run writes. A pull request that saved would race the
-      # others for one key and the 10 GB allowance cannot hold a generation per branch — the four
-      # generations it came to hold were 12.4 GB, so every save evicted a cache someone needed.
+      # The Ubuntu generation is owned by `workspace` and `ui`; these two rows only need their
+      # own host cache. Only the master run writes: a generation per pull request would evict
+      # itself before the next run could restore it.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ${{ format('v2-{0}', matrix.os) }}
@@ -153,6 +152,11 @@ jobs:
           NSH_VERSION="v$(cat .nsh-version)" sh "$RUNNER_TEMP/nsh-install.sh"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+      # `rust` now covers macOS/Windows only; the Ubuntu nextest/doc pass lives here beside
+      # clippy, so the workspace tests are compiled once instead of in two jobs.
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: cargo-nextest@0.9.151
       - run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -170,6 +174,10 @@ jobs:
       - run: pnpm doctor:workspace
       - run: pnpm check
       - run: pnpm build
+      # The Ubuntu half of the Rust matrix. `rust` only runs macOS/Windows now, and these two
+      # commands reuse the clippy/test artifacts in the same cache.
+      - run: cargo nextest run --locked --workspace
+      - run: cargo test --locked --workspace --doc
       # The cache entry above saves `apps/*/target`; a check that builds somewhere else would
       # make every run cold while all of this still passed. `web` has no Rust crate, so only the
       # two native apps are asserted.
