@@ -322,9 +322,9 @@ try {
       break;
     }
     case 'prepare':
-      // Writes the gitignored runtime config the app entry imports. CI runs `nsh test` directly
-      // (ci.yml, "Behavior in <target>"), which skips `nsh check`/`build` — the commands that
-      // would otherwise write this file — so the job calls `pnpm setup:runtime` first.
+      // Writes the gitignored runtime config the app entry imports. CI calls this first: the
+      // macOS behavior step runs `nsh test` directly and skips `nsh check`/`build` — the
+      // commands that would otherwise write this file.
       for (const app of selected) await runtimeConfig(app);
       break;
     case 'dev':

@@ -24,8 +24,9 @@ jobs:
   quality:
     name: Verify or reuse exact release source
     runs-on: ubuntu-24.04
-    # Reuse the exact-source CI result on a general runner. A fallback verify stays available
-    # for manually selected or older SHAs; platform-specific release builds remain below.
+    # Reuse the exact-source CI result on a general runner; wait for an in-flight run rather
+    # than duplicating it. A fallback verify covers a SHA with no CI run at all, and the
+    # platform-specific release builds start in parallel below.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -36,8 +37,6 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - run: npm install --global pnpm@11.1.3
-      - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Validate release identity
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -49,17 +48,16 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
           test "$RELEASE_TAG" = "v$version"
-      - name: Install pinned NSH
-        run: |
-          curl --fail --silent --show-error --location https://nsh.dev/install.sh -o "$RUNNER_TEMP/nsh-install.sh"
-          NSH_VERSION="v$(cat .nsh-version)" sh "$RUNNER_TEMP/nsh-install.sh"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
-      - run: pnpm setup:runtime
-      - run: pnpm setup:tools
       # Reuse the exact-source CI result so a publish does not compile and test the same tree
       # again. macOS capacity cancellations are allowed here because release builds below still
       # run the macOS desktop and TV jobs; every other required job must have passed.
+      #
+      # A publish is normally dispatched right after the version merge, while CI for that merge
+      # is still running. The old code checked once, found no completed run and fell back to a
+      # full `pnpm verify` (~85 minutes) that duplicated work CI was about to finish. Wait for
+      # the in-flight CI run instead. Only a SHA with no CI run at all (a manually selected or
+      # older commit) uses the fallback verification; a completed CI that did not pass fails the
+      # release, because re-verifying a tree CI rejected is not a second opinion.
       - id: ci-evidence
         name: Reuse successful CI for exact source
         env:
@@ -68,11 +66,29 @@ jobs:
         run: |
           set -euo pipefail
           response="$RUNNER_TEMP/ci-runs.json"
-          curl --fail --silent --show-error --location \
-            --header "Accept: application/vnd.github+json" \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SOURCE_SHA&per_page=100" \
-            > "$response"
+          # CI takes 36-45 minutes on a warm cache. Leave the job's 90-minute budget room for
+          # the checks after the wait; a CI still running after this deadline is an operator
+          # problem, not a reason to duplicate 85 minutes of verification.
+          deadline=$((SECONDS + 4500))
+          while :; do
+            curl --fail --silent --show-error --location \
+              --header "Accept: application/vnd.github+json" \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SOURCE_SHA&per_page=100" \
+              > "$response"
+            pending=$(jq -r --arg source "$SOURCE_SHA" '
+              .workflow_runs[]
+              | select(.name == "CI" and .head_sha == $source and .status != "completed")
+              | .id
+            ' "$response")
+            [[ -z "$pending" ]] && break
+            if (( SECONDS >= deadline )); then
+              echo "::error::CI for $SOURCE_SHA is still running; rerun this publish after it completes."
+              exit 1
+            fi
+            echo "CI for $SOURCE_SHA is still running; waiting for it instead of verifying the same tree twice"
+            sleep 30
+          done
           reusable=false
           while read -r run_id; do
             jobs="$RUNNER_TEMP/ci-jobs-$run_id.json"
@@ -94,10 +110,33 @@ jobs:
           if [[ "$reusable" == true ]]; then
             echo "reuse=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Reusing successful CI for $SOURCE_SHA"
+          elif jq -e --arg source "$SOURCE_SHA" \
+            '[.workflow_runs[] | select(.name == "CI" and .head_sha == $source)] | length > 0' \
+            "$response" > /dev/null; then
+            echo "::error::CI for $SOURCE_SHA completed without a reusable result; fix CI instead of re-verifying it."
+            exit 1
           else
             echo "reuse=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No successful CI run for $SOURCE_SHA; running full release verification"
+            echo "::notice::No CI run for $SOURCE_SHA; running full release verification"
           fi
+      # Only the fallback verification needs pnpm, the pinned NSH and the Rust quality tools.
+      # Installing them before the evidence query cost 7m38s on every publish that reused CI
+      # (run 48969814938); the reuse path now pays only the checkout and the API query.
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        run: npm install --global pnpm@11.1.3
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        name: Install pinned NSH
+        run: |
+          curl --fail --silent --show-error --location https://nsh.dev/install.sh -o "$RUNNER_TEMP/nsh-install.sh"
+          NSH_VERSION="v$(cat .nsh-version)" sh "$RUNNER_TEMP/nsh-install.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        run: pnpm setup:runtime
+      - if: steps.ci-evidence.outputs.reuse != 'true'
+        run: pnpm setup:tools
       - if: steps.ci-evidence.outputs.reuse != 'true'
         name: Install the Linux engine's GTK baseline for fallback verify
         run: |
@@ -125,7 +164,11 @@ jobs:
           package-manager-cache: false
       - run: npm install --global pnpm@11.1.3
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: cargo install --locked cargo-deny --version 0.20.2
+      # The same prebuilt binary CI uses; `cargo install` compiled cargo-deny from source on
+      # every publish and kept the platform builds waiting behind `security`.
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: cargo-deny@0.20.2
       - run: pnpm security
 
   secrets:
@@ -143,6 +186,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
+          # The action's bundled 8.24.3 predates the `[[allowlists]]` schema used by
+          # `.gitleaks.toml`; it silently ignored the fixture allowlists and failed a
+          # full-history scan on deterministic test vectors. 8.30.1 understands the config.
           GITLEAKS_VERSION: 8.30.1
           GITLEAKS_ENABLE_COMMENTS: false
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
@@ -168,8 +214,12 @@ jobs:
           upload-release-assets: false
 
   desktop:
+    # The platform builds start beside the quality job instead of after it. They validate the
+    # exact source identity themselves, and `publish` still waits for quality through `sbom` and
+    # `secrets`; a failed CI therefore costs build time, never a release. This overlaps the
+    # ~25-minute build with the CI wait that normally dominates a publish.
     name: Build desktop archive (${{ matrix.platform }})
-    needs: [quality, security]
+    needs: [security]
     strategy:
       fail-fast: false
       matrix:
@@ -351,7 +401,7 @@ jobs:
 
   tv:
     name: Build signed TV release
-    needs: [quality, security]
+    needs: [security]
     runs-on: ubuntu-24.04
     environment: release-signing
     timeout-minutes: 60
@@ -477,7 +527,7 @@ jobs:
 
   status:
     name: Build the static Linux x86_64 status binary
-    needs: [quality, security]
+    needs: [security]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

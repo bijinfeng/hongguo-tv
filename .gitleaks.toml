@@ -1,3 +1,6 @@
+# `[[allowlists]]` is the current schema; gitleaks-action's bundled 8.24.3 silently ignores it
+# (and therefore every allowlist below) while still exiting non-zero on the fixtures. The
+# workflows pin GITLEAKS_VERSION=8.30.1, which understands the config.
 [extend]
 useDefault = true
 
