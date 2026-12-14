@@ -190,7 +190,7 @@ async fn one_truncated_range_is_retried_once() {
     let before = server.requests.load(Ordering::SeqCst);
     server.truncate.store(true, Ordering::SeqCst);
     let got = read_range_with_retry(
-        &Client::new(),
+        &crate::http::client_builder().build().unwrap(),
         &url,
         start,
         end,
