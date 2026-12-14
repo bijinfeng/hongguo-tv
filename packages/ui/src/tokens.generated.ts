@@ -1,4 +1,4 @@
-// Generated from DESIGN.md by tooling/src/design-tokens.mjs. Do not edit; run pnpm design:codegen.
+// Generated from DESIGN.md by tooling/src/codegen.mjs. Do not edit; run pnpm design:codegen.
 // Official controls own their typography; these are the app content roles.
 
 export const typeTokens = {

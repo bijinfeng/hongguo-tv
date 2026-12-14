@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { coverImages } from './fixture-covers.mjs';
+import { coverImages } from './fixture-server.mjs';
 
 const ids = {
   weekly: 'weekly & raw',
@@ -19,8 +19,19 @@ const option = (id, label, selected = false) => ({
   panels: [],
 });
 
-/** Synthetic GET-only HTTP source for the production rankings page and its destinations. */
-export async function rankingsFixture({ port = 0, terminalDelayMs = 1600 } = {}) {
+/**
+ * Synthetic GET-only HTTP source for the production rankings page and its destinations.
+ *
+ * `destinationFaults` keeps the visual Web fixture's recovery evidence: a malformed identity,
+ * one retryable detail failure and a delayed season detail. Host suites leave it off so their
+ * traffic stays predictable.
+ */
+export async function rankingsFixture({
+  port = 0,
+  terminalDelayMs = 1600,
+  destinationFaults = false,
+  detailDelayMs = 1600,
+} = {}) {
   const images = await coverImages();
   const requests = [];
   const writes = [];
@@ -29,6 +40,7 @@ export async function rankingsFixture({ port = 0, terminalDelayMs = 1600 } = {})
   let epoch = 0;
   let sessions = new Map();
   let attempts = new Map();
+  const destinationAttempts = new Map();
   const picture = (id) => `${origin}/rankings-cover/${Number(id) % images.length}`;
   const drama = (id) => ({
     series_id: id,
@@ -137,10 +149,28 @@ export async function rankingsFixture({ port = 0, terminalDelayMs = 1600 } = {})
         params.get('content_type') !== ''
       )
         return invalid(path, 'Unexpected detail parameters');
-      return ok({
+      if (destinationFaults && id === '102') {
+        const count = (destinationAttempts.get(id) ?? 0) + 1;
+        destinationAttempts.set(id, count);
+        if (count === 1)
+          return ok({
+            series_id: '101',
+            title: '错误身份',
+            cover: '',
+            intro: '',
+            episodes: [],
+          });
+        if (count === 2)
+          return {
+            status: 503,
+            body: { ok: false, code: 'FIXTURE_OFFLINE', error: '详情暂时不可用，请稍后重试' },
+          };
+      }
+      const detail = ok({
         ...drama(id),
         episodes: [1, 2].map((index) => ({ index, video_id: `${id}${index}`, locked: false })),
       });
+      return destinationFaults && id === '201' ? { ...detail, delay: detailDelayMs } : detail;
     }
     // Browsing home warms a category read in headless hosts before the rail is pressed.
     if (url.pathname === '/api/v1/category')
@@ -160,6 +190,7 @@ export async function rankingsFixture({ port = 0, terminalDelayMs = 1600 } = {})
       epoch++;
       sessions = new Map();
       attempts = new Map();
+      destinationAttempts.clear();
     }
     if (
       [...params.keys()].some(

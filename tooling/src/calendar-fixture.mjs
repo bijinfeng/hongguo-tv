@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { calendarFixture as createCalendarData } from '../../packages/app/test/calendar-fixture.ts';
-import { coverImages } from './fixture-covers.mjs';
+import { coverImages } from './fixture-server.mjs';
 
 /** GET-only local calendar fixture; never contacts a real source, account or player. */
 export async function calendarFixture({

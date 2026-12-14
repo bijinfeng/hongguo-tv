@@ -3,11 +3,10 @@ import { resolve } from 'node:path';
 import { createServer, request as httpRequest } from 'node:http';
 import { browsingFixture } from './browsing-fixture.mjs';
 import { calendarFixture } from './calendar-fixture.mjs';
-import { radarFixture } from './radar-fixture.mjs';
+import { rankingsFixture } from './rankings-fixture.mjs';
 import { closeFixtureServer } from './fixture-server.mjs';
 import { startCoreApi, stop } from './dev.mjs';
-import { child, executable, output, root, rustEnvironment } from './process.mjs';
-import { wasmEnvironment } from './wasm-environment.mjs';
+import { child, executable, output, root, rustEnvironment, wasmEnvironment } from './process.mjs';
 
 /** All UI work uses the NSH Web host; target identifies the product layout only. */
 export async function uiWeb({ command, target, port, data = 'fixture', browser, filter }) {
@@ -63,18 +62,21 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
       fixtures.push(browsing);
       const calendar = await calendarFixture();
       fixtures.push(calendar);
-      const radar = await radarFixture();
-      fixtures.push(radar);
+      const rankings = await rankingsFixture({ destinationFaults: true });
+      fixtures.push(rankings);
       const routes = [
         { matches: /^\/api\/v1\/lists\/(?:calendar|new)(?:\?|$)/, origin: calendar.origin },
-        { matches: /^\/api\/v1\/lists\/rank(?:\?|$)/, origin: radar.origin },
+        { matches: /^\/api\/v1\/lists\/rank(?:\?|$)/, origin: rankings.origin },
         // These synthetic identities belong only to the rankings fixture. Browsing owns
         // the shared detail path for its own IDs, including the overlapping drama 201.
-        { matches: /^\/api\/v1\/actors\/works\?actor_id=(?:101|202)$/, origin: radar.origin },
+        {
+          matches: /^\/api\/v1\/actors\/works\?actor_id=(?:101|202)$/,
+          origin: rankings.origin,
+        },
         {
           matches:
             /^\/api\/v1\/series\/(?:detail|seasons)\?series_id=(?:101|102|5[0-4]\d|55[01]|90[12])(?:&|$)/,
-          origin: radar.origin,
+          origin: rankings.origin,
         },
       ];
       proxy = createServer(async (request, response) => {

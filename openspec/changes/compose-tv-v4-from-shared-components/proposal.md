@@ -28,7 +28,7 @@ TV v4已形成18页的候选设计及字号／安全区规则，但生产仍使�
 
 ## Impact
 
-未来实现涉及`DESIGN.md`、`tooling/src/design-tokens.mjs`及测试、`packages/ui`、`packages/app`、相关开发预览和验收入口。只有实际宿主度量检查证明必要时，才另列Android宿主适配修改；不预先改density或原生媒体surface。
+未来实现涉及`DESIGN.md`、`tooling/src/codegen.mjs`及测试、`packages/ui`、`packages/app`、相关开发预览和验收入口。只有实际宿主度量检查证明必要时，才另列Android宿主适配修改；不预先改density或原生媒体surface。
 
 预期无新增运行依赖、Rust DTO、数据库或网络协议变更，不实施账号／持久化迁移，不覆盖其他活跃变更。旧`implement-approved-browsing-ui`的未验收项继续保留；其TV外观由本变更接续，协议与实际验收不因新设计而自动完成。正在推进的诊断、账号、播放等变更以届时工作区真实源码整合。
 

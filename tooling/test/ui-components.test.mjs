@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { uiComponentsOptions } from '../src/ui-components-options.mjs';
+import { uiComponentsOptions } from '../src/ui-components.mjs';
 import { pageEntry, previewEntry, businessTestEntry, sweepTestEntries } from '../src/ui-web.mjs';
+
+// The option parser stays pure so these tests can exercise it without generating a host.
 
 test('routine tests cover both product layouts and previews default to desktop and live data', () => {
   assert.deepEqual(uiComponentsOptions(['test']), {

@@ -63,6 +63,8 @@ check／build／test 可加 `--target harness|desktop|tv`，默认三个工程�
 
 本地预检用 `pnpm verify:quick`：默认跑 doctor、格式、lint、契约／主题／依赖生成检查、发布版本检查和 tooling 测试；加 `--target` 时再跑 workspace Clippy 与对应 NSH 类型检查。它不跑 build 或三端行为套件，不能替代完整 verify。
 
+[`tooling/README.md`](../tooling/README.md) 按用途列出全部 Node 入口、fixture 和真机编排命令；新脚本必须在此登记，否则 `pnpm test:tooling` 失败。能注册为 `*.test.tsx` 的行为不要新增 Node wrapper。
+
 真实匿名流程使用现有工具，不注入合成响应或直接伪造观看记录：
 
 ```sh

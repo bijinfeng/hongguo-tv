@@ -60,8 +60,8 @@
 
 当前源码（`c93f017`）在无头 Chromium 宿主上补齐 5.1／5.2 的缺失截图：
 
-- `node tooling/src/player-host.mjs web` 2／2 通过（reduced motion false／true），写出 `artifacts/playback/player-web/player-{light,dark}.png`、`episodes-{light,dark}.png` 及 reduced-motion 两图；桌面画面＋选集栏、24 集分段（49–72 段、锁定 60）和恢复路径均在当前源码上渲染。
-- `node tooling/src/player-media-host.mjs web` 1／1 通过（自制媒体暂停／seek／选项／完成，两个稳定 Video host，6 次历史写入），写出 `artifacts/playback/media-web/paused-{light,dark}.png`；证明控件／面板更新不重挂载 Video。
+- `node tooling/src/host-suite.mjs player web` 2／2 通过（reduced motion false／true），写出 `artifacts/playback/player-web/player-{light,dark}.png`、`episodes-{light,dark}.png` 及 reduced-motion 两图；桌面画面＋选集栏、24 集分段（49–72 段、锁定 60）和恢复路径均在当前源码上渲染。
+- `node tooling/src/host-suite.mjs media web` 1／1 通过（自制媒体暂停／seek／选项／完成，两个稳定 Video host，6 次历史写入），写出 `artifacts/playback/media-web/paused-{light,dark}.png`；证明控件／面板更新不重挂载 Video。
 - TV 侧沿用当前源码的 `PlayerAcceptance` 32／32 × 浅色／深色／130%／200%：12 集面板、焦点／返回、媒体键、锁定后继与设置面板；模拟器注入的遥控属于本项验收。
 - macOS 的交互全屏与真实官网播放未观察，仍由 5.5／6.2／6.3 保留，不因本轮 harness 截图勾选。5.3／5.4 已完成的前置证据继续有效。
 

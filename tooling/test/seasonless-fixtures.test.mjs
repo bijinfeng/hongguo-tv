@@ -36,3 +36,22 @@ for (const [name, create, id, invalidId] of [
     }
   });
 }
+
+test('rankings Web fixture preserves malformed-identity, retry and delayed-detail evidence', async () => {
+  const fixture = await rankingsFixture({ destinationFaults: true, detailDelayMs: 30 });
+  const detail = (id) =>
+    fetch(`${fixture.origin}/api/v1/series/detail?series_id=${id}&content_type=`);
+  try {
+    await fetch(`${fixture.origin}/api/v1/lists/rank`);
+    const malformed = await (await detail('102')).json();
+    assert.equal(malformed.data.series_id, '101');
+    assert.equal((await detail('102')).status, 503);
+    const started = Date.now();
+    const delayed = await detail('201');
+    assert.equal(delayed.status, 200);
+    assert(Date.now() - started >= 25);
+    assert.deepEqual(fixture.unknown, []);
+  } finally {
+    await fixture.close();
+  }
+});

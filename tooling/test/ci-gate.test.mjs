@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { root } from '../src/process.mjs';
-import { tvGradleArgs } from '../src/tv-gradle.mjs';
+import { tvGradleArgs } from '../src/tv-host.mjs';
 
 // The `required` job decides whether a run may merge. Its script is embedded in the workflow,
 // so it is extracted here and exercised against real result/selection combinations; a change

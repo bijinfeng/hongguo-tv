@@ -10,7 +10,7 @@
 | --------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------- |
 | `packages/ui/src/index.tsx`                                     | 已导出基础控件、内容、影院、反馈、弹层等家族                      | 扩展现有API与实现，不能按原型class重新造一套控件           |
 | `foundation.ts`／`typography.ts`                                | 尺寸与字级读取当前主题，Button已使用minHeight，UiText保留系统字级 | 基础能力可复用；需调整TV token及检查组合里的固定几何       |
-| `tooling/src/design-tokens.mjs`                                 | 字级、controls分端；spacing支持`-tv`；颜色与rounded当前共用       | TV独立配色／圆角需要先补生成能力，直接改公共颜色会影响桌面 |
+| `tooling/src/codegen.mjs`                                       | 字级、controls分端；spacing支持`-tv`；颜色与rounded当前共用       | TV独立配色／圆角需要先补生成能力，直接改公共颜色会影响桌面 |
 | `shell/TvShell.tsx`／`TvHeader.tsx`                             | 44点内容边距、固定页头、账号／时钟、常驻遥控提示                  | 与v4的四入口、紧凑页头及独立详情／影院壳不同               |
 | `PosterCollection.tsx`                                          | TV为固定138点项宽的横向List；返回已有ID＋offset和focusGuard       | 要改布局分组，不能仅调字号；锚点和焦点恢复必须继续沿用     |
 | `ui/content.tsx`                                                | 海报、续播、结果行有旧固定数值，Cover使用object-cover             | 海报完整显示、比例、紧凑续播及大字高度需在共享拥有者修正   |

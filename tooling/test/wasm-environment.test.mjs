@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
-import { findWasmEnvironment, wasmEnvironment } from '../src/wasm-environment.mjs';
+import { findWasmEnvironment, wasmEnvironment } from '../src/process.mjs';
 
 test('explicit WASM tools survive without replacing native tools or mutating the caller', () => {
   for (const separator of ['_', '-']) {

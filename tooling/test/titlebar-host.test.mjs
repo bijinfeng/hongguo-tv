@@ -8,7 +8,7 @@ import {
   TITLEBAR_HOST_NAME,
   titlebarHostArgs,
   titlebarTestEntry,
-} from '../src/titlebar-host.mjs';
+} from '../src/host-suite.mjs';
 
 test('the title bar generator registers the native suite against the desktop preview', () => {
   const artifacts = '/tmp/titlebar-artifacts';

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { root } from './process.mjs';
-import { coverImages } from './fixture-covers.mjs';
+import { coverImages } from './fixture-server.mjs';
 
 const ids = ['101', '201', '301', '401'];
 const videos = { 101: ['1001', '1002'], 201: ['2001', '2002'] };

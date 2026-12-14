@@ -1,17 +1,17 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { nsh, output, root, run } from './process.mjs';
-import { tvGradleArgs } from './tv-gradle.mjs';
+import { acceptanceCommand, nsh, output, root, run } from './process.mjs';
 import {
+  fontScaleRestoreArgs,
   packageTvHost,
   tvAbi,
   tvApiLevel,
   tvAvdName,
   tvEmulator,
+  tvGradleArgs,
   tvHostEnvironment,
 } from './tv-host.mjs';
-import { acceptanceCommand } from './acceptance-command.mjs';
 
 const env = tvHostEnvironment();
 const adb = resolve(env.ANDROID_HOME, 'platform-tools/adb');
@@ -161,13 +161,7 @@ try {
   failure = error;
 } finally {
   await restore(() => device(['shell', 'cmd', 'uimode', 'night', night]));
-  await restore(() =>
-    device(
-      scale === 'null'
-        ? ['shell', 'settings', 'delete', 'system', 'font_scale']
-        : ['shell', 'settings', 'put', 'system', 'font_scale', scale],
-    ),
-  );
+  await restore(() => device(fontScaleRestoreArgs(scale)));
   for (const [index, key] of animationKeys.entries())
     await restore(() =>
       device([

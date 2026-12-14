@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { acceptanceCommand } from '../src/acceptance-command.mjs';
+import { acceptanceCommand } from '../src/process.mjs';
 
 const node = process.execPath;
 test('acceptance command preserves output and rejects failures', async () => {
