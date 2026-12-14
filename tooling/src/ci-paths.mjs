@@ -276,11 +276,12 @@ export function classifyReason(path) {
   };
 }
 
-// One runner per target; desktop runs its native behavior suite on macOS, while the Windows
-// and Linux rows prove that the same target still checks and builds on those hosts.
+// One runner per target with a native entry suite. Desktop runs its behavior suite on macOS,
+// while the Windows and Linux rows prove the same target still checks and builds. TV ships
+// only as the Android host: its pages run in the Web UI suite and the Android job builds and
+// lints that host, so a macOS TV row would gate a host the product does not ship.
 const ENTRY_HOSTS = {
   desktop: ['macos-15', 'windows-2025', 'ubuntu-24.04'],
-  tv: ['macos-15'],
 };
 
 // A pull request keeps the Linux host, which is where the workspace gates already run, and

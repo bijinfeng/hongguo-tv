@@ -199,13 +199,12 @@ jobs:
           done
           exit "$missing"
   entry:
-    # One runner per target: they each compile Rust and start an NSH engine, so sharing a
-    # 3-4 core runner made them contend — serial was 1245s and three-in-one was worse.
     # Desktop behavior runs on macOS, where the native shell is developed; Windows and Linux
     # prove the same target still checks and builds (their compile is part of what a PR or
     # merge must not break), while the Web UI suite covers page behavior on Linux. The native
     # title bar acceptance has its own macOS job so the two app compilations overlap instead
-    # of waiting for each other. tv keeps the macOS host its development flows run on. The
+    # of waiting for each other. TV ships only as the Android host: its pages run in the Web UI
+    # suite and the Android job builds/lints that host, so there is no TV entry row. The
     # harness is not in this matrix: it ships nothing, and `workspace` already type-checks and
     # builds it, so a browser-only suite does not deserve a runner of its own.
     name: ${{ matrix.target }} (${{ matrix.os }})
