@@ -148,6 +148,21 @@ test('Android TV inputs keep TV and Web gates while selecting the Android gate',
   assert.equal(classifyReason('.github/actions/setup-tv/action.yml').category, 'android');
 });
 
+test('shared CI setup actions force the full matrix', () => {
+  assert.equal(classify('.github/actions/setup-nsh/action.yml'), null);
+  assert.equal(classify('.github/actions/setup-pnpm/action.yml'), null);
+  assert.deepEqual(classifyReason('.github/actions/setup-nsh/action.yml'), {
+    path: '.github/actions/setup-nsh/action.yml',
+    category: 'shared',
+    reason: 'shared CI toolchain setup',
+  });
+  assert.deepEqual(classifyReason('.github/actions/setup-pnpm/action.yml'), {
+    path: '.github/actions/setup-pnpm/action.yml',
+    category: 'shared',
+    reason: 'shared CI toolchain setup',
+  });
+});
+
 test('the Web UI job follows the app and harness inputs it renders', () => {
   // The generated Web project copies the app's manifest, lockfile, logo and entry pages.
   for (const path of [

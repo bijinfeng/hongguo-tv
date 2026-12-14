@@ -11,7 +11,6 @@ export const rustVersion = readFileSync(resolve(root, 'rust-toolchain.toml'), 'u
   /^channel = "([^"]+)"/m,
 )[1];
 const packageManifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
-const pnpmVersion = packageManifest.packageManager.split('@')[1];
 /** The versions the tooling accepts: its own `engines.node` range, not the pinned reference. */
 const nodeEngine = packageManifest.engines.node;
 const { android } = JSON.parse(
@@ -416,14 +415,7 @@ export function baseDoctor() {
         return process.version;
       },
     ],
-    [
-      'pnpm',
-      () => {
-        const v = output('pnpm', ['--version'], { shell: process.platform === 'win32' });
-        if (v !== pnpmVersion) throw new Error(`Expected pnpm ${pnpmVersion}`);
-        return v;
-      },
-    ],
+    ['pnpm', () => output('pnpm', ['--version'], { shell: process.platform === 'win32' })],
     [
       'nsh',
       () => {

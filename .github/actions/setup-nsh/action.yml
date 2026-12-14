@@ -1,0 +1,26 @@
+# The official NSH action takes an explicit version; this wrapper keeps `.nsh-version` the
+# single source of truth for every workflow, including the release jobs.
+name: Set up pinned NSH
+description: Install the NSH release named by .nsh-version through the official Native Shell action.
+
+inputs:
+  components:
+    description: NSH components to install alongside the CLI.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        set -euo pipefail
+        version=$(tr -d '[:space:]' < .nsh-version)
+        test -n "$version"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+    - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
+      with:
+        version: ${{ steps.version.outputs.version }}
+        components: ${{ inputs.components }}
