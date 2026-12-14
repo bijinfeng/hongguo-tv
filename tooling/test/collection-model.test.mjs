@@ -694,7 +694,16 @@ test('the shared collection and both product views branch on the scroll owner, n
     /viewport="parent"/,
     'the page scrolls the Desktop grid',
   );
-  assert.match(source['tv/PosterCollection.tsx'], /viewport="own"/, 'the TV lane scrolls itself');
+  assert.match(
+    source['tv/PosterCollection.tsx'],
+    /viewport=\{page\(\) \? 'parent' : 'own'\}/,
+    'the TV lane lets the page scroll its page grid and scrolls the bounded lane itself',
+  );
+  assert.match(
+    source['tv/PosterCollection.tsx'],
+    /onScroll=\{page\(\) \? undefined : state\.capture\}/,
+    'only the TV lane that scrolls itself captures its own events',
+  );
   assert.match(
     source['tv/PosterCollection.tsx'],
     /measureTarget:\s*\(card, list\)\s*=>\s*measureLaneTarget/,
