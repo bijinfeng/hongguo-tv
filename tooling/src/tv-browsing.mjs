@@ -4,8 +4,13 @@ import { resolve } from 'node:path';
 import { browsingFixture } from './browsing-fixture.mjs';
 import { playerFixture } from './player-fixture.mjs';
 import { root, run } from './process.mjs';
-import { tvGradleArgs } from './tv-gradle.mjs';
-import { tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import {
+  fontScaleRestoreArgs,
+  tvApiLevel,
+  tvEmulator,
+  tvGradleArgs,
+  tvHostEnvironment,
+} from './tv-host.mjs';
 
 const env = tvHostEnvironment();
 const suite = process.argv[2] || 'browsing';
@@ -204,15 +209,7 @@ try {
       if (reversed) device(['reverse', '--remove', `tcp:${port}`]);
     },
     () => device(['shell', 'cmd', 'uimode', 'night', mode]),
-    () =>
-      device([
-        'shell',
-        'settings',
-        'put',
-        'system',
-        'font_scale',
-        scale === 'null' ? '1.0' : scale,
-      ]),
+    () => device(fontScaleRestoreArgs(scale)),
     () => writeFile(runtime, previous),
     () => writeFile(resolve(artifacts, 'requests.json'), JSON.stringify(fixture.requests, null, 2)),
     () =>

@@ -36,10 +36,8 @@ test('release publishes a pinned SBOM and build provenance', async () => {
 test('TV Gradle builds use strict dependency verification without metadata writes', async () => {
   const files = [
     '.github/workflows/ci.yml',
-    'tooling/src/tv-gradle.mjs',
     'tooling/src/tv-host.mjs',
     'tooling/src/tv-updates.mjs',
-    'tooling/src/tv-emulator.mjs',
     'tooling/src/tv-browsing.mjs',
     'tooling/src/tv-components-native.mjs',
     'tooling/src/tv-native-business.mjs',
@@ -53,7 +51,7 @@ test('TV Gradle builds use strict dependency verification without metadata write
     /--dependency-verification=strict/,
   );
   assert.match(
-    sources.find(([path]) => path === 'tooling/src/tv-gradle.mjs')[1],
+    sources.find(([path]) => path === 'tooling/src/tv-host.mjs')[1],
     /--dependency-verification=strict/,
   );
   for (const [path, source] of sources) {
@@ -62,7 +60,7 @@ test('TV Gradle builds use strict dependency verification without metadata write
       /write-verification-metadata|dependency-verification=(?:lenient|off)/i,
       path,
     );
-    if (path !== '.github/workflows/ci.yml' && path !== 'tooling/src/tv-gradle.mjs')
+    if (path !== '.github/workflows/ci.yml')
       assert.match(source, /(?:tvGradleArgs|runTvGradle)/, `${path} bypasses the TV Gradle policy`);
   }
 });

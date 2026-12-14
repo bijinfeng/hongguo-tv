@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { output } from '../src/process.mjs';
-import { verifyDesktopArchive } from '../src/desktop-archive.mjs';
+import { verifyDesktopArchive } from '../src/update-manifest.mjs';
 
 const policy = { id: 'dev.hongguo.desktop' };
 const platform = 'linux-x86_64';

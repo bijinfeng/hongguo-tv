@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { compile, readBlocks } from '../src/design-tokens.mjs';
+import { compile, readBlocks } from '../src/codegen.mjs';
 
 const source = await readFile(resolve(import.meta.dirname, '../../DESIGN.md'), 'utf8');
 // A small resolved registry fixture keeps file-only tooling checks independent of the NSH cache.

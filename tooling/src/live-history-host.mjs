@@ -4,8 +4,7 @@ import { appendFile, mkdir, open as openFile, readFile, rename, writeFile } from
 import { isAbsolute, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as pause } from 'node:timers/promises';
-import { ready, stop } from './dev.mjs';
-import { stopLiveHost } from './live-host-cleanup.mjs';
+import { ready, stop, stopLiveHost } from './dev.mjs';
 import {
   child,
   executable,

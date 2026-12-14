@@ -179,7 +179,7 @@ jobs:
           esac
           # The updater stages exactly one top-level directory holding this app's bundle;
           # a runner that renamed or flattened it fails here, before anything is signed.
-          node tooling/src/desktop-archive.mjs --archive "$archive" --platform "$PLATFORM"
+          node tooling/src/update-manifest.mjs verify-archive --archive "$archive" --platform "$PLATFORM"
       - name: Upload desktop archive
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

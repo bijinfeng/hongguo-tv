@@ -69,7 +69,7 @@
 
 ## 7. 验收
 
-- [ ] 7.1 `pnpm check:site`、`pnpm build:site`、`pnpm test:site`、`pnpm check:status`、`pnpm test:status`、`pnpm verify` 全通过；保留实际输出。
+- [ ] 7.1 `pnpm check:site`、`pnpm build:site`、`pnpm test:site`、`cargo check -p hongguo-status`、`cargo test -p hongguo-status`、`pnpm verify` 全通过；保留实际输出。
 - [ ] 7.2 Rust core fixture：真实流程各步骤、Range 成功/失败、超时、空段、错误类型；确认不落媒体/URL/key。
 - [ ] 7.3 VPS staging 连续 24h 真实检查：记录内容/目录/播放/媒体段结果、延迟、字节数、失败类别；不把一次成功写成“所有用户可用”。
 - [ ] 7.4 故障演练：阻断一个上游目标验证事件/告警/恢复；停 VPS 验证 `/readyz` 与 `/status` 不可达；SQLite 恢复演练。

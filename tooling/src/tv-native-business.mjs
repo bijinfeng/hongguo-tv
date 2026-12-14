@@ -4,10 +4,14 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { root } from './process.mjs';
-import { tvGradleArgs } from './tv-gradle.mjs';
-import { tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
-import { acceptanceCommand } from './acceptance-command.mjs';
+import { acceptanceCommand, root } from './process.mjs';
+import {
+  fontScaleRestoreArgs,
+  tvApiLevel,
+  tvEmulator,
+  tvGradleArgs,
+  tvHostEnvironment,
+} from './tv-host.mjs';
 
 const suite = process.argv[2] ?? 'playback';
 if (!['playback', 'settings'].includes(suite) || process.argv.length > 3)
@@ -263,14 +267,7 @@ try {
   for (const restore of [
     () => (appTouched ? device(['shell', 'am', 'force-stop', appId]) : undefined),
     () => (appearanceTouched ? device(['shell', 'cmd', 'uimode', 'night', mode]) : undefined),
-    () =>
-      appearanceTouched
-        ? device(
-            scale === 'null'
-              ? ['shell', 'settings', 'delete', 'system', 'font_scale']
-              : ['shell', 'settings', 'put', 'system', 'font_scale', scale],
-          )
-        : undefined,
+    () => (appearanceTouched ? device(fontScaleRestoreArgs(scale)) : undefined),
     () => (runtimeTouched ? writeFile(runtime, previous) : undefined),
   ]) {
     try {

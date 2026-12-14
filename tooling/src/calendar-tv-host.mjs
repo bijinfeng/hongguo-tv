@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { calendarFixture } from './calendar-fixture.mjs';
 import { executable, output, root, run, rustEnvironment } from './process.mjs';
-import { tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { fontScaleRestoreArgs, tvApiLevel, tvEmulator, tvHostEnvironment } from './tv-host.mjs';
 
 // Pure TSX on the installed NSH development host. No production APK replacement or Rust build.
 const suite = process.argv[2] || 'all';
@@ -128,12 +128,17 @@ mount(() => <App logoMark={logoMark} />);
       throw new Error('Android font scale did not apply');
     const directory = resolve(artifacts, profile.name);
     await mkdir(directory, { recursive: true });
-    const testFile = `${profile.name}.test.tsx`;
+    const sharedFile = `${profile.name}-shared.test.tsx`;
     await writeFile(
-      resolve(project, testFile),
+      resolve(project, sharedFile),
       `import {registerCalendarHostTests} from '@hongguo/app/testing/calendar-host';
-import {test,open,expect} from 'nsh/test';
 registerCalendarHostTests('./App.tsx', ${JSON.stringify(directory)}, 'android', 'tv');
+`,
+    );
+    const liveFile = `${profile.name}-live.test.tsx`;
+    await writeFile(
+      resolve(project, liveFile),
+      `import {test,open,expect} from 'nsh/test';
 test('calendar live ${profile.name}: loopback covers and read-only announcements', async()=>{
  const app=await open('./App.tsx',{network:'live',colorScheme:'${profile.theme}'});
  await app.press('id:nav-discover'); await app.press('id:discover-calendar'); await app.waitFor('id:calendar-upcoming-301'); await app.wait(400);
@@ -146,6 +151,12 @@ test('calendar live ${profile.name}: loopback covers and read-only announcements
  await app.screenshot(${JSON.stringify(resolve(directory, 'images-new-series.png'))});
  expect(app.requests().every(request=>request.method==='GET')).toBe(true); app.dispose();
 }, 90000);
+`,
+    );
+    const focusFile = `${profile.name}-focus.test.tsx`;
+    await writeFile(
+      resolve(project, focusFile),
+      `import {test,open,expect} from 'nsh/test';
 test('calendar focus ${profile.name}: source keyboard activation evidence', async()=>{
  const app=await open('./App.tsx',{network:'live',colorScheme:'${profile.theme}'});
  await app.press('id:nav-discover'); await app.press('id:discover-calendar'); await app.waitFor('id:calendar-upcoming-301');
@@ -160,29 +171,28 @@ test('calendar focus ${profile.name}: source keyboard activation evidence', asyn
 }, 60000);
 `,
     );
-    const names = [
-      `calendar android tv-device-${profile.theme}: announcements, cached dates, independent modes and exact source return`,
-      `calendar android tv-device-${profile.theme}: exact retry, empty advancement and terminal owned focus handoff`,
-      `calendar android tv-device-${profile.theme}: exact retry, empty advancement and terminal newer date intent`,
-      `calendar live ${profile.name}: loopback covers and read-only announcements`,
-    ];
-    const selectedNames =
+    const selected =
       suite === 'live'
-        ? names.slice(-1)
+        ? [{ name: 'live loopback covers and read-only announcements', file: liveFile }]
         : suite === 'focus'
-          ? [`calendar focus ${profile.name}: source keyboard activation evidence`]
-          : names;
-    for (const name of selectedNames) {
+          ? [{ name: 'source keyboard activation evidence', file: focusFile }]
+          : [
+              { name: 'shared production calendar suite', file: sharedFile },
+              { name: 'live loopback covers and read-only announcements', file: liveFile },
+              { name: 'source keyboard activation evidence', file: focusFile },
+            ];
+    for (const entry of selected) {
       const record = {
         profile: profile.name,
-        name,
+        name: entry.name,
+        file: entry.file,
         requestedFont: profile.font,
         actualFont,
         beforeNight: device(['shell', 'cmd', 'uimode', 'night']),
       };
       runs.push(record);
-      console.log(`Calendar Android development host: ${profile.name}: ${name}`);
-      await run(executable('nsh'), ['test', testFile, '--target', 'android', '--filter', name], {
+      console.log(`Calendar Android development host: ${profile.name}: ${entry.name}`);
+      await run(executable('nsh'), ['test', entry.file, '--target', 'android'], {
         cwd: project,
         env,
       });
@@ -224,16 +234,7 @@ test('calendar focus ${profile.name}: source keyboard activation evidence', asyn
       device(['logcat', '-d', '-t', '250']),
     );
   });
-  await restore('font', () =>
-    deviceRun([
-      'shell',
-      'settings',
-      initial.font === 'null' ? 'delete' : 'put',
-      'system',
-      'font_scale',
-      ...(initial.font === 'null' ? [] : [initial.font]),
-    ]),
-  );
+  await restore('font', () => deviceRun(fontScaleRestoreArgs(initial.font)));
   await restore('appearance', () => deviceRun(['shell', 'cmd', 'uimode', 'night', initial.night]));
   if (reversed) await restore('reverse', () => deviceRun(['reverse', '--remove', `tcp:${port}`]));
   if (initial.hostStopped)

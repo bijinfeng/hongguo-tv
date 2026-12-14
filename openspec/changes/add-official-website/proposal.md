@@ -32,7 +32,7 @@
 - 新增 `apps/site` workspace 包：Astro/Solid 站点依赖；不安装 `@astrojs/node`。
 - 新增 `services/status` Rust crate：`hongguo-core`、`axum`、`tokio`、`rusqlite`、`serde`、`utoipa`；加入 Cargo workspace。
 - `crates/core` 新增诊断模块和公开入口；不新增浏览器目标生成物。
-- 新增根脚本 `dev:site`、`check:site`、`build:site`、`test:site`、`dev:status`、`check:status`、`test:status`；新增独立 CI job。
+- 新增根脚本 `dev:site`、`check:site`、`build:site`、`test:site`；status 服务继续使用直接的 `cargo run/check/test -p hongguo-status`。新增独立 CI job。
 - 新增 VPS 部署物：systemd unit / Docker compose、Caddy、SQLite 数据目录、备份与外部 uptime；域名由用户提供。
 - 新增 GitHub Pages 部署 workflow；站点与 VPS API 跨域时配置 CORS。
 - 更新 `docs/ARCHITECTURE.md`、`docs/ENGINEERING.md`、`docs/feature-ledger.md` 和功能台账；实施前不写成已完成。

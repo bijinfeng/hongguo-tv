@@ -2,14 +2,14 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, statfs, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { calendarFixture } from './calendar-fixture.mjs';
-import { acceptanceCommand } from './acceptance-command.mjs';
-import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
-import { tvGradleArgs } from './tv-gradle.mjs';
+import { acceptanceCommand, executable, nshVersion, root, rustEnvironment } from './process.mjs';
 import {
+  fontScaleRestoreArgs,
   prepareTvBranding,
   tvAbi,
   tvApiLevel,
   tvEmulator,
+  tvGradleArgs,
   tvHostEnvironment,
   writeTvThemeResources,
 } from './tv-host.mjs';
@@ -381,16 +381,7 @@ mount(() => <App logoMark={logoMark} subscribeFocus={subscribeFocus} />);
       await restore('uninstall-acceptance-tests', () => device(['uninstall', `${appId}.test`]));
     if (hostInstalled)
       await restore('uninstall-acceptance-host', () => device(['uninstall', appId]));
-    await restore('font', () =>
-      device([
-        'shell',
-        'settings',
-        initial.font === 'null' ? 'delete' : 'put',
-        'system',
-        'font_scale',
-        ...(initial.font === 'null' ? [] : [initial.font]),
-      ]),
-    );
+    await restore('font', () => device(fontScaleRestoreArgs(initial.font)));
     await restore('night', () => device(['shell', 'cmd', 'uimode', 'night', initial.night]));
     if (reversed) await restore('reverse', () => device(['reverse', '--remove', `tcp:${port}`]));
     await restore('foreground', () =>

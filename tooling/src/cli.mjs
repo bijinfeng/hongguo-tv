@@ -1,4 +1,4 @@
-import { readFile, access, mkdir, rm, appendFile } from 'node:fs/promises';
+import { readFile, access, rm, appendFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
@@ -25,10 +25,8 @@ import {
 } from './process.mjs';
 import { boundaries } from './boundaries.mjs';
 import { entryMatrixOutput, selectJobsReport } from './ci-paths.mjs';
-import { codegen } from './codegen.mjs';
-import { designTokens } from './design-tokens.mjs';
-import { dev } from './dev.mjs';
-import { fixtureDev } from './fixture-dev.mjs';
+import { codegen, designTokens } from './codegen.mjs';
+import { dev, fixtureDev } from './dev.mjs';
 import { nshPin } from './nsh-pin.mjs';
 import { packageTvHost, tvAbi, tvHostEnvironment } from './tv-host.mjs';
 import { checkReleaseVersion } from './release.mjs';
@@ -242,6 +240,12 @@ const lint = async () => {
   ]);
   await boundaries();
 };
+const fuzz = async () => {
+  const channel = (await readFile(resolve(root, 'fuzz/rust-toolchain.toml'), 'utf8')).match(
+    /^channel = "([^"]+)"/m,
+  )[1];
+  await cargo([`+${channel}`, 'fuzz', 'run', 'byte_range', '--', '-max_total_time=30']);
+};
 // NSH installs modules in a shared cache without locking. Let the first app finish
 // before the others start; later failures must still be collected across all targets.
 const check = async () => {
@@ -366,6 +370,9 @@ try {
     case 'test':
       await test();
       break;
+    case 'fuzz':
+      await fuzz();
+      break;
     case 'verify':
       await doctor();
       await fmt(true);
@@ -379,20 +386,6 @@ try {
       break;
     case 'verify:quick':
       await verifyQuick();
-      break;
-    case 'coverage':
-      await mkdir(resolve(root, 'coverage'), { recursive: true });
-      await cargo([
-        'llvm-cov',
-        '--locked',
-        '--workspace',
-        '--all-targets',
-        '--fail-under-lines',
-        '75',
-        '--lcov',
-        '--output-path',
-        'coverage/lcov.info',
-      ]);
       break;
     case 'security':
       await cargo(['deny', '--locked', '--config', 'tooling/deny.toml', 'check']);

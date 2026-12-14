@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { child } from '../src/process.mjs';
-import { stopLiveHost } from '../src/live-host-cleanup.mjs';
+import { stopLiveHost } from '../src/dev.mjs';
 
 // Real owned processes with controlled signalling failures; no content acceptance here.
 for (const failure of ['none', 'group', 'process']) {

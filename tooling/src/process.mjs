@@ -4,7 +4,6 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findWasmEnvironment } from './wasm-environment.mjs';
 
 export const root = fileURLToPath(new URL('../../', import.meta.url));
 export const nshVersion = readFileSync(resolve(root, '.nsh-version'), 'utf8').trim();
@@ -15,6 +14,62 @@ const packageManifest = JSON.parse(readFileSync(resolve(root, 'package.json'), '
 const pnpmVersion = packageManifest.packageManager.split('@')[1];
 /** The versions the tooling accepts: its own `engines.node` range, not the pinned reference. */
 const nodeEngine = packageManifest.engines.node;
+const { android } = JSON.parse(
+  readFileSync(new URL('../tv-toolchain.json', import.meta.url), 'utf8'),
+);
+
+function wasmToolchains(env) {
+  const sdk =
+    env.ANDROID_HOME ||
+    env.ANDROID_SDK_ROOT ||
+    resolve(homedir(), process.platform === 'darwin' ? 'Library/Android/sdk' : 'Android/Sdk');
+  const host = { darwin: 'darwin-x86_64', linux: 'linux-x86_64', win32: 'windows-x86_64' }[
+    process.platform
+  ];
+  const suffix = process.platform === 'win32' ? '.exe' : '';
+  return [
+    ['clang', 'llvm-ar'],
+    ...[
+      '/opt/homebrew/opt/llvm/bin',
+      '/usr/local/opt/llvm/bin',
+      ...(host ? [resolve(sdk, 'ndk', android.ndk, 'toolchains/llvm/prebuilt', host, 'bin')] : []),
+    ].map((directory) => [
+      resolve(directory, `clang${suffix}`),
+      resolve(directory, `llvm-ar${suffix}`),
+    ]),
+  ];
+}
+
+/** Select target-specific tools: Apple's clang has no WASM backend. Never change native CC/AR. */
+export function findWasmEnvironment(env = process.env, candidates = wasmToolchains(env)) {
+  const cc = env['CC_wasm32-unknown-unknown'] || env.CC_wasm32_unknown_unknown;
+  const ar = env['AR_wasm32-unknown-unknown'] || env.AR_wasm32_unknown_unknown;
+  if (cc && ar) return { ...env };
+  for (const [compiler, archiver] of candidates) {
+    if (!cc) {
+      const probe = spawnSync(compiler, ['--print-targets'], { env, encoding: 'utf8' });
+      if (probe.status !== 0 || !/\bwasm32\b/.test(probe.stdout)) continue;
+    }
+    if (!ar) {
+      const probe = spawnSync(archiver, ['--version'], { env, encoding: 'utf8' });
+      if (probe.status !== 0) continue;
+    }
+    return {
+      ...env,
+      ...(!cc ? { CC_wasm32_unknown_unknown: compiler } : {}),
+      ...(!ar ? { AR_wasm32_unknown_unknown: archiver } : {}),
+    };
+  }
+}
+
+/** Web entry points require these tools; native builds can use the optional finder. */
+export function wasmEnvironment(env = process.env, candidates) {
+  const selected = findWasmEnvironment(env, candidates);
+  if (selected) return selected;
+  throw new Error(
+    'NSH Web requires clang with the wasm32 backend and llvm-ar. Install LLVM (macOS: brew install llvm), or set CC_wasm32_unknown_unknown and AR_wasm32_unknown_unknown. Apple clang does not support this target.',
+  );
+}
 /**
  * Whether `version` falls inside a `>=a <b` engine range. The tooling has no dependencies on
  * purpose, and this is the only form the project declares, so the subset is spelled out here
@@ -153,6 +208,67 @@ export function child(command, args, options = {}) {
 }
 export async function run(command, args, options) {
   await child(command, args, options).done;
+}
+/** Cancel only this command's process tree before restoring host acceptance settings. */
+export async function acceptanceCommand(command, args, options, signal) {
+  signal.throwIfAborted();
+  const subprocess = spawn(command, args, {
+    cwd: options.cwd,
+    env: options.env,
+    detached: process.platform !== 'win32',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const kill = (force) => {
+    if (!subprocess.pid) return;
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/pid', String(subprocess.pid), '/T', '/F']);
+    } else {
+      try {
+        process.kill(-subprocess.pid, force ? 'SIGKILL' : 'SIGTERM');
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error;
+      }
+    }
+  };
+  let timedOut = false;
+  let escalation;
+  const cancel = () => {
+    kill(false);
+    escalation ??= setTimeout(() => kill(true), 500);
+  };
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    cancel();
+  }, options.timeoutMs ?? 600000);
+  signal.addEventListener('abort', cancel, { once: true });
+  let report = '';
+  const collect = (chunk) => {
+    report += chunk;
+    options.onOutput?.(chunk);
+  };
+  subprocess.stdout.on('data', collect);
+  subprocess.stderr.on('data', collect);
+  try {
+    await new Promise((resolve, reject) => {
+      subprocess.once('error', reject);
+      subprocess.once('close', (code) => {
+        if (signal.aborted) reject(signal.reason);
+        else if (timedOut) reject(new Error(`${command} timed out\n${report}`));
+        else if (code !== 0) reject(new Error(`${command} exited ${code}\n${report}`));
+        else resolve();
+      });
+    });
+    return report;
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    clearTimeout(timeout);
+    if (signal.aborted || timedOut) {
+      // A wrapper can exit before its children; keep the group owned through escalation.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      kill(true);
+    }
+    clearTimeout(escalation);
+  }
 }
 /**
  * Runs independent jobs at once. Each job's output is buffered and printed whole when it ends, so

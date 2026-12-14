@@ -7,6 +7,11 @@
   "nsh": ">=0.9, <0.10",
   "theme": "../../packages/ui/theme.json",
   "appearance": "system",
+  "capabilities": {
+    "network": {
+      "hosts": ["127.0.0.1", "*.byteimg.com", "*.byteacctimg.com", "*.fqnovelpic.com"]
+    }
+  },
   "window": {
     "titleBar": {
       "style": "hidden",

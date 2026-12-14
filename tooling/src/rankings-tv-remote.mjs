@@ -4,15 +4,15 @@ import { cp, mkdir, readFile, rm, statfs, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { rankingsFixture } from './rankings-fixture.mjs';
 import { playerFixture } from './player-fixture.mjs';
-import { detailExtrasFixture, verifyDetailExtrasRequests } from './detail-extras-fixture.mjs';
-import { acceptanceCommand } from './acceptance-command.mjs';
-import { executable, nshVersion, root, rustEnvironment } from './process.mjs';
-import { tvGradleArgs } from './tv-gradle.mjs';
+import { detailExtrasFixture, verifyDetailExtrasRequests } from './browsing-fixture.mjs';
+import { acceptanceCommand, executable, nshVersion, root, rustEnvironment } from './process.mjs';
 import {
+  fontScaleRestoreArgs,
   prepareTvBranding,
   tvAbi,
   tvApiLevel,
   tvEmulator,
+  tvGradleArgs,
   tvHostEnvironment,
   writeTvThemeResources,
 } from './tv-host.mjs';
@@ -380,7 +380,7 @@ mount(() => <App logoMark={logoMark} subscribeFocus={subscribeFocus} subscribePl
           'packages/app/src/pages/collection/model.ts',
           'packages/app/src/pages/collection/lane-target.ts',
           'packages/ui/src/content.tsx',
-          'tooling/src/detail-extras-fixture.mjs',
+          'tooling/src/browsing-fixture.mjs',
           'tooling/src/browsing-fixture.mjs',
           'packages/ui/src/ranking-card.tsx',
           'packages/ui/src/choice-list.tsx',
@@ -389,7 +389,6 @@ mount(() => <App logoMark={logoMark} subscribeFocus={subscribeFocus} subscribePl
           'packages/ui/src/foundation.ts',
           'packages/ui/src/typography.ts',
           'packages/ui/theme.tv.json',
-          'tooling/src/radar-fixture.mjs',
           'tooling/src/rankings-fixture.mjs',
           'tooling/fixtures/rankings-tv/RankingsAcceptance.java',
           'tooling/src/player-fixture.mjs',
@@ -576,16 +575,7 @@ mount(() => <App logoMark={logoMark} subscribeFocus={subscribeFocus} subscribePl
       await restore('uninstall-acceptance-tests', () => device(['uninstall', `${appId}.test`]));
     if (hostInstalled)
       await restore('uninstall-acceptance-host', () => device(['uninstall', appId]));
-    await restore('font', () =>
-      device([
-        'shell',
-        'settings',
-        initial.font === 'null' ? 'delete' : 'put',
-        'system',
-        'font_scale',
-        ...(initial.font === 'null' ? [] : [initial.font]),
-      ]),
-    );
+    await restore('font', () => device(fontScaleRestoreArgs(initial.font)));
     await restore('night', () => device(['shell', 'cmd', 'uimode', 'night', initial.night]));
     if (reversed) await restore('reverse', () => device(['reverse', '--remove', `tcp:${port}`]));
     await restore('foreground', () =>

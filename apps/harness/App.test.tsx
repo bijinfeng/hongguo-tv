@@ -1,4 +1,5 @@
 import { expect, open, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { registerCalendarHostTests } from '@hongguo/app/testing/calendar-host';
 
 // The harness is the Web host's own entry. The shared product suites run once per product in
 // `apps/desktop` and `apps/tv`; only behavior that needs this host's fixtures stays here, in
@@ -148,3 +149,9 @@ test('tv player omits the total instead of printing a zero count', async () => {
   expect(app.shows('共 1 集')).toBe(true);
   expect(app.shows('共 0 集')).toBe(false);
 });
+
+// The real product entries against the shared synthetic calendar. These were a standalone
+// Node wrapper that wrote a temporary entry and its own HTTP server; the page's network is
+// already a test stub, so the same suite runs here with no fixture process.
+registerCalendarHostTests('./App.tsx', undefined, 'headless', 'desktop');
+registerCalendarHostTests('./TvApp.tsx', undefined, 'headless', 'tv');

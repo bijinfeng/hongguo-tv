@@ -2,7 +2,7 @@
 // stable, so a change that cannot reach a target skips it. Anything whose reach is not
 // provably limited returns `null`, which the caller must treat as the full matrix.
 import { root } from './process.mjs';
-import { normalizePath, targetRootForPath } from './target-ownership.mjs';
+import { normalizePath, targetRootForPath } from './boundaries.mjs';
 
 /** Everything: shared packages, contracts, Rust crates, toolchains and CI itself. */
 export const all = Object.freeze({

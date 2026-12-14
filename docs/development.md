@@ -63,6 +63,8 @@ check／build／test 可加 `--target harness|desktop|tv`，默认三个工程�
 
 本地预检用 `pnpm verify:quick`：默认跑 doctor、格式、lint、契约／主题／依赖生成检查、发布版本检查和 tooling 测试；加 `--target` 时再跑 workspace Clippy 与对应 NSH 类型检查。它不跑 build 或三端行为套件，不能替代完整 verify。
 
+[`tooling/README.md`](../tooling/README.md) 按用途列出全部 Node 入口、fixture 和真机编排命令；新脚本必须在此登记，否则 `pnpm test:tooling` 失败。能注册为 `*.test.tsx` 的行为不要新增 Node wrapper。
+
 真实匿名流程使用现有工具，不注入合成响应或直接伪造观看记录：
 
 ```sh
@@ -88,7 +90,10 @@ pnpm package --target tv
 
 宿主模式与安装包边界见 [Android 宿主](../apps/tv/android/README.md)；各专项命令能证明什么、不能证明什么见该 README。T0 内置视频不能代替真实媒体，headless 不能代替 Android 输入，HTTP fixture 不能代替 native 独立业务。
 
-`test:tv-native-business` 重新打包并核对实际安装 APK／bytecode，使用 Android TV AVD（API34 arm64 或 API36 x86_64，记录实际 API／ABI）、真实目录／媒体和宿主 SQLite。分阶段强停后取新 SQLite／WAL／SHM 快照，检查实际时钟增长、暂停稳定、定位和重启持久化；播放错误有限重试且保留原失败。正常／失败／SIGINT／SIGTERM 恢复所属配置，SIGKILL 不保证清理；不把强停测试用于用户正在观看的会话。当前结果和重试边界在功能台账。
+TV 套件统一从 `pnpm test:tv <suite>` 进入；suite 为
+`emulator|browsing|components|calendar|startup|business|retry|updates`，子参数沿用原命令。
+
+`pnpm test:tv business` 重新打包并核对实际安装 APK／bytecode，使用 Android TV AVD（API34 arm64 或 API36 x86_64，记录实际 API／ABI）、真实目录／媒体和宿主 SQLite。分阶段强停后取新 SQLite／WAL／SHM 快照，检查实际时钟增长、暂停稳定、定位和重启持久化；播放错误有限重试且保留原失败。正常／失败／SIGINT／SIGTERM 恢复所属配置，SIGKILL 不保证清理；不把强停测试用于用户正在观看的会话。当前结果和重试边界在功能台账。
 
 ## 重任务与内存
 

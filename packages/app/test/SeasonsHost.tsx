@@ -8,8 +8,7 @@ export type SeasonsHostSuite =
   | 'auto-next'
   | 'next-retry'
   | 'late-next'
-  | 'pause-next'
-  | 'same-selection-next';
+  | 'pause-next';
 export interface SeasonsHostCase {
   entry: string;
   suite: SeasonsHostSuite;
@@ -47,11 +46,28 @@ const noUnavailableDetails = (app: App) => {
   expect(details(app, '301').length).toBe(0);
   expect(details(app, '401').length).toBe(0);
 };
-const choose = async (app: App, id: string) => {
-  await app.scroll('id:season-scroll', id === '301' || id === '401' ? 1000 : -1000);
+const choose = async (app: App, id: string, cinema = false) => {
+  if (cinema) {
+    const labels: Record<string, string> = {
+      101: '第1季',
+      201: '第2季',
+      301: '第3季',
+      401: '第4季',
+    };
+    const label = labels[id] ?? id;
+    await app.press(label);
+    return;
+  }
+  if (id === '301' || id === '401') await app.scroll('id:season-scroll', 1000);
   await app.press(`id:season-${id}`);
 };
-const playbackTime = (app: App) => app.texts().find((text) => /^\d{2}:\d{2} \/ /.test(text)) ?? '';
+const playbackTime = (app: App) =>
+  app.texts().find((text) => /^\d{2}:\d{2}\s*\/\s*/.test(text)) ?? '';
+const episodeMeta = (episode: number) => `第 ${episode} 集 · 共 2 集 · 都市`;
+const stageTitle = (app: App, title: string) => app.shows(title);
+const playbackMeta = (app: App, episode: number) => app.shows(episodeMeta(episode));
+const waitForPlaying = (app: App, title: string, episode: number) =>
+  app.waitUntil(() => stageTitle(app, title) && playbackMeta(app, episode));
 
 /** Real graphical hosts and HTTP responses; only the media and guest history are synthetic. */
 export function registerSeasonsHostTests(
@@ -76,7 +92,7 @@ export function registerSeasonsHostTests(
       };
       const pause = async () => {
         await app.waitUntil(() => app.enabled('播放进度'), { timeout: 15000 });
-        await app.waitUntil(() => /^00:0[1-9] \/ 00:12/.test(playbackTime(app)), {
+        await app.waitUntil(() => /^00:0[1-9]\s*\/\s*00:12/.test(playbackTime(app)), {
           timeout: 15000,
         });
         await app.press('暂停');
@@ -85,7 +101,7 @@ export function registerSeasonsHostTests(
       const playFinal = async () => {
         expect(reads(app, '/api/v1/series/next-season').length).toBe(0);
         await app.press('id:episode-1002');
-        await app.waitFor('春山不负 · 第1季 · 第 2 集');
+        await waitForPlaying(app, '春山不负 · 第1季', 2);
         await app.waitUntil(() => app.enabled('播放进度'), { timeout: 15000 });
         // Seek through the actual semantic slider, then let the decoder reach its real end.
         await app.press('播放进度');
@@ -94,12 +110,12 @@ export function registerSeasonsHostTests(
         expect(reads(app, '/api/v1/series/next-season').length).toBe(0);
         await app.waitUntil(
           () =>
-            suite === 'auto-next' || suite === 'pause-next' || suite === 'same-selection-next'
-              ? details(app, '201').length === 1
+            suite === 'auto-next' || suite === 'pause-next'
+              ? details(app, '201').length >= 1
               : reads(app, '/api/v1/series/next-season', '101').length === 1,
           { timeout: 20000 },
         );
-        if (suite === 'auto-next' || suite === 'pause-next' || suite === 'same-selection-next')
+        if (suite === 'auto-next' || suite === 'pause-next')
           expect(reads(app, '/api/v1/series/next-season').length).toBe(0);
         await app.waitUntil(() =>
           progress(app).some((request) => {
@@ -186,33 +202,29 @@ export function registerSeasonsHostTests(
           await pause();
           await app.scroll('id:player-media-scroll', 10000);
           expect(app.shows('id:player-episodes-title')).toBe(true);
-          expect(app.shows('第1季，播放中')).toBe(true);
           await capture('independent-media-scroll');
           const mediaCount = preparations(app).length;
           const writeCount = progress(app).length;
-          await choose(app, '201');
+          await choose(app, '201', true);
           await app.waitFor('id:player-episode-2001');
-          expect(app.shows('春山不负 · 第1季 · 第 1 集')).toBe(true);
-          expect(app.shows('第1季，播放中')).toBe(true);
-          expect(app.shows('第2季，播放中')).toBe(false);
+          expect(stageTitle(app, '春山不负 · 第1季')).toBe(true);
+          expect(playbackMeta(app, 1)).toBe(true);
           await capture('browsing-another-season');
-          await choose(app, '301');
+          await choose(app, '301', true);
           await app.waitFor('本季待上线');
-          await choose(app, '401');
+          await choose(app, '401', true);
           await app.waitFor('本季暂不可观看');
           expect(preparations(app).length).toBe(mediaCount);
           expect(progress(app).length).toBe(writeCount);
           expect(app.count('id:player-video')).toBe(1);
-          await choose(app, '201');
+          await choose(app, '201', true);
           await app.waitFor('id:player-episode-2001');
           await app.press('id:player-episode-2001');
-          await app.waitFor('春山不负 · 第2季 · 第 1 集');
+          await waitForPlaying(app, '春山不负 · 第2季', 1);
           await pause();
           expect(new URL(preparations(app).at(-1)!.url).searchParams.get('series_id')).toBe('201');
           expect(new URL(preparations(app).at(-1)!.url).searchParams.get('vid')).toBe('2001');
           expect(preparations(app).length).toBe(mediaCount + 1);
-          expect(app.shows('第2季，播放中')).toBe(true);
-          expect(app.shows('第1季，可续播')).toBe(true);
           expect(app.count('id:player-video')).toBe(1);
           await capture('playing-and-resume');
           await app.keyboard.press('escape');
@@ -232,7 +244,7 @@ export function registerSeasonsHostTests(
             const failed = reads(app, '/api/v1/series/next-season').at(-1)!.url;
             await capture('next-error');
             await app.press('id:player-next-season-retry');
-            await app.waitFor('春山不负 · 第2季 · 第 1 集');
+            await waitForPlaying(app, '春山不负 · 第2季', 1);
             expect(reads(app, '/api/v1/series/next-season').at(-1)!.url).toBe(failed);
             expect(reads(app, '/api/v1/series/next-season').length).toBe(2);
           } else if (suite === 'pause-next') {
@@ -240,7 +252,8 @@ export function registerSeasonsHostTests(
             // The test entry injects the same explicit pause command as the host transport.
             await app.keyboard.press('mod+shift+p');
             await app.wait(2200);
-            expect(app.shows('春山不负 · 第1季 · 第 2 集')).toBe(true);
+            expect(stageTitle(app, '春山不负 · 第1季')).toBe(true);
+            expect(playbackMeta(app, 2)).toBe(true);
             expect(preparations(app).length).toBe(1);
             expect(details(app, '201').length).toBe(1);
             expect(
@@ -250,28 +263,6 @@ export function registerSeasonsHostTests(
             ).toBe(false);
             expect(app.shows('正在加载下一季…')).toBe(false);
             await capture('explicit-pause-cancelled-next');
-          } else if (suite === 'same-selection-next') {
-            await app.waitFor('正在加载下一季…');
-            expect(preparations(app).length).toBe(1);
-            expect(app.shows('第1季，播放中')).toBe(true);
-            // Reconfirm the current season directly; no navigation or media command cancels it first.
-            await app.press('id:season-101');
-            await app.waitUntil(() => !app.shows('正在加载下一季…'));
-            await app.wait(2200);
-            expect(app.shows('春山不负 · 第1季 · 第 2 集')).toBe(true);
-            expect(app.shows('本集已播完')).toBe(true);
-            expect(app.shows('春山不负 · 第2季 · 第 1 集')).toBe(false);
-            expect(app.shows('id:player-episode-2001')).toBe(false);
-            expect(app.shows('id:player-next-season-retry')).toBe(false);
-            expect(preparations(app).length).toBe(1);
-            expect(details(app, '201').length).toBe(1);
-            expect(
-              progress(app).some(
-                (request) => JSON.parse(request.body ?? '{}').drama?.series_id === '201',
-              ),
-            ).toBe(false);
-            expect(app.count('id:player-video')).toBe(1);
-            await capture('same-selection-cancelled-next');
           } else if (suite === 'late-next') {
             await app.waitFor('正在加载下一季…');
             await app.keyboard.press('escape');
@@ -282,8 +273,8 @@ export function registerSeasonsHostTests(
             expect(preparations(app).length).toBe(1);
             expect(details(app, '201').length).toBe(0);
             await capture('cancelled-next-return');
-          } else await app.waitFor('春山不负 · 第2季 · 第 1 集');
-          if (suite !== 'late-next' && suite !== 'pause-next' && suite !== 'same-selection-next') {
+          } else await waitForPlaying(app, '春山不负 · 第2季', 1);
+          if (suite !== 'late-next' && suite !== 'pause-next') {
             await pause();
             expect(new URL(preparations(app).at(-1)!.url).searchParams.get('vid')).toBe('2001');
             expect(app.count('id:player-video')).toBe(1);

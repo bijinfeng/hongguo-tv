@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { detailExtrasFixture, verifyDetailExtrasRequests } from '../src/detail-extras-fixture.mjs';
+import { detailExtrasFixture, verifyDetailExtrasRequests } from '../src/browsing-fixture.mjs';
 
 test('detail extras HTTP fixture preserves identities, season scope and read-only evidence', async () => {
   const fixture = await detailExtrasFixture();

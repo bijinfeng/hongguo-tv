@@ -2,8 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { root, run } from './process.mjs';
-import { tvGradleArgs } from './tv-gradle.mjs';
-import { tvEmulator, tvHostEnvironment } from './tv-host.mjs';
+import { fontScaleRestoreArgs, tvEmulator, tvGradleArgs, tvHostEnvironment } from './tv-host.mjs';
 
 const env = tvHostEnvironment();
 const adb = resolve(env.ANDROID_HOME, 'platform-tools/adb');
@@ -81,9 +80,5 @@ try {
   }
 } finally {
   device(['shell', 'cmd', 'uimode', 'night', previous]);
-  device(
-    previousFont === 'null'
-      ? ['shell', 'settings', 'delete', 'system', 'font_scale']
-      : ['shell', 'settings', 'put', 'system', 'font_scale', previousFont],
-  );
+  device(fontScaleRestoreArgs(previousFont));
 }
