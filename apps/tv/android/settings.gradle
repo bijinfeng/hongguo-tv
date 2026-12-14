@@ -1,7 +1,20 @@
-pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+// GitHub's shared runner IPs are frequently rate-limited by repo.maven.apache.org (HTTP 429),
+// even though the same artifacts resolve from the public mirror. Keep Maven Central as fallback.
+pluginManagement {
+    repositories {
+        google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { google(); mavenCentral() }
+    repositories {
+        google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
+        mavenCentral()
+    }
 }
 rootProject.name = 'hongguo-tv-host'
 include ':app'
