@@ -27,6 +27,7 @@ MVP 的 macOS 发行包使用 ad hoc 签名，不要求开发者账号、Develop
 | 设置／诊断／更新／版本／许可                           | 部分验收              | settings 页面与宿主证据；macOS ad hoc 更新主路径通过，失败回退未验              |
 | TV 输入／原生 bridge／独立安装                         | 部分验收              | AVD 官方 release 首装/升级通过；物理遥控、硬解、未知来源未验                    |
 | Status Agent MCP                                       | 已实现待 VPS 真实验收 | [Status Agent MCP](#status-agent-mcp)                                           |
+| 官网／下载／服务状态                                   | 部分验收              | [官网与状态页](#官网与状态页)                                                   |
 | 发行／隔离                                             | 部分验收              | [平台、发行与安全](#平台发行与安全)                                             |
 
 ## 当前边界
@@ -60,6 +61,10 @@ NSH 0.9.0 已接入；`nsh-testing` 的 wasm32 上游缺陷通过 pin `4a665bc` 
 ### Status Agent MCP
 
 2026-12-10 Linux 正式二进制、真实上游：六步检查、四个 MCP 工具、`/readyz=200` 和未鉴权 `401` 通过。VPS 安装／升级、systemd／journald、反向代理、公网 HTTPS、长期巡检和外部告警未验。
+
+### 官网与状态页
+
+静态站、下载页和服务状态页已实现，站点 `check`／`test`／`build` 可运行；下载页的平台可用／预览标签与当前功能台账一致。状态页展示 VPS 监控点、最后／下次检查、步骤状态、HTTP／错误类别和媒体字节；媒体段可获取不等于解码或播放通过。状态服务已实现连续确认状态机、incidents／时间线、5 分钟 rollup、维护窗口和带冷却的 webhook 告警，本地 fixture 与单元测试覆盖；公网告警、VPS 实际安装、CORS、外部 uptime、SQLite 备份／恢复、连续 24 小时巡检和客户端播放验收仍未完成。
 
 ### 平台、发行与安全
 

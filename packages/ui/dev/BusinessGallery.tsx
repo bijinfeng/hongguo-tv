@@ -5,6 +5,7 @@ import { CalendarChoices } from './CalendarChoices';
 import { RankingRows } from './RankingRows';
 import { SeasonChoices } from './SeasonChoices';
 import { GallerySearchRecipe, GalleryBusinessRecipes, GalleryCinemaRecipe } from './GalleryExtras';
+import { RemoteCompositions } from './RemoteCompositions';
 
 const groups = [
   { id: 'search', label: '搜索与内容' },
@@ -12,9 +13,10 @@ const groups = [
   { id: 'seasons', label: '选季' },
   { id: 'rankings', label: '榜单' },
   { id: 'cinema', label: '影院' },
+  { id: 'remote', label: '遥控输入' },
 ];
 
-/** Only app-owned combinations; the upstream gallery owns basic component examples. */
+/** Only app-owned business combinations; no official base-component catalog. */
 export function BusinessGallery(props: { target: ProductTarget }) {
   const group = signal('search');
   return (
@@ -54,6 +56,9 @@ export function BusinessGallery(props: { target: ProductTarget }) {
           <UiText role="section">影院业务组合</UiText>
           <GalleryCinemaRecipe />
         </Scroll>
+      </If>
+      <If when={group() === 'remote'}>
+        <RemoteCompositions target={props.target} />
       </If>
     </View>
   );

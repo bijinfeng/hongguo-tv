@@ -95,7 +95,9 @@ macOS 使用 Xcode CLT／SDK 与签名工具；Windows 使用匹配的 MSVC／SD
 
 命令责任由 `package.json` 和 `tooling/` 定义；常用入口与参数见[开发运行手册](./development.md)。所有命令必须有稳定退出码、清晰阶段／目标日志，不能“没安装工具就跳过并返回通过”；调用系统命令时使用参数数组和明确 cwd。
 
-`pnpm verify` 是完整门禁：doctor→格式→lint→check→build→test；不默认要求其他操作系统的 SDK，CI 汇聚所有支持目标的结果才构成全产品门禁。`verify:quick` 只做本地预热，不跑 build、Rust／NSH 行为套件或 UI 回归，不能作为合并或发布证据。`security`、`package`、`release` 的边界以脚本为准。`coverage:ui` 只汇总入口 headless TSX 覆盖和 JUnit，workspace 模块不进入 LCOV，不是产品总覆盖率或宿主验收。
+`pnpm verify` 是完整门禁：doctor→格式→lint→check→build→test→站点 `check:site`／`test:site`／`build:site`；不默认要求其他操作系统的 SDK，CI 汇聚所有支持目标的结果才构成全产品门禁。`verify:quick` 只做本地预热，不跑 build、Rust／NSH 行为套件或 UI 回归，不能作为合并或发布证据。`security`、`package`、`release` 的边界以脚本为准。`coverage:ui` 只汇总入口 headless TSX 覆盖和 JUnit，workspace 模块不进入 LCOV，不是产品总覆盖率或宿主验收。
+
+`apps/site` 的 `dev:site`／`check:site`／`build:site`／`test:site` 与独立 `Site` CI 保持同一门禁；站点构建读取并校验发布清单，不在浏览器运行时抓取版本元数据。`services/status` 使用 `cargo check/test -p hongguo-status` 和实际二进制／HTTP 验证；状态页的本地 fixture、构建通过或一次真实 canary 成功都不能替代 VPS 安装、CORS、外部 uptime、备份恢复与连续巡检。
 
 CI 由 `.github/workflows/` 和 `tooling/src/ci-paths.mjs` 实现。原则：
 

@@ -1,5 +1,11 @@
 export type StatusConnection = 'connecting' | 'ok' | 'unreachable';
-export type HeadlineState = 'operational' | 'degraded' | 'outage' | 'unknown';
+export type HeadlineState =
+  | 'operational'
+  | 'degraded'
+  | 'outage'
+  | 'maintenance'
+  | 'no_data'
+  | 'unknown';
 
 export interface HeadlineSnapshot {
   overall: HeadlineState;
@@ -33,7 +39,7 @@ export function getStatusHeadline(
     return {
       state: 'unknown',
       title: '数据已过期',
-      summary: '最近一次检查超过三个周期没有更新，不把缓存结果当作正常。',
+      summary: '最近一次检查超过 2.5 个周期没有更新，不把缓存结果当作正常。',
     };
   }
 
@@ -56,6 +62,18 @@ export function getStatusHeadline(
         state: 'outage',
         title: '核心服务中断',
         summary: '内容站、目录、详情或播放取源中出现失败，客户端可能无法正常使用。',
+      };
+    case 'maintenance':
+      return {
+        state: 'maintenance',
+        title: '服务维护中',
+        summary: '当前处于维护窗口：检查仍会记录，但不会发送重复告警。',
+      };
+    case 'no_data':
+      return {
+        state: 'no_data',
+        title: '暂无可用检查结果',
+        summary: '最近一轮检查没有产生可用步骤结果；下载与页面内容不受影响。',
       };
     default:
       return {

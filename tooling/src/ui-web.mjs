@@ -177,10 +177,10 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
         await readFile(resolve(root, `apps/${product}/assets/hongguo-logo.png`)),
       );
       const samples = [
-        ['Gallery', 'ComponentGallery', '@hongguo/ui/testing/gallery', true],
         ['Dates', 'CalendarChoices', '@hongguo/ui/preview/date-choice', false],
         ['Seasons', 'SeasonChoices', '@hongguo/ui/preview/season-choice', false],
         ['Rankings', 'RankingRows', '@hongguo/ui/preview/ranking-card', true],
+        ['Remote', 'RemoteCompositions', '@hongguo/ui/preview/remote-compositions', true],
       ];
       for (const [file, component, module, targeted] of samples)
         await writeFile(
@@ -364,14 +364,13 @@ mount(() => <View class="flex-1 min-h-0 bg-background">
 }
 
 export function businessTestEntry(product) {
-  return `import {registerComponentTests,registerOverlayTests,registerDateChoiceTests} from '@hongguo/ui/testing';
+  return `import {registerDateChoiceTests,registerRemoteCompositionTests} from '@hongguo/ui/testing';
 import {registerSeasonChoiceTests} from '@hongguo/ui/testing/season-choice';
 import {registerRankingCardTests} from '@hongguo/ui/testing/ranking-card';
-registerComponentTests('./Gallery.tsx', {target:'${product}'});
-registerOverlayTests('./Gallery.tsx', {target:'${product}'});
 registerDateChoiceTests('./Dates.tsx','${product}');
 registerSeasonChoiceTests('./Seasons.tsx','${product}');
 registerRankingCardTests('./Rankings.tsx','${product}');
+registerRemoteCompositionTests('./Remote.tsx',{target:'${product}'});
 `;
 }
 

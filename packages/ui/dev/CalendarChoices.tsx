@@ -19,7 +19,7 @@ export function CalendarChoices() {
   return (
     <>
       <View class="flex-1 bg-background p-8 gap-6">
-        <Text class="text-xl text-foreground">日期选择基础组件验收</Text>
+        <Text class="text-xl text-foreground">日期选择业务组合验收</Text>
         <CardControls label="示例日期" class="items-start">
           <Each of={['20240228', '20240229', '20240301']}>
             {(value) => (

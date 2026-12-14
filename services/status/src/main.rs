@@ -3,37 +3,44 @@
 //! The scheduler runs the core diagnostic once per interval. The HTTP surface is public and
 //! read-only; the static site consumes it. No media, credentials or upstream URLs are stored.
 
+mod alerts;
 mod evidence;
+mod health;
 mod mcp;
 
 use axum::{
     Json, Router,
-    extract::State,
+    extract::{Path, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{delete, get, post},
 };
 use hongguo_core::diagnostic::{
     self, DiagnosticClients, DiagnosticReport, DiagnosticStep, StepOutcome,
 };
 use rusqlite::{Connection, params};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     env,
     net::SocketAddr,
     path::PathBuf,
     sync::{Arc, Mutex},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::net::TcpListener;
+use tokio::sync::watch;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use tracing::{error, info, warn};
 
-const SCHEMA_VERSION: u32 = 1;
+const SCHEMA_VERSION: u32 = 2;
 const DEFAULT_INTERVAL_SECONDS: u64 = 60;
-const STALE_MULTIPLIER: u64 = 3;
+const MAX_BACKOFF_SECONDS: u64 = 300;
+const STALE_MULTIPLIER: f64 = 2.5;
 const HISTORY_BUCKET_MS: u64 = 3 * 60 * 60 * 1000;
 const HISTORY_WINDOW_MS: u64 = 7 * 24 * 60 * 60 * 1000;
+const DEFAULT_LATENCY_THRESHOLD_MS: u64 = 5_000;
+const MAX_MAINTENANCE_MS: u64 = 90 * 24 * 60 * 60 * 1000;
 
 #[derive(Clone)]
 struct Config {
@@ -44,7 +51,17 @@ struct Config {
     vantage_label: String,
     interval: Duration,
     stale_after: Duration,
+    latency_threshold_ms: u64,
+    status_page_url: String,
+    alert: Option<AlertConfig>,
+    admin_token: Option<String>,
     mcp: Option<mcp::Config>,
+}
+
+#[derive(Clone)]
+struct AlertConfig {
+    provider: String,
+    webhook_url: String,
 }
 
 struct App {
@@ -52,6 +69,8 @@ struct App {
     identity: evidence::Identity,
     db: Mutex<Connection>,
     snapshot: Mutex<Option<Snapshot>>,
+    run_lock: tokio::sync::Mutex<()>,
+    tick: Mutex<Option<u64>>,
 }
 
 #[derive(Clone)]
@@ -77,11 +96,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         identity: evidence::Identity::new()?,
         db: Mutex::new(db),
         snapshot: Mutex::new(load_latest(&config)?),
+        run_lock: tokio::sync::Mutex::new(()),
+        tick: Mutex::new(Some(now_ms())),
     });
+    info!(
+        alert = config
+            .alert
+            .as_ref()
+            .map(|value| value.provider.as_str())
+            .unwrap_or("disabled"),
+        admin = config.admin_token.is_some(),
+        "status configuration loaded"
+    );
 
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
     let scheduler = {
         let app = Arc::clone(&app);
-        tokio::spawn(async move { scheduler_loop(app).await })
+        tokio::spawn(async move { scheduler_loop(app, shutdown_rx).await })
     };
 
     let router = router(Arc::clone(&app));
@@ -91,9 +122,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     app.event("info", "SERVICE_STARTED", None, "startup", None);
     info!("status listening on {address}");
     axum::serve(listener, router)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(async move {
+            shutdown_signal().await;
+            let _ = shutdown_tx.send(true);
+        })
         .await?;
-    scheduler.abort();
+    let _ = scheduler.await;
     app.event("warn", "SERVICE_STOPPED", None, "shutdown", None);
     Ok(())
 }
@@ -104,12 +138,18 @@ fn router(app: Arc<App>) -> Router {
         .allow_origin(origins)
         .allow_methods([axum::http::Method::GET])
         .allow_headers([header::ACCEPT, header::IF_NONE_MATCH, header::CONTENT_TYPE]);
-    let public = Router::new()
+    let mut public = Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/api/status.json", get(status_json))
         .route("/api/history.json", get(history_json))
-        .route("/api/incidents.json", get(incidents_json))
+        .route("/api/incidents.json", get(incidents_json));
+    if app.config.admin_token.is_some() {
+        public = public
+            .route("/api/admin/maintenance", post(add_maintenance))
+            .route("/api/admin/maintenance/{id}", delete(remove_maintenance));
+    }
+    let public = public
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(Arc::clone(&app));
@@ -140,25 +180,133 @@ impl Config {
             .and_then(|value| value.parse().ok())
             .unwrap_or(DEFAULT_INTERVAL_SECONDS)
             .max(10);
+        let interval = Duration::from_secs(interval_seconds);
+        let alert = parse_alert_config(
+            env::var("ALERT_PROVIDER").ok(),
+            env::var("ALERT_WEBHOOK_URL").ok(),
+        )?;
+        let admin_token = env::var("ADMIN_TOKEN")
+            .ok()
+            .filter(|value| !value.trim().is_empty());
+        let status_page_url =
+            parse_status_page_url(env::var("STATUS_PAGE_URL").ok(), &site_origins)?;
+        let latency_threshold_ms = env::var("LATENCY_THRESHOLD_MS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(DEFAULT_LATENCY_THRESHOLD_MS)
+            .max(100);
         Ok(Self {
             port,
             data_dir,
             site_origins,
             vantage_id: env::var("VANTAGE_ID").unwrap_or_else(|_| "vps".into()),
             vantage_label: env::var("VANTAGE_LABEL").unwrap_or_else(|_| "VPS".into()),
-            interval: Duration::from_secs(interval_seconds),
-            stale_after: Duration::from_secs(interval_seconds.saturating_mul(STALE_MULTIPLIER)),
+            interval,
+            stale_after: interval.mul_f64(STALE_MULTIPLIER),
+            latency_threshold_ms,
+            status_page_url,
+            alert,
+            admin_token,
             mcp: mcp::Config::from_env()?,
         })
     }
 }
 
-async fn scheduler_loop(app: Arc<App>) {
-    let mut interval = tokio::time::interval(app.config.interval);
-    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+fn parse_status_page_url(
+    configured: Option<String>,
+    origins: &[HeaderValue],
+) -> Result<String, std::io::Error> {
+    let fallback = origins
+        .first()
+        .and_then(|origin| origin.to_str().ok())
+        .unwrap_or("http://127.0.0.1:4321")
+        .trim_end_matches('/');
+    let value = configured
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| format!("{fallback}/status/"));
+    let parsed = reqwest::Url::parse(&value)
+        .map_err(|_| config_error("STATUS_PAGE_URL must be an absolute URL"))?;
+    if !matches!(parsed.scheme(), "https" | "http") || parsed.host_str().is_none() {
+        return Err(config_error(
+            "STATUS_PAGE_URL must be an absolute HTTP(S) URL",
+        ));
+    }
+    Ok(value)
+}
+
+fn parse_alert_config(
+    provider: Option<String>,
+    webhook_url: Option<String>,
+) -> Result<Option<AlertConfig>, std::io::Error> {
+    let provider = provider
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty());
+    let webhook_url = webhook_url
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    let provider = match (provider, webhook_url.as_deref()) {
+        (None, None) => return Ok(None),
+        (None, Some(_)) => "webhook".to_owned(),
+        (Some(value), _) => value,
+    };
+    if !matches!(
+        provider.as_str(),
+        "feishu" | "discord" | "slack" | "webhook"
+    ) {
+        return Err(config_error(
+            "ALERT_PROVIDER must be feishu, discord, slack, or webhook",
+        ));
+    }
+    let url = webhook_url
+        .ok_or_else(|| config_error("ALERT_WEBHOOK_URL is required when ALERT_PROVIDER is set"))?;
+    let parsed = reqwest::Url::parse(&url)
+        .map_err(|_| config_error("ALERT_WEBHOOK_URL must be an absolute URL"))?;
+    if parsed.scheme() != "https" || parsed.host_str().is_none() {
+        return Err(config_error("ALERT_WEBHOOK_URL must be an HTTPS URL"));
+    }
+    Ok(Some(AlertConfig {
+        provider,
+        webhook_url: url,
+    }))
+}
+
+fn config_error(message: &str) -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::InvalidInput, message)
+}
+
+/// Runner failures back off, but an upstream step failure is still a completed run: the state
+/// machine needs consecutive samples and must not be slowed down by transport retries.
+fn retry_delay(failures: u32, base: Duration) -> Duration {
+    if failures == 0 {
+        return base;
+    }
+    let exponent = failures.min(4) - 1;
+    base.saturating_mul(1 << exponent)
+        .min(Duration::from_secs(MAX_BACKOFF_SECONDS))
+}
+
+async fn scheduler_loop(app: Arc<App>, mut shutdown: watch::Receiver<bool>) {
+    let mut failures = 0u32;
     loop {
-        interval.tick().await;
-        run_once(&app).await;
+        if *shutdown.borrow() {
+            break;
+        }
+        let started = Instant::now();
+        if run_once(&app).await {
+            failures = 0;
+        } else {
+            failures = failures.saturating_add(1);
+        }
+        let wait = retry_delay(failures, app.config.interval).saturating_sub(started.elapsed());
+        tokio::select! {
+            _ = tokio::time::sleep(wait) => {}
+            changed = shutdown.changed() => {
+                if changed.is_err() {
+                    break;
+                }
+            }
+        }
     }
 }
 
@@ -205,7 +353,14 @@ impl App {
     }
 }
 
-async fn run_once(app: &App) {
+async fn run_once(app: &App) -> bool {
+    let Ok(_run_guard) = app.run_lock.try_lock() else {
+        app.event("warn", "CHECK_SKIPPED_OVERLAP", None, "scheduler", None);
+        return false;
+    };
+    if let Ok(mut tick) = app.tick.lock() {
+        *tick = Some(now_ms());
+    }
     let started = SystemTime::now();
     let at = now_ms();
     let request_id = format!("{}-{at}", app.identity.instance_id);
@@ -238,23 +393,23 @@ async fn run_once(app: &App) {
             if !stored {
                 app.event("error", "CHECK_STORE_FAILED", run_id, &request_id, None);
             }
-            return;
+            return false;
         }
     };
     let report = diagnostic::run(&clients).await;
     let checked_at_ms = report.checked_at_ms;
     let mut steps = report.steps.clone();
     steps.push(check_github().await);
-    let overall = overall(&steps);
-    let mut value = build_snapshot(app, &report, &steps, overall, false);
+    let mut value = build_snapshot(app, &report, &steps, false);
     value["runId"] = json!(run_id);
     let safe_steps = evidence::safe_steps(&value);
     let stored = run_id
         .ok_or(rusqlite::Error::InvalidQuery)
-        .and_then(|id| evidence::complete_run(app, id, &value, &request_id));
+        .and_then(|id| evidence::complete_run(app, id, &mut value, &request_id));
     if stored.is_err() {
         app.event("error", "CHECK_STORE_FAILED", run_id, &request_id, None);
     }
+    let overall = value["overall"].as_str().unwrap_or("unknown").to_owned();
     if let Ok(mut snapshot) = app.snapshot.lock() {
         *snapshot = Some(Snapshot {
             value,
@@ -276,13 +431,17 @@ async fn run_once(app: &App) {
             );
         }
     }
+    let stored_ok = stored.is_ok();
+    if let Ok(applied) = stored {
+        alerts::deliver(app, &applied.transitions).await;
+    }
+    stored_ok
 }
 
 fn build_snapshot(
     app: &App,
     report: &DiagnosticReport,
     steps: &[DiagnosticStep],
-    overall: &str,
     stale: bool,
 ) -> Value {
     json!({
@@ -290,33 +449,15 @@ fn build_snapshot(
         "generatedAt": report.checked_at_ms,
         "stale": stale,
         "vantage": { "id": app.config.vantage_id, "label": app.config.vantage_label },
-        "overall": overall,
+        "overall": "unknown",
+        "components": {},
+        "maintenance": false,
         "decodeVerified": false,
         "steps": steps,
         "media": report.media,
         "lastRunAt": report.checked_at_ms,
         "nextRunAt": report.checked_at_ms + app.config.interval.as_millis() as u64,
     })
-}
-
-fn overall(steps: &[DiagnosticStep]) -> &'static str {
-    let core_failed = steps.iter().any(|step| {
-        step.outcome == StepOutcome::Failed
-            && matches!(
-                step.id,
-                "content-site" | "catalog-feed" | "catalog-detail" | "playback"
-            )
-    });
-    if core_failed {
-        return "outage";
-    }
-    if steps
-        .iter()
-        .any(|step| step.outcome == StepOutcome::Failed || step.outcome == StepOutcome::Skipped)
-    {
-        return "degraded";
-    }
-    "operational"
 }
 
 fn load_latest(config: &Config) -> Result<Option<Snapshot>, Box<dyn std::error::Error>> {
@@ -352,11 +493,16 @@ async fn readyz(State(app): State<Arc<App>>) -> Response {
     let db_ok = app
         .db
         .lock()
-        .map(|db| {
-            db.query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
-                .is_ok()
-        })
+        .map(|db| db.execute_batch("BEGIN IMMEDIATE; ROLLBACK").is_ok())
         .unwrap_or(false);
+    let heartbeat = app
+        .tick
+        .lock()
+        .ok()
+        .and_then(|tick| *tick)
+        .is_some_and(|tick| {
+            now_ms().saturating_sub(tick) <= app.config.stale_after.as_millis() as u64
+        });
     let fresh = app
         .snapshot
         .lock()
@@ -365,12 +511,12 @@ async fn readyz(State(app): State<Arc<App>>) -> Response {
         .is_some_and(|checked| {
             now_ms().saturating_sub(checked) <= app.config.stale_after.as_millis() as u64
         });
-    if db_ok && fresh {
+    if db_ok && heartbeat && fresh {
         StatusCode::OK.into_response()
     } else {
         (
             StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({"error":{"code":"NOT_READY","message":"database or diagnostic heartbeat is stale"}})),
+            Json(json!({"error":{"code":"NOT_READY","message":"database is not writable or the scheduler heartbeat is stale"}})),
         )
             .into_response()
     }
@@ -390,14 +536,45 @@ async fn status_json(State(app): State<Arc<App>>, headers: HeaderMap) -> Respons
     value["stale"] = json!(stale);
     if stale {
         value["overall"] = json!("unknown");
+    } else if let Some(overall) = health::overall_now(&app, now_ms()) {
+        value["overall"] = json!(overall);
     }
-    let etag = format!("\"{}\"", snapshot.checked_at_ms);
+    let maintenance = health::active_window(&app, now_ms());
+    value["maintenance"] = json!(maintenance);
+    let incidents = health::open_incidents(&app, 20);
+    let incident_version = incidents
+        .as_array()
+        .and_then(|items| {
+            items
+                .iter()
+                .filter_map(|item| item["updatedAt"].as_u64())
+                .max()
+        })
+        .unwrap_or(0);
+    value["incidents"] = incidents;
+    value["uptime"] = health::uptime(&app, health::uptime_window_ms());
+    let etag = format!(
+        "\"{}-{}-{}-{}-{}\"",
+        snapshot.checked_at_ms,
+        u8::from(stale),
+        u8::from(maintenance),
+        value["overall"].as_str().unwrap_or("unknown"),
+        incident_version
+    );
     if headers
         .get(header::IF_NONE_MATCH)
         .and_then(|value| value.to_str().ok())
         .is_some_and(|value| value == etag)
     {
-        return StatusCode::NOT_MODIFIED.into_response();
+        let mut response = StatusCode::NOT_MODIFIED.into_response();
+        response
+            .headers_mut()
+            .insert(header::ETAG, HeaderValue::from_str(&etag).unwrap());
+        response.headers_mut().insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=10, stale-while-revalidate=20"),
+        );
+        return response;
     }
     let mut response = Json(value).into_response();
     response
@@ -410,8 +587,154 @@ async fn status_json(State(app): State<Arc<App>>, headers: HeaderMap) -> Respons
     response
 }
 
-async fn incidents_json() -> Json<Value> {
-    Json(json!({"schemaVersion": SCHEMA_VERSION, "items": []}))
+#[derive(Deserialize)]
+struct IncidentsQuery {
+    days: Option<u64>,
+}
+
+async fn incidents_json(
+    State(app): State<Arc<App>>,
+    Query(query): Query<IncidentsQuery>,
+) -> Response {
+    let days = query.days.unwrap_or(90);
+    if !(1..=90).contains(&days) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(
+                json!({"error":{"code":"INVALID_DAYS","message":"days must be between 1 and 90"}}),
+            ),
+        )
+            .into_response();
+    }
+    match health::list_incidents(&app, days) {
+        Ok(mut value) => {
+            value["schemaVersion"] = json!(SCHEMA_VERSION);
+            Json(value).into_response()
+        }
+        Err(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"error":{"code":"STORAGE","message":"incidents are unavailable"}})),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct MaintenanceRequest {
+    starts_at: Option<u64>,
+    ends_at: u64,
+    note: Option<String>,
+}
+
+fn authorized(app: &App, headers: &HeaderMap) -> bool {
+    let Some(expected) = app.config.admin_token.as_deref() else {
+        return false;
+    };
+    let Some(actual) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+    else {
+        return false;
+    };
+    constant_time_eq(expected.as_bytes(), actual.as_bytes())
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut difference = 0u8;
+    for (left, right) in left.iter().zip(right) {
+        difference |= *left ^ *right;
+    }
+    difference == 0
+}
+
+fn unauthorized() -> Response {
+    let mut response = (
+        StatusCode::UNAUTHORIZED,
+        Json(json!({"error":{"code":"UNAUTHORIZED","message":"admin token required"}})),
+    )
+        .into_response();
+    response
+        .headers_mut()
+        .insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+    response
+}
+
+async fn add_maintenance(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Json(input): Json<MaintenanceRequest>,
+) -> Response {
+    if !authorized(&app, &headers) {
+        return unauthorized();
+    }
+    let now = now_ms();
+    let starts_at_ms = input.starts_at.unwrap_or(now);
+    if input.ends_at <= starts_at_ms
+        || input.ends_at.saturating_sub(starts_at_ms) > MAX_MAINTENANCE_MS
+    {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error":{"code":"INVALID_WINDOW","message":"maintenance must end after it starts and last at most 90 days"}})),
+        )
+            .into_response();
+    }
+    let note = input.note.unwrap_or_default().trim().to_owned();
+    if note.chars().count() > 200 || note.chars().any(char::is_control) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error":{"code":"INVALID_NOTE","message":"maintenance note must be at most 200 characters without control characters"}})),
+        )
+            .into_response();
+    }
+    let note = if note.is_empty() {
+        "maintenance"
+    } else {
+        &note
+    };
+    match health::create_maintenance(&app, starts_at_ms, input.ends_at, note) {
+        Ok(id) => (
+            StatusCode::CREATED,
+            Json(json!({
+                "id": id,
+                "startsAt": starts_at_ms,
+                "endsAt": input.ends_at,
+                "note": note,
+            })),
+        )
+            .into_response(),
+        Err(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"error":{"code":"STORAGE","message":"maintenance window could not be stored"}})),
+        )
+            .into_response(),
+    }
+}
+
+async fn remove_maintenance(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Response {
+    if !authorized(&app, &headers) {
+        return unauthorized();
+    }
+    if id <= 0 {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    match health::remove_maintenance(&app, id) {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"error":{"code":"STORAGE","message":"maintenance window could not be removed"}})),
+        )
+            .into_response(),
+    }
 }
 
 fn outcome_rank(outcome: &str) -> u8 {
@@ -644,44 +967,70 @@ fn now_ms() -> u64 {
 mod tests {
     use super::*;
 
-    fn step(id: &'static str, outcome: StepOutcome) -> DiagnosticStep {
-        DiagnosticStep {
-            id,
-            outcome,
-            latency_ms: 1,
-            http_status: None,
-            error_code: None,
-            detail: None,
-        }
+    #[test]
+    fn retry_backoff_is_exponential_and_bounded() {
+        let base = Duration::from_secs(60);
+        assert_eq!(retry_delay(0, base), base);
+        assert_eq!(retry_delay(1, base), Duration::from_secs(60));
+        assert_eq!(retry_delay(2, base), Duration::from_secs(120));
+        assert_eq!(retry_delay(3, base), Duration::from_secs(240));
+        assert_eq!(retry_delay(4, base), Duration::from_secs(300));
+        assert_eq!(retry_delay(100, base), Duration::from_secs(300));
     }
 
     #[test]
-    fn overall_collapses_core_failure_and_media_only_failure() {
+    fn alert_config_is_optional_but_rejects_incomplete_or_insecure_values() {
+        assert!(parse_alert_config(None, None).unwrap().is_none());
         assert_eq!(
-            overall(&[step("content-site", StepOutcome::Ok)]),
-            "operational"
+            parse_alert_config(Some("discord".into()), None)
+                .err()
+                .unwrap()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
         );
         assert_eq!(
-            overall(&[
-                step("playback", StepOutcome::Failed),
-                step("media", StepOutcome::Ok)
-            ]),
-            "outage"
+            parse_alert_config(None, Some("http://example.invalid/hook".into()))
+                .err()
+                .unwrap()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
         );
         assert_eq!(
-            overall(&[
-                step("playback", StepOutcome::Ok),
-                step("media", StepOutcome::Failed)
-            ]),
-            "degraded"
+            parse_alert_config(
+                Some("unknown".into()),
+                Some("https://example.invalid/hook".into())
+            )
+            .err()
+            .unwrap()
+            .kind(),
+            std::io::ErrorKind::InvalidInput
+        );
+        let webhook = parse_alert_config(None, Some("https://example.invalid/hook".into()))
+            .unwrap()
+            .unwrap();
+        assert_eq!(webhook.provider, "webhook");
+        assert_eq!(webhook.webhook_url, "https://example.invalid/hook");
+        let feishu = parse_alert_config(
+            Some("feishu".into()),
+            Some("https://example.invalid/hook".into()),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(feishu.provider, "feishu");
+    }
+
+    #[test]
+    fn status_page_url_defaults_to_the_first_allowed_origin() {
+        let origins = vec![HeaderValue::from_static("https://site.example/base/")];
+        assert_eq!(
+            parse_status_page_url(None, &origins).unwrap(),
+            "https://site.example/base/status/"
         );
         assert_eq!(
-            overall(&[
-                step("playback", StepOutcome::Ok),
-                step("media", StepOutcome::Skipped)
-            ]),
-            "degraded"
+            parse_status_page_url(Some("https://status.example/".into()), &origins).unwrap(),
+            "https://status.example/"
         );
+        assert!(parse_status_page_url(Some("not-a-url".into()), &origins).is_err());
     }
 }
 

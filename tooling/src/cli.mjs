@@ -276,13 +276,43 @@ const test = async () => {
     { serialFirst: true },
   );
 };
+
+/** Run independent checks together, but wait for every task so one failure cannot hide another. */
+const parallelTasks = async (tasks) => {
+  const results = await Promise.all(
+    tasks.map(async ([name, task]) => {
+      const started = Date.now();
+      try {
+        await task();
+        return { name, ok: true, seconds: (Date.now() - started) / 1000 };
+      } catch (error) {
+        return { name, ok: false, error, seconds: (Date.now() - started) / 1000 };
+      }
+    }),
+  );
+  for (const result of results)
+    console.log(`${result.ok ? '✓' : '✗'} ${result.name} ${result.seconds.toFixed(1)}s`);
+  const failed = results.filter((result) => !result.ok);
+  for (const result of failed) console.error(`${result.name}: ${result.error.message}`);
+  if (failed.length)
+    throw new Error(`Failed tasks: ${failed.map((result) => result.name).join(', ')}`);
+};
+
+const verifyReadOnly = async () => {
+  await parallelTasks([
+    ['format', () => fmt(true)],
+    ['lint', () => lint()],
+    ['codegen', () => codegen(true)],
+    ['design tokens', () => designTokens(true)],
+    ['NSH pin', () => nshPin(true)],
+    ['site check', () => pnpm(['check:site'])],
+    ['site test', () => pnpm(['test:site'])],
+  ]);
+};
+
 const verifyQuick = async () => {
   await doctor();
-  await fmt(true);
-  await lint();
-  await codegen(true);
-  await designTokens(true);
-  await nshPin(true);
+  await verifyReadOnly();
   const product = await checkReleaseVersion();
   console.log(JSON.stringify({ release: { ok: true, ...product } }));
   await run(process.execPath, ['--test', 'tooling/test/*.test.mjs']);
@@ -375,14 +405,13 @@ try {
       break;
     case 'verify':
       await doctor();
-      await fmt(true);
-      await lint();
-      await codegen(true);
-      await designTokens(true);
-      await nshPin(true);
+      await verifyReadOnly();
       await check();
       await build();
-      await test();
+      await parallelTasks([
+        ['tests', () => test()],
+        ['site build', () => pnpm(['build:site'])],
+      ]);
       break;
     case 'verify:quick':
       await verifyQuick();

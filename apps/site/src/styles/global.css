@@ -1268,7 +1268,13 @@ details li + li {
   background: linear-gradient(120deg, var(--down-bg), transparent 46%), var(--surface);
 }
 
-.status-banner[data-state='unknown'] {
+.status-banner[data-state='maintenance'] {
+  border-color: color-mix(in srgb, var(--maint) 36%, var(--border));
+  background: linear-gradient(120deg, var(--maint-bg), transparent 46%), var(--surface);
+}
+
+.status-banner[data-state='unknown'],
+.status-banner[data-state='no_data'] {
   border-color: var(--border-strong);
   background: var(--surface);
 }
@@ -1293,7 +1299,13 @@ details li + li {
   box-shadow: 0 0 0 6px var(--down-bg);
 }
 
-.status-banner[data-state='unknown'] .status-orb {
+.status-banner[data-state='maintenance'] .status-orb {
+  background: var(--maint);
+  box-shadow: 0 0 0 6px var(--maint-bg);
+}
+
+.status-banner[data-state='unknown'] .status-orb,
+.status-banner[data-state='no_data'] .status-orb {
   background: var(--nodata);
   box-shadow: 0 0 0 6px var(--nodata-bg);
 }
@@ -1586,6 +1598,12 @@ body:has(.status-page) .site-footer {
   line-height: 1.5;
 }
 
+.component-name .component-meta {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .component-latency {
   grid-area: latency;
   color: var(--muted);
@@ -1824,6 +1842,14 @@ body:has(.status-page) .site-footer {
 
 .status-head[data-state='outage'] h2 {
   color: var(--down);
+}
+
+.status-head[data-state='maintenance'] h2 {
+  color: var(--maint);
+}
+
+.status-head[data-state='no_data'] h2 {
+  color: var(--nodata);
 }
 
 .status-summary {

@@ -76,7 +76,52 @@ pub(crate) fn migrate(db: &mut Connection) -> Result<(), rusqlite::Error> {
         step TEXT, outcome TEXT, latency_ms INTEGER, http_status INTEGER, error_code TEXT
     );
     CREATE INDEX IF NOT EXISTS events_at ON events(at_ms);
-    CREATE INDEX IF NOT EXISTS events_run ON events(run_id, id);",
+    CREATE INDEX IF NOT EXISTS events_run ON events(run_id, id);
+    CREATE TABLE IF NOT EXISTS steps (
+        run_id INTEGER NOT NULL, step TEXT NOT NULL, outcome TEXT NOT NULL,
+        latency_ms INTEGER NOT NULL, http_status INTEGER, error_code TEXT,
+        PRIMARY KEY(run_id, step)
+    );
+    CREATE INDEX IF NOT EXISTS steps_step ON steps(step, run_id);
+    CREATE TABLE IF NOT EXISTS component_states (
+        component TEXT PRIMARY KEY, state TEXT NOT NULL,
+        fail_streak INTEGER NOT NULL DEFAULT 0, pass_streak INTEGER NOT NULL DEFAULT 0,
+        partial_streak INTEGER NOT NULL DEFAULT 0, updated_at_ms INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS incidents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, component TEXT NOT NULL,
+        severity TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL,
+        summary TEXT NOT NULL, started_at_ms INTEGER NOT NULL,
+        ended_at_ms INTEGER, updated_at_ms INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS incidents_one_open
+        ON incidents(component) WHERE status='open';
+    CREATE INDEX IF NOT EXISTS incidents_started ON incidents(started_at_ms, id);
+    CREATE TABLE IF NOT EXISTS incident_updates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, incident_id INTEGER NOT NULL,
+        at_ms INTEGER NOT NULL, status TEXT NOT NULL, message TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS incident_updates_incident ON incident_updates(incident_id, id);
+    CREATE TABLE IF NOT EXISTS rollups (
+        component TEXT NOT NULL, bucket_ms INTEGER NOT NULL, checks INTEGER NOT NULL DEFAULT 0,
+        operational INTEGER NOT NULL DEFAULT 0, degraded INTEGER NOT NULL DEFAULT 0,
+        outage INTEGER NOT NULL DEFAULT 0, no_data INTEGER NOT NULL DEFAULT 0,
+        maintenance INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(component, bucket_ms)
+    );
+    CREATE TABLE IF NOT EXISTS maintenance_windows (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, starts_at_ms INTEGER NOT NULL,
+        ends_at_ms INTEGER NOT NULL, note TEXT NOT NULL, created_at_ms INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS maintenance_windows_span
+        ON maintenance_windows(starts_at_ms, ends_at_ms);
+    CREATE TABLE IF NOT EXISTS alert_deliveries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, component TEXT NOT NULL,
+        event TEXT NOT NULL, at_ms INTEGER NOT NULL, delivered INTEGER NOT NULL,
+        error_code TEXT
+    );
+    CREATE INDEX IF NOT EXISTS alert_deliveries_cooldown
+        ON alert_deliveries(component, event, delivered, at_ms);",
     )?;
     let has_completed = {
         let mut stmt = tx.prepare("PRAGMA table_info(runs)")?;
@@ -96,14 +141,19 @@ pub(crate) fn migrate(db: &mut Connection) -> Result<(), rusqlite::Error> {
 pub(crate) fn complete_run(
     app: &App,
     run_id: i64,
-    value: &Value,
+    value: &mut Value,
     request_id: &str,
-) -> Result<(), rusqlite::Error> {
+) -> Result<crate::health::Applied, rusqlite::Error> {
     let checked_at_ms = value["generatedAt"]
         .as_u64()
         .ok_or(rusqlite::Error::InvalidQuery)?;
     let mut db = app.db.lock().map_err(|_| rusqlite::Error::InvalidQuery)?;
     let tx = db.transaction()?;
+    let applied =
+        crate::health::apply_tx(&tx, value, checked_at_ms, app.config.latency_threshold_ms)?;
+    value["overall"] = serde_json::json!(applied.overall);
+    value["components"] = applied.components.clone();
+    value["maintenance"] = serde_json::json!(applied.maintenance);
     let changed = tx.execute(
         "UPDATE runs SET checked_at_ms=?1, report_json=?2, completed=1 WHERE id=?3",
         params![checked_at_ms as i64, value.to_string(), run_id],
@@ -111,7 +161,21 @@ pub(crate) fn complete_run(
     if changed != 1 {
         return Err(rusqlite::Error::QueryReturnedNoRows);
     }
-    for step in safe_steps(value) {
+    let steps = safe_steps(value);
+    for step in &steps {
+        tx.execute(
+            "INSERT OR REPLACE INTO steps
+                (run_id, step, outcome, latency_ms, http_status, error_code)
+             VALUES (?1,?2,?3,?4,?5,?6)",
+            params![
+                run_id,
+                step.id,
+                step.outcome,
+                step.latency_ms as i64,
+                step.http_status,
+                step.error_code
+            ],
+        )?;
         append_event(
             &tx,
             &app.identity,
@@ -124,7 +188,7 @@ pub(crate) fn complete_run(
                 code: "CHECK_STEP",
                 run_id: Some(run_id),
                 request_id,
-                step: Some(&step),
+                step: Some(step),
             },
         )?;
     }
@@ -140,7 +204,7 @@ pub(crate) fn complete_run(
         },
     )?;
     prune(&tx, checked_at_ms)?;
-    tx.commit()
+    tx.commit().map(|()| applied)
 }
 
 /// Fixed event fields. No arbitrary text, upstream detail, URLs or raw errors.
@@ -171,6 +235,7 @@ pub(crate) fn prune(db: &Connection, now: u64) -> Result<(), rusqlite::Error> {
     let cutoff = now.saturating_sub(RETENTION_MS) as i64;
     db.execute("DELETE FROM runs WHERE checked_at_ms < ?1", [cutoff])?;
     db.execute("DELETE FROM events WHERE at_ms < ?1 OR id <= (SELECT COALESCE(MAX(id),0) - ?2 FROM events)", params![cutoff, MAX_EVENTS])?;
+    crate::health::prune(db, now)?;
     Ok(())
 }
 

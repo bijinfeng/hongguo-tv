@@ -8,6 +8,7 @@ import {
   getNextHistoryBucketIndex,
 } from '../lib/history-timeline';
 import { getStatusHeadline } from '../lib/status-headline';
+import { stepMetadata, type MediaDetail } from '../lib/status-detail';
 
 interface Step {
   id: string;
@@ -18,19 +19,14 @@ interface Step {
   detail?: string | null;
 }
 
-interface Media {
-  codec: string;
-  quality: string;
-  length: number;
-  bytes: number;
-}
+type Media = MediaDetail;
 
 interface StatusPayload {
   schemaVersion: number;
   generatedAt: number;
   stale: boolean;
   vantage: { id: string; label: string };
-  overall: 'operational' | 'degraded' | 'outage' | 'unknown';
+  overall: 'operational' | 'degraded' | 'outage' | 'maintenance' | 'no_data' | 'unknown';
   decodeVerified: boolean;
   steps: Step[];
   media: Media | null;
@@ -349,6 +345,7 @@ export default function StatusLive(props: Props) {
             监控点 <strong>{snapshot()?.vantage.label ?? 'VPS'}</strong>
           </span>
           <span>最后检查 {snapshot() ? formatTime(snapshot()!.generatedAt) : '—'}</span>
+          <span>下次检查 {snapshot() ? formatTime(snapshot()!.nextRunAt) : '—'}</span>
           <span class="status-connection" data-state={connection()}>
             {connectionLabel()}
           </span>
@@ -388,6 +385,7 @@ export default function StatusLive(props: Props) {
                 const info = STEPS[id] ?? { name: id, note: '' };
                 const step = () => stepsById().get(id) ?? placeholderStep(id);
                 const outcome = () => stepOutcome(step());
+                const metadata = () => stepMetadata(step(), snapshot()?.media ?? null);
                 const timelineId = `status-history-${id}`;
                 const tooltipId = `${timelineId}-tooltip`;
                 const historyValues = () => bars(id);
@@ -417,6 +415,9 @@ export default function StatusLive(props: Props) {
                     <div class="component-name">
                       <h4>{info.name}</h4>
                       <p>{info.note}</p>
+                      {metadata().length > 0 && (
+                        <p class="component-meta">{metadata().join(' · ')}</p>
+                      )}
                     </div>
                     <div class="component-latency">
                       <strong>
