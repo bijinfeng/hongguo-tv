@@ -89,6 +89,8 @@
 
 日常 UI 工作 SHALL 使用 `ui:preview` 和 `ui:test` 两个 NSH Web 入口，复用生产页面与业务组合；官方基础组件和图标的通用行为不另建重复验收链。普通类型检查和编译 SHALL 使用常规 check／build；原生能力 SHALL 保留定向宿主验收。
 
+日常 Gallery MUST 只承载红果自有业务组合和生产页面接线，MUST NOT 提供官方基础组件的展示目录、组件板或通用行为套件；官方基础组件的通用行为只在依赖升级兼容 probe 中验证。
+
 #### Scenario: A developer previews Desktop and TV
 
 - **WHEN** 开发者在预览中切换桌面和 TV
@@ -97,7 +99,12 @@
 #### Scenario: A routine UI test runs
 
 - **WHEN** 执行 `pnpm ui:test`
-- **THEN** Web 宿主覆盖两种生产布局、自有业务值、来源恢复和失败恢复，生成本轮截图与来源清单；合成数据通过不得宣称原生输入或真实业务流程已验收
+- **THEN** Web 宿主覆盖两种生产布局、自有业务值、来源恢复和失败恢复，生成本轮截图与来源清单；不运行官方基础组件板，合成数据通过不得宣称原生输入或真实业务流程已验收
+
+#### Scenario: Routine Gallery stays product-owned
+
+- **WHEN** `ui:preview` 或 `ui:test` 打开日常 Gallery
+- **THEN** 只展示红果业务组合和生产页面接线，不出现官方基础组件目录；官方基础行为通过真实业务调用点或依赖升级 probe 验证
 
 #### Scenario: Preview uses real data
 

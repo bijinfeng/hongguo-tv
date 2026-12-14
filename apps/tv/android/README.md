@@ -8,7 +8,6 @@ screens stay in `packages/app`; styled controls and tokens stay in `packages/ui`
 pnpm package --target tv
 pnpm test:tv browsing
 pnpm test:tv browsing player
-pnpm test:tv components
 HONGGUO_RUNTIME_MODE=t0 pnpm package --target tv
 pnpm test:tv emulator
 ```
@@ -81,16 +80,6 @@ scale, runtime configuration and their reverse rule. They are separate from the
 independent T0 gate. The player fixture serves original 12-second test patterns;
 its API/history are stubs, not Rust/official-content acceptance. Reports go to
 `artifacts/browsing/tv` and `artifacts/playback/tv-apk` respectively.
-
-`pnpm test:tv components` packages the shared component gallery in this production
-host. It requires the single selected Android TV AVD (API34 arm64 or API36 x86_64),
-checks native overlays,
-pending/recovery, remote editing and Chinese composition through InputConnection
-in both themes at 100%/130%/200% text, and checks reduced motion in the final
-profile. It restores appearance, text and animation settings, rebuilds and
-reinstalls the normal app entry, and reports any cleanup failure. Evidence is in
-`artifacts/ui-components/native-tv`. The gallery uses synthetic state; it does
-not verify real business flows or manual IME candidate selection.
 
 `TvRemote` uses public accessibility click actions and visible view bounds; it
 leaves keys to a focused text editor. Enabled stage actions named “显示播放控制” /

@@ -126,7 +126,7 @@ test('the test:tv dispatcher forwards suite arguments and names every suite', ()
   assert.deepEqual(tvTestArgs(['startup']), []);
   assert.deepEqual(tvTestArgs(['business', 'settings']), ['settings']);
   assert.deepEqual(tvTestArgs(['retry']), ['remote']);
-  for (const suite of ['emulator', 'components', 'updates'])
+  for (const suite of ['emulator', 'updates'])
     assert.throws(() => tvTestArgs([suite, 'extra']), /takes no arguments/);
   assert.throws(() => tvTestArgs(['retry', 'extra']), /takes no arguments/);
   assert.throws(() => tvTestArgs([]), /Expected test:tv </);

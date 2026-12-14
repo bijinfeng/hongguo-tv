@@ -47,7 +47,7 @@ export function RankingRows(props: { target: ProductTarget }) {
   return (
     <>
       <View class="flex-1 bg-background p-8 gap-4">
-        <UiText role="section">榜单卡片基础组件验收</UiText>
+        <UiText role="section">榜单卡片业务组合验收</UiText>
         <View class="flex-row flex-wrap gap-3">
           <Button
             variant="outline"

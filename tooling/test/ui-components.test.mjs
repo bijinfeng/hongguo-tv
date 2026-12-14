@@ -94,11 +94,14 @@ test('generated Web entries mount production code without native runtime configu
       'registerDateChoiceTests',
       'registerSeasonChoiceTests',
       'registerRankingCardTests',
+      'registerRemoteCompositionTests',
     ])
       assert.ok(tests.includes(name));
     // The behavior suites run on the headless engine; only the screenshot sweep needs Chromium.
     assert.doesNotMatch(tests, /host:'web'/);
     assert.doesNotMatch(tests, /registerComponentVisualSweep/);
+    // Routine tests cover app-owned compositions only; the official-primitive Gallery is gone.
+    assert.doesNotMatch(tests, /Gallery|registerComponentTests|registerOverlayTests/);
   }
 });
 

@@ -431,7 +431,6 @@ export async function tvEmulatorAcceptance() {
 const TV_TEST_SUITES = [
   'emulator',
   'browsing',
-  'components',
   'calendar',
   'startup',
   'business',
@@ -441,7 +440,6 @@ const TV_TEST_SUITES = [
 
 const TV_TEST_MODULES = {
   browsing: './tv-browsing.mjs',
-  components: './tv-components-native.mjs',
   calendar: './calendar-tv-host.mjs',
   startup: './native-startup-host.mjs',
   business: './tv-native-business.mjs',

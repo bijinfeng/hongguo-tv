@@ -31,6 +31,12 @@
 
 **移除条件**（新版本修复后必须执行，追踪项见 [tasks.md](./tasks.md) Workflow follow-up）：先按 ENGINEERING「只认祖先关系」确认修复提交 `4a665bc`（或其后继）已是新 release tag 的祖先，把 `.nsh-version` 移过 0.9.0，删除 `tooling/src/nsh-pin.mjs` 的 `wasmFixes` 行与其守卫测试，重跑 `pnpm deps:pin`（配置回到 tag pin）并重生成 `Cargo.lock`／`fuzz/Cargo.lock`，最后删除本节、本文档状态行里的 Web 宿主受阻说明，及 6.1 与[功能台账](../../../docs/feature-ledger.md)「未验与阻塞」中的相应记录。
 
+### 日常 Gallery 收敛（2026-12-14）
+
+源码基线 `c804271` 加本次工作树改动，Linux。删除 `packages/ui/dev/Gallery.tsx`、`packages/ui/test/components.tsx`、`packages/ui/test/overlays.tsx`、`apps/tv/BaseComponentsPreview.tsx` 及对应的 Web 生成入口、`@hongguo/ui/testing/gallery` 导出、Android `ComponentAcceptance` 与 TV `components` suite。日常 `BusinessGallery` 只保留搜索、业务、日历／选季、榜单、影院和自有遥控输入组合；不再展示、截图或测试官方基础组件本身。官方基础控件的通用行为只在依赖升级兼容 probe 中验证。
+
+自有组合测试新增 `RemoteCompositions`，覆盖 `SearchField`（受控值、清空、提交、等待、错误）、`RemoteTextEntry`（草稿保留、外部更新、禁用）和 `RemoteSlider`（预览、取消恢复、确认提交、调整中禁用回滚）。验证结果：`pnpm ui:test` 退出 0，desktop／TV Business 各 14 通过、0 失败；截图清单 desktop 67 张、TV 55 张，均为 `failures: []`。定向 `--filter remote` 两种布局各 2 通过；`--filter "search composition"` 通过。`pnpm test:tooling` 321 项（319 通过、0 失败、2 跳过），`pnpm fmt:check`、`lint`、`check`、`build` 通过；Android `assembleDebugAndroidTest` 通过。边界：这些是合成状态和 Web headless／截图证据，不代表 Android 原生输入、真实业务数据或完整 TV 宿主矩阵已验收；`5.2`、`5.3` 仍保持未完成。
+
 0.9 带来两处运行行为变化，本仓按各自 owner 处理：
 
 | 行为变化 | 影响 | 处理 |
