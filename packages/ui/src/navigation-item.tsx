@@ -41,7 +41,7 @@ export function NavigationItem(props: NavigationItemProps) {
           ? { paddingHorizontal: space('sm') }
           : bar()
             ? {
-                minHeight: 56,
+                minHeight: space('3xl') + space('xs'),
                 paddingHorizontal: 0,
                 paddingVertical: 0,
                 borderWidth: 0,
@@ -87,6 +87,7 @@ export function NavigationItem(props: NavigationItemProps) {
       {props.label}
       <If when={bar() && props.current}>
         <View
+          testID={props.testID ? `${props.testID}-current-underline` : undefined}
           class="absolute left-0 right-0 bg-foreground"
           style={{ bottom: space('xs'), height: 1.5, borderRadius: 99 }}
         />

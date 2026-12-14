@@ -179,9 +179,11 @@ export function PosterCard(props: {
       style={{
         borderRadius: props.density === 'compact' ? radius('lg') : controlMetrics().radius,
         gap: space('sm'),
-        ...(props.density === 'compact' ? { width: props.width ?? 132, maxWidth: '100%' } : {}),
+        ...(props.density === 'compact'
+          ? { width: props.width ?? 132, maxWidth: '100%', borderWidth: 2 }
+          : {}),
       }}
-      class={`group ${compact() ? `relative focus-visible:outline-0 ${tvFocusClass('row')} focus:ring-2 focus:ring-foreground` : platform.os === 'android' || platform.os === 'web' ? 'flex-1 focus-visible:outline-0' : `flex-1 ${focusRingClass(4)}`}`}
+      class={`group ${compact() ? `border-transparent focus:border-foreground focus-visible:outline-0 ${tvFocusClass('row')}` : platform.os === 'android' || platform.os === 'web' ? 'flex-1 focus-visible:outline-0' : `flex-1 ${focusRingClass(4)}`}`}
     >
       <Cover
         testID={`${props.testID}-focus-art`}
@@ -233,23 +235,6 @@ export function PosterCard(props: {
           </Text>
         </If>
       </View>
-      <If when={compact()}>
-        {/* The focused card draws its own outline outside the surface; the native ring is reset. */}
-        <View
-          class="absolute border-transparent group-focus:border-foreground"
-          style={{
-            left: -4,
-            right: -4,
-            top: -4,
-            bottom: -4,
-            borderWidth: 2,
-            borderStyle: 'solid',
-            borderRadius: radius('lg') + 4,
-            pointerEvents: 'none',
-          }}
-          accessibilityElementsHidden
-        />
-      </If>
     </CardRoot>
   );
 }

@@ -90,7 +90,7 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
         expect(content!.w).toBe(screen.width - insets.left - insets.right);
 
         const toolHeight = controlMetrics('lg', 'pointer').height;
-        const navHeight = controlMetrics('lg', 'pointer').height;
+        const destinationHeight = space('3xl') + space('xs');
         const search = boxOf(app, 'id:nav-search');
         const settings = boxOf(app, 'id:nav-settings');
         expect(search).not.toBeNull();
@@ -99,16 +99,19 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
         expect(settings!.w).toBe(settings!.h); // an icon-only control is square
 
         const destination = boxOf(app, 'id:nav-home');
-        expect(destination!.h).toBe(navHeight);
-        // The TV contract puts channels and tools on the same large height.
-        expect(search!.h).toBe(destination!.h);
+        expect(destination!.h).toBe(destinationHeight);
+        // The destination strip owns a taller row than the round tools beside it.
+        expect(destination!.h).toBeGreaterThan(search!.h);
 
-        // Only the current destination and a focused tool get a filled surface.
+        // The design marks the current destination with a text-width underline, not a fill.
         const toolBg = app.viewStyle('id:nav-search')?.backgroundColor;
         expect(toolBg ?? 'transparent').toBe('transparent');
         const currentBg = app.viewStyle('id:nav-home')?.backgroundColor;
-        expect(currentBg).toBeTruthy();
-        expect(currentBg).not.toBe(toolBg);
+        expect(currentBg ?? 'transparent').toBe(toolBg ?? 'transparent');
+        const underline = boxOf(app, 'id:nav-home-current-underline');
+        expect(underline).not.toBeNull();
+        expect(underline!.w).toBe(destination!.w);
+        expect(underline!.h).toBeGreaterThan(0);
       } finally {
         app.dispose();
       }
@@ -119,11 +122,11 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
     const dark = await openShell(entry, 'dark');
     const light = await openShell(entry, 'light');
     try {
-      const darkFill = dark.viewStyle('id:nav-home')?.backgroundColor;
-      const lightFill = light.viewStyle('id:nav-home')?.backgroundColor;
-      expect(darkFill).toBeTruthy();
-      expect(lightFill).toBeTruthy();
-      expect(darkFill).not.toBe(lightFill);
+      const darkRule = dark.viewStyle('id:nav-home-current-underline')?.backgroundColor;
+      const lightRule = light.viewStyle('id:nav-home-current-underline')?.backgroundColor;
+      expect(darkRule).toBeTruthy();
+      expect(lightRule).toBeTruthy();
+      expect(darkRule).not.toBe(lightRule);
     } finally {
       dark.dispose();
       light.dispose();
