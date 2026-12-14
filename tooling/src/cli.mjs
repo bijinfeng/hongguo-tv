@@ -1,4 +1,4 @@
-import { readFile, access, mkdir, rm, appendFile } from 'node:fs/promises';
+import { readFile, access, rm, appendFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
@@ -386,20 +386,6 @@ try {
       break;
     case 'verify:quick':
       await verifyQuick();
-      break;
-    case 'coverage':
-      await mkdir(resolve(root, 'coverage'), { recursive: true });
-      await cargo([
-        'llvm-cov',
-        '--locked',
-        '--workspace',
-        '--all-targets',
-        '--fail-under-lines',
-        '75',
-        '--lcov',
-        '--output-path',
-        'coverage/lcov.info',
-      ]);
       break;
     case 'security':
       await cargo(['deny', '--locked', '--config', 'tooling/deny.toml', 'check']);

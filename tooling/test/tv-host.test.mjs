@@ -4,7 +4,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chmodSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fontScaleRestoreArgs, tvEmulator, writeTvThemeResources } from '../src/tv-host.mjs';
+import {
+  fontScaleRestoreArgs,
+  tvEmulator,
+  tvTestArgs,
+  writeTvThemeResources,
+} from '../src/tv-host.mjs';
 
 // TV suites used to repeat this preamble. `output` shells out to adb, so these tests hand
 // it a fake adb: a node script that answers `devices` and `emu avd name` from a fixture and
@@ -108,6 +113,24 @@ test('font scale restoration deletes an unset value and restores a numeric one',
     'font_scale',
     '1.3',
   ]);
+});
+
+test('the test:tv dispatcher forwards suite arguments and names every suite', () => {
+  assert.deepEqual(tvTestArgs(['browsing', 'player']), ['player']);
+  assert.deepEqual(tvTestArgs(['browsing', '--profile', 'extra-large-text']), [
+    'browsing',
+    '--profile',
+    'extra-large-text',
+  ]);
+  assert.deepEqual(tvTestArgs(['calendar', 'focus']), ['focus']);
+  assert.deepEqual(tvTestArgs(['startup']), []);
+  assert.deepEqual(tvTestArgs(['business', 'settings']), ['settings']);
+  assert.deepEqual(tvTestArgs(['retry']), ['remote']);
+  for (const suite of ['emulator', 'components', 'updates'])
+    assert.throws(() => tvTestArgs([suite, 'extra']), /takes no arguments/);
+  assert.throws(() => tvTestArgs(['retry', 'extra']), /takes no arguments/);
+  assert.throws(() => tvTestArgs([]), /Expected test:tv </);
+  assert.throws(() => tvTestArgs(['unknown']), /Expected test:tv </);
 });
 
 function themeFixture(t) {

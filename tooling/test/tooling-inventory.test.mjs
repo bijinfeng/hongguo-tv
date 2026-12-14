@@ -36,3 +36,12 @@ test('every package.json tooling entry points at a file that exists', async () =
     assert.ok(files.has(match[1]), `package.json#${name}: missing tooling/src/${match[1]}`);
   }
 });
+
+test('the TV host suites expose one package command', async () => {
+  const manifest = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
+  const commands = Object.keys(manifest.scripts).filter(
+    (name) => name === 'test:tv' || name.startsWith('test:tv-'),
+  );
+  assert.deepEqual(commands, ['test:tv']);
+  assert.equal(manifest.scripts['test:tv'], 'node tooling/src/tv-host.mjs');
+});

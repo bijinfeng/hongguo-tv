@@ -428,7 +428,53 @@ export async function tvEmulatorAcceptance() {
   console.log(`TV emulator acceptance passed. APK SHA256 ${digest}`);
 }
 
+const TV_TEST_SUITES = [
+  'emulator',
+  'browsing',
+  'components',
+  'calendar',
+  'startup',
+  'business',
+  'retry',
+  'updates',
+];
+
+const TV_TEST_MODULES = {
+  browsing: './tv-browsing.mjs',
+  components: './tv-components-native.mjs',
+  calendar: './calendar-tv-host.mjs',
+  startup: './native-startup-host.mjs',
+  business: './tv-native-business.mjs',
+  retry: './native-startup-host.mjs',
+  updates: './tv-updates.mjs',
+};
+
+/**
+ * Validate the `pnpm test:tv` suite and return the arguments its owner expects.
+ * `retry` is the packaged native-startup flow and never takes extra arguments.
+ */
+export function tvTestArgs(argv = []) {
+  const [suite, ...args] = argv;
+  if (!suite || !TV_TEST_SUITES.includes(suite))
+    throw new Error(`Expected test:tv <${TV_TEST_SUITES.join('|')}> ...`);
+  if (suite === 'retry') {
+    if (args.length) throw new Error('test:tv retry takes no arguments');
+    return ['remote'];
+  }
+  if (!['browsing', 'calendar', 'startup', 'business'].includes(suite) && args.length)
+    throw new Error(`test:tv ${suite} takes no arguments`);
+  if (suite === 'browsing' && args[0]?.startsWith('-')) args.unshift('browsing');
+  return args;
+}
+
 if (import.meta.main) {
-  if (process.argv[2] !== 'emulator') throw new Error('Expected tv-host.mjs emulator');
-  await tvEmulatorAcceptance();
+  try {
+    const [suite, ...args] = process.argv.slice(2);
+    process.argv = [process.argv[0], process.argv[1], ...tvTestArgs([suite, ...args])];
+    if (suite === 'emulator') await tvEmulatorAcceptance();
+    else await import(TV_TEST_MODULES[suite]);
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }
