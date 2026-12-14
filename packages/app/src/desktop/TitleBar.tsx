@@ -1,8 +1,8 @@
-import { View, token, platform, type JSX } from 'nsh';
+import { View, token, platform, effect, type JSX } from 'nsh';
 import { TitleBar as NativeTitleBar } from 'nsh/base';
 import { Icon } from 'nsh-icon';
 import { Minus, Square, X } from 'nsh-icon-lucide';
-import { isAvailable, titleBar } from 'nsh/desktop';
+import { currentWindow, isAvailable, titleBar } from 'nsh/desktop';
 import { controlMetrics, space } from '@hongguo/ui';
 import { contentGutter } from '../shell/ContentColumn';
 import { TITLE_BAR_HEIGHT } from './title-bar-metrics';
@@ -109,6 +109,19 @@ function WindowControls() {
  * so the window can still be moved while only the window controls show.
  */
 export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean }) {
+  if (platform.os === 'macos' && isAvailable) {
+    const window = currentWindow();
+    effect(() =>
+      window.set({
+        titleBar: {
+          style: 'hidden',
+          height: TITLE_BAR_HEIGHT,
+          controlsOffset: { x: 16, y: 17 },
+        },
+      }),
+    );
+  }
+
   // Linux and the Web host draw their own control row. Checked before `isAvailable`: a browser
   // reports no window, and a native window can still be opening, so choosing by window state
   // would keep the fallback forever.
