@@ -161,9 +161,12 @@ jobs:
               # NSH writes <name>.zip beside the runner directory with the archivable
               # metadata (icon, entry); that is the archive the updater expects.
               archive="$release_dir/hongguo-desktop-${version}-windows-x86_64.zip"
-              zip=$(find "$out" -maxdepth 1 -name '*windows-x86_64.zip' -print -quit)
-              test -n "$zip"
+              name=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('apps/desktop/nsh.json')).name)")
+              zip="$out/$name.zip"
+              test -f "$zip"
               cp "$zip" "$archive"
+              setup="$release_dir/hongguo-desktop-${version}-windows-x86_64-setup.exe"
+              node tooling/src/windows-installer.mjs --out "$out" --destination "$setup"
               ;;
             linux-x86_64)
               archive="$release_dir/hongguo-desktop-${version}-linux-x86_64.tar.gz"
@@ -473,6 +476,7 @@ jobs:
           subject-path: |
             ${{ runner.temp }}/release/desktop-release/hongguo-desktop-*-macos-aarch64.tar.gz
             ${{ runner.temp }}/release/desktop-release/hongguo-desktop-*-windows-x86_64.zip
+            ${{ runner.temp }}/release/desktop-release/hongguo-desktop-*-windows-x86_64-setup.exe
             ${{ runner.temp }}/release/desktop-release/hongguo-desktop-*-linux-x86_64.tar.gz
             ${{ runner.temp }}/release/tv-release/hongguo-tv-*-android-arm64.apk
             ${{ runner.temp }}/release/status-release/hongguo-status-*-linux-x86_64.tar.gz
@@ -508,12 +512,13 @@ jobs:
             --verify-tag \
             --draft \
             --title "Hongguo TV $version" \
-            --notes "macOS, Windows and Linux desktop archives with signed update metadata, the signed Android TV APK, and the static Linux x86_64 status service binary for $RELEASE_TAG."
+            --notes "macOS, Windows and Linux desktop builds with signed update metadata, a per-user Windows installer, the signed Android TV APK, and the static Linux x86_64 status service binary for $RELEASE_TAG."
           test "$(gh api "repos/${GITHUB_REPOSITORY}/commits/${RELEASE_TAG}" --jq '.sha')" = "$SOURCE_SHA"
           gh release upload "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             "$desktop/hongguo-desktop-${version}-macos-aarch64.tar.gz" \
             "$desktop/hongguo-desktop-${version}-windows-x86_64.zip" \
+            "$desktop/hongguo-desktop-${version}-windows-x86_64-setup.exe" \
             "$desktop/hongguo-desktop-${version}-linux-x86_64.tar.gz" \
             "$tv/hongguo-tv-${version}-android-arm64.apk" \
             "$status/hongguo-status-${version}-linux-x86_64.tar.gz" \

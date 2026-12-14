@@ -12,6 +12,7 @@ import {
   openManifest,
   signManifest,
   verifyApkIdentity,
+  verifyDesktopUpdate,
   verifyUpdateAssets,
 } from '../src/update-manifest.mjs';
 
@@ -43,6 +44,70 @@ const desktopArchives = [
   ['hongguo-desktop-1.2.3-windows-x86_64.zip', 'windows-x86_64'],
   ['hongguo-desktop-1.2.3-linux-x86_64.tar.gz', 'linux-x86_64'],
 ];
+const windowsInstaller = 'hongguo-desktop-1.2.3-windows-x86_64-setup.exe';
+
+test('published installer is required and verified separately from the signed ZIP update', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'hongguo-installer-record-'));
+  const versionPath = join(dir, 'version.json');
+  await writeFile(versionPath, JSON.stringify({ version: '1.2.3', build: 7 }));
+  const descriptors = [
+    ['desktop-macos-arm64', desktopArchives[0][0]],
+    ['desktop-windows-x64', desktopArchives[1][0]],
+    ['desktop-linux-x64', desktopArchives[2][0]],
+    ['desktop-windows-x64-installer', windowsInstaller],
+  ];
+  const artifacts = [];
+  for (const [target, name] of descriptors) {
+    const path = join(dir, name);
+    await writeFile(path, 'release bytes');
+    artifacts.push({
+      target,
+      path,
+      kind: 'installer',
+      url: `https://github.com/${repository}/releases/download/v1.2.3/${name}`,
+    });
+  }
+  const record = await createReleaseRecord({
+    input: { artifacts },
+    sourceRepository: repository,
+    sourceSha,
+    versionPath,
+  });
+  const saveRecord = async (value) => {
+    await writeFile(join(dir, 'desktop-release.json'), JSON.stringify(value));
+    await writeFile(join(dir, 'desktop-SHA256SUMS'), sha256Sums(value));
+  };
+  const manifest = {
+    id: policy.desktop.id,
+    version: '1.2.3',
+    platforms: Object.fromEntries(
+      desktopArchives.map(([_name, platform], index) => {
+        const { url, sha256, size } = record.artifacts[index];
+        return [platform, { url, sha256, size }];
+      }),
+    ),
+  };
+  const saveManifest = async (value) => {
+    const bytes = Buffer.from(JSON.stringify(value));
+    await writeFile(join(dir, 'latest.json'), bytes);
+    await writeFile(join(dir, 'latest.json.sig'), signManifest(bytes, secret, publicKey));
+  };
+  await saveRecord(record);
+  await saveManifest(manifest);
+  const options = { dir, repository, sourceSha, policy, versionPath };
+  assert.deepEqual(await verifyDesktopUpdate(options), record);
+  await writeFile(join(dir, windowsInstaller), 'altered bytes');
+  await assert.rejects(verifyDesktopUpdate(options), /sha256 mismatch/);
+  await writeFile(join(dir, windowsInstaller), 'release bytes');
+  await saveRecord({ ...record, artifacts: record.artifacts.slice(0, 3) });
+  await assert.rejects(verifyDesktopUpdate(options), /installer is missing/);
+  await saveRecord(record);
+  const changed = structuredClone(manifest);
+  const { url, sha256, size } = record.artifacts[3];
+  changed.platforms['windows-x86_64'] = { url, sha256, size };
+  await saveManifest(changed);
+  await assert.rejects(verifyDesktopUpdate(options), /Desktop update manifest metadata mismatch/);
+});
 
 /** The bundle `nsh package` writes, so the updater's staging rules apply to the fixture. */
 async function writeArchive(dir, name, platform) {
@@ -81,6 +146,7 @@ async function fixture() {
   const desktopDir = join(dir, 'desktop');
   await mkdir(desktopDir);
   for (const [name, platform] of desktopArchives) await writeArchive(desktopDir, name, platform);
+  await writeFile(join(desktopDir, windowsInstaller), 'installer fixture windows');
   // The entry NSH reads the app's id, version and updater key from; the fixture's own key.
   await writeFile(
     join(desktopDir, 'nsh.json'),
@@ -300,11 +366,20 @@ test('desktop manifest covers every published platform and rejects a missing arc
     'macos-aarch64',
     'windows-x86_64',
   ]);
-  for (const artifact of record.artifacts) {
+  const installer = record.artifacts.find(
+    (artifact) => artifact.target === 'desktop-windows-x64-installer',
+  );
+  assert.equal(installer?.artifact, windowsInstaller);
+  assert.equal(installer?.kind, 'installer');
+  for (const artifact of record.artifacts.filter((entry) => entry !== installer)) {
     const offered = Object.values(manifest.platforms).find((entry) => entry.url === artifact.url);
     assert.equal(offered?.sha256, artifact.sha256);
     assert.equal(offered?.size, artifact.size);
   }
+  assert.equal(
+    Object.values(manifest.platforms).some((entry) => entry.url === installer.url),
+    false,
+  );
   // The manifest must offer the archives this release checksums, not a name that merely parses.
   const windows = join(files.desktopDir, 'hongguo-desktop-1.2.3-windows-x86_64.zip');
   await rm(windows);
@@ -320,6 +395,21 @@ test('desktop manifest covers every published platform and rejects a missing arc
         entry: files.desktopDir,
       }),
     /Missing desktop archive|Unsupported desktop archive/i,
+  );
+  await writeArchive(files.desktopDir, basename(windows), 'windows-x86_64');
+  await rm(join(files.desktopDir, windowsInstaller));
+  await assert.rejects(
+    async () =>
+      createDesktopRelease({
+        dir: files.desktopDir,
+        repository: files.repository,
+        sourceSha: files.sourceSha,
+        policy: files.policy,
+        versionPath: files.versionPath,
+        keyPath: join(files.desktopDir, 'test.secret'),
+        entry: files.desktopDir,
+      }),
+    /Missing Windows installer/,
   );
 });
 

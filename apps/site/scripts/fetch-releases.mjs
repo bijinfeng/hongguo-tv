@@ -5,6 +5,7 @@ const repository = 'bijinfeng/hongguo-tv';
 const root = resolve(import.meta.dirname, '..');
 const latest = `https://github.com/${repository}/releases/latest/download/latest.json`;
 const tvLatest = `https://github.com/${repository}/releases/latest/download/tv-latest.json`;
+const desktopRecord = `https://github.com/${repository}/releases/latest/download/desktop-release.json`;
 const assetPrefix = `https://github.com/${repository}/releases/download/`;
 
 function fail(message) {
@@ -42,6 +43,20 @@ function validateDesktop(payload) {
   return { version: payload.version, assets };
 }
 
+function desktopInstaller(record, version) {
+  if (record?.schemaVersion !== 1 || record.sourceRepository !== repository) return null;
+  if (record.version !== version || record.channel !== 'stable') return null;
+  const name = `hongguo-desktop-${version}-windows-x86_64-setup.exe`;
+  const asset = record.artifacts?.find(
+    (entry) => entry.target === 'desktop-windows-x64-installer' && entry.artifact === name,
+  );
+  if (!asset || asset.kind !== 'installer') return null;
+  if (asset.url !== `${assetPrefix}v${version}/${name}`) {
+    fail('Windows installer points at a different release asset');
+  }
+  return validateAsset('windows-x86_64-installer', asset);
+}
+
 function validateTv(payload) {
   if (payload?.id !== 'dev.hongguo.tv') fail('tv manifest has a foreign application id');
   if (payload.channel !== 'stable') fail('tv manifest is not stable');
@@ -66,6 +81,16 @@ const tvResponse = await fetch(tvLatest, {
 if (!tvResponse.ok) fail(`tv manifest HTTP ${tvResponse.status}`);
 const tvPayload = await tvResponse.json();
 const desktop = validateDesktop(desktopPayload);
+const desktopRecordResponse = await fetch(desktopRecord, {
+  headers: { accept: 'application/json', 'user-agent': 'hongguo-site-build' },
+});
+if (desktopRecordResponse.ok) {
+  const installer = desktopInstaller(await desktopRecordResponse.json(), desktop.version);
+  if (installer && !desktop.assets.some((asset) => asset.platform === installer.platform)) {
+    const index = desktop.assets.findIndex((asset) => asset.platform === 'windows-x86_64');
+    desktop.assets.splice(index < 0 ? desktop.assets.length : index + 1, 0, installer);
+  }
+}
 const tv = validateTv(tvPayload);
 if (desktop.version !== tv.version) fail('desktop and tv versions differ');
 let publishedAt = null;

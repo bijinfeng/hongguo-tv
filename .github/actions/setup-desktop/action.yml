@@ -3,7 +3,7 @@
 # toolchain change cannot drift between the stable and preview channels. The caller checks out
 # the source first: a local composite action is loaded from that checkout.
 name: Set up a desktop release build
-description: pnpm, pinned NSH and the Linux GTK baseline for a desktop archive build.
+description: pnpm, pinned NSH, Windows Inno Setup and the Linux GTK baseline for desktop releases.
 
 runs:
   using: composite
@@ -15,6 +15,36 @@ runs:
     - uses: ./.github/actions/setup-pnpm
     - run: pnpm install --frozen-lockfile --ignore-scripts
       shell: bash
+    - name: Install pinned Inno Setup (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        INNO_VERSION: 6.7.3
+        INNO_SHA256: 9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $version = $env:INNO_VERSION
+        $release = $version.Replace('.', '_')
+        $url = "https://github.com/jrsoftware/issrc/releases/download/is-$release/innosetup-$version.exe"
+        $installer = Join-Path $env:RUNNER_TEMP "innosetup-$version.exe"
+        Invoke-WebRequest $url -OutFile $installer
+        $actual = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -ne $env:INNO_SHA256) {
+          throw "Inno Setup checksum mismatch: expected $env:INNO_SHA256, got $actual"
+        }
+        $toolDir = Join-Path $env:RUNNER_TEMP "inno-setup-$version"
+        $process = Start-Process -FilePath $installer -ArgumentList @('/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$toolDir`"") -WindowStyle Hidden -Wait -PassThru
+        if ($process.ExitCode -ne 0) { throw "Inno Setup exited with $($process.ExitCode)" }
+        $iscc = Join-Path $toolDir 'ISCC.exe'
+        if (!(Test-Path -LiteralPath $iscc -PathType Leaf)) {
+          throw "Inno Setup did not install ISCC.exe at $iscc"
+        }
+        $probe = @('[Setup]', 'AppName=Compiler check', 'AppVersion=1', 'DefaultDirName={tmp}\compiler-check', 'Uninstallable=no', 'Output=no') -join "`n"
+        $compilerOutput = $probe | & $iscc "/O$toolDir" -
+        if ($LASTEXITCODE -ne 0 -or $compilerOutput -notcontains "Compiler engine version: Inno Setup $version") {
+          throw "Inno Setup $version compiler check failed: $compilerOutput"
+        }
+        Split-Path -Parent $iscc | Add-Content $env:GITHUB_PATH
     - uses: ./.github/actions/setup-nsh
     - name: Install the Linux engine's GTK baseline
       if: runner.os == 'Linux'

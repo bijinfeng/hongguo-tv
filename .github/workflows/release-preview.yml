@@ -90,6 +90,17 @@ jobs:
           ref: ${{ inputs.source_sha || github.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup-desktop
+      - name: Isolate the Windows preview installation
+        run: |
+          node --input-type=module - <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const file = 'apps/desktop/nsh.json';
+          const manifest = JSON.parse(readFileSync(file, 'utf8'));
+          manifest.id += '.preview';
+          manifest.name += '预览';
+          delete manifest.updater;
+          writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');
+          NODE
       - name: Build the native desktop preview
         env:
           HONGGUO_RUNTIME_MODE: native
@@ -97,36 +108,40 @@ jobs:
       - name: Archive the Windows preview
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $out = 'apps/desktop/.nsh/out'
           Get-ChildItem $out
           $version = (Get-Content product-version.json -Raw | ConvertFrom-Json).version
+          $name = (Get-Content apps/desktop/nsh.json -Raw | ConvertFrom-Json).name
           $dir = Join-Path $env:RUNNER_TEMP 'release-preview'
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           $archive = Join-Path $dir "hongguo-desktop-preview-$version-windows-x86_64.zip"
-          # nsh package writes the runner directory and its own zip; prefer the ready-made one.
-          $zip = Get-ChildItem $out -Filter *.zip -File | Select-Object -First 1
-          if ($zip) {
-            Copy-Item $zip.FullName $archive
-          } else {
-            Compress-Archive -Path (Join-Path $out '红果') -DestinationPath $archive -Force
-          }
+          Copy-Item -LiteralPath (Join-Path $out "$name.zip") -Destination $archive
           # The updater stages one top-level directory holding this app; a preview that
           # cannot be staged would hide the problem until a release build.
           node tooling/src/update-manifest.mjs verify-archive --archive $archive --platform windows-x86_64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup = Join-Path $dir "hongguo-desktop-preview-$version-windows-x86_64-setup.exe"
+          node tooling/src/windows-installer.mjs --out $out --destination $setup
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "PREVIEW_ARCHIVE=$archive" | Add-Content $env:GITHUB_ENV
+          "PREVIEW_INSTALLER=$setup" | Add-Content $env:GITHUB_ENV
       - name: Describe Windows preview
         env:
           PREVIEW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           sha=$(git rev-parse HEAD)
-          node - "$PREVIEW_ARCHIVE" "$RUNNER_TEMP/release-preview/candidate.json" <<'NODE'
+          node - "$PREVIEW_ARCHIVE" "$PREVIEW_INSTALLER" "$RUNNER_TEMP/release-preview/candidate.json" <<'NODE'
           const fs = require('node:fs');
-          const [artifact, output] = process.argv.slice(2);
+          const [artifact, installer, output] = process.argv.slice(2);
           const url = process.env.PREVIEW_URL;
           fs.writeFileSync(output, JSON.stringify({
             channel: 'preview',
-            artifacts: [{ target: 'desktop-windows-x64', path: artifact, url, kind: 'preview' }],
+            artifacts: [
+              { target: 'desktop-windows-x64', path: artifact, url, kind: 'preview' },
+              { target: 'desktop-windows-x64-installer', path: installer, url, kind: 'preview' },
+            ],
           }, null, 2));
           NODE
           pnpm release record \

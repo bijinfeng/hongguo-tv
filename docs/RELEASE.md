@@ -4,7 +4,7 @@
 
 ## 发行通道
 
-- 产品版本唯一编辑源是 `product-version.json`。正式通道只生成 stable：桌面产出 macOS arm64、Windows x64、Linux x64 归档，TV 产出 Android arm64 APK；同一发布还上传 status 二进制、更新清单、签名、release record 和 SHA256SUMS。
+- 产品版本唯一编辑源是 `product-version.json`。正式通道只生成 stable：桌面产出 macOS arm64、Windows x64、Linux x64 归档，Windows 另产出一个按用户安装的 Inno Setup 安装器；TV 产出 Android arm64 APK。同一发布还上传 status 二进制、更新清单、签名、release record 和 SHA256SUMS。
 - 发布输入必须是确定的源码 SHA 和指向该 SHA 的 tag。不存在时只创建新 tag ref；已存在但指向其他提交时拒绝；不改写已发布 tag。
 - 预览渠道使用独立应用身份、预览签名和独立 Release，不能让预览包覆盖 stable。流水线存在不等于平台受支持。
 - 发布前从同一源码 SHA 复用成功 CI；该 SHA 的 CI 仍在运行时等待其完成，只有不存在 CI 记录时才执行完整验证；已完成的 CI 失败直接阻断发布。网络查询失败阻断发布，不能当作验证通过。
@@ -16,6 +16,16 @@
 - “准备安装”阶段保存进度、写入期望版本回执，由 NSH 解包并校验暂存应用；包无效在该阶段失败，可回到下载或重试。
 - 真正换入发生在退出应用时，只做重命名；用户也可选择“立即重启更新”。准备完成后暂存不能取消，界面必须说明“退出应用后完成”。
 - 启动时回执只消费一次：实际版本匹配显示“应用已更新”，不匹配显示“上次更新未完成”。`.nsh-updater-staged-*` 由 NSH 清理，本仓不自行删除。
+
+## Windows 安装器
+
+Windows 安装器由 `nsh package --target windows` 生成的 Inno Setup 脚本编译，使用与应用相同的 `id`、`name`、`version`；CI 的编译器版本与下载摘要固定在[共享桌面构建环境](../.github/actions/setup-desktop/action.yml)。安装按当前用户写入 `%LOCALAPPDATA%\Programs\<name>`，不需要管理员权限，并建立开始菜单和系统卸载入口。
+
+- `pnpm package --target desktop` 在 Windows 上先检查 Inno Setup，再构建应用；构建后检查 `<name>-setup.exe` 和 `.iss` 中的应用身份与版本。缺少工具或产物直接失败。
+- 发布资产使用 `hongguo-desktop-<version>-windows-x86_64-setup.exe`；`.zip` 仍是 NSH updater 的更新载荷，安装器不进入 `latest.json` 的平台表。
+- Windows 预览构建使用 `dev.hongguo.desktop.preview` 和“红果预览”，与正式版分开安装和存储数据，并移除正式更新源；预览 ZIP、安装器均列入预览记录与校验和。
+- 官网下载页从 `desktop-release.json` 读取安装器；旧版本没有该资产时仍展示便携 ZIP，不伪造链接。
+- 安装器在接入 Windows 代码签名证书前是未签名的，SmartScreen 可能提示未知发布者。2026-12-14 已在 Windows x64 用正式 `0.1.11` 安装器通过静默安装、启动、正常退出和卸载，应用数据保留；SmartScreen 放行、应用内更新和 N-1 升级仍须真机验收。
 
 ## TV 更新
 
@@ -51,4 +61,4 @@ macOS MVP 使用 NSH ad hoc 签名，不要求 Apple Developer 账号、Develope
 
 ## 当前边界
 
-`v0.1.0`（2026-11-20）是首个公开 Release，当前产品版本为 `0.1.10` / build 11。macOS 为 ad hoc 签名；2026-12-11 已在真机用正式 `0.1.9 → 0.1.10` 通过安装、应用内下载／校验、退出后换入、强杀回执与立即重启，仅“立即重启失败后回退到退出时安装”未人为制造故障验证。Windows／Linux 真机安装、应用内更新和 N-1 → N 未验。TV 未知来源授权、系统拒绝、厂商安装器、进程重启升级和真实网络未验。N-1 → N、数据保留和恢复必须使用相同生产签名及真实安装包，不能由后续版本存在推断升级通过。
+`v0.1.0`（2026-11-20）是首个公开 Release，当前产品版本为 `0.1.11` / build 12。macOS 为 ad hoc 签名；2026-12-11 已在真机用正式 `0.1.9 → 0.1.10` 通过安装、应用内下载／校验、退出后换入、强杀回执与立即重启，仅“立即重启失败后回退到退出时安装”未人为制造故障验证。2026-12-14 工作区（基于 `97f2f1f`）在 Windows x64 用正式 `0.1.11` 安装器完成静默安装、启动、正常退出和卸载，应用数据保留；Windows 应用内更新和 N-1 → N 未验。Linux 真机安装、应用内更新和 N-1 → N 未验。TV 未知来源授权、系统拒绝、厂商安装器、进程重启升级和真实网络未验。N-1 → N、数据保留和恢复必须使用相同生产签名及真实安装包，不能由后续版本存在推断升级通过。

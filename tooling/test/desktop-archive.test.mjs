@@ -47,3 +47,28 @@ test('desktop archive verification rejects what the updater would refuse to stag
     /Unsupported desktop platform/,
   );
 });
+
+test(
+  'Windows zip verification preserves NSH UTF-8 entry names',
+  { skip: process.platform !== 'win32' },
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'hongguo-archive-windows-test-'));
+    const app = join(dir, '红果');
+    await mkdir(join(app, 'nsh'), { recursive: true });
+    await writeFile(join(app, 'nsh', 'app.json'), JSON.stringify({ id: policy.id }));
+    await writeFile(join(app, '红果.exe'), 'binary');
+    const file = join(dir, '红果.zip');
+    output(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), [
+      '-a',
+      '-cf',
+      file,
+      '-C',
+      dir,
+      '红果',
+    ]);
+    assert.equal(
+      verifyDesktopArchive({ archive: file, platform: 'windows-x86_64', policy }),
+      '红果',
+    );
+  },
+);

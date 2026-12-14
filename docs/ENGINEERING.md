@@ -89,7 +89,7 @@ TV 必测场景：仅用方向／确认／返回完成搜索、详情、播放�
 
 `focus-entry-*` 表示内容的一次入口交接：最新可见区域的首个可操作子项取得初始焦点，保留仍被遮挡的来源；初次原生布局期间保持该身份，新按键／指针意图立即撤销；不缩窄全局候选，不形成模态焦点陷阱。阅读区域必须有可访问名称、启用、不可点击；长正文包含实际可滚动视口，短正文以公共 `testID="focus-region-*"` 加入无点击的阅读停靠点。TSX 同时声明 `focusable`，但当前 NSH 0.9 Android 仍未将其映射为原生 View 焦点；API30+ 要求精确 `role="region"`，API26–29 只接受显式标记。阅读区域取得焦点后，方向键先滚动，边缘再导航；确认键没有点击动作。标记改变时同步更新宿主、测试与页面引用。
 
-macOS 使用 Xcode CLT／SDK 与签名工具；Windows 使用匹配的 MSVC／SDK；Linux 固定 GTK 与系统库基线。宿主编译和安装包冒烟在本平台执行，交叉编译不能替代安装验证。
+macOS 使用 Xcode CLT／SDK 与签名工具；Windows 使用匹配的 MSVC／SDK 与 Inno Setup `6.7.3`；Linux 固定 GTK 与系统库基线。宿主编译和安装包冒烟在本平台执行，交叉编译不能替代安装验证。
 
 ## 命令与 CI
 
@@ -123,7 +123,7 @@ MVP 的功能验收只在这两个宿主上成立，其余平台与设备按平�
 | Android TV | Android TV AVD 模拟器，经正式入口；API34 arm64 或 API36 x86_64 均可，ABI 不是验收条件 | 物理电视、真实遥控、硬解、4K、真实 overscan 与观看距离                |
 | 验收宿主   | `apps/harness` 无头 Chromium，仅用于开发期视觉与 fixture 核对                         | 不能替代上述两个宿主的流程验收                                        |
 
-TV 的遥控与输入验收在模拟器上完成：DPAD／媒体键／硬件 Escape／系统 IME 均由模拟器注入，属于 MVP 范围；“未在物理电视观察”只作为环境限制记录，不使已通过的模拟器流程回到待验收。桌面同理：macOS 真机通过即满足 MVP；Windows／Linux 仍是构建目标并继续产出未签名预览包，但真机安装、签名与 N-1 升级不作为 MVP 验收条件。NSH 在 Linux 上的宿主缺陷只影响该平台，不构成 MVP 阻塞。
+TV 的遥控与输入验收在模拟器上完成：DPAD／媒体键／硬件 Escape／系统 IME 均由模拟器注入，属于 MVP 范围；“未在物理电视观察”只作为环境限制记录，不使已通过的模拟器流程回到待验收。桌面同理：macOS 真机通过即满足 MVP；Windows 另产出未签名安装器并已完成一次本机安装、启动和卸载冒烟，Windows／Linux 的签名、应用内更新与 N-1 升级仍不作为 MVP 验收条件。NSH 在 Linux 上的宿主缺陷只影响该平台，不构成 MVP 阻塞。
 
 macOS MVP 发行包使用 NSH ad hoc 签名，不要求 Apple Developer 账号、Developer ID、公证或 stapling；首次启动由用户在系统设置中手动放行。ad hoc 包的安装、启动、应用内更新与 N-1 → N 仍须在 macOS 真机验收；Developer ID／公证只作为后续增强，不阻塞 MVP，也不得写成已通过。
 

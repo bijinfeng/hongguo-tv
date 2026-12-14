@@ -12,6 +12,7 @@ import {
   createReleaseRecord,
   readProductVersion,
 } from './release.mjs';
+import { verifyWindowsInstaller } from './windows-installer.mjs';
 
 // NSH 0.7.0 3f8ecd8 nsh-updater::sign/verify; sign the original bytes, including whitespace.
 const context = Buffer.from('nsh-updater-manifest\0');
@@ -64,12 +65,11 @@ function unpackArchive(archive, into) {
   if (!isFile(archive)) throw new Error(`Missing desktop archive: ${basename(archive)}`);
   if (archive.endsWith('.zip')) {
     if (process.platform === 'win32') {
-      const quote = (value) => `'${value.replaceAll("'", "''")}'`;
-      output('powershell.exe', [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        `Expand-Archive -LiteralPath ${quote(archive)} -DestinationPath ${quote(into)} -Force`,
+      output(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), [
+        '-xf',
+        archive,
+        '-C',
+        into,
       ]);
     } else output('unzip', ['-q', archive, '-d', into]);
   } else if (archive.endsWith('.tar.gz')) output('tar', ['-xzf', archive, '-C', into]);
@@ -151,7 +151,7 @@ export async function releasePolicy() {
  * NSH parses into its `<os>-<arch>` platform key, so it keeps the underscore
  * (`x86_64`); a release record's target only allows hyphens.
  */
-function desktopAssets(version) {
+function desktopArchives(version) {
   return [
     {
       target: 'desktop-macos-arm64',
@@ -169,6 +169,13 @@ function desktopAssets(version) {
       name: `hongguo-desktop-${version}-linux-x86_64.tar.gz`,
     },
   ];
+}
+
+function windowsInstaller(version) {
+  return {
+    target: 'desktop-windows-x64-installer',
+    name: `hongguo-desktop-${version}-windows-x86_64-setup.exe`,
+  };
 }
 
 function installer(record, target, repository, name) {
@@ -268,7 +275,7 @@ export async function createDesktopRelease({
 }) {
   const product = await readProductVersion(versionPath);
   const artifacts = [];
-  for (const { target, platform, name } of desktopAssets(product.version)) {
+  for (const { target, platform, name } of desktopArchives(product.version)) {
     const path = join(dir, name);
     verifyDesktopArchive({ archive: path, platform, policy: { id: policy.desktop.id } });
     artifacts.push({
@@ -278,6 +285,15 @@ export async function createDesktopRelease({
       url: `https://github.com/${repository}/releases/download/v${product.version}/${name}`,
     });
   }
+  const installerAsset = windowsInstaller(product.version);
+  const installerPath = join(dir, installerAsset.name);
+  await verifyWindowsInstaller({ setup: installerPath });
+  artifacts.push({
+    target: installerAsset.target,
+    path: installerPath,
+    kind: 'installer',
+    url: `https://github.com/${repository}/releases/download/v${product.version}/${installerAsset.name}`,
+  });
   const record = await createReleaseRecord({
     input: { channel: 'stable', artifacts },
     sourceRepository: repository,
@@ -298,7 +314,7 @@ export async function createDesktopRelease({
       `https://github.com/${repository}/releases/download/v${product.version}`,
       '--out',
       dir,
-      ...desktopAssets(product.version).map(({ name }) => join(dir, name)),
+      ...desktopArchives(product.version).map(({ name }) => join(dir, name)),
     ],
     { cwd: dir },
   );
@@ -336,7 +352,7 @@ export async function createTvManifest({
  * weight at best and a misdirected download at worst.
  */
 export function verifyDesktopManifest({ manifest, record, repository, policy }) {
-  const expected = desktopAssets(record.version);
+  const expected = desktopArchives(record.version);
   if (manifest.id !== policy.desktop.id) throw new Error('Desktop update app id mismatch');
   if (manifest.version !== record.version) throw new Error('Desktop update version mismatch');
   if (manifest.package !== undefined) throw new Error('Desktop update must not offer a package');
@@ -365,6 +381,9 @@ export async function verifyDesktopUpdate({ dir, repository, sourceSha, policy, 
   });
   const sums = await readFile(join(dir, 'desktop-SHA256SUMS'), 'utf8');
   if (sums !== sha256Sums(record)) throw new Error('Release checksum file mismatch');
+  const setup = windowsInstaller(record.version);
+  installer(record, setup.target, repository, setup.name);
+  await verifyWindowsInstaller({ setup: join(dir, setup.name) });
   const manifest = openManifest(
     await readFile(join(dir, 'latest.json')),
     await readFile(join(dir, 'latest.json.sig'), 'utf8'),

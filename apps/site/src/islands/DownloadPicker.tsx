@@ -37,7 +37,15 @@ const PLATFORMS: Record<string, PlatformMeta> = {
     format: 'zip',
     channel: '预览',
     preview: true,
-    note: '解压后运行目录内的程序。Windows 安装包尚未完成真实设备验收，首次运行可能触发 SmartScreen 提示。',
+    note: '便携版，解压后运行目录内的程序。首次运行可能触发 SmartScreen 提示。',
+  },
+  'windows-x86_64-installer': {
+    name: 'Windows',
+    arch: 'x64',
+    format: '安装包',
+    channel: '预览',
+    preview: true,
+    note: '按当前用户安装，无需管理员权限。首次运行可能触发 SmartScreen 提示。',
   },
   'linux-x86_64': {
     name: 'Linux',
@@ -109,7 +117,12 @@ export default function DownloadPicker(props: Props) {
 
   onSettled(() => {
     if (typeof navigator !== 'undefined') {
-      const detected = DETECT.find(([pattern]) => pattern.test(navigator.userAgent))?.[1];
+      const match = DETECT.find(([pattern]) => pattern.test(navigator.userAgent))?.[1];
+      const detected =
+        match === 'windows-x86_64' &&
+        props.assets.some((asset) => asset.platform === 'windows-x86_64-installer')
+          ? 'windows-x86_64-installer'
+          : match;
       const available = props.assets.some((asset) => asset.platform === detected);
       if (detected && available) setSelected(detected);
     }
