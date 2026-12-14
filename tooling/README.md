@@ -10,14 +10,14 @@ exists, or when a `package.json` script points at a missing entry.
 
 ## Everyday commands
 
-| Command                                                                                        | Entry                             | What it does                                                                                                                                                                                                                  |
-| ---------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm setup:workspace`, `doctor`, `check`, `build`, `test`, `fmt`, `lint`, `verify`, `package` | `cli.mjs`                         | Dispatches workspace setup, Rust/NSH checks, builds, tests, formatting, release gates and packaging.                                                                                                                          |
-| `pnpm dev`, `pnpm dev:api`, previews                                                           | `dev.mjs`                         | Starts the loopback Rust API, native host or development-only fixture preview. Fixture mode is not acceptance evidence.                                                                                                       |
-| `pnpm ui:test`, `pnpm ui:preview`                                                              | `ui-components.mjs`, `ui-web.mjs` | Parses target/filter/browser options, generates one NSH project per product, and runs the shared suites (headless) or screenshot suites (Web). `ui-web.mjs` also owns the local fixture proxy and `pageEntry`/`previewEntry`. |
-| `pnpm coverage:ui`                                                                             | `ui-coverage.mjs`                 | Runs each app entry with coverage and JUnit output and requires both reports.                                                                                                                                                 |
-| `pnpm codegen`, `pnpm design:codegen`                                                          | `codegen.mjs`                     | Generates the typed core client and `tokens.generated.ts` from their sources.                                                                                                                                                 |
-| `pnpm fuzz`                                                                                    | `cli.mjs`                         | Runs the core fuzz targets.                                                                                                                                                                                                   |
+| Command                                                                                        | Entry                             | What it does                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm setup:workspace`, `doctor`, `check`, `build`, `test`, `fmt`, `lint`, `verify`, `package` | `cli.mjs`                         | Dispatches workspace setup, Rust/NSH checks, builds, tests, formatting, release gates and packaging.                                                                                                                     |
+| `pnpm dev`, `pnpm dev:api`                                                                     | `dev.mjs`                         | Starts the real bundled Rust core or the loopback Rust API and owns its child processes.                                                                                                                                 |
+| `pnpm ui:test`, `pnpm ui:preview`                                                              | `ui-components.mjs`, `ui-web.mjs` | Parses target/filter/browser options, starts the real loopback Rust API, generates one NSH project per product, and runs the page suites (headless) or screenshots (Web). `ui:test` uses isolated `.local/data/ui-test`. |
+| `pnpm coverage:ui`                                                                             | `ui-coverage.mjs`                 | Runs each app entry with coverage and JUnit output and requires both reports.                                                                                                                                            |
+| `pnpm codegen`, `pnpm design:codegen`                                                          | `codegen.mjs`                     | Generates the typed core client and `tokens.generated.ts` from their sources.                                                                                                                                            |
+| `pnpm fuzz`                                                                                    | `cli.mjs`                         | Runs the core fuzz targets.                                                                                                                                                                                              |
 
 ## Repository gates
 
@@ -44,14 +44,15 @@ exists, or when a `package.json` script points at a missing entry.
 
 ## Fixtures
 
-Fixtures are read-only unless a suite explicitly exercises a writer. They never contact a real
-account, source or player.
+Product pages and the `ui:test` page suites read the real upstream through the Rust API. Fixtures
+are read-only unless a suite explicitly exercises a writer; they cover failure, extreme, race and
+host-boundary cases, never stand in for a passing real flow.
 
-| Entry                                                                                         | What it serves                                                                                                                                                                                       |
-| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `browsing-fixture.mjs`, `calendar-fixture.mjs`, `rankings-fixture.mjs`, `seasons-fixture.mjs` | JSON/media fixtures for the shared pages and host suites. `browsing-fixture.mjs` also owns actor/detail edge responses; `rankings-fixture.mjs` owns the Web visual fixture's detail recovery faults. |
-| `player-fixture.mjs`                                                                          | Original media bytes and explicit playback stubs for decoder/input acceptance.                                                                                                                       |
-| `fixture-server.mjs`                                                                          | Loopback server lifecycle and the shared cover images.                                                                                                                                               |
+| Entry                                                                                         | What it serves                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browsing-fixture.mjs`, `calendar-fixture.mjs`, `rankings-fixture.mjs`, `seasons-fixture.mjs` | JSON/media fixtures for explicit boundary tests and host suites. `browsing-fixture.mjs` also owns actor/detail edge responses; `rankings-fixture.mjs` owns ranking host-suite detail recovery faults. |
+| `player-fixture.mjs`                                                                          | Original media bytes and explicit playback stubs for decoder/input acceptance.                                                                                                                        |
+| `fixture-server.mjs`                                                                          | Loopback server lifecycle and the shared cover images.                                                                                                                                                |
 
 ## Host and device acceptance
 
@@ -84,5 +85,6 @@ suites. Its subcommand selects the suite; the host and flags follow as before.
   coverage; register the suite instead.
 - Keep a Node entry only when it owns a process, device, real network/media fixture, or
   screenshots that `nsh test` cannot produce by itself.
-- Prefer `network` stubs in tests. Use a live server only when the test needs real image decoding,
-  sockets, byte ranges, timing or a real platform host.
+- Page and visual suites start the real Rust API and read the real upstream. Use `network` stubs
+  only for failure, extreme, race or other states real upstream cannot produce reliably; use a live
+  server when the test needs real image decoding, sockets, byte ranges, timing or a platform host.

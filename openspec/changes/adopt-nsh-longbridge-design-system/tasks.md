@@ -47,7 +47,7 @@
 
 - [x] 6.4 Consolidate routine UI work to Web `ui:preview` and `ui:test`, remove duplicate icon resources and command chains, retain app-owned combination tests and targeted native acceptance, and verify the new preview and both product layouts.
 
-- [x] 6.5 Consolidate development aliases: real-data Web preview uses `ui:preview --data live`, native development uses `dev --target desktop|tv --data live|fixture`, and `dev:api` stays standalone. Verify argument rejection, both Web data modes, real-core Origin and unexpected-exit cleanup; native input/media acceptance remains separate.
+- [x] 6.5 Consolidate real-data hosts: `ui:preview` and `ui:test` both start the real Rust API, native development uses `dev --target desktop|tv` with the real bundled core or loopback API, and `dev:api` stays standalone. `--data`, fixture previews and their aliases are rejected or removed; `ui:test` uses isolated `.local/data/ui-test`, while explicit network stubs remain boundary-only. Verify argument rejection, real-core Origin, unexpected-exit cleanup and the real-data page sweeps; native input/media acceptance remains separate.
 
 - [x] 6.6 Remove `ComponentGallery`/`Gallery.tsx` and every official-primitive Gallery sheet, screenshot, test registration, package export, Web sample and native preview entry; make `ui:preview`, `ui:test` and targeted native acceptance use only app-owned business compositions and production pages, and verify no standalone official base-component gallery remains.
 

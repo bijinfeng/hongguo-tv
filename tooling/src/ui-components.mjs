@@ -9,9 +9,6 @@ export function uiComponentsOptions(argv) {
     command,
     target: command === 'test' ? 'all' : 'desktop',
     port: 8798,
-    // The preview is a product view: it always reads the real Rust API. The test runner sets
-    // synthetic HTTP fixtures for `ui:test` itself.
-    data: command === 'test' ? 'fixture' : 'live',
   };
   for (let index = 0; index < rest.length; index += 2) {
     const flag = rest[index];

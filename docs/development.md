@@ -31,7 +31,7 @@ Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不�
 
 ```sh
 pnpm ui:preview              # 真实 Rust core；可切换桌面／TV 与浅深主题
-pnpm ui:test                 # 合成数据自动回归；截图在 artifacts/ui/web/
+pnpm ui:test                 # 真实 Rust API 页面回归；截图在 artifacts/ui/web/
 pnpm ui:test --filter 日期   # 只跑名称匹配的用例
 pnpm coverage:ui             # 入口 headless 覆盖率与 JUnit，报告在 coverage/ui/
 ```
@@ -41,13 +41,12 @@ pnpm coverage:ui             # 入口 headless 覆盖率与 JUnit，报告在 co
 ```sh
 pnpm dev --target desktop           # 默认真实包内 Rust
 pnpm dev --target tv                # 真实 TV 宿主
-pnpm dev --target tv --data fixture # 原生宿主接合成服务
 pnpm dev:api                        # 单独启动 loopback Rust API
 ```
 
-`ui:preview` 始终构建并启动 loopback Rust API，配置预览 URL 的精确 Origin，退出时一并停止；不伪造业务响应，也不接受切换数据源。预览中的业务组合样例是组件板，不是产品页数据。`ui:test` 固定使用合成 HTTP，不接受真实模式。不同预览端口使用独立的生成目录；`--port` 默认 8798。`ui:test --browser /path/to/chromium` 把路径传给官方 `nsh test --browser`，manifest 记录路径和版本；无效路径直接失败，不切换浏览器。
+`ui:preview` 与 `ui:test` 都构建并启动 loopback Rust API，配置宿主 URL 的精确 Origin，退出时一并停止。产品页读取当前真实上游数据；真实上游失败必须显示错误，不回退合成数据。只有失败、极值、竞态等边界用例显式注入网络桩，这些用例通过不能替代真实流程验收。预览中的业务组合样例是组件板，不是产品页数据。`ui:test` 使用独立 `.local/data/ui-test` 并在启动前清空，避免写入开发数据。不同预览端口使用独立的生成目录；`--port` 默认 8798。`ui:test --browser /path/to/chromium` 把路径传给官方 `nsh test --browser`，manifest 记录路径和版本；无效路径直接失败，不切换浏览器。
 
-`pnpm dev` 的 `--data live|fixture` 默认真实数据；`fixture` 用本地合成服务启动同一原生入口，仅作边界回归，不作为真实功能验收。`dev:web*`、`dev:desktop`／`dev:tv`、`dev:fixture:*` 别名已移除；Web 统一用 `ui:preview`，原生统一用 `dev --target desktop|tv`。
+`pnpm dev` 只启动真实包内 Rust 或真实 loopback API；`--data` 与本地合成服务切换已移除。`dev:web*`、`dev:desktop`／`dev:tv`、`dev:fixture:*` 别名已移除；Web 统一用 `ui:preview`，原生统一用 `dev --target desktop|tv`。
 
 `HONGGUO_RUNTIME_MODE=native|http-preview|t0` 显式选择模式；未设置时 Desktop／TV 为 native，验收宿主恒为 http-preview。显式提供 `HONGGUO_CORE_ORIGIN` 也会选择 http-preview，不能同时指定 native／t0。HTTP preview 打包必须提供精确 origin，不回退默认地址。
 

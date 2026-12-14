@@ -1,7 +1,6 @@
 import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { resolve } from 'node:path';
-import { browsingFixture } from './browsing-fixture.mjs';
 import {
   cargo,
   child,
@@ -130,7 +129,10 @@ export async function nativeDev(target, mode, base = root, entry) {
   }
 }
 /** Starts the real loopback core with an exact browser origin and owns its child process. */
-export async function startCoreApi(uiOrigin) {
+export async function startCoreApi(
+  uiOrigin,
+  { dataDir = resolve(root, '.local/data/rust'), loopbackOrigins = false } = {},
+) {
   await cargo(['build', '--locked', '-p', 'hongguo-core-api']);
   const binary = resolve(
     root,
@@ -139,7 +141,11 @@ export async function startCoreApi(uiOrigin) {
   );
   const api = child(
     binary,
-    ['--allow-origin', uiOrigin, '--data-dir', resolve(root, '.local/data/rust')],
+    [
+      ...(loopbackOrigins ? ['--allow-loopback-origins'] : ['--allow-origin', uiOrigin]),
+      '--data-dir',
+      dataDir,
+    ],
     {
       stdio: ['ignore', 'pipe', 'inherit'],
     },
@@ -196,56 +202,6 @@ export async function dev(target, mode, entry) {
         throw new Error('Rust API stopped unexpectedly');
       }),
     ]);
-  } catch (error) {
-    if (!closing) throw error;
-  } finally {
-    await close();
-    process.off('SIGINT', onSignal);
-    process.off('SIGTERM', onSignal);
-  }
-}
-
-/**
- * Development-only preview: the real app against the browsing fixture instead of the Rust core.
- * Fixture responses are synthetic, so this entry never counts as acceptance evidence — acceptance
- * runs `pnpm dev --target … --data live` (or a packaged build) against the real core.
- */
-export async function fixtureDev(target, entry) {
-  const fixture = await browsingFixture({ feed: false });
-  const port = await freePort();
-  let host, reversePort;
-  let closing = false;
-  const close = async () => {
-    if (closing) return;
-    closing = true;
-    await stop(host);
-    if (reversePort) await run('adb', ['reverse', '--remove', `tcp:${reversePort}`]);
-    await fixture.close();
-  };
-  const onSignal = () => {
-    void close().catch((error) => {
-      console.error(error.message);
-      process.exitCode = 1;
-    });
-  };
-  process.once('SIGINT', onSignal);
-  process.once('SIGTERM', onSignal);
-  try {
-    await runtimeConfig(target, fixture.origin);
-    if (target === 'tv') {
-      reversePort = new URL(fixture.origin).port;
-      await run('adb', ['reverse', `tcp:${reversePort}`, `tcp:${reversePort}`]);
-    }
-    if (closing) return;
-    console.log(
-      `Native ${target}: synthetic fixture data at ${fixture.origin}; acceptance uses --data live.`,
-    );
-    host = child(
-      executable('nsh'),
-      ['run', ...(entry ? [entry] : []), '--target', nativeTarget(target), '--port', String(port)],
-      { cwd: resolve(root, 'apps', target), env: rustEnvironment() },
-    );
-    await host.done;
   } catch (error) {
     if (!closing) throw error;
   } finally {

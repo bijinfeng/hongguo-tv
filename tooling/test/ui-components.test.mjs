@@ -5,22 +5,19 @@ import { pageEntry, previewEntry, businessTestEntry, sweepTestEntries } from '..
 
 // The option parser stays pure so these tests can exercise it without generating a host.
 
-test('routine tests cover both product layouts and previews default to desktop and live data', () => {
+test('routine tests cover both product layouts and previews default to desktop', () => {
   assert.deepEqual(uiComponentsOptions(['test']), {
     command: 'test',
     target: 'all',
     port: 8798,
-    data: 'fixture',
   });
   assert.deepEqual(uiComponentsOptions(['preview']), {
     command: 'preview',
     target: 'desktop',
     port: 8798,
-    data: 'live',
   });
   assert.equal(uiComponentsOptions(['test', '--target', 'tv']).target, 'tv');
   assert.equal(uiComponentsOptions(['preview', '--port', '8810']).port, 8810);
-  assert.equal(uiComponentsOptions(['preview', '--target', 'tv']).data, 'live');
 });
 
 test('obsolete hosts, malformed arguments and native targets fail before starting a host', () => {

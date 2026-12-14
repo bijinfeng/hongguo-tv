@@ -58,22 +58,15 @@ test('target selection rejects unsupported targets and malformed options', () =>
   assert.throws(() => nativeTarget('desktop', 'freebsd'));
 });
 
-test('native development defaults to desktop and selects live or fixture data explicitly', () => {
+test('native development defaults to desktop and rejects fixture overrides', () => {
   assert.deepEqual(parseArgs(['dev']), { command: 'dev', target: 'desktop' });
-  assert.deepEqual(parseArgs(['dev', '--target', 'tv', '--data', 'fixture']), {
+  assert.deepEqual(parseArgs(['dev', '--target', 'tv', '--entry', 'Probe.tsx']), {
     command: 'dev',
     target: 'tv',
-    data: 'fixture',
-  });
-  assert.deepEqual(parseArgs(['dev', '--data', 'live', '--entry', 'Probe.tsx']), {
-    command: 'dev',
-    target: 'desktop',
     entry: 'Probe.tsx',
-    data: 'live',
   });
   for (const args of [
-    ['dev', '--data'],
-    ['dev', '--data', 'unknown'],
+    ['dev', '--data', 'fixture'],
     ['test', '--data', 'fixture'],
   ])
     assert.throws(() => parseArgs(args));
