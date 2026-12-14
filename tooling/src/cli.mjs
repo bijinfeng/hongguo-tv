@@ -29,7 +29,12 @@ import { codegen, designTokens } from './codegen.mjs';
 import { dev, fixtureDev } from './dev.mjs';
 import { nshPin } from './nsh-pin.mjs';
 import { packageTvHost, tvAbi, tvHostEnvironment } from './tv-host.mjs';
-import { checkReleaseVersion } from './release.mjs';
+import { checkReleaseVersion, readProductVersion } from './release.mjs';
+import {
+  findWindowsInstaller,
+  requireInnoSetup,
+  verifyWindowsInstaller,
+} from './windows-installer.mjs';
 
 const tvToolchain = JSON.parse(readFileSync(resolve(root, 'tooling/tv-toolchain.json'), 'utf8'));
 
@@ -452,6 +457,9 @@ try {
         const mode = runtimeMode(target);
         if (mode === 'http-preview' && !process.env.HONGGUO_CORE_ORIGIN)
           throw new Error('HTTP preview packages require explicit HONGGUO_CORE_ORIGIN');
+        if (target === 'desktop' && process.platform === 'win32') {
+          console.log(`Inno Setup compiler: ${await requireInnoSetup()}`);
+        }
         await doctor({ requireDevice: false });
         await runtimeConfig(target, process.env.HONGGUO_CORE_ORIGIN, root, mode);
         const entry = mode === 't0' ? ['T0Probe.tsx'] : [];
@@ -470,6 +478,18 @@ try {
           ],
           packageCargoEnv(target),
         );
+        if (target === 'desktop' && process.platform === 'win32') {
+          const entryFile = resolve(root, 'apps/desktop/nsh.json');
+          const manifest = JSON.parse(await readFile(entryFile, 'utf8'));
+          const product = await readProductVersion();
+          const installer = await findWindowsInstaller(resolve(root, 'apps/desktop/.nsh/out'));
+          const verified = await verifyWindowsInstaller({
+            ...installer,
+            appId: manifest.id,
+            version: product.version,
+          });
+          console.log(`Windows installer: ${verified.setup}`);
+        }
       }
       if (target === 'tv') await packageTvHost();
       break;

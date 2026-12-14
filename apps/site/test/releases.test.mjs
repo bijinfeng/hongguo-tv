@@ -24,3 +24,15 @@ test('all supported platforms are present', () => {
     assert.ok(platforms.has(platform), platform);
   }
 });
+
+test('a published Windows installer carries its own verifiable asset', () => {
+  for (const asset of data.desktop.assets.filter(
+    (entry) => entry.platform === 'windows-x86_64-installer',
+  )) {
+    assert.match(asset.url, new RegExp(`/v${data.desktop.version}/`));
+    assert.match(
+      asset.url,
+      new RegExp(`hongguo-desktop-${data.desktop.version}-windows-x86_64-setup\\.exe$`),
+    );
+  }
+});
