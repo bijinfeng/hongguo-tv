@@ -65,12 +65,28 @@ function unpackArchive(archive, into) {
   if (!isFile(archive)) throw new Error(`Missing desktop archive: ${basename(archive)}`);
   if (archive.endsWith('.zip')) {
     if (process.platform === 'win32') {
-      output(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), [
-        '-xf',
-        archive,
-        '-C',
-        into,
-      ]);
+      output(
+        join(
+          process.env.SystemRoot || 'C:\\Windows',
+          'System32',
+          'WindowsPowerShell',
+          'v1.0',
+          'powershell.exe',
+        ),
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          'Expand-Archive -LiteralPath $env:HONGGUO_ARCHIVE -DestinationPath $env:HONGGUO_ARCHIVE_DEST -Force',
+        ],
+        {
+          env: {
+            ...process.env,
+            HONGGUO_ARCHIVE: archive,
+            HONGGUO_ARCHIVE_DEST: into,
+          },
+        },
+      );
     } else output('unzip', ['-q', archive, '-d', into]);
   } else if (archive.endsWith('.tar.gz')) output('tar', ['-xzf', archive, '-C', into]);
   else throw new Error(`Unsupported desktop archive: ${basename(archive)}`);
