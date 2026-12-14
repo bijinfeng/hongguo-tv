@@ -34,11 +34,11 @@ pnpm 提供统一入口，各语言工具保留自身职责。开发机和 CI �
 
 NSH overrides 使用其实际 globals（含 `If/Each`），不启用 React hooks、React runtime 或 DOM 规则。Node 工程脚本使用标准 ESM `.mjs`。共享 TSX 包使用源码 exports，不先用普通 TS 编译器降级 JSX，以免丢失 NSH 响应式转换；类型检查在应用上下文执行。
 
-`@hongguo/app` 根出口指向 `src/index.tsx`，正式页面与业务只在 `src/`；`./testing/*` 仅供显式验收入口使用，状态夹具调用生产控制器，宿主测试加载生产页面并注入合成服务，不维护第二套业务实现。测试出口存在或夹具通过，不代表真实接口、独立安装包或完整功能已验收。
+`@hongguo/app` 根出口指向 `src/index.tsx`，正式页面与业务只在 `src/`；`./testing/*` 仅供显式验收入口使用，状态夹具调用生产控制器，宿主测试加载生产页面；页面回归默认走真实 Rust API，边界用例显式注入受控响应，不维护第二套业务实现。测试出口存在或夹具通过，不代表真实接口、独立安装包或完整功能已验收。
 
 **UI 边界。** 基础组件使用单一 `@hongguo/ui`：`src/index.tsx` 仅导出，内部模块直接导入所属模块，禁止循环回引入口。一个 package 共用 API／值／状态；端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，由 `DESIGN.md` 生成），尺寸集中于 foundation 并读主题 token。组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
 
-日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`，统一使用 NSH Web 宿主和同一份生产 TSX。预览接真实 Rust API；自动测试固定合成 HTTP；`--target desktop|tv` 选择布局，`ui:test` 默认覆盖两端。行为套件跑 headless，截图套件跑 Web（Chromium）；截图按视口×外观拆分，产物在 `artifacts/ui/web/<target>/`，不重复官方组件和图标的通用测试。每个 App 只有一个原生测试入口 `App.test.tsx`，共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载；原生入口只保留浏览器引擎无法证明的宿主套件（启动、更新器、窗口、Android／IME、真实媒体）。
+日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`，统一使用 NSH Web 宿主和同一份生产 TSX。两者都启动真实 Rust API；页面回归读取真实上游数据，只有失败、极值、竞态等边界用例显式注入网络桩；`--target desktop|tv` 选择布局，`ui:test` 默认覆盖两端并使用独立 `.local/data/ui-test`。行为套件跑 headless，截图套件跑 Web（Chromium）；截图按视口×外观拆分，产物在 `artifacts/ui/web/<target>/`，不重复官方组件和图标的通用测试。每个 App 只有一个原生测试入口 `App.test.tsx`，共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载；原生入口只保留浏览器引擎无法证明的宿主套件（启动、更新器、窗口、Android／IME、真实媒体）。
 
 应用图标只用 Lucide 官方 SVG：调用方从 `nsh-icon-lucide` 导入常量，直接使用 `nsh-icon` 的 `<Icon icon={Search} />`；不保留 `packages/ui` 图标包装或名称表，业务页面和各端入口不复制图标路径。三端 `nsh.json` 声明官方包精确版本，来源和 checksum 由 `nsh.lock`／`Cargo.lock` 管理；新增依赖执行 `pnpm security`。不维护与产品并行的 HTML/CSS 实现，视觉真相是 `DESIGN.md` 与产品代码；浏览器只作为生产 NSH 的验收宿主。
 
@@ -119,11 +119,11 @@ CI 由 `.github/workflows/` 和 `tooling/src/ci-paths.mjs` 实现。原则：
 
 MVP 的功能验收只在这两个宿主上成立，其余平台与设备按平台限制记录，不作为 MVP 完成条件：
 
-| 端         | MVP 验收宿主                                                                          | 不在 MVP 验收条件内                                                   |
-| ---------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| 桌面       | macOS 真机，经正式入口、真实数据与实际播放完成流程                                    | Windows／Linux 真机安装、升级与宿主行为；两者仍保留 check／build 门禁 |
-| Android TV | Android TV AVD 模拟器，经正式入口；API34 arm64 或 API36 x86_64 均可，ABI 不是验收条件 | 物理电视、真实遥控、硬解、4K、真实 overscan 与观看距离                |
-| 验收宿主   | `apps/harness` 无头 Chromium，仅用于开发期视觉与 fixture 核对                         | 不能替代上述两个宿主的流程验收                                        |
+| 端         | MVP 验收宿主                                                                                | 不在 MVP 验收条件内                                                   |
+| ---------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 桌面       | macOS 真机，经正式入口、真实数据与实际播放完成流程                                          | Windows／Linux 真机安装、升级与宿主行为；两者仍保留 check／build 门禁 |
+| Android TV | Android TV AVD 模拟器，经正式入口；API34 arm64 或 API36 x86_64 均可，ABI 不是验收条件       | 物理电视、真实遥控、硬解、4K、真实 overscan 与观看距离                |
+| 验收宿主   | `apps/harness` 无头 Chromium，用于开发期视觉与真实 API 页面核对；边界用例可显式注入 fixture | 不能替代上述两个宿主的流程验收                                        |
 
 TV 的遥控与输入验收在模拟器上完成：DPAD／媒体键／硬件 Escape／系统 IME 均由模拟器注入，属于 MVP 范围；“未在物理电视观察”只作为环境限制记录，不使已通过的模拟器流程回到待验收。桌面同理：macOS 真机通过即满足 MVP；Windows 另产出未签名安装器并已完成一次本机安装、启动和卸载冒烟，Windows／Linux 的签名、应用内更新与 N-1 升级仍不作为 MVP 验收条件。NSH 在 Linux 上的宿主缺陷只影响该平台，不构成 MVP 阻塞。
 

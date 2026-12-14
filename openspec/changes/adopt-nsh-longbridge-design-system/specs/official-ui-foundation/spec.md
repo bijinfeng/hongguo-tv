@@ -99,19 +99,19 @@
 #### Scenario: A routine UI test runs
 
 - **WHEN** 执行 `pnpm ui:test`
-- **THEN** Web 宿主覆盖两种生产布局、自有业务值、来源恢复和失败恢复，生成本轮截图与来源清单；不运行官方基础组件板，合成数据通过不得宣称原生输入或真实业务流程已验收
+- **THEN** Web 宿主连接自动启动的真实 Rust core 与真实上游，覆盖两种生产布局、自有业务值、来源恢复和失败恢复，生成本轮截图与来源清单；不运行官方基础组件板，真实页面数据通过不得宣称原生输入或真实业务流程已验收
 
 #### Scenario: Routine Gallery stays product-owned
 
 - **WHEN** `ui:preview` 或 `ui:test` 打开日常 Gallery
-- **THEN** 只展示红果业务组合和生产页面接线，不出现官方基础组件目录；官方基础行为通过真实业务调用点或依赖升级 probe 验证
+- **THEN** 只展示红果业务组合和生产页面接线，不出现官方基础组件目录；共享组合的交互状态由调用方示例持有，不通过合成 HTTP 服务冒充产品数据；官方基础行为通过真实业务调用点或依赖升级 probe 验证
 
-#### Scenario: Preview uses real data
+#### Scenario: UI hosts use real data
 
-- **WHEN** 执行 `ui:preview --data live`
-- **THEN** 产品页连接自动启动的真实 Rust core，使用精确预览 Origin 并随预览退出清理；业务组合样例仍是合成状态，自动化 `ui:test` 不接受真实数据模式
+- **WHEN** 执行 `ui:preview` 或 `ui:test`
+- **THEN** 两者都连接自动启动的真实 Rust core，产品页读取真实上游并按宿主退出清理；`ui:test` 的边界用例可显式注入网络桩（仅限失败、极值、竞态和宿主边界），产品页不得回退到合成数据
 
-#### Scenario: Native development chooses data
+#### Scenario: Native development uses the real core
 
-- **WHEN** 执行 `dev --target desktop|tv`，或增加 `--data fixture`
-- **THEN** 同一个原生入口分别使用现有真实运行模式或显式合成服务，不再维护按平台和数据组合扩展的脚本别名；`dev:api` 仍用于单独调试 Rust API
+- **WHEN** 执行 `dev --target desktop|tv`
+- **THEN** 同一个原生入口只使用真实包内 Rust 或真实 loopback API，不接受 `--data` 或本地合成服务切换；`dev:api` 仍用于单独调试 Rust API

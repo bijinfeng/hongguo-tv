@@ -13,6 +13,7 @@ use std::{error::Error, io::Write};
 async fn main() -> Result<(), Box<dyn Error>> {
     let mut port = 0_u16;
     let mut origin = None;
+    let mut loopback_origins = false;
     let mut data_dir = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -33,6 +34,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 }
                 origin = Some(value.parse()?);
             }
+            "--allow-loopback-origins" => loopback_origins = true,
             _ => return Err(format!("Unknown argument: {arg}").into()),
         }
     }
@@ -47,8 +49,16 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let radar = RadarService::open(&data_dir)?;
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
     let address = listener.local_addr()?;
+    if loopback_origins && origin.is_some() {
+        return Err("--allow-origin and --allow-loopback-origins are mutually exclusive".into());
+    }
+    let policy = if loopback_origins {
+        DevPolicy::new_loopback(address.port())
+    } else {
+        DevPolicy::new(address.port(), origin)
+    };
     let app = router_with_account(
-        DevPolicy::new(address.port(), origin),
+        policy,
         catalog,
         Some(library),
         Some(playback.clone()),

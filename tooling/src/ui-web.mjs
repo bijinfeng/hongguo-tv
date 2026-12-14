@@ -1,22 +1,14 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { createServer, request as httpRequest } from 'node:http';
-import { browsingFixture } from './browsing-fixture.mjs';
-import { calendarFixture } from './calendar-fixture.mjs';
-import { rankingsFixture } from './rankings-fixture.mjs';
-import { closeFixtureServer } from './fixture-server.mjs';
 import { startCoreApi, stop } from './dev.mjs';
 import { child, executable, output, root, rustEnvironment, wasmEnvironment } from './process.mjs';
 
 /** All UI work uses the NSH Web host; target identifies the product layout only. */
-export async function uiWeb({ command, target, port, data = 'fixture', browser, filter }) {
-  if (command === 'test' && data !== 'fixture') throw new Error('ui:test requires fixture data');
+export async function uiWeb({ command, target, port, browser, filter }) {
   const selectedBrowser = browser
     ? { executable: resolve(root, browser), version: output(resolve(root, browser), ['--version']) }
     : undefined;
   const environment = wasmEnvironment(rustEnvironment());
-  const fixtures = [];
-  let proxy;
   let core;
   let host;
   let closing = false;
@@ -24,14 +16,7 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
     if (closing) return;
     closing = true;
     const stopped = await Promise.allSettled([stop(host)]);
-    const results = [
-      ...stopped,
-      ...(await Promise.allSettled([
-        ...(core ? [core.close()] : []),
-        ...(proxy ? [closeFixtureServer(proxy)] : []),
-        ...fixtures.map((fixture) => fixture.close()),
-      ])),
-    ];
+    const results = [...stopped, ...(await Promise.allSettled([...(core ? [core.close()] : [])]))];
     const errors = results.filter((result) => result.status === 'rejected');
     if (errors.length)
       throw new AggregateError(
@@ -49,69 +34,26 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
   process.once('SIGINT', onSignal);
   process.once('SIGTERM', onSignal);
   try {
-    let origin;
-    if (data === 'live') {
-      core = await startCoreApi(`http://127.0.0.1:${port}`);
-      if (closing) {
-        await core.close();
-        return;
-      }
-      origin = core.origin;
-    } else {
-      const browsing = await browsingFixture({ feed: true });
-      fixtures.push(browsing);
-      const calendar = await calendarFixture();
-      fixtures.push(calendar);
-      const rankings = await rankingsFixture({ destinationFaults: true });
-      fixtures.push(rankings);
-      const routes = [
-        { matches: /^\/api\/v1\/lists\/(?:calendar|new)(?:\?|$)/, origin: calendar.origin },
-        { matches: /^\/api\/v1\/lists\/rank(?:\?|$)/, origin: rankings.origin },
-        // These synthetic identities belong only to the rankings fixture. Browsing owns
-        // the shared detail path for its own IDs, including the overlapping drama 201.
-        {
-          matches: /^\/api\/v1\/actors\/works\?actor_id=(?:101|202)$/,
-          origin: rankings.origin,
-        },
-        {
-          matches:
-            /^\/api\/v1\/series\/(?:detail|seasons)\?series_id=(?:101|102|5[0-4]\d|55[01]|90[12])(?:&|$)/,
-          origin: rankings.origin,
-        },
-      ];
-      proxy = createServer(async (request, response) => {
-        const chunks = [];
-        for await (const chunk of request) chunks.push(chunk);
-        const origin = routes.find((route) => route.matches.test(request.url)).origin;
-        const upstream = httpRequest(
-          new URL(request.url, origin),
-          { method: request.method, headers: request.headers },
-          (reply) => {
-            response.writeHead(reply.statusCode, reply.headers);
-            reply.pipe(response);
-          },
-        );
-        upstream.on('error', () => {
-          response.writeHead(502);
-          response.end();
-        });
-        upstream.end(chunks.length ? Buffer.concat(chunks) : undefined);
-      });
-      // All routes not owned by calendar or rankings belong to the shared browsing fixture.
-      routes.push({ matches: /./, origin: browsing.origin });
-      await new Promise((done, reject) => {
-        proxy.once('error', reject);
-        proxy.listen(0, '127.0.0.1', done);
-      });
-      origin = `http://127.0.0.1:${proxy.address().port}`;
+    // Page suites read the real upstream through Rust. Keep their writes out of the developer's
+    // `.local/data/rust` store so repeated runs start from the same anonymous state.
+    const dataDir = resolve(root, command === 'test' ? '.local/data/ui-test' : '.local/data/rust');
+    if (command === 'test') await rm(dataDir, { recursive: true, force: true });
+    core = await startCoreApi(`http://127.0.0.1:${port}`, {
+      dataDir,
+      loopbackOrigins: command === 'test',
+    });
+    if (closing) {
+      await core.close();
+      return;
     }
+    const origin = core.origin;
     const failures = [];
     const products = target === 'all' ? ['desktop', 'tv'] : [target];
     for (const product of products) {
       const project = resolve(
         root,
         'apps/harness/.nsh',
-        command === 'preview' ? `ui-${product}-${data}-${port}` : `ui-${product}`,
+        command === 'preview' ? `ui-${product}-live-${port}` : `ui-${product}`,
       );
       const artifacts = resolve(root, 'artifacts/ui/web', product);
       const previewRemoteKeys = command === 'preview' && product === 'tv';
@@ -188,9 +130,7 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
           `import {mount} from 'nsh';\nimport {${component}} from '${module}';\nmount(() => <${component}${targeted ? ` target="${product}"` : ''} />);\n`,
         );
       if (command === 'preview') {
-        console.log(
-          `UI preview · ${product} · ${data === 'live' ? 'live Rust core' : 'synthetic data'} · Web · http://127.0.0.1:${port}`,
-        );
+        console.log(`UI preview · ${product} · live Rust core · Web · http://127.0.0.1:${port}`);
         host = child(
           executable('nsh'),
           ['run', 'Preview.tsx', '--target', 'web', '--port', String(port)],
@@ -265,7 +205,7 @@ export async function uiWeb({ command, target, port, data = 'fixture', browser, 
             command: `pnpm ui:test --target ${product}${filter ? ` --filter ${JSON.stringify(filter)}` : ''}`,
             screenshots: (await readdir(artifacts)).filter((name) => name.endsWith('.png')).sort(),
             scope:
-              'Production TSX, synthetic HTTP and app-owned combinations; no native IME, remote adapter, decoding or real-data acceptance.',
+              'Production TSX against the real Rust API; explicit network stubs cover boundary states; no native IME, remote adapter or decoding acceptance.',
             failures: failures
               .filter((error) => error.message.startsWith(product + '/'))
               .map((error) => error.message),

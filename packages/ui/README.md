@@ -43,11 +43,10 @@ TV 焦点由 `foundation.tvFocusClass(role)` 描述：角色只改变控件自�
 
 ```sh
 pnpm ui:preview                       # 页面和业务组合，可切换桌面／TV、浅深
-pnpm ui:preview --data live          # 产品页使用真实 Rust core；业务样例仍为合成状态
-pnpm ui:test                          # 两种布局的自有交互测试与生产页面截图
+pnpm ui:test                          # 真实 Rust API 页面回归；边界状态才用显式网络桩
 pnpm ui:test --target tv              # 只验证 TV 布局；仍使用 Web 宿主
 ```
 
-基础组件与图标通用行为交由官方库测试；本包负责业务值、来源身份、确认／取消及失败恢复。普通类型与编译检查使用根 `check`／`build`，许可证和依赖锁由正常依赖流程管理，不维护重复 SVG 资源链。截图及来源清单位于 `artifacts/ui/web/<target>/`，合成数据不能证明真实功能验收。
+基础组件与图标通用行为交由官方库测试；本包负责业务值、来源身份、确认／取消及失败恢复。普通类型与编译检查使用根 `check`／`build`，许可证和依赖锁由正常依赖流程管理，不维护重复 SVG 资源链。截图及来源清单位于 `artifacts/ui/web/<target>/`，页面数据来自真实 Rust API；显式网络桩只覆盖边界，不能证明真实功能验收。
 
 原生遥控、IME、弹层和媒体能力保留对应定向宿主验收。日常预览与测试只装配 `BusinessGallery` 和真实生产页，不提供官方基础组件板；官方兼容 probe 在依赖升级时按需执行。开放问题和证据统一见 [功能台账](../../docs/feature-ledger.md)。

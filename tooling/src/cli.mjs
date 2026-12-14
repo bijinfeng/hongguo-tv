@@ -26,7 +26,7 @@ import {
 import { boundaries } from './boundaries.mjs';
 import { entryMatrixOutput, selectJobsReport } from './ci-paths.mjs';
 import { codegen, designTokens } from './codegen.mjs';
-import { dev, fixtureDev } from './dev.mjs';
+import { dev } from './dev.mjs';
 import { nshPin } from './nsh-pin.mjs';
 import { packageTvHost, tvAbi, tvHostEnvironment } from './tv-host.mjs';
 import { checkReleaseVersion, readProductVersion } from './release.mjs';
@@ -56,7 +56,7 @@ async function requireFile(file) {
   return file;
 }
 
-const { command, target, entry, data } = parseArgs(process.argv.slice(2));
+const { command, target, entry } = parseArgs(process.argv.slice(2));
 const selected = target ? [target] : targets;
 /**
  * `dev` and `package` run and ship a product; the harness only exists to be tested, so asking
@@ -369,8 +369,7 @@ try {
     case 'dev':
       requireProduct('dev');
       await doctor();
-      if (data === 'fixture') await fixtureDev(target, entry);
-      else await dev(target, runtimeMode(target), entry);
+      await dev(target, runtimeMode(target), entry);
       break;
     case 'api':
       await cargo([

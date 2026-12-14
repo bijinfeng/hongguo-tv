@@ -53,7 +53,7 @@ const screens: Screen[] = [
     open: async (app) => {
       await section(app, 'nav-home');
     },
-    ready: 'id:home-scroll',
+    ready: 'id:home-hero-detail',
   },
   {
     name: 'discover',
@@ -97,7 +97,7 @@ const screens: Screen[] = [
       await section(app, 'nav-discover');
       await app.press('id:discover-calendar');
     },
-    ready: 'id:release-calendar',
+    ready: 'id:calendar-results',
     paging: { id: 'calendar-more', lane: 'calendar-results', page: 'release-calendar' },
   },
   {
@@ -134,7 +134,7 @@ const screens: Screen[] = [
     name: 'detail',
     open: async (app) => {
       await section(app, 'nav-home');
-      await openFromHome(app, 'id:home-poster-123', 'id:detail-scroll');
+      await openFeaturedDetail(app);
     },
     ready: 'id:detail-scroll',
   },
@@ -144,7 +144,8 @@ const screens: Screen[] = [
     name: 'player',
     open: async (app) => {
       await section(app, 'nav-home');
-      await openFromHome(app, 'id:home-poster-123', 'id:detail-scroll');
+      await openFeaturedDetail(app);
+      await app.waitUntil(() => app.enabled('id:detail-start'));
       await app.press('id:detail-start');
       await app.waitFor('id:player-controls-back', { timeout: 10_000 });
     },
@@ -154,7 +155,8 @@ const screens: Screen[] = [
     name: 'player-episodes',
     open: async (app) => {
       await section(app, 'nav-home');
-      await openFromHome(app, 'id:home-poster-123', 'id:detail-scroll');
+      await openFeaturedDetail(app);
+      await app.waitUntil(() => app.enabled('id:detail-start'));
       await app.press('id:detail-start');
       await app.waitFor('id:player-episode-panel', { timeout: 10_000 });
       await app.press('id:player-episode-panel');
@@ -166,24 +168,14 @@ const screens: Screen[] = [
   },
 ];
 
-/**
- * Scrolls the home rail until `selector` opens `ready`; at 960x540dp the rail starts below the
- * fold. A press can navigate and still reject because the pressed view disappears, so the
- * destination decides, not the press.
- */
-async function openFromHome(app: App, selector: string, ready: string) {
-  for (let attempt = 0; attempt < 8; attempt++) {
-    if (app.shows(ready)) return;
-    await app.press(selector).catch(() => {});
-    await app.waitFor(ready, { timeout: 2000 }).catch(() => {});
-    if (app.shows(ready)) return;
-    await app.scroll('id:home-scroll', 600);
-    await app.wait(200);
-  }
-  throw new Error(`${selector} never opened ${ready} from the TV home rail`);
+/** The featured card is present in both layouts and comes from whatever the live catalog returns. */
+async function openFeaturedDetail(app: App) {
+  await app.waitFor('id:home-hero-detail', { timeout: 20_000 });
+  await app.press('id:home-hero-detail');
+  await app.waitFor('id:detail-scroll', { timeout: 20_000 });
 }
 
-/** Same production pages and HTTP fixtures, with the desktop shell's destinations and viewport. */
+/** Same production pages and live API data, with the desktop shell's destinations and viewport. */
 export function registerDesktopVisualSweep(
   entry: string,
   artifacts: string,
@@ -192,7 +184,7 @@ export function registerDesktopVisualSweep(
 ) {
   const desktopScreens: Screen[] = [
     ...screens.filter((screen) => ['home', 'discover', 'rankings', 'detail'].includes(screen.name)),
-    { name: 'calendar', open: (app) => section(app, 'nav-calendar'), ready: 'id:release-calendar' },
+    { name: 'calendar', open: (app) => section(app, 'nav-calendar'), ready: 'id:calendar-results' },
     { name: 'history', open: (app) => section(app, 'nav-history'), ready: 'id:history-page' },
     { name: 'following', open: (app) => section(app, 'nav-following'), ready: 'id:following-page' },
     {
@@ -202,13 +194,8 @@ export function registerDesktopVisualSweep(
     },
     {
       name: 'search',
-      open: async (app) => {
-        await browse(app);
-        await app.clear('id:search-input');
-        await app.type('id:search-input', '重生');
-        await app.submit('id:search-input');
-      },
-      ready: 'id:drama-123',
+      open: (app) => section(app, 'nav-search'),
+      ready: 'id:results',
     },
     {
       name: 'account',
@@ -227,7 +214,8 @@ export function registerDesktopVisualSweep(
       name: 'player',
       open: async (app) => {
         await section(app, 'nav-home');
-        await openFromHome(app, 'id:home-poster-123', 'id:detail-scroll');
+        await openFeaturedDetail(app);
+        await app.waitUntil(() => app.enabled('id:detail-start'));
         await app.press('id:detail-start');
       },
       ready: 'id:player-back',
@@ -280,7 +268,7 @@ export function registerDesktopVisualSweep(
           fits('nav-account');
           fits('nav-theme');
           await capture(screen.name);
-          if (screen.name === 'history') {
+          if (screen.name === 'history' && app.enabled('id:history-manage')) {
             await app.press('id:history-manage');
             await app.press('id:history-clear');
             await app.waitFor('id:history-confirm-cancel');
@@ -466,11 +454,13 @@ export function registerVisualSweep(
             await app.waitFor('id:watch-statistics-panel');
             if (artifacts) await app.screenshot(`${artifacts}/tv-history-statistics-${scheme}.png`);
             await app.press('id:watch-statistics-close');
-            await app.press('id:history-manage');
-            await app.press('id:history-clear');
-            await app.waitFor('id:history-confirm-cancel');
-            if (artifacts) await app.screenshot(`${artifacts}/tv-history-confirm-${scheme}.png`);
-            await app.press('id:history-confirm-cancel');
+            if (app.enabled('id:history-manage')) {
+              await app.press('id:history-manage');
+              await app.press('id:history-clear');
+              await app.waitFor('id:history-confirm-cancel');
+              if (artifacts) await app.screenshot(`${artifacts}/tv-history-confirm-${scheme}.png`);
+              await app.press('id:history-confirm-cancel');
+            }
           }
           if (screen.name === 'account' && app.shows('id:account-login-open')) {
             await app.press('id:account-login-open');

@@ -18,7 +18,7 @@ pnpm doctor:workspace
 
 ```sh
 pnpm ui:preview      # Web UI，真实 Rust API
-pnpm ui:test         # 两端业务组合与页面自动回归
+pnpm ui:test         # 两端页面回归，读取真实 Rust API 数据
 pnpm dev --target desktop  # 原生宿主，包内 Rust
 pnpm dev --target tv       # 原生宿主，需要 Android TV 设备环境
 pnpm dev:api          # 宿主验收用的 loopback Rust API

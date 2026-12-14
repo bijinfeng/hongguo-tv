@@ -31,6 +31,7 @@ use utoipa::{OpenApi, ToSchema};
 pub struct DevPolicy {
     authority: String,
     origin: Option<HeaderValue>,
+    loopback_origins: bool,
 }
 impl DevPolicy {
     /// Construct a policy for the bound loopback port.
@@ -38,7 +39,29 @@ impl DevPolicy {
         Self {
             authority: format!("127.0.0.1:{port}"),
             origin,
+            loopback_origins: false,
         }
+    }
+    /// Accept any `http://127.0.0.1:<port>` browser origin. Test hosts bind an ephemeral port
+    /// that is only known after the API starts; previews still use [`Self::new`].
+    pub fn new_loopback(port: u16) -> Self {
+        Self {
+            authority: format!("127.0.0.1:{port}"),
+            origin: None,
+            loopback_origins: true,
+        }
+    }
+    fn allows_origin(&self, value: &HeaderValue) -> bool {
+        if self.origin.as_ref() == Some(value) {
+            return true;
+        }
+        self.loopback_origins
+            && value
+                .to_str()
+                .ok()
+                .and_then(|value| value.strip_prefix("http://127.0.0.1:"))
+                .and_then(|port| port.parse::<u16>().ok())
+                .is_some_and(|port| port != 0)
     }
 }
 
@@ -117,7 +140,7 @@ async fn boundary(State(policy): State<DevPolicy>, req: Request, next: Next) -> 
         == Some(&policy.authority)
         && headers.get_all(header::HOST).iter().count() == 1
         && headers.get_all(header::ORIGIN).iter().count() <= 1
-        && origin.is_none_or(|h| policy.origin.as_ref() == Some(h))
+        && origin.is_none_or(|h| policy.allows_origin(h))
         && headers
             .get("sec-fetch-site")
             .is_none_or(|h| h != "cross-site");

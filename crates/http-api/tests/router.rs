@@ -103,3 +103,35 @@ async fn browser_preflight_has_exact_origin_and_native_needs_none() {
         StatusCode::OK
     );
 }
+
+#[tokio::test]
+async fn loopback_test_policy_accepts_only_loopback_origins() {
+    let policy = DevPolicy::new_loopback(8080);
+    let app = router(policy).unwrap();
+    for (origin, expected) in [
+        (Some("http://127.0.0.1:49152"), StatusCode::OK),
+        (Some("http://127.0.0.1:0"), StatusCode::FORBIDDEN),
+        (Some("http://localhost:49152"), StatusCode::FORBIDDEN),
+        (Some("https://127.0.0.1:49152"), StatusCode::FORBIDDEN),
+        (Some("null"), StatusCode::FORBIDDEN),
+        (None, StatusCode::OK),
+    ] {
+        let mut request = Request::builder()
+            .uri("/healthz")
+            .header("host", "127.0.0.1:8080");
+        if let Some(origin) = origin {
+            request = request.header("origin", origin);
+        }
+        let response = app
+            .clone()
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), expected, "{origin:?}");
+        if expected == StatusCode::OK
+            && let Some(origin) = origin
+        {
+            assert_eq!(response.headers()["access-control-allow-origin"], origin);
+        }
+    }
+}
