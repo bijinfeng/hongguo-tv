@@ -6,15 +6,15 @@
 
 pnpm 提供统一入口，各语言工具保留自身职责。开发机和 CI 使用相同的版本文件、参数与报告格式。
 
-| 范围         | 版本／配置入口                                    | 约束                                                              |
-| ------------ | ------------------------------------------------- | ----------------------------------------------------------------- |
-| Node／pnpm   | `.node-version`、`engines`、`packageManager`      | 只声明已验证范围；提交单一 `pnpm-lock.yaml`                       |
-| NSH          | `.nsh-version`                                    | CLI、runtime 与 Rust `nsh-*` 依赖同版本；crates.io patch 由它派生 |
-| Rust         | `rust-toolchain.toml`、`Cargo.toml`、`Cargo.lock` | 固定工具链与依赖；Edition 2024、resolver 3；应用锁文件提交        |
-| JS 工具      | 根 devDependencies + pnpm lock                    | Oxlint、Oxfmt、Lefthook、commitlint、生成器使用精确版本           |
-| 原生辅助工具 | `tooling/tools.json`                              | nextest、cargo-deny、llvm-cov、fuzz、扫描与发布工具锁定版本和摘要 |
-| 契约         | Rust DTO／路由 + 生成的 OpenAPI／TS types         | 生成器锁定版本；离线导出，不启动真实服务                          |
-| Android      | Gradle Wrapper、版本目录、SDK／NDK／JDK 清单      | 与选定 NSH 宿主兼容后锁定；不允许 `latest` 或动态 `+`             |
+| 范围         | 版本／配置入口                                    | 约束                                                                  |
+| ------------ | ------------------------------------------------- | --------------------------------------------------------------------- |
+| Node／pnpm   | `.node-version`、`engines`                        | Node 只声明已验证范围；pnpm 使用最新稳定版；提交单一 `pnpm-lock.yaml` |
+| NSH          | `.nsh-version`                                    | CLI、runtime 与 Rust `nsh-*` 依赖同版本；crates.io patch 由它派生     |
+| Rust         | `rust-toolchain.toml`、`Cargo.toml`、`Cargo.lock` | 固定工具链与依赖；Edition 2024、resolver 3；应用锁文件提交            |
+| JS 工具      | 根 devDependencies + pnpm lock                    | Oxlint、Oxfmt、Lefthook、commitlint、生成器使用精确版本               |
+| 原生辅助工具 | `tooling/tools.json`                              | nextest、cargo-deny、llvm-cov、fuzz、扫描与发布工具锁定版本和摘要     |
+| 契约         | Rust DTO／路由 + 生成的 OpenAPI／TS types         | 生成器锁定版本；离线导出，不启动真实服务                              |
+| Android      | Gradle Wrapper、版本目录、SDK／NDK／JDK 清单      | 与选定 NSH 宿主兼容后锁定；不允许 `latest` 或动态 `+`                 |
 
 版本文件是工具链要求，不代表所有平台已验收。`setup` 只下载所选目标需要的工具并校验官方摘要；项目私有工具放 `.local/tools/`；Rust 由 rustup 管理。不替换用户默认编译器、不改 shell 配置、不自动接受 SDK 许可。`doctor` 按 `desktop/tv/ci` profile 报告缺失项、实际版本、目标 triple、SDK 路径和修复命令，支持 JSON 与非零退出码；缺失目标必须失败或明确未支持，不能跳过。
 

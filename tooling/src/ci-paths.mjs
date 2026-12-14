@@ -54,6 +54,9 @@ const IDE_CONFIG = /^(?:\.agents\/|\.codex\/|\.config\/|\.impeccable\/|\.vscode\
 // input to the Android build gate and is classified below. `ci.yml` stays undecidable on purpose.
 const GITHUB_AUX = /^\.github\/(?:actions\/|hooks\/|workflows\/extended\.yml$)/;
 const TV_ANDROID_ACTION = /^\.github\/actions\/setup-tv(?:\/|$)/;
+// The shared pnpm/NSH setup actions are inputs to the CI jobs, so a change must exercise the
+// full matrix rather than skip it as generic GitHub configuration.
+const SHARED_CI_ACTION = /^\.github\/actions\/setup-(?:nsh|pnpm)(?:\/|$)/;
 // Android host sources, Gradle inputs and manifests reach the TV/Web composition and the Android
 // package gate. Documentation under the host remains checks-only through ANY_DOC_FILE above.
 const TV_ANDROID_HOST = /^apps\/tv\/android(?:\/|$)/;
@@ -94,6 +97,7 @@ export function classify(path) {
   if (TV_ANDROID_HOST.test(normalized) || TV_MANIFEST.test(normalized))
     return { ...none, tv: true, android: true, ui: true };
   if (TV_ANDROID_ACTION.test(normalized)) return { ...none, android: true };
+  if (SHARED_CI_ACTION.test(normalized)) return null;
   if (GITHUB_AUX.test(normalized)) return none;
   if (FAST_PROCESS_FILES.test(normalized)) return none;
   if (VERSION_METADATA.test(normalized)) return none;
@@ -195,6 +199,12 @@ export function classifyReason(path) {
       path: normalized,
       category: 'android',
       reason: 'Android TV CI toolchain setup',
+    };
+  if (SHARED_CI_ACTION.test(normalized))
+    return {
+      path: normalized,
+      category: 'shared',
+      reason: 'shared CI toolchain setup',
     };
   if (GITHUB_AUX.test(normalized))
     return {

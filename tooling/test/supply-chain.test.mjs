@@ -39,7 +39,6 @@ test('TV Gradle builds use strict dependency verification without metadata write
     'tooling/src/tv-host.mjs',
     'tooling/src/tv-updates.mjs',
     'tooling/src/tv-browsing.mjs',
-    'tooling/src/tv-components-native.mjs',
     'tooling/src/tv-native-business.mjs',
     'tooling/src/calendar-tv-remote.mjs',
     'tooling/src/rankings-tv-remote.mjs',
@@ -80,6 +79,50 @@ test('workflow actions stay pinned to commits', async () => {
       assert.match(action, /@[0-9a-f]{40}$/, `${path}: ${action} is not pinned`);
     }
   }
+});
+
+test('CI delegates pnpm and NSH installation to pinned setup actions', async () => {
+  const nsh = await read('.github/actions/setup-nsh/action.yml');
+  assert.match(nsh, /native-shell\/setup-nsh@[0-9a-f]{40} # v1\.0\.0/);
+  assert.match(nsh, /\.nsh-version/);
+  const pnpm = await read('.github/actions/setup-pnpm/action.yml');
+  assert.match(pnpm, /pnpm\/action-setup@[0-9a-f]{40} # v4\.4\.0/);
+  assert.match(pnpm, /version: latest/);
+  assert.doesNotMatch(await read('package.json'), /"packageManager"/);
+
+  const workflows = (await readdir(resolve(root, '.github/workflows')))
+    .filter((name) => name.endsWith('.yml'))
+    .map((name) => `.github/workflows/${name}`);
+  const actions = (await readdir(resolve(root, '.github/actions'), { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => `.github/actions/${entry.name}/action.yml`);
+  for (const path of [...workflows, ...actions]) {
+    const source = await read(path);
+    assert.doesNotMatch(source, /npm install --global pnpm|nsh\.dev\/install/, path);
+  }
+});
+
+test('TV workflows install the Android NSH runtime through setup-nsh', async () => {
+  const workflows = (await readdir(resolve(root, '.github/workflows')))
+    .filter((name) => name.endsWith('.yml'))
+    .map((name) => `.github/workflows/${name}`);
+  let tvWorkflows = 0;
+  for (const path of workflows) {
+    const source = await read(path);
+    if (!source.includes('./.github/actions/setup-tv')) continue;
+    tvWorkflows += 1;
+    assert.match(
+      source,
+      /- uses: \.\/\.github\/actions\/setup-nsh\n\s+with:\n\s+components: android\n\s+- uses: \.\/\.github\/actions\/setup-tv/,
+      `${path} must install the Android NSH runtime through setup-nsh`,
+    );
+  }
+  assert.ok(tvWorkflows > 0);
+  assert.doesNotMatch(
+    await read('.github/actions/setup-tv/action.yml'),
+    /nsh component add/,
+    'setup-tv must not bypass the setup-nsh component cache',
+  );
 });
 
 test('the secret allowlist targets fixtures, not whole directories', async () => {

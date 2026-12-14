@@ -61,7 +61,7 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - run: npm install --global pnpm@11.1.3
+      - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       # Refresh `src/data/releases.json` from the signed manifests before anything reads it, so
       # the build, the tests and the shipped page all describe the same published release.
