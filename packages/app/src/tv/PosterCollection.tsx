@@ -14,8 +14,10 @@ import type { BrowsePagination } from '../browse-pagination';
 export interface TvPosterCollectionProps extends CollectionProps {
   /** TV lays more results in fewer, wider cards so an answer stays readable across the room. */
   density?: 'collection' | 'search';
-  /** `grid` fills the lane with columns; `shelf` is one horizontal row. Defaults to `grid`. */
-  layout?: 'grid' | 'shelf';
+  /** `grid` fills a bounded lane with columns; `shelf` is one horizontal row; `page` is a
+   * vertical grid inside the page's own scroll, without a second vertical scroller. Defaults to
+   * `grid`. */
+  layout?: 'grid' | 'shelf' | 'page';
   testID?: string;
   /** The cursor owner the lane asks for the next page as focus nears its end. */
   pagination?: BrowsePagination;
@@ -38,6 +40,7 @@ function Lane(props: TvPosterCollectionProps) {
   const width = signal(0);
   const height = signal(0);
   const shelf = () => props.layout === 'shelf';
+  const page = () => props.layout === 'page';
   const columns = () => tvColumns(props.density ?? 'collection', width() - 12);
   const cardWidth = () => Math.max(1, (width() - 12 - 16 * Math.max(0, columns() - 1)) / columns());
   const rowSize = () => (shelf() ? 1 : columns());
@@ -48,11 +51,16 @@ function Lane(props: TvPosterCollectionProps) {
     space('sm') +
     space('xxs') +
     32;
-  const state = createCollectionState(props, {
-    rowSize,
-    layout: axis,
-    measureTarget: (card, list) => measureLaneTarget(card, list, axis()),
-  });
+  const state = createCollectionState(
+    props,
+    page()
+      ? { rowSize }
+      : {
+          rowSize,
+          layout: axis,
+          measureTarget: (card, list) => measureLaneTarget(card, list, axis()),
+        },
+  );
   // The lane only reports proximity. The page's cursor still decides whether to append.
   const onCardFocus = (remaining: number, restore: () => void) =>
     props.pagination?.onCardFocus(remaining, shelf() ? 3 : rowSize() * 2, restore);
@@ -61,8 +69,8 @@ function Lane(props: TvPosterCollectionProps) {
       ref={state.attachList}
       testID={props.testID}
       horizontal={shelf()}
-      viewport="own"
-      onScroll={state.capture}
+      viewport={page() ? 'parent' : 'own'}
+      onScroll={page() ? undefined : state.capture}
       onLoadMore={props.pagination?.append}
       loadMoreThreshold={0.35}
       onLayout={({ bounds }) => {
@@ -79,7 +87,7 @@ function Lane(props: TvPosterCollectionProps) {
       // `flex-1` without `min-h-0` lets a tall card push the list past its parent instead of
       // scrolling inside it, which is how the filter rows above it started clipping the first
       // poster row.
-      class={shelf() ? 'shrink-0' : 'flex-1 min-h-0'}
+      class={shelf() ? 'shrink-0' : page() ? 'w-full' : 'flex-1 min-h-0'}
       style={{ marginHorizontal: -6, ...(shelf() ? { height: shelfHeight() } : {}) }}
       // The scroller keeps its own inset for a focused card's ring.
       contentStyle={{ gap: space('md'), paddingHorizontal: 6, paddingVertical: 4 }}
@@ -99,10 +107,10 @@ function Lane(props: TvPosterCollectionProps) {
             onCardFocus={onCardFocus}
             gap={space('md')}
             card={() => ({
-              width: Math.min(132, cardWidth()),
+              width: page() ? cardWidth() : Math.min(132, cardWidth()),
               density: 'compact',
               // Only a bounded frame has to fit the grid into the height it was given.
-              availableHeight: Math.max(0, height() - 16),
+              availableHeight: page() ? undefined : Math.max(0, height() - 16),
             })}
           />
         </View>

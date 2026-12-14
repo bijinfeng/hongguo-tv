@@ -204,7 +204,7 @@ export function TvNavigation(props: { store: Store }) {
         presentation: 'bar',
         class: 'items-center',
         groupClass: 'flex-row flex-wrap items-center',
-        groupGap: space('sm'),
+        groupGap: space('xl'),
         gap: space('sm'),
       }}
     />

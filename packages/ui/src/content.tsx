@@ -181,14 +181,14 @@ export function PosterCard(props: {
         gap: space('sm'),
         ...(props.density === 'compact' ? { width: props.width ?? 132, maxWidth: '100%' } : {}),
       }}
-      class={`group ${compact() ? 'focus-visible:outline-0' : platform.os === 'android' || platform.os === 'web' ? 'flex-1 focus-visible:outline-0' : `flex-1 ${focusRingClass(4)}`}`}
+      class={`group ${compact() ? `relative focus-visible:outline-0 ${tvFocusClass('row')} focus:ring-2 focus:ring-foreground` : platform.os === 'android' || platform.os === 'web' ? 'flex-1 focus-visible:outline-0' : `flex-1 ${focusRingClass(4)}`}`}
     >
       <Cover
         testID={`${props.testID}-focus-art`}
         src={props.cover}
         title={props.title}
         variant={props.density === 'compact' ? 'compact-poster' : 'poster'}
-        class={`w-full group-hover:opacity-95 group-active:opacity-85 ${reduceMotion() ? '' : 'transition-opacity duration-100'} ${(platform.os === 'android' || platform.os === 'web') && focused() ? 'ring-2 ring-foreground scale-105 origin-bottom shadow-lg' : ''}`}
+        class={`w-full group-hover:opacity-95 group-active:opacity-85 ${reduceMotion() ? '' : 'transition-opacity duration-100'} ${platform.os === 'android' || platform.os === 'web' ? (compact() ? 'group-focus:scale-[1.02] group-focus:origin-bottom group-focus:shadow-lg' : focused() ? 'ring-2 ring-foreground scale-105 origin-bottom shadow-lg' : '') : ''}`}
         height={
           // Compact cards keep the portrait ratio of their column. The viewport may cap
           // regular cards to account for their text and surrounding controls.
@@ -213,6 +213,7 @@ export function PosterCard(props: {
             lineHeight: textLineHeight('content-title'),
             fontWeight: textWeight('content-title'),
             color: token('foreground'),
+            ...(compact() ? { minHeight: textLineHeight('content-title') * 2 * fontScale() } : {}),
           }}
           class="line-clamp-2"
         >
@@ -232,6 +233,23 @@ export function PosterCard(props: {
           </Text>
         </If>
       </View>
+      <If when={compact()}>
+        {/* The focused card draws its own outline outside the surface; the native ring is reset. */}
+        <View
+          class="absolute border-transparent group-focus:border-foreground"
+          style={{
+            left: -4,
+            right: -4,
+            top: -4,
+            bottom: -4,
+            borderWidth: 2,
+            borderStyle: 'solid',
+            borderRadius: radius('lg') + 4,
+            pointerEvents: 'none',
+          }}
+          accessibilityElementsHidden
+        />
+      </If>
     </CardRoot>
   );
 }
@@ -373,8 +391,8 @@ export function EpisodeRange(props: {
   );
 }
 
-const CONTINUE_THUMBNAIL_WIDTH = 56;
-const CONTINUE_THUMBNAIL_HEIGHT = 76;
+const CONTINUE_THUMBNAIL_WIDTH = 96;
+const CONTINUE_THUMBNAIL_HEIGHT = 128;
 const CONTINUE_DETAIL_SIZE = 'md';
 
 const compactContinueBody = () => ({
@@ -531,10 +549,10 @@ export function ContinueCard(props: {
             />
           </View>
           <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
-            <UiText role="content-title" lines={1}>
+            <UiText role="content-title" lines={2}>
               {props.title}
             </UiText>
-            <UiText role="meta" lines={2}>
+            <UiText role="meta" lines={1}>
               {props.subtitle}
             </UiText>
             <If when={known()}>
