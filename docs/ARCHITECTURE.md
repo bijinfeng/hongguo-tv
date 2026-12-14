@@ -20,6 +20,7 @@
 ```text
 apps/desktop|tv/           薄产品入口、NSH 清单与宿主装配
 apps/harness/              无头浏览器验收宿主，不含 Rust crate，不发行
+apps/site/                 GitHub Pages 静态官网、下载页与服务状态页
 packages/app/              页面、共享业务、导航与媒体状态
 packages/ui/               公共控件、主题、图标和动效
 packages/core-client/      平台无关 CoreClient、HTTP/native transport
@@ -29,6 +30,7 @@ crates/http-api/           HTTP 路由、来源策略、OpenAPI 导出
 crates/native-bridge/      原生会话、取消／销毁与媒体监听
 crates/updater/            独立发行清单验签／下载，不调用内容服务
 services/core-api/         Tokio 进程、loopback 监听及关闭，只服务验收与 http-preview
+services/status/           VPS 状态 canary、SQLite 证据与只读状态 API
 tooling/                   工程编排及其回归，不进入 UI bundle
 contracts/                 OpenAPI 与去敏 fixture 说明
 docs/                      按任务导航、契约与当前状态
@@ -84,6 +86,12 @@ Rust HTTP DTO 和路由是 OpenAPI／TypeScript wire types 的唯一编辑源；
 FFI／JNI 定义分配／释放方、线程、回调注销、取消与幂等销毁。Rust panic 不跨 ABI，裸指针不进入页面状态；只有必要 FFI 模块可包含经审查的 unsafe。密码学使用维护中的库，不自行实现底层算法。
 
 配置分为产品默认、机器环境和临时连接；随机端口、绝对开发路径、凭据及 `.nsh/`、runtime 配置、缓存、截图不入库。每入口默认单会话；支持并行前先隔离生成／运行目录。
+
+## 官网与状态服务
+
+`apps/site` 是独立静态站，部署 GitHub Pages。下载页在构建时读取并校验 `latest.json`／`tv-latest.json`，页面直接链接签名清单中的 GitHub Release 资产；站点不提供浏览器“我的网络”检测，也不代理安装包。服务状态页只轮询独立部署的 VPS status API，不要求 Pages origin 执行服务端代码。
+
+`services/status` 在固定 VPS 上用同一份 Rust core 执行内容、目录、详情、播放取源、媒体 Range 和 GitHub 清单检查，将受限证据写入 SQLite，并暴露只读 `/api/status.json`、`/api/history.json`、`/api/incidents.json`、`/healthz` 与 `/readyz`。连续结果驱动组件状态机：单次失败先显示异常，连续失败才确认事件；恢复需要连续通过；维护窗口静默告警。incident、时间线和 5 分钟 rollup 持久化，告警按组件和事件去重，webhook 失败不回滚状态。监控点由配置标签表示，仅代表该 VPS 网络。媒体 Range 成功只表示源可取到字节，不解码、不播放、不持久化媒体，也不宣称所有用户可达。CORS 公网配置、外部 uptime、备份恢复、VPS 安装与 24 小时连续巡检属于部署验收，不由站点构建或本地 fixture 证明。
 
 ## 关键取舍
 

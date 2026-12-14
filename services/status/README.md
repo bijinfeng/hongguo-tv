@@ -9,7 +9,9 @@ cp .env.example .env
 cargo run -p hongguo-status
 ```
 
-必需配置：`DATA_DIR`、`PORT`、`SITE_ORIGIN`。`SITE_ORIGIN` 是逗号分隔的 CORS allowlist；`VANTAGE_LABEL` 是页面展示的监控点名称。不要提交 `.env` 或 `data/`。
+必需配置：`DATA_DIR`、`PORT`、`SITE_ORIGIN`。`SITE_ORIGIN` 是逗号分隔的 CORS allowlist；`VANTAGE_LABEL` 是页面展示的监控点名称。告警通道使用 `ALERT_PROVIDER`（`feishu`／`discord`／`slack`／`webhook`）和 HTTPS 的 `ALERT_WEBHOOK_URL`，两者都不设置时关闭告警；`ADMIN_TOKEN` 仅用于后续维护操作，不进入网页配置。不要提交 `.env` 或 `data/`。
+
+`INTERVAL_SECONDS` 默认 60 秒；超过 2.5 个周期没有完成检查时，公开状态变为 `unknown`（stale）。`LATENCY_THRESHOLD_MS` 默认 5000，成功步骤超过该延迟按 `degraded` 处理。`STATUS_PAGE_URL` 用于告警里的状态页链接，缺省为第一个 `SITE_ORIGIN` 加 `/status/`。
 
 ## 部署
 
@@ -31,8 +33,24 @@ sudo sh /tmp/hongguo-status-install.sh <version>
 ## 接口
 
 - `GET /api/status.json`
-- `GET /api/incidents.json`（首期空列表）
+- `GET /api/incidents.json?days=90`（1–90 天，最多 200 条；每条最多 50 个时间线更新）
 - `GET /healthz`、`GET /readyz`
+- `POST /api/admin/maintenance`、`DELETE /api/admin/maintenance/{id}`（仅在配置 `ADMIN_TOKEN` 时挂载，Bearer 鉴权）
+
+状态机按步骤保存连续结果：单次失败先显示 `degraded`，连续 2 次失败确认事件，连续 3 次失败进入 `outage`；连续 2 次通过才恢复 `operational`。`skipped` 第一次显示 `no_data`，连续 2 次转为 `degraded`。媒体或分发步骤中断只把总体标为 `degraded`，核心内容/目录/播放步骤中断才标为 `outage`。
+
+维护窗口内检查照常记录并计入 rollup，但总体显示 `maintenance`，不发送告警。维护窗口通过管理员接口创建：
+
+```sh
+curl -fsS -X POST https://status.example.com/api/admin/maintenance \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"startsAt":1767225600000,"endsAt":1767232800000,"note":"certificate renewal"}'
+```
+
+确认的状态变化会发送一次 webhook；同一组件、同一事件在 10 分钟内不重复发送。已恢复事件在 30 分钟内再次异常会合并回原 incident，而不是新建。webhook 失败只记录 `ALERT_DELIVERY_FAILED` 与投递结果，不回滚组件或 incident 状态。
+
+SQLite 保存 `runs`、`steps`、`component_states`、`incidents`、`incident_updates`、`rollups`、`maintenance_windows` 和 `alert_deliveries`。原始检查与事件保留 14 天，5 分钟 rollup、维护窗口和告警投递记录保留 90 天；`/api/status.json` 的 `uptime` 从 rollup 计算，维护和无数据桶不计入分母。备份与恢复演练仍未实现，不能宣称可恢复。
 
 ## 边界
 
