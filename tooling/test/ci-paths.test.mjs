@@ -455,20 +455,23 @@ test('an unavailable Git range keeps the full matrix', async () => {
   assert.equal(await selectJobs({ base: 'not-a-sha', cwd: resolve(tmpdir(), 'missing') }), all);
 });
 
-test('the entry matrix lists one row per product host, filtered by selection', () => {
+test('the entry matrix lists one row per native entry host, filtered by selection', () => {
   // Nothing tested this and it decides which platforms a run builds on. A regression here either
   // drops a platform (silently unverified) or adds a job the selection said to skip.
   assert.deepEqual(entryMatrix(all), [
     { target: 'desktop', os: 'macos-15' },
     { target: 'desktop', os: 'windows-2025' },
     { target: 'desktop', os: 'ubuntu-24.04' },
-    { target: 'tv', os: 'macos-15' },
   ]);
   assert.deepEqual(entryMatrix({ ...none, desktop: true }), [
     { target: 'desktop', os: 'macos-15' },
     { target: 'desktop', os: 'windows-2025' },
     { target: 'desktop', os: 'ubuntu-24.04' },
   ]);
+  // TV ships only as the Android host; the Web UI suite covers its pages and the Android job
+  // builds/lints the host, so selecting TV must not add a macOS native entry row.
+  assert.deepEqual(entryMatrix({ ...none, tv: true }), []);
+  assert.equal(entryMatrixOutput({ ...none, tv: true }), '');
   assert.deepEqual(entryMatrix(none), []);
   assert.equal(entryMatrixOutput(none), '');
   assert.deepEqual(JSON.parse(entryMatrixOutput({ ...none, desktop: true })), {

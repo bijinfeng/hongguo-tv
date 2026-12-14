@@ -21,7 +21,7 @@ export function createHomeHero(store: Pick<Store, 'homeCatalog' | 'resume' | 'wa
     meta: () => {
       const drama = featured();
       if (!drama) return '红果精选';
-      const kind = drama.tags?.slice(0, 2).join(' · ');
+      const kind = drama.tags?.slice(0, 3).join(' · ');
       const count = drama.episode_count ? `全 ${drama.episode_count} 集` : '';
       return [kind, count].filter(Boolean).join(' · ');
     },

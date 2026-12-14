@@ -263,12 +263,11 @@ test('an entry matrix is built only from the selected targets', async () => {
     entryMatrix({ desktop: true, tv: false }).map((row) => row.os),
     ['macos-15', 'windows-2025', 'ubuntu-24.04'],
   );
-  assert.deepEqual(entryMatrix({ desktop: false, tv: true }), [{ target: 'tv', os: 'macos-15' }]);
+  assert.deepEqual(entryMatrix({ desktop: false, tv: true }), []);
   assert.deepEqual(entryMatrix({ desktop: true, tv: true }), [
     { target: 'desktop', os: 'macos-15' },
     { target: 'desktop', os: 'windows-2025' },
     { target: 'desktop', os: 'ubuntu-24.04' },
-    { target: 'tv', os: 'macos-15' },
   ]);
 });
 
@@ -297,7 +296,7 @@ test('a pull request drops the Windows host and a merge keeps every host', async
     entryMatrix(all, { event: 'pull_request' })
       .map((row) => `${row.target}/${row.os}`)
       .sort(),
-    ['desktop/macos-15', 'desktop/ubuntu-24.04', 'tv/macos-15'],
+    ['desktop/macos-15', 'desktop/ubuntu-24.04'],
   );
   // A dispatching caller that names no event keeps the full matrix rather than guessing.
   assert.deepEqual(entryMatrix(all).filter((row) => row.target === 'desktop').length, 3);

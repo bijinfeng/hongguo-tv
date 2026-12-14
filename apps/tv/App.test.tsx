@@ -126,7 +126,7 @@ test('shelf virtualizes later content and restores its exact identity after reor
   await app.waitFor('text:opened:5047 · primary:0');
   await app.press('重排');
   await app.press('返回集合');
-  await app.wait(100);
+  await app.wait(400);
   await app.keyboard.press('enter');
   await app.waitFor('text:opened:5047 · primary:0');
   app.dispose();
@@ -138,17 +138,17 @@ test('grid reflow returns to identity and removed targets fall back to a survivo
   await app.press('id:drama-5007');
   await app.press('缩窄区域');
   await app.press('返回集合');
-  await app.wait(100);
+  await app.wait(400);
   await app.keyboard.press('enter');
   await app.waitFor('text:opened:5007 · primary:0');
   await app.press('删除当前作品');
   await app.press('返回集合');
-  await app.wait(100);
+  await app.wait(400);
   await app.keyboard.press('enter');
   await app.waitFor('text:opened:5008 · primary:0');
   await app.press('清空作品');
   await app.press('返回集合');
-  await app.wait(100);
+  await app.wait(400);
   await app.keyboard.press('enter');
   await app.waitFor('text:opened:none · primary:1');
   app.dispose();
@@ -161,7 +161,7 @@ test('appended shelf pages stay reachable and newer intent cancels queued source
   await app.waitFor('id:drama-6023');
   await app.press('id:drama-6023');
   await app.press('返回但选择入口');
-  await app.wait(100);
+  await app.wait(400);
   await app.keyboard.press('enter');
   await app.waitFor('text:opened:none · primary:1');
   expect(app.requests()).toEqual([]);

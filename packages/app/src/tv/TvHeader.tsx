@@ -9,11 +9,7 @@ import type { Store } from '../store';
 export function TvHeader(props: { store: Store; logoMark: ImageAsset }) {
   const focused = signal<'search' | 'settings' | undefined>(undefined);
   return (
-    <View
-      testID="tv-header"
-      class="flex-row flex-wrap items-center"
-      style={{ gap: space('lg'), paddingBottom: space('md') }}
-    >
+    <View testID="tv-header" class="flex-row flex-wrap items-center" style={{ gap: space('xl') }}>
       {/* Use the same compact brand lockup as the desktop window bar. */}
       <Logo mark={props.logoMark} size="compact" />
       <View style={{ flexGrow: 1, flexShrink: 0, flexBasis: 'max-content', maxWidth: '100%' }}>

@@ -11,6 +11,7 @@ enum Mode {
     Wrong,
     Changed,
     Truncated,
+    TruncatedOnce,
     Redirect,
     Oversized,
     SlowFull,
@@ -20,6 +21,7 @@ enum Mode {
 struct Server {
     origin: String,
     requests: Arc<AtomicUsize>,
+    truncate: Arc<std::sync::atomic::AtomicBool>,
     started: Arc<tokio::sync::Notify>,
     task: tokio::task::JoinHandle<()>,
 }
@@ -32,8 +34,9 @@ async fn origin_server(bytes: Vec<u8>, mode: Mode) -> Server {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}/", listener.local_addr().unwrap());
     let requests = Arc::new(AtomicUsize::new(0));
+    let truncate = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let started = Arc::new(tokio::sync::Notify::new());
-    let (count, signal) = (requests.clone(), started.clone());
+    let (count, signal, truncate_shared) = (requests.clone(), started.clone(), truncate.clone());
     let bytes = Arc::new(bytes);
     let task = tokio::spawn(async move {
         let mut tasks = JoinSet::new();
@@ -41,7 +44,7 @@ async fn origin_server(bytes: Vec<u8>, mode: Mode) -> Server {
             tokio::select! {
                 connection = listener.accept() => {
                     let (mut socket, _) = connection.unwrap();
-                    let (bytes, count, signal) = (bytes.clone(), count.clone(), signal.clone());
+                    let (bytes, count, signal, truncate) = (bytes.clone(), count.clone(), signal.clone(), truncate_shared.clone());
                     tasks.spawn(async move {
                         let mut request=Vec::new();let mut b=[0];
                         while request.len()<16384 && !request.ends_with(b"\r\n\r\n") {
@@ -67,7 +70,13 @@ async fn origin_server(bytes: Vec<u8>, mode: Mode) -> Server {
                             let _=socket.read(&mut b).await;
                             return;
                         }
-                        let body=if matches!(mode,Mode::Truncated){&body[..body.len()/2]}else{body};
+                        let truncate_once = matches!(mode, Mode::TruncatedOnce)
+                            && truncate.swap(false, Ordering::SeqCst);
+                        let body = if matches!(mode, Mode::Truncated) || truncate_once {
+                            &body[..body.len() / 2]
+                        } else {
+                            body
+                        };
                         let _=socket.write_all(body).await;
                     });
                 }
@@ -78,6 +87,7 @@ async fn origin_server(bytes: Vec<u8>, mode: Mode) -> Server {
     Server {
         origin,
         requests,
+        truncate,
         started,
         task,
     }
@@ -168,6 +178,29 @@ async fn changed_representation_invalidates_handle_instead_of_mixing_versions() 
         store.lease(token_from(&path)),
         Err(PlaybackError::Expired)
     ));
+}
+
+#[tokio::test]
+async fn one_truncated_range_is_retried_once() {
+    let bytes = mp4::tests::fixture(false, false);
+    let server = origin_server(bytes.clone(), Mode::TruncatedOnce).await;
+    let url = Url::parse(&format!("{}video", server.origin)).unwrap();
+    let start = 0;
+    let end = 15;
+    let before = server.requests.load(Ordering::SeqCst);
+    server.truncate.store(true, Ordering::SeqCst);
+    let got = read_range_with_retry(
+        &crate::http::client_builder().build().unwrap(),
+        &url,
+        start,
+        end,
+        bytes.len() as u64,
+        "\"v1\"",
+    )
+    .await
+    .unwrap();
+    assert_eq!(got, bytes[..16]);
+    assert_eq!(server.requests.load(Ordering::SeqCst), before + 2);
 }
 
 #[tokio::test]

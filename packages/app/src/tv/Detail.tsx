@@ -11,7 +11,7 @@ import {
   tvFocusClass,
 } from '@hongguo/ui';
 import { Lock, Play } from 'nsh-icon-lucide';
-import { Scroll, Text, View, cleanup, effect, lifecycle, type ViewRef } from 'nsh';
+import { Scroll, Text, View, cleanup, effect, lifecycle, token, type ViewRef } from 'nsh';
 import { FollowAction } from '../FollowAction';
 import { SeasonPicker } from '../SeasonPicker';
 import { tvColumns } from '../shell/tv-layout';
@@ -204,10 +204,17 @@ function TvEpisodeGrid(props: {
         >
           {(episode) => {
             let ref: ViewRef | undefined;
+            const current = () => episode().video_id === page.resume()?.video_id;
             return (
-              <View style={{ width: `${100 / columns()}%`, paddingRight: space('xs') }}>
+              <View
+                style={{
+                  width: `${100 / columns()}%`,
+                  paddingRight: space('xs'),
+                  position: 'relative',
+                }}
+              >
                 <Button
-                  variant={episode().video_id === page.resume()?.video_id ? 'default' : 'secondary'}
+                  variant={current() ? 'default' : 'secondary'}
                   class={tvFocusClass('chip')}
                   ref={(node) => {
                     ref = node;
@@ -215,7 +222,7 @@ function TvEpisodeGrid(props: {
                   testID={`episode-${episode().video_id}`}
                   size="lg"
                   disabled={episode().locked}
-                  selected={episode().video_id === page.resume()?.video_id}
+                  selected={current()}
                   onPress={() => props.onSelect(episode(), ref)}
                   accessibilityLabel={episodeAccessibilityLabel(episode())}
                 >
@@ -224,6 +231,19 @@ function TvEpisodeGrid(props: {
                   </If>
                   {String(episode().index)}
                 </Button>
+                <If when={current()}>
+                  <View
+                    class="absolute"
+                    style={{
+                      left: space('sm'),
+                      right: space('sm'),
+                      bottom: 2,
+                      height: 2,
+                      borderRadius: 99,
+                      backgroundColor: token('brand'),
+                    }}
+                  />
+                </If>
               </View>
             );
           }}

@@ -1,6 +1,16 @@
 import { Icon } from 'nsh-icon';
 import { ArrowUpRight, Play, Search } from 'nsh-icon-lucide';
-import { Scroll, View, fontScale, platform, signal, windowSize, type ViewRef } from 'nsh';
+import {
+  Scroll,
+  Text,
+  View,
+  fontScale,
+  platform,
+  signal,
+  token,
+  windowSize,
+  type ViewRef,
+} from 'nsh';
 import {
   Button,
   Card,
@@ -18,6 +28,8 @@ import {
   safeFrameInsets,
   space,
   textLineHeight,
+  textSize,
+  textWeight,
   tvFocusClass,
 } from '@hongguo/ui';
 import { BrowsePaginationTail } from '../LoadMore';
@@ -122,6 +134,25 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
           }}
         >
           <View class="min-w-0 justify-center" style={{ flex: 1, position: 'relative', zIndex: 1 }}>
+            <View
+              class="flex-row items-center"
+              style={{ gap: space('xxs'), marginBottom: space('xxs') }}
+            >
+              <View
+                class="rounded-full"
+                style={{ width: 6, height: 6, backgroundColor: token('brand') }}
+              />
+              <Text
+                style={{
+                  fontSize: textSize('meta'),
+                  lineHeight: textLineHeight('meta'),
+                  fontWeight: textWeight('meta'),
+                  color: token('brand'),
+                }}
+              >
+                今日精选
+              </Text>
+            </View>
             <View style={{ marginBottom: space('xs') }}>
               {/* The TV draft marks this title h1. */}
               <UiText role="display" lines={2} accessibilityLevel={1}>
@@ -131,6 +162,13 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
             <If when={hero.meta()}>
               <View style={{ marginBottom: space('xs') }}>
                 <UiText role="meta">{hero.meta()}</UiText>
+              </View>
+            </If>
+            <If when={drama().intro}>
+              <View style={{ marginBottom: space('sm') }}>
+                <UiText role="body" tone="muted" lines={1}>
+                  {drama().intro}
+                </UiText>
               </View>
             </If>
             {/* Keep the TV recommendation compact so its actions stay in the first viewport. */}
@@ -414,18 +452,24 @@ function CatalogEmpty(props: { section: HomeCatalogSection }) {
   );
 }
 
-/** “今晚，想看什么”: a horizontal shelf of loaded recommendations with TV focus and paging. */
+/** “今晚，想看什么”: a vertical grid of loaded recommendations inside the page scroll. */
 function CatalogSection(
   props: { section: HomeCatalogSection; paging: BrowsePagination } & Pick<
     CollectionProps,
-    'active' | 'onEmptyFocus' | 'onNavigate' | 'focusGuard' | 'onSource'
+    'active' | 'onEmptyFocus' | 'onNavigate' | 'focusGuard' | 'onSource' | 'onCapture'
   >,
 ) {
   const section = props.section;
   return (
     <View>
-      <View class="flex-row items-center justify-between" style={{ marginBottom: space('xxs') }}>
+      <View
+        class="flex-row items-baseline"
+        style={{ gap: space('sm'), marginBottom: space('xxs') }}
+      >
         <UiText role="section">今晚，想看什么</UiText>
+        <If when={section.countLabel()}>
+          <UiText role="meta">{section.countLabel()}</UiText>
+        </If>
       </View>
       <If when={section.blank()}>
         <PosterSkeleton />
@@ -439,14 +483,13 @@ function CatalogSection(
       <If when={section.hasPosters()}>
         <PosterCollection
           onEmptyFocus={props.onEmptyFocus}
-          layout="shelf"
+          layout="page"
           pagination={props.paging}
           footer={() => (
             <BrowsePaginationTail
               paging={props.paging}
               testID="home-catalog-more"
               tv
-              horizontal
               focusGuard={props.focusGuard}
             />
           )}
@@ -461,6 +504,7 @@ function CatalogSection(
           onNavigate={props.onNavigate}
           focusGuard={props.focusGuard}
           onSource={props.onSource}
+          onCapture={props.onCapture}
           onOpen={section.open}
         />
       </If>
@@ -484,10 +528,14 @@ export function Home(props: { store: Store }) {
   const active = () => store.activePage('home');
   const outlineClearance = () => (platform.os === 'web' ? space('xs') : 0);
   const paging = browsePagination(store.homeCatalog, active);
+  // The catalog is laid out inside this page's scroll, so the page reports when that scroll
+  // settles; the collection then records the reading position for the way back from a detail.
+  let captureCatalog: (() => void) | undefined;
   return (
     <Scroll
       testID="home-scroll"
       class="flex-1 min-h-0"
+      onScrollEnd={() => captureCatalog?.()}
       scrollbar={{
         mode: 'always',
         vertical: {
@@ -513,6 +561,9 @@ export function Home(props: { store: Store }) {
           onNavigate={store.noteFocusIntent}
           focusGuard={store.focusGuard}
           onSource={store.rememberSource}
+          onCapture={(capture) => {
+            captureCatalog = capture;
+          }}
         />
       </TvContentColumn>
     </Scroll>

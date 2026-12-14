@@ -176,6 +176,8 @@ export function Player(props: {
   let seekingTo: number | undefined;
   let hadBackground = false;
   let firstLoad = true;
+  let mediaRetry = false;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
   const playingDrama = props.drama;
   const playingEpisode = props.episode;
   /** The service cover, preferring the website-safe fallback when one was supplied. */
@@ -600,6 +602,7 @@ export function Player(props: {
   cleanup(() => {
     disposed = true;
     leaving = true;
+    if (retryTimer !== undefined) clearTimeout(retryTimer);
     cancelSuccessor();
     checkpoint();
     void statistics.dispose();
@@ -775,17 +778,14 @@ export function Player(props: {
                           buffering.set(value);
                         }}
                         onError={(failure, revision) => {
-                          console.warn('播放媒体失败', {
-                            code:
-                              failure.code && videoErrorCodes.has(failure.code)
-                                ? failure.code
-                                : 'VIDEO_UNKNOWN_ERROR',
-                            revision,
-                          });
+                          const code =
+                            failure.code && videoErrorCodes.has(failure.code)
+                              ? failure.code
+                              : 'VIDEO_UNKNOWN_ERROR';
+                          if (retryTimer !== undefined) return;
                           cancelSuccessor();
                           statistics.reset();
                           void statistics.flush(true);
-                          error.set('播放失败，请重试。');
                           buffering.set(false);
                           paused.set(true);
                           layer.set('controls');
@@ -794,6 +794,20 @@ export function Player(props: {
                           // and 返回详情 behind a modal panel the error did not come from.
                           panel.set(false);
                           more.set(false);
+                          if (code === 'VIDEO_UNKNOWN_ERROR' && !mediaRetry) {
+                            mediaRetry = true;
+                            console.warn('播放媒体失败，自动重试', { code, revision });
+                            buffering.set(true);
+                            retryTimer = setTimeout(() => {
+                              retryTimer = undefined;
+                              if (disposed || !active()) return;
+                              paused.set(false);
+                              refresh();
+                            }, 1200);
+                            return;
+                          }
+                          console.warn('播放媒体失败', { code, revision });
+                          error.set('播放失败，请重试。');
                         }}
                         onEnd={() => {
                           if (

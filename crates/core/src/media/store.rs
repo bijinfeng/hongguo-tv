@@ -180,8 +180,15 @@ impl MediaLease {
                 if end < prefix.len() as u64 {
                     return Ok(prefix[start as usize..=end as usize].to_vec());
                 }
-                let result =
-                    read_range(&self.inner.http, url, start, end, self.inner.length, etag).await;
+                let result = read_range_with_retry(
+                    &self.inner.http,
+                    url,
+                    start,
+                    end,
+                    self.inner.length,
+                    etag,
+                )
+                .await;
                 let mut bytes = match result {
                     Ok(bytes) => bytes,
                     Err(error) => {
@@ -783,6 +790,26 @@ async fn read_range(
         return Err(PlaybackError::MediaChanged);
     }
     exact_body(&mut response, (end - start + 1) as usize).await
+}
+/// One retry for a transient range failure. A CDN edge can truncate a body or rotate its ETag;
+/// retrying once keeps that from surfacing to the player as a truncated media stream.
+async fn read_range_with_retry(
+    http: &Client,
+    url: &Url,
+    start: u64,
+    end: u64,
+    length: u64,
+    etag: &str,
+) -> Result<Vec<u8>, PlaybackError> {
+    match read_range(http, url, start, end, length, etag).await {
+        Err(
+            PlaybackError::Transport | PlaybackError::InvalidMedia | PlaybackError::MediaChanged,
+        ) => {
+            tokio::time::sleep(Duration::from_millis(120)).await;
+            read_range(http, url, start, end, length, etag).await
+        }
+        other => other,
+    }
 }
 async fn read_metadata(file: &mut File, length: u64) -> Result<(Vec<u8>, u64), PlaybackError> {
     file.seek(std::io::SeekFrom::Start(0))

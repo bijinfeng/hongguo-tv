@@ -17,6 +17,10 @@ export function Pages(props: {
     >
       {(route) => {
         const active = () => props.store.nav.routes().at(-1) === route;
+        // An episode switch replaces the player route. Sliding the whole page there
+        // hides that the stage stays put, so the player never takes the stack motion.
+        const animation =
+          props.animate && !reduceMotion() && route.name !== 'player' ? 'default' : 'none';
         return (
           <NavPage
             class="flex-1 min-h-0 bg-background"
@@ -25,7 +29,7 @@ export function Pages(props: {
             onBackPress={() => {
               if (route.name === 'player' || route.name === 'browse') props.store.back();
             }}
-            animation={props.animate && !reduceMotion() ? 'default' : 'none'}
+            animation={animation}
           >
             <View
               testID={`navigation-page-${props.store.nav.routes().indexOf(route)}`}
