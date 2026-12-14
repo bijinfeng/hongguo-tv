@@ -10,11 +10,7 @@
   "window": {
     "titleBar": {
       "style": "hidden",
-      "height": 48,
-      "controlsOffset": {
-        "x": 16,
-        "y": 17
-      }
+      "height": 48
     },
     "title": "红果"
   },

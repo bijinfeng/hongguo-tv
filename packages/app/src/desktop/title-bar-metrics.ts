@@ -4,8 +4,8 @@
  * has no system title bar; both numbers must change together.
  *
  * The bar is one control row tall (48) rather than a page header: 32-point search plus 8 above and
- * below. `titleBar.controlsOffset` in the same file pins the macOS controls to `16` from the left
- * (the rail's own gutter) and `17` from the top (where the platform's 14-point buttons center in
+ * below. `TitleBar` applies `titleBar.controlsOffset` only on macOS, pinning its controls to `16`
+ * from the left (the rail's own gutter) and `17` from the top (where the 14-point buttons center in
  * this row), so the corner reads even and the controls' left edge sits on the rail's axis.
  *
  * Kept free of UI imports so the Web test entry can read it without pulling native modules.
