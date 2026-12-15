@@ -1749,25 +1749,27 @@ export interface components {
             /** @description Always true. */
             ok: boolean;
         };
-        /** @description Successful website search page. */
+        /** @description Successful App or legacy website search page. */
         SearchResponse: {
-            /** @description Normalized website page. */
+            /** @description Normalized page with an opaque App cursor when more results exist. */
             data: components["schemas"]["SearchResult"];
             /** @description Always true. */
             ok: boolean;
         };
-        /** @description Website page result; continuation offsets count pages already consumed. */
+        /** @description Search page result. App continuation is opaque; website continuation is a page offset. */
         SearchResult: {
-            /** @description Whether a further website page is available. */
+            /** @description Opaque App continuation. Send it back unchanged as `cursor`; website results omit it. */
+            cursor?: string;
+            /** @description Whether a further page is available. */
             has_more: boolean;
             /** @description Unique drama summaries, including an empty array for no matches. */
             items: components["schemas"]["Drama"][];
             /**
              * Format: int32
-             * @description Consumed website page number; send as the next offset.
+             * @description Website pages consumed, or the App offset represented by `cursor`.
              */
             next_offset: number;
-            /** @description Catalog source. Optional for legacy fixture compatibility; this service always emits web. */
+            /** @description Search source (`app` or `web`); optional only for legacy fixtures. */
             source?: string;
         };
         /** @description One bounded display/action summary, without arbitrary upstream objects or detail episodes. */
@@ -3604,8 +3606,10 @@ export interface operations {
                 q: string;
                 /** @description Website pages consumed, 0–100000 */
                 offset?: number;
-                /** @description Only web is supported */
+                /** @description app (default) or web diagnostics */
                 source?: string;
+                /** @description Opaque App continuation; send unchanged */
+                cursor?: string;
             };
             header?: never;
             path?: never;

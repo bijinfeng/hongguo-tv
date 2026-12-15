@@ -3,6 +3,7 @@
 来源：`aston314/hongguo-tv@de9712bf358dcbdf8a188e26cba711e3e5354e8a`；`app-directory.input.json` 另参考 `b8ff3da6947d5fbfce1e28af892c9a5faf3f3a4c`。
 
 - `search_web.go::parseWebSearchPage`、`search_web_test.go::TestWebSearchNormalizationAndEmptyPage`：website 分页、精确数值 ID、去重和非剧集过滤。
+- `app-search.input.json`／`app-search.expected.json`：匿名注册 App 短剧搜索（`tab_type=11`）的合成响应，覆盖 `video_data` 数组／对象两种形态、标题高亮回退、19 位 ID 保持字符串、跨行去重、`episode_count` 回退，以及 `1003` 创作者合集和其它内容族过滤。续页游标是受版本约束的不透明值，内含词、`search_id`、`passback` 与 `next_offset`；调用方必须原样回传，且不能与别的查询词或来源混用。产品默认和 UI 翻页走 App；`source=web` 仅保留作诊断，不作为运行时回退。真实上游在第 3 页起仍可能返回 `has_more=true` 但 `data=[]`；解析器把空页判为终页，UI 对去重后零新增也终止，避免“查看更多结果”无进展循环。
 - `hongguo_client.go::SeriesDetail`、`hongguo_client_test.go::TestSeriesDetailCreatesLockedEpisodes`：router JSON、视频顺序与 accessible_episode_cnt。缺失/零/超出视频数量时，按参考将已列出的集全部视为可访问。
 - `hongguo_client.go::SearchSuggestions`、`hongguo_client_test.go::TestSearchSuggestionsNormalizesDramaActorAndKeyword`：固定官网 suggestion 的剧名／演员／关键词及 display_words、剧名回退。`suggestions.input/expected.json` 增加合成重复、未知类型及非播放身份，验证精确数值ID与严格有界输出；不运行Go。
 
@@ -25,7 +26,7 @@ cargo run --locked -p hongguo-core --example catalog_probe -- 重生
 cargo run --locked -p hongguo-core --example suggestions_probe -- --anonymous-live
 ```
 
-此命令先搜索；有更多结果时按返回的官网游标再取一页，核对来源与推进并输出新增身份数量，再读取第一项详情，只输出数量和剧集 ID。官网挑战、超时或协议变更会明确失败；成功也只说明当时的匿名目录可用，不代表 App 搜索、账号或播放通过。生产 origin 固定为 `https://hongguoduanju.com`；loopback 注入只供离线测试，产品参数不能选择上游。
+`catalog_probe` 现在先调用固定端点的匿名注册 App 搜索；有更多结果时按返回的不透明游标再取一页，核对来源、推进和跨页重复，再读取第一项详情，只输出数量和剧集 ID。2026-12-15 对 `钢铁` 的实测为：首屏 3 条、`next_offset=6`；第二页 12 条且 12 条新增、`next_offset=26`；首项详情 590 集。同一构建的 Web 实机预览（真实 Rust core、真实上游）首屏 4 条，第二次“查看更多结果”新增 12 条；第三次请求到空页后动作消失并把焦点交回搜索输入框。该结果只证明当时的匿名 App 目录和该次界面流程可用，不证明账号、媒体播放或物理 TV 通过；挑战、超时、地区差异或协议变更会明确失败。App 端点固定为 `api5-normal-sinfonlinea.fqnovel.com`，官网诊断端点固定为 `https://hongguoduanju.com`；loopback 注入只供离线测试，产品参数不能选择上游。
 
 第二个探针必须显式提供 `--anonymous-live`，读取固定当前词的官网联想，仅输出各类型／合法系列的数量，不记录词、建议原文或身份。返回演员或关键词为0也只是当次结果，不能替代离线混合类型或UI验收。
 

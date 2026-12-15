@@ -1,4 +1,4 @@
-use super::{CatalogError, Drama, Episode, SearchResult, valid_id};
+use super::{AppSearchCursor, CatalogError, Drama, Episode, SearchResult, valid_id};
 use serde_json::Value;
 use std::collections::HashSet;
 
@@ -24,7 +24,113 @@ pub fn parse_search(body: &[u8], page: u32) -> Result<SearchResult, CatalogError
         has_more: more && !rows.is_empty() && (total == 0 || page < total),
         next_offset: page,
         source: Some("web".into()),
+        cursor: None,
     })
+}
+
+/// Normalize the registered App short-play tab and construct a complete continuation cursor.
+pub fn parse_app_search(
+    body: &[u8],
+    term: &str,
+    offset: u32,
+) -> Result<SearchResult, CatalogError> {
+    let data: Value = serde_json::from_slice(body).map_err(|_| CatalogError::InvalidData)?;
+    let code = first(&data, &["code", "Code"]).unwrap_or_else(|| "0".into());
+    if code != "0" {
+        return Err(CatalogError::InvalidData);
+    }
+    let tabs = data
+        .get("search_tabs")
+        .or_else(|| data.get("data")?.get("search_tabs"))
+        .and_then(Value::as_array)
+        .ok_or(CatalogError::InvalidData)?;
+    let mut matching = tabs
+        .iter()
+        .filter(|tab| number(&tab["tab_type"]) == Some(11));
+    let tab = matching.next().ok_or(CatalogError::InvalidData)?;
+    if matching.next().is_some() {
+        return Err(CatalogError::InvalidData);
+    }
+    let upstream_more = tab["has_more"].as_bool().ok_or(CatalogError::InvalidData)?;
+    let reported_next = tab
+        .get("next_offset")
+        .filter(|value| !value.is_null())
+        .and_then(number);
+    let rows = tab["data"].as_array().ok_or(CatalogError::InvalidData)?;
+    if rows.len() > 2_048 {
+        return Err(CatalogError::InvalidData);
+    }
+    let mut seen = HashSet::new();
+    let mut items = Vec::new();
+    for cell in rows {
+        let fallback_title = cell["search_high_light"]["title"]["text"]
+            .as_str()
+            .map(str::trim)
+            .filter(|title| !title.is_empty());
+        let videos: Vec<&Value> = match &cell["video_data"] {
+            Value::Array(values) => values.iter().collect(),
+            Value::Object(_) => vec![&cell["video_data"]],
+            _ => continue,
+        };
+        if videos.len() > 64 {
+            return Err(CatalogError::InvalidData);
+        }
+        for video in videos {
+            let Some(mut drama) = normalize_app_search(video) else {
+                continue;
+            };
+            if drama.title == "未命名短剧"
+                && let Some(title) = fallback_title
+            {
+                drama.title = title.into();
+            }
+            if seen.insert(drama.series_id.clone()) {
+                items.push(drama);
+            }
+        }
+    }
+    // The App can keep has_more=true with an empty remainder. Stop there instead of
+    // handing clients a cursor that only produces empty pages.
+    let more = upstream_more && !rows.is_empty();
+    let next_offset = if more {
+        reported_next
+            .filter(|next| *next > offset && *next <= 100_000)
+            .ok_or(CatalogError::InvalidData)?
+    } else {
+        reported_next
+            .filter(|next| *next >= offset)
+            .unwrap_or(offset)
+    };
+    let cursor = if more {
+        Some(
+            AppSearchCursor::new(
+                term,
+                tab["search_id"].as_str().ok_or(CatalogError::InvalidData)?,
+                tab["passback"].as_str().ok_or(CatalogError::InvalidData)?,
+                next_offset,
+            )?
+            .encode()?,
+        )
+    } else {
+        None
+    };
+    Ok(SearchResult {
+        items,
+        has_more: more,
+        next_offset,
+        source: Some("app".into()),
+        cursor,
+    })
+}
+
+/// Search returns unrelated 1003 creator albums and other families; only ordinary
+/// 1004 dramas are navigable through this service.
+fn normalize_app_search(video: &Value) -> Option<Drama> {
+    let content_type = first(video, &["content_type", "contentType"]);
+    if content_type.as_deref().is_some_and(|value| value != "1004") {
+        return None;
+    }
+    normalize(video)
 }
 
 /// Read JSON from router data without executing scripts, and check requested identity.
@@ -152,7 +258,7 @@ pub(super) fn normalize(data: &Value) -> Option<Drama> {
         return None;
     }
     let vids = strings(data.get("vid_list").or_else(|| data.get("episodeVids")));
-    let episode_count = ["episode_cnt", "episode_total_cnt"]
+    let episode_count = ["episode_cnt", "episode_count", "episode_total_cnt"]
         .iter()
         .filter_map(|key| number(&data[*key]))
         .find(|n| *n > 0)
@@ -173,7 +279,11 @@ pub(super) fn normalize(data: &Value) -> Option<Drama> {
             .unwrap_or_else(|| "未命名短剧".into()),
         cover_fallback: cover_fallback(&cover),
         cover,
-        intro: first(data, &["series_intro", "video_desc", "description"]).unwrap_or_default(),
+        intro: first(
+            data,
+            &["series_intro", "video_desc", "description", "intro"],
+        )
+        .unwrap_or_default(),
         episode_count,
         series_status: series_status(data),
         content_type,

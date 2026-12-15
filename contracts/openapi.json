@@ -2186,7 +2186,16 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only web is supported",
+            "description": "app (default) or web diagnostics",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque App continuation; send unchanged",
             "required": false,
             "schema": {
               "type": "string"
@@ -6328,7 +6337,7 @@
       },
       "SearchResponse": {
         "type": "object",
-        "description": "Successful website search page.",
+        "description": "Successful App or legacy website search page.",
         "required": [
           "ok",
           "data"
@@ -6336,7 +6345,7 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/SearchResult",
-            "description": "Normalized website page."
+            "description": "Normalized page with an opaque App cursor when more results exist."
           },
           "ok": {
             "type": "boolean",
@@ -6346,16 +6355,20 @@
       },
       "SearchResult": {
         "type": "object",
-        "description": "Website page result; continuation offsets count pages already consumed.",
+        "description": "Search page result. App continuation is opaque; website continuation is a page offset.",
         "required": [
           "items",
           "has_more",
           "next_offset"
         ],
         "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Opaque App continuation. Send it back unchanged as `cursor`; website results omit it."
+          },
           "has_more": {
             "type": "boolean",
-            "description": "Whether a further website page is available."
+            "description": "Whether a further page is available."
           },
           "items": {
             "type": "array",
@@ -6367,12 +6380,12 @@
           "next_offset": {
             "type": "integer",
             "format": "int32",
-            "description": "Consumed website page number; send as the next offset.",
+            "description": "Website pages consumed, or the App offset represented by `cursor`.",
             "minimum": 0
           },
           "source": {
             "type": "string",
-            "description": "Catalog source. Optional for legacy fixture compatibility; this service always emits web."
+            "description": "Search source (`app` or `web`); optional only for legacy fixtures."
           }
         }
       },

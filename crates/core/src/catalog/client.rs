@@ -1,5 +1,6 @@
 use super::{
-    CatalogError, Drama, SearchQuery, SearchResult, parse_detail, parse_search, validate_detail,
+    CatalogError, Drama, SearchQuery, SearchResult, SearchSource, parse_detail, parse_search,
+    validate_detail,
 };
 use reqwest::{Client, Url, header};
 use std::{net::IpAddr, time::Duration};
@@ -170,8 +171,11 @@ impl CatalogClient {
         super::parse_actor_works(&body, query)
     }
 
-    /// Query one validated website page. Dropping the future cancels pending work and retries.
+    /// Query one validated search page. App is the default; website stays explicit diagnostics.
     pub async fn search(&self, query: &SearchQuery) -> Result<SearchResult, CatalogError> {
+        if query.source() == SearchSource::App {
+            return self.public_catalog.public_app_search(query).await;
+        }
         let mut url = self
             .origin
             .join("/api/search/result")

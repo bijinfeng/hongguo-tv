@@ -4,6 +4,7 @@ use super::{
     identity::encode_query,
     protocol::{md5, random, registration_gorgon},
     sign::{blob, iv_hash, ladon, sm3, text, unhex, varint},
+    sign_v5,
 };
 use base64::{Engine, engine::general_purpose};
 use reqwest::header::{HeaderMap, HeaderValue};
@@ -349,8 +350,19 @@ fn medusa(
     q: &[u8; 32],
     m: &[u8; 16],
 ) -> Result<String, PlaybackError> {
-    let [nonce, hash_rand, xm_rand] = randoms;
     let digest = f13(iv, ts, q, m);
+    medusa_with_digest(query, ts, randoms, device_id, q, m, &digest)
+}
+fn medusa_with_digest(
+    query: &str,
+    ts: u32,
+    randoms: [u32; 3],
+    device_id: &str,
+    q: &[u8; 32],
+    m: &[u8; 16],
+    digest: &[u8],
+) -> Result<String, PlaybackError> {
+    let [nonce, hash_rand, xm_rand] = randoms;
     let sign_key = unhex("8ebdfa3806ecc5cee79423e6029ed82540bc2218bb7eaef71cb691f7aa8aa2f5");
     let mut key_input = sign_key.clone();
     key_input.extend_from_slice(&hash_rand.to_le_bytes());
@@ -360,7 +372,7 @@ fn medusa(
     let seed = (!((d1 << 11) | ((hash_rand >> 24) ^ (d1 >> 5) ^ d1))).to_le_bytes();
     let mut p = unhex("4001000000000000");
     p.extend_from_slice(&xm_xor(
-        &proto(query, ts, nonce, device_id, q, m, &digest),
+        &proto(query, ts, nonce, device_id, q, m, digest),
         &key,
     ));
     p.reverse();
@@ -383,6 +395,68 @@ fn medusa(
     header.extend_from_slice(&[0, 1]);
     header.extend_from_slice(&enc);
     Ok(general_purpose::STANDARD.encode(header))
+}
+
+/// Registered App search uses the complete v04.06 header set and forces the
+/// supported variant-12 F13 branch by advancing `_rticket`.
+pub(super) fn sign_search(
+    mut query: BTreeMap<String, String>,
+    stamp: u64,
+    device_id: &str,
+) -> Result<(String, HeaderMap), PlaybackError> {
+    let ts = (stamp / 1000) as u32;
+    for i in 0..256 {
+        query.insert(
+            "_rticket".into(),
+            stamp
+                .checked_add(i)
+                .ok_or(PlaybackError::Configuration)?
+                .to_string(),
+        );
+        let raw = encode_query(&query);
+        let (iv, q, m) = branch(&raw, &[], ts);
+        if iv & 15 != 12 {
+            continue;
+        }
+        let [nonce, hash_rand, xm_rand, helios_rand] =
+            [random()?, random()?, random()?, random()?].map(u32::from_le_bytes);
+        let digest = sign_v5::search_digest(&q, &m, ts);
+        let mut headers = HeaderMap::new();
+        for (name, value) in [
+            ("x-khronos", ts.to_string()),
+            ("x-ss-req-ticket", query["_rticket"].clone()),
+            ("x-helios", ladon(ts, "8662", helios_rand, "1588093228")),
+            (
+                "x-medusa",
+                medusa_with_digest(
+                    &raw,
+                    ts,
+                    [nonce, hash_rand, xm_rand],
+                    device_id,
+                    &q,
+                    &m,
+                    &digest,
+                )?,
+            ),
+            ("x-gorgon", registration_gorgon(&raw, &[], ts, nonce as u16)),
+            (
+                "x-ladon",
+                general_purpose::STANDARD.encode(ts.to_be_bytes()),
+            ),
+            (
+                "x-argus",
+                general_purpose::STANDARD.encode(ts.to_le_bytes()),
+            ),
+            ("x-tt-dt", String::new()),
+        ] {
+            headers.insert(
+                name,
+                HeaderValue::from_str(&value).map_err(|_| PlaybackError::Configuration)?,
+            );
+        }
+        return Ok((raw, headers));
+    }
+    Err(PlaybackError::Configuration)
 }
 /// Anonymous read-only protocols only. Sign the exact transferred body bytes.
 pub(super) fn sign(

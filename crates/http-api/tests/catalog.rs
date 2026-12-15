@@ -4,7 +4,7 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
     response::IntoResponse,
-    routing::get,
+    routing::{get, post},
 };
 use hongguo_core::catalog::CatalogClient;
 use hongguo_http_api::{DevPolicy, router_with_catalog};
@@ -31,10 +31,20 @@ async fn fixture(status: StatusCode, body: &'static str) -> Fixture {
             .unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
     let captured = calls.clone();
-    let upstream = Router::new().fallback(get(move || {
-        captured.fetch_add(1, Ordering::SeqCst);
-        async move { (status, body).into_response() }
-    }));
+    let upstream = Router::new()
+        .route(
+            "/service/2/device_register/",
+            post(|| async {
+                (
+                    StatusCode::OK,
+                    r#"{"device_id_str":"90071992547409931234","install_id_str":"90071992547409939999"}"#,
+                )
+            }),
+        )
+        .fallback(get(move || {
+            captured.fetch_add(1, Ordering::SeqCst);
+            async move { (status, body).into_response() }
+        }));
     let task = tokio::spawn(async {
         axum::serve(listener, upstream).await.unwrap();
     });
@@ -65,6 +75,11 @@ async fn search_and_detail_emit_compatible_generated_envelopes() {
     let fixtures = [
         (
             "/api/v1/search?q=test",
+            include_str!("../../../contracts/fixtures/catalog/app-search.input.json"),
+            include_str!("../../../contracts/fixtures/catalog/app-search.expected.json"),
+        ),
+        (
+            "/api/v1/search?q=test&source=web",
             include_str!("../../../contracts/fixtures/catalog/search.input.json"),
             include_str!("../../../contracts/fixtures/catalog/search.expected.json"),
         ),
@@ -90,11 +105,16 @@ async fn search_and_detail_emit_compatible_generated_envelopes() {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(result["ok"], true);
         let mut expected = serde_json::from_str::<serde_json::Value>(expected).unwrap();
+        let mut actual = result["data"].clone();
         if path.starts_with("/api/v1/series/detail") {
             expected["actors"] = serde_json::json!([]);
             expected["related"] = serde_json::json!([]);
         }
-        assert_eq!(result["data"], expected);
+        if path == "/api/v1/search?q=test" {
+            assert!(actual["cursor"].as_str().is_some());
+            actual.as_object_mut().unwrap().remove("cursor");
+        }
+        assert_eq!(actual, expected);
         assert_eq!(fixture.calls.load(Ordering::SeqCst), 1);
     }
 }
@@ -110,7 +130,10 @@ async fn rejects_queries_and_wrong_origins_before_accessing_upstream() {
         "/api/v1/search?q=x&offset=100001",
         "/api/v1/search?q=x&offset=4294967296",
         "/api/v1/search?q=x&q=y",
-        "/api/v1/search?q=x&source=app",
+        "/api/v1/search?q=x&offset=1",
+        "/api/v1/search?q=x&source=app&cursor=not-a-cursor",
+        "/api/v1/search?q=x&source=web&cursor=not-a-cursor",
+        "/api/v1/search?q=x&source=website",
         "/api/v1/search?q=x&url=http://evil.test",
         "/api/v1/series/detail?series_id=0",
         "/api/v1/series/detail?series_id=../1",

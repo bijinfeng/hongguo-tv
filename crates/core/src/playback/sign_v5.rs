@@ -108,6 +108,11 @@ fn f13(q: &[u8; 32], m: &[u8; 16], ts: u32) -> [u8; 20] {
     out
 }
 
+/// Variant-12 digest selected by the registered search profile.
+pub(super) fn search_digest(q: &[u8; 32], m: &[u8; 16], ts: u32) -> [u8; 20] {
+    f13(q, m, ts)
+}
+
 fn sint(out: &mut Vec<u8>, field: u64, n: i64) {
     varint(out, field << 3);
     varint(out, ((n as u64) << 1) ^ ((n >> 63) as u64));

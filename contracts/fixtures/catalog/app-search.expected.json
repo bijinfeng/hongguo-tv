@@ -1,0 +1,25 @@
+{
+  "items": [
+    {
+      "series_id": "7700000000000000001",
+      "title": "合成短剧",
+      "cover": "https://example.invalid/cover-a.jpg",
+      "intro": "合成简介",
+      "episode_count": 12,
+      "content_type": "1004",
+      "tags": ["测试"]
+    },
+    {
+      "series_id": "7700000000000000002",
+      "title": "对象形态",
+      "cover": "https://example.invalid/cover-b.jpg",
+      "intro": "",
+      "episode_count": 8,
+      "content_type": "1004",
+      "tags": ["悬疑", "合成"]
+    }
+  ],
+  "has_more": true,
+  "next_offset": 6,
+  "source": "app"
+}
