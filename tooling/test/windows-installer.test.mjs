@@ -22,25 +22,48 @@ async function fixture() {
   return { dir, out };
 }
 
-test('stages the NSH installer under its release name without changing bytes', async () => {
+async function fakeCompiler(dir) {
+  // Stands in for `ISCC /J`: records its arguments and writes the release-named installer
+  // the way the real compiler does.
+  const implementation = join(dir, 'fake-iscc.mjs');
+  await writeFile(
+    implementation,
+    [
+      "import { writeFile } from 'node:fs/promises';",
+      "import { join } from 'node:path';",
+      'const args = process.argv.slice(2);',
+      "const out = args.find((arg) => arg.startsWith('/O')).slice(2);",
+      "const name = args.find((arg) => arg.startsWith('/F')).slice(2);",
+      "await writeFile(join(out, `${name}.exe`), ['localized', ...args].join(' '));",
+    ].join('\n'),
+  );
+  return { compiler: process.execPath, compilerArgs: [implementation] };
+}
+
+test('recompiles the NSH script with the languages fragment under the release name', async () => {
   const files = await fixture();
+  const { compiler, compilerArgs } = await fakeCompiler(files.dir);
   const destination = join(files.dir, 'release', 'hongguo-desktop-1.2.3-windows-x86_64-setup.exe');
   const result = await stageWindowsInstaller({
     outDir: files.out,
     destination,
     appId: 'dev.hongguo.desktop',
     version: '1.2.3',
+    compiler,
+    compilerArgs,
   });
-  assert.equal(result.setup, join(files.out, '红果-setup.exe'));
   assert.equal(result.destination, destination);
-  assert.equal(await readFile(destination, 'utf8'), 'installer fixture\n');
-  assert.equal(result.size, 18);
+  const staged = await readFile(destination, 'utf8');
+  assert.match(staged, /^localized /);
+  assert.match(staged, /\/J.*tooling[\\/]inno[\\/]languages\.iss/);
+  assert.match(staged, /红果\.iss$/);
+  assert.equal(result.size, Buffer.byteLength(staged));
 });
 
 test('a missing or ambiguous NSH installer fails instead of publishing portable only', async () => {
   const files = await fixture();
   await rm(join(files.out, '红果-setup.exe'));
-  await assert.rejects(findWindowsInstaller(files.out), /Inno Setup 6\.7\.3/);
+  await assert.rejects(findWindowsInstaller(files.out), /Inno Setup 7\.1\.1/);
   await writeFile(join(files.out, 'a-setup.exe'), 'a');
   await writeFile(join(files.out, 'b-setup.exe'), 'b');
   await assert.rejects(findWindowsInstaller(files.out), /Expected one Windows installer/);

@@ -13,6 +13,7 @@ import {
   readProductVersion,
 } from './release.mjs';
 import { verifyWindowsInstaller } from './windows-installer.mjs';
+import { extractZipFile } from './zip.mjs';
 
 // NSH 0.7.0 3f8ecd8 nsh-updater::sign/verify; sign the original bytes, including whitespace.
 const context = Buffer.from('nsh-updater-manifest\0');
@@ -64,30 +65,9 @@ function executableFiles(dir) {
 function unpackArchive(archive, into) {
   if (!isFile(archive)) throw new Error(`Missing desktop archive: ${basename(archive)}`);
   if (archive.endsWith('.zip')) {
-    if (process.platform === 'win32') {
-      output(
-        join(
-          process.env.SystemRoot || 'C:\\Windows',
-          'System32',
-          'WindowsPowerShell',
-          'v1.0',
-          'powershell.exe',
-        ),
-        [
-          '-NoProfile',
-          '-NonInteractive',
-          '-Command',
-          'Expand-Archive -LiteralPath $env:HONGGUO_ARCHIVE -DestinationPath $env:HONGGUO_ARCHIVE_DEST -Force',
-        ],
-        {
-          env: {
-            ...process.env,
-            HONGGUO_ARCHIVE: archive,
-            HONGGUO_ARCHIVE_DEST: into,
-          },
-        },
-      );
-    } else output('unzip', ['-q', archive, '-d', into]);
+    // Read the ZIP ourselves: host tools decode entry names with the console code page,
+    // so `红果.exe` is unreadable on an English Windows runner or under a C locale.
+    extractZipFile(archive, into);
   } else if (archive.endsWith('.tar.gz')) output('tar', ['-xzf', archive, '-C', into]);
   else throw new Error(`Unsupported desktop archive: ${basename(archive)}`);
 }
