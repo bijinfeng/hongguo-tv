@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta
+      name="description"
+      content="红果维护者运行状态：固定 VPS 每分钟检查内容站、目录接口、播放取源、媒体段和发布清单。"
+    />
+    <title>运行状态 · 红果</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="/" />
+    <link rel="stylesheet" href="/assets/status.css" />
+    <script type="module" src="/assets/status.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到主要内容</a>
+    <svg class="symbols" aria-hidden="true" focusable="false">
+      <symbol
+        id="i-alert"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </symbol>
+      <symbol
+        id="i-sun"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2" />
+        <path d="M12 20v2" />
+        <path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" />
+        <path d="M2 12h2" />
+        <path d="M20 12h2" />
+        <path d="m6.34 17.66-1.41 1.41" />
+        <path d="m19.07 4.93-1.41 1.41" />
+      </symbol>
+      <symbol
+        id="i-moon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+      </symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/" aria-label="红果运维状态">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-word">红果</span>
+          <span class="brand-sub">运维状态</span>
+        </a>
+        <div class="header-actions">
+          <a class="icon-btn" href="/api/status.json" aria-label="打开状态 JSON">JSON</a>
+          {% if authenticated %}
+          <form class="logout-form" action="/logout" method="post">
+            <button class="icon-btn" type="submit">退出</button>
+          </form>
+          {% endif %}
+          <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题">
+            <svg class="theme-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+            <svg class="theme-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="container operator-main">
+      <noscript>
+        <style>
+          #status-root {
+            display: none;
+          }
+        </style>
+        <div class="notice warning" role="alert">
+          <svg aria-hidden="true"><use href="#i-alert"></use></svg>
+          <span>
+            实时服务状态需要 JavaScript。你可以直接读取
+            <a href="/api/status.json">状态 JSON</a>。本页不会在无脚本时显示任何健康结论。
+          </span>
+        </div>
+      </noscript>
+
+      <div id="status-root" aria-busy="true">
+        <p class="loading">正在读取服务状态…</p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>红果运维状态 · 数据来自固定 VPS 的真实检查与持久记录，不面向产品用户发布。</p>
+        <p>监控点不代表全国或所有用户的网络；媒体段读取不证明解码或实际播放成功。</p>
+      </div>
+    </footer>
+  </body>
+</html>

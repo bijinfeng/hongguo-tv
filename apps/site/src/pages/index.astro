@@ -7,7 +7,7 @@ const updatedLabel = Number.isNaN(updated.getTime())
   ? '—'
   : updated.toISOString().slice(0, 10);
 ---
-<SiteLayout title="红果 · 桌面与 Android TV 客户端" description="红果桌面与 Android TV 客户端。下载客户端，查看服务状态，安静观看，接着上次的进度。">
+<SiteLayout title="红果 · 桌面与 Android TV 客户端" description="红果桌面与 Android TV 客户端。下载客户端，安静观看，接着上次的进度。">
   <section class="hero">
     <div class="container hero-grid">
       <div>
@@ -18,10 +18,6 @@ const updatedLabel = Number.isNaN(updated.getTime())
           <a class="btn btn-primary" href={`${base}download/`}>
             <svg aria-hidden="true"><use href="#i-download"></use></svg>
             下载客户端
-          </a>
-          <a class="btn btn-ghost" href={`${base}status/`}>
-            <span class="idle-dot" aria-hidden="true"></span>
-            查看服务状态
           </a>
         </div>
         <dl class="meta-row">

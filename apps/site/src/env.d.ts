@@ -1,8 +1,8 @@
 /// <reference types="astro/client" />
 
 interface ImportMetaEnv {
-  /** Absolute origin of the separately deployed status API; defaults to the local service. */
-  readonly PUBLIC_STATUS_API_URL?: string;
+  readonly SITE_URL?: string;
+  readonly BASE_PATH?: string;
 }
 
 interface ImportMeta {

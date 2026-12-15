@@ -120,6 +120,7 @@ jobs:
       - run: pnpm codegen --check
       - run: pnpm deps:check
       - run: pnpm release check
+      - run: pnpm test:status-web
       - name: Validate squash title
         if: ${{ github.event_name == 'pull_request' }}
         env:

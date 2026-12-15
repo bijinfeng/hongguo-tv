@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="description" content="红果运行状态维护者登录。" />
+    <title>维护者登录 · 红果</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="/login" />
+    <link rel="stylesheet" href="/assets/status.css" />
+    <link rel="stylesheet" href="/assets/login.css" />
+    <script type="module" src="/assets/login.js"></script>
+  </head>
+  <body class="login-page">
+    <a class="skip" href="#login-form">跳到登录表单</a>
+    <svg class="symbols" aria-hidden="true" focusable="false">
+      <symbol
+        id="i-sun"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2" />
+        <path d="M12 20v2" />
+        <path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" />
+        <path d="M2 12h2" />
+        <path d="M20 12h2" />
+        <path d="m6.34 17.66-1.41 1.41" />
+        <path d="m19.07 4.93-1.41 1.41" />
+      </symbol>
+      <symbol
+        id="i-moon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+      </symbol>
+      <symbol
+        id="i-arrow"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M5 12h14" />
+        <path d="m13 6 6 6-6 6" />
+      </symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/login" aria-label="红果维护者登录">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-word">红果</span>
+          <span class="brand-sub">运行控制台</span>
+        </a>
+        <div class="header-actions">
+          <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换主题">
+            <svg class="theme-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+            <svg class="theme-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="login-shell">
+      <section class="login-card" aria-labelledby="login-title">
+        <div class="login-kicker"><span aria-hidden="true"></span>维护者访问</div>
+        <h1 id="login-title">进入运行控制台</h1>
+        <p class="login-copy">查看固定 VPS 的真实检查结果、历史记录和上游异常证据。</p>
+        <div class="login-context">
+          <span><strong>监控点</strong> {{ vantage_label }}</span>
+          <span><strong>构建</strong> {{ build_id }}</span>
+        </div>
+
+        {% if has_error %}
+        <div class="login-error" role="alert">
+          <span class="login-error-dot" aria-hidden="true"></span>
+          <span>{{ error }}</span>
+        </div>
+        {% endif %}
+
+        <form class="login-form" id="login-form" action="/login" method="post">
+          <label class="login-field" for="username">
+            <span class="login-label">用户名</span>
+            <input
+              class="login-input"
+              id="username"
+              name="username"
+              type="text"
+              value="{{ user }}"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="64"
+              required
+              autofocus
+            />
+          </label>
+          <label class="login-field" for="credential">
+            <span class="login-label">
+              密码
+              <button class="login-reveal" id="reveal-credential" type="button" hidden>显示</button>
+            </span>
+            <input
+              class="login-input"
+              id="credential"
+              name="credential"
+              type="pass&#119;ord"
+              autocomplete="current-pass&#119;ord"
+              minlength="12"
+              maxlength="256"
+              required
+            />
+          </label>
+          <button class="login-submit" type="submit">
+            <span>登录</span>
+            <svg aria-hidden="true"><use href="#i-arrow"></use></svg>
+          </button>
+        </form>
+
+        <p class="login-security">
+          登录状态保存在受保护的 HttpOnly cookie 中；页面右上角可随时退出。此页面仅限维护者使用。
+        </p>
+      </section>
+    </main>
+
+    <footer class="login-footer">
+      <div class="container">
+        <span>红果运行控制台</span>
+        <span>固定监控点不代表所有用户网络</span>
+      </div>
+    </footer>
+  </body>
+</html>

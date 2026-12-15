@@ -54,14 +54,23 @@ install -m644 "${work}/hongguo-status.service" "$unit_path"
 install -d -m750 "$config_dir"
 if [ ! -f "$config_file" ]; then
   # DATA_DIR belongs to the unit (StateDirectory owns /var/lib/hongguo-status), so the file omits it.
-  # Edit SITE_ORIGIN before the public origin can call the API.
+  # Edit the operator origin, credentials and MCP settings before exposing them through a proxy.
   cat > "$config_file" <<'ENV'
+HOST=127.0.0.1
 PORT=8787
-SITE_ORIGIN=https://example.github.io
 VANTAGE_ID=vps
 VANTAGE_LABEL=VPS
 INTERVAL_SECONDS=60
 RUST_LOG=info
+# Optional CORS allowlist for additional browser consumers; the embedded page is same-origin.
+# SITE_ORIGIN=https://example.github.io
+# Public operator page used in alert messages.
+# STATUS_PAGE_URL=https://status.example.com/
+# Protect the operator page and JSON APIs with the session login form.
+# Static CSS/JS are public but contain no status data.
+# OPERATOR_USER=operator
+# OPERATOR_PASSWORD=
+# The session cookie is Secure automatically when STATUS_PAGE_URL is HTTPS.
 # MCP is disabled until MCP_TOKEN is set (32..256 visible ASCII characters).
 # MCP_TOKEN=
 # MCP_HOSTS=status.example.com,localhost,127.0.0.1
@@ -75,9 +84,15 @@ if [ -f "$install_bin" ]; then
   cp -f "$install_bin" "$previous_bin"
 fi
 install -m755 "${work}/hongguo-status" "$install_bin"
+install -d -m700 -o hongguo-status -g hongguo-status /var/backups/hongguo-status
+install -d -m755 /usr/local/libexec
+install -m755 "${work}/hongguo-status-backup" /usr/local/libexec/hongguo-status-backup
+install -m644 "${work}/hongguo-status-backup.service" /etc/systemd/system/hongguo-status-backup.service
+install -m644 "${work}/hongguo-status-backup.timer" /etc/systemd/system/hongguo-status-backup.timer
 
 systemctl daemon-reload
 systemctl enable hongguo-status
+systemctl enable --now hongguo-status-backup.timer
 systemctl restart hongguo-status
 
 # /readyz turns healthy only when SQLite is writable and the scheduler heartbeat is fresh.
@@ -86,7 +101,7 @@ i=0
 while [ "$i" -lt "$attempts" ]; do
   if curl -fsS "$health_url" >/dev/null 2>&1; then
     echo "Ready: status ${version}"
-    echo "Config: ${config_file} - set SITE_ORIGIN, then: systemctl restart hongguo-status"
+  echo "Config: ${config_file} - configure OPERATOR_* and MCP_*, then: systemctl restart hongguo-status"
     exit 0
   fi
   i=$((i + 1))

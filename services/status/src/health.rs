@@ -754,6 +754,7 @@ mod tests {
         evidence::migrate(&mut db).unwrap();
         std::sync::Arc::new(App {
             config: crate::Config {
+                host: "127.0.0.1".into(),
                 port: 0,
                 data_dir: PathBuf::new(),
                 site_origins: vec![],
@@ -765,6 +766,9 @@ mod tests {
                 status_page_url: "https://site.example/status/".into(),
                 alert: None,
                 admin_token: None,
+                operator_auth: None,
+                session_ttl: std::time::Duration::from_secs(12 * 60 * 60),
+                session_secure: false,
                 mcp: None,
             },
             identity: evidence::Identity::new().unwrap(),
@@ -772,6 +776,7 @@ mod tests {
             snapshot: std::sync::Mutex::new(None),
             run_lock: tokio::sync::Mutex::new(()),
             tick: std::sync::Mutex::new(None),
+            sessions: std::sync::Mutex::new(std::collections::HashMap::new()),
         })
     }
 

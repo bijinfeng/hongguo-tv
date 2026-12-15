@@ -1,6 +1,6 @@
 ## Purpose
 
-Verify the real upstream API and media-source path from a fixed VPS, using the actual Rust client code, and publish measured results without claiming that a media segment proves decoding or that one VPS represents every user's network.
+Verify the real upstream API and media-source path from a fixed VPS, using the actual Rust client code, and expose measured results to the maintainer without claiming that a media segment proves decoding or that one VPS represents every user's network.
 
 ## ADDED Requirements
 
@@ -65,13 +65,13 @@ A step/component SHALL be `operational`, `degraded`, `outage`, `no_data` or `mai
 - **WHEN** no check has completed for 2.5 intervals
 - **THEN** the page shows stale/unknown and never an all-green summary.
 
-### Requirement: Public API
+### Requirement: Operator page and API
 
-The service SHALL expose `GET /api/status.json`, `GET /api/incidents.json`, `/healthz` and `/readyz`. JSON responses SHALL be bounded, include `generatedAt`, `vantage`, `stale`, and documented status enums. The static site SHALL poll the JSON endpoints at a fixed interval.
+The service SHALL compile and serve its operator page at `/`, redirect legacy `/status` and `/status/` paths to `/`, and expose `GET /api/status.json`, `GET /api/history.json`, `GET /api/incidents.json`, `/healthz` and `/readyz`. JSON responses SHALL be bounded, include `generatedAt`, `vantage`, `stale`, and documented status enums. The embedded page SHALL poll the JSON endpoints from the same origin at a fixed interval.
 
-#### Scenario: External consumer
+#### Scenario: Bounded operator response
 
-- **WHEN** an unauthenticated client requests the status JSON
+- **WHEN** an authorized operator client requests the status JSON
 - **THEN** it receives a bounded snapshot with cache headers and no secrets or raw upstream bodies.
 
 #### Scenario: Polling continuity
@@ -79,18 +79,41 @@ The service SHALL expose `GET /api/status.json`, `GET /api/incidents.json`, `/he
 - **WHEN** a poll fails or returns no new data
 - **THEN** the page keeps the last snapshot, marks it stale when it ages out, and retries on the next interval without claiming a live stream.
 
+### Requirement: The operator surface is not user-facing
+
+The service SHALL remain a maintainer-only surface. Its page MUST set `noindex, nofollow, noarchive`, MUST NOT be published in the official website, client navigation or product documentation, and MUST NOT be treated as private merely because it is unlinked.
+
+#### Scenario: Product surface inspection
+
+- **WHEN** a user opens the official website or client
+- **THEN** there is no status-page route, navigation item or external link to the operator service.
+
+### Requirement: Operator access is authenticated
+
+The service SHALL protect its operator page and status JSON with an interactive session login, optionally reinforced by a reverse-proxy ACL. The login page and generic static CSS/JS SHALL be public and MUST NOT contain status data. Unauthenticated page requests SHALL be redirected to `/login`; unauthenticated JSON requests SHALL return 401. Basic Authorization MAY remain available for scripted JSON clients but MUST NOT trigger a browser challenge when no credentials are supplied. The service SHALL keep only the documented health and readiness probes available without operator credentials. MCP SHALL retain independent Bearer authentication.
+
+#### Scenario: Unauthenticated operator request
+
+- **WHEN** a public request does not provide a valid operator session or scripted Basic credentials
+- **THEN** the operator page redirects to the login page, status data is not served, and the configured `/healthz` and `/readyz` probes remain available.
+
+#### Scenario: MCP authentication remains independent
+
+- **WHEN** a client calls `/mcp` without a valid Bearer token
+- **THEN** the service returns a Bearer challenge rather than accepting operator Basic credentials.
+
 ### Requirement: Cross-origin access is explicit
 
-The service SHALL allow only configured site origins, echo the matching `Access-Control-Allow-Origin`, set `Vary: Origin`, and MUST NOT require credentials. It MUST NOT serve the site HTML or expose admin actions without a token.
+Cross-origin browser access SHALL be optional. If `SITE_ORIGIN` lists additional consumers, the service SHALL allow only those origins, echo the matching `Access-Control-Allow-Origin` and set `Vary: Origin`. The embedded page SHALL not depend on CORS. The service MUST NOT expose admin actions without a token.
 
-#### Scenario: Allowed Pages origin
+#### Scenario: Same-origin operator page
 
-- **WHEN** the Pages site requests status JSON
-- **THEN** the response carries the allowed origin and works without cookies.
+- **WHEN** the service-hosted page requests status JSON
+- **THEN** the request succeeds without a cross-origin grant.
 
 #### Scenario: Foreign origin
 
-- **WHEN** an unlisted origin requests the API
+- **WHEN** a configured cross-origin consumer is not listed
 - **THEN** no wildcard CORS access is granted.
 
 ### Requirement: Events, alerts and maintenance
@@ -138,4 +161,4 @@ The service SHALL expose readiness covering SQLite writability, scheduler heartb
 #### Scenario: VPS unreachable
 
 - **WHEN** the VPS cannot serve the API
-- **THEN** the documented external check alerts, and the static site/download links remain available.
+- **THEN** the documented external check alerts; the official site and download links remain available and expose no status entry.

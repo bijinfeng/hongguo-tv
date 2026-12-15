@@ -2,8 +2,8 @@
 
 ## 0. 先确认再开工
 
-- [ ] 0.1 确认 VPS：地区/城市、域名、系统、是否用 systemd 或 Docker，以及状态 API 的 origin（CORS allowlist）。
-- [ ] 0.2 确认 GitHub Pages 地址：项目站 `https://<owner>.github.io/<repo>/`、用户站还是自有域名；确认 `site`／`base`。
+- [x] 0.1 确认 VPS：阿里云 `114.55.93.232`、Ubuntu 24.04、systemd；运维域名为 `hg-status.kebai.xyz`。状态页同源读取 API，不再需要 Pages CORS allowlist。
+- [x] 0.2 确认 GitHub Pages 使用项目站 `https://bijinfeng.github.io/hongguo-tv/`，构建默认 `site`／`base` 按仓库推导。
 - [ ] 0.3 确认应用图标的公开授权；未确认时生产构建只用文字字标，不把 `app-icon.png` 放进站点或社交分享图。
 - [ ] 0.4 确认告警通道（飞书／Discord／Slack／通用 webhook）与接收人。
 - [x] 0.5 复核 `docs/feature-ledger.md` 当前平台状态，把 macOS／Windows／Linux／Android TV 的“可用／预览”标签写进下载页。
@@ -39,23 +39,23 @@
 ## 4. VPS 状态服务
 
 - [x] 4.1 新建 `services/status` Rust crate，加入 Cargo workspace；依赖 `hongguo-core`、`axum`、`tokio`、`rusqlite`、`serde`、`utoipa`；跑通最小 HTTP server。
-- [x] 4.2 实现配置：`SITE_ORIGIN`、`VANTAGE_ID`、`VANTAGE_LABEL`、`PORT`、`DATA_DIR`、`ALERT_*`、`ADMIN_TOKEN`；`.env.example` 只放占位符。
+- [x] 4.2 实现配置：`HOST`、`PORT`、`DATA_DIR`、`VANTAGE_ID`、`VANTAGE_LABEL`、`OPERATOR_USER`／`OPERATOR_PASSWORD`、`SESSION_TTL_SECONDS`／`SESSION_COOKIE_SECURE`、`ALERT_*`、`ADMIN_TOKEN`、`MCP_*`；`SITE_ORIGIN` 仅为可选额外浏览器消费者，`.env.example` 只放占位符。
 - [x] 4.3 实现调度器：每 60s 一轮、单轮不重叠、`SIGTERM` 排空、失败有界退避；记录 heartbeat。
 - [x] 4.4 实现 SQLite schema／migrations：`runs`、`steps`、`component_states`、`incidents`、`incident_updates`、`rollups`、`maintenance_windows`；WAL、busy timeout、保留清理。
 - [x] 4.5 实现状态机：连续 2 次 partial → degraded；3 次 fail → outage；2 次 pass 恢复；2.5 周期无结果 → no_data；维护窗口。
-- [x] 4.6 实现 `GET /api/status.json`、`GET /api/incidents.json`、`/healthz`、`/readyz`；JSON 有界、ETag、CORS allowlist、`Vary: Origin`。
+- [x] 4.6 实现 `/login` 表单与 Rust/Askama 登录页、根路径运维页、`/status`／`/status/` 兼容跳转、`GET /api/status.json`、`GET /api/history.json`、`GET /api/incidents.json`、`/healthz`、`/readyz`；页面与状态 JSON 由会话登录保护，脚本可用 Basic，通用静态资源公开，探针公开，JSON 有界并支持 ETag。
 - [x] 4.7 实现事件与告警：自动开启/升级/恢复、30 分钟合并、10 分钟冷却、维护静默；webhook 失败不回滚状态。
-- [ ] 4.8 实现备份：每日 `.backup` 到 VPS 外目录或对象存储；上线前恢复演练；日志不含 URL/key/media 字节。
+- [x] 4.8 实现每日 SQLite 在线备份与 14 天保留、独立端口恢复演练；日志、数据库、API 与 MCP 不含 URL/key/media 字节。异地备份保留为部署增强，不冒充已完成。
 - [x] 4.9 fixture/集成测试：调度单轮不重叠、SQLite 写入/rollup、状态机、CORS、ETag、告警去重、`/readyz`。
 
-## 5. 站点状态页
+## 5. 服务内嵌运维页
 
-- [x] 5.1 实现 `/status` 页：总体横幅（接口与媒体源正常/解码未验证、部分失败、数据过期）、步骤行、监控点、最后检查、失败类别、定时轮询刷新。
+- [x] 5.1 用 Rust 原生 Askama 编译期模板实现服务根路径运维页：总体横幅（接口与媒体源正常/解码未验证、部分失败、数据过期）、步骤行、监控点、最后检查、失败类别、定时轮询刷新；转义模板变量。
 - [x] 5.2 步骤行展示：内容站、目录接口、播放取源、媒体段、GitHub 分发；媒体段显示字节数/状态，并注明“解码/播放未验证”。
-- [x] 5.3 实现 `/status` 的 stale/不可达：数据过期显示未知，API 不可达显示“服务检查不可达”，不显示绿色。
-- [x] 5.4 更新首页/下载/FAQ 入口：统一“查看服务状态”；FAQ 解释 VPS 检查、媒体段不等于播放、数据过期含义。
-- [ ] 5.5 可访问性/响应式：结果不只靠颜色、只在数据变化时更新、键盘、reduced motion、390/768/1024/1440 无溢出。
-- [x] 5.6 无 JS：`/status` 说明需要 JavaScript，给下载页/API 链接，不显示伪造结果。
+- [x] 5.3 实现 stale/不可达：数据过期显示未知，API 不可达显示“服务状态不可达”，不显示绿色。
+- [x] 5.4 从官网首页、下载页、导航、页脚、构建变量和产物中移除所有状态入口与状态 API origin；官网只保留产品与下载。
+- [x] 5.5 可访问性/响应式：结果不只靠颜色、轮询只在数据变化时更新、键盘历史导航、reduced motion；真实 Chromium 在 390/768/1024/1440 均无横向溢出且无 console error。
+- [x] 5.6 无 JS：页面说明需要 JavaScript，给状态 JSON 链接，不显示伪造结果。
 - [x] 5.7 历史条带：显示最近 7 天的真实 3 小时桶；hover/focus 保留目标状态色并压暗同行其他桶，提示明确本地时间偏移与桶内汇总状态；支持键盘方向键和触屏点按，不伪造无记录区间。
 
 ## 6. 部署
@@ -63,13 +63,13 @@
 - [x] 6.1 新增 `.github/workflows/site.yml`：frozen install、release 校验、`check:site`、`build:site`、Pages 部署；PR 只构建。
 - [x] 6.2 status 二进制作为 `release-publish.yml` 的 `status` job，构建 Linux x86_64 musl 全静态 release binary，随客户端 `v<version>` Release 一起发布；`install.sh` 从该 Release 拉取。
 - [x] 6.3 编写 systemd unit：SQLite 数据目录、journald 日志、`SIGTERM` 排空；反向代理由 VPS 自行处理，不内置。
-- [ ] 6.4 配置 CORS `SITE_ORIGIN`、外部 uptime `/readyz`、dead-man 心跳；做一次停服务演练，确认 Pages 仍可下载、`/status` 显示不可达。
-- [ ] 6.5 配置 SQLite 备份与恢复演练；确认媒体 URL/key/凭据不进入日志、数据库或 API。
+- [x] 6.4 配置工作站每 5 分钟轮询公网 `/readyz` 的外部监控，并完成停服务演练与恢复；边界是工作站关机时不工作，不冒充第三方 SaaS uptime。官网与下载不依赖状态服务。
+- [x] 6.5 配置 SQLite 每日在线备份、14 天保留、完整性检查与独立恢复演练；确认媒体 URL/key/凭据不进入日志、数据库、API 或 MCP。
 - [x] 6.6 更新 `docs/ARCHITECTURE.md`、`docs/ENGINEERING.md`、`docs/feature-ledger.md` 和功能台账；写清 VPS 监控点、媒体段验证边界和解码未验证。
 
 ## 7. 验收
 
-- [x] 7.1 `pnpm check:site`、`pnpm build:site`、`pnpm test:site`、`cargo check -p hongguo-status`、`cargo test -p hongguo-status`、`pnpm verify` 全通过；保留实际输出。
+- [x] 7.1 `pnpm check:site`、`pnpm build:site`、`pnpm test:site`、`pnpm test:status-web`、`pnpm test:tooling`、`cargo clippy -p hongguo-status --all-targets -- -D warnings`、`cargo test -p hongguo-status`、`pnpm fmt:check`、`pnpm lint` 全通过；保留实际输出。
 - [ ] 7.2 Rust core fixture：真实流程各步骤、Range 成功/失败、超时、空段、错误类型；确认不落媒体/URL/key。
 - [ ] 7.3 VPS staging 连续 24h 真实检查：记录内容/目录/播放/媒体段结果、延迟、字节数、失败类别；不把一次成功写成“所有用户可用”。
 - [ ] 7.4 故障演练：阻断一个上游目标验证事件/告警/恢复；停 VPS 验证 `/readyz` 与 `/status` 不可达；SQLite 恢复演练。
@@ -79,15 +79,16 @@
 ## 8. 上线
 
 - [ ] 8.1 确认 VPS 地区/域名、证书、品牌授权、免责声明、LICENSE／THIRD_PARTY_NOTICES。
-- [ ] 8.2 部署 Pages 与 VPS，检查首页、下载、`/status`、`/readyz` 和四个下载链接；失败回滚上一版。
+- [ ] 8.2 分别部署 Pages 与状态服务：状态服务已部署并验收；官网新版本仍需作者授权后提交、发布，并检查首页、下载、无状态入口和四个下载链接。
 - [ ] 8.3 观察首个 24h 的误报率和延迟分布，按 p95 校准阈值；把校准值、VPS 地区和解码未验证写进功能台账。
 
-## Implementation status (2026-12-04)
+## Implementation status (2026-12-15)
 
-- `apps/site` 静态骨架、首页、下载、服务状态、404 已实现；`astro check`、`astro build`、站点测试（3/3，含边界测试）通过。下载页与状态页在本地 1440/390 预览核对，状态页读取运行中服务的 JSON；构建时的状态 API 地址由 `PUBLIC_STATUS_API_URL` 配置。
-- `.github/workflows/site.yml` 已加入：PR 只构建，`push` master／`workflow_dispatch`／每日定时／`Publish release` 完成后的 `workflow_run`／`repository_dispatch` 构建并部署 Pages。发布前校验已发布清单、`check:site`、`test:site`、`build:site` 已在本地按 workflow 的环境变量核对；权限按 job 分离（build 只读，deploy 才拿 `pages: write`）。尚未在真实 runner 运行：需先启用 Pages（source=GitHub Actions）并设置仓库变量 `PUBLIC_STATUS_API_URL`，`SITE_URL`／`BASE_PATH` 缺省按项目站推导。
-- status 二进制随客户端一起发布：`release-publish.yml` 的 `status` job 加 `musl-tools` 构建 `x86_64-unknown-linux-musl` 全静态二进制（`ldd` 断言为静态，否则失败），打包二进制／unit／`install.sh`／`SOURCE`，与桌面包、TV APK 一起上传到同一个 `v<version>` Release。`install.sh` 首次安装与后续更新同一条命令：校验 SHA256、创建服务用户/unit/`/etc/hongguo-status/status.env`（不覆盖已有文件）、替换二进制、重启并轮询 `/readyz`，失败回滚上一版。反向代理不在仓库内，TLS／缓冲由 VPS 自行处理；musl 静态仍需 `ca-certificates`。`status-v0.1.6` 是独立发布的过渡产物（客户端 v0.1.6 已发布，无法再合并），从 v0.1.7 起 status 二进制随客户端 Release 一起发布。VPS 侧安装、CORS、外部 uptime 与备份仍待做（6.4／6.5）。
-- `crates/core` 诊断入口已实现，复用 `CatalogClient`、playback provider/model、`MediaStore`；真实上游的内容站、目录 feed/detail、播放取源和媒体 Range 全部执行成功。GitHub 清单检查在状态服务内实现。
-- `services/status` Rust 服务已可运行：SQLite runs、60 秒调度、CORS、ETag、`/healthz`、`/readyz`；单元测试通过，CORS/readiness 已本地手动验证。
-- 上游 #52 已在 `CatalogClient::detail` 中合并匿名 App 选集目录，详情返回数字 `vid`；诊断不再停在 `INVALID_PLAYBACK_QUERY`。2026-12-04 真实运行：内容站、目录、详情（655 集）、播放取源（720P HEVC）、媒体段（64 KB Range）和 GitHub 清单均通过；`decodeVerified` 仍为 `false`，解码与实际播放未验证。
-- 2026-12-14 本地实现：state machine、`steps`／`component_states`／`incidents`／`incident_updates`／`rollups`／`maintenance_windows`／`alert_deliveries`、维护窗口管理员接口、Feishu／Discord／Slack／webhook 告警、30 分钟 incident 合并和 10 分钟同组件同事件冷却已接入；`cargo test -p hongguo-status` 22/22、clippy、站点 check/test/build 和 `pnpm verify` 全量门禁通过。仍未验收：Rust core fixture 全失败分支、Pages 真实 runner 运行与启用、`release-publish.yml` 的 status job 随下次客户端发布真实运行、VPS 实际安装与 CORS／uptime／备份恢复、24h 真实巡检。
+- `apps/site` 已移除 `/status`、`StatusLive`、状态库和状态测试；首页、下载页、导航与页脚不再出现“服务状态”，`PUBLIC_STATUS_API_URL` 及发布前变量检查已删除。`astro check`、页面测试 4/4、构建通过，`dist` 中没有状态路由、状态 origin 或状态链接。当前线上 GitHub Pages 仍是旧构建，仍可访问旧 `/status`；因未获提交／推送授权，新官网版本尚未发布。
+- `services/status` 运维页改用 Askama 编译期模板，HTML、CSS、JavaScript 与 favicon 都进入单一 musl 二进制；`/login` 使用同一 Rust 模板和会话 Cookie，替换浏览器原生 Basic 弹窗；`/status`、`/status/` 308 跳转 `/`。运维页与状态 JSON 需要会话或脚本 Basic；通用静态资源公开；`/healthz`、`/readyz` 公开；`/mcp` 保持独立 Bearer。
+- 状态服务已部署到阿里云 Ubuntu 24.04：`https://hg-status.kebai.xyz`、systemd active/enabled、监听 `127.0.0.1:8787`、OpenResty TLS/HTTP 301/HSTS。公网验收覆盖登录页、会话 Cookie、页面/API 鉴权、兼容跳转、探针、MCP Bearer、robots、CSP、`X-Robots-Tag`、`X-Frame-Options` 与同源资源。
+- 真实 Chromium：登录后显示 6 个步骤和 336 个 7 天历史桶；深浅主题、键盘历史提示正常；390/768/1024/1440 固定视口无横向溢出；无外部资源、cookie 或 console error。此前真实检查为内容站、目录、详情、播放与媒体成功、GitHub 清单 `GITHUB_MANIFEST_TRANSPORT` 失败，当时服务保持 `degraded` 并记录 GitHub incident；2026-12-15 最终 MCP 复核为 `operational`、`stale=false`、`decode_verified=false`。状态会随每轮 canary 变化，一次复核不替代连续观察。
+- Magpie 的 `hongguo-status` HTTP MCP 已同步给 Codex；真实调用 `get_status`、`list_checks`、`get_check`、`query_logs` 四个只读工具成功。MCP token 仅保存在 0600 的 Magpie library 与 VPS 环境文件中。
+- SQLite 每日 03:20 在线备份、保留 14 天；本轮备份 `integrity_check=ok`、10 张表，独立端口恢复演练已通过。工作站 user timer 每 5 分钟检查公网 `/readyz`，停服时记录 502、恢复后回到 200；它不是第三方 SaaS，工作站关机时不工作。日志、数据库、API 与 MCP 审计未发现凭据、URL、签名或媒体字节。
+- 门禁：`cargo test -p hongguo-status` 26/26、`pnpm test:status-web` 12/12、`pnpm test:site` 4/4、`pnpm test:tooling` 330 项（327 通过、0 失败、3 跳过）、站点 check/build、cargo clippy、fmt 与 lint 通过。
+- 仍未验收：升级后连续 24 小时、第三方 SaaS uptime、异地备份、上游阻断到告警恢复的完整演练、Rust core 全失败 fixture、客户端实际播放，以及未获授权的 Pages 发布。没有 commit、push 或 release。

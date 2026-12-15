@@ -1,6 +1,6 @@
 ## Purpose
 
-Provide a public static website that tells users what the client is, which builds actually exist, how to install them, and the measured VPS service status, without becoming a web client, a second source of release metadata, or a server-dependent runtime on the Pages origin.
+Provide a public static website that tells users what the client is, which builds actually exist, and how to install them, without becoming a web client, a second source of release metadata, a server-dependent runtime on the Pages origin, or an entry point to the maintainer-only status service.
 
 ## ADDED Requirements
 
@@ -44,45 +44,35 @@ The download page SHALL only offer platforms present in the build-time manifests
 
 ### Requirement: Static hosting boundaries
 
-The site SHALL run on GitHub Pages as static HTML, CSS, JavaScript and assets. It MUST NOT require server-side rendering, Server Islands, API routes, cron jobs, a database or server-side secrets on the Pages origin. The service-status page MAY read a separately deployed VPS status API; no page may require the Pages origin to execute server code.
+The site SHALL run on GitHub Pages as static HTML, CSS, JavaScript and assets. It MUST NOT require server-side rendering, Server Islands, API routes, cron jobs, a database or server-side secrets on the Pages origin. It MUST NOT publish, embed or link to the maintainer-only status service.
 
 #### Scenario: Pages-only deployment
 
 - **WHEN** the site is built and deployed to GitHub Pages
-- **THEN** home, download and FAQ content is served from static files, and the status page only fetches the documented VPS API.
+- **THEN** home, download and FAQ content is served from static files without a status-service origin or runtime request.
 
-#### Scenario: VPS status API unavailable
+#### Scenario: Internal status service unavailable
 
-- **WHEN** the separately deployed VPS status API cannot be reached
-- **THEN** the status page shows “服务状态不可达”, and the download and FAQ pages remain fully usable.
+- **WHEN** the internal VPS status service cannot be reached
+- **THEN** the site is unchanged and its home, download and FAQ pages remain fully usable.
 
 ### Requirement: Public pages work without client-side JavaScript
 
-The home, download and FAQ pages SHALL render their primary content and download links in the initial static HTML. The service-status page requires JavaScript for live data; a visitor with JavaScript disabled MUST see a clear statement that status needs JavaScript plus a link to the public status JSON and the download page. It MUST NOT show a stale or fabricated snapshot as current.
+The home, download and FAQ pages SHALL render their primary content and download links in the initial static HTML. The site MUST NOT require client-side JavaScript to reveal a status page, status link or status snapshot.
 
 #### Scenario: JavaScript unavailable on download
 
 - **WHEN** the download page is loaded with scripting disabled
 - **THEN** the version, checksums and at least one direct download link per platform remain readable and operable.
 
-#### Scenario: JavaScript unavailable on status
-
-- **WHEN** the status page is loaded with scripting disabled
-- **THEN** the page explains that live status requires JavaScript, links to the status JSON and download page, and does not claim any component is healthy.
-
 ### Requirement: Accessible and responsive presentation
 
-Every page SHALL meet keyboard operation, visible focus, heading order, text contrast and reduced-motion requirements. Status MUST be conveyed by text and shape as well as colour. Layouts MUST be usable at 390, 768, 1024 and 1440 CSS pixels without horizontal overflow.
+Every page SHALL meet keyboard operation, visible focus, heading order, text contrast and reduced-motion requirements. Layouts MUST be usable at 390, 768, 1024 and 1440 CSS pixels without horizontal overflow.
 
 #### Scenario: Keyboard-only visitor
 
-- **WHEN** a visitor navigates the header, download selector, checksum copy and status steps by keyboard
+- **WHEN** a visitor navigates the header, download selector and checksum copy by keyboard
 - **THEN** focus is visible, every action is reachable, and no action depends on hover.
-
-#### Scenario: Status colour is unavailable
-
-- **WHEN** a visitor cannot distinguish the status colours
-- **THEN** each step still carries a text label and an accessible name for its current state.
 
 #### Scenario: Reduced motion
 
@@ -91,12 +81,12 @@ Every page SHALL meet keyboard operation, visible focus, heading order, text con
 
 ### Requirement: Security and privacy boundaries
 
-The site SHALL serve no third-party scripts, fonts, analytics or images, and SHALL not store personal data for download or status browsing. External download links MUST use HTTPS. The static site MUST contain no server secrets; VPS status-service secrets MUST remain in the VPS environment and MUST NOT be serialized into the site, APIs or logs.
+The site SHALL serve no third-party scripts, fonts, analytics or images, and SHALL not store personal data for download browsing. External download links MUST use HTTPS. The static site MUST contain no server secrets and MUST NOT contain an internal status URL, status API origin, admin token or agent token.
 
 #### Scenario: Page source inspection
 
 - **WHEN** a visitor inspects a rendered page
-- **THEN** no credential, GitHub token, alert webhook, admin token or agent secret appears in HTML, JSON or client bundles.
+- **THEN** no credential, GitHub token, alert webhook, admin token, agent secret or internal status endpoint appears in HTML, JSON or client bundles.
 
 ### Requirement: Brand and legal boundaries are explicit
 

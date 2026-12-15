@@ -417,6 +417,9 @@ jobs:
           mkdir -p "$bundle"
           install -m755 "$binary" "$bundle/hongguo-status"
           install -m644 services/status/deploy/hongguo-status.service "$bundle/hongguo-status.service"
+          install -m755 services/status/deploy/hongguo-status-backup "$bundle/hongguo-status-backup"
+          install -m644 services/status/deploy/hongguo-status-backup.service "$bundle/hongguo-status-backup.service"
+          install -m644 services/status/deploy/hongguo-status-backup.timer "$bundle/hongguo-status-backup.timer"
           # The idempotent installer travels with the release: it can also be fetched on its own and
           # re-run, and it verifies the archive against the published SHA256 before installing.
           install -m755 services/status/deploy/install.sh "$bundle/install.sh"

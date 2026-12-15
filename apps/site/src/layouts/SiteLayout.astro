@@ -12,12 +12,10 @@ const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 const nav = [
   { id: 'home', label: '首页', href: base },
   { id: 'download', label: '下载', href: `${base}download/` },
-  { id: 'status', label: '服务状态', href: `${base}status/` },
 ];
 // Resolve the active tab while rendering: the exact path is known here, so no client script has
 // to guess it. Comparing full paths (not prefixes) keeps the base link from matching every child
-// page — the base path is a prefix of `/download/` and `/status/`, so a prefix rule marked 首页
-// active on all three pages.
+// page — the base path is a prefix of `/download/`, so a prefix rule marked 首页 active there too.
 const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/';
 const isCurrent = (href: string) => (href.replace(/\/$/, '') || '/') === currentPath;
 ---
@@ -97,7 +95,6 @@ const isCurrent = (href: string) => (href.replace(/\/$/, '') || '/') === current
           <div class="footer-col">
             <h3>产品</h3>
             <a href={`${base}download/`}>下载</a>
-            <a href={`${base}status/`}>服务状态</a>
           </div>
           <div class="footer-col">
             <h3>源码</h3>
@@ -106,8 +103,7 @@ const isCurrent = (href: string) => (href.replace(/\/$/, '') || '/') === current
             <a href="https://github.com/bijinfeng/hongguo-tv/blob/master/LICENSE" target="_blank" rel="noreferrer">MIT 许可证</a>
           </div>
           <div class="footer-col">
-            <h3>状态</h3>
-            <a href={`${base}status/`}>服务状态</a>
+            <h3>项目</h3>
             <a href="https://github.com/bijinfeng/hongguo-tv/blob/master/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer">第三方声明</a>
             <a href="https://github.com/bijinfeng/hongguo-tv/issues" target="_blank" rel="noreferrer">问题反馈</a>
           </div>

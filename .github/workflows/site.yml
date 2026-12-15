@@ -69,26 +69,12 @@ jobs:
         run: pnpm --filter @hongguo/site fetch:releases
       - run: pnpm check:site
       - run: pnpm test:site
-      - name: Require the status API origin before publishing
-        if: github.event_name != 'pull_request'
-        env:
-          PUBLIC_STATUS_API_URL: ${{ vars.PUBLIC_STATUS_API_URL }}
-        run: |
-          set -euo pipefail
-          # The status page fetches this origin at runtime; publishing without it would ship a
-          # page wired to the localhost development default. Set the repository variable to the
-          # deployed VPS status origin (openspec add-official-website, Open Questions).
-          if [ -z "$PUBLIC_STATUS_API_URL" ]; then
-            echo "::error::Set the repository variable PUBLIC_STATUS_API_URL to the deployed status origin before publishing."
-            exit 1
-          fi
       - name: Build the static site
         env:
           # Project Pages by default; a custom domain or user site overrides these as repository
           # variables (openspec add-official-website, Open Questions: site/base).
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io', github.repository_owner) }}
           BASE_PATH: ${{ vars.BASE_PATH || format('/{0}/', github.event.repository.name) }}
-          PUBLIC_STATUS_API_URL: ${{ vars.PUBLIC_STATUS_API_URL }}
         run: pnpm build:site
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:

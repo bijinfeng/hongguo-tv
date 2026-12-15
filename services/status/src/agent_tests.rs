@@ -10,18 +10,25 @@ use rmcp::{
     },
 };
 
-const TOKEN: &str = "test-only-not-a-real-token-1234567890";
+const TOKEN: &str = concat!("test-only-not-a-real-token-", "1234567890");
+const OPERATOR_PASSWORD: &str = "test-only-operator-password";
 
 fn app(enabled: bool) -> Arc<App> {
-    app_with(enabled, None, None)
+    app_with(enabled, None, None, None)
 }
 
-fn app_with(enabled: bool, alert: Option<AlertConfig>, admin_token: Option<String>) -> Arc<App> {
+fn app_with(
+    enabled: bool,
+    alert: Option<AlertConfig>,
+    admin_token: Option<String>,
+    operator_auth: Option<OperatorAuth>,
+) -> Arc<App> {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let mut db = Connection::open_in_memory().unwrap();
     evidence::migrate(&mut db).unwrap();
     Arc::new(App {
         config: Config {
+            host: "127.0.0.1".into(),
             port: 0,
             data_dir: PathBuf::new(),
             site_origins: vec![HeaderValue::from_static("https://site.example")],
@@ -33,6 +40,9 @@ fn app_with(enabled: bool, alert: Option<AlertConfig>, admin_token: Option<Strin
             status_page_url: "https://site.example/status/".into(),
             alert,
             admin_token,
+            operator_auth,
+            session_ttl: Duration::from_secs(12 * 60 * 60),
+            session_secure: false,
             mcp: enabled.then(|| {
                 mcp::Config::new(TOKEN, "https://agent.example", "localhost,127.0.0.1").unwrap()
             }),
@@ -42,6 +52,7 @@ fn app_with(enabled: bool, alert: Option<AlertConfig>, admin_token: Option<Strin
         snapshot: Mutex::new(None),
         run_lock: tokio::sync::Mutex::new(()),
         tick: Mutex::new(Some(now_ms())),
+        sessions: Mutex::new(HashMap::new()),
     })
 }
 
@@ -297,6 +308,141 @@ async fn http_access_control_and_public_api_compatibility() {
     task.abort();
 }
 
+#[tokio::test]
+async fn operator_login_guards_the_page_and_data_without_touching_probes_or_mcp() {
+    let app = app_with(
+        true,
+        None,
+        None,
+        Some(OperatorAuth {
+            user: "operator".into(),
+            password: OPERATOR_PASSWORD.into(),
+        }),
+    );
+    let (uri, task) = serve(app).await;
+    let http = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap();
+    let root = uri.replace("/mcp", "/");
+    let login = uri.replace("/mcp", "/login");
+    let page = http.get(&root).send().await.unwrap();
+    assert_eq!(page.status(), 303);
+    assert_eq!(page.headers()["location"], "/login");
+    assert!(!page.headers().contains_key("www-authenticate"));
+    let login_page = http.get(&login).send().await.unwrap();
+    assert_eq!(login_page.status(), 200);
+    assert!(login_page.text().await.unwrap().contains("进入运行控制台"));
+    assert_eq!(
+        http.get(uri.replace("/mcp", "/api/status.json"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        401
+    );
+    assert_eq!(
+        http.get(uri.replace("/mcp", "/assets/status.css"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
+
+    let bad_login = http
+        .post(&login)
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body("username=operator&credential=wrong")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad_login.status(), 401);
+    assert!(!bad_login.headers().contains_key(header::SET_COOKIE));
+
+    let login_response = http
+        .post(&login)
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(format!("username=operator&credential={OPERATOR_PASSWORD}"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(login_response.status(), 303);
+    let session = login_response.headers()[header::SET_COOKIE]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_owned();
+    assert!(session.starts_with("hg-status-session="));
+
+    let page = http
+        .get(&root)
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(page.status(), 200);
+    assert!(page.text().await.unwrap().contains("id=\"status-root\""));
+    assert_eq!(
+        http.get(uri.replace("/mcp", "/status/"))
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        308
+    );
+    assert_eq!(
+        http.get(&root)
+            .basic_auth("operator", Some(OPERATOR_PASSWORD))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
+    assert_eq!(
+        http.get(uri.replace("/mcp", "/healthz"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
+    let mcp = http.post(&uri).send().await.unwrap();
+    assert_eq!(mcp.status(), 401);
+    assert_eq!(
+        mcp.headers()["www-authenticate"],
+        "Bearer realm=\"hongguo-status\""
+    );
+
+    let logout = http
+        .post(uri.replace("/mcp", "/logout"))
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(logout.status(), 303);
+    assert!(
+        logout.headers()[header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .contains("Max-Age=0")
+    );
+    assert_eq!(
+        http.get(&root)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        303
+    );
+    task.abort();
+}
+
 async fn mcp_roundtrip(version: rmcp::model::ProtocolVersion) {
     let app = app(true);
     let id = insert(&app, now_ms(), "degraded", "failed");
@@ -492,6 +638,7 @@ async fn webhook_alerts_deduplicate_and_delivery_failure_keeps_state() {
             webhook_url: url,
         }),
         None,
+        None,
     );
     let at = now_ms() - 1_000;
     apply_health(&app, at, "failed");
@@ -515,6 +662,7 @@ async fn webhook_alerts_deduplicate_and_delivery_failure_keeps_state() {
             provider: "webhook".into(),
             webhook_url: bad_url,
         }),
+        None,
         None,
     );
     apply_health(&bad, at, "failed");
@@ -596,7 +744,7 @@ async fn etag_cors_and_readiness_follow_the_snapshot_and_heartbeat() {
 
 #[tokio::test]
 async fn admin_maintenance_is_token_gated_and_incidents_json_is_bounded() {
-    let app = app_with(false, None, Some("admin-secret".into()));
+    let app = app_with(false, None, Some("admin-secret".into()), None);
     let at = now_ms() - 1_000;
     apply_health(&app, at, "failed");
     apply_health(&app, at + 1, "failed");

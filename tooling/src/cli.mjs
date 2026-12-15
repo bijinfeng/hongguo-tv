@@ -312,6 +312,7 @@ const verifyReadOnly = async () => {
     ['NSH pin', () => nshPin(true)],
     ['site check', () => pnpm(['check:site'])],
     ['site test', () => pnpm(['test:site'])],
+    ['status web test', () => pnpm(['test:status-web'])],
   ]);
 };
 

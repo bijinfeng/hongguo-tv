@@ -1,8 +1,8 @@
 # Install as /etc/systemd/system/hongguo-status.service.
 #
 # The unit makes no assumptions about a reverse proxy: TLS termination and the public
-# origin are the VPS's own concern. The service binds 0.0.0.0:$PORT and is safe to expose directly
-# or behind whatever the operator runs.
+# origin are the VPS's own concern. The service binds loopback by default and should be reached
+# through the authenticated operator proxy.
 [Unit]
 Description=Hongguo service status canary
 Documentation=https://github.com/bijinfeng/hongguo-tv
@@ -16,6 +16,7 @@ Group=hongguo-status
 # Defaults; /etc/hongguo-status/status.env overrides any of them. DATA_DIR holds the SQLite database
 # and the canary state, so it must survive restarts and be included in backups.
 Environment=DATA_DIR=/var/lib/hongguo-status
+Environment=HOST=127.0.0.1
 Environment=PORT=8787
 EnvironmentFile=/etc/hongguo-status/status.env
 StateDirectory=hongguo-status
