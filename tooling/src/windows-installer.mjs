@@ -1,10 +1,11 @@
-import { copyFile, mkdir, readFile, readdir, stat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readProductVersion, sha256File } from './release.mjs';
-import { root } from './process.mjs';
+import { root, run } from './process.mjs';
 
 const setupSuffix = '-setup.exe';
+const languagesFragment = resolve(root, 'tooling/inno/languages.iss');
 
 export async function requireInnoSetup(env = process.env) {
   const environment = Object.fromEntries(
@@ -17,8 +18,10 @@ export async function requireInnoSetup(env = process.env) {
   for (const variable of ['PROGRAMFILES(X86)', 'PROGRAMFILES', 'LOCALAPPDATA']) {
     const directory = environment[variable];
     if (directory) {
-      candidates.push(join(directory, 'Inno Setup 6', 'ISCC.exe'));
-      candidates.push(join(directory, 'Programs', 'Inno Setup 6', 'ISCC.exe'));
+      for (const name of ['Inno Setup 7', 'Inno Setup 6'])
+        candidates.push(join(directory, name, 'ISCC.exe'));
+      for (const name of ['Inno Setup 7', 'Inno Setup 6'])
+        candidates.push(join(directory, 'Programs', name, 'ISCC.exe'));
     }
   }
   for (const candidate of candidates) {
@@ -27,7 +30,8 @@ export async function requireInnoSetup(env = process.env) {
     } catch {}
   }
   throw new Error(
-    'Windows packaging requires Inno Setup: winget install --id JRSoftware.InnoSetup --exact --version 6.7.3. ' +
+    'Windows packaging requires Inno Setup 7 (its bundled ChineseSimplified.isl localizes the installer): ' +
+      'winget install --id JRSoftware.InnoSetup --exact --version 7.1.1. ' +
       'For a custom installation, add its ISCC.exe directory to PATH.',
   );
 }
@@ -40,7 +44,7 @@ export async function findWindowsInstaller(outDir) {
   if (setups.length === 0) {
     throw new Error(
       `NSH did not build a Windows installer in ${outDir}. ` +
-        'Install Inno Setup 6.7.3 and package again.',
+        'Install Inno Setup 7.1.1 and package again.',
     );
   }
   if (setups.length > 1) {
@@ -86,14 +90,43 @@ export async function verifyWindowsInstaller({ setup, script, appId, version }) 
   return { setup: file, size: info.size, sha256: await sha256File(file) };
 }
 
-export async function stageWindowsInstaller({ outDir, destination, appId, version }) {
-  const { setup, script } = await findWindowsInstaller(outDir);
-  const source = await verifyWindowsInstaller({ setup, script, appId, version });
+export async function stageWindowsInstaller({
+  outDir,
+  destination,
+  appId,
+  version,
+  compiler,
+  compilerArgs = [],
+}) {
+  const files = await findWindowsInstaller(outDir);
+  // Verify the script NSH wrote before recompiling it: a renamed or mismatched identity
+  // must fail here, not silently ship a localized installer for the wrong app.
+  await verifyWindowsInstaller({ ...files, appId, version });
+  const { script } = files;
+  const fragment = await readFile(languagesFragment, 'utf8');
+  if (!fragment.includes('ChineseSimplified.isl'))
+    throw new Error(
+      `${languagesFragment} does not declare the Simplified Chinese installer language`,
+    );
   await mkdir(dirname(resolve(destination)), { recursive: true });
-  await copyFile(source.setup, destination);
+  // `nsh package` compiled the installer before we could pass the languages fragment, so
+  // compile the unchanged NSH script again with `ISCC /J` into the release name. NSH keeps
+  // the script beside the installer, so `script` is what ISCC reads.
+  const iscc = compiler ?? (await requireInnoSetup());
+  await run(
+    iscc,
+    [
+      ...compilerArgs,
+      '/Q',
+      `/J${languagesFragment}`,
+      `/O${dirname(resolve(destination))}`,
+      `/F${basename(destination, '.exe')}`,
+      script,
+    ],
+    { cwd: dirname(script) },
+  );
   const staged = await verifyWindowsInstaller({ setup: destination });
-  if (source.sha256 !== staged.sha256) throw new Error('Staged Windows installer hash mismatch');
-  return { ...source, destination: resolve(destination), size: staged.size, sha256: staged.sha256 };
+  return { destination: resolve(destination), size: staged.size, sha256: staged.sha256 };
 }
 
 function parseArgs(args) {

@@ -19,14 +19,16 @@ runs:
       if: runner.os == 'Windows'
       shell: pwsh
       env:
-        INNO_VERSION: 6.7.3
-        INNO_SHA256: 9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732
+        # 7.1.0+ bundles the official Simplified Chinese translation the installer needs.
+        INNO_VERSION: 7.1.1
+        INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+        INNO_ARCHIVE: innosetup-7.1.1-x64.exe
       run: |
         $ErrorActionPreference = 'Stop'
         $version = $env:INNO_VERSION
         $release = $version.Replace('.', '_')
-        $url = "https://github.com/jrsoftware/issrc/releases/download/is-$release/innosetup-$version.exe"
-        $installer = Join-Path $env:RUNNER_TEMP "innosetup-$version.exe"
+        $url = "https://github.com/jrsoftware/issrc/releases/download/is-$release/$env:INNO_ARCHIVE"
+        $installer = Join-Path $env:RUNNER_TEMP $env:INNO_ARCHIVE
         Invoke-WebRequest $url -OutFile $installer
         $actual = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($actual -ne $env:INNO_SHA256) {
@@ -41,8 +43,13 @@ runs:
         }
         $probe = @('[Setup]', 'AppName=Compiler check', 'AppVersion=1', 'DefaultDirName={tmp}\compiler-check', 'Uninstallable=no', 'Output=no') -join "`n"
         $compilerOutput = $probe | & $iscc "/O$toolDir" -
-        if ($LASTEXITCODE -ne 0 -or $compilerOutput -notcontains "Compiler engine version: Inno Setup $version") {
+        if ($LASTEXITCODE -ne 0) {
           throw "Inno Setup $version compiler check failed: $compilerOutput"
+        }
+        if ((& $iscc --version) -ne $version) { throw "Expected Inno Setup $version" }
+        # The installer passes `ISCC /J tooling/inno/languages.iss`, which references this file.
+        if (!(Test-Path -LiteralPath (Join-Path $toolDir 'Languages\ChineseSimplified.isl') -PathType Leaf)) {
+          throw "Inno Setup $version does not bundle Languages\ChineseSimplified.isl"
         }
         Split-Path -Parent $iscc | Add-Content $env:GITHUB_PATH
     - uses: ./.github/actions/setup-nsh

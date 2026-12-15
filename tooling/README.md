@@ -32,15 +32,15 @@ exists, or when a `package.json` script points at a missing entry.
 
 ## Release and updates
 
-| Entry                    | What it does                                                                                                                                              |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `release.mjs`            | Release metadata, tag checks, artifact records and publication verification.                                                                              |
-| `update-manifest.mjs`    | Build and verify update manifests and the desktop archive shape the updater stages.                                                                       |
-| `windows-installer.mjs`  | Stages the NSH Inno Setup output as a release installer and verifies its identity: `node tooling/src/windows-installer.mjs --out DIR --destination FILE`. |
-| `host-suite.mjs updates` | Runs the real macOS updater flows on a native host.                                                                                                       |
-| `tv-updates.mjs`         | Runs the TV APK update/install flows on the pinned emulator and restores device state.                                                                    |
-| `tv-host.mjs`            | Resolve the TV host environment, enforce strict Gradle verification, select one ready AVD, and run the packaged APK emulator gate.                        |
-| `tv-preview-keys.mjs`    | Web-host key mapping for the TV preview.                                                                                                                  |
+| Entry                    | What it does                                                                                                                                                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `release.mjs`            | Release metadata, tag checks, artifact records and publication verification.                                                                                                                                           |
+| `update-manifest.mjs`    | Build and verify update manifests and the desktop archive shape the updater stages.                                                                                                                                    |
+| `windows-installer.mjs`  | Recompiles NSH's Inno Setup script with `tooling/inno/languages.iss` (English + 简体中文) into the release installer and verifies its identity: `node tooling/src/windows-installer.mjs --out DIR --destination FILE`. |
+| `host-suite.mjs updates` | Runs the real macOS updater flows on a native host.                                                                                                                                                                    |
+| `tv-updates.mjs`         | Runs the TV APK update/install flows on the pinned emulator and restores device state.                                                                                                                                 |
+| `tv-host.mjs`            | Resolve the TV host environment, enforce strict Gradle verification, select one ready AVD, and run the packaged APK emulator gate.                                                                                     |
+| `tv-preview-keys.mjs`    | Web-host key mapping for the TV preview.                                                                                                                                                                               |
 
 ## Fixtures
 

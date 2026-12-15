@@ -21,6 +21,7 @@
 
 Windows 安装器由 `nsh package --target windows` 生成的 Inno Setup 脚本编译，使用与应用相同的 `id`、`name`、`version`；CI 的编译器版本与下载摘要固定在[共享桌面构建环境](../.github/actions/setup-desktop/action.yml)。安装按当前用户写入 `%LOCALAPPDATA%\Programs\<name>`，不需要管理员权限，并建立开始菜单和系统卸载入口。
 
+- 安装器语言固定为英文和简体中文：NSH 只生成单语脚本，发布时改用 Inno Setup 7 的 `ISCC /J tooling/inno/languages.iss` 重新编译同一脚本，语言包来自 Inno 7 自带的官方 `ChineseSimplified.isl`。`ShowLanguageDialog=auto` 只在系统语言无法匹配时询问，中文系统直接显示中文。Inno 7.1.0 起才随包提供该翻译，6.x 仍会整页英文。
 - `pnpm package --target desktop` 在 Windows 上先检查 Inno Setup，再构建应用；构建后检查 `<name>-setup.exe` 和 `.iss` 中的应用身份与版本。缺少工具或产物直接失败。
 - 发布资产使用 `hongguo-desktop-<version>-windows-x86_64-setup.exe`；`.zip` 仍是 NSH updater 的更新载荷，安装器不进入 `latest.json` 的平台表。
 - Windows 预览构建使用 `dev.hongguo.desktop.preview` 和“红果预览”，与正式版分开安装和存储数据，并移除正式更新源；预览 ZIP、安装器均列入预览记录与校验和。
