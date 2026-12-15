@@ -53,6 +53,7 @@ fn app_with(
         run_lock: tokio::sync::Mutex::new(()),
         tick: Mutex::new(Some(now_ms())),
         sessions: Mutex::new(HashMap::new()),
+        github: github::Checker::production(),
     })
 }
 
