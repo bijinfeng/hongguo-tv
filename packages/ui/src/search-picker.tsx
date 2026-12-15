@@ -51,7 +51,7 @@ export function SearchPicker(props: {
           ...motion.style,
           width: props.width,
           maxHeight: SUGGESTION_MAX_HEIGHT,
-          padding: space('xs'),
+          padding: space('xxs'),
           borderRadius: radius('xl'),
           borderWidth: border,
         }}
@@ -96,6 +96,7 @@ export function SearchSuggestionRow(props: {
       }}
       testID={props.testID}
       accessibilityLabel={props.label}
+      style={{ paddingHorizontal: space('sm') }}
       onFocus={() => {
         member?.focus();
         props.onFocus();
