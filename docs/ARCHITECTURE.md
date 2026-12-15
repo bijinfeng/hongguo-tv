@@ -91,7 +91,7 @@ FFI／JNI 定义分配／释放方、线程、回调注销、取消与幂等销�
 
 `apps/site` 是独立静态站，部署 GitHub Pages。下载页在构建时读取并校验 `latest.json`／`tv-latest.json`，页面直接链接签名清单中的 GitHub Release 资产；站点不提供浏览器“我的网络”检测，也不代理安装包。状态服务是维护者内部工具，不在官网、客户端或用户导航中出现，也不从官网链接；站点的构建和运行不读取状态 API。
 
-`services/status` 在固定 VPS 上用同一份 Rust core 执行内容、目录、详情、播放取源、媒体 Range 和 GitHub 清单检查，将受限证据写入 SQLite。同一二进制用 Askama 编译期模板渲染维护者登录页和运维页面，并编译 CSS、JavaScript 与 favicon；根路径同源展示当前结果和 7 天历史，暴露只读 `/api/status.json`、`/api/history.json`、`/api/incidents.json`、`/healthz` 与 `/readyz`，私有 `/mcp` 使用独立 Bearer token。页面设置 `noindex`、CSP 和禁止嵌入，但这不是授权边界：未登录页面跳到 `/login`，会话使用 HttpOnly/SameSite Cookie；状态 JSON 需要会话或 Basic 脚本凭证，静态 CSS/JS 不含数据。服务默认只监听 loopback，反向代理负责 TLS 并可再叠加 ACL；仅把 readiness/health 探针留给外部 uptime，并按 Host 保留 MCP 路由。
+`services/status` 在固定 VPS 上用同一份 Rust core 执行内容、目录、详情、播放取源、媒体 Range 和 GitHub Release API 清单检查，将受限证据写入 SQLite。GitHub 检查按最新 release 的资产 ID 下载两份清单，校验 tag、应用身份和两端版本；成功结果只缓存版本与时间 5 分钟，不保存 URL 或正文。同一二进制用 Askama 编译期模板渲染维护者登录页和运维页面，并编译 CSS、JavaScript 与 favicon；根路径同源展示当前结果和 7 天历史，暴露只读 `/api/status.json`、`/api/history.json`、`/api/incidents.json`、`/healthz` 与 `/readyz`，私有 `/mcp` 使用独立 Bearer token。页面设置 `noindex`、CSP 和禁止嵌入，但这不是授权边界：未登录页面跳到 `/login`，会话使用 HttpOnly/SameSite Cookie；状态 JSON 需要会话或 Basic 脚本凭证，静态 CSS/JS 不含数据。服务默认只监听 loopback，反向代理负责 TLS 并可再叠加 ACL；仅把 readiness/health 探针留给外部 uptime，并按 Host 保留 MCP 路由。
 
 连续结果驱动组件状态机：单次失败先显示异常，连续失败才确认事件；恢复需要连续通过；维护窗口静默告警。incident、时间线和 5 分钟 rollup 持久化，告警按组件和事件去重，webhook 失败不回滚状态。SQLite 每日在线备份并做过独立恢复演练。监控点由配置标签表示，仅代表该 VPS 网络。媒体 Range 成功只表示源可取到字节，不解码、不播放、不持久化媒体，也不宣称所有用户可达。第三方 SaaS uptime、异地备份、升级后连续 24 小时观察仍属于部署验收，不由页面构建或本地 fixture 证明。
 

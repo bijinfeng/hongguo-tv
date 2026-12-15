@@ -63,6 +63,8 @@ curl -fsS -X POST https://status.example.com/api/admin/maintenance \
 
 SQLite 保存 `runs`、`steps`、`component_states`、`incidents`、`incident_updates`、`rollups`、`maintenance_windows` 和 `alert_deliveries`。原始检查与事件保留 14 天，5 分钟 rollup、维护窗口和告警投递记录保留 90 天；`/api/status.json` 的 `uptime` 从 rollup 计算，维护和无数据桶不计入分母。
 
+GitHub 清单检查通过公开 Release API 读取最新 release 元数据，再按资产 ID 经 Release Asset API 下载 `latest.json` 与 `tv-latest.json`，校验 release tag、应用身份和桌面／TV 版本一致；不经过 `github.com/.../releases/latest/download` 网页跳转。成功结果在进程内缓存 5 分钟，避免未认证 API 被每分钟轮询耗尽配额；缓存只保存版本和成功时间，不保存 URL 或响应正文。
+
 ## 备份与恢复
 
 仓库随附 `deploy/hongguo-status-backup`、`deploy/hongguo-status-backup.service` 和 `deploy/hongguo-status-backup.timer`。安装到 VPS 后会每日 03:20 用 Python `sqlite3.Connection.backup` 做在线备份，目录 `/var/backups/hongguo-status` 权限 `0700`，保留 14 天；`systemd-tmpfiles` 或定时清理不负责这个目录。

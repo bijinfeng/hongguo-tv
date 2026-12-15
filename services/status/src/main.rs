@@ -5,6 +5,7 @@
 
 mod alerts;
 mod evidence;
+mod github;
 mod health;
 mod mcp;
 
@@ -21,9 +22,7 @@ use base64::{
     Engine as _,
     engine::general_purpose::{STANDARD as BASE64, URL_SAFE_NO_PAD},
 };
-use hongguo_core::diagnostic::{
-    self, DiagnosticClients, DiagnosticReport, DiagnosticStep, StepOutcome,
-};
+use hongguo_core::diagnostic::{self, DiagnosticClients, DiagnosticReport, DiagnosticStep};
 use rusqlite::{Connection, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -113,6 +112,7 @@ struct App {
     run_lock: tokio::sync::Mutex<()>,
     tick: Mutex<Option<u64>>,
     sessions: Mutex<HashMap<String, u64>>,
+    github: github::Checker,
 }
 
 #[derive(Clone)]
@@ -141,6 +141,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         run_lock: tokio::sync::Mutex::new(()),
         tick: Mutex::new(Some(now_ms())),
         sessions: Mutex::new(HashMap::new()),
+        github: github::Checker::production(),
     });
     info!(
         alert = config
@@ -547,7 +548,7 @@ async fn run_once(app: &App) -> bool {
     let report = diagnostic::run(&clients).await;
     let checked_at_ms = report.checked_at_ms;
     let mut steps = report.steps.clone();
-    steps.push(check_github().await);
+    steps.push(app.github.check().await);
     let mut value = build_snapshot(app, &report, &steps, false);
     value["runId"] = json!(run_id);
     let safe_steps = evidence::safe_steps(&value);
@@ -1282,83 +1283,6 @@ async fn history_json(State(app): State<Arc<App>>) -> Json<Value> {
         "generatedAt": now,
         "steps": steps,
     }))
-}
-
-async fn check_github() -> DiagnosticStep {
-    let started = std::time::Instant::now();
-    let client = match reqwest::Client::builder()
-        .timeout(Duration::from_secs(8))
-        .redirect(reqwest::redirect::Policy::limited(2))
-        .build()
-    {
-        Ok(client) => client,
-        Err(_) => return github_failed(started, None, "GITHUB_CONFIGURATION_ERROR"),
-    };
-    let mut version = None;
-    for url in [
-        "https://github.com/bijinfeng/hongguo-tv/releases/latest/download/latest.json",
-        "https://github.com/bijinfeng/hongguo-tv/releases/latest/download/tv-latest.json",
-    ] {
-        let response = match client
-            .get(url)
-            .header(header::ACCEPT, "application/json")
-            .header(header::USER_AGENT, "hongguo-status")
-            .send()
-            .await
-        {
-            Ok(response) => response,
-            Err(_) => return github_failed(started, None, "GITHUB_MANIFEST_TRANSPORT"),
-        };
-        let status = response.status().as_u16();
-        if !response.status().is_success() {
-            return github_failed(started, Some(status), "GITHUB_MANIFEST_HTTP");
-        }
-        let body = match response.bytes().await {
-            Ok(body) => body,
-            Err(_) => return github_failed(started, Some(status), "GITHUB_MANIFEST_TRANSPORT"),
-        };
-        let payload: Value = match serde_json::from_slice(&body) {
-            Ok(payload) => payload,
-            Err(_) => return github_failed(started, Some(status), "GITHUB_MANIFEST_INVALID"),
-        };
-        let expected = if url.contains("tv-latest.json") {
-            "dev.hongguo.tv"
-        } else {
-            "dev.hongguo.desktop"
-        };
-        if payload.get("id").and_then(Value::as_str) != Some(expected)
-            || payload.get("version").and_then(Value::as_str).is_none()
-        {
-            return github_failed(started, Some(status), "GITHUB_MANIFEST_INVALID");
-        }
-        version = payload
-            .get("version")
-            .and_then(Value::as_str)
-            .map(str::to_owned);
-    }
-    DiagnosticStep {
-        id: "github",
-        outcome: StepOutcome::Ok,
-        latency_ms: started.elapsed().as_millis() as u64,
-        http_status: Some(200),
-        error_code: None,
-        detail: version.map(|version| format!("清单 {version}")),
-    }
-}
-
-fn github_failed(
-    started: std::time::Instant,
-    status: Option<u16>,
-    code: &'static str,
-) -> DiagnosticStep {
-    DiagnosticStep {
-        id: "github",
-        outcome: StepOutcome::Failed,
-        latency_ms: started.elapsed().as_millis() as u64,
-        http_status: status,
-        error_code: Some(code),
-        detail: None,
-    }
 }
 
 async fn shutdown_signal() {

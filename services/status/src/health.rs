@@ -777,6 +777,7 @@ mod tests {
             run_lock: tokio::sync::Mutex::new(()),
             tick: std::sync::Mutex::new(None),
             sessions: std::sync::Mutex::new(std::collections::HashMap::new()),
+            github: crate::github::Checker::production(),
         })
     }
 
