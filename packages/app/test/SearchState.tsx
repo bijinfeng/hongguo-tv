@@ -38,22 +38,28 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
           sync: { state: 'local', pending: 0 },
         });
       const term = url.searchParams.get('q');
-      const offset = url.searchParams.get('offset');
-      record(`request-${term}-${offset ?? 'first'}`);
+      const cursor = url.searchParams.get('cursor');
+      record(`request-${term}-${cursor ?? 'first'}`);
       const drama = {
         series_id: term === '新查询' ? '200' : '100',
         title: term,
         intro: '',
         cover: '',
       };
-      if (!offset)
-        return Promise.resolve({ items: [drama], source: 'web', has_more: true, next_offset: 1 });
+      if (!cursor)
+        return Promise.resolve({
+          items: [drama],
+          source: 'app',
+          has_more: true,
+          next_offset: 1,
+          cursor: 'synthetic-next',
+        });
       abort?.addEventListener('abort', () => record('cancelled'));
       return new Promise((resolve) => {
         finish = () =>
           resolve({
             items: [{ ...drama, series_id: '999' }],
-            source: 'web',
+            source: 'app',
             has_more: false,
             next_offset: 2,
           });

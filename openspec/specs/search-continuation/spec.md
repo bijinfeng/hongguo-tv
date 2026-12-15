@@ -1,24 +1,9 @@
 # search-continuation Specification
 
 ## Purpose
-Viewers can continue an anonymous website search without losing usable results, their reading position or the selected drama. Continuations retain one query and source, and failures remain recoverable without introducing duplicates or stale data.
+Viewers can continue an anonymous App search without losing usable results, their reading position or the selected drama. Continuations retain one query and source, and failures remain recoverable without introducing duplicates or stale data.
 
 ## Requirements
-
-### Requirement: Website results can continue in order
-
-The application SHALL offer continuation only for a ready search with more results and an advancing website cursor. It MUST retain the query and source, append distinct drama identities in response order, and allow only one continuation at a time.
-
-#### Scenario: Append the next website page
-
-- **WHEN** a viewer requests more results from a ready website search
-- **THEN** the request uses the consumed-page offset and website source
-- **AND** existing results remain in place, duplicate identities are omitted and newly encountered dramas follow them
-
-#### Scenario: Terminal or invalid continuation
-
-- **WHEN** the source reports no further page or a cursor fails to advance
-- **THEN** no automatic request loop occurs and a nonadvancing cursor is surfaced as an explicit failure without replacing usable results
 
 ### Requirement: Failed continuation preserves usable results
 
@@ -46,3 +31,18 @@ Continuation SHALL reuse the approved shared controls and desktop grid or TV she
 
 - **WHEN** a viewer opens an appended drama and returns to search
 - **THEN** the same result remains selected and the visible source position and focus are restored
+
+### Requirement: Search results can continue in order
+
+The application SHALL offer continuation only for a ready search with more results and an advancing App cursor. It MUST retain the query and source, append distinct drama identities in response order, and allow only one continuation at a time.
+
+#### Scenario: Append the next App page
+
+- **WHEN** a viewer requests more results from a ready App search
+- **THEN** the request uses the opaque cursor unchanged and the App source
+- **AND** existing results remain in place, duplicate identities are omitted and newly encountered dramas follow them
+
+#### Scenario: Terminal or invalid continuation
+
+- **WHEN** the source reports no further page or a cursor fails to advance
+- **THEN** no automatic request loop occurs and a nonadvancing cursor is surfaced as an explicit failure without replacing usable results

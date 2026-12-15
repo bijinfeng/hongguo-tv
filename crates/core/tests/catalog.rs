@@ -1,10 +1,12 @@
 //! Offline normalization and query validation contracts.
 use hongguo_core::catalog::{
-    CatalogError, SearchQuery, parse_detail, parse_search, validate_detail,
+    CatalogError, SearchQuery, parse_app_search, parse_detail, parse_search, validate_detail,
 };
 use serde_json::{Value, json};
 
 const SEARCH: &[u8] = include_bytes!("../../../contracts/fixtures/catalog/search.input.json");
+const APP_SEARCH: &[u8] =
+    include_bytes!("../../../contracts/fixtures/catalog/app-search.input.json");
 const DETAIL: &[u8] = include_bytes!("../../../contracts/fixtures/catalog/detail.input.html");
 const ID: &str = "7690163276214176792";
 
@@ -19,6 +21,20 @@ fn fixtures_preserve_catalog_contract() {
         expected
     );
     let expected: Value = serde_json::from_slice(include_bytes!(
+        "../../../contracts/fixtures/catalog/app-search.expected.json"
+    ))
+    .unwrap();
+    let parsed = parse_app_search(APP_SEARCH, "测试", 0).unwrap();
+    assert!(
+        parsed
+            .cursor
+            .as_deref()
+            .is_some_and(|cursor| !cursor.is_empty())
+    );
+    let mut actual = serde_json::to_value(parsed).unwrap();
+    actual.as_object_mut().unwrap().remove("cursor");
+    assert_eq!(actual, expected);
+    let expected: Value = serde_json::from_slice(include_bytes!(
         "../../../contracts/fixtures/catalog/detail.expected.json"
     ))
     .unwrap();
@@ -30,6 +46,8 @@ fn fixtures_preserve_catalog_contract() {
 
 #[test]
 fn validates_queries_before_transport() {
+    let parsed = parse_app_search(APP_SEARCH, "测试", 0).unwrap();
+    let cursor = parsed.cursor.as_deref().unwrap();
     for term in ["".into(), " \n ".into(), "字".repeat(81)] {
         assert!(matches!(
             SearchQuery::new(&term, 0, None),
@@ -43,9 +61,22 @@ fn validates_queries_before_transport() {
         100_001
     );
     assert_eq!(SearchQuery::new(" 字 ", 0, None).unwrap().term(), "字");
-    assert!(SearchQuery::new("字", 100_001, None).is_err());
+    assert!(SearchQuery::new("字", 100_001, Some("web")).is_err());
+    assert!(SearchQuery::new("字", 1, None).is_err());
+    assert!(SearchQuery::new("字", 0, Some("unknown")).is_err());
+    assert!(SearchQuery::with_cursor("测试", 0, Some("app"), Some(cursor)).is_ok());
+    assert!(SearchQuery::with_cursor("别的", 0, Some("app"), Some(cursor)).is_err());
+    assert!(SearchQuery::with_cursor("测试", 1, Some("app"), Some(cursor)).is_err());
+    assert!(SearchQuery::with_cursor("测试", 0, Some("web"), Some(cursor)).is_err());
+    for cursor in ["not-a-cursor", "e30", &"a".repeat(4_097)] {
+        assert!(
+            SearchQuery::with_cursor("测试", 0, Some("app"), Some(cursor)).is_err(),
+            "{cursor}"
+        );
+    }
+    assert!(SearchQuery::new("字", 0, Some("app")).is_ok());
     assert!(matches!(
-        SearchQuery::new("字", 1, Some("app")),
+        SearchQuery::new("字", 0, Some("website")),
         Err(CatalogError::UnsupportedSource)
     ));
     for id in [
@@ -63,6 +94,52 @@ fn validates_queries_before_transport() {
         validate_detail(ID, Some("1003")),
         Err(CatalogError::UnsupportedContent)
     );
+}
+
+#[test]
+fn app_search_requires_complete_advancing_cursor_context() {
+    for body in [b"null".as_slice(), b"{}", b"{\"search_tabs\":[]}"] {
+        assert_eq!(
+            parse_app_search(body, "测试", 0),
+            Err(CatalogError::InvalidData)
+        );
+    }
+    for body in [
+        b"{\"search_tabs\":[{\"tab_type\":11,\"has_more\":true,\"next_offset\":6,\"data\":[]}]}".as_slice(),
+        b"{\"search_tabs\":[{\"tab_type\":11,\"has_more\":true,\"next_offset\":6,\"search_id\":\"id\",\"data\":[]}]}",
+    ] {
+        let empty = parse_app_search(body, "测试", 0).unwrap();
+        assert!(!empty.has_more);
+        assert!(empty.cursor.is_none());
+    }
+    let mut data: Value = serde_json::from_slice(APP_SEARCH).unwrap();
+    data["search_tabs"][1]["next_offset"] = json!(0);
+    assert!(parse_app_search(&serde_json::to_vec(&data).unwrap(), "测试", 0).is_err());
+    data["search_tabs"][1]["next_offset"] = json!(6);
+    data["search_tabs"][1]["search_id"] = json!(11);
+    assert!(parse_app_search(&serde_json::to_vec(&data).unwrap(), "测试", 0).is_err());
+    data["search_tabs"][1]["search_id"] = json!("####11@synthetic");
+    data["search_tabs"][1]["has_more"] = json!(false);
+    let terminal = parse_app_search(&serde_json::to_vec(&data).unwrap(), "测试", 0).unwrap();
+    assert!(!terminal.has_more);
+    assert!(terminal.cursor.is_none());
+    data["search_tabs"][1]["has_more"] = json!(true);
+    data["search_tabs"][1]["data"] = json!([]);
+    let empty = parse_app_search(&serde_json::to_vec(&data).unwrap(), "测试", 0).unwrap();
+    assert!(empty.items.is_empty());
+    assert!(!empty.has_more);
+    assert!(empty.cursor.is_none());
+    data["search_tabs"][1]["data"] = json!([{
+        "video_data": {
+            "series_id": "7700000000000000009",
+            "title": "创作者合集",
+            "content_type": 1003
+        }
+    }]);
+    let filtered = parse_app_search(&serde_json::to_vec(&data).unwrap(), "测试", 0).unwrap();
+    assert!(filtered.items.is_empty());
+    assert!(filtered.has_more);
+    assert!(filtered.cursor.is_some());
 }
 
 #[test]

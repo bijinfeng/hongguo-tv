@@ -32,6 +32,22 @@ process nonce 与合成 nonce 生成，不含真实注册身份、账号凭据�
 [`jackotom/hongguo-drama`](https://github.com/jackotom/hongguo-drama)
 `b20413b2d46a3d0e5d51e22694cb121477ce1d5d` 的已验证 SDK 封装。
 
+## App 匿名搜索协议参考
+
+`crates/core/src/playback/public_search.rs` 与 `public_sign.rs::sign_search` 实现固定端点的
+匿名 App 短剧搜索。协议形状与互操作字段的只读参考如下：
+
+- [`beilunyang/openhongguo@cac5dbc`](https://github.com/beilunyang/openhongguo/tree/cac5dbc0e1150c0f93e309d8de68bb483f50f499)
+  （Apache-2.0）的 `sdk/catalog.go`、`internal/protocol/app.go` 与相关测试：`tab_type=11`、
+  `count=20`、`offset`／`search_id`／`passback`、`search_tabs` 响应与跨页去重。
+- [`jackotom/hongguo-drama@46e0cd7`](https://github.com/jackotom/hongguo-drama/tree/46e0cd766ed25cfb96c34b11905394cf311c6111)
+  （GPL-3.0）的 `src/native/app-source.js` 与 `src/native/hongguo-app-search.js`：固定 UA／版本
+  参数、v5 签名头集合和续页游标行为。
+
+搜索路径新增的 Rust 代码由本项目编写，未逐行复制上述源码、注释或测试数据；但签名复用了上一节
+已列明 GPL-3.0 归属的 Mobile-v5 实现，因此整条搜索路径不能视为 clean-room，也不能仅凭仓库
+根目录的 LICENSE 推定宽松许可。发行前仍需按上一节的要求确认许可归属与再分发义务。
+
 ## 图标
 
 界面图标来自 Lucide 1.43.0，经官方 `nsh-icon` 0.2.3 与 `nsh-icon-lucide` 0.2.3

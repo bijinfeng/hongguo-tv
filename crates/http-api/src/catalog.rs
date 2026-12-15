@@ -175,12 +175,12 @@ pub(crate) async fn category(
     Ok(Json(CategoryResponse { ok: true, data }))
 }
 
-/// Successful website search page.
+/// Successful App or legacy website search page.
 #[derive(Serialize, ToSchema)]
 pub struct SearchResponse {
     /// Always true.
     pub ok: bool,
-    /// Normalized website page.
+    /// Normalized page with an opaque App cursor when more results exist.
     pub data: SearchResult,
 }
 /// Successful ordinary drama detail.
@@ -199,6 +199,7 @@ pub(crate) struct SearchParams {
     #[serde(default)]
     offset: u32,
     source: Option<String>,
+    cursor: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -274,7 +275,8 @@ pub(crate) async fn suggestions(
 #[utoipa::path(get, path = "/api/v1/search",
     params(("q" = String, Query, description = "Trimmed term, 1–80 Unicode characters"),
         ("offset" = Option<u32>, Query, description = "Website pages consumed, 0–100000"),
-        ("source" = Option<String>, Query, description = "Only web is supported")),
+        ("source" = Option<String>, Query, description = "app (default) or web diagnostics"),
+        ("cursor" = Option<String>, Query, description = "Opaque App continuation; send unchanged")),
     responses((status = 200, body = SearchResponse), (status = 400, body = ApiError),
         (status = 403, body = ApiError), (status = 502, body = ApiError), (status = 504, body = ApiError)))]
 pub(crate) async fn search(
@@ -282,8 +284,13 @@ pub(crate) async fn search(
     params: Result<Query<SearchParams>, QueryRejection>,
 ) -> Result<Json<SearchResponse>, Response> {
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let query = SearchQuery::new(&params.q, params.offset, params.source.as_deref())
-        .map_err(catalog_failure)?;
+    let query = SearchQuery::with_cursor(
+        &params.q,
+        params.offset,
+        params.source.as_deref(),
+        params.cursor.as_deref(),
+    )
+    .map_err(catalog_failure)?;
     let data = client.search(&query).await.map_err(catalog_failure)?;
     Ok(Json(SearchResponse { ok: true, data }))
 }

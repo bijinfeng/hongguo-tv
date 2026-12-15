@@ -1,0 +1,82 @@
+{
+  "code": 0,
+  "search_tabs": [
+    {
+      "tab_type": 1,
+      "has_more": false,
+      "next_offset": 0,
+      "data": []
+    },
+    {
+      "tab_type": 11,
+      "has_more": true,
+      "next_offset": 6,
+      "search_id": "####11@synthetic",
+      "passback": "6",
+      "data": [
+        {
+          "search_high_light": {
+            "title": {
+              "text": "高亮标题"
+            }
+          },
+          "video_data": [
+            {
+              "series_id": 7700000000000000001,
+              "title": "合成短剧",
+              "cover": "https://example.invalid/cover-a.jpg",
+              "episode_cnt": 12,
+              "intro": "合成简介",
+              "content_type": 1004,
+              "tags": ["测试"]
+            }
+          ]
+        },
+        {
+          "video_data": {
+            "series_id": "7700000000000000002",
+            "title": "对象形态",
+            "cover": "https://example.invalid/cover-b.jpg",
+            "episode_count": 8,
+            "content_type": "1004",
+            "category_schema": "[{\"name\":\"悬疑\"},{\"name\":\"悬疑\"},{\"name\":\"合成\"}]"
+          }
+        },
+        {
+          "video_data": [
+            {
+              "series_id": "7700000000000000001",
+              "title": "重复结果",
+              "content_type": 1004
+            }
+          ]
+        },
+        {
+          "video_data": {
+            "series_id": "7700000000000000003",
+            "title": "创作者合集",
+            "content_type": 1003,
+            "album_info": {
+              "album_id_str": "7700000000000000003",
+              "episode_cnt": 3
+            }
+          }
+        },
+        {
+          "video_data": {
+            "series_id": "7700000000000000004",
+            "title": "其他内容",
+            "content_type": 1
+          }
+        },
+        {
+          "video_data": {
+            "series_id": "invalid",
+            "title": "无效结果",
+            "content_type": 1004
+          }
+        }
+      ]
+    }
+  ]
+}

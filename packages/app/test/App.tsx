@@ -925,18 +925,24 @@ export function registerBrowsingTests(
           '*': (request) => {
             const url = new URL(request.url);
             if (url.pathname === '/api/v1/search') {
-              if (!url.searchParams.has('offset'))
-                return ok({ items: [drama], has_more: true, next_offset: 1, source: 'web' });
+              if (!url.searchParams.has('cursor'))
+                return ok({
+                  items: [drama],
+                  has_more: true,
+                  next_offset: 6,
+                  source: 'app',
+                  cursor: 'synthetic-first',
+                });
               pages++;
-              expect(url.searchParams.get('offset')).toBe('1');
-              expect(url.searchParams.get('source')).toBe('web');
+              expect(url.searchParams.get('cursor')).toBe('synthetic-first');
+              expect(url.searchParams.get('source')).toBe('app');
               expect(url.searchParams.get('q')).toBe('重生');
               if (pages === 1) return { status: 503, body: { ok: false, error: '合成分页失败' } };
               return ok({
                 items: [drama, second, second],
                 has_more: false,
-                next_offset: 2,
-                source: 'web',
+                next_offset: 26,
+                source: 'app',
               });
             }
             if (url.pathname === '/api/v1/series/detail')
@@ -979,9 +985,15 @@ export function registerBrowsingTests(
         'POST *': fixture,
         '*': (request) => {
           if (request.url.includes('/search?')) {
-            const more = new URL(request.url).searchParams.has('offset');
+            const more = new URL(request.url).searchParams.has('cursor');
             if (more) pages++;
-            return ok({ items: [drama], has_more: true, next_offset: 1, source: 'web' });
+            return ok({
+              items: [drama],
+              has_more: true,
+              next_offset: 6,
+              source: 'app',
+              cursor: 'synthetic-stuck',
+            });
           }
           return fixture(request);
         },
@@ -1001,6 +1013,48 @@ export function registerBrowsingTests(
     expect(pages).toBe(2);
   });
 
+  shared('duplicate-only continuation ends instead of leaving a dead action', async () => {
+    let pages = 0;
+    const app = await open(entry, {
+      width: 1180,
+      height: 780,
+      network: {
+        'POST *': fixture,
+        '*': (request) => {
+          if (request.url.includes('/search?')) {
+            if (new URL(request.url).searchParams.has('cursor')) {
+              pages++;
+              return ok({
+                items: [drama],
+                has_more: true,
+                next_offset: 26,
+                source: 'app',
+                cursor: 'synthetic-next-page',
+              });
+            }
+            return ok({
+              items: [drama],
+              has_more: true,
+              next_offset: 6,
+              source: 'app',
+              cursor: 'synthetic-first',
+            });
+          }
+          return fixture(request);
+        },
+      },
+    });
+    if (target === 'tv') await app.press('id:nav-search');
+    await app.type('id:search-input', '重生');
+    await app.submit('id:search-input');
+    await app.waitFor('id:search-more');
+    await app.press('id:search-more');
+    await app.waitFor('id:search-more', { state: 'gone' });
+    expect(pages).toBe(1);
+    expect(app.count('id:drama-123')).toBe(1);
+    app.dispose();
+  });
+
   shared(
     'query, refresh and disposal cancel owned continuation even when its transport ignores abort',
     async () => {
@@ -1010,7 +1064,7 @@ export function registerBrowsingTests(
         await app.waitFor('100');
         await app.press('替换宿主');
         await app.press('追加两次');
-        await app.waitFor('request-旧查询-first|request-旧查询-1');
+        await app.waitFor('request-旧查询-first|request-旧查询-synthetic-next');
         await app.press(action);
         await app.waitUntil(() => app.texts().some((text) => text.includes('cancelled')));
         await app.press('完成旧页');

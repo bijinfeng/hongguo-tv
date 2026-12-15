@@ -67,6 +67,7 @@ struct Search {
     #[serde(default)]
     offset: u32,
     source: Option<String>,
+    cursor: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -299,7 +300,13 @@ impl Request {
                 let p: Search =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
                 Ok(Self::Search(
-                    SearchQuery::new(&p.q, p.offset, p.source.as_deref()).map_err(catalog_error)?,
+                    SearchQuery::with_cursor(
+                        &p.q,
+                        p.offset,
+                        p.source.as_deref(),
+                        p.cursor.as_deref(),
+                    )
+                    .map_err(catalog_error)?,
                 ))
             }
             ("/api/v1/search/suggestions", None) => {

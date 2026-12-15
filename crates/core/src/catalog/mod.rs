@@ -39,8 +39,9 @@ pub use rankings::{
     RankEntry, RankItem, RankOption, RankPanel, RankParams, RankQuery, RankResult, parse_rankings,
 };
 
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 pub(crate) use parse::{cover_fallback, public_cover, series_status};
-pub use parse::{parse_detail, parse_search};
+pub use parse::{parse_app_search, parse_detail, parse_search};
 use serde::{Deserialize, Serialize};
 pub use series_detail::{SeriesActor, SeriesDetail, parse_series_detail};
 use std::{error::Error, fmt};
@@ -108,49 +109,172 @@ pub struct Drama {
     pub tags: Option<Vec<String>>,
 }
 
-/// Website page result; continuation offsets count pages already consumed.
+/// Search page result. App continuation is opaque; website continuation is a page offset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct SearchResult {
     /// Unique drama summaries, including an empty array for no matches.
     pub items: Vec<Drama>,
-    /// Whether a further website page is available.
+    /// Whether a further page is available.
     pub has_more: bool,
-    /// Consumed website page number; send as the next offset.
+    /// Website pages consumed, or the App offset represented by `cursor`.
     pub next_offset: u32,
-    /// Catalog source. Optional for legacy fixture compatibility; this service always emits web.
+    /// Search source (`app` or `web`); optional only for legacy fixtures.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pub source: Option<String>,
+    /// Opaque App continuation. Send it back unchanged as `cursor`; website results omit it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub cursor: Option<String>,
+}
+
+/// Fixed search families; the client cannot choose an arbitrary upstream endpoint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchSource {
+    /// Registered anonymous App search.
+    App,
+    /// Legacy website search, retained for explicit diagnostics.
+    Web,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct AppSearchCursor {
+    v: u8,
+    term: String,
+    pub(crate) search_id: String,
+    pub(crate) passback: String,
+    pub(crate) next_offset: u32,
+}
+impl AppSearchCursor {
+    const VERSION: u8 = 1;
+    pub(crate) fn new(
+        term: &str,
+        search_id: &str,
+        passback: &str,
+        next_offset: u32,
+    ) -> Result<Self, CatalogError> {
+        if !valid_cursor_part(search_id) || !valid_cursor_part(passback) {
+            return Err(CatalogError::InvalidData);
+        }
+        if next_offset == 0 || next_offset > 100_000 {
+            return Err(CatalogError::InvalidData);
+        }
+        Ok(Self {
+            v: Self::VERSION,
+            term: term.into(),
+            search_id: search_id.into(),
+            passback: passback.into(),
+            next_offset,
+        })
+    }
+    pub(crate) fn encode(&self) -> Result<String, CatalogError> {
+        let body = serde_json::to_vec(self).map_err(|_| CatalogError::InvalidData)?;
+        if body.len() > 2_048 {
+            return Err(CatalogError::InvalidData);
+        }
+        Ok(URL_SAFE_NO_PAD.encode(body))
+    }
+    fn decode(value: &str) -> Result<Self, CatalogError> {
+        if value.is_empty() || value.len() > 4_096 {
+            return Err(CatalogError::InvalidInput);
+        }
+        let body = URL_SAFE_NO_PAD
+            .decode(value)
+            .map_err(|_| CatalogError::InvalidInput)?;
+        let cursor: Self = serde_json::from_slice(&body).map_err(|_| CatalogError::InvalidInput)?;
+        if cursor.v != Self::VERSION
+            || !valid_cursor_part(&cursor.search_id)
+            || !valid_cursor_part(&cursor.passback)
+            || cursor.next_offset == 0
+            || cursor.next_offset > 100_000
+        {
+            return Err(CatalogError::InvalidInput);
+        }
+        Ok(cursor)
+    }
+}
+fn valid_cursor_part(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value.bytes().all(|byte| (0x21..=0x7e).contains(&byte))
 }
 
 /// Validated search input shared by all transports.
 #[derive(Debug, Clone)]
 pub struct SearchQuery {
     term: String,
+    source: SearchSource,
     page: u32,
+    cursor: Option<AppSearchCursor>,
 }
 impl SearchQuery {
-    /// Validate a term, zero-based consumed-page offset, and optional website source.
+    /// Validate a first-page search. Missing source selects the registered App search.
     pub fn new(term: &str, offset: u32, source: Option<&str>) -> Result<Self, CatalogError> {
+        Self::with_cursor(term, offset, source, None)
+    }
+    /// Validate a first page or continue an App search with its opaque cursor.
+    pub fn with_cursor(
+        term: &str,
+        offset: u32,
+        source: Option<&str>,
+        cursor: Option<&str>,
+    ) -> Result<Self, CatalogError> {
         let term = term.trim();
         if term.is_empty() || term.chars().count() > 80 || offset > 100_000 {
             return Err(CatalogError::InvalidInput);
         }
-        if source.is_some_and(|s| !s.is_empty() && s != "web") {
-            return Err(CatalogError::UnsupportedSource);
+        let source = match source.map(str::trim).filter(|value| !value.is_empty()) {
+            None | Some("app") => SearchSource::App,
+            Some("web") => SearchSource::Web,
+            Some(_) => return Err(CatalogError::UnsupportedSource),
+        };
+        let cursor = match (source, cursor.filter(|value| !value.is_empty())) {
+            (SearchSource::App, Some(value)) if offset == 0 => {
+                Some(AppSearchCursor::decode(value)?)
+            }
+            (SearchSource::App, Some(_)) => return Err(CatalogError::InvalidInput),
+            (SearchSource::App, None) if offset == 0 => None,
+            (SearchSource::App, None) => return Err(CatalogError::InvalidInput),
+            (SearchSource::Web, Some(_)) => return Err(CatalogError::InvalidInput),
+            (SearchSource::Web, None) => None,
+        };
+        if cursor.as_ref().is_some_and(|cursor| cursor.term != term) {
+            return Err(CatalogError::InvalidInput);
         }
         Ok(Self {
             term: term.into(),
-            page: offset + 1,
+            source,
+            page: if source == SearchSource::Web {
+                offset + 1
+            } else {
+                1
+            },
+            cursor,
         })
     }
     /// Trimmed term.
     pub fn term(&self) -> &str {
         &self.term
     }
-    /// One-based website page.
+    /// Fixed source for this page.
+    pub fn source(&self) -> SearchSource {
+        self.source
+    }
+    /// One-based website page; App calls use `app_offset`.
     pub fn page(&self) -> u32 {
         self.page
+    }
+    /// Current App offset, or zero for the first page.
+    pub(crate) fn app_offset(&self) -> u32 {
+        self.cursor
+            .as_ref()
+            .map(|cursor| cursor.next_offset)
+            .unwrap_or(0)
+    }
+    /// Validated App continuation fields.
+    pub(crate) fn app_cursor(&self) -> Option<&AppSearchCursor> {
+        self.cursor.as_ref()
     }
 }
 

@@ -10,6 +10,8 @@ use tokio::{
 };
 
 const SEARCH: &str = include_str!("../../../../../contracts/fixtures/catalog/search.input.json");
+const APP_SEARCH: &str =
+    include_str!("../../../../../contracts/fixtures/catalog/app-search.input.json");
 const DETAIL: &str = include_str!("../../../../../contracts/fixtures/catalog/detail.input.html");
 const SUGGESTIONS: &str =
     include_str!("../../../../../contracts/fixtures/catalog/suggestions.input.json");
@@ -54,7 +56,8 @@ async fn server(responses: Vec<String>) -> Server {
                 }
             }
             captured.fetch_add(1, Ordering::SeqCst);
-            tx.send(String::from_utf8(request).unwrap()).unwrap();
+            tx.send(String::from_utf8_lossy(&request).into_owned())
+                .unwrap();
             let _ = socket.write_all(response.as_bytes()).await;
         }
     });
@@ -72,7 +75,7 @@ fn response(status: u16, body: &str, headers: &str) -> String {
     )
 }
 fn query() -> SearchQuery {
-    SearchQuery::new("字 &?=+", 0, None).unwrap()
+    SearchQuery::new("字 &?=+", 0, Some("web")).unwrap()
 }
 fn client(server: &Server) -> CatalogClient {
     let mut client = CatalogClient::for_loopback_tests(&server.origin).unwrap();
@@ -178,6 +181,64 @@ async fn encodes_queries_and_preserves_anonymous_page_and_detail_contracts() {
         assert!(!request.contains("\r\nauthorization:"));
         assert!(request.contains("\r\nreferer: http://127.0.0.1:"));
     }
+}
+
+#[tokio::test]
+async fn registered_app_search_carries_the_complete_cursor_and_supported_families() {
+    let registration =
+        r#"{"device_id_str":"90071992547409931234","install_id_str":"90071992547409939999"}"#;
+    let page2 = APP_SEARCH
+        .replace("\"next_offset\": 6", "\"next_offset\": 26")
+        .replace("\"passback\": \"6\"", "\"passback\": \"26\"");
+    let mut server = server(vec![
+        response(200, registration, ""),
+        response(200, APP_SEARCH, ""),
+        response(200, &page2, ""),
+    ])
+    .await;
+    let client = client(&server);
+    let first = client
+        .search(&SearchQuery::new("测试", 0, None).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(first.source.as_deref(), Some("app"));
+    assert_eq!(first.items.len(), 2);
+    assert!(first.cursor.is_some());
+    let second = client
+        .search(&SearchQuery::with_cursor("测试", 0, Some("app"), first.cursor.as_deref()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(second.next_offset, 26);
+    let registration = server.requests.recv().await.unwrap().to_ascii_lowercase();
+    assert!(registration.starts_with("post /service/2/device_register/"));
+    let first = server.requests.recv().await.unwrap();
+    assert!(
+        first.starts_with("GET /reading/bookapi/search/tab/v?"),
+        "{first}"
+    );
+    assert!(first.contains("&ac=wifi&aid=8662&app_name=novelread&"));
+    assert!(first.contains("&count=20&"));
+    assert!(first.contains("&offset=0&"));
+    assert!(first.contains("&tab_type=11&"));
+    assert!(first.contains("&query=%E6%B5%8B%E8%AF%95&"));
+    let first_lower = first.to_ascii_lowercase();
+    for header in [
+        "\r\nx-khronos:",
+        "\r\nx-ss-req-ticket:",
+        "\r\nx-helios:",
+        "\r\nx-ladon:",
+        "\r\nx-argus:",
+        "\r\nx-gorgon:",
+        "\r\nx-medusa:",
+    ] {
+        assert!(first_lower.contains(header), "{header}");
+    }
+    assert!(!first_lower.contains("\r\ncookie:"));
+    assert!(!first_lower.contains("\r\nauthorization:"));
+    let second = server.requests.recv().await.unwrap();
+    assert!(second.contains("&offset=6&"), "{second}");
+    assert!(second.contains("&search_id=%23%23%23%2311%40synthetic&"));
+    assert!(second.contains("&passback=6&"));
 }
 
 #[tokio::test]

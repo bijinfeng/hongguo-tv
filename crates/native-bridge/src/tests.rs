@@ -554,6 +554,10 @@ async fn upstream(State(state): State<Upstream>, request: HttpRequest) -> Respon
         "/api/search/result" => {
             include_str!("../../../contracts/fixtures/catalog/search.input.json").into_response()
         }
+        "/reading/bookapi/search/tab/v" => {
+            include_str!("../../../contracts/fixtures/catalog/app-search.input.json")
+                .into_response()
+        }
         "/detail" => include_str!("../../../contracts/fixtures/catalog/series-detail.input.html")
             .into_response(),
         "/media" => {
@@ -1614,7 +1618,7 @@ async fn business_calls_share_catalog_contracts_and_durable_guest_history() {
     for (path, expected) in [
         (
             "/api/v1/search?q=test",
-            include_str!("../../../contracts/fixtures/catalog/search.expected.json"),
+            include_str!("../../../contracts/fixtures/catalog/app-search.expected.json"),
         ),
         (
             "/api/v1/series/detail?series_id=7690163276214176792",
@@ -1661,7 +1665,8 @@ async fn native_errors_match_http_without_network_business_dispatch() {
     );
     for (path, body) in [
         ("/api/v1/search?q=", None),
-        ("/api/v1/search?q=x&source=app", None),
+        ("/api/v1/search?q=x&offset=1", None),
+        ("/api/v1/search?q=x&cursor=not-a-cursor", None),
         ("/api/v1/search?q=x&q=y", None),
         ("/api/v1/series/detail?series_id=11&content_type=1003", None),
         ("/api/v1/play/info?series_id=11&vid=22&mode=file", None),

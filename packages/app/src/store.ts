@@ -147,9 +147,14 @@ export function createStore(
     (q, { signal }) => {
       resetContinuation();
       return request<SearchResult>(
-        `/api/v1/search?q=${encodeURIComponent(q)}&source=web`,
+        `/api/v1/search?q=${encodeURIComponent(q)}&source=app`,
         signal,
       ).then((value) => {
+        if (
+          value.has_more &&
+          (value.source !== 'app' || typeof value.cursor !== 'string' || value.cursor.length === 0)
+        )
+          throw new CoreError('搜索分页数据无效，请重试。', 'SEARCH_PAGE_INVALID', 502);
         resultsQuery.set(q);
         return value;
       });
@@ -162,10 +167,13 @@ export function createStore(
     const current = catalog();
     if (!current?.has_more || results.state() !== 'ready' || loadingMore()) return;
     const offset = current.next_offset;
+    const cursor = current.cursor;
     if (
-      (current.source !== undefined && current.source !== 'web') ||
+      current.source !== 'app' ||
+      typeof cursor !== 'string' ||
+      cursor.length === 0 ||
       !Number.isInteger(offset) ||
-      offset < 1 ||
+      offset < 0 ||
       offset > 100000
     ) {
       moreError.set('搜索分页数据无效，请重新搜索。');
@@ -180,17 +188,21 @@ export function createStore(
     moreError.set('');
     try {
       const next = await request<SearchResult>(
-        `/api/v1/search?q=${encodeURIComponent(term)}&offset=${offset}&source=web`,
+        `/api/v1/search?q=${encodeURIComponent(term)}&source=app&cursor=${encodeURIComponent(cursor)}`,
         abort.signal,
       );
       if (!owns()) return;
       if (
         !Array.isArray(next?.items) ||
         typeof next.has_more !== 'boolean' ||
-        (next.source !== undefined && next.source !== 'web') ||
+        next.source !== 'app' ||
         !Number.isInteger(next.next_offset) ||
-        next.next_offset <= offset ||
-        next.next_offset > 100001
+        next.next_offset < offset ||
+        next.next_offset > 100000 ||
+        (next.has_more &&
+          (next.next_offset <= offset ||
+            typeof next.cursor !== 'string' ||
+            next.cursor.length === 0))
       )
         throw new CoreError('搜索分页数据无效，请重试。', 'SEARCH_PAGE_INVALID', 502);
       const seen = new Set(current.items.map((item) => item.series_id));
@@ -199,7 +211,13 @@ export function createStore(
         seen.add(item.series_id);
         return true;
       });
-      continued.set({ ...next, items: [...current.items, ...added] });
+      const hasMore = next.has_more && added.length > 0;
+      continued.set({
+        ...next,
+        items: [...current.items, ...added],
+        has_more: hasMore,
+        cursor: hasMore ? next.cursor : undefined,
+      });
     } catch (error) {
       if (owns()) {
         console.warn('搜索追加失败', error);
