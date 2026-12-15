@@ -114,7 +114,7 @@ export function classify(path) {
   if (NATIVE.test(normalized)) return { ...none, rust: true, security: true };
   // Standalone Rust services are workspace members, so clippy/nextest compile and test them,
   // but they are deployed independently and never reach a desktop, TV or Web UI artifact.
-  if (/^services\/(?:core-api|status)\/(?:src|tests)\//.test(normalized))
+  if (/^services\/(?:core-api|status)\/(?:src|tests|web)\//.test(normalized))
     return { ...none, rust: true, security: true };
   if (/^services\/(?:core-api|status)\/Cargo\.toml$/.test(normalized))
     return { ...none, rust: true, security: true };
@@ -249,7 +249,7 @@ export function classifyReason(path) {
   if (NATIVE.test(normalized))
     return { path: normalized, category: 'shared', reason: 'Rust workspace member' };
   if (
-    /^services\/(?:core-api|status)\/(?:src|tests)\/|^services\/(?:core-api|status)\/Cargo\.toml$/.test(
+    /^services\/(?:core-api|status)\/(?:src|tests|web)\/|^services\/(?:core-api|status)\/Cargo\.toml$/.test(
       normalized,
     )
   )

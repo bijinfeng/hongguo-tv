@@ -2,7 +2,7 @@
 
 ## Context
 
-用户提供一台 VPS，要求检查“接口能不能正常响应、视频源能不能播放”。检查由 VPS 承担，网页只展示结果：
+用户提供一台 VPS，要求检查“接口能不能正常响应、视频源能不能播放”。检查与运维展示都由 VPS 承担，官网不承载也不链接该内部工具：
 
 - **服务检查（VPS）**：在固定网络上用真实 Rust 客户端代码请求内容站、目录接口、播放取源，取真实播放模型并读取一小段媒体。它能回答“接口是否正常、媒体源是否可取”，不能证明解码播放，也不代表每个用户。
 
@@ -24,8 +24,8 @@ CORS 实测（2026-12-03，`Origin: https://example.com`）：
 
 - VPS 每分钟用真实 `CatalogClient` / playback provider 检查内容站、目录、播放取源和媒体段。
 - 媒体检查只取小段 Range，验证状态/类型/字节，不下载整片、不落库、不宣称解码通过。
-- 状态页展示检查步骤、延迟、失败类别、监控点、最后检查时间和数据过期状态。
-- 下载页继续从签名清单构建，静态站部署 GitHub Pages；状态 API 独立部署在 VPS。
+- 状态服务内嵌维护者页面，展示检查步骤、延迟、失败类别、监控点、最后检查时间和数据过期状态；官网与客户端不露出。
+- 下载页继续从签名清单构建，静态站部署 GitHub Pages；状态页、API 与 MCP 独立部署在 VPS。
 - 状态服务单进程、SQLite、告警、备份、外部 uptime；不引入 Cloudflare/Vercel/D1/DO。
 
 **Non-Goals:**
@@ -41,9 +41,9 @@ CORS 实测（2026-12-03，`Origin: https://example.com`）：
 ```mermaid
 flowchart LR
   Browser[访客浏览器] -->|静态页| Pages[GitHub Pages]
-  Pages --> StatusPage[服务状态页]
-  StatusPage -->|JSON 轮询| API[VPS 状态 API]
   Browser -->|直链下载| GitHub[GitHub Releases]
+  Maintainer[维护者浏览器] -->|认证| StatusPage[VPS 内部运维页]
+  StatusPage -->|同源 JSON| API[VPS 状态 API]
 
   Build[Pages 构建] -->|校验 latest.json / tv-latest.json| GitHub
 
@@ -58,16 +58,16 @@ flowchart LR
   Uptime[外部 uptime] -->|/readyz| API
 ```
 
-- `apps/site`：静态 Astro + Solid，GitHub Pages。`/status` 展示 VPS 检查；不再提供浏览器网络检测。
-- `services/status`：Rust + Tokio + axum + rusqlite + `hongguo-core`。唯一 VPS 进程；调度、检查、SQLite、API、告警。
+- `apps/site`：静态 Astro + Solid，GitHub Pages。只有首页与下载；不发布、不嵌入、不链接内部状态页。
+- `services/status`：Rust + Tokio + axum + rusqlite + `hongguo-core`。唯一 VPS 进程；调度、检查、SQLite、内嵌运维页、API、告警与 MCP。
 - `crates/core`：新增诊断入口，复用现有 `CatalogClient`、playback provider/model、媒体读取；不复制上游请求路径。
 
 ## Decisions
 
 ### 1. 只做 VPS 服务状态，不做浏览器网络检测
 
-- `/status` 的数据来自 VPS canary，代表 VPS 所在网络；页面写“监控点：<配置的 VPS 地区>”，不写成“全国/所有用户”。
-- 删除浏览器 `/check`、CORS 目标清单和“我的网络”结果；网页不再向上游发检测请求，只读 VPS API。
+- 状态服务根路径的数据来自 VPS canary，代表 VPS 所在网络；页面写“监控点：<配置的 VPS 地区>”，不写成“全国/所有用户”。
+- 删除浏览器 `/check`、CORS 目标清单和“我的网络”结果；运维页不再向上游发检测请求，只同源读取 VPS API。
 - VPS 正常不代表某个用户网络正常；页面明确写“媒体段可验证源可用，解码/实际播放未验证；完整播放需客户端验收”。
 
 ### 2. Rust canary 复用真实客户端代码
@@ -102,11 +102,13 @@ flowchart LR
 
 ### 5. API
 
+- `GET /`：Askama 编译期模板渲染的维护者页面；`/status`、`/status/` 永久跳转到 `/`；CSS/JS/favicon 同一 origin。
 - `GET /api/status.json`：schemaVersion、generatedAt、stale、vantage（id/label）、overall、steps/components、uptime、lastRuns、incidents。
+- `GET /api/history.json`：最近 7 天、3 小时桶的步骤历史。
 - `GET /api/incidents.json?days=90`。
 - `/healthz`：进程存活；`/readyz`：SQLite 可写、调度心跳、最近成功检查。
-- CORS allowlist 只允许 Pages origin 和本地开发 origin；`Vary: Origin`；不启用 credentials。
-- JSON 缓存 10–15s，ETag。公开 read-only；手工事件/维护需要 `ADMIN_TOKEN`，不开放后台 UI。
+- CORS 是可选的额外消费者 allowlist；同源运维页不依赖它。配置后才输出精确 origin、`Vary: Origin`，不启用 credentials。
+- JSON 缓存 10–15s，ETag。未登录运维页跳转到 Rust/Askama 登录页，登录后使用 HttpOnly、SameSite=Strict 会话 Cookie；状态 JSON 需要会话或脚本 Basic 凭证，通用 CSS/JS 静态资源不含数据；服务默认只监听 loopback，代理提供 TLS 并可叠加 ACL；`/healthz`、`/readyz` 留给外部探针；手工维护需要 `ADMIN_TOKEN`。
 
 ### 6. 状态机与过期表达
 
@@ -118,7 +120,7 @@ flowchart LR
 
 ### 7. 页面与视觉
 
-- `/status`：
+- `/`（维护者视图，不发布到官网）：
   - 总体横幅：“接口与媒体源正常（解码未验证）” / “部分检查失败” / “数据过期”。
   - 步骤行：内容站、目录接口、播放取源、媒体段、GitHub 分发；显示状态、延迟、HTTP/字节数/错误类别。
   - 监控点、最后检查、下次检查、数据新鲜度；最近事件/历史可选。
@@ -126,34 +128,34 @@ flowchart LR
   - 指针悬停或键盘聚焦时间桶时，该桶保留原状态色，同一服务行的其他桶压暗，其他行不变；锚定提示显示本地时间及 UTC 偏移、桶内汇总状态。`null` 表示暂无历史记录，`no_data` 表示有检查但该步骤没有可用结果；状态按桶内最差结果显示，不伪称单次探测时间或延迟。触屏点按显示同一提示。
   - 每条时间带提供一个键盘停靠点，左右方向键浏览桶，Home/End 到首尾；离开该行后清除聚焦态，提示不遮挡相邻行。
   - 说明：“媒体段可获取不等于可播放；完整播放需客户端验收。”
-- 页面共享站点 token、页头页脚、深浅主题、响应式；结果不只靠颜色。
-- 下载页/首页入口统一为“查看服务状态”；不再提供“检测我的网络”。
+- 页面只依赖内嵌资源、同源 API 与系统字体；使用 `noindex`、CSP、禁止 iframe 嵌入，结果不只靠颜色。
+- 官网不出现“查看服务状态”入口；下载页与首页不引用状态服务域名或 API。
 
 ### 8. 部署与运维
 
-- VPS：Rust release binary + systemd unit（或 Docker compose），Caddy 反代 TLS；SQLite 数据目录；`/data` 持久化。
-- 环境变量：`SITE_ORIGIN`、`VANTAGE_ID`、`VANTAGE_LABEL`、`PORT`、`DATA_DIR`、`ALERT_PROVIDER`、`ALERT_WEBHOOK_URL`、`ADMIN_TOKEN`。`.env.example` 只放占位符。
-- 站点构建：`SITE_URL`、`BASE_PATH`、`PUBLIC_STATUS_API_URL`；`PUBLIC_STATUS_API_URL` 必须是 VPS 状态 API 的绝对 origin，并与服务的 `SITE_ORIGIN` allowlist 对应。
+- VPS：Rust release binary + systemd unit，OpenResty/1Panel 负责 TLS；应用内置登录会话，代理可叠加 ACL；SQLite 数据目录。
+- 环境变量：`HOST`、`PORT`、`VANTAGE_ID`、`VANTAGE_LABEL`、`DATA_DIR`、`OPERATOR_USER`、`OPERATOR_PASSWORD`、`SESSION_TTL_SECONDS`、`SESSION_COOKIE_SECURE`、`ALERT_PROVIDER`、`ALERT_WEBHOOK_URL`、`ADMIN_TOKEN`、`MCP_TOKEN`、`MCP_HOSTS`；`SITE_ORIGIN` 只有在增加跨域消费者时设置。`.env.example` 只放占位符。
+- 站点构建：`SITE_URL`、`BASE_PATH`；不存在状态 API 构建变量。
 - 发布：GitHub Actions 构建 Linux x86_64 二进制/镜像，`workflow_dispatch` + environment approval；上传固定 SHA 产物，VPS 拉取/重启，检查 `/readyz`，失败回滚上一版。
-- 外部 uptime 每分钟检查 `/readyz`；调度器每轮向 dead-man URL 发心跳；SQLite 每日备份到对象存储或 VPS 外目录；备份恢复演练。
-- 站点仍在 GitHub Pages；CORS 经 Caddy 配置；状态 API 与站点独立失效。
+- 外部 uptime 轮询 `/readyz`；SQLite 每日在线备份并保留 14 天，已做独立恢复演练；站点与状态服务独立失效。
 - 监控点由 `VANTAGE_LABEL` 配置（例如“VPS · 香港”），不自动推断城市；VPS 迁移时更新配置并记录。
 
 ### 9. 测试与验收
 
 - Rust core 诊断：fixture 覆盖内容/目录/详情/播放模型/媒体 Range 成功、404/500、超时、空段、错误 content-type；断言不落媒体、不泄漏 URL/key。
 - 状态服务：调度单轮不重叠、SQLite 写入/rollup/保留、状态机、CORS、ETag、告警去重、`/readyz`。
-- 站点：`astro check/build`；下载构建校验；状态页轮询与过期/不可达状态；无横向溢出、无 console error。
+- 官网：`astro check/build/test`；下载构建校验；确认构建产物没有状态页、外链、API origin 或秘密。
+- 状态服务页面：`test:status-web`；真实浏览器验收同源轮询、历史、过期/不可达、无横向溢出、无 console error。
 - 真实验收：VPS 连续 24h 检查；记录实际 API 状态、媒体段字节、延迟、失败；断网/停服务验证 stale 和 `/readyz`；从目标地区下载客户端。
 - 解码/播放：明确未由网页/canary 验证，需客户端实际播放；记录为“已实现待客户端验收”。
 
 ## Visual Design
 
-站点视觉沿用已确认的官网方向：品牌橙 `#fa7705`、系统字体、深色 `#08090a`/`#101213` 与浅色 `#f7f7f4`/`#ffffff` 两套表面、细线分隔、4/8/12/16/24/32/40/48 间距、8/12/18/28/999 圆角；正文 16/1.75，元信息 13，标签 12。结果色只用于状态：ok `#3fb950`/`#1a7f37`，warn `#d29922`/`#9a6700`，down `#f85149`/`#cf222e`，nodata `#8b949e`/`#6e7781`。
+状态服务沿用同一品牌色与排版分寸，但不是官网页面：品牌橙 `#fa7705`、系统字体、深色 `#08090a`/`#101213` 与浅色 `#f7f7f4`/`#ffffff` 两套表面、细线分隔；正文 16/1.75，元信息 13，标签 12。结果色只用于状态：ok `#3fb950`/`#1a6c2e`，warn `#d29922`/`#7a5200`，down `#f85149`/`#cf222e`，nodata `#8b949e`/`#5c6570`。
 
-- `/status`：总体横幅（limited 蓝表示“接口与媒体源正常、解码未验证”；amber 部分失败；gray 数据过期）→ 5 个步骤行（内容站、目录接口、播放取源、媒体段、GitHub 分发）→ 媒体段说明 → 方法/边界 → 演示切换。每行显示状态、延迟、方式标签和有限元数据；媒体段明确写“可获取 ≠ 可播放”。
-- 页面共享页头/页脚/主题/响应式；390/768/1024/1440 无横向溢出；结果不只靠颜色；轮询只在数据变化时更新；减少动态时保持文字状态。
-- 设计评审原型是 `红果官网-设计原型.html`（服务状态 + 下载 + FAQ），只作评审，不作为第二套生产实现；生产视觉以 `apps/site` 源码为准。
+- `/`：维护者标题、总体结论、监控点与时间 → 脚本文本/目录/详情、播放/媒体、分发三组步骤 → 7 天历史 → 图例、刷新与 JSON。每行显示状态、延迟和有限元数据；媒体段明确写“可获取 ≠ 可播放”。
+- 390/768/1024/1440 无横向溢出；结果不只靠颜色；键盘可操作历史；减少动态时保持文字状态。
+- 旧官网状态页原型只作历史参考，不再作为生产实现；官网与内部状态页不得出现同一页面两份实现。
 
 - **上游 v1 选集 ID 兼容（2026-12-04 已解决）**：真实 detail 的 `vid_list` 只给 `v1_...` 预览 ID，`PlaybackRequest` 只接受数字 ID。上游 #52 在 `CatalogClient::detail` 中用匿名 App 选集目录补全数字 `vid`，诊断已能继续到播放取源和媒体 Range；本次没有放宽 ID 校验。媒体段成功仍只代表源可取字节，解码与实际播放仍由客户端验收。
 
@@ -171,10 +173,10 @@ flowchart LR
 
 1. **P0 core 诊断**：`crates/core` 诊断入口 + fixture 测试；内容/目录/详情/播放模型/媒体 Range。
 2. **P1 VPS 服务**：`services/status` axum/rusqlite/调度/API/告警；本地 fixture 跑通。
-3. **P2 站点**：`apps/site` 静态页、下载构建校验、`/status` 展示；Pages 部署。
+3. **P2 站点与服务页面**：`apps/site` 静态页与下载构建校验；状态服务内嵌维护者页面；两边独立部署且无互相链接。
 4. **P3 VPS 部署与验收**：systemd/Docker + Caddy + 备份 + 外部 uptime；24h 真实检查；客户端播放验收。
 
-回滚：站点回滚上一版 Pages；VPS 回滚上一版二进制；SQLite 迁移向前兼容；媒体/检查结果不进入备份之外的持久内容。
+回滚：站点回滚上一版 Pages；VPS 回滚上一版二进制；SQLite 迁移向前兼容；媒体/检查结果不进入备份之外的持久内容。旧 `/status/` 链接永久跳转到状态服务根页面，不再回到官网。
 
 ## Open Questions
 

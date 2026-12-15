@@ -38,7 +38,8 @@
     "dev:site": "pnpm --filter @hongguo/site dev",
     "check:site": "pnpm --filter @hongguo/site check",
     "build:site": "pnpm --filter @hongguo/site build",
-    "test:site": "pnpm --filter @hongguo/site test"
+    "test:site": "pnpm --filter @hongguo/site test",
+    "test:status-web": "node --test services/status/web/test/*.test.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

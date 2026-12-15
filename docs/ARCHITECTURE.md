@@ -20,7 +20,7 @@
 ```text
 apps/desktop|tv/           薄产品入口、NSH 清单与宿主装配
 apps/harness/              无头浏览器验收宿主，不含 Rust crate，不发行
-apps/site/                 GitHub Pages 静态官网、下载页与服务状态页
+apps/site/                 GitHub Pages 静态官网与下载页
 packages/app/              页面、共享业务、导航与媒体状态
 packages/ui/               公共控件、主题、图标和动效
 packages/core-client/      平台无关 CoreClient、HTTP/native transport
@@ -30,7 +30,7 @@ crates/http-api/           HTTP 路由、来源策略、OpenAPI 导出
 crates/native-bridge/      原生会话、取消／销毁与媒体监听
 crates/updater/            独立发行清单验签／下载，不调用内容服务
 services/core-api/         Tokio 进程、loopback 监听及关闭，只服务验收与 http-preview
-services/status/           VPS 状态 canary、SQLite 证据与只读状态 API
+services/status/           VPS 状态 canary、维护者页面、SQLite 证据、只读 API 与 MCP
 tooling/                   工程编排及其回归，不进入 UI bundle
 contracts/                 OpenAPI 与去敏 fixture 说明
 docs/                      按任务导航、契约与当前状态
@@ -89,9 +89,11 @@ FFI／JNI 定义分配／释放方、线程、回调注销、取消与幂等销�
 
 ## 官网与状态服务
 
-`apps/site` 是独立静态站，部署 GitHub Pages。下载页在构建时读取并校验 `latest.json`／`tv-latest.json`，页面直接链接签名清单中的 GitHub Release 资产；站点不提供浏览器“我的网络”检测，也不代理安装包。服务状态页只轮询独立部署的 VPS status API，不要求 Pages origin 执行服务端代码。
+`apps/site` 是独立静态站，部署 GitHub Pages。下载页在构建时读取并校验 `latest.json`／`tv-latest.json`，页面直接链接签名清单中的 GitHub Release 资产；站点不提供浏览器“我的网络”检测，也不代理安装包。状态服务是维护者内部工具，不在官网、客户端或用户导航中出现，也不从官网链接；站点的构建和运行不读取状态 API。
 
-`services/status` 在固定 VPS 上用同一份 Rust core 执行内容、目录、详情、播放取源、媒体 Range 和 GitHub 清单检查，将受限证据写入 SQLite，并暴露只读 `/api/status.json`、`/api/history.json`、`/api/incidents.json`、`/healthz` 与 `/readyz`。连续结果驱动组件状态机：单次失败先显示异常，连续失败才确认事件；恢复需要连续通过；维护窗口静默告警。incident、时间线和 5 分钟 rollup 持久化，告警按组件和事件去重，webhook 失败不回滚状态。监控点由配置标签表示，仅代表该 VPS 网络。媒体 Range 成功只表示源可取到字节，不解码、不播放、不持久化媒体，也不宣称所有用户可达。CORS 公网配置、外部 uptime、备份恢复、VPS 安装与 24 小时连续巡检属于部署验收，不由站点构建或本地 fixture 证明。
+`services/status` 在固定 VPS 上用同一份 Rust core 执行内容、目录、详情、播放取源、媒体 Range 和 GitHub 清单检查，将受限证据写入 SQLite。同一二进制用 Askama 编译期模板渲染维护者登录页和运维页面，并编译 CSS、JavaScript 与 favicon；根路径同源展示当前结果和 7 天历史，暴露只读 `/api/status.json`、`/api/history.json`、`/api/incidents.json`、`/healthz` 与 `/readyz`，私有 `/mcp` 使用独立 Bearer token。页面设置 `noindex`、CSP 和禁止嵌入，但这不是授权边界：未登录页面跳到 `/login`，会话使用 HttpOnly/SameSite Cookie；状态 JSON 需要会话或 Basic 脚本凭证，静态 CSS/JS 不含数据。服务默认只监听 loopback，反向代理负责 TLS 并可再叠加 ACL；仅把 readiness/health 探针留给外部 uptime，并按 Host 保留 MCP 路由。
+
+连续结果驱动组件状态机：单次失败先显示异常，连续失败才确认事件；恢复需要连续通过；维护窗口静默告警。incident、时间线和 5 分钟 rollup 持久化，告警按组件和事件去重，webhook 失败不回滚状态。SQLite 每日在线备份并做过独立恢复演练。监控点由配置标签表示，仅代表该 VPS 网络。媒体 Range 成功只表示源可取到字节，不解码、不播放、不持久化媒体，也不宣称所有用户可达。第三方 SaaS uptime、异地备份、升级后连续 24 小时观察仍属于部署验收，不由页面构建或本地 fixture 证明。
 
 ## 关键取舍
 

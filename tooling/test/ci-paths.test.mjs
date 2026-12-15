@@ -268,6 +268,11 @@ test('standalone Rust services reach only the Rust matrix and security audit', (
   assert.deepEqual(classify('services/status/README.md'), none);
   assert.deepEqual(classify('services/status/.env.example'), none);
   assert.deepEqual(classify('services/status/deploy/install.sh'), none);
+  assert.deepEqual(classify('services/status/web/status.js'), {
+    ...none,
+    rust: true,
+    security: true,
+  });
 });
 
 test('release workflow changes use the fast process gate', () => {

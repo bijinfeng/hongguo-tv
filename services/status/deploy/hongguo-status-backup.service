@@ -1,0 +1,16 @@
+[Unit]
+Description=Back up the Hongguo status SQLite database
+After=hongguo-status.service
+
+[Service]
+Type=oneshot
+User=hongguo-status
+Group=hongguo-status
+ExecStart=/usr/local/libexec/hongguo-status-backup
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/var/lib/hongguo-status
+ReadWritePaths=/var/backups/hongguo-status

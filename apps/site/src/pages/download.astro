@@ -3,7 +3,6 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 import DownloadPicker from '../islands/DownloadPicker.tsx';
 import releases from '../data/releases.json';
 
-const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
 const assets = [...releases.desktop.assets, ...releases.tv.assets];
 const fetchedAt = new Date(releases.fetchedAt);
 const buildTime = Number.isNaN(fetchedAt.getTime())
@@ -107,17 +106,5 @@ const platformName = (platform: string) =>
       </p>
     </section>
 
-    <section class="section-tight">
-      <div class="status-teaser">
-        <div class="status-teaser-main">
-          <span class="idle-dot" aria-hidden="true"></span>
-          <div>
-            <h3>下载前想确认服务状态？</h3>
-            <p>状态页展示 VPS 每分钟执行的真实接口与媒体检查；媒体段可获取不等于可播放。</p>
-          </div>
-        </div>
-        <a href={`${base}status/`}>查看服务状态 →</a>
-      </div>
-    </section>
   </div>
 </SiteLayout>
