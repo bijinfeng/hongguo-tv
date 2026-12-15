@@ -1,12 +1,78 @@
-# 红果 · NSH
+<p align="center">
+  <img src="./apps/site/public/brand/app-icon.png" width="88" height="88" alt="红果短剧图标">
+</p>
 
-NSH TSX + Rust 的桌面和 Android TV 客户端，采用 pnpm／Cargo 工作区。两端共享业务与基础组件，按键鼠和遥控器适配界面，默认使用包内 Rust。MVP 的验收宿主是 macOS 真机与 Android TV AVD 模拟器（API／ABI 记录，ABI 不作为门槛），Windows／Linux 与物理电视按平台限制记录（见 [ENGINEERING：验收宿主矩阵](./docs/ENGINEERING.md#验收宿主矩阵)）。官方产品已有 Web 端，本仓库不重复实现：`apps/harness` 只是无头浏览器验收宿主，不是产品入口。
+<h1 align="center">红果短剧</h1>
 
-完整 MVP 尚未完成。当前实现、真实验收、开放失败和平台限制统一见[功能台账](./docs/feature-ledger.md)，需求与下一批见[活跃 OpenSpec](./openspec/changes)。
+<p align="center">在电脑和电视上发现短剧，接着上次看到的地方继续看。</p>
 
-## 开始开发
+<p align="center">
+  <a href="https://github.com/bijinfeng/hongguo-tv/releases/latest"><strong>下载最新版本</strong></a>
+  ·
+  <a href="https://github.com/bijinfeng/hongguo-tv/issues">问题反馈</a>
+  ·
+  <a href="./docs/feature-ledger.md">功能状态</a>
+</p>
 
-先安装 Rust／rustup、Node／pnpm 和[官方 NSH CLI](https://nsh.dev/zh-CN/docs/getting-started/)。Node 接受 `package.json#engines` 的 `>=24.2 <27`（`import.meta.main` 与 `node:sqlite` 的门槛），`.node-version` 只钉 CI 安装的参考版本；pnpm 不锁版本（CI 安装 `latest`），NSH 与 Rust 分别由 `.nsh-version`、`rust-toolchain.toml` 管理。
+<p align="center">
+  <a href="https://github.com/bijinfeng/hongguo-tv/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/bijinfeng/hongguo-tv?display_name=tag&sort=semver"></a>
+  <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/bijinfeng/hongguo-tv"></a>
+  <img alt="支持平台" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android%20TV-2f81f7">
+</p>
+
+## 红果是什么
+
+红果短剧是一款使用 NSH TSX + Rust 构建的桌面与 Android TV 客户端。它把找剧、追剧和继续观看放在同一个界面里：桌面端适合键鼠操作，电视端为遥控器和远距离观看设计。
+
+- **发现好剧**：首页推荐、搜索、分类筛选、排行榜和上新日历。
+- **连续观看**：详情、选集、切季、自动连播、播放控制与进度恢复。
+- **留住进度**：观看记录、收藏、追更、预约和观看统计；登录后可同步账号记录。
+- **为大屏而生**：Android TV 端围绕遥控器设计，找剧、选集和播放都不依赖鼠标。
+
+功能范围和当前验收状态以[功能台账](./docs/feature-ledger.md)为准。
+
+## 下载
+
+前往 [GitHub Releases](https://github.com/bijinfeng/hongguo-tv/releases/latest) 下载最新版本。
+
+| 平台         | 安装包      | 说明                                                                     |
+| ------------ | ----------- | ------------------------------------------------------------------------ |
+| macOS arm64  | `.tar.gz`   | ad hoc 签名，首次打开需在“系统设置 → 隐私与安全性”中放行                 |
+| Windows x64  | `setup.exe` | 按当前用户安装，无需管理员权限；暂未签名，SmartScreen 可能提示未知发布者 |
+| Linux x86_64 | `.tar.gz`   | 桌面归档                                                                 |
+| Android TV   | `arm64` APK | 安装时需允许未知来源                                                     |
+
+> [!NOTE]
+> 应用支持自动检查更新。macOS 与 Windows 的安装、升级和失败回退仍在按真实设备逐项验收；Linux 真机安装与更新同样待验证。
+
+macOS 首次打开如果被系统拦截，可在“系统设置 → 隐私与安全性”中点击“仍要打开”。Windows 出现 SmartScreen 时，可选择“更多信息 → 仍要运行”。Android TV 需要先在系统设置中允许当前安装器安装未知应用。
+
+## 当前状态
+
+桌面端和 Android TV 的核心浏览、播放与续播流程已经可用，但并非所有功能都已完成真机验收。当前版本、已知限制、未验边界和开放问题统一记录在[功能台账](./docs/feature-ledger.md)，不在这里重复。
+
+## 常见问题
+
+**有 Web 版吗？**
+
+本仓库只提供桌面和 Android TV 客户端，不重复实现官方已有的 Web 端。`apps/harness` 是验收用的无头浏览器宿主，不是产品入口。
+
+**支持手机吗？**
+
+目前只面向桌面和 Android TV，手机和平板不在当前范围内。
+
+**为什么安装包没有签名？**
+
+macOS 使用 ad hoc 签名，Windows 安装包暂未接入代码签名，因此系统可能显示安全提示。校验和与发行元数据可在对应 Release 中查看。
+
+## 开发
+
+<details>
+<summary>本地开发与构建</summary>
+
+项目使用 pnpm／Cargo 工作区。`apps/*` 是薄入口，`packages/app` 负责共享业务与页面状态，`packages/ui` 负责控件、主题和动效，Rust 核心与持久状态位于 `crates/`。
+
+先安装 Rust／rustup、Node／pnpm 和[官方 NSH CLI](https://nsh.dev/zh-CN/docs/getting-started/)。Node 版本为 `>=24.2 <27`；pnpm 不锁版本；NSH 与 Rust 分别由 `.nsh-version`、`rust-toolchain.toml` 管理。
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
@@ -17,34 +83,40 @@ pnpm doctor:workspace
 ```
 
 ```sh
-pnpm ui:preview      # Web UI，真实 Rust API
-pnpm ui:test         # 两端页面回归，读取真实 Rust API 数据
-pnpm dev --target desktop  # 原生宿主，包内 Rust
-pnpm dev --target tv       # 原生宿主，需要 Android TV 设备环境
-pnpm dev:api          # 宿主验收用的 loopback Rust API
+pnpm ui:preview                 # Web UI，连接真实 Rust API
+pnpm ui:test                    # 两端页面回归
+pnpm dev --target desktop       # 桌面宿主
+pnpm dev --target tv            # Android TV 宿主
+pnpm dev:api                    # 宿主验收用的 loopback Rust API
 pnpm check --target desktop
 pnpm build --target desktop
-pnpm verify:quick --target desktop  # 本地预热；不跑三端 build/test
-pnpm verify           # 完整工程门禁；不等于真实功能验收
-pnpm security         # 安全门禁单列
+pnpm verify:quick --target desktop
+pnpm verify
+pnpm security
 ```
 
-安装细节、运行模式、定向验证和诊断见[开发运行手册](./docs/development.md)；完整工程约束见[ENGINEERING.md](./docs/ENGINEERING.md)。工具缺失必须失败；NSH 改动同时 check 和 build。
+安装细节、运行模式、定向验证和诊断见[开发运行手册](./docs/development.md)，完整工程约束见[ENGINEERING](./docs/ENGINEERING.md)。工具缺失必须失败；NSH 改动同时 check 和 build。
 
-## 找到需要的文档
+</details>
 
-从[文档索引](./docs/README.md)按任务进入，不必每次通读全部文档。
+## 文档
 
-| 要做的事               | 入口                                                                                          |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| 确认产品范围           | [PRODUCT](./docs/PRODUCT.md)                                                                  |
-| 理解依赖和状态所有权   | [ARCHITECTURE](./docs/ARCHITECTURE.md)                                                        |
-| 修改界面或基础组件     | [DESIGN](./DESIGN.md)、[UI 包用法](./packages/ui/README.md)                                   |
-| 查工程、安全与验收标准 | [ENGINEERING](./docs/ENGINEERING.md)                                                          |
-| 判断做到了哪一步       | [功能台账](./docs/feature-ledger.md)                                                          |
-| 开始下一批             | [活跃 OpenSpec](./openspec/changes)                                                           |
-| TV 开发与设备验收      | [Android 宿主](./apps/tv/android/README.md)、[TV 定向验证](./docs/development.md#tv-定向验证) |
-| 构建、更新和发行       | [发行、更新与依赖](./docs/RELEASE.md)                                                         |
-| 追溯旧结论和失败       | GitHub Releases、Git 历史（`git log`）；当前开放阻塞见[功能台账](./docs/feature-ledger.md)    |
+- [产品范围](./docs/PRODUCT.md)
+- [架构与状态所有权](./docs/ARCHITECTURE.md)
+- [界面设计](./DESIGN.md)
+- [UI 组件用法](./packages/ui/README.md)
+- [开发运行手册](./docs/development.md)
+- [工程、安全与验收](./docs/ENGINEERING.md)
+- [功能台账](./docs/feature-ledger.md)
+- [发行、更新与依赖](./docs/RELEASE.md)
+- [Android TV 宿主](./apps/tv/android/README.md)
+- [活跃 OpenSpec](./openspec/changes)
+- [文档索引](./docs/README.md)
 
-Go 迁移链与 `upstream/` 快照已退役；固定行为参考按 [PRODUCT 证据](./docs/PRODUCT.md#evidence-on-hand) 中的外部提交追溯。缓存、运行配置、产物和凭据不入库。安全、安装、签名与升级的剩余项以当前验收为准，不把预览包当作正式交付。
+## 反馈与贡献
+
+遇到问题请提交 [GitHub Issue](https://github.com/bijinfeng/hongguo-tv/issues)，并附上系统版本、应用版本、复现步骤和相关日志。代码、文档和测试改进都欢迎。
+
+## 许可证
+
+本项目使用 [MIT License](./LICENSE)。
