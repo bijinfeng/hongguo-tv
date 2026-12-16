@@ -7,7 +7,7 @@ use axum::{
     routing::{get, post},
 };
 use hongguo_http_api::{DevPolicy, router_with_catalog};
-use hongguo_provider_hongguo::CatalogClient;
+use hongguo_provider_hongguo::{CatalogClient, registration as hongguo_registration};
 use hongguo_provider_host::ProviderService;
 use serde_json::{Value, json};
 use std::sync::{
@@ -269,7 +269,8 @@ async fn plugin_lifecycle_and_sanitized_failures_are_exposed_over_http() {
     ));
     std::fs::create_dir_all(&dir).unwrap();
     let catalog = CatalogClient::for_loopback_tests("http://127.0.0.1:9").unwrap();
-    let providers = ProviderService::with_catalog_and_plugins(catalog.clone(), &dir, true).unwrap();
+    let registration = hongguo_registration(catalog.clone()).unwrap();
+    let providers = ProviderService::with_plugins(vec![registration], &dir, true).unwrap();
     let app = hongguo_http_api::router_with_provider_service(
         DevPolicy::new(8080, None),
         catalog,

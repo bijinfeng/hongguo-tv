@@ -6,10 +6,6 @@ use hongguo_core::catalog::{
     SeriesSeasonsResult,
 };
 use hongguo_playback_host::{PlaybackRouter, PlaybackSelection};
-use hongguo_provider_hongguo::{
-    CatalogClient, HongguoBackend, HongguoPlaybackBackend, PROVIDER_ID as HONGGUO_PROVIDER_ID,
-    PlaybackClient, descriptor as hongguo_descriptor,
-};
 use hongguo_provider_plugin::{LoadedPlugin, PluginBackend, PluginManifestExt, PluginStore};
 use hongguo_provider_runtime::catalog::{
     CalendarQuery, CatalogBackend, CategoryQuery, FeedQuery, NewSeriesQuery, ProviderSearchPage,
@@ -21,9 +17,9 @@ use hongguo_provider_runtime::providers::{
     PROVIDER_PROTOCOL_VERSION, ProviderCapabilities, ProviderDescriptor, ProviderDescriptorExt,
     ProviderError, ProviderFailure, ProviderGroupState, ProviderList, ProviderPluginAction,
     ProviderPluginChange, ProviderPluginChangeResult, ProviderPluginInfo, ProviderRouteKind,
-    ProviderSelection, ProviderTrust, RouteDescriptor, plugin::PluginManifest, valid_native_id,
-    valid_provider_id,
+    ProviderSelection, ProviderTrust, RouteDescriptor, plugin::PluginManifest, valid_provider_id,
 };
+use hongguo_provider_runtime::registration::{ProviderRegistration, ProviderRegistrations};
 use std::{
     collections::{BTreeMap, BTreeSet},
     future::Future,
@@ -38,46 +34,25 @@ use tokio::{sync::watch, time::timeout};
 const MAX_PROVIDERS: usize = 33;
 const PROVIDER_DEADLINE: Duration = Duration::from_secs(12);
 
-/// Legacy request default used only when a caller omits Provider identity.
-pub const DEFAULT_PROVIDER_ID: &str = HONGGUO_PROVIDER_ID;
-
-/// Trim and validate an explicit Provider namespace, falling back to the legacy built-in.
-pub fn normalize_provider_id(value: Option<&str>) -> Result<String, ProviderError> {
+/// Trim and validate a Provider namespace, using the declared default for omitted identity.
+pub fn normalize_provider_id(
+    value: Option<&str>,
+    default_provider_id: Option<&str>,
+) -> Result<String, ProviderError> {
     let value = value
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .unwrap_or(DEFAULT_PROVIDER_ID);
+        .or_else(|| {
+            default_provider_id
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
+        .ok_or(ProviderError::InvalidInput)?;
     if !valid_provider_id(value) {
         return Err(ProviderError::InvalidInput);
     }
     Ok(value.into())
 }
-/// One descriptor with its validated catalog and optional playback adapters.
-pub struct ProviderRegistration {
-    descriptor: ProviderDescriptor,
-    catalog: Arc<dyn CatalogBackend>,
-    playback: Option<Arc<dyn PlaybackBackend>>,
-}
-
-impl ProviderRegistration {
-    /// Register catalog support without claiming playback.
-    pub fn new(descriptor: ProviderDescriptor, catalog: Arc<dyn CatalogBackend>) -> Self {
-        Self {
-            descriptor,
-            catalog,
-            playback: None,
-        }
-    }
-
-    /// Attach the Provider's playback implementation to the same immutable snapshot.
-    pub fn with_playback(mut self, playback: Arc<dyn PlaybackBackend>) -> Self {
-        self.playback = Some(playback);
-        self
-    }
-}
-
-/// Complete registration set assembled before the service becomes ready.
-pub type ProviderRegistrations = Vec<ProviderRegistration>;
 
 /// Immutable assembly of enabled Provider adapters plus host-owned cursor state.
 #[derive(Clone)]
@@ -93,6 +68,7 @@ struct Snapshot {
     revision: u64,
     entries: Vec<Arc<Entry>>,
     by_id: BTreeMap<String, Arc<Entry>>,
+    default_provider_id: Option<String>,
 }
 
 struct Entry {
@@ -104,44 +80,23 @@ struct Entry {
 struct PluginState {
     store: PluginStore,
     debug_unsigned: bool,
-    allow_loopback: bool,
     last_errors: BTreeMap<String, ProviderFailure>,
 }
 
 impl ProviderService {
-    /// Build the production registry from one bounded hongguo catalog client.
-    pub fn new() -> Result<Self, ProviderError> {
-        Self::with_catalog(CatalogClient::new().map_err(ProviderError::from)?)
-    }
-
-    /// Share one catalog transport between HTTP, native and status assembly.
-    pub fn with_catalog(catalog: CatalogClient) -> Result<Self, ProviderError> {
-        Self::from_registrations(vec![hongguo_registration(catalog)?], None)
-    }
-
-    /// Build the shared registry from hongguo plus the host-owned plugin store.
-    pub fn with_catalog_and_plugins(
-        catalog: CatalogClient,
+    /// Build a registry from compiled Provider packages plus host-owned external plugins.
+    pub fn with_plugins(
+        providers: ProviderRegistrations,
         data_dir: &Path,
         debug_unsigned: bool,
-    ) -> Result<Self, ProviderError> {
-        Self::with_catalog_and_plugins_at(catalog, data_dir, debug_unsigned, false)
-    }
-
-    pub(crate) fn with_catalog_and_plugins_at(
-        catalog: CatalogClient,
-        data_dir: &Path,
-        debug_unsigned: bool,
-        allow_loopback: bool,
     ) -> Result<Self, ProviderError> {
         let store = PluginStore::open(data_dir)?;
         let mut plugins = PluginState {
             store,
             debug_unsigned,
-            allow_loopback,
             last_errors: BTreeMap::new(),
         };
-        let mut providers = vec![hongguo_registration(catalog)?];
+        let mut providers = providers;
         providers.extend(plugin_providers(&mut plugins)?);
         Self::from_registrations(providers, Some(plugins))
     }
@@ -178,6 +133,17 @@ impl ProviderService {
         Self::from_registrations(providers, None)
     }
 
+    /// Resolve omitted legacy identity through the default declared by a Provider package.
+    pub fn normalize_provider_id(&self, value: Option<&str>) -> Result<String, ProviderError> {
+        let snapshot = self.current()?;
+        normalize_provider_id(value, snapshot.default_provider_id.as_deref())
+    }
+
+    /// Default Provider declared by the current registry, when one exists.
+    pub fn default_provider_id(&self) -> Result<Option<String>, ProviderError> {
+        Ok(self.current()?.default_provider_id.clone())
+    }
+
     fn current(&self) -> Result<Arc<Snapshot>, ProviderError> {
         self.snapshot
             .read()
@@ -186,9 +152,6 @@ impl ProviderService {
     }
 
     fn record_failure(&self, provider_id: &str, error: Option<ProviderError>) {
-        if provider_id == HONGGUO_PROVIDER_ID {
-            return;
-        }
         let Some(gate) = &self.plugins else {
             return;
         };
@@ -218,7 +181,20 @@ impl ProviderService {
 
     /// Atomically replace enabled flags; stored content outside the registry is untouched.
     pub fn set_enabled(&self, provider_id: &str, enabled: bool) -> Result<(), ProviderError> {
-        if self.plugins.is_some() && provider_id != HONGGUO_PROVIDER_ID {
+        let mut gate = self
+            .snapshot
+            .write()
+            .map_err(|_| ProviderError::Configuration)?;
+        let current = gate.clone();
+        let is_builtin = current
+            .by_id
+            .get(provider_id)
+            .ok_or(ProviderError::UnsupportedProvider)?
+            .descriptor
+            .trust
+            == ProviderTrust::Builtin;
+        if self.plugins.is_some() && !is_builtin {
+            drop(gate);
             self.change_plugin(ProviderPluginChange {
                 action: if enabled {
                     ProviderPluginAction::Enable
@@ -233,11 +209,6 @@ impl ProviderService {
             })?;
             return Ok(());
         }
-        let mut gate = self
-            .snapshot
-            .write()
-            .map_err(|_| ProviderError::Configuration)?;
-        let current = gate.clone();
         let entry = current
             .by_id
             .get(provider_id)
@@ -253,11 +224,7 @@ impl ProviderService {
                 if descriptor.provider_id == provider_id {
                     descriptor.enabled = enabled;
                 }
-                ProviderRegistration {
-                    descriptor,
-                    catalog: entry.backend.clone(),
-                    playback: entry.playback.clone(),
-                }
+                registration_from_entry(descriptor, entry, current.default_provider_id.as_deref())
             })
             .collect::<Vec<_>>();
         self.publish_locked(&mut gate, providers)
@@ -287,7 +254,16 @@ impl ProviderService {
     /// Local settings detail; never exposes manifest bytes, signatures or secrets.
     pub fn plugin_info(&self, provider_id: &str) -> Result<ProviderPluginInfo, ProviderError> {
         let provider = self.descriptor(provider_id)?;
-        if provider_id == HONGGUO_PROVIDER_ID {
+        if provider.trust == ProviderTrust::Builtin {
+            let last_error = match &self.plugins {
+                Some(gate) => gate
+                    .lock()
+                    .map_err(|_| ProviderError::Configuration)?
+                    .last_errors
+                    .get(provider_id)
+                    .cloned(),
+                None => None,
+            };
             return Ok(ProviderPluginInfo {
                 provider,
                 builtin: true,
@@ -296,7 +272,7 @@ impl ProviderService {
                 fingerprint: None,
                 network_domains: Vec::new(),
                 permissions: Vec::new(),
-                last_error: None,
+                last_error,
             });
         }
         let gate = self
@@ -321,6 +297,25 @@ impl ProviderService {
         &self,
         change: ProviderPluginChange,
     ) -> Result<ProviderPluginChangeResult, ProviderError> {
+        if matches!(
+            change.action,
+            ProviderPluginAction::Enable | ProviderPluginAction::Disable
+        ) {
+            let provider_id = self.normalize_provider_id(change.provider_id.as_deref())?;
+            let is_builtin = self
+                .current()?
+                .by_id
+                .get(&provider_id)
+                .is_some_and(|entry| entry.descriptor.trust == ProviderTrust::Builtin);
+            if is_builtin {
+                self.set_enabled(&provider_id, change.action == ProviderPluginAction::Enable)?;
+                return Ok(ProviderPluginChangeResult {
+                    provider_id: provider_id.clone(),
+                    removed: false,
+                    provider: Some(self.plugin_info(&provider_id)?),
+                });
+            }
+        }
         let gate = self
             .plugins
             .as_ref()
@@ -336,12 +331,21 @@ impl ProviderService {
                 let parsed: PluginManifest =
                     serde_json::from_str(manifest).map_err(|_| ProviderError::PluginInvalid)?;
                 parsed.validate()?;
+                let provider_id = parsed.provider.provider_id.as_str();
                 if change
                     .provider_id
                     .as_deref()
-                    .is_some_and(|requested| requested != parsed.provider.provider_id)
+                    .is_some_and(|requested| requested != provider_id)
                 {
                     return Err(ProviderError::InvalidInput);
+                }
+                if self
+                    .current()?
+                    .by_id
+                    .get(provider_id)
+                    .is_some_and(|entry| entry.descriptor.trust == ProviderTrust::Builtin)
+                {
+                    return Err(ProviderError::DuplicateRegistration);
                 }
                 let loaded = if change.action == ProviderPluginAction::Install {
                     let debug_unsigned = state.debug_unsigned;
@@ -358,7 +362,7 @@ impl ProviderService {
                 loaded.manifest.provider.provider_id
             }
             ProviderPluginAction::Enable => {
-                let provider_id = action_provider_id(change.provider_id.as_deref())?;
+                let provider_id = self.normalize_provider_id(change.provider_id.as_deref())?;
                 state
                     .store
                     .get(&provider_id, state.debug_unsigned)
@@ -370,12 +374,12 @@ impl ProviderService {
                 provider_id
             }
             ProviderPluginAction::Disable => {
-                let provider_id = action_provider_id(change.provider_id.as_deref())?;
+                let provider_id = self.normalize_provider_id(change.provider_id.as_deref())?;
                 state.store.disable(&provider_id)?;
                 provider_id
             }
             ProviderPluginAction::Remove => {
-                let provider_id = action_provider_id(change.provider_id.as_deref())?;
+                let provider_id = self.normalize_provider_id(change.provider_id.as_deref())?;
                 let removed = state.store.remove(&provider_id)?;
                 self.rebuild_plugins(&mut state)?;
                 drop(state);
@@ -414,15 +418,18 @@ impl ProviderService {
             .write()
             .map_err(|_| ProviderError::Configuration)?;
         let current = gate.clone();
-        let builtin = current
-            .by_id
-            .get(HONGGUO_PROVIDER_ID)
-            .ok_or(ProviderError::Configuration)?;
-        let mut providers = vec![ProviderRegistration {
-            descriptor: builtin.descriptor.clone(),
-            catalog: builtin.backend.clone(),
-            playback: builtin.playback.clone(),
-        }];
+        let mut providers = current
+            .entries
+            .iter()
+            .filter(|entry| entry.descriptor.trust == ProviderTrust::Builtin)
+            .map(|entry| {
+                registration_from_entry(
+                    entry.descriptor.clone(),
+                    entry,
+                    current.default_provider_id.as_deref(),
+                )
+            })
+            .collect::<Vec<_>>();
         providers.extend(plugin_providers(state)?);
         self.publish_locked(&mut gate, providers)
     }
@@ -479,14 +486,25 @@ impl ProviderService {
     ) -> Result<SearchResult, ProviderError> {
         let snapshot = self.current()?;
         let entry = enabled_entry(&snapshot, provider_id, |cap| cap.search)?;
-        if provider_id == HONGGUO_PROVIDER_ID {
+        if entry.backend.supports_legacy_search() {
             let query = SearchQuery::with_cursor(term, offset, source, client_cursor)
                 .map_err(ProviderError::from)?;
-            return entry
-                .backend
-                .legacy_search(&query)
+            let result = timeout(PROVIDER_DEADLINE, entry.backend.legacy_search(&query))
                 .await
+                .map_err(|_| ProviderError::Timeout)?
                 .map_err(ProviderError::from);
+            let result = self.note_result(provider_id, result)?;
+            if result.provider_id != provider_id
+                || result.items.len() > 2048
+                || result.items.iter().any(|drama| {
+                    drama.provider_id != provider_id
+                        || !entry.backend.valid_series_id(&drama.series_id)
+                })
+            {
+                self.record_failure(provider_id, Some(ProviderError::InvalidData));
+                return Err(ProviderError::InvalidData);
+            }
+            return Ok(result);
         }
         if offset != 0 || source.is_some_and(|value| !value.trim().is_empty()) {
             return Err(ProviderError::InvalidInput);
@@ -503,8 +521,8 @@ impl ProviderService {
         .await
         .map_err(|_| ProviderError::Timeout)?
         .map_err(ProviderError::from)?;
-        validate_page_identity(provider_id, &entry.descriptor, &page)?;
-        let items = deduplicate_items(provider_id, page.items)?;
+        validate_page_identity(provider_id, &entry, &page)?;
+        let items = deduplicate_items(provider_id, &entry.backend, page.items)?;
         let next_cursor = match page.has_more {
             true => Some(
                 self.issue_cursor(
@@ -523,7 +541,7 @@ impl ProviderService {
             items,
             has_more: page.has_more,
             next_offset: 0,
-            source: Some("app".into()),
+            source: None,
             cursor: next_cursor,
         })
     }
@@ -581,6 +599,9 @@ impl ProviderService {
         ContentRef::new(provider_id, ContentKind::Series, series_id)?;
         let snapshot = self.current()?;
         let entry = enabled_entry(&snapshot, provider_id, |cap| cap.detail)?;
+        if !entry.backend.valid_series_id(series_id) {
+            return Err(ProviderError::InvalidInput);
+        }
         let result = timeout(
             PROVIDER_DEADLINE,
             entry.backend.detail(series_id, content_type),
@@ -625,15 +646,14 @@ impl ProviderService {
         provider_id: &str,
         actor_id: &str,
     ) -> Result<ActorWorksResult, ProviderError> {
-        let actor_id = if provider_id == HONGGUO_PROVIDER_ID {
-            actor_id.trim()
-        } else {
-            actor_id
-        };
-        ContentRef::new(provider_id, ContentKind::Actor, actor_id)?;
         let snapshot = self.current()?;
         let entry = enabled_entry(&snapshot, provider_id, |cap| cap.browse)?;
-        timeout(PROVIDER_DEADLINE, entry.backend.actor_works(actor_id))
+        let actor_id = entry
+            .backend
+            .normalize_actor_id(actor_id)
+            .ok_or(ProviderError::InvalidInput)?;
+        ContentRef::new(provider_id, ContentKind::Actor, &actor_id)?;
+        timeout(PROVIDER_DEADLINE, entry.backend.actor_works(&actor_id))
             .await
             .map_err(|_| ProviderError::Timeout)?
             .map_err(ProviderError::from)
@@ -648,6 +668,9 @@ impl ProviderService {
         ContentRef::new(provider_id, ContentKind::Series, series_id)?;
         let snapshot = self.current()?;
         let entry = enabled_entry(&snapshot, provider_id, |cap| cap.seasons)?;
+        if !entry.backend.valid_series_id(series_id) {
+            return Err(ProviderError::InvalidInput);
+        }
         timeout(PROVIDER_DEADLINE, entry.backend.series_seasons(series_id))
             .await
             .map_err(|_| ProviderError::Timeout)?
@@ -663,6 +686,9 @@ impl ProviderService {
         ContentRef::new(provider_id, ContentKind::Series, series_id)?;
         let snapshot = self.current()?;
         let entry = enabled_entry(&snapshot, provider_id, |cap| cap.seasons)?;
+        if !entry.backend.valid_series_id(series_id) {
+            return Err(ProviderError::InvalidInput);
+        }
         timeout(PROVIDER_DEADLINE, entry.backend.next_season(series_id))
             .await
             .map_err(|_| ProviderError::Timeout)?
@@ -808,8 +834,8 @@ impl ProviderService {
             .await
             .map_err(|_| ProviderError::Timeout)?
             .map_err(ProviderError::from)?;
-        validate_page_identity(provider_id, &entry.descriptor, &page)?;
-        let items = deduplicate_items(provider_id, page.items)?;
+        validate_page_identity(provider_id, &entry, &page)?;
+        let items = deduplicate_items(provider_id, &entry.backend, page.items)?;
         let route_cursor = page.next_cursor.filter(|value| !value.is_empty());
         if page.has_more
             && (route_cursor.is_none() || route_cursor.as_deref() == previous_route_cursor)
@@ -916,51 +942,68 @@ impl Snapshot {
         let mut by_id = BTreeMap::new();
         let mut provider_ids = BTreeSet::new();
         let mut routes = BTreeSet::new();
+        let mut entries = Vec::with_capacity(providers.len());
+        let mut default_provider_id = None;
         for provider in &providers {
-            provider.descriptor.validate()?;
-            if !provider_ids.insert(provider.descriptor.provider_id.clone()) {
+            provider.descriptor().validate()?;
+            if !provider_ids.insert(provider.descriptor().provider_id.clone()) {
                 return Err(ProviderError::DuplicateRegistration);
             }
-            for route in &provider.descriptor.routes {
+            for route in &provider.descriptor().routes {
                 if !routes.insert(route.route_id.clone()) {
                     return Err(ProviderError::DuplicateRegistration);
                 }
             }
+            if provider.is_default_provider()
+                && default_provider_id
+                    .replace(provider.descriptor().provider_id.clone())
+                    .is_some()
+            {
+                return Err(ProviderError::InvalidDescriptor);
+            }
         }
         for provider in providers {
-            by_id.insert(
-                provider.descriptor.provider_id.clone(),
-                Arc::new(Entry {
-                    descriptor: provider.descriptor,
-                    backend: provider.catalog,
-                    playback: provider.playback,
-                }),
-            );
+            let entry = Arc::new(Entry {
+                descriptor: provider.descriptor().clone(),
+                backend: provider.catalog(),
+                playback: provider.playback(),
+            });
+            by_id.insert(entry.descriptor.provider_id.clone(), entry.clone());
+            entries.push(entry);
         }
-        let mut entries = by_id.values().cloned().collect::<Vec<_>>();
-        entries.sort_by_key(|entry| {
-            (
-                entry.descriptor.provider_id != HONGGUO_PROVIDER_ID,
-                entry.descriptor.provider_id.clone(),
-            )
-        });
         Ok(Self {
             revision,
             entries,
             by_id,
+            default_provider_id,
         })
     }
 }
 
-fn hongguo_registration(catalog: CatalogClient) -> Result<ProviderRegistration, ProviderError> {
-    let playback: Arc<dyn PlaybackBackend> = Arc::new(HongguoPlaybackBackend::new(
-        PlaybackClient::new().map_err(|_| ProviderError::Configuration)?,
-    ));
-    Ok(ProviderRegistration::new(
-        hongguo_descriptor(),
-        Arc::new(HongguoBackend::new(catalog)) as Arc<dyn CatalogBackend>,
-    )
-    .with_playback(playback))
+fn registration_from_entry(
+    descriptor: ProviderDescriptor,
+    entry: &Entry,
+    default_provider_id: Option<&str>,
+) -> ProviderRegistration {
+    let mut registration = ProviderRegistration::new(descriptor, entry.backend.clone());
+    if let Some(playback) = entry.playback.clone() {
+        registration = registration.with_playback(playback);
+    }
+    if default_provider_id == Some(entry.descriptor.provider_id.as_str()) {
+        registration = registration.with_default_provider();
+    }
+    registration
+}
+
+fn valid_series_items(
+    provider_id: &str,
+    backend: &Arc<dyn CatalogBackend>,
+    items: &[Drama],
+) -> bool {
+    items.len() <= 2048
+        && items.iter().all(|drama| {
+            drama.provider_id == provider_id && backend.valid_series_id(&drama.series_id)
+        })
 }
 
 fn plugin_providers(state: &mut PluginState) -> Result<ProviderRegistrations, ProviderError> {
@@ -977,7 +1020,7 @@ fn plugin_providers(state: &mut PluginState) -> Result<ProviderRegistrations, Pr
             ));
             continue;
         }
-        match PluginBackend::build(&loaded, state.allow_loopback) {
+        match PluginBackend::build(&loaded, false) {
             Ok(backend) => {
                 let backend = Arc::new(backend);
                 let catalog: Arc<dyn CatalogBackend> = backend.clone();
@@ -1004,6 +1047,11 @@ fn plugin_providers(state: &mut PluginState) -> Result<ProviderRegistrations, Pr
             }
         }
     }
+    providers.sort_by(|left, right| {
+        left.descriptor()
+            .provider_id
+            .cmp(&right.descriptor().provider_id)
+    });
     Ok(providers)
 }
 
@@ -1048,23 +1096,11 @@ fn plugin_info(
     })
 }
 
-fn action_provider_id(value: Option<&str>) -> Result<String, ProviderError> {
-    normalize_provider_id(value)
-}
-
 fn enabled_entry(
     snapshot: &Snapshot,
     provider_id: &str,
     capability: impl FnOnce(ProviderCapabilities) -> bool,
 ) -> Result<Arc<Entry>, ProviderError> {
-    if !snapshot.by_id.contains_key(provider_id)
-        && valid_provider_id(provider_id)
-        && provider_id != HONGGUO_PROVIDER_ID
-    {
-        // An installed-but-disabled Provider is absent from a future external snapshot; keep
-        // the distinction visible to settings by reporting it as unsupported instead of guessing.
-        return Err(ProviderError::UnsupportedProvider);
-    }
     let entry = snapshot
         .by_id
         .get(provider_id)
@@ -1150,34 +1186,32 @@ fn aggregate(groups: Vec<AggregateSearchGroup>) -> AggregateSearchResult {
 
 fn validate_page_identity(
     provider_id: &str,
-    descriptor: &ProviderDescriptor,
+    entry: &Entry,
     page: &ProviderSearchPage,
 ) -> Result<(), ProviderError> {
-    if !descriptor
+    if !entry
+        .descriptor
         .routes
         .iter()
         .any(|route| route.route_id == page.route_id)
     {
         return Err(ProviderError::InvalidData);
     }
-    if page.items.len() > 2048 {
-        return Err(ProviderError::InvalidData);
-    }
-    if page.items.iter().any(|drama| {
-        drama.provider_id != provider_id || !valid_provider_native_id(provider_id, &drama.series_id)
-    }) {
+    if !valid_series_items(provider_id, &entry.backend, &page.items) {
         return Err(ProviderError::InvalidData);
     }
     Ok(())
 }
 
-fn deduplicate_items(provider_id: &str, items: Vec<Drama>) -> Result<Vec<Drama>, ProviderError> {
+fn deduplicate_items(
+    provider_id: &str,
+    backend: &Arc<dyn CatalogBackend>,
+    items: Vec<Drama>,
+) -> Result<Vec<Drama>, ProviderError> {
     let mut seen = BTreeSet::new();
     let mut unique = Vec::with_capacity(items.len());
     for drama in items {
-        if drama.provider_id != provider_id
-            || !valid_provider_native_id(provider_id, &drama.series_id)
-        {
+        if drama.provider_id != provider_id || !backend.valid_series_id(&drama.series_id) {
             return Err(ProviderError::InvalidData);
         }
         if seen.insert(drama.series_id.clone()) {
@@ -1185,17 +1219,6 @@ fn deduplicate_items(provider_id: &str, items: Vec<Drama>) -> Result<Vec<Drama>,
         }
     }
     Ok(unique)
-}
-
-fn valid_provider_native_id(provider_id: &str, value: &str) -> bool {
-    if provider_id == HONGGUO_PROVIDER_ID {
-        !value.is_empty()
-            && value.len() <= 32
-            && value.bytes().all(|byte| byte.is_ascii_digit())
-            && value.bytes().any(|byte| byte != b'0')
-    } else {
-        valid_native_id(value)
-    }
 }
 
 fn valid_term(term: &str) -> Result<&str, ProviderError> {

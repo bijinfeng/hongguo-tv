@@ -1,7 +1,7 @@
-use crate::{ProviderRegistration, ProviderService};
+use crate::ProviderService;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use hongguo_core::{
-    catalog::Drama,
+    catalog::{Drama, SearchResult},
     providers::{
         AggregateSearchState, ContentKind, ContentRef, PROVIDER_PROTOCOL_VERSION,
         ProviderCapabilities, ProviderDescriptor, ProviderGroupState, ProviderPluginAction,
@@ -10,11 +10,11 @@ use hongguo_core::{
     },
 };
 use hongguo_playback_host::PlaybackRouter;
-use hongguo_provider_hongguo::CatalogClient;
 use hongguo_provider_runtime::{
-    catalog::{CatalogBackend, CatalogError, ProviderSearchPage},
+    catalog::{CatalogBackend, CatalogError, ProviderSearchPage, SearchQuery},
     playback::{PlaybackBackend, PlaybackCandidateStream, PlaybackError, PlaybackRequest},
     providers::{ContentRefExt, ProviderError, ProviderSelection},
+    registration::ProviderRegistration,
 };
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use std::{
@@ -30,6 +30,7 @@ use std::{
 };
 
 type Reply = Result<ProviderSearchPage, CatalogError>;
+type LegacyCall = (u32, Option<String>, Option<String>);
 
 #[derive(Clone, Default)]
 struct ScriptedBackend {
@@ -69,6 +70,43 @@ impl PlaybackBackend for ScriptedPlayback {
     }
 }
 
+#[derive(Clone, Default)]
+struct LegacyBackend {
+    calls: Arc<Mutex<Vec<LegacyCall>>>,
+}
+
+impl CatalogBackend for LegacyBackend {
+    fn supports_legacy_search(&self) -> bool {
+        true
+    }
+
+    fn valid_series_id(&self, value: &str) -> bool {
+        value.starts_with("legacy-")
+    }
+
+    fn legacy_search<'a>(
+        &'a self,
+        query: &'a SearchQuery,
+    ) -> Pin<Box<dyn Future<Output = Result<SearchResult, CatalogError>> + Send + 'a>> {
+        self.calls.lock().unwrap().push((
+            query.offset(),
+            query.source().map(str::to_owned),
+            query.cursor().map(str::to_owned),
+        ));
+        let source = query.source().map(str::to_owned);
+        Box::pin(async move {
+            Ok(SearchResult {
+                provider_id: "vendor".into(),
+                items: vec![drama("vendor", "legacy-1", "Legacy")],
+                has_more: false,
+                next_offset: query.offset(),
+                source,
+                cursor: None,
+            })
+        })
+    }
+}
+
 fn descriptor(provider_id: &str, display_name: &str) -> ProviderDescriptor {
     ProviderDescriptor {
         provider_id: provider_id.into(),
@@ -92,6 +130,16 @@ fn descriptor(provider_id: &str, display_name: &str) -> ProviderDescriptor {
             enabled: true,
         }],
     }
+}
+
+fn bundled_registration(
+    provider_id: &str,
+    display_name: &str,
+    backend: ScriptedBackend,
+) -> ProviderRegistration {
+    let mut descriptor = descriptor(provider_id, display_name);
+    descriptor.trust = ProviderTrust::Builtin;
+    ProviderRegistration::new(descriptor, Arc::new(backend) as Arc<dyn CatalogBackend>)
 }
 
 fn drama(provider_id: &str, native_id: &str, title: &str) -> Drama {
@@ -216,8 +264,29 @@ fn plugin_change(
 #[test]
 fn plugin_lifecycle_is_persisted_and_rebuilds_the_same_registry_snapshot() {
     let temp = Temp::new();
-    let catalog = CatalogClient::for_loopback_tests("http://127.0.0.1:9").unwrap();
-    let service = ProviderService::with_catalog_and_plugins(catalog, &temp.0, false).unwrap();
+    let service = ProviderService::with_plugins(
+        vec![bundled_registration(
+            "synthetic",
+            "Synthetic",
+            ScriptedBackend::default(),
+        )],
+        &temp.0,
+        false,
+    )
+    .unwrap();
+    let disabled_builtin = service
+        .change_plugin(plugin_change(
+            ProviderPluginAction::Disable,
+            Some("synthetic"),
+            None,
+            None,
+            false,
+        ))
+        .unwrap()
+        .provider
+        .unwrap();
+    assert!(disabled_builtin.builtin);
+    assert!(!disabled_builtin.provider.enabled);
     let (manifest, signature) = signed_manifest(11, "api.example.com");
     let installed = service
         .change_plugin(plugin_change(
@@ -238,6 +307,10 @@ fn plugin_lifecycle_is_persisted_and_rebuilds_the_same_registry_snapshot() {
         service.list().unwrap().providers.len(),
         2,
         "installation is disabled but visible in settings"
+    );
+    assert!(
+        !service.descriptor("synthetic").unwrap().enabled,
+        "plugin rebuild preserves bundled state"
     );
     assert_eq!(
         service
@@ -296,14 +369,128 @@ fn plugin_lifecycle_is_persisted_and_rebuilds_the_same_registry_snapshot() {
     assert!(removed.removed);
     assert!(!removed.provider.as_ref().unwrap().installed);
     assert_eq!(service.list().unwrap().providers.len(), 1);
+    assert_eq!(
+        service.list().unwrap().providers[0].provider_id,
+        "synthetic"
+    );
 
-    let reopened = ProviderService::with_catalog_and_plugins(
-        CatalogClient::for_loopback_tests("http://127.0.0.1:9").unwrap(),
+    let reopened = ProviderService::with_plugins(
+        vec![bundled_registration(
+            "synthetic",
+            "Synthetic",
+            ScriptedBackend::default(),
+        )],
         &temp.0,
         false,
     )
     .unwrap();
     assert_eq!(reopened.list().unwrap().providers.len(), 1);
+}
+
+#[test]
+fn bundled_provider_cannot_be_shadowed_by_an_external_plugin() {
+    let temp = Temp::new();
+    let service = ProviderService::with_plugins(
+        vec![bundled_registration(
+            "xifan",
+            "Bundled Xifan",
+            ScriptedBackend::default(),
+        )],
+        &temp.0,
+        false,
+    )
+    .unwrap();
+    let (manifest, signature) = signed_manifest(21, "api.example.com");
+    assert_eq!(
+        service
+            .change_plugin(plugin_change(
+                ProviderPluginAction::Install,
+                None,
+                Some(&manifest),
+                Some(&signature),
+                false,
+            ))
+            .unwrap_err(),
+        ProviderError::DuplicateRegistration
+    );
+    assert_eq!(service.list().unwrap().providers.len(), 1);
+    let reopened = ProviderService::with_plugins(
+        vec![bundled_registration(
+            "xifan",
+            "Bundled Xifan",
+            ScriptedBackend::default(),
+        )],
+        &temp.0,
+        false,
+    )
+    .unwrap();
+    assert_eq!(reopened.list().unwrap().providers.len(), 1);
+}
+
+#[test]
+fn provider_package_declares_default_identity_and_legacy_search_policy() {
+    let backend = LegacyBackend::default();
+    let mut descriptor = descriptor("vendor", "Vendor");
+    descriptor.trust = ProviderTrust::Builtin;
+    let service = ProviderService::with_registrations(vec![
+        ProviderRegistration::new(
+            descriptor,
+            Arc::new(backend.clone()) as Arc<dyn CatalogBackend>,
+        )
+        .with_default_provider(),
+    ])
+    .unwrap();
+    assert_eq!(service.normalize_provider_id(None).unwrap(), "vendor");
+    assert_eq!(service.normalize_provider_id(Some(" ")).unwrap(), "vendor");
+    assert_eq!(
+        service.normalize_provider_id(Some("other")).unwrap(),
+        "other"
+    );
+
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let result = runtime
+        .block_on(service.legacy_search("vendor", "term", 2, Some("sdk"), Some("page-2")))
+        .unwrap();
+    assert_eq!(result.provider_id, "vendor");
+    assert_eq!(result.source.as_deref(), Some("sdk"));
+    assert_eq!(
+        backend.calls.lock().unwrap().as_slice(),
+        &[(2, Some("sdk".into()), Some("page-2".into()))]
+    );
+}
+
+#[test]
+fn provider_declared_native_id_policy_is_used_for_catalog_results() {
+    #[derive(Clone)]
+    struct StrictBackend;
+    impl CatalogBackend for StrictBackend {
+        fn valid_series_id(&self, value: &str) -> bool {
+            value.starts_with("strict-")
+        }
+
+        fn search<'a>(
+            &'a self,
+            _term: &'a str,
+            _cursor: Option<&'a str>,
+        ) -> Pin<Box<dyn Future<Output = Reply> + Send + 'a>> {
+            Box::pin(async { Ok(page("strict", "not-allowed", false, None)) })
+        }
+    }
+
+    let service = ProviderService::with_registrations(vec![ProviderRegistration::new(
+        descriptor("strict", "Strict"),
+        Arc::new(StrictBackend) as Arc<dyn CatalogBackend>,
+    )])
+    .unwrap();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let result = runtime
+        .block_on(service.aggregate_search("term", ProviderSelection::All))
+        .unwrap();
+    assert_eq!(result.groups[0].state, ProviderGroupState::Failed);
+    assert_eq!(
+        result.groups[0].error.as_ref().unwrap().code,
+        ProviderError::InvalidData.code()
+    );
 }
 
 #[test]
@@ -317,17 +504,17 @@ fn content_refs_treat_native_ids_as_opaque_bounded_values() {
         }
     );
     assert_eq!(
-        ContentRef::new("hongguo", ContentKind::Series, "12a"),
+        ContentRef::new("beta", ContentKind::Series, "12a"),
         Ok(ContentRef {
-            provider_id: "hongguo".into(),
+            provider_id: "beta".into(),
             kind: ContentKind::Series,
             native_id: "12a".into(),
         })
     );
     assert_eq!(
-        ContentRef::new("hongguo", ContentKind::Series, "0"),
+        ContentRef::new("beta", ContentKind::Series, "0"),
         Ok(ContentRef {
-            provider_id: "hongguo".into(),
+            provider_id: "beta".into(),
             kind: ContentKind::Series,
             native_id: "0".into(),
         })
@@ -375,6 +562,23 @@ fn registry_rejects_duplicate_provider_route_and_wrong_protocol() {
     assert_eq!(
         ProviderService::with_providers(vec![(future, Arc::new(ScriptedBackend::default()))]).err(),
         Some(ProviderError::IncompatibleProtocol)
+    );
+
+    assert_eq!(
+        ProviderService::with_registrations(vec![
+            ProviderRegistration::new(
+                descriptor("alpha", "Alpha"),
+                Arc::new(ScriptedBackend::default()),
+            )
+            .with_default_provider(),
+            ProviderRegistration::new(
+                descriptor("beta", "Beta"),
+                Arc::new(ScriptedBackend::default()),
+            )
+            .with_default_provider(),
+        ])
+        .err(),
+        Some(ProviderError::InvalidDescriptor)
     );
 }
 

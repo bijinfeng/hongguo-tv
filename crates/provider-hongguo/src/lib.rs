@@ -21,15 +21,27 @@ use crate::catalog::{
 };
 use crate::catalog::{CatalogBackend, ProviderSearchPage};
 use crate::providers::{
-    PROVIDER_PROTOCOL_VERSION, ProviderCapabilities, ProviderDescriptor, ProviderRouteKind,
-    ProviderTrust, RouteDescriptor,
+    PROVIDER_PROTOCOL_VERSION, ProviderCapabilities, ProviderDescriptor, ProviderError,
+    ProviderRouteKind, ProviderTrust, RouteDescriptor,
 };
-use std::{future::Future, pin::Pin};
+use hongguo_provider_runtime::registration::ProviderRegistration;
+use std::{future::Future, pin::Pin, sync::Arc};
 
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Stable Provider namespace implemented by this built-in package.
 pub const PROVIDER_ID: &str = "hongguo";
+
+/// Assemble this package's descriptor, catalog, playback and legacy compatibility policy.
+pub fn registration(catalog: CatalogClient) -> Result<ProviderRegistration, ProviderError> {
+    let playback = PlaybackClient::new().map_err(|_| ProviderError::Configuration)?;
+    Ok(ProviderRegistration::new(
+        descriptor(),
+        Arc::new(HongguoBackend::new(catalog)) as Arc<dyn CatalogBackend>,
+    )
+    .with_playback(Arc::new(HongguoPlaybackBackend::new(playback)))
+    .with_default_provider())
+}
 
 /// Public descriptor for the built-in hongguo Provider.
 pub fn descriptor() -> ProviderDescriptor {
@@ -85,6 +97,19 @@ impl HongguoBackend {
 }
 
 impl CatalogBackend for HongguoBackend {
+    fn supports_legacy_search(&self) -> bool {
+        true
+    }
+
+    fn valid_series_id(&self, value: &str) -> bool {
+        crate::catalog::valid_id(value)
+    }
+
+    fn normalize_actor_id(&self, value: &str) -> Option<String> {
+        let value = value.trim();
+        crate::catalog::valid_id(value).then(|| value.to_owned())
+    }
+
     fn search<'a>(
         &'a self,
         term: &'a str,

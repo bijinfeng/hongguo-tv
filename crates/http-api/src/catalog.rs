@@ -13,7 +13,7 @@ use hongguo_core::catalog::{
     ActorWorksResult, CategoryParams, CategoryResult, SearchDiscovery, SearchResult,
     SearchSuggestions, SeriesDetail,
 };
-use hongguo_provider_host::{ProviderService, normalize_provider_id};
+use hongguo_provider_host::ProviderService;
 use hongguo_provider_runtime::catalog::{
     CalendarQuery, CatalogError, CategoryQuery, FeedQuery, NewSeriesQuery, ProviderCalendarParams,
     ProviderCategoryParams, ProviderFeedParams, ProviderNewSeriesParams, ProviderRankParams,
@@ -137,7 +137,7 @@ pub struct NextSeasonResponse {
     pub data: hongguo_core::catalog::NextSeasonResult,
 }
 #[utoipa::path(get, path = "/api/v1/series/seasons",
-    params(("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo"),
+    params(("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider"),
         ("series_id" = String, Query, description = "Exact Provider-native series ID")),
     responses((status=200, body=SeriesSeasonsResponse),(status=400, body=ApiError),(status=405, body=ApiError),(status=413, body=ApiError),(status=502, body=ApiError),(status=504, body=ApiError)))]
 pub(crate) async fn series_seasons(
@@ -160,7 +160,8 @@ pub(crate) async fn series_seasons(
         return Err(catalog_failure(CatalogError::InvalidInput));
     }
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let data = service
         .series_seasons(&provider_id, &params.series_id)
         .await
@@ -168,7 +169,7 @@ pub(crate) async fn series_seasons(
     Ok(Json(SeriesSeasonsResponse { ok: true, data }))
 }
 #[utoipa::path(get, path = "/api/v1/series/next-season",
-    params(("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo"),
+    params(("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider"),
         ("series_id" = String, Query, description = "Exact Provider-native series ID")),
     responses((status=200, body=NextSeasonResponse),(status=400, body=ApiError),(status=405, body=ApiError),(status=413, body=ApiError),(status=502, body=ApiError),(status=504, body=ApiError)))]
 pub(crate) async fn next_season(
@@ -191,7 +192,8 @@ pub(crate) async fn next_season(
         return Err(catalog_failure(CatalogError::InvalidInput));
     }
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let data = service
         .next_season(&provider_id, &params.series_id)
         .await
@@ -209,7 +211,7 @@ pub struct RankResponse {
 }
 #[utoipa::path(get, path = "/api/v1/lists/rank",
     params(hongguo_core::catalog::RankParams,
-        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo")),
+        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider")),
     responses((status = 200, body = RankResponse), (status = 400, body = ApiError),
         (status = 405, body = ApiError), (status = 413, body = ApiError), (status = 502, body = ApiError), (status = 504, body = ApiError)))]
 pub(crate) async fn rankings(
@@ -233,7 +235,8 @@ pub(crate) async fn rankings(
         return Err(catalog_failure(CatalogError::InvalidInput));
     }
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let query = RankQuery::new(params.into()).map_err(catalog_failure)?;
     let data = service
         .rankings(&provider_id, &query)
@@ -252,7 +255,7 @@ pub struct FeedResponse {
 }
 #[utoipa::path(get, path = "/api/v1/lists/recommend",
     params(hongguo_core::catalog::FeedParams,
-        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo")),
+        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider")),
     responses((status = 200, body = FeedResponse), (status = 400, body = ApiError),
         (status = 405, body = ApiError), (status = 502, body = ApiError), (status = 504, body = ApiError)))]
 pub(crate) async fn feed(
@@ -264,7 +267,8 @@ pub(crate) async fn feed(
         return Err(catalog_failure(CatalogError::InvalidInput));
     }
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let query = FeedQuery::new(params.into()).map_err(catalog_failure)?;
     let data = service
         .feed(&provider_id, &query)
@@ -283,7 +287,7 @@ pub struct CategoryResponse {
 }
 #[utoipa::path(get, path = "/api/v1/category",
     params(CategoryParams,
-        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo")),
+        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider")),
     responses((status = 200, body = CategoryResponse), (status = 400, body = ApiError),
         (status = 405, body = ApiError), (status = 502, body = ApiError), (status = 504, body = ApiError)))]
 pub(crate) async fn category(
@@ -295,7 +299,8 @@ pub(crate) async fn category(
         return Err(catalog_failure(CatalogError::InvalidInput));
     }
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let query = CategoryQuery::new(params.into()).map_err(catalog_failure)?;
     let data = service
         .category(&provider_id, &query)
@@ -384,7 +389,7 @@ pub struct ActorWorksResponse {
 }
 #[utoipa::path(get, path = "/api/v1/actors/works",
     params(("actor_id" = String, Query, description = "Exact Provider-native actor ID"),
-        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo")),
+        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider")),
     responses((status = 200, body = ActorWorksResponse), (status = 400, body = ApiError),
         (status = 405, body = ApiError), (status = 502, body = ApiError), (status = 504, body = ApiError)))]
 pub(crate) async fn actor_works(
@@ -396,7 +401,8 @@ pub(crate) async fn actor_works(
         return Err(catalog_failure(CatalogError::InvalidInput));
     }
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let data = service
         .actor_works(&provider_id, &params.actor_id)
         .await
@@ -414,7 +420,7 @@ pub struct SuggestionsResponse {
 }
 #[utoipa::path(get, path = "/api/v1/search/suggestions",
     params(("q" = String, Query, description = "Trimmed current term, 0–100 Unicode characters; no controls"),
-        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo")),
+        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider")),
     responses((status = 200, body = SuggestionsResponse), (status = 400, body = ApiError),
         (status = 405, body = ApiError), (status = 502, body = ApiError), (status = 504, body = ApiError)))]
 pub(crate) async fn suggestions(
@@ -426,7 +432,8 @@ pub(crate) async fn suggestions(
         return Err(catalog_failure(CatalogError::InvalidInput));
     }
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let data = service
         .suggestions(&provider_id, &params.q)
         .await
@@ -439,7 +446,7 @@ pub(crate) async fn suggestions(
         ("offset" = Option<u32>, Query, description = "Website pages consumed, 0–100000"),
         ("source" = Option<String>, Query, description = "app (default) or web diagnostics"),
         ("cursor" = Option<String>, Query, description = "Opaque App continuation; send unchanged"),
-        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo")),
+        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider")),
     responses((status = 200, body = SearchResponse), (status = 400, body = ApiError),
         (status = 403, body = ApiError), (status = 502, body = ApiError), (status = 504, body = ApiError)))]
 pub(crate) async fn search(
@@ -447,7 +454,8 @@ pub(crate) async fn search(
     params: Result<Query<SearchParams>, QueryRejection>,
 ) -> Result<Json<SearchResponse>, Response> {
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let data = service
         .legacy_search(
             &provider_id,
@@ -464,7 +472,7 @@ pub(crate) async fn search(
 #[utoipa::path(get, path = "/api/v1/series/detail",
     params(("series_id" = String, Query, description = "Exact Provider-native series ID"),
         ("content_type" = Option<String>, Query, description = "Creator albums (1003) are unsupported"),
-        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo")),
+        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider")),
     responses((status = 200, body = DetailResponse), (status = 400, body = ApiError),
         (status = 403, body = ApiError), (status = 502, body = ApiError), (status = 504, body = ApiError)))]
 pub(crate) async fn detail(
@@ -472,7 +480,8 @@ pub(crate) async fn detail(
     params: Result<Query<DetailParams>, QueryRejection>,
 ) -> Result<Json<DetailResponse>, Response> {
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let data = service
         .detail(
             &provider_id,
@@ -495,8 +504,8 @@ fn catalog_failure(error: CatalogError) -> Response {
     failure(status, error.code(), &error.to_string())
 }
 
-fn provider(value: Option<&str>) -> Result<String, ProviderError> {
-    normalize_provider_id(value)
+fn provider(service: &ProviderService, value: Option<&str>) -> Result<String, ProviderError> {
+    service.normalize_provider_id(value)
 }
 
 fn provider_failure(error: ProviderError) -> Response {
@@ -533,7 +542,7 @@ pub struct DiscoveryResponse {
     pub data: SearchDiscovery,
 }
 #[utoipa::path(get, path = "/api/v1/search/discovery",
-    params(("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo")),
+    params(("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider")),
     responses((status = 200, body = DiscoveryResponse), (status = 400, body = ApiError),
         (status = 502, body = ApiError), (status = 504, body = ApiError)))]
 pub(crate) async fn discovery(
@@ -553,7 +562,8 @@ pub(crate) async fn discovery(
         return Err(catalog_failure(CatalogError::InvalidInput));
     }
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let data = service
         .discovery(&provider_id)
         .await
@@ -571,7 +581,7 @@ pub struct NewSeriesResponse {
 }
 #[utoipa::path(get, path = "/api/v1/lists/new",
     params(hongguo_core::catalog::NewSeriesParams,
-        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo")),
+        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider")),
     responses((status = 200, body = NewSeriesResponse), (status = 413, body = ApiError), (status = 400, body = ApiError),
         (status = 405, body = ApiError), (status = 502, body = ApiError), (status = 504, body = ApiError)))]
 pub(crate) async fn new_series(
@@ -594,7 +604,8 @@ pub(crate) async fn new_series(
         return Err(catalog_failure(CatalogError::InvalidInput));
     }
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let query = NewSeriesQuery::new(params.into()).map_err(catalog_failure)?;
     let data = service
         .new_series(&provider_id, &query)
@@ -613,7 +624,7 @@ pub struct CalendarResponse {
 }
 #[utoipa::path(get, path = "/api/v1/lists/calendar",
     params(hongguo_core::catalog::CalendarParams,
-        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted means hongguo")),
+        ("provider_id" = Option<String>, Query, description = "Stable Provider ID; omitted uses the default Provider")),
     responses((status = 200, body = CalendarResponse), (status = 413, body = ApiError), (status = 400, body = ApiError),
         (status = 405, body = ApiError), (status = 502, body = ApiError), (status = 504, body = ApiError)))]
 pub(crate) async fn calendar(
@@ -636,7 +647,8 @@ pub(crate) async fn calendar(
         return Err(catalog_failure(CatalogError::InvalidInput));
     }
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = provider(params.provider_id.as_deref()).map_err(provider_failure)?;
+    let provider_id =
+        provider(&service, params.provider_id.as_deref()).map_err(provider_failure)?;
     let query = CalendarQuery::new(params.into()).map_err(catalog_failure)?;
     let data = service
         .calendar(&provider_id, &query)
@@ -683,7 +695,9 @@ pub(crate) async fn continue_search(
         return Err(catalog_failure(CatalogError::InvalidInput));
     }
     let Query(params) = params.map_err(|_| catalog_failure(CatalogError::InvalidInput))?;
-    let provider_id = normalize_provider_id(Some(&params.provider_id)).map_err(provider_failure)?;
+    let provider_id = service
+        .normalize_provider_id(Some(&params.provider_id))
+        .map_err(provider_failure)?;
     let data = service
         .continue_search(&provider_id, &params.q, &params.cursor)
         .await

@@ -18,7 +18,9 @@ use axum::{
 use hongguo_core::CoreStatus;
 use hongguo_library::LibraryStore;
 use hongguo_playback_host::PlaybackService;
-use hongguo_provider_hongguo::{AccountService, CatalogClient};
+use hongguo_provider_hongguo::{
+    AccountService, CatalogClient, registration as hongguo_registration,
+};
 use hongguo_provider_host::ProviderService;
 use hongguo_provider_runtime::{catalog::CatalogError, status::default_status};
 use hongguo_radar::RadarService;
@@ -308,8 +310,10 @@ pub fn router_with_account(
     radar: Option<RadarService>,
     account: Option<AccountService>,
 ) -> Router {
-    let providers = ProviderService::with_catalog(catalog.clone())
-        .expect("built-in Provider descriptor must validate");
+    let providers = ProviderService::with_registrations(vec![
+        hongguo_registration(catalog.clone()).expect("built-in Provider package must initialize"),
+    ])
+    .expect("built-in Provider descriptor must validate");
     router_with_provider_service(
         policy, catalog, providers, library, playback, radar, account,
     )

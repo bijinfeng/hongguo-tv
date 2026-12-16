@@ -5,10 +5,7 @@
 mod cursor;
 mod service;
 
-pub use service::{
-    DEFAULT_PROVIDER_ID, ProviderRegistration, ProviderRegistrations, ProviderService,
-    normalize_provider_id,
-};
+pub use service::{ProviderService, normalize_provider_id};
 
 #[cfg(test)]
 mod tests;

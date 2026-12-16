@@ -5,7 +5,8 @@ use base64::{
 };
 use hongguo_core::providers::{
     PROVIDER_PROTOCOL_VERSION, ProviderDescriptor, ProviderRouteKind, ProviderTrust,
-    RouteDescriptor, plugin::PluginManifest,
+    RouteDescriptor,
+    plugin::{DeclarativePlaybackMapping, PluginManifest},
 };
 use hongguo_provider_runtime::providers::{
     ProviderDescriptorExt, ProviderError, valid_provider_id,
@@ -86,7 +87,7 @@ impl PluginManifestExt for PluginManifest {
     }
 
     fn validate(&self) -> Result<(), ProviderError> {
-        if self.manifest_version != 1
+        if !matches!(self.manifest_version, 1 | 2)
             || !valid_provider_id(&self.provider.provider_id)
             || RESERVED_BUILTIN_PROVIDER_IDS.contains(&self.provider.provider_id.as_str())
             || self.provider.display_name.trim().is_empty()
@@ -126,7 +127,13 @@ impl PluginManifestExt for PluginManifest {
                     priority,
                     operations,
                 } => {
-                    if operations.search.is_none() && operations.detail.is_none() {
+                    if operations.playback.is_some() && self.manifest_version < 2 {
+                        return Err(ProviderError::PluginInvalid);
+                    }
+                    if operations.search.is_none()
+                        && operations.detail.is_none()
+                        && operations.playback.is_none()
+                    {
                         return Err(ProviderError::PluginInvalid);
                     }
                     if let Some(search) = &operations.search {
@@ -134,6 +141,10 @@ impl PluginManifestExt for PluginManifest {
                     }
                     if let Some(detail) = &operations.detail {
                         validate_template(&detail.request, &domains)?;
+                    }
+                    if let Some(playback) = &operations.playback {
+                        validate_template(&playback.request, &domains)?;
+                        validate_playback_mapping(&playback.response)?;
                     }
                     (route_id, priority)
                 }
@@ -194,11 +205,11 @@ fn has_detail(manifest: &PluginManifest) -> bool {
 }
 
 fn has_playback(manifest: &PluginManifest) -> bool {
-    manifest.routes.iter().any(|route| {
-        matches!(
-            route,
-            hongguo_core::providers::plugin::PluginRoute::Remote { .. }
-        )
+    manifest.routes.iter().any(|route| match route {
+        hongguo_core::providers::plugin::PluginRoute::Remote { .. } => true,
+        hongguo_core::providers::plugin::PluginRoute::Declarative { operations, .. } => {
+            operations.playback.is_some()
+        }
     })
 }
 
@@ -309,6 +320,29 @@ fn validate_template(
     }
     if template.method == hongguo_core::providers::plugin::HttpMethod::Post
         && template.body.is_none()
+    {
+        return Err(ProviderError::PluginInvalid);
+    }
+    Ok(())
+}
+
+fn validate_playback_mapping(mapping: &DeclarativePlaybackMapping) -> Result<(), ProviderError> {
+    let paths = [
+        (mapping.items.as_str(), true),
+        (mapping.series_id.as_str(), false),
+        (mapping.video_id.as_str(), false),
+        (mapping.url.as_str(), false),
+    ];
+    if paths.iter().any(|(path, allow_empty)| {
+        path.len() > 256 || (!allow_empty && path.is_empty()) || path.chars().any(char::is_control)
+    }) || [
+        mapping.media_kind.as_deref(),
+        mapping.quality.as_deref(),
+        mapping.codec.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|path| path.is_empty() || path.len() > 256 || path.chars().any(char::is_control))
     {
         return Err(ProviderError::PluginInvalid);
     }

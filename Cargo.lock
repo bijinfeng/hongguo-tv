@@ -1246,6 +1246,7 @@ dependencies = [
  "hongguo-playback-host",
  "hongguo-provider-hongguo",
  "hongguo-provider-host",
+ "hongguo-provider-plugin",
  "hongguo-provider-runtime",
  "hongguo-radar",
  "hongguo-watch-statistics",
@@ -1335,6 +1336,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "hongguo-plugin-author"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "hongguo-core",
+ "hongguo-provider-plugin",
+ "hongguo-provider-runtime",
+ "ring",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "hongguo-provider-hongguo"
 version = "0.1.0"
 dependencies = [
@@ -1370,7 +1386,6 @@ dependencies = [
  "futures-util",
  "hongguo-core",
  "hongguo-playback-host",
- "hongguo-provider-hongguo",
  "hongguo-provider-plugin",
  "hongguo-provider-runtime",
  "ring",

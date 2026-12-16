@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 #[serde(deny_unknown_fields)]
 /// Versioned signed description of one external Provider package.
 pub struct PluginManifest {
-    /// Manifest schema version; currently `1`.
+    /// Manifest schema version; `1` is catalog-only and `2` adds declarative playback.
     pub manifest_version: u32,
     /// Public Provider identity and capabilities.
     pub provider: PluginProvider,
@@ -73,14 +73,14 @@ pub enum PluginRoute {
         route_id: String,
         /// Lower values are attempted first.
         priority: u16,
-        /// Search and detail mappings implemented by this route.
+        /// Catalog and playback mappings implemented by this route.
         operations: Box<DeclarativeOperations>,
     },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-/// Catalog operations exposed by one declarative route.
+/// Operations exposed by one declarative route.
 pub struct DeclarativeOperations {
     /// Optional bounded search mapping.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -88,6 +88,9 @@ pub struct DeclarativeOperations {
     /// Optional bounded detail and episode mapping.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<DeclarativeDetail>,
+    /// Optional bounded playback-candidate mapping.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub playback: Option<DeclarativePlayback>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,6 +155,38 @@ pub struct DeclarativeEpisode {
     pub index: Option<String>,
     /// Optional path to the locked state.
     pub locked: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+/// Declarative playback request and candidate-array mapping.
+pub struct DeclarativePlayback {
+    /// Allowlisted HTTP request template.
+    pub request: HttpTemplate,
+    /// JSON or XML response paths for identity and media candidates.
+    pub response: DeclarativePlaybackMapping,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+/// Response paths used to normalize one provider-owned playback result.
+pub struct DeclarativePlaybackMapping {
+    /// Response format.
+    pub format: PluginFormat,
+    /// Path to the candidate array or single candidate object.
+    pub items: String,
+    /// Root-relative path to the Provider-native series ID.
+    pub series_id: String,
+    /// Root-relative path to the Provider-native video ID.
+    pub video_id: String,
+    /// Candidate-relative path to the media URL.
+    pub url: String,
+    /// Optional candidate-relative path to `mp4` or `hls`; omitted means `mp4`.
+    pub media_kind: Option<String>,
+    /// Optional candidate-relative path to an exact resolution label.
+    pub quality: Option<String>,
+    /// Optional candidate-relative path to a codec hint.
+    pub codec: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

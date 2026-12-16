@@ -9,7 +9,6 @@ license.workspace = true
 [dependencies]
 hongguo-core.workspace = true
 hongguo-playback-host.workspace = true
-hongguo-provider-hongguo.workspace = true
 hongguo-provider-runtime.workspace = true
 hongguo-provider-plugin.workspace = true
 futures-util.workspace = true

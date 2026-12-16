@@ -524,7 +524,8 @@ export function SettingsProviders(props: { store: Store }) {
           签名。宿主先校验签名、协议版本、能力和网络域名，再安装。
         </UiText>
         <UiText role="meta" tone="muted">
-          当前外部插件仅支持搜索、详情和选集，不支持播放；它返回的内容仍会在宿主内做身份、数量和网络边界校验。
+          远程与声明式插件可提供搜索、详情、选集和播放候选。宿主当前投递 MP4，HLS
+          播放尚未支持；媒体地址不会进入页面，候选仍会经过身份、数量和网络边界校验。
         </UiText>
         <UiText role="meta" tone="muted">
           安装完成后保持停用，不会同时启用。更新新增域名或能力时会自动停用，并要求重新确认。

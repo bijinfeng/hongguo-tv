@@ -667,7 +667,8 @@ fn plugin_change(
 
 async fn provider_request(services: &Services, path: &str, body: Option<Value>) -> Reply {
     let body = body.map(|value| value.to_string());
-    match Request::parse(path, body.as_deref()) {
+    let default_provider_id = services.providers.default_provider_id().unwrap();
+    match Request::parse_with_method(path, body.as_deref(), None, default_provider_id.as_deref()) {
         Ok(request) => request.execute(services).await,
         Err(reply) => reply,
     }
@@ -1459,12 +1460,8 @@ async fn reservations_http_native_guest_scope_and_strict_request_boundaries_matc
 #[tokio::test]
 async fn provider_plugin_lifecycle_and_error_statuses_match_http() {
     let fixture = Fixture::new(false).await;
-    let providers = ProviderService::with_catalog_and_plugins(
-        fixture.session.services.catalog.clone(),
-        &fixture.dir,
-        true,
-    )
-    .unwrap();
+    let registration = hongguo_registration(fixture.session.services.catalog.clone()).unwrap();
+    let providers = ProviderService::with_plugins(vec![registration], &fixture.dir, true).unwrap();
     let services = Services {
         providers,
         ..fixture.session.services.clone()
@@ -1640,7 +1637,8 @@ impl Fixture {
         });
         let dir = temp_dir();
         let catalog = CatalogClient::for_loopback_tests(&origin).unwrap();
-        let providers = ProviderService::with_catalog(catalog.clone()).unwrap();
+        let registration = hongguo_registration(catalog.clone()).unwrap();
+        let providers = ProviderService::with_registrations(vec![registration]).unwrap();
         let services = Services {
             account: None,
             radar: if radar {

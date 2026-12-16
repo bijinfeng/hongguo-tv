@@ -3,6 +3,7 @@
 use super::{
     CalendarQuery, CatalogError, CategoryQuery, FeedQuery, NewSeriesQuery, RankQuery, SearchQuery,
 };
+use crate::providers::valid_native_id;
 use hongguo_core::catalog::{
     ActorWorksResult, CalendarResult, CategoryResult, Drama, FeedResult, NewSeriesResult,
     NextSeasonResult, RankResult, SearchDiscovery, SearchResult, SearchSuggestions, SeriesDetail,
@@ -27,6 +28,21 @@ pub struct ProviderSearchPage {
 
 /// Operations implemented by a Provider adapter. Unsupported capabilities use honest failures.
 pub trait CatalogBackend: Send + Sync {
+    /// Whether legacy offset/source requests use [`Self::legacy_search`].
+    fn supports_legacy_search(&self) -> bool {
+        false
+    }
+
+    /// Validate a Provider-native series identity before and after catalog reads.
+    fn valid_series_id(&self, value: &str) -> bool {
+        valid_native_id(value)
+    }
+
+    /// Canonicalize a Provider-native actor identity, including Provider-specific legacy input.
+    fn normalize_actor_id(&self, value: &str) -> Option<String> {
+        valid_native_id(value).then(|| value.to_owned())
+    }
+
     /// Read one Provider-private search page; the cursor is never a public offset.
     fn search<'a>(
         &'a self,

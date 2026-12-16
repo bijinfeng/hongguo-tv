@@ -4,8 +4,9 @@ use hongguo_core::{
     catalog::{Drama, Episode, SeriesDetail},
     playback::MediaKind,
     providers::plugin::{
-        DeclarativeDetail, DeclarativeEpisode, DeclarativeMapping, DeclarativeSearch, HttpMethod,
-        HttpTemplate, PluginFormat, PluginManifest, PluginPlaybackReply, PluginRoute,
+        DeclarativeDetail, DeclarativeEpisode, DeclarativeMapping, DeclarativePlayback,
+        DeclarativePlaybackMapping, DeclarativeSearch, HttpMethod, HttpTemplate, PluginFormat,
+        PluginManifest, PluginPlaybackCandidate, PluginPlaybackReply, PluginRoute,
     },
 };
 use hongguo_network::{NetworkGuard, NetworkMethod, NetworkRequest};
@@ -35,7 +36,7 @@ pub struct PluginBackend {
     provider_id: String,
     search_routes: Vec<SearchRoute>,
     detail_routes: Vec<DetailRoute>,
-    playback_routes: Vec<RemoteRoute>,
+    playback_routes: Vec<PlaybackRoute>,
     media_policy: MediaNetworkPolicy,
 }
 
@@ -56,6 +57,16 @@ enum DetailRoute {
         route_id: String,
         guard: NetworkGuard,
         spec: Box<DeclarativeDetail>,
+    },
+}
+
+#[derive(Clone)]
+enum PlaybackRoute {
+    Remote(RemoteRoute),
+    Declarative {
+        route_id: String,
+        guard: NetworkGuard,
+        spec: Box<DeclarativePlayback>,
     },
 }
 
@@ -100,7 +111,7 @@ impl PluginBackend {
                     search_routes.push(SearchRoute::Remote(remote.clone()));
                     detail_routes.push(DetailRoute::Remote(remote.clone()));
                     if manifest.provider.capabilities.playback_resolve {
-                        playback_routes.push(remote);
+                        playback_routes.push(PlaybackRoute::Remote(remote));
                     }
                 }
                 PluginRoute::Declarative {
@@ -117,6 +128,13 @@ impl PluginBackend {
                     }
                     if let Some(spec) = &operations.detail {
                         detail_routes.push(DetailRoute::Declarative {
+                            route_id: route_id.clone(),
+                            guard: guard.clone(),
+                            spec: Box::new(spec.clone()),
+                        });
+                    }
+                    if let Some(spec) = &operations.playback {
+                        playback_routes.push(PlaybackRoute::Declarative {
                             route_id: route_id.clone(),
                             guard: guard.clone(),
                             spec: Box::new(spec.clone()),
@@ -222,7 +240,7 @@ impl PlaybackBackend for PluginBackend {
             .then(move |route| {
                 let provider_id = provider_id.clone();
                 let request = request.clone();
-                async move { remote_playback(&route, &provider_id, &request).await }
+                async move { playback_route(&route, &provider_id, &request).await }
             })
             .flat_map(|result| -> PlaybackCandidateStream<'static> {
                 match result {
@@ -236,6 +254,25 @@ impl PlaybackBackend for PluginBackend {
     fn media_policy(&self) -> MediaNetworkPolicy {
         self.media_policy.clone()
     }
+}
+
+async fn playback_route(
+    route: &PlaybackRoute,
+    provider_id: &str,
+    request: &PlaybackRequest,
+) -> Result<Vec<PlaybackCandidate>, PlaybackError> {
+    let (route_id, candidates) = match route {
+        PlaybackRoute::Remote(route) => remote_playback(route, provider_id, request).await?,
+        PlaybackRoute::Declarative {
+            route_id,
+            guard,
+            spec,
+        } => {
+            let candidates = declarative_playback(guard, provider_id, request, spec).await?;
+            (route_id.clone(), candidates)
+        }
+    };
+    normalize_playback_candidates(provider_id, &route_id, request, candidates)
 }
 
 fn route_priority(route: &PluginRoute) -> u16 {
@@ -316,7 +353,7 @@ async fn remote_playback(
     route: &RemoteRoute,
     provider_id: &str,
     request: &PlaybackRequest,
-) -> Result<Vec<PlaybackCandidate>, PlaybackError> {
+) -> Result<(String, Vec<PluginPlaybackCandidate>), PlaybackError> {
     let reply: RemoteEnvelope<PluginPlaybackReply> = remote_playback_call(
         route,
         json!({
@@ -337,15 +374,24 @@ async fn remote_playback(
     {
         return Err(PlaybackError::IdentityMismatch);
     }
-    if reply.candidates.is_empty() {
+    Ok((route.route_id.clone(), reply.candidates))
+}
+
+fn normalize_playback_candidates(
+    provider_id: &str,
+    route_id: &str,
+    request: &PlaybackRequest,
+    candidates: Vec<PluginPlaybackCandidate>,
+) -> Result<Vec<PlaybackCandidate>, PlaybackError> {
+    if candidates.is_empty() {
         return Err(PlaybackError::EmptySource);
     }
-    if reply.candidates.len() > MAX_PLAYBACK_CANDIDATES {
+    if candidates.len() > MAX_PLAYBACK_CANDIDATES {
         return Err(PlaybackError::InvalidModel);
     }
-    let mut validated = Vec::with_capacity(reply.candidates.len());
+    let mut validated = Vec::with_capacity(candidates.len());
     let mut saw_unsupported = false;
-    for candidate in reply.candidates {
+    for candidate in candidates {
         validate_remote_media_url(&candidate.url)?;
         let quality = match candidate.quality.as_deref() {
             Some(value) => {
@@ -393,7 +439,7 @@ async fn remote_playback(
             provider_id.into(),
             request.series_id().into(),
             request.vid().into(),
-            route.route_id.clone(),
+            route_id.into(),
             candidate.kind,
             representation,
             qualities.clone(),
@@ -409,6 +455,174 @@ async fn remote_playback(
         });
     }
     Ok(candidates)
+}
+
+async fn declarative_playback(
+    guard: &NetworkGuard,
+    provider_id: &str,
+    request: &PlaybackRequest,
+    spec: &DeclarativePlayback,
+) -> Result<Vec<PluginPlaybackCandidate>, PlaybackError> {
+    let variables = [
+        ("query", ""),
+        ("cursor", ""),
+        ("series_id", request.series_id()),
+        ("video_id", request.vid()),
+        ("provider_id", provider_id),
+    ];
+    let url =
+        render(&spec.request.url, &variables, RenderMode::Url).map_err(|error| match error {
+            CatalogError::Configuration => PlaybackError::Configuration,
+            _ => PlaybackError::InvalidInput,
+        })?;
+    let body = spec
+        .request
+        .body
+        .as_deref()
+        .map(|template| {
+            render(template, &variables, RenderMode::Json)
+                .map(String::into_bytes)
+                .map_err(|error| match error {
+                    CatalogError::Configuration => PlaybackError::Configuration,
+                    _ => PlaybackError::InvalidInput,
+                })
+        })
+        .transpose()?;
+    let mut headers = spec
+        .request
+        .headers
+        .iter()
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect::<Vec<_>>();
+    let expected = match spec.response.format {
+        PluginFormat::Json => "application/json",
+        PluginFormat::Xml => "application/xml",
+    };
+    if !headers
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("accept"))
+    {
+        headers.push(("accept".into(), expected.into()));
+    }
+    if body.is_some()
+        && !headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("content-type"))
+    {
+        headers.push(("content-type".into(), expected.into()));
+    }
+    let response = guard
+        .execute(NetworkRequest {
+            url,
+            method: match spec.request.method {
+                HttpMethod::Get => NetworkMethod::Get,
+                HttpMethod::Post => NetworkMethod::Post,
+            },
+            headers,
+            body,
+            max_body: PLAYBACK_LIMIT,
+            timeout: REQUEST_TIMEOUT,
+        })
+        .await
+        .map_err(network_playback_error)?;
+    playback_status_error(response.status)?;
+    let value = match spec.response.format {
+        PluginFormat::Json => {
+            serde_json::from_slice(&response.body).map_err(|_| PlaybackError::InvalidModel)?
+        }
+        PluginFormat::Xml => xml::parse(&response.body).map_err(|_| PlaybackError::InvalidModel)?,
+    };
+    mapping_playback(value, &spec.response, request)
+}
+
+fn mapping_playback(
+    value: Value,
+    mapping: &DeclarativePlaybackMapping,
+    request: &PlaybackRequest,
+) -> Result<Vec<PluginPlaybackCandidate>, PlaybackError> {
+    let series_id = required_playback_scalar(&value, &mapping.series_id, 1024)?;
+    if series_id != request.series_id() {
+        return Err(PlaybackError::IdentityMismatch);
+    }
+    let video_id = required_playback_scalar(&value, &mapping.video_id, 1024)?;
+    if video_id != request.vid() {
+        return Err(PlaybackError::IdentityMismatch);
+    }
+    let items = match lookup(&value, &mapping.items) {
+        Value::Array(items) if items.len() <= MAX_PLAYBACK_CANDIDATES => {
+            items.iter().collect::<Vec<_>>()
+        }
+        Value::Object(_) => vec![lookup(&value, &mapping.items)],
+        Value::Null => Vec::new(),
+        _ => return Err(PlaybackError::InvalidModel),
+    };
+    if items.is_empty() {
+        return Err(PlaybackError::EmptySource);
+    }
+    let mut candidates = Vec::with_capacity(items.len());
+    for item in items {
+        let url = required_playback_scalar(item, &mapping.url, 16 * 1024)?;
+        let kind = match mapping.media_kind.as_deref() {
+            Some(path) => match required_playback_scalar(item, path, 32)?
+                .to_ascii_lowercase()
+                .as_str()
+            {
+                "mp4" => MediaKind::Mp4,
+                "hls" => MediaKind::Hls,
+                _ => return Err(PlaybackError::InvalidModel),
+            },
+            None => MediaKind::Mp4,
+        };
+        let quality = mapping
+            .quality
+            .as_deref()
+            .map(|path| optional_playback_scalar(item, path, 32))
+            .transpose()?
+            .flatten();
+        let codec = mapping
+            .codec
+            .as_deref()
+            .map(|path| optional_playback_scalar(item, path, 32))
+            .transpose()?
+            .flatten();
+        candidates.push(PluginPlaybackCandidate {
+            kind,
+            url,
+            quality,
+            codec,
+        });
+    }
+    Ok(candidates)
+}
+
+fn required_playback_scalar(
+    value: &Value,
+    path: &str,
+    max_len: usize,
+) -> Result<String, PlaybackError> {
+    let scalar = match lookup(value, path) {
+        Value::String(value) if value.len() <= max_len && !value.chars().any(char::is_control) => {
+            value.clone()
+        }
+        Value::Number(value) => value.to_string(),
+        Value::Bool(value) => value.to_string(),
+        _ => return Err(PlaybackError::InvalidModel),
+    };
+    if scalar.is_empty() || scalar.len() > max_len {
+        return Err(PlaybackError::InvalidModel);
+    }
+    Ok(scalar)
+}
+
+fn optional_playback_scalar(
+    value: &Value,
+    path: &str,
+    max_len: usize,
+) -> Result<Option<String>, PlaybackError> {
+    if lookup(value, path).is_null() {
+        return Ok(None);
+    }
+    required_playback_scalar(value, path, max_len).map(Some)
 }
 
 fn validate_remote_media_url(value: &str) -> Result<(), PlaybackError> {
@@ -1155,6 +1369,7 @@ mod tests {
                         locked: Some("locked".into()),
                     }),
                 }),
+                playback: None,
             }),
         });
         let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
@@ -1257,6 +1472,8 @@ mod tests {
             base_url: format!("{base}/"),
         });
         manifest.provider.capabilities.playback_resolve = true;
+        let wire = serde_json::to_value(&manifest).unwrap();
+        let manifest: PluginManifest = serde_json::from_value(wire).unwrap();
         let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
         assert_eq!(
             backend.resolve(&request).next().await.unwrap().unwrap_err(),
@@ -1265,8 +1482,69 @@ mod tests {
         handle.await.unwrap();
     }
 
+    #[tokio::test]
+    async fn declarative_playback_maps_candidates_and_verifies_response_identity() {
+        let mismatch = r#"{"data":{"series_id":"s-1","video_id":"other","videos":[]}}"#;
+        let reply = r#"{"data":{"series_id":"s-1","video_id":"v-1","videos":[{"url":"https://media.example.com/video.mp4?token=secret","kind":"mp4","quality":"720P","codec":"h265"},{"url":"https://media.example.com/master.m3u8","kind":"hls","quality":null,"codec":null}]}}"#;
+        let (base, server) = server(vec![mismatch, reply]).await;
+        let mut manifest = manifest(PluginRoute::Declarative {
+            route_id: "xifan.declarative".into(),
+            priority: 0,
+            operations: Box::new(DeclarativeOperations {
+                search: None,
+                detail: None,
+                playback: Some(DeclarativePlayback {
+                    request: HttpTemplate {
+                        method: HttpMethod::Get,
+                        url: format!(
+                            "{base}/play?series={{series_id}}&video={{video_id}}&provider={{provider_id}}"
+                        ),
+                        headers: BTreeMap::new(),
+                        body: None,
+                    },
+                    response: DeclarativePlaybackMapping {
+                        format: PluginFormat::Json,
+                        items: "/data/videos".into(),
+                        series_id: "/data/series_id".into(),
+                        video_id: "/data/video_id".into(),
+                        url: "/url".into(),
+                        media_kind: Some("/kind".into()),
+                        quality: Some("/quality".into()),
+                        codec: Some("/codec".into()),
+                    },
+                }),
+            }),
+        });
+        manifest.manifest_version = 2;
+        manifest.provider.capabilities.playback_resolve = true;
+        let wire = serde_json::to_value(&manifest).unwrap();
+        let manifest: PluginManifest = serde_json::from_value(wire).unwrap();
+        let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
+        let request =
+            PlaybackRequest::with_provider("xifan", "s-1", "v-1", "1004", "", "default").unwrap();
+        assert_eq!(
+            backend.resolve(&request).next().await.unwrap().unwrap_err(),
+            PlaybackError::IdentityMismatch
+        );
+
+        let mut candidates = backend.resolve(&request);
+        let mp4 = candidates.next().await.unwrap().unwrap();
+        assert_eq!(mp4.kind(), MediaKind::Mp4);
+        assert_eq!(mp4.representation().codec(), "hevc");
+        assert_eq!(mp4.representation().quality(), "720P");
+        assert!(!format!("{mp4:?}").contains("secret"));
+        let hls = candidates.next().await.unwrap().unwrap();
+        assert_eq!(hls.kind(), MediaKind::Hls);
+        assert_eq!(hls.representation().quality(), "");
+        assert!(candidates.next().await.is_none());
+        let requests = server.await.unwrap();
+        assert!(requests[1].contains("series=s-1"));
+        assert!(requests[1].contains("video=v-1"));
+        assert!(requests[1].contains("provider=xifan"));
+    }
+
     #[test]
-    fn playback_capability_requires_a_remote_route() {
+    fn playback_capability_requires_an_implementing_route() {
         let mut remote = manifest(PluginRoute::Remote {
             route_id: "xifan.remote".into(),
             priority: 0,
@@ -1277,34 +1555,70 @@ mod tests {
         remote.validate().unwrap();
 
         let mut declarative = remote;
-        declarative.provider.capabilities.search = true;
+        let mapping = DeclarativeMapping {
+            format: PluginFormat::Json,
+            items: "items".into(),
+            series_id: "id".into(),
+            title: "title".into(),
+            cover: None,
+            intro: None,
+            episode_count: None,
+            content_type: None,
+        };
+        let request = HttpTemplate {
+            method: HttpMethod::Get,
+            url: "https://api.example.com/search?q={query}".into(),
+            headers: BTreeMap::new(),
+            body: None,
+        };
         declarative.routes = vec![PluginRoute::Declarative {
             route_id: "xifan.declarative".into(),
             priority: 0,
             operations: Box::new(DeclarativeOperations {
                 search: Some(DeclarativeSearch {
-                    request: HttpTemplate {
-                        method: HttpMethod::Get,
-                        url: "https://api.example.com/search?q={query}".into(),
-                        headers: BTreeMap::new(),
-                        body: None,
-                    },
-                    response: DeclarativeMapping {
-                        format: PluginFormat::Json,
-                        items: "items".into(),
-                        series_id: "id".into(),
-                        title: "title".into(),
-                        cover: None,
-                        intro: None,
-                        episode_count: None,
-                        content_type: None,
-                    },
+                    request: request.clone(),
+                    response: mapping.clone(),
                     has_more: None,
                     next_cursor: None,
                 }),
-                detail: None,
+                detail: Some(DeclarativeDetail {
+                    request,
+                    response: mapping,
+                    episodes: None,
+                }),
+                playback: None,
             }),
         }];
+        assert_eq!(declarative.validate(), Err(ProviderError::PluginInvalid));
+
+        let PluginRoute::Declarative { operations, .. } = &mut declarative.routes[0] else {
+            unreachable!()
+        };
+        operations.playback = Some(DeclarativePlayback {
+            request: HttpTemplate {
+                method: HttpMethod::Get,
+                url: "https://api.example.com/play?series={series_id}&video={video_id}".into(),
+                headers: BTreeMap::new(),
+                body: None,
+            },
+            response: DeclarativePlaybackMapping {
+                format: PluginFormat::Json,
+                items: "/data/items".into(),
+                series_id: "/data/series_id".into(),
+                video_id: "/data/video_id".into(),
+                url: "/url".into(),
+                media_kind: Some("/kind".into()),
+                quality: Some("/quality".into()),
+                codec: Some("/codec".into()),
+            },
+        });
+        assert_eq!(declarative.validate(), Err(ProviderError::PluginInvalid));
+        declarative.manifest_version = 2;
+        declarative.validate().unwrap();
+        let PluginRoute::Declarative { operations, .. } = &mut declarative.routes[0] else {
+            unreachable!()
+        };
+        operations.playback.as_mut().unwrap().response.url.clear();
         assert_eq!(declarative.validate(), Err(ProviderError::PluginInvalid));
     }
 }

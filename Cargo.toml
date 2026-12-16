@@ -10,6 +10,7 @@ members = [
   "crates/native-bridge",
   "crates/network",
   "crates/playback-host",
+  "crates/plugin-author",
   "crates/provider-hongguo",
   "crates/provider-host",
   "crates/provider-plugin",
@@ -33,6 +34,7 @@ license = "MIT"
 
 [workspace.dependencies]
 hongguo-updater = { path = "crates/updater", version = "=0.1.0" }
+hongguo-plugin-author = { path = "crates/plugin-author", version = "=0.1.0" }
 hongguo-core = { path = "crates/core", version = "=0.1.0" }
 hongguo-diagnostic = { path = "crates/diagnostic", version = "=0.1.0" }
 hongguo-http-api = { path = "crates/http-api", version = "=0.1.0" }

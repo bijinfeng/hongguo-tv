@@ -7,4 +7,5 @@ pub mod account;
 pub mod catalog;
 pub mod playback;
 pub mod providers;
+pub mod registration;
 pub mod status;

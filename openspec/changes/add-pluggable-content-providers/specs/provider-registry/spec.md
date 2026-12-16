@@ -18,6 +18,22 @@ Define stable Provider and Route identities, capability facts, registration and 
 - **WHEN** source and manifest checks inspect `hongguo-core`
 - **THEN** implementation dependencies, trait or function bodies, default Provider constants and upstream protocol markers fail the boundary check
 
+### Requirement: Self-contained Provider packages
+
+Each built-in or external Provider implementation SHALL declare its descriptor, catalog and playback adapters, default identity policy and legacy request behavior in its own package. The host SHALL consume only injected registration contracts and MUST NOT depend on, construct or branch on a concrete Provider identity.
+
+#### Scenario: Built-in package registration
+- **WHEN** the built-in hongguo package is composed into an application entry
+- **THEN** its registration supplies the descriptor, catalog backend, playback backend, default identity and legacy policy without host-side hongguo branches
+
+#### Scenario: Another package provides legacy behavior
+- **WHEN** a non-hongguo package declares legacy search, stricter native identity or actor normalization
+- **THEN** the host applies those declared rules without consulting a hard-coded platform list
+
+#### Scenario: External plugin shadows a built-in package
+- **WHEN** a manifest attempts to install under an already composed built-in Provider ID
+- **THEN** installation is rejected before persisting a conflicting record
+
 ### Requirement: Provider-qualified content identity
 
 Every series, episode/video and actor identity crossing a transport, persistence or page boundary SHALL carry a stable `provider_id`, a content kind and the exact `native_id`. `native_id` SHALL be an opaque bounded UTF-8 string, not inferred numeric, and the same value under two providers SHALL identify different content.

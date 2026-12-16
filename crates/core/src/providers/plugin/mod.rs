@@ -4,7 +4,7 @@ mod playback;
 
 pub use manifest::{
     DeclarativeDetail, DeclarativeEpisode, DeclarativeMapping, DeclarativeOperations,
-    DeclarativeSearch, HttpMethod, HttpTemplate, PluginFormat, PluginIdentity, PluginManifest,
-    PluginPermissions, PluginProvider, PluginRoute,
+    DeclarativePlayback, DeclarativePlaybackMapping, DeclarativeSearch, HttpMethod, HttpTemplate,
+    PluginFormat, PluginIdentity, PluginManifest, PluginPermissions, PluginProvider, PluginRoute,
 };
 pub use playback::{PluginPlaybackCandidate, PluginPlaybackReply};

@@ -14,10 +14,11 @@ impl BridgeFixture {
         let dir = data_dir().ok_or("test data directory missing")?;
         let task = background(async move {
             let catalog = CatalogClient::for_loopback_tests(&origin).map_err(catalog_error)?;
+            let registration = hongguo_registration(catalog.clone()).map_err(provider_error)?;
             let services = Services {
                 account: None,
                 radar: None,
-                providers: ProviderService::with_catalog(catalog.clone())
+                providers: ProviderService::with_registrations(vec![registration])
                     .map_err(provider_error)?,
                 catalog,
                 library: LibraryStore::open(dir.join("guest.sqlite3"))

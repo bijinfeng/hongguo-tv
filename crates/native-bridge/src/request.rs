@@ -223,12 +223,13 @@ fn statistics_params(uri: &Uri) -> Result<WatchStatisticsParams, Reply> {
 impl Request {
     #[cfg(test)]
     pub fn parse(path: &str, body: Option<&str>) -> Result<Self, Reply> {
-        Self::parse_with_method(path, body, None)
+        Self::parse_with_method(path, body, None, None)
     }
     pub fn parse_with_method(
         path: &str,
         body: Option<&str>,
         method: Option<&str>,
+        default_provider_id: Option<&str>,
     ) -> Result<Self, Reply> {
         let body_limit = if path.split('?').next() == Some("/api/v1/providers/change") {
             1024 * 1024
@@ -319,7 +320,8 @@ impl Request {
                     .strip_prefix("/api/v1/providers/")
                     .filter(|value| !value.is_empty() && !value.contains('/'))
                     .ok_or_else(|| provider_error(ProviderError::InvalidInput))?;
-                let provider = normalize_provider_id(Some(provider)).map_err(provider_error)?;
+                let provider = normalize_provider_id(Some(provider), default_provider_id)
+                    .map_err(provider_error)?;
                 Ok(Self::ProviderInfo(provider))
             }
             ("/api/v1/providers/change", None) => Err(Reply::failure(
@@ -342,13 +344,13 @@ impl Request {
             ("/api/v1/search/aggregate/continue", None) => {
                 let p: ContinueSearch =
                     query(&uri).map_err(|_| provider_error(ProviderError::InvalidInput))?;
-                let provider_id = provider_id(Some(&p.provider_id))?;
+                let provider_id = provider_id(Some(&p.provider_id), default_provider_id)?;
                 Ok(Self::ContinueSearch(provider_id, p.q, p.cursor))
             }
             ("/api/v1/series/seasons" | "/api/v1/series/next-season", None) => {
                 let params = query::<ProviderSeriesParams>(&uri)
                     .map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                let provider_id = provider_id(params.provider_id.as_deref())?;
+                let provider_id = provider_id(params.provider_id.as_deref(), default_provider_id)?;
                 Ok(if uri.path() == "/api/v1/series/seasons" {
                     Self::SeriesSeasons(provider_id, params.series_id)
                 } else {
@@ -358,7 +360,7 @@ impl Request {
             ("/api/v1/lists/new", None) => {
                 let request = query::<ProviderNewSeriesParams>(&uri)
                     .map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                let provider_id = provider_id(request.provider_id.as_deref())?;
+                let provider_id = provider_id(request.provider_id.as_deref(), default_provider_id)?;
                 Ok(Self::NewSeries(
                     provider_id,
                     NewSeriesQuery::new(request.into()).map_err(catalog_error)?,
@@ -367,7 +369,7 @@ impl Request {
             ("/api/v1/lists/calendar", None) => {
                 let request = query::<ProviderCalendarParams>(&uri)
                     .map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                let provider_id = provider_id(request.provider_id.as_deref())?;
+                let provider_id = provider_id(request.provider_id.as_deref(), default_provider_id)?;
                 Ok(Self::Calendar(
                     provider_id,
                     CalendarQuery::new(request.into()).map_err(catalog_error)?,
@@ -376,7 +378,7 @@ impl Request {
             ("/api/v1/lists/rank", None) => {
                 let request = query::<ProviderRankParams>(&uri)
                     .map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                let provider_id = provider_id(request.provider_id.as_deref())?;
+                let provider_id = provider_id(request.provider_id.as_deref(), default_provider_id)?;
                 Ok(Self::Rankings(
                     provider_id,
                     RankQuery::new(request.into()).map_err(catalog_error)?,
@@ -385,7 +387,7 @@ impl Request {
             ("/api/v1/lists/recommend", None) => {
                 let request: ProviderFeedParams =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                let provider_id = provider_id(request.provider_id.as_deref())?;
+                let provider_id = provider_id(request.provider_id.as_deref(), default_provider_id)?;
                 Ok(Self::Feed(
                     provider_id,
                     FeedQuery::new(request.into()).map_err(catalog_error)?,
@@ -394,7 +396,7 @@ impl Request {
             ("/api/v1/category", None) => {
                 let request: ProviderCategoryParams =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                let provider_id = provider_id(request.provider_id.as_deref())?;
+                let provider_id = provider_id(request.provider_id.as_deref(), default_provider_id)?;
                 Ok(Self::Category(
                     provider_id,
                     CategoryQuery::new(request.into()).map_err(catalog_error)?,
@@ -412,13 +414,16 @@ impl Request {
                 }
                 let params = query::<Discovery>(&uri)
                     .map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                Ok(Self::Discovery(provider_id(params.provider_id.as_deref())?))
+                Ok(Self::Discovery(provider_id(
+                    params.provider_id.as_deref(),
+                    default_provider_id,
+                )?))
             }
             ("/api/v1/search", None) => {
                 let p: Search =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
                 Ok(Self::Search {
-                    provider_id: provider_id(p.provider_id.as_deref())?,
+                    provider_id: provider_id(p.provider_id.as_deref(), default_provider_id)?,
                     term: p.q,
                     offset: p.offset,
                     source: p.source,
@@ -429,7 +434,7 @@ impl Request {
                 let p: Suggestions =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
                 Ok(Self::Suggestions(
-                    provider_id(p.provider_id.as_deref())?,
+                    provider_id(p.provider_id.as_deref(), default_provider_id)?,
                     p.q,
                 ))
             }
@@ -437,14 +442,14 @@ impl Request {
                 let p: Actor =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
                 Ok(Self::ActorWorks(
-                    provider_id(p.provider_id.as_deref())?,
+                    provider_id(p.provider_id.as_deref(), default_provider_id)?,
                     p.actor_id,
                 ))
             }
             ("/api/v1/series/detail", None) => {
                 let p: Detail =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                let provider_id = provider_id(p.provider_id.as_deref())?;
+                let provider_id = provider_id(p.provider_id.as_deref(), default_provider_id)?;
                 Ok(Self::Detail(provider_id, p.series_id, p.content_type))
             }
             ("/api/v1/play/info", None) => {
@@ -458,9 +463,7 @@ impl Request {
                 }
                 Ok(Self::Play(
                     PlaybackRequest::with_provider(
-                        p.provider_id
-                            .as_deref()
-                            .unwrap_or(hongguo_provider_hongguo::PROVIDER_ID),
+                        &provider_id(p.provider_id.as_deref(), default_provider_id)?,
                         &p.series_id,
                         &p.vid,
                         p.content_type.as_deref().unwrap_or(""),
@@ -980,8 +983,11 @@ pub(crate) fn catalog_error(error: CatalogError) -> Reply {
     };
     Reply::failure(status, error.code(), &error.to_string())
 }
-pub(crate) fn provider_id(value: Option<&str>) -> Result<String, Reply> {
-    normalize_provider_id(value).map_err(provider_error)
+pub(crate) fn provider_id(
+    value: Option<&str>,
+    default_provider_id: Option<&str>,
+) -> Result<String, Reply> {
+    normalize_provider_id(value, default_provider_id).map_err(provider_error)
 }
 pub(crate) fn provider_error(error: ProviderError) -> Reply {
     let status = match error {

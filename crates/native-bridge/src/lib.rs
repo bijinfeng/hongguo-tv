@@ -5,7 +5,9 @@ use hongguo_http_api::{DevPolicy, media_router};
 use hongguo_library::LibraryStore;
 use hongguo_media::MediaStore;
 use hongguo_playback_host::PlaybackService;
-use hongguo_provider_hongguo::{AccountService, CatalogClient};
+use hongguo_provider_hongguo::{
+    AccountService, CatalogClient, registration as hongguo_registration,
+};
 use hongguo_provider_host::ProviderService;
 use hongguo_radar::RadarService;
 use nsh_core::prelude::*;
@@ -154,7 +156,8 @@ impl Session {
             .await
             .map_err(account_error)?;
         let catalog = CatalogClient::new().map_err(catalog_error)?;
-        let providers = ProviderService::with_catalog_and_plugins(catalog.clone(), dir, false)
+        let registration = hongguo_registration(catalog.clone()).map_err(provider_error)?;
+        let providers = ProviderService::with_plugins(vec![registration], dir, false)
             .map_err(provider_error)?;
         let media = MediaStore::new(dir).map_err(playback_error)?;
         let playback = PlaybackService::new(providers.clone(), media);
@@ -238,14 +241,16 @@ impl Session {
         body: Option<&str>,
         method: Option<&str>,
     ) -> NativeCall {
-        let request = match Request::parse_with_method(path, body, method) {
-            Ok(request) => request,
-            Err(reply) => {
-                return NativeCall {
-                    inner: Call::ready(reply),
-                };
-            }
-        };
+        let default_provider_id = self.services.providers.default_provider_id().ok().flatten();
+        let request =
+            match Request::parse_with_method(path, body, method, default_provider_id.as_deref()) {
+                Ok(request) => request,
+                Err(reply) => {
+                    return NativeCall {
+                        inner: Call::ready(reply),
+                    };
+                }
+            };
         let Ok(mut calls) = self.calls.lock() else {
             return NativeCall {
                 inner: Call::ready(Reply::closed()),

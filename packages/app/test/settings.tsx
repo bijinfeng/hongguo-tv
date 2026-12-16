@@ -343,7 +343,7 @@ export function registerSettingsTests(
         capabilities: {
           detail: true,
           episodes: true,
-          playback_resolve: false,
+          playback_resolve: true,
           search: true,
           browse: false,
           suggestions: false,
@@ -367,6 +367,7 @@ export function registerSettingsTests(
           'capability:search',
           'capability:detail',
           'capability:episodes',
+          'capability:playback_resolve',
         ],
       });
       const network = (request: StubRequest): StubResponse => {
@@ -418,6 +419,8 @@ export function registerSettingsTests(
 
         await app.press('id:settings-provider-add');
         await app.waitFor('id:settings-provider-install');
+        expect(app.texts().some((text) => text.includes('宿主当前投递 MP4'))).toBe(true);
+        expect(app.texts().some((text) => text.includes('媒体地址不会进入页面'))).toBe(true);
         for (const [id, value] of [
           ['manifest', '{"provider":{"provider_id":"xifan"}}'],
           ['signature', 'signed-value'],
@@ -440,6 +443,7 @@ export function registerSettingsTests(
         await app.press('id:settings-provider-xifan-toggle');
         await app.waitFor('id:settings-provider-enable-confirm');
         expect(app.texts().some((text) => text.includes('会访问：api.example.com'))).toBe(true);
+        expect(app.texts().some((text) => text.includes('播放候选'))).toBe(true);
         await app.press('id:settings-provider-enable-confirm-confirm');
         await app.waitUntil(() =>
           app.texts().some((text) => text.includes('已启用，将参与后续搜索')),

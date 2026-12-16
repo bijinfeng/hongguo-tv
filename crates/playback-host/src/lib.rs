@@ -73,6 +73,7 @@ struct Jobs {
 
 struct Job {
     revision: u64,
+    selection_revision: u64,
     owners: usize,
     abort: AbortHandle,
     result: watch::Receiver<Option<Result<Resolved, PlaybackError>>>,
@@ -148,6 +149,14 @@ impl PlaybackService {
             if jobs.closed {
                 return Err(PlaybackError::Expired);
             }
+            if jobs
+                .pending
+                .get(request)
+                .is_some_and(|job| job.selection_revision != selection.revision())
+                && let Some(previous) = jobs.pending.remove(request)
+            {
+                previous.abort.abort();
+            }
             if !jobs.pending.contains_key(request) {
                 if jobs.pending.len() >= MAX_JOBS {
                     return Err(PlaybackError::Capacity);
@@ -187,6 +196,7 @@ impl PlaybackService {
                     request.clone(),
                     Job {
                         revision,
+                        selection_revision: selection.revision(),
                         owners: 0,
                         abort: task.abort_handle(),
                         result: rx,

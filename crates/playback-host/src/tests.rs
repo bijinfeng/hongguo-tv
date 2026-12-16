@@ -5,7 +5,14 @@ use hongguo_provider_runtime::playback::{
     MediaNetworkPolicy, MediaRepresentation, PlaybackBackend, PlaybackCandidate,
     PlaybackCandidateStream, PlaybackRequest,
 };
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, AtomicUsize, Ordering},
+    },
+};
+use tokio::sync::Notify;
 
 struct Temp(PathBuf);
 
@@ -43,6 +50,49 @@ impl PlaybackBackend for ScriptedPlayback {
 
     fn media_policy(&self) -> MediaNetworkPolicy {
         self.policy.clone()
+    }
+}
+
+#[derive(Clone)]
+struct RevisionBackend {
+    calls: Arc<AtomicUsize>,
+    started: Arc<Notify>,
+}
+
+impl PlaybackBackend for RevisionBackend {
+    fn resolve<'a>(&'a self, _request: &'a PlaybackRequest) -> PlaybackCandidateStream<'a> {
+        let call = self.calls.fetch_add(1, Ordering::SeqCst);
+        let started = self.started.clone();
+        Box::pin(stream::once(async move {
+            if call == 0 {
+                started.notify_one();
+                std::future::pending::<()>().await;
+            }
+            Err(PlaybackError::InvalidModel)
+        }))
+    }
+}
+
+#[derive(Clone)]
+struct RevisionRouter {
+    revision: Arc<AtomicU64>,
+    backend: Arc<dyn PlaybackBackend>,
+}
+
+impl PlaybackRouter for RevisionRouter {
+    fn select(&self, _request: &PlaybackRequest) -> Result<PlaybackSelection, PlaybackError> {
+        Ok(PlaybackSelection::new(
+            self.revision.load(Ordering::SeqCst),
+            self.backend.clone(),
+        ))
+    }
+
+    fn revoked(&self, _revision: u64) -> Pin<Box<dyn Future<Output = ()> + Send + 'static>> {
+        Box::pin(std::future::pending())
+    }
+
+    fn is_current(&self, selection: &PlaybackSelection) -> bool {
+        self.revision.load(Ordering::SeqCst) == selection.revision()
     }
 }
 
@@ -134,4 +184,42 @@ async fn candidate_identity_and_private_media_are_rejected_before_success() {
         PlaybackError::NetworkDenied
     );
     private_service.close();
+}
+
+#[tokio::test]
+async fn newer_registry_revision_replaces_an_obsolete_pending_job() {
+    let temp = Temp::new();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let started = Arc::new(Notify::new());
+    let backend: Arc<dyn PlaybackBackend> = Arc::new(RevisionBackend {
+        calls: calls.clone(),
+        started: started.clone(),
+    });
+    let router = RevisionRouter {
+        revision: Arc::new(AtomicU64::new(0)),
+        backend,
+    };
+    let service = PlaybackService::new(router.clone(), MediaStore::new(&temp.0).unwrap());
+    let first_service = service.clone();
+    let first = tokio::spawn(async move { first_service.resolve(&request()).await });
+    started.notified().await;
+
+    router.revision.store(1, Ordering::SeqCst);
+    let second = tokio::time::timeout(
+        std::time::Duration::from_secs(1),
+        service.resolve(&request()),
+    )
+    .await
+    .unwrap();
+    assert_eq!(second.unwrap_err(), PlaybackError::InvalidModel);
+    assert_eq!(
+        tokio::time::timeout(std::time::Duration::from_secs(1), first)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap_err(),
+        PlaybackError::Expired
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    service.close();
 }

@@ -11,7 +11,6 @@ use axum::{
 };
 use hongguo_core::playback::PlayInfo;
 use hongguo_media::ByteRange;
-use hongguo_provider_host::normalize_provider_id;
 use hongguo_provider_runtime::playback::{PlaybackError, PlaybackRequest};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -60,7 +59,7 @@ pub struct ReleaseResult {
 }
 
 #[utoipa::path(get,path="/api/v1/play/info",
-params(("provider_id"=Option<String>,Query,description="Stable Provider ID; omitted means hongguo"),("series_id"=String,Query,description="Exact drama ID"),("vid"=String,Query,description="Exact episode ID"),("content_type"=Option<String>,Query,description="Supported drama family: 1, 7 or 1004 (empty also resolves)"),("quality"=Option<String>,Query,description="Automatic or exact resolution"),("codec_mode"=Option<String>,Query,description="default, auto or software"),("mode"=Option<String>,Query,description="range; unsupported layouts use bounded file preparation")),
+params(("provider_id"=Option<String>,Query,description="Stable Provider ID; omitted uses the default Provider"),("series_id"=String,Query,description="Exact drama ID"),("vid"=String,Query,description="Exact episode ID"),("content_type"=Option<String>,Query,description="Supported drama family: 1, 7 or 1004 (empty also resolves)"),("quality"=Option<String>,Query,description="Automatic or exact resolution"),("codec_mode"=Option<String>,Query,description="default, auto or software"),("mode"=Option<String>,Query,description="range; unsupported layouts use bounded file preparation")),
 responses((status=200,body=PlayResponse),(status=400,body=ApiError),(status=403,body=ApiError),(status=409,body=ApiError),(status=410,body=ApiError),(status=422,body=ApiError),(status=500,body=ApiError),(status=501,body=ApiError),(status=502,body=ApiError),(status=503,body=ApiError),(status=504,body=ApiError)))]
 pub(crate) async fn info(
     State(state): State<ApiState>,
@@ -78,7 +77,9 @@ pub(crate) async fn info(
         {
             return Err(PlaybackError::InvalidInput);
         }
-        let provider_id = normalize_provider_id(params.provider_id.as_deref())
+        let provider_id = state
+            .providers
+            .normalize_provider_id(params.provider_id.as_deref())
             .map_err(|_| PlaybackError::InvalidInput)?;
         let request = PlaybackRequest::with_provider(
             &provider_id,

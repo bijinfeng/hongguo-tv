@@ -81,9 +81,9 @@
 规则：
 
 - `native_id` 是不透明有界 UTF-8 字符串，默认上限 1–256 字符；Provider 自己声明更严格的格式。红果适配器内部继续执行 1–32 位十进制校验，但共享协议和 UI 不再全局假定数字。
-- `Drama`/`Episode` 等 wire DTO 只用空字符串表示调用方未限定 Provider，不在反序列化时写入平台常量。`hongguo-provider-host` 的请求归一化层和 `hongguo-library` 的读取兼容层负责把空值解析为历史 `hongguo`，从而兼容 v4 `entry_json`、旧 fixture 和旧客户端请求。
+- `Drama`/`Episode` 等 wire DTO 只用空字符串表示调用方未限定 Provider，不在反序列化时写入平台常量。`hongguo-provider-host` 的请求归一化层读取注册项声明的默认 Provider，产品装配中的红果注册项声明该默认值；`hongguo-library` 的读取兼容层继续把历史空值解析为 `hongguo`，从而兼容 v4 `entry_json`、旧 fixture 和旧客户端请求。
 - 新响应序列化时始终写 `provider_id`。旧字段 `series_id`、`video_id`、`source=web`、`next_offset` 在迁移期保留，避免大爆炸式客户端迁移。
-- 新请求省略 `provider_id` 时由 host 请求归一化层按 `hongguo` 处理；显式 `provider_id` 与 legacy `source` 冲突时拒绝，不猜。
+- 新请求省略 `provider_id` 时由 host 请求归一化层使用注册项声明的默认 Provider；当前产品装配的默认值仍是 `hongguo`。显式 `provider_id` 与 legacy `source` 冲突时拒绝，不猜。
 - 去重键统一为 `(provider_id, kind, native_id)`。任何跨 Provider 标题去重、季关系、收藏/历史查找都不允许。
 
 替代方案“只用全局唯一字符串 ID”被否决：会把平台、ID 格式和迁移策略重新压回一个字段，且无法验证来源；也容易让两个平台的同名 ID 碰撞。
@@ -139,15 +139,15 @@ AggregateSearchResult {
 按“协议数据在 core、通用运行时有独立 package、平台实现各自独立、host 只做组装”拆层：
 
 - `hongguo-core` 只保存 DTO、枚举、Provider/Route/ContentRef、能力与插件 manifest 等 wire 数据以及协议常量；不包含 `CatalogBackend` SPI、请求校验、错误语义、默认来源、存储迁移或 I/O，也不引用任何实现 crate。
-- `crates/provider-runtime` 是独立通用运行时，持有 `CatalogBackend`、`PlaybackBackend` SPI、查询与身份校验、错误码/文案、播放请求和运行时默认值；不得引用红果、插件运行时或具体平台协议。
+- `crates/provider-runtime` 是独立通用运行时，持有 `CatalogBackend`、`PlaybackBackend`、`ProviderRegistration` SPI、查询与身份校验、错误码/文案和播放请求；不得引用红果、插件运行时或具体平台协议。
 - `crates/playback-host` 是独立的通用播放宿主，持有任务去重、取消、候选身份校验、媒体准备和 opaque handle 发布；只依赖通用运行时与媒体层，不得包含任何平台解析或业务实现。
-- `crates/provider-hongguo` 是独立 crate，持有现有 `CatalogClient`、网页目录、App 目录和播放线路，把现有行为映射成 `hongguo.web`、`hongguo.app` 和 `PlaybackBackend` 适配器；后续平台按同一模式新增 `crates/provider-<id>`。
+- `crates/provider-hongguo` 是独立 crate，持有现有 `CatalogClient`、网页目录、App 目录和播放线路，并由自己的 `registration()` 完整声明 descriptor、`hongguo.web`／`hongguo.app`、`CatalogBackend`、`PlaybackBackend`、默认来源和旧请求／原生 ID 策略；它不依赖 provider host。后续平台按同一模式新增 `crates/provider-<id>`。
 - `crates/provider-plugin` 是独立的插件运行时 package，负责声明式 HTTP、远程服务、安装记录与插件 backend。
-- `crates/provider-host` 保存不可变描述符、能力、线路优先级和启用状态；请求使用一个快照，启停时原子替换快照，并把内置实现与插件实现组合成 registry。
+- `crates/provider-host` 只消费注入的 `ProviderRegistration`，保存不可变描述符、能力、线路优先级和启用状态；请求使用一个快照，启停时原子替换快照。它不依赖、不构造也不按 ID 特判任何具体平台，默认来源、legacy search 和更严格的 native ID 规则均由注册项或 backend 声明。
 - 内置 Provider 默认启用；外部 Provider 默认停用，只有用户显式启用后才进入 registry。
 - 重复 Provider/route ID、无效 descriptor、协议版本不兼容在初始化阶段失败，不发布 ready。
-- `services/core-api`、HTTP 和 native bridge 的目录查询共享 `hongguo-provider-host` 的同一 registry snapshot；账号、库、媒体等能力由装配入口注入各自实现 crate，不再假定 `hongguo-core` 内含业务服务，也不各自构造唯一目录客户端。
-- 新增内置平台时只新增独立 provider crate 并在 host 组合入口注册，不修改 `hongguo-core` 的协议类型或页面层。
+- `services/core-api`、HTTP 和 native bridge 的目录查询共享 `hongguo-provider-host` 的同一 registry snapshot；装配入口把各 Provider crate 导出的 `ProviderRegistration` 注入 host，账号、库、媒体等能力也由入口注入各自实现 crate，不再假定 `hongguo-core` 内含业务服务，也不各自构造唯一目录客户端。
+- 新增内置平台时只新增独立 provider crate 并导出完整注册工厂，再在应用装配入口注入 host；不修改 host 的平台分支、`hongguo-core` 的协议类型或页面层。
 - 顶层 `Capabilities` 保留旧布尔值作为兼容摘要，但必须由 registry 的实际可用能力推导；状态接口新增 Provider 列表。`GET /api/v1/providers` 提供 UI 所需的显示名、启用状态、能力、版本、publisher、签名/信任状态；敏感域名、secret 和内部健康细节只在本地设置详情中按需返回。
 
 配置与插件状态：
@@ -195,7 +195,8 @@ SQLite 从 v4 升到 v5，迁移在一个 `IMMEDIATE` 事务内完成，先做�
 
 插件 manifest 的稳定字段（版本化 JSON，签名覆盖安装字节）：
 
-- `protocol_version`
+- `manifest_version`：基础目录能力使用 v1；新增声明式播放映射的 manifest 使用 v2，宿主兼容读取两者
+- `plugin.host_protocol_min/max`：声明宿主协议兼容范围
 - `provider`：稳定 ID、显示名、能力、线路
 - `plugin`：版本、publisher、签名 key/fingerprint、host 兼容范围
 - `permissions`：网络域名、能力、可选插件配置项
@@ -204,6 +205,7 @@ SQLite 从 v4 升到 v5，迁移在一个 `IMMEDIATE` 事务内完成，先做�
 签名与信任：
 
 - 使用 Ed25519 detached signature（仓库已有 `ring` 可用）；host 校验证书/公钥和 manifest 原始字节，签名失败不展示为可启用。
+- 本地作者通过独立 `hongguo-plugin-author` 工具生成密钥、检查 manifest 并对最终字节签名；工具还可用宿主适配器和网络守卫显式探测搜索、两页续读、详情与播放候选，按宿主规则拒绝缺失或不推进的游标，输出不含媒体地址、游标内容或正文。该工具不链接进产品运行时，也不能替代媒体投递、安装和真实宿主验收。
 - 内置 Provider 的信任根随应用发布；第三方首次安装采用显式 TOFU（展示 publisher/fingerprint），更新必须匹配同一 key，key 变化或新增权限要求重新确认。
 - 签名只证明包完整性和发布者连续性，不等于内容合法；host 仍做网络、媒体和权限检查。
 
@@ -218,7 +220,7 @@ SQLite 从 v4 升到 v5，迁移在一个 `IMMEDIATE` 事务内完成，先做�
 - 固定 HTTPS base URL，协议操作按实现进度逐步开放：当前包括 `search`、`detail`、`episodes` 和 `playback_resolve`；请求只带必要的 query、cursor、Provider/native ID、播放选项和插件配置。
 - 响应必须带 Provider 身份、cursor 和规范化媒体候选；host 不发送账号 session、cookie、历史或宿主 secret。
 - 远程服务自己的凭据属于该服务，不进入 host；host 只校验其返回的媒体候选。
-- 播放解析当前只由远程线路实现；声明式 HTTP 尚无播放映射，manifest 只有声明式线路时声明 `playback_resolve` 会被拒绝。远程服务返回的 HLS 候选在宿主明确失败，不能借契约可表示来声称可播。
+- 播放解析可由远程线路或声明式 HTTP 模板实现；后者只映射响应字段并要求剧集／视频身份与请求一致。声明了 `playback_resolve` 却没有对应播放操作的 manifest 会被拒绝。两种线路返回的 HLS 候选都必须在宿主明确失败，不能借契约可表示来声称可播。
 - 远程不可用只影响该 Provider 组，不拖垮本地红果。
 
 本地代码：
@@ -320,7 +322,7 @@ Provider 能力必须嵌入现有信息架构，不新增一级导航，也不�
 - `GET /api/v1/providers/{provider_id}`：本地设置详情（权限、域名、最近错误；不含 secret）。
 - `POST /api/v1/providers/change`：`install|enable|disable|update|remove` action，严格请求体上限、签名校验、用户确认版本；仅本地权威入口，不暴露 media listener。
 - `GET /api/v1/search/aggregate`：聚合搜索组。
-- 现有 `search`、`series/detail`、`series/seasons`、`series/next-season`、`search/suggestions`、`actors/works`、`category`、`lists/*`、`play/info`、`library` 增加可选 `provider_id`，省略时由 host 请求归一化层或 library 兼容层按历史 `hongguo` 解释，core 不执行默认策略。
+- 现有 `search`、`series/detail`、`series/seasons`、`series/next-season`、`search/suggestions`、`actors/works`、`category`、`lists/*`、`play/info`、`library` 增加可选 `provider_id`，省略时由 host 请求归一化层使用注册项声明的默认 Provider，library 兼容层按历史 `hongguo` 解释旧本地记录；core 不执行默认策略。
 - 现有 `source=web` 兼容输入只在 hongguo web 线路解释；新客户端使用 `provider_id`。
 - `GET /api/v1/status` 的 `capabilities` 增加 Provider 摘要/能力事实；旧布尔字段保留并由实际能力推导。
 
