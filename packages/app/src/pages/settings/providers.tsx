@@ -1,4 +1,4 @@
-import { effect, signal, View, type ViewRef } from 'nsh';
+import { effect, signal, token, View, type ViewRef } from 'nsh';
 import {
   Button,
   ConfirmDialog,
@@ -276,8 +276,11 @@ export function SettingsProviders(props: { store: Store }) {
   };
 
   return (
-    <SettingsSection title="内容源" variant="card" testID="settings-providers">
-      <View class="flex-row flex-wrap items-start justify-between" style={{ gap: space('sm') }}>
+    <SettingsSection title="内容源" testID="settings-providers">
+      <View
+        class="flex-row flex-wrap items-start justify-between"
+        style={{ gap: space('sm'), paddingVertical: space('md') }}
+      >
         <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
           <UiText role="meta" tone="muted">
             一个内容源可以包含多条线路；线路不会变成独立来源。第三方插件默认停用，启用前会展示发布者、签名、域名和能力。
@@ -328,10 +331,10 @@ export function SettingsProviders(props: { store: Store }) {
           return (
             <View
               testID={`settings-provider-${id()}`}
-              class="rounded-xl border border-border bg-background"
+              class="border-t"
               style={{
-                paddingHorizontal: space('sm'),
-                paddingVertical: space('xs'),
+                borderTopColor: token('divider-subtle'),
+                paddingBottom: space('sm'),
                 gap: space('xs'),
               }}
             >
@@ -362,7 +365,7 @@ export function SettingsProviders(props: { store: Store }) {
                 <Each of={capabilities(value().capabilities)} key={(label) => label}>
                   {(label) => (
                     <View
-                      class="rounded-full bg-muted/70"
+                      class="rounded-full bg-muted"
                       style={{
                         paddingHorizontal: space('sm'),
                         paddingVertical: space('xxs'),
@@ -433,8 +436,12 @@ export function SettingsProviders(props: { store: Store }) {
                 <If when={expanded() === id()}>
                   <View
                     testID={`settings-provider-${id()}-permissions`}
-                    class="rounded-lg bg-muted/40"
-                    style={{ padding: space('sm'), gap: space('sm') }}
+                    class="border-t"
+                    style={{
+                      borderTopColor: token('divider-subtle'),
+                      paddingTop: space('sm'),
+                      gap: space('sm'),
+                    }}
                   >
                     <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
                       <View class="flex-1" style={{ minWidth: 160, gap: space('xxs') }}>

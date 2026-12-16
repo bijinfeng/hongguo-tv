@@ -9,7 +9,7 @@ export function ProviderBadge(props: { name: string; testID?: string }) {
     <View
       testID={props.testID}
       accessibilityLabel={`来源：${props.name}`}
-      class="self-start rounded-full bg-muted/60"
+      class="self-start rounded-full bg-muted"
       style={{ paddingHorizontal: space('sm'), paddingVertical: space('xxs') }}
     >
       <UiText role="meta" lines={1}>
