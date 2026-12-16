@@ -6,6 +6,7 @@ const {
   isUpdateCancelledOrClosed,
   mapAndroidInstallation,
   mapShellReceipt,
+  parseStoredAnnouncement,
   requiredUpdateBytes,
   snapshotCandidate,
 } = await import('../../packages/app/src/updates-host.ts');
@@ -16,6 +17,28 @@ test('shell receipts are reduced to the three shared outcomes', () => {
   assert.equal(mapShellReceipt('none'), 'none');
   assert.equal(mapShellReceipt('stale'), 'none');
   assert.equal(mapShellReceipt(undefined), 'none');
+});
+
+test('stored announcements are retained only for the installed version', () => {
+  const notes = '## 本版更新\n\n- 修复播放恢复。\n';
+  assert.deepEqual(
+    parseStoredAnnouncement(JSON.stringify({ version: '1.2.0', notes, seen: false }), '1.2.0'),
+    { version: '1.2.0', notes, seen: false },
+  );
+  assert.equal(
+    parseStoredAnnouncement(JSON.stringify({ version: '1.1.0', seen: false }), '1.2.0'),
+    undefined,
+  );
+  assert.equal(
+    parseStoredAnnouncement(JSON.stringify({ version: '1.2.0', seen: 'no' }), '1.2.0'),
+    undefined,
+  );
+  assert.equal(
+    parseStoredAnnouncement(JSON.stringify({ version: '1.2.0', notes: 42, seen: false }), '1.2.0'),
+    undefined,
+  );
+  assert.equal(parseStoredAnnouncement('', '1.2.0'), undefined);
+  assert.equal(parseStoredAnnouncement('{', '1.2.0'), undefined);
 });
 
 test('Android installation probes preserve permission, install, success and error branches', () => {
@@ -56,14 +79,23 @@ test('Android installation probes preserve permission, install, success and erro
 
 test('Android snapshots become candidates only when their manifest size is safe', () => {
   assert.equal(snapshotCandidate({ ready: false, received: 0 }), undefined);
-  assert.equal(
+  const notes = '## 本版更新\n\n### 播放体验\n\n- 修复播放恢复。\n';
+  assert.deepEqual(
     snapshotCandidate({
       ready: true,
       received: 12,
       path: '/private/update.apk',
-      manifest: { version: '1.2.3', platforms: { android: { size: 4096 } } },
-    }).version,
-    '1.2.3',
+      manifest: { version: '1.2.3', notes, platforms: { android: { size: 4096 } } },
+    }),
+    { version: '1.2.3', size: 4096, canInstall: true, notes },
+  );
+  assert.equal(
+    snapshotCandidate({
+      ready: true,
+      received: 12,
+      manifest: { version: '1.2.3', notes: ' ', platforms: { android: { size: 4096 } } },
+    }).notes,
+    undefined,
   );
   assert.equal(
     snapshotCandidate({

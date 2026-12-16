@@ -275,7 +275,7 @@ test('standalone Rust services reach only the Rust matrix and security audit', (
   });
 });
 
-test('release workflow changes use the fast process gate', () => {
+test('release workflow and notes changes use the fast process gate', () => {
   for (const path of [
     '.github/pull_request_template.md',
     '.github/workflows/release-publish.yml',
@@ -283,9 +283,13 @@ test('release workflow changes use the fast process gate', () => {
     '.github/workflows/release-preview.yml',
     '.github/workflows/tv-release-candidate.yml',
     '.github/workflows/site.yml',
+    '.cliff.toml',
+    'tooling/src/release-notes.mjs',
+    'tooling/test/release-notes.test.mjs',
   ]) {
     assert.deepEqual(classify(path), none, path);
   }
+  assert.equal(classifyReason('.cliff.toml').category, 'checks-only');
   assert.equal(classify('.github/workflows/ci.yml'), null);
 });
 

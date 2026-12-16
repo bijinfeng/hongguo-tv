@@ -7,6 +7,7 @@ import {
   updateStatusCopy,
   updateTitles,
 } from '../../updates-flow';
+import { ReleaseNotes } from './ReleaseNotes';
 
 import type { Updates } from '../../updates';
 
@@ -142,7 +143,7 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
           <View class="gap-2">
             <UiText role="title">下载完成后自动校验</UiText>
             <UiText role="body" tone="muted">
-              可继续使用应用，下载会在后台进行。
+              可继续使用应用，安装前会自动保存观看进度。
             </UiText>
           </View>
         </If>
@@ -183,10 +184,7 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
           <View class="flex-row flex-wrap items-start justify-between gap-4">
             <If when={state.update()?.notes}>
               <View class="flex-1 min-w-0 gap-2">
-                <UiText role="title">本版更新</UiText>
-                <UiText role="body" tone="muted">
-                  {state.update()?.notes}
-                </UiText>
+                <ReleaseNotes notes={state.update()?.notes} />
               </View>
             </If>
             <If when={['available', 'ready'].includes(state.phase()) && state.update()?.size}>

@@ -28,7 +28,7 @@ test('release publishes a pinned SBOM and build provenance', async () => {
   assert.match(release, /syft-version: v1\.57\.2/);
   assert.match(release, /actions\/attest-build-provenance@[0-9a-f]{40} # v4\.2\.2/);
   assert.match(release, /GITLEAKS_VERSION: 8\.30\.1/);
-  assert.match(release, /needs: \[desktop-manifest, tv, status, sbom, secrets\]/);
+  assert.match(release, /needs: \[desktop-manifest, tv, status, sbom, secrets, release-notes\]/);
   assert.match(release, /\$sbom\/sbom\.spdx\.json/);
   assert.match(release, /"THIRD_PARTY_NOTICES\.md"/);
 });

@@ -9,15 +9,16 @@ export function SettingsUpdates(props: { store: Store; updates: Updates }) {
   return (
     <>
       <SettingsToggleRow
-        label="自动检查更新"
+        label="自动更新"
+        description="新版本会自动下载并安装，需要重启时由你确认。"
         rowTestID="settings-auto-updates-row"
         testID="settings-auto-updates"
-        checked={props.store.settings.autoCheckUpdates()}
+        checked={props.store.settings.autoUpdate()}
         disabled={!props.store.settings.loaded()}
         tv={false}
-        onChange={(checked) => props.store.settings.setAutoCheckUpdates(checked)}
+        onChange={(checked) => props.store.settings.setAutoUpdate(checked)}
         error={
-          props.store.settings.failedKey() === 'autoCheckUpdates'
+          props.store.settings.failedKey() === 'autoUpdate'
             ? props.store.settings.error()
             : undefined
         }

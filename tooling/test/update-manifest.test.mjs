@@ -38,6 +38,7 @@ const policy = {
 const badging =
   "package: name='dev.hongguo.tv' versionCode='7' versionName='1.2.3' platformBuildVersionName='15'\nminSdkVersion:'26'\nnative-code: 'arm64-v8a'\n";
 const certificates = `Signer #1 certificate SHA-256 digest: ${'a'.repeat(64)}\n`;
+const notes = '## 本版更新\n\n### 安装与更新\n\n- 修复更新流程。\n';
 
 const desktopArchives = [
   ['hongguo-desktop-1.2.3-macos-aarch64.tar.gz', 'macos-aarch64'],
@@ -49,7 +50,9 @@ const windowsInstaller = 'hongguo-desktop-1.2.3-windows-x86_64-setup.exe';
 test('published installer is required and verified separately from the signed ZIP update', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'hongguo-installer-record-'));
   const versionPath = join(dir, 'version.json');
+  const notesPath = join(dir, 'notes.md');
   await writeFile(versionPath, JSON.stringify({ version: '1.2.3', build: 7 }));
+  await writeFile(notesPath, notes);
   const descriptors = [
     ['desktop-macos-arm64', desktopArchives[0][0]],
     ['desktop-windows-x64', desktopArchives[1][0]],
@@ -80,6 +83,7 @@ test('published installer is required and verified separately from the signed ZI
   const manifest = {
     id: policy.desktop.id,
     version: '1.2.3',
+    notes,
     platforms: Object.fromEntries(
       desktopArchives.map(([_name, platform], index) => {
         const { url, sha256, size } = record.artifacts[index];
@@ -94,7 +98,7 @@ test('published installer is required and verified separately from the signed ZI
   };
   await saveRecord(record);
   await saveManifest(manifest);
-  const options = { dir, repository, sourceSha, policy, versionPath };
+  const options = { dir, repository, sourceSha, notesPath, policy, versionPath };
   assert.deepEqual(await verifyDesktopUpdate(options), record);
   await writeFile(join(dir, windowsInstaller), 'altered bytes');
   await assert.rejects(verifyDesktopUpdate(options), /sha256 mismatch/);
@@ -142,7 +146,9 @@ async function writeArchive(dir, name, platform) {
 async function fixture() {
   const dir = await mkdtemp(join(tmpdir(), 'hongguo-update-'));
   const versionPath = join(dir, 'version.json');
+  const notesPath = join(dir, 'notes.md');
   await writeFile(versionPath, JSON.stringify({ version: '1.2.3', build: 7 }));
+  await writeFile(notesPath, notes);
   const desktopDir = join(dir, 'desktop');
   await mkdir(desktopDir);
   for (const [name, platform] of desktopArchives) await writeArchive(desktopDir, name, platform);
@@ -161,8 +167,9 @@ async function fixture() {
   await writeFile(join(desktopDir, 'App.tsx'), 'export default function App() { return null; }\n');
   await writeFile(join(desktopDir, 'test.secret'), secret, { mode: 0o600 });
   const common = { repository, sourceSha, policy, versionPath };
+  const commonWithNotes = { ...common, notesPath };
   await createDesktopRelease({
-    ...common,
+    ...commonWithNotes,
     dir: desktopDir,
     entry: desktopDir,
     keyPath: join(desktopDir, 'test.secret'),
@@ -190,8 +197,8 @@ async function fixture() {
   });
   await writeFile(join(tvDir, 'tv-release.json'), JSON.stringify(record));
   await writeFile(join(tvDir, 'tv-SHA256SUMS'), sha256Sums(record));
-  await createTvManifest({ ...common, dir: tvDir, key: secret, badging, certificates });
-  return { ...common, dir, tvDir, desktopDir };
+  await createTvManifest({ ...commonWithNotes, dir: tvDir, key: secret, badging, certificates });
+  return { ...common, notesPath, dir, tvDir, desktopDir };
 }
 
 test('manifest signature matches pinned NSH CLI framing and rejects raw JSON signatures', async () => {
@@ -247,6 +254,7 @@ test('signed TV manifest binds APK bytes, installation identity and immutable UR
   const manifest = openManifest(bytes, signature, publicKey);
   assert.equal(manifest.schemaVersion, 1);
   assert.equal(manifest.channel, 'stable');
+  assert.equal(manifest.notes, notes);
   assert.equal(manifest.platforms.android.versionCode, 7);
   assert.deepEqual(manifest.platforms.android.abis, ['arm64-v8a']);
   assert.equal(manifest.platforms.android.minSdk, 26);
@@ -324,6 +332,9 @@ test('publish verification rejects correctly signed but mismatched metadata', as
       m.version = '9.9.9';
     },
     (m) => {
+      m.notes = 'changed notes';
+    },
+    (m) => {
       m.platforms.android.sha256 = 'b'.repeat(64);
     },
     (m) => {
@@ -361,6 +372,7 @@ test('desktop manifest covers every published platform and rejects a missing arc
   );
   assert.equal(manifest.id, policy.desktop.id);
   assert.equal(manifest.version, '1.2.3');
+  assert.equal(manifest.notes, notes);
   assert.deepEqual(Object.keys(manifest.platforms).sort(), [
     'linux-x86_64',
     'macos-aarch64',
@@ -391,6 +403,7 @@ test('desktop manifest covers every published platform and rejects a missing arc
         sourceSha: files.sourceSha,
         policy: files.policy,
         versionPath: files.versionPath,
+        notesPath: files.notesPath,
         keyPath: join(files.desktopDir, 'test.secret'),
         entry: files.desktopDir,
       }),
@@ -406,6 +419,7 @@ test('desktop manifest covers every published platform and rejects a missing arc
         sourceSha: files.sourceSha,
         policy: files.policy,
         versionPath: files.versionPath,
+        notesPath: files.notesPath,
         keyPath: join(files.desktopDir, 'test.secret'),
         entry: files.desktopDir,
       }),
@@ -451,6 +465,9 @@ test('publish verification rejects desktop wrong platform, signature, URL and ha
     },
     (m) => {
       m.package = { version: '1.2.3', build: 7, url: 'https://other.test/a.nshpkg' };
+    },
+    (m) => {
+      m.notes = 'changed notes';
     },
   ]) {
     const manifest = structuredClone(original);

@@ -11,11 +11,11 @@
 
 ## 桌面更新
 
-桌面使用 NSH updater 和 `installOnQuit`，只读取公开 GitHub Releases，并在正式安装环境自动检查。
+桌面使用 NSH updater 和 `installOnQuit`，只读取公开 GitHub Releases；正式安装环境开启自动更新后，会自动检查、下载、保存进度并准备安装，是否立即重启仍由用户决定。
 
-- “准备安装”阶段保存进度、写入期望版本回执，由 NSH 解包并校验暂存应用；包无效在该阶段失败，可回到下载或重试。
-- 真正换入发生在退出应用时，只做重命名；用户也可选择“立即重启更新”。准备完成后暂存不能取消，界面必须说明“退出应用后完成”。
-- 启动时回执只消费一次：实际版本匹配显示“应用已更新”，不匹配显示“上次更新未完成”。`.nsh-updater-staged-*` 由 NSH 清理，本仓不自行删除。
+- “准备安装”阶段保存进度，由 NSH 解包并校验暂存应用；同一个回执记录待安装版本和签名清单中的更新说明，包无效在该阶段失败，可回到下载或重试。
+- 真正换入发生在退出应用时，只做重命名；用户也可选择“立即重启更新”。准备完成后暂存不能取消，界面必须说明退出应用时也会安装。
+- 启动时回执只消费一次：实际版本匹配转为“更新完成”并保留本版公告，不匹配显示“上次更新未完成”。公告首次自动展示一次，关闭后仍可从侧栏圆形入口回看，不删除已安装版本说明。`.nsh-updater-staged-*` 由 NSH 清理，本仓不自行删除。
 
 ## Windows 安装器
 
@@ -32,6 +32,7 @@ Windows 安装器由 `nsh package --target windows` 生成的 Inno Setup 脚本�
 
 TV 使用 `crates/updater` 与 Android PackageInstaller。
 
+- 开启自动更新后自动检查、下载并请求安装；系统授权和安装确认仍由 Android 处理，授权返回后继续自动安装。
 - Rust 对原始 APK 字节做域分隔 Ed25519 验签，再核对应用身份、渠道、固定 tag URL、versionCode、SDK、ABI、证书、大小和 SHA256。下载限长、只允许 HTTPS、限制 GitHub 跳转、原子暂存。
 - 重启恢复后重新验签并核对实际 build 与 APK 摘要。Android 再核对 package／versionCode／versionName／minSdk、完整 signer 集合、当前安装证书和 native ABI。
 - 只有重启后的实际安装版本匹配预期 build 才算成功。打开安装器、系统授权通过或写入安装流都不等于安装完成。自定义打包必须保留并回读 NSH 的 `capabilities.json`、`bundle.nshc` 与 `app.json`。
@@ -47,6 +48,20 @@ pnpm release verify-record --record <文件> --artifact-dir <目录> --repositor
 ```
 
 发行记录至少包含产品版本、源码 SHA、NSH／Rust／Node／pnpm、target／ABI／SDK、协议版本、构建 job、摘要和验收范围。清单签名、平台代码签名与供应链 provenance 分别验证，互不替代。Release 资产使用原始字节；日志、产物和映射公开前必须去敏。调试符号和 source map 按版本归档，不得包含凭据、私人路径或测试数据。
+
+## 更新说明
+
+发布工作流使用官方 `git-cliff-action`，从上一版本 tag 到本次源码 SHA 的 Conventional Commits 直接生成更新说明。`.cliff.toml` 按产品区域归类并跳过 `chore`、`docs`、`ci`、`test`、`refactor` 等内部提交。进入分组的 `feat`、`fix` 或 `perf` 提交可用 `Release-Note:` trailer 改写面向用户的文本，例如：
+
+```text
+fix(history): preserve saved playback progress
+
+Release-Note: 保存失败后不再覆盖已观看的进度
+```
+
+- `notes.md` 是唯一生成产物，不再维护平行的 JSON 或第二套渲染器。同一份 Markdown 同时写入签名更新清单和 GitHub Release 正文，桌面端使用 NSH 内置 `TextView` 展示。
+- 发布前校验说明非空、包含用户可见分组与条目且不超过 16 KiB；桌面签名清单与 TV 签名清单必须逐字包含同一份 Markdown。
+- 发布后回读 GitHub Release 正文，必须与发布前生成的 `notes.md` 一致；回读的桌面与 TV 签名清单也必须绑定这份说明。
 
 发布流水线按以下顺序执行：受保护 tag → 复用或执行完整质量与兼容门禁 → 各平台原生构建 → 安装与升级冒烟 → 平台签名（MVP macOS 为 ad hoc） → 验签与最终产物冒烟 → SBOM／来源证明 → 草稿发布与验收 → 受保护环境发布。桌面／TV 完整产物链接匹配的 Rust 核心；用户不需要 Node、Rust 编译器、NSH CLI 或本地开发服务。签名与发布只在受保护环境使用短期凭据／受控密钥，开发与 PR 不自动部署或发布。
 

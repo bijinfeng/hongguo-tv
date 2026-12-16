@@ -2,12 +2,13 @@
 export type { AppProps } from './shared/AppRoot';
 export type { BackContext, BackDecision, TargetPolicy } from './navigation-policy';
 export type { NativeAppProps } from './NativeApp';
-export type { UpdateAdapter, AppUpdate, InstallState } from './updates';
+export type { UpdateAdapter, AppUpdate, InstallState, UpdateAnnouncement } from './updates';
 export {
   hasUpdateSpace,
   isUpdateCancelledOrClosed,
   mapAndroidInstallation,
   mapShellReceipt,
+  parseStoredAnnouncement,
   requiredUpdateBytes,
   snapshotCandidate,
 } from './updates-host';

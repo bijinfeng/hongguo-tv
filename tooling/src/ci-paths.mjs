@@ -68,6 +68,8 @@ const TV_MANIFEST = /^apps\/tv\/nsh\.json$/;
 // the workspace, Rust or platform behavior matrix.
 const FAST_PROCESS_FILES =
   /^\.github\/(?:pull_request_template\.md|workflows\/(?:release-(?:publish|validation|preview)|tv-release-candidate|site)\.yml)$/;
+const RELEASE_NOTES_PROCESS =
+  /^(?:\.cliff\.toml|tooling\/(?:src\/release-notes\.mjs|test\/release-notes\.test\.mjs))$/;
 
 // `product-version.json` is the single source of truth for the product version and build
 // number (ENGINEERING §10). It contains only `version` and `build`, never build logic or
@@ -100,6 +102,7 @@ export function classify(path) {
   if (SHARED_CI_ACTION.test(normalized)) return null;
   if (GITHUB_AUX.test(normalized)) return none;
   if (FAST_PROCESS_FILES.test(normalized)) return none;
+  if (RELEASE_NOTES_PROCESS.test(normalized)) return none;
   if (VERSION_METADATA.test(normalized)) return none;
   // The static site is a separate Astro app with its own `site.yml` workflow; it is never
   // built by `nsh` and cannot reach the desktop, TV or Rust product targets.
@@ -214,6 +217,8 @@ export function classifyReason(path) {
     };
   if (FAST_PROCESS_FILES.test(normalized))
     return { path: normalized, category: 'checks-only', reason: 'release process input' };
+  if (RELEASE_NOTES_PROCESS.test(normalized))
+    return { path: normalized, category: 'checks-only', reason: 'release notes process input' };
   if (VERSION_METADATA.test(normalized))
     return { path: normalized, category: 'checks-only', reason: 'version metadata only' };
   if (TV_ANDROID_HOST.test(normalized))

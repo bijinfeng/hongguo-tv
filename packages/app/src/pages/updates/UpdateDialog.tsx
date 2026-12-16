@@ -8,6 +8,7 @@ import {
   updatePrimaryAction,
   updateTitles,
 } from '../../updates-flow';
+import { ReleaseNotes } from './ReleaseNotes';
 
 import type { Updates } from '../../updates';
 
@@ -91,12 +92,7 @@ export function UpdateDialog(props: {
           </UiText>
         </If>
         <If when={state.update()?.notes}>
-          <View class="gap-4">
-            <UiText role="title">本版更新</UiText>
-            <UiText role="body" tone="muted">
-              {state.update()?.notes}
-            </UiText>
-          </View>
+          <ReleaseNotes notes={state.update()?.notes} />
         </If>
         <DialogFooter>
           {

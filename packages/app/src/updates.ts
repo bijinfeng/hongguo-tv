@@ -6,6 +6,12 @@ export interface AppUpdate {
   size?: number;
   canInstall: boolean;
 }
+/** The last installed release, retained for the one-time announcement and later review. */
+export interface UpdateAnnouncement {
+  version: string;
+  notes?: string | null;
+  seen: boolean;
+}
 /** How a host finishes: immediately (`installing`), through the system, or as the app quits (`staged`). */
 export type InstallState = 'installing' | 'permission' | 'ready' | 'success' | 'staged';
 /** Hosts own downloads and installation; the app owns display state and user intent. */
@@ -19,6 +25,8 @@ export interface UpdateAdapter {
     installing?: boolean;
     /** An earlier update never took effect; the receipt says which version was expected. */
     interrupted?: boolean;
+    /** Persisted announcements are readable again after the one-time prompt is dismissed. */
+    announcement?: UpdateAnnouncement;
   }>;
   check(): Promise<AppUpdate | null>;
   download(progress: (received: number, total?: number | null) => void): Promise<void>;
@@ -30,6 +38,7 @@ export interface UpdateAdapter {
   cancel?(): void;
   openPermission?(): Promise<void>;
   installationState?(): Promise<InstallState>;
+  markAnnouncementSeen?(version: string): Promise<void>;
   dispose?(): void;
 }
 export type UpdatePhase =
@@ -55,8 +64,8 @@ export type UpdatePhase =
   | 'installError';
 
 export interface UpdateOptions {
-  /** Automatic checking is a saved preference; the initial service probe stays unconditional. */
-  autoCheck?: () => boolean;
+  /** Automatic updates are a saved preference; enabled versions download and install themselves. */
+  autoUpdate?: () => boolean;
 }
 
 /** One controller per app root; navigating away never starts another operation. */
@@ -70,12 +79,16 @@ export function createUpdates(
   const update = signal<AppUpdate | undefined>(undefined);
   const received = signal(0);
   const total = signal<number | undefined>(undefined);
+  const announcement = signal<UpdateAnnouncement | undefined>(undefined);
+  const downloadCancelled = signal(false);
   const error = signal('');
   let closed = false;
   let initialized = false;
   let busy = false;
   let cancelled = false;
+  let autoDriving = false;
   let poll: ReturnType<typeof setTimeout> | undefined;
+  const autoUpdateEnabled = () => !closed && (options.autoUpdate?.() ?? false);
   const message = (reason: unknown, fallback: string) =>
     reason instanceof Error ? reason.message : fallback;
   const fail = (state: UpdatePhase, reason: unknown, fallback: string) => {
@@ -93,6 +106,7 @@ export function createUpdates(
         if (closed) return;
         phase.set(state);
         polling();
+        if (state === 'ready' && autoUpdateEnabled()) void resumeAutoUpdate();
       } catch (reason) {
         fail('installError', reason, '安装未完成，请重试');
       }
@@ -116,9 +130,10 @@ export function createUpdates(
       return;
     if (!initialized) {
       await initialize();
-      return;
+      if (closed || !initialized) return;
     }
     busy = true;
+    downloadCancelled.set(false);
     error.set('');
     phase.set('checking');
     try {
@@ -131,11 +146,13 @@ export function createUpdates(
     } finally {
       busy = false;
     }
+    if (!closed && phase() === 'available' && autoUpdateEnabled()) void resumeAutoUpdate();
   };
   const download = async () => {
     if (closed || busy || !update() || !['available', 'downloadError'].includes(phase())) return;
     busy = true;
     cancelled = false;
+    downloadCancelled.set(false);
     received.set(0);
     total.set(update()?.size);
     error.set('');
@@ -147,7 +164,7 @@ export function createUpdates(
         received.set(bytes);
         if (length != null) total.set(length);
       });
-      if (!closed) phase.set('ready'); // Host promises this only after verification.
+      if (!closed) phase.set(cancelled ? 'available' : 'ready'); // Host verifies before returning.
     } catch (reason) {
       if (cancelled) {
         if (!closed) phase.set('available');
@@ -156,10 +173,12 @@ export function createUpdates(
       ownsProgress = false;
       busy = false;
     }
+    if (!closed && phase() === 'ready' && autoUpdateEnabled()) void resumeAutoUpdate();
   };
   /** Save what the user would lose, then let the host stage or install the candidate. */
-  const install = async () => {
+  const install = async (auto = false) => {
     if (closed || busy || !['ready', 'saveError', 'installError'].includes(phase())) return;
+    if (auto && !autoUpdateEnabled()) return;
     busy = true;
     error.set('');
     phase.set('saving');
@@ -174,6 +193,11 @@ export function createUpdates(
       busy = false;
       return;
     }
+    if (auto && !autoUpdateEnabled()) {
+      busy = false;
+      phase.set('ready');
+      return;
+    }
     phase.set('staging');
     try {
       const state = await adapter.install();
@@ -185,6 +209,34 @@ export function createUpdates(
       fail('installError', reason, '更新安装失败，请重试');
     } finally {
       busy = false;
+    }
+  };
+  /**
+   * Drive the automatic path through download, save and install. A failure or cancellation
+   * ends the run; a permission grant resumes it, and only an explicit user action restarts.
+   */
+  const resumeAutoUpdate = async () => {
+    if (closed || autoDriving || busy || !autoUpdateEnabled()) return;
+    autoDriving = true;
+    try {
+      let state = phase();
+      if (state === 'idle' || state === 'checkError') {
+        await check();
+        if (!autoUpdateEnabled()) return;
+        state = phase();
+        if (state !== 'available') return;
+      }
+      if (state === 'available' || state === 'downloadError') {
+        await download();
+        if (!autoUpdateEnabled()) return;
+        state = phase();
+        if (state !== 'ready') return;
+      }
+      if (state === 'ready' || state === 'saveError' || state === 'installError') {
+        await install(true);
+      }
+    } finally {
+      autoDriving = false;
     }
   };
   /** A staged update still installs as the app quits; this only moves it earlier. */
@@ -217,6 +269,9 @@ export function createUpdates(
       if (closed) return;
       version.set(initial.version);
       update.set(initial.update);
+      announcement.set(
+        initial.announcement?.version === initial.version ? initial.announcement : undefined,
+      );
       phase.set(
         initial.installing
           ? 'installing'
@@ -230,9 +285,7 @@ export function createUpdates(
                   ? 'idle'
                   : 'manual',
       );
-      // An interrupted update is shown as such until the user acts on it.
-      if (phase() === 'idle' && (options.autoCheck?.() ?? true)) await check();
-      else polling();
+      polling();
     } catch (reason) {
       busy = false;
       fail('checkError', reason, '无法打开更新服务，请重试');
@@ -243,7 +296,10 @@ export function createUpdates(
     clearTimeout(poll);
     adapter.dispose?.();
   });
-  void initialize();
+  void initialize().then(() => {
+    // An interrupted update is shown as such until the user acts on it.
+    if (autoUpdateEnabled() && ['idle', 'ready'].includes(phase())) void resumeAutoUpdate();
+  });
   return {
     phase,
     version,
@@ -251,10 +307,13 @@ export function createUpdates(
     received,
     total,
     error,
+    announcement,
+    downloadCancelled,
     check,
     download,
-    install,
+    install: () => install(false),
     restart,
+    resumeAutoUpdate,
     async redownload() {
       if (closed || busy || phase() !== 'installError' || !update()) return;
       phase.set('available');
@@ -264,8 +323,20 @@ export function createUpdates(
     cancel() {
       if (phase() !== 'downloading' || !adapter.cancel) return;
       cancelled = true;
+      downloadCancelled.set(true);
       phase.set('cancelling');
       adapter.cancel();
+    },
+    async reviewAnnouncement(version: string) {
+      const current = announcement();
+      if (!current || current.version !== version || current.seen) return;
+      const reviewed = { ...current, seen: true };
+      announcement.set(reviewed);
+      try {
+        await adapter.markAnnouncementSeen?.(version);
+      } catch {
+        if (!closed && announcement()?.version === version) announcement.set(current);
+      }
     },
     async permission() {
       if (phase() !== 'permission' || !adapter.openPermission) return;

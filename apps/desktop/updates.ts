@@ -7,7 +7,12 @@ import {
   shellInfo,
 } from 'nsh/updater';
 import { DesktopUpdateReceipt } from 'hongguo-desktop/native';
-import { mapShellReceipt, type AppUpdate, type UpdateAdapter } from '@hongguo/app';
+import {
+  mapShellReceipt,
+  parseStoredAnnouncement,
+  type AppUpdate,
+  type UpdateAdapter,
+} from '@hongguo/app';
 
 const release = 'https://github.com/bijinfeng/hongguo-tv/releases/latest';
 /** NSH retains the last checked target globally; only the root controller may call it. */
@@ -22,15 +27,19 @@ export function desktopUpdates(): UpdateAdapter {
   return {
     async initialize() {
       const info = shellInfo();
-      // Reading the receipt consumes it: the next start reports each outcome once.
+      const version = info.version ?? '开发版本';
+      // The receipt produces the one-time outcome and persists the announcement for later review.
       const receipt = mapShellReceipt(
         info.version ? await DesktopUpdateReceipt.confirm(info.version) : 'none',
       );
       return {
-        version: info.version ?? '开发版本',
+        version,
         supported: !!info.version,
         installed: receipt === 'updated',
         interrupted: receipt === 'interrupted',
+        announcement: info.version
+          ? parseStoredAnnouncement(await DesktopUpdateReceipt.announcement(), version)
+          : undefined,
       };
     },
     async check() {
@@ -52,7 +61,7 @@ export function desktopUpdates(): UpdateAdapter {
       if (!candidate) throw new Error('请先检查并下载更新');
       // NSH unpacks and checks the staged app now, so a bad package still fails here;
       // quitting then only swaps it in. The receipt is what confirms that swap happened.
-      await DesktopUpdateReceipt.expect(candidate.version);
+      await DesktopUpdateReceipt.expect(candidate.version, candidate.notes ?? undefined);
       try {
         await installOnQuit();
       } catch (reason) {
@@ -85,6 +94,9 @@ export function desktopUpdates(): UpdateAdapter {
       if (!(await openUrl(release)).opened) throw new Error('无法打开下载页面');
     },
     cancel: stopDownload,
+    async markAnnouncementSeen(version) {
+      await DesktopUpdateReceipt.reviewed(version);
+    },
     dispose: stopDownload,
   };
 }
