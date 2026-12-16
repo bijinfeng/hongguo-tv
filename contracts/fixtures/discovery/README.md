@@ -5,16 +5,16 @@
 Offline checks:
 
 ```sh
-cargo test --locked -p hongguo-core -p hongguo-http-api -p hongguo-native-bridge
+cargo test --locked -p hongguo-provider-hongguo -p hongguo-http-api -p hongguo-native-bridge
 pnpm codegen:check
 ```
 
 Explicit real-service probe (not run by tests, prints counts only):
 
 ```sh
-cargo run --locked -p hongguo-core --example discovery_probe -- --anonymous-live
+cargo run --locked -p hongguo-provider-hongguo --example discovery_probe -- --anonymous-live
 ```
 
 It performs one ephemeral anonymous registration and fixed public-plan read. It does not accept terms, history, accounts, cookies or upstream destinations. It neither persists identity nor mutates playback. A success with zero cells is optional empty content; protocol/verification/network failures stay errors. The six-second deadline includes registration, lock wait, transfer and parsing. Logs must never contain device IDs, signed URLs, response bodies or cookies.
 
-This core/API slice adds no discovery UI. A passing probe does not validate recommendations, typed autocomplete, user accounts, independent native installations, physical TV, playback or release readiness.
+This provider/API slice adds no discovery UI. A passing probe does not validate recommendations, typed autocomplete, user accounts, independent native installations, physical TV, playback or release readiness.

@@ -17,7 +17,7 @@ import {
   useErrorToast,
 } from '@hongguo/ui';
 import { View, Text, signal, effect, cleanup, keymap, untracked, type ViewRef } from 'nsh';
-import { suggestionAction, suggestionIdentity } from './search-suggestions';
+import { suggestionAction, suggestionIdentity, suggestionTestID } from './search-suggestions';
 import { Play, Search, User } from 'nsh-icon-lucide';
 
 import type { SearchSuggestion } from '@hongguo/core-client';
@@ -106,7 +106,7 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
           return;
         }
         const first = suggestions.items()[0];
-        if (suggestions.open() && first) rows.get(suggestionIdentity(first))?.focus();
+        if (suggestions.open() && first) rows.get(suggestionTestID(first))?.focus();
       },
       { when: 'always' },
     );
@@ -169,12 +169,13 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
       focusInput();
       frame = requestAnimationFrame(() => {
         if (!disposed && ownsFocus() && props.store.draft() === raw && suggestions.open())
-          rows.get(suggestionIdentity(item))?.focus();
+          rows.get(suggestionTestID(item))?.focus();
       });
     };
     const action = suggestionAction(item);
     if (action !== 'query') input?.blur();
-    if (action === 'actor') props.store.openActor(item.actor_id!, item.name, restore);
+    if (action === 'actor')
+      props.store.openActor(item.actor_id!, item.name, restore, item.provider_id ?? 'hongguo');
     else if (action === 'drama') props.store.open(item.drama!, restore);
     else {
       dismiss();
@@ -294,8 +295,8 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
           </If>
           <Each of={suggestions.items()} key={suggestionIdentity}>
             {(item) => {
-              const identity = suggestionIdentity(item());
-              cleanup(() => rows.delete(identity));
+              const row = suggestionTestID(item());
+              cleanup(() => rows.delete(row));
               return (
                 <SearchSuggestionRow
                   label={item().name}
@@ -307,10 +308,10 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
                         ? Play
                         : Search
                   }
-                  testID={`suggestion-${identity}`}
-                  rowRef={(ref) => rows.set(identity, ref)}
-                  onFocus={() => ownFocus(`suggestion-${identity}`)}
-                  onBlur={() => blur(`suggestion-${identity}`)}
+                  testID={row}
+                  rowRef={(ref) => rows.set(row, ref)}
+                  onFocus={() => ownFocus(row)}
+                  onBlur={() => blur(row)}
                   onPress={() => activate(item())}
                 />
               );

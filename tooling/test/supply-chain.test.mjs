@@ -131,7 +131,7 @@ test('the secret allowlist targets fixtures, not whole directories', async () =>
   assert.doesNotMatch(config, /\*\*/);
   for (const file of [
     'contracts/fixtures/playback/device-crypto.json',
-    'crates/core/src/account/passport/fixtures/passport-device-vector.json',
+    'crates/provider-hongguo/src/account/passport/fixtures/passport-device-vector.json',
   ]) {
     assert.ok(config.includes(file.replaceAll('.', '\\.')));
   }

@@ -6,7 +6,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use hongguo_core::radar::{RadarError, RadarSnapshot};
+use hongguo_radar::{RadarError, RadarSnapshot};
 use serde::Serialize;
 use utoipa::ToSchema;
 

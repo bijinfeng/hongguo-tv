@@ -1,15 +1,15 @@
 //! Shared in-process native business session. UI and host assembly stay outside this crate.
 mod request;
 
-use hongguo_core::{
-    account::AccountService, catalog::CatalogClient, library::LibraryStore,
-    playback::PlaybackService, radar::RadarService,
-};
 use hongguo_http_api::{DevPolicy, media_router};
+use hongguo_library::LibraryStore;
+use hongguo_provider_hongguo::{AccountService, CatalogClient, PlaybackService};
+use hongguo_provider_host::ProviderService;
+use hongguo_radar::RadarService;
 use nsh_core::prelude::*;
 use request::{
     Reply, Request, Services, account_error, catalog_error, library_error, playback_error,
-    radar_error, token,
+    provider_error, radar_error, token,
 };
 use std::{
     collections::HashMap,
@@ -152,11 +152,14 @@ impl Session {
             .await
             .map_err(account_error)?;
         let catalog = CatalogClient::new().map_err(catalog_error)?;
+        let providers = ProviderService::with_catalog_and_plugins(catalog.clone(), dir, false)
+            .map_err(provider_error)?;
         let playback = PlaybackService::new(dir).map_err(playback_error)?;
         let radar = RadarService::open(dir).map_err(radar_error)?;
         Self::with_services_and_lease(
             Services {
                 catalog,
+                providers,
                 library,
                 playback,
                 radar: Some(radar),

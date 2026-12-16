@@ -8,6 +8,13 @@ license.workspace = true
 
 [dependencies]
 hongguo-core.workspace = true
+hongguo-library.workspace = true
+hongguo-media.workspace = true
+hongguo-provider-hongguo.workspace = true
+hongguo-provider-host.workspace = true
+hongguo-provider-runtime.workspace = true
+hongguo-radar.workspace = true
+hongguo-watch-statistics.workspace = true
 axum.workspace = true
 futures-util.workspace = true
 serde.workspace = true

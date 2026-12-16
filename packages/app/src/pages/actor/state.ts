@@ -5,6 +5,7 @@ import type { Store } from '../../store';
 
 export type ActorPageProps = {
   store: Store;
+  providerId: string;
   actorId: string;
   title: string;
   active: boolean;
@@ -22,9 +23,15 @@ export function createActorPageState(props: ActorPageProps) {
   const selected = signal('');
   let back: ViewRef | undefined;
   const result = resource(
-    () => (props.active && lifecycle() === 'active' && !snapshot() ? props.actorId : undefined),
+    () =>
+      props.active && lifecycle() === 'active' && !snapshot()
+        ? `${props.providerId}:${props.actorId}`
+        : undefined,
     (id, { signal }) =>
-      request<ActorWorksResult>(`/api/v1/actors/works?actor_id=${encodeURIComponent(id)}`, signal),
+      request<ActorWorksResult>(
+        `/api/v1/actors/works?actor_id=${encodeURIComponent(props.actorId)}&provider_id=${encodeURIComponent(props.providerId)}`,
+        signal,
+      ),
   );
   effect(() => {
     const data = result();
@@ -57,7 +64,7 @@ export function createActorPageState(props: ActorPageProps) {
     onNavigate: props.store.noteFocusIntent,
     focusGuard: props.store.focusGuard,
     open(drama: Parameters<Store['open']>[0], restore: () => void) {
-      selected.set(drama.series_id);
+      selected.set(`${drama.provider_id ?? props.providerId}:${drama.series_id}`);
       props.store.open(drama, restore);
     },
   };

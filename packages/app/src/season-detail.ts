@@ -8,14 +8,22 @@ import type {
 } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
 import type { SeasonsController } from './seasons';
+import {
+  HONGGUO_PROVIDER_ID,
+  dramaIdentity,
+  dramaIdentityMaybe,
+  providerId as sourceProviderId,
+  validActorId,
+  validEpisodeId,
+  validSeriesId,
+} from './content-identity';
 
-const validId = (id: unknown): id is string =>
-  typeof id === 'string' && /^[0-9]{1,32}$/.test(id) && /[1-9]/.test(id);
 const identity = (drama: Drama | undefined) =>
-  drama ? JSON.stringify([drama.series_id, drama.content_type ?? '']) : '';
-const validEpisode = (episode: Episode | undefined): episode is Episode =>
+  drama ? JSON.stringify([dramaIdentity(drama), drama.content_type ?? '']) : '';
+const validEpisode = (episode: Episode | undefined, provider: string): episode is Episode =>
   !!episode &&
-  validId(episode.video_id) &&
+  (episode.provider_id ?? HONGGUO_PROVIDER_ID) === provider &&
+  validEpisodeId(provider, episode.video_id) &&
   Number.isInteger(episode.index) &&
   episode.index > 0 &&
   episode.index <= 10000 &&
@@ -26,15 +34,25 @@ export function seasonEpisode(
   drama: Drama | undefined,
   episode: Episode | undefined,
 ): Episode | undefined {
-  if (!drama || !validId(drama.series_id) || !validEpisode(episode) || episode.locked) return;
+  const provider = sourceProviderId(drama);
+  if (
+    !drama ||
+    !validSeriesId(provider, drama.series_id) ||
+    !validEpisode(episode, provider) ||
+    episode.locked
+  )
+    return;
   const episodes = drama.episodes;
   if (!Array.isArray(episodes) || episodes.length > 10000) return;
   const matches = episodes.filter(
-    (item) => item?.video_id === episode.video_id || item?.index === episode.index,
+    (item) =>
+      validEpisode(item, provider) &&
+      !item.locked &&
+      (item.video_id === episode.video_id || item.index === episode.index),
   );
   const match = matches[0];
   return matches.length === 1 &&
-    validEpisode(match) &&
+    validEpisode(match, provider) &&
     !match.locked &&
     match.video_id === episode.video_id &&
     match.index === episode.index
@@ -43,9 +61,11 @@ export function seasonEpisode(
 }
 
 function validDetail(drama: Drama | undefined, selected: Drama): drama is Drama {
+  const provider = sourceProviderId(selected);
   if (
     !drama ||
-    !validId(drama.series_id) ||
+    sourceProviderId(drama) !== provider ||
+    !validSeriesId(provider, drama.series_id) ||
     drama.content_type === '1003' ||
     drama.series_id !== selected.series_id ||
     (selected.content_type !== undefined &&
@@ -65,7 +85,11 @@ function validDetail(drama: Drama | undefined, selected: Drama): drama is Drama 
   const videos = new Set<string>();
   const indexes = new Set<number>();
   for (const episode of drama.episodes) {
-    if (!validEpisode(episode) || videos.has(episode.video_id) || indexes.has(episode.index))
+    if (
+      !validEpisode(episode, provider) ||
+      videos.has(episode.video_id) ||
+      indexes.has(episode.index)
+    )
       return false;
     videos.add(episode.video_id);
     indexes.add(episode.index);
@@ -122,30 +146,40 @@ function normalizeDetail(drama: Drama, selected: Drama): SeriesDetail | undefine
     return;
   const actors: SeriesActor[] = [];
   const actorKeys = new Set<string>();
+  const provider = sourceProviderId(selected);
   for (const actor of detail.actors ?? []) {
     if (!actor) continue;
     const name = boundedText(actor.name, 100);
     if (!name) continue;
-    const id = validId(actor.actor_id) ? actor.actor_id : undefined;
-    const key = JSON.stringify([id !== undefined, id ?? name]);
+    const actorProvider = actor.provider_id ?? provider;
+    if (actorProvider !== provider) continue;
+    const id = validActorId(provider, actor.actor_id) ? actor.actor_id : undefined;
+    const key = JSON.stringify([provider, id !== undefined, id ?? name]);
     if (actorKeys.has(key)) continue;
     actorKeys.add(key);
-    actors.push({ ...(id ? { actor_id: id } : {}), name, avatar: publicImage(actor.avatar) });
+    actors.push({
+      provider_id: provider,
+      ...(id ? { actor_id: id } : {}),
+      name,
+      avatar: publicImage(actor.avatar),
+    });
   }
   const related: Drama[] = [];
   const relatedIds = new Set<string>();
   for (const item of detail.related ?? []) {
     if (
       !item ||
-      !validId(item.series_id) ||
-      item.series_id === drama.series_id ||
-      relatedIds.has(item.series_id) ||
+      (item.provider_id ?? HONGGUO_PROVIDER_ID) !== provider ||
+      !validSeriesId(provider, item.series_id) ||
+      dramaIdentity(item) === dramaIdentity(drama) ||
+      relatedIds.has(dramaIdentity(item)) ||
       (item.content_type !== undefined && !['1', '7', '1004'].includes(item.content_type))
     )
       continue;
     if (typeof item.episode_count === 'number' && item.episode_count > 10000) return;
-    relatedIds.add(item.series_id);
+    relatedIds.add(dramaIdentity(item));
     related.push({
+      provider_id: provider,
       series_id: item.series_id,
       title: boundedText(item.title, 100) ?? '未命名短剧',
       intro: boundedText(item.intro, 1024) ?? '',
@@ -194,13 +228,20 @@ export function createSeasonDetail(
   const supplied = () => {
     const chosen = selected();
     const origin = seasons.source();
-    if (chosen && origin && chosen.series_id === origin.series_id && validDetail(origin, chosen))
+    if (
+      chosen &&
+      origin &&
+      dramaIdentity(chosen) === dramaIdentity(origin) &&
+      validDetail(origin, chosen)
+    )
       return { ...chosen, ...origin, content_type: origin.content_type ?? chosen.content_type };
     return chosen && validDetail(chosen, chosen) ? chosen : undefined;
   };
   const allowed = () =>
     seasons.availability() === 'playable' ||
-    (seasons.availability() === 'unknown' && selected()?.series_id === seasons.source()?.series_id);
+    (seasons.availability() === 'unknown' &&
+      dramaIdentityMaybe(selected()) !== '' &&
+      dramaIdentityMaybe(selected()) === dramaIdentityMaybe(seasons.source()));
   const enabled = () => !disposed && active() && lifecycle() !== 'background';
   const cancel = () => {
     revision++;
@@ -211,7 +252,15 @@ export function createSeasonDetail(
   };
   const read = async () => {
     const chosen = selected();
-    if (!chosen || !validId(chosen.series_id) || !enabled() || !allowed() || pending()) return;
+    const provider = sourceProviderId(chosen);
+    if (
+      !chosen ||
+      !validSeriesId(provider, chosen.series_id) ||
+      !enabled() ||
+      !allowed() ||
+      pending()
+    )
+      return;
     const owner = ++revision;
     const context = { key: key() };
     reading = context;
@@ -228,7 +277,7 @@ export function createSeasonDetail(
     failure.set({ key: context.key, message: '' });
     try {
       const result = await request<SeriesDetail>(
-        `/api/v1/series/detail?series_id=${encodeURIComponent(chosen.series_id)}&content_type=${encodeURIComponent(chosen.content_type ?? '')}`,
+        `/api/v1/series/detail?series_id=${encodeURIComponent(chosen.series_id)}&content_type=${encodeURIComponent(chosen.content_type ?? '')}&provider_id=${encodeURIComponent(provider)}`,
         controller.signal,
       );
       const current = selected();

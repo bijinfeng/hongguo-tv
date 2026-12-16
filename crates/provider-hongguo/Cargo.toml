@@ -1,0 +1,43 @@
+[package]
+name = "hongguo-provider-hongguo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+default = []
+test-support = []
+
+[dependencies]
+hongguo-core.workspace = true
+hongguo-provider-runtime.workspace = true
+hongguo-library.workspace = true
+hongguo-media.workspace = true
+hongguo-network.workspace = true
+hongguo-watch-statistics.workspace = true
+aes.workspace = true
+base64.workspace = true
+cbc.workspace = true
+flate2.workspace = true
+md-5.workspace = true
+reqwest.workspace = true
+ring.workspace = true
+rusqlite = { workspace = true, features = ["bundled"] }
+rustls.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["arbitrary_precision"] }
+tokio = { workspace = true, features = ["time", "sync", "fs", "io-util"] }
+utoipa.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+webpki-roots.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util"] }
+webpki-roots.workspace = true
+
+[lints]
+workspace = true

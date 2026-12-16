@@ -12,15 +12,18 @@ import {
 } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
 import { reportFailure } from './diagnostics';
+import { HONGGUO_PROVIDER_ID, splitContentIdentity } from './content-identity';
 
 type OwnerScope = { ownerId: string; epoch: number; ownerEpoch?: string };
 type ManagedOperation = HistoryOperation & { category: LibraryKind; scope: OwnerScope };
+export type LibraryTarget = { providerId: string; seriesId: string };
 
 /** A favorite always retains its exact desired membership, including during recovery. */
 export interface FavoriteOperation {
   readonly id: number;
   readonly ownerId: string;
   readonly ownerEpoch?: string;
+  readonly providerId: string;
   readonly seriesId: string;
   readonly value: boolean;
   readonly status: 'pending' | 'failed' | 'unresolved' | 'complete';
@@ -41,12 +44,37 @@ export interface HistoryOperation {
   readonly ids: readonly string[];
   readonly completedIds: readonly string[];
   readonly remainingIds: readonly string[];
+  readonly targets: readonly LibraryTarget[];
+  readonly completedTargets: readonly LibraryTarget[];
+  readonly remainingTargets: readonly LibraryTarget[];
+  readonly clearProviders: readonly string[];
+  readonly completedProviders: readonly string[];
   readonly status: 'pending' | 'partial' | 'unresolved' | 'complete';
   readonly error: string;
 }
 
 const validOwner = (value: unknown): value is string =>
   value === '' || (typeof value === 'string' && /^[0-9]{1,32}$/.test(value) && /[1-9]/.test(value));
+const targetOf = (providerId: string, seriesId: string): LibraryTarget => ({
+  providerId,
+  seriesId,
+});
+const identityOf = (target: LibraryTarget) => `${target.providerId}:${target.seriesId}`;
+const selectedTarget = (value: string): LibraryTarget => {
+  const parsed = splitContentIdentity(value);
+  return targetOf(parsed.providerId, parsed.nativeId);
+};
+const uniqueTargets = (targets: readonly LibraryTarget[]) => {
+  const seen = new Set<string>();
+  return targets.filter((target) => {
+    const key = identityOf(target);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+const providerField = (providerId: string) =>
+  providerId === HONGGUO_PROVIDER_ID ? {} : { provider_id: providerId };
 
 // One application owns library writes in each engine VM; a remount supersedes its old queue.
 let currentOwner: object | undefined;
@@ -258,21 +286,36 @@ export function createLibraryState(
     });
     return operation;
   };
+  const keyForTarget = (ownerId: string, target: LibraryTarget) =>
+    `${ownerId}:${target.providerId}:${target.seriesId}`;
   const keyFor = (change: Checkpoint['change']) =>
-    `${change.owner_id ?? ''}:${change.drama.series_id}`;
+    keyForTarget(
+      change.owner_id ?? '',
+      targetOf(change.drama.provider_id ?? HONGGUO_PROVIDER_ID, change.drama.series_id),
+    );
   const superseded = (checkpoint: Checkpoint) =>
     checkpoint.sequence <=
     Math.max(
       removedThrough.get(keyFor(checkpoint.change)) ?? 0,
-      clearedThrough.get(checkpoint.change.owner_id ?? '') ?? 0,
+      clearedThrough.get(
+        `${checkpoint.change.owner_id ?? ''}:${
+          checkpoint.change.drama.provider_id ?? HONGGUO_PROVIDER_ID
+        }`,
+      ) ?? 0,
     );
   const blocked = (change: Checkpoint['change']) => {
     const job = operation();
+    const providerId = change.drama.provider_id ?? HONGGUO_PROVIDER_ID;
+    const seriesId = change.drama.series_id;
     return (
       job?.category === 'history' &&
       job.status === 'unresolved' &&
       job.ownerId === (change.owner_id ?? '') &&
-      (job.kind === 'clear' || job.remainingIds.includes(change.drama.series_id))
+      (job.kind === 'clear'
+        ? job.remainingTargets.some((target) => target.providerId === providerId)
+        : job.remainingTargets.some(
+            (target) => target.providerId === providerId && target.seriesId === seriesId,
+          ))
     );
   };
   const unresolved = () =>
@@ -312,16 +355,40 @@ export function createLibraryState(
       throw cause;
     }
   };
-  const supersede = (job: HistoryOperation, mutation: number, seriesId?: string) => {
-    if (seriesId) removedThrough.set(`${job.ownerId}:${seriesId}`, mutation);
-    else clearedThrough.set(job.ownerId, mutation);
+  const supersede = (
+    job: HistoryOperation,
+    mutation: number,
+    removed?: LibraryTarget,
+    cleared?: string,
+  ) => {
+    if (removed) removedThrough.set(keyForTarget(job.ownerId, removed), mutation);
+    if (cleared) clearedThrough.set(`${job.ownerId}:${cleared}`, mutation);
     for (const [key, checkpoint] of failedProgress)
       if (superseded(checkpoint)) failedProgress.delete(key);
     clearWarning();
   };
   const runOperation = async (job: ManagedOperation, retry = false, mutation = job.id) => {
-    const completedIds = [...job.completedIds];
-    const remainingIds = [...job.remainingIds];
+    const completedTargets = [...job.completedTargets];
+    const remainingTargets = [...job.remainingTargets];
+    const completedProviders = [...job.completedProviders];
+    const remainingProviders = job.clearProviders.filter(
+      (provider) => !completedProviders.includes(provider),
+    );
+    const publishProgress = (status: HistoryOperation['status'] = 'pending') => {
+      const allTargets = [...completedTargets, ...remainingTargets];
+      operation.set({
+        ...job,
+        ids: uniqueTargets(allTargets).map((target) => target.seriesId),
+        completedIds: uniqueTargets(completedTargets).map((target) => target.seriesId),
+        remainingIds: uniqueTargets(remainingTargets).map((target) => target.seriesId),
+        targets: uniqueTargets(allTargets),
+        completedTargets: [...completedTargets],
+        remainingTargets: [...remainingTargets],
+        completedProviders: [...completedProviders],
+        status,
+        error: status === 'pending' ? '' : job.error,
+      });
+    };
     try {
       let recovered: typeof pendingDispatch;
       if (retry && pendingDispatch) {
@@ -333,51 +400,92 @@ export function createLibraryState(
           if (!earlier || !(cause instanceof LibraryWriteError) || cause.status !== 'failed')
             throw cause;
         }
+      } else if (pendingDispatch) {
+        throw unresolved();
       }
       if (job.kind === 'clear') {
-        if (!(recovered?.change.action === 'clear' && recovered.change.kind === job.category))
+        const recoveredProvider =
+          recovered?.change.action === 'clear' && recovered.change.kind === job.category
+            ? (recovered.change.provider_id ?? HONGGUO_PROVIDER_ID)
+            : undefined;
+        if (recoveredProvider && !completedProviders.includes(recoveredProvider)) {
+          completedProviders.push(recoveredProvider);
+          for (let index = remainingTargets.length - 1; index >= 0; index--)
+            if (remainingTargets[index]!.providerId === recoveredProvider)
+              completedTargets.push(...remainingTargets.splice(index, 1));
+          if (job.category === 'history')
+            supersede(job, recovered!.sequence, undefined, recoveredProvider);
+          recovered = undefined;
+        }
+        for (let index = remainingProviders.length - 1; index >= 0; index--)
+          if (completedProviders.includes(remainingProviders[index]!))
+            remainingProviders.splice(index, 1);
+        while (remainingProviders.length) {
+          const providerId = remainingProviders[0]!;
           await send(
-            { action: 'clear', kind: job.category, owner_id: job.ownerId },
+            {
+              action: 'clear',
+              kind: job.category,
+              owner_id: job.ownerId,
+              ...providerField(providerId),
+            },
             job.scope,
             mutation,
           );
-        if (job.category === 'history')
-          supersede(job, recovered?.change.action === 'clear' ? recovered.sequence : mutation);
-        completedIds.push(...remainingIds.splice(0));
+          if (job.category === 'history') supersede(job, mutation, undefined, providerId);
+          completedProviders.push(providerId);
+          remainingProviders.shift();
+          for (let index = remainingTargets.length - 1; index >= 0; index--)
+            if (remainingTargets[index]!.providerId === providerId)
+              completedTargets.push(...remainingTargets.splice(index, 1));
+          publishProgress();
+        }
       } else {
-        while (remainingIds.length) {
-          const seriesId = remainingIds[0]!;
+        while (remainingTargets.length) {
+          const target = remainingTargets[0]!;
           const recoveredRemoval =
             recovered?.change.action === 'remove' &&
             recovered.change.kind === job.category &&
-            recovered.change.series_id === seriesId;
+            recovered.change.series_id === target.seriesId &&
+            (recovered.change.provider_id ?? HONGGUO_PROVIDER_ID) === target.providerId;
           if (!recoveredRemoval)
             await send(
-              { action: 'remove', kind: job.category, owner_id: job.ownerId, series_id: seriesId },
+              {
+                action: 'remove',
+                kind: job.category,
+                owner_id: job.ownerId,
+                series_id: target.seriesId,
+                ...providerField(target.providerId),
+              },
               job.scope,
               mutation,
             );
           if (job.category === 'history')
-            supersede(job, recoveredRemoval ? recovered!.sequence : mutation, seriesId);
+            supersede(job, recoveredRemoval ? recovered!.sequence : mutation, target);
           recovered = undefined;
-          completedIds.push(remainingIds.shift()!);
-          operation.set({
-            ...job,
-            completedIds: [...completedIds],
-            remainingIds: [...remainingIds],
-          });
+          completedTargets.push(remainingTargets.shift()!);
+          publishProgress();
         }
       }
-      operation.set({ ...job, completedIds, remainingIds, status: 'complete', error: '' });
+      publishProgress('complete');
     } catch (cause) {
       // Until the original dispatch is known terminal, neither GET nor another write proves rollback.
-      operation.set({
-        ...job,
-        completedIds,
-        remainingIds,
-        status: pendingDispatch ? 'unresolved' : 'partial',
-        error: errorMessage(cause, '删除结果未确认'),
-      });
+      const current = operation();
+      if (current?.id === job.id)
+        operation.set({
+          ...current,
+          ids: uniqueTargets([...completedTargets, ...remainingTargets]).map(
+            (target) => target.seriesId,
+          ),
+          completedIds: uniqueTargets(completedTargets).map((target) => target.seriesId),
+          remainingIds: uniqueTargets(remainingTargets).map((target) => target.seriesId),
+          targets: uniqueTargets([...completedTargets, ...remainingTargets]),
+          completedTargets: [...completedTargets],
+          remainingTargets: [...remainingTargets],
+          completedProviders: [...completedProviders],
+          status: pendingDispatch ? 'unresolved' : 'partial',
+          error: errorMessage(cause, '删除结果未确认'),
+        });
     }
   };
   const startOperation = (
@@ -388,20 +496,25 @@ export function createLibraryState(
     const current = operation();
     if (current && current.status !== 'complete') return Promise.resolve();
     const expectedOwner = owner();
-    const wanted = new Set(selected);
-    const ids = (
+    const wanted = new Set(selected.map((value) => identityOf(selectedTarget(value))));
+    const available = uniqueTargets(
       category === 'history'
         ? data()!
             .entries.filter((entry) => entry.last_played_at)
             .slice()
             .sort((a, b) => b.last_played_at! - a.last_played_at!)
-        : data()!.favorites
-    )
-      .map((entry) => entry.drama.series_id)
-      .filter(
-        (id, index, values) => values.indexOf(id) === index && (kind === 'clear' || wanted.has(id)),
-      );
-    if (kind === 'remove' && !ids.length) return Promise.resolve();
+            .map((entry) =>
+              targetOf(entry.drama.provider_id ?? HONGGUO_PROVIDER_ID, entry.drama.series_id),
+            )
+        : data()!.favorites.map((entry) =>
+            targetOf(entry.drama.provider_id ?? HONGGUO_PROVIDER_ID, entry.drama.series_id),
+          ),
+    );
+    const targets = available.filter(
+      (target) => kind === 'clear' || wanted.has(identityOf(target)),
+    );
+    if (kind === 'remove' && !targets.length) return Promise.resolve();
+    const clearProviders = [...new Set(targets.map((target) => target.providerId))];
     const scope = admit({ action: 'clear', kind: category, owner_id: expectedOwner });
     const job: ManagedOperation = {
       category,
@@ -409,9 +522,14 @@ export function createLibraryState(
       id: ++sequence,
       ownerId: expectedOwner,
       kind,
-      ids,
+      ids: targets.map((target) => target.seriesId),
       completedIds: [],
-      remainingIds: ids,
+      remainingIds: targets.map((target) => target.seriesId),
+      targets,
+      completedTargets: [],
+      remainingTargets: targets,
+      clearProviders,
+      completedProviders: [],
       status: 'pending',
       error: '',
     };
@@ -597,6 +715,7 @@ export function createLibraryState(
         id: ++sequence,
         ownerId: scope.ownerId,
         ownerEpoch: scope.ownerEpoch,
+        providerId: change.drama.provider_id ?? HONGGUO_PROVIDER_ID,
         seriesId: change.drama.series_id,
         value: change.value,
         status: 'pending',

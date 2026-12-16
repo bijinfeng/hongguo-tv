@@ -6,12 +6,9 @@ use axum::{
     http::StatusCode,
     response::Response,
 };
-use hongguo_core::{
-    catalog::CatalogClient,
-    media::MediaStore,
-    playback::{PlaybackClient, PlaybackService},
-};
 use hongguo_http_api::{DevPolicy, router_with_playback};
+use hongguo_media::MediaStore;
+use hongguo_provider_hongguo::{CatalogClient, PlaybackClient, PlaybackService};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,

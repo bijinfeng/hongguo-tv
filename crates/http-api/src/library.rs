@@ -9,9 +9,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use hongguo_core::library::{
-    Library, LibraryChange, LibraryError, LibraryOperation, LibraryOperationIdentity,
-    LibraryWriteSession, LibraryWriteSessionRequest,
+    Library, LibraryChange, LibraryOperation, LibraryOperationIdentity, LibraryWriteSession,
+    LibraryWriteSessionRequest,
 };
+use hongguo_library::LibraryError;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -87,7 +88,7 @@ pub(crate) async fn change(
 ) -> Response {
     let result = async {
         let Json(change) = payload.map_err(|_| LibraryError::InvalidInput)?;
-        if !change.is_history() {
+        if !hongguo_library::is_history(&change) {
             return Err(LibraryError::InvalidInput);
         }
         if let Some(account) = state.account {

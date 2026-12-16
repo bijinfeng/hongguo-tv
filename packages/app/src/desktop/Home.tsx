@@ -10,6 +10,8 @@ import {
   Cover,
   MediaProgress,
   PosterCard,
+  ProviderBadge,
+  ProviderFilter,
   SkeletonRegion,
   UiText,
   controlMetrics,
@@ -248,7 +250,9 @@ function ContinueTile(props: { entry: ContinueEntry; onNavigate: () => void }) {
         }}
         testID={entry.testID()}
         accessibilityLabel={entry.accessibilityLabel()}
-        onPress={() => entry.resume(() => resumeRef?.focus())}
+        onPress={() =>
+          entry.available() ? entry.resume(() => resumeRef?.focus()) : entry.sourceSettings()
+        }
         style={{ padding: 0 }}
         class={`flex-1 min-w-0 rounded-(--radius) bg-surface-subtle hover:bg-surface-hover active:bg-surface-active ${focusRingClass(4)}`}
       >
@@ -265,6 +269,9 @@ function ContinueTile(props: { entry: ContinueEntry; onNavigate: () => void }) {
             <UiText role="body" weight="strong" lines={1}>
               {entry.title()}
             </UiText>
+            <ProviderBadge
+              name={entry.available() ? entry.provider() : `${entry.provider()}（来源不可用）`}
+            />
             <UiText role="meta" lines={1}>
               {entry.subtitle()}
             </UiText>
@@ -600,7 +607,17 @@ export function Home(props: { store: Store }) {
       onLayout={({ bounds }) => scroll.onViewportLayout(bounds.size.height)}
     >
       <DesktopContentColumn onLayout={({ bounds }) => scroll.onContentLayout(bounds.size.height)}>
-        <UiText role="page">发现</UiText>
+        <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('sm') }}>
+          <UiText role="page">发现</UiText>
+          <ProviderFilter
+            value={store.homeCatalog.provider()}
+            items={store.pageProviderOptions('home')}
+            onChange={(value) => store.setPageProvider('home', value)}
+            testID="home-provider"
+            onSource={store.rememberSource}
+            onNavigate={store.noteFocusIntent}
+          />
+        </View>
         <HomeHero hero={hero} onNavigate={store.noteFocusIntent} />
         <ContinueSection rail={rail} onNavigate={store.noteFocusIntent} />
         <CatalogSection

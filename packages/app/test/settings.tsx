@@ -3,9 +3,42 @@ import { hostTests, type TestMode } from './host-tests';
 
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
 
+const hongguoProvider = {
+  provider_id: 'hongguo',
+  display_name: '红果',
+  protocol_version: 1,
+  enabled: true,
+  trust: 'builtin',
+  publisher: 'host',
+  version: '1.0.0',
+  capabilities: {
+    detail: true,
+    episodes: true,
+    playback_resolve: true,
+    search: true,
+    browse: true,
+    suggestions: true,
+    seasons: true,
+    rankings: true,
+    calendar: true,
+    account: true,
+    share_resolve: false,
+  },
+  routes: [{ route_id: 'hongguo.app', kind: 'app', priority: 1, enabled: true }],
+};
+
 /** Synthetic responses only exercise the production App/store; functional acceptance stays external. */
 function fixture(request: StubRequest): StubResponse {
   const url = new URL(request.url);
+  if (url.pathname === '/api/v1/providers/hongguo')
+    return ok({
+      provider: hongguoProvider,
+      builtin: true,
+      installed: true,
+      pending_consent: false,
+      network_domains: [],
+      permissions: [],
+    });
   if (url.pathname === '/api/v1/search/history') return ok({ items: [] });
   if (url.pathname === '/api/v1/search/suggestions') return ok({ items: [] });
   if (url.pathname === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
@@ -19,8 +52,22 @@ function fixture(request: StubRequest): StubResponse {
       qr_login_available: true,
       phone_login_available: true,
     });
-  if (url.pathname === '/api/v1/category') return ok({ items: [] });
-  if (url.pathname === '/api/v1/search') return ok({ items: [], has_more: false });
+  if (url.pathname === '/api/v1/category')
+    return ok({
+      items: [],
+      filters: [],
+      has_more: false,
+      session_id: 'settings-fixture',
+      next_offset: 0,
+    });
+  if (url.pathname === '/api/v1/search')
+    return ok({
+      provider_id: 'hongguo',
+      items: [],
+      has_more: false,
+      next_offset: 0,
+      source: 'app',
+    });
   if (url.pathname === '/api/v1/notifications') return ok({ items: [], unread: 0 });
   return ok({ items: [] });
 }
@@ -49,6 +96,7 @@ export function registerSettingsTests(
     options: {
       storage?: Record<string, string>;
       modules?: OpenOptions['modules'];
+      network?: OpenOptions['network'];
     } = {},
   ) => {
     const app = await open(entry, {
@@ -276,4 +324,166 @@ export function registerSettingsTests(
     await app.waitFor('id:settings-page');
     app.dispose();
   });
+
+  shared(
+    'settings: content sources install disabled, confirm, disable and remove safely',
+    async () => {
+      let installed = false;
+      let enabled = false;
+      let pending = true;
+      const changes: Record<string, unknown>[] = [];
+      const pluginProvider = {
+        provider_id: 'xifan',
+        display_name: '西饭短剧',
+        protocol_version: 1,
+        enabled: false,
+        trust: 'verified',
+        publisher: 'Example Studio',
+        version: '1.4.2',
+        capabilities: {
+          detail: true,
+          episodes: true,
+          playback_resolve: false,
+          search: true,
+          browse: false,
+          suggestions: false,
+          seasons: false,
+          rankings: false,
+          calendar: false,
+          account: false,
+          share_resolve: false,
+        },
+        routes: [{ route_id: 'xifan.remote', kind: 'remote', priority: 1, enabled: true }],
+      };
+      const pluginInfo = (installedValue = true) => ({
+        provider: { ...pluginProvider, enabled },
+        builtin: false,
+        installed: installedValue,
+        pending_consent: pending,
+        fingerprint: 'f'.repeat(64),
+        network_domains: ['api.example.com'],
+        permissions: [
+          'network:api.example.com',
+          'capability:search',
+          'capability:detail',
+          'capability:episodes',
+        ],
+      });
+      const network = (request: StubRequest): StubResponse => {
+        const url = new URL(request.url);
+        if (url.pathname === '/api/v1/providers')
+          return ok({
+            providers: [hongguoProvider, ...(installed ? [{ ...pluginProvider, enabled }] : [])],
+          });
+        if (url.pathname === '/api/v1/providers/xifan')
+          return installed
+            ? ok(pluginInfo())
+            : { status: 404, body: { ok: false, error: 'content source is not installed' } };
+        if (url.pathname === '/api/v1/providers/change' && request.method === 'POST') {
+          const change = JSON.parse(request.body || '{}') as Record<string, unknown>;
+          changes.push(change);
+          if (change.action === 'install') {
+            installed = true;
+            enabled = false;
+            pending = true;
+          } else if (change.action === 'enable') {
+            enabled = true;
+            pending = false;
+          } else if (change.action === 'disable') {
+            enabled = false;
+          } else if (change.action === 'update') {
+            enabled = false;
+            pending = true;
+          } else if (change.action === 'remove') {
+            installed = false;
+            enabled = false;
+            pending = true;
+            return ok({
+              provider_id: 'xifan',
+              removed: true,
+              provider: pluginInfo(false),
+            });
+          }
+          return ok({ provider_id: 'xifan', removed: false, provider: pluginInfo() });
+        }
+        return fixture(request);
+      };
+      const app = await openSettings({
+        network: { '*': network, 'POST *': network },
+      });
+      try {
+        await selectPanel(app, 'providers');
+        await app.waitFor('id:settings-provider-hongguo');
+        expect(app.texts().some((text) => text.includes('内置来源'))).toBe(true);
+
+        await app.press('id:settings-provider-add');
+        await app.waitFor('id:settings-provider-install');
+        for (const [id, value] of [
+          ['manifest', '{"provider":{"provider_id":"xifan"}}'],
+          ['signature', 'signed-value'],
+        ]) {
+          if (target === 'tv') await app.press(`id:settings-provider-${id}-activate`);
+          await app.type(`id:settings-provider-${id}`, value);
+          if (target === 'tv') await app.keyboard.press('escape');
+        }
+        await app.press('id:settings-provider-install-confirm');
+        await app.waitFor('id:settings-provider-install', { state: 'gone' });
+        await app.waitFor('id:settings-provider-xifan');
+        expect(changes[0]?.action).toBe('install');
+        expect(app.texts().some((text) => text.includes('权限或签名范围已经变化'))).toBe(true);
+
+        await app.press('id:settings-provider-xifan-details');
+        await app.waitFor('id:settings-provider-xifan-permissions');
+        expect(app.texts().some((text) => text.includes('Example Studio'))).toBe(true);
+        expect(app.texts().some((text) => text.includes('api.example.com'))).toBe(true);
+
+        await app.press('id:settings-provider-xifan-toggle');
+        await app.waitFor('id:settings-provider-enable-confirm');
+        expect(app.texts().some((text) => text.includes('会访问：api.example.com'))).toBe(true);
+        await app.press('id:settings-provider-enable-confirm-confirm');
+        await app.waitUntil(() =>
+          app.texts().some((text) => text.includes('已启用，将参与后续搜索')),
+        );
+        expect(changes[1]).toMatchObject({
+          action: 'enable',
+          approve_permissions: true,
+          provider_id: 'xifan',
+        });
+
+        await app.press('id:settings-provider-xifan-toggle');
+        await app.waitUntil(() => app.texts().some((text) => text.includes('已停用；新搜索')));
+        expect(changes[2]).toMatchObject({ action: 'disable', provider_id: 'xifan' });
+
+        await app.press('id:settings-provider-xifan-update');
+        await app.waitFor('id:settings-provider-install');
+        for (const [id, value] of [
+          ['manifest', '{"provider":{"provider_id":"xifan","version":"1.5.0"}}'],
+          ['signature', 'next-signed-value'],
+        ]) {
+          if (target === 'tv') await app.press(`id:settings-provider-${id}-activate`);
+          await app.type(`id:settings-provider-${id}`, value);
+          if (target === 'tv') await app.keyboard.press('escape');
+        }
+        await app.press('id:settings-provider-install-confirm');
+        await app.waitFor('id:settings-provider-install', { state: 'gone' });
+        await app.waitUntil(() =>
+          app.texts().some((text) => text.includes('已更新。权限或签名范围有变化')),
+        );
+        expect(changes[3]).toMatchObject({
+          action: 'update',
+          approve_key_change: false,
+          provider_id: 'xifan',
+        });
+
+        await app.press('id:settings-provider-xifan-remove');
+        await app.waitFor('id:settings-provider-remove-confirm');
+        await app.press('id:settings-provider-remove-confirm-confirm');
+        await app.waitFor('id:settings-provider-xifan', { state: 'gone' });
+        await app.waitUntil(() => app.texts().some((text) => text.includes('已移除')));
+        expect(changes[4]).toMatchObject({ action: 'remove', provider_id: 'xifan' });
+      } finally {
+        app.dispose();
+      }
+    },
+  );
 }

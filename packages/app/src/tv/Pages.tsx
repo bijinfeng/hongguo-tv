@@ -27,6 +27,7 @@ export function Pages(props: { store: Store; updates?: Updates }) {
       case 'actor':
         return (
           <Actor
+            providerId={route.providerId}
             actorId={route.actorId}
             title={route.title}
             store={props.store}

@@ -1,0 +1,954 @@
+use crate::{LoadedPlugin, xml};
+use hongguo_core::{
+    catalog::{Drama, Episode, SeriesDetail},
+    providers::plugin::{
+        DeclarativeDetail, DeclarativeEpisode, DeclarativeMapping, DeclarativeSearch, HttpMethod,
+        HttpTemplate, PluginFormat, PluginManifest, PluginRoute,
+    },
+};
+use hongguo_network::{NetworkGuard, NetworkMethod, NetworkRequest};
+use hongguo_provider_runtime::{
+    catalog::{CatalogBackend, CatalogError, ProviderSearchPage},
+    providers::{ProviderError, valid_native_id},
+};
+use reqwest::Url;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{future::Future, pin::Pin, time::Duration};
+
+type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+const SEARCH_LIMIT: usize = 4 * 1024 * 1024;
+const DETAIL_LIMIT: usize = 12 * 1024 * 1024;
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
+
+#[derive(Clone)]
+/// Concrete remote-service or declarative Provider adapter.
+pub struct PluginBackend {
+    provider_id: String,
+    search_routes: Vec<SearchRoute>,
+    detail_routes: Vec<DetailRoute>,
+}
+
+#[derive(Clone)]
+enum SearchRoute {
+    Remote(RemoteRoute),
+    Declarative {
+        route_id: String,
+        guard: NetworkGuard,
+        spec: DeclarativeSearch,
+    },
+}
+
+#[derive(Clone)]
+enum DetailRoute {
+    Remote(RemoteRoute),
+    Declarative {
+        route_id: String,
+        guard: NetworkGuard,
+        spec: Box<DeclarativeDetail>,
+    },
+}
+
+#[derive(Clone)]
+struct RemoteRoute {
+    route_id: String,
+    provider_id: String,
+    base_url: Url,
+    guard: NetworkGuard,
+}
+
+impl PluginBackend {
+    /// Build validated routes for an already verified and approved plugin.
+    pub fn build(loaded: &LoadedPlugin, allow_loopback: bool) -> Result<Self, ProviderError> {
+        Self::from_manifest(&loaded.manifest, allow_loopback)
+    }
+
+    fn from_manifest(
+        manifest: &PluginManifest,
+        allow_loopback: bool,
+    ) -> Result<Self, ProviderError> {
+        let guard = NetworkGuard::new(
+            manifest.permissions.network_domains.iter().cloned(),
+            allow_loopback,
+        )?;
+        let mut routes = manifest.routes.iter().collect::<Vec<_>>();
+        routes.sort_by_key(|route| route_priority(route));
+        let mut search_routes = Vec::new();
+        let mut detail_routes = Vec::new();
+        for route in routes {
+            match route {
+                PluginRoute::Remote {
+                    route_id, base_url, ..
+                } => {
+                    let remote = RemoteRoute {
+                        route_id: route_id.clone(),
+                        provider_id: manifest.provider.provider_id.clone(),
+                        base_url: Url::parse(base_url).map_err(|_| ProviderError::PluginInvalid)?,
+                        guard: guard.clone(),
+                    };
+                    search_routes.push(SearchRoute::Remote(remote.clone()));
+                    detail_routes.push(DetailRoute::Remote(remote));
+                }
+                PluginRoute::Declarative {
+                    route_id,
+                    operations,
+                    ..
+                } => {
+                    if let Some(spec) = &operations.search {
+                        search_routes.push(SearchRoute::Declarative {
+                            route_id: route_id.clone(),
+                            guard: guard.clone(),
+                            spec: spec.clone(),
+                        });
+                    }
+                    if let Some(spec) = &operations.detail {
+                        detail_routes.push(DetailRoute::Declarative {
+                            route_id: route_id.clone(),
+                            guard: guard.clone(),
+                            spec: Box::new(spec.clone()),
+                        });
+                    }
+                }
+            }
+        }
+        if search_routes.is_empty() && detail_routes.is_empty() {
+            return Err(ProviderError::PluginInvalid);
+        }
+        Ok(Self {
+            provider_id: manifest.provider.provider_id.clone(),
+            search_routes,
+            detail_routes,
+        })
+    }
+
+    async fn search_page(
+        &self,
+        term: &str,
+        cursor: Option<&str>,
+    ) -> Result<ProviderSearchPage, CatalogError> {
+        let mut last = CatalogError::UnsupportedSource;
+        for route in &self.search_routes {
+            let result = match route {
+                SearchRoute::Remote(route) => {
+                    remote_search(route, &self.provider_id, term, cursor).await
+                }
+                SearchRoute::Declarative {
+                    route_id,
+                    guard,
+                    spec,
+                } => {
+                    declarative_search(guard, &self.provider_id, route_id, spec, term, cursor).await
+                }
+            };
+            match result {
+                Ok(page) => return Ok(page),
+                Err(error) if retry_route(&error) => last = error,
+                Err(error) => return Err(error),
+            }
+        }
+        Err(last)
+    }
+
+    async fn detail_page(
+        &self,
+        series_id: &str,
+        content_type: Option<&str>,
+    ) -> Result<SeriesDetail, CatalogError> {
+        let mut last = CatalogError::UnsupportedSource;
+        for route in &self.detail_routes {
+            let result = match route {
+                DetailRoute::Remote(route) => {
+                    remote_detail(route, &self.provider_id, series_id, content_type).await
+                }
+                DetailRoute::Declarative {
+                    route_id,
+                    guard,
+                    spec,
+                } => declarative_detail(guard, &self.provider_id, route_id, spec, series_id).await,
+            };
+            match result {
+                Ok(detail) => return Ok(detail),
+                Err(error) if retry_route(&error) => last = error,
+                Err(error) => return Err(error),
+            }
+        }
+        Err(last)
+    }
+}
+
+impl CatalogBackend for PluginBackend {
+    fn search<'a>(
+        &'a self,
+        term: &'a str,
+        cursor: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<ProviderSearchPage, CatalogError>> {
+        Box::pin(async move { self.search_page(term, cursor).await })
+    }
+
+    fn detail<'a>(
+        &'a self,
+        series_id: &'a str,
+        content_type: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<SeriesDetail, CatalogError>> {
+        Box::pin(async move { self.detail_page(series_id, content_type).await })
+    }
+}
+
+fn route_priority(route: &PluginRoute) -> u16 {
+    match route {
+        PluginRoute::Remote { priority, .. } | PluginRoute::Declarative { priority, .. } => {
+            *priority
+        }
+    }
+}
+
+fn retry_route(error: &CatalogError) -> bool {
+    !matches!(
+        error,
+        CatalogError::InvalidInput
+            | CatalogError::UnsupportedSource
+            | CatalogError::UnsupportedContent
+            | CatalogError::NetworkDenied
+            | CatalogError::VerificationRequired
+            | CatalogError::TooLarge
+            | CatalogError::Configuration
+    )
+}
+
+async fn remote_search(
+    route: &RemoteRoute,
+    provider_id: &str,
+    term: &str,
+    cursor: Option<&str>,
+) -> Result<ProviderSearchPage, CatalogError> {
+    #[derive(Deserialize)]
+    struct SearchPage {
+        items: Vec<Drama>,
+        has_more: bool,
+        next_cursor: Option<String>,
+    }
+    let reply: RemoteEnvelope<SearchPage> = remote_call(
+        route,
+        json!({
+            "operation": "search",
+            "query": term,
+            "cursor": cursor,
+        }),
+        SEARCH_LIMIT,
+    )
+    .await?;
+    let page = reply.data.ok_or(CatalogError::InvalidData)?;
+    validate_items(provider_id, &page.items)?;
+    Ok(ProviderSearchPage {
+        items: page.items,
+        has_more: page.has_more,
+        route_id: route.route_id.clone(),
+        next_cursor: page.next_cursor.filter(|value| !value.is_empty()),
+    })
+}
+
+async fn remote_detail(
+    route: &RemoteRoute,
+    provider_id: &str,
+    series_id: &str,
+    content_type: Option<&str>,
+) -> Result<SeriesDetail, CatalogError> {
+    let reply: RemoteEnvelope<SeriesDetail> = remote_call(
+        route,
+        json!({
+            "operation": "detail",
+            "series_id": series_id,
+            "content_type": content_type,
+        }),
+        DETAIL_LIMIT,
+    )
+    .await?;
+    let detail = reply.data.ok_or(CatalogError::InvalidData)?;
+    validate_detail(provider_id, series_id, &detail)?;
+    Ok(detail)
+}
+
+#[derive(Deserialize)]
+struct RemoteEnvelope<T> {
+    ok: bool,
+    data: Option<T>,
+    error: Option<RemoteError>,
+}
+
+#[derive(Deserialize)]
+struct RemoteError {
+    #[serde(default)]
+    code: String,
+    #[serde(default)]
+    retryable: bool,
+}
+
+async fn remote_call<T: for<'de> Deserialize<'de>>(
+    route: &RemoteRoute,
+    body: Value,
+    limit: usize,
+) -> Result<RemoteEnvelope<T>, CatalogError> {
+    let body = serde_json::to_vec(&json!({
+        "protocol_version": 1,
+        "provider_id": route.provider_id,
+        "payload": body,
+    }))
+    .map_err(|_| CatalogError::Configuration)?;
+    let response = route
+        .guard
+        .execute(NetworkRequest {
+            url: route.base_url.as_str().to_owned(),
+            method: NetworkMethod::Post,
+            headers: vec![
+                ("accept".into(), "application/json".into()),
+                ("content-type".into(), "application/json".into()),
+            ],
+            body: Some(body),
+            max_body: limit,
+            timeout: REQUEST_TIMEOUT,
+        })
+        .await
+        .map_err(network_catalog_error)?;
+    status_error(response.status)?;
+    let envelope: RemoteEnvelope<T> =
+        serde_json::from_slice(&response.body).map_err(|_| CatalogError::InvalidData)?;
+    if envelope.ok {
+        return Ok(envelope);
+    }
+    let error = envelope.error.ok_or(CatalogError::InvalidData)?;
+    Err(remote_error(&error))
+}
+
+fn remote_error(error: &RemoteError) -> CatalogError {
+    match error.code.as_str() {
+        "invalid_request" => CatalogError::InvalidInput,
+        "unsupported" => CatalogError::UnsupportedContent,
+        "denied" | "access_denied" | "verification_required" => CatalogError::VerificationRequired,
+        "timeout" => CatalogError::Timeout,
+        "rate_limited" => CatalogError::UpstreamStatus(429),
+        "unavailable" | "transport" => CatalogError::Transport,
+        "too_large" => CatalogError::TooLarge,
+        "invalid_response" | "plugin_error" => CatalogError::InvalidData,
+        _ if error.retryable => CatalogError::Transport,
+        _ => CatalogError::InvalidData,
+    }
+}
+
+async fn declarative_search(
+    guard: &NetworkGuard,
+    provider_id: &str,
+    route_id: &str,
+    spec: &DeclarativeSearch,
+    term: &str,
+    cursor: Option<&str>,
+) -> Result<ProviderSearchPage, CatalogError> {
+    let value = fetch_mapping(
+        guard,
+        &spec.request,
+        &spec.response,
+        &[
+            ("query", term),
+            ("cursor", cursor.unwrap_or("")),
+            ("series_id", ""),
+            ("video_id", ""),
+            ("provider_id", provider_id),
+        ],
+        SEARCH_LIMIT,
+    )
+    .await?;
+    let items = mapping_items(&value, &spec.response)?;
+    let mut dramas = Vec::with_capacity(items.len());
+    for item in items {
+        dramas.push(mapping_drama(item, &spec.response, provider_id)?);
+    }
+    let has_more = spec
+        .has_more
+        .as_deref()
+        .map(|path| truthy(lookup(&value, path)))
+        .transpose()?
+        .unwrap_or(false);
+    let next_cursor = spec
+        .next_cursor
+        .as_deref()
+        .map(|path| scalar(lookup(&value, path)))
+        .transpose()?
+        .filter(|value| !value.is_empty());
+    Ok(ProviderSearchPage {
+        items: dramas,
+        has_more,
+        route_id: route_id.into(),
+        next_cursor,
+    })
+}
+
+async fn declarative_detail(
+    guard: &NetworkGuard,
+    provider_id: &str,
+    _route_id: &str,
+    spec: &DeclarativeDetail,
+    series_id: &str,
+) -> Result<SeriesDetail, CatalogError> {
+    let value = fetch_mapping(
+        guard,
+        &spec.request,
+        &spec.response,
+        &[
+            ("query", ""),
+            ("cursor", ""),
+            ("series_id", series_id),
+            ("video_id", ""),
+            ("provider_id", provider_id),
+        ],
+        DETAIL_LIMIT,
+    )
+    .await?;
+    let items = mapping_items(&value, &spec.response)?;
+    if items.len() != 1 {
+        return Err(CatalogError::InvalidData);
+    }
+    let mut drama = mapping_drama(items[0], &spec.response, provider_id)?;
+    if drama.series_id != series_id {
+        return Err(CatalogError::InvalidData);
+    }
+    let episodes = spec.episodes.as_ref().ok_or(CatalogError::InvalidData)?;
+    drama.episodes = Some(mapping_episodes(&value, provider_id, episodes)?);
+    Ok(SeriesDetail {
+        drama,
+        actors: Vec::new(),
+        related: Vec::new(),
+    })
+}
+
+async fn fetch_mapping(
+    guard: &NetworkGuard,
+    request: &HttpTemplate,
+    mapping: &DeclarativeMapping,
+    variables: &[(&str, &str)],
+    max_body: usize,
+) -> Result<Value, CatalogError> {
+    let url = render(&request.url, variables, RenderMode::Url)?;
+    let body = request
+        .body
+        .as_deref()
+        .map(|template| render(template, variables, RenderMode::Json).map(String::into_bytes))
+        .transpose()?;
+    let mut headers = request
+        .headers
+        .iter()
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect::<Vec<_>>();
+    let expected = match mapping.format {
+        PluginFormat::Json => "application/json",
+        PluginFormat::Xml => "application/xml",
+    };
+    if !headers
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("accept"))
+    {
+        headers.push(("accept".into(), expected.into()));
+    }
+    if body.is_some()
+        && !headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("content-type"))
+    {
+        headers.push(("content-type".into(), expected.into()));
+    }
+    let response = guard
+        .execute(NetworkRequest {
+            url,
+            method: match request.method {
+                HttpMethod::Get => NetworkMethod::Get,
+                HttpMethod::Post => NetworkMethod::Post,
+            },
+            headers,
+            body,
+            max_body,
+            timeout: REQUEST_TIMEOUT,
+        })
+        .await
+        .map_err(network_catalog_error)?;
+    status_error(response.status)?;
+    match mapping.format {
+        PluginFormat::Json => {
+            serde_json::from_slice(&response.body).map_err(|_| CatalogError::InvalidData)
+        }
+        PluginFormat::Xml => xml::parse(&response.body).map_err(|_| CatalogError::InvalidData),
+    }
+}
+
+#[derive(Clone, Copy)]
+enum RenderMode {
+    Url,
+    Json,
+}
+
+fn render(
+    template: &str,
+    variables: &[(&str, &str)],
+    mode: RenderMode,
+) -> Result<String, CatalogError> {
+    if template.len() > 64 * 1024 {
+        return Err(CatalogError::InvalidInput);
+    }
+    let mut output = template.to_owned();
+    for (name, value) in variables {
+        let marker = format!("{{{name}}}");
+        let replacement = match mode {
+            RenderMode::Url => percent_encode(value),
+            RenderMode::Json => {
+                let encoded =
+                    serde_json::to_string(value).map_err(|_| CatalogError::Configuration)?;
+                encoded[1..encoded.len() - 1].to_owned()
+            }
+        };
+        output = output.replace(&marker, &replacement);
+    }
+    if output.contains('{') || output.contains('}') {
+        return Err(CatalogError::InvalidInput);
+    }
+    Ok(output)
+}
+
+fn percent_encode(value: &str) -> String {
+    value
+        .bytes()
+        .flat_map(|byte| {
+            if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+                vec![byte as char]
+            } else {
+                format!("%{byte:02X}").chars().collect()
+            }
+        })
+        .collect()
+}
+
+fn mapping_items<'a>(
+    value: &'a Value,
+    mapping: &DeclarativeMapping,
+) -> Result<Vec<&'a Value>, CatalogError> {
+    let value = lookup(value, &mapping.items);
+    match value {
+        Value::Array(items) if items.len() <= 2048 => Ok(items.iter().collect()),
+        Value::Object(_) => Ok(vec![value]),
+        _ => Err(CatalogError::InvalidData),
+    }
+}
+
+fn mapping_drama(
+    value: &Value,
+    mapping: &DeclarativeMapping,
+    provider_id: &str,
+) -> Result<Drama, CatalogError> {
+    let series_id = required_scalar(value, &mapping.series_id)?;
+    if !valid_native_id(&series_id) {
+        return Err(CatalogError::InvalidData);
+    }
+    let title = required_scalar(value, &mapping.title)?;
+    if title.trim().is_empty() || title.chars().count() > 100 || title.chars().any(char::is_control)
+    {
+        return Err(CatalogError::InvalidData);
+    }
+    let intro = mapping
+        .intro
+        .as_deref()
+        .map(|path| optional_scalar(value, path))
+        .transpose()?
+        .flatten()
+        .unwrap_or_default();
+    if intro.chars().count() > 4000 || intro.chars().any(char::is_control) {
+        return Err(CatalogError::InvalidData);
+    }
+    let episode_count = mapping
+        .episode_count
+        .as_deref()
+        .map(|path| optional_scalar(value, path))
+        .transpose()?
+        .flatten()
+        .map(|value| value.parse::<u32>().map_err(|_| CatalogError::InvalidData))
+        .transpose()?
+        .filter(|value| *value > 0);
+    let content_type = mapping
+        .content_type
+        .as_deref()
+        .map(|path| optional_scalar(value, path))
+        .transpose()?
+        .flatten()
+        .filter(|value| value.len() <= 32 && !value.chars().any(char::is_control));
+    let cover = mapping
+        .cover
+        .as_deref()
+        .map(|path| optional_scalar(value, path))
+        .transpose()?
+        .flatten()
+        .map(|value| public_cover(&value))
+        .unwrap_or_default();
+    Ok(Drama {
+        provider_id: provider_id.into(),
+        series_id,
+        title: title.trim().into(),
+        cover,
+        cover_fallback: None,
+        intro: intro.trim().into(),
+        episode_count,
+        series_status: None,
+        content_type,
+        episodes: None,
+        tags: None,
+    })
+}
+
+fn mapping_episodes(
+    value: &Value,
+    provider_id: &str,
+    mapping: &DeclarativeEpisode,
+) -> Result<Vec<Episode>, CatalogError> {
+    let items = lookup(value, &mapping.items);
+    let items = items.as_array().ok_or(CatalogError::InvalidData)?;
+    if items.is_empty() || items.len() > 2048 {
+        return Err(CatalogError::InvalidData);
+    }
+    let mut episodes = Vec::with_capacity(items.len());
+    let mut seen = std::collections::BTreeSet::new();
+    for item in items {
+        let video_id = required_scalar(item, &mapping.video_id)?;
+        if !valid_native_id(&video_id) || !seen.insert(video_id.clone()) {
+            return Err(CatalogError::InvalidData);
+        }
+        let title = mapping
+            .title
+            .as_deref()
+            .map(|path| optional_scalar(item, path))
+            .transpose()?
+            .flatten()
+            .filter(|value| value.chars().count() <= 100 && !value.chars().any(char::is_control));
+        let index = mapping
+            .index
+            .as_deref()
+            .map(|path| optional_scalar(item, path))
+            .transpose()?
+            .flatten()
+            .map(|value| value.parse::<u32>().map_err(|_| CatalogError::InvalidData))
+            .transpose()?;
+        let locked = mapping
+            .locked
+            .as_deref()
+            .map(|path| truthy(lookup(item, path)))
+            .transpose()?
+            .unwrap_or(false);
+        episodes.push((
+            index.unwrap_or(episodes.len() as u32 + 1),
+            Episode {
+                index: 0,
+                provider_id: provider_id.into(),
+                video_id,
+                title,
+                locked,
+            },
+        ));
+    }
+    episodes.sort_by_key(|(index, _)| *index);
+    for (position, (_, episode)) in episodes.iter_mut().enumerate() {
+        episode.index = position as u32 + 1;
+    }
+    Ok(episodes.into_iter().map(|(_, episode)| episode).collect())
+}
+
+fn lookup<'a>(value: &'a Value, path: &str) -> &'a Value {
+    if path.is_empty() {
+        return value;
+    }
+    if path.starts_with('/') {
+        return value.pointer(path).unwrap_or(&Value::Null);
+    }
+    path.split('.')
+        .filter(|part| !part.is_empty())
+        .fold(value, |value, part| &value[part])
+}
+
+fn required_scalar(value: &Value, path: &str) -> Result<String, CatalogError> {
+    optional_scalar(value, path)?.ok_or(CatalogError::InvalidData)
+}
+
+fn optional_scalar(value: &Value, path: &str) -> Result<Option<String>, CatalogError> {
+    match lookup(value, path) {
+        Value::Null => Ok(None),
+        Value::String(value) if value.len() <= 4096 && !value.chars().any(char::is_control) => {
+            Ok(Some(value.clone()))
+        }
+        Value::Number(value) => Ok(Some(value.to_string())),
+        Value::Bool(value) => Ok(Some(value.to_string())),
+        _ => Err(CatalogError::InvalidData),
+    }
+}
+
+fn scalar(value: &Value) -> Result<String, CatalogError> {
+    match value {
+        Value::String(value)
+            if value.len() <= 64 * 1024 && !value.chars().any(char::is_control) =>
+        {
+            Ok(value.clone())
+        }
+        Value::Number(value) => Ok(value.to_string()),
+        Value::Null => Ok(String::new()),
+        _ => Err(CatalogError::InvalidData),
+    }
+}
+
+fn truthy(value: &Value) -> Result<bool, CatalogError> {
+    match value {
+        Value::Bool(value) => Ok(*value),
+        Value::Number(value) => Ok(value.as_u64().is_some_and(|value| value != 0)),
+        Value::String(value) => match value.trim().to_ascii_lowercase().as_str() {
+            "1" | "true" | "yes" => Ok(true),
+            "" | "0" | "false" | "no" => Ok(false),
+            _ => Err(CatalogError::InvalidData),
+        },
+        Value::Null => Ok(false),
+        _ => Err(CatalogError::InvalidData),
+    }
+}
+
+fn public_cover(value: &str) -> String {
+    let value = value.trim();
+    if value.is_empty() || value.len() > 2048 {
+        return String::new();
+    }
+    if Url::parse(value).is_ok_and(|url| {
+        url.scheme() == "https"
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.fragment().is_none()
+            && url.host_str().is_some()
+    }) {
+        value.to_owned()
+    } else {
+        String::new()
+    }
+}
+
+fn validate_items(provider_id: &str, items: &[Drama]) -> Result<(), CatalogError> {
+    if items.len() > 2048
+        || items.iter().any(|item| {
+            item.provider_id != provider_id
+                || !valid_native_id(&item.series_id)
+                || item.title.trim().is_empty()
+        })
+    {
+        return Err(CatalogError::InvalidData);
+    }
+    Ok(())
+}
+
+fn validate_detail(
+    provider_id: &str,
+    series_id: &str,
+    detail: &SeriesDetail,
+) -> Result<(), CatalogError> {
+    if detail.drama.provider_id != provider_id
+        || detail.drama.series_id != series_id
+        || detail.drama.episodes.as_ref().is_none_or(|episodes| {
+            episodes.is_empty()
+                || episodes.len() > 2048
+                || episodes.iter().enumerate().any(|(index, episode)| {
+                    episode.provider_id != provider_id
+                        || episode.index != index as u32 + 1
+                        || !valid_native_id(&episode.video_id)
+                })
+        })
+        || detail
+            .actors
+            .iter()
+            .any(|actor| actor.provider_id != provider_id)
+        || detail
+            .related
+            .iter()
+            .any(|drama| drama.provider_id != provider_id)
+    {
+        return Err(CatalogError::InvalidData);
+    }
+    Ok(())
+}
+
+fn status_error(status: u16) -> Result<(), CatalogError> {
+    match status {
+        200..=299 => Ok(()),
+        401 | 403 => Err(CatalogError::VerificationRequired),
+        429 => Err(CatalogError::UpstreamStatus(429)),
+        500..=599 => Err(CatalogError::UpstreamStatus(status)),
+        _ => Err(CatalogError::Transport),
+    }
+}
+
+fn network_catalog_error(error: ProviderError) -> CatalogError {
+    match error {
+        ProviderError::NetworkDenied => CatalogError::NetworkDenied,
+        ProviderError::ResponseTooLarge => CatalogError::TooLarge,
+        ProviderError::Timeout => CatalogError::Timeout,
+        ProviderError::Transport => CatalogError::Transport,
+        _ => CatalogError::Configuration,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hongguo_core::providers::{
+        ProviderCapabilities,
+        plugin::{DeclarativeOperations, PluginIdentity, PluginPermissions, PluginProvider},
+    };
+    use std::{collections::BTreeMap, net::Ipv4Addr};
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+
+    async fn server(
+        responses: Vec<&'static str>,
+    ) -> (String, tokio::task::JoinHandle<Vec<String>>) {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let task = tokio::spawn(async move {
+            let mut requests = Vec::new();
+            for payload in responses {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut buffer = vec![0_u8; 64 * 1024];
+                let read = socket.read(&mut buffer).await.unwrap();
+                requests.push(String::from_utf8_lossy(&buffer[..read]).into_owned());
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
+                    payload.len()
+                );
+                socket.write_all(response.as_bytes()).await.unwrap();
+            }
+            requests
+        });
+        (format!("http://{address}/api"), task)
+    }
+
+    fn manifest(kind: PluginRoute) -> PluginManifest {
+        PluginManifest {
+            manifest_version: 1,
+            provider: PluginProvider {
+                provider_id: "xifan".into(),
+                display_name: "西饭".into(),
+                capabilities: ProviderCapabilities {
+                    search: true,
+                    detail: true,
+                    episodes: true,
+                    ..Default::default()
+                },
+            },
+            plugin: PluginIdentity {
+                version: "1".into(),
+                publisher: "Example".into(),
+                public_key: "".into(),
+                host_protocol_min: 1,
+                host_protocol_max: 1,
+            },
+            permissions: PluginPermissions {
+                network_domains: vec!["127.0.0.1".into()],
+            },
+            routes: vec![kind],
+        }
+    }
+
+    #[tokio::test]
+    async fn declarative_json_maps_search_and_detail_without_executable_code() {
+        let search = r#"{"data":{"list":[{"id":"剧-42","name":"示例","cover_url":"https://img.example.com/a.jpg","episode_count":"3"}],"more":true,"cursor":"next"}}"#;
+        let detail = r#"{"data":{"id":"剧-42","name":"示例","episode_count":"3","playlist":[{"vid":"v-1","name":"第一集"},{"vid":"v-2","name":"第二集","locked":true}]}}"#;
+        let (base, server) = server(vec![search, detail]).await;
+        let mapping = DeclarativeMapping {
+            format: PluginFormat::Json,
+            items: "/data/list".into(),
+            series_id: "id".into(),
+            title: "name".into(),
+            cover: Some("cover_url".into()),
+            intro: None,
+            episode_count: Some("episode_count".into()),
+            content_type: None,
+        };
+        let manifest = manifest(PluginRoute::Declarative {
+            route_id: "xifan.declarative".into(),
+            priority: 0,
+            operations: Box::new(DeclarativeOperations {
+                search: Some(DeclarativeSearch {
+                    request: HttpTemplate {
+                        method: HttpMethod::Get,
+                        url: format!("{base}?q={{query}}&cursor={{cursor}}"),
+                        headers: BTreeMap::new(),
+                        body: None,
+                    },
+                    response: mapping.clone(),
+                    has_more: Some("/data/more".into()),
+                    next_cursor: Some("/data/cursor".into()),
+                }),
+                detail: Some(DeclarativeDetail {
+                    request: HttpTemplate {
+                        method: HttpMethod::Get,
+                        url: format!("{base}?id={{series_id}}"),
+                        headers: BTreeMap::new(),
+                        body: None,
+                    },
+                    response: {
+                        let mut detail = mapping.clone();
+                        detail.items = "/data".into();
+                        detail
+                    },
+                    episodes: Some(DeclarativeEpisode {
+                        items: "/data/playlist".into(),
+                        video_id: "vid".into(),
+                        title: Some("name".into()),
+                        index: None,
+                        locked: Some("locked".into()),
+                    }),
+                }),
+            }),
+        });
+        let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
+        let page = backend.search_page("示例", None).await.unwrap();
+        assert_eq!(page.items[0].series_id, "剧-42");
+        assert_eq!(page.items[0].provider_id, "xifan");
+        assert_eq!(page.next_cursor.as_deref(), Some("next"));
+        let detail = backend.detail_page("剧-42", None).await.unwrap();
+        assert_eq!(detail.drama.episodes.as_ref().unwrap().len(), 2);
+        assert!(detail.drama.episodes.as_ref().unwrap()[1].locked);
+        let requests = server.await.unwrap();
+        assert!(requests[0].contains("%E7%A4%BA%E4%BE%8B"));
+        assert!(requests[1].contains("%E5%89%A7-42"));
+    }
+
+    #[tokio::test]
+    async fn remote_protocol_requires_exact_identity_and_maps_errors() {
+        let reply = r#"{"ok":true,"data":{"items":[{"provider_id":"xifan","series_id":"s-1","title":"A","cover":"","intro":""}],"has_more":false,"next_cursor":null}}"#;
+        let (base, server) = server(vec![reply]).await;
+        let manifest = manifest(PluginRoute::Remote {
+            route_id: "xifan.remote".into(),
+            priority: 0,
+            base_url: format!("{base}/"),
+        });
+        let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
+        let page = backend.search_page("A", None).await.unwrap();
+        assert_eq!(page.items[0].series_id, "s-1");
+        let requests = server.await.unwrap();
+        assert!(requests[0].contains("\"operation\":\"search\""));
+        assert!(requests[0].contains("\"payload\""));
+    }
+
+    #[tokio::test]
+    async fn identity_mismatch_is_not_hidden_as_an_empty_page() {
+        let reply = r#"{"ok":true,"data":{"items":[{"provider_id":"other","series_id":"s-1","title":"A","cover":"","intro":""}],"has_more":false,"next_cursor":null}}"#;
+        let (base, server) = server(vec![reply]).await;
+        let manifest = manifest(PluginRoute::Remote {
+            route_id: "xifan.remote".into(),
+            priority: 0,
+            base_url: format!("{base}/"),
+        });
+        let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
+        assert_eq!(
+            backend.search_page("A", None).await.unwrap_err(),
+            CatalogError::InvalidData
+        );
+        server.await.unwrap();
+    }
+}

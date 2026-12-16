@@ -39,6 +39,73 @@ const initial: Library = {
   })),
 };
 
+const providerSample: Library = {
+  owner_id: '',
+  favorites: [
+    {
+      drama: {
+        provider_id: 'hongguo',
+        series_id: '7001',
+        title: '红果收藏',
+        cover: '',
+        intro: '',
+      },
+      favorite_at: 2,
+    },
+    {
+      drama: {
+        provider_id: 'xifan',
+        series_id: 'xf-same',
+        title: '红果收藏',
+        cover: '',
+        intro: '',
+      },
+      favorite_at: 1,
+    },
+  ],
+  entries: [
+    {
+      drama: {
+        provider_id: 'hongguo',
+        series_id: '9007199254740992',
+        title: '同名短剧',
+        cover: '',
+        intro: '',
+      },
+      episode: 1,
+      position: 30,
+      duration: 120,
+      last_played_at: 4,
+    },
+    {
+      drama: {
+        provider_id: 'xifan',
+        series_id: '9007199254740992',
+        title: '同名短剧',
+        cover: '',
+        intro: '',
+      },
+      episode: 2,
+      position: 40,
+      duration: 120,
+      last_played_at: 3,
+    },
+    {
+      drama: {
+        provider_id: 'xifan',
+        series_id: 'xf-other',
+        title: '西饭另一部',
+        cover: '',
+        intro: '',
+      },
+      episode: 1,
+      position: 10,
+      duration: 100,
+      last_played_at: 2,
+    },
+  ],
+};
+
 /** Explicit synthetic edge regression around the production History component.
  * Real playback, transport receipts and persistence are owned by host acceptance.
  */
@@ -52,6 +119,7 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
   const completedFavorites = signal<HistoryOperation | undefined>(undefined);
   let jobCategory: LibraryKind = 'history';
   const mode = signal<'success' | 'partial' | 'unresolved' | 'slow' | 'interrupt'>('success');
+  const unavailable = signal(false);
   const calls = signal<string[]>([]);
   const opened = signal('none');
   const alternatePresses = signal(0);
@@ -64,18 +132,22 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
   const entries = () => snapshot()?.entries ?? [];
   const items = (category: LibraryKind) =>
     category === 'history' ? entries() : (snapshot()?.favorites ?? []);
+  const identity = (entry: { drama: { provider_id?: string; series_id: string } }) =>
+    `${entry.drama.provider_id ?? 'hongguo'}:${entry.drama.series_id}`;
+  const nativeId = (value: string) => value.slice(value.indexOf(':') + 1);
   const publish = (ids: readonly string[], category: LibraryKind = 'history') => {
     const current = snapshot();
+    const removed = new Set(ids);
     if (current)
       snapshot.set({
         ...current,
         entries:
           category === 'history'
-            ? current.entries.filter((entry) => !ids.includes(entry.drama.series_id))
+            ? current.entries.filter((entry) => !removed.has(identity(entry)))
             : current.entries,
         favorites:
           category === 'favorites'
-            ? current.favorites.filter((entry) => !ids.includes(entry.drama.series_id))
+            ? current.favorites.filter((entry) => !removed.has(identity(entry)))
             : current.favorites,
       });
   };
@@ -121,20 +193,28 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
       throw new Error('合成 owner 不可管理');
     const current = job();
     if (current && current.status !== 'complete') return Promise.resolve();
-    const exact = items(category)
-      .map((entry) => entry.drama.series_id)
-      .filter((id) => ids.includes(id));
+    const exact = items(category).filter((entry) => ids.includes(identity(entry)));
+    const exactIds = exact.map((entry) => entry.drama.series_id);
+    const targets = exact.map((entry) => ({
+      providerId: entry.drama.provider_id ?? 'hongguo',
+      seriesId: entry.drama.series_id,
+    }));
     calls.update((items) => [
       ...items,
-      `${category === 'favorites' ? 'favorites:' : ''}${kind}:${exact.join(',')}`,
+      `${category === 'favorites' ? 'favorites:' : ''}${kind}:${exactIds.join(',')}`,
     ]);
     const next: HistoryOperation = {
       id: ++sequence,
       ownerId: account().owner_id,
       kind,
-      ids: exact,
+      ids: exact.map(identity),
       completedIds: [],
-      remainingIds: exact,
+      remainingIds: exact.map(identity),
+      targets,
+      completedTargets: [],
+      remainingTargets: targets,
+      clearProviders: exact.length ? [...new Set(targets.map((target) => target.providerId))] : [],
+      completedProviders: [],
       status: 'pending',
       error: '',
     };
@@ -154,18 +234,13 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
         ? job()
         : (category === 'history' ? completedHistory : completedFavorites)(),
     remove: (ids: readonly string[]) => start(category, 'remove', ids),
-    clear: () =>
-      start(
-        category,
-        'clear',
-        items(category).map((entry) => entry.drama.series_id),
-      ),
+    clear: () => start(category, 'clear', items(category).map(identity)),
     retry: (id: number) => {
       const current = job();
       if (!current || id !== current.id || jobCategory !== category) return Promise.resolve();
       calls.update((items) => [
         ...items,
-        `retry:${current.status}:${current.remainingIds.join(',')}`,
+        `retry:${current.status}:${current.remainingIds.map(nativeId).join(',')}`,
       ]);
       job.set({ ...current, status: 'pending', error: '' });
       return settle(current, category, true);
@@ -183,12 +258,21 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
     noteFocusIntent: () => {
       intent++;
     },
+    rememberSource: (restore: () => void) => {
+      detailSource = restore;
+    },
     focusGuard: () => {
       const owned = intent;
       return () => owned === intent;
     },
     focusPrimary() {},
     restoreFocus() {},
+    providers: () => [],
+    providerState: () => 'ready' as const,
+    providerName: (providerId?: string) =>
+      providerId === 'xifan' ? '西饭' : providerId === 'hongguo' ? '红果' : (providerId ?? '红果'),
+    providerAvailable: (providerId?: string) => !(providerId === 'xifan' && unavailable()),
+    settingsPage: () => opened.set('settings'),
     navigate: (name: string) => opened.set(name),
     open: (drama: { series_id: string }, restore?: () => void) => {
       opened.set(drama.series_id);
@@ -246,7 +330,7 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
               variant="outline"
               testID="history-fixture-detail-remove"
 
-              onPress={() => publish([opened()], 'favorites')}
+              onPress={() => publish([`hongguo:${opened()}`], 'favorites')}
               accessibilityLabel="合成详情取消当前收藏"
             >
               {'合成详情取消当前收藏'}
@@ -255,12 +339,7 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
               variant="outline"
               testID="history-fixture-detail-clear"
 
-              onPress={() =>
-                publish(
-                  items('favorites').map((item) => item.drama.series_id),
-                  'favorites',
-                )
-              }
+              onPress={() => publish(items('favorites').map(identity), 'favorites')}
               accessibilityLabel="合成详情清空收藏"
             >
               {'合成详情清空收藏'}
@@ -360,7 +439,7 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
             variant="outline"
             testID="history-fixture-drop-first"
 
-            onPress={() => publish([first])}
+            onPress={() => publish([`hongguo:${first}`])}
             accessibilityLabel="合成快照移除首条"
           >
             {'合成快照移除首条'}
@@ -391,8 +470,54 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
           >
             {'合成重复首条'}
           </Button>
+          <Button
+            variant="outline"
+            testID="history-fixture-providers"
+
+            onPress={() => {
+              unavailable.set(false);
+              account.set({ owner_id: '', owner_epoch: 'a'.repeat(32) });
+              snapshot.set({
+                ...providerSample,
+                entries: [...providerSample.entries],
+                favorites: [...providerSample.favorites],
+              });
+              libraryKind.set('history');
+            }}
+            accessibilityLabel="合成多来源片库"
+          >
+            {'合成多来源片库'}
+          </Button>
+          <Button
+            variant="outline"
+            testID="history-fixture-provider-disabled"
+
+            onPress={() => unavailable.set(true)}
+            accessibilityLabel="停用西饭来源"
+          >
+            {'停用西饭来源'}
+          </Button>
+          <Button
+            variant="outline"
+            testID="history-fixture-initial"
+
+            onPress={() => {
+              unavailable.set(false);
+              account.set({ owner_id: '', owner_epoch: 'a'.repeat(32) });
+              snapshot.set({
+                ...initial,
+                entries: [...initial.entries],
+                favorites: [...initial.favorites],
+              });
+              libraryKind.set('history');
+            }}
+            accessibilityLabel="恢复单来源片库"
+          >
+            {'恢复单来源片库'}
+          </Button>
         </View>
         <Text>{`synthetic · mode:${mode()} · active:${active()} · count:${entries().length} · opened:${opened()}`}</Text>
+        <Text testID="history-fixture-provider-state">{`provider-unavailable:${unavailable()}`}</Text>
         <Text testID="history-fixture-calls">{`calls:${calls().join('|')}`}</Text>
         <Text>{`alternate:${alternatePresses()}`}</Text>
         <Text>{`alternate-focused:${alternateFocused()}`}</Text>

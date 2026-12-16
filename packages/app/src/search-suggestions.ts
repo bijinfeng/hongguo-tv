@@ -5,17 +5,32 @@ import {
   type captureRequest,
 } from '@hongguo/core-client';
 import { suggestionInput } from './search-input';
+import { HONGGUO_PROVIDER_ID, validActorId, validSeriesId } from './content-identity';
 
-const id = (value?: string) => !!value && /^(?=.*[1-9])[0-9]{1,32}$/.test(value);
+const itemProvider = (item: SearchSuggestion) => item.provider_id ?? HONGGUO_PROVIDER_ID;
 export const suggestionAction = (item: SearchSuggestion) =>
-  item.kind === 'short_play_actor' && id(item.actor_id)
+  item.kind === 'short_play_actor' && validActorId(itemProvider(item), item.actor_id)
     ? 'actor'
-    : item.kind === 'short_play_name' && id(item.drama?.series_id)
+    : item.kind === 'short_play_name' &&
+        item.drama &&
+        validSeriesId(itemProvider(item), item.drama.series_id)
       ? 'drama'
       : 'query';
 export const suggestionIdentity = (item: SearchSuggestion) => {
   const action = suggestionAction(item);
-  return `${action}:${action === 'actor' ? item.actor_id : action === 'drama' ? item.drama!.series_id : item.name}`;
+  return `${itemProvider(item)}:${action}:${
+    action === 'actor' ? item.actor_id : action === 'drama' ? item.drama!.series_id : item.name
+  }`;
+};
+/** Hongguo keeps the established handle; another source qualifies the same native value. */
+export const suggestionTestID = (item: SearchSuggestion) => {
+  const action = suggestionAction(item);
+  const native =
+    action === 'actor' ? item.actor_id : action === 'drama' ? item.drama!.series_id : item.name;
+  const value = `suggestion-${action}:${native}`;
+  return itemProvider(item) === HONGGUO_PROVIDER_ID
+    ? value
+    : `suggestion-${itemProvider(item)}-${action}:${native}`;
 };
 
 /** One input interaction; a response can act only while it still owns the current draft. */
@@ -23,6 +38,7 @@ export function createSearchSuggestions(
   request: ReturnType<typeof captureRequest>,
   draft: () => string,
   active: () => boolean,
+  provider: () => string | undefined = () => undefined,
 ) {
   const engaged = signal(false);
   const composing = signal(false);
@@ -30,7 +46,7 @@ export function createSearchSuggestions(
   const loading = signal(false);
   const error = signal('');
   const refresh = signal(0);
-  let cached: { query: string; data: SearchSuggestions } | undefined;
+  let cached: { query: string; provider?: string; data: SearchSuggestions } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let abort: AbortController | undefined;
   let generation = 0;
@@ -47,12 +63,13 @@ export function createSearchSuggestions(
   effect(() => {
     const raw = draft();
     const query = suggestionInput(raw);
+    const providerId = provider();
     const available = active();
     const enabled = engaged();
     const marked = composing();
     void refresh();
     cancel();
-    if (cached?.query !== query) {
+    if (cached?.query !== query || cached.provider !== providerId) {
       cached = undefined;
       data.set(undefined);
       error.set('');
@@ -73,12 +90,13 @@ export function createSearchSuggestions(
         owned === generation &&
         !controller.signal.aborted &&
         raw === draft() &&
+        providerId === provider() &&
         eligible();
       loading.set(true);
       error.set('');
       try {
         const result = await request<SearchSuggestions>(
-          `/api/v1/search/suggestions?q=${encodeURIComponent(query)}`,
+          `/api/v1/search/suggestions?q=${encodeURIComponent(query)}${providerId ? `&provider_id=${encodeURIComponent(providerId)}` : ''}`,
           controller.signal,
         );
         if (!owns()) return;
@@ -91,7 +109,7 @@ export function createSearchSuggestions(
             return true;
           }),
         };
-        cached = { query, data: current };
+        cached = { query, ...(providerId ? { provider: providerId } : {}), data: current };
         data.set(current);
       } catch (cause) {
         if (owns())

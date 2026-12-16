@@ -82,7 +82,14 @@ export function registerTargetShellTests(
             return ok({
               items: [{ kind: 'short_play_name', key: '123', name: drama.title, drama }],
             });
-          if (path === '/api/v1/search') return ok({ items: [drama], has_more: false });
+          if (path === '/api/v1/search')
+            return ok({
+              provider_id: 'hongguo',
+              items: [drama],
+              has_more: false,
+              next_offset: 0,
+              source: 'app',
+            });
           if (path === '/api/v1/series/seasons') return ok({ items: [] });
           if (path === '/api/v1/actors/works')
             return ok({ actor: { id: '42', name: '演员乙' }, items: [] });

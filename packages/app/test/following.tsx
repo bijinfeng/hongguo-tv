@@ -103,7 +103,14 @@ function fixture(
     if (url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions')
       return ok({ items: [] });
     if (url.pathname === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
-    if (url.pathname === '/api/v1/search') return ok({ items: [drama('123')], has_more: false });
+    if (url.pathname === '/api/v1/search')
+      return ok({
+        provider_id: 'hongguo',
+        items: [drama('123')],
+        has_more: false,
+        next_offset: 0,
+        source: 'app',
+      });
     if (url.pathname === '/api/v1/series/seasons')
       return ok({
         items: [

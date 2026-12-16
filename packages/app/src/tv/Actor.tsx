@@ -89,7 +89,7 @@ export function Actor(props: ActorPageProps) {
       active={props.active}
       testID="actor-results"
       pageTestID="actor-works"
-      collection={props.actorId}
+      collection={`${props.providerId}:${props.actorId}`}
       label="演员作品"
       items={page.data()?.items ?? []}
       selected={page.selected()}

@@ -152,7 +152,7 @@ function PickerFacts() {
         <View class="py-2">
           <SeasonPicker
             seasons={seasons}
-            playingId={playingId()}
+            playingIdentity={playingId() ? `hongguo:${playingId()}` : undefined}
             resume={(drama) => (drama.series_id === '200' ? saved() : undefined)}
             onChange={(id) => changes.update((all) => [...all, id])}
           />

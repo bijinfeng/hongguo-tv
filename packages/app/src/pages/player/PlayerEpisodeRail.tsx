@@ -27,7 +27,7 @@ export type PlayerEpisodeRailProps = {
   stacked: boolean;
   compact: boolean;
   cinema?: boolean;
-  playingId?: string;
+  playingIdentity?: string;
   resume: Store['resume'];
   onBrowse: () => void;
   onSelect: (drama: Drama, episode: Episode) => void;
@@ -64,7 +64,7 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
       target="desktop"
       stacked={props.stacked}
       compact={props.compact}
-      playingId={props.playingId}
+      playingIdentity={props.playingIdentity}
       resume={props.resume}
       onBrowse={props.onBrowse}
       onSelect={props.onSelect}

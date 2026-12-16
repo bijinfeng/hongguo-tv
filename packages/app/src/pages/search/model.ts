@@ -1,6 +1,7 @@
 import { cleanup, effect, type ViewRef } from 'nsh';
 
 import type { Store } from '../../store';
+import { dramaIdentity } from '../../content-identity';
 
 /**
  * Search's page-local projection and focus bridge. Query, suggestions, recent terms, results and
@@ -13,16 +14,36 @@ export function createSearchPageModel(store: Store) {
     return (store.discoveryData()?.boards ?? [])
       .flatMap((board) => board.items)
       .filter((item) => {
-        if (!item.series_id || seen.has(item.series_id)) return false;
-        seen.add(item.series_id);
+        const identity = dramaIdentity(item);
+        if (!item.series_id || seen.has(identity)) return false;
+        seen.add(identity);
         return true;
       });
   };
   const discoveryFamily = (id: string) =>
     (store.discoveryData()?.boards ?? []).find((board) =>
-      board.items.some((item) => item.series_id === id),
+      board.items.some((item) => dramaIdentity(item) === id),
     )?.id;
   const suggestions = () => {
+    const searchable = store
+      .providers()
+      .filter(
+        (provider) =>
+          provider.enabled &&
+          provider.capabilities.search &&
+          provider.routes.some((route) => route.enabled),
+      );
+    const selected =
+      searchable.length <= 1
+        ? searchable[0]
+        : searchable.find((provider) => provider.provider_id === store.searchScope());
+    // Query-free guesses come from the built-in discovery snapshot, not from every source.
+    // Showing them under another source would misattribute them; "all" must stay neutral.
+    if (
+      (searchable.length > 1 && store.searchScope() === 'all') ||
+      selected?.provider_id !== 'hongguo'
+    )
+      return [];
     const seen = new Set(store.recent.items());
     return (store.discoveryData()?.guesses ?? []).filter((item) => {
       const query = item.query || item.title;
@@ -34,12 +55,12 @@ export function createSearchPageModel(store: Store) {
   const items = () => (store.query() ? (store.catalog()?.items ?? []) : discoveries());
   const discoveryTitle = () => {
     if (!discoveries().length) return '试试这些';
-    const short = discoveries().some((item) => discoveryFamily(item.series_id) === 'short');
-    const comic = discoveries().some((item) => discoveryFamily(item.series_id) === 'comic');
+    const short = discoveries().some((item) => discoveryFamily(dramaIdentity(item)) === 'short');
+    const comic = discoveries().some((item) => discoveryFamily(dramaIdentity(item)) === 'comic');
     return short && comic ? '热门短剧与漫剧' : comic ? '热门漫剧' : '热门短剧';
   };
   let more: ViewRef | undefined;
-  let captureGrid: (() => void) | undefined;
+  const captures = new Map<string, () => void>();
   let moreFrame = 0;
   let moreIntent: { query: string; owns: () => boolean } | undefined;
   effect(() => {
@@ -80,8 +101,8 @@ export function createSearchPageModel(store: Store) {
   const pending = () => !!store.query() && store.results.loading() && !store.resultsStale();
   const staleMessage = () =>
     store.results.loading()
-      ? '这些还是上一个关键词的结果，新结果正在加载。'
-      : '这些还是上一个关键词的结果。';
+      ? '这些还是上一次搜索的结果，新结果正在加载。'
+      : '这些还是上一次搜索的结果。';
 
   return {
     discoveries,
@@ -97,10 +118,17 @@ export function createSearchPageModel(store: Store) {
     setMoreRef(ref: ViewRef | undefined) {
       more = ref;
     },
-    setCaptureGrid(capture: (() => void) | undefined) {
-      captureGrid = capture;
+    setCaptureGrid(capture: (() => void) | undefined, owner = 'single') {
+      if (capture) captures.set(owner, capture);
+      else captures.delete(owner);
     },
-    captureGrid: () => captureGrid?.(),
+    setProviderCapture(provider: string, capture: (() => void) | undefined) {
+      if (capture) captures.set(`provider:${provider}`, capture);
+      else captures.delete(`provider:${provider}`);
+    },
+    captureGrid: () => {
+      for (const capture of captures.values()) capture();
+    },
   };
 }
 

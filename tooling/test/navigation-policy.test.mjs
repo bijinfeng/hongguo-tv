@@ -227,6 +227,12 @@ test('the store delegates root back, labels, update presentation and suggestions
               export class CoreError extends Error {
                 constructor(message, code, status) { super(message); this.code = code; this.status = status; }
               }
+              export const providers = () => ({ providers: [] });
+              export const aggregateSearch = () => ({ groups: [], state: 'ok' });
+              export const continueAggregateSearch = () => ({
+                provider_id: 'hongguo', display_name: '红果',
+                items: [], has_more: false, state: 'ok'
+              });
               export const captureRequest = () => async () => ({});
               export const libraryDrama = ({ episodes, ...summary }) => summary;
               export const readFollow = () => { throw new Error('unexpected follow read'); };

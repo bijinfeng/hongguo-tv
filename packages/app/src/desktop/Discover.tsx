@@ -1,5 +1,5 @@
 import { Button, Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-longbridge';
-import { FilterChoices, Notice, UiText, space } from '@hongguo/ui';
+import { FilterChoices, Notice, ProviderFilter, UiText, space } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { View } from 'nsh';
 import { createDiscoverPage, DiscoverResults, discoverDimensions } from '../pages/Discover';
@@ -50,11 +50,21 @@ export function Discover(props: { store: Store }) {
     <View style={{ gap: space('md') }}>
       <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
         <UiText role="page">找剧</UiText>
-        <If when={category.stale()}>
-          <UiText role="meta" tone="muted">
-            {page.staleMessage()}
-          </UiText>
-        </If>
+        <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
+          <ProviderFilter
+            value={category.provider()}
+            items={props.store.pageProviderOptions('discover')}
+            onChange={(value) => props.store.setPageProvider('discover', value)}
+            testID="discover-provider"
+            onSource={props.store.categorySource}
+            onNavigate={props.store.noteFocusIntent}
+          />
+          <If when={category.stale()}>
+            <UiText role="meta" tone="muted">
+              {page.staleMessage()}
+            </UiText>
+          </If>
+        </View>
       </View>
       <DesktopFilters store={props.store} page={page} />
       <If when={page.pending()}>

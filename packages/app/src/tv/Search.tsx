@@ -3,7 +3,12 @@ import { Button } from 'nsh-longbridge';
 import { BackButton, Notice, RemoteKeyboard, space, tvFocusClass } from '@hongguo/ui';
 import { SearchForm } from '../SearchForm';
 import { SearchHistory } from '../pages/search/SearchHistory';
-import { SearchResultColumn, SearchResultCollection, createSearchPage } from '../pages/Search';
+import {
+  SearchProviderPicker,
+  SearchResultColumn,
+  SearchResultCollection,
+  createSearchPage,
+} from '../pages/Search';
 import { PosterCollection } from './PosterCollection';
 
 import type { Store } from '../store';
@@ -58,6 +63,7 @@ export function Search(props: { store: Store }) {
           }}
         >
           <SearchForm store={props.store} target="tv" />
+          <SearchProviderPicker store={props.store} target="tv" />
           <Scroll
             class="flex-1 min-h-0"
             testID="search-editor-scroll"
@@ -71,6 +77,7 @@ export function Search(props: { store: Store }) {
           store={props.store}
           page={page}
           collection={results}
+          groupCollection={(collection) => <PosterCollection {...collection} density="search" />}
           class="flex-1 min-w-0 min-h-0"
           gap={space('sm')}
           heading={

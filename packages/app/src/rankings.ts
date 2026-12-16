@@ -1,6 +1,14 @@
 import { batch, cleanup, effect, lifecycle, signal } from 'nsh';
 import type { captureRequest, RankItem, RankOption, RankResult } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
+import {
+  HONGGUO_PROVIDER_ID,
+  actorIdentity,
+  dramaIdentity,
+  providerId,
+  validActorId,
+  validSeriesId,
+} from './content-identity';
 
 export type RankingDimension = 'rank' | 'rank_sub' | 'rank_panel';
 export type RankingSelection = Partial<Record<RankingDimension, string>>;
@@ -12,11 +20,37 @@ export type RankingChoices = {
   value?: string;
 };
 
-/** Actor and drama decimal IDs belong to different navigation namespaces. */
+/** Actor and drama identities stay Provider-qualified and navigation-typed. */
 export function rankingIdentity(item: RankItem): string {
   return item.entry.kind === 'drama'
-    ? `drama:${item.entry.drama.series_id}`
-    : `actor:${item.entry.actor.id}`;
+    ? `drama:${dramaIdentity(item.entry.drama)}`
+    : `actor:${actorIdentity(providerId(item.entry.actor), item.entry.actor.id)}`;
+}
+
+/** Legacy hongguo cards keep their old IDs; another source qualifies the same native ID. */
+export function rankingTestID(item: RankItem): string {
+  const entry = item.entry;
+  const provider = entry.kind === 'drama' ? providerId(entry.drama) : providerId(entry.actor);
+  const native = entry.kind === 'drama' ? entry.drama.series_id : entry.actor.id;
+  return provider === HONGGUO_PROVIDER_ID
+    ? `ranking-${entry.kind}:${native}`
+    : `ranking-${entry.kind}:${provider}:${native}`;
+}
+
+function normalizeItem(item: RankItem, provider: string): RankItem | undefined {
+  if (item.entry.kind === 'drama') {
+    const drama = { ...item.entry.drama, provider_id: item.entry.drama.provider_id ?? provider };
+    return providerId(drama) === provider && validSeriesId(provider, drama.series_id)
+      ? { ...item, entry: { kind: 'drama', drama } }
+      : undefined;
+  }
+  const actor = {
+    ...item.entry.actor,
+    provider_id: item.entry.actor.provider_id ?? provider,
+  };
+  return providerId(actor) === provider && validActorId(provider, actor.id)
+    ? { ...item, entry: { ...item.entry, actor } }
+    : undefined;
 }
 
 function branch(options: RankOption[], explicit?: string, includePanels = false): RankOption[] {
@@ -39,19 +73,34 @@ function branch(options: RankOption[], explicit?: string, includePanels = false)
 }
 
 /** One read-only page owner. Default hints never rewrite explicit selection or request context. */
-export function createRankings(request: ReturnType<typeof captureRequest>, active: () => boolean) {
+export function createRankings(
+  request: ReturnType<typeof captureRequest>,
+  active: () => boolean,
+  provider: () => string = () => HONGGUO_PROVIDER_ID,
+) {
   const selection = signal<RankingSelection>({});
   const data = signal<RankResult | undefined>(undefined);
   const ranks = signal<RankOption[]>([]);
   const loading = signal(false);
   const error = signal('');
   const selected = signal('');
+  const providerState = signal(provider());
+  const snapshots = new Map<
+    string,
+    {
+      selection: RankingSelection;
+      data?: RankResult;
+      ranks: RankOption[];
+      selected: string;
+      dataKey: string;
+    }
+  >();
   /** The selection the visible page answered; a newer selection leaves it on screen, stale. */
   const dataKey = signal('');
   let abort: AbortController | undefined;
   let revision = 0;
   let disposed = false;
-  const key = () => JSON.stringify(selection());
+  const key = () => JSON.stringify([providerState(), selection()]);
   const enabled = () => active() && lifecycle() !== 'background' && !disposed;
   const cancel = () => {
     revision++;
@@ -59,6 +108,29 @@ export function createRankings(request: ReturnType<typeof captureRequest>, activ
     abort = undefined;
     loading.set(false);
   };
+  effect(() => {
+    const next = provider();
+    const current = providerState();
+    if (next === current) return;
+    snapshots.set(current, {
+      selection: selection(),
+      data: data(),
+      ranks: ranks(),
+      selected: selected(),
+      dataKey: dataKey(),
+    });
+    const restored = snapshots.get(next);
+    cancel();
+    batch(() => {
+      providerState.set(next);
+      selection.set(restored?.selection ?? {});
+      data.set(restored?.data);
+      ranks.set(restored?.ranks ?? []);
+      selected.set(restored?.selected ?? '');
+      dataKey.set(restored?.dataKey ?? '');
+      error.set('');
+    });
+  });
   const groups = (): RankingChoices[] => {
     const values = selection();
     const root = ranks().find((option) =>
@@ -128,6 +200,8 @@ export function createRankings(request: ReturnType<typeof captureRequest>, activ
     abort = controller;
     const owns = () => owner === revision && !controller.signal.aborted && enabled();
     const params = new URLSearchParams();
+    const source = providerState();
+    if (source !== HONGGUO_PROVIDER_ID) params.set('provider_id', source);
     for (const [dimension, value] of Object.entries(selection()))
       if (value !== undefined) params.set(dimension, value);
     if (prior) {
@@ -170,8 +244,10 @@ export function createRankings(request: ReturnType<typeof captureRequest>, activ
         (next.has_more && next.next_offset <= offset)
       )
         throw new Error('榜单数据无效，请重试。');
+      const normalized = next.items.map((item) => normalizeItem(item, source));
+      if (normalized.some((item) => !item)) throw new Error('榜单来源与响应不一致，请重试。');
       const seen = new Set(prior?.items.map(rankingIdentity));
-      const added = next.items.filter((item) => {
+      const added = (normalized as RankItem[]).filter((item) => {
         const id = rankingIdentity(item);
         if (seen.has(id)) return false;
         seen.add(id);
@@ -206,6 +282,7 @@ export function createRankings(request: ReturnType<typeof captureRequest>, activ
   });
   return {
     selection,
+    provider: () => providerState(),
     data,
     /** True while the visible board still answers an earlier selection. */
     stale: () => data() !== undefined && dataKey() !== key(),

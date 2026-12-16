@@ -6,14 +6,14 @@
 
 一个仓库、pnpm／Cargo 两个工作区、Desktop／Android TV 两个产品入口，外加一个不发行的验收宿主。NSH TSX 负责界面，Rust 负责内容、账号、媒体和持久化；Go 不在目标产品的开发、CI 和发行依赖中。
 
-| 边界       | 决策                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------- |
-| 页面与业务 | `packages/app` 共享业务、动作和页面状态；Desktop／TV 页面编排与输入布局按目标归属           |
-| 基础组件   | 单一 `packages/ui` 拥有样式、主题、图标、动效与公共交互，不复制双端控制器                   |
-| 核心       | `crates/core` 独立于 NSH／Android／HTTP 框架，以模块组织，不为每项功能新建 crate 或服务     |
-| 验收宿主   | Rust HTTP 适配层调用同一 core；`apps/harness` 承载真实 API 页面回归与浏览器证据，不是发行端 |
-| 原生       | Desktop mixed 与 Android/JNI 调用共享 native bridge；业务进程内运行，媒体字节不经 TSX 复制  |
-| 编排与缓存 | pnpm scripts 调用 Node 编排和各语言工具；复用 pnpm／Cargo 缓存，不增加无收益任务层          |
+| 边界       | 决策                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 页面与业务 | `packages/app` 共享业务、动作和页面状态；Desktop／TV 页面编排与输入布局按目标归属                                                          |
+| 基础组件   | 单一 `packages/ui` 拥有样式、主题、图标、动效与公共交互，不复制双端控制器                                                                  |
+| 核心协议   | `crates/core` 只拥有 DTO、wire schema 和协议常量，不包含可执行逻辑；通用 SPI、校验与错误语义在 `crates/provider-runtime`，平台实现各自独立 |
+| 验收宿主   | Rust HTTP 适配层调用同一 core；`apps/harness` 承载真实 API 页面回归与浏览器证据，不是发行端                                                |
+| 原生       | Desktop mixed 与 Android/JNI 调用共享 native bridge；业务进程内运行，媒体字节不经 TSX 复制                                                 |
+| 编排与缓存 | pnpm scripts 调用 Node 编排和各语言工具；复用 pnpm／Cargo 缓存，不增加无收益任务层                                                         |
 
 ## 目录与依赖
 
@@ -25,7 +25,17 @@ packages/app/              页面、共享业务、导航与媒体状态
 packages/ui/               公共控件、主题、图标和动效
 packages/core-client/      平台无关 CoreClient、HTTP/native transport
 packages/contracts/        生成 wire DTO 及尚未迁移的兼容类型
-crates/core/               内容／账号／媒体／持久化核心
+crates/core/               仅 wire：DTO、枚举、schema、协议常量，无可执行实现
+crates/provider-runtime/   通用 Provider SPI、请求校验、错误语义与运行时默认值，无平台实现
+crates/provider-hongguo/   内置红果 Provider：目录、Passport、播放取源与解析
+crates/provider-plugin/    第三方声明式／远程 Provider 运行时
+crates/provider-host/      Provider registry、聚合搜索与生命周期装配
+crates/network/            共享网络守卫
+crates/library/            SQLite 历史、收藏、迁移与写队列
+crates/media/              MP4/CENC 媒体准备与读取
+crates/radar/              雷达实现
+crates/watch-statistics/   观看统计实现
+crates/diagnostic/         状态诊断实现
 crates/http-api/           HTTP 路由、来源策略、OpenAPI 导出
 crates/native-bridge/      原生会话、取消／销毁与媒体监听
 crates/updater/            独立发行清单验签／下载，不调用内容服务
@@ -36,7 +46,7 @@ contracts/                 OpenAPI 与去敏 fixture 说明
 docs/                      按任务导航、契约与当前状态
 ```
 
-App／UI／Client 为源码依赖，harness→API 为网络调用，bridge→core 为进程内调用。harness 注入 HTTP transport，原生入口打开生成的原生会话并注入结构化 native transport；adapter 共用 CoreClient 及错误／取消语义。原生媒体需要 URL 时只开放必要 loopback 媒体路由，业务调用不必绕回 HTTP。
+App／UI／Client 为源码依赖，harness→API 为网络调用，bridge→协议与实现 crate 为进程内调用。harness 注入 HTTP transport，原生入口打开生成的原生会话并注入结构化 native transport；adapter 共用 CoreClient 及错误／取消语义。原生媒体需要 URL 时只开放必要 loopback 媒体路由，业务调用不必绕回 HTTP。
 
 - `packages/app` 内部分层：共享状态与动作归 `src/shared/`，Desktop 页面编排归 `src/desktop/`，TV 页面编排归 `src/tv/`；仍含端型分支的 `src/shell/`、`src/pages/` 和混合文件按共享影响处理。`src/store.ts` 持有导航、请求与页面状态；页面只组合 `packages/ui` 控件。目标归属和 CI 分类以 [`boundaries.mjs`](../tooling/src/boundaries.mjs)、[`ci-paths.mjs`](../tooling/src/ci-paths.mjs) 为准。
 - 导航返回、根退出、搜索/日历/个人页回退、更新呈现和 suggestions 活跃范围由端型 `TargetPolicy` 决定；日历局部返回、播放器回退与 NavStack 弹栈仍是 store 的通用前置阶段。`src/navigation-policy.ts` 只定义中性上下文/决策与兼容工厂，`desktop/navigation.ts`／`tv/navigation.ts` 提供生产策略；策略读取当前 getter，不持有端型布尔或渲染期快照。
@@ -53,7 +63,7 @@ App／UI／Client 为源码依赖，harness→API 为网络调用，bridge→cor
 
 列表使用稳定身份和 ID＋offset 锚点，返回先恢复位置，再在当前行恢复有效焦点；来源失效回退可用入口。覆盖页保留必要布局但退出焦点候选，避免虚拟列表回收后丢失上下文。
 
-Rust 拥有持久历史和目标账号状态，TSX 消费已提交快照并派生显示。实际开始播放后才串行保存紧凑进度 DTO，验证 owner 和媒体 revision；浏览、准备失败、未加载媒体不写观看记录。删除／清空、旧 checkpoint 失效、关闭排空与部分失败由同一所有者协调。具体不变量见[历史存储](../crates/core/src/library/README.md)和对应活跃变更。
+Rust 拥有持久历史和目标账号状态，TSX 消费已提交快照并派生显示。实际开始播放后才串行保存紧凑进度 DTO，验证 owner 和媒体 revision；浏览、准备失败、未加载媒体不写观看记录。删除／清空、旧 checkpoint 失效、关闭排空与部分失败由同一所有者协调。具体不变量见[历史存储](../crates/library/README.md)和对应活跃变更。
 
 游客／账号的会话、存储与缓存隔离是账号迁移前提。持久状态迁移尚未全部完成；不能从 bridge 已接通或兼容入口存在推断账号可用，缺口只在台账维护。
 
@@ -97,9 +107,9 @@ FFI／JNI 定义分配／释放方、线程、回调注销、取消与幂等销�
 
 ## 关键取舍
 
-**统一 Rust 核心。** NSH TSX 负责界面，同一 Rust library 承接内容协议、账号、媒体和持久化，HTTP 与原生 bridge 作为外层适配。这样验收宿主与原生产品共享业务语义，同时避免 Go 服务／mobile binding 进入最终安装、正常开发和发行依赖。代价是 Rust 重写不自动继承旧实现正确性，必须补契约、存储、并发、平台宿主与真实流程验收；Go 只作迁移期参考。
+**统一 Rust 协议与可替换实现。** NSH TSX 负责界面；`crates/core` 只冻结跨实现共享的协议，红果、插件、库、媒体等实现各自成为可替换 crate，HTTP 与原生 bridge 作为外层装配。这样验收宿主与原生产品共享业务语义，同时避免 Go 服务／mobile binding 进入最终安装、正常开发和发行依赖。代价是实现拆分增加装配和依赖审查，必须补契约、存储、并发、平台宿主与真实流程验收；Go 只作迁移期参考。
 
-**原生进程内会话。** Desktop 使用 NSH mixed，Android TV 使用 embedding／JNI，链接同一 Rust core 并共用 native bridge。平台入口打开宿主会话，平台无关 transport 消费结构化接口；页面不直接拥有 FFI 对象或调用平台生成模块。相比 sidecar／Go mobile binding，进程内核心减少独立进程握手与发行组件；媒体字节通过受限 loopback 路由供原生播放器使用，不经 TSX／FFI 反复复制。代价是核心故障可能影响整个宿主，必须检查解析边界、panic 不跨 ABI、回调注销、请求取消和幂等销毁；只有证实需要故障隔离时再评估独立进程。
+**原生进程内会话。** Desktop 使用 NSH mixed，Android TV 使用 embedding／JNI，链接同一组 Rust 协议与实现 crate 并共用 native bridge。平台入口打开宿主会话，平台无关 transport 消费结构化接口；页面不直接拥有 FFI 对象或调用平台生成模块。相比 sidecar／Go mobile binding，进程内核心减少独立进程握手与发行组件；媒体字节通过受限 loopback 路由供原生播放器使用，不经 TSX／FFI 反复复制。代价是核心故障可能影响整个宿主，必须检查解析边界、panic 不跨 ABI、回调注销、请求取消和幂等销毁；只有证实需要故障隔离时再评估独立进程。
 
 ## 迁移与退出
 

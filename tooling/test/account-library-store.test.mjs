@@ -63,6 +63,11 @@ const clientPort = port(`
   export const configureRequest = (next) => { request = next; };
   export const captureRequest = () => request;
   export const libraryDrama = ({ episodes, ...summary }) => summary;
+  export const providers = async () => ({ providers: [] });
+  export const aggregateSearch = async () => ({ groups: [], state: 'ok' });
+  export const continueAggregateSearch = async () => ({
+    provider_id: 'hongguo', display_name: '红果', items: [], has_more: false, state: 'ok'
+  });
 `);
 const navigationPort = port(`
   export const createNavStack = (initial) => {
@@ -115,6 +120,42 @@ function fixture(handler) {
     if (path === '/api/v1/library') return current.library;
     if (path === '/api/v1/account/state') return current;
     if (path === '/api/v1/library/session') return { session_id: 'b'.repeat(32) };
+    if (path === '/api/v1/providers')
+      return {
+        providers: [
+          {
+            provider_id: 'hongguo',
+            display_name: '红果',
+            protocol_version: 1,
+            enabled: true,
+            trust: 'builtin',
+            publisher: 'host',
+            version: '1.0.0',
+            capabilities: {
+              detail: true,
+              episodes: true,
+              playback_resolve: true,
+              search: true,
+              browse: true,
+              suggestions: true,
+              seasons: true,
+              rankings: true,
+              calendar: true,
+              account: true,
+              share_resolve: false,
+            },
+            routes: [{ route_id: 'hongguo.app', kind: 'app', priority: 1, enabled: true }],
+          },
+        ],
+      };
+    if (path.startsWith('/api/v1/category?'))
+      return {
+        items: [],
+        filters: [],
+        has_more: false,
+        session_id: 'c'.repeat(32),
+        next_offset: 0,
+      };
     if (path.includes('/operation?')) {
       current = {
         ...current,

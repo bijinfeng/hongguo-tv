@@ -9,11 +9,12 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use hongguo_core::account::{
-    Account, AccountCommandRequest, AccountCommandResult, AccountError, FollowMutationRequest,
+    Account, AccountCommandRequest, AccountCommandResult, FollowMutationRequest,
     FollowMutationResult, FollowQuery, FollowSnapshot, NotificationMarkReadRequest,
     NotificationQuery, NotificationSnapshot, ReservationMutationRequest, ReservationMutationResult,
     ReservationQuery, ReservationSnapshot,
 };
+use hongguo_provider_runtime::account::AccountError;
 use serde::Serialize;
 use utoipa::ToSchema;
 

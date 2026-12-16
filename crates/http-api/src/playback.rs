@@ -9,16 +9,16 @@ use axum::{
     http::{HeaderMap, Method, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use hongguo_core::{
-    media::ByteRange,
-    playback::{PlayInfo, PlaybackError, PlaybackRequest},
-};
+use hongguo_core::playback::PlayInfo;
+use hongguo_media::ByteRange;
+use hongguo_provider_runtime::playback::{PlaybackError, PlaybackRequest};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PlayParams {
+    provider_id: Option<String>,
     series_id: String,
     vid: String,
     content_type: Option<String>,
@@ -59,7 +59,7 @@ pub struct ReleaseResult {
 }
 
 #[utoipa::path(get,path="/api/v1/play/info",
-params(("series_id"=String,Query,description="Exact drama ID"),("vid"=String,Query,description="Exact episode ID"),("content_type"=Option<String>,Query,description="Supported drama family: 1, 7 or 1004 (empty also resolves)"),("quality"=Option<String>,Query,description="Automatic or exact resolution"),("codec_mode"=Option<String>,Query,description="default, auto or software"),("mode"=Option<String>,Query,description="range; unsupported layouts use bounded file preparation")),
+params(("provider_id"=Option<String>,Query,description="Stable Provider ID; omitted means hongguo"),("series_id"=String,Query,description="Exact drama ID"),("vid"=String,Query,description="Exact episode ID"),("content_type"=Option<String>,Query,description="Supported drama family: 1, 7 or 1004 (empty also resolves)"),("quality"=Option<String>,Query,description="Automatic or exact resolution"),("codec_mode"=Option<String>,Query,description="default, auto or software"),("mode"=Option<String>,Query,description="range; unsupported layouts use bounded file preparation")),
 responses((status=200,body=PlayResponse),(status=400,body=ApiError),(status=403,body=ApiError),(status=409,body=ApiError),(status=410,body=ApiError),(status=422,body=ApiError),(status=500,body=ApiError),(status=501,body=ApiError),(status=502,body=ApiError),(status=503,body=ApiError),(status=504,body=ApiError)))]
 pub(crate) async fn info(
     State(state): State<ApiState>,
@@ -77,7 +77,11 @@ pub(crate) async fn info(
         {
             return Err(PlaybackError::InvalidInput);
         }
-        let request = PlaybackRequest::new(
+        let request = PlaybackRequest::with_provider(
+            params
+                .provider_id
+                .as_deref()
+                .unwrap_or(hongguo_provider_hongguo::PROVIDER_ID),
             &params.series_id,
             &params.vid,
             params.content_type.as_deref().unwrap_or(""),

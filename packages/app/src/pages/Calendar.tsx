@@ -87,6 +87,7 @@ export function Calendar(props: {
   onPrimary?: (ref: ViewRef) => void;
   onRegisterBack: (handler: () => boolean) => () => void;
   reservation?: ReservationStore;
+  sourceFilter?: JSX.Element;
 }) {
   const calendar = props.calendar;
   const desktop = props.layout.page;
@@ -478,7 +479,10 @@ export function Calendar(props: {
         }
         style={desktop ? { gap: space('sm') } : undefined}
       >
-        <UiText role="page">{desktop ? '上新日历' : '上新'}</UiText>
+        <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
+          <UiText role="page">{desktop ? '上新日历' : '上新'}</UiText>
+          {props.sourceFilter}
+        </View>
         <If
           when={desktop}
           else={

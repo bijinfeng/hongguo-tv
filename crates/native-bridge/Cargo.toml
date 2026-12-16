@@ -8,6 +8,13 @@ license.workspace = true
 
 [dependencies]
 hongguo-core.workspace = true
+hongguo-library.workspace = true
+hongguo-media.workspace = true
+hongguo-provider-hongguo.workspace = true
+hongguo-provider-host.workspace = true
+hongguo-provider-runtime.workspace = true
+hongguo-radar.workspace = true
+hongguo-watch-statistics.workspace = true
 hongguo-http-api.workspace = true
 nsh-core.workspace = true
 axum.workspace = true
@@ -17,6 +24,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 hongguo-core = { workspace = true, features = ["test-support"] }
+hongguo-provider-hongguo = { workspace = true, features = ["test-support"] }
 rusqlite.workspace = true
 reqwest.workspace = true
 tower.workspace = true

@@ -6,6 +6,7 @@ import {
   controlMetrics,
   LabeledChoiceList,
   Notice,
+  ProviderFilter,
   SkeletonRegion,
   UiText,
   space,
@@ -93,6 +94,15 @@ export function Discover(props: { store: Store }) {
     Math.min(132, Math.max(0, (tvGridWidth() - space('md') * (tvCount() - 1)) / tvCount()));
   const header = () => (
     <View style={{ gap: space('md') }}>
+      <ProviderFilter
+        target="tv"
+        value={category.provider()}
+        items={props.store.pageProviderOptions('discover')}
+        onChange={(value) => props.store.setPageProvider('discover', value)}
+        testID="discover-provider"
+        onSource={props.store.categorySource}
+        onNavigate={props.store.noteFocusIntent}
+      />
       <TvFilters store={props.store} page={page} />
       <If when={category.stale()}>
         <Text

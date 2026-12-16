@@ -3,9 +3,19 @@ members = [
   "apps/desktop/native",
   "apps/tv/native",
   "crates/core",
+  "crates/diagnostic",
   "crates/http-api",
+  "crates/library",
+  "crates/media",
   "crates/native-bridge",
+  "crates/network",
+  "crates/provider-hongguo",
+  "crates/provider-host",
+  "crates/provider-plugin",
+  "crates/provider-runtime",
+  "crates/radar",
   "crates/updater",
+  "crates/watch-statistics",
   "services/core-api",
   "services/status",
 ]
@@ -23,8 +33,18 @@ license = "MIT"
 [workspace.dependencies]
 hongguo-updater = { path = "crates/updater", version = "=0.1.0" }
 hongguo-core = { path = "crates/core", version = "=0.1.0" }
+hongguo-diagnostic = { path = "crates/diagnostic", version = "=0.1.0" }
 hongguo-http-api = { path = "crates/http-api", version = "=0.1.0" }
+hongguo-library = { path = "crates/library", version = "=0.1.0" }
+hongguo-media = { path = "crates/media", version = "=0.1.0" }
 hongguo-native-bridge = { path = "crates/native-bridge", version = "=0.1.0" }
+hongguo-network = { path = "crates/network", version = "=0.1.0" }
+hongguo-provider-hongguo = { path = "crates/provider-hongguo", version = "=0.1.0" }
+hongguo-provider-host = { path = "crates/provider-host", version = "=0.1.0" }
+hongguo-provider-plugin = { path = "crates/provider-plugin", version = "=0.1.0" }
+hongguo-provider-runtime = { path = "crates/provider-runtime", version = "=0.1.0" }
+hongguo-radar = { path = "crates/radar", version = "=0.1.0" }
+hongguo-watch-statistics = { path = "crates/watch-statistics", version = "=0.1.0" }
 axum = "=0.8.9"
 futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
 tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "net", "signal"] }

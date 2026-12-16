@@ -17,6 +17,7 @@ import {
   ConfirmDialog,
   MediaProgress,
   Notice,
+  ProviderBadge,
   SkeletonRegion,
   SourceFocus,
   UiText,
@@ -51,9 +52,28 @@ import {
   type PersonalRowRegister,
 } from '../business-row';
 import { scrollToAnchor } from './personal-list';
+import { dramaIdentity } from '../content-identity';
+import { libraryProviderView } from '../library-providers';
 
 type Entry = Library['entries'][number];
 export type LibraryItem = Entry | FavoriteEntry;
+export const libraryIdentity = (entry: LibraryItem) => dramaIdentity(entry.drama);
+/** The row identity carried by a focus key such as `detail:hongguo:123`. */
+const rowKeyIdentity = (key: string) => {
+  const separator = key.indexOf(':');
+  if (separator < 0) return '';
+  const prefix = key.slice(0, separator);
+  return prefix === 'detail' || prefix === 'remove' || prefix === 'select'
+    ? key.slice(separator + 1)
+    : '';
+};
+/** Legacy hongguo rows keep their old IDs; another source qualifies the same native ID. */
+export const historyItemTestID = (entry: LibraryItem, prefix = 'history') => {
+  const provider = entry.drama.provider_id ?? 'hongguo';
+  return provider === 'hongguo'
+    ? `${prefix}-${entry.drama.series_id}`
+    : `${prefix}-${provider}-${entry.drama.series_id}`;
+};
 export const historyLabel = (entry: LibraryItem) =>
   'favorite_at' in entry
     ? `${entry.drama.title} · 收藏`
@@ -71,11 +91,14 @@ export function LibraryStatus(props: {
   emptyRef?: (ref: ViewRef) => void;
   frame: BusinessRowLayout;
   cover: ViewProps['style'];
+  hasItems?: () => boolean;
+  filtered?: boolean;
 }) {
   const favorites = () => props.kind === 'favorites';
   const empty = () =>
-    !(favorites() ? props.store.favorites() : props.store.entries()).length &&
-    props.store.library.state() === 'ready';
+    !(
+      props.hasItems?.() ?? (favorites() ? props.store.favorites() : props.store.entries()).length
+    ) && props.store.library.state() === 'ready';
   return (
     <If when={props.store.library.loading() || props.store.library.error() || empty()}>
       <View class="gap-3">
@@ -117,11 +140,19 @@ export function LibraryStatus(props: {
               <EmptyMedia variant="icon">
                 <Icon icon={favorites() ? Heart : HistoryIcon} />
               </EmptyMedia>
-              <EmptyTitle>{favorites() ? '还没有收藏的短剧' : '还没有观看记录'}</EmptyTitle>
+              <EmptyTitle>
+                {props.filtered
+                  ? '这个来源还没有记录'
+                  : favorites()
+                    ? '还没有收藏的短剧'
+                    : '还没有观看记录'}
+              </EmptyTitle>
               <EmptyDescription>
-                {favorites()
-                  ? '在详情页点「收藏」，这部剧就会保存在这里。'
-                  : '看过的短剧会保存在这里，下次可以从上次的位置接着看。'}
+                {props.filtered
+                  ? '切换到全部来源，或选择其他内容源查看。'
+                  : favorites()
+                    ? '在详情页点「收藏」，这部剧就会保存在这里。'
+                    : '看过的短剧会保存在这里，下次可以从上次的位置接着看。'}
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
@@ -455,6 +486,7 @@ export function createHistoryPageState(props: { store: Store }) {
   const managing = signal(false);
   const statisticsOpen = signal(false);
   const selected = signal<ReadonlySet<string>>(new Set());
+  const providerFilter = signal('all');
   const confirmation = signal<Confirmation | undefined>(undefined);
   const localError = signal('');
   let submitting = false;
@@ -464,8 +496,13 @@ export function createHistoryPageState(props: { store: Store }) {
   const refs = new Map<string, ViewRef>();
   const category = () => props.store.libraryKind();
   const favorites = () => category() === 'favorites';
-  const entries = (): LibraryItem[] =>
+  const allEntries = (): LibraryItem[] =>
     favorites() ? props.store.favorites() : props.store.entries();
+  const providerView = () =>
+    libraryProviderView(allEntries(), providerFilter(), (id) => props.store.providerName(id));
+  const providerOptions = () => providerView().options;
+  const providerValue = () => providerView().value;
+  const entries = (): LibraryItem[] => providerView().entries;
   const owner = () => props.store.library()?.owner_id ?? '';
   const present = () => props.store.activePage('history');
   const focus = createPersonalPageFocus({
@@ -477,7 +514,7 @@ export function createHistoryPageState(props: { store: Store }) {
   const list = createPersonalList({
     focus,
     items: entries,
-    id: (entry) => entry.drama.series_id,
+    id: libraryIdentity,
     snapshot: props.store.library,
     section: category,
   });
@@ -504,7 +541,7 @@ export function createHistoryPageState(props: { store: Store }) {
   const availableIds = () => {
     const seen = new Set<string>();
     return entries()
-      .map((entry) => entry.drama.series_id)
+      .map(libraryIdentity)
       .filter((id) => {
         if (seen.has(id)) return false;
         seen.add(id);
@@ -539,7 +576,7 @@ export function createHistoryPageState(props: { store: Store }) {
     align: 'center' | 'nearest' = 'center',
   ) => {
     if (!owns()) return;
-    const id = key.split(':')[1];
+    const id = rowKeyIdentity(key);
     const index = id ? list.indexOf(id) : -1;
     if (index >= 0 && align === 'center')
       list.list()?.scrollToIndex({ index, viewPosition: 0.5, animated: false });
@@ -556,14 +593,19 @@ export function createHistoryPageState(props: { store: Store }) {
   };
   const openDetail = async (item: LibraryItem) => {
     props.store.noteFocusIntent();
+    if (!props.store.providerAvailable(item.drama.provider_id)) {
+      localError.set('该记录的内容源已停用。可在设置中启用后再打开。');
+      return;
+    }
     const source = await list.capture();
-    if (!source?.stamp.live() || !source.ids.includes(item.drama.series_id)) return;
+    const identity = libraryIdentity(item);
+    if (!source?.stamp.live() || !source.ids.includes(identity)) return;
     let returned = false;
     props.store.open(item.drama, () => {
       if (returned || !focus.active() || !source.stamp.current()) return;
       returned = true;
       // The detail may have removed rows. Keep reading from the nearest surviving anchor.
-      const destination = list.destination(source.ids, item.drama.series_id);
+      const destination = list.destination(source.ids, identity);
       if (!list.restoreSource(source)) restoreTop();
       queueFocus(destination ? `detail:${destination}` : 'empty', focus.stamp().live, 'nearest');
     });
@@ -598,7 +640,7 @@ export function createHistoryPageState(props: { store: Store }) {
     const source = returnSource;
     returnSource = undefined; // Native close and the shared close frame may both call us.
     if (!source?.owns()) return;
-    const sourceId = source.key.split(':')[1];
+    const sourceId = rowKeyIdentity(source.key);
     const availableSource = sourceId
       ? list.indexOf(sourceId) >= 0 && rows.first(source.key)
       : refs.get(source.key);
@@ -628,7 +670,7 @@ export function createHistoryPageState(props: { store: Store }) {
       source,
       index: Math.max(
         0,
-        entries().findIndex((entry) => ids.includes(entry.drama.series_id)),
+        entries().findIndex((entry) => ids.includes(libraryIdentity(entry))),
       ),
       inVisit: focus.stamp().inVisit,
     });
@@ -643,7 +685,13 @@ export function createHistoryPageState(props: { store: Store }) {
       current?.index ??
       Math.max(
         0,
-        entries().findIndex((entry) => job!.remainingIds.includes(entry.drama.series_id)),
+        entries().findIndex((entry) =>
+          job!.remainingTargets.some(
+            (target) =>
+              target.providerId === (entry.drama.provider_id ?? 'hongguo') &&
+              target.seriesId === entry.drama.series_id,
+          ),
+        ),
       );
     submitting = true;
     localError.set('');
@@ -671,7 +719,7 @@ export function createHistoryPageState(props: { store: Store }) {
         // Give the native dialog a frame to release focus before scrolling to the survivor.
         cancelLayout();
         cancelLayout = afterPersonalLayout(focus, () =>
-          queueFocus(survivor ? `detail:${survivor.drama.series_id}` : 'empty', stamp.live),
+          queueFocus(survivor ? `detail:${libraryIdentity(survivor)}` : 'empty', stamp.live),
         );
       }
     } catch (cause) {
@@ -697,6 +745,13 @@ export function createHistoryPageState(props: { store: Store }) {
     props.store.noteFocusIntent();
     props.store.setLibraryKind(value === 'favorites' ? 'favorites' : 'history');
   };
+  const changeProvider = (value: string) => {
+    if (!providerOptions().some((option) => option.value === value)) return;
+    if (providerValue() === value) return;
+    props.store.noteFocusIntent();
+    selected.set(new Set());
+    providerFilter.set(value);
+  };
   const select = (id: string, checked: boolean) => {
     props.store.noteFocusIntent();
     const next = new Set(selected());
@@ -711,9 +766,9 @@ export function createHistoryPageState(props: { store: Store }) {
   const remove = (item: LibraryItem) =>
     ask(
       'single',
-      [item.drama.series_id],
+      [libraryIdentity(item)],
       favorites() ? `取消收藏《${item.drama.title}》？` : `移除《${item.drama.title}》的观看记录？`,
-      `remove:${item.drama.series_id}`,
+      `remove:${libraryIdentity(item)}`,
     );
   const removeSelected = () =>
     ask(
@@ -725,7 +780,7 @@ export function createHistoryPageState(props: { store: Store }) {
   const clearAll = () =>
     ask(
       'clear',
-      entries().map((entry) => entry.drama.series_id),
+      entries().map(libraryIdentity),
       favorites() ? '清空本机收藏？' : '清空本机观看记录？',
       'clear',
     );
@@ -737,7 +792,7 @@ export function createHistoryPageState(props: { store: Store }) {
   });
   effect(() => {
     const current = selected();
-    const ids = new Set(entries().map((entry) => entry.drama.series_id));
+    const ids = new Set(entries().map(libraryIdentity));
     const next = new Set([...current].filter((id) => ids.has(id)));
     if (next.size !== current.size) selected.set(next);
   });
@@ -773,7 +828,16 @@ export function createHistoryPageState(props: { store: Store }) {
   return {
     category,
     favorites,
+    providerFilter: providerValue,
+    providerOptions,
+    changeProvider,
+    filtered: () => providerView().filtered,
+    canClearAll: () => providerView().canClearAll,
     entries,
+    identity: libraryIdentity,
+    providerName: (entry: LibraryItem) => props.store.providerName(entry.drama.provider_id),
+    sourceAvailable: (entry: LibraryItem) => props.store.providerAvailable(entry.drama.provider_id),
+    openSourceSettings: () => props.store.settingsPage(),
     owner,
     present,
     enabled,
@@ -841,7 +905,7 @@ export function createHistoryRow(props: {
     const entry = props.entry();
     return 'favorite_at' in entry ? undefined : entry;
   };
-  const id = () => props.entry().drama.series_id;
+  const id = () => libraryIdentity(props.entry());
   effect(() => {
     const series = id();
     const owned = props.managing() ? detailRef() : card();
@@ -869,12 +933,19 @@ export function createHistoryRow(props: {
 export function HistoryRowSummary(props: {
   entry: LibraryItem;
   progress: () => Entry | undefined;
+  provider: string;
+  unavailable?: boolean;
 }) {
   return (
     <>
-      <UiText role="content-title" lines={1}>
-        {props.entry.drama.title}
-      </UiText>
+      <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
+        <UiText role="content-title" lines={1}>
+          {props.entry.drama.title}
+        </UiText>
+        <ProviderBadge
+          name={props.unavailable ? `${props.provider}（来源不可用）` : props.provider}
+        />
+      </View>
       <If when={props.progress()}>
         {/* The progress value is a measurement: numeric keeps the tabular figures. */}
         <UiText role="numeric" tone="muted" lines={1}>
@@ -907,7 +978,7 @@ export function HistoryRowActions(props: {
   return (
     <View class="flex-row flex-wrap shrink-0" style={{ gap: space('xs') }}>
       <Button
-        testID={`history-open-${props.entry.drama.series_id}`}
+        testID={historyItemTestID(props.entry, 'history-open')}
         variant="ghost"
         size={props.size}
         ref={(node) => props.detailRef.set?.(node)}
@@ -919,7 +990,7 @@ export function HistoryRowActions(props: {
       <Button
         variant="outline"
         size={props.size}
-        testID={`history-remove-${props.entry.drama.series_id}`}
+        testID={historyItemTestID(props.entry, 'history-remove')}
         disabled={props.disabled}
         ref={(node) => props.removeRef.set?.(node)}
         onPress={props.remove}
@@ -966,6 +1037,11 @@ export function HistoryManageBar(props: {
         {'全选'}
       </Checkbox>
       <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
+        <If when={!page.canClearAll()}>
+          <UiText role="meta" tone="muted">
+            {page.favorites() ? '切换全部来源后可清空本机收藏' : '切换全部来源后可清空本机记录'}
+          </UiText>
+        </If>
         <Button
           variant="outline"
           testID="history-delete-selected"
@@ -987,10 +1063,16 @@ export function HistoryManageBar(props: {
           variant="outline"
           testID="history-clear"
           size={props.size}
-          disabled={!page.available() || !page.entries().length}
+          disabled={!page.available() || !page.entries().length || !page.canClearAll()}
           ref={(ref) => page.register('clear', ref)}
           onPress={page.clearAll}
-          accessibilityLabel={page.favorites() ? '清空本机收藏' : '清空本机记录'}
+          accessibilityLabel={
+            page.canClearAll()
+              ? page.favorites()
+                ? '清空本机收藏'
+                : '清空本机记录'
+              : '切换全部来源后可清空本机记录'
+          }
         >
           {page.favorites() ? '清空本机收藏' : '清空本机记录'}
         </Button>

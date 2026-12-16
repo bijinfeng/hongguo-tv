@@ -2,7 +2,7 @@ import { Rankings as SharedRankings, type RankingsLayout } from '../pages/Rankin
 import { View, fontScale, platform } from 'nsh';
 import { TV_TOP } from './PageFrame';
 import { rankingCardWidth, rankingColumns, rankingGutter } from '../pages/rankings/RankingsList';
-import { space } from '@hongguo/ui';
+import { ProviderFilter, space } from '@hongguo/ui';
 
 import type { Store } from '../store';
 
@@ -75,6 +75,17 @@ export function Rankings(props: { store: Store }) {
       onNavigate={props.store.noteFocusIntent}
       focusGuard={props.store.focusGuard}
       onPrimary={(ref) => props.store.primaryRef('rankings', ref)}
+      sourceFilter={
+        <ProviderFilter
+          target="tv"
+          value={props.store.rankings.provider()}
+          items={props.store.pageProviderOptions('rankings')}
+          onChange={(value) => props.store.setPageProvider('rankings', value)}
+          testID="rankings-provider"
+          onSource={props.store.rememberSource}
+          onNavigate={props.store.noteFocusIntent}
+        />
+      }
     />
   );
 }

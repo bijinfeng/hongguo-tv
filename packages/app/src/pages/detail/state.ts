@@ -5,6 +5,8 @@ import { createDetailFavorite } from '../../detail-favorite';
 
 import type { Drama, Episode } from '@hongguo/core-client';
 import type { Store } from '../../store';
+import { dramaIdentity } from '../../content-identity';
+import { episodeMatches } from './episode-model';
 
 /** Inputs owned by a detail route. The route identity is immutable for the page owner. */
 export type DetailPageProps = {
@@ -24,7 +26,12 @@ export type DetailPageState = ReturnType<typeof createDetailPageState>;
  */
 export function createDetailPageState(props: DetailPageProps) {
   const active = () => props.active !== false;
-  const seasons = createSeasons(props.store.request, () => props.drama, active);
+  const seasons = createSeasons(
+    props.store.request,
+    () => props.drama,
+    active,
+    () => props.store.providerSupports(props.drama.provider_id, 'seasons'),
+  );
   const browse = createSeasonDetail(props.store.request, seasons, active);
   const reservationOwner = {};
 
@@ -44,7 +51,11 @@ export function createDetailPageState(props: DetailPageProps) {
     props.store,
     () => {
       const summary = browse.summary();
-      return summary?.series_id === seasons.selectedId() ? summary : undefined;
+      return summary &&
+        dramaIdentity(summary) === dramaIdentity(seasons.selectedDrama() ?? props.drama) &&
+        summary.series_id === seasons.selectedId()
+        ? summary
+        : undefined;
     },
     () => active() && lifecycle() === 'active',
   );
@@ -54,7 +65,14 @@ export function createDetailPageState(props: DetailPageProps) {
   const resume = () => props.store.resume(current());
   const episodes = () => browse.drama()?.episodes ?? [];
   const saved = () =>
-    episodes().find((episode) => episode.video_id === resume()?.video_id && !episode.locked);
+    episodes().find(
+      (episode) =>
+        !episode.locked &&
+        episodeMatches(episode, {
+          provider_id: resume()?.drama.provider_id,
+          video_id: resume()?.video_id,
+        }),
+    );
   const startEpisode = () => saved() ?? episodes().find((episode) => !episode.locked);
 
   // A season change owns the browse segment. A user-selected range must survive later detail
@@ -63,7 +81,11 @@ export function createDetailPageState(props: DetailPageProps) {
   let selected = '';
   let segmentChosen = false;
   effect(() => {
-    const key = JSON.stringify([seasons.selectedId(), current().content_type ?? '']);
+    const key = JSON.stringify([
+      dramaIdentity(current()),
+      seasons.selectedId(),
+      current().content_type ?? '',
+    ]);
     if (selected !== key) {
       selected = key;
       initialized = '';
@@ -71,7 +93,12 @@ export function createDetailPageState(props: DetailPageProps) {
     }
     if (!browse.drama() || initialized === key) return;
     initialized = key;
-    const index = episodes().findIndex((episode) => episode.video_id === resume()?.video_id);
+    const index = episodes().findIndex((episode) =>
+      episodeMatches(episode, {
+        provider_id: resume()?.drama.provider_id,
+        video_id: resume()?.video_id,
+      }),
+    );
     if (!segmentChosen) segment.set(Math.max(0, Math.floor(index / pageSize)));
   });
 
@@ -83,6 +110,7 @@ export function createDetailPageState(props: DetailPageProps) {
       lifecycle() !== 'active' ||
       !drama ||
       drama.series_id !== seasons.selectedId() ||
+      dramaIdentity(drama) !== dramaIdentity(seasons.selectedDrama() ?? props.drama) ||
       !member
     )
       return;
@@ -154,7 +182,12 @@ export function createDetailPageState(props: DetailPageProps) {
       segment.set(value);
     },
     locateSegment() {
-      const index = episodes().findIndex((episode) => episode.video_id === resume()?.video_id);
+      const index = episodes().findIndex((episode) =>
+        episodeMatches(episode, {
+          provider_id: resume()?.drama.provider_id,
+          video_id: resume()?.video_id,
+        }),
+      );
       if (index < 0) return;
       segment.set(Math.floor(index / pageSize));
     },

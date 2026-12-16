@@ -199,7 +199,7 @@ test('shared inputs stay on the full matrix', () => {
   for (const path of [
     'packages/app/src/playback.ts',
     'packages/contracts/src/generated.ts',
-    'crates/core/src/playback/sign_v5.rs',
+    'crates/provider-hongguo/src/playback/sign_v5.rs',
     'crates/http-api/src/playback.rs',
     'tooling/src/cli.mjs',
     'contracts/openapi.json',

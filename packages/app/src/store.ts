@@ -13,7 +13,8 @@ import {
   type Drama,
   type Episode,
   type HistoryChange,
-  type SearchResult,
+  type ProviderCapabilities,
+  type ProviderPluginChange,
   type SearchDiscovery,
 } from '@hongguo/core-client';
 import { createRecentSearches } from './recent-searches';
@@ -22,11 +23,13 @@ import { createFollowState } from './follow-state';
 import { createReservationState } from './reservation-state';
 import { createNotificationsState } from './notifications-state';
 import { createSearchSuggestions } from './search-suggestions';
+import { createProviderRegistry } from './provider-registry';
+import { createProviderSearch } from './search-catalog';
+import { dramaIdentity } from './content-identity';
 import { createSettings } from './settings';
 import { setDiagnosticsConsent } from './diagnostics';
 import { validateSearchInput } from './search-input';
 import { createCategory } from './category';
-import { errorMessage } from './error-messages';
 import { createCalendar } from './calendar';
 import { createRankings } from './rankings';
 import { isPlaybackCommand, type PlaybackCommand, type PlaybackCommandSource } from './playback';
@@ -52,10 +55,11 @@ export type Section =
   | 'following'
   | 'reservations'
   | 'notifications';
+export type PageProviderKey = 'home' | 'discover' | 'calendar' | 'rankings';
 export type Route =
   | { name: 'browse' }
   | { name: 'detail'; drama: Drama; autoplay?: boolean }
-  | { name: 'actor'; actorId: string; title: string }
+  | { name: 'actor'; providerId: string; actorId: string; title: string }
   | { name: 'player'; drama: Drama; episode: Episode }
   | { name: 'account'; openLogin?: boolean }
   | { name: 'settings' };
@@ -115,121 +119,99 @@ export function createStore(
     );
   cleanup(() => cancelAnimationFrame(frame));
   const searchSelection = signal('');
-  const category = createCategory(request, () => activePage('discover'));
+  const providerRegistry = createProviderRegistry(
+    request,
+    () =>
+      lifecycle() !== 'background' &&
+      (activePage('search') ||
+        activePage('home') ||
+        activePage('discover') ||
+        activePage('calendar') ||
+        activePage('rankings') ||
+        activePage('history') ||
+        nav.routes().at(-1)?.name === 'settings'),
+  );
+  const pageProviderSelection = signal<Partial<Record<PageProviderKey, string>>>({});
+  const pageCapability: Record<PageProviderKey, keyof ProviderCapabilities> = {
+    home: 'browse',
+    discover: 'browse',
+    calendar: 'calendar',
+    rankings: 'rankings',
+  };
+  const pageProviderChoices = (page: PageProviderKey) => {
+    const capability = pageCapability[page];
+    return providerRegistry
+      .enabled()
+      .filter(
+        (provider) =>
+          provider.capabilities[capability] && provider.routes.some((route) => route.enabled),
+      );
+  };
+  const pageProvider = (page: PageProviderKey) => {
+    const choices = pageProviderChoices(page);
+    const selected = pageProviderSelection()[page];
+    if (selected && choices.some((provider) => provider.provider_id === selected)) return selected;
+    return choices[0]?.provider_id ?? 'hongguo';
+  };
+  const category = createCategory(
+    request,
+    () => activePage('discover'),
+    () => pageProvider('discover'),
+  );
   /** Home reads the same catalog feed as discovery, but owns its own selection state. */
-  const homeCatalog = createCategory(request, () => activePage('home'));
-  const calendar = createCalendar(request, () => activePage('calendar'));
-  const rankings = createRankings(request, () => activePage('rankings'));
+  const homeCatalog = createCategory(
+    request,
+    () => activePage('home'),
+    () => pageProvider('home'),
+  );
+  const calendar = createCalendar(
+    request,
+    () => activePage('calendar'),
+    () => pageProvider('calendar'),
+  );
+  const rankings = createRankings(
+    request,
+    () => activePage('rankings'),
+    () => pageProvider('rankings'),
+  );
   const handleCalendarBack = () => activePage('calendar') && (calendarBack?.() ?? false);
   let searchSource: Section = 'home';
   let categorySource: { restore: () => void; key: string } | undefined;
   let searchReturn: (() => void) | undefined;
   const draft = signal('');
   const query = signal('');
-  const continued = signal<SearchResult | undefined>(undefined);
-  const loadingMore = signal(false);
-  const moreError = signal('');
-  let searchRevision = 0;
-  let moreAbort: AbortController | undefined;
-  const resetContinuation = () => {
-    searchRevision++;
-    moreAbort?.abort();
-    moreAbort = undefined;
-    continued.set(undefined);
-    loadingMore.set(false);
-    moreError.set('');
-  };
-  cleanup(resetContinuation);
-  /** The query whose response is on screen; a newer query means the grid still answers the old one. */
-  const resultsQuery = signal('');
-  const results = resource(
-    () => query() || undefined,
-    (q, { signal }) => {
-      resetContinuation();
-      return request<SearchResult>(
-        `/api/v1/search?q=${encodeURIComponent(q)}&source=app`,
-        signal,
-      ).then((value) => {
+  const search = createProviderSearch({
+    request,
+    query,
+    providers: providerRegistry.providers,
+    registryState: providerRegistry.state,
+  });
+  const changeProvider = async (change: ProviderPluginChange) => {
+    const result = await providerRegistry.change(change);
+    if (!result.provider?.provider.enabled) search.setScopeReset();
+    pageProviderSelection.update((current) => {
+      const next = { ...current };
+      for (const page of Object.keys(next) as PageProviderKey[]) {
+        const selected = next[page];
         if (
-          value.has_more &&
-          (value.source !== 'app' || typeof value.cursor !== 'string' || value.cursor.length === 0)
+          selected &&
+          !pageProviderChoices(page).some((provider) => provider.provider_id === selected)
         )
-          throw new CoreError('搜索分页数据无效，请重试。', 'SEARCH_PAGE_INVALID', 502);
-        resultsQuery.set(q);
-        return value;
-      });
-    },
-  );
-  const catalog = () => continued() ?? results();
-  /** True while the grid still shows cards fetched for an earlier keyword. */
-  const resultsStale = () => results() !== undefined && resultsQuery() !== query();
-  const loadMore = async () => {
-    const current = catalog();
-    if (!current?.has_more || results.state() !== 'ready' || loadingMore()) return;
-    const offset = current.next_offset;
-    const cursor = current.cursor;
-    if (
-      current.source !== 'app' ||
-      typeof cursor !== 'string' ||
-      cursor.length === 0 ||
-      !Number.isInteger(offset) ||
-      offset < 0 ||
-      offset > 100000
-    ) {
-      moreError.set('搜索分页数据无效，请重新搜索。');
-      return;
-    }
-    const revision = searchRevision;
-    const term = query();
-    const abort = new AbortController();
-    moreAbort = abort;
-    const owns = () => revision === searchRevision && term === query() && !abort.signal.aborted;
-    loadingMore.set(true);
-    moreError.set('');
-    try {
-      const next = await request<SearchResult>(
-        `/api/v1/search?q=${encodeURIComponent(term)}&source=app&cursor=${encodeURIComponent(cursor)}`,
-        abort.signal,
-      );
-      if (!owns()) return;
-      if (
-        !Array.isArray(next?.items) ||
-        typeof next.has_more !== 'boolean' ||
-        next.source !== 'app' ||
-        !Number.isInteger(next.next_offset) ||
-        next.next_offset < offset ||
-        next.next_offset > 100000 ||
-        (next.has_more &&
-          (next.next_offset <= offset ||
-            typeof next.cursor !== 'string' ||
-            next.cursor.length === 0))
-      )
-        throw new CoreError('搜索分页数据无效，请重试。', 'SEARCH_PAGE_INVALID', 502);
-      const seen = new Set(current.items.map((item) => item.series_id));
-      const added = next.items.filter((item) => {
-        if (seen.has(item.series_id)) return false;
-        seen.add(item.series_id);
-        return true;
-      });
-      const hasMore = next.has_more && added.length > 0;
-      continued.set({
-        ...next,
-        items: [...current.items, ...added],
-        has_more: hasMore,
-        cursor: hasMore ? next.cursor : undefined,
-      });
-    } catch (error) {
-      if (owns()) {
-        console.warn('搜索追加失败', error);
-        moreError.set(errorMessage(error, '加载失败'));
+          delete next[page];
       }
-    } finally {
-      if (owns()) {
-        loadingMore.set(false);
-        moreAbort = undefined;
-      }
-    }
+      return next;
+    });
+    return result;
   };
+  const results = {
+    state: search.state,
+    loading: search.loading,
+    error: search.error,
+    refetch: search.refetch,
+  };
+  const catalog = search.catalog;
+  const resultsStale = search.stale;
+  const loadMore = search.loadMore;
   let latestAccount: Account | undefined;
   const history = createLibraryState(request, () => latestAccount);
   const library = history.library;
@@ -429,12 +411,23 @@ export function createStore(
   });
   const discoveryData = () => discovery() ?? discoverySnapshot();
   const recent = createRecentSearches(request, () => activePage('search') && !query());
-  const suggestions = createSearchSuggestions(request, draft, () =>
-    targetPolicy.suggestionsActive({
-      route: () => nav.routes().at(-1),
-      section,
-      lifecycle: () => lifecycle(),
-    }),
+  const suggestions = createSearchSuggestions(
+    request,
+    draft,
+    () =>
+      targetPolicy.suggestionsActive({
+        route: () => nav.routes().at(-1),
+        section,
+        lifecycle: () => lifecycle(),
+      }) &&
+      (providerRegistry.searchable().length <= 1 || search.scope() !== 'all'),
+    () => {
+      const available = providerRegistry.searchable();
+      if (!available.length) return undefined;
+      if (available.length === 1)
+        return available[0].provider_id === 'hongguo' ? undefined : available[0].provider_id;
+      return search.scope() === 'all' ? undefined : search.scope();
+    },
   );
   const searchFailure = signal<{ raw: string; message: string } | undefined>(undefined);
   const searchError = () => (searchFailure()?.raw === draft() ? searchFailure()!.message : '');
@@ -578,8 +571,8 @@ export function createStore(
       };
     },
     searchSelection: () => searchSelection(),
-    selectSearchResult(id: string) {
-      searchSelection.set(id);
+    selectSearchResult(drama: Drama) {
+      searchSelection.set(dramaIdentity(drama));
     },
     category,
     homeCatalog,
@@ -605,9 +598,56 @@ export function createStore(
     recent,
     suggestions,
     searchError,
+    providers: providerRegistry.providers,
+    providerState: providerRegistry.state,
+    providerError: providerRegistry.error,
+    reloadProviders: providerRegistry.reload,
+    providerInfo: providerRegistry.info,
+    loadProviderInfo: providerRegistry.loadInfo,
+    changeProvider,
+    providerActionState: providerRegistry.actionState,
+    providerActionError: providerRegistry.actionError,
+    providerName(providerId?: string) {
+      const id = providerId ?? 'hongguo';
+      return providerRegistry.descriptor(id)?.display_name ?? (id === 'hongguo' ? '红果' : id);
+    },
+    providerAvailable(providerId?: string) {
+      if (providerRegistry.state() !== 'ready') return true;
+      const provider = providerRegistry.descriptor(providerId ?? 'hongguo');
+      return (
+        !!provider?.enabled &&
+        provider.capabilities.detail &&
+        provider.routes.some((route) => route.enabled)
+      );
+    },
+    providerSupports(providerId: string | undefined, capability: keyof ProviderCapabilities) {
+      if (providerRegistry.state() !== 'ready') return true;
+      return providerRegistry.supports(providerId ?? 'hongguo', capability);
+    },
+    searchScope: search.scope,
+    setSearchScope: search.setScope,
+    searchProviderOptions: search.providerOptions,
+    searchGrouped: search.grouped,
+    searchGroups: search.groups,
+    pageProvider,
+    pageProviderOptions(page: PageProviderKey) {
+      return pageProviderChoices(page).map((provider) => ({
+        value: provider.provider_id,
+        title: provider.display_name,
+      }));
+    },
+    setPageProvider(page: PageProviderKey, providerId: string) {
+      if (!pageProviderChoices(page).some((provider) => provider.provider_id === providerId))
+        return;
+      pageProviderSelection.update((current) =>
+        current[page] === providerId ? current : { ...current, [page]: providerId },
+      );
+    },
+    allSearchProvidersFailed: search.allFailed,
+    retrySearchGroup: search.retryGroup,
+    loadSearchGroup: search.loadGroupPage,
     clearQuery() {
       suggestions.dismiss();
-      resetContinuation();
       query.set('');
       draft.set('');
       searchSelection.set('');
@@ -621,8 +661,8 @@ export function createStore(
     },
     catalog,
     loadMore,
-    loadingMore: () => loadingMore(),
-    moreError: () => moreError(),
+    loadingMore: search.loadingMore,
+    moreError: search.moreError,
     entries,
     focusPrimary() {
       primary.get(section())?.focus();
@@ -723,7 +763,8 @@ export function createStore(
     favorites: () =>
       (library()?.favorites ?? []).slice().sort((a, b) => b.favorite_at - a.favorite_at),
     isFavorite: (drama: Drama) =>
-      library()?.favorites.some((entry) => entry.drama.series_id === drama.series_id) ?? false,
+      library()?.favorites.some((entry) => dramaIdentity(entry.drama) === dramaIdentity(drama)) ??
+      false,
     setFavorite(drama: Drama, value: boolean) {
       return history.favorite({
         action: 'favorite',
@@ -771,13 +812,15 @@ export function createStore(
       if (origin) sources.set(nav.routes().length, origin);
       nav.push({ name: 'detail', drama, autoplay: true });
     },
-    openActor(actorId: string, title: string, origin?: () => void) {
+    openActor(actorId: string, title: string, origin?: () => void, providerId = 'hongguo') {
       suggestions.dismiss();
       if (origin) sources.set(nav.routes().length, origin);
-      nav.push({ name: 'actor', actorId, title });
+      nav.push({ name: 'actor', providerId, actorId, title });
     },
     resume(drama: Drama) {
-      return library()?.entries.find((e) => e.drama.series_id === drama.series_id);
+      return library()?.entries.find(
+        (entry) => dramaIdentity(entry.drama) === dramaIdentity(drama),
+      );
     },
     save(drama: Drama, episode: Episode, position: number, duration: number, completed = false) {
       const owner = library()?.owner_id ?? '';

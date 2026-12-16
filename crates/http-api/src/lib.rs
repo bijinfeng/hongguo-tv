@@ -15,14 +15,12 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use hongguo_core::{
-    CoreStatus,
-    account::AccountService,
-    catalog::{CatalogClient, CatalogError},
-    library::LibraryStore,
-    playback::PlaybackService,
-    radar::RadarService,
-};
+use hongguo_core::CoreStatus;
+use hongguo_library::LibraryStore;
+use hongguo_provider_hongguo::{AccountService, CatalogClient, PlaybackService};
+use hongguo_provider_host::ProviderService;
+use hongguo_provider_runtime::{catalog::CatalogError, status::default_status};
+use hongguo_radar::RadarService;
 use serde::Serialize;
 use utoipa::{OpenApi, ToSchema};
 
@@ -78,7 +76,7 @@ impl Default for StatusResponse {
     fn default() -> Self {
         Self {
             ok: true,
-            data: CoreStatus::default(),
+            data: default_status(),
         }
     }
 }
@@ -164,14 +162,19 @@ async fn boundary(State(policy): State<DevPolicy>, req: Request, next: Next) -> 
         );
     }
     let cors = origin.cloned();
+    let body_limit = if req.uri().path() == "/api/v1/providers/change" {
+        1024 * 1024
+    } else {
+        32 * 1024
+    };
     let (parts, body) = req.into_parts();
-    let bytes = match axum::body::to_bytes(body, 32 * 1024).await {
+    let bytes = match axum::body::to_bytes(body, body_limit).await {
         Ok(bytes) => bytes,
         Err(_) => {
             return failure(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "BODY_TOO_LARGE",
-                "Request exceeds 32 KiB",
+                "Request exceeds the route body limit",
             );
         }
     };
@@ -222,6 +225,7 @@ pub fn router_with_catalog(policy: DevPolicy, catalog: CatalogClient) -> Router 
 #[derive(Clone)]
 pub(crate) struct ApiState {
     catalog: CatalogClient,
+    providers: ProviderService,
     library: Option<LibraryStore>,
     playback: Option<PlaybackService>,
     radar: Option<RadarService>,
@@ -230,6 +234,11 @@ pub(crate) struct ApiState {
 impl FromRef<ApiState> for CatalogClient {
     fn from_ref(state: &ApiState) -> Self {
         state.catalog.clone()
+    }
+}
+impl FromRef<ApiState> for ProviderService {
+    fn from_ref(state: &ApiState) -> Self {
+        state.providers.clone()
     }
 }
 
@@ -298,11 +307,42 @@ pub fn router_with_account(
     radar: Option<RadarService>,
     account: Option<AccountService>,
 ) -> Router {
+    let providers = ProviderService::with_catalog(catalog.clone())
+        .expect("built-in Provider descriptor must validate");
+    router_with_provider_service(
+        policy, catalog, providers, library, playback, radar, account,
+    )
+}
+
+/// Share one already assembled Provider registry across every route.
+pub fn router_with_provider_service(
+    policy: DevPolicy,
+    catalog: CatalogClient,
+    providers: ProviderService,
+    library: Option<LibraryStore>,
+    playback: Option<PlaybackService>,
+    radar: Option<RadarService>,
+    account: Option<AccountService>,
+) -> Router {
     Router::new()
         .route("/healthz", get(health))
         .route("/api/v1/status", get(status))
         .route("/api/v1/radar", get(radar::get))
         .route("/api/v1/search", get(catalog::search))
+        .route("/api/v1/providers", get(catalog::providers))
+        .route(
+            "/api/v1/providers/change",
+            axum::routing::post(catalog::change_provider),
+        )
+        .route(
+            "/api/v1/providers/{provider_id}",
+            get(catalog::provider_info),
+        )
+        .route("/api/v1/search/aggregate", get(catalog::aggregate_search))
+        .route(
+            "/api/v1/search/aggregate/continue",
+            get(catalog::continue_search),
+        )
         .route("/api/v1/search/discovery", get(catalog::discovery))
         .route("/api/v1/search/suggestions", get(catalog::suggestions))
         .route("/api/v1/actors/works", get(catalog::actor_works))
@@ -374,6 +414,7 @@ pub fn router_with_account(
         })
         .with_state(ApiState {
             catalog,
+            providers,
             library,
             playback,
             radar,
@@ -398,6 +439,11 @@ pub fn router_with_account(
         account::mark_notifications_read,
         radar::get,
         catalog::search,
+        catalog::providers,
+        catalog::provider_info,
+        catalog::change_provider,
+        catalog::aggregate_search,
+        catalog::continue_search,
         catalog::discovery,
         catalog::suggestions,
         catalog::actor_works,
@@ -465,14 +511,34 @@ pub fn router_with_account(
         hongguo_core::account::GuestHistoryStatus,
         hongguo_core::account::GuestHistoryImportResult,
         radar::RadarResponse,
-        hongguo_core::radar::RadarSnapshot,
-        hongguo_core::radar::RadarRanks,
-        hongguo_core::radar::RadarRankBucket,
-        hongguo_core::radar::RadarRankItem,
-        hongguo_core::radar::RadarGrowth,
-        hongguo_core::radar::RadarGrowthItem,
-        hongguo_core::radar::RadarKind,
+        hongguo_radar::RadarSnapshot,
+        hongguo_radar::RadarRanks,
+        hongguo_radar::RadarRankBucket,
+        hongguo_radar::RadarRankItem,
+        hongguo_radar::RadarGrowth,
+        hongguo_radar::RadarGrowthItem,
+        hongguo_radar::RadarKind,
         catalog::SearchResponse,
+        catalog::ProvidersResponse,
+        catalog::ProviderInfoResponse,
+        catalog::ProviderChangeResponse,
+        catalog::AggregateSearchResponse,
+        catalog::AggregateGroupResponse,
+        hongguo_core::providers::ProviderList,
+        hongguo_core::providers::ProviderPluginInfo,
+        hongguo_core::providers::ProviderPluginAction,
+        hongguo_core::providers::ProviderPluginChange,
+        hongguo_core::providers::ProviderPluginChangeResult,
+        hongguo_core::providers::ProviderDescriptor,
+        hongguo_core::providers::ProviderCapabilities,
+        hongguo_core::providers::RouteDescriptor,
+        hongguo_core::providers::ProviderTrust,
+        hongguo_core::providers::ProviderRouteKind,
+        hongguo_core::providers::AggregateSearchResult,
+        hongguo_core::providers::AggregateSearchGroup,
+        hongguo_core::providers::AggregateSearchState,
+        hongguo_core::providers::ProviderGroupState,
+        hongguo_core::providers::ProviderFailure,
         catalog::DiscoveryResponse,
         catalog::SuggestionsResponse,
         catalog::ActorWorksResponse,
@@ -497,7 +563,6 @@ pub fn router_with_account(
         hongguo_core::catalog::RankOption,
         hongguo_core::catalog::RankPanel,
         hongguo_core::catalog::FeedResult,
-        hongguo_core::catalog::FeedChannel,
         hongguo_core::catalog::FeedDiagnostics,
         hongguo_core::catalog::CategoryResult,
         hongguo_core::catalog::CategoryFilterRow,
@@ -539,14 +604,14 @@ pub fn router_with_account(
         hongguo_core::library::LibraryKind,
         hongguo_core::library::FavoriteEntry,
         hongguo_core::library::Progress,
-        hongguo_core::watch_statistics::WatchStatisticsContentType,
-        hongguo_core::watch_statistics::WatchStatisticsSegment,
-        hongguo_core::watch_statistics::WatchStatisticsScope,
-        hongguo_core::watch_statistics::WatchStatisticsBatch,
-        hongguo_core::watch_statistics::WatchStatisticsBucket,
-        hongguo_core::watch_statistics::WatchStatisticsDay,
-        hongguo_core::watch_statistics::WatchStatisticsSnapshot,
-        hongguo_core::watch_statistics::WatchStatisticsAppendResult,
+        hongguo_watch_statistics::WatchStatisticsContentType,
+        hongguo_watch_statistics::WatchStatisticsSegment,
+        hongguo_watch_statistics::WatchStatisticsScope,
+        hongguo_watch_statistics::WatchStatisticsBatch,
+        hongguo_watch_statistics::WatchStatisticsBucket,
+        hongguo_watch_statistics::WatchStatisticsDay,
+        hongguo_watch_statistics::WatchStatisticsSnapshot,
+        hongguo_watch_statistics::WatchStatisticsAppendResult,
         watch_statistics::WatchStatisticsParams,
         watch_statistics::WatchStatisticsResponse,
         watch_statistics::WatchStatisticsAppendResponse

@@ -1,6 +1,7 @@
 {
   "items": [
     {
+      "provider_id": "hongguo",
       "series_id": "7690163276214176792",
       "title": "测试短剧",
       "cover": "https://example.invalid/cover.jpg",
@@ -9,6 +10,7 @@
       "tags": ["测试"]
     }
   ],
+  "provider_id": "hongguo",
   "has_more": true,
   "next_offset": 1,
   "source": "web"

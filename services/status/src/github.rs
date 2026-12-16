@@ -1,6 +1,6 @@
 //! GitHub release manifest checks through the public Release API.
 
-use hongguo_core::diagnostic::{DiagnosticStep, StepOutcome};
+use hongguo_diagnostic::{DiagnosticStep, StepOutcome};
 use serde::Deserialize;
 use std::{
     sync::Mutex,

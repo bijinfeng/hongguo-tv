@@ -4,6 +4,7 @@
       "entry": {
         "kind": "drama",
         "drama": {
+          "provider_id": "hongguo",
           "series_id": "1234567890123456789",
           "title": "合成短剧",
           "cover": "https://p3-novel.byteimg.com/novel-pic/rank-test.jpg",
@@ -20,6 +21,7 @@
       "entry": {
         "kind": "actor",
         "actor": {
+          "provider_id": "hongguo",
           "id": "1234567890123456789",
           "name": "合成演员",
           "avatar": "https://p3-novel.byteimg.com/novel-pic/actor-test.jpg",

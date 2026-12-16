@@ -86,7 +86,14 @@ function accountFixture(
     if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions')
       return ok({ items: [] });
     if (path === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
-    if (path === '/api/v1/search') return ok({ items: [], has_more: false });
+    if (path === '/api/v1/search')
+      return ok({
+        provider_id: 'hongguo',
+        items: [],
+        has_more: false,
+        next_offset: 0,
+        source: 'app',
+      });
     if (path === '/api/v1/category')
       return ok({
         items: [],

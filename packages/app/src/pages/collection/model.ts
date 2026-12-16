@@ -22,6 +22,8 @@ type Intent = {
 
 export type CollectionModelOptions = {
   items: () => readonly Drama[];
+  /** Stable content identity; defaults to the native series ID for single-provider callers. */
+  identity?: (drama: Drama) => string;
   collection: () => string;
   active: () => boolean;
   /** Cards per row; a change reflows the anchor. */
@@ -41,21 +43,25 @@ export type CollectionModelOptions = {
   cancel?: (handle: number) => void;
 };
 
-export function collectionRows(items: readonly Drama[], rowSize: number): CollectionRow[] {
+export function collectionRows(
+  items: readonly Drama[],
+  rowSize: number,
+  identity: (drama: Drama) => string = (drama) => drama.series_id,
+): CollectionRow[] {
   return Array.from({ length: Math.ceil(items.length / rowSize) }, (_, index) => ({
-    id: items[index * rowSize].series_id,
+    id: identity(items[index * rowSize]),
     items: items.slice(index * rowSize, (index + 1) * rowSize),
   }));
 }
-
-const indexOf = (items: readonly Drama[], id: string) =>
-  items.findIndex((item) => item.series_id === id);
 
 /** One viewport per collection key. The page owns the data and the act of opening it; the view
  * owns the scroll and supplies refs. Only reading position and the way back belong here. */
 export function createCollectionModel(options: CollectionModelOptions) {
   const schedule = options.frame ?? ((work: () => void) => requestAnimationFrame(work));
   const cancel = options.cancel ?? ((handle: number) => cancelAnimationFrame(handle));
+  const identity = options.identity ?? ((drama: Drama) => drama.series_id);
+  const indexOf = (items: readonly Drama[], id: string) =>
+    items.findIndex((item) => identity(item) === id);
   const collection = options.collection();
   const refs = new Map<string, ViewRef>();
   const rowSize = options.rowSize;
@@ -96,7 +102,7 @@ export function createCollectionModel(options: CollectionModelOptions) {
       )
         return;
       const item = items[position.index * size];
-      if (item) anchor = { id: item.series_id, offset: position.offset };
+      if (item) anchor = { id: identity(item), offset: position.offset };
     });
   };
 
@@ -143,7 +149,7 @@ export function createCollectionModel(options: CollectionModelOptions) {
         options.onEmptyFocus?.();
         return;
       }
-      const id = target.series_id;
+      const id = identity(target);
       if (owned.target !== id) {
         owned.target = id;
         owned.corrected = false;
@@ -226,7 +232,7 @@ export function createCollectionModel(options: CollectionModelOptions) {
 
   return {
     rowSize,
-    rows: () => collectionRows(options.items(), rowSize()),
+    rows: () => collectionRows(options.items(), rowSize(), identity),
     rowKey: (row: CollectionRow) => row.id,
     capture,
     /** A reflow, changed order or reactivation puts the anchor back. Appending to an unchanged
@@ -241,7 +247,10 @@ export function createCollectionModel(options: CollectionModelOptions) {
       const orderChanged =
         dataChanged &&
         anchor &&
-        previousItems?.some((item, index) => item.series_id !== items[index]?.series_id);
+        previousItems?.some((item, index) => {
+          const next = items[index];
+          return !next || identity(item) !== identity(next);
+        });
       const restore = active && (!wasActive || reflowed || !!orderChanged);
       previousItems = items;
       previousSize = size;
@@ -281,7 +290,7 @@ export function createCollectionModel(options: CollectionModelOptions) {
       return rememberSource(id);
     },
     open: (drama: Drama) => {
-      const source = rememberSource(drama.series_id);
+      const source = rememberSource(identity(drama));
       if (source) options.onOpen(drama, source.restore);
     },
     dispose: () => {
