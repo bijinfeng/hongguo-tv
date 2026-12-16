@@ -149,6 +149,8 @@ test('Android resources preserve numeric radius and convert RGBA into ARGB in bo
   theme.cssVars.dark.foreground = '#fafafaff';
   theme.cssVars.light['cinema-focus'] = '#ffffff';
   theme.cssVars.dark.background = '#01020304';
+  theme.cssVars.theme.radius = 12;
+  theme.cssVars.theme['radius-lg'] = 16;
   await writeTvThemeResources(theme, directory);
   const light = readFileSync(join(directory, 'res/values/colors.xml'), 'utf8');
   const dark = readFileSync(join(directory, 'res/values-night/colors.xml'), 'utf8');
@@ -157,17 +159,39 @@ test('Android resources preserve numeric radius and convert RGBA into ARGB in bo
   assert.match(dark, /<color name="tv_foreground">#fffafafa<\/color>/);
   assert.match(light, /<color name="tv_cinema_focus">#ffffff<\/color>/);
   assert.match(dark, /<color name="tv_background">#04010203<\/color>/);
-  assert(light.includes(`<dimen name="tv_radius">${theme.cssVars.theme.radius}dp</dimen>`));
-  assert(
-    light.includes(`<dimen name="tv_radius_lg">${theme.cssVars.theme['radius-lg']}dp</dimen>`),
-  );
-  assert(dark.includes(`<dimen name="tv_radius_lg">${theme.cssVars.theme['radius-lg']}dp</dimen>`));
+  assert.match(light, /<dimen name="tv_radius">12dp<\/dimen>/);
+  assert.match(light, /<dimen name="tv_radius_lg">16dp<\/dimen>/);
+  assert.match(dark, /<dimen name="tv_radius_lg">16dp<\/dimen>/);
   assert.doesNotMatch(light, /name="tv_primary/);
   await writeTvThemeResources(theme, directory, ['background', 'primary', 'primary-foreground']);
   const fixture = readFileSync(join(directory, 'res/values/colors.xml'), 'utf8');
   assert.match(fixture, /name="tv_primary_foreground"/);
   assert.match(fixture, /name="tv_foreground"/);
   assert.doesNotMatch(fixture, /name="tv_cinema_focus"/);
+});
+
+test('Android resources fill omitted base neutral tokens without copying them into the app theme', async (t) => {
+  const { directory, theme } = themeFixture(t);
+  assert.ok(!('radius' in theme.cssVars.theme));
+  assert.ok(!('background' in theme.cssVars.light));
+  await writeTvThemeResources(theme, directory, [
+    'background',
+    'primary',
+    'primary-foreground',
+    'cinema-focus',
+  ]);
+  const light = readFileSync(join(directory, 'res/values/colors.xml'), 'utf8');
+  const dark = readFileSync(join(directory, 'res/values-night/colors.xml'), 'utf8');
+  assert.match(light, /<color name="tv_background">#ffffffff<\/color>/);
+  assert.match(light, /<color name="tv_foreground">#ff0a0a0a<\/color>/);
+  assert.match(light, /<color name="tv_primary">#ff171717<\/color>/);
+  assert.match(light, /<color name="tv_primary_foreground">#fffafafa<\/color>/);
+  assert.match(dark, /<color name="tv_background">#ff0a0a0a<\/color>/);
+  assert.match(dark, /<color name="tv_foreground">#fffafafa<\/color>/);
+  assert.match(dark, /<color name="tv_primary">#ffe5e5e5<\/color>/);
+  assert.match(light, /<color name="tv_cinema_focus">#ffffff<\/color>/);
+  assert.match(light, /<dimen name="tv_radius">10dp<\/dimen>/);
+  assert.match(light, /<dimen name="tv_radius_lg">10dp<\/dimen>/);
 });
 
 test('Android resources reject unresolved or invalid radius tokens', async (t) => {

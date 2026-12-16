@@ -41,7 +41,7 @@ export function History(props: { store: Store }) {
   return (
     <PageFrame testID="history-page" gap={space('md')}>
       <View
-        class="flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50"
+        class="flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle"
         style={{
           paddingHorizontal: space('sm'),
           paddingVertical: space('xxs'),

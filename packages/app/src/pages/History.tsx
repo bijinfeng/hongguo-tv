@@ -942,7 +942,7 @@ export function HistoryManageBar(props: {
   const page = props.page;
   return (
     <View
-      class="flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50"
+      class="flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle"
       style={{
         gap: space('sm'),
         paddingHorizontal: props.paddingHorizontal,

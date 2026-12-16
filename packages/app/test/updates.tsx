@@ -108,7 +108,7 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.press('允许保存');
     await app.press('id:navigation-primary-update');
     await app.waitFor('text:phase:staged');
-    // The staged state reads from the row value and its own explanation; neither offers a way back.
+    // The staged state reads from row status and its own explanation; neither offers a way back.
     expect(app.shows('更新已校验；退出应用时安装，下次打开即为新版本。')).toBe(true);
     // A staged update is already promised: no second check, no second install.
     await app.press('重复检查');
@@ -238,5 +238,20 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await corrupt.waitFor('text:phase:downloading');
     await corrupt.press('完成下载');
     await corrupt.waitFor('text:phase:ready');
+  });
+  test('desktop About hosts updates; download progress replaces the action without a progress bar', async () => {
+    const app = await open(entry, { host: { params: { preview: 'updates' } }, clock: {} });
+    await app.waitFor('text:phase:checking');
+    await app.waitFor('id:settings-about');
+    await app.press('完成检查');
+    await app.waitFor('text:phase:available');
+    expect(app.shows('id:navigation-primary-update')).toBe(true);
+    await app.press('id:navigation-primary-update');
+    await app.waitFor('text:phase:downloading');
+    await app.waitFor('id:update-inline-status');
+    expect(app.texts().some((value) => value.includes('正在下载'))).toBe(true);
+    expect(app.shows('id:update-cancel-download')).toBe(true);
+    expect(app.shows('id:navigation-primary-update')).toBe(false);
+    expect(app.shows('label:更新下载进度')).toBe(false);
   });
 }

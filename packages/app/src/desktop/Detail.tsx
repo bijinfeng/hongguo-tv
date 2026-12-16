@@ -61,7 +61,7 @@ export function Detail(props: DetailPageProps) {
           />
           <View
             testID="detail-story"
-            class="flex-row items-start rounded-xl bg-muted/50"
+            class="flex-row items-start rounded-xl bg-surface-subtle"
             style={{ gap: storyInset(), padding: storyInset() }}
           >
             <View class="shrink-0" style={{ width: coverWidth() }}>

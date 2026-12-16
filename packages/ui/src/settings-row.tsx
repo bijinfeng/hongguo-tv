@@ -66,9 +66,13 @@ export function SettingsRow(props: SettingsRowProps) {
               paddingHorizontal: space('md'),
               borderRadius: radius('xl'),
             }
-          : { gap: space('sm'), paddingVertical: space(panel ? 'sm' : 'md') }
+          : {
+              gap: space('sm'),
+              paddingVertical: space(panel ? 'sm' : 'md'),
+              borderBottomColor: panel ? token('divider-subtle') : undefined,
+            }
       }
-      class={`${card() ? 'bg-card border border-border' : panel ? '' : 'border-b border-border'} ${platform.os === 'android' || platform.os === 'web' ? 'focus-within:bg-muted' : ''}`}
+      class={`${card() ? 'bg-card border border-border' : `${panel ? 'border-b' : 'border-b border-border'} last:border-b-0`} ${platform.os === 'android' || platform.os === 'web' ? 'focus-within:bg-surface-hover' : ''}`}
     >
       <View
         style={{ minHeight: controlMetrics().height, gap: space(panel && stacked() ? 'sm' : 'lg') }}
@@ -191,7 +195,11 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
     );
   }
   return (
-    <View class="w-full" testID={props.rowTestID}>
+    <View
+      class={`w-full ${panel ? 'border-b last:border-b-0' : ''}`}
+      style={panel ? { borderBottomColor: token('divider-subtle') } : undefined}
+      testID={props.rowTestID}
+    >
       <Button
         variant="ghost"
         class={`w-full ${tvFocusClass('row')} focus:bg-background`}

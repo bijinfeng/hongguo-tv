@@ -1,7 +1,47 @@
 import { token } from 'nsh';
-import { typeTokens, type TextRole } from './tokens.generated';
 
-export type { TextRole };
+const typeTokens = {
+  display: {
+    fontWeight: 500,
+    lineHeight: 1.2,
+    letterSpacingEm: -0.01,
+  },
+  page: {
+    fontWeight: 600,
+    lineHeight: 1.3333333333333333,
+  },
+  section: {
+    fontWeight: 600,
+    lineHeight: 1.4,
+  },
+  title: {
+    fontWeight: 600,
+    lineHeight: 1.5555555555555556,
+  },
+  'content-title': {
+    fontWeight: 600,
+    lineHeight: 1.5555555555555556,
+  },
+  body: {
+    fontWeight: 400,
+    lineHeight: 1.5,
+  },
+  meta: {
+    fontWeight: 400,
+    lineHeight: 1.4285714285714286,
+  },
+  caption: {
+    fontWeight: 400,
+    lineHeight: 1.3333333333333333,
+  },
+  numeric: {
+    fontWeight: 400,
+    lineHeight: 1.4285714285714286,
+    fontFeature: '"tnum" 1',
+  },
+} as const;
+
+export type TextRole = keyof typeof typeTokens;
 
 type TypeRatios = { fontWeight: number; lineHeight: number; letterSpacingEm?: number };
 

@@ -397,7 +397,7 @@ export function RankingsPending(props: { layout: RankingsListLayout }) {
                   flexDirection: 'row',
                   alignItems: 'center',
                 }}
-                class="rounded-xl bg-muted/30"
+                class="rounded-xl bg-surface-subtle"
               >
                 <Skeleton style={{ width: 36, height: space('lg') }} />
                 <Skeleton style={{ width: cover.width, height: cover.height }} />

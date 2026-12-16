@@ -396,7 +396,7 @@ function CompactContinueSurface(props: {
   return (
     <View
       testID={props.testID}
-      class={`grow flex-row items-center bg-muted/50 ${props.interactive ? 'hover:bg-muted focus-within:bg-muted active:bg-border' : ''} ${props.resumeFocused && platform.os !== 'android' ? 'outline-3 outline-foreground outline-offset-2' : ''}`}
+      class={`grow flex-row items-center bg-surface-subtle ${props.interactive ? 'hover:bg-surface-hover focus-within:bg-surface-hover active:bg-surface-active' : ''} ${props.resumeFocused && platform.os !== 'android' ? 'outline-3 outline-foreground outline-offset-2' : ''}`}
       style={{ paddingRight: space('xs'), borderRadius: radius('xl') }}
     >
       {props.children}
@@ -652,7 +652,10 @@ export function ResultCard(props: {
   surface?: 'card';
 }) {
   const filled = () => props.surface === 'card';
-  const background = () => (props.selected ? 'bg-accent' : 'bg-muted/30');
+  const background = () => (props.selected ? 'bg-surface-selected' : 'bg-surface-subtle');
+  const interaction = () =>
+    props.selected ? '' : 'hover:bg-surface-hover active:bg-surface-active';
+  const detailTone = () => (props.selected ? 'selected' : 'muted');
   const rowStyle = () => ({
     paddingVertical: space(filled() ? 'sm' : 'md'),
     paddingHorizontal: filled() ? space('md') : undefined,
@@ -668,10 +671,14 @@ export function ResultCard(props: {
           style={{ gap: space('xs') }}
           accessibilityElementsHidden
         >
-          <UiText role={filled() ? 'meta' : 'body'} tone="muted">
+          <UiText role={filled() ? 'meta' : 'body'} tone={detailTone()}>
             查看详情
           </UiText>
-          <Icon icon={ChevronRight} class="text-muted-foreground" size={token('icon-size-sm')} />
+          <Icon
+            icon={ChevronRight}
+            class={props.selected ? 'text-accent-foreground' : 'text-muted-foreground'}
+            size={token('icon-size-sm')}
+          />
         </View>
       </If>
     </>
@@ -698,7 +705,7 @@ export function ResultCard(props: {
         accessibilityDescription="查看详情"
         onPress={() => props.onPress?.()}
         style={rowStyle()}
-        class={`flex-row items-center hover:bg-muted active:bg-border ${filled() ? background() : 'border border-transparent border-b-border'} ${focusRingClass(4)}`}
+        class={`flex-row items-center ${interaction()} ${filled() ? background() : 'border border-transparent border-b-border'} ${focusRingClass(4)}`}
       >
         {body()}
       </CardRoot>

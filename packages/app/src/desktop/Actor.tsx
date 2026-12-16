@@ -75,7 +75,7 @@ export function Actor(props: ActorPageProps) {
         />
       </If>
       <If when={page.empty()}>
-        <View class="bg-muted/50 rounded-xl">
+        <View class="bg-surface-subtle rounded-xl">
           <Empty testID="actor-empty">
             <EmptyHeader>
               <EmptyMedia variant="icon">

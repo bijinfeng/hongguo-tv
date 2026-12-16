@@ -1,9 +1,9 @@
 import { Icon } from 'nsh-icon';
 import { Button } from 'nsh-longbridge';
-import { View, type ViewRef } from 'nsh';
+import { View, token, type ViewRef } from 'nsh';
 
 import { useCardControl } from './card-controls';
-import { space, tvFocusClass, type ProductTarget } from './foundation';
+import { controlMetrics, space, tvFocusClass, type ProductTarget } from './foundation';
 
 export interface NavigationItemProps {
   label: string;
@@ -25,73 +25,86 @@ export function NavigationItem(props: NavigationItemProps) {
   const member = useCardControl(() => !props.disabled);
   const rail = () => props.presentation === 'rail';
   const bar = () => props.presentation === 'bar';
+  const selectedRail = () => rail() && props.current;
   return (
-    <Button
-      variant="ghost"
-      size="lg"
-      labelClass={
-        rail()
-          ? `flex-1 text-left ${props.current ? 'font-semibold' : ''}`
-          : bar()
-            ? `text-lg font-normal ${props.current ? 'text-foreground' : 'text-muted-foreground'}`
-            : undefined
-      }
+    <View
+      class={rail() ? props.class : undefined}
       style={
-        rail() && props.icon
-          ? { paddingHorizontal: space('sm') }
-          : bar()
-            ? {
-                minHeight: space('3xl') + space('xs'),
-                paddingHorizontal: 0,
-                paddingVertical: 0,
-                borderWidth: 0,
-                outlineWidth: 0,
-                boxShadow: 'none',
-              }
-            : undefined
+        selectedRail()
+          ? {
+              backgroundColor: token('navigation-selected'),
+              borderRadius: controlMetrics('lg').radius,
+            }
+          : undefined
       }
-      selected={bar() ? false : props.current}
-      disabled={props.disabled}
-      accessibilityLabel={props.label}
-      accessibilityHint={props.accessibilityDescription}
-      accessibilityState={{ current: props.current ? 'page' : undefined }}
-      testID={props.testID}
-      class={`${props.class ?? ''} ${bar() ? 'group relative focus:outline-0 focus:ring-0 focus-visible:outline-0 focus-visible:ring-0' : props.target === 'tv' ? `group ${tvFocusClass('row')}` : ''}`}
-      ref={(ref) => {
-        if (member) member.ref = ref;
-        props.buttonRef?.(ref);
-      }}
-      onFocus={() => {
-        member?.focus();
-        // The TV top bar is a destination strip: moving onto a tab is choosing it, so the page
-        // changes with the remote's left/right instead of waiting for a second confirm press.
-        if (bar() && !props.current) props.onPress();
-        props.onFocus?.();
-      }}
-      onBlur={() => {
-        member?.blur();
-        props.onBlur?.();
-      }}
-      onPress={props.onPress}
     >
-      <If when={props.icon}>
-        <Icon
-          icon={props.icon!}
-          class={
-            rail() && !props.current
-              ? 'text-muted-foreground group-focus:text-foreground'
+      <Button
+        variant={selectedRail() ? 'link' : 'ghost'}
+        size="lg"
+        labelClass={
+          rail()
+            ? `flex-1 text-left ${props.current ? 'font-semibold' : ''}`
+            : bar()
+              ? `text-lg font-normal ${props.current ? 'text-foreground' : 'text-muted-foreground'}`
               : undefined
-          }
-        />
-      </If>
-      {props.label}
-      <If when={bar() && props.current}>
-        <View
-          testID={props.testID ? `${props.testID}-current-underline` : undefined}
-          class="absolute left-0 right-0 bg-foreground"
-          style={{ bottom: space('xs'), height: 1.5, borderRadius: 99 }}
-        />
-      </If>
-    </Button>
+        }
+        style={
+          rail() && props.icon
+            ? { paddingHorizontal: space('sm') }
+            : bar()
+              ? {
+                  minHeight: space('3xl') + space('xs'),
+                  paddingHorizontal: 0,
+                  paddingVertical: 0,
+                  borderWidth: 0,
+                  outlineWidth: 0,
+                  boxShadow: 'none',
+                }
+              : undefined
+        }
+        selected={bar() ? false : props.current}
+        disabled={props.disabled}
+        accessibilityLabel={props.label}
+        accessibilityHint={props.accessibilityDescription}
+        accessibilityState={{ current: props.current ? 'page' : undefined }}
+        testID={props.testID}
+        class={`${rail() ? 'w-full' : ''} ${bar() ? 'group relative focus:outline-0 focus:ring-0 focus-visible:outline-0 focus-visible:ring-0' : props.target === 'tv' ? `group ${tvFocusClass('row')}` : ''}`}
+        ref={(ref) => {
+          if (member) member.ref = ref;
+          props.buttonRef?.(ref);
+        }}
+        onFocus={() => {
+          member?.focus();
+          // The TV top bar is a destination strip: moving onto a tab is choosing it, so the page
+          // changes with the remote's left/right instead of waiting for a second confirm press.
+          if (bar() && !props.current) props.onPress();
+          props.onFocus?.();
+        }}
+        onBlur={() => {
+          member?.blur();
+          props.onBlur?.();
+        }}
+        onPress={props.onPress}
+      >
+        <If when={props.icon}>
+          <Icon
+            icon={props.icon!}
+            class={
+              rail() && !props.current
+                ? 'text-muted-foreground group-focus:text-foreground'
+                : undefined
+            }
+          />
+        </If>
+        {props.label}
+        <If when={bar() && props.current}>
+          <View
+            testID={props.testID ? `${props.testID}-current-underline` : undefined}
+            class="absolute left-0 right-0 bg-foreground"
+            style={{ bottom: space('xs'), height: 1.5, borderRadius: 99 }}
+          />
+        </If>
+      </Button>
+    </View>
   );
 }

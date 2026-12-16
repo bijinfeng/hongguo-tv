@@ -1,7 +1,7 @@
 import { Button, CardControl, CardControls, controlMetrics, space } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { Moon, Sun } from 'nsh-icon-lucide';
-import { View } from 'nsh';
+import { token, View } from 'nsh';
 import { DesktopNavigation } from '../shell/Navigation';
 import { desktopSidebarWidth } from '../shell/ContentColumn';
 import { AccountButton } from './AccountButton';
@@ -12,6 +12,7 @@ import type { Store } from '../store';
 export function Sidebar(props: { store: Store }) {
   const goingDark = () => props.store.settings.theme() !== 'dark';
   const themeLabel = () => (goingDark() ? '切换到深色' : '切换到浅色');
+  const settingsCurrent = () => props.store.nav.routes().at(-1)?.name === 'settings';
   return (
     <View
       testID="desktop-sidebar"
@@ -33,27 +34,37 @@ export function Sidebar(props: { store: Store }) {
           <CardControl
             enabled={() => true}
             render={(control) => (
-              <Button
-                testID="nav-settings"
-                variant="ghost"
-                size="md"
-                iconOnly
-                icon="settings"
-                accessibilityLabel="设置"
-                tooltip="设置"
-                selected={props.store.nav.routes().at(-1)?.name === 'settings'}
-                accessibilityState={{
-                  current:
-                    props.store.nav.routes().at(-1)?.name === 'settings' ? 'page' : undefined,
-                }}
-                ref={(ref) => {
-                  control.ref(ref);
-                  props.store.primaryRef('settings', ref);
-                }}
-                onFocus={control.onFocus}
-                onBlur={control.onBlur}
-                onPress={() => props.store.settingsPage()}
-              />
+              <View
+                style={
+                  settingsCurrent()
+                    ? {
+                        backgroundColor: token('navigation-selected'),
+                        borderRadius: controlMetrics('md').radius,
+                      }
+                    : undefined
+                }
+              >
+                <Button
+                  testID="nav-settings"
+                  variant={settingsCurrent() ? 'link' : 'ghost'}
+                  size="md"
+                  iconOnly
+                  icon="settings"
+                  accessibilityLabel="设置"
+                  tooltip="设置"
+                  selected={settingsCurrent()}
+                  accessibilityState={{
+                    current: settingsCurrent() ? 'page' : undefined,
+                  }}
+                  ref={(ref) => {
+                    control.ref(ref);
+                    props.store.primaryRef('settings', ref);
+                  }}
+                  onFocus={control.onFocus}
+                  onBlur={control.onBlur}
+                  onPress={() => props.store.settingsPage()}
+                />
+              </View>
             )}
           />
           <CardControl

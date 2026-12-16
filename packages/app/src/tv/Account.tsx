@@ -31,7 +31,7 @@ function AccountIdentity(props: AccountIdentityActionProps & { actions?: JSX.Ele
   return (
     <View
       testID="account-summary"
-      class="rounded-xl bg-muted/50"
+      class="rounded-xl bg-surface-subtle"
       style={{ padding: space('lg'), gap: space('md') }}
     >
       <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>

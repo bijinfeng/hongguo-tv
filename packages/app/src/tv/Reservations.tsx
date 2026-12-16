@@ -36,7 +36,7 @@ import type { ReservationItem } from '@hongguo/core-client';
 import type { Store } from '../store';
 
 const rowFrame = () => ({
-  class: 'flex-row flex-wrap items-center rounded-xl bg-muted/30',
+  class: 'flex-row flex-wrap items-center rounded-xl bg-surface-subtle',
   style: { gap: space('sm'), paddingHorizontal: space('sm'), paddingVertical: space('sm') },
 });
 
@@ -104,7 +104,7 @@ export function Reservations(props: { store: Store }) {
         </CardControls>
       </View>
       <If when={!page.signedIn()}>
-        <View class="rounded-xl bg-muted/30">
+        <View class="rounded-xl bg-surface-subtle">
           <SignedOut
             action={
               <SignedOutLogin

@@ -82,7 +82,7 @@ function HeroSkeleton() {
     <SkeletonRegion
       label="正在加载精选内容"
       testID="home-hero-pending"
-      class="bg-muted/50"
+      class="bg-surface-subtle"
       style={{
         borderRadius: radius('xl'),
         ...tvHeroStyle(),
@@ -124,7 +124,7 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
     >
       {(drama) => (
         <View
-          class="bg-muted/50"
+          class="bg-surface-subtle"
           style={{
             borderRadius: radius('xl'),
             position: 'relative',
@@ -284,7 +284,7 @@ function ContinueEmpty(props: { rail: ContinueRail }) {
       <CardContent>
         <View class="flex-row items-center" style={{ gap: space('md') }}>
           <View
-            class="shrink-0 items-center justify-center rounded-full bg-accent"
+            class="shrink-0 items-center justify-center rounded-full bg-surface-strong"
             style={{ width: 32, height: 32 }}
           >
             <Icon icon={Search} class="text-foreground" />

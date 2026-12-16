@@ -31,7 +31,7 @@ export function Actor(props: ActorPageProps) {
       />
       <View
         testID="actor-profile"
-        class="flex-row items-start rounded-xl bg-muted/50"
+        class="flex-row items-start rounded-xl bg-surface-subtle"
         style={{ gap: space('md'), padding: space('md') }}
       >
         <View class="shrink-0" style={{ paddingTop: space('xxs') }}>
@@ -73,7 +73,7 @@ export function Actor(props: ActorPageProps) {
         />
       </If>
       <If when={page.empty()}>
-        <View class="bg-muted/50 rounded-xl">
+        <View class="bg-surface-subtle rounded-xl">
           <Empty testID="actor-empty">
             <EmptyHeader>
               <EmptyMedia variant="icon">

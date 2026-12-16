@@ -47,6 +47,7 @@ export function updateStatusCopy(state: Updates): string {
   if (phase === 'success') return '应用已更新';
   if (phase === 'checkError') return '无法检查更新';
   if (phase === 'downloadError') return '更新下载失败';
+  if (phase === 'saveError') return '观看进度未能保存';
   if (phase === 'installError') return '更新安装失败';
   if (phase === 'permission') return '需要安装权限';
   if (phase === 'manual') return '请前往发布页面下载';
@@ -94,13 +95,19 @@ export function updatePrimaryAction(
 ): UpdatePrimaryAction | undefined {
   switch (phase) {
     case 'available':
-    case 'downloadError':
       return { label: '下载更新', variant: 'primary', run: (state) => void state.download() };
+    case 'downloadError':
+      return { label: '重新下载', variant: 'primary', run: (state) => void state.download() };
     case 'ready':
+      return {
+        label: tv ? '安装更新…' : '准备安装',
+        variant: 'primary',
+        run: (state) => void state.install(),
+      };
     case 'installError':
     case 'saveError':
       return {
-        label: tv ? '安装更新…' : '准备安装',
+        label: tv ? '重新安装…' : '重试安装',
         variant: 'primary',
         run: (state) => void state.install(),
       };
@@ -118,6 +125,8 @@ export function updatePrimaryAction(
     case 'latest':
     case 'interrupted':
       return { label: '再次检查', variant: 'quiet', run: (state) => void state.check() };
+    case 'checkError':
+      return { label: '重试', variant: 'primary', run: (state) => void state.check() };
     default:
       return isUpdateBusy(phase)
         ? undefined

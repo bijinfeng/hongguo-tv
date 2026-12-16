@@ -85,7 +85,7 @@ export function Detail(props: DetailPageProps) {
           />
           <View
             testID="detail-story"
-            class="flex-row items-start rounded-xl bg-muted/50"
+            class="flex-row items-start rounded-xl bg-surface-subtle"
             style={{ gap: space('lg'), padding: space('md') }}
           >
             <View accessibilityElementsHidden style={{ width: 132, flexShrink: 0 }}>
@@ -175,7 +175,7 @@ function TvEpisodeGrid(props: {
   return (
     <>
       <View
-        class="flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50"
+        class="flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle"
         style={{ gap: space('sm'), padding: space('xs') }}
       >
         <EpisodeRange

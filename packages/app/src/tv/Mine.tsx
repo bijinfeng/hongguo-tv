@@ -93,7 +93,7 @@ export function Mine(props: { store: Store }) {
               retry={account.refetch}
             />
           </If>
-          <View class="rounded-xl bg-muted/50" style={{ padding: space('xs') }}>
+          <View class="rounded-xl bg-surface-subtle" style={{ padding: space('xs') }}>
             <CardControls
               label="我的片库"
               vertical

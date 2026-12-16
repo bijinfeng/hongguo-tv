@@ -68,10 +68,11 @@ export function registerSettingsTests(
     shared(
       'desktop settings close with the app version and offer no dead auxiliary entries',
       async () => {
-        // Desktop switches modules with one tab row; the version is its own tab. Tipping and
+        // Desktop switches modules with one tab row; the app version lives in About. Tipping and
         // third-party app promotion were removed by product decision, so neither may reappear as
         // a label, a panel or a placeholder row.
         const app = await openSettings();
+        expect(app.shows('id:settings-tab-updates')).toBe(false);
         await selectPanel(app, 'about');
         await app.waitFor('id:settings-about');
         expect(app.texts().some((text) => /构建版本|开源许可/.test(text))).toBe(true);
@@ -81,6 +82,9 @@ export function registerSettingsTests(
 
   shared('settings page lists only real preferences and persists a playback change', async () => {
     const app = await openSettings();
+    expect(app.shows(`id:${target === 'tv' ? 'settings-panel' : 'settings-tab'}-updates`)).toBe(
+      false,
+    );
     for (const section of ['外观', '播放', '账号', '本机数据']) {
       expect(app.texts().some((text) => text.includes(section))).toBe(true);
     }

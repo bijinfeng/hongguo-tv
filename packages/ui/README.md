@@ -35,9 +35,11 @@ TV 焦点由 `foundation.tvFocusClass(role)` 描述：角色只改变控件自�
 
 返回、目的地、日期、选季、搜索建议和设置入口组合使用官方 Button。DateChoice 默认显示一行，`strip` 将星期与月日上下排列，辅助功能名称始终包含完整日期。选季状态和长说明放在固定高度的动作外并自然增高。影视卡片的 CardRoot 不用于普通按钮。 ContinueCard 的 `buttonRef` 与 `detailButtonRef` 分别提供续播和详情入口的来源引用，调用方将返回焦点交还实际触发入口。影院中的官方控件通过 ThemeScope 采用官方深色外观，不覆盖其颜色。
 
+桌面导航的常驻选中表面由 `NavigationItem` 组合拥有：外层使用 `navigation-selected`，内部 Button 使用官方 `link` variant 的无填充状态。`ChoiceList` 的选中项同样由外层使用 `choice-selected` 承托，内部 Button 使用官方 `link` variant；未选中项继续使用官方 `ghost`。Button 仍提供尺寸、按压、焦点、禁用与可访问状态，不注入或改写它的颜色 token。
+
 ## 主题与验收
 
-`DESIGN.md` 只补官方没有的品牌、影视、影院与内容语义。官方 token 由锁定依赖的 Rust registry／resolver 生成。执行 `pnpm design:codegen` 后用 `pnpm design:codegen --check` 检查漂移，不能手改主题或生成类型。
+`DESIGN.md` 只补官方没有的品牌、影视、影院与内容语义。官方基础语义色由 `nsh-base` 提供，`button-*`、`input-*`、`dialog-*`、`menu-*` 等组件 token 由 `nsh-longbridge` 自动派生；`theme.json`／`theme.tv.json` 只写红果自有颜色、内容字级，以及产品布局直接度量的 `spacing`、`text-control`、`control-height-*`、`icon-size-*`。不复制官方主题、不维护主题摘要，也不生成主题类型；内容字级比例在 `src/typography.ts`，间距与圆角从官方 seed 推导。
 
 日常只保留两个 Web 入口：
 

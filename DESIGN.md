@@ -14,22 +14,17 @@ description: 使用官方 NSH Longbridge 设计规范，只补充影视内容、
 
 ### 来源与维护
 
-| 内容                       | 唯一来源                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------- |
-| 官方规范、默认值与派生关系 | 锁定 Longbridge 提交中的 `docs/tokens.md`、`docs/components/`、`themes/default.json` 和 Rust 实现 |
-| 本仓采用版本               | 各端 `nsh.lock` 与本文件 `official` 块；生成器校验三端一致和主题摘要                              |
-| 红果缺失语义               | 本文件 `red-product`、`red-typography` 块；禁止覆盖官方已有键                                     |
-| 运行时主题与内容字级       | `pnpm design:codegen` 生成 `packages/ui/theme.json`、`theme.tv.json`、`src/tokens.generated.ts`   |
-| 产品范围与能力             | [PRODUCT](./docs/PRODUCT.md)、[功能台账](./docs/feature-ledger.md)                                |
-| 实际 API 与已验范围        | [UI 包](./packages/ui/README.md)、[功能台账](./docs/feature-ledger.md)                            |
+| 内容                       | 唯一来源                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------- |
+| 官方规范、默认值与派生关系 | 锁定 Longbridge 提交中的 `docs/tokens.md`、`docs/components/` 和 Rust 实现                  |
+| 本仓采用版本               | 各端 `nsh.lock` 与 `Cargo.lock`；不另存官方 commit 或主题摘要                               |
+| 官方组件主题               | `nsh-base` 提供基础语义色与 radius，`nsh-longbridge` 从 seed／语义 token 自动派生组件 token |
+| 红果自有语义               | `packages/ui/theme.json`、`theme.tv.json`；只写红果颜色、内容字级和布局需要度量的官方尺寸   |
+| 内容字级比例               | `packages/ui/src/typography.ts`                                                             |
+| 产品范围与能力             | [PRODUCT](./docs/PRODUCT.md)、[功能台账](./docs/feature-ledger.md)                          |
+| 实际 API 与已验范围        | [UI 包](./packages/ui/README.md)、[功能台账](./docs/feature-ledger.md)                      |
 
-官方主题来自已安装的锁定依赖，由官方 Rust registry／resolver 解析后输出为 NSH 0.9 可读取的数值与色值；不复制公式或手工默认值。首次运行先 `pnpm setup:workspace`；缺依赖、提交不一致或摘要变化必须失败。升级先核对官方变更，再更新 lock 与本节摘要，禁止仅改摘要掩盖本地修改。
-
-```yaml
-official:
-  commit: a430e34fc24ef80eb630e0f2afe8a5a75974e771
-  theme-sha256: 0a2d13bd1e2dea27e7a2edf130c7e6e59ecb5a8300cc1cfbef138284ec607bc8
-```
+官方主题不复制进本仓。应用主题只声明红果自己的语义，以及产品 TSX 必须直接读取的少量官方尺寸（`spacing`、`text-control`、`control-height-*`、`icon-size-*`）；`button-*`、`input-*`、`dialog-*`、`menu-*` 等组件 token 全部由 `nsh-longbridge` 按锁定版本在组件内派生。TV 只覆盖 10-foot 契约不同的控制高度、图标和内容字号，其余仍继承官方派生。升级依赖时核对官方规范，并同步 review 这份很小的度量白名单。
 
 ### 没有第二份渲染
 
@@ -37,15 +32,15 @@ official:
 
 ### 改界面的做法
 
-1. 读本契约、锁定官方组件规格、生成类型和相关页面源码。先确认状态 owner 与输入路径。
-2. 官方已有的基础事实交还官方组件；产品缺失语义只补到本文件的红果块。页面不覆盖基础组件的颜色、尺寸、内距、圆角或状态。
-3. 先在同源 harness／组件板观察，再在真实 macOS／固定 API34 AVD 宿主验收。TV harness 同时使用 `target="tv"` 和生成主题，交互端型不从 size 推断。
-4. 改规范后运行 `pnpm design:codegen`、`pnpm design:codegen --check`、相关测试和三端 check／build。布局断言从当前 token 或组件度量取期望值。
+1. 读本契约、锁定官方组件规格、主题文件和相关页面源码。先确认状态 owner 与输入路径。
+2. 官方已有的基础事实交还官方组件；产品缺失语义只补到 `theme.json`／`theme.tv.json` 和本节契约。页面不覆盖基础组件的颜色、尺寸、内距、圆角或状态。
+3. 先在同源 harness／组件板观察，再在真实 macOS／固定 API34 AVD 宿主验收。TV harness 同时使用 `target="tv"` 和 `theme.tv.json`，交互端型不从 size 推断。
+4. 改规范后直接修改主题、`typography.ts` 或共享组件，运行主题约束测试、相关测试、三端 check／build 和真实预览。不为自有主题增加生成器，也不复制官方组件 token。
 5. 浅深主题、系统字号、键盘／遥控、中文输入、焦点恢复和减少动态分别留证。headless 通过不等于真实宿主或真实数据流程通过。
 
 ### 不这么做会怎样
 
-复制官方 token 会形成第二个默认值；只改某个控件会让同 size 的输入与按钮错位；把已挂载误当成当前可见会漏掉滚动回归。修复应回到官方组件、共享适配器或布局 owner，不在页面补偏移。
+复制官方组件 token 会形成第二个默认值，并在依赖升级后悄悄偏离；只改某个控件会让同 size 的输入与按钮错位；把已挂载误当成当前可见会漏掉滚动回归。修复应回到官方组件、共享适配器或布局 owner，不在页面补偏移。
 
 ### 真实能力边界
 
@@ -53,163 +48,88 @@ official:
 
 ## Colors
 
-直接采用官方默认的浅／深语义角色及全部组件派生色：`primary`、`secondary`、`muted`、`accent`、`destructive`、`border`、`input`、`ring`、`sidebar-*`、状态前景和浮层角色。不再使用桌面橙色／TV 白环等独立基础配色。品牌色只用于身份标识，不覆盖官方 primary 或 selected。
+直接采用官方默认的浅／深语义角色及组件派生色：`background`、`foreground`、`primary`、`secondary`、`muted`、`accent`、`destructive`、`border`、`input`、`ring`、`sidebar-*`、状态前景和浮层角色。它们由 `nsh-base` 与 `nsh-longbridge` 提供，红果主题不重写，也不出现 `button-*`、`input-*`、`dialog-*`、`menu-*` 等组件 token。品牌色只用于身份标识，不覆盖官方 primary 或 selected。
 
-### 两端共用官方主题
+### 两端共用产品色
 
-`theme.json` 与 `theme.tv.json` 的基础键、值与派生关系完全相同。指针／触控密度由官方组件依据宿主输入模型选择；遥控焦点与确认编辑由产品组合提供，不增加另一套基础色值。
+`theme.json` 与 `theme.tv.json` 的产品颜色完全相同；差异只在内容字号和 TV 的控件尺寸覆盖。基础语义色与组件派生色不进入应用主题。指针／触控密度由官方组件依据宿主输入模型选择；遥控焦点与确认编辑由产品组合提供，不增加另一套基础色值。
 
 ### 角色
 
 正常、hover、active、focus、invalid、disabled 使用官方命名和优先级。checked／open 属于形态而非独立状态后缀。填色、前景、边界按官方配对，不把内容分隔线、输入边界和焦点互换。
 
+### 通用内容表面色阶
+
+官方主题提供基础语义色及组件状态，但不定义内容分组、强调块和内容选中的通用层级。产品层不另写一套中性 hex：所有内容表面都在官方 `background` 与 `foreground` 之间用 `color-mix(in oklab, …)` 推导，分隔线也从官方 `foreground` 派生。这样主题改变 `background`／`foreground` 时，产品表面、桌面和 TV 会一起跟随，不会复制出一套脱离主题的灰色。
+
+| 层级   | 角色               | 推导（浅色／深色）                 | 默认 neutral 解析    | 用途                                                                   |
+| ------ | ------------------ | ---------------------------------- | -------------------- | ---------------------------------------------------------------------- |
+| 0 画布 | 官方 `background`  | 不新增                             | `#ffffff`／`#0a0a0a` | 页面画布；不为了分区再复制同值 token                                   |
+| 1 平面 | `surface-subtle`   | `foreground` 2%／7% 混入背景       | `#f9f9f9`／`#171717` | 唯一基础分组面：筛选区、摘要、列表组、内容卡、设置面板、空态与加载容器 |
+| 2 平面 | `surface-strong`   | `foreground` 4%／15% 混入背景      | `#f4f4f4`／`#272727` | 需要明显强调的模块与图标承托，如未读项；替代第 1 层，不叠在第 1 层上   |
+| 交互   | `surface-hover`    | `foreground` 7%／21% 混入背景      | `#ebebeb`／`#333333` | app 组合的 hover 与整行 `focus-within` 终态；焦点环仍由官方控件提供    |
+| 交互   | `surface-active`   | `foreground` 10%／27% 混入背景     | `#e3e3e3`／`#404040` | app 组合按下时的瞬时终态                                               |
+| 交互   | `surface-selected` | 与 `surface-active` 同档，独立语义 | `#e3e3e3`／`#404040` | 完整内容块与列表行的常驻选中终态；紧凑选项使用 `choice-selected`       |
+| 边界   | `divider-subtle`   | `foreground` 8% 混入透明           | 随所在表面合成       | 内容组内的 1 px 分隔线；是边界角色，不是表面档位                       |
+
+浅色向前景方向逐级变深，深色逐级变亮；交互终态混入不透明的背景，因此不依赖父层颜色，也不会在替换底色后变弱。`surface-active` 与 `surface-selected` 当前共用同一明度，但语义分开，按压与选中以后可以独立调整。
+
+1. **一个区域一层基础平面。** 画布上选 `surface-subtle` 或 `surface-strong` 之一；不在任一平面上再套另一层内容表面。需要继续分组时用留白、排版和 `divider-subtle`。列表行、卡片和筛选块不再各自铺一层近似底色。
+2. **先画布，再一次升级。** 内容去掉底色仍清楚时不加平面；确实需要成组时加 `surface-subtle`，设置页的连续面板也属于这一级；只有需要明显强调时才用 `surface-strong`。不增加第三层常驻内容底色。
+3. **状态替换底色，不叠透明度。** 默认 → hover → active；选中项使用 `surface-selected` 并优先于 hover，不把 hover／active 与常驻选中叠在一起。官方 Button、Input、Tabs、Checkbox 等继续使用组件自己的 hover、active、checked、open 和焦点角色。
+4. **分隔线只画内容边界。** 优先用留白分组，确实需要线时用 `divider-subtle`；它不承担卡片外框、输入边界、焦点环或官方组件状态。`skeleton` 等加载占位继续使用官方组件 token。
+5. **前景仍由官方配对。** 内容表面使用官方 `foreground` 与语义前景；着色后要按最终合成色检查文字对比度，不假设 `muted-foreground` 在每个表面都保持相同可读性。
+
+### 常驻选中表面
+
+官方 Button 把 `selected` 与 ghost hover 共用为同一填充，浅色表面的常驻选中因此不够清楚。产品组合拥有常驻选中表面，不借用或改写 Button 的状态颜色：外层承托选中表面，内部 Button 使用官方 `link` variant 的透明填充，按钮继续负责尺寸、按压、焦点、禁用与可访问状态。
+
+- 桌面侧栏的 `NavigationItem` 使用 `navigation-selected`；导航行面积大，浅色取 6%，深色取 15%，在两种外观下都能与 `sidebar` 区分，又不至于比内容选中态更重。
+- 筛选项、日期人群等紧凑的 `ChoiceList` 选项使用 `choice-selected`，浅色取 8%，深色取 21%；未选中项继续使用官方 `ghost`。它在 `surface-subtle` 上保持明显对比，同时比 `surface-selected` 轻，避免紧凑选项过重。
+
+| 角色                  | 推导（浅色／深色）            | 默认 neutral 解析    | 用途                                                                   |
+| --------------------- | ----------------------------- | -------------------- | ---------------------------------------------------------------------- |
+| `navigation-selected` | `foreground` 6%／15% 混入背景 | `#eeeeee`／`#272727` | 桌面侧栏当前导航项的外层表面；不用于内容分组                           |
+| `choice-selected`     | `foreground` 8%／21% 混入背景 | `#e8e8e8`／`#333333` | `ChoiceList` 当前选项的外层表面；不替代完整内容块的 `surface-selected` |
+
 ### 页面里不写裸色
 
-页面、渐变、透明遮罩和阴影都使用语义角色。图片内容本身不属于界面色板。影院是官方未提供的媒体语境，以下颜色只能供影院组合与品牌身份使用；`skeleton-surface` 是内容加载承载面的缺失角色，指向官方 muted。
+页面、渐变、透明遮罩和阴影都使用语义角色。图片内容本身不属于界面色板。红果自有颜色只保留以下角色，可执行值在 `packages/ui/theme.json` 与 `theme.tv.json`：
 
-```yaml
-red-product:
-  colors:
-    brand:
-      light: '#fa7705'
-      dark: '#fa7705'
-    brand-foreground:
-      light: '#111111'
-      dark: '#111111'
-    discovery-art:
-      light: '#f4e9df'
-      dark: '#2d241f'
-    skeleton-surface:
-      light: 'var(--muted)'
-      dark: 'var(--muted)'
-    cinema:
-      light: '#000000'
-      dark: '#000000'
-    cinema-foreground:
-      light: '#f7f7f7'
-      dark: '#f7f7f7'
-    cinema-muted:
-      light: '#9a9a9a'
-      dark: '#9a9a9a'
-    cinema-control:
-      light: '#212323'
-      dark: '#212323'
-    cinema-active:
-      light: '#3a3c3c'
-      dark: '#3a3c3c'
-    cinema-focus:
-      light: '#ffffff'
-      dark: '#ffffff'
-    cinema-transparent:
-      light: '#00000000'
-      dark: '#00000000'
-  spacing:
-    none: 0
-    xxs: 1
-    xs: 2
-    sm: 3
-    md: 4
-    lg: 6
-    xl: 8
-    2xl: 10
-    3xl: 12
-```
+- 品牌：`brand`（`#fa7705`）与 `brand-foreground`（`#111111`），只用于身份标识。
+- 发现艺术底：`discovery-art`（浅色 `#f4e9df`／深色 `#2d241f`）。
+- 影院：`cinema`（`#000000`）、`cinema-foreground`（`#f7f7f7`）、`cinema-muted`（`#9a9a9a`）、`cinema-control`（`#212323`）、`cinema-active`（`#3a3c3c`）、`cinema-focus`（`#ffffff`）、`cinema-transparent`（`#00000000`）。
+- 内容表面与分隔：上面已定义的 `surface-*`、`navigation-selected`、`choice-selected`、`divider-subtle`。
+
+加载占位直接使用官方 `skeleton`，不再复制同值别名。
 
 ## Typography
 
-官方控件使用 `font-size-xs/sm/md/lg` 与官方 line-height 配对；默认控件文字为 12／13／14／14，图标为 12／14／16／16。正文遵循官方 Tailwind 字级（12／14／16／18）；系统 UI 字体，不另引入字体发行依赖。TV 的控件标签仍用官方字号，只有顶部导航标签取 18。
+官方控件从 `text-control` seed 派生控件文字与图标尺寸，默认控件文字为 12／13／14／14，图标由主题中的 `icon-size-*` 提供 12／14／16／16；正文 class 继续使用 Tailwind 的 12／14／16／18。系统 UI 字体，不另引入字体发行依赖。TV 的控件标签仍用官方字号，只有顶部导航标签取 18。
 
 ### 字号只有一个入口
 
-控件的字体、图标与尺寸交给官方组件，产品内容用 `UiText role`。桌面角色补充影视内容层级；TV 使用同一组角色名和权重／行高比例，字号由 TV 主题提供。body／meta／caption／numeric 在桌面引用官方 token。标题和长剧名允许换行，系统字号增长时容器随内容增长。
+控件的字体、图标与尺寸交给官方组件，产品内容用 `UiText role`。角色名、字重、行高与字距在 `packages/ui/src/typography.ts` 直接维护；字号在 `theme.json`／`theme.tv.json` 的 `text-*` 角色中维护。TV 沿用同一组权重和行高比例，只替换内容字号。
 
-```yaml
-red-typography:
-  display:
-    font-size: 32px
-    font-weight: 500
-    line-height: 1.2
-    letter-spacing: -0.01
-  page:
-    font-size: 24px
-    font-weight: 600
-    line-height: 1.3333333333333333
-  section:
-    font-size: 20px
-    font-weight: 600
-    line-height: 1.4
-  title:
-    font-size: 'var(--text-lg)'
-    font-weight: 600
-    line-height: 1.5555555555555556
-  content-title:
-    font-size: 'var(--text-lg)'
-    font-weight: 600
-    line-height: 1.5555555555555556
-  body:
-    font-size: 'var(--text-base)'
-    font-weight: 400
-    line-height: 1.5
-  meta:
-    font-size: 'var(--text-sm)'
-    font-weight: 400
-    line-height: 1.4285714285714286
-  caption:
-    font-size: 'var(--text-xs)'
-    font-weight: 400
-    line-height: 1.3333333333333333
-  numeric:
-    font-size: 'var(--text-sm)'
-    font-weight: 400
-    line-height: 1.4285714285714286
-    font-feature: '"tnum" 1'
-```
+| 角色            | 桌面 | TV  | 字重 | 行高  | 其他         |
+| --------------- | ---- | --- | ---- | ----- | ------------ |
+| `display`       | 32   | 28  | 500  | 1.2   | 字距 -0.01em |
+| `page`          | 24   | 22  | 600  | 1.333 |              |
+| `section`       | 20   | 18  | 600  | 1.4   |              |
+| `title`         | 18   | 18  | 600  | 1.556 |              |
+| `content-title` | 18   | 14  | 600  | 1.556 |              |
+| `body`          | 16   | 14  | 400  | 1.5   |              |
+| `meta`          | 14   | 12  | 400  | 1.429 |              |
+| `caption`       | 12   | 12  | 400  | 1.333 |              |
+| `numeric`       | 14   | 12  | 400  | 1.429 | `tnum`       |
+
+标题和长剧名允许换行，系统字号增长时容器随内容增长。
 
 ### TV 字号与控件
 
-TV 沿用同一套官方组件和角色名，只按 10-foot 观看重设主题取值。内容角色：重点 28、页面 22、区块 18、标题 18、片名 14、正文 14、辅助 12、说明 12、数字 12；权重和行高沿用桌面比例。控件高度：小 32、中 36、大／导航 40；图标 16／18／20。顶部导航标签 18，其余控件文字保持官方 14。品牌字标使用品牌锁定尺寸（默认 26、紧凑 20），不进入内容角色字号。
+TV 沿用同一套官方组件和角色名，只按 10-foot 观看重设主题取值。内容角色见上表；控件高度：小 32、中 36、大／导航 40；触控档位同为 32／36／40，xs 保留 24／32；图标 16／18／20。顶部导航标签 18，其余控件文字保持官方 14。品牌字标使用品牌锁定尺寸（默认 26、紧凑 20），不进入内容角色字号。
 
-```yaml
-red-typography-tv:
-  display:
-    font-size: 28px
-  page:
-    font-size: 22px
-  section:
-    font-size: 18px
-  title:
-    font-size: 18px
-  content-title:
-    font-size: 14px
-  body:
-    font-size: 14px
-  meta:
-    font-size: 12px
-  caption:
-    font-size: 12px
-  numeric:
-    font-size: 12px
-```
-
-```yaml
-red-tv:
-  tokens:
-    control-height-sm: 32
-    control-height-md: 36
-    control-height-lg: 40
-    control-height-touch-sm: 32
-    control-height-touch-md: 36
-    control-height-touch-lg: 40
-    button-height-sm: 32
-    button-height-md: 36
-    button-height-lg: 40
-    button-height-sm-touch: 32
-    button-height-md-touch: 36
-    button-height-lg-touch: 40
-    icon-size-sm: 16
-    icon-size-md: 18
-    icon-size-lg: 20
-```
+`theme.tv.json` 只覆盖这些 `control-height-*`、`control-height-touch-*`、`icon-size-*` 和内容字号；`button-height-*`、`input-height-*`、菜单、日历与标签页等官方组件尺寸由 `nsh-longbridge` 根据同一组语义值自动派生，不复制到主题。
 
 ## Layout
 
@@ -219,7 +139,7 @@ red-tv:
 
 ### 间距
 
-官方 `spacing=4` 是唯一间距单位。红果 `space(name)` 只是上方 spacing 倍数的内容关系别名，不覆盖 Button、Input 或其他官方组件的内距。
+主题中的 `spacing=4` 是唯一间距单位，同时供 Tailwind、官方组件与产品布局使用。红果 `space(name)` 直接按 `spacing` 乘倍数计算，不在主题里另存 `space-*`，也不覆盖 Button、Input 或其他官方组件的内距。
 
 ### 间距档位是唯一刻度
 
@@ -231,11 +151,11 @@ app 装配 desktop／tv 和宿主输入策略；基础组件不从 size 推断 T
 
 ## Elevation & Depth
 
-基础浮层采用官方 surface、overlay、shadow token 和投影档位，不维护旧双层固定黑色投影。内容页优先用留白和分隔，不给普通区域反复套卡片。
+基础浮层采用官方 surface、overlay、shadow token 和投影档位，不维护旧双层固定黑色投影。内容页优先用留白和分隔，不给普通区域反复套卡片；需要成组时只加一层 `surface-subtle`，只有明确强调的模块才用 `surface-strong`，同一层级不叠第二层表面。
 
 ## Shapes
 
-官方 radius seed 为 10，派生 xs／sm／md／lg／xl；基础控件读取自己的官方 radius token。头像、滑杆拇指等有意圆形遵循官方组件规则。
+官方 radius seed 由 `nsh-base` 提供，默认 10，官方组件据此派生 xs／sm／md／lg／xl；基础控件读取自己的派生圆角。产品 `radius(name)` 从同一个 seed 计算相同关系，不再向主题复制 `radius-*`。头像、滑杆拇指等有意圆形遵循官方组件规则。
 
 ### 圆角同样只有档位
 
@@ -292,13 +212,13 @@ app 装配 desktop／tv 和宿主输入策略；基础组件不从 size 推断 T
 
 Windows 的原生窗口按钮背景和命中区域与 48 points 标题栏等高，关闭按钮贴齐窗口右边界。共享 `nsh.json` 不设置 `controlsOffset`；macOS 的专用偏移由 `TitleBar` 按平台初始化，避免 Windows 同时受到上下内缩和右侧留白影响。
 
-标题栏保留原生拖动与双击最大化，使用 48 points 高度，即一行控件：32 的搜索框加上下各 8。macOS 与 Windows 保留平台原生系统按钮，内容按其实际占用宽度让位；macOS 的系统按钮由 `titleBar.controlsOffset` 放在距左 16、距上 17 处：左边与侧栏的 `space('md')` 同轴，17 让 14 高的原生按钮在 48 行内居中（可见圆点距上 18），四边间距视觉一致；品牌紧接系统按钮之后，保留 `space('sm')` 内距。Linux 的 GTK 控件尺寸与间距不可调且不读应用设置，改为无边框窗口，由应用在标题栏末端自绘最小化、最大化、关闭三个按钮（各以系统窗口按钮标记，尺寸取官方 md 控件方形）与八条窗口缩放边；Web 宿主没有自己的窗口，同样由应用绘制这一组按钮，但不绘缩放边。无边框窗口在最外缘用 1 point `border` token 画出可见边界，补足 GTK CSD 阴影与圆角被移除后的轮廓；Web 同样绘制该边界，全屏不绘；macOS 与 Windows 的原生 frame 已提供边框与阴影，不重复绘制。搜索采用官方 md 尺寸，按标题栏下方的内容列居中；品牌留在侧栏轴，搜索不以整窗居中，避免相对正文视觉偏左。侧栏宽 176 points，两侧留 `space('md')`。导航行用官方 lg 高度，行背景（悬停与选中）沿用 `space('md')` 整行宽度，行内左右收到 `space('sm')`，图标与文字从同一条左缘起排。组内以 `space('xxs')` 排列，主导航和个人片单间隔 `space('lg')`。当前项沿用官方选中状态并加重文字，其余项的图标使用次要前景色。底部沿用侧栏底色，与导航共用左右边距，底边留 `space('xs')`。左侧账号入口是 28 points 的固定头像，按钮与头像同尺寸，悬停不出现比头像更大的圆底，焦点环保留；右侧放置两个官方 md 尺寸的方形快捷按钮，两键左右外缘与导航行背景对齐。标题栏与侧栏共用底色，内容区用独立底色和左上角圆角分层。内容容器延续统一 gutter 和最大宽度，顶部为 `space('lg')`，滚动内容保留焦点环空间。
+标题栏保留原生拖动与双击最大化，使用 48 points 高度，即一行控件：32 的搜索框加上下各 8。macOS 与 Windows 保留平台原生系统按钮，内容按其实际占用宽度让位；macOS 的系统按钮由 `titleBar.controlsOffset` 放在距左 16、距上 17 处：左边与侧栏的 `space('md')` 同轴，17 让 14 高的原生按钮在 48 行内居中（可见圆点距上 18），四边间距视觉一致；品牌紧接系统按钮之后，保留 `space('sm')` 内距。Linux 的 GTK 控件尺寸与间距不可调且不读应用设置，改为无边框窗口，由应用在标题栏末端自绘最小化、最大化、关闭三个按钮（各以系统窗口按钮标记，尺寸取官方 md 控件方形）与八条窗口缩放边；Web 宿主没有自己的窗口，同样由应用绘制这一组按钮，但不绘缩放边。无边框窗口在最外缘用 1 point `border` token 画出可见边界，补足 GTK CSD 阴影与圆角被移除后的轮廓；Web 同样绘制该边界，全屏不绘；macOS 与 Windows 的原生 frame 已提供边框与阴影，不重复绘制。搜索采用官方 md 尺寸，按标题栏下方的内容列居中；品牌留在侧栏轴，搜索不以整窗居中，避免相对正文视觉偏左。侧栏宽 176 points，两侧留 `space('md')`。导航行用官方 lg 高度，行宽沿用 `space('md')` 整行宽度，行内左右收到 `space('sm')`，图标与文字从同一条左缘起排。组内以 `space('xxs')` 排列，主导航和个人片单间隔 `space('lg')`。当前项由 `NavigationItem` 外层使用 `navigation-selected`，内部 Button 使用官方 `link` variant 的透明填充；其余项使用官方 ghost，图标使用次要前景色。底部沿用侧栏底色，与导航共用左右边距，底边留 `space('xs')`。左侧账号入口是 28 points 的固定头像，按钮与头像同尺寸，悬停不出现比头像更大的圆底，焦点环保留；右侧放置两个官方 md 尺寸的方形快捷按钮，两键左右外缘与导航行背景对齐。标题栏与侧栏共用官方 `sidebar` 底色，内容区用独立底色和左上角圆角分层。内容容器延续统一 gutter 和最大宽度，顶部为 `space('lg')`，滚动内容保留焦点环空间。
 
 主题切换、账号与导航沿用官方状态动效；搜索联想保留既有 Popover、中文输入、键盘选择和关闭后的来源恢复。窗口缩放只重排内容，减少动态时保持即时反馈，不给外框添加入场动画。
 
 ### 桌面找剧与搜索
 
-找剧以低对比填色收拢三行筛选，标题、筛选面板与海报共用内容左缘。两字筛选标签使用紧凑宽度，选项沿用官方小号按钮与换行。搜索把最近记录聚在一处，建议、热门内容与海报按现有任务顺序呈现。首次加载的海报占位与成品共用列宽、列距和封面比例。分页失败由桌面 Toast 提示，重试按钮留在列表末尾。
+找剧以低对比填色收拢三行筛选，标题、筛选面板与海报共用内容左缘。两字筛选标签使用紧凑宽度，选项沿用官方小号按钮与换行；选中项由 `ChoiceList` 外层使用 `choice-selected`，内部 Button 使用官方 `link` variant 的透明填充。搜索把最近记录聚在一处，建议、热门内容与海报按现有任务顺序呈现。首次加载的海报占位与成品共用列宽、列距和封面比例。分页失败由桌面 Toast 提示，重试按钮留在列表末尾。
 
 | 状态变化                           | Owner／工具                                                             | 减少动态                       |
 | ---------------------------------- | ----------------------------------------------------------------------- | ------------------------------ |
@@ -402,7 +322,7 @@ Windows 的原生窗口按钮背景和命中区域与 48 points 标题栏等高�
 
 ### 桌面设置
 
-页面保持「设置」标题，顶部 Tabs 切换分类；标签行 40 高、24 间距，吸顶并在底部收一条分隔线。单类内容随整页滚动，内容全宽，不再重复 20 分区标题。分区内以浅底、留白和控件对齐区分设置。设置行由标签、控件和布局表达偏好；补充说明只保留改变决定的范围、后果或恢复方式，不重复标签。账号以身份行呈现，本机数据保留恢复默认，关于作为末类。窄窗口的设置行将控件折到标签下方。桌面保存失败由 Toast 提示，已有重试动作留在原行。恢复默认沿用确认框。版本、下载进度、更新说明和重试操作集中在应用更新区。
+页面保持「设置」标题，顶部 Tabs 切换分类；标签行 40 高、24 间距，吸顶并在底部收一条分隔线。单类内容随整页滚动，内容全宽，不再重复 20 分区标题。分区使用 `surface-subtle` 连续面板，行间以 `divider-subtle` 细分隔线区分；留白和控件对齐表达设置层级。设置行由标签、控件和布局表达偏好；补充说明只保留改变决定的范围、后果或恢复方式，不重复标签。账号以身份行呈现，本机数据保留恢复默认，关于作为末类。窄窗口的设置行将控件折到标签下方。桌面保存失败由 Toast 提示，已有重试动作留在原行。恢复默认沿用确认框。版本、自动检查、下载进度、更新说明和重试操作并入关于。
 
 | 状态变化                 | Owner／工具                                 | 减少动态 |
 | ------------------------ | ------------------------------------------- | -------- |
@@ -464,7 +384,7 @@ Windows 的原生窗口按钮背景和命中区域与 48 points 标题栏等高�
 
 官方唯一尺寸为 `xs`／`sm`／`md`／`lg`。桌面指针高度 24／28／32／36，触控高度 32／36／40／48；TV 主题把 `sm`／`md`／`lg` 设为 32／36／40，导航和主播放使用 `lg` 40，触控最小命中目标仍由官方 hit slop 补足，不把视觉高度强制改成命中高度。控件的内距、图标、字号、圆角与高度协调变化；输入的触控文字遵循官方 input 规格。
 
-`controlMetrics(size)` 供红果组合度量，读取官方 `control-height-*`／`control-height-touch-*`、`text-control-*`、`button-padding-x-*`、`icon-size-*` 和 `button-radius`，不得重新输出 `control-sm/md/lg-*` 表。 对于无法通过官方图标槽传入的 Lucide 图标，`iconPaddingHorizontal` 按锁定 Longbridge 的 Button 公式获得同等内距。TV 确认输入、行焦点、返回、来源恢复都是显式行为 props。
+`controlMetrics(size)` 供红果组合度量：高度与图标读取主题中的 `control-height-*`／`control-height-touch-*`、`icon-size-*`；文字、内距、间距、圆角和边框从官方 `text-control`、`spacing`、`radius` seed 及锁定版本的固定关系计算，不复制 `button-padding-x-*`、`text-control-*`、`button-radius` 等派生 token。 对于无法通过官方图标槽传入的 Lucide 图标，`iconPaddingHorizontal` 按锁定 Longbridge 的 Button 公式获得同等内距。TV 确认输入、行焦点、返回、来源恢复都是显式行为 props。
 
 ### 标签列表
 
@@ -502,7 +422,7 @@ Button、Input、Field、Checkbox、Switch、Slider、Tabs、RadioGroup、Select
 
 ### 统一图标
 
-固定 Lucide 1.43.0，直接使用官方 `nsh-icon` 0.2.3 的 `Icon` 与 `nsh-icon-lucide` 0.2.3 的图标常量，不保留本地图标包装或名称映射。颜色使用语义 text class 或继承所属控件；需要指定尺寸时读取官方 `icon-size-*` token。Longbridge 控件自带的 `icon` 属性只接受其内置 `IconName`，完整 Lucide 常量作为 `nsh-icon` 的 `Icon` 子内容传入。来源以官方包和依赖锁为准，不复制 SVG 或维护逐图哈希清单。禁止手写／手改 SVG path、混入其他图标库或用字符／emoji 替代；品牌标识与原生控件自带图标除外。
+固定 Lucide 1.43.0，直接使用官方 `nsh-icon` 0.2.3 的 `Icon` 与 `nsh-icon-lucide` 0.2.3 的图标常量，不保留本地图标包装或名称映射。颜色使用语义 text class 或继承所属控件；需要指定尺寸时读取主题保留的 `icon-size-*` 度量。Longbridge 控件自带的 `icon` 属性只接受其内置 `IconName`，完整 Lucide 常量作为 `nsh-icon` 的 `Icon` 子内容传入。来源以官方包和依赖锁为准，不复制 SVG 或维护逐图哈希清单。禁止手写／手改 SVG path、混入其他图标库或用字符／emoji 替代；品牌标识与原生控件自带图标除外。
 
 ## Do's and Don'ts
 

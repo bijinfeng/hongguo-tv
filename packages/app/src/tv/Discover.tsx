@@ -47,7 +47,7 @@ function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscover
   return (
     <View
       testID="category-tv-filters"
-      class="flex-row items-start rounded-xl bg-muted/50"
+      class="flex-row items-start rounded-xl bg-surface-subtle"
       style={{ gap: space('sm'), paddingHorizontal: space('md'), paddingVertical: space('xs') }}
     >
       <View class="flex-1 min-w-0">{filterGroup('genre', '类型')}</View>

@@ -23,7 +23,7 @@ import type { Store } from '../store';
 
 const description = '追更的剧有新集时，会在这里提醒你一次。';
 const rowFrame = (unread = false) => ({
-  class: `flex-row min-w-0 items-center rounded-xl ${unread ? 'bg-muted/60' : 'bg-muted/30'}`,
+  class: `flex-row min-w-0 items-center rounded-xl ${unread ? 'bg-surface-strong' : 'bg-surface-subtle'}`,
   style: { gap: space('xs'), paddingHorizontal: space('sm'), paddingVertical: space('sm') },
 });
 
@@ -96,7 +96,7 @@ export function Notifications(props: { store: Store }) {
         </If>
       </View>
       <If when={!page.signedIn()}>
-        <View class="rounded-xl bg-muted/30">
+        <View class="rounded-xl bg-surface-subtle">
           <SignedOut
             action={
               <SignedOutLogin
@@ -165,6 +165,7 @@ function TvNotificationRow(props: {
 }) {
   const register = notificationRowActions(props);
   const unread = () => !props.item.read;
+  const detailTone = () => (unread() ? 'default' : 'muted');
   return (
     <View
       class={rowFrame(unread()).class}
@@ -191,11 +192,11 @@ function TvNotificationRow(props: {
               <Badge variant="default">{'未读'}</Badge>
             </If>
           </View>
-          <UiText role="meta" tone="muted">
+          <UiText role="meta" tone={detailTone()}>
             {notificationDetail(props.item)}
           </UiText>
           <If when={props.item.episode !== undefined}>
-            <UiText role="meta" tone="muted">{`第 ${props.item.episode} 集`}</UiText>
+            <UiText role="meta" tone={detailTone()}>{`第 ${props.item.episode} 集`}</UiText>
           </If>
         </View>
         <View class="shrink-0" style={{ gap: space('xs') }}>

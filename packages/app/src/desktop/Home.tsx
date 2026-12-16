@@ -254,7 +254,7 @@ function ContinueTile(props: { entry: ContinueEntry; onNavigate: () => void }) {
         accessibilityLabel={entry.accessibilityLabel()}
         onPress={() => entry.resume(() => resumeRef?.focus())}
         style={{ padding: 0 }}
-        class={`flex-1 min-w-0 rounded-(--radius) bg-muted/50 hover:bg-muted active:bg-border ${focusRingClass(4)}`}
+        class={`flex-1 min-w-0 rounded-(--radius) bg-surface-subtle hover:bg-surface-hover active:bg-surface-active ${focusRingClass(4)}`}
       >
         <View class="flex-row items-center" style={{ padding: space('sm'), gap: space('sm') }}>
           <View class="shrink-0" style={{ width: 48 }}>
@@ -292,7 +292,7 @@ function ContinueEmpty(props: { rail: ContinueRail }) {
       <CardContent>
         <View class="flex-row items-center" style={{ gap: space('md') }}>
           <View
-            class="shrink-0 items-center justify-center rounded-full bg-accent"
+            class="shrink-0 items-center justify-center rounded-full bg-surface-strong"
             style={{ width: 44, height: 44 }}
           >
             <Icon icon={Search} class="text-foreground" />
@@ -332,7 +332,7 @@ function ContinueSkeleton() {
         {() => (
           <View style={{ width: continueTileWidth() }}>
             <View
-              class="flex-row items-center rounded-(--radius) bg-muted/50"
+              class="flex-row items-center rounded-(--radius) bg-surface-subtle"
               style={{ padding: space('sm'), gap: space('sm') }}
             >
               <Skeleton style={{ width: 48, height: 64 }} />

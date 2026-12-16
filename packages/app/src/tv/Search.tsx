@@ -49,7 +49,7 @@ export function Search(props: { store: Store }) {
       </If>
       <View class="flex-1 min-h-0 flex-row" style={{ gap: 24 }}>
         <View
-          class="min-h-0 rounded-xl bg-muted/40"
+          class="min-h-0 rounded-xl bg-surface-subtle"
           style={{
             width: fontScale() >= 1.25 ? 332 : 292,
             gap: space('sm'),

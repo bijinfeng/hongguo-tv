@@ -9,6 +9,12 @@ export type ControlSize = import('nsh-longbridge').Size;
 
 // Longbridge reduces each side by this share of its spacing token when an icon slot is used.
 const iconPaddingReduction = { xs: 0.5, sm: 0.5, md: 1, lg: 2 } as const;
+const controlTextInset = { xs: 2, sm: 1, md: 0, lg: 0 } as const;
+const buttonPaddingSteps = { xs: 2, sm: 3, md: 4, lg: 6 } as const;
+const controlGapSteps = { xs: 1, sm: 1, md: 2, lg: 2 } as const;
+
+/** Hairline border, always one point. */
+export const border = 1;
 
 /** Official Tailwind line-height pairing, also used by product content that embeds control text. */
 export const controlLineHeight = (fontSize: number) =>
@@ -24,54 +30,52 @@ export const controlMetrics = (
   input: 'pointer' | 'touch' = platform.desktop ? 'pointer' : 'touch',
 ) => {
   const height = token(`control-height-${input === 'pointer' ? '' : 'touch-'}${size}`);
-  const fontSize = Number(token(`text-control-${size}`));
+  const fontSize = token('text-control') - controlTextInset[size];
   const lineHeight = controlLineHeight(fontSize);
-  const paddingHorizontal = token(`button-padding-x-${size}`);
+  const spacing = token('spacing');
+  const paddingHorizontal = spacing * buttonPaddingSteps[size];
   return {
     height,
     fontSize,
     lineHeight,
     paddingHorizontal,
-    iconPaddingHorizontal: paddingHorizontal - token('spacing') * iconPaddingReduction[size],
-    paddingVertical: Math.max(0, (height - lineHeight - token('border-width') * 2) / 2),
-    gap: token('spacing') * (size === 'xs' || size === 'sm' ? 1 : 2),
-    radius: token('button-radius'),
+    iconPaddingHorizontal: paddingHorizontal - spacing * iconPaddingReduction[size],
+    paddingVertical: Math.max(0, (height - lineHeight - border * 2) / 2),
+    gap: spacing * controlGapSteps[size],
+    radius: radius('md'),
     iconSize: token(`icon-size-${size}`),
   };
 };
 
-const spaceTokens = {
-  none: 'space-none',
-  xxs: 'space-xxs',
-  xs: 'space-xs',
-  sm: 'space-sm',
-  md: 'space-md',
-  lg: 'space-lg',
-  xl: 'space-xl',
-  '2xl': 'space-2xl',
-  '3xl': 'space-3xl',
+const spaceSteps = {
+  none: 0,
+  xxs: 1,
+  xs: 2,
+  sm: 3,
+  md: 4,
+  lg: 6,
+  xl: 8,
+  '2xl': 10,
+  '3xl': 12,
 } as const;
 
-export type SpaceToken = keyof typeof spaceTokens;
+export type SpaceToken = keyof typeof spaceSteps;
 
 /** One step of the spacing scale in the current theme. */
-export const space = (name: SpaceToken) => token(spaceTokens[name]);
+export const space = (name: SpaceToken) => token('spacing') * spaceSteps[name];
 
-const radiusTokens = {
-  sm: 'radius-sm',
-  md: 'radius-md',
-  lg: 'radius-lg',
-  xl: 'radius-xl',
-  full: 'badge-radius',
+const radiusOffsets = {
+  sm: -4,
+  md: -2,
+  lg: 0,
+  xl: 4,
 } as const;
 
-export type RadiusToken = keyof typeof radiusTokens;
+export type RadiusToken = keyof typeof radiusOffsets | 'full';
 
 /** One step of the corner radius scale in the current theme. */
-export const radius = (name: RadiusToken) => token(radiusTokens[name]);
-
-/** Hairline border, always one point. */
-export const border = 1;
+export const radius = (name: RadiusToken) =>
+  name === 'full' ? 9999 : Math.max(0, token('radius') + radiusOffsets[name]);
 
 /** Independent focus outline, two hairline units. */
 export const focusRing = border * 2;
@@ -133,5 +137,5 @@ export function tvFocusClass(role: TvFocusRole = 'action') {
 /** The two label weights the type scale defines. */
 export const weight = {
   regular: () => textWeight('body'),
-  strong: () => Number(token('font-weight-semibold')),
+  strong: () => 600,
 } as const;

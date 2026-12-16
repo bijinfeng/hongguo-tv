@@ -1,5 +1,7 @@
 import { space } from '@hongguo/ui';
 import { SettingsContent as SharedSettingsContent } from '../../pages/settings/content';
+import { SettingsAbout } from '../../pages/settings/about';
+import { UpdateInlineActions } from '../../pages/updates/UpdateInline';
 import { SettingsAppearance } from './appearance';
 import { SettingsDiagnostics } from './diagnostics';
 import { SettingsPlayback } from './playback';
@@ -14,8 +16,19 @@ import type {
 const desktopSections: SettingsSectionRenderers = {
   appearance: (props: SettingsSectionProps) => <SettingsAppearance store={props.store} />,
   playback: (props: SettingsSectionProps) => <SettingsPlayback store={props.store} />,
-  updates: (props: SettingsSectionProps) => (
-    <SettingsUpdates store={props.store} updates={props.updates!} />
+  about: (props: SettingsSectionProps) => (
+    <SettingsAbout
+      updates={props.updates}
+      updateAction={
+        props.updates ? (
+          <UpdateInlineActions updates={props.updates} focusGuard={props.store.focusGuard} />
+        ) : undefined
+      }
+    >
+      <If when={!!props.updates}>
+        <SettingsUpdates store={props.store} updates={props.updates!} />
+      </If>
+    </SettingsAbout>
   ),
   diagnostics: (props: SettingsSectionProps) => <SettingsDiagnostics store={props.store} />,
 };

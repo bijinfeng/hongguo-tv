@@ -38,7 +38,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
                             testID={props.testID ? `${props.testID}-${key()}` : undefined}
 
                             size="md"
-                            class={`w-full bg-muted/40 ${tvFocusClass('key')}`}
+                            class={`w-full bg-surface-subtle ${tvFocusClass('key')}`}
                             variant="ghost"
                             disabled={props.disabled}
                             onPress={() => press(key())}
@@ -73,7 +73,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
               testID={props.testID ? `${props.testID}-backspace` : undefined}
 
               size="sm"
-              class={`bg-muted/40 ${tvFocusClass('key')}`}
+              class={`bg-surface-subtle ${tvFocusClass('key')}`}
               variant="ghost"
               disabled={props.disabled || !props.value}
               onPress={props.onBackspace}
@@ -99,7 +99,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
               testID={props.testID ? `${props.testID}-clear` : undefined}
 
               size="sm"
-              class={`bg-muted/40 ${tvFocusClass('key')}`}
+              class={`bg-surface-subtle ${tvFocusClass('key')}`}
               variant="ghost"
               disabled={props.disabled || !props.value}
               onPress={props.onClear}
