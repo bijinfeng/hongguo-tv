@@ -37,6 +37,22 @@ for (const [name, create, id, invalidId] of [
   });
 }
 
+test('calendar fixture accepts only the registered provider alongside a known drama', async () => {
+  const fixture = await calendarFixture();
+  const read = (query) => fetch(`${fixture.origin}/api/v1/series/seasons${query}`);
+  try {
+    assert.equal((await read('?series_id=101&provider_id=hongguo')).status, 200);
+    for (const query of [
+      '?series_id=101&provider_id=other',
+      '?series_id=101&provider_id=hongguo&provider_id=other',
+      '?series_id=101&provider_id=hongguo&extra=1',
+    ])
+      assert.notEqual((await read(query)).status, 200, query);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test('rankings Web fixture preserves malformed-identity, retry and delayed-detail evidence', async () => {
   const fixture = await rankingsFixture({ destinationFaults: true, detailDelayMs: 30 });
   const detail = (id) =>

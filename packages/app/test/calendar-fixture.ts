@@ -81,6 +81,34 @@ export function calendarFixture(
     }
     reads.push(path);
     if (request.body) return bad('GET request bodies are not accepted');
+    if (url.pathname === '/api/v1/providers')
+      return ok({
+        providers: [
+          {
+            provider_id: 'hongguo',
+            display_name: '红果',
+            protocol_version: 1,
+            enabled: true,
+            trust: 'builtin',
+            publisher: 'host',
+            version: '1.0.0',
+            capabilities: {
+              detail: true,
+              episodes: true,
+              playback_resolve: true,
+              search: true,
+              browse: true,
+              suggestions: true,
+              seasons: true,
+              rankings: true,
+              calendar: true,
+              account: true,
+              share_resolve: false,
+            },
+            routes: [{ route_id: 'hongguo.app', kind: 'app', priority: 1, enabled: true }],
+          },
+        ],
+      });
     if (url.pathname === '/api/v1/library') return ok({ owner_id: '', favorites: [], entries: [] });
     if (url.pathname === '/api/v1/account')
       return ok({
@@ -111,9 +139,14 @@ export function calendarFixture(
         session_id: 'home-fixture',
       });
     if (url.pathname === '/api/v1/series/seasons') {
+      const seriesIds = url.searchParams.getAll('series_id');
+      const providerIds = url.searchParams.getAll('provider_id');
       if (
-        [...url.searchParams.keys()].length !== 1 ||
-        !knownDrama(url.searchParams.get('series_id') ?? '')
+        [...url.searchParams.entries()].length !== seriesIds.length + providerIds.length ||
+        seriesIds.length !== 1 ||
+        !knownDrama(seriesIds[0]) ||
+        providerIds.length > 1 ||
+        providerIds.some((providerId) => providerId !== 'hongguo')
       ) {
         unknown.push(path);
         return bad('Unexpected seasonless calendar drama identity or parameters');
