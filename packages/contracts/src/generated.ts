@@ -2471,7 +2471,7 @@ export interface operations {
             query: {
                 /** @description Exact Provider-native actor ID */
                 actor_id: string;
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
             };
             header?: never;
@@ -2551,7 +2551,7 @@ export interface operations {
                 online_time?: string;
                 /** @description Provider-defined completion-state selector. */
                 creation_status?: string;
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
             };
             header?: never;
@@ -3092,7 +3092,7 @@ export interface operations {
                 subscribe_offset?: number;
                 /** @description Opaque continuation session, at most 1024 control-free bytes. */
                 session_id?: string;
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
             };
             header?: never;
@@ -3160,7 +3160,7 @@ export interface operations {
                 offset?: number;
                 /** @description Opaque continuation session, at most 1024 control-free bytes. */
                 session_id?: string;
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
             };
             header?: never;
@@ -3234,7 +3234,7 @@ export interface operations {
                 session_id?: string;
                 /** @description Up to 128 comma-separated exact series or actor IDs. */
                 shown?: string;
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
             };
             header?: never;
@@ -3308,7 +3308,7 @@ export interface operations {
                 session_id?: string;
                 /** @description At most 128 comma-separated already-shown native identities. */
                 shown?: string;
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
             };
             header?: never;
@@ -3513,7 +3513,7 @@ export interface operations {
     info: {
         parameters: {
             query: {
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
                 /** @description Exact drama ID */
                 series_id: string;
@@ -4100,7 +4100,7 @@ export interface operations {
                 source?: string;
                 /** @description Opaque App continuation; send unchanged */
                 cursor?: string;
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
             };
             header?: never;
@@ -4252,7 +4252,7 @@ export interface operations {
     discovery: {
         parameters: {
             query?: {
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
             };
             header?: never;
@@ -4406,7 +4406,7 @@ export interface operations {
             query: {
                 /** @description Trimmed current term, 0–100 Unicode characters; no controls */
                 q: string;
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
             };
             header?: never;
@@ -4464,7 +4464,7 @@ export interface operations {
                 series_id: string;
                 /** @description Creator albums (1003) are unsupported */
                 content_type?: string;
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
             };
             header?: never;
@@ -4518,7 +4518,7 @@ export interface operations {
     next_season: {
         parameters: {
             query: {
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
                 /** @description Exact Provider-native series ID */
                 series_id: string;
@@ -4582,7 +4582,7 @@ export interface operations {
     series_seasons: {
         parameters: {
             query: {
-                /** @description Stable Provider ID; omitted means hongguo */
+                /** @description Stable Provider ID; omitted uses the default Provider */
                 provider_id?: string;
                 /** @description Exact Provider-native series ID */
                 series_id: string;

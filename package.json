@@ -52,7 +52,7 @@
   },
   "lint-staged": {
     "*": "oxfmt --no-error-on-unmatched-pattern",
-    "*.{ts,tsx,js,mjs,cjs}": "oxlint --deny-warnings"
+    "*.{ts,tsx,js,mjs,cjs}": "oxlint --deny-warnings --no-error-on-unmatched-pattern"
   },
   "commitlint": {
     "extends": [

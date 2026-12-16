@@ -195,7 +195,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -380,7 +380,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -1065,7 +1065,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -1169,7 +1169,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -1300,7 +1300,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -1431,7 +1431,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -1680,7 +1680,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -2435,7 +2435,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -2642,7 +2642,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -2826,7 +2826,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -2910,7 +2910,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -2976,7 +2976,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -3060,7 +3060,7 @@
           {
             "name": "provider_id",
             "in": "query",
-            "description": "Stable Provider ID; omitted means hongguo",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
