@@ -1,6 +1,6 @@
 import { effect, signal, token, View, type ViewRef } from 'nsh';
+import { Button, type InputRef } from 'nsh-longbridge';
 import {
-  Button,
   ConfirmDialog,
   Notice,
   RemoteTextEntry,
@@ -10,7 +10,6 @@ import {
   SidePanel,
   UiText,
   space,
-  type InputRef,
 } from '@hongguo/ui';
 import { errorMessage } from '../../error-messages';
 
