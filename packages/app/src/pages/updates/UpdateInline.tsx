@@ -1,5 +1,6 @@
 import { cleanup, effect, token, View, windowSize, type ViewRef } from 'nsh';
-import { Button, formatDownloadBytes, space, UiText, useErrorToast } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { formatDownloadBytes, space, UiText, useErrorToast } from '@hongguo/ui';
 import {
   isUpdateBusy,
   updatePrimaryAction,

@@ -1,7 +1,7 @@
 import { Scroll, View, type JSX, type ViewRef } from 'nsh';
+import { Button } from 'nsh-longbridge';
 import {
   BackButton,
-  Button,
   CardControl,
   CardControls,
   Notice,

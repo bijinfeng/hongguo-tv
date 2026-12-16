@@ -1,6 +1,6 @@
 import { Text, View, signal } from 'nsh';
+import { Button } from 'nsh-longbridge';
 import {
-  Button,
   ConfirmDialog,
   Controls,
   Notice,

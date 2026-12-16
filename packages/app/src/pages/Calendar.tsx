@@ -1,29 +1,31 @@
 import { Icon } from 'nsh-icon';
 import {
-  CardControl,
   Button,
-  CardControls,
-  ContentArrival,
-  Cover,
-  DateChoice,
   Empty,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from 'nsh-longbridge';
+import {
+  CardControl,
+  CardControls,
+  ContentArrival,
+  Cover,
+  DateChoice,
   ExpandableText,
   LabeledChoiceList,
   Notice,
   SkeletonRegion,
   UiText,
   PosterCard,
-  Tabs,
-  TabsList,
-  TabsTrigger,
   space,
   controlMetrics,
   tvFocusClass,
 } from '@hongguo/ui';
-import { Skeleton } from '@hongguo/ui';
+import { Skeleton } from 'nsh-longbridge';
 import {
   List,
   Scroll,

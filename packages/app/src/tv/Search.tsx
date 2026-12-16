@@ -1,5 +1,6 @@
 import { Scroll, Text, View, fontScale, platform } from 'nsh';
-import { BackButton, Button, Notice, RemoteKeyboard, space, tvFocusClass } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { BackButton, Notice, RemoteKeyboard, space, tvFocusClass } from '@hongguo/ui';
 import { SearchForm } from '../SearchForm';
 import { SearchHistory } from '../pages/search/SearchHistory';
 import { SearchResultColumn, SearchResultCollection, createSearchPage } from '../pages/Search';

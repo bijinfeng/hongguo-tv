@@ -36,7 +36,7 @@ NSH overrides 使用其实际 globals（含 `If/Each`），不启用 React hooks
 
 `@hongguo/app` 根出口指向 `src/index.tsx`，正式页面与业务只在 `src/`；`./testing/*` 仅供显式验收入口使用，状态夹具调用生产控制器，宿主测试加载生产页面；页面回归默认走真实 Rust API，边界用例显式注入受控响应，不维护第二套业务实现。测试出口存在或夹具通过，不代表真实接口、独立安装包或完整功能已验收。
 
-**UI 边界。** 基础组件使用单一 `@hongguo/ui`：`src/index.tsx` 仅导出，内部模块直接导入所属模块，禁止循环回引入口。一个 package 共用 API／值／状态；端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，只维护红果自有语义与少量布局度量，官方组件 token 由 `nsh-longbridge` 派生），尺寸集中于 foundation 并从官方 seed 推导。组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
+**UI 边界。** 官方基础组件直接从 `nsh-longbridge` 导入，产品与测试代码不通过 `@hongguo/ui` 二次转出；`@hongguo/ui` 只拥有红果自己的业务组合、语义封装和设计辅助。该包 `src/index.tsx` 仅负责公开导出，内部模块直接导入所属模块，禁止循环回引入口。一个 package 共用 API／值／状态；端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，只维护红果自有语义与少量布局度量，官方组件 token 由 `nsh-longbridge` 派生），尺寸集中于 foundation 并从官方 seed 推导。组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
 
 日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`，统一使用 NSH Web 宿主和同一份生产 TSX。两者都启动真实 Rust API；页面回归读取真实上游数据，只有失败、极值、竞态等边界用例显式注入网络桩；`--target desktop|tv` 选择布局，`ui:test` 默认覆盖两端并使用独立 `.local/data/ui-test`。行为套件跑 headless，截图套件跑 Web（Chromium）；截图按视口×外观拆分，产物在 `artifacts/ui/web/<target>/`，不重复官方组件和图标的通用测试。每个 App 只有一个原生测试入口 `App.test.tsx`，共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载；原生入口只保留浏览器引擎无法证明的宿主套件（启动、更新器、窗口、Android／IME、真实媒体）。
 

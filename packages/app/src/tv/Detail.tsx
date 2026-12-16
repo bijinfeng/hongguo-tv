@@ -1,7 +1,7 @@
 import { Icon } from 'nsh-icon';
+import { Button } from 'nsh-longbridge';
 import {
   BackButton,
-  Button,
   Cover,
   EpisodeRange,
   ExpandableText,

@@ -9,8 +9,8 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  Notice,
-} from '@hongguo/ui';
+} from 'nsh-longbridge';
+import { Notice } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';
 import { View, Text, lifecycle } from 'nsh';

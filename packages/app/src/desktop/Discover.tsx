@@ -1,15 +1,5 @@
-import {
-  Button,
-  Empty,
-  EmptyContent,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-  FilterChoices,
-  Notice,
-  UiText,
-  space,
-} from '@hongguo/ui';
+import { Button, Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-longbridge';
+import { FilterChoices, Notice, UiText, space } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { View } from 'nsh';
 import { createDiscoverPage, DiscoverResults, discoverDimensions } from '../pages/Discover';

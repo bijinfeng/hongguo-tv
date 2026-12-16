@@ -1,5 +1,6 @@
 import { signal, type ViewRef } from 'nsh';
-import { Button, ConfirmDialog, SettingsRow, SettingsSection } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { ConfirmDialog, SettingsRow, SettingsSection } from '@hongguo/ui';
 
 import type { Store } from '../../store';
 

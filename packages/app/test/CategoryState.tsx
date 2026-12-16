@@ -1,5 +1,5 @@
 import { signal, Text, View, cleanup } from 'nsh';
-import { Button } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
 import { createCategory } from '../src/category';
 import { bindDiagnosticsConsent } from '../src/diagnostics';
 

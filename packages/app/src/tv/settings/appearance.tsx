@@ -1,4 +1,5 @@
-import { SettingsRow, SettingsSection, ToggleGroup, ToggleGroupItem } from '@hongguo/ui';
+import { ToggleGroup, ToggleGroupItem } from 'nsh-longbridge';
+import { SettingsRow, SettingsSection } from '@hongguo/ui';
 import { themeOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';

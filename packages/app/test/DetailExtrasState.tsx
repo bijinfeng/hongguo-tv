@@ -1,5 +1,6 @@
 import { Scroll, View, signal, type ScrollRef, type ViewRef } from 'nsh';
-import { Button, UiText, type ProductTarget } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { UiText, type ProductTarget } from '@hongguo/ui';
 import { DetailExtras } from '../src/DetailExtras';
 
 import type { Drama, SeriesDetail } from '@hongguo/core-client';

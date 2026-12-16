@@ -1,11 +1,5 @@
-import {
-  CardControl,
-  Button,
-  CardControls,
-  CardRoot,
-  FilterChoices,
-  PosterCard,
-} from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { CardControl, CardControls, CardRoot, FilterChoices, PosterCard } from '@hongguo/ui';
 import { signal, Text, View, keymap, type ViewRef } from 'nsh';
 
 /** Exercises the shared card group's public focus and disposal contract. */

@@ -1,4 +1,5 @@
-import { Skeleton, SkeletonRegion, space } from '@hongguo/ui';
+import { Skeleton } from 'nsh-longbridge';
+import { SkeletonRegion, space } from '@hongguo/ui';
 import { View, cleanup, effect, signal, type ViewProps, type ViewRef } from 'nsh';
 
 import type { ReservationItem } from '@hongguo/core-client';

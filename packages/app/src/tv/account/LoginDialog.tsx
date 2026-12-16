@@ -1,6 +1,6 @@
 import { View, token, type ViewRef } from 'nsh';
+import { Button } from 'nsh-longbridge';
 import {
-  Button,
   ChoiceList,
   ContentArrival,
   LabeledChoiceList,

@@ -1,15 +1,10 @@
 import { Icon } from 'nsh-icon';
+import { Button, Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-longbridge';
 import {
-  Button,
   CardControl,
   CardControls,
   ContentArrival,
   Cover,
-  Empty,
-  EmptyContent,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
   UiText,
   controlMetrics,
   radius,

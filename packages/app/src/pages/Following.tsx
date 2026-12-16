@@ -8,9 +8,8 @@ import {
   EmptyMedia,
   EmptyTitle,
   Skeleton,
-  SkeletonRegion,
-  space,
-} from '@hongguo/ui';
+} from 'nsh-longbridge';
+import { SkeletonRegion, space } from '@hongguo/ui';
 import { View, cleanup, effect, type ViewProps, type ViewRef } from 'nsh';
 import { Bell } from 'nsh-icon-lucide';
 

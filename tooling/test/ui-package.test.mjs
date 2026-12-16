@@ -82,7 +82,7 @@ test('every text style that sets a font size also sets its line height', async (
   assert.deepEqual(violations, [], `styles missing lineHeight: ${violations.join(', ')}`);
 });
 
-test('official basics are re-exported without duplicate local components', async () => {
+test('official basics are imported directly without forwarding or duplicate local components', async () => {
   const src = resolve(root, 'packages/ui/src');
   const files = await readdir(src);
   const removed = [
@@ -103,13 +103,68 @@ test('official basics are re-exported without duplicate local components', async
   ];
   for (const name of removed)
     assert.ok(!files.includes(`${name}.tsx`), `${name} must use the official component`);
-  assert.match(
-    await readFile(resolve(src, 'index.tsx'), 'utf8'),
-    /export \* from ['"]nsh-longbridge['"]/,
-  );
+  const forward =
+    /export\s+(?:type\s+)?(?:\*|\{[\s\S]*?\})\s+from\s+['"]nsh(?:\/base|-longbridge)?['"]/;
   const duplicate =
     /export\s+(?:function|class)\s+(?:Button|IconButton|Input|TextInput|Checkbox|Switch|Select|Tabs|Field|Slider|Pagination|Avatar|Badge|Card|Separator|Spinner|Skeleton|Progress|Dialog|Popover|Menu|Tooltip|Toast)\b/;
   for (const file of files.filter((file) => /\.tsx?$/.test(file))) {
-    assert.doesNotMatch(await readFile(resolve(src, file), 'utf8'), duplicate, file);
+    const text = await readFile(resolve(src, file), 'utf8');
+    assert.doesNotMatch(text, forward, `${file} must not re-export nsh-longbridge`);
+    assert.doesNotMatch(text, duplicate, file);
   }
+  const official = new Set(
+    [
+      'Accordion AccordionItem AccordionPanel AccordionTrigger Alert AlertAction AlertDescription AlertDialog',
+      'AlertDialogAction AlertDialogCancel AlertDialogContent AlertDialogDescription AlertDialogFooter AlertDialogHeader',
+      'AlertDialogMedia AlertDialogTitle AlertTitle Avatar AvatarBadge AvatarGroup AvatarGroupCount Badge Breadcrumb',
+      'BreadcrumbEllipsis BreadcrumbItem BreadcrumbLink BreadcrumbList BreadcrumbPage BreadcrumbSeparator Button ButtonGroup',
+      'ButtonGroupSeparator ButtonGroupText Calendar Card CardAction CardContent CardDescription CardFooter CardHeader CardTitle',
+      'Checkbox Combobox Command CommandDialog ContextMenu DataTable DatePicker Dialog DialogClose DialogContent',
+      'DialogDescription DialogFooter DialogHeader DialogTitle DropdownMenu DropdownMenuCheckboxItem DropdownMenuGroup',
+      'DropdownMenuItem DropdownMenuLabel DropdownMenuRadioGroup DropdownMenuRadioItem DropdownMenuSeparator',
+      'DropdownMenuShortcut DropdownMenuSub DropdownMenuSubTrigger Empty EmptyContent EmptyDescription EmptyHeader EmptyMedia',
+      'EmptyTitle Field FieldContent FieldDescription FieldError FieldGroup FieldLabel FieldLegend FieldSeparator FieldSet FieldTitle',
+      'HoverCard Icon Input InputGroup InputGroupAddon InputGroupButton InputGroupPasswordToggle InputRef Kbd KbdGroup Label',
+      'NumberInput Pagination Popover PopoverDescription PopoverHeader PopoverTitle Progress RadioGroup RadioGroupItem',
+      'ResizablePanel ResizablePanelGroup ScrollArea Select SelectionBar SelectionBarAction SelectionBarSeparator Separator Sheet',
+      'SheetClose SheetContent SheetDescription SheetFooter SheetHeader SheetTitle Shimmer Skeleton Slider Spinner Stepper StepperItem',
+      'Switch Table TableBody TableCaption TableCell TableFooter TableHead TableHeader TableRow Tabs TabsClose TabsContent TabsList',
+      'TabsTrigger Textarea TextView ThemeScope TimeField Toaster ToasterOutlet Toggle ToggleGroup ToggleGroupItem Tooltip Tree',
+    ].flatMap((names) => names.split(' ')),
+  );
+  const consumers = [
+    'packages/app/src',
+    'packages/app/test',
+    'packages/ui/dev',
+    'packages/ui/test',
+    'apps',
+  ];
+  const forwarded = [];
+  for (const directory of consumers) {
+    const source = resolve(root, directory);
+    for (const name of await readdir(source, { recursive: true })) {
+      if (!/\.tsx?$/.test(name) || /(?:^|[\\/])\.nsh(?:[\\/]|$)/.test(name)) continue;
+      const text = await readFile(resolve(source, name), 'utf8');
+      for (const match of text.matchAll(
+        /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]([^'"]+)['"]/g,
+      )) {
+        const [, imports, specifier] = match;
+        const projectEntry =
+          specifier === '@hongguo/ui' ||
+          ((directory === 'packages/ui/dev' || directory === 'packages/ui/test') &&
+            /^\.\.\/src(?:\/index(?:\.tsx)?)?$/.test(specifier));
+        if (!projectEntry) continue;
+        for (const item of imports.split(',')) {
+          const imported = item
+            .trim()
+            .replace(/^type\s+/, '')
+            .split(/\s+as\s+/)[0]
+            .trim();
+          if (official.has(imported))
+            forwarded.push(`${directory}/${name}: ${imported} must come from the official entry`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(forwarded, [], forwarded.join('\n'));
 });

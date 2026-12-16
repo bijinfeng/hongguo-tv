@@ -1,10 +1,5 @@
-import {
-  SettingsRow,
-  SettingsSection,
-  SettingsToggleRow,
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@hongguo/ui';
+import { ToggleGroup, ToggleGroupItem } from 'nsh-longbridge';
+import { SettingsRow, SettingsSection, SettingsToggleRow } from '@hongguo/ui';
 import { playbackRateOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';

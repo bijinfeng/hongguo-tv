@@ -1,17 +1,13 @@
 import { View } from 'nsh';
 import {
   Avatar,
-  BackButton,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  ExpandableText,
-  Notice,
-  UiText,
-  space,
-} from '@hongguo/ui';
+} from 'nsh-longbridge';
+import { BackButton, ExpandableText, Notice, UiText, space } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';
 import { PosterPage } from './PosterPage';

@@ -6,7 +6,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '@hongguo/ui';
+} from 'nsh-longbridge';
 import { Icon } from 'nsh-icon';
 import { Bell, BellRing, CalendarDays } from 'nsh-icon-lucide';
 import type { JSX, ViewRef } from 'nsh';

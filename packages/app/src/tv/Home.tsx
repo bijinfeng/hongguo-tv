@@ -11,16 +11,13 @@ import {
   windowSize,
   type ViewRef,
 } from 'nsh';
+import { Button, Card, CardContent, Skeleton } from 'nsh-longbridge';
 import {
-  Button,
-  Card,
-  CardContent,
   CardControl,
   CardControls,
   ContinueCard,
   ContinueCardSkeleton,
   Cover,
-  Skeleton,
   SkeletonRegion,
   UiText,
   controlMetrics,

@@ -1,5 +1,6 @@
 import { Icon } from 'nsh-icon';
-import { Avatar, Button, UiText, space } from '@hongguo/ui';
+import { Avatar, Button } from 'nsh-longbridge';
+import { UiText, space } from '@hongguo/ui';
 import { View, type ViewRef } from 'nsh';
 import { User } from 'nsh-icon-lucide';
 

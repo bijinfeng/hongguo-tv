@@ -1,5 +1,5 @@
 import { cleanup, signal, Text, View } from 'nsh';
-import { Button } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
 import { calendarItemId, createCalendar, validCalendarDate } from '../src/calendar';
 
 import type { CalendarItem, CalendarResult, NewSeriesResult } from '@hongguo/core-client';

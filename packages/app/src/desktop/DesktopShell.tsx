@@ -1,6 +1,7 @@
 import { effect, platform, View, type ImageAsset, type ViewStyle } from 'nsh';
 import { currentWindow, isAvailable, type ResizeEdge } from 'nsh/desktop';
-import { ErrorToasts, Toaster, radius } from '@hongguo/ui';
+import { Toaster } from 'nsh-longbridge';
+import { ErrorToasts, radius } from '@hongguo/ui';
 import { Pages } from './Pages';
 import { Sidebar } from './Sidebar';
 import { TitleBar } from './TitleBar';

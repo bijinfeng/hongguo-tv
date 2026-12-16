@@ -1,12 +1,6 @@
 import { Icon } from 'nsh-icon';
-import {
-  Button,
-  CinemaButton,
-  CinemaRailButton,
-  Notice,
-  UiText,
-  controlMetrics,
-} from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { CinemaButton, CinemaRailButton, Notice, UiText, controlMetrics } from '@hongguo/ui';
 import { View, type ViewRef } from 'nsh';
 import { Bell } from 'nsh-icon-lucide';
 

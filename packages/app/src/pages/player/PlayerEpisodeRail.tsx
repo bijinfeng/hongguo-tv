@@ -1,14 +1,6 @@
 import { Scroll, View } from 'nsh';
-import {
-  Avatar,
-  Badge,
-  CinemaButton,
-  CinemaText,
-  Cover,
-  EpisodeRail,
-  UiText,
-  space,
-} from '@hongguo/ui';
+import { Avatar, Badge } from 'nsh-longbridge';
+import { CinemaButton, CinemaText, Cover, EpisodeRail, UiText, space } from '@hongguo/ui';
 import { X } from 'nsh-icon-lucide';
 import { SeasonEpisodes } from './SeasonEpisodes';
 import { playerEpisodeLabelWidth } from './layout';

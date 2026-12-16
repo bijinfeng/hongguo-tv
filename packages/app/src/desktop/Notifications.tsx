@@ -1,5 +1,6 @@
 import { Icon } from 'nsh-icon';
-import { Badge, Button, ContentArrival, Cover, UiText, radius, space } from '@hongguo/ui';
+import { Badge, Button } from 'nsh-longbridge';
+import { ContentArrival, Cover, UiText, radius, space } from '@hongguo/ui';
 import { List, View } from 'nsh';
 import { ChevronRight, RefreshCw } from 'nsh-icon-lucide';
 import { SignedOut } from '../SignedOut';

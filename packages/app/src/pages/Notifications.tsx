@@ -6,11 +6,9 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  Notice,
   Skeleton,
-  SkeletonRegion,
-  space,
-} from '@hongguo/ui';
+} from 'nsh-longbridge';
+import { Notice, SkeletonRegion, space } from '@hongguo/ui';
 import { View, effect, type ViewProps, type ViewRef } from 'nsh';
 import { BellRing } from 'nsh-icon-lucide';
 

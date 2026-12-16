@@ -1,5 +1,6 @@
 import { Icon } from 'nsh-icon';
-import { Badge, Button, ContentArrival, Cover, UiText, space, tvFocusClass } from '@hongguo/ui';
+import { Badge, Button } from 'nsh-longbridge';
+import { ContentArrival, Cover, UiText, space, tvFocusClass } from '@hongguo/ui';
 import { List, View, effect, fontScale, type ViewRef } from 'nsh';
 import { RefreshCw } from 'nsh-icon-lucide';
 import { SignedOut, SignedOutLogin } from '../SignedOut';

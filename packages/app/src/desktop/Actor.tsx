@@ -1,16 +1,6 @@
 import { View } from 'nsh';
-import {
-  Avatar,
-  BackButton,
-  Empty,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-  ExpandableText,
-  Notice,
-  UiText,
-  space,
-} from '@hongguo/ui';
+import { Avatar, Empty, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-longbridge';
+import { BackButton, ExpandableText, Notice, UiText, space } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';
 import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';

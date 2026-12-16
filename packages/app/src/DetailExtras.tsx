@@ -1,4 +1,5 @@
-import { CardControl, Button, CardControls, PosterCard, UiText, space } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { CardControl, CardControls, PosterCard, UiText, space } from '@hongguo/ui';
 import {
   List,
   View,

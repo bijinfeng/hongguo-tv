@@ -1,12 +1,5 @@
-import {
-  SourceFocus,
-  Button,
-  Notice,
-  UiText,
-  space,
-  tvFocusClass,
-  useErrorToast,
-} from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { SourceFocus, Notice, UiText, space, tvFocusClass, useErrorToast } from '@hongguo/ui';
 import { View, type ViewProps, type ViewRef } from 'nsh';
 import type { BrowsePagination } from './browse-pagination';
 

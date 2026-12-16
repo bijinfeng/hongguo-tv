@@ -11,8 +11,6 @@ import {
 import { View, signal, effect, cleanup, keymap, type InputHostProps, type ViewRef } from 'nsh';
 import { type ControlSize, space, tvFocusClass } from './foundation';
 
-export type { InputRef } from 'nsh-longbridge';
-
 /** A controlled text field. Input changes belong to the caller, including during composition. */
 export interface RemoteTextEntryProps {
   /** The field's accessible name; Field provides the visible label. */

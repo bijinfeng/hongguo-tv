@@ -1,5 +1,5 @@
 import { cleanup, signal, Text, View } from 'nsh';
-import { Button } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
 import { createSeasons } from '../src/seasons';
 
 import type { Drama, SeriesSeason } from '@hongguo/core-client';

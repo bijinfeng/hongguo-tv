@@ -2,25 +2,27 @@ import { Icon } from 'nsh-icon';
 import {
   Badge,
   Button,
-  ConfirmDialog,
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  MediaProgress,
-  Notice,
   Skeleton,
-  SkeletonRegion,
-  SourceFocus,
   Tabs,
   TabsList,
   TabsTrigger,
+} from 'nsh-longbridge';
+import {
+  ConfirmDialog,
+  MediaProgress,
+  Notice,
+  SkeletonRegion,
+  SourceFocus,
   UiText,
   space,
 } from '@hongguo/ui';
-import { Card, CardContent, Checkbox } from '@hongguo/ui';
+import { Card, CardContent, Checkbox } from 'nsh-longbridge';
 import {
   View,
   cleanup,

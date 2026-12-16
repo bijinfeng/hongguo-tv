@@ -1,8 +1,8 @@
 import { Icon } from 'nsh-icon';
 import { CalendarDays } from 'nsh-icon-lucide';
 import { Scroll, Text, View, fontScale, platform, signal } from 'nsh';
+import { Button, Skeleton } from 'nsh-longbridge';
 import {
-  Button,
   controlMetrics,
   LabeledChoiceList,
   Notice,
@@ -12,7 +12,6 @@ import {
   textLineHeight,
   textSize,
   tvFocusClass,
-  Skeleton,
 } from '@hongguo/ui';
 import { DiscoverResults, createDiscoverPage } from '../pages/Discover';
 import { PosterPage } from './PosterPage';

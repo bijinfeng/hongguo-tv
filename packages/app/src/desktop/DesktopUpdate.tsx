@@ -8,12 +8,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  controlMetrics,
-  formatDownloadBytes,
-  radius,
-  space,
-  UiText,
-} from '@hongguo/ui';
+} from 'nsh-longbridge';
+import { controlMetrics, formatDownloadBytes, radius, space, UiText } from '@hongguo/ui';
 import {
   isUpdateBusy,
   updateCandidateLine,

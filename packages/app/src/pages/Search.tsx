@@ -2,15 +2,13 @@ import { Text, View, type JSX } from 'nsh';
 import { Icon } from 'nsh-icon';
 import {
   Button,
-  Controls,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  Notice,
-  UiText,
-} from '@hongguo/ui';
+} from 'nsh-longbridge';
+import { Controls, Notice, UiText } from '@hongguo/ui';
 import { SearchX } from 'nsh-icon-lucide';
 import { LoadMore } from '../LoadMore';
 import { errorMessage } from '../error-messages';

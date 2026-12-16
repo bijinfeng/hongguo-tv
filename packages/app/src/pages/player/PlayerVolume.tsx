@@ -1,13 +1,6 @@
 import { cleanup, effect, signal, token, View } from 'nsh';
-import {
-  CinemaButton,
-  CinemaText,
-  Popover,
-  Slider,
-  controlMetrics,
-  radius,
-  space,
-} from '@hongguo/ui';
+import { Popover, Slider } from 'nsh-longbridge';
+import { CinemaButton, CinemaText, controlMetrics, radius, space } from '@hongguo/ui';
 import { Volume2, VolumeX } from 'nsh-icon-lucide';
 
 const VOLUME_POPUP_WIDTH = 52;

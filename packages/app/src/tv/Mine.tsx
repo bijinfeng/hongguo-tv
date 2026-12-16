@@ -1,13 +1,5 @@
-import {
-  ActionRow,
-  Avatar,
-  Button,
-  CardControls,
-  Notice,
-  space,
-  tvFocusClass,
-  UiText,
-} from '@hongguo/ui';
+import { Avatar, Button } from 'nsh-longbridge';
+import { ActionRow, CardControls, Notice, space, tvFocusClass, UiText } from '@hongguo/ui';
 import {
   Bell,
   BellRing,

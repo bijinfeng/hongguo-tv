@@ -1,14 +1,5 @@
-import {
-  Button,
-  Checkbox,
-  ChoiceList,
-  Cover,
-  Notice,
-  ResultCard,
-  radius,
-  space,
-  tvFocusClass,
-} from '@hongguo/ui';
+import { Button, Checkbox } from 'nsh-longbridge';
+import { ChoiceList, Cover, Notice, ResultCard, radius, space, tvFocusClass } from '@hongguo/ui';
 import { List, View } from 'nsh';
 import { LibrarySyncNotice } from '../LibrarySyncNotice';
 import { PageFrame } from './PageFrame';

@@ -1,5 +1,5 @@
 import { Text, View, cleanup, effect, host, signal, untracked } from 'nsh';
-import { Button } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
 import { configureTransport, type HistoryChange } from '@hongguo/core-client';
 import { AppRoot } from '../src/shared/AppRoot';
 import { createStore, type Store } from '../src/store';
