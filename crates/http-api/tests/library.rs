@@ -4,8 +4,9 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
 };
-use hongguo_core::{catalog::CatalogClient, library::LibraryStore};
 use hongguo_http_api::{DevPolicy, router_with_services};
+use hongguo_library::LibraryStore;
+use hongguo_provider_hongguo::CatalogClient;
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -327,6 +328,10 @@ async fn guest_routes_save_restore_remove_and_clear_without_accounts() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(saved["data"]["entries"][0]["completed"], true);
+    assert_eq!(
+        saved["data"]["entries"][0]["drama"]["provider_id"],
+        "hongguo"
+    );
     assert_eq!(
         call(&f.app, "GET", "/api/v1/library", &[], "").await.1,
         saved

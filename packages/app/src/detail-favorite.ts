@@ -15,7 +15,13 @@ export function createDetailFavorite(
   const failure = signal<{ key: string; message: string } | undefined>(undefined);
   const scope = () =>
     JSON.stringify([store.library()?.owner_id ?? '', store.account()?.owner_epoch]);
-  const key = () => JSON.stringify([scope(), summary()?.series_id, summary()?.content_type]);
+  const key = () =>
+    JSON.stringify([
+      scope(),
+      summary()?.provider_id ?? 'hongguo',
+      summary()?.series_id,
+      summary()?.content_type,
+    ]);
   const enabled = () =>
     active() &&
     !!summary() &&
@@ -31,7 +37,10 @@ export function createDetailFavorite(
       : undefined;
   };
   const operation = () =>
-    ownedOperation()?.seriesId === summary()?.series_id ? ownedOperation() : undefined;
+    ownedOperation()?.seriesId === summary()?.series_id &&
+    (ownedOperation()?.providerId ?? 'hongguo') === (summary()?.provider_id ?? 'hongguo')
+      ? ownedOperation()
+      : undefined;
   const recovery = () =>
     operation() ?? (ownedOperation()?.status === 'unresolved' ? ownedOperation() : undefined);
   const unsettled = () => {

@@ -20,11 +20,12 @@ import type { Drama, Episode } from '@hongguo/core-client';
 import type { Store } from '../../store';
 import type { SeasonsController } from '../../seasons';
 import type { createSeasonDetail } from '../../season-detail';
+import { dramaIdentity, providerId } from '../../content-identity';
 
 /** Compact season switcher for the player rail; the shared picker keeps the reading order. */
 function RailSeasons(props: {
   seasons: SeasonsController;
-  playingId?: string;
+  playingIdentity?: string;
   resume: Store['resume'];
   target: 'desktop' | 'tv';
   onBrowse: () => void;
@@ -34,7 +35,7 @@ function RailSeasons(props: {
       seasons={props.seasons}
       compact
       target={props.target}
-      playingId={props.playingId}
+      playingIdentity={props.playingIdentity}
       resume={props.resume}
       onChange={props.onBrowse}
     />
@@ -48,7 +49,7 @@ function RailSeasons(props: {
  */
 function CinemaSeasons(props: {
   seasons: SeasonsController;
-  playingId?: string;
+  playingIdentity?: string;
   resume: Store['resume'];
   onBrowse: () => void;
 }) {
@@ -73,7 +74,7 @@ function CinemaSeasons(props: {
 /** One known season: the same row identity the switcher's options carry. */
 function CinemaSeasonLabel(props: {
   seasons: SeasonsController;
-  playingId?: string;
+  playingIdentity?: string;
   resume: Store['resume'];
 }) {
   const current = () =>
@@ -112,7 +113,11 @@ export function Episodes(props: {
   const desktopColumns = () => playerEpisodeColumns(width(), props.stacked === true);
   const size = PLAYER_EPISODES_PER_PAGE;
   const episodes = () => props.drama.episodes ?? [];
-  const initial = episodes().findIndex((episode) => episode.video_id === props.current?.video_id);
+  const initial = episodes().findIndex(
+    (episode) =>
+      providerId(episode) === providerId(props.current) &&
+      episode.video_id === props.current?.video_id,
+  );
   const segment = signal(Math.max(0, Math.floor(initial / size)));
   const page = () => Math.min(segment(), Math.max(0, Math.ceil(episodes().length / size) - 1));
   const visible = () => episodes().slice(page() * size, (page() + 1) * size);
@@ -122,9 +127,12 @@ export function Episodes(props: {
   let shown = '';
   effect(() => {
     const id = props.current?.video_id ?? '';
-    const index = episodes().findIndex((episode) => episode.video_id === id);
+    const provider = providerId(props.current);
+    const index = episodes().findIndex(
+      (episode) => providerId(episode) === provider && episode.video_id === id,
+    );
     if (!id || index < 0) return;
-    const key = `${props.drama.series_id}:${id}:${index}`;
+    const key = `${dramaIdentity(props.drama)}:${provider}:${id}:${index}`;
     untracked(() => {
       if (key === shown) return;
       shown = key;
@@ -139,7 +147,7 @@ export function Episodes(props: {
       }}
       style={{ rowGap: gap(), columnGap: desktop ? gap() : 0 }}
     >
-      <Each of={visible()} key={(episode) => episode.video_id}>
+      <Each of={visible()} key={(episode) => `${providerId(episode)}:${episode.video_id}`}>
         {(episode) => (
           <View
             style={
@@ -164,7 +172,10 @@ export function Episodes(props: {
                   size="lg"
 
                   disabled={episode().locked}
-                  selected={episode().video_id === props.current?.video_id}
+                  selected={
+                    providerId(episode()) === providerId(props.current) &&
+                    episode().video_id === props.current?.video_id
+                  }
                   onPress={() => props.onSelect(episode())}
                   accessibilityLabel={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
                 >
@@ -184,7 +195,10 @@ export function Episodes(props: {
                 label={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
                 locked={episode().locked}
                 desktop={desktop}
-                selected={episode().video_id === props.current?.video_id}
+                selected={
+                  providerId(episode()) === providerId(props.current) &&
+                  episode().video_id === props.current?.video_id
+                }
                 onPress={() => props.onSelect(episode())}
               />
             </If>
@@ -265,7 +279,7 @@ export type SeasonEpisodesProps = {
   stacked?: boolean;
   compact?: boolean;
   inPage?: boolean;
-  playingId?: string;
+  playingIdentity?: string;
   resume: Store['resume'];
   onBrowse: () => void;
   onSelect: (drama: Drama, episode: Episode) => void;
@@ -315,7 +329,9 @@ export function SeasonEpisodes(props: SeasonEpisodesProps) {
         <Episodes
           drama={props.detail.drama()!}
           current={
-            props.detail.drama()!.series_id === props.drama.series_id ? props.episode : undefined
+            dramaIdentity(props.detail.drama()!) === dramaIdentity(props.drama)
+              ? props.episode
+              : undefined
           }
           target={props.target}
           stacked={props.stacked}

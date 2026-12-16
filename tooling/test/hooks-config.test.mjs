@@ -62,6 +62,11 @@ test('formatters rewrite staged files instead of failing on them', async () => {
 test('lint fails the commit on a real error', async () => {
   const lint = (await lintStagedConfig())['*.{ts,tsx,js,mjs,cjs}'];
   assert.match(lint, /oxlint --deny-warnings/, 'warnings are errors here, as in pnpm lint');
+  assert.match(
+    lint,
+    /--no-error-on-unmatched-pattern/,
+    'an ignored generated TypeScript file must not reject an otherwise valid commit',
+  );
 });
 
 test('staged paths are appended by lint-staged, not interpolated by hand', async () => {

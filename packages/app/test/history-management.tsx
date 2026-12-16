@@ -257,6 +257,50 @@ export function registerHistoryManagementTests(
     },
   );
   native(
+    'multiple sources filter without merging identical native IDs and keep clear-all unfiltered only',
+    async () => {
+      const app = await open(entry, options);
+      await app.press('id:history-fixture-providers');
+      await app.waitFor('text:synthetic · mode:success · active:true · count:3 · opened:none');
+      expect(app.shows('id:history-9007199254740992')).toBe(true);
+      expect(app.shows('id:history-xifan-9007199254740992')).toBe(true);
+      expect(app.shows('id:history-xifan-xf-other')).toBe(true);
+
+      await app.press('id:history-provider-xifan');
+      await app.waitFor('id:history-9007199254740992', { state: 'gone' });
+      expect(app.shows('id:history-xifan-9007199254740992')).toBe(true);
+      expect(app.shows('id:history-xifan-xf-other')).toBe(true);
+
+      await app.press('id:history-manage');
+      await app.waitFor('id:history-clear');
+      expect(app.enabled('id:history-clear')).toBe(false);
+      expect(app.texts()).toContain('切换全部来源后可清空本机记录');
+      await app.press('id:history-provider-all');
+      await app.waitFor('id:history-9007199254740992');
+      expect(app.enabled('id:history-clear')).toBe(true);
+      expect(app.texts()).toContain('清空本机记录');
+      expect(app.requests()).toEqual([]);
+    },
+  );
+  native(
+    'a disabled retained source stays visible but opens settings instead of a same-ID drama',
+    async () => {
+      const app = await open(entry, options);
+      await app.press('id:history-fixture-providers');
+      await app.press('id:history-fixture-provider-disabled');
+      await app.waitFor('text:provider-unavailable:true');
+      await app.waitFor('text:西饭：来源已停用，记录仍保留。');
+      expect(app.texts()).toContain('西饭（来源不可用）');
+      expect(app.shows('id:history-xifan-xf-other')).toBe(true);
+      expect(app.texts()).toContain(
+        'synthetic · mode:success · active:true · count:3 · opened:none',
+      );
+      await app.press('id:history-provider-settings-action-xifan-xf-other');
+      await app.waitFor('text:synthetic · mode:success · active:true · count:3 · opened:settings');
+      expect(app.requests()).toEqual([]);
+    },
+  );
+  native(
     'selection counts stable series identities once when a snapshot repeats a row',
     async () => {
       const app = await open(entry, options);

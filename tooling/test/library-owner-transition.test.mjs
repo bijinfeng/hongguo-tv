@@ -30,7 +30,8 @@ registerHooks({
     if (
       specifier === './library-writer' ||
       specifier === './error-messages' ||
-      specifier === './diagnostics'
+      specifier === './diagnostics' ||
+      specifier === './content-identity'
     )
       return next(`${specifier}.ts`, context);
     return next(specifier, context);

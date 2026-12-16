@@ -260,6 +260,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["providers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["change_provider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/{provider_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["provider_info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/radar": {
         parameters: {
             query?: never;
@@ -300,6 +348,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/aggregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["aggregate_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/aggregate/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["continue_search"];
         put?: never;
         post?: never;
         delete?: never;
@@ -651,6 +731,8 @@ export interface components {
             id: string;
             /** @description Display name, with a neutral fallback when unavailable. */
             name: string;
+            /** @description Stable Provider namespace for this actor identity. */
+            provider_id?: string;
         };
         /** @description Successful anonymous actor identity and ordered works. */
         ActorWorksResponse: {
@@ -666,6 +748,51 @@ export interface components {
             /** @description Unique ordered drama summaries without episode details. */
             items: components["schemas"]["Drama"][];
         };
+        /** @description One continued Provider group. */
+        AggregateGroupResponse: {
+            /** @description Only the requested Provider group. */
+            data: components["schemas"]["AggregateSearchGroup"];
+            /** @description Always true; inspect `data.state` for this group's failure. */
+            ok: boolean;
+        };
+        /** @description One Provider result group. */
+        AggregateSearchGroup: {
+            /** @description Human-facing source name. */
+            display_name: string;
+            /** @description Sanitized failure when `state` is not `ok`. */
+            error?: components["schemas"]["ProviderFailure"];
+            /** @description Whether this group can append another page. */
+            has_more: boolean;
+            /** @description Provider-local ordered items. */
+            items: components["schemas"]["Drama"][];
+            /** @description Host-only continuation token; send back unchanged for this exact group. */
+            next_cursor?: string;
+            /** @description Stable Provider namespace. */
+            provider_id: string;
+            /** @description Diagnostic route ID; never a user-facing source label. */
+            route_id?: string;
+            /** @description Honest group state. */
+            state: components["schemas"]["ProviderGroupState"];
+        };
+        /** @description Aggregated Provider search with independent states and continuation. */
+        AggregateSearchResponse: {
+            /** @description Provider-local groups. */
+            data: components["schemas"]["AggregateSearchResult"];
+            /** @description Always true; inspect `data.state` for Provider failures. */
+            ok: boolean;
+        };
+        /** @description Aggregated search response with Provider-local continuation. */
+        AggregateSearchResult: {
+            /** @description Provider groups in deterministic selection order. */
+            groups: components["schemas"]["AggregateSearchGroup"][];
+            /** @description Aggregate state, including the explicit all-failed case. */
+            state: components["schemas"]["AggregateSearchState"];
+        };
+        /**
+         * @description Aggregate outcome; all-provider failure is never an ordinary empty success.
+         * @enum {string}
+         */
+        AggregateSearchState: "ok" | "partial" | "failed";
         /** @description Machine-readable errors keep human copy independent of client branching. */
         ApiError: {
             /** @description Stable error code. */
@@ -690,7 +817,7 @@ export interface components {
             intro: string;
             /** @enum {string} */
             kind: "upcoming";
-            /** @description Explicit nested series identity when supplied, never inferred from item_id. */
+            /** @description Explicit nested series identity when supplied, never inferred from item ID. */
             series_id?: string;
             /** @description Bounded announcement title. */
             title: string;
@@ -743,7 +870,7 @@ export interface components {
         CalendarSchema: {
             /** @description Upstream current date. */
             current_date: string;
-            /** @description Ordered unique real dates in YYYYMMDD format. */
+            /** @description Ordered unique real dates in `YYYYMMDD` format. */
             dates: string[];
             /** @description Upstream default date. */
             default_date: string;
@@ -759,14 +886,14 @@ export interface components {
             /** @description Real content search is available. */
             search: boolean;
         };
-        /** @description Validated upstream selector option; an empty selection is represented by the caller's All action. */
+        /** @description Provider-supplied selector option; an empty selection is represented by the caller's All action. */
         CategoryFilterOption: {
             /** @description Exact allowlisted protocol value. */
             id: string;
             /** @description Bounded public display name. */
             label: string;
         };
-        /** @description One supported selector dimension in upstream order, with reference status normalization. */
+        /** @description One provider-supplied selector dimension, preserving its source order. */
         CategoryFilterRow: {
             /** @description Stable reference-client Chinese label. */
             label: string;
@@ -862,6 +989,8 @@ export interface components {
             episodes?: components["schemas"]["Episode"][];
             /** @description Plain description. */
             intro: string;
+            /** @description Stable Provider namespace for this exact series identity. */
+            provider_id?: string;
             /** @description Exact series identifier. */
             series_id: string;
             /** @description Actual upstream completion state, never inferred from episode counts. */
@@ -909,6 +1038,8 @@ export interface components {
             index: number;
             /** @description Whether the episode is outside the website's accessible range. */
             locked: boolean;
+            /** @description Stable Provider namespace for the episode identity. */
+            provider_id?: string;
             /** @description Optional display title. */
             title?: string;
             /** @description Exact upstream video identifier, never a floating-point number. */
@@ -924,11 +1055,6 @@ export interface components {
              */
             favorite_at: number;
         };
-        /**
-         * @description The migrated anonymous channels; followed content remains account-owned.
-         * @enum {string}
-         */
-        FeedChannel: "16" | "36" | "39";
         /** @description Aggregate parse counts only; never contain titles, identity or account data. */
         FeedDiagnostics: {
             /**
@@ -959,15 +1085,15 @@ export interface components {
             /** @description Always true. */
             ok: boolean;
         };
-        /** @description One anonymous feed page; offset0 with a cell/plan pair is valid after a tab first page. */
+        /** @description One anonymous feed page. */
         FeedResult: {
-            /** @description Requested anonymous channel. */
-            channel: components["schemas"]["FeedChannel"];
+            /** @description Provider-defined channel label returned for the client's selection. */
+            channel: string;
             /** @description Aggregate diagnostics, independent of cursor advancement. */
             diagnostics: components["schemas"]["FeedDiagnostics"];
-            /** @description Exact cell identity; empty only for a terminal tab without a cell. */
+            /** @description Provider-native page token, or empty when the provider has no token. */
             feed_cell: string;
-            /** @description Exact plan identity; empty only for a terminal tab without a plan. */
+            /** @description Provider-native companion token, or empty when the provider has no token. */
             feed_plan: string;
             /** @description Whether a valid next phase/page exists. */
             has_more: boolean;
@@ -975,7 +1101,7 @@ export interface components {
             items: components["schemas"]["Drama"][];
             /**
              * Format: int32
-             * @description Exact upstream cell offset; zero on a tab→cell transition.
+             * @description Provider-defined continuation offset.
              */
             next_offset: number;
             /** @description Opaque continuation session. */
@@ -1024,7 +1150,7 @@ export interface components {
         };
         /** @description Returned only after a valid remote ACK; confirmation also requires complete observation. */
         FollowMutationResult: {
-            /** @description Always true on this success type; failures use AccountError. */
+            /** @description Always true on this success type; failures use the runtime account error contract. */
             acknowledged: boolean;
             /** @description True only when a same-scope complete snapshot observes the desired state. */
             confirmed: boolean;
@@ -1126,7 +1252,7 @@ export interface components {
              * @description Finite seconds, 0–86400.
              */
             position: number;
-            /** @description Nonzero decimal video ID, up to 32 digits. */
+            /** @description Exact bounded native video identity. */
             video_id: string;
         } | {
             /** @enum {string} */
@@ -1135,6 +1261,8 @@ export interface components {
             kind: components["schemas"]["LibraryKind"];
             /** @description Expected owner, empty for guests. */
             owner_id?: string | null;
+            /** @description Provider namespace; empty asks the host to resolve its legacy default. */
+            provider_id?: string;
             /** @description Exact series ID. */
             series_id: string;
         } | {
@@ -1144,6 +1272,8 @@ export interface components {
             kind: components["schemas"]["LibraryKind"];
             /** @description Expected owner, empty for guests. */
             owner_id?: string | null;
+            /** @description Provider namespace; empty asks the host to resolve its legacy default. */
+            provider_id?: string;
         } | {
             /** @enum {string} */
             action: "favorite";
@@ -1262,7 +1392,7 @@ export interface components {
         NextSeasonResult: {
             /**
              * Format: int32
-             * @description Confirmed current season; 0 only when no playable sibling exists to verify it.
+             * @description Confirmed current season; `0` only when no playable sibling exists to verify it.
              */
             current_season: number;
             next?: components["schemas"]["SeriesSeason"] | null;
@@ -1353,6 +1483,8 @@ export interface components {
         PlayInfo: {
             /** @description Same-service opaque media route. */
             path: string;
+            /** @description Provider namespace retained with the resolved episode. */
+            provider_id: string;
             /** @description Distinct resolutions available from this accepted source. */
             qualities: string[];
             /** @description Actual selected resolution. */
@@ -1392,8 +1524,188 @@ export interface components {
              * @description Finite seconds, 0–86400.
              */
             position: number;
-            /** @description Nonzero decimal video ID, up to 32 digits. */
+            /** @description Exact bounded native video identity. */
             video_id: string;
+        };
+        /** @description Capabilities backed by at least one usable route in the selected snapshot. */
+        ProviderCapabilities: {
+            /**
+             * @description Provider account capability; never inferred from catalog access.
+             * @default false
+             */
+            account: boolean;
+            /**
+             * @description Category, feed, ranking or calendar browsing.
+             * @default false
+             */
+            browse: boolean;
+            /**
+             * @description Release calendar and new-series lists.
+             * @default false
+             */
+            calendar: boolean;
+            /**
+             * @description Series detail and ordered episodes.
+             * @default false
+             */
+            detail: boolean;
+            /**
+             * @description Ordered episodes are exposed with detail.
+             * @default false
+             */
+            episodes: boolean;
+            /**
+             * @description An episode can be resolved to host-owned media.
+             * @default false
+             */
+            playback_resolve: boolean;
+            /**
+             * @description Ranking lists.
+             * @default false
+             */
+            rankings: boolean;
+            /**
+             * @description Provider-scoped search.
+             * @default false
+             */
+            search: boolean;
+            /**
+             * @description Season relationships remain inside the Provider.
+             * @default false
+             */
+            seasons: boolean;
+            /**
+             * @description Explicit share-link resolution.
+             * @default false
+             */
+            share_resolve: boolean;
+            /**
+             * @description Typed search suggestions.
+             * @default false
+             */
+            suggestions: boolean;
+        };
+        /** @description Successful local plugin lifecycle result. */
+        ProviderChangeResponse: {
+            /** @description Provider identity and the new local state. */
+            data: components["schemas"]["ProviderPluginChangeResult"];
+            /** @description Always true. */
+            ok: boolean;
+        };
+        /** @description Public Provider metadata; secrets and route internals never belong here. */
+        ProviderDescriptor: {
+            /** @description Honest capability facts. */
+            capabilities: components["schemas"]["ProviderCapabilities"];
+            /** @description Human-facing source name, never a route or native ID. */
+            display_name: string;
+            /** @description Whether new search, browse and playback work may select it. */
+            enabled: boolean;
+            /**
+             * Format: int32
+             * @description Host protocol version accepted by this Provider.
+             */
+            protocol_version: number;
+            /** @description Stable Provider namespace. */
+            provider_id: string;
+            /** @description Plugin or adapter publisher; built-in is the host. */
+            publisher: string;
+            /** @description Ordered routes declared under this Provider. */
+            routes: components["schemas"]["RouteDescriptor"][];
+            /** @description Signature/trust state. */
+            trust: components["schemas"]["ProviderTrust"];
+            /** @description Provider adapter/package version. */
+            version: string;
+        };
+        /** @description Stable sanitized group failure. */
+        ProviderFailure: {
+            /** @description Stable machine code. */
+            code: string;
+            /** @description Human-readable recovery message. */
+            message: string;
+            /** @description Whether a retry of the same group/cursor can be useful. */
+            retryable: boolean;
+        };
+        /**
+         * @description Group-level state, independent from peers.
+         * @enum {string}
+         */
+        ProviderGroupState: "ok" | "unsupported" | "failed";
+        /** @description One Provider's local, non-secret settings detail. */
+        ProviderInfoResponse: {
+            /** @description Provider metadata plus plugin permission facts. */
+            data: components["schemas"]["ProviderPluginInfo"];
+            /** @description Always true. */
+            ok: boolean;
+        };
+        /** @description Successful Provider listing. */
+        ProviderList: {
+            /** @description Deterministic host order, then stable Provider ID. */
+            providers: components["schemas"]["ProviderDescriptor"][];
+        };
+        /**
+         * @description Explicit plugin lifecycle operation accepted by the local host.
+         * @enum {string}
+         */
+        ProviderPluginAction: "install" | "update" | "enable" | "disable" | "remove";
+        /** @description One bounded local plugin lifecycle request. */
+        ProviderPluginChange: {
+            /** @description Operation to perform. */
+            action: components["schemas"]["ProviderPluginAction"];
+            /** @description Consent to a changed signing key during an update. */
+            approve_key_change?: boolean;
+            /** @description Consent to the manifest's current permission hash. */
+            approve_permissions?: boolean;
+            /** @description Raw signed manifest bytes, encoded as JSON text. */
+            manifest?: string;
+            /** @description Target Provider; inferred from the manifest for install/update when omitted. */
+            provider_id?: string;
+            /** @description Detached Ed25519 signature, base64 or base64url. */
+            signature?: string;
+        };
+        /** @description Result of one local plugin lifecycle operation. */
+        ProviderPluginChangeResult: {
+            /** @description Current local metadata; omitted after a successful removal. */
+            provider?: components["schemas"]["ProviderPluginInfo"];
+            /** @description Stable Provider namespace affected by the operation. */
+            provider_id: string;
+            /** @description Whether the install record was removed. */
+            removed: boolean;
+        };
+        /** @description Local, non-secret information used by the content-source settings panel. */
+        ProviderPluginInfo: {
+            /** @description Whether the Provider is compiled into the host. */
+            builtin: boolean;
+            /** @description SHA-256 fingerprint of the plugin signing key. */
+            fingerprint?: string;
+            /** @description Whether the Provider has a local install record. */
+            installed: boolean;
+            /** @description Last sanitized assembly failure, if this Provider has one. */
+            last_error?: components["schemas"]["ProviderFailure"];
+            /** @description Host-enforced network allowlist, without secrets. */
+            network_domains: string[];
+            /** @description Whether the user still has to approve the current permission set. */
+            pending_consent: boolean;
+            /** @description Stable permission identifiers shown before enablement. */
+            permissions: string[];
+            /** @description Public Provider metadata. */
+            provider: components["schemas"]["ProviderDescriptor"];
+        };
+        /**
+         * @description Route family inside one Provider; routes never create another content namespace.
+         * @enum {string}
+         */
+        ProviderRouteKind: "web" | "app" | "sdk" | "remote" | "declarative";
+        /**
+         * @description Signature/trust state shown without exposing credentials.
+         * @enum {string}
+         */
+        ProviderTrust: "builtin" | "verified" | "unsigned" | "untrusted";
+        /** @description Enabled and installed Content Providers, including disabled capability truth. */
+        ProvidersResponse: {
+            /** @description Provider metadata in stable display order. */
+            data: components["schemas"]["ProviderList"];
+            /** @description Always true. */
+            ok: boolean;
         };
         /** @description Growth measurements at their actual source sampling interval. */
         RadarGrowth: {
@@ -1720,6 +2032,20 @@ export interface components {
             /** @description Always true. */
             ok: boolean;
         };
+        /** @description One ordered data route inside a Provider. */
+        RouteDescriptor: {
+            /** @description A disabled route is never used for new work. */
+            enabled: boolean;
+            /** @description Route family. */
+            kind: components["schemas"]["ProviderRouteKind"];
+            /**
+             * Format: int32
+             * @description Lower values are attempted first.
+             */
+            priority: number;
+            /** @description Stable route ID such as `vendor.app`. */
+            route_id: string;
+        };
         /** @description Public search-page snapshot; empty arrays are a valid optional result. */
         SearchDiscovery: {
             /** @description Nonempty boards in short, comic order. */
@@ -1756,9 +2082,9 @@ export interface components {
             /** @description Always true. */
             ok: boolean;
         };
-        /** @description Search page result. App continuation is opaque; website continuation is a page offset. */
+        /** @description Search page result with a Provider-local opaque continuation. */
         SearchResult: {
-            /** @description Opaque App continuation. Send it back unchanged as `cursor`; website results omit it. */
+            /** @description Opaque Provider continuation. Send it back unchanged as `cursor`. */
             cursor?: string;
             /** @description Whether a further page is available. */
             has_more: boolean;
@@ -1766,10 +2092,12 @@ export interface components {
             items: components["schemas"]["Drama"][];
             /**
              * Format: int32
-             * @description Website pages consumed, or the App offset represented by `cursor`.
+             * @description Provider-local page/offset represented by `cursor`.
              */
             next_offset: number;
-            /** @description Search source (`app` or `web`); optional only for legacy fixtures. */
+            /** @description Stable Provider namespace for this page. */
+            provider_id?: string;
+            /** @description Optional Provider route label, never a caller-selected endpoint. */
             source?: string;
         };
         /** @description One bounded display/action summary, without arbitrary upstream objects or detail episodes. */
@@ -1786,6 +2114,8 @@ export interface components {
             meta?: string;
             /** @description Plain display name and the term for ordinary keyword search. */
             name: string;
+            /** @description Stable Provider namespace for optional actor/drama identities. */
+            provider_id?: string;
         };
         /** @description At most ten unique suggestions, preserving upstream order. */
         SearchSuggestions: {
@@ -1800,6 +2130,8 @@ export interface components {
             avatar: string;
             /** @description Nonempty bounded public name. */
             name: string;
+            /** @description Stable Provider namespace for this actor identity. */
+            provider_id?: string;
         };
         /** @description Full anonymous detail. Extensions are separate from summaries and persistent history. */
         SeriesDetail: components["schemas"]["Drama"] & {
@@ -1822,7 +2154,7 @@ export interface components {
             reservation_id?: string;
             /**
              * Format: int32
-             * @description Explicit numeric season or parsed official 第N季 label, never inferred from title.
+             * @description Explicit numeric season or parsed official `第N季` label, never inferred from title.
              */
             season_index?: number;
             /** @description Bounded public subtitle, without remote styling or navigation. */
@@ -2137,8 +2469,10 @@ export interface operations {
     actor_works: {
         parameters: {
             query: {
-                /** @description Trimmed nonzero ASCII decimal actor ID, 1–32 digits */
+                /** @description Exact Provider-native actor ID */
                 actor_id: string;
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
             };
             header?: never;
             path?: never;
@@ -2191,32 +2525,34 @@ export interface operations {
     category: {
         parameters: {
             query?: {
-                /** @description Supported /category/ path; defaults to /category/real-drama. */
+                /** @description Provider-defined category path. */
                 path?: string;
-                /** @description Upstream consumed-item offset, 0–100000. */
+                /** @description Provider-defined continuation offset, `0–100000`. */
                 offset?: number;
-                /** @description Opaque upstream session, at most 1024 bytes without controls. */
+                /** @description Opaque continuation session, at most 1024 bytes without controls. */
                 session_id?: string;
-                /** @description Up to 128 comma-separated exact decimal series IDs. */
+                /** @description Up to 128 comma-separated already-shown native identities. */
                 shown?: string;
-                /** @description Include selector rows: absent/0 or 1. */
+                /** @description Provider-defined selector flag. */
                 selectors?: string;
-                /** @description short_play, comic_series, ai_series, or explicit empty for all. */
+                /** @description Provider-defined content-family selector. */
                 genre?: string;
-                /** @description cate_ followed by one to eight ASCII digits, or empty. */
+                /** @description Provider-defined theme selector. */
                 category_dim_theme?: string;
-                /** @description cate_ followed by one to eight ASCII digits, or empty. */
+                /** @description Provider-defined role selector. */
                 category_dim_role?: string;
-                /** @description cate_ followed by one to eight ASCII digits, or empty. */
+                /** @description Provider-defined epoch selector. */
                 category_dim_epoch?: string;
-                /** @description hot_score, online_time, hot_collect, or empty. */
+                /** @description Provider-defined sorting selector. */
                 sort?: string;
-                /** @description 0, 1, or empty. */
+                /** @description Provider-defined audience selector. */
                 gender?: string;
-                /** @description days_7, days_14, days_30, days_90, or empty. */
+                /** @description Provider-defined online-time selector. */
                 online_time?: string;
-                /** @description creation_status_0, creation_status_1, or empty. */
+                /** @description Provider-defined completion-state selector. */
                 creation_status?: string;
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
             };
             header?: never;
             path?: never;
@@ -2748,14 +3084,16 @@ export interface operations {
     calendar: {
         parameters: {
             query?: {
-                /** @description Real Gregorian date YYYYMMDD; absent uses the upstream current-day default. */
+                /** @description Provider-defined date selector. */
                 date?: string;
-                /** @description Released-section upstream offset0–100000. */
+                /** @description Primary-section continuation offset `0–100000`. */
                 offset?: number;
-                /** @description Upcoming-section offset0–100000; omitted on the initial full-day request. */
+                /** @description Secondary-section offset `0–100000`, when the provider exposes one. */
                 subscribe_offset?: number;
-                /** @description Opaque upstream session, at most1024 control-free bytes. */
+                /** @description Opaque continuation session, at most 1024 control-free bytes. */
                 session_id?: string;
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
             };
             header?: never;
             path?: never;
@@ -2816,12 +3154,14 @@ export interface operations {
     new_series: {
         parameters: {
             query?: {
-                /** @description New-release audience0/1/2; defaults to2. */
+                /** @description Provider-defined audience selector. */
                 gender?: string;
-                /** @description Consumed upstream offset0–100000. */
+                /** @description Provider-defined continuation offset `0–100000`. */
                 offset?: number;
-                /** @description Opaque upstream session, at most1024 control-free bytes. */
+                /** @description Opaque continuation session, at most 1024 control-free bytes. */
                 session_id?: string;
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
             };
             header?: never;
             path?: never;
@@ -2882,18 +3222,20 @@ export interface operations {
     rankings: {
         parameters: {
             query?: {
-                /** @description Exact dynamic top-level selector, at most256 control-free bytes; absent means upstream default. */
+                /** @description Exact dynamic top-level selector, at most 256 control-free bytes. */
                 rank?: string;
-                /** @description Exact dynamic subrank, at most256 control-free bytes. */
+                /** @description Exact dynamic subrank, at most 256 control-free bytes. */
                 rank_sub?: string;
-                /** @description Exact dynamic panel selection, at most256 control-free bytes. */
+                /** @description Exact dynamic panel selection, at most 256 control-free bytes. */
                 rank_panel?: string;
-                /** @description Consumed upstream offset, 0–100000, independent of visible record count. */
+                /** @description Consumed upstream offset, `0–100000`. */
                 offset?: number;
-                /** @description Opaque session, at most1024 control-free bytes. */
+                /** @description Opaque session, at most 1024 control-free bytes. */
                 session_id?: string;
-                /** @description Up to128 comma-separated exact decimal series or actor IDs. */
+                /** @description Up to 128 comma-separated exact series or actor IDs. */
                 shown?: string;
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
             };
             header?: never;
             path?: never;
@@ -2954,18 +3296,20 @@ export interface operations {
     feed: {
         parameters: {
             query?: {
-                /** @description Anonymous channel16 (default),36 or39. Channel45 requires a separate account service. */
+                /** @description Provider-defined channel label. */
                 channel?: string;
-                /** @description Consumed upstream cell offset, 0–100000; not a drama count. */
+                /** @description Provider-defined continuation offset, `0–100000`; not a drama count. */
                 offset?: number;
-                /** @description Paired exact nonzero decimal cell identity, at most30 digits. */
+                /** @description Provider-native page token, where the provider uses one. */
                 feed_cell?: string;
-                /** @description Paired exact nonzero decimal plan identity, at most30 digits. */
+                /** @description Provider-native companion token, where the provider uses one. */
                 feed_plan?: string;
-                /** @description Upstream opaque session, at most1024 control-free bytes. */
+                /** @description Opaque continuation session, at most 1024 control-free bytes. */
                 session_id?: string;
-                /** @description At most128 comma-separated exact decimal series IDs. */
+                /** @description At most 128 comma-separated already-shown native identities. */
                 shown?: string;
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
             };
             header?: never;
             path?: never;
@@ -3169,6 +3513,8 @@ export interface operations {
     info: {
         parameters: {
             query: {
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
                 /** @description Exact drama ID */
                 series_id: string;
                 /** @description Exact episode ID */
@@ -3340,6 +3686,150 @@ export interface operations {
                 };
             };
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    providers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvidersResponse"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    change_provider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderPluginChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderChangeResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    provider_info: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stable Provider ID */
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderInfoResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3610,6 +4100,8 @@ export interface operations {
                 source?: string;
                 /** @description Opaque App continuation; send unchanged */
                 cursor?: string;
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
             };
             header?: never;
             path?: never;
@@ -3659,9 +4151,110 @@ export interface operations {
             };
         };
     };
+    aggregate_search: {
+        parameters: {
+            query: {
+                /** @description Trimmed term, 1–80 Unicode characters */
+                q: string;
+                /** @description all (default) or up to 8 comma-separated Provider IDs */
+                providers?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AggregateSearchResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    continue_search: {
+        parameters: {
+            query: {
+                /** @description The exact original search term */
+                q: string;
+                /** @description The group's Provider ID */
+                provider_id: string;
+                /** @description That group's next_cursor, unchanged */
+                cursor: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AggregateGroupResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     discovery: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3813,6 +4406,8 @@ export interface operations {
             query: {
                 /** @description Trimmed current term, 0–100 Unicode characters; no controls */
                 q: string;
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
             };
             header?: never;
             path?: never;
@@ -3865,10 +4460,12 @@ export interface operations {
     detail: {
         parameters: {
             query: {
-                /** @description Nonzero decimal ID, 1–32 digits */
+                /** @description Exact Provider-native series ID */
                 series_id: string;
                 /** @description Creator albums (1003) are unsupported */
                 content_type?: string;
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
             };
             header?: never;
             path?: never;
@@ -3921,7 +4518,9 @@ export interface operations {
     next_season: {
         parameters: {
             query: {
-                /** @description Exact nonzero decimal series identity, 1–32 digits; no title inference. */
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
+                /** @description Exact Provider-native series ID */
                 series_id: string;
             };
             header?: never;
@@ -3983,7 +4582,9 @@ export interface operations {
     series_seasons: {
         parameters: {
             query: {
-                /** @description Exact nonzero decimal series identity, 1–32 digits; no title inference. */
+                /** @description Stable Provider ID; omitted uses the default Provider */
+                provider_id?: string;
+                /** @description Exact Provider-native series ID */
                 series_id: string;
             };
             header?: never;

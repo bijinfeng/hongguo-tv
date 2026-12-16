@@ -1,11 +1,13 @@
 {
   "items": [
     {
+      "provider_id": "hongguo",
       "kind": "short_play_name",
       "key": "90071992547409931234",
       "name": "合成剧名",
       "meta": "剧情 · 合成热度 · 全42集",
       "drama": {
+        "provider_id": "hongguo",
         "series_id": "90071992547409931234",
         "title": "合成剧名",
         "cover": "https://p9.fqnovelpic.com/novel-pic/synthetic~signed.heic?token=synthetic",
@@ -15,11 +17,13 @@
       }
     },
     {
+      "provider_id": "hongguo",
       "kind": "short_play_name",
       "key": "90071992547409931235",
       "name": "合成第二季",
       "meta": "全12集",
       "drama": {
+        "provider_id": "hongguo",
         "series_id": "90071992547409931235",
         "title": "合成第二季",
         "cover": "",
@@ -28,22 +32,26 @@
       }
     },
     {
+      "provider_id": "hongguo",
       "kind": "short_play_actor",
       "key": "90071992547409931236",
       "name": "合成演员",
       "actor_id": "90071992547409931236"
     },
     {
+      "provider_id": "hongguo",
       "kind": "common_query",
       "key": "opaque-key",
       "name": "山海 & ? +"
     },
     {
+      "provider_id": "hongguo",
       "kind": "common_query",
       "key": "普通检索",
       "name": "普通检索"
     },
     {
+      "provider_id": "hongguo",
       "kind": "short_play_name",
       "key": "90071992547409931237",
       "name": "未确认剧名"

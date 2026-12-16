@@ -8,6 +8,12 @@ license.workspace = true
 
 [dependencies]
 hongguo-core.workspace = true
+hongguo-library.workspace = true
+hongguo-media.workspace = true
+hongguo-playback-host.workspace = true
+hongguo-provider-hongguo.workspace = true
+hongguo-provider-host.workspace = true
+hongguo-radar.workspace = true
 hongguo-http-api.workspace = true
 axum.workspace = true
 tokio.workspace = true

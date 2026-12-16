@@ -186,8 +186,17 @@
           {
             "name": "actor_id",
             "in": "query",
-            "description": "Trimmed nonzero ASCII decimal actor ID, 1–32 digits",
+            "description": "Exact Provider-native actor ID",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -252,7 +261,7 @@
           {
             "name": "path",
             "in": "query",
-            "description": "Supported /category/ path; defaults to /category/real-drama.",
+            "description": "Provider-defined category path.",
             "required": false,
             "schema": {
               "type": "string"
@@ -261,7 +270,7 @@
           {
             "name": "offset",
             "in": "query",
-            "description": "Upstream consumed-item offset, 0–100000.",
+            "description": "Provider-defined continuation offset, `0–100000`.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -272,7 +281,7 @@
           {
             "name": "session_id",
             "in": "query",
-            "description": "Opaque upstream session, at most 1024 bytes without controls.",
+            "description": "Opaque continuation session, at most 1024 bytes without controls.",
             "required": false,
             "schema": {
               "type": "string"
@@ -281,7 +290,7 @@
           {
             "name": "shown",
             "in": "query",
-            "description": "Up to 128 comma-separated exact decimal series IDs.",
+            "description": "Up to 128 comma-separated already-shown native identities.",
             "required": false,
             "schema": {
               "type": "string"
@@ -290,7 +299,7 @@
           {
             "name": "selectors",
             "in": "query",
-            "description": "Include selector rows: absent/0 or 1.",
+            "description": "Provider-defined selector flag.",
             "required": false,
             "schema": {
               "type": "string"
@@ -299,7 +308,7 @@
           {
             "name": "genre",
             "in": "query",
-            "description": "short_play, comic_series, ai_series, or explicit empty for all.",
+            "description": "Provider-defined content-family selector.",
             "required": false,
             "schema": {
               "type": "string"
@@ -308,7 +317,7 @@
           {
             "name": "category_dim_theme",
             "in": "query",
-            "description": "cate_ followed by one to eight ASCII digits, or empty.",
+            "description": "Provider-defined theme selector.",
             "required": false,
             "schema": {
               "type": "string"
@@ -317,7 +326,7 @@
           {
             "name": "category_dim_role",
             "in": "query",
-            "description": "cate_ followed by one to eight ASCII digits, or empty.",
+            "description": "Provider-defined role selector.",
             "required": false,
             "schema": {
               "type": "string"
@@ -326,7 +335,7 @@
           {
             "name": "category_dim_epoch",
             "in": "query",
-            "description": "cate_ followed by one to eight ASCII digits, or empty.",
+            "description": "Provider-defined epoch selector.",
             "required": false,
             "schema": {
               "type": "string"
@@ -335,7 +344,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "hot_score, online_time, hot_collect, or empty.",
+            "description": "Provider-defined sorting selector.",
             "required": false,
             "schema": {
               "type": "string"
@@ -344,7 +353,7 @@
           {
             "name": "gender",
             "in": "query",
-            "description": "0, 1, or empty.",
+            "description": "Provider-defined audience selector.",
             "required": false,
             "schema": {
               "type": "string"
@@ -353,7 +362,7 @@
           {
             "name": "online_time",
             "in": "query",
-            "description": "days_7, days_14, days_30, days_90, or empty.",
+            "description": "Provider-defined online-time selector.",
             "required": false,
             "schema": {
               "type": "string"
@@ -362,7 +371,16 @@
           {
             "name": "creation_status",
             "in": "query",
-            "description": "creation_status_0, creation_status_1, or empty.",
+            "description": "Provider-defined completion-state selector.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -1007,7 +1025,7 @@
           {
             "name": "date",
             "in": "query",
-            "description": "Real Gregorian date YYYYMMDD; absent uses the upstream current-day default.",
+            "description": "Provider-defined date selector.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1016,7 +1034,7 @@
           {
             "name": "offset",
             "in": "query",
-            "description": "Released-section upstream offset0–100000.",
+            "description": "Primary-section continuation offset `0–100000`.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1027,7 +1045,7 @@
           {
             "name": "subscribe_offset",
             "in": "query",
-            "description": "Upcoming-section offset0–100000; omitted on the initial full-day request.",
+            "description": "Secondary-section offset `0–100000`, when the provider exposes one.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1038,7 +1056,16 @@
           {
             "name": "session_id",
             "in": "query",
-            "description": "Opaque upstream session, at most1024 control-free bytes.",
+            "description": "Opaque continuation session, at most 1024 control-free bytes.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -1113,7 +1140,7 @@
           {
             "name": "gender",
             "in": "query",
-            "description": "New-release audience0/1/2; defaults to2.",
+            "description": "Provider-defined audience selector.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1122,7 +1149,7 @@
           {
             "name": "offset",
             "in": "query",
-            "description": "Consumed upstream offset0–100000.",
+            "description": "Provider-defined continuation offset `0–100000`.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1133,7 +1160,16 @@
           {
             "name": "session_id",
             "in": "query",
-            "description": "Opaque upstream session, at most1024 control-free bytes.",
+            "description": "Opaque continuation session, at most 1024 control-free bytes.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -1208,7 +1244,7 @@
           {
             "name": "rank",
             "in": "query",
-            "description": "Exact dynamic top-level selector, at most256 control-free bytes; absent means upstream default.",
+            "description": "Exact dynamic top-level selector, at most 256 control-free bytes.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1217,7 +1253,7 @@
           {
             "name": "rank_sub",
             "in": "query",
-            "description": "Exact dynamic subrank, at most256 control-free bytes.",
+            "description": "Exact dynamic subrank, at most 256 control-free bytes.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1226,7 +1262,7 @@
           {
             "name": "rank_panel",
             "in": "query",
-            "description": "Exact dynamic panel selection, at most256 control-free bytes.",
+            "description": "Exact dynamic panel selection, at most 256 control-free bytes.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1235,7 +1271,7 @@
           {
             "name": "offset",
             "in": "query",
-            "description": "Consumed upstream offset, 0–100000, independent of visible record count.",
+            "description": "Consumed upstream offset, `0–100000`.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1246,7 +1282,7 @@
           {
             "name": "session_id",
             "in": "query",
-            "description": "Opaque session, at most1024 control-free bytes.",
+            "description": "Opaque session, at most 1024 control-free bytes.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1255,7 +1291,16 @@
           {
             "name": "shown",
             "in": "query",
-            "description": "Up to128 comma-separated exact decimal series or actor IDs.",
+            "description": "Up to 128 comma-separated exact series or actor IDs.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -1330,7 +1375,7 @@
           {
             "name": "channel",
             "in": "query",
-            "description": "Anonymous channel16 (default),36 or39. Channel45 requires a separate account service.",
+            "description": "Provider-defined channel label.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1339,7 +1384,7 @@
           {
             "name": "offset",
             "in": "query",
-            "description": "Consumed upstream cell offset, 0–100000; not a drama count.",
+            "description": "Provider-defined continuation offset, `0–100000`; not a drama count.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1350,7 +1395,7 @@
           {
             "name": "feed_cell",
             "in": "query",
-            "description": "Paired exact nonzero decimal cell identity, at most30 digits.",
+            "description": "Provider-native page token, where the provider uses one.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1359,7 +1404,7 @@
           {
             "name": "feed_plan",
             "in": "query",
-            "description": "Paired exact nonzero decimal plan identity, at most30 digits.",
+            "description": "Provider-native companion token, where the provider uses one.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1368,7 +1413,7 @@
           {
             "name": "session_id",
             "in": "query",
-            "description": "Upstream opaque session, at most1024 control-free bytes.",
+            "description": "Opaque continuation session, at most 1024 control-free bytes.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1377,7 +1422,16 @@
           {
             "name": "shown",
             "in": "query",
-            "description": "At most128 comma-separated exact decimal series IDs.",
+            "description": "At most 128 comma-separated already-shown native identities.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -1624,6 +1678,15 @@
         "operationId": "info",
         "parameters": [
           {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "series_id",
             "in": "query",
             "description": "Exact drama ID",
@@ -1853,6 +1916,174 @@
             }
           },
           "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/providers": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "providers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvidersResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/providers/change": {
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "change_provider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderPluginChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/providers/{provider_id}": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "provider_info",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "description": "Stable Provider ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderInfoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2200,6 +2431,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2251,12 +2491,164 @@
         }
       }
     },
+    "/api/v1/search/aggregate": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "aggregate_search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Trimmed term, 1–80 Unicode characters",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "providers",
+            "in": "query",
+            "description": "all (default) or up to 8 comma-separated Provider IDs",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AggregateSearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/aggregate/continue": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "operationId": "continue_search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The exact original search term",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "description": "The group's Provider ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "That group's next_cursor, unchanged",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AggregateGroupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search/discovery": {
       "get": {
         "tags": [
           "catalog"
         ],
         "operationId": "discovery",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2430,6 +2822,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2491,7 +2892,7 @@
           {
             "name": "series_id",
             "in": "query",
-            "description": "Nonzero decimal ID, 1–32 digits",
+            "description": "Exact Provider-native series ID",
             "required": true,
             "schema": {
               "type": "string"
@@ -2501,6 +2902,15 @@
             "name": "content_type",
             "in": "query",
             "description": "Creator albums (1003) are unsupported",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
             "required": false,
             "schema": {
               "type": "string"
@@ -2564,9 +2974,18 @@
         "operationId": "next_season",
         "parameters": [
           {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "series_id",
             "in": "query",
-            "description": "Exact nonzero decimal series identity, 1–32 digits; no title inference.",
+            "description": "Exact Provider-native series ID",
             "required": true,
             "schema": {
               "type": "string"
@@ -2639,9 +3058,18 @@
         "operationId": "series_seasons",
         "parameters": [
           {
+            "name": "provider_id",
+            "in": "query",
+            "description": "Stable Provider ID; omitted uses the default Provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "series_id",
             "in": "query",
-            "description": "Exact nonzero decimal series identity, 1–32 digits; no title inference.",
+            "description": "Exact Provider-native series ID",
             "required": true,
             "schema": {
               "type": "string"
@@ -3600,6 +4028,10 @@
           "name": {
             "type": "string",
             "description": "Display name, with a neutral fallback when unavailable."
+          },
+          "provider_id": {
+            "type": "string",
+            "description": "Stable Provider namespace for this actor identity."
           }
         }
       },
@@ -3641,6 +4073,122 @@
             "description": "Unique ordered drama summaries without episode details."
           }
         }
+      },
+      "AggregateGroupResponse": {
+        "type": "object",
+        "description": "One continued Provider group.",
+        "required": [
+          "ok",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AggregateSearchGroup",
+            "description": "Only the requested Provider group."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Always true; inspect `data.state` for this group's failure."
+          }
+        }
+      },
+      "AggregateSearchGroup": {
+        "type": "object",
+        "description": "One Provider result group.",
+        "required": [
+          "provider_id",
+          "display_name",
+          "items",
+          "has_more",
+          "state"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "description": "Human-facing source name."
+          },
+          "error": {
+            "$ref": "#/components/schemas/ProviderFailure",
+            "description": "Sanitized failure when `state` is not `ok`."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether this group can append another page."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Drama"
+            },
+            "description": "Provider-local ordered items."
+          },
+          "next_cursor": {
+            "type": "string",
+            "description": "Host-only continuation token; send back unchanged for this exact group."
+          },
+          "provider_id": {
+            "type": "string",
+            "description": "Stable Provider namespace."
+          },
+          "route_id": {
+            "type": "string",
+            "description": "Diagnostic route ID; never a user-facing source label."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProviderGroupState",
+            "description": "Honest group state."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AggregateSearchResponse": {
+        "type": "object",
+        "description": "Aggregated Provider search with independent states and continuation.",
+        "required": [
+          "ok",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AggregateSearchResult",
+            "description": "Provider-local groups."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Always true; inspect `data.state` for Provider failures."
+          }
+        }
+      },
+      "AggregateSearchResult": {
+        "type": "object",
+        "description": "Aggregated search response with Provider-local continuation.",
+        "required": [
+          "groups",
+          "state"
+        ],
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AggregateSearchGroup"
+            },
+            "description": "Provider groups in deterministic selection order."
+          },
+          "state": {
+            "$ref": "#/components/schemas/AggregateSearchState",
+            "description": "Aggregate state, including the explicit all-failed case."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AggregateSearchState": {
+        "type": "string",
+        "description": "Aggregate outcome; all-provider failure is never an ordinary empty success.",
+        "enum": [
+          "ok",
+          "partial",
+          "failed"
+        ]
       },
       "ApiError": {
         "type": "object",
@@ -3717,7 +4265,7 @@
               },
               "series_id": {
                 "type": "string",
-                "description": "Explicit nested series identity when supplied, never inferred from item_id."
+                "description": "Explicit nested series identity when supplied, never inferred from item ID."
               },
               "title": {
                 "type": "string",
@@ -3842,7 +4390,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Ordered unique real dates in YYYYMMDD format."
+            "description": "Ordered unique real dates in `YYYYMMDD` format."
           },
           "default_date": {
             "type": "string",
@@ -3880,7 +4428,7 @@
       },
       "CategoryFilterOption": {
         "type": "object",
-        "description": "Validated upstream selector option; an empty selection is represented by the caller's All action.",
+        "description": "Provider-supplied selector option; an empty selection is represented by the caller's All action.",
         "required": [
           "id",
           "label"
@@ -3898,7 +4446,7 @@
       },
       "CategoryFilterRow": {
         "type": "object",
-        "description": "One supported selector dimension in upstream order, with reference status normalization.",
+        "description": "One provider-supplied selector dimension, preserving its source order.",
         "required": [
           "type",
           "label",
@@ -4054,7 +4602,7 @@
         "allOf": [
           {
             "$ref": "#/components/schemas/Drama",
-            "description": "Summary fields; series_id is empty for a keyword-only suggestion."
+            "description": "Summary fields; series ID is empty for a keyword-only suggestion."
           },
           {
             "type": "object",
@@ -4134,6 +4682,10 @@
           "intro": {
             "type": "string",
             "description": "Plain description."
+          },
+          "provider_id": {
+            "type": "string",
+            "description": "Stable Provider namespace for this exact series identity."
           },
           "series_id": {
             "type": "string",
@@ -4217,6 +4769,10 @@
             "type": "boolean",
             "description": "Whether the episode is outside the website's accessible range."
           },
+          "provider_id": {
+            "type": "string",
+            "description": "Stable Provider namespace for the episode identity."
+          },
           "title": {
             "type": "string",
             "description": "Optional display title."
@@ -4246,15 +4802,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "FeedChannel": {
-        "type": "string",
-        "description": "The migrated anonymous channels; followed content remains account-owned.",
-        "enum": [
-          "16",
-          "36",
-          "39"
-        ]
       },
       "FeedDiagnostics": {
         "type": "object",
@@ -4312,7 +4859,7 @@
       },
       "FeedResult": {
         "type": "object",
-        "description": "One anonymous feed page; offset0 with a cell/plan pair is valid after a tab first page.",
+        "description": "One anonymous feed page.",
         "required": [
           "channel",
           "items",
@@ -4325,8 +4872,8 @@
         ],
         "properties": {
           "channel": {
-            "$ref": "#/components/schemas/FeedChannel",
-            "description": "Requested anonymous channel."
+            "type": "string",
+            "description": "Provider-defined channel label returned for the client's selection."
           },
           "diagnostics": {
             "$ref": "#/components/schemas/FeedDiagnostics",
@@ -4334,11 +4881,11 @@
           },
           "feed_cell": {
             "type": "string",
-            "description": "Exact cell identity; empty only for a terminal tab without a cell."
+            "description": "Provider-native page token, or empty when the provider has no token."
           },
           "feed_plan": {
             "type": "string",
-            "description": "Exact plan identity; empty only for a terminal tab without a plan."
+            "description": "Provider-native companion token, or empty when the provider has no token."
           },
           "has_more": {
             "type": "boolean",
@@ -4354,7 +4901,7 @@
           "next_offset": {
             "type": "integer",
             "format": "int32",
-            "description": "Exact upstream cell offset; zero on a tab→cell transition.",
+            "description": "Provider-defined continuation offset.",
             "minimum": 0
           },
           "session_id": {
@@ -4465,7 +5012,7 @@
         "properties": {
           "acknowledged": {
             "type": "boolean",
-            "description": "Always true on this success type; failures use AccountError."
+            "description": "Always true on this success type; failures use the runtime account error contract."
           },
           "confirmed": {
             "type": "boolean",
@@ -4693,7 +5240,7 @@
               },
               "video_id": {
                 "type": "string",
-                "description": "Nonzero decimal video ID, up to 32 digits."
+                "description": "Exact bounded native video identity."
               }
             },
             "additionalProperties": false
@@ -4723,6 +5270,10 @@
                   "null"
                 ],
                 "description": "Expected owner, empty for guests."
+              },
+              "provider_id": {
+                "type": "string",
+                "description": "Provider namespace; empty asks the host to resolve its legacy default."
               },
               "series_id": {
                 "type": "string",
@@ -4755,6 +5306,10 @@
                   "null"
                 ],
                 "description": "Expected owner, empty for guests."
+              },
+              "provider_id": {
+                "type": "string",
+                "description": "Provider namespace; empty asks the host to resolve its legacy default."
               }
             },
             "additionalProperties": false
@@ -4869,7 +5424,7 @@
           },
           {
             "type": "object",
-            "description": "Execution ended with a sanitized failure; business retry must use a new operation ID.",
+            "description": "Execution ended with a sanitized failure; retry must use a new operation ID.",
             "required": [
               "code",
               "error",
@@ -5078,7 +5633,7 @@
           "current_season": {
             "type": "integer",
             "format": "int32",
-            "description": "Confirmed current season; 0 only when no playable sibling exists to verify it.",
+            "description": "Confirmed current season; `0` only when no playable sibling exists to verify it.",
             "minimum": 0
           },
           "next": {
@@ -5277,6 +5832,7 @@
         "type": "object",
         "description": "Prepared local resource; never contains upstream addresses, keys or device IDs.",
         "required": [
+          "provider_id",
           "path",
           "vid",
           "video_codec",
@@ -5287,6 +5843,10 @@
           "path": {
             "type": "string",
             "description": "Same-service opaque media route."
+          },
+          "provider_id": {
+            "type": "string",
+            "description": "Provider namespace retained with the resolved episode."
           },
           "qualities": {
             "type": "array",
@@ -5371,10 +5931,376 @@
           },
           "video_id": {
             "type": "string",
-            "description": "Nonzero decimal video ID, up to 32 digits."
+            "description": "Exact bounded native video identity."
           }
         },
         "additionalProperties": false
+      },
+      "ProviderCapabilities": {
+        "type": "object",
+        "description": "Capabilities backed by at least one usable route in the selected snapshot.",
+        "properties": {
+          "account": {
+            "type": "boolean",
+            "description": "Provider account capability; never inferred from catalog access.",
+            "default": false
+          },
+          "browse": {
+            "type": "boolean",
+            "description": "Category, feed, ranking or calendar browsing.",
+            "default": false
+          },
+          "calendar": {
+            "type": "boolean",
+            "description": "Release calendar and new-series lists.",
+            "default": false
+          },
+          "detail": {
+            "type": "boolean",
+            "description": "Series detail and ordered episodes.",
+            "default": false
+          },
+          "episodes": {
+            "type": "boolean",
+            "description": "Ordered episodes are exposed with detail.",
+            "default": false
+          },
+          "playback_resolve": {
+            "type": "boolean",
+            "description": "An episode can be resolved to host-owned media.",
+            "default": false
+          },
+          "rankings": {
+            "type": "boolean",
+            "description": "Ranking lists.",
+            "default": false
+          },
+          "search": {
+            "type": "boolean",
+            "description": "Provider-scoped search.",
+            "default": false
+          },
+          "seasons": {
+            "type": "boolean",
+            "description": "Season relationships remain inside the Provider.",
+            "default": false
+          },
+          "share_resolve": {
+            "type": "boolean",
+            "description": "Explicit share-link resolution.",
+            "default": false
+          },
+          "suggestions": {
+            "type": "boolean",
+            "description": "Typed search suggestions.",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProviderChangeResponse": {
+        "type": "object",
+        "description": "Successful local plugin lifecycle result.",
+        "required": [
+          "ok",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProviderPluginChangeResult",
+            "description": "Provider identity and the new local state."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Always true."
+          }
+        }
+      },
+      "ProviderDescriptor": {
+        "type": "object",
+        "description": "Public Provider metadata; secrets and route internals never belong here.",
+        "required": [
+          "provider_id",
+          "display_name",
+          "protocol_version",
+          "enabled",
+          "trust",
+          "publisher",
+          "version",
+          "capabilities",
+          "routes"
+        ],
+        "properties": {
+          "capabilities": {
+            "$ref": "#/components/schemas/ProviderCapabilities",
+            "description": "Honest capability facts."
+          },
+          "display_name": {
+            "type": "string",
+            "description": "Human-facing source name, never a route or native ID."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether new search, browse and playback work may select it."
+          },
+          "protocol_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Host protocol version accepted by this Provider.",
+            "minimum": 0
+          },
+          "provider_id": {
+            "type": "string",
+            "description": "Stable Provider namespace."
+          },
+          "publisher": {
+            "type": "string",
+            "description": "Plugin or adapter publisher; built-in is the host."
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteDescriptor"
+            },
+            "description": "Ordered routes declared under this Provider."
+          },
+          "trust": {
+            "$ref": "#/components/schemas/ProviderTrust",
+            "description": "Signature/trust state."
+          },
+          "version": {
+            "type": "string",
+            "description": "Provider adapter/package version."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProviderFailure": {
+        "type": "object",
+        "description": "Stable sanitized group failure.",
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable machine code."
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable recovery message."
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Whether a retry of the same group/cursor can be useful."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProviderGroupState": {
+        "type": "string",
+        "description": "Group-level state, independent from peers.",
+        "enum": [
+          "ok",
+          "unsupported",
+          "failed"
+        ]
+      },
+      "ProviderInfoResponse": {
+        "type": "object",
+        "description": "One Provider's local, non-secret settings detail.",
+        "required": [
+          "ok",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProviderPluginInfo",
+            "description": "Provider metadata plus plugin permission facts."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Always true."
+          }
+        }
+      },
+      "ProviderList": {
+        "type": "object",
+        "description": "Successful Provider listing.",
+        "required": [
+          "providers"
+        ],
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderDescriptor"
+            },
+            "description": "Deterministic host order, then stable Provider ID."
+          }
+        }
+      },
+      "ProviderPluginAction": {
+        "type": "string",
+        "description": "Explicit plugin lifecycle operation accepted by the local host.",
+        "enum": [
+          "install",
+          "update",
+          "enable",
+          "disable",
+          "remove"
+        ]
+      },
+      "ProviderPluginChange": {
+        "type": "object",
+        "description": "One bounded local plugin lifecycle request.",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ProviderPluginAction",
+            "description": "Operation to perform."
+          },
+          "approve_key_change": {
+            "type": "boolean",
+            "description": "Consent to a changed signing key during an update."
+          },
+          "approve_permissions": {
+            "type": "boolean",
+            "description": "Consent to the manifest's current permission hash."
+          },
+          "manifest": {
+            "type": "string",
+            "description": "Raw signed manifest bytes, encoded as JSON text."
+          },
+          "provider_id": {
+            "type": "string",
+            "description": "Target Provider; inferred from the manifest for install/update when omitted."
+          },
+          "signature": {
+            "type": "string",
+            "description": "Detached Ed25519 signature, base64 or base64url."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProviderPluginChangeResult": {
+        "type": "object",
+        "description": "Result of one local plugin lifecycle operation.",
+        "required": [
+          "provider_id",
+          "removed"
+        ],
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/ProviderPluginInfo",
+            "description": "Current local metadata; omitted after a successful removal."
+          },
+          "provider_id": {
+            "type": "string",
+            "description": "Stable Provider namespace affected by the operation."
+          },
+          "removed": {
+            "type": "boolean",
+            "description": "Whether the install record was removed."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProviderPluginInfo": {
+        "type": "object",
+        "description": "Local, non-secret information used by the content-source settings panel.",
+        "required": [
+          "provider",
+          "builtin",
+          "installed",
+          "pending_consent",
+          "network_domains",
+          "permissions"
+        ],
+        "properties": {
+          "builtin": {
+            "type": "boolean",
+            "description": "Whether the Provider is compiled into the host."
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "SHA-256 fingerprint of the plugin signing key."
+          },
+          "installed": {
+            "type": "boolean",
+            "description": "Whether the Provider has a local install record."
+          },
+          "last_error": {
+            "$ref": "#/components/schemas/ProviderFailure",
+            "description": "Last sanitized assembly failure, if this Provider has one."
+          },
+          "network_domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Host-enforced network allowlist, without secrets."
+          },
+          "pending_consent": {
+            "type": "boolean",
+            "description": "Whether the user still has to approve the current permission set."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Stable permission identifiers shown before enablement."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderDescriptor",
+            "description": "Public Provider metadata."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProviderRouteKind": {
+        "type": "string",
+        "description": "Route family inside one Provider; routes never create another content namespace.",
+        "enum": [
+          "web",
+          "app",
+          "sdk",
+          "remote",
+          "declarative"
+        ]
+      },
+      "ProviderTrust": {
+        "type": "string",
+        "description": "Signature/trust state shown without exposing credentials.",
+        "enum": [
+          "builtin",
+          "verified",
+          "unsigned",
+          "untrusted"
+        ]
+      },
+      "ProvidersResponse": {
+        "type": "object",
+        "description": "Enabled and installed Content Providers, including disabled capability truth.",
+        "required": [
+          "ok",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProviderList",
+            "description": "Provider metadata in stable display order."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Always true."
+          }
+        }
       },
       "RadarGrowth": {
         "type": "object",
@@ -6237,6 +7163,37 @@
           }
         }
       },
+      "RouteDescriptor": {
+        "type": "object",
+        "description": "One ordered data route inside a Provider.",
+        "required": [
+          "route_id",
+          "kind",
+          "priority",
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "A disabled route is never used for new work."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProviderRouteKind",
+            "description": "Route family."
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lower values are attempted first.",
+            "minimum": 0
+          },
+          "route_id": {
+            "type": "string",
+            "description": "Stable route ID such as `vendor.app`."
+          }
+        },
+        "additionalProperties": false
+      },
       "SearchDiscovery": {
         "type": "object",
         "description": "Public search-page snapshot; empty arrays are a valid optional result.",
@@ -6355,7 +7312,7 @@
       },
       "SearchResult": {
         "type": "object",
-        "description": "Search page result. App continuation is opaque; website continuation is a page offset.",
+        "description": "Search page result with a Provider-local opaque continuation.",
         "required": [
           "items",
           "has_more",
@@ -6364,7 +7321,7 @@
         "properties": {
           "cursor": {
             "type": "string",
-            "description": "Opaque App continuation. Send it back unchanged as `cursor`; website results omit it."
+            "description": "Opaque Provider continuation. Send it back unchanged as `cursor`."
           },
           "has_more": {
             "type": "boolean",
@@ -6380,12 +7337,16 @@
           "next_offset": {
             "type": "integer",
             "format": "int32",
-            "description": "Website pages consumed, or the App offset represented by `cursor`.",
+            "description": "Provider-local page/offset represented by `cursor`.",
             "minimum": 0
+          },
+          "provider_id": {
+            "type": "string",
+            "description": "Stable Provider namespace for this page."
           },
           "source": {
             "type": "string",
-            "description": "Search source (`app` or `web`); optional only for legacy fixtures."
+            "description": "Optional Provider route label, never a caller-selected endpoint."
           }
         }
       },
@@ -6421,6 +7382,10 @@
           "name": {
             "type": "string",
             "description": "Plain display name and the term for ordinary keyword search."
+          },
+          "provider_id": {
+            "type": "string",
+            "description": "Stable Provider namespace for optional actor/drama identities."
           }
         }
       },
@@ -6465,6 +7430,10 @@
             "description": "Nonempty bounded public name.",
             "maxLength": 100,
             "minLength": 1
+          },
+          "provider_id": {
+            "type": "string",
+            "description": "Stable Provider namespace for this actor identity."
           }
         }
       },
@@ -6534,7 +7503,7 @@
           "season_index": {
             "type": "integer",
             "format": "int32",
-            "description": "Explicit numeric season or parsed official 第N季 label, never inferred from title.",
+            "description": "Explicit numeric season or parsed official `第N季` label, never inferred from title.",
             "minimum": 0
           },
           "subtitle": {

@@ -1,6 +1,6 @@
 # Radar fixtures
 
-Radar fixtures are synthesized locally in `crates/core/src/radar/tests.rs`; HTTP and native adapter tests use the same four-bucket source shape. No third-party captures, account data, credentials, or legacy client cache are included.
+Radar fixtures are synthesized locally in `crates/radar/src/tests.rs`; HTTP and native adapter tests use the same four-bucket source shape. No third-party captures, account data, credentials, or legacy client cache are included.
 
 The synthetic source documents exercise exact nonzero decimal IDs (1–32 ASCII digits), required nonempty ranking buckets, real calendar dates, explicit `real` / `ai` / `comic` / `unknown` types, deduplication, text/tag bounds and a 10,000-row limit before cleaning. Metrics are source JSON signed 64-bit integers; the public/cache representation is a canonical decimal string. Missing measurements stay absent. Rank/best rank must be positive, streak nonnegative, and a supplied gap positive. Source sampling intervals are retained without fabricated daily normalization. Unknown source fields (including score, likes and watch flags) are excluded.
 

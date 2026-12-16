@@ -93,7 +93,7 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       await app.press('完成首屏');
       await app.waitFor('text:dates:20261114,20261115');
       await app.press('拒绝虚构日期');
-      expect(app.shows('text:selection:calendar:')).toBe(true);
+      expect(app.shows('text:selection:hongguo:calendar:')).toBe(true);
       await app.press('追加日历');
       await app.waitUntil(() => app.texts().some((text) => text.includes('read2:')));
       await app.press('选择明天');
@@ -106,11 +106,11 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       await app.press('完成当前');
       await app.waitFor('text:ids:released-1,released-2,upcoming-1');
       await app.press('选择今天');
-      await app.waitFor('text:selection:calendar:');
+      await app.waitFor('text:selection:hongguo:calendar:');
       expect(app.shows('text:ids:released-1,released-2,upcoming-1')).toBe(true);
       expect(app.texts().some((text) => text.includes('read4:'))).toBe(false);
       await app.press('选择明天');
-      await app.waitFor('text:selection:calendar:20261115');
+      await app.waitFor('text:selection:hongguo:calendar:20261115');
       await app.press('新剧模式');
       await app.waitUntil(() =>
         app.texts().some((text) => text.includes('read4:/api/v1/lists/new?gender=2')),
@@ -118,7 +118,7 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       await app.press('完成当前');
       await app.waitFor('text:ids:released-10');
       await app.press('日历模式');
-      await app.waitFor('text:selection:calendar:20261115');
+      await app.waitFor('text:selection:hongguo:calendar:20261115');
       expect(app.shows('text:ids:released-1,released-2,upcoming-1')).toBe(true);
       await app.press('新剧模式');
       await app.waitFor('text:ids:released-10');

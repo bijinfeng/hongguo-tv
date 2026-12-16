@@ -26,7 +26,7 @@ export const CURRENT_DOCS = [
   'packages/core-client/README.md',
   'contracts/README.md',
   'services/status/README.md',
-  'crates/core/src/playback/README.md',
+  'crates/provider-hongguo/src/playback/README.md',
   'crates/native-bridge/README.md',
 ];
 

@@ -6,8 +6,9 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use hongguo_core::{catalog::CatalogClient, radar::RadarService};
 use hongguo_http_api::{DevPolicy, router_with_radar};
+use hongguo_provider_hongguo::CatalogClient;
+use hongguo_radar::RadarService;
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,

@@ -5,6 +5,7 @@ import {
   Cover,
   EpisodeRange,
   ExpandableText,
+  ProviderBadge,
   UiText,
   controlMetrics,
   space,
@@ -26,6 +27,7 @@ import {
 import {
   episodeAccessibilityLabel,
   episodeIdentity,
+  episodeMatches,
   visibleEpisodes,
 } from '../pages/detail/episode-model';
 import {
@@ -33,6 +35,7 @@ import {
   type DetailPageProps,
   type DetailPageState,
 } from '../pages/detail/state';
+import { dramaIdentity } from '../content-identity';
 
 /** TV detail composition: the page keeps its story above a remote-sized inline season/grid row. */
 export function Detail(props: DetailPageProps) {
@@ -100,6 +103,10 @@ export function Detail(props: DetailPageProps) {
               <UiText role="display" lines={2}>
                 {current().title}
               </UiText>
+              <ProviderBadge
+                name={page.store.providerName(current().provider_id)}
+                testID="detail-provider"
+              />
               <UiText role="meta">{page.meta()}</UiText>
               <ExpandableText
                 testID="detail-intro"
@@ -126,15 +133,19 @@ export function Detail(props: DetailPageProps) {
                   {page.startLabel()}
                 </Button>
                 <DetailFavoriteButton favorite={page.favorite} appearance="tv" />
-                <FollowAction
-                  store={page.store}
-                  drama={
-                    page.browse.summary()?.series_id === page.seasons.selectedId()
-                      ? page.browse.summary()
-                      : undefined
-                  }
-                  active={page.active() && lifecycle() === 'active'}
-                />
+                <If when={page.store.providerSupports(page.current().provider_id, 'account')}>
+                  <FollowAction
+                    store={page.store}
+                    drama={
+                      page.browse.summary() &&
+                      dramaIdentity(page.browse.summary()!) ===
+                        dramaIdentity(page.seasons.selectedDrama() ?? page.drama())
+                        ? page.browse.summary()
+                        : undefined
+                    }
+                    active={page.active() && lifecycle() === 'active'}
+                  />
+                </If>
               </View>
             </View>
           </View>
@@ -204,7 +215,11 @@ function TvEpisodeGrid(props: {
         >
           {(episode) => {
             let ref: ViewRef | undefined;
-            const current = () => episode().video_id === page.resume()?.video_id;
+            const current = () =>
+              episodeMatches(episode(), {
+                provider_id: page.resume()?.drama.provider_id,
+                video_id: page.resume()?.video_id,
+              });
             return (
               <View
                 style={{

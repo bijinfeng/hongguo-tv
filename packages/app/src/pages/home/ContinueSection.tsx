@@ -11,7 +11,16 @@ import type { Store } from '../../store';
 type Entry = Library['entries'][number];
 export type ContinueRailSource = Pick<
   Store,
-  'library' | 'entries' | 'watch' | 'open' | 'openLibrary' | 'navigate' | 'restoreFocus'
+  | 'library'
+  | 'entries'
+  | 'watch'
+  | 'open'
+  | 'openLibrary'
+  | 'navigate'
+  | 'restoreFocus'
+  | 'providerName'
+  | 'providerAvailable'
+  | 'settingsPage'
 >;
 
 /** One projection of the current library. The view supplies only the number of slots it fits. */
@@ -45,9 +54,14 @@ export function createContinueRail(store: ContinueRailSource, limit: () => numbe
 export type ContinueRail = ReturnType<typeof createContinueRail>;
 
 /** The getter belongs to the keyed row, not to a snapshot of its history entry. */
-function createContinueEntry(store: Pick<Store, 'watch' | 'open'>, entry: () => Entry) {
+function createContinueEntry(
+  store: Pick<Store, 'watch' | 'open' | 'providerName' | 'providerAvailable' | 'settingsPage'>,
+  entry: () => Entry,
+) {
   const duration = () => entry().duration;
   const position = () => entry().position ?? 0;
+  const provider = () => store.providerName(entry().drama.provider_id);
+  const available = () => store.providerAvailable(entry().drama.provider_id);
   // A missing duration stays unknown: no bar claims the entry is at the start.
   const known = () => duration() !== undefined && duration()! > 0;
   const remaining = () => {
@@ -61,16 +75,29 @@ function createContinueEntry(store: Pick<Store, 'watch' | 'open'>, entry: () => 
     return episode > 0 ? `第 ${episode} 集` : '';
   };
   return {
-    testID: () => `home-continue-${entry().drama.series_id}`,
+    testID: () =>
+      (entry().drama.provider_id ?? 'hongguo') === 'hongguo'
+        ? `home-continue-${entry().drama.series_id}`
+        : `home-continue-${entry().drama.provider_id}-${entry().drama.series_id}`,
     title: () => entry().drama.title,
     cover: () => entry().drama.cover_fallback || entry().drama.cover,
-    subtitle: () => `${episodeLabel()}${remaining()}`,
-    accessibilityLabel: () => historyLabel(entry()),
+    provider,
+    available,
+    subtitle: () => (available() ? `${episodeLabel()}${remaining()}` : '来源已停用，记录仍保留'),
+    accessibilityLabel: () =>
+      `${historyLabel(entry())}，来源${provider()}${available() ? '' : '，来源不可用'}`,
     duration,
     position,
     known,
-    resume: (restore: SourceRestore) => store.watch(entry().drama, restore),
-    detail: (restore: SourceRestore) => store.open(entry().drama, restore),
+    resume: (restore: SourceRestore) => {
+      if (available()) store.watch(entry().drama, restore);
+      else store.settingsPage();
+    },
+    detail: (restore: SourceRestore) => {
+      if (available()) store.open(entry().drama, restore);
+      else store.settingsPage();
+    },
+    sourceSettings: () => store.settingsPage(),
   };
 }
 

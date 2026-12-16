@@ -8,7 +8,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use hongguo_core::watch_statistics::{
+use hongguo_watch_statistics::{
     WatchStatisticsAppendResult, WatchStatisticsBatch, WatchStatisticsError, WatchStatisticsScope,
     WatchStatisticsSnapshot,
 };

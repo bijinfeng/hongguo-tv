@@ -1,4 +1,4 @@
-import { Text, View, type JSX } from 'nsh';
+import { Text, View, cleanup, effect, type JSX, type ViewRef } from 'nsh';
 import { Icon } from 'nsh-icon';
 import {
   Button,
@@ -8,13 +8,23 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from 'nsh-longbridge';
-import { Controls, Notice, UiText } from '@hongguo/ui';
+import {
+  Controls,
+  Notice,
+  ProviderChoice,
+  ProviderGroupHeader,
+  ProviderNotice,
+  UiText,
+  space,
+} from '@hongguo/ui';
 import { SearchX } from 'nsh-icon-lucide';
 import { LoadMore } from '../LoadMore';
 import { errorMessage } from '../error-messages';
 import { type Store } from '../store';
 import { createSearchPageModel, type SearchPageModel } from './search/model';
 import type { CollectionProps } from './collection/state';
+import type { SearchProviderGroup } from '../search-catalog';
+import { dramaIdentity } from '../content-identity';
 
 export { createSearchPageModel } from './search/model';
 export type { SearchPageModel } from './search/model';
@@ -79,6 +89,29 @@ export function SearchDiscovery(props: {
   );
 }
 
+/** The source scope extends the existing search controls; it is absent for a single source. */
+export function SearchProviderPicker(props: { store: Store; target?: 'desktop' | 'tv' }) {
+  return (
+    <If when={props.store.searchProviderOptions().length > 2}>
+      <View class="items-start" style={{ gap: space('xxs') }}>
+        <UiText role="meta" tone="muted">
+          内容源
+        </UiText>
+        <ProviderChoice
+          label="内容源"
+          target={props.target === 'tv' ? 'tv' : undefined}
+          testID="search-provider"
+          value={props.store.searchScope()}
+          items={props.store.searchProviderOptions()}
+          onChange={props.store.setSearchScope}
+          onNavigate={props.store.noteFocusIntent}
+          onSource={(restore) => props.store.rememberSource(restore)}
+        />
+      </View>
+    </If>
+  );
+}
+
 /** The result wiring a target collection draws; geometry and scroll ownership stay target-owned. */
 export interface SearchResultCollectionProps extends CollectionProps {
   testID: string;
@@ -90,6 +123,7 @@ export function SearchResultColumn(props: {
   page: SearchPageModel;
   /** A static element so updates inside the collection never remount its viewport. */
   collection: JSX.Element;
+  groupCollection: (props: SearchResultCollectionProps) => JSX.Element;
   class?: string;
   gap: number;
   heading?: JSX.Element;
@@ -121,16 +155,12 @@ export function SearchResultColumn(props: {
           retry={props.store.results.refetch}
         />
       </If>
-      <If when={props.store.query() && props.store.results.state() === 'ready' && !items().length}>
-        <Empty testID="search-empty">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Icon icon={SearchX} />
-            </EmptyMedia>
-            <EmptyTitle>没有找到相关的短剧</EmptyTitle>
-            <EmptyDescription>换个关键词试试，或者只搜剧名的一部分。</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+      <If when={props.store.allSearchProvidersFailed()}>
+        <Notice
+          error
+          message="所有内容源都没有搜索成功。可以重试全部，或切换内容源。"
+          retry={props.store.results.refetch}
+        />
       </If>
       <If when={!props.store.query()}>
         <SearchDiscovery
@@ -141,7 +171,218 @@ export function SearchResultColumn(props: {
           title={props.discoveryTitle}
         />
       </If>
-      {props.collection}
+      <If
+        when={props.store.query() && props.store.searchGrouped()}
+        else={
+          <>
+            <If
+              when={
+                props.store.query() && props.store.results.state() === 'ready' && !items().length
+              }
+            >
+              <Empty testID="search-empty">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Icon icon={SearchX} />
+                  </EmptyMedia>
+                  <EmptyTitle>没有找到相关的短剧</EmptyTitle>
+                  <EmptyDescription>换个关键词试试，或者只搜剧名的一部分。</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            </If>
+            {props.collection}
+          </>
+        }
+      >
+        <SearchGroupedResults
+          store={props.store}
+          page={props.page}
+          collection={props.groupCollection}
+          resultsTestID={props.resultsTestID}
+          moreInlineError={props.moreInlineError}
+          moreCentered={props.moreCentered}
+          onFocusedRemoval={props.onFocusedRemoval}
+        />
+      </If>
+    </View>
+  );
+}
+
+function SearchGroupFooter(props: {
+  store: Store;
+  group: () => SearchProviderGroup;
+  moreLabel?: string;
+  moreInlineError: boolean;
+  moreCentered: boolean;
+  onFocusedRemoval?: () => void;
+  testID: string;
+}) {
+  let button: ViewRef | undefined;
+  let intent = false;
+  let frame = 0;
+  effect(() => {
+    if (props.group().loadingMore) return;
+    if (!intent) return;
+    intent = false;
+    cancelAnimationFrame(frame);
+    const owns = props.store.focusGuard();
+    frame = requestAnimationFrame(() => {
+      if (!owns() || !props.store.activePage('search')) return;
+      if (props.group().hasMore || props.group().moreError) button?.focus();
+      else props.store.focusSearchInput();
+    });
+  });
+  cleanup(() => cancelAnimationFrame(frame));
+  const provider = () => props.group().providerId;
+  const append = () => {
+    intent = true;
+    void props.store.loadSearchGroup(provider());
+  };
+  const retry = () => {
+    intent = true;
+    props.store.retrySearchGroup(provider());
+  };
+  return (
+    <If when={props.group().hasMore || !!props.group().moreError}>
+      <LoadMore
+        inlineError={props.moreInlineError}
+        centered={props.moreCentered}
+        label={props.moreLabel ?? '查看更多来源结果'}
+        testID={props.testID}
+        buttonRef={(ref) => {
+          button = ref;
+        }}
+        onFocus={() => props.store.rememberSource(() => button?.focus())}
+        pending={props.group().loadingMore}
+        error={props.group().moreError}
+        onLoadMore={append}
+        onRetry={retry}
+        onFocusedRemoval={props.onFocusedRemoval}
+      />
+    </If>
+  );
+}
+
+function SearchGroupCollection(props: {
+  store: Store;
+  page: SearchPageModel;
+  group: () => SearchProviderGroup;
+  collection: (props: SearchResultCollectionProps) => JSX.Element;
+  resultsTestID: string;
+  moreLabel?: string;
+  moreInlineError: boolean;
+  moreCentered: boolean;
+  onFocusedRemoval?: () => void;
+}) {
+  const Collection = props.collection;
+  const name = () => props.group().displayName;
+  return (
+    <Collection
+      onEmptyFocus={props.store.focusSearchInput}
+      onNavigate={props.store.noteFocusIntent}
+      focusGuard={props.store.focusGuard}
+      active={props.store.activePage('search')}
+      testID={`${props.resultsTestID}-${props.group().providerId}`}
+      onCapture={(capture) => props.page.setProviderCapture(props.group().providerId, capture)}
+      collection={`${props.store.query()}|${props.store.searchScope()}|${props.group().providerId}`}
+      items={props.group().items}
+      label={`${name()}搜索结果`}
+      itemTestIDPrefix={`drama-${props.group().providerId}`}
+      identity={dramaIdentity}
+      accessibilityLabel={(drama) => `${drama.title}，来源${name()}`}
+      selected={props.store.searchSelection()}
+      caption={(drama) => (drama.episode_count ? `${drama.episode_count} 集` : undefined)}
+      onOpen={(drama, restore) => {
+        props.store.selectSearchResult(drama);
+        props.store.open(drama, restore);
+      }}
+      footer={() => (
+        <SearchGroupFooter
+          store={props.store}
+          group={props.group}
+          moreLabel={props.moreLabel}
+          moreInlineError={props.moreInlineError}
+          moreCentered={props.moreCentered}
+          onFocusedRemoval={props.onFocusedRemoval}
+          testID={`${props.resultsTestID}-more-${props.group().providerId}`}
+        />
+      )}
+    />
+  );
+}
+
+function SearchGroupedResults(props: {
+  store: Store;
+  page: SearchPageModel;
+  collection: (props: SearchResultCollectionProps) => JSX.Element;
+  resultsTestID: string;
+  moreLabel?: string;
+  moreInlineError: boolean;
+  moreCentered: boolean;
+  onFocusedRemoval?: () => void;
+}) {
+  return (
+    <View class="w-full" style={{ gap: space('lg') }}>
+      <Each of={props.store.searchGroups()} key={(group) => group.providerId}>
+        {(current) => {
+          const group = () => current();
+          const failed = () => group().state === 'failed' || group().state === 'unsupported';
+          const empty = () => group().state === 'ok' && group().items.length === 0;
+          return (
+            <View
+              testID={`search-source-${group().providerId}`}
+              class="w-full"
+              style={{ gap: space('sm') }}
+            >
+              <ProviderGroupHeader
+                name={group().displayName}
+                detail={group().items.length ? `${group().items.length} 部` : undefined}
+              />
+              <If when={group().loading}>
+                <Text class="text-base text-muted-foreground">
+                  {`正在从${group().displayName}查找…`}
+                </Text>
+              </If>
+              <If when={!group().loading && failed()}>
+                <ProviderNotice
+                  error={group().state === 'failed'}
+                  name={group().displayName}
+                  message={
+                    group().state === 'unsupported'
+                      ? '该来源暂不支持搜索。'
+                      : (group().error ?? '搜索失败')
+                  }
+                  retry={
+                    group().state === 'failed' && group().retryable
+                      ? () => props.store.retrySearchGroup(group().providerId)
+                      : undefined
+                  }
+                  retryLabel="重试该来源"
+                  testID={`search-source-error-${group().providerId}`}
+                />
+              </If>
+              <If when={!group().loading && empty()}>
+                <Text class="text-muted-foreground">
+                  {`${group().displayName}没有找到相关短剧`}
+                </Text>
+              </If>
+              <If when={group().items.length > 0}>
+                <SearchGroupCollection
+                  store={props.store}
+                  page={props.page}
+                  group={group}
+                  collection={props.collection}
+                  resultsTestID={props.resultsTestID}
+                  moreLabel={props.moreLabel}
+                  moreInlineError={props.moreInlineError}
+                  moreCentered={props.moreCentered}
+                  onFocusedRemoval={props.onFocusedRemoval}
+                />
+              </If>
+            </View>
+          );
+        }}
+      </Each>
     </View>
   );
 }
@@ -167,13 +408,14 @@ export function SearchResultCollection(props: {
       active={props.store.activePage('search')}
       testID={props.resultsTestID}
       onCapture={props.page.setCaptureGrid}
-      collection={props.store.query()}
+      collection={`${props.store.query() || 'discovery'}|${props.store.searchScope()}|single`}
       items={props.page.items()}
       label={props.store.query() ? '搜索结果' : props.page.discoveryTitle()}
       selected={props.store.searchSelection()}
+      identity={dramaIdentity}
       caption={(drama) =>
         [
-          !props.store.query() && props.page.discoveryFamily(drama.series_id) === 'comic'
+          !props.store.query() && props.page.discoveryFamily(dramaIdentity(drama)) === 'comic'
             ? '漫剧'
             : '',
           drama.episode_count ? `${drama.episode_count} 集` : '',
@@ -182,7 +424,7 @@ export function SearchResultCollection(props: {
           .join(' · ') || undefined
       }
       onOpen={(drama, restore) => {
-        props.store.selectSearchResult(drama.series_id);
+        props.store.selectSearchResult(drama);
         props.store.open(drama, restore);
       }}
       footer={() => (

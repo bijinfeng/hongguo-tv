@@ -154,6 +154,7 @@ export interface NoticeProps {
   error?: boolean;
   retry?: () => void;
   retryLabel?: string;
+  retryTestID?: string;
   testID?: string;
   /** `cinema` pairs the notice with the dark playback surface it sits on. */
   tone?: 'page' | 'cinema';
@@ -168,6 +169,7 @@ export function Notice(props: NoticeProps) {
   );
   const retry = () => (
     <Button
+      testID={props.retryTestID}
       onPress={() => props.retry?.()}
       variant={cinema() || toastErrors ? 'ghost' : undefined}
       accessibilityLabel={props.retryLabel ?? '重试'}

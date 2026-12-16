@@ -1,5 +1,15 @@
 import { Button, Checkbox } from 'nsh-longbridge';
-import { ChoiceList, Cover, Notice, ResultCard, radius, space, tvFocusClass } from '@hongguo/ui';
+import {
+  ChoiceList,
+  Cover,
+  Notice,
+  ProviderFilter,
+  ProviderNotice,
+  ResultCard,
+  radius,
+  space,
+  tvFocusClass,
+} from '@hongguo/ui';
 import { List, View } from 'nsh';
 import { LibrarySyncNotice } from '../LibrarySyncNotice';
 import { PageFrame } from './PageFrame';
@@ -15,6 +25,7 @@ import {
   createHistoryPageState,
   createHistoryRow,
   historyLabel,
+  historyItemTestID,
   libraryTabs,
   type HistoryPageState,
   type LibraryItem,
@@ -73,6 +84,16 @@ export function History(props: { store: Store }) {
           </View>
         </View>
       </View>
+      <ProviderFilter
+        label="来源"
+        value={page.providerFilter()}
+        items={page.providerOptions()}
+        onChange={page.changeProvider}
+        target="tv"
+        onNavigate={props.store.noteFocusIntent}
+        onSource={(restore) => props.store.rememberSource(restore)}
+        testID="history-provider"
+      />
       <WatchStatisticsPanel
         store={props.store}
         focus={page.focus}
@@ -109,6 +130,8 @@ export function History(props: { store: Store }) {
           style: { gap: space('md'), paddingVertical: space('sm') },
         }}
         cover={{ ...businessCover.poster, borderRadius: radius('xl') }}
+        hasItems={() => page.entries().length > 0}
+        filtered={page.filtered()}
       />
       {/* The lane scrolls itself, so it reports its own resting position. */}
       <List
@@ -118,7 +141,7 @@ export function History(props: { store: Store }) {
         testID="history-list"
         viewport="own"
         each={page.entries()}
-        keyExtractor={(entry) => `${page.category()}:${entry.drama.series_id}`}
+        keyExtractor={(entry) => `${page.category()}:${page.identity(entry)}`}
         estimatedItemSize={page.managing() ? 210 : 154}
         class="flex-1"
         contentStyle={{
@@ -133,7 +156,7 @@ export function History(props: { store: Store }) {
             page={page}
             entry={entry()}
             managing={page.managing()}
-            checked={page.selected().has(entry().drama.series_id)}
+            checked={page.selected().has(page.identity(entry()))}
             disabled={!page.available()}
           />
         )}
@@ -160,18 +183,22 @@ function TvHistoryRow(props: {
   return (
     <ResultCard
       buttonRef={row.cardRef}
-      testID={`history-${props.entry.drama.series_id}`}
+      testID={historyItemTestID(props.entry)}
       label={historyLabel(props.entry)}
       selected={false}
       surface="card"
-      onPress={props.managing ? undefined : () => void props.page.openDetail(props.entry)}
+      onPress={
+        props.managing || !props.page.sourceAvailable(props.entry)
+          ? undefined
+          : () => void props.page.openDetail(props.entry)
+      }
     >
       <If when={props.managing}>
         <Checkbox
-          testID={`history-select-${props.entry.drama.series_id}`}
+          testID={historyItemTestID(props.entry, 'history-select')}
           checked={props.checked ?? false}
           disabled={props.disabled}
-          onChange={(event) => props.page.select(props.entry.drama.series_id, event.checked)}
+          onChange={(event) => props.page.select(props.page.identity(props.entry), event.checked)}
           accessibilityLabel={props.entry.drama.title}
           ref={(ref) => row.selectRef.set(ref.node)}
         />
@@ -184,7 +211,22 @@ function TvHistoryRow(props: {
         />
       </View>
       <View class="flex-1 min-w-0 justify-center" style={{ gap: space('xs') }}>
-        <HistoryRowSummary entry={props.entry} progress={row.progress} />
+        <HistoryRowSummary
+          entry={props.entry}
+          progress={row.progress}
+          provider={props.page.providerName(props.entry)}
+          unavailable={!props.page.sourceAvailable(props.entry)}
+        />
+        <If when={!props.page.sourceAvailable(props.entry)}>
+          <ProviderNotice
+            name={props.page.providerName(props.entry)}
+            message="来源已停用，记录仍保留。"
+            retry={props.page.openSourceSettings}
+            retryLabel="内容源设置"
+            testID={historyItemTestID(props.entry, 'history-provider-settings')}
+            retryTestID={historyItemTestID(props.entry, 'history-provider-settings-action')}
+          />
+        </If>
         <If when={props.managing}>
           <HistoryRowActions
             entry={props.entry}

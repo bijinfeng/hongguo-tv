@@ -40,7 +40,14 @@ function fixture(lost = false) {
     if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions')
       return ok({ items: [] });
     if (path === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
-    if (path === '/api/v1/search') return ok({ items: [card('123')], has_more: false });
+    if (path === '/api/v1/search')
+      return ok({
+        provider_id: 'hongguo',
+        items: [card('123')],
+        has_more: false,
+        next_offset: 0,
+        source: 'app',
+      });
     if (path === '/api/v1/series/seasons')
       return ok({
         items: ['123', '124'].map((id) => ({

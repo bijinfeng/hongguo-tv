@@ -18,6 +18,7 @@ import {
   ContinueCard,
   ContinueCardSkeleton,
   Cover,
+  ProviderFilter,
   SkeletonRegion,
   UiText,
   controlMetrics,
@@ -258,11 +259,15 @@ function ContinueTile(props: { entry: ContinueEntry; width: number }) {
         title={entry.title()}
         image={entry.cover()}
         subtitle={entry.subtitle()}
+        provider={entry.provider()}
+        unavailable={!entry.available()}
         position={entry.position()}
         duration={entry.duration()}
         label="继续观看"
         accessibilityLabel={entry.accessibilityLabel()}
-        onPress={() => entry.resume(() => resumeRef?.focus())}
+        onPress={() =>
+          entry.available() ? entry.resume(() => resumeRef?.focus()) : entry.sourceSettings()
+        }
         onDetail={() => entry.detail(() => detailRef?.focus())}
         buttonRef={(ref) => {
           resumeRef = ref;
@@ -548,6 +553,15 @@ export function Home(props: { store: Store }) {
       }}
     >
       <TvContentColumn testID="home-content">
+        <ProviderFilter
+          target="tv"
+          value={store.homeCatalog.provider()}
+          items={store.pageProviderOptions('home')}
+          onChange={(value) => store.setPageProvider('home', value)}
+          testID="home-provider"
+          onSource={store.rememberSource}
+          onNavigate={store.noteFocusIntent}
+        />
         <HomeHero hero={hero} onNavigate={store.noteFocusIntent} />
         <ContinueSection store={store} />
         <CatalogSection

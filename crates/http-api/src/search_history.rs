@@ -8,7 +8,8 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
-use hongguo_core::library::{SearchHistory, SearchHistoryChange, SearchHistoryError};
+use hongguo_core::library::{SearchHistory, SearchHistoryChange};
+use hongguo_library::SearchHistoryError;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

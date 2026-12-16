@@ -7,14 +7,14 @@ Category uses its own cursor and POST payload, independently of website search a
 Offline checks:
 
 ```sh
-cargo test --locked -p hongguo-core -p hongguo-http-api -p hongguo-native-bridge
+cargo test --locked -p hongguo-provider-hongguo -p hongguo-http-api -p hongguo-native-bridge
 pnpm codegen:check
 ```
 
 Explicit live check, counts only:
 
 ```sh
-cargo run --locked -p hongguo-core --example category_probe -- --anonymous-live
+cargo run --locked -p hongguo-provider-hongguo --example category_probe -- --anonymous-live
 ```
 
 This performs a read-only category query with ephemeral unregistered IDs and body-bound Passport signing, no cookies or persisted account/device state. Only an empty200 response retries, up to three fresh identities within12 seconds; network, verification and protocol errors remain errors. Do not log bodies, signed URLs, session IDs or identity headers. Dropping the owner cancels pending reads and retries.

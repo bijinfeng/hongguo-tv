@@ -1,5 +1,6 @@
 //! Real QuickJS/native class calls, using the public engine and host channel without a test UI.
 use super::*;
+use hongguo_provider_hongguo::HongguoPlaybackBackend;
 use nsh_engine::{Bundle, Engine, EngineConfig, HostChannel, MountSink};
 use std::sync::mpsc;
 
@@ -12,15 +13,21 @@ impl BridgeFixture {
     pub async fn open(origin: String) -> Result<NativeSession, String> {
         let dir = data_dir().ok_or("test data directory missing")?;
         let task = background(async move {
+            let catalog = CatalogClient::for_loopback_tests(&origin).map_err(catalog_error)?;
+            let registration = hongguo_registration(catalog.clone()).map_err(provider_error)?;
             let services = Services {
                 account: None,
                 radar: None,
-                catalog: CatalogClient::for_loopback_tests(&origin).map_err(catalog_error)?,
+                providers: ProviderService::with_registrations(vec![registration])
+                    .map_err(provider_error)?,
+                catalog,
                 library: LibraryStore::open(dir.join("guest.sqlite3"))
                     .await
                     .map_err(library_error)?,
-                playback: PlaybackService::with_services(
-                    PlaybackClient::for_loopback_tests(&origin).map_err(playback_error)?,
+                playback: PlaybackService::with_backend(
+                    std::sync::Arc::new(HongguoPlaybackBackend::new(
+                        PlaybackClient::for_loopback_tests(&origin).map_err(playback_error)?,
+                    )),
                     MediaStore::for_loopback_tests(&dir, &origin).map_err(playback_error)?,
                 ),
             };

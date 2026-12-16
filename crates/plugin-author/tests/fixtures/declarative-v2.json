@@ -1,0 +1,96 @@
+{
+  "manifest_version": 2,
+  "provider": {
+    "provider_id": "sample",
+    "display_name": "示例短剧",
+    "capabilities": {
+      "detail": true,
+      "episodes": true,
+      "playback_resolve": true,
+      "search": true,
+      "browse": false,
+      "suggestions": false,
+      "seasons": false,
+      "rankings": false,
+      "calendar": false,
+      "account": false,
+      "share_resolve": false
+    }
+  },
+  "plugin": {
+    "version": "1.0.0",
+    "publisher": "Example Publisher",
+    "public_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "host_protocol_min": 1,
+    "host_protocol_max": 1
+  },
+  "permissions": {
+    "network_domains": ["api.example.com"]
+  },
+  "routes": [
+    {
+      "kind": "declarative",
+      "route_id": "sample.web",
+      "priority": 10,
+      "operations": {
+        "search": {
+          "request": {
+            "method": "get",
+            "url": "https://api.example.com/search?q={query}&cursor={cursor}"
+          },
+          "response": {
+            "format": "json",
+            "items": "/data/items",
+            "series_id": "/id",
+            "title": "/title",
+            "cover": "/cover",
+            "intro": "/intro",
+            "episode_count": "/episode_count",
+            "content_type": "/content_type"
+          },
+          "has_more": "/data/has_more",
+          "next_cursor": "/data/next_cursor"
+        },
+        "detail": {
+          "request": {
+            "method": "get",
+            "url": "https://api.example.com/series/{series_id}"
+          },
+          "response": {
+            "format": "json",
+            "items": "/data",
+            "series_id": "/id",
+            "title": "/title",
+            "cover": "/cover",
+            "intro": "/intro",
+            "episode_count": "/episode_count",
+            "content_type": "/content_type"
+          },
+          "episodes": {
+            "items": "/episodes",
+            "video_id": "/id",
+            "title": "/title",
+            "index": "/index",
+            "locked": "/locked"
+          }
+        },
+        "playback": {
+          "request": {
+            "method": "get",
+            "url": "https://api.example.com/play?series={series_id}&video={video_id}"
+          },
+          "response": {
+            "format": "json",
+            "items": "/data/candidates",
+            "series_id": "/data/series_id",
+            "video_id": "/data/video_id",
+            "url": "/url",
+            "media_kind": "/kind",
+            "quality": "/quality",
+            "codec": "/codec"
+          }
+        }
+      }
+    }
+  ]
+}

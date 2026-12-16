@@ -11,8 +11,8 @@
 
 ## Mobile-v5 播放取源
 
-`crates/core/src/playback/sign_v5.rs`、`crates/core/src/playback/provider/mobile_v5.rs` 与
-`crates/core/src/playback/sign_v5/tables.rs` 实现了红果移动端 v5 播放取源协议。
+`crates/provider-hongguo/src/playback/sign_v5.rs`、`crates/provider-hongguo/src/playback/provider/mobile_v5.rs` 与
+`crates/provider-hongguo/src/playback/sign_v5/tables.rs` 实现了红果移动端 v5 播放取源协议。
 
 - 协议形状、互操作常量（magic、key、SBox、hash 表、F13 seed 与初值）以及固定测试向量，
   来自 [`aston314/hongguo-tv@de9712bf`](https://github.com/aston314/hongguo-tv/tree/de9712bf358dcbdf8a188e26cba711e3e5354e8a) 的
@@ -24,7 +24,7 @@
 - 公开发行前，该部分的许可归属与再分发义务必须由项目所有者或法务确认。在此之前，
   把本项目整体按宽松许可对外声明是不安全的。
 
-测试向量 `crates/core/src/playback/sign_v5/vectors-*.json` 由参考实现以合成身份、合成
+测试向量 `crates/provider-hongguo/src/playback/sign_v5/vectors-*.json` 由参考实现以合成身份、合成
 process nonce 与合成 nonce 生成，不含真实注册身份、账号凭据、媒体地址或内容密钥。
 其中 `vectors-wire.json` 取自上游 `bc2e41c`（2026-11-23）修复后的
 `testdata/signing-v5-wire.json`，用于把 `manifest_version_code` 与字段 21 的 `738`
@@ -34,7 +34,7 @@ process nonce 与合成 nonce 生成，不含真实注册身份、账号凭据�
 
 ## App 匿名搜索协议参考
 
-`crates/core/src/playback/public_search.rs` 与 `public_sign.rs::sign_search` 实现固定端点的
+`crates/provider-hongguo/src/playback/public_search.rs` 与 `public_sign.rs::sign_search` 实现固定端点的
 匿名 App 短剧搜索。协议形状与互操作字段的只读参考如下：
 
 - [`beilunyang/openhongguo@cac5dbc`](https://github.com/beilunyang/openhongguo/tree/cac5dbc0e1150c0f93e309d8de68bb483f50f499)

@@ -19,6 +19,7 @@ import { Icon } from 'nsh-icon';
 import { play, type Drama, type Episode } from '@hongguo/core-client';
 import { type Store } from '../store';
 import { playbackActivity } from '../playback';
+import { dramaIdentity, episodeIdentity as contentEpisodeIdentity } from '../content-identity';
 import { createPlayerStatistics } from './player/statistics';
 import { createMediaLease } from './player/media-session';
 import { watchContentType } from '../watch-statistics';
@@ -99,7 +100,12 @@ export function Player(props: {
   const tv = props.layout.bounded;
   const active = () => props.active !== false;
   const dark = () => colorScheme() === 'dark';
-  const seasons = createSeasons(props.store.request, () => props.drama, active);
+  const seasons = createSeasons(
+    props.store.request,
+    () => props.drama,
+    active,
+    () => props.store.providerSupports(props.drama.provider_id, 'seasons'),
+  );
   const seasonDetail = createSeasonDetail(props.store.request, seasons, active);
   let disposed = false;
   let successorRevision = 0;
@@ -231,7 +237,7 @@ export function Player(props: {
   const enabled = () => loaded() && !error() && !preparing();
   const running = () =>
     enabled() && active() && lifecycle() === 'active' && !paused() && !buffering() && !completed();
-  const playingId = () => (running() && advancing() ? props.drama.series_id : undefined);
+  const playingIdentity = () => (running() && advancing() ? dramaIdentity(props.drama) : undefined);
   effect(() => {
     if (!running()) untracked(resetActivity);
   });
@@ -266,7 +272,10 @@ export function Player(props: {
     const episode = seasonEpisode(drama, candidate);
     if (!episode) return;
     cancelSuccessor();
-    if (drama.series_id === props.drama.series_id && episode.video_id === props.episode.video_id) {
+    if (
+      dramaIdentity(drama) === dramaIdentity(props.drama) &&
+      contentEpisodeIdentity(drama, episode) === contentEpisodeIdentity(props.drama, props.episode)
+    ) {
       closePanel();
       return;
     }
@@ -277,7 +286,12 @@ export function Player(props: {
   };
   const selectEpisode = (drama: Drama, episode: Episode) => {
     cancelSuccessor();
-    if (seasonDetail.drama() !== drama || seasons.selectedId() !== drama.series_id) return;
+    if (
+      !seasonDetail.drama() ||
+      dramaIdentity(seasonDetail.drama()!) !== dramaIdentity(drama) ||
+      seasons.selectedId() !== drama.series_id
+    )
+      return;
     startEpisode(drama, episode);
   };
   const nextEpisode = () => {
@@ -307,8 +321,8 @@ export function Player(props: {
       lifecycle() !== 'active' ||
       error() ||
       !completed() ||
-      props.drama.series_id !== drama.series_id ||
-      props.episode.video_id !== episode.video_id
+      dramaIdentity(props.drama) !== dramaIdentity(drama) ||
+      contentEpisodeIdentity(props.drama, props.episode) !== contentEpisodeIdentity(drama, episode)
     )
       return;
     startEpisode(result.drama, result.episode);
@@ -621,7 +635,7 @@ export function Player(props: {
       height={!compact && !stacked() ? stageHeight() : undefined}
       stacked={stacked()}
       compact={compact}
-      playingId={playingId()}
+      playingIdentity={playingIdentity()}
       resume={props.store.resume}
       cinema={dark()}
       onBrowse={cancelSuccessor}
@@ -651,7 +665,7 @@ export function Player(props: {
             class="flex-1 min-w-0"
             style={{ gap: space('xxs') }}
             accessible
-            accessibilityLabel={`${props.drama.title} · 第 ${props.episode.index} 集`}
+            accessibilityLabel={`${props.store.providerName(props.drama.provider_id)} · ${props.drama.title} · 第 ${props.episode.index} 集`}
           >
             <CinemaText testID="player-heading-meta" appearance="page" variant="time" lines={1}>
               {playbackMeta()}
@@ -717,7 +731,10 @@ export function Player(props: {
                             ? props.store.resume(props.drama)
                             : undefined;
                           const saved =
-                            resume?.video_id === props.episode.video_id && !resume.completed
+                            dramaIdentity(resume?.drama ?? props.drama) ===
+                              dramaIdentity(props.drama) &&
+                            resume?.video_id === props.episode.video_id &&
+                            !resume.completed
                               ? (resume.position ?? 0)
                               : 0;
                           const start =
@@ -883,6 +900,9 @@ export function Player(props: {
                             <CinemaText variant="title" align="center">
                               播放遇到问题
                             </CinemaText>
+                            <CinemaText align="center">
+                              {`来源：${props.store.providerName(props.drama.provider_id)}`}
+                            </CinemaText>
                             <If when={!toastErrors}>
                               <CinemaText align="center">{error()}</CinemaText>
                             </If>
@@ -945,7 +965,8 @@ export function Player(props: {
                     />
                     <View class="min-w-0 flex-1">
                       <CinemaText variant="title" lines={1}>
-                        {props.drama.title} · 第 {props.episode.index} 集
+                        {props.store.providerName(props.drama.provider_id)} · {props.drama.title} ·
+                        第 {props.episode.index} 集
                       </CinemaText>
                     </View>
                     <CinemaText>{episodeTotal()}</CinemaText>
@@ -1257,7 +1278,7 @@ export function Player(props: {
             drama: props.drama,
             episode: props.episode,
             target: props.layout.episodesTarget,
-            playingId: playingId(),
+            playingIdentity: playingIdentity(),
             resume: props.store.resume,
             onBrowse: cancelSuccessor,
             onSelect: selectEpisode,

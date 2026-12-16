@@ -14,12 +14,16 @@ import {
 
 import type { Drama, SeriesActor, SeriesDetail } from '@hongguo/core-client';
 import type { Store } from './store';
+import { HONGGUO_PROVIDER_ID, dramaIdentity, validSeriesId } from './content-identity';
 
-const validId = (id: unknown): id is string =>
-  typeof id === 'string' && /^[0-9]{1,32}$/.test(id) && /[1-9]/.test(id);
-const dramaKey = (drama: Drama) => JSON.stringify([drama.series_id, drama.content_type ?? '']);
+const dramaKey = (drama: Drama) => JSON.stringify([dramaIdentity(drama), drama.content_type ?? '']);
 const actorKey = (actor: SeriesActor, index: number) =>
-  JSON.stringify([actor.actor_id ?? '', actor.name, index]);
+  JSON.stringify([
+    actor.provider_id ?? HONGGUO_PROVIDER_ID,
+    actor.actor_id ?? '',
+    actor.name,
+    index,
+  ]);
 
 interface DetailExtrasProps {
   detail?: SeriesDetail;
@@ -187,7 +191,10 @@ function ExtrasContent(props: DetailExtrasProps) {
                 });
                 return (
                   <If
-                    when={validId(item().actor.actor_id)}
+                    when={validSeriesId(
+                      item().actor.provider_id ?? HONGGUO_PROVIDER_ID,
+                      item().actor.actor_id,
+                    )}
                     else={
                       <View
                         testID={
@@ -222,12 +229,14 @@ function ExtrasContent(props: DetailExtrasProps) {
 
                           onPress={() => {
                             const actor = item().actor;
-                            if (!enabled() || !validId(actor.actor_id)) return;
+                            const actorProvider = actor.provider_id ?? HONGGUO_PROVIDER_ID;
+                            if (!enabled() || !validSeriesId(actorProvider, actor.actor_id)) return;
                             props.store.noteFocusIntent();
                             props.store.openActor(
                               actor.actor_id,
                               actor.name,
                               source('actor', id()),
+                              actorProvider,
                             );
                           }}
                           accessibilityLabel={item().actor.name}
@@ -344,7 +353,14 @@ function ExtrasContent(props: DetailExtrasProps) {
                                 }}
                                 onFocus={() => {
                                   const item = drama();
-                                  if (enabled() && item && validId(item.series_id)) {
+                                  if (
+                                    enabled() &&
+                                    item &&
+                                    validSeriesId(
+                                      item.provider_id ?? HONGGUO_PROVIDER_ID,
+                                      item.series_id,
+                                    )
+                                  ) {
                                     props.store.noteFocusIntent();
                                     focused = {
                                       id: dramaKey(item),
@@ -374,7 +390,15 @@ function ExtrasContent(props: DetailExtrasProps) {
                                 }}
                                 onPress={() => {
                                   const item = drama();
-                                  if (!enabled() || !item || !validId(item.series_id)) return;
+                                  if (
+                                    !enabled() ||
+                                    !item ||
+                                    !validSeriesId(
+                                      item.provider_id ?? HONGGUO_PROVIDER_ID,
+                                      item.series_id,
+                                    )
+                                  )
+                                    return;
                                   selected.set(dramaKey(item));
                                   props.store.noteFocusIntent();
                                   if (focusedRelated === focused && focused?.id === dramaKey(item))

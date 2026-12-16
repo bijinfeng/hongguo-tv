@@ -135,6 +135,7 @@ export function DetailExtrasSection(props: { page: DetailPageState; layout?: 'de
       <DetailExtras
         detail={page.browse.detail()}
         collection={JSON.stringify([
+          page.current().provider_id ?? 'hongguo',
           page.drama().series_id,
           page.drama().content_type ?? '',
           page.seasons.selectedId(),

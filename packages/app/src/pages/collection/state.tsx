@@ -17,6 +17,10 @@ export type CollectionProps = {
   onNavigate: () => void;
   focusGuard: () => () => boolean;
   caption: (drama: Drama) => string | undefined;
+  /** Accessible name when a title alone is ambiguous across sources. */
+  accessibilityLabel?: (drama: Drama) => string;
+  /** Provider-qualified row identity; the default keeps existing single-source collections. */
+  identity?: (drama: Drama) => string;
   onOpen: (drama: Drama, restore: () => void) => void;
   onSource?: (restore: () => void) => void;
   onEmptyFocus?: () => void;
@@ -45,6 +49,7 @@ export function createCollectionState(page: CollectionProps, view: CollectionVie
   const model = createCollectionModel({
     ...view,
     items,
+    identity: page.identity,
     collection: () => page.collection,
     active: () => page.active,
     focusGuard: () => page.focusGuard(),
@@ -125,9 +130,10 @@ function CollectionCard(props: {
 }) {
   const node = signal<ViewRef | undefined>(undefined);
   const id = () => props.drama().series_id;
+  const identity = () => props.page.identity?.(props.drama()) ?? id();
   // Mount and reuse go through the same binding, so either can wake a waiting recovery.
   effect(() => {
-    const key = id();
+    const key = identity();
     const ref = node();
     if (!ref) return;
     props.state.bind(key, ref);
@@ -141,9 +147,10 @@ function CollectionCard(props: {
       width={props.geometry().width}
       availableHeight={props.geometry().availableHeight}
       title={props.drama().title}
+      accessibilityLabel={props.page.accessibilityLabel?.(props.drama())}
       cover={props.drama().cover_fallback || props.drama().cover}
       caption={props.page.caption(props.drama())}
-      selected={props.page.selected === id()}
+      selected={props.page.selected === identity()}
       onFocus={() => {
         const source = props.state.focus(id());
         if (source) props.onCardFocus?.(source.remaining, source.restore);

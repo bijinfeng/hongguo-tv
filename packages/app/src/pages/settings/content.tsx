@@ -1,9 +1,18 @@
-import { Database, Info, Monitor, Play, ShieldCheck, UserRound } from 'nsh-icon-lucide';
+import {
+  Database,
+  Info,
+  Monitor,
+  Play,
+  Server,
+  ShieldCheck,
+  UserRound,
+} from 'nsh-icon-lucide';
 import { View, type JSX } from 'nsh';
 import { SettingsPanels } from '@hongguo/ui';
 import { diagnosticsAvailable } from '../../diagnostics';
 import { SettingsAccount } from './account';
 import { SettingsLocalData } from './local-data';
+import { SettingsProviders } from './providers';
 
 import type { Store } from '../../store';
 import type { Updates } from '../../updates';
@@ -12,6 +21,7 @@ import { PLAYBACK_RATES, type PlaybackRate, type ThemeMode } from '../../setting
 export type SettingsPanel =
   | 'appearance'
   | 'playback'
+  | 'providers'
   | 'account'
   | 'local-data'
   | 'diagnostics'
@@ -20,6 +30,7 @@ export type SettingsPanel =
 export const settingsPanels: { id: SettingsPanel; label: string; icon: string }[] = [
   { id: 'appearance', label: '外观', icon: Monitor },
   { id: 'playback', label: '播放', icon: Play },
+  { id: 'providers', label: '内容源', icon: Server },
   { id: 'account', label: '账号', icon: UserRound },
   { id: 'local-data', label: '本机数据', icon: Database },
   { id: 'diagnostics', label: '诊断数据', icon: ShieldCheck },
@@ -69,6 +80,9 @@ export function SettingsContent(props: SettingsContentProps) {
         </If>
         <If when={props.panel === 'playback'}>
           {() => props.sections.playback({ store: props.store, updates: props.updates })}
+        </If>
+        <If when={props.panel === 'providers'}>
+          <SettingsProviders store={props.store} />
         </If>
         <If when={props.panel === 'account'}>
           <SettingsAccount store={props.store} />

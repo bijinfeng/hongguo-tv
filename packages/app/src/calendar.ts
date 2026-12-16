@@ -7,6 +7,7 @@ import type {
   CalendarSchema,
   NewSeriesResult,
 } from '@hongguo/core-client';
+import { HONGGUO_PROVIDER_ID, providerId, validNativeId, validSeriesId } from './content-identity';
 
 export type CalendarMode = 'calendar' | 'new';
 export type CalendarPage = Omit<CalendarResult, 'calendar'>;
@@ -38,14 +39,19 @@ export function calendarPublishLabel(item: CalendarItem): string {
 }
 const validOffset = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100000;
-const validId = (value: unknown): value is string =>
-  typeof value === 'string' && /^[0-9]{1,32}$/.test(value) && /[1-9]/.test(value);
-function validItem(item: CalendarItem): boolean {
+function validItem(item: CalendarItem, provider: string): boolean {
   if (!item || !Array.isArray(item.tags)) return false;
   const entry = item.entry;
-  if (entry?.kind === 'released') return validId(entry.drama?.series_id);
+  if (entry?.kind === 'released')
+    return (
+      !!entry.drama &&
+      providerId(entry.drama) === provider &&
+      validSeriesId(provider, entry.drama.series_id)
+    );
   return (
-    entry?.kind === 'upcoming' && validId(item.reservation_id) && typeof entry.title === 'string'
+    entry?.kind === 'upcoming' &&
+    validNativeId(provider, item.reservation_id) &&
+    typeof entry.title === 'string'
   );
 }
 function validSchema(value: CalendarSchema): boolean {
@@ -59,7 +65,11 @@ function validSchema(value: CalendarSchema): boolean {
 }
 
 /** Page-owned independent release snapshots; hidden/background owners keep only completed work. */
-export function createCalendar(request: ReturnType<typeof captureRequest>, active: () => boolean) {
+export function createCalendar(
+  request: ReturnType<typeof captureRequest>,
+  active: () => boolean,
+  provider: () => string = () => HONGGUO_PROVIDER_ID,
+) {
   const mode = signal<CalendarMode>('calendar');
   const date = signal('');
   const gender = signal('2');
@@ -69,7 +79,21 @@ export function createCalendar(request: ReturnType<typeof captureRequest>, activ
   const loading = signal(false);
   const error = signal('');
   const selected = signal('');
-  const key = () => (mode() === 'calendar' ? `calendar:${date()}` : `new:${gender()}`);
+  const providerState = signal(provider());
+  const snapshots = new Map<
+    string,
+    {
+      mode: CalendarMode;
+      date: string;
+      gender: string;
+      schema?: CalendarSchema;
+      defaultDate: string;
+      pages: Record<string, CalendarPage>;
+      selected: string;
+    }
+  >();
+  const key = () =>
+    `${providerState()}:${mode() === 'calendar' ? `calendar:${date()}` : `new:${gender()}`}`;
   const data = () => pages()[key()];
   const effectiveDate = () => date() || defaultDate();
   const enabled = () => active() && lifecycle() !== 'background' && !disposed;
@@ -82,6 +106,33 @@ export function createCalendar(request: ReturnType<typeof captureRequest>, activ
     abort = undefined;
     loading.set(false);
   };
+  effect(() => {
+    const next = provider();
+    const current = providerState();
+    if (next === current) return;
+    snapshots.set(current, {
+      mode: mode(),
+      date: date(),
+      gender: gender(),
+      schema: schema(),
+      defaultDate: defaultDate(),
+      pages: pages(),
+      selected: selected(),
+    });
+    const restored = snapshots.get(next);
+    cancel();
+    batch(() => {
+      providerState.set(next);
+      mode.set(restored?.mode ?? 'calendar');
+      date.set(restored?.date ?? '');
+      gender.set(restored?.gender ?? '2');
+      schema.set(restored?.schema);
+      defaultDate.set(restored?.defaultDate ?? '');
+      pages.set(restored?.pages ?? {});
+      selected.set(restored?.selected ?? '');
+      error.set('');
+    });
+  });
   const read = async (more = false) => {
     if (!enabled() || loading() || (more && !data()?.has_more)) return;
     const identity = key();
@@ -99,6 +150,8 @@ export function createCalendar(request: ReturnType<typeof captureRequest>, activ
     const owns = () =>
       enabled() && owner === revision && identity === key() && !controller.signal.aborted;
     const params = new URLSearchParams();
+    const source = providerState();
+    if (source !== HONGGUO_PROVIDER_ID) params.set('provider_id', source);
     if (currentMode === 'calendar') {
       // Freeze the accepted day across midnight; only the initial default request omits it.
       const requestedDate = date() || (prior ? defaultDate() : '');
@@ -123,7 +176,13 @@ export function createCalendar(request: ReturnType<typeof captureRequest>, activ
         if (!Array.isArray(result?.items)) throw new Error('新剧数据无效，请重试。');
         next = {
           ...result,
-          items: result.items.map((drama) => ({ entry: { kind: 'released', drama }, tags: [] })),
+          items: result.items.map((drama) => ({
+            entry: {
+              kind: 'released',
+              drama: { ...drama, provider_id: drama.provider_id ?? source },
+            },
+            tags: [],
+          })),
         };
       }
       if (!owns()) return;
@@ -131,7 +190,7 @@ export function createCalendar(request: ReturnType<typeof captureRequest>, activ
         throw new Error('上新日期未能确认，请重试。');
       if (
         !Array.isArray(next?.items) ||
-        !next.items.every(validItem) ||
+        !next.items.every((item) => validItem(item, source)) ||
         typeof next.has_more !== 'boolean' ||
         typeof next.session_id !== 'string' ||
         next.session_id.length > 1024 ||
@@ -203,6 +262,7 @@ export function createCalendar(request: ReturnType<typeof captureRequest>, activ
       error.set('');
     });
   return {
+    provider: () => providerState(),
     mode,
     date,
     gender,

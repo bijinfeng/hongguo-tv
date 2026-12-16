@@ -1,6 +1,7 @@
 {
   "items": [
     {
+      "provider_id": "hongguo",
       "series_id": "7700000000000000001",
       "title": "合成短剧",
       "cover": "https://example.invalid/cover-a.jpg",
@@ -10,6 +11,7 @@
       "tags": ["测试"]
     },
     {
+      "provider_id": "hongguo",
       "series_id": "7700000000000000002",
       "title": "对象形态",
       "cover": "https://example.invalid/cover-b.jpg",
@@ -19,6 +21,7 @@
       "tags": ["悬疑", "合成"]
     }
   ],
+  "provider_id": "hongguo",
   "has_more": true,
   "next_offset": 6,
   "source": "app"

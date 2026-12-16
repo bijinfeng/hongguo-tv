@@ -1,4 +1,15 @@
-import type { Drama, Episode, PlayInfo, SearchResult } from '@hongguo/contracts';
+import type {
+  AggregateSearchGroup,
+  AggregateSearchResult,
+  Drama,
+  Episode,
+  PlayInfo,
+  ProviderList,
+  ProviderPluginChange,
+  ProviderPluginChangeResult,
+  ProviderPluginInfo,
+  SearchResult,
+} from '@hongguo/contracts';
 export type * from '@hongguo/contracts';
 export { createLibraryWriter, LibraryWriteError, validLibrarySnapshot } from './library-writer';
 export type { LibraryWriteRequest, LibraryWriteResult } from './library-writer';
@@ -126,9 +137,35 @@ export async function requestWithMethod<T>(
 }
 export const search = (q: string, abort: AbortSignal) =>
   request<SearchResult>(`/api/v1/search?q=${encodeURIComponent(q)}`, abort);
+export const providers = (abort?: AbortSignal) => request<ProviderList>('/api/v1/providers', abort);
+export const providerInfo = (providerId: string, abort?: AbortSignal) =>
+  request<ProviderPluginInfo>(`/api/v1/providers/${encodeURIComponent(providerId)}`, abort);
+export const changeProvider = (change: ProviderPluginChange, abort?: AbortSignal) =>
+  request<ProviderPluginChangeResult>('/api/v1/providers/change', abort, change);
+export const aggregateSearch = (
+  q: string,
+  providerIds: 'all' | readonly string[],
+  abort?: AbortSignal,
+) => {
+  const selection = providerIds === 'all' ? 'all' : providerIds.join(',');
+  return request<AggregateSearchResult>(
+    `/api/v1/search/aggregate?q=${encodeURIComponent(q)}&providers=${encodeURIComponent(selection)}`,
+    abort,
+  );
+};
+export const continueAggregateSearch = (
+  q: string,
+  providerId: string,
+  cursor: string,
+  abort?: AbortSignal,
+) =>
+  request<AggregateSearchGroup>(
+    `/api/v1/search/aggregate/continue?q=${encodeURIComponent(q)}&provider_id=${encodeURIComponent(providerId)}&cursor=${encodeURIComponent(cursor)}`,
+    abort,
+  );
 export const detail = (drama: Drama, abort: AbortSignal) =>
   request<Drama>(
-    `/api/v1/series/detail?series_id=${drama.series_id}&content_type=${drama.content_type ?? ''}`,
+    `/api/v1/series/detail?series_id=${drama.series_id}&content_type=${drama.content_type ?? ''}${drama.provider_id ? `&provider_id=${encodeURIComponent(drama.provider_id)}` : ''}`,
     abort,
   );
 /** Options for one episode representation; automatic quality preserves the existing default. */
@@ -144,7 +181,7 @@ export const play = async (
 ) => {
   const owner = currentTransport();
   const info = (await owner.request(
-    `/api/v1/play/info?series_id=${encodeURIComponent(drama.series_id)}&vid=${encodeURIComponent(episode.video_id)}&mode=range&codec_mode=${options.codecMode ?? 'default'}&content_type=${encodeURIComponent(drama.content_type ?? '')}&quality=${encodeURIComponent(options.quality ?? '')}`,
+    `/api/v1/play/info?series_id=${encodeURIComponent(drama.series_id)}&vid=${encodeURIComponent(episode.video_id)}&mode=range&codec_mode=${options.codecMode ?? 'default'}&content_type=${encodeURIComponent(drama.content_type ?? '')}&quality=${encodeURIComponent(options.quality ?? '')}${drama.provider_id ? `&provider_id=${encodeURIComponent(drama.provider_id)}` : ''}`,
     abort,
   )) as PlayInfo;
   // A prepared handle always releases through the same transport that issued it.
@@ -183,6 +220,7 @@ export function releasePlay(path: string, abort?: AbortSignal) {
 /** Keep the library contract below the core's 32 KiB boundary. */
 export function libraryDrama(drama: Drama): Drama {
   return {
+    ...(drama.provider_id ? { provider_id: drama.provider_id } : {}),
     series_id: drama.series_id,
     title: drama.title,
     cover: drama.cover,

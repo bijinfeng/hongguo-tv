@@ -1,29 +1,40 @@
 use axum::{extract::Query, http::Uri};
 use hongguo_core::{
-    CoreStatus,
     account::{
-        AccountCommandRequest, AccountError, AccountService, FollowMutationRequest, FollowQuery,
-        NotificationMarkReadRequest, NotificationQuery, ReservationMutationRequest,
-        ReservationQuery,
-    },
-    catalog::{
-        ActorQuery, CatalogClient, CatalogError, CategoryParams, CategoryQuery, FeedParams,
-        FeedQuery, SearchQuery, SuggestionQuery,
+        AccountCommandRequest, FollowMutationRequest, FollowQuery, NotificationMarkReadRequest,
+        NotificationQuery, ReservationMutationRequest, ReservationQuery,
     },
     library::{
-        HistoryChange, LibraryError, LibraryOperationIdentity, LibraryStore,
-        LibraryWriteSessionRequest, SearchHistoryChange, SearchHistoryError,
+        HistoryChange, LibraryOperationIdentity, LibraryWriteSessionRequest, SearchHistoryChange,
     },
-    playback::{PlaybackError, PlaybackRequest, PlaybackService},
-    radar::{RadarError, RadarService},
-    watch_statistics::{WatchStatisticsBatch, WatchStatisticsError},
+    providers::ProviderPluginChange,
 };
+use hongguo_library::{LibraryError, LibraryStore, SearchHistoryError};
+use hongguo_playback_host::PlaybackService;
+use hongguo_provider_hongguo::{AccountService, CatalogClient};
+use hongguo_provider_host::{ProviderService, normalize_provider_id};
+use hongguo_provider_runtime::{
+    account::AccountError,
+    catalog::{
+        CalendarQuery, CatalogError, CategoryQuery, FeedQuery, NewSeriesQuery,
+        ProviderCalendarParams, ProviderCategoryParams, ProviderFeedParams,
+        ProviderNewSeriesParams, ProviderRankParams, ProviderSeriesParams, RankQuery,
+    },
+    playback::{PlaybackError, PlaybackRequest},
+    providers::{ProviderError, ProviderSelection},
+    status::default_status,
+};
+use hongguo_radar::{RadarError, RadarService};
+use hongguo_watch_statistics::{WatchStatisticsBatch, WatchStatisticsError};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 #[derive(Clone)]
 pub(crate) struct Services {
+    /// Kept for HTTP/native fixture parity; business reads use the shared registry.
+    #[allow(dead_code)]
     pub catalog: CatalogClient,
+    pub providers: ProviderService,
     pub library: LibraryStore,
     pub playback: PlaybackService,
     pub radar: Option<RadarService>,
@@ -68,26 +79,49 @@ struct Search {
     offset: u32,
     source: Option<String>,
     cursor: Option<String>,
+    provider_id: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Suggestions {
     q: String,
+    provider_id: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Actor {
     actor_id: String,
+    provider_id: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Detail {
     series_id: String,
     content_type: Option<String>,
+    provider_id: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AggregateSearch {
+    q: String,
+    providers: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContinueSearch {
+    q: String,
+    provider_id: String,
+    cursor: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Discovery {
+    provider_id: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Play {
+    provider_id: Option<String>,
     series_id: String,
     vid: String,
     content_type: Option<String>,
@@ -119,18 +153,29 @@ pub(crate) struct WatchStatisticsParams {
 pub(crate) enum Request {
     Status,
     Radar,
-    Search(SearchQuery),
-    Discovery,
-    Suggestions(SuggestionQuery),
-    ActorWorks(ActorQuery),
-    Category(CategoryQuery),
-    Feed(FeedQuery),
-    SeriesSeasons(hongguo_core::catalog::SeriesQuery),
-    NextSeason(hongguo_core::catalog::SeriesQuery),
-    NewSeries(hongguo_core::catalog::NewSeriesQuery),
-    Calendar(hongguo_core::catalog::CalendarQuery),
-    Rankings(hongguo_core::catalog::RankQuery),
-    Detail(String, Option<String>),
+    Providers,
+    ProviderInfo(String),
+    ChangeProvider(ProviderPluginChange),
+    Search {
+        provider_id: String,
+        term: String,
+        offset: u32,
+        source: Option<String>,
+        cursor: Option<String>,
+    },
+    AggregateSearch(String, ProviderSelection),
+    ContinueSearch(String, String, String),
+    Discovery(String),
+    Suggestions(String, String),
+    ActorWorks(String, String),
+    Category(String, CategoryQuery),
+    Feed(String, FeedQuery),
+    SeriesSeasons(String, String),
+    NextSeason(String, String),
+    NewSeries(String, NewSeriesQuery),
+    Calendar(String, CalendarQuery),
+    Rankings(String, RankQuery),
+    Detail(String, String, Option<String>),
     Play(PlaybackRequest),
     Library(Option<String>),
     Account,
@@ -178,14 +223,20 @@ fn statistics_params(uri: &Uri) -> Result<WatchStatisticsParams, Reply> {
 impl Request {
     #[cfg(test)]
     pub fn parse(path: &str, body: Option<&str>) -> Result<Self, Reply> {
-        Self::parse_with_method(path, body, None)
+        Self::parse_with_method(path, body, None, None)
     }
     pub fn parse_with_method(
         path: &str,
         body: Option<&str>,
         method: Option<&str>,
+        default_provider_id: Option<&str>,
     ) -> Result<Self, Reply> {
-        if path.len() > 8192 || body.is_some_and(|s| s.len() > 32 * 1024) {
+        let body_limit = if path.split('?').next() == Some("/api/v1/providers/change") {
+            1024 * 1024
+        } else {
+            32 * 1024
+        };
+        if path.len() > 8192 || body.is_some_and(|s| s.len() > body_limit) {
             return Err(Reply::failure(
                 413,
                 "BODY_TOO_LARGE",
@@ -245,90 +296,161 @@ impl Request {
                 }
                 Ok(Self::Radar)
             }
+            ("/api/v1/providers", None) => {
+                if uri.query().is_some_and(|q| !q.is_empty()) {
+                    return Err(provider_error(ProviderError::InvalidInput));
+                }
+                Ok(Self::Providers)
+            }
+            ("/api/v1/providers/change", Some(body)) => {
+                if uri.query().is_some_and(|q| !q.is_empty()) {
+                    return Err(provider_error(ProviderError::InvalidInput));
+                }
+                Ok(Self::ChangeProvider(serde_json::from_str(body).map_err(
+                    |_| Reply::failure(400, "PROVIDER_REQUEST_INVALID", "内容源请求无效"),
+                )?))
+            }
+            (path, None)
+                if path.starts_with("/api/v1/providers/") && path != "/api/v1/providers/change" =>
+            {
+                if uri.query().is_some_and(|q| !q.is_empty()) {
+                    return Err(provider_error(ProviderError::InvalidInput));
+                }
+                let provider = path
+                    .strip_prefix("/api/v1/providers/")
+                    .filter(|value| !value.is_empty() && !value.contains('/'))
+                    .ok_or_else(|| provider_error(ProviderError::InvalidInput))?;
+                let provider = normalize_provider_id(Some(provider), default_provider_id)
+                    .map_err(provider_error)?;
+                Ok(Self::ProviderInfo(provider))
+            }
+            ("/api/v1/providers/change", None) => Err(Reply::failure(
+                405,
+                "METHOD_NOT_ALLOWED",
+                "Method not allowed",
+            )),
+            (path, Some(_)) if path.starts_with("/api/v1/providers/") => Err(Reply::failure(
+                405,
+                "METHOD_NOT_ALLOWED",
+                "Method not allowed",
+            )),
+            ("/api/v1/search/aggregate", None) => {
+                let p: AggregateSearch =
+                    query(&uri).map_err(|_| provider_error(ProviderError::InvalidInput))?;
+                let selection =
+                    ProviderSelection::parse(p.providers.as_deref()).map_err(provider_error)?;
+                Ok(Self::AggregateSearch(p.q, selection))
+            }
+            ("/api/v1/search/aggregate/continue", None) => {
+                let p: ContinueSearch =
+                    query(&uri).map_err(|_| provider_error(ProviderError::InvalidInput))?;
+                let provider_id = provider_id(Some(&p.provider_id), default_provider_id)?;
+                Ok(Self::ContinueSearch(provider_id, p.q, p.cursor))
+            }
             ("/api/v1/series/seasons" | "/api/v1/series/next-season", None) => {
-                let params = query::<hongguo_core::catalog::SeriesParams>(&uri)
+                let params = query::<ProviderSeriesParams>(&uri)
                     .map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                let query = hongguo_core::catalog::SeriesQuery::new(&params.series_id)
-                    .map_err(catalog_error)?;
+                let provider_id = provider_id(params.provider_id.as_deref(), default_provider_id)?;
                 Ok(if uri.path() == "/api/v1/series/seasons" {
-                    Self::SeriesSeasons(query)
+                    Self::SeriesSeasons(provider_id, params.series_id)
                 } else {
-                    Self::NextSeason(query)
+                    Self::NextSeason(provider_id, params.series_id)
                 })
             }
             ("/api/v1/lists/new", None) => {
-                let params = query::<hongguo_core::catalog::NewSeriesParams>(&uri)
+                let request = query::<ProviderNewSeriesParams>(&uri)
                     .map_err(|_| catalog_error(CatalogError::InvalidInput))?;
+                let provider_id = provider_id(request.provider_id.as_deref(), default_provider_id)?;
                 Ok(Self::NewSeries(
-                    hongguo_core::catalog::NewSeriesQuery::new(params).map_err(catalog_error)?,
+                    provider_id,
+                    NewSeriesQuery::new(request.into()).map_err(catalog_error)?,
                 ))
             }
             ("/api/v1/lists/calendar", None) => {
-                let params = query::<hongguo_core::catalog::CalendarParams>(&uri)
+                let request = query::<ProviderCalendarParams>(&uri)
                     .map_err(|_| catalog_error(CatalogError::InvalidInput))?;
+                let provider_id = provider_id(request.provider_id.as_deref(), default_provider_id)?;
                 Ok(Self::Calendar(
-                    hongguo_core::catalog::CalendarQuery::new(params).map_err(catalog_error)?,
+                    provider_id,
+                    CalendarQuery::new(request.into()).map_err(catalog_error)?,
                 ))
             }
             ("/api/v1/lists/rank", None) => {
-                let params = query::<hongguo_core::catalog::RankParams>(&uri)
+                let request = query::<ProviderRankParams>(&uri)
                     .map_err(|_| catalog_error(CatalogError::InvalidInput))?;
+                let provider_id = provider_id(request.provider_id.as_deref(), default_provider_id)?;
                 Ok(Self::Rankings(
-                    hongguo_core::catalog::RankQuery::new(params).map_err(catalog_error)?,
+                    provider_id,
+                    RankQuery::new(request.into()).map_err(catalog_error)?,
                 ))
             }
             ("/api/v1/lists/recommend", None) => {
-                let params: FeedParams =
+                let request: ProviderFeedParams =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                Ok(Self::Feed(FeedQuery::new(params).map_err(catalog_error)?))
+                let provider_id = provider_id(request.provider_id.as_deref(), default_provider_id)?;
+                Ok(Self::Feed(
+                    provider_id,
+                    FeedQuery::new(request.into()).map_err(catalog_error)?,
+                ))
             }
             ("/api/v1/category", None) => {
-                let params: CategoryParams =
+                let request: ProviderCategoryParams =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
+                let provider_id = provider_id(request.provider_id.as_deref(), default_provider_id)?;
                 Ok(Self::Category(
-                    CategoryQuery::new(params).map_err(catalog_error)?,
+                    provider_id,
+                    CategoryQuery::new(request.into()).map_err(catalog_error)?,
                 ))
             }
             ("/api/v1/status", None) => Ok(Self::Status),
             ("/api/v1/search/discovery", None) => {
-                if uri.query().is_some_and(|q| !q.is_empty()) {
+                if uri.query().is_some_and(|query| {
+                    query.is_empty()
+                        || query
+                            .split('&')
+                            .any(|part| part.is_empty() || !part.contains('='))
+                }) {
                     return Err(catalog_error(CatalogError::InvalidInput));
                 }
-                Ok(Self::Discovery)
+                let params = query::<Discovery>(&uri)
+                    .map_err(|_| catalog_error(CatalogError::InvalidInput))?;
+                Ok(Self::Discovery(provider_id(
+                    params.provider_id.as_deref(),
+                    default_provider_id,
+                )?))
             }
             ("/api/v1/search", None) => {
                 let p: Search =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                Ok(Self::Search(
-                    SearchQuery::with_cursor(
-                        &p.q,
-                        p.offset,
-                        p.source.as_deref(),
-                        p.cursor.as_deref(),
-                    )
-                    .map_err(catalog_error)?,
-                ))
+                Ok(Self::Search {
+                    provider_id: provider_id(p.provider_id.as_deref(), default_provider_id)?,
+                    term: p.q,
+                    offset: p.offset,
+                    source: p.source,
+                    cursor: p.cursor,
+                })
             }
             ("/api/v1/search/suggestions", None) => {
                 let p: Suggestions =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
                 Ok(Self::Suggestions(
-                    SuggestionQuery::new(&p.q).map_err(catalog_error)?,
+                    provider_id(p.provider_id.as_deref(), default_provider_id)?,
+                    p.q,
                 ))
             }
             ("/api/v1/actors/works", None) => {
                 let p: Actor =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
                 Ok(Self::ActorWorks(
-                    ActorQuery::new(&p.actor_id).map_err(catalog_error)?,
+                    provider_id(p.provider_id.as_deref(), default_provider_id)?,
+                    p.actor_id,
                 ))
             }
             ("/api/v1/series/detail", None) => {
                 let p: Detail =
                     query(&uri).map_err(|_| catalog_error(CatalogError::InvalidInput))?;
-                hongguo_core::catalog::validate_detail(&p.series_id, p.content_type.as_deref())
-                    .map_err(catalog_error)?;
-                Ok(Self::Detail(p.series_id, p.content_type))
+                let provider_id = provider_id(p.provider_id.as_deref(), default_provider_id)?;
+                Ok(Self::Detail(provider_id, p.series_id, p.content_type))
             }
             ("/api/v1/play/info", None) => {
                 let p: Play =
@@ -340,7 +462,8 @@ impl Request {
                     return Err(playback_error(PlaybackError::InvalidInput));
                 }
                 Ok(Self::Play(
-                    PlaybackRequest::new(
+                    PlaybackRequest::with_provider(
+                        &provider_id(p.provider_id.as_deref(), default_provider_id)?,
                         &p.series_id,
                         &p.vid,
                         p.content_type.as_deref().unwrap_or(""),
@@ -458,7 +581,10 @@ impl Request {
                 | "/api/v1/account/state"
                 | "/api/v1/account/command"
                 | "/api/v1/radar"
+                | "/api/v1/providers"
                 | "/api/v1/search"
+                | "/api/v1/search/aggregate"
+                | "/api/v1/search/aggregate/continue"
                 | "/api/v1/search/discovery"
                 | "/api/v1/search/suggestions"
                 | "/api/v1/actors/works"
@@ -498,85 +624,126 @@ impl Request {
                     "此功能尚未开放",
                 )),
             },
-            Self::SeriesSeasons(query) => services
-                .catalog
-                .series_seasons(&query)
+            Self::Providers => services
+                .providers
+                .list()
+                .map(Reply::success)
+                .map_err(provider_error),
+            Self::ProviderInfo(provider_id) => services
+                .providers
+                .plugin_info(&provider_id)
+                .map(Reply::success)
+                .map_err(provider_error),
+            Self::ChangeProvider(change) => services
+                .providers
+                .change_plugin(change)
+                .map(Reply::success)
+                .map_err(provider_error),
+            Self::AggregateSearch(term, selection) => services
+                .providers
+                .aggregate_search(&term, selection)
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
-            Self::NextSeason(query) => services
-                .catalog
-                .next_season(&query)
+                .map_err(provider_error),
+            Self::ContinueSearch(provider_id, term, cursor) => services
+                .providers
+                .continue_search(&provider_id, &term, &cursor)
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
-            Self::NewSeries(query) => services
-                .catalog
-                .new_series(&query)
+                .map_err(provider_error),
+            Self::SeriesSeasons(provider_id, series_id) => services
+                .providers
+                .series_seasons(&provider_id, &series_id)
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
-            Self::Calendar(query) => services
-                .catalog
-                .calendar(&query)
+                .map_err(provider_error),
+            Self::NextSeason(provider_id, series_id) => services
+                .providers
+                .next_season(&provider_id, &series_id)
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
-            Self::Rankings(query) => services
-                .catalog
-                .rankings(&query)
+                .map_err(provider_error),
+            Self::NewSeries(provider_id, query) => services
+                .providers
+                .new_series(&provider_id, &query)
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
-            Self::Feed(query) => services
-                .catalog
-                .feed(&query)
+                .map_err(provider_error),
+            Self::Calendar(provider_id, query) => services
+                .providers
+                .calendar(&provider_id, &query)
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
-            Self::Category(query) => services
-                .catalog
-                .category(&query)
+                .map_err(provider_error),
+            Self::Rankings(provider_id, query) => services
+                .providers
+                .rankings(&provider_id, &query)
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
+                .map_err(provider_error),
+            Self::Feed(provider_id, query) => services
+                .providers
+                .feed(&provider_id, &query)
+                .await
+                .map(Reply::success)
+                .map_err(provider_error),
+            Self::Category(provider_id, query) => services
+                .providers
+                .category(&provider_id, &query)
+                .await
+                .map(Reply::success)
+                .map_err(provider_error),
             Self::Status => {
-                let mut status = CoreStatus::default();
+                let mut status = default_status();
                 status.capabilities.history = true;
-                status.capabilities.playback = true;
+                status.capabilities.search = services.providers.search_available().unwrap_or(false);
+                status.capabilities.playback =
+                    services.providers.playback_available().unwrap_or(false);
                 status.capabilities.account = services.account.is_some();
                 Ok(Reply::success(status))
             }
-            Self::Discovery => services
-                .catalog
-                .search_discovery()
+            Self::Discovery(provider_id) => services
+                .providers
+                .discovery(&provider_id)
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
-            Self::Suggestions(query) => services
-                .catalog
-                .suggestions(&query)
+                .map_err(provider_error),
+            Self::Suggestions(provider_id, term) => services
+                .providers
+                .suggestions(&provider_id, &term)
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
-            Self::ActorWorks(query) => services
-                .catalog
-                .actor_works(&query)
+                .map_err(provider_error),
+            Self::ActorWorks(provider_id, actor_id) => services
+                .providers
+                .actor_works(&provider_id, &actor_id)
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
-            Self::Search(q) => services
-                .catalog
-                .search(&q)
+                .map_err(provider_error),
+            Self::Search {
+                provider_id,
+                term,
+                offset,
+                source,
+                cursor,
+            } => services
+                .providers
+                .legacy_search(
+                    &provider_id,
+                    &term,
+                    offset,
+                    source.as_deref(),
+                    cursor.as_deref(),
+                )
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
-            Self::Detail(id, content) => services
-                .catalog
-                .series_detail(&id, content.as_deref())
+                .map_err(provider_error),
+            Self::Detail(provider_id, id, content) => services
+                .providers
+                .detail(&provider_id, &id, content.as_deref())
                 .await
                 .map(Reply::success)
-                .map_err(catalog_error),
+                .map_err(provider_error),
             Self::SearchHistory => services
                 .library
                 .search_history()
@@ -598,7 +765,7 @@ impl Request {
             }
             .map(Reply::success)
             .map_err(library_error),
-            Self::Change(change) => if !change.is_history() {
+            Self::Change(change) => if !hongguo_library::is_history(&change) {
                 Err(LibraryError::InvalidInput)
             } else {
                 match &services.account {
@@ -810,10 +977,41 @@ pub(crate) fn catalog_error(error: CatalogError) -> Reply {
         CatalogError::InvalidInput
         | CatalogError::UnsupportedSource
         | CatalogError::UnsupportedContent => 400,
+        CatalogError::NetworkDenied => 403,
         CatalogError::Timeout => 504,
         _ => 502,
     };
     Reply::failure(status, error.code(), &error.to_string())
+}
+pub(crate) fn provider_id(
+    value: Option<&str>,
+    default_provider_id: Option<&str>,
+) -> Result<String, Reply> {
+    normalize_provider_id(value, default_provider_id).map_err(provider_error)
+}
+pub(crate) fn provider_error(error: ProviderError) -> Reply {
+    let status = match error {
+        ProviderError::InvalidInput
+        | ProviderError::UnsupportedProvider
+        | ProviderError::DisabledProvider
+        | ProviderError::UnsupportedCapability
+        | ProviderError::InvalidCursor
+        | ProviderError::PluginInvalid => 400,
+        ProviderError::PluginSignature | ProviderError::PermissionRequired => 409,
+        ProviderError::NetworkDenied => 403,
+        ProviderError::Timeout => 504,
+        ProviderError::CursorCapacity => 503,
+        _ => 502,
+    };
+    let code = match error {
+        ProviderError::InvalidInput => "INVALID_CATALOG_QUERY",
+        ProviderError::Timeout => "UPSTREAM_TIMEOUT",
+        ProviderError::InvalidData => "UPSTREAM_INVALID_DATA",
+        ProviderError::Transport => "UPSTREAM_UNAVAILABLE",
+        ProviderError::Configuration => "CATALOG_CONFIGURATION_ERROR",
+        _ => error.code(),
+    };
+    Reply::failure(status, code, &error.to_string())
 }
 pub(crate) fn library_error(error: LibraryError) -> Reply {
     let status = match error {

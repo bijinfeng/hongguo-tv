@@ -2,6 +2,7 @@ import { batch, cleanup, effect, lifecycle, signal } from 'nsh';
 import type { captureRequest, CategoryResult, CategoryFilterRow } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
 import { reportFailure } from './diagnostics';
+import { HONGGUO_PROVIDER_ID, dramaIdentity, providerId, validSeriesId } from './content-identity';
 
 type Selection = { genre: string; category_dim_theme: string; sort: string };
 export type CategoryChoice = { value: string; title: string };
@@ -10,7 +11,11 @@ const empty = (): Selection => ({ genre: '', category_dim_theme: '', sort: '' })
 const dimensions: CategoryDimension[] = ['genre', 'category_dim_theme', 'sort'];
 
 /** Page-owned, read-only category pages; hidden owners retain completed data, never pending work. */
-export function createCategory(request: ReturnType<typeof captureRequest>, active: () => boolean) {
+export function createCategory(
+  request: ReturnType<typeof captureRequest>,
+  active: () => boolean,
+  provider: () => string = () => HONGGUO_PROVIDER_ID,
+) {
   const selection = signal(empty());
   const data = signal<CategoryResult | undefined>(undefined);
   const dataKey = signal<string | undefined>(undefined);
@@ -18,10 +23,21 @@ export function createCategory(request: ReturnType<typeof captureRequest>, activ
   const loading = signal(false);
   const error = signal('');
   const selected = signal('');
+  const providerState = signal(provider());
+  const snapshots = new Map<
+    string,
+    {
+      selection: Selection;
+      data?: CategoryResult;
+      dataKey?: string;
+      rows: CategoryFilterRow[];
+      selected: string;
+    }
+  >();
   let abort: AbortController | undefined;
   let revision = 0;
   let disposed = false;
-  const key = () => JSON.stringify(selection());
+  const key = () => JSON.stringify([providerState(), selection()]);
   // `inactive` is visible (another window has focus), so it still reads: the reader is looking at
   // this page and must not sit on a skeleton until they click it. Only `background` cancels.
   const enabled = () => active() && lifecycle() !== 'background' && !disposed;
@@ -31,6 +47,29 @@ export function createCategory(request: ReturnType<typeof captureRequest>, activ
     abort = undefined;
     loading.set(false);
   };
+  effect(() => {
+    const next = provider();
+    const current = providerState();
+    if (next === current) return;
+    snapshots.set(current, {
+      selection: selection(),
+      data: data(),
+      dataKey: dataKey(),
+      rows: rows(),
+      selected: selected(),
+    });
+    const restored = snapshots.get(next);
+    cancel();
+    batch(() => {
+      providerState.set(next);
+      selection.set(restored?.selection ?? empty());
+      data.set(restored?.data);
+      dataKey.set(restored?.dataKey);
+      rows.set(restored?.rows ?? []);
+      selected.set(restored?.selected ?? '');
+      error.set('');
+    });
+  });
   const choices = (dimension: CategoryDimension): CategoryChoice[] => {
     const options = rows().find((row) => row.type === dimension)?.options ?? [];
     if (dimension === 'genre')
@@ -70,7 +109,9 @@ export function createCategory(request: ReturnType<typeof captureRequest>, activ
     const controller = new AbortController();
     abort = controller;
     const owns = () => owner === revision && !controller.signal.aborted && enabled();
+    const source = providerState();
     const params = new URLSearchParams({ ...selection(), selectors: more ? '0' : '1' });
+    if (source !== HONGGUO_PROVIDER_ID) params.set('provider_id', source);
     const requestKey = key();
     if (prior) {
       params.set('offset', String(offset));
@@ -99,10 +140,21 @@ export function createCategory(request: ReturnType<typeof captureRequest>, activ
         (next.has_more && next.next_offset <= offset)
       )
         throw new Error('分类数据无效，请重试。');
-      const seen = new Set(prior?.items.map((item) => item.series_id));
-      const added = next.items.filter((item) => {
-        if (seen.has(item.series_id)) return false;
-        seen.add(item.series_id);
+      const normalized = next.items.map((item) => ({
+        ...item,
+        provider_id: item.provider_id ?? source,
+      }));
+      if (
+        normalized.some(
+          (item) => providerId(item) !== source || !validSeriesId(source, item.series_id),
+        )
+      )
+        throw new Error('分类来源与响应不一致，请重试。');
+      const seen = new Set(prior?.items.map(dramaIdentity));
+      const added = normalized.filter((item) => {
+        const identity = dramaIdentity(item);
+        if (seen.has(identity)) return false;
+        seen.add(identity);
         return true;
       });
       batch(() => {
@@ -171,6 +223,7 @@ export function createCategory(request: ReturnType<typeof captureRequest>, activ
   };
   return {
     selection,
+    provider: () => providerState(),
     data,
     loading,
     error,

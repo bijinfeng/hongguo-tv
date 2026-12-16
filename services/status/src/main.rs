@@ -22,7 +22,7 @@ use base64::{
     Engine as _,
     engine::general_purpose::{STANDARD as BASE64, URL_SAFE_NO_PAD},
 };
-use hongguo_core::diagnostic::{self, DiagnosticClients, DiagnosticReport, DiagnosticStep};
+use hongguo_diagnostic::{self as diagnostic, DiagnosticClients, DiagnosticReport, DiagnosticStep};
 use rusqlite::{Connection, params};
 use serde::Deserialize;
 use serde_json::{Value, json};

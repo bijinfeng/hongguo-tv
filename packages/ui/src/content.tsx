@@ -29,6 +29,7 @@ import { textLineHeight, textSize, textWeight } from './typography';
 import { CardRoot } from './card-controls';
 import { CinemaButton } from './player';
 import { MediaProgress, UiText } from './display';
+import { ProviderBadge } from './provider';
 
 /** Continue cards keep a fixed thumbnail lane and a generous inset around the copy. */
 const CONTINUE_CARD_MIN_HEIGHT = 170;
@@ -151,6 +152,8 @@ export function PosterCard(props: {
    * the card's accessible description.
    */
   captionLines?: 1 | 2;
+  /** Names the same title unambiguously when another source offers it too. */
+  accessibilityLabel?: string;
   onPress: () => void;
   onFocus?: () => void;
   onBlur?: () => void;
@@ -174,7 +177,7 @@ export function PosterCard(props: {
         props.onBlur?.();
       }}
       selected={props.selected}
-      accessibilityLabel={props.title}
+      accessibilityLabel={props.accessibilityLabel ?? props.title}
       accessibilityDescription={props.caption}
       style={{
         borderRadius: props.density === 'compact' ? radius('lg') : controlMetrics().radius,
@@ -432,6 +435,8 @@ export function ContinueCard(props: {
   title: string;
   image?: string;
   subtitle: string;
+  provider?: string;
+  unavailable?: boolean;
   position: number;
   duration?: number;
   label: string;
@@ -478,6 +483,11 @@ export function ContinueCard(props: {
             >
               {props.title}
             </Text>
+            <If when={props.provider}>
+              <ProviderBadge
+                name={props.unavailable ? `${props.provider}（来源不可用）` : props.provider!}
+              />
+            </If>
             <Text
               class="text-muted-foreground"
               style={{
@@ -537,6 +547,11 @@ export function ContinueCard(props: {
             <UiText role="content-title" lines={2}>
               {props.title}
             </UiText>
+            <If when={props.provider}>
+              <ProviderBadge
+                name={props.unavailable ? `${props.provider}（来源不可用）` : props.provider!}
+              />
+            </If>
             <UiText role="meta" lines={1}>
               {props.subtitle}
             </UiText>

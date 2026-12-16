@@ -10,6 +10,7 @@
 | 本地运行、设备与诊断   | [开发运行手册](./development.md)                                                              |
 | 视觉、组件与 TV 设计   | [DESIGN](../DESIGN.md)、[TV 设计](./design/tv-redesign.md)、[UI 包](../packages/ui/README.md) |
 | 页面与数据契约         | [FEATURES](./FEATURES.md)、相关包或 crate README、OpenSpec                                    |
+| 内容源与第三方插件     | [PROVIDERS](./providers.md)                                                                   |
 | 当前完成度与阻塞       | [功能台账](./feature-ledger.md)                                                               |
 | 发行、更新与供应链     | [RELEASE](./RELEASE.md)、发布工作流与 `tooling/`                                              |
 | 需求演进               | [OpenSpec 主规范](../openspec/specs)、[活跃变更](../openspec/changes)                         |

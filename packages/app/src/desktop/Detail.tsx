@@ -6,6 +6,7 @@ import {
   Cover,
   EpisodeRange,
   ExpandableText,
+  ProviderBadge,
   UiText,
   controlMetrics,
   space,
@@ -27,6 +28,7 @@ import {
 import {
   episodeAccessibilityLabel,
   episodeIdentity,
+  episodeMatches,
   visibleEpisodes,
 } from '../pages/detail/episode-model';
 import {
@@ -34,6 +36,7 @@ import {
   type DetailPageProps,
   type DetailPageState,
 } from '../pages/detail/state';
+import { dramaIdentity } from '../content-identity';
 
 /** Desktop detail composition: one page scroll owns story, episodes and discovery extras. */
 export function Detail(props: DetailPageProps) {
@@ -73,6 +76,10 @@ export function Detail(props: DetailPageProps) {
             </View>
             <View class="flex-1 min-w-0 self-center" style={{ maxWidth: 720, gap: space('sm') }}>
               <UiText role="page">{current().title}</UiText>
+              <ProviderBadge
+                name={page.store.providerName(current().provider_id)}
+                testID="detail-provider"
+              />
               <If when={page.meta()}>
                 <UiText role="meta">{page.meta()}</UiText>
               </If>
@@ -104,15 +111,19 @@ export function Detail(props: DetailPageProps) {
                   {page.startLabel()}
                 </Button>
                 <DetailFavoriteButton favorite={page.favorite} appearance="desktop" />
-                <FollowAction
-                  store={page.store}
-                  drama={
-                    page.browse.summary()?.series_id === page.seasons.selectedId()
-                      ? page.browse.summary()
-                      : undefined
-                  }
-                  active={page.active() && lifecycle() === 'active'}
-                />
+                <If when={page.store.providerSupports(page.current().provider_id, 'account')}>
+                  <FollowAction
+                    store={page.store}
+                    drama={
+                      page.browse.summary() &&
+                      dramaIdentity(page.browse.summary()!) ===
+                        dramaIdentity(page.seasons.selectedDrama() ?? page.drama())
+                        ? page.browse.summary()
+                        : undefined
+                    }
+                    active={page.active() && lifecycle() === 'active'}
+                  />
+                </If>
               </View>
             </View>
           </View>
@@ -186,14 +197,24 @@ function DesktopEpisodeGrid(props: {
             return (
               <View style={{ width: episodeWidth(), flexShrink: 0 }}>
                 <Button
-                  variant={episode().video_id === page.resume()?.video_id ? 'default' : 'secondary'}
+                  variant={
+                    episodeMatches(episode(), {
+                      provider_id: page.resume()?.drama.provider_id,
+                      video_id: page.resume()?.video_id,
+                    })
+                      ? 'default'
+                      : 'secondary'
+                  }
                   ref={(node) => {
                     ref = node;
                   }}
                   testID={`episode-${episode().video_id}`}
                   size="lg"
                   disabled={episode().locked}
-                  selected={episode().video_id === page.resume()?.video_id}
+                  selected={episodeMatches(episode(), {
+                    provider_id: page.resume()?.drama.provider_id,
+                    video_id: page.resume()?.video_id,
+                  })}
                   onPress={() => props.onSelect(episode(), ref)}
                   accessibilityLabel={episodeAccessibilityLabel(episode())}
                 >

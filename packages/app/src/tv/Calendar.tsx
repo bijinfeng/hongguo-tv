@@ -1,7 +1,7 @@
 import { Calendar as SharedCalendar } from '../pages/Calendar';
 import { View, platform } from 'nsh';
 import { tvColumns } from '../shell/tv-layout';
-import { space } from '@hongguo/ui';
+import { ProviderFilter, space } from '@hongguo/ui';
 
 import type { Store } from '../store';
 
@@ -45,6 +45,17 @@ export function Calendar(props: { store: Store }) {
       focusGuard={props.store.focusGuard}
       onRegisterBack={props.store.registerCalendarBack}
       onPrimary={(ref) => props.store.primaryRef('calendar', ref)}
+      sourceFilter={
+        <ProviderFilter
+          target="tv"
+          value={props.store.calendar.provider()}
+          items={props.store.pageProviderOptions('calendar')}
+          onChange={(value) => props.store.setPageProvider('calendar', value)}
+          testID="calendar-provider"
+          onSource={props.store.rememberSource}
+          onNavigate={props.store.noteFocusIntent}
+        />
+      }
     />
   );
 }

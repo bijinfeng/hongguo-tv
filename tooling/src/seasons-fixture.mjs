@@ -475,8 +475,11 @@ export async function seasonsFixtureSelfcheck() {
       await new Promise((done) => setTimeout(done, 5));
     controller.abort();
     await assert.rejects(pending, { name: 'AbortError' });
-    await new Promise((done) => setTimeout(done, 20));
-    assert(fixture.requests.at(-1).abortedAt);
+    const cancelled = fixture.requests.find((row) => row.url.includes('detail?series_id=201'));
+    const deadline = Date.now() + 1000;
+    while (cancelled && !cancelled.abortedAt && Date.now() < deadline)
+      await new Promise((done) => setTimeout(done, 5));
+    assert(cancelled?.abortedAt);
     fixture.assertReadOnly();
     const keyword = await (
       await get('/api/v1/search/history', {

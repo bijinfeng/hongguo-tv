@@ -31,13 +31,48 @@ const libraryWrite = (request: StubRequest) =>
   );
 function fixture(request: StubRequest): StubResponse {
   const url = new URL(request.url);
+  if (url.pathname === '/api/v1/providers')
+    return ok({
+      providers: [
+        {
+          provider_id: 'hongguo',
+          display_name: '红果',
+          protocol_version: 1,
+          enabled: true,
+          trust: 'builtin',
+          publisher: 'host',
+          version: '1.0.0',
+          capabilities: {
+            detail: true,
+            episodes: true,
+            playback_resolve: true,
+            search: true,
+            browse: true,
+            suggestions: true,
+            seasons: true,
+            rankings: true,
+            calendar: true,
+            account: true,
+            share_resolve: false,
+          },
+          routes: [{ route_id: 'hongguo.app', kind: 'app', priority: 1, enabled: true }],
+        },
+      ],
+    });
   if (url.pathname === '/api/v1/search/history') return ok({ items: [] });
   if (url.pathname === '/api/v1/search/suggestions') return ok({ items: [] });
   if (url.pathname === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
   if (url.pathname === '/api/v1/library') return ok({ favorites: [], entries: [], owner_id: '' });
   if (url.pathname === '/api/v1/account')
     return ok({ logged_in: false, sync: { state: 'local', pending: 0 }, qr_login_available: true });
-  if (url.pathname === '/api/v1/search') return ok({ items: [drama], has_more: false });
+  if (url.pathname === '/api/v1/search')
+    return ok({
+      provider_id: 'hongguo',
+      items: [drama],
+      has_more: false,
+      next_offset: 0,
+      source: 'app',
+    });
   if (url.pathname === '/api/v1/category')
     return ok({
       items: [drama],
@@ -53,7 +88,8 @@ function fixture(request: StubRequest): StubResponse {
   if (
     url.pathname === '/api/v1/series/seasons' &&
     request.method === 'GET' &&
-    [...url.searchParams.keys()].length === 1 &&
+    [...url.searchParams.keys()].every((key) => ['series_id', 'provider_id'].includes(key)) &&
+    (url.searchParams.get('provider_id') ?? 'hongguo') === 'hongguo' &&
     [
       '123',
       '124',
@@ -161,9 +197,16 @@ export function registerBrowsingTests(
         await app.wait(100);
         await app.keyboard.press('enter');
         await app.waitFor(autoplay ? 'id:player-video' : 'id:detail-scroll');
-        expect(app.texts().some((text) => text === title || text.startsWith(`${title} · 第`))).toBe(
-          true,
-        );
+        expect(
+          app
+            .texts()
+            .some(
+              (text) =>
+                text === title ||
+                text.startsWith(`${title} · 第`) ||
+                text.startsWith(`红果 · ${title} · 第`),
+            ),
+        ).toBe(true);
         expect(app.shows('id:player-video')).toBe(autoplay);
       } finally {
         app.dispose();
@@ -200,7 +243,10 @@ export function registerBrowsingTests(
       });
       await openHistory(app, target);
       await app.waitFor('id:history-123');
+      await app.waitUntil(() => app.enabled('id:history-manage'));
       await app.press('id:history-manage');
+      await app.waitFor('id:history-remove-123');
+      expect(app.enabled('id:history-remove-123')).toBe(true);
       for (const source of ['history-remove-123', 'history-clear']) {
         await app.press(`id:${source}`);
         await app.waitFor('id:history-confirm');
@@ -736,7 +782,13 @@ export function registerBrowsingTests(
           return ok({ items: keywords });
         }
         if (url.pathname === '/api/v1/search')
-          return ok({ items: [{ ...drama, content_type: '1004' }], has_more: false });
+          return ok({
+            provider_id: 'hongguo',
+            items: [{ ...drama, content_type: '1004' }],
+            has_more: false,
+            next_offset: 0,
+            source: 'app',
+          });
         return fixture(request);
       };
       const app = await open(entry, {
@@ -927,6 +979,7 @@ export function registerBrowsingTests(
             if (url.pathname === '/api/v1/search') {
               if (!url.searchParams.has('cursor'))
                 return ok({
+                  provider_id: 'hongguo',
                   items: [drama],
                   has_more: true,
                   next_offset: 6,
@@ -939,6 +992,7 @@ export function registerBrowsingTests(
               expect(url.searchParams.get('q')).toBe('重生');
               if (pages === 1) return { status: 503, body: { ok: false, error: '合成分页失败' } };
               return ok({
+                provider_id: 'hongguo',
                 items: [drama, second, second],
                 has_more: false,
                 next_offset: 26,
@@ -988,6 +1042,7 @@ export function registerBrowsingTests(
             const more = new URL(request.url).searchParams.has('cursor');
             if (more) pages++;
             return ok({
+              provider_id: 'hongguo',
               items: [drama],
               has_more: true,
               next_offset: 6,
@@ -1025,6 +1080,7 @@ export function registerBrowsingTests(
             if (new URL(request.url).searchParams.has('cursor')) {
               pages++;
               return ok({
+                provider_id: 'hongguo',
                 items: [drama],
                 has_more: true,
                 next_offset: 26,
@@ -1033,6 +1089,7 @@ export function registerBrowsingTests(
               });
             }
             return ok({
+              provider_id: 'hongguo',
               items: [drama],
               has_more: true,
               next_offset: 6,
@@ -1094,7 +1151,14 @@ export function registerBrowsingTests(
         network: {
           'POST *': fixture,
           '*': (request) => {
-            if (request.url.includes('/search?')) return ok({ items, has_more: false });
+            if (request.url.includes('/search?'))
+              return ok({
+                provider_id: 'hongguo',
+                items,
+                has_more: false,
+                next_offset: 0,
+                source: 'app',
+              });
             if (request.url.includes('/series/detail'))
               return ok(
                 items.find(
@@ -1219,9 +1283,9 @@ export function registerBrowsingTests(
           },
         },
       });
-      await app.waitFor(target === 'tv' ? '选集与详情' : '重生之后 · 第 3 集 · 本集已看完');
+      await app.waitFor(target === 'tv' ? '选集与详情' : '继续第 3 集');
       await openHistory(app, target);
-      await app.waitFor('较早的故事 · 第 1 集 · 00:09');
+      await app.waitFor('第 1 集 · 看到 00:09');
       const texts = app.texts();
       expect(texts.indexOf('重生之后') >= 0).toBe(true);
       expect(texts.indexOf('重生之后') < texts.indexOf('较早的故事')).toBe(true);
@@ -1237,7 +1301,7 @@ export function registerBrowsingTests(
       await app.press('id:history-123');
       await app.waitFor('原观看集已不可用，可选择其他已开放集数从头观看。');
       await app.press('从第 1 集开始');
-      await app.waitFor('重生之后 · 第 1 集');
+      await app.waitFor('红果 · 重生之后 · 第 1 集');
       expect(
         app
           .requests()
@@ -1279,7 +1343,7 @@ export function registerBrowsingTests(
         },
       },
     });
-    await app.waitFor(target === 'tv' ? '选集与详情' : '重生之后 · 第 2 集 · 00:15');
+    await app.waitFor(target === 'tv' ? '选集与详情' : '继续第 2 集');
     if (target === 'tv') await app.press('id:nav-search');
     await app.type('id:search-input', '   ');
     // Whitespace is not a commitment. There is no submit button to inspect any more, so the
@@ -1303,7 +1367,7 @@ export function registerBrowsingTests(
     failLibrary = true;
     await openHistory(app, target);
     await app.waitFor('记录加载失败：服务暂时不可用，请稍后重试');
-    expect(app.shows('重生之后 · 第 2 集 · 00:15')).toBe(true);
+    expect(app.shows('第 2 集 · 看到 00:15')).toBe(true);
     expect(app.shows('还没有观看记录')).toBe(false);
     await app.press('id:nav-search');
     expect(app.value('id:search-input')).toBe(' 重生 ');
@@ -1524,15 +1588,15 @@ export function registerApplicationTests(
       await app.press('id:drama-123');
       await app.waitUntil(() => app.enabled('开始观看'));
       await app.press('开始观看');
-      await app.waitFor('重生之后 · 第 1 集');
+      await app.waitFor('红果 · 重生之后 · 第 1 集');
       await app.host.send('player-command', { command: 'next' });
-      expect(app.shows('重生之后 · 第 1 集')).toBe(true);
+      expect(app.shows('红果 · 重生之后 · 第 1 集')).toBe(true);
       await app.press('选集');
       await app.host.send('player-command', 'next');
-      expect(app.shows('重生之后 · 第 1 集')).toBe(true);
+      expect(app.shows('红果 · 重生之后 · 第 1 集')).toBe(true);
       await app.back();
       await app.host.send('player-command', 'next');
-      await app.waitFor('重生之后 · 第 2 集');
+      await app.waitFor('红果 · 重生之后 · 第 2 集');
       await app.back();
       await app.back();
       await app.waitFor('开始观看');
@@ -1674,9 +1738,9 @@ export function registerApplicationTests(
       await app.waitFor('开始观看');
       expect(app.enabled('第 3 集 · 未开放')).toBe(false);
       await app.press('开始观看');
-      await app.waitFor('重生之后 · 第 1 集');
+      await app.waitFor('红果 · 重生之后 · 第 1 集');
       await app.press('下一集');
-      await app.waitFor('重生之后 · 第 2 集');
+      await app.waitFor('红果 · 重生之后 · 第 2 集');
       expect(app.enabled('下一集')).toBe(false);
       await app.back();
       if (target === 'tv') await app.back();
@@ -1706,7 +1770,13 @@ export function registerApplicationTests(
               }
               if (request.url.includes('q=slow'))
                 return {
-                  ...ok({ items: [{ ...drama, title: '过时结果' }], has_more: false }),
+                  ...ok({
+                    provider_id: 'hongguo',
+                    items: [{ ...drama, title: '过时结果' }],
+                    has_more: false,
+                    next_offset: 0,
+                    source: 'app',
+                  }),
                   delay: 400,
                 };
             }
@@ -1774,6 +1844,6 @@ export function registerApplicationTests(
     await app.press('id:history-123');
     await app.waitFor('继续第 2 集');
     await app.press('继续第 2 集');
-    await app.waitFor('重生之后 · 第 2 集');
+    await app.waitFor('红果 · 重生之后 · 第 2 集');
   });
 }

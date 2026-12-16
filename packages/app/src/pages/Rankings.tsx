@@ -29,11 +29,12 @@ export type RankingsProps = {
   layout: RankingsLayout;
   active: boolean;
   onOpen: (drama: Drama, restore: () => void) => void;
-  onActor: (id: string, title: string, restore: () => void) => void;
+  onActor: (id: string, title: string, restore: () => void, providerId: string) => void;
   onSource: (restore: () => void) => void;
   onNavigate: () => void;
   focusGuard: () => () => boolean;
   onPrimary: (ref: ViewRef) => void;
+  sourceFilter?: JSX.Element;
 };
 
 export interface RankingsFrameProps {
@@ -337,11 +338,14 @@ function OfficialRankings(props: RankingsProps) {
     title: (
       <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
         <UiText role="page">{rankLabel()}</UiText>
-        <If when={props.rankings.stale()}>
-          <UiText role="meta" tone="muted">
-            {staleMessage()}
-          </UiText>
-        </If>
+        <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
+          {props.sourceFilter}
+          <If when={props.rankings.stale()}>
+            <UiText role="meta" tone="muted">
+              {staleMessage()}
+            </UiText>
+          </If>
+        </View>
       </View>
     ),
     toolbar: toolbar(),

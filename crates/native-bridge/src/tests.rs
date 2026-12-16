@@ -6,11 +6,9 @@ use axum::{
     http::{Method, StatusCode},
     response::{IntoResponse, Response},
 };
-use hongguo_core::{
-    media::{ByteRange, MediaStore},
-    playback::PlaybackClient,
-};
 use hongguo_http_api::{router_with_playback, router_with_radar};
+use hongguo_media::{ByteRange, MediaStore};
+use hongguo_provider_hongguo::{AccountService, HongguoPlaybackBackend, PlaybackClient};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -618,6 +616,64 @@ fn temp_dir() -> PathBuf {
         NEXT.fetch_add(1, Ordering::SeqCst)
     ))
 }
+
+fn plugin_manifest() -> String {
+    json!({
+        "manifest_version": 1,
+        "provider": {
+            "provider_id": "xifan",
+            "display_name": "西饭",
+            "capabilities": {
+                "detail": true,
+                "episodes": true,
+                "search": true
+            }
+        },
+        "plugin": {
+            "version": "1.0.0",
+            "publisher": "Example",
+            "public_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "host_protocol_min": 1,
+            "host_protocol_max": 1
+        },
+        "permissions": {
+            "network_domains": ["127.0.0.1"]
+        },
+        "routes": [{
+            "kind": "remote",
+            "route_id": "xifan.remote",
+            "priority": 0,
+            "base_url": "https://127.0.0.1:9/"
+        }]
+    })
+    .to_string()
+}
+
+fn plugin_change(
+    action: &str,
+    manifest: Option<&str>,
+    signature: Option<&str>,
+    approve: bool,
+) -> Value {
+    json!({
+        "action": action,
+        "provider_id": if action == "install" || action == "update" { Value::Null } else { json!("xifan") },
+        "manifest": manifest,
+        "signature": signature,
+        "approve_permissions": approve,
+        "approve_key_change": false
+    })
+}
+
+async fn provider_request(services: &Services, path: &str, body: Option<Value>) -> Reply {
+    let body = body.map(|value| value.to_string());
+    let default_provider_id = services.providers.default_provider_id().unwrap();
+    match Request::parse_with_method(path, body.as_deref(), None, default_provider_id.as_deref()) {
+        Ok(request) => request.execute(services).await,
+        Err(reply) => reply,
+    }
+}
+
 struct Fixture {
     session: Arc<Session>,
     dir: PathBuf,
@@ -628,12 +684,9 @@ struct Fixture {
 #[tokio::test]
 async fn account_http_native_scope_state_and_structured_history_contract_match() {
     let mut fixture = Fixture::new(false).await;
-    let account = hongguo_core::account::AccountService::open(
-        &fixture.dir,
-        fixture.session.services.library.clone(),
-    )
-    .await
-    .unwrap();
+    let account = AccountService::open(&fixture.dir, fixture.session.services.library.clone())
+        .await
+        .unwrap();
     let services = Services {
         account: Some(account.clone()),
         ..fixture.session.services.clone()
@@ -733,12 +786,9 @@ async fn account_http_native_scope_state_and_structured_history_contract_match()
 #[tokio::test]
 async fn notifications_http_native_guest_scope_and_lifecycle_boundaries_match() {
     let mut fixture = Fixture::new(false).await;
-    let account = hongguo_core::account::AccountService::open(
-        &fixture.dir,
-        fixture.session.services.library.clone(),
-    )
-    .await
-    .unwrap();
+    let account = AccountService::open(&fixture.dir, fixture.session.services.library.clone())
+        .await
+        .unwrap();
     let services = Services {
         account: Some(account.clone()),
         ..fixture.session.services.clone()
@@ -836,12 +886,9 @@ async fn notifications_http_native_guest_scope_and_lifecycle_boundaries_match() 
 async fn follow_http_native_authenticated_success_and_unconfirmed_results_match() {
     let transport = FollowTransport::new().await;
     let mut fixture = Fixture::new(false).await;
-    let account = hongguo_core::account::AccountService::open(
-        &fixture.dir,
-        fixture.session.services.library.clone(),
-    )
-    .await
-    .unwrap();
+    let account = AccountService::open(&fixture.dir, fixture.session.services.library.clone())
+        .await
+        .unwrap();
     account.configure_loopback_for_tests(&transport.origin);
     account
         .install_loopback_account_for_tests("7390000000000000003")
@@ -943,12 +990,9 @@ async fn follow_http_native_authenticated_success_and_unconfirmed_results_match(
 async fn reservations_http_native_authenticated_success_and_unconfirmed_results_match() {
     let transport = ReservationTransport::new().await;
     let mut fixture = Fixture::new(false).await;
-    let account = hongguo_core::account::AccountService::open(
-        &fixture.dir,
-        fixture.session.services.library.clone(),
-    )
-    .await
-    .unwrap();
+    let account = AccountService::open(&fixture.dir, fixture.session.services.library.clone())
+        .await
+        .unwrap();
     account.configure_loopback_for_tests(&transport.origin);
     account
         .install_loopback_account_for_tests("7390000000000000003")
@@ -1069,12 +1113,9 @@ async fn reservations_http_native_authenticated_success_and_unconfirmed_results_
 #[tokio::test]
 async fn follow_http_native_guest_scope_and_strict_request_boundaries_match_without_cloud_work() {
     let mut fixture = Fixture::new(false).await;
-    let account = hongguo_core::account::AccountService::open(
-        &fixture.dir,
-        fixture.session.services.library.clone(),
-    )
-    .await
-    .unwrap();
+    let account = AccountService::open(&fixture.dir, fixture.session.services.library.clone())
+        .await
+        .unwrap();
     let services = Services {
         account: Some(account.clone()),
         ..fixture.session.services.clone()
@@ -1202,14 +1243,29 @@ async fn follow_http_native_guest_scope_and_strict_request_boundaries_match_with
     assert_eq!(cancelled.body["code"], "CORE_CANCELLED");
     for (category, status) in [
         (
-            hongguo_core::account::AccountError::FollowLoginRequired,
+            hongguo_provider_runtime::account::AccountError::FollowLoginRequired,
             401,
         ),
-        (hongguo_core::account::AccountError::FollowIncomplete, 502),
-        (hongguo_core::account::AccountError::FollowRejected, 502),
-        (hongguo_core::account::AccountError::FollowUnavailable, 502),
-        (hongguo_core::account::AccountError::FollowUncertain, 502),
-        (hongguo_core::account::AccountError::FollowBusy, 409),
+        (
+            hongguo_provider_runtime::account::AccountError::FollowIncomplete,
+            502,
+        ),
+        (
+            hongguo_provider_runtime::account::AccountError::FollowRejected,
+            502,
+        ),
+        (
+            hongguo_provider_runtime::account::AccountError::FollowUnavailable,
+            502,
+        ),
+        (
+            hongguo_provider_runtime::account::AccountError::FollowUncertain,
+            502,
+        ),
+        (
+            hongguo_provider_runtime::account::AccountError::FollowBusy,
+            409,
+        ),
     ] {
         let reply = account_error(category);
         assert_eq!(reply.status, status);
@@ -1226,12 +1282,9 @@ async fn follow_http_native_guest_scope_and_strict_request_boundaries_match_with
 async fn reservations_http_native_guest_scope_and_strict_request_boundaries_match_without_cloud_work()
  {
     let mut fixture = Fixture::new(false).await;
-    let account = hongguo_core::account::AccountService::open(
-        &fixture.dir,
-        fixture.session.services.library.clone(),
-    )
-    .await
-    .unwrap();
+    let account = AccountService::open(&fixture.dir, fixture.session.services.library.clone())
+        .await
+        .unwrap();
     let services = Services {
         account: Some(account.clone()),
         ..fixture.session.services.clone()
@@ -1369,26 +1422,29 @@ async fn reservations_http_native_guest_scope_and_strict_request_boundaries_matc
     assert_eq!(cancelled.body["code"], "CORE_CANCELLED");
     for (category, status) in [
         (
-            hongguo_core::account::AccountError::ReservationLoginRequired,
+            hongguo_provider_runtime::account::AccountError::ReservationLoginRequired,
             401,
         ),
         (
-            hongguo_core::account::AccountError::ReservationIncomplete,
+            hongguo_provider_runtime::account::AccountError::ReservationIncomplete,
             502,
         ),
         (
-            hongguo_core::account::AccountError::ReservationRejected,
+            hongguo_provider_runtime::account::AccountError::ReservationRejected,
             502,
         ),
         (
-            hongguo_core::account::AccountError::ReservationUnavailable,
+            hongguo_provider_runtime::account::AccountError::ReservationUnavailable,
             502,
         ),
         (
-            hongguo_core::account::AccountError::ReservationUncertain,
+            hongguo_provider_runtime::account::AccountError::ReservationUncertain,
             502,
         ),
-        (hongguo_core::account::AccountError::ReservationBusy, 409),
+        (
+            hongguo_provider_runtime::account::AccountError::ReservationBusy,
+            409,
+        ),
     ] {
         let reply = account_error(category);
         assert_eq!(reply.status, status);
@@ -1399,6 +1455,135 @@ async fn reservations_http_native_guest_scope_and_strict_request_boundaries_matc
     }
     assert_eq!(account.snapshot().await, original);
     assert_eq!(fixture.upstream.calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn provider_plugin_lifecycle_and_error_statuses_match_http() {
+    let fixture = Fixture::new(false).await;
+    let registration = hongguo_registration(fixture.session.services.catalog.clone()).unwrap();
+    let providers = ProviderService::with_plugins(vec![registration], &fixture.dir, true).unwrap();
+    let services = Services {
+        providers,
+        ..fixture.session.services.clone()
+    };
+    let manifest = plugin_manifest();
+
+    let reply = provider_request(
+        &services,
+        "/api/v1/providers/change",
+        Some(json!("not-an-object")),
+    )
+    .await;
+    assert_eq!(reply.status, 400);
+    assert_eq!(reply.body["code"], "PROVIDER_REQUEST_INVALID");
+
+    let reply = provider_request(
+        &services,
+        "/api/v1/providers/change",
+        Some(plugin_change(
+            "install",
+            Some(&manifest),
+            Some("not-a-signature"),
+            false,
+        )),
+    )
+    .await;
+    assert_eq!(reply.status, 409);
+    assert_eq!(reply.body["code"], "PROVIDER_PLUGIN_SIGNATURE_INVALID");
+
+    let reply = provider_request(
+        &services,
+        "/api/v1/providers/change",
+        Some(plugin_change("install", Some(&manifest), Some(""), false)),
+    )
+    .await;
+    assert_eq!(reply.status, 200);
+    assert_eq!(reply.body["data"]["provider"]["installed"], true);
+    assert_eq!(reply.body["data"]["provider"]["pending_consent"], true);
+
+    let reply = provider_request(&services, "/api/v1/providers/xifan", None).await;
+    assert_eq!(reply.status, 200);
+    assert_eq!(reply.body["data"]["network_domains"], json!(["127.0.0.1"]));
+    assert_eq!(reply.body["data"]["provider"]["publisher"], "Example");
+
+    let reply = provider_request(
+        &services,
+        "/api/v1/providers/change",
+        Some(plugin_change("enable", None, None, false)),
+    )
+    .await;
+    assert_eq!(reply.status, 409);
+    assert_eq!(reply.body["code"], "PROVIDER_PERMISSION_REQUIRED");
+
+    let reply = provider_request(
+        &services,
+        "/api/v1/providers/change",
+        Some(plugin_change("enable", None, None, true)),
+    )
+    .await;
+    assert_eq!(reply.status, 200);
+    assert_eq!(reply.body["data"]["provider"]["provider"]["enabled"], true);
+    assert_eq!(reply.body["data"]["provider"]["pending_consent"], false);
+
+    let reply = provider_request(
+        &services,
+        "/api/v1/search/aggregate?q=test&providers=xifan",
+        None,
+    )
+    .await;
+    assert_eq!(reply.status, 200);
+    assert_eq!(reply.body["data"]["state"], "failed");
+    assert_eq!(reply.body["data"]["groups"][0]["state"], "failed");
+    assert_eq!(
+        reply.body["data"]["groups"][0]["error"]["code"],
+        "PROVIDER_NETWORK_DENIED"
+    );
+    assert!(!reply.body.to_string().contains("127.0.0.1:9"));
+
+    let reply = provider_request(&services, "/api/v1/providers/xifan", None).await;
+    assert_eq!(reply.status, 200);
+    assert_eq!(
+        reply.body["data"]["last_error"]["code"],
+        "PROVIDER_NETWORK_DENIED"
+    );
+    assert!(
+        !reply.body["data"]["last_error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("127.0.0.1")
+    );
+
+    let reply = provider_request(
+        &services,
+        "/api/v1/series/detail?provider_id=xifan&series_id=s-1",
+        None,
+    )
+    .await;
+    assert_eq!(reply.status, 403);
+    assert_eq!(reply.body["code"], "PROVIDER_NETWORK_DENIED");
+
+    let reply = provider_request(
+        &services,
+        "/api/v1/providers/change",
+        Some(plugin_change("disable", None, None, false)),
+    )
+    .await;
+    assert_eq!(reply.status, 200);
+    assert_eq!(reply.body["data"]["provider"]["provider"]["enabled"], false);
+
+    let reply = provider_request(
+        &services,
+        "/api/v1/providers/change",
+        Some(plugin_change("remove", None, None, false)),
+    )
+    .await;
+    assert_eq!(reply.status, 200);
+    assert_eq!(reply.body["data"]["removed"], true);
+    let reply = provider_request(&services, "/api/v1/providers/xifan", None).await;
+    assert_eq!(reply.status, 400);
+    assert_eq!(reply.body["code"], "PROVIDER_UNSUPPORTED");
+
+    fixture.session.close();
 }
 
 impl Fixture {
@@ -1451,6 +1636,9 @@ impl Fixture {
             axum::serve(listener, app).await.unwrap();
         });
         let dir = temp_dir();
+        let catalog = CatalogClient::for_loopback_tests(&origin).unwrap();
+        let registration = hongguo_registration(catalog.clone()).unwrap();
+        let providers = ProviderService::with_registrations(vec![registration]).unwrap();
         let services = Services {
             account: None,
             radar: if radar {
@@ -1458,10 +1646,13 @@ impl Fixture {
             } else {
                 None
             },
-            catalog: CatalogClient::for_loopback_tests(&origin).unwrap(),
+            catalog,
+            providers,
             library: LibraryStore::open(dir.join("guest.sqlite3")).await.unwrap(),
-            playback: PlaybackService::with_services(
-                PlaybackClient::for_loopback_tests(&origin).unwrap(),
+            playback: PlaybackService::with_backend(
+                std::sync::Arc::new(HongguoPlaybackBackend::new(
+                    PlaybackClient::for_loopback_tests(&origin).unwrap(),
+                )),
                 MediaStore::for_loopback_tests(&dir, &origin).unwrap(),
             ),
         };
@@ -2129,6 +2320,93 @@ async fn discovery_rejects_inputs_before_network_and_matches_http_native() {
             );
         }
     }
+}
+
+#[tokio::test]
+async fn provider_listing_and_aggregate_search_match_http_native() {
+    let fixture = Fixture::new(false).await;
+    let app = router_with_playback(
+        DevPolicy::new(8080, None),
+        fixture.session.services.catalog.clone(),
+        None,
+        None,
+    );
+    let providers = fixture.call("/api/v1/providers", None).await;
+    assert_eq!(providers.status, 200);
+    assert_eq!(
+        providers.body["data"]["providers"][0]["provider_id"],
+        "hongguo"
+    );
+    assert_eq!(
+        providers.body["data"]["providers"][0]["capabilities"]["search"],
+        true
+    );
+    assert_eq!(fixture.upstream.calls.load(Ordering::SeqCst), 0);
+
+    let aggregate = fixture.call("/api/v1/search/aggregate?q=test", None).await;
+    assert_eq!(aggregate.status, 200);
+    assert_eq!(aggregate.body["data"]["state"], "ok");
+    assert_eq!(
+        aggregate.body["data"]["groups"][0]["provider_id"],
+        "hongguo"
+    );
+    assert_eq!(
+        aggregate.body["data"]["groups"][0]["items"][0]["provider_id"],
+        "hongguo"
+    );
+    let response = app
+        .clone()
+        .oneshot(
+            axum::http::Request::builder()
+                .uri("/api/v1/search/aggregate?q=test")
+                .header("host", "127.0.0.1:8080")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), 32768)
+        .await
+        .unwrap();
+    let mut native = aggregate.body.clone();
+    let mut http = serde_json::from_slice::<Value>(&bytes).unwrap();
+    native["data"]["groups"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("next_cursor");
+    http["data"]["groups"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("next_cursor");
+    assert_eq!(native, http);
+
+    for path in [
+        "/api/v1/search?q=test&provider_id=other",
+        "/api/v1/search?q=test&provider_id=Hongguo",
+        "/api/v1/search/aggregate?q=test&providers=hongguo,hongguo",
+        "/api/v1/search/aggregate?q=test&unknown=1",
+        "/api/v1/search/aggregate/continue?q=test&provider_id=hongguo&cursor=missing",
+    ] {
+        assert_eq!(fixture.call(path, None).await.status, 400, "{path}");
+    }
+    assert_eq!(
+        fixture.call("/api/v1/providers", Some("{}")).await.status,
+        405
+    );
+    let response = app
+        .oneshot(
+            axum::http::Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/providers")
+                .header("host", "127.0.0.1:8080")
+                .header("content-type", "application/json")
+                .body(Body::from("{}"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
 }
 
 #[tokio::test]
@@ -3051,12 +3329,14 @@ async fn feed_shares_strict_http_native_inputs_results_and_sanitized_failures() 
             assert!(!native.body.to_string().contains("secret"));
             assert!(!native.body.to_string().contains("hidden"));
         } else {
-            let expected = hongguo_core::catalog::parse_feed(
+            let expected = hongguo_provider_hongguo::catalog::parse_feed(
                 include_bytes!("../../../contracts/fixtures/feed/cell.input.json"),
-                &hongguo_core::catalog::FeedQuery::new(hongguo_core::catalog::FeedParams {
-                    session_id: Some("prior-session".into()),
-                    ..Default::default()
-                })
+                &hongguo_provider_runtime::catalog::FeedQuery::new(
+                    hongguo_core::catalog::FeedParams {
+                        session_id: Some("prior-session".into()),
+                        ..Default::default()
+                    },
+                )
                 .unwrap(),
             )
             .unwrap();

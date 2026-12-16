@@ -3,7 +3,12 @@ import { PosterCollection } from './PosterCollection';
 import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
 import { posterGap } from '../shell/poster-grid';
 import { SearchHistory } from '../pages/search/SearchHistory';
-import { SearchResultColumn, SearchResultCollection, createSearchPage } from '../pages/Search';
+import {
+  SearchProviderPicker,
+  SearchResultColumn,
+  SearchResultCollection,
+  createSearchPage,
+} from '../pages/Search';
 import { Button } from 'nsh-longbridge';
 import { BackButton, UiText, space } from '@hongguo/ui';
 import { Text, View, platform } from 'nsh';
@@ -45,25 +50,29 @@ export function Search(props: { store: Store }) {
           store={props.store}
           page={page}
           collection={results}
+          groupCollection={(collection) => <PosterCollection {...collection} />}
           class="flex-1 min-w-0"
           gap={space('md')}
           heading={
-            <View
-              class="flex-row flex-wrap items-center justify-between"
-              style={{ gap: space('xs') }}
-            >
-              <UiText role="page">搜索</UiText>
-              <If when={props.store.query()}>
-                <Button
-                  testID="clear-query"
-                  variant="ghost"
-                  size="sm"
-                  onPress={props.store.clearQuery}
-                  accessibilityLabel="清除搜索"
-                >
-                  {'清除搜索'}
-                </Button>
-              </If>
+            <View class="w-full" style={{ gap: space('sm') }}>
+              <View
+                class="flex-row flex-wrap items-center justify-between"
+                style={{ gap: space('xs') }}
+              >
+                <UiText role="page">搜索</UiText>
+                <If when={props.store.query()}>
+                  <Button
+                    testID="clear-query"
+                    variant="ghost"
+                    size="sm"
+                    onPress={props.store.clearQuery}
+                    accessibilityLabel="清除搜索"
+                  >
+                    {'清除搜索'}
+                  </Button>
+                </If>
+              </View>
+              <SearchProviderPicker store={props.store} target="desktop" />
             </View>
           }
           history={<SearchHistory store={props.store} target="desktop" />}

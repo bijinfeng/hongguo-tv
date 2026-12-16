@@ -8,28 +8,42 @@ import type {
   SeriesSeasonsResult,
 } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
+import {
+  HONGGUO_PROVIDER_ID,
+  dramaIdentity,
+  dramaIdentityMaybe,
+  providerId as sourceProviderId,
+  validEpisodeId,
+  validSeriesId,
+} from './content-identity';
 
 export type SeasonAvailability = 'playable' | 'upcoming' | 'unavailable' | 'unknown';
 export type SeasonStart = { drama: Drama; episode: Episode };
 export type SeasonsController = ReturnType<typeof createSeasons>;
-const validId = (id: unknown): id is string =>
-  typeof id === 'string' && /^[0-9]{1,32}$/.test(id) && /[1-9]/.test(id);
-const summary = (drama: Drama | undefined): drama is Drama =>
+const summary = (
+  drama: Drama | undefined,
+  provider = drama?.provider_id ?? HONGGUO_PROVIDER_ID,
+): drama is Drama =>
   !!drama &&
-  validId(drama.series_id) &&
+  sourceProviderId(drama) === provider &&
+  validSeriesId(provider, drama.series_id) &&
   typeof drama.title === 'string' &&
   typeof drama.cover === 'string' &&
   typeof drama.intro === 'string';
 const sourceIdentity = (drama: Drama | undefined) =>
-  JSON.stringify([drama?.series_id ?? '', drama?.content_type ?? '']);
-const validSeason = (row: SeriesSeason): boolean =>
+  JSON.stringify([
+    drama?.provider_id ?? HONGGUO_PROVIDER_ID,
+    drama?.series_id ?? '',
+    drama?.content_type ?? '',
+  ]);
+const validSeason = (row: SeriesSeason, provider: string): boolean =>
   !!row &&
-  summary(row.drama) &&
+  summary(row.drama, provider) &&
   typeof row.playable === 'boolean' &&
   typeof row.upcoming === 'boolean' &&
   !(row.playable && row.upcoming) &&
   (row.playable
-    ? validId(row.first_video_id) &&
+    ? validEpisodeId(provider, row.first_video_id) &&
       Number.isInteger(row.drama.episode_count) &&
       (row.drama.episode_count ?? 0) > 0 &&
       (row.drama.episode_count ?? 0) <= 10000
@@ -44,8 +58,9 @@ const validSeason = (row: SeriesSeason): boolean =>
 export function isFinalEpisode(drama: Drama, episode: Episode): boolean {
   const episodes = drama.episodes;
   const total = drama.episode_count;
+  const provider = sourceProviderId(drama);
   if (
-    !summary(drama) ||
+    !summary(drama, provider) ||
     !episode ||
     !Array.isArray(episodes) ||
     !Number.isInteger(total) ||
@@ -64,7 +79,8 @@ export function isFinalEpisode(drama: Drama, episode: Episode): boolean {
       !Number.isInteger(item.index) ||
       item.index < 1 ||
       item.index > total ||
-      !validId(item.video_id) ||
+      (item.provider_id ?? HONGGUO_PROVIDER_ID) !== provider ||
+      !validEpisodeId(provider, item.video_id) ||
       typeof item.locked !== 'boolean' ||
       indexes.has(item.index) ||
       videos.has(item.video_id)
@@ -83,6 +99,7 @@ export function createSeasons(
   request: ReturnType<typeof captureRequest>,
   source: () => Drama | undefined,
   active: () => boolean,
+  supported: () => boolean = () => true,
 ) {
   const origin = signal<Drama | undefined>(undefined);
   const data = signal<SeriesSeasonsResult | undefined>(undefined);
@@ -93,6 +110,7 @@ export function createSeasons(
   const nextError = signal('');
   const nextStatus = signal('');
   const nextResult = signal<SeasonStart | undefined>(undefined);
+  let ownerProvider = HONGGUO_PROVIDER_ID;
   let ownerId = '';
   let ownerKey = '';
   let disposed = false;
@@ -103,6 +121,7 @@ export function createSeasons(
   let intent: SeasonStart | undefined;
   const enabled = () => !disposed && active() && lifecycle() !== 'background';
   const foreground = () => enabled() && lifecycle() === 'active';
+  const canReadSeasons = () => supported();
   const cancelRead = () => {
     revision++;
     abort?.abort();
@@ -120,9 +139,11 @@ export function createSeasons(
     nextResult.set(undefined);
   };
   const read = async () => {
-    if (!enabled() || loading() || !validId(ownerId)) return;
+    if (!enabled() || !canReadSeasons() || loading() || !validSeriesId(ownerProvider, ownerId))
+      return;
     const current = ++revision;
     const id = ownerId;
+    const provider = ownerProvider;
     const key = ownerKey;
     const controller = new AbortController();
     abort = controller;
@@ -131,6 +152,8 @@ export function createSeasons(
       key === ownerKey &&
       key === sourceIdentity(source()) &&
       id === ownerId &&
+      provider === ownerProvider &&
+      provider === sourceProviderId(source()) &&
       id === source()?.series_id &&
       !controller.signal.aborted &&
       enabled();
@@ -138,22 +161,25 @@ export function createSeasons(
     error.set('');
     try {
       const result = await request<SeriesSeasonsResult>(
-        `/api/v1/series/seasons?series_id=${encodeURIComponent(id)}`,
+        `/api/v1/series/seasons?series_id=${encodeURIComponent(id)}&provider_id=${encodeURIComponent(provider)}`,
         controller.signal,
       );
       if (!owns()) return;
       if (
         !Array.isArray(result?.items) ||
         result.items.length > 1024 ||
-        !result.items.every(validSeason) ||
-        new Set(result.items.map((row) => row.drama.series_id)).size !== result.items.length
+        !result.items.every((row) => validSeason(row, provider)) ||
+        new Set(result.items.map((row) => dramaIdentity(row.drama))).size !== result.items.length
       )
         throw new Error('系列数据无效，请重试。');
       batch(() => {
         data.set(result);
         if (
           selectedId() !== ownerId &&
-          !result.items.some((row) => row.drama.series_id === selectedId())
+          !result.items.some(
+            (row) =>
+              sourceProviderId(row.drama) === provider && row.drama.series_id === selectedId(),
+          )
         ) {
           cancelNext();
           selectedId.set(ownerId);
@@ -168,20 +194,28 @@ export function createSeasons(
       }
     }
   };
-  const selected = () => data()?.items.find((row) => row.drama.series_id === selectedId());
+  const selected = () =>
+    data()?.items.find(
+      (row) =>
+        sourceProviderId(row.drama) === ownerProvider && row.drama.series_id === selectedId(),
+    );
   const next = async (drama: Drama, episode: Episode): Promise<SeasonStart | undefined> => {
     if (
       !foreground() ||
+      !canReadSeasons() ||
       nextLoading() ||
       !isFinalEpisode(drama, episode) ||
-      (drama.series_id !== ownerId &&
-        !data()?.items.some((row) => row.drama.series_id === drama.series_id && row.playable))
+      (dramaIdentity(drama) !== dramaIdentityMaybe(origin()) &&
+        !data()?.items.some(
+          (row) => dramaIdentity(row.drama) === dramaIdentity(drama) && row.playable,
+        ))
     )
       return;
     cancelNext();
     intent = { drama, episode };
     const current = ++nextRevision;
     const originId = ownerId;
+    const originProvider = ownerProvider;
     const originKey = ownerKey;
     const controller = new AbortController();
     nextAbort = controller;
@@ -190,17 +224,21 @@ export function createSeasons(
       originKey === ownerKey &&
       originKey === sourceIdentity(source()) &&
       originId === source()?.series_id &&
+      originProvider === ownerProvider &&
+      originProvider === sourceProviderId(source()) &&
       !controller.signal.aborted &&
       foreground();
     nextLoading.set(true);
     try {
       const catalog = data();
       if (!catalog) throw new Error('系列尚未读取完成，请重试。');
-      const currentRow = catalog.items.find((row) => row.drama.series_id === drama.series_id);
+      const currentRow = catalog.items.find(
+        (row) => dramaIdentity(row.drama) === dramaIdentity(drama),
+      );
       let currentSeason = currentRow?.season_index;
       if (currentSeason === undefined) {
         const relation = await request<NextSeasonResult>(
-          `/api/v1/series/next-season?series_id=${encodeURIComponent(drama.series_id)}`,
+          `/api/v1/series/next-season?series_id=${encodeURIComponent(drama.series_id)}&provider_id=${encodeURIComponent(originProvider)}`,
           controller.signal,
         );
         if (!owns()) return;
@@ -215,11 +253,11 @@ export function createSeasons(
           relation.current_season < 1 ||
           relation.current_season > 100000 ||
           (relation.next != null &&
-            (!validSeason(relation.next) ||
+            (!validSeason(relation.next, originProvider) ||
               !relation.next.playable ||
               relation.next.upcoming ||
               (relation.next.season_index ?? 0) <= relation.current_season ||
-              relation.next.drama.series_id === drama.series_id))
+              dramaIdentity(relation.next.drama) === dramaIdentity(drama)))
         )
           throw new Error('下一季关系无效，请重试。');
         currentSeason = relation.current_season;
@@ -245,24 +283,26 @@ export function createSeasons(
         return;
       }
       const detail = await request<Drama>(
-        `/api/v1/series/detail?series_id=${encodeURIComponent(candidate.drama.series_id)}&content_type=${encodeURIComponent(candidate.drama.content_type ?? '')}`,
+        `/api/v1/series/detail?series_id=${encodeURIComponent(candidate.drama.series_id)}&content_type=${encodeURIComponent(candidate.drama.content_type ?? '')}&provider_id=${encodeURIComponent(originProvider)}`,
         controller.signal,
       );
       if (!owns()) return;
       const episodes = Array.isArray(detail?.episodes) ? detail.episodes : [];
       const first = episodes.find((item) => item?.video_id === candidate.first_video_id);
       if (
-        !summary(detail) ||
+        !summary(detail, originProvider) ||
         detail.series_id !== candidate.drama.series_id ||
+        sourceProviderId(detail) !== sourceProviderId(candidate.drama) ||
         (detail.content_type !== undefined &&
           (detail.content_type ?? '') !== (candidate.drama.content_type ?? '')) ||
         episodes.length > 10000 ||
         !first ||
+        sourceProviderId(first) !== originProvider ||
         first.locked !== false ||
         first.index !== 1 ||
         episodes.filter((item) => item?.video_id === candidate.first_video_id || item?.index === 1)
           .length !== 1 ||
-        !validId(first.video_id)
+        !validEpisodeId(originProvider, first.video_id)
       )
         throw new Error('下一季选集与来源不一致，请重试。');
       const result = {
@@ -290,6 +330,7 @@ export function createSeasons(
         batch(() => {
           cancelRead();
           cancelNext();
+          ownerProvider = current ? sourceProviderId(current) : HONGGUO_PROVIDER_ID;
           ownerId = current?.series_id ?? '';
           ownerKey = key;
           origin.set(current);
@@ -299,7 +340,11 @@ export function createSeasons(
         });
       }
       if (!visible) cancelRead();
-      else if (!data() && !loading() && !error()) void read();
+      else if (!canReadSeasons()) {
+        cancelRead();
+        data.set(undefined);
+        error.set('');
+      } else if (!data() && !loading() && !error()) void read();
       if (!canContinue) cancelNext();
     });
   });
@@ -310,6 +355,7 @@ export function createSeasons(
   });
   return {
     source: () => origin(),
+    supported: canReadSeasons,
     items: () => data()?.items ?? [],
     selectedId: () => selectedId(),
     selected,
@@ -317,7 +363,9 @@ export function createSeasons(
       const row = selected()?.drama;
       const original = origin();
       if (!row) return selectedId() === ownerId ? original : undefined;
-      return row.series_id === original?.series_id && row.content_type === undefined
+      return sourceProviderId(row) === sourceProviderId(original) &&
+        row.series_id === original?.series_id &&
+        row.content_type === undefined
         ? { ...row, content_type: original.content_type }
         : row;
     },
@@ -343,7 +391,10 @@ export function createSeasons(
     select(id: string) {
       if (
         !enabled() ||
-        (id !== ownerId && !data()?.items.some((row) => row.drama.series_id === id))
+        (id !== ownerId &&
+          !data()?.items.some(
+            (row) => sourceProviderId(row.drama) === ownerProvider && row.drama.series_id === id,
+          ))
       )
         return false;
       const changed = id !== selectedId();

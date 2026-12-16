@@ -10,12 +10,13 @@ import {
 
 import type { SeasonsController } from './seasons';
 import type { Drama, SeriesSeason } from '@hongguo/core-client';
+import { dramaIdentity } from './content-identity';
 
 export interface SeasonPickerProps {
   seasons: SeasonsController;
   onChange?: (id: string) => void;
   compact?: boolean;
-  playingId?: string;
+  playingIdentity?: string;
   resume?: (drama: Drama) => { video_id?: string; completed?: boolean } | undefined;
   /** Which surface owns the row: desktop shares the page column, TV's pane owns its own ring gap. */
   target?: ProductTarget;
@@ -38,7 +39,7 @@ export function SeasonPicker(props: SeasonPickerProps) {
     if (props.seasons.select(id)) props.onChange?.(id);
   };
   const playbackStatus = (drama: Drama) => {
-    if (drama.series_id === props.playingId) return '播放中';
+    if (dramaIdentity(drama) === props.playingIdentity) return '播放中';
     const saved = props.resume?.(drama);
     return saved?.video_id && !saved.completed ? '可续播' : undefined;
   };
@@ -57,7 +58,7 @@ export function SeasonPicker(props: SeasonPickerProps) {
   const reveal = (ref?: ViewRef) =>
     ref?.reveal({ horizontal: 'nearest', vertical: 'nearest', animated: !reduceMotion() });
   return (
-    <If when={props.seasons.items().length || props.seasons.error()}>
+    <If when={props.seasons.supported() && (props.seasons.items().length || props.seasons.error())}>
       <View class="gap-3" testID="season-picker">
         <If when={props.seasons.items().length}>
           <Scroll

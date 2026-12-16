@@ -25,7 +25,7 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
       await read(app, 1);
       await app.setLifecycle('inactive');
       await app.press('完成榜单首屏');
-      await app.waitFor('text:ids:drama:1,actor:1');
+      await app.waitFor('text:ids:drama:hongguo:1,actor:hongguo:1');
       expect(app.texts().some((text) => text.includes('abort1'))).toBe(false);
       await app.press('追加榜单');
       await read(app, 2);
@@ -54,7 +54,7 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
       await read(app, 1);
       expect(path(app, 1)).toBe('/api/v1/lists/rank');
       await app.press('完成榜单首屏');
-      await app.waitFor('text:ids:drama:1,actor:1');
+      await app.waitFor('text:ids:drama:hongguo:1,actor:hongguo:1');
       await app.press('追加榜单');
       await read(app, 2);
       expect(params(app, 2).get('offset')).toBe('20');
@@ -96,12 +96,12 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
       await read(app, 5);
       expect(path(app, 5)).toBe(path(app, 4));
       await app.press('完成榜单当前');
-      await app.waitFor('text:ids:drama:1,actor:1');
+      await app.waitFor('text:ids:drama:hongguo:1,actor:hongguo:1');
       await app.press('追加榜单');
       await read(app, 6);
       await app.press('失败榜单当前');
       await app.waitFor('rankings-error');
-      expect(app.shows('text:ids:drama:1,actor:1')).toBe(true);
+      expect(app.shows('text:ids:drama:hongguo:1,actor:hongguo:1')).toBe(true);
       await app.press('重试榜单');
       await read(app, 7);
       expect(path(app, 7)).toBe(path(app, 6));
@@ -119,7 +119,7 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
       await app.press('激活榜单');
       await read(app, 1);
       await app.press('完成榜单首屏');
-      await app.waitFor('text:ids:drama:1,actor:1');
+      await app.waitFor('text:ids:drama:hongguo:1,actor:hongguo:1');
       await app.press('第二子榜');
       await read(app, 2);
       await app.press('完成榜单当前');
@@ -158,7 +158,7 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
       await app.press('激活榜单');
       await read(app, 1);
       await app.press('完成榜单首屏');
-      await app.waitFor('text:ids:drama:1,actor:1');
+      await app.waitFor('text:ids:drama:hongguo:1,actor:hongguo:1');
       await app.press('跨维度子榜');
       await read(app, 2);
       expect(params(app, 2).get('rank_sub')).toBe('shared/B');
@@ -174,7 +174,7 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
       await app.press('激活榜单');
       await read(app, 1);
       await app.press('完成榜单首屏');
-      await app.waitFor('text:ids:drama:1,actor:1');
+      await app.waitFor('text:ids:drama:hongguo:1,actor:hongguo:1');
       await app.press('内层面板');
       await read(app, 2);
       expect(params(app, 2).get('rank_panel')).toBe('inner/B');

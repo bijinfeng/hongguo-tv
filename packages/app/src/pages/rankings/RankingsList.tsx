@@ -2,7 +2,7 @@ import { Skeleton } from 'nsh-longbridge';
 import { List, View, cleanup, effect, signal, type JSX, type ListRef, type ViewRef } from 'nsh';
 import { collectionTargetVisible } from '../../collection-visibility';
 import { CardControls, PosterCardSkeleton, RankingCard, SkeletonRegion, space } from '@hongguo/ui';
-import { rankingIdentity, type RankingsController } from '../../rankings';
+import { rankingIdentity, rankingTestID, type RankingsController } from '../../rankings';
 import type { BrowsePagination } from '../../browse-pagination';
 import { RANKING_ROW_SAFE } from './layout';
 import { tvColumns } from '../../shell/tv-layout';
@@ -49,7 +49,7 @@ export interface RankingsListProps {
   footer?: JSX.Element;
   pagination?: BrowsePagination;
   onOpen: (drama: Drama, restore: () => void) => void;
-  onActor: (id: string, title: string, restore: () => void) => void;
+  onActor: (id: string, title: string, restore: () => void, providerId: string) => void;
   onSource: (restore: () => void) => void;
   onNavigate: () => void;
   focusGuard: () => () => boolean;
@@ -312,7 +312,7 @@ export function RankingsList(props: RankingsListProps) {
                           actionPlacement={props.layout.actionPlacement}
                           density="compact"
                           surface={props.layout.surface}
-                          testID={`ranking-${rankingIdentity(item())}`}
+                          testID={rankingTestID(item())}
                           selected={props.rankings.selected() === rankingIdentity(item())}
                           buttonRef={(node) => {
                             ref = node;
@@ -336,7 +336,13 @@ export function RankingsList(props: RankingsListProps) {
                             props.onSource(restore);
                             const entry = item().entry;
                             if (entry.kind === 'drama') props.onOpen(entry.drama, restore);
-                            else props.onActor(entry.actor.id, entry.actor.name, restore);
+                            else
+                              props.onActor(
+                                entry.actor.id,
+                                entry.actor.name,
+                                restore,
+                                entry.actor.provider_id ?? 'hongguo',
+                              );
                           }}
                         />
                       );

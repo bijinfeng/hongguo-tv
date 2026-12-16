@@ -1188,21 +1188,9 @@ dependencies = [
 name = "hongguo-core"
 version = "0.1.0"
 dependencies = [
- "aes",
- "base64 0.22.1",
- "cbc",
- "flate2",
- "md-5",
- "reqwest",
- "ring",
- "rusqlite",
- "rustix",
- "rustls",
  "serde",
  "serde_json",
- "tokio",
  "utoipa",
- "webpki-roots",
 ]
 
 [[package]]
@@ -1212,6 +1200,12 @@ dependencies = [
  "axum",
  "hongguo-core",
  "hongguo-http-api",
+ "hongguo-library",
+ "hongguo-media",
+ "hongguo-playback-host",
+ "hongguo-provider-hongguo",
+ "hongguo-provider-host",
+ "hongguo-radar",
  "serde_json",
  "tokio",
 ]
@@ -1230,12 +1224,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "hongguo-diagnostic"
+version = "0.1.0"
+dependencies = [
+ "hongguo-core",
+ "hongguo-media",
+ "hongguo-provider-hongguo",
+ "hongguo-provider-runtime",
+ "serde",
+]
+
+[[package]]
 name = "hongguo-http-api"
 version = "0.1.0"
 dependencies = [
  "axum",
  "futures-util",
  "hongguo-core",
+ "hongguo-library",
+ "hongguo-media",
+ "hongguo-playback-host",
+ "hongguo-provider-hongguo",
+ "hongguo-provider-host",
+ "hongguo-provider-plugin",
+ "hongguo-provider-runtime",
+ "hongguo-radar",
+ "hongguo-watch-statistics",
  "rusqlite",
  "serde",
  "serde_json",
@@ -1245,12 +1259,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "hongguo-library"
+version = "0.1.0"
+dependencies = [
+ "hongguo-core",
+ "hongguo-provider-runtime",
+ "ring",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "utoipa",
+]
+
+[[package]]
+name = "hongguo-media"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "hongguo-core",
+ "hongguo-network",
+ "hongguo-provider-runtime",
+ "reqwest",
+ "ring",
+ "rustix",
+ "tokio",
+]
+
+[[package]]
 name = "hongguo-native-bridge"
 version = "0.1.0"
 dependencies = [
  "axum",
  "hongguo-core",
  "hongguo-http-api",
+ "hongguo-library",
+ "hongguo-media",
+ "hongguo-playback-host",
+ "hongguo-provider-hongguo",
+ "hongguo-provider-host",
+ "hongguo-provider-runtime",
+ "hongguo-radar",
+ "hongguo-watch-statistics",
  "nsh-core",
  "nsh-engine",
  "reqwest",
@@ -1262,13 +1312,134 @@ dependencies = [
 ]
 
 [[package]]
+name = "hongguo-network"
+version = "0.1.0"
+dependencies = [
+ "hongguo-core",
+ "hongguo-provider-runtime",
+ "reqwest",
+ "rustls",
+ "serde",
+ "tokio",
+ "webpki-roots",
+]
+
+[[package]]
+name = "hongguo-playback-host"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "hongguo-core",
+ "hongguo-media",
+ "hongguo-provider-runtime",
+ "tokio",
+]
+
+[[package]]
+name = "hongguo-plugin-author"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "hongguo-core",
+ "hongguo-provider-plugin",
+ "hongguo-provider-runtime",
+ "ring",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "hongguo-provider-hongguo"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "base64 0.22.1",
+ "cbc",
+ "flate2",
+ "futures-util",
+ "hongguo-core",
+ "hongguo-library",
+ "hongguo-media",
+ "hongguo-network",
+ "hongguo-playback-host",
+ "hongguo-provider-runtime",
+ "hongguo-watch-statistics",
+ "md-5",
+ "reqwest",
+ "ring",
+ "rusqlite",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "utoipa",
+ "webpki-roots",
+]
+
+[[package]]
+name = "hongguo-provider-host"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "hongguo-core",
+ "hongguo-playback-host",
+ "hongguo-provider-plugin",
+ "hongguo-provider-runtime",
+ "ring",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "hongguo-provider-plugin"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "hongguo-core",
+ "hongguo-network",
+ "hongguo-provider-runtime",
+ "reqwest",
+ "ring",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "hongguo-provider-runtime"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "hongguo-core",
+ "serde",
+]
+
+[[package]]
+name = "hongguo-radar"
+version = "0.1.0"
+dependencies = [
+ "hongguo-core",
+ "hongguo-network",
+ "reqwest",
+ "ring",
+ "serde",
+ "serde_json",
+ "tokio",
+ "utoipa",
+]
+
+[[package]]
 name = "hongguo-status"
 version = "0.1.0"
 dependencies = [
  "askama",
  "axum",
  "base64 0.22.1",
- "hongguo-core",
+ "hongguo-diagnostic",
  "reqwest",
  "ring",
  "rmcp",
@@ -1308,6 +1479,19 @@ dependencies = [
  "serde_json",
  "tokio",
  "webpki-roots",
+]
+
+[[package]]
+name = "hongguo-watch-statistics"
+version = "0.1.0"
+dependencies = [
+ "hongguo-core",
+ "ring",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "utoipa",
 ]
 
 [[package]]
