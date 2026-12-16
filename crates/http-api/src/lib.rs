@@ -17,7 +17,8 @@ use axum::{
 };
 use hongguo_core::CoreStatus;
 use hongguo_library::LibraryStore;
-use hongguo_provider_hongguo::{AccountService, CatalogClient, PlaybackService};
+use hongguo_playback_host::PlaybackService;
+use hongguo_provider_hongguo::{AccountService, CatalogClient};
 use hongguo_provider_host::ProviderService;
 use hongguo_provider_runtime::{catalog::CatalogError, status::default_status};
 use hongguo_radar::RadarService;

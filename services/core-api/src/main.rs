@@ -4,7 +4,9 @@
 //! the only callers: it is not a shipped server and no product entry depends on it.
 use hongguo_http_api::{DevPolicy, router_with_provider_service};
 use hongguo_library::LibraryStore;
-use hongguo_provider_hongguo::{AccountService, CatalogClient, PlaybackService};
+use hongguo_media::MediaStore;
+use hongguo_playback_host::PlaybackService;
+use hongguo_provider_hongguo::{AccountService, CatalogClient};
 use hongguo_provider_host::ProviderService;
 use hongguo_radar::RadarService;
 use std::{error::Error, io::Write};
@@ -46,7 +48,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let account = AccountService::open(&data_dir, library.clone()).await?;
     let catalog = CatalogClient::new()?;
     let providers = ProviderService::with_catalog_and_plugins(catalog.clone(), &data_dir, false)?;
-    let playback = PlaybackService::new(&data_dir)?;
+    let playback = PlaybackService::new(providers.clone(), MediaStore::new(&data_dir)?);
     let radar = RadarService::open(&data_dir)?;
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
     let address = listener.local_addr()?;

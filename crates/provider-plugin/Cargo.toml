@@ -11,6 +11,7 @@ hongguo-core.workspace = true
 hongguo-provider-runtime.workspace = true
 hongguo-network.workspace = true
 base64.workspace = true
+futures-util.workspace = true
 reqwest.workspace = true
 ring.workspace = true
 serde.workspace = true

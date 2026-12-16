@@ -3,6 +3,16 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+/// Media container understood by the playback protocol.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaKind {
+    /// Progressive MP4 delivered by the host.
+    Mp4,
+    /// HLS playlist and segments; delivery support is host-dependent.
+    Hls,
+}
+
 /// Finite capability profiles, never an arbitrary upstream codec parameter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]

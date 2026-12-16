@@ -112,19 +112,7 @@ impl NetworkGuard {
             let remaining = deadline
                 .checked_duration_since(Instant::now())
                 .ok_or(ProviderError::Timeout)?;
-            let mut builder = crate::http::client_builder()
-                .http1_only()
-                .redirect(reqwest::redirect::Policy::none())
-                .no_proxy()
-                .retry(reqwest::retry::never())
-                .connect_timeout(remaining.min(Duration::from_secs(5)))
-                .timeout(remaining);
-            if let Some(host) = url.host_str()
-                && host.parse::<IpAddr>().is_err()
-            {
-                builder = builder.resolve(host, target);
-            }
-            let client = builder.build().map_err(|_| ProviderError::Configuration)?;
+            let client = self.pinned_client(&url, target, remaining)?;
             let response = timeout_at(
                 deadline,
                 self.send(
@@ -180,7 +168,8 @@ impl NetworkGuard {
         request.send().await.map_err(network_error)
     }
 
-    fn validate_url(&self, url: &Url) -> Result<(), ProviderError> {
+    /// Validate scheme, credentials, fragment and the Provider's declared domain allowlist.
+    pub fn validate_url(&self, url: &Url) -> Result<(), ProviderError> {
         let loopback = url
             .host_str()
             .and_then(|host| host.trim_matches(['[', ']']).parse::<IpAddr>().ok())
@@ -217,6 +206,41 @@ impl NetworkGuard {
                     .strip_prefix("*.")
                     .is_some_and(|suffix| normalized.ends_with(&format!(".{suffix}")))
         })
+    }
+
+    /// Resolve and validate one safe address for a media or API request.
+    ///
+    /// The caller must pin the supplied client to this target so DNS cannot change between
+    /// validation and connection.
+    pub async fn resolve_target(&self, url: &Url) -> Result<SocketAddr, ProviderError> {
+        self.validate_url(url)?;
+        resolve_target(url, self.allow_loopback).await
+    }
+
+    /// Build a bounded client pinned to one validated address.
+    pub fn pinned_client(
+        &self,
+        url: &Url,
+        target: SocketAddr,
+        timeout: Duration,
+    ) -> Result<Client, ProviderError> {
+        if timeout.is_zero() || timeout > Duration::from_secs(30) {
+            return Err(ProviderError::InvalidInput);
+        }
+        self.validate_url(url)?;
+        let mut builder = crate::http::client_builder()
+            .http1_only()
+            .redirect(reqwest::redirect::Policy::none())
+            .no_proxy()
+            .retry(reqwest::retry::never())
+            .connect_timeout(timeout.min(Duration::from_secs(5)))
+            .timeout(timeout);
+        if let Some(host) = url.host_str()
+            && host.parse::<IpAddr>().is_err()
+        {
+            builder = builder.resolve(host, target);
+        }
+        builder.build().map_err(|_| ProviderError::Configuration)
     }
 }
 

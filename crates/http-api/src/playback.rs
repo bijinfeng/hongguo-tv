@@ -11,6 +11,7 @@ use axum::{
 };
 use hongguo_core::playback::PlayInfo;
 use hongguo_media::ByteRange;
+use hongguo_provider_host::normalize_provider_id;
 use hongguo_provider_runtime::playback::{PlaybackError, PlaybackRequest};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -77,11 +78,10 @@ pub(crate) async fn info(
         {
             return Err(PlaybackError::InvalidInput);
         }
+        let provider_id = normalize_provider_id(params.provider_id.as_deref())
+            .map_err(|_| PlaybackError::InvalidInput)?;
         let request = PlaybackRequest::with_provider(
-            params
-                .provider_id
-                .as_deref()
-                .unwrap_or(hongguo_provider_hongguo::PROVIDER_ID),
+            &provider_id,
             &params.series_id,
             &params.vid,
             params.content_type.as_deref().unwrap_or(""),
@@ -226,11 +226,12 @@ pub(crate) async fn head_media(
 fn error_response(error: PlaybackError) -> Response {
     let status = match error {
         PlaybackError::InvalidInput | PlaybackError::UnsupportedContent => StatusCode::BAD_REQUEST,
-        PlaybackError::AccessDenied => StatusCode::FORBIDDEN,
+        PlaybackError::AccessDenied | PlaybackError::NetworkDenied => StatusCode::FORBIDDEN,
         PlaybackError::IdentityMismatch => StatusCode::CONFLICT,
         PlaybackError::Expired => StatusCode::GONE,
         PlaybackError::QualityUnavailable
         | PlaybackError::UnsupportedMedia
+        | PlaybackError::UnsupportedMediaKind
         | PlaybackError::MediaTooLarge => StatusCode::UNPROCESSABLE_ENTITY,
         PlaybackError::Capacity => StatusCode::SERVICE_UNAVAILABLE,
         PlaybackError::Timeout => StatusCode::GATEWAY_TIMEOUT,

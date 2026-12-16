@@ -167,6 +167,46 @@ async fn range_and_full_paths_return_exact_bytes_at_every_boundary() {
 }
 
 #[tokio::test]
+async fn guarded_candidates_use_the_allowlist_for_initial_and_redirected_requests() {
+    let private_temp = Temp::new();
+    let private = MediaStore::new(&private_temp.0).unwrap();
+    let candidate =
+        MediaRepresentation::new("https://127.0.0.1/private".into(), None, "hevc".into(), 720);
+    assert!(matches!(
+        private
+            .prepare_with_policy(
+                &candidate,
+                &MediaNetworkPolicy::allowlisted(["media.example.invalid"], false),
+            )
+            .await,
+        Err(PlaybackError::NetworkDenied)
+    ));
+
+    let bytes = mp4::tests::fixture(false, false);
+    let server = origin_server(bytes.clone(), Mode::Range).await;
+    let temp = Temp::new();
+    let store = MediaStore::for_loopback_tests(&temp.0, &server.origin).unwrap();
+    let policy = MediaNetworkPolicy::allowlisted(["media.example.invalid"], true);
+    let prepared = store
+        .prepare_with_policy(model().select(&request()).unwrap(), &policy)
+        .await
+        .unwrap();
+    let path = store.publish(prepared).unwrap();
+    let lease = store.lease(token_from(&path)).unwrap();
+    assert_eq!(lease.chunk(0, 15).await.unwrap(), bytes[..16]);
+
+    let redirected = origin_server(bytes, Mode::Redirect).await;
+    let redirect_temp = Temp::new();
+    let store = MediaStore::for_loopback_tests(&redirect_temp.0, &redirected.origin).unwrap();
+    assert!(matches!(
+        store
+            .prepare_with_policy(model().select(&request()).unwrap(), &policy)
+            .await,
+        Err(PlaybackError::NetworkDenied)
+    ));
+}
+
+#[tokio::test]
 async fn changed_representation_invalidates_handle_instead_of_mixing_versions() {
     let bytes = mp4::tests::fixture(false, false);
     let length = bytes.len() as u64;
@@ -200,8 +240,12 @@ async fn one_truncated_range_is_retried_once() {
     let end = 15;
     let before = server.requests.load(Ordering::SeqCst);
     server.truncate.store(true, Ordering::SeqCst);
+    let client = crate::http::client_builder().build().unwrap();
     let got = read_range_with_retry(
-        &crate::http::client_builder().build().unwrap(),
+        MediaTransport {
+            http: &client,
+            guard: None,
+        },
         &url,
         start,
         end,

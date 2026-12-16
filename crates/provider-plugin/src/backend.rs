@@ -1,14 +1,20 @@
 use crate::{LoadedPlugin, xml};
+use futures_util::{StreamExt, stream};
 use hongguo_core::{
     catalog::{Drama, Episode, SeriesDetail},
+    playback::MediaKind,
     providers::plugin::{
         DeclarativeDetail, DeclarativeEpisode, DeclarativeMapping, DeclarativeSearch, HttpMethod,
-        HttpTemplate, PluginFormat, PluginManifest, PluginRoute,
+        HttpTemplate, PluginFormat, PluginManifest, PluginPlaybackReply, PluginRoute,
     },
 };
 use hongguo_network::{NetworkGuard, NetworkMethod, NetworkRequest};
 use hongguo_provider_runtime::{
     catalog::{CatalogBackend, CatalogError, ProviderSearchPage},
+    playback::{
+        MediaNetworkPolicy, MediaRepresentation, PlaybackBackend, PlaybackCandidate,
+        PlaybackCandidateStream, PlaybackError, PlaybackRequest, normalize_quality,
+    },
     providers::{ProviderError, valid_native_id},
 };
 use reqwest::Url;
@@ -19,6 +25,8 @@ use std::{future::Future, pin::Pin, time::Duration};
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 const SEARCH_LIMIT: usize = 4 * 1024 * 1024;
 const DETAIL_LIMIT: usize = 12 * 1024 * 1024;
+const PLAYBACK_LIMIT: usize = 512 * 1024;
+const MAX_PLAYBACK_CANDIDATES: usize = 16;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 
 #[derive(Clone)]
@@ -27,6 +35,8 @@ pub struct PluginBackend {
     provider_id: String,
     search_routes: Vec<SearchRoute>,
     detail_routes: Vec<DetailRoute>,
+    playback_routes: Vec<RemoteRoute>,
+    media_policy: MediaNetworkPolicy,
 }
 
 #[derive(Clone)]
@@ -75,6 +85,7 @@ impl PluginBackend {
         routes.sort_by_key(|route| route_priority(route));
         let mut search_routes = Vec::new();
         let mut detail_routes = Vec::new();
+        let mut playback_routes = Vec::new();
         for route in routes {
             match route {
                 PluginRoute::Remote {
@@ -87,7 +98,10 @@ impl PluginBackend {
                         guard: guard.clone(),
                     };
                     search_routes.push(SearchRoute::Remote(remote.clone()));
-                    detail_routes.push(DetailRoute::Remote(remote));
+                    detail_routes.push(DetailRoute::Remote(remote.clone()));
+                    if manifest.provider.capabilities.playback_resolve {
+                        playback_routes.push(remote);
+                    }
                 }
                 PluginRoute::Declarative {
                     route_id,
@@ -111,13 +125,18 @@ impl PluginBackend {
                 }
             }
         }
-        if search_routes.is_empty() && detail_routes.is_empty() {
+        if search_routes.is_empty() && detail_routes.is_empty() && playback_routes.is_empty() {
             return Err(ProviderError::PluginInvalid);
         }
         Ok(Self {
             provider_id: manifest.provider.provider_id.clone(),
             search_routes,
             detail_routes,
+            playback_routes,
+            media_policy: MediaNetworkPolicy::allowlisted(
+                manifest.permissions.network_domains.clone(),
+                allow_loopback,
+            ),
         })
     }
 
@@ -194,6 +213,31 @@ impl CatalogBackend for PluginBackend {
     }
 }
 
+impl PlaybackBackend for PluginBackend {
+    fn resolve<'a>(&'a self, request: &'a PlaybackRequest) -> PlaybackCandidateStream<'a> {
+        let routes = self.playback_routes.clone();
+        let provider_id = self.provider_id.clone();
+        let request = request.clone();
+        let stream = stream::iter(routes)
+            .then(move |route| {
+                let provider_id = provider_id.clone();
+                let request = request.clone();
+                async move { remote_playback(&route, &provider_id, &request).await }
+            })
+            .flat_map(|result| -> PlaybackCandidateStream<'static> {
+                match result {
+                    Ok(candidates) => Box::pin(stream::iter(candidates.into_iter().map(Ok))),
+                    Err(error) => Box::pin(stream::once(async move { Err(error) })),
+                }
+            });
+        Box::pin(stream)
+    }
+
+    fn media_policy(&self) -> MediaNetworkPolicy {
+        self.media_policy.clone()
+    }
+}
+
 fn route_priority(route: &PluginRoute) -> u16 {
     match route {
         PluginRoute::Remote { priority, .. } | PluginRoute::Declarative { priority, .. } => {
@@ -266,6 +310,213 @@ async fn remote_detail(
     let detail = reply.data.ok_or(CatalogError::InvalidData)?;
     validate_detail(provider_id, series_id, &detail)?;
     Ok(detail)
+}
+
+async fn remote_playback(
+    route: &RemoteRoute,
+    provider_id: &str,
+    request: &PlaybackRequest,
+) -> Result<Vec<PlaybackCandidate>, PlaybackError> {
+    let reply: RemoteEnvelope<PluginPlaybackReply> = remote_playback_call(
+        route,
+        json!({
+            "operation": "playback_resolve",
+            "series_id": request.series_id(),
+            "video_id": request.vid(),
+            "content_type": request.content_type(),
+            "quality": request.quality(),
+            "codec_mode": request.codec(),
+        }),
+        PLAYBACK_LIMIT,
+    )
+    .await?;
+    let reply = reply.data.ok_or(PlaybackError::InvalidModel)?;
+    if reply.provider_id != provider_id
+        || reply.series_id != request.series_id()
+        || reply.video_id != request.vid()
+    {
+        return Err(PlaybackError::IdentityMismatch);
+    }
+    if reply.candidates.is_empty() {
+        return Err(PlaybackError::EmptySource);
+    }
+    if reply.candidates.len() > MAX_PLAYBACK_CANDIDATES {
+        return Err(PlaybackError::InvalidModel);
+    }
+    let mut validated = Vec::with_capacity(reply.candidates.len());
+    let mut saw_unsupported = false;
+    for candidate in reply.candidates {
+        validate_remote_media_url(&candidate.url)?;
+        let quality = match candidate.quality.as_deref() {
+            Some(value) => {
+                let value = normalize_quality(value).map_err(|_| PlaybackError::InvalidModel)?;
+                if value.is_empty() {
+                    return Err(PlaybackError::InvalidModel);
+                }
+                Some((
+                    value.clone(),
+                    value
+                        .strip_suffix('P')
+                        .and_then(|height| height.parse::<u32>().ok())
+                        .ok_or(PlaybackError::InvalidModel)?,
+                ))
+            }
+            None => None,
+        };
+        let codec = plugin_codec(candidate.codec.as_deref());
+        if codec.is_none() && candidate.kind == MediaKind::Mp4 {
+            saw_unsupported = true;
+            continue;
+        }
+        validated.push((candidate, quality, codec.unwrap_or_default()));
+    }
+    let mut heights = std::collections::BTreeSet::new();
+    for (_, quality, _) in &validated {
+        if let Some((_, height)) = quality {
+            heights.insert(*height);
+        }
+    }
+    let qualities = heights
+        .into_iter()
+        .map(|height| format!("{height}P"))
+        .collect::<Vec<_>>();
+    let mut candidates = Vec::new();
+    for (candidate, quality, codec) in validated {
+        if !request.quality().is_empty()
+            && quality.as_ref().map(|(label, _)| label.as_str()) != Some(request.quality())
+        {
+            continue;
+        }
+        let height = quality.as_ref().map(|(_, height)| *height).unwrap_or(0);
+        let representation = MediaRepresentation::new(candidate.url, None, codec, height);
+        candidates.push(PlaybackCandidate::new(
+            provider_id.into(),
+            request.series_id().into(),
+            request.vid().into(),
+            route.route_id.clone(),
+            candidate.kind,
+            representation,
+            qualities.clone(),
+        ));
+    }
+    if candidates.is_empty() {
+        return Err(if !request.quality().is_empty() {
+            PlaybackError::QualityUnavailable
+        } else if saw_unsupported {
+            PlaybackError::UnsupportedMedia
+        } else {
+            PlaybackError::EmptySource
+        });
+    }
+    Ok(candidates)
+}
+
+fn validate_remote_media_url(value: &str) -> Result<(), PlaybackError> {
+    if value.is_empty() || value.len() > 16 * 1024 || value.chars().any(char::is_control) {
+        return Err(PlaybackError::InvalidModel);
+    }
+    let url = Url::parse(value).map_err(|_| PlaybackError::InvalidModel)?;
+    if url.scheme() != "https"
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+        || url.host_str().is_none()
+        || url.port_or_known_default().is_none()
+    {
+        return Err(PlaybackError::InvalidModel);
+    }
+    Ok(())
+}
+
+fn plugin_codec(value: Option<&str>) -> Option<String> {
+    let value = value?.trim().to_ascii_lowercase();
+    match value.as_str() {
+        "" => Some(String::new()),
+        "h264" | "avc" | "avc1" => Some("h264".into()),
+        "h265" | "hevc" | "hvc1" | "hev1" => Some("hevc".into()),
+        _ if value.len() <= 32
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')) =>
+        {
+            None
+        }
+        _ => None,
+    }
+}
+
+async fn remote_playback_call<T: for<'de> Deserialize<'de>>(
+    route: &RemoteRoute,
+    payload: Value,
+    limit: usize,
+) -> Result<RemoteEnvelope<T>, PlaybackError> {
+    let body = serde_json::to_vec(&json!({
+        "protocol_version": 1,
+        "provider_id": route.provider_id,
+        "payload": payload,
+    }))
+    .map_err(|_| PlaybackError::Configuration)?;
+    let response = route
+        .guard
+        .execute(NetworkRequest {
+            url: route.base_url.as_str().to_owned(),
+            method: NetworkMethod::Post,
+            headers: vec![
+                ("accept".into(), "application/json".into()),
+                ("content-type".into(), "application/json".into()),
+            ],
+            body: Some(body),
+            max_body: limit,
+            timeout: REQUEST_TIMEOUT,
+        })
+        .await
+        .map_err(network_playback_error)?;
+    playback_status_error(response.status)?;
+    let envelope: RemoteEnvelope<T> =
+        serde_json::from_slice(&response.body).map_err(|_| PlaybackError::InvalidModel)?;
+    if envelope.ok {
+        return Ok(envelope);
+    }
+    let error = envelope.error.ok_or(PlaybackError::InvalidModel)?;
+    Err(remote_playback_error(&error))
+}
+
+fn playback_status_error(status: u16) -> Result<(), PlaybackError> {
+    match status {
+        200..=299 => Ok(()),
+        401 | 403 => Err(PlaybackError::AccessDenied),
+        404 => Err(PlaybackError::EmptySource),
+        408 => Err(PlaybackError::Timeout),
+        429 | 500..=599 => Err(PlaybackError::Transport),
+        _ => Err(PlaybackError::Transport),
+    }
+}
+
+fn remote_playback_error(error: &RemoteError) -> PlaybackError {
+    match error.code.as_str() {
+        "invalid_request" => PlaybackError::InvalidInput,
+        "unsupported" => PlaybackError::UnsupportedContent,
+        "unsupported_media" => PlaybackError::UnsupportedMedia,
+        "quality_unavailable" => PlaybackError::QualityUnavailable,
+        "denied" | "access_denied" | "verification_required" => PlaybackError::AccessDenied,
+        "not_found" | "empty" => PlaybackError::EmptySource,
+        "timeout" => PlaybackError::Timeout,
+        "rate_limited" | "unavailable" | "transport" => PlaybackError::Transport,
+        "invalid_response" | "plugin_error" => PlaybackError::InvalidModel,
+        _ if error.retryable => PlaybackError::Transport,
+        _ => PlaybackError::InvalidModel,
+    }
+}
+
+fn network_playback_error(error: ProviderError) -> PlaybackError {
+    match error {
+        ProviderError::NetworkDenied => PlaybackError::NetworkDenied,
+        ProviderError::Timeout => PlaybackError::Timeout,
+        ProviderError::Transport | ProviderError::UpstreamHttp => PlaybackError::Transport,
+        ProviderError::ResponseTooLarge => PlaybackError::InvalidModel,
+        ProviderError::InvalidInput => PlaybackError::InvalidInput,
+        _ => PlaybackError::Configuration,
+    }
 }
 
 #[derive(Deserialize)]
@@ -793,6 +1044,7 @@ fn network_catalog_error(error: ProviderError) -> CatalogError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::PluginManifestExt;
     use hongguo_core::providers::{
         ProviderCapabilities,
         plugin::{DeclarativeOperations, PluginIdentity, PluginPermissions, PluginProvider},
@@ -950,5 +1202,109 @@ mod tests {
             CatalogError::InvalidData
         );
         server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn remote_playback_validates_identity_and_returns_host_private_candidates() {
+        let reply = r#"{"ok":true,"data":{"provider_id":"xifan","series_id":"s-1","video_id":"v-1","candidates":[{"kind":"mp4","url":"https://media.example.com/video?token=secret","quality":"720P","codec":"h265","future_field":true}]}}"#;
+        let (base, server) = server(vec![reply]).await;
+        let mut manifest = manifest(PluginRoute::Remote {
+            route_id: "xifan.remote".into(),
+            priority: 0,
+            base_url: format!("{base}/"),
+        });
+        manifest.provider.capabilities.playback_resolve = true;
+        let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
+        let request =
+            PlaybackRequest::with_provider("xifan", "s-1", "v-1", "1004", "", "default").unwrap();
+        let mut candidates = backend.resolve(&request);
+        let candidate = candidates.next().await.unwrap().unwrap();
+        assert_eq!(candidate.kind(), MediaKind::Mp4);
+        assert_eq!(candidate.representation().codec(), "hevc");
+        assert_eq!(candidate.representation().quality(), "720P");
+        assert_eq!(candidate.qualities(), ["720P"]);
+        assert!(!format!("{candidate:?}").contains("secret"));
+        assert!(candidates.next().await.is_none());
+        let requests = server.await.unwrap();
+        assert!(requests[0].contains("\"operation\":\"playback_resolve\""));
+        assert!(requests[0].contains("\"video_id\":\"v-1\""));
+    }
+
+    #[tokio::test]
+    async fn remote_playback_rejects_identity_mismatch_and_non_https_sources() {
+        let mismatch = r#"{"ok":true,"data":{"provider_id":"xifan","series_id":"s-1","video_id":"other","candidates":[{"kind":"mp4","url":"https://media.example.com/video","quality":"720P","codec":"h264"}]}}"#;
+        let (base, handle) = server(vec![mismatch]).await;
+        let mut first_manifest = manifest(PluginRoute::Remote {
+            route_id: "xifan.remote".into(),
+            priority: 0,
+            base_url: format!("{base}/"),
+        });
+        first_manifest.provider.capabilities.playback_resolve = true;
+        let backend = PluginBackend::from_manifest(&first_manifest, true).unwrap();
+        let request =
+            PlaybackRequest::with_provider("xifan", "s-1", "v-1", "1004", "", "default").unwrap();
+        assert_eq!(
+            backend.resolve(&request).next().await.unwrap().unwrap_err(),
+            PlaybackError::IdentityMismatch
+        );
+        handle.await.unwrap();
+
+        let private = r#"{"ok":true,"data":{"provider_id":"xifan","series_id":"s-1","video_id":"v-1","candidates":[{"kind":"mp4","url":"http://127.0.0.1/private","quality":"720P","codec":"h264"}]}}"#;
+        let (base, handle) = server(vec![private]).await;
+        let mut manifest = manifest(PluginRoute::Remote {
+            route_id: "xifan.remote".into(),
+            priority: 0,
+            base_url: format!("{base}/"),
+        });
+        manifest.provider.capabilities.playback_resolve = true;
+        let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
+        assert_eq!(
+            backend.resolve(&request).next().await.unwrap().unwrap_err(),
+            PlaybackError::InvalidModel
+        );
+        handle.await.unwrap();
+    }
+
+    #[test]
+    fn playback_capability_requires_a_remote_route() {
+        let mut remote = manifest(PluginRoute::Remote {
+            route_id: "xifan.remote".into(),
+            priority: 0,
+            base_url: "https://api.example.com/v1/".into(),
+        });
+        remote.permissions.network_domains = vec!["api.example.com".into()];
+        remote.provider.capabilities.playback_resolve = true;
+        remote.validate().unwrap();
+
+        let mut declarative = remote;
+        declarative.provider.capabilities.search = true;
+        declarative.routes = vec![PluginRoute::Declarative {
+            route_id: "xifan.declarative".into(),
+            priority: 0,
+            operations: Box::new(DeclarativeOperations {
+                search: Some(DeclarativeSearch {
+                    request: HttpTemplate {
+                        method: HttpMethod::Get,
+                        url: "https://api.example.com/search?q={query}".into(),
+                        headers: BTreeMap::new(),
+                        body: None,
+                    },
+                    response: DeclarativeMapping {
+                        format: PluginFormat::Json,
+                        items: "items".into(),
+                        series_id: "id".into(),
+                        title: "title".into(),
+                        cover: None,
+                        intro: None,
+                        episode_count: None,
+                        content_type: None,
+                    },
+                    has_more: None,
+                    next_cursor: None,
+                }),
+                detail: None,
+            }),
+        }];
+        assert_eq!(declarative.validate(), Err(ProviderError::PluginInvalid));
     }
 }

@@ -42,6 +42,8 @@ Routes and plugins SHALL return normalized media candidates with a media kind an
 - **WHEN** a candidate declares a length or range representation that fails host validation
 - **THEN** the candidate is rejected and may be followed only by a permitted same-provider route
 
+当前实现边界：通用播放宿主已经以独立 crate 承接会话与媒体准备，内置红果通过 `PlaybackBackend` 接入。宿主投递 MP4；HLS 虽然能在共享候选协议中表示，但尚未实现 playlist／segment 投递，必须按上述场景明确失败。
+
 ### Requirement: Host-owned network boundary
 
 The host, not the plugin, SHALL enforce the media network boundary: HTTPS by default, declared domain allowlists, no URL credentials or fragments, public-address and DNS-rebinding protection, redirect validation, finite deadlines, response limits and an explicit header allowlist. Caller- or plugin-supplied local file paths and arbitrary upstream proxies MUST be rejected.

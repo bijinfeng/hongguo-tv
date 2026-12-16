@@ -11,7 +11,7 @@ pub use hongguo_media as media;
 pub use hongguo_network as http;
 pub use hongguo_provider_runtime::providers;
 pub use hongguo_watch_statistics as watch_statistics;
-pub use playback::{PlaybackClient, PlaybackService};
+pub use playback::{HongguoPlaybackBackend, PlaybackClient, PlaybackService};
 
 use crate::catalog::{
     ActorQuery, ActorWorksResult, CalendarQuery, CalendarResult, CatalogError, CategoryQuery,

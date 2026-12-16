@@ -8,7 +8,7 @@ use axum::{
 };
 use hongguo_http_api::{router_with_playback, router_with_radar};
 use hongguo_media::{ByteRange, MediaStore};
-use hongguo_provider_hongguo::{AccountService, PlaybackClient};
+use hongguo_provider_hongguo::{AccountService, HongguoPlaybackBackend, PlaybackClient};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -1651,8 +1651,10 @@ impl Fixture {
             catalog,
             providers,
             library: LibraryStore::open(dir.join("guest.sqlite3")).await.unwrap(),
-            playback: PlaybackService::with_services(
-                PlaybackClient::for_loopback_tests(&origin).unwrap(),
+            playback: PlaybackService::with_backend(
+                std::sync::Arc::new(HongguoPlaybackBackend::new(
+                    PlaybackClient::for_loopback_tests(&origin).unwrap(),
+                )),
                 MediaStore::for_loopback_tests(&dir, &origin).unwrap(),
             ),
         };

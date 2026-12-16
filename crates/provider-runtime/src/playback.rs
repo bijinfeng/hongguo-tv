@@ -1,6 +1,7 @@
-//! Playback request validation, media candidates and classified failures.
+//! Playback request validation, provider candidate SPI and classified failures.
 
-use hongguo_core::playback::CodecMode;
+use futures_util::stream::BoxStream;
+use hongguo_core::playback::{CodecMode, MediaKind};
 use std::{error::Error, fmt};
 
 /// Validated selection; constructing this is required before any upstream work.
@@ -158,6 +159,131 @@ impl fmt::Debug for MediaRepresentation {
     }
 }
 
+/// Host-only media access policy attached to a Provider's candidates.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MediaNetworkPolicy {
+    /// Host-owned resolver with fixed endpoints; the existing host media transport applies.
+    HostManaged,
+    /// External resolver whose media URLs and redirects must stay inside approved domains.
+    Allowlisted {
+        /// Exact or wildcard manifest domains.
+        domains: Vec<String>,
+        /// Explicit loopback permission used only by tests.
+        allow_loopback: bool,
+    },
+}
+
+impl MediaNetworkPolicy {
+    /// Restrict media preparation to the Provider's approved network domains.
+    pub fn allowlisted<S: Into<String>>(
+        domains: impl IntoIterator<Item = S>,
+        allow_loopback: bool,
+    ) -> Self {
+        Self::Allowlisted {
+            domains: domains.into_iter().map(Into::into).collect(),
+            allow_loopback,
+        }
+    }
+}
+
+/// One provider-selected candidate bound to the exact requested identity.
+#[derive(Clone, PartialEq, Eq)]
+pub struct PlaybackCandidate {
+    provider_id: String,
+    series_id: String,
+    vid: String,
+    route_id: String,
+    kind: MediaKind,
+    representation: MediaRepresentation,
+    qualities: Vec<String>,
+}
+
+impl PlaybackCandidate {
+    /// Bind one normalized candidate to its request and winning Provider route.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        provider_id: String,
+        series_id: String,
+        vid: String,
+        route_id: String,
+        kind: MediaKind,
+        representation: MediaRepresentation,
+        qualities: Vec<String>,
+    ) -> Self {
+        Self {
+            provider_id,
+            series_id,
+            vid,
+            route_id,
+            kind,
+            representation,
+            qualities,
+        }
+    }
+
+    /// Provider that owns the candidate.
+    pub fn provider_id(&self) -> &str {
+        &self.provider_id
+    }
+
+    /// Series identity claimed by the candidate.
+    pub fn series_id(&self) -> &str {
+        &self.series_id
+    }
+
+    /// Episode identity claimed by the candidate.
+    pub fn vid(&self) -> &str {
+        &self.vid
+    }
+
+    /// Route that produced the candidate.
+    pub fn route_id(&self) -> &str {
+        &self.route_id
+    }
+
+    /// Media container.
+    pub fn kind(&self) -> MediaKind {
+        self.kind
+    }
+
+    /// Host-private address, codec and content key.
+    pub fn representation(&self) -> &MediaRepresentation {
+        &self.representation
+    }
+
+    /// Resolutions advertised by the accepted route model.
+    pub fn qualities(&self) -> &[String] {
+        &self.qualities
+    }
+}
+
+impl fmt::Debug for PlaybackCandidate {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PlaybackCandidate")
+            .field("provider_id", &self.provider_id)
+            .field("series_id", &self.series_id)
+            .field("vid", &self.vid)
+            .field("route_id", &self.route_id)
+            .field("kind", &self.kind)
+            .field("representation", &self.representation)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Ordered, lazy candidate stream for one Provider and one exact selection.
+pub type PlaybackCandidateStream<'a> = BoxStream<'a, Result<PlaybackCandidate, PlaybackError>>;
+
+/// Provider implementation capable of resolving playback without exposing media to clients.
+pub trait PlaybackBackend: Send + Sync {
+    /// Resolve candidates lazily so the host controls media preparation and route fallback.
+    fn resolve<'a>(&'a self, request: &'a PlaybackRequest) -> PlaybackCandidateStream<'a>;
+
+    /// Network policy the host must apply to every returned media candidate.
+    fn media_policy(&self) -> MediaNetworkPolicy {
+        MediaNetworkPolicy::HostManaged
+    }
+}
+
 /// Stable, secret-free failure categories. Do not attach raw upstream errors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaybackError {
@@ -187,8 +313,12 @@ pub enum PlaybackError {
     EmptyResponse,
     /// No supported media codec or protected representation.
     UnsupportedMedia,
+    /// The candidate is a media container this host cannot deliver.
+    UnsupportedMediaKind,
     /// Requested quality is absent; no implicit fallback.
     QualityUnavailable,
+    /// A media address or redirect left the approved network boundary.
+    NetworkDenied,
     /// Upstream deadline expired.
     Timeout,
     /// Upstream network or non-success HTTP failure.
@@ -217,7 +347,9 @@ impl PlaybackError {
             Self::Storage => "PLAYBACK_STORAGE_FAILED",
             Self::EmptySource | Self::EmptyResponse => "PLAYBACK_SOURCE_EMPTY",
             Self::UnsupportedMedia => "PLAYBACK_UNSUPPORTED_MEDIA",
+            Self::UnsupportedMediaKind => "PLAYBACK_UNSUPPORTED_MEDIA_KIND",
             Self::QualityUnavailable => "PLAYBACK_QUALITY_UNAVAILABLE",
+            Self::NetworkDenied => "PLAYBACK_NETWORK_DENIED",
             Self::Timeout => "PLAYBACK_TIMEOUT",
             Self::Transport => "PLAYBACK_UPSTREAM_UNAVAILABLE",
             Self::Configuration => "PLAYBACK_CONFIGURATION_ERROR",
@@ -242,7 +374,9 @@ impl fmt::Display for PlaybackError {
             Self::MediaTooLarge => "本集视频超过播放大小限制",
             Self::EmptySource | Self::EmptyResponse => "本集暂无可用视频源，请重试",
             Self::UnsupportedMedia => "本集暂无兼容的视频格式",
+            Self::UnsupportedMediaKind => "当前播放器不支持此视频格式",
             Self::QualityUnavailable => "本集不提供此清晰度，请重新选择",
+            Self::NetworkDenied => "视频来源不在允许的网络范围内",
             Self::Timeout => "视频准备超时，请重试",
             Self::Transport => "视频来源连接失败，请重试",
             Self::Configuration => "播放服务初始化失败",

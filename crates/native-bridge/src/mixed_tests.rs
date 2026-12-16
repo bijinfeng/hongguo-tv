@@ -1,5 +1,6 @@
 //! Real QuickJS/native class calls, using the public engine and host channel without a test UI.
 use super::*;
+use hongguo_provider_hongguo::HongguoPlaybackBackend;
 use nsh_engine::{Bundle, Engine, EngineConfig, HostChannel, MountSink};
 use std::sync::mpsc;
 
@@ -22,8 +23,10 @@ impl BridgeFixture {
                 library: LibraryStore::open(dir.join("guest.sqlite3"))
                     .await
                     .map_err(library_error)?,
-                playback: PlaybackService::with_services(
-                    PlaybackClient::for_loopback_tests(&origin).map_err(playback_error)?,
+                playback: PlaybackService::with_backend(
+                    std::sync::Arc::new(HongguoPlaybackBackend::new(
+                        PlaybackClient::for_loopback_tests(&origin).map_err(playback_error)?,
+                    )),
                     MediaStore::for_loopback_tests(&dir, &origin).map_err(playback_error)?,
                 ),
             };

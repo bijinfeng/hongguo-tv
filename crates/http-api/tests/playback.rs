@@ -2,13 +2,31 @@
 use axum::{
     Router,
     body::{Body, to_bytes},
-    extract::Request,
-    http::StatusCode,
+    extract::{Request, State},
+    http::{StatusCode, header},
     response::Response,
+    routing::get,
 };
-use hongguo_http_api::{DevPolicy, router_with_playback};
+use futures_util::stream;
+use hongguo_core::{
+    playback::MediaKind,
+    providers::{
+        PROVIDER_PROTOCOL_VERSION, ProviderCapabilities, ProviderDescriptor, ProviderRouteKind,
+        ProviderTrust, RouteDescriptor,
+    },
+};
+use hongguo_http_api::{DevPolicy, router_with_playback, router_with_provider_service};
 use hongguo_media::MediaStore;
-use hongguo_provider_hongguo::{CatalogClient, PlaybackClient, PlaybackService};
+use hongguo_playback_host::PlaybackService;
+use hongguo_provider_hongguo::{CatalogClient, HongguoPlaybackBackend, PlaybackClient};
+use hongguo_provider_host::{ProviderRegistration, ProviderService};
+use hongguo_provider_runtime::{
+    catalog::CatalogBackend,
+    playback::{
+        MediaNetworkPolicy, MediaRepresentation, PlaybackBackend, PlaybackCandidate,
+        PlaybackCandidateStream, PlaybackRequest,
+    },
+};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -98,8 +116,10 @@ impl Fixture {
                 }
             }
         });
-        let service = PlaybackService::with_services(
-            PlaybackClient::for_loopback_tests(&origin).unwrap(),
+        let service = PlaybackService::with_backend(
+            Arc::new(HongguoPlaybackBackend::new(
+                PlaybackClient::for_loopback_tests(&origin).unwrap(),
+            )),
             MediaStore::for_loopback_tests(&dir, &origin).unwrap(),
         );
         let app = router_with_playback(
@@ -158,6 +178,161 @@ impl Fixture {
 }
 async fn json_body(response: Response) -> Value {
     serde_json::from_slice(&to_bytes(response.into_body(), 32768).await.unwrap()).unwrap()
+}
+
+#[derive(Clone)]
+struct FixtureMedia(Arc<Vec<u8>>);
+
+async fn serve_fixture_media(State(media): State<FixtureMedia>) -> Response {
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "video/mp4")
+        .header(header::CONTENT_LENGTH, media.0.len().to_string())
+        .body(Body::from((*media.0).clone()))
+        .unwrap()
+}
+
+struct RegisteredCatalog;
+
+impl CatalogBackend for RegisteredCatalog {}
+
+struct RegisteredPlayback;
+
+impl PlaybackBackend for RegisteredPlayback {
+    fn resolve<'a>(&'a self, request: &'a PlaybackRequest) -> PlaybackCandidateStream<'a> {
+        let candidate = PlaybackCandidate::new(
+            request.provider_id().into(),
+            request.series_id().into(),
+            request.vid().into(),
+            "partner.web".into(),
+            MediaKind::Mp4,
+            MediaRepresentation::new(
+                "https://media.example.invalid/media?signed=secret".into(),
+                None,
+                "hevc".into(),
+                720,
+            ),
+            vec!["720P".into()],
+        );
+        Box::pin(stream::iter([Ok(candidate)]))
+    }
+
+    fn media_policy(&self) -> MediaNetworkPolicy {
+        MediaNetworkPolicy::allowlisted(["media.example.invalid"], true)
+    }
+}
+
+fn registered_provider() -> ProviderDescriptor {
+    ProviderDescriptor {
+        provider_id: "partner".into(),
+        display_name: "Partner".into(),
+        protocol_version: PROVIDER_PROTOCOL_VERSION,
+        enabled: true,
+        trust: ProviderTrust::Verified,
+        publisher: "Synthetic".into(),
+        version: "1".into(),
+        capabilities: ProviderCapabilities {
+            detail: true,
+            episodes: true,
+            playback_resolve: true,
+            ..Default::default()
+        },
+        routes: vec![RouteDescriptor {
+            route_id: "partner.web".into(),
+            kind: ProviderRouteKind::Web,
+            priority: 0,
+            enabled: true,
+        }],
+    }
+}
+
+#[tokio::test]
+async fn registered_provider_mp4_and_range_flow_through_http_without_exposing_upstream() {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "hongguo-registered-provider-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    let bytes = media_bytes();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}/", listener.local_addr().unwrap());
+    let source = tokio::spawn(async move {
+        let media = Router::new()
+            .route("/media", get(serve_fixture_media))
+            .with_state(FixtureMedia(Arc::new(bytes)));
+        axum::serve(listener, media).await.unwrap();
+    });
+    let providers = ProviderService::with_registrations(vec![
+        ProviderRegistration::new(
+            registered_provider(),
+            Arc::new(RegisteredCatalog) as Arc<dyn CatalogBackend>,
+        )
+        .with_playback(Arc::new(RegisteredPlayback)),
+    ])
+    .unwrap();
+    let service = PlaybackService::new(
+        providers.clone(),
+        MediaStore::for_loopback_tests(&dir, &origin).unwrap(),
+    );
+    let app = router_with_provider_service(
+        DevPolicy::new(8080, None),
+        CatalogClient::new().unwrap(),
+        providers,
+        None,
+        Some(service.clone()),
+        None,
+        None,
+    );
+    let call = |method: &str, path: String, range: Option<&str>| {
+        let mut request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("host", "127.0.0.1:8080");
+        if let Some(range) = range {
+            request = request.header("range", range);
+        }
+        app.clone().oneshot(request.body(Body::empty()).unwrap())
+    };
+
+    let response = call(
+        "GET",
+        "/api/v1/play/info?provider_id=partner&series_id=s-1&vid=v-1&mode=range".into(),
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let value = json_body(response).await;
+    assert_eq!(value["data"]["provider_id"], "partner");
+    assert_eq!(value["data"]["vid"], "v-1");
+    assert_eq!(value["data"]["quality"], "720P");
+    assert!(!value.to_string().contains("secret"));
+    let path = value["data"]["path"].as_str().unwrap().to_owned();
+    assert!(path.starts_with("/minireel-proxy/media/"));
+
+    let response = call("GET", path.clone(), Some("bytes=7-31")).await.unwrap();
+    assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(response.headers()["content-type"], "video/mp4");
+    assert_eq!(
+        to_bytes(response.into_body(), 1024).await.unwrap(),
+        media_bytes()[7..=31]
+    );
+
+    let response = call(
+        "GET",
+        "/api/v1/play/info?provider_id=other&series_id=s-1&vid=v-1".into(),
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+    assert_eq!(json_body(response).await["code"], "UNSUPPORTED_PROVIDER");
+
+    service.close();
+    source.abort();
+    let _ = source.await;
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]

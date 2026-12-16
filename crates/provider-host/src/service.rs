@@ -5,15 +5,17 @@ use hongguo_core::catalog::{
     NextSeasonResult, RankResult, SearchDiscovery, SearchResult, SearchSuggestions, SeriesDetail,
     SeriesSeasonsResult,
 };
+use hongguo_playback_host::{PlaybackRouter, PlaybackSelection};
 use hongguo_provider_hongguo::{
-    CatalogClient, HongguoBackend, PROVIDER_ID as HONGGUO_PROVIDER_ID,
-    descriptor as hongguo_descriptor,
+    CatalogClient, HongguoBackend, HongguoPlaybackBackend, PROVIDER_ID as HONGGUO_PROVIDER_ID,
+    PlaybackClient, descriptor as hongguo_descriptor,
 };
 use hongguo_provider_plugin::{LoadedPlugin, PluginBackend, PluginManifestExt, PluginStore};
 use hongguo_provider_runtime::catalog::{
     CalendarQuery, CatalogBackend, CategoryQuery, FeedQuery, NewSeriesQuery, ProviderSearchPage,
     RankQuery, SearchQuery,
 };
+use hongguo_provider_runtime::playback::{PlaybackBackend, PlaybackError, PlaybackRequest};
 use hongguo_provider_runtime::providers::{
     AggregateSearchGroup, AggregateSearchResult, ContentKind, ContentRef, ContentRefExt,
     PROVIDER_PROTOCOL_VERSION, ProviderCapabilities, ProviderDescriptor, ProviderDescriptorExt,
@@ -24,11 +26,14 @@ use hongguo_provider_runtime::providers::{
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
+    future::Future,
     path::Path,
+    pin::Pin,
+    sync::atomic::{AtomicU64, Ordering},
     sync::{Arc, Mutex, RwLock},
     time::Duration,
 };
-use tokio::time::timeout;
+use tokio::{sync::watch, time::timeout};
 
 const MAX_PROVIDERS: usize = 33;
 const PROVIDER_DEADLINE: Duration = Duration::from_secs(12);
@@ -47,8 +52,30 @@ pub fn normalize_provider_id(value: Option<&str>) -> Result<String, ProviderErro
     }
     Ok(value.into())
 }
-/// One descriptor and its already validated concrete adapter.
-pub type ProviderRegistration = (ProviderDescriptor, Arc<dyn CatalogBackend>);
+/// One descriptor with its validated catalog and optional playback adapters.
+pub struct ProviderRegistration {
+    descriptor: ProviderDescriptor,
+    catalog: Arc<dyn CatalogBackend>,
+    playback: Option<Arc<dyn PlaybackBackend>>,
+}
+
+impl ProviderRegistration {
+    /// Register catalog support without claiming playback.
+    pub fn new(descriptor: ProviderDescriptor, catalog: Arc<dyn CatalogBackend>) -> Self {
+        Self {
+            descriptor,
+            catalog,
+            playback: None,
+        }
+    }
+
+    /// Attach the Provider's playback implementation to the same immutable snapshot.
+    pub fn with_playback(mut self, playback: Arc<dyn PlaybackBackend>) -> Self {
+        self.playback = Some(playback);
+        self
+    }
+}
+
 /// Complete registration set assembled before the service becomes ready.
 pub type ProviderRegistrations = Vec<ProviderRegistration>;
 
@@ -58,9 +85,12 @@ pub struct ProviderService {
     snapshot: Arc<RwLock<Arc<Snapshot>>>,
     cursors: Arc<Mutex<cursor::SearchCursorStore>>,
     plugins: Option<Arc<Mutex<PluginState>>>,
+    revision: Arc<AtomicU64>,
+    changes: Arc<watch::Sender<u64>>,
 }
 
 struct Snapshot {
+    revision: u64,
     entries: Vec<Arc<Entry>>,
     by_id: BTreeMap<String, Arc<Entry>>,
 }
@@ -68,11 +98,13 @@ struct Snapshot {
 struct Entry {
     descriptor: ProviderDescriptor,
     backend: Arc<dyn CatalogBackend>,
+    playback: Option<Arc<dyn PlaybackBackend>>,
 }
 
 struct PluginState {
     store: PluginStore,
     debug_unsigned: bool,
+    allow_loopback: bool,
     last_errors: BTreeMap<String, ProviderFailure>,
 }
 
@@ -84,10 +116,7 @@ impl ProviderService {
 
     /// Share one catalog transport between HTTP, native and status assembly.
     pub fn with_catalog(catalog: CatalogClient) -> Result<Self, ProviderError> {
-        Self::with_providers(vec![(
-            hongguo_descriptor(),
-            Arc::new(HongguoBackend::new(catalog)) as Arc<dyn CatalogBackend>,
-        )])
+        Self::from_registrations(vec![hongguo_registration(catalog)?], None)
     }
 
     /// Build the shared registry from hongguo plus the host-owned plugin store.
@@ -96,32 +125,57 @@ impl ProviderService {
         data_dir: &Path,
         debug_unsigned: bool,
     ) -> Result<Self, ProviderError> {
+        Self::with_catalog_and_plugins_at(catalog, data_dir, debug_unsigned, false)
+    }
+
+    pub(crate) fn with_catalog_and_plugins_at(
+        catalog: CatalogClient,
+        data_dir: &Path,
+        debug_unsigned: bool,
+        allow_loopback: bool,
+    ) -> Result<Self, ProviderError> {
         let store = PluginStore::open(data_dir)?;
         let mut plugins = PluginState {
             store,
             debug_unsigned,
+            allow_loopback,
             last_errors: BTreeMap::new(),
         };
-        let mut providers = vec![(
-            hongguo_descriptor(),
-            Arc::new(HongguoBackend::new(catalog)) as Arc<dyn CatalogBackend>,
-        )];
+        let mut providers = vec![hongguo_registration(catalog)?];
         providers.extend(plugin_providers(&mut plugins)?);
+        Self::from_registrations(providers, Some(plugins))
+    }
+
+    fn from_registrations(
+        providers: ProviderRegistrations,
+        plugins: Option<PluginState>,
+    ) -> Result<Self, ProviderError> {
+        let snapshot = Snapshot::new(providers, 0)?;
+        let (changes, _) = watch::channel(0);
         Ok(Self {
-            snapshot: Arc::new(RwLock::new(Arc::new(Snapshot::new(providers)?))),
+            snapshot: Arc::new(RwLock::new(Arc::new(snapshot))),
             cursors: Arc::new(Mutex::new(Default::default())),
-            plugins: Some(Arc::new(Mutex::new(plugins))),
+            plugins: plugins.map(|plugins| Arc::new(Mutex::new(plugins))),
+            revision: Arc::new(AtomicU64::new(0)),
+            changes: Arc::new(changes),
         })
     }
 
     /// Complete registration before readiness; duplicate IDs or incompatible descriptors fail.
-    pub fn with_providers(providers: ProviderRegistrations) -> Result<Self, ProviderError> {
-        let snapshot = Snapshot::new(providers)?;
-        Ok(Self {
-            snapshot: Arc::new(RwLock::new(Arc::new(snapshot))),
-            cursors: Arc::new(Mutex::new(Default::default())),
-            plugins: None,
-        })
+    pub fn with_providers(
+        providers: Vec<(ProviderDescriptor, Arc<dyn CatalogBackend>)>,
+    ) -> Result<Self, ProviderError> {
+        Self::with_registrations(
+            providers
+                .into_iter()
+                .map(|(descriptor, backend)| ProviderRegistration::new(descriptor, backend))
+                .collect(),
+        )
+    }
+
+    /// Complete registration with optional playback; duplicate IDs fail before readiness.
+    pub fn with_registrations(providers: ProviderRegistrations) -> Result<Self, ProviderError> {
+        Self::from_registrations(providers, None)
     }
 
     fn current(&self) -> Result<Arc<Snapshot>, ProviderError> {
@@ -199,11 +253,14 @@ impl ProviderService {
                 if descriptor.provider_id == provider_id {
                     descriptor.enabled = enabled;
                 }
-                (descriptor, entry.backend.clone())
+                ProviderRegistration {
+                    descriptor,
+                    catalog: entry.backend.clone(),
+                    playback: entry.playback.clone(),
+                }
             })
             .collect::<Vec<_>>();
-        *gate = Arc::new(Snapshot::new(providers)?);
-        Ok(())
+        self.publish_locked(&mut gate, providers)
     }
 
     /// Public Provider metadata in deterministic display order.
@@ -352,18 +409,39 @@ impl ProviderService {
     }
 
     fn rebuild_plugins(&self, state: &mut PluginState) -> Result<(), ProviderError> {
-        let current = self.current()?;
+        let mut gate = self
+            .snapshot
+            .write()
+            .map_err(|_| ProviderError::Configuration)?;
+        let current = gate.clone();
         let builtin = current
             .by_id
             .get(HONGGUO_PROVIDER_ID)
             .ok_or(ProviderError::Configuration)?;
-        let mut providers = vec![(builtin.descriptor.clone(), builtin.backend.clone())];
+        let mut providers = vec![ProviderRegistration {
+            descriptor: builtin.descriptor.clone(),
+            catalog: builtin.backend.clone(),
+            playback: builtin.playback.clone(),
+        }];
         providers.extend(plugin_providers(state)?);
-        let next = Snapshot::new(providers)?;
-        *self
-            .snapshot
-            .write()
-            .map_err(|_| ProviderError::Configuration)? = Arc::new(next);
+        self.publish_locked(&mut gate, providers)
+    }
+
+    fn publish_locked(
+        &self,
+        gate: &mut Arc<Snapshot>,
+        providers: ProviderRegistrations,
+    ) -> Result<(), ProviderError> {
+        let revision = self
+            .revision
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |revision| {
+                revision.checked_add(1)
+            })
+            .map_err(|_| ProviderError::Configuration)?
+            + 1;
+        let next = Snapshot::new(providers, revision)?;
+        *gate = Arc::new(next);
+        self.changes.send_replace(revision);
         Ok(())
     }
 
@@ -384,7 +462,9 @@ impl ProviderService {
     /// Playback availability reported by Provider declarations.
     pub fn playback_available(&self) -> Result<bool, ProviderError> {
         Ok(self.current()?.entries.iter().any(|entry| {
-            entry.descriptor.has_usable_route() && entry.descriptor.capabilities.playback_resolve
+            entry.descriptor.has_usable_route()
+                && entry.descriptor.capabilities.playback_resolve
+                && entry.playback.is_some()
         }))
     }
 
@@ -782,31 +862,78 @@ impl ProviderService {
     }
 }
 
+impl PlaybackRouter for ProviderService {
+    fn select(&self, request: &PlaybackRequest) -> Result<PlaybackSelection, PlaybackError> {
+        let snapshot = self.current().map_err(|_| PlaybackError::Configuration)?;
+        let entry = snapshot
+            .by_id
+            .get(request.provider_id())
+            .filter(|entry| {
+                entry.descriptor.enabled
+                    && entry.descriptor.has_usable_route()
+                    && entry.descriptor.capabilities.playback_resolve
+            })
+            .ok_or(PlaybackError::UnsupportedProvider)?;
+        let backend = entry
+            .playback
+            .clone()
+            .ok_or(PlaybackError::UnsupportedProvider)?;
+        Ok(PlaybackSelection::new(snapshot.revision, backend))
+    }
+
+    fn revoked(&self, revision: u64) -> Pin<Box<dyn Future<Output = ()> + Send + 'static>> {
+        let mut changes = self.changes.subscribe();
+        Box::pin(async move {
+            loop {
+                if *changes.borrow() != revision {
+                    return;
+                }
+                if changes.changed().await.is_err() {
+                    return;
+                }
+            }
+        })
+    }
+
+    fn is_current(&self, selection: &PlaybackSelection) -> bool {
+        self.current().is_ok_and(|snapshot| {
+            snapshot.revision == selection.revision()
+                && snapshot.entries.iter().any(|entry| {
+                    entry
+                        .playback
+                        .as_ref()
+                        .is_some_and(|backend| Arc::ptr_eq(backend, selection.backend()))
+                })
+        })
+    }
+}
+
 impl Snapshot {
-    fn new(providers: ProviderRegistrations) -> Result<Self, ProviderError> {
+    fn new(providers: ProviderRegistrations, revision: u64) -> Result<Self, ProviderError> {
         if providers.is_empty() || providers.len() > MAX_PROVIDERS {
             return Err(ProviderError::InvalidDescriptor);
         }
         let mut by_id = BTreeMap::new();
         let mut provider_ids = BTreeSet::new();
         let mut routes = BTreeSet::new();
-        for (descriptor, _) in &providers {
-            descriptor.validate()?;
-            if !provider_ids.insert(descriptor.provider_id.clone()) {
+        for provider in &providers {
+            provider.descriptor.validate()?;
+            if !provider_ids.insert(provider.descriptor.provider_id.clone()) {
                 return Err(ProviderError::DuplicateRegistration);
             }
-            for route in &descriptor.routes {
+            for route in &provider.descriptor.routes {
                 if !routes.insert(route.route_id.clone()) {
                     return Err(ProviderError::DuplicateRegistration);
                 }
             }
         }
-        for (descriptor, backend) in providers {
+        for provider in providers {
             by_id.insert(
-                descriptor.provider_id.clone(),
+                provider.descriptor.provider_id.clone(),
                 Arc::new(Entry {
-                    descriptor,
-                    backend,
+                    descriptor: provider.descriptor,
+                    backend: provider.catalog,
+                    playback: provider.playback,
                 }),
             );
         }
@@ -817,8 +944,23 @@ impl Snapshot {
                 entry.descriptor.provider_id.clone(),
             )
         });
-        Ok(Self { entries, by_id })
+        Ok(Self {
+            revision,
+            entries,
+            by_id,
+        })
     }
+}
+
+fn hongguo_registration(catalog: CatalogClient) -> Result<ProviderRegistration, ProviderError> {
+    let playback: Arc<dyn PlaybackBackend> = Arc::new(HongguoPlaybackBackend::new(
+        PlaybackClient::new().map_err(|_| ProviderError::Configuration)?,
+    ));
+    Ok(ProviderRegistration::new(
+        hongguo_descriptor(),
+        Arc::new(HongguoBackend::new(catalog)) as Arc<dyn CatalogBackend>,
+    )
+    .with_playback(playback))
 }
 
 fn plugin_providers(state: &mut PluginState) -> Result<ProviderRegistrations, ProviderError> {
@@ -829,15 +971,25 @@ fn plugin_providers(state: &mut PluginState) -> Result<ProviderRegistrations, Pr
         let enabled = loaded.enabled && !loaded.pending_consent()?;
         let mut descriptor = loaded.manifest.descriptor(enabled, loaded.trust);
         if !enabled {
-            providers.push((
+            providers.push(ProviderRegistration::new(
                 descriptor,
                 Arc::new(MissingBackend) as Arc<dyn CatalogBackend>,
             ));
             continue;
         }
-        match PluginBackend::build(&loaded, false) {
+        match PluginBackend::build(&loaded, state.allow_loopback) {
             Ok(backend) => {
-                providers.push((descriptor, Arc::new(backend) as Arc<dyn CatalogBackend>));
+                let backend = Arc::new(backend);
+                let catalog: Arc<dyn CatalogBackend> = backend.clone();
+                let playback = descriptor
+                    .capabilities
+                    .playback_resolve
+                    .then_some(backend as Arc<dyn PlaybackBackend>);
+                let registration = ProviderRegistration::new(descriptor, catalog);
+                providers.push(match playback {
+                    Some(playback) => registration.with_playback(playback),
+                    None => registration,
+                });
             }
             Err(error) => {
                 state.last_errors.insert(provider_id, error.failure());
@@ -845,7 +997,7 @@ fn plugin_providers(state: &mut PluginState) -> Result<ProviderRegistrations, Pr
                 for route in &mut descriptor.routes {
                     route.enabled = false;
                 }
-                providers.push((
+                providers.push(ProviderRegistration::new(
                     descriptor,
                     Arc::new(MissingBackend) as Arc<dyn CatalogBackend>,
                 ));
@@ -973,6 +1125,7 @@ fn selected_entries(
                                 }],
                             },
                             backend: Arc::new(MissingBackend),
+                            playback: None,
                         })
                     })
             })

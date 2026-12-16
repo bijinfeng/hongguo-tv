@@ -1,5 +1,6 @@
 //! Hongguo playback identity, signing, model parsing and source negotiation.
 
+mod backend;
 mod identity;
 mod model;
 mod protocol;
@@ -14,6 +15,7 @@ mod service;
 mod sign;
 mod sign_v5;
 
+pub use backend::HongguoPlaybackBackend;
 pub use hongguo_core::playback::*;
 pub use hongguo_provider_runtime::playback::MediaRepresentation as Representation;
 pub use hongguo_provider_runtime::playback::*;

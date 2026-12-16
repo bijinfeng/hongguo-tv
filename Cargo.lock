@@ -1201,6 +1201,8 @@ dependencies = [
  "hongguo-core",
  "hongguo-http-api",
  "hongguo-library",
+ "hongguo-media",
+ "hongguo-playback-host",
  "hongguo-provider-hongguo",
  "hongguo-provider-host",
  "hongguo-radar",
@@ -1241,6 +1243,7 @@ dependencies = [
  "hongguo-core",
  "hongguo-library",
  "hongguo-media",
+ "hongguo-playback-host",
  "hongguo-provider-hongguo",
  "hongguo-provider-host",
  "hongguo-provider-runtime",
@@ -1291,6 +1294,7 @@ dependencies = [
  "hongguo-http-api",
  "hongguo-library",
  "hongguo-media",
+ "hongguo-playback-host",
  "hongguo-provider-hongguo",
  "hongguo-provider-host",
  "hongguo-provider-runtime",
@@ -1320,6 +1324,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "hongguo-playback-host"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "hongguo-core",
+ "hongguo-media",
+ "hongguo-provider-runtime",
+ "tokio",
+]
+
+[[package]]
 name = "hongguo-provider-hongguo"
 version = "0.1.0"
 dependencies = [
@@ -1327,10 +1342,12 @@ dependencies = [
  "base64 0.22.1",
  "cbc",
  "flate2",
+ "futures-util",
  "hongguo-core",
  "hongguo-library",
  "hongguo-media",
  "hongguo-network",
+ "hongguo-playback-host",
  "hongguo-provider-runtime",
  "hongguo-watch-statistics",
  "md-5",
@@ -1352,6 +1369,7 @@ dependencies = [
  "base64 0.22.1",
  "futures-util",
  "hongguo-core",
+ "hongguo-playback-host",
  "hongguo-provider-hongguo",
  "hongguo-provider-plugin",
  "hongguo-provider-runtime",
@@ -1365,6 +1383,7 @@ name = "hongguo-provider-plugin"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "futures-util",
  "hongguo-core",
  "hongguo-network",
  "hongguo-provider-runtime",
@@ -1379,6 +1398,7 @@ dependencies = [
 name = "hongguo-provider-runtime"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "hongguo-core",
  "serde",
 ]

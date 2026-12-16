@@ -10,7 +10,8 @@ use hongguo_core::{
     providers::ProviderPluginChange,
 };
 use hongguo_library::{LibraryError, LibraryStore, SearchHistoryError};
-use hongguo_provider_hongguo::{AccountService, CatalogClient, PlaybackService};
+use hongguo_playback_host::PlaybackService;
+use hongguo_provider_hongguo::{AccountService, CatalogClient};
 use hongguo_provider_host::{ProviderService, normalize_provider_id};
 use hongguo_provider_runtime::{
     account::AccountError,

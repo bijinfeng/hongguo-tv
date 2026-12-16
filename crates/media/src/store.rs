@@ -1,5 +1,7 @@
 use super::mp4;
-use crate::playback::{MediaRepresentation, PlaybackError};
+use crate::playback::{MediaNetworkPolicy, MediaRepresentation, PlaybackError};
+use hongguo_network::NetworkGuard;
+use hongguo_provider_runtime::providers::ProviderError as NetworkError;
 use reqwest::{Client, Url, header};
 use ring::rand::{SecureRandom, SystemRandom};
 use std::{
@@ -26,6 +28,8 @@ pub(super) const CHUNK: usize = 512 * 1024;
 const PROBE: u64 = 64 * 1024;
 const MAX_HANDLES: usize = 24;
 const IDLE: Duration = Duration::from_secs(15 * 60);
+const MEDIA_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const MEDIA_REDIRECTS: usize = 4;
 
 // std::fs::File::try_lock is unsupported on Android; keep descriptor-owned locks on Unix.
 #[cfg(unix)]
@@ -104,6 +108,7 @@ enum Bytes {
         prefix: Vec<u8>,
         index: mp4::Index,
         key: Option<[u8; 16]>,
+        guard: Option<NetworkGuard>,
     },
     File(LocalFile),
 }
@@ -176,19 +181,18 @@ impl MediaLease {
                 prefix,
                 index,
                 key,
+                guard,
             } => {
                 if end < prefix.len() as u64 {
                     return Ok(prefix[start as usize..=end as usize].to_vec());
                 }
-                let result = read_range_with_retry(
-                    &self.inner.http,
-                    url,
-                    start,
-                    end,
-                    self.inner.length,
-                    etag,
-                )
-                .await;
+                let transport = MediaTransport {
+                    http: &self.inner.http,
+                    guard: guard.as_ref(),
+                };
+                let result =
+                    read_range_with_retry(transport, url, start, end, self.inner.length, etag)
+                        .await;
                 let mut bytes = match result {
                     Ok(bytes) => bytes,
                     Err(error) => {
@@ -333,6 +337,16 @@ impl MediaStore {
         &self,
         candidate: &MediaRepresentation,
     ) -> Result<PreparedMedia, PlaybackError> {
+        self.prepare_with_policy(candidate, &MediaNetworkPolicy::HostManaged)
+            .await
+    }
+
+    /// Validate and prepare a candidate using its Provider's media network policy.
+    pub async fn prepare_with_policy(
+        &self,
+        candidate: &MediaRepresentation,
+        policy: &MediaNetworkPolicy,
+    ) -> Result<PreparedMedia, PlaybackError> {
         if self.inner.closed.load(Ordering::Acquire) {
             return Err(PlaybackError::Expired);
         }
@@ -342,19 +356,37 @@ impl MediaStore {
             .preparing
             .try_acquire()
             .map_err(|_| PlaybackError::Capacity)?;
-        let mut url = Url::parse(candidate.url()).map_err(|_| PlaybackError::InvalidInput)?;
+        let guard = match policy {
+            MediaNetworkPolicy::HostManaged => None,
+            MediaNetworkPolicy::Allowlisted {
+                domains,
+                allow_loopback,
+            } => Some(
+                NetworkGuard::new(domains.clone(), *allow_loopback).map_err(media_network_error)?,
+            ),
+        };
+        let mut url = parse_media_url(candidate.url())?;
+        if let Some(guard) = &guard {
+            guard.validate_url(&url).map_err(media_network_error)?;
+        }
         if let Some(origin) = &self.inner.fixture {
             let mut target = origin.clone();
             target.set_path(url.path());
             target.set_query(url.query());
             url = target;
+            if let Some(guard) = &guard {
+                guard.validate_url(&url).map_err(media_network_error)?;
+            }
         }
         timeout(Duration::from_secs(90), async {
-            let prepared = match self.incremental(&url, candidate.key()).await? {
+            let prepared = match self
+                .incremental(&url, candidate.key(), guard.clone())
+                .await?
+            {
                 Some(ready) => ready,
-                None => self.full(&url, candidate.key()).await?,
+                None => self.full(&url, candidate.key(), guard).await?,
             };
-            if prepared.inner.codec != candidate.codec() {
+            if !candidate.codec().is_empty() && prepared.inner.codec != candidate.codec() {
                 return Err(PlaybackError::InvalidMedia);
             }
             if self.inner.closed.load(Ordering::Acquire) {
@@ -483,8 +515,14 @@ impl MediaStore {
         &self,
         url: &Url,
         key: Option<[u8; 16]>,
+        guard: Option<NetworkGuard>,
     ) -> Result<Option<PreparedMedia>, PlaybackError> {
-        let mut response = request_range(&self.inner.http, url, 0, PROBE - 1, None).await?;
+        let transport = MediaTransport {
+            http: &self.inner.http,
+            guard: guard.as_ref(),
+        };
+        let (mut response, resolved_url) =
+            request_range(transport, url, 0, PROBE - 1, None).await?;
         if matches!(response.status().as_u16(), 401 | 403) {
             return Err(PlaybackError::AccessDenied);
         }
@@ -523,7 +561,7 @@ impl MediaStore {
             let start = prefix.len() as u64;
             let end = (init_end as u64 - 1).min(start + CHUNK as u64 - 1);
             prefix.extend_from_slice(
-                &read_range(&self.inner.http, url, start, end, length, &etag).await?,
+                &read_range(transport, &resolved_url, start, end, length, &etag).await?,
             );
         }
         prefix.truncate(init_end);
@@ -542,11 +580,12 @@ impl MediaStore {
                 length,
                 codec,
                 bytes: Bytes::Range {
-                    url: url.clone(),
+                    url: resolved_url,
                     etag,
                     prefix,
                     index,
                     key,
+                    guard,
                 },
                 valid: AtomicBool::new(true),
                 readers: AtomicUsize::new(0),
@@ -556,7 +595,16 @@ impl MediaStore {
         }))
     }
 
-    async fn full(&self, url: &Url, key: Option<[u8; 16]>) -> Result<PreparedMedia, PlaybackError> {
+    async fn full(
+        &self,
+        url: &Url,
+        key: Option<[u8; 16]>,
+        guard: Option<NetworkGuard>,
+    ) -> Result<PreparedMedia, PlaybackError> {
+        let transport = MediaTransport {
+            http: &self.inner.http,
+            guard: guard.as_ref(),
+        };
         let path = self.inner.directory.path.join(format!("{}.mp4", token()?));
         let owned = LocalFile {
             path: path.clone(),
@@ -572,14 +620,7 @@ impl MediaStore {
             .open(&path)
             .await
             .map_err(|_| PlaybackError::Storage)?;
-        let mut response = self
-            .inner
-            .http
-            .get(url.clone())
-            .header(header::ACCEPT_ENCODING, "identity")
-            .send()
-            .await
-            .map_err(network_error)?;
+        let (mut response, _) = media_response(transport, url, None, None).await?;
         if matches!(response.status().as_u16(), 401 | 403) {
             return Err(PlaybackError::AccessDenied);
         }
@@ -694,6 +735,16 @@ fn network_error(error: reqwest::Error) -> PlaybackError {
         PlaybackError::Transport
     }
 }
+fn media_network_error(error: NetworkError) -> PlaybackError {
+    match error {
+        NetworkError::NetworkDenied => PlaybackError::NetworkDenied,
+        NetworkError::Timeout => PlaybackError::Timeout,
+        NetworkError::Transport | NetworkError::UpstreamHttp => PlaybackError::Transport,
+        NetworkError::ResponseTooLarge => PlaybackError::MediaTooLarge,
+        NetworkError::InvalidInput => PlaybackError::InvalidInput,
+        _ => PlaybackError::Configuration,
+    }
+}
 fn strong_etag(tag: &str) -> bool {
     tag.len() >= 2
         && tag.len() <= 256
@@ -720,21 +771,106 @@ fn content_range(value: &str) -> Result<(u64, u64, u64), PlaybackError> {
     }
     Ok((start, end, length))
 }
-async fn request_range(
+
+#[derive(Clone, Copy)]
+struct MediaTransport<'a> {
+    http: &'a Client,
+    guard: Option<&'a NetworkGuard>,
+}
+
+fn parse_media_url(value: &str) -> Result<Url, PlaybackError> {
+    if value.is_empty() || value.len() > 16 * 1024 || value.chars().any(char::is_control) {
+        return Err(PlaybackError::InvalidInput);
+    }
+    let url = Url::parse(value).map_err(|_| PlaybackError::InvalidInput)?;
+    if url.scheme() != "https"
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+        || url.host_str().is_none()
+        || url.port_or_known_default().is_none()
+    {
+        return Err(PlaybackError::InvalidInput);
+    }
+    Ok(url)
+}
+
+async fn media_response(
+    transport: MediaTransport<'_>,
+    url: &Url,
+    range: Option<(u64, u64)>,
+    etag: Option<&str>,
+) -> Result<(reqwest::Response, Url), PlaybackError> {
+    let Some(guard) = transport.guard else {
+        let response = send_media_request(transport.http, url, range, etag).await?;
+        if (300..=399).contains(&response.status().as_u16()) {
+            return Err(PlaybackError::Transport);
+        }
+        return Ok((response, url.clone()));
+    };
+    let deadline = Instant::now() + MEDIA_REQUEST_TIMEOUT;
+    let mut current = url.clone();
+    for redirect in 0..=MEDIA_REDIRECTS {
+        let target = guard
+            .resolve_target(&current)
+            .await
+            .map_err(media_network_error)?;
+        let remaining = deadline
+            .checked_duration_since(Instant::now())
+            .ok_or(PlaybackError::Timeout)?;
+        let client = guard
+            .pinned_client(&current, target, remaining)
+            .map_err(media_network_error)?;
+        let response = send_media_request(&client, &current, range, etag).await?;
+        let status = response.status().as_u16();
+        if matches!(status, 301 | 302 | 303 | 307 | 308) {
+            if redirect == MEDIA_REDIRECTS {
+                return Err(PlaybackError::NetworkDenied);
+            }
+            let location = response
+                .headers()
+                .get(header::LOCATION)
+                .and_then(|value| value.to_str().ok())
+                .ok_or(PlaybackError::NetworkDenied)?;
+            current = current
+                .join(location)
+                .map_err(|_| PlaybackError::NetworkDenied)?;
+            continue;
+        }
+        if (300..=399).contains(&status) {
+            return Err(PlaybackError::Transport);
+        }
+        return Ok((response, current));
+    }
+    Err(PlaybackError::NetworkDenied)
+}
+
+async fn send_media_request(
     http: &Client,
     url: &Url,
-    start: u64,
-    end: u64,
+    range: Option<(u64, u64)>,
     etag: Option<&str>,
 ) -> Result<reqwest::Response, PlaybackError> {
     let mut request = http
         .get(url.clone())
-        .header(header::ACCEPT_ENCODING, "identity")
-        .header(header::RANGE, format!("bytes={start}-{end}"));
+        .header(header::ACCEPT_ENCODING, "identity");
+    if let Some((start, end)) = range {
+        request = request.header(header::RANGE, format!("bytes={start}-{end}"));
+    }
     if let Some(etag) = etag {
         request = request.header(header::IF_RANGE, etag);
     }
     request.send().await.map_err(network_error)
+}
+
+async fn request_range(
+    transport: MediaTransport<'_>,
+    url: &Url,
+    start: u64,
+    end: u64,
+    etag: Option<&str>,
+) -> Result<(reqwest::Response, Url), PlaybackError> {
+    media_response(transport, url, Some((start, end)), etag).await
 }
 async fn exact_body(
     response: &mut reqwest::Response,
@@ -762,14 +898,14 @@ async fn exact_body(
     Ok(bytes)
 }
 async fn read_range(
-    http: &Client,
+    transport: MediaTransport<'_>,
     url: &Url,
     start: u64,
     end: u64,
     length: u64,
     etag: &str,
 ) -> Result<Vec<u8>, PlaybackError> {
-    let mut response = request_range(http, url, start, end, Some(etag)).await?;
+    let (mut response, _) = request_range(transport, url, start, end, Some(etag)).await?;
     if response.status().as_u16() != 206
         || response
             .headers()
@@ -794,19 +930,19 @@ async fn read_range(
 /// One retry for a transient range failure. A CDN edge can truncate a body or rotate its ETag;
 /// retrying once keeps that from surfacing to the player as a truncated media stream.
 async fn read_range_with_retry(
-    http: &Client,
+    transport: MediaTransport<'_>,
     url: &Url,
     start: u64,
     end: u64,
     length: u64,
     etag: &str,
 ) -> Result<Vec<u8>, PlaybackError> {
-    match read_range(http, url, start, end, length, etag).await {
+    match read_range(transport, url, start, end, length, etag).await {
         Err(
             PlaybackError::Transport | PlaybackError::InvalidMedia | PlaybackError::MediaChanged,
         ) => {
             tokio::time::sleep(Duration::from_millis(120)).await;
-            read_range(http, url, start, end, length, etag).await
+            read_range(transport, url, start, end, length, etag).await
         }
         other => other,
     }

@@ -10,6 +10,7 @@ license.workspace = true
 hongguo-core.workspace = true
 hongguo-library.workspace = true
 hongguo-media.workspace = true
+hongguo-playback-host.workspace = true
 hongguo-provider-hongguo.workspace = true
 hongguo-provider-host.workspace = true
 hongguo-provider-runtime.workspace = true

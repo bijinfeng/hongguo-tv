@@ -42,6 +42,8 @@ A remote provider plugin SHALL communicate over HTTPS using versioned protocol o
 - **WHEN** an enabled remote provider cannot be reached within its budget
 - **THEN** its group fails independently while other Providers remain usable
 
+当前实现边界：远程服务支持目录读取和 `playback_resolve`；声明式 HTTP 仍只执行目录操作。声明 `playback_resolve` 的插件必须至少有一条启用且可用的远程线路，否则安装被拒绝。播放响应最多包含 16 个候选，地址、可选质量和普通 codec 经严格校验后交给宿主；自定义 header、cookie、本地路径、任意代理和目标 key 不属于远程候选协议。宿主当前只投递 MP4，HLS 候选明确返回 unsupported。
+
 ### Requirement: No ambient host authority
 
 Plugins SHALL NOT access UI, the SQLite library, filesystem, media player, host credentials or arbitrary network destinations. They MAY return only bounded normalized content, cursors, media candidates and classified errors. Declared permissions SHALL be shown to the user before enablement. Plugins MUST NOT bypass login, payment, region, DRM or platform access restrictions.

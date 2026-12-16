@@ -1,6 +1,6 @@
 # Playback ownership
 
-`PlaybackRequest` in `hongguo-core` validates generic identities, quality and codec options before network work; this provider then validates the exact decimal episode/series IDs and supported Hongguo content families. `PlaybackService` owns anonymous source resolution and media preparation; it never saves viewing history. Account cookies, legacy client state and arbitrary user endpoints are excluded.
+`PlaybackRequest` in `hongguo-provider-runtime` validates generic identities, quality and codec options before network work; `HongguoPlaybackBackend` then validates the exact decimal episode/series IDs and supported Hongguo content families and exposes the existing source sequence as host-owned candidates. The generic `hongguo-playback-host::PlaybackService` owns task deduplication, cancellation, media preparation and opaque handles; the compatibility `PlaybackService` in this crate delegates to it. Neither layer saves viewing history. Account cookies, legacy client state and arbitrary user endpoints are excluded.
 
 Model identity is established by the exact outer episode key or a matching direct episode ID. An exact keyed episode can carry a distinct 32-character alphanumeric internal CDN video ID. A different decimal episode, malformed identity or unbound direct CDN identity is rejected. Fallback media must retain that internal ID and the original duration. Bytevc2 remains unsupported even with an hvc1 wrapper.
 
@@ -29,7 +29,7 @@ The 2026-11-24 live comparison resolved and prepared HEVC media for four real qu
 
 Interoperability constants and protocol shape came from the reference implementation; see `THIRD_PARTY_NOTICES.md`. `sign_v5.rs` and `provider/mobile_v5.rs` are not clean-room implementations, so their license status must be confirmed before public release.
 
-Two preparation jobs may run per instance. Equal requests share a revision-fenced job; every waiter has an owner lease. Dropping the last owner aborts owned network/preparation work. Shutdown aborts all jobs; an obsolete revision cannot publish. Successful waiters receive independent random local handles, so releasing one does not invalidate another. Media leases, limits and expiry are documented in [`crates/media/README.md`](../../../media/README.md).
+The generic host may run two preparation jobs per instance. Equal requests share a revision-fenced job; every waiter has an owner lease. Dropping the last owner aborts owned network/preparation work. Shutdown aborts all jobs; an obsolete registry revision cannot publish. Successful waiters receive independent random local handles, so releasing one does not invalidate another. Media leases, limits and expiry are documented in [`crates/media/README.md`](../../../media/README.md).
 
 Only time spent resolving models consumes the 30-second source budget: video_tab 8 seconds, registered legacy 14 seconds, single profiles 8 seconds. The registered single variant has a 4-second sub-budget; attempts and anonymous refreshes remain finite. The complete job has a 95-second deadline. A parsed model is only a candidate: failed media preparation may advance the finite sequence, while explicit access denial, identity mismatch, storage/capacity failure, invalid selection or unsupported requested quality stops recovery. Nothing bypasses a business or CDN access rejection.
 

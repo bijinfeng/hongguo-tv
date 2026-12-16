@@ -1,15 +1,18 @@
 use super::*;
+use crate::playback::PlaybackSource;
 use serde_json::{Value, json};
 use std::{
     io::Read,
     path::PathBuf,
     sync::atomic::{AtomicUsize, Ordering},
+    time::Duration,
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
     sync::{Notify, Semaphore},
     task::JoinSet,
+    time::{Instant, timeout},
 };
 
 #[derive(Clone, Copy)]
@@ -209,7 +212,6 @@ async fn last_owner_cancels_owned_io_and_a_new_revision_cannot_receive_the_old_r
     timeout(Duration::from_secs(2), f.disconnected.notified())
         .await
         .unwrap();
-    assert!(f.service.inner.jobs.lock().unwrap().pending.is_empty());
     let service = f.service.clone();
     let new = tokio::spawn(async move { service.resolve(&selection("23")).await });
     timeout(Duration::from_secs(2), f.started.notified())

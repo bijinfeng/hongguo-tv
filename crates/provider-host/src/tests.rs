@@ -1,4 +1,4 @@
-use crate::ProviderService;
+use crate::{ProviderRegistration, ProviderService};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use hongguo_core::{
     catalog::Drama,
@@ -9,9 +9,11 @@ use hongguo_core::{
         plugin::{PluginIdentity, PluginManifest, PluginPermissions, PluginProvider, PluginRoute},
     },
 };
+use hongguo_playback_host::PlaybackRouter;
 use hongguo_provider_hongguo::CatalogClient;
 use hongguo_provider_runtime::{
     catalog::{CatalogBackend, CatalogError, ProviderSearchPage},
+    playback::{PlaybackBackend, PlaybackCandidateStream, PlaybackError, PlaybackRequest},
     providers::{ContentRefExt, ProviderError, ProviderSelection},
 };
 use ring::signature::{Ed25519KeyPair, KeyPair};
@@ -56,6 +58,14 @@ impl CatalogBackend for ScriptedBackend {
             .pop_front()
             .unwrap_or(Err(CatalogError::InvalidData));
         Box::pin(async move { reply })
+    }
+}
+
+struct ScriptedPlayback;
+
+impl PlaybackBackend for ScriptedPlayback {
+    fn resolve<'a>(&'a self, _request: &'a PlaybackRequest) -> PlaybackCandidateStream<'a> {
+        Box::pin(futures_util::stream::empty())
     }
 }
 
@@ -366,6 +376,34 @@ fn registry_rejects_duplicate_provider_route_and_wrong_protocol() {
         ProviderService::with_providers(vec![(future, Arc::new(ScriptedBackend::default()))]).err(),
         Some(ProviderError::IncompatibleProtocol)
     );
+}
+
+#[tokio::test]
+async fn disabling_a_provider_revokes_existing_playback_selections() {
+    let service = ProviderService::with_registrations(vec![
+        ProviderRegistration::new(
+            descriptor("alpha", "Alpha"),
+            Arc::new(ScriptedBackend::default()) as Arc<dyn CatalogBackend>,
+        )
+        .with_playback(Arc::new(ScriptedPlayback)),
+    ])
+    .unwrap();
+    let request =
+        PlaybackRequest::with_provider("alpha", "series", "video", "1004", "", "default").unwrap();
+    let selected = service.select(&request).unwrap();
+    assert!(service.is_current(&selected));
+    let revoked = service.revoked(selected.revision());
+
+    service.set_enabled("alpha", false).unwrap();
+
+    tokio::time::timeout(std::time::Duration::from_secs(1), revoked)
+        .await
+        .unwrap();
+    assert!(!service.is_current(&selected));
+    assert!(matches!(
+        service.select(&request),
+        Err(PlaybackError::UnsupportedProvider)
+    ));
 }
 
 #[test]

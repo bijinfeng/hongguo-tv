@@ -158,8 +158,10 @@ impl PluginManifestExt for PluginManifest {
         if (capabilities.detail || capabilities.episodes) && !has_detail(self) {
             return Err(ProviderError::PluginInvalid);
         }
-        if capabilities.playback_resolve
-            || capabilities.browse
+        if capabilities.playback_resolve && !has_playback(self) {
+            return Err(ProviderError::PluginInvalid);
+        }
+        if capabilities.browse
             || capabilities.suggestions
             || capabilities.seasons
             || capabilities.rankings
@@ -188,6 +190,15 @@ fn has_detail(manifest: &PluginManifest) -> bool {
         hongguo_core::providers::plugin::PluginRoute::Declarative { operations, .. } => {
             operations.detail.is_some()
         }
+    })
+}
+
+fn has_playback(manifest: &PluginManifest) -> bool {
+    manifest.routes.iter().any(|route| {
+        matches!(
+            route,
+            hongguo_core::providers::plugin::PluginRoute::Remote { .. }
+        )
     })
 }
 

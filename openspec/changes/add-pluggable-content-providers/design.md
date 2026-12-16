@@ -139,8 +139,9 @@ AggregateSearchResult {
 按“协议数据在 core、通用运行时有独立 package、平台实现各自独立、host 只做组装”拆层：
 
 - `hongguo-core` 只保存 DTO、枚举、Provider/Route/ContentRef、能力与插件 manifest 等 wire 数据以及协议常量；不包含 `CatalogBackend` SPI、请求校验、错误语义、默认来源、存储迁移或 I/O，也不引用任何实现 crate。
-- `crates/provider-runtime` 是独立通用运行时，持有 `CatalogBackend` SPI、查询与身份校验、错误码/文案、播放请求和运行时默认值；不得引用红果、插件运行时或具体平台协议。
-- `crates/provider-hongguo` 是独立 crate，持有现有 `CatalogClient`、网页目录、App 目录和播放线路，把现有行为映射成 `hongguo.web`、`hongguo.app` 和播放用 route；后续平台按同一模式新增 `crates/provider-<id>`。
+- `crates/provider-runtime` 是独立通用运行时，持有 `CatalogBackend`、`PlaybackBackend` SPI、查询与身份校验、错误码/文案、播放请求和运行时默认值；不得引用红果、插件运行时或具体平台协议。
+- `crates/playback-host` 是独立的通用播放宿主，持有任务去重、取消、候选身份校验、媒体准备和 opaque handle 发布；只依赖通用运行时与媒体层，不得包含任何平台解析或业务实现。
+- `crates/provider-hongguo` 是独立 crate，持有现有 `CatalogClient`、网页目录、App 目录和播放线路，把现有行为映射成 `hongguo.web`、`hongguo.app` 和 `PlaybackBackend` 适配器；后续平台按同一模式新增 `crates/provider-<id>`。
 - `crates/provider-plugin` 是独立的插件运行时 package，负责声明式 HTTP、远程服务、安装记录与插件 backend。
 - `crates/provider-host` 保存不可变描述符、能力、线路优先级和启用状态；请求使用一个快照，启停时原子替换快照，并把内置实现与插件实现组合成 registry。
 - 内置 Provider 默认启用；外部 Provider 默认停用，只有用户显式启用后才进入 registry。
@@ -169,8 +170,9 @@ AggregateSearchResult {
 
 媒体候选抽象：
 
-- `MediaCandidate` 包含 kind、host-only source、可选 quality/codec/duration 和 host-only header 引用。
-- 首版保留 MP4 Range/完整文件的既有媒体投递；HLS 在契约中可表示，但如果 host 未实现 HLS 投递，明确返回 unsupported media kind。
+- `PlaybackCandidate` 绑定请求中的 Provider、series、video 和产生它的 route，包含 `MediaKind`、host-only `MediaRepresentation`（地址、可选 codec、高度和宿主媒体准备可能使用的 key）及候选声明的质量集合。
+- 插件候选不接受自定义 header、cookie、本地路径、任意代理或 CENC key；宿主以 Provider 的网络策略校验地址和 redirect。地址不进入客户端响应或普通诊断。
+- 首版保留 MP4 Range/完整文件的既有媒体投递；HLS 在契约中可表示，但当前宿主未实现 HLS 投递，会明确返回 unsupported media kind。
 - 第二个真实 Provider 若仅提供 HLS，则在同一变更阶段实现 HLS 校验/投递；DRM、密钥和字幕不在此变更承诺范围。
 - 插件返回的媒体 URL 仍由 host 做 HTTPS/域名/私网/redirect/大小/超时校验；不允许插件提供本地路径或任意代理目标。
 
@@ -213,9 +215,10 @@ SQLite 从 v4 升到 v5，迁移在一个 `IMMEDIATE` 事务内完成，先做�
 
 远程 Provider 服务：
 
-- 固定 HTTPS base URL，协议操作包括 search/detail/episodes/browse/suggestions/playback.resolve；请求只带必要的 query、cursor、Provider/native ID 和插件配置。
+- 固定 HTTPS base URL，协议操作按实现进度逐步开放：当前包括 `search`、`detail`、`episodes` 和 `playback_resolve`；请求只带必要的 query、cursor、Provider/native ID、播放选项和插件配置。
 - 响应必须带 Provider 身份、cursor 和规范化媒体候选；host 不发送账号 session、cookie、历史或宿主 secret。
 - 远程服务自己的凭据属于该服务，不进入 host；host 只校验其返回的媒体候选。
+- 播放解析当前只由远程线路实现；声明式 HTTP 尚无播放映射，manifest 只有声明式线路时声明 `playback_resolve` 会被拒绝。远程服务返回的 HLS 候选在宿主明确失败，不能借契约可表示来声称可播。
 - 远程不可用只影响该 Provider 组，不拖垮本地红果。
 
 本地代码：

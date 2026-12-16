@@ -3,7 +3,9 @@ mod request;
 
 use hongguo_http_api::{DevPolicy, media_router};
 use hongguo_library::LibraryStore;
-use hongguo_provider_hongguo::{AccountService, CatalogClient, PlaybackService};
+use hongguo_media::MediaStore;
+use hongguo_playback_host::PlaybackService;
+use hongguo_provider_hongguo::{AccountService, CatalogClient};
 use hongguo_provider_host::ProviderService;
 use hongguo_radar::RadarService;
 use nsh_core::prelude::*;
@@ -154,7 +156,8 @@ impl Session {
         let catalog = CatalogClient::new().map_err(catalog_error)?;
         let providers = ProviderService::with_catalog_and_plugins(catalog.clone(), dir, false)
             .map_err(provider_error)?;
-        let playback = PlaybackService::new(dir).map_err(playback_error)?;
+        let media = MediaStore::new(dir).map_err(playback_error)?;
+        let playback = PlaybackService::new(providers.clone(), media);
         let radar = RadarService::open(dir).map_err(radar_error)?;
         Self::with_services_and_lease(
             Services {
