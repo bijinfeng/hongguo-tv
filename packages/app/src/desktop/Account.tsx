@@ -1,6 +1,7 @@
 import { Bell, BellRing, Bookmark, CalendarDays, Download, History } from 'nsh-icon-lucide';
 import { Scroll, View, type ViewRef } from 'nsh';
-import { ActionRow, BackButton, Button, Notice, UiText, space } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { ActionRow, BackButton, Notice, UiText, space } from '@hongguo/ui';
 import type { AccountLibraryState } from '../AccountLibrary';
 import {
   AccountCard,

@@ -1,4 +1,5 @@
-import { Select, SettingsRow, SettingsSection } from '@hongguo/ui';
+import { Select } from 'nsh-longbridge';
+import { SettingsRow, SettingsSection } from '@hongguo/ui';
 import { themeOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';

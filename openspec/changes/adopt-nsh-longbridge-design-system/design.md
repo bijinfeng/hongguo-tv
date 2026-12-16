@@ -44,7 +44,7 @@ nsh-longbridge --> nsh/base behavior
 packages/ui adapter --> packages/app combinations --> apps/* hosts
 ```
 
-`packages/ui` 只保留官方没有的组件和官方组件的业务封装；官方已有基础组件不得保留同名适配器或二次包装，调用处直接使用官方 props 和子组件。只有业务组合映射业务值、中文文案、testID 和来源身份。不得重写官方已有的绘制、尺寸、variant、交互、状态、焦点或动效；公共 API 不再维持旧视觉别名。业务页面不得直接从 `nsh-longbridge` 导入基础组件。官方组件不反向依赖 `packages/app`、网络、存储或媒体。
+`packages/ui` 只保留官方没有的组件和官方组件的业务封装；官方已有基础组件不得保留同名适配器或二次包装，也不得从 `packages/ui` 二次导出。产品代码与测试直接从 `nsh-longbridge` 导入基础组件，使用官方 props 和子组件。只有业务组合映射业务值、中文文案、testID 和来源身份。不得重写官方已有的绘制、尺寸、variant、交互、状态、焦点或动效；公共 API 不再维持旧视觉别名。官方组件不反向依赖 `packages/app`、网络、存储或媒体。
 
 官方组件的样式和行为原样使用。红果组合只通过官方公开 API 提供业务数据与动作，不用 class/style、ThemeScope 或事件拦截恢复旧外观或旧行为；只有官方没有的 TV/影院/影视组合才补充实现。页面须随官方风格重新布局。
 

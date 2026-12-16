@@ -1,5 +1,5 @@
 import { cleanup, signal, Text, View } from 'nsh';
-import { Button } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
 import { configureTransport, type SearchSuggestions, captureRequest } from '@hongguo/core-client';
 import { createSearchSuggestions } from '../src/search-suggestions';
 import { createStore, type FocusSource } from '../src/store';

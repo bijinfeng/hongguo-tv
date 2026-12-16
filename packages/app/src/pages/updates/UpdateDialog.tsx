@@ -1,7 +1,8 @@
 import { RemoteFocusScope } from '@hongguo/ui';
 import { Text, announce, effect, View, type ViewRef } from 'nsh';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@hongguo/ui';
-import { Button, DownloadProgress, UiText, space } from '@hongguo/ui';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from 'nsh-longbridge';
+import { Button } from 'nsh-longbridge';
+import { DownloadProgress, UiText, space } from '@hongguo/ui';
 import {
   isUpdateBusy,
   updateCandidateLine,

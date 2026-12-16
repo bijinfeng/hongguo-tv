@@ -1,19 +1,14 @@
 import { View, cleanup, effect, signal, type JSX, type ScrollRef, type ViewRef } from 'nsh';
 import {
   Button,
-  ContentArrival,
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  Notice,
-  UiText,
-  controlMetrics,
-  space,
-  tvFocusClass,
-} from '@hongguo/ui';
+} from 'nsh-longbridge';
+import { ContentArrival, Notice, UiText, controlMetrics, space, tvFocusClass } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { BrowsePaginationTail } from '../LoadMore';
 import { browsePagination, scrollPagination } from '../browse-pagination';

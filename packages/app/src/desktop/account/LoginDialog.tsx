@@ -1,18 +1,8 @@
 import { Icon } from 'nsh-icon';
 import { QrCode } from 'nsh-icon-lucide';
 import { Text, View, token, type ViewRef } from 'nsh';
-import {
-  Button,
-  ContentArrival,
-  Field,
-  FieldLabel,
-  Select,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  UiText,
-  space,
-} from '@hongguo/ui';
+import { Button, Field, FieldLabel, Select, Tabs, TabsList, TabsTrigger } from 'nsh-longbridge';
+import { ContentArrival, UiText, space } from '@hongguo/ui';
 import { accountCountries } from '../../account-state';
 import {
   phoneLoginStatus,

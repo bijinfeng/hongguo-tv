@@ -4,7 +4,8 @@ import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
 import { posterGap } from '../shell/poster-grid';
 import { SearchHistory } from '../pages/search/SearchHistory';
 import { SearchResultColumn, SearchResultCollection, createSearchPage } from '../pages/Search';
-import { BackButton, Button, UiText, space } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { BackButton, UiText, space } from '@hongguo/ui';
 import { Text, View, platform } from 'nsh';
 
 import type { Store } from '../store';

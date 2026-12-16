@@ -1,5 +1,5 @@
 import { cleanup, signal, Text, View } from 'nsh';
-import { Button } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
 import { configureTransport } from '@hongguo/core-client';
 import { createStore, type Store } from '../src/store';
 import { Search } from '../src/desktop/Search';

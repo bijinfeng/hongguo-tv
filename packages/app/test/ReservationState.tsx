@@ -1,5 +1,6 @@
 import { View, signal } from 'nsh';
-import { Button, UiText } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { UiText } from '@hongguo/ui';
 import {
   captureRequest,
   configureTransport,

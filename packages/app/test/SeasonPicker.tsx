@@ -1,5 +1,6 @@
 import { Scroll, View, signal } from 'nsh';
-import { Button, UiText } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { UiText } from '@hongguo/ui';
 import { SeasonPicker } from '../src/SeasonPicker';
 import { createSeasons } from '../src/seasons';
 

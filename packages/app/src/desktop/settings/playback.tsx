@@ -1,4 +1,5 @@
-import { Select, SettingsRow, SettingsSection, SettingsToggleRow, Switch } from '@hongguo/ui';
+import { Select, Switch } from 'nsh-longbridge';
+import { SettingsRow, SettingsSection, SettingsToggleRow } from '@hongguo/ui';
 import { playbackRateOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';

@@ -1,16 +1,5 @@
-import {
-  Button,
-  Checkbox,
-  Cover,
-  Notice,
-  ResultCard,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  UiText,
-  radius,
-  space,
-} from '@hongguo/ui';
+import { Button, Checkbox, Tabs, TabsList, TabsTrigger } from 'nsh-longbridge';
+import { Cover, Notice, ResultCard, UiText, radius, space } from '@hongguo/ui';
 import { List, View } from 'nsh';
 import { LibrarySyncNotice } from '../LibrarySyncNotice';
 import { PageScroll } from './PageScroll';

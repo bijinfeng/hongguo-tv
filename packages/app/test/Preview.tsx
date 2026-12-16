@@ -1,6 +1,5 @@
+import { type InputRef, Button } from 'nsh-longbridge';
 import {
-  type InputRef,
-  Button,
   Controls,
   Cover,
   Notice,

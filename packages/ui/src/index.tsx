@@ -14,7 +14,6 @@ export {
   type SpaceToken,
 } from './foundation';
 export { Logo } from './branding';
-export * from 'nsh-longbridge';
 export { NavigationItem, type NavigationItemProps } from './navigation-item';
 export { SafeFrame, safeFrameInsets, type SafeFrameProps } from './safe-frame';
 export { textLineHeight, textSize, textWeight } from './typography';

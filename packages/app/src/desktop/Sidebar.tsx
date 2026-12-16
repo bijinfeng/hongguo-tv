@@ -1,4 +1,5 @@
-import { Button, CardControl, CardControls, controlMetrics, space } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { CardControl, CardControls, controlMetrics, space } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { Moon, Sun } from 'nsh-icon-lucide';
 import { token, View } from 'nsh';

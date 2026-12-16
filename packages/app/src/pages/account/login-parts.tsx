@@ -1,15 +1,17 @@
 import { Text, Image, View, type JSX, type ViewRef } from 'nsh';
 import {
   Button,
-  ContentArrival,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  ErrorToasts,
   Field,
   FieldError,
   FieldLabel,
+} from 'nsh-longbridge';
+import {
+  ContentArrival,
+  ErrorToasts,
   Notice,
   RemoteFocusScope,
   RemoteTextEntry,

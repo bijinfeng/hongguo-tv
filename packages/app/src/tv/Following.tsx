@@ -1,13 +1,6 @@
 import { Icon } from 'nsh-icon';
-import {
-  Button,
-  CardControl,
-  CardControls,
-  ContentArrival,
-  Cover,
-  UiText,
-  space,
-} from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { CardControl, CardControls, ContentArrival, Cover, UiText, space } from '@hongguo/ui';
 import { List, View, effect, fontScale } from 'nsh';
 import { RefreshCw } from 'nsh-icon-lucide';
 import { FollowNotice } from '../FollowAction';

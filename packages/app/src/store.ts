@@ -1,4 +1,4 @@
-import type { InputRef } from '@hongguo/ui';
+import type { InputRef } from 'nsh-longbridge';
 import { batch, cleanup, effect, lifecycle, resource, signal, type ViewRef } from 'nsh';
 import type { ProductTarget } from '@hongguo/ui';
 import { createNavStack } from 'nsh/base';

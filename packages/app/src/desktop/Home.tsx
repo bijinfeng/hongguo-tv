@@ -1,10 +1,8 @@
 import { Icon } from 'nsh-icon';
 import { ArrowUpRight, Play, Search } from 'nsh-icon-lucide';
 import { Scroll, View, fontScale, windowSize, type ViewRef } from 'nsh';
+import { Button, Card, CardContent, Select, Skeleton } from 'nsh-longbridge';
 import {
-  Button,
-  Card,
-  CardContent,
   CardControl,
   CardControls,
   CardRoot,
@@ -12,8 +10,6 @@ import {
   Cover,
   MediaProgress,
   PosterCard,
-  Select,
-  Skeleton,
   SkeletonRegion,
   UiText,
   controlMetrics,

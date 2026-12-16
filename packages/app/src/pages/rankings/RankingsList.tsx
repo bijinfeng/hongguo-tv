@@ -1,4 +1,4 @@
-import { Skeleton } from '@hongguo/ui';
+import { Skeleton } from 'nsh-longbridge';
 import { List, View, cleanup, effect, signal, type JSX, type ListRef, type ViewRef } from 'nsh';
 import { collectionTargetVisible } from '../../collection-visibility';
 import { CardControls, PosterCardSkeleton, RankingCard, SkeletonRegion, space } from '@hongguo/ui';

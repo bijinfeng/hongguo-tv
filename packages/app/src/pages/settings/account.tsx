@@ -1,4 +1,5 @@
-import { Avatar, Button, SettingsSection, UiText, space } from '@hongguo/ui';
+import { Avatar, Button } from 'nsh-longbridge';
+import { SettingsSection, UiText, space } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { UserRound } from 'nsh-icon-lucide';
 import { View, type ViewRef } from 'nsh';

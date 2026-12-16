@@ -1,15 +1,6 @@
 import { View, signal } from 'nsh';
-import {
-  BackButton,
-  Notice,
-  SettingsSectionHeadings,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  UiText,
-  space,
-} from '@hongguo/ui';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from 'nsh-longbridge';
+import { BackButton, Notice, SettingsSectionHeadings, UiText, space } from '@hongguo/ui';
 import { SettingsContent } from './settings/content';
 import { visibleSettingsPanels, type SettingsPanel } from '../pages/settings/content';
 import { PageScroll } from './PageScroll';

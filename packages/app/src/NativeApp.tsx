@@ -1,7 +1,8 @@
 import { cleanup, resource, View, type JSX } from 'nsh';
 import { configureClient, configureTransport, CoreError } from '@hongguo/core-client';
 import { createNativeTransport, type NativeSession } from '@hongguo/core-client/native';
-import { ErrorToasts, Notice, Toaster, type ProductTarget } from '@hongguo/ui';
+import { Toaster } from 'nsh-longbridge';
+import { ErrorToasts, Notice, type ProductTarget } from '@hongguo/ui';
 import type { AppProps } from './shared/AppRoot';
 
 export type NativeAppProps = Omit<AppProps, 'onReady' | 'onShutdown'> & {

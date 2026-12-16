@@ -1,6 +1,6 @@
 import { Icon } from 'nsh-icon';
+import { Button } from 'nsh-longbridge';
 import {
-  Button,
   CardControl,
   CardControls,
   ContentArrival,

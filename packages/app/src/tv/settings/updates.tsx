@@ -1,4 +1,5 @@
-import { Button, SettingsToggleRow } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { SettingsToggleRow } from '@hongguo/ui';
 import { updateStatusCopy } from '../../updates-flow';
 
 import type { ViewRef } from 'nsh';

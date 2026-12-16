@@ -1,4 +1,5 @@
-import { Button, Logo, space } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { Logo, space } from '@hongguo/ui';
 
 import { View, signal, type ImageAsset } from 'nsh';
 import { TvNavigation } from '../shell/Navigation';

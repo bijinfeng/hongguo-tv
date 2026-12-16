@@ -1,5 +1,6 @@
-import { Skeleton } from '@hongguo/ui';
-import { Button, LabeledChoiceList, SkeletonRegion, UiText, space } from '@hongguo/ui';
+import { Skeleton } from 'nsh-longbridge';
+import { Button } from 'nsh-longbridge';
+import { LabeledChoiceList, SkeletonRegion, UiText, space } from '@hongguo/ui';
 import { Scroll, View, type ViewRef } from 'nsh';
 import { Icon } from 'nsh-icon';
 import { ChevronDown, ChevronUp } from 'nsh-icon-lucide';

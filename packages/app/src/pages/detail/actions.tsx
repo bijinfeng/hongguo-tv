@@ -1,6 +1,7 @@
 import { Icon } from 'nsh-icon';
 import { Bookmark } from 'nsh-icon-lucide';
-import { Button, CinemaButton, controlMetrics } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import { CinemaButton, controlMetrics } from '@hongguo/ui';
 
 import type { createDetailFavorite } from '../../detail-favorite';
 

@@ -1,5 +1,5 @@
 import { cleanup, effect, host, signal, Text, untracked, View, type ImageAsset } from 'nsh';
-import { Button } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
 import { configureTransport } from '@hongguo/core-client';
 import { createStore } from '../src/store';
 import { progressSession } from '../src/playback';

@@ -1,4 +1,5 @@
-import { Avatar, Button, controlMetrics, radius } from '@hongguo/ui';
+import { Avatar, Button } from 'nsh-longbridge';
+import { controlMetrics, radius } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { User } from 'nsh-icon-lucide';
 import { token, View, type ViewRef } from 'nsh';

@@ -1,4 +1,5 @@
-import { SourceFocus, type InputRef, Button, SearchInput } from '@hongguo/ui';
+import { type InputRef, Button } from 'nsh-longbridge';
+import { SourceFocus, SearchInput } from '@hongguo/ui';
 import { signal, cleanup, View, Text, type ViewRef } from 'nsh';
 
 /** Isolated public control contract; never imported by production entries. */

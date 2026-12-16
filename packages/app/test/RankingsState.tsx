@@ -1,5 +1,6 @@
 import { Text, View, cleanup, signal } from 'nsh';
-import { Button, type ProductTarget } from '@hongguo/ui';
+import { Button } from 'nsh-longbridge';
+import type { ProductTarget } from '@hongguo/ui';
 import { Rankings } from '../src/pages/Rankings';
 import { desktopRankingsLayout } from '../src/desktop/Rankings';
 import { tvRankingsLayout } from '../src/tv/Rankings';
