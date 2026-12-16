@@ -14,17 +14,16 @@ export function updateVersionText(updates: Updates): string {
 export function SettingsUpdates(props: { store: Store }) {
   return (
     <SettingsToggleRow
-      label="自动检查更新"
+      label="自动更新"
+      description="新版本会自动下载并交给系统安装，系统授权或重启时由你确认。"
       rowTestID="settings-auto-updates-row"
       testID="settings-auto-updates"
-      checked={props.store.settings.autoCheckUpdates()}
+      checked={props.store.settings.autoUpdate()}
       disabled={!props.store.settings.loaded()}
       tv
-      onChange={(checked) => props.store.settings.setAutoCheckUpdates(checked)}
+      onChange={(checked) => props.store.settings.setAutoUpdate(checked)}
       error={
-        props.store.settings.failedKey() === 'autoCheckUpdates'
-          ? props.store.settings.error()
-          : undefined
+        props.store.settings.failedKey() === 'autoUpdate' ? props.store.settings.error() : undefined
       }
       onRetry={props.store.settings.retry}
       retryLabel="重试保存"

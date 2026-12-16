@@ -1,7 +1,33 @@
-import type { AppUpdate, InstallState } from './updates';
+import type { AppUpdate, InstallState, UpdateAnnouncement } from './updates';
 
 /** The one-shot result a shell receipt can expose to the shared update controller. */
 export type ShellReceipt = 'updated' | 'interrupted' | 'none';
+
+/** Validate the native history before it becomes an app-visible announcement. */
+export function parseStoredAnnouncement(
+  raw: string,
+  installedVersion: string,
+): UpdateAnnouncement | undefined {
+  try {
+    const value = JSON.parse(raw) as Partial<UpdateAnnouncement> | null;
+    if (
+      !value ||
+      value.version !== installedVersion ||
+      typeof value.seen !== 'boolean' ||
+      (value.notes !== undefined &&
+        value.notes !== null &&
+        (typeof value.notes !== 'string' || value.notes.length > 16 * 1024))
+    )
+      return undefined;
+    return {
+      version: value.version,
+      seen: value.seen,
+      ...(value.notes ? { notes: value.notes } : {}),
+    };
+  } catch {
+    return undefined;
+  }
+}
 
 /** Normalize the native shell's receipt without letting host values leak into app state. */
 export function mapShellReceipt(receipt: unknown): ShellReceipt {
@@ -52,6 +78,7 @@ export interface AndroidUpdateSnapshot {
   path?: string;
   manifest?: {
     version: string;
+    notes?: string | null;
     platforms: { android: { size: number } };
   };
 }
@@ -69,7 +96,9 @@ export function snapshotCandidate(snapshot: AndroidUpdateSnapshot): AppUpdate | 
     size <= 0
   )
     return undefined;
-  return { version: manifest.version, size, canInstall: true };
+  const notes =
+    typeof manifest.notes === 'string' && manifest.notes.trim() ? manifest.notes : undefined;
+  return { version: manifest.version, size, canInstall: true, ...(notes ? { notes } : {}) };
 }
 
 const updateReserveBytes = 32 * 1024 * 1024;

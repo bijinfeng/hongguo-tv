@@ -14,6 +14,7 @@ import {
 } from './release.mjs';
 import { verifyWindowsInstaller } from './windows-installer.mjs';
 import { extractZipFile } from './zip.mjs';
+import { readReleaseNotesFile } from './release-notes.mjs';
 
 // NSH 0.7.0 3f8ecd8 nsh-updater::sign/verify; sign the original bytes, including whitespace.
 const context = Buffer.from('nsh-updater-manifest\0');
@@ -186,7 +187,7 @@ function installer(record, target, repository, name) {
   return asset;
 }
 
-function tvManifest(record, repository, policy) {
+function tvManifest(record, repository, policy, notes) {
   if (record.build > 2100000000) throw new Error('TV versionCode exceeds Android limit');
   const asset = installer(
     record,
@@ -201,6 +202,7 @@ function tvManifest(record, repository, policy) {
     channel: 'stable',
     id: policy.tv.id,
     version: record.version,
+    notes,
     platforms: {
       android: {
         url: asset.url,
@@ -266,9 +268,12 @@ export async function createDesktopRelease({
   repository,
   sourceSha,
   keyPath,
+  notesPath,
   policy,
   versionPath,
 }) {
+  if (!notesPath) throw new Error('Desktop release requires generated release notes');
+  await readReleaseNotesFile(notesPath);
   const product = await readProductVersion(versionPath);
   const artifacts = [];
   for (const { target, platform, name } of desktopArchives(product.version)) {
@@ -308,13 +313,15 @@ export async function createDesktopRelease({
       keyPath,
       '--base-url',
       `https://github.com/${repository}/releases/download/v${product.version}`,
+      '--notes',
+      notesPath,
       '--out',
       dir,
       ...desktopArchives(product.version).map(({ name }) => join(dir, name)),
     ],
     { cwd: dir },
   );
-  await verifyDesktopUpdate({ dir, repository, sourceSha, policy, versionPath });
+  await verifyDesktopUpdate({ dir, repository, sourceSha, notesPath, policy, versionPath });
   return record;
 }
 
@@ -325,9 +332,12 @@ export async function createTvManifest({
   badging,
   certificates,
   key,
+  notesPath,
   policy,
   versionPath,
 }) {
+  if (!notesPath) throw new Error('TV release requires generated release notes');
+  const notes = await readReleaseNotesFile(notesPath);
   const record = await verifyReleaseRecord({
     record: await json(join(dir, 'tv-release.json')),
     artifactDir: dir,
@@ -336,7 +346,9 @@ export async function createTvManifest({
     versionPath,
   });
   verifyApkIdentity({ badging, certificates, record, policy });
-  const bytes = Buffer.from(`${JSON.stringify(tvManifest(record, repository, policy), null, 2)}\n`);
+  const bytes = Buffer.from(
+    `${JSON.stringify(tvManifest(record, repository, policy, notes), null, 2)}\n`,
+  );
   const signature = signManifest(bytes, key, policy.signing.publicKey);
   await writeFile(join(dir, 'tv-latest.json'), bytes);
   await writeFile(join(dir, 'tv-latest.json.sig'), signature);
@@ -347,10 +359,11 @@ export async function createTvManifest({
  * platform keys are NSH's `<os>-<arch>`, so a renamed or extra entry would be dead
  * weight at best and a misdirected download at worst.
  */
-export function verifyDesktopManifest({ manifest, record, repository, policy }) {
+export function verifyDesktopManifest({ manifest, record, repository, policy, notes }) {
   const expected = desktopArchives(record.version);
   if (manifest.id !== policy.desktop.id) throw new Error('Desktop update app id mismatch');
   if (manifest.version !== record.version) throw new Error('Desktop update version mismatch');
+  if (manifest.notes !== notes) throw new Error('Desktop update manifest notes mismatch');
   if (manifest.package !== undefined) throw new Error('Desktop update must not offer a package');
   if (
     !isDeepStrictEqual(
@@ -367,7 +380,16 @@ export function verifyDesktopManifest({ manifest, record, repository, policy }) 
   }
 }
 
-export async function verifyDesktopUpdate({ dir, repository, sourceSha, policy, versionPath }) {
+export async function verifyDesktopUpdate({
+  dir,
+  repository,
+  sourceSha,
+  notesPath,
+  policy,
+  versionPath,
+}) {
+  if (!notesPath) throw new Error('Desktop update verification requires release notes');
+  const notes = await readReleaseNotesFile(notesPath);
   const record = await verifyReleaseRecord({
     record: await json(join(dir, 'desktop-release.json')),
     artifactDir: dir,
@@ -387,11 +409,20 @@ export async function verifyDesktopUpdate({ dir, repository, sourceSha, policy, 
   );
   if (manifest.id !== policy.desktop.id || manifest.version !== record.version)
     throw new Error('Desktop update manifest app or version mismatch');
-  verifyDesktopManifest({ manifest, record, repository, policy });
+  verifyDesktopManifest({ manifest, record, repository, policy, notes });
   return record;
 }
 
-export async function verifyTvUpdate({ dir, repository, sourceSha, policy, versionPath }) {
+export async function verifyTvUpdate({
+  dir,
+  repository,
+  sourceSha,
+  notesPath,
+  policy,
+  versionPath,
+}) {
+  if (!notesPath) throw new Error('TV update verification requires release notes');
+  const notes = await readReleaseNotesFile(notesPath);
   const record = await verifyReleaseRecord({
     record: await json(join(dir, 'tv-release.json')),
     artifactDir: dir,
@@ -408,7 +439,7 @@ export async function verifyTvUpdate({ dir, repository, sourceSha, policy, versi
   );
   if (manifest.id !== policy.tv.id || manifest.version !== record.version)
     throw new Error('TV update manifest app or version mismatch');
-  if (!isDeepStrictEqual(manifest, tvManifest(record, repository, policy)))
+  if (!isDeepStrictEqual(manifest, tvManifest(record, repository, policy, notes)))
     throw new Error('TV update manifest metadata mismatch');
   return record;
 }
@@ -440,11 +471,11 @@ async function main([command, ...args]) {
   }
   const allowed =
     command === 'tv'
-      ? ['dir', 'repository', 'source-sha', 'badging', 'certificates', 'key']
+      ? ['dir', 'repository', 'source-sha', 'badging', 'certificates', 'key', 'notes']
       : command === 'desktop'
-        ? ['dir', 'repository', 'source-sha', 'key']
+        ? ['dir', 'repository', 'source-sha', 'key', 'notes']
         : command === 'verify'
-          ? ['desktop-dir', 'tv-dir', 'repository', 'source-sha']
+          ? ['desktop-dir', 'tv-dir', 'repository', 'source-sha', 'notes']
           : [];
   if (!allowed.length) throw new Error('Expected update-manifest.mjs desktop|tv|verify');
   const options = {};
@@ -471,6 +502,7 @@ async function main([command, ...args]) {
       ...common,
       dir: options.dir,
       keyPath: options.key,
+      notesPath: options.notes,
     });
   } else if (command === 'tv') {
     await createTvManifest({
@@ -479,12 +511,14 @@ async function main([command, ...args]) {
       badging: await readFile(options.badging, 'utf8'),
       certificates: await readFile(options.certificates, 'utf8'),
       key: await readFile(options.key, 'utf8'),
+      notesPath: options.notes,
     });
   } else {
     await verifyUpdateAssets({
       ...common,
       desktopDir: options['desktop-dir'],
       tvDir: options['tv-dir'],
+      notesPath: options.notes,
     });
   }
   console.log(JSON.stringify({ ok: true, command }));

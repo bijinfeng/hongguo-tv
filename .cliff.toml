@@ -1,0 +1,35 @@
+# The GitHub Release body and signed updater manifests share this Markdown verbatim.
+[git]
+conventional_commits = true
+filter_unconventional = true
+split_commits = false
+tag_pattern = "v[0-9]*"
+commit_preprocessors = [{ pattern = ' \(#\d+\)$', replace = '' }]
+commit_parsers = [
+  { message = "^(feat|fix|perf)\\((player|playback)\\)", group = "播放体验" },
+  { message = "^(feat|fix|perf)\\((history|library|account|follow)\\)", group = "观看记录" },
+  { message = "^(feat|fix|perf)\\((search|catalog|rankings|calendar|seasons|detail|browsing)\\)", group = "内容浏览" },
+  { message = "^(feat|fix|perf)\\((ui|desktop|tv)\\)", group = "界面与交互" },
+  { message = "^(feat|fix|perf)\\((updates?|updater|release)\\)", group = "安装与更新" },
+  { message = "^feat", group = "新功能" },
+  { message = "^fix", group = "问题修复" },
+  { message = "^perf", group = "性能与稳定性" },
+  { message = ".*", skip = true },
+]
+filter_commits = false
+protect_breaking_commits = false
+
+[changelog]
+header = "## 本版更新\n"
+body = """
+{%- for entry in commits | commit_groups(groups=commit_parsers_groups) %}
+### {{ entry.group }}
+
+{% for commit in entry.commits -%}
+{% set authored = commit.footers | filter(attribute="token", value="Release-Note") | first -%}
+- {{ authored.value | default(value=commit.message) | split(pat="\n") | first | trim }}
+{% endfor -%}
+{% endfor %}
+"""
+trim = true
+format = true

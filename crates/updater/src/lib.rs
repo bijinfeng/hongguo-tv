@@ -18,6 +18,7 @@ const SOURCE: &str =
 const PREFIX: &str = "https://github.com/bijinfeng/hongguo-tv/releases/download/";
 const MAX_MANIFEST: u64 = 256 * 1024;
 const MAX_APK: u64 = 512 * 1024 * 1024;
+const MAX_NOTES: usize = 16 * 1024;
 const DOMAIN: &[u8] = b"nsh-updater-manifest\0";
 
 /// Verified identity and bytes of a TV update.
@@ -50,6 +51,9 @@ pub struct Manifest {
     id: String,
     /// Human-readable release version.
     pub version: String,
+    /// Generated release notes shared with the GitHub Release.
+    #[serde(default)]
+    pub notes: Option<String>,
     /// Update platforms.
     pub platforms: Platforms,
 }
@@ -120,6 +124,10 @@ fn verify_with(bytes: &[u8], sig: &str, policy: &Trust) -> Result<Manifest, Stri
         || p.version_code == 0
         || p.size == 0
         || p.size > MAX_APK
+        || manifest
+            .notes
+            .as_deref()
+            .is_some_and(|notes| notes.trim().is_empty() || notes.len() > MAX_NOTES)
         || p.min_sdk != 26
         || p.abis != ["arm64-v8a"]
         || p.signing_certificate_sha256 != policy.signing_certificate_sha256

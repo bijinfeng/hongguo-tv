@@ -1225,6 +1225,8 @@ dependencies = [
  "nsh-icon",
  "nsh-icon-lucide",
  "nsh-longbridge",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

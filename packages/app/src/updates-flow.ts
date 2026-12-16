@@ -134,8 +134,8 @@ export function updatePrimaryAction(
   }
 }
 
-/** Phases whose availability can interrupt the visitor; TV pops the dialog for these. */
-export const UPDATE_PROMPT_PHASES: readonly UpdatePhase[] = ['available', 'ready'];
+/** Phases that need the visitor to act; TV pops the dialog for these. */
+export const UPDATE_PROMPT_PHASES: readonly UpdatePhase[] = ['available', 'ready', 'permission'];
 export function canPromptUpdate(phase: UpdatePhase): boolean {
   return UPDATE_PROMPT_PHASES.includes(phase);
 }

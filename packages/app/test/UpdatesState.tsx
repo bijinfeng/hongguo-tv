@@ -1,16 +1,23 @@
-import { Text, View, signal, host } from 'nsh';
+import { Text, View, cleanup, effect, host, signal, untracked } from 'nsh';
 import { Button } from '@hongguo/ui';
 import { configureTransport, type HistoryChange } from '@hongguo/core-client';
-import { createStore } from '../src/store';
-import { createUpdates, type AppUpdate, type InstallState } from '../src/updates';
+import { AppRoot } from '../src/shared/AppRoot';
+import { createStore, type Store } from '../src/store';
+import {
+  createUpdates,
+  type AppUpdate,
+  type InstallState,
+  type UpdateAdapter,
+  type Updates,
+} from '../src/updates';
+import { SettingsUpdates as DesktopSettingsUpdates } from '../src/desktop/settings/updates';
+import { SettingsUpdates as TvSettingsUpdates } from '../src/tv/settings/updates';
 import { SettingsAbout } from '../src/pages/settings/about';
 import { UpdateDialog } from '../src/pages/updates/UpdateDialog';
 import { UpdateInlineActions, UpdateInlineFacts } from '../src/pages/updates/UpdateInline';
+import { Sidebar } from '../src/desktop/Sidebar';
 
-/** Deferred host operations exercise the production controller without an update server. */
-export function UpdatesStateFixture() {
-  if (host.params.saving) return <SaveFixture />;
-  const visible = signal(true);
+function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params) {
   const events = signal<string[]>([]);
   const log = (value: string) => events.update((all) => [...all, value]);
   let resolveCheck: (value: AppUpdate | null) => void = () => {};
@@ -20,114 +27,175 @@ export function UpdatesStateFixture() {
   let progress: (received: number, total?: number) => void = () => {};
   const progressCallbacks: ((received: number, total?: number) => void)[] = [];
   let failSave = true;
-  let installState: InstallState = 'permission';
-  const desktop = host.params.desktop === true;
+  let permissionGranted = false;
+  let installStarted = false;
+  let installed = false;
+  let announcementSeen = params.announcementSeen === true;
   const example = {
     version: '1.1.0',
     size: 128 * 1048576,
     canInstall: true,
-    notes: '修复播放恢复与选集体验，提升下载稳定性。',
+    notes:
+      '## 本版更新\n\n### 播放体验\n\n- 修复播放恢复与选集体验。\n\n### 安装与更新\n\n- 提升下载稳定性。\n',
   };
   let check = 0;
   let initialized = false;
-  const updates = createUpdates(
-    {
-      async initialize() {
-        if (host.params.initializeFailure && !initialized) {
-          initialized = true;
-          throw new Error('初始化失败');
-        }
-        return {
-          version: '1.0.0',
-          supported: !host.params.unsupported,
-          ready: host.params.ready === true,
-          installed: host.params.installed === true,
-          interrupted: host.params.interrupted === true,
-          update: host.params.ready ? example : undefined,
-        };
-      },
-      check() {
-        log(`check-${++check}`);
-        if (host.params.presentation) return Promise.resolve(example);
-        return new Promise((resolve, reject) => {
-          resolveCheck = resolve;
-          rejectCheck = () => reject(new Error('检查失败'));
-        });
-      },
-      download(receive) {
-        log('download');
-        if (host.params.presentation) {
-          receive(32 * 1048576, example.size);
-          if (host.params.downloadError)
-            return Promise.reject(new Error('更新下载中断，请检查网络后重试'));
-          return new Promise<void>((resolve) => setTimeout(resolve, 2000));
-        }
-        progress = receive;
-        progressCallbacks.push(receive);
-        return new Promise((resolve, reject) => {
-          resolveDownload = resolve;
-          rejectDownload = () => reject(new Error('下载已取消'));
-        });
-      },
-      cancel:
-        host.params.presentation && !host.params.tv
-          ? undefined
-          : () => {
-              log('cancel');
-              rejectDownload();
-            },
-      async install() {
-        log('install');
-        if (host.params.installFailure) throw new Error('更新包验证失败，请重新下载');
-        return desktop ? 'staged' : installState;
-      },
-      ...(desktop
-        ? {
-            async restart() {
-              log('restart');
-              if (host.params.restartFailure)
-                throw new Error('立即重启失败，更新仍会在退出应用后完成');
-              return 'installing' as InstallState;
-            },
-          }
-        : {}),
-      async installationState() {
-        return installState;
-      },
-      async openPermission() {
-        log('permission');
-      },
-      async openRelease() {
-        log('release');
-      },
-      dispose() {
-        log('dispose');
-      },
+  const adapter: UpdateAdapter = {
+    async initialize() {
+      if (params.initializeFailure && !initialized) {
+        initialized = true;
+        throw new Error('初始化失败');
+      }
+      const updated = params.announcement === true;
+      return {
+        version: updated ? '1.1.0' : '1.0.0',
+        supported: !params.unsupported,
+        ready: params.ready === true,
+        installed: updated || params.installed === true,
+        interrupted: params.interrupted === true,
+        update: params.ready ? example : undefined,
+        announcement: updated
+          ? { version: '1.1.0', notes: example.notes, seen: announcementSeen }
+          : undefined,
+      };
     },
-    async () => {
+    check() {
+      log(`check-${++check}`);
+      if (params.presentation) return Promise.resolve(example);
+      return new Promise((resolve, reject) => {
+        resolveCheck = resolve;
+        rejectCheck = () => reject(new Error('检查失败'));
+      });
+    },
+    download(receive) {
+      log('download');
+      if (params.presentation) {
+        receive(32 * 1048576, example.size);
+        if (params.downloadError)
+          return Promise.reject(new Error('更新下载中断，请检查网络后重试'));
+        return new Promise<void>((resolve) => setTimeout(resolve, 2000));
+      }
+      progress = receive;
+      progressCallbacks.push(receive);
+      return new Promise((resolve, reject) => {
+        resolveDownload = resolve;
+        rejectDownload = () => reject(new Error('下载已取消'));
+      });
+    },
+    cancel:
+      params.presentation && !params.tv
+        ? undefined
+        : () => {
+            log('cancel');
+            if (!params.cancelResolves) rejectDownload();
+          },
+    async install(): Promise<InstallState> {
+      log('install');
+      if (params.installFailure) throw new Error('更新包验证失败，请重新下载');
+      if (desktop) return 'staged';
+      if (!permissionGranted) return 'permission';
+      installStarted = true;
+      return 'installing';
+    },
+    ...(desktop
+      ? {
+          async restart(): Promise<InstallState> {
+            log('restart');
+            if (params.restartFailure) throw new Error('立即重启失败，更新仍会在退出应用后完成');
+            return 'installing';
+          },
+        }
+      : {}),
+    async installationState(): Promise<InstallState> {
+      if (desktop) return installed ? 'success' : 'installing';
+      if (!permissionGranted) return 'permission';
+      if (installed) return 'success';
+      return installStarted ? 'installing' : 'ready';
+    },
+    async openPermission() {
+      log('permission');
+    },
+    async openRelease() {
+      log('release');
+    },
+    async markAnnouncementSeen(version) {
+      log(`review-${version}`);
+      announcementSeen = true;
+    },
+    dispose() {
+      log('dispose');
+    },
+  };
+  return {
+    adapter,
+    events,
+    log,
+    async prepare() {
       log('save');
       if (failSave) throw new Error('保存失败');
     },
-  );
+    controls: {
+      completeCheck() {
+        resolveCheck({
+          version: '1.1.0',
+          size: 1024,
+          canInstall: true,
+          notes: '修复播放体验',
+        });
+      },
+      manualUpdate() {
+        resolveCheck({ version: '1.1.0', canInstall: false });
+      },
+      rejectCheck() {
+        rejectCheck();
+      },
+      completeDownload() {
+        resolveDownload();
+      },
+      lateProgress() {
+        progressCallbacks[0]?.(9999, 99999);
+      },
+      progress() {
+        progress(512, 1024);
+      },
+      allowSave() {
+        failSave = false;
+      },
+      grantPermission() {
+        permissionGranted = true;
+      },
+      matchVersion() {
+        installed = true;
+      },
+    },
+  };
+}
+
+/** Deferred host operations exercise the production controller without an update server. */
+export function UpdatesStateFixture() {
+  if (host.params.saving) return <SaveFixture />;
+  if (host.params.appRoot) return <UpdatesAppRootFixture />;
+  const visible = signal(true);
+  const fixture = createUpdateAdapterFixture(host.params.desktop === true, host.params);
+  const updates = createUpdates(fixture.adapter, fixture.prepare);
+  // The native screenshot host opens at available; keep that presentation fixture check-only.
+  if (host.params.presentation) {
+    effect(() => {
+      if (updates.phase() === 'idle') untracked(() => void updates.check());
+    });
+  }
   return (
     <>
       <View class="flex-1 bg-background">
         <If when={!host.params.presentation}>
           <Text testID="state">{`phase:${updates.phase()}`}</Text>
           <Text>{`bytes:${updates.received()}`}</Text>
-          <Text>{events().join(',')}</Text>
+          <Text>{fixture.events().join(',')}</Text>
           <View class="flex-row flex-wrap gap-2">
             <Button
               variant="outline"
 
-              onPress={() =>
-                resolveCheck({
-                  version: '1.1.0',
-                  size: 1024,
-                  canInstall: true,
-                  notes: '修复播放体验',
-                })
-              }
+              onPress={() => fixture.controls.completeCheck()}
               accessibilityLabel="完成检查"
             >
               {'完成检查'}
@@ -135,12 +203,16 @@ export function UpdatesStateFixture() {
             <Button
               variant="outline"
 
-              onPress={() => resolveCheck({ version: '1.1.0', canInstall: false })}
+              onPress={() => fixture.controls.manualUpdate()}
               accessibilityLabel="手动更新"
             >
               {'手动更新'}
             </Button>
-            <Button variant="outline" onPress={() => rejectCheck()} accessibilityLabel="检查失败">
+            <Button
+              variant="outline"
+              onPress={() => fixture.controls.rejectCheck()}
+              accessibilityLabel="检查失败"
+            >
               {'检查失败'}
             </Button>
             <Button
@@ -155,7 +227,7 @@ export function UpdatesStateFixture() {
             </Button>
             <Button
               variant="outline"
-              onPress={() => resolveDownload()}
+              onPress={() => fixture.controls.completeDownload()}
               accessibilityLabel="完成下载"
             >
               {'完成下载'}
@@ -163,14 +235,14 @@ export function UpdatesStateFixture() {
             <Button
               variant="outline"
 
-              onPress={() => progressCallbacks[0]?.(9999, 99999)}
+              onPress={() => fixture.controls.lateProgress()}
               accessibilityLabel="迟到进度"
             >
               {'迟到进度'}
             </Button>
             <Button
               variant="outline"
-              onPress={() => progress(512, 1024)}
+              onPress={() => fixture.controls.progress()}
               accessibilityLabel="下载进度"
             >
               {'下载进度'}
@@ -178,9 +250,7 @@ export function UpdatesStateFixture() {
             <Button
               variant="outline"
 
-              onPress={() => {
-                failSave = false;
-              }}
+              onPress={() => fixture.controls.allowSave()}
               accessibilityLabel="允许保存"
             >
               {'允许保存'}
@@ -188,9 +258,7 @@ export function UpdatesStateFixture() {
             <Button
               variant="outline"
 
-              onPress={() => {
-                installState = 'ready';
-              }}
+              onPress={() => fixture.controls.grantPermission()}
               accessibilityLabel="授权完成"
             >
               {'授权完成'}
@@ -198,19 +266,7 @@ export function UpdatesStateFixture() {
             <Button
               variant="outline"
 
-              onPress={() => {
-                installState = 'installing';
-              }}
-              accessibilityLabel="系统安装"
-            >
-              {'系统安装'}
-            </Button>
-            <Button
-              variant="outline"
-
-              onPress={() => {
-                installState = 'success';
-              }}
+              onPress={() => fixture.controls.matchVersion()}
               accessibilityLabel="实际版本匹配"
             >
               {'实际版本匹配'}
@@ -247,6 +303,85 @@ export function UpdatesStateFixture() {
         </If>
       </View>
     </>
+  );
+}
+
+function UpdatesAppRootFixture() {
+  configureTransport({
+    mediaOrigin: 'http://127.0.0.1:18765',
+    async request<T>(): Promise<T> {
+      return {} as T;
+    },
+  });
+  const tv = host.params.tv === true;
+  const fixture = createUpdateAdapterFixture(!tv, host.params);
+  return (
+    <AppRoot
+      target={tv ? 'tv' : 'desktop'}
+      updates={fixture.adapter}
+      logoMark={{ url: '', size: { width: 1, height: 1 } }}
+      render={(store, updates) => (
+        <UpdatesAppContent store={store} updates={updates!} fixture={fixture} tv={tv} />
+      )}
+    />
+  );
+}
+
+function UpdatesAppContent(props: {
+  store: Store;
+  updates: Updates;
+  fixture: ReturnType<typeof createUpdateAdapterFixture>;
+  tv: boolean;
+}) {
+  cleanup(props.store.registerPlayerCheckpoint(() => props.fixture.log('save')));
+  return (
+    <View class="flex-1 flex-row bg-background">
+      <If when={host.params.sidebar === true}>
+        <Sidebar store={props.store} updates={props.updates} />
+      </If>
+      <View class="flex-1 gap-3 p-6">
+        <Text testID="state">{`phase:${props.updates.phase()}`}</Text>
+        <Text testID="events">{props.fixture.events().join(',')}</Text>
+        <Text testID="auto-update">{`auto:${props.store.settings.autoUpdate()}`}</Text>
+        <If
+          when={props.tv}
+          else={<DesktopSettingsUpdates store={props.store} updates={props.updates} />}
+        >
+          {() => <TvSettingsUpdates store={props.store} />}
+        </If>
+        <UpdateInlineActions updates={props.updates} />
+        <View class="flex-row flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onPress={() => props.fixture.controls.completeCheck()}
+            accessibilityLabel="完成检查"
+          >
+            {'完成检查'}
+          </Button>
+          <Button
+            variant="outline"
+            onPress={() => props.fixture.controls.completeDownload()}
+            accessibilityLabel="完成下载"
+          >
+            {'完成下载'}
+          </Button>
+          <Button
+            variant="outline"
+            onPress={() => props.fixture.controls.grantPermission()}
+            accessibilityLabel="授权完成"
+          >
+            {'授权完成'}
+          </Button>
+          <Button
+            variant="outline"
+            onPress={() => props.fixture.controls.matchVersion()}
+            accessibilityLabel="实际版本匹配"
+          >
+            {'实际版本匹配'}
+          </Button>
+        </View>
+      </View>
+    </View>
   );
 }
 

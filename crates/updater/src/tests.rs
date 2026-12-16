@@ -5,6 +5,7 @@ fn signed(mut change: impl FnMut(&mut serde_json::Value)) -> (Vec<u8>, String, T
     let key = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
     let mut value = serde_json::json!({
         "schemaVersion": 1, "channel": "stable", "id": "dev.hongguo.tv", "version": "1.2.3",
+        "notes": "## 本版更新\n\n### 播放体验\n\n- 改进选集切换\n",
         "platforms": { "android": { "url": format!("{PREFIX}v1.2.3/hongguo-tv-1.2.3-android-arm64.apk"),
             "sha256": "a".repeat(64), "size": 100, "versionCode": 2,
             "packageName": "dev.hongguo.tv", "minSdk": 26, "abis": ["arm64-v8a"],
@@ -31,6 +32,14 @@ fn accepts_domain_separated_exact_bytes_and_rejects_tampering() {
             .android
             .version_code,
         2
+    );
+    assert!(
+        verify_with(&bytes, &format!("{sig}\n"), &policy)
+            .unwrap()
+            .notes
+            .as_deref()
+            .unwrap()
+            .contains("播放体验")
     );
     bytes.push(b' ');
     assert!(verify_with(&bytes, &sig, &policy).is_err());
@@ -78,6 +87,17 @@ fn signed_but_wrong_identity_or_unsafe_artifact_is_rejected() {
         let (bytes, sig, policy) = signed(|v| v[field] = bad.into());
         assert!(verify_with(&bytes, &sig, &policy).is_err());
     }
+    for bad in [
+        serde_json::json!(""),
+        serde_json::json!("x".repeat(MAX_NOTES + 1)),
+    ] {
+        let (bytes, sig, policy) = signed(|value| value["notes"] = bad.clone());
+        assert!(verify_with(&bytes, &sig, &policy).is_err());
+    }
+    let (bytes, sig, policy) = signed(|value| {
+        value.as_object_mut().unwrap().remove("notes");
+    });
+    assert!(verify_with(&bytes, &sig, &policy).unwrap().notes.is_none());
 }
 #[test]
 fn bounded_file_verification_and_cleanup_preserve_other_data() {

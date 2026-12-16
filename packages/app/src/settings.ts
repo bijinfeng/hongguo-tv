@@ -14,7 +14,7 @@ export interface Preferences {
   rememberPosition: boolean;
   defaultRate: PlaybackRate;
   quietWatching: boolean;
-  autoCheckUpdates: boolean;
+  autoUpdate: boolean;
   /** Off until the user turns it on; nothing leaves the device before that. */
   diagnosticsReporting: boolean;
 }
@@ -26,7 +26,7 @@ export const defaultPreferences: Preferences = {
   rememberPosition: true,
   defaultRate: '1',
   quietWatching: false,
-  autoCheckUpdates: true,
+  autoUpdate: true,
   diagnosticsReporting: false,
 };
 
@@ -53,13 +53,20 @@ const readPreferences = (value: unknown): Preferences | undefined => {
   const defaultRate = PLAYBACK_RATES.includes(input.defaultRate as PlaybackRate)
     ? (input.defaultRate as PlaybackRate)
     : defaultPreferences.defaultRate;
+  // Older builds stored this preference as autoCheckUpdates; keep a saved "off" choice.
+  const autoUpdate =
+    typeof input.autoUpdate === 'boolean'
+      ? input.autoUpdate
+      : typeof input.autoCheckUpdates === 'boolean'
+        ? input.autoCheckUpdates
+        : defaultPreferences.autoUpdate;
   return {
     theme,
     autoplayNext: pick('autoplayNext'),
     rememberPosition: pick('rememberPosition'),
     defaultRate,
     quietWatching: pick('quietWatching'),
-    autoCheckUpdates: pick('autoCheckUpdates'),
+    autoUpdate,
     diagnosticsReporting: pick('diagnosticsReporting'),
   };
 };
@@ -87,7 +94,7 @@ export interface Settings {
   readonly rememberPosition: Accessor<boolean>;
   readonly defaultRate: Accessor<PlaybackRate>;
   readonly quietWatching: Accessor<boolean>;
-  readonly autoCheckUpdates: Accessor<boolean>;
+  readonly autoUpdate: Accessor<boolean>;
   readonly diagnosticsReporting: Accessor<boolean>;
   /** True once stored values (or their absence) were read; writes wait for it. */
   readonly loaded: Accessor<boolean>;
@@ -100,7 +107,7 @@ export interface Settings {
   setRememberPosition(value: boolean): void;
   setDefaultRate(value: PlaybackRate): void;
   setQuietWatching(value: boolean): void;
-  setAutoCheckUpdates(value: boolean): void;
+  setAutoUpdate(value: boolean): void;
   /**
    * Turns diagnostics reporting on or off, asking the host first: a host that refuses leaves
    * the stored preference as it was, so the surface never shows a state the host did not take.
@@ -128,7 +135,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const rememberPosition = signal(defaultPreferences.rememberPosition);
   const defaultRate = signal<PlaybackRate>(defaultPreferences.defaultRate);
   const quietWatching = signal(defaultPreferences.quietWatching);
-  const autoCheckUpdates = signal(defaultPreferences.autoCheckUpdates);
+  const autoUpdate = signal(defaultPreferences.autoUpdate);
   const diagnosticsReporting = signal(defaultPreferences.diagnosticsReporting);
   const loaded = signal(false);
   const error = signal('');
@@ -143,7 +150,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     rememberPosition: rememberPosition(),
     defaultRate: defaultRate(),
     quietWatching: quietWatching(),
-    autoCheckUpdates: autoCheckUpdates(),
+    autoUpdate: autoUpdate(),
     diagnosticsReporting: diagnosticsReporting(),
   });
   const apply = (values: Preferences) => {
@@ -152,7 +159,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     rememberPosition.set(values.rememberPosition);
     defaultRate.set(values.defaultRate);
     quietWatching.set(values.quietWatching);
-    autoCheckUpdates.set(values.autoCheckUpdates);
+    autoUpdate.set(values.autoUpdate);
     diagnosticsReporting.set(values.diagnosticsReporting);
   };
   const readFailed = () => error().startsWith('设置未能读取');
@@ -199,11 +206,11 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const load = async () => {
     try {
       const raw = await storage.getItem(SETTINGS_STORAGE_KEY);
-      loaded.set(true);
       error.set('');
       if (!raw) {
         applyColorScheme(theme());
         replayConsent(diagnosticsReporting());
+        loaded.set(true);
         return;
       }
       const stored = readPreferences(JSON.parse(raw));
@@ -211,16 +218,18 @@ export function createSettings(options: SettingsOptions = {}): Settings {
         error.set('已保存的设置无法识别，正在使用默认设置');
         applyColorScheme(theme());
         replayConsent(diagnosticsReporting());
+        loaded.set(true);
         return;
       }
       apply(stored);
       applyColorScheme(stored.theme);
       replayConsent(stored.diagnosticsReporting);
-    } catch {
       loaded.set(true);
+    } catch {
       error.set('设置未能读取，正在使用默认设置');
       applyColorScheme(theme());
       replayConsent(diagnosticsReporting());
+      loaded.set(true);
     }
   };
   void load();
@@ -232,7 +241,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     rememberPosition: () => rememberPosition(),
     defaultRate: () => defaultRate(),
     quietWatching: () => quietWatching(),
-    autoCheckUpdates: () => autoCheckUpdates(),
+    autoUpdate: () => autoUpdate(),
     diagnosticsReporting: () => diagnosticsReporting(),
     loaded: () => loaded(),
     error: () => error(),
@@ -252,8 +261,8 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     setQuietWatching(value) {
       change('quietWatching', value);
     },
-    setAutoCheckUpdates(value) {
-      change('autoCheckUpdates', value);
+    setAutoUpdate(value) {
+      change('autoUpdate', value);
     },
     async setDiagnosticsReporting(value) {
       // The host owns the reporter, so it answers first: a refusal must not look like consent.

@@ -15,6 +15,8 @@ nsh-icon-lucide = "=0.2.3"
 nsh-longbridge.workspace = true
 nsh-core.workspace = true
 hongguo-native-bridge.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

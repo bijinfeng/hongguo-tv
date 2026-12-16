@@ -50,6 +50,50 @@ jobs:
           tool: cargo-deny@0.20.2
       - run: pnpm security
 
+  release-notes:
+    name: Generate canonical release notes
+    needs: [security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve release commit range
+        id: range
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$SOURCE_SHA^" 2>/dev/null || true)
+          echo "commits=${previous:+$previous..}$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+      - name: Generate release notes
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          version: v2.14.2
+          config: .cliff.toml
+          args: --no-exec --tag ${{ inputs.tag }} ${{ steps.range.outputs.commits }} --output ${{ runner.temp }}/release-notes/notes.md
+      - name: Validate generated release notes
+        run: |
+          notes="$RUNNER_TEMP/release-notes/notes.md"
+          test -s "$notes"
+          test "$(wc -c < "$notes")" -le 16384
+          test "$(head -n 1 "$notes")" = "## 本版更新"
+          grep -q '^### ' "$notes"
+          grep -q '^- ' "$notes"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes
+          if-no-files-found: error
+          retention-days: 14
+
   secrets:
     name: Scan the exact release source history for credentials
     needs: [quality]
@@ -193,7 +237,7 @@ jobs:
 
   desktop-manifest:
     name: Sign desktop update metadata
-    needs: [desktop]
+    needs: [desktop, release-notes]
     runs-on: ubuntu-24.04
     environment: release-signing
     timeout-minutes: 20
@@ -214,6 +258,10 @@ jobs:
           pattern: desktop-*
           path: ${{ runner.temp }}/desktop-platforms
           merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes
       - name: Sign the three-platform update manifest
         env:
           DESKTOP_UPDATE_MANIFEST_KEY: ${{ secrets.DESKTOP_UPDATE_MANIFEST_KEY }}
@@ -232,7 +280,8 @@ jobs:
             --dir "$RUNNER_TEMP/desktop-platforms" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$SOURCE_SHA" \
-            --key "$key"
+            --key "$key" \
+            --notes "$RUNNER_TEMP/release-notes/notes.md"
       - name: Remove desktop signing material
         if: always()
         run: |
@@ -247,7 +296,7 @@ jobs:
 
   tv:
     name: Build signed TV release
-    needs: [security]
+    needs: [security, release-notes]
     runs-on: ubuntu-24.04
     environment: release-signing
     timeout-minutes: 60
@@ -266,6 +315,10 @@ jobs:
         with:
           components: android
       - uses: ./.github/actions/setup-tv
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes
       - run: pnpm setup:workspace
       - name: Validate release identity
         env:
@@ -350,7 +403,8 @@ jobs:
             --source-sha "$sha" \
             --badging "$RUNNER_TEMP/tv-badging.txt" \
             --certificates "$RUNNER_TEMP/tv-certificates.txt" \
-            --key "$TV_UPDATE_MANIFEST_KEY_FILE"
+            --key "$TV_UPDATE_MANIFEST_KEY_FILE" \
+            --notes "$RUNNER_TEMP/release-notes/notes.md"
       - name: Remove TV signing materials
         if: always()
         run: |
@@ -440,7 +494,7 @@ jobs:
 
   publish:
     name: Publish GitHub Release and update metadata
-    needs: [desktop-manifest, tv, status, sbom, secrets]
+    needs: [desktop-manifest, tv, status, sbom, secrets, release-notes]
     permissions:
       contents: write
       id-token: write
@@ -472,7 +526,8 @@ jobs:
             --desktop-dir "$RUNNER_TEMP/release/desktop-release" \
             --tv-dir "$RUNNER_TEMP/release/tv-release" \
             --repository "$GITHUB_REPOSITORY" \
-            --source-sha "$SOURCE_SHA"
+            --source-sha "$SOURCE_SHA" \
+            --notes "$RUNNER_TEMP/release/release-notes/notes.md"
       - name: Attest the built release assets
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -505,6 +560,7 @@ jobs:
           desktop="$RUNNER_TEMP/release/desktop-release"
           tv="$RUNNER_TEMP/release/tv-release"
           status="$RUNNER_TEMP/release/status-release"
+          notes="$RUNNER_TEMP/release/release-notes/notes.md"
           sbom="$RUNNER_TEMP/release/sbom"
           # anchore/sbom-action names the uploaded artifact `sbom`, so its single file may
           # arrive without the configured output-file extension; upload it under the stable name.
@@ -515,7 +571,7 @@ jobs:
             --verify-tag \
             --draft \
             --title "Hongguo TV $version" \
-            --notes "macOS, Windows and Linux desktop builds with signed update metadata, a per-user Windows installer, the signed Android TV APK, and the static Linux x86_64 status service binary for $RELEASE_TAG."
+            --notes-file "$notes"
           test "$(gh api "repos/${GITHUB_REPOSITORY}/commits/${RELEASE_TAG}" --jq '.sha')" = "$SOURCE_SHA"
           gh release upload "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
@@ -538,11 +594,14 @@ jobs:
             "$tv/tv-SHA256SUMS#tv-SHA256SUMS"
           readback="$RUNNER_TEMP/release-readback"
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$readback"
+          test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)" = \
+            "$(cat "$notes")"
           node tooling/src/update-manifest.mjs verify \
             --desktop-dir "$readback" \
             --tv-dir "$readback" \
             --repository "$GITHUB_REPOSITORY" \
-            --source-sha "$SOURCE_SHA"
+            --source-sha "$SOURCE_SHA" \
+            --notes "$notes"
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
       - name: Verify anonymous Release downloads
         env:
@@ -564,7 +623,8 @@ jobs:
             --desktop-dir "$downloaded" \
             --tv-dir "$downloaded" \
             --repository "$GITHUB_REPOSITORY" \
-            --source-sha "$SOURCE_SHA"
+            --source-sha "$SOURCE_SHA" \
+            --notes "$RUNNER_TEMP/release/release-notes/notes.md"
       - name: Promote verified Release to latest
         env:
           GH_TOKEN: ${{ github.token }}

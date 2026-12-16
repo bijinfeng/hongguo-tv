@@ -5,11 +5,13 @@ import { token, View } from 'nsh';
 import { DesktopNavigation } from '../shell/Navigation';
 import { desktopSidebarWidth } from '../shell/ContentColumn';
 import { AccountButton } from './AccountButton';
+import { DesktopUpdate } from './DesktopUpdate';
 
 import type { Store } from '../store';
+import type { Updates } from '../updates';
 
 /** Desktop and web outer rail: primary destinations and account. */
-export function Sidebar(props: { store: Store }) {
+export function Sidebar(props: { store: Store; updates?: Updates }) {
   const goingDark = () => props.store.settings.theme() !== 'dark';
   const themeLabel = () => (goingDark() ? '切换到深色' : '切换到浅色');
   const settingsCurrent = () => props.store.nav.routes().at(-1)?.name === 'settings';
@@ -30,64 +32,69 @@ export function Sidebar(props: { store: Store }) {
       </View>
       <View class="flex-row items-center justify-between">
         <AccountButton store={props.store} />
-        <CardControls label="快捷设置" onNavigate={props.store.noteFocusIntent} gap={space('sm')}>
-          <CardControl
-            enabled={() => true}
-            render={(control) => (
-              <View
-                style={
-                  settingsCurrent()
-                    ? {
-                        backgroundColor: token('navigation-selected'),
-                        borderRadius: controlMetrics('md').radius,
-                      }
-                    : undefined
-                }
-              >
+        <View class="flex-row items-center" style={{ gap: space('sm') }}>
+          <If when={props.updates}>
+            <DesktopUpdate updates={props.updates!} />
+          </If>
+          <CardControls label="快捷设置" onNavigate={props.store.noteFocusIntent} gap={space('sm')}>
+            <CardControl
+              enabled={() => true}
+              render={(control) => (
+                <View
+                  style={
+                    settingsCurrent()
+                      ? {
+                          backgroundColor: token('navigation-selected'),
+                          borderRadius: controlMetrics('md').radius,
+                        }
+                      : undefined
+                  }
+                >
+                  <Button
+                    testID="nav-settings"
+                    variant={settingsCurrent() ? 'link' : 'ghost'}
+                    size="md"
+                    iconOnly
+                    icon="settings"
+                    accessibilityLabel="设置"
+                    tooltip="设置"
+                    selected={settingsCurrent()}
+                    accessibilityState={{
+                      current: settingsCurrent() ? 'page' : undefined,
+                    }}
+                    ref={(ref) => {
+                      control.ref(ref);
+                      props.store.primaryRef('settings', ref);
+                    }}
+                    onFocus={control.onFocus}
+                    onBlur={control.onBlur}
+                    onPress={() => props.store.settingsPage()}
+                  />
+                </View>
+              )}
+            />
+            <CardControl
+              enabled={() => true}
+              render={(control) => (
                 <Button
-                  testID="nav-settings"
-                  variant={settingsCurrent() ? 'link' : 'ghost'}
+                  testID="nav-theme"
+                  variant="ghost"
                   size="md"
-                  iconOnly
-                  icon="settings"
-                  accessibilityLabel="设置"
-                  tooltip="设置"
-                  selected={settingsCurrent()}
-                  accessibilityState={{
-                    current: settingsCurrent() ? 'page' : undefined,
-                  }}
-                  ref={(ref) => {
-                    control.ref(ref);
-                    props.store.primaryRef('settings', ref);
-                  }}
+                  // Longbridge iconOnly hides children, including the Sun and Moon glyphs.
+                  style={{ width: controlMetrics('md').height, paddingHorizontal: 0 }}
+                  accessibilityLabel={themeLabel()}
+                  tooltip={themeLabel()}
+                  ref={control.ref}
                   onFocus={control.onFocus}
                   onBlur={control.onBlur}
-                  onPress={() => props.store.settingsPage()}
-                />
-              </View>
-            )}
-          />
-          <CardControl
-            enabled={() => true}
-            render={(control) => (
-              <Button
-                testID="nav-theme"
-                variant="ghost"
-                size="md"
-                // Longbridge iconOnly hides children, including the Sun and Moon glyphs.
-                style={{ width: controlMetrics('md').height, paddingHorizontal: 0 }}
-                accessibilityLabel={themeLabel()}
-                tooltip={themeLabel()}
-                ref={control.ref}
-                onFocus={control.onFocus}
-                onBlur={control.onBlur}
-                onPress={() => props.store.settings.setTheme(goingDark() ? 'dark' : 'light')}
-              >
-                <Icon icon={goingDark() ? Moon : Sun} />
-              </Button>
-            )}
-          />
-        </CardControls>
+                  onPress={() => props.store.settings.setTheme(goingDark() ? 'dark' : 'light')}
+                >
+                  <Icon icon={goingDark() ? Moon : Sun} />
+                </Button>
+              )}
+            />
+          </CardControls>
+        </View>
       </View>
     </View>
   );

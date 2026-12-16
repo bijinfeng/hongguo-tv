@@ -126,7 +126,7 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
         </If>
         <View class="flex-1 flex-row min-h-0">
           <If when={!cinema()}>
-            <Sidebar store={props.store} />
+            <Sidebar store={props.store} updates={props.updates} />
           </If>
           <View
             testID="desktop-content"

@@ -1,4 +1,4 @@
-import { cleanup, effect, keymap, type ImageAsset, type JSX } from 'nsh';
+import { cleanup, effect, keymap, untracked, type ImageAsset, type JSX } from 'nsh';
 import type { ProductTarget } from '@hongguo/ui';
 import { createUpdates, type UpdateAdapter, type Updates } from '../updates';
 import { createStore, type FocusSource, type Store } from '../store';
@@ -30,13 +30,14 @@ export function AppRoot(
   );
   const updates = props.updates
     ? createUpdates(props.updates, store.prepareUpdate, {
-        autoCheck: () => store.settings.loaded() && store.settings.autoCheckUpdates(),
+        autoUpdate: () => store.settings.loaded() && store.settings.autoUpdate(),
       })
     : undefined;
-  // A saved preference loads after the service probe; catch up once it decides checking is on.
+  // The saved switch can arrive after the service probe; let the controller own phase decisions
+  // so this effect depends only on the preference, not on every update phase it triggers.
   effect(() => {
-    if (!updates || !store.settings.loaded() || !store.settings.autoCheckUpdates()) return;
-    if (updates.phase() === 'idle') void updates.check();
+    if (!updates || !store.settings.loaded() || !store.settings.autoUpdate()) return;
+    untracked(() => void updates.resumeAutoUpdate());
   });
   cleanup(() => {
     const drained = store.shutdown();
