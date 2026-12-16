@@ -1,4 +1,4 @@
-import { View, context, type JSX } from 'nsh';
+import { View, context, token, type JSX } from 'nsh';
 import { space } from './foundation';
 import { UiText } from './display';
 
@@ -28,8 +28,9 @@ export function SettingsSection(props: SettingsSectionProps) {
         <UiText role="section">{props.title}</UiText>
       </If>
       <View
-        class={panel ? 'rounded-xl bg-muted/30' : undefined}
+        class={panel ? 'rounded-xl' : undefined}
         style={{
+          backgroundColor: panel ? token('surface-subtle') : undefined,
           gap: divided() ? space('none') : space('xs'),
           paddingHorizontal: panel ? space('md') : undefined,
           paddingVertical: panel ? space('xxs') : undefined,

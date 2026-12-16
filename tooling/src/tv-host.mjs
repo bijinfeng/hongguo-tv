@@ -165,10 +165,31 @@ export async function writeTvThemeResources(
   generated,
   colorNames = ['background', 'cinema-focus'],
 ) {
+  // The Android host needs a few base-neutral values before NSH loads its theme.
+  // App theme entries still win when present; omitted official tokens keep these defaults.
+  const baseColors = {
+    light: {
+      background: '#ffffffff',
+      foreground: '#0a0a0aff',
+      primary: '#171717ff',
+      'primary-foreground': '#fafafaff',
+    },
+    dark: {
+      background: '#0a0a0aff',
+      foreground: '#fafafaff',
+      primary: '#e5e5e5ff',
+      'primary-foreground': '#171717ff',
+    },
+  };
   const androidColors = new Set([...colorNames, 'foreground']);
-  const dimensions = ['radius', 'radius-lg']
-    .map((name) => {
-      const value = theme.cssVars.theme[name];
+  const tokenValue = (tokens, name, fallback) =>
+    Object.hasOwn(tokens, name) ? tokens[name] : fallback;
+  const radius = tokenValue(theme.cssVars.theme, 'radius', 10);
+  const dimensions = [
+    ['radius', radius],
+    ['radius-lg', tokenValue(theme.cssVars.theme, 'radius-lg', radius)],
+  ]
+    .map(([name, value]) => {
       if (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
         throw new Error(`TV theme ${name} must be a finite nonnegative number`);
       return `<dimen name="tv_${name.replaceAll('-', '_')}">${value}dp</dimen>`;
@@ -180,7 +201,7 @@ export async function writeTvThemeResources(
   ].map(([mode, directory]) => {
     const colors = Array.from(androidColors)
       .map((name) => {
-        const color = theme.cssVars[mode][name];
+        const color = tokenValue(theme.cssVars[mode], name, baseColors[mode][name]);
         if (typeof color !== 'string' || !/^#[a-f\d]{6}(?:[a-f\d]{2})?$/i.test(color))
           throw new Error(`TV theme ${mode}.${name} must be a resolved hex color`);
         const argb = color.length === 9 ? `#${color.slice(7)}${color.slice(1, 7)}` : color;

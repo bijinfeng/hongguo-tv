@@ -40,7 +40,7 @@ import type { ReservationItem } from '@hongguo/core-client';
 import type { Store } from '../store';
 
 const rowFrame = () => ({
-  class: 'flex-row items-center rounded-xl bg-muted/30',
+  class: 'flex-row items-center rounded-xl bg-surface-subtle',
   style: { gap: space('md'), paddingHorizontal: space('md'), paddingVertical: space('sm') },
 });
 
@@ -71,7 +71,7 @@ export function Reservations(props: { store: Store }) {
           {'刷新'}
         </Button>
       </View>
-      <View class="self-start rounded-lg bg-muted/50" style={{ padding: space('xxs') }}>
+      <View class="self-start rounded-lg bg-surface-subtle" style={{ padding: space('xxs') }}>
         <CardControls label="预约状态" onNavigate={page.noteFocusIntent} gap={space('xxs')}>
           <Each of={reservationModes} key={(value) => value}>
             {(value) => (
@@ -105,7 +105,7 @@ export function Reservations(props: { store: Store }) {
         </CardControls>
       </View>
       <If when={!page.signedIn()}>
-        <View class="rounded-xl bg-muted/30">
+        <View class="rounded-xl bg-surface-subtle">
           <SignedOut
             testID="reservations-signed-out"
             subject="reservations"
@@ -127,7 +127,7 @@ export function Reservations(props: { store: Store }) {
         />
       </If>
       <If when={page.signedIn() && page.reservations.snapshot() && !page.items().length}>
-        <View class="rounded-xl bg-muted/30">
+        <View class="rounded-xl bg-surface-subtle">
           <Empty testID="reservations-empty">
             <EmptyHeader>
               <EmptyMedia variant="icon">

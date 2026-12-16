@@ -1,190 +1,227 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { compile, readBlocks } from '../src/codegen.mjs';
 
-const source = await readFile(resolve(import.meta.dirname, '../../DESIGN.md'), 'utf8');
-// A small resolved registry fixture keeps file-only tooling checks independent of the NSH cache.
-const official = {
-  cssVars: {
-    theme: {
-      spacing: 4,
-      radius: 10,
-      'text-xs': 12,
-      'text-sm': 14,
-      'text-base': 16,
-      'text-lg': 18,
-      'control-height-xs': 24,
-      'control-height-sm': 28,
-      'control-height-md': 32,
-      'control-height-lg': 36,
-      'control-height-touch-xs': 32,
-      'control-height-touch-sm': 36,
-      'control-height-touch-md': 40,
-      'control-height-touch-lg': 48,
-      'button-height-xs': 24,
-      'button-height-sm': 28,
-      'button-height-md': 32,
-      'button-height-lg': 36,
-      'button-height-touch-xs': 32,
-      'button-height-sm-touch': 36,
-      'button-height-md-touch': 40,
-      'button-height-lg-touch': 48,
-      'icon-size-xs': 12,
-      'icon-size-sm': 14,
-      'icon-size-md': 16,
-      'icon-size-lg': 16,
-    },
-    light: { background: '#ffffffff', muted: '#f5f5f5ff', primary: '#171717ff' },
-    dark: { background: '#171717ff', muted: '#262626ff', primary: '#fafafaff' },
-  },
-};
-const tvOverrides = {
-  'text-display': '28px',
-  'text-page': '22px',
-  'text-section': '18px',
-  'text-title': '18px',
-  'text-content-title': '14px',
-  'text-body': '14px',
-  'text-meta': '12px',
-  'text-caption': '12px',
-  'text-numeric': '12px',
-  'control-height-sm': 32,
-  'control-height-md': 36,
-  'control-height-lg': 40,
-  'control-height-touch-sm': 32,
-  'control-height-touch-md': 36,
-  'control-height-touch-lg': 40,
-  'button-height-sm': 32,
-  'button-height-md': 36,
-  'button-height-lg': 40,
-  'button-height-sm-touch': 32,
-  'button-height-md-touch': 36,
-  'button-height-lg-touch': 40,
-  'icon-size-sm': 16,
-  'icon-size-md': 18,
-  'icon-size-lg': 20,
-};
-const block = (name, body) => `\n\`\`\`yaml\n${name}:\n${body}\`\`\`\n`;
+const uiRoot = resolve(import.meta.dirname, '../../packages/ui');
+const readTheme = async (name) => JSON.parse(await readFile(resolve(uiRoot, name), 'utf8')).cssVars;
+const desktop = await readTheme('theme.json');
+const tv = await readTheme('theme.tv.json');
 
-test('keeps official desktop defaults and applies only the documented TV contract', () => {
-  const result = compile(source, official);
-  const overridden = new Set(Object.keys(tvOverrides));
-  for (const [section, tokens] of Object.entries(official.cssVars))
-    for (const [name, value] of Object.entries(tokens)) {
-      assert.equal(result.themes.desktop.cssVars[section][name], value, `desktop:${name}`);
-      if (!(section === 'theme' && overridden.has(name)))
-        assert.equal(result.themes.tv.cssVars[section][name], value, `tv:${name}`);
-    }
-  for (const [target, theme] of Object.entries(result.themes)) {
-    assert.equal(theme.cssVars.theme['space-sm'], '12px');
-    assert.equal(
-      theme.cssVars.light['skeleton-surface'],
-      official.cssVars.light.muted,
-      `${target}:light skeleton`,
-    );
-    assert.equal(
-      theme.cssVars.dark['skeleton-surface'],
-      official.cssVars.dark.muted,
-      `${target}:dark skeleton`,
-    );
-    assert.ok(!Object.keys(theme.cssVars.theme).some((name) => /^control-(sm|md|lg)-/.test(name)));
+const productColors = [
+  'brand',
+  'brand-foreground',
+  'discovery-art',
+  'surface-subtle',
+  'surface-strong',
+  'surface-hover',
+  'surface-active',
+  'surface-selected',
+  'navigation-selected',
+  'choice-selected',
+  'divider-subtle',
+  'cinema',
+  'cinema-foreground',
+  'cinema-muted',
+  'cinema-control',
+  'cinema-active',
+  'cinema-focus',
+  'cinema-transparent',
+];
+const textRoles = [
+  'text-display',
+  'text-page',
+  'text-section',
+  'text-title',
+  'text-content-title',
+  'text-body',
+  'text-meta',
+  'text-caption',
+  'text-numeric',
+];
+const measuredControlTokens = [
+  'control-height-xs',
+  'control-height-sm',
+  'control-height-md',
+  'control-height-lg',
+  'control-height-touch-xs',
+  'control-height-touch-sm',
+  'control-height-touch-md',
+  'control-height-touch-lg',
+  'icon-size-xs',
+  'icon-size-sm',
+  'icon-size-md',
+  'icon-size-lg',
+];
+
+test('themes keep product roles and only the official control sizes our layout measures', () => {
+  const themeKeys = ['spacing', 'text-control', ...measuredControlTokens, ...textRoles];
+  for (const [target, theme] of Object.entries({ desktop, tv })) {
+    assert.deepEqual(Object.keys(theme.theme).sort(), [...themeKeys].sort(), `${target}:theme`);
+    for (const appearance of ['light', 'dark'])
+      assert.deepEqual(
+        Object.keys(theme[appearance]).sort(),
+        [...productColors].sort(),
+        `${target}:${appearance}`,
+      );
   }
-  assert.equal(result.themes.desktop.cssVars.theme['text-display'], '32px');
-  assert.equal(result.themes.desktop.cssVars.theme['text-page'], '24px');
-  assert.equal(result.themes.desktop.cssVars.theme['text-section'], '20px');
-  assert.equal(result.themes.desktop.cssVars.theme['text-title'], '18px');
-  assert.equal(result.themes.desktop.cssVars.theme['text-content-title'], '18px');
-  assert.equal(result.themes.desktop.cssVars.theme['text-body'], '16px');
-  assert.equal(result.themes.desktop.cssVars.theme['text-meta'], '14px');
-  assert.equal(result.themes.desktop.cssVars.theme['text-caption'], '12px');
-  assert.equal(result.themes.desktop.cssVars.theme['text-numeric'], '14px');
-  for (const [name, value] of Object.entries(tvOverrides))
-    assert.equal(result.themes.tv.cssVars.theme[name], value, `tv:${name}`);
-  assert.notDeepEqual(result.themes.desktop, result.themes.tv);
-  assert.equal(result.ratios.body.lineHeight, 1.5);
-  assert.equal(Object.keys(result.ratios).length, 9);
+  for (const key of [
+    'background',
+    'foreground',
+    'primary',
+    'input',
+    'border',
+    'button-default',
+    'button-padding-x-md',
+    'input-height-md',
+    'radius-lg',
+    'text-lg',
+    'space-md',
+  ])
+    assert.ok(!(key in desktop.theme) && !(key in desktop.light), `does not copy ${key}`);
 });
 
-test('content aliases follow the official values instead of copying a second scale', () => {
-  const changed = structuredClone(official);
-  changed.cssVars.theme.spacing = 5;
-  changed.cssVars.theme['text-base'] = 18;
-  const result = compile(source, changed);
-  assert.equal(result.themes.desktop.cssVars.theme['space-sm'], '15px');
-  assert.equal(result.themes.desktop.cssVars.theme['text-body'], '18px');
-  assert.equal(result.themes.desktop.cssVars.theme['control-height-md'], 32);
-  // The TV role is a theme decision, not a copy of the desktop alias.
-  assert.equal(result.themes.tv.cssVars.theme['text-body'], '14px');
+test('desktop and TV keep their documented content and control sizes', () => {
+  assert.equal(desktop.theme.spacing, '4px');
+  assert.equal(desktop.theme['text-control'], '14px');
+  assert.deepEqual(
+    measuredControlTokens.map((name) => desktop.theme[name]),
+    [
+      '24px',
+      '28px',
+      '32px',
+      '36px',
+      '32px',
+      '36px',
+      '40px',
+      '48px',
+      '12px',
+      '14px',
+      '16px',
+      '16px',
+    ],
+  );
+  assert.deepEqual(
+    textRoles.map((name) => desktop.theme[name]),
+    ['32px', '24px', '20px', '18px', '18px', '16px', '14px', '12px', '14px'],
+  );
+
+  assert.equal(tv.theme.spacing, '4px');
+  assert.equal(tv.theme['text-control'], '14px');
+  assert.deepEqual(
+    measuredControlTokens.map((name) => tv.theme[name]),
+    [
+      '24px',
+      '32px',
+      '36px',
+      '40px',
+      '32px',
+      '32px',
+      '36px',
+      '40px',
+      '12px',
+      '16px',
+      '18px',
+      '20px',
+    ],
+  );
+  assert.deepEqual(
+    textRoles.map((name) => tv.theme[name]),
+    ['28px', '22px', '18px', '18px', '14px', '14px', '12px', '12px', '12px'],
+  );
+  // Button, input and menu sizes derive inside nsh-longbridge from these values.
+  for (const name of ['button-height-lg', 'button-padding-x-lg', 'input-height-lg', 'radius-lg'])
+    assert.ok(!(name in tv.theme), `TV theme derives ${name}`);
 });
 
-test('rejects the retired base color, radius and control groups', () => {
-  for (const name of ['colors', 'colors-tv', 'rounded', 'rounded-tv', 'controls', 'spacing'])
-    assert.throws(
-      () => compile(source + block(name, '  primary: 123\n'), official),
-      /unsupported design/,
-    );
-  assert.throws(
-    () => compile(source.replace('    brand:', '    primary:'), official),
-    /unsupported red-product color/,
-  );
-  assert.throws(
-    () => compile(source.replace('    xxs: 1', '    button-padding: 1'), official),
-    /unsupported red-product.spacing/,
-  );
+test('content surfaces share one ordered scale and stay tied to the official foreground and background', () => {
+  const surface = (percent) =>
+    `color-mix(in oklab, var(--foreground) ${percent}%, var(--background))`;
+  const percent = (value) => Number(value.match(/var\(--foreground\) (\d+)%/)[1]);
+  for (const [target, theme] of Object.entries({ desktop, tv })) {
+    for (const appearance of ['light', 'dark']) {
+      const colors = theme[appearance];
+      for (const name of [
+        'surface-subtle',
+        'surface-strong',
+        'surface-hover',
+        'surface-active',
+        'surface-selected',
+        'navigation-selected',
+        'choice-selected',
+      ]) {
+        assert.match(colors[name], /var\(--background\)\)$/, `${target}:${appearance}:${name}`);
+        assert.doesNotMatch(colors[name], /transparent/, `${target}:${appearance}:${name}`);
+      }
+      assert.ok(
+        percent(colors['surface-subtle']) < percent(colors['surface-strong']) &&
+          percent(colors['surface-strong']) < percent(colors['surface-hover']) &&
+          percent(colors['surface-hover']) < percent(colors['surface-active']),
+        `${target}:${appearance} surface fill order`,
+      );
+      assert.equal(colors['surface-active'], colors['surface-selected']);
+      assert.equal(
+        colors['divider-subtle'],
+        'color-mix(in oklab, var(--foreground) 8%, transparent)',
+      );
+    }
+    assert.equal(theme.light['surface-subtle'], surface(2));
+    assert.equal(theme.light['surface-strong'], surface(4));
+    assert.equal(theme.light['surface-hover'], surface(7));
+    assert.equal(theme.light['surface-active'], surface(10));
+    assert.equal(theme.light['navigation-selected'], surface(6));
+    assert.equal(theme.light['choice-selected'], surface(8));
+    assert.equal(theme.dark['surface-subtle'], surface(7));
+    assert.equal(theme.dark['surface-strong'], surface(15));
+    assert.equal(theme.dark['surface-hover'], surface(21));
+    assert.equal(theme.dark['surface-active'], surface(27));
+    assert.equal(theme.dark['navigation-selected'], surface(15));
+    assert.equal(theme.dark['choice-selected'], surface(21));
+  }
+  assert.deepEqual(desktop.light, tv.light);
+  assert.deepEqual(desktop.dark, tv.dark);
 });
 
-test('rejects unsupported TV tokens and roles', () => {
-  assert.throws(
-    () =>
-      compile(
-        source.replace('    icon-size-lg: 20', '    icon-size-lg: 20\n    radius-lg: 12'),
-        official,
-      ),
-    /unsupported TV token radius-lg/,
-  );
-  assert.throws(
-    () => compile(source.replace('    button-height-lg: 40', '    button-height-lg: -1'), official),
-    /invalid TV token button-height-lg/,
-  );
-  const start = source.indexOf('red-typography-tv:');
-  assert.ok(start > 0);
-  const withoutBody = source.slice(0, start) + source.slice(start).replace('  body:', '  unowned:');
-  assert.throws(() => compile(withoutBody, official), /unsupported red-typography-tv/);
+test('official theme copying and the design token generator are retired', async () => {
+  const sources = await readFile(resolve(uiRoot, 'src/foundation.ts'), 'utf8');
+  const typography = await readFile(resolve(uiRoot, 'src/typography.ts'), 'utf8');
+  const packageScripts = JSON.parse(
+    await readFile(resolve(import.meta.dirname, '../../package.json'), 'utf8'),
+  ).scripts;
+  const design = await readFile(resolve(import.meta.dirname, '../../DESIGN.md'), 'utf8');
+  const uiFiles = await readdir(resolve(uiRoot, 'src'));
+  assert.ok(!uiFiles.includes('tokens.generated.ts'));
+  assert.doesNotMatch(typography, /tokens\.generated/);
+  assert.match(typography, /const typeTokens = \{/);
+  for (const name of ['button-padding-x-', 'button-radius', 'font-weight-semibold', 'space-'])
+    assert.ok(!sources.includes(name), `foundation derives ${name} from the official seed`);
+  assert.ok(!('design:codegen' in packageScripts));
+  assert.doesNotMatch(design, /```yaml\nofficial:/);
+  assert.doesNotMatch(design, /pnpm design:codegen/);
 });
 
-test('rejects missing content roles, unknown references and malformed color pairs', () => {
-  assert.throws(
-    () => compile(source.replace('  numeric:', '  unowned:'), official),
-    /unsupported red-typography/,
-  );
-  assert.throws(
-    () => compile(source.replace('var(--text-base)', 'var(--missing)'), official),
-    /invalid typography.body.font-size/,
-  );
-  assert.throws(
-    () => compile(source.replace('var(--text-base)', 'var(--primary)'), official),
-    /invalid typography.body.font-size/,
-  );
-  assert.throws(
-    () => compile(source.replace('var(--muted)', 'var(--missing)'), official),
-    /unknown official color/,
-  );
-  assert.throws(
-    () => compile(source.replace("light: '#fa7705'", "light: 'orange'"), official),
-    /invalid color brand.light/,
-  );
-  assert.throws(
-    () => compile(source.replace('    none: 0', '    none: -1'), official),
-    /non-negative spacing multiplier/,
-  );
-});
-
-test('rejects duplicate or unsupported design input instead of silently dropping it', () => {
-  assert.throws(
-    () => readBlocks(source + block('official', '  commit: fake\n')),
-    /duplicate token/,
-  );
-  assert.throws(() => readBlocks(source.replace('    brand:', '   brand:')), /unsupported YAML/);
+test('product surfaces use named roles instead of ad-hoc opacity', async () => {
+  const roots = [
+    resolve(import.meta.dirname, '../../packages/app/src'),
+    resolve(import.meta.dirname, '../../packages/ui/src'),
+  ];
+  const offenders = [];
+  const retired = /(?:settings-surface|settings-divider|skeleton-surface)/;
+  for (const root of roots) {
+    for (const file of await readdir(root, { recursive: true })) {
+      if (!file.endsWith('.tsx')) continue;
+      const lines = (await readFile(resolve(root, file), 'utf8')).split('\n');
+      lines.forEach((line, index) => {
+        const surface =
+          /bg-muted\/\d+/.test(line) ||
+          /active:bg-border/.test(line) ||
+          /active:bg-surface-selected\b/.test(line) ||
+          /(?:hover|focus-within):bg-muted\b/.test(line) ||
+          retired.test(line) ||
+          (/bg-accent(?!-)/.test(line) && !/selection:bg-accent/.test(line));
+        if (surface) offenders.push(`${file}:${index + 1}: ${line.trim()}`);
+      });
+    }
+  }
+  assert.deepEqual(offenders, []);
 });

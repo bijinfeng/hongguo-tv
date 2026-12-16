@@ -24,7 +24,7 @@ import type { Store } from '../store';
 
 const description = '追更有更新或预约的剧上线时，会在这里提醒你。';
 const rowFrame = (unread = false) => ({
-  class: `flex-row min-w-0 items-center rounded-xl ${unread ? 'bg-muted/60' : 'bg-muted/30'}`,
+  class: `flex-row min-w-0 items-center rounded-xl ${unread ? 'bg-surface-strong' : 'bg-surface-subtle'}`,
   style: { gap: space('md'), paddingHorizontal: space('md'), paddingVertical: space('sm') },
 });
 
@@ -72,7 +72,7 @@ export function Notifications(props: { store: Store }) {
         </If>
       </View>
       <If when={!page.signedIn()}>
-        <View class="rounded-xl bg-muted/30">
+        <View class="rounded-xl bg-surface-subtle">
           <SignedOut
             testID="notifications-signed-out"
             subject="notifications"
@@ -141,6 +141,7 @@ function DesktopNotificationRow(props: {
 }) {
   const register = notificationRowActions(props);
   const unread = () => !props.item.read;
+  const detailTone = () => (unread() ? 'default' : 'muted');
   return (
     <View
       class={rowFrame(unread()).class}
@@ -168,13 +169,13 @@ function DesktopNotificationRow(props: {
               <Badge variant="default">{'未读'}</Badge>
             </If>
           </View>
-          <UiText role="meta" tone="muted">
+          <UiText role="meta" tone={detailTone()}>
             {notificationRepeatsEpisode(props.item)
               ? `更新至第 ${props.item.episode} 集`
               : notificationDetail(props.item)}
           </UiText>
           <If when={props.item.episode !== undefined && !notificationRepeatsEpisode(props.item)}>
-            <UiText role="meta" tone="muted">{`第 ${props.item.episode} 集`}</UiText>
+            <UiText role="meta" tone={detailTone()}>{`第 ${props.item.episode} 集`}</UiText>
           </If>
         </View>
         <View class="flex-row flex-wrap max-w-full items-center" style={{ gap: space('xs') }}>

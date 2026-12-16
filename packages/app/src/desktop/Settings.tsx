@@ -20,7 +20,7 @@ import type { Updates } from '../updates';
 /** Desktop settings page: page scroll, one tab row and the shared section content. */
 export function Settings(props: { store: Store; updates?: Updates }) {
   const panel = signal<SettingsPanel>('appearance');
-  const panels = () => visibleSettingsPanels(props.updates);
+  const panels = () => visibleSettingsPanels();
   return (
     <View testID="settings-page" class="flex-1 min-h-0">
       <PageScroll

@@ -1,7 +1,7 @@
 import { Avatar, Button, controlMetrics, radius } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { User } from 'nsh-icon-lucide';
-import type { ViewRef } from 'nsh';
+import { token, View, type ViewRef } from 'nsh';
 
 import { ACCOUNT_AVATAR_SIZE } from './sidebar-metrics';
 import type { Store } from '../store';
@@ -20,33 +20,42 @@ export function AccountButton(props: { store: Store }) {
   const current = () => props.store.nav.routes().at(-1)?.name === 'account';
   let source: ViewRef | undefined;
   return (
-    <Button
-      testID="nav-account"
-      variant="ghost"
-      size="md"
+    <View
       style={{
         width: ACCOUNT_AVATAR_SIZE,
         height: ACCOUNT_AVATAR_SIZE,
-        paddingHorizontal: 0,
         borderRadius: radius('full'),
+        backgroundColor: current() ? token('navigation-selected') : undefined,
       }}
-      accessibilityLabel="我的账号"
-      tooltip="我的账号"
-      selected={current()}
-      accessibilityState={{ current: current() ? 'page' : undefined }}
-      ref={(ref) => {
-        source = ref;
-      }}
-      onPress={() => props.store.accountPage(() => source?.focus())}
     >
-      <Avatar
-        src={signedIn() ? profile()?.avatar : undefined}
-        name={name()}
-        fallback={name() ? undefined : <Icon icon={User} size={controlMetrics('md').iconSize} />}
+      <Button
+        testID="nav-account"
+        variant={current() ? 'link' : 'ghost'}
         size="md"
-        style={{ width: ACCOUNT_AVATAR_SIZE, height: ACCOUNT_AVATAR_SIZE }}
-        accessibilityLabel=""
-      />
-    </Button>
+        style={{
+          width: ACCOUNT_AVATAR_SIZE,
+          height: ACCOUNT_AVATAR_SIZE,
+          paddingHorizontal: 0,
+          borderRadius: radius('full'),
+        }}
+        accessibilityLabel="我的账号"
+        tooltip="我的账号"
+        selected={current()}
+        accessibilityState={{ current: current() ? 'page' : undefined }}
+        ref={(ref) => {
+          source = ref;
+        }}
+        onPress={() => props.store.accountPage(() => source?.focus())}
+      >
+        <Avatar
+          src={signedIn() ? profile()?.avatar : undefined}
+          name={name()}
+          fallback={name() ? undefined : <Icon icon={User} size={controlMetrics('md').iconSize} />}
+          size="md"
+          style={{ width: ACCOUNT_AVATAR_SIZE, height: ACCOUNT_AVATAR_SIZE }}
+          accessibilityLabel=""
+        />
+      </Button>
+    </View>
   );
 }

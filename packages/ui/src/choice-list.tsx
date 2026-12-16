@@ -1,6 +1,6 @@
 import { CardControl, CardControls } from './card-controls';
 import { Button } from 'nsh-longbridge';
-import { View, cleanup, effect, fontScale, type ViewRef } from 'nsh';
+import { View, cleanup, effect, fontScale, token, type ViewRef } from 'nsh';
 import { UiText } from './display';
 import { controlMetrics, space, tvFocusClass } from './foundation';
 import { textSize } from './typography';
@@ -84,41 +84,57 @@ export function ChoiceList(props: ChoiceListProps) {
               <If when={!!item()}>
                 <CardControl
                   enabled={() => !item()?.disabled}
-                  render={(control) => (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      testID={props.testID ? `${props.testID}-${item().value || 'all'}` : undefined}
-
-                      class={`${props.orientation === 'vertical' ? (props.target === 'tv' ? 'w-full justify-start' : 'w-full') : ''} ${props.target === 'tv' ? tvFocusClass('chip') : ''}`}
-                      disabled={item()?.disabled}
-                      selected={props.value === item()?.value}
-                      onPress={() => {
-                        const restore = source(item().value);
-                        props.onChange(item().value);
-                        props.onSource?.(restore);
-                      }}
-                      accessibilityLabel={item()?.title ?? ''}
-                      ref={(controlNode) => {
-                        control.ref(controlNode);
-                        ((node) => {
-                          ref = node;
-                        })(controlNode);
-                      }}
-                      onFocus={() => {
-                        control.onFocus();
-                        (() => {
-                          if (ref) props.onOptionFocus?.(ref);
-                          props.onSource?.(source(item().value));
-                        })();
-                      }}
-                      onBlur={() => {
-                        control.onBlur();
-                      }}
-                    >
-                      {item()?.title ?? ''}
-                    </Button>
-                  )}
+                  render={(control) => {
+                    const selected = () => props.value === item()?.value;
+                    return (
+                      <View
+                        class={props.orientation === 'vertical' ? 'w-full' : undefined}
+                        style={
+                          selected()
+                            ? {
+                                backgroundColor: token('choice-selected'),
+                                borderRadius: controlMetrics('sm').radius,
+                              }
+                            : undefined
+                        }
+                      >
+                        <Button
+                          size="sm"
+                          variant={selected() ? 'link' : 'ghost'}
+                          testID={
+                            props.testID ? `${props.testID}-${item().value || 'all'}` : undefined
+                          }
+                          class={`${props.orientation === 'vertical' ? (props.target === 'tv' ? 'w-full justify-start' : 'w-full') : ''} ${props.target === 'tv' ? tvFocusClass('chip') : ''}`}
+                          disabled={item()?.disabled}
+                          selected={selected()}
+                          onPress={() => {
+                            const restore = source(item().value);
+                            props.onChange(item().value);
+                            props.onSource?.(restore);
+                          }}
+                          accessibilityLabel={item()?.title ?? ''}
+                          ref={(controlNode) => {
+                            control.ref(controlNode);
+                            ((node) => {
+                              ref = node;
+                            })(controlNode);
+                          }}
+                          onFocus={() => {
+                            control.onFocus();
+                            (() => {
+                              if (ref) props.onOptionFocus?.(ref);
+                              props.onSource?.(source(item().value));
+                            })();
+                          }}
+                          onBlur={() => {
+                            control.onBlur();
+                          }}
+                        >
+                          {item()?.title ?? ''}
+                        </Button>
+                      </View>
+                    );
+                  }}
                 />
               </If>
             );

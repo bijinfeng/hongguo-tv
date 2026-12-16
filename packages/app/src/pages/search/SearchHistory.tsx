@@ -22,7 +22,9 @@ export function SearchHistory(props: { store: Store; target?: 'desktop' | 'tv' }
       <If when={!props.store.query()}>
         <View
           class={
-            desktop() && props.store.recent.items().length ? 'rounded-xl bg-muted/50' : undefined
+            desktop() && props.store.recent.items().length
+              ? 'rounded-xl bg-surface-subtle'
+              : undefined
           }
           style={{
             gap: space('sm'),

@@ -102,7 +102,7 @@ export function RankingCard(props: RankingCardProps) {
           selected={props.selected}
           onFocus={props.onFocus}
           onPress={props.onPress}
-          class={`flex-row items-center border-b-border ${focusRingClass(4)} ${props.selected ? 'bg-accent' : card() ? 'bg-muted/30 hover:bg-muted active:bg-accent' : 'bg-transparent hover:bg-muted active:bg-border'}`}
+          class={`flex-row items-center border-b-border ${focusRingClass(4)} ${props.selected ? 'bg-surface-selected' : card() ? 'bg-surface-subtle hover:bg-surface-hover active:bg-surface-active' : 'bg-transparent hover:bg-surface-hover active:bg-surface-active'}`}
           style={{
             minHeight: MIN_ROW_HEIGHT[props.density ?? 'regular'],
             paddingVertical: row().padding,
@@ -134,11 +134,10 @@ export function RankingCard(props: RankingCardProps) {
                   color: token(
                     props.selected
                       ? 'accent-foreground'
-                      : // The podium is the glanceable spine of a ranking board. `primary` at 22px/400
-                        // measures 2.73:1 on white, under the 3:1 large-text bar; `checkbox-checked`
-                        // keeps the same accent read at 3.3:1.
+                      : // The podium is the glanceable spine of a ranking board; keep its rank number
+                        // on the official primary foreground while the rest stays muted.
                         (rank() ?? 0) <= 3
-                        ? 'checkbox-checked'
+                        ? 'primary'
                         : 'muted-foreground',
                   ),
                 }}

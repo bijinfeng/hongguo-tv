@@ -25,7 +25,7 @@ function AccountIdentity(props: AccountIdentityActionProps) {
   return (
     <View
       testID="account-summary"
-      class="flex-row flex-wrap items-center justify-between rounded-xl bg-muted/50"
+      class="flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle"
       style={{ gap: space('md'), padding: space('lg') }}
     >
       <View class="grow shrink min-w-0">

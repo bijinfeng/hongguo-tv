@@ -20,7 +20,6 @@
     "verify:quick": "node tooling/src/cli.mjs verify:quick",
     "security": "node tooling/src/cli.mjs security",
     "codegen": "node tooling/src/codegen.mjs",
-    "design:codegen": "node tooling/src/codegen.mjs design",
     "deps:pin": "node tooling/src/nsh-pin.mjs",
     "deps:check": "node tooling/src/nsh-pin.mjs --check",
     "package": "node tooling/src/cli.mjs package",

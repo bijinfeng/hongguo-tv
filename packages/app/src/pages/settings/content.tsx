@@ -1,9 +1,8 @@
-import { Database, Download, Info, Monitor, Play, ShieldCheck, UserRound } from 'nsh-icon-lucide';
+import { Database, Info, Monitor, Play, ShieldCheck, UserRound } from 'nsh-icon-lucide';
 import { View, type JSX } from 'nsh';
 import { SettingsPanels } from '@hongguo/ui';
 import { diagnosticsAvailable } from '../../diagnostics';
 import { SettingsAccount } from './account';
-import { SettingsAbout } from './about';
 import { SettingsLocalData } from './local-data';
 
 import type { Store } from '../../store';
@@ -14,7 +13,6 @@ export type SettingsPanel =
   | 'appearance'
   | 'playback'
   | 'account'
-  | 'updates'
   | 'local-data'
   | 'diagnostics'
   | 'about';
@@ -23,17 +21,13 @@ export const settingsPanels: { id: SettingsPanel; label: string; icon: string }[
   { id: 'appearance', label: '外观', icon: Monitor },
   { id: 'playback', label: '播放', icon: Play },
   { id: 'account', label: '账号', icon: UserRound },
-  { id: 'updates', label: '应用更新', icon: Download },
   { id: 'local-data', label: '本机数据', icon: Database },
   { id: 'diagnostics', label: '诊断数据', icon: ShieldCheck },
   { id: 'about', label: '关于', icon: Info },
 ];
 
-export function visibleSettingsPanels(updates?: Updates) {
-  return settingsPanels.filter(
-    (item) =>
-      (item.id !== 'updates' || !!updates) && (item.id !== 'diagnostics' || diagnosticsAvailable()),
-  );
+export function visibleSettingsPanels() {
+  return settingsPanels.filter((item) => item.id !== 'diagnostics' || diagnosticsAvailable());
 }
 
 /** The short appearance choices both target layouts render with their own control. */
@@ -55,7 +49,7 @@ export type SettingsSectionRenderer = (props: SettingsSectionProps) => JSX.Eleme
 export type SettingsSectionRenderers = {
   appearance: SettingsSectionRenderer;
   playback: SettingsSectionRenderer;
-  updates: SettingsSectionRenderer;
+  about: SettingsSectionRenderer;
   diagnostics: SettingsSectionRenderer;
 };
 
@@ -79,9 +73,6 @@ export function SettingsContent(props: SettingsContentProps) {
         <If when={props.panel === 'account'}>
           <SettingsAccount store={props.store} />
         </If>
-        <If when={props.panel === 'updates' && !!props.updates}>
-          {() => props.sections.updates({ store: props.store, updates: props.updates })}
-        </If>
         <If when={props.panel === 'local-data'}>
           <SettingsLocalData store={props.store} />
         </If>
@@ -89,7 +80,7 @@ export function SettingsContent(props: SettingsContentProps) {
           {() => props.sections.diagnostics({ store: props.store, updates: props.updates })}
         </If>
         <If when={props.panel === 'about'}>
-          <SettingsAbout updates={props.updates} />
+          {() => props.sections.about({ store: props.store, updates: props.updates })}
         </If>
       </View>
     </SettingsPanels.Provider>

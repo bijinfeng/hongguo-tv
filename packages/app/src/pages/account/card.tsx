@@ -10,7 +10,7 @@ export function AccountCard(props: { title: string; testID?: string; children?: 
   return (
     <View
       testID={props.testID}
-      class="rounded-xl bg-muted/30"
+      class="rounded-xl bg-surface-subtle"
       style={{ padding: space('md'), gap: space('sm') }}
     >
       <UiText role="section">{props.title}</UiText>

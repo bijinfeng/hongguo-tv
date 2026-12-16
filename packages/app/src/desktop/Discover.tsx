@@ -26,7 +26,7 @@ function DesktopFilters(props: { store: Store; page: ReturnType<typeof createDis
   return (
     <View
       testID="category-filters"
-      class="rounded-xl bg-muted/50"
+      class="rounded-xl bg-surface-subtle"
       style={{ paddingHorizontal: space('md'), paddingVertical: space('xs') }}
     >
       <Each of={discoverDimensions} key={(dimension) => dimension.key}>

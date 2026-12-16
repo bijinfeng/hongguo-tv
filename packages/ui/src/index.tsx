@@ -32,7 +32,12 @@ export {
   type ChoiceListOption,
   type ChoiceListProps,
 } from './choice-list';
-export { DownloadProgress, type DownloadProgressProps } from './download-progress';
+export {
+  DownloadProgress,
+  DownloadProgressText,
+  formatDownloadBytes,
+  type DownloadProgressProps,
+} from './download-progress';
 export * from './remote-text-entry';
 export * from './remote-slider';
 export * from './display';

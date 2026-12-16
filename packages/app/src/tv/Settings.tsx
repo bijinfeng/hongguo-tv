@@ -10,7 +10,7 @@ import type { Updates } from '../updates';
 export function Settings(props: { store: Store; updates?: Updates }) {
   const panel = signal<SettingsPanel>('appearance');
   const readingAbout = () => panel() === 'about';
-  const panels = () => visibleSettingsPanels(props.updates);
+  const panels = () => visibleSettingsPanels();
   return (
     <View testID="settings-page" class="flex-1 min-h-0" style={{ gap: space('md') }}>
       <BackButton
@@ -30,7 +30,7 @@ export function Settings(props: { store: Store; updates?: Updates }) {
       <View class="flex-1 min-h-0 flex-row" style={{ gap: space('lg') }}>
         <Scroll
           testID="settings-navigation"
-          class="min-h-0 shrink-0 rounded-xl bg-muted/50"
+          class="min-h-0 shrink-0 rounded-xl bg-surface-subtle"
           style={{ width: fontScale() >= 1.25 ? 208 : 176 }}
           contentStyle={{ padding: space('xs') }}
         >

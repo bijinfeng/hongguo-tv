@@ -216,7 +216,7 @@ export function NotificationsStale(props: { page: NotificationsPageState }) {
 /** Signed in with nothing to report. `description` is each layout's own sentence. */
 export function NotificationsEmpty(props: { description: string }) {
   return (
-    <View class="rounded-xl bg-muted/30">
+    <View class="rounded-xl bg-surface-subtle">
       <Empty testID="notifications-empty">
         <EmptyHeader>
           <EmptyMedia variant="icon">

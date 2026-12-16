@@ -22,7 +22,7 @@
 | 圆角     | 封面 8、控件 6、浮层 12                                                   |
 | 焦点     | 控件自身变化；海报贴边描边并轻抬封面；输入框加粗自身边界；不画外环        |
 
-生产值落在 `packages/ui` 的生产组件和 `packages/app` 页面中，不维护并行样式表。导航 18、片名 14、辅助 12、区块 18、重点 28 由 `red-typography-tv`／`red-tv` 生成到 `theme.tv.json`。
+生产值落在 `packages/ui` 的生产组件和 `packages/app` 页面中，不维护并行样式表。导航 18、片名 14、辅助 12、区块 18、重点 28 作为内容字级直接写在 `theme.tv.json`，比例与行高由 `packages/ui/src/typography.ts` 解释；`design-tokens` 约束测试防止尺寸或主题职责回退。
 
 ## 文字与布局适配
 

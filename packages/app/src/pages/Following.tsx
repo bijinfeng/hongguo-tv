@@ -186,7 +186,7 @@ export function FollowingSkeleton(props: {
 /** Signed in with nothing followed: the page's one action returns the reader to discovery. */
 export function FollowingEmpty(props: { page: FollowingPageState }) {
   return (
-    <View class="rounded-xl bg-muted/30">
+    <View class="rounded-xl bg-surface-subtle">
       <Empty testID="following-empty">
         <EmptyHeader>
           <EmptyMedia variant="icon">

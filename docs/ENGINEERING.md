@@ -36,7 +36,7 @@ NSH overrides 使用其实际 globals（含 `If/Each`），不启用 React hooks
 
 `@hongguo/app` 根出口指向 `src/index.tsx`，正式页面与业务只在 `src/`；`./testing/*` 仅供显式验收入口使用，状态夹具调用生产控制器，宿主测试加载生产页面；页面回归默认走真实 Rust API，边界用例显式注入受控响应，不维护第二套业务实现。测试出口存在或夹具通过，不代表真实接口、独立安装包或完整功能已验收。
 
-**UI 边界。** 基础组件使用单一 `@hongguo/ui`：`src/index.tsx` 仅导出，内部模块直接导入所属模块，禁止循环回引入口。一个 package 共用 API／值／状态；端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，由 `DESIGN.md` 生成），尺寸集中于 foundation 并读主题 token。组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
+**UI 边界。** 基础组件使用单一 `@hongguo/ui`：`src/index.tsx` 仅导出，内部模块直接导入所属模块，禁止循环回引入口。一个 package 共用 API／值／状态；端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，只维护红果自有语义与少量布局度量，官方组件 token 由 `nsh-longbridge` 派生），尺寸集中于 foundation 并从官方 seed 推导。组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
 
 日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`，统一使用 NSH Web 宿主和同一份生产 TSX。两者都启动真实 Rust API；页面回归读取真实上游数据，只有失败、极值、竞态等边界用例显式注入网络桩；`--target desktop|tv` 选择布局，`ui:test` 默认覆盖两端并使用独立 `.local/data/ui-test`。行为套件跑 headless，截图套件跑 Web（Chromium）；截图按视口×外观拆分，产物在 `artifacts/ui/web/<target>/`，不重复官方组件和图标的通用测试。每个 App 只有一个原生测试入口 `App.test.tsx`，共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载；原生入口只保留浏览器引擎无法证明的宿主套件（启动、更新器、窗口、Android／IME、真实媒体）。
 
@@ -129,7 +129,7 @@ TV 的遥控与输入验收在模拟器上完成：DPAD／媒体键／硬件 Esc
 
 macOS MVP 发行包使用 NSH ad hoc 签名，不要求 Apple Developer 账号、Developer ID、公证或 stapling；首次启动由用户在系统设置中手动放行。ad hoc 包的安装、启动、应用内更新与 N-1 → N 仍须在 macOS 真机验收；Developer ID／公证只作为后续增强，不阻塞 MVP，也不得写成已通过。
 
-测试分为纯逻辑、语言集成、跨语言契约、宿主／安装、真机与真实媒体五层。按保护对象另分三类：产品测试保护用户可感知行为或记录不变量（库写入、账号隔离、播放进度、发布签名），缺失会静默出错，必须留；契约测试保护生成物与手写消费方的一致性（`design-tokens`、`codegen`、`update-manifest`），漂移会让构建产出错误但自洽的结果，必须留；重构护栏保护工具链自身结构（参数解析、共享 runner、表驱动），删掉被测代码时不会失败，值得写但不该当作功能完成度证据，随重构一起删改。
+测试分为纯逻辑、语言集成、跨语言契约、宿主／安装、真机与真实媒体五层。按保护对象另分三类：产品测试保护用户可感知行为或记录不变量（库写入、账号隔离、播放进度、发布签名），缺失会静默出错，必须留；契约与设计约束测试保护生成物、手写消费方和主题职责的一致性（`codegen`、`update-manifest`、`design-tokens`），漂移会让构建产出错误但自洽的结果，必须留；重构护栏保护工具链自身结构（参数解析、共享 runner、表驱动），删掉被测代码时不会失败，值得写但不该当作功能完成度证据，随重构一起删改。
 
 关键不变量优先于全仓覆盖率：历史请求大小、实际播放后才写进度、异步旧响应不覆盖、进度串行写入、账号隔离、媒体 Range、宿主退出清理、FFI 所有权和升级兼容必须有测试。建立实际覆盖基线后，约束关键模块及变更覆盖回退；不为凑数字测试实现细节。
 

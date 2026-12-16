@@ -122,7 +122,7 @@ export function History(props: { store: Store }) {
         kind={page.category()}
         emptyRef={(ref) => page.register('empty', ref)}
         frame={{
-          class: 'flex-row items-center rounded-xl bg-muted/30',
+          class: 'flex-row items-center rounded-xl bg-surface-subtle',
           style: { gap: space('md'), paddingVertical: space('sm'), paddingHorizontal: space('md') },
         }}
         cover={{ ...businessCover.card, borderRadius: radius('xl') }}

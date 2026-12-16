@@ -1,11 +1,11 @@
 import { Text, View, signal, host } from 'nsh';
-import { Button, SettingsRow } from '@hongguo/ui';
+import { Button } from '@hongguo/ui';
 import { configureTransport, type HistoryChange } from '@hongguo/core-client';
 import { createStore } from '../src/store';
 import { createUpdates, type AppUpdate, type InstallState } from '../src/updates';
-import { isUpdateBusy, updateStatusCopy } from '../src/updates-flow';
+import { SettingsAbout } from '../src/pages/settings/about';
 import { UpdateDialog } from '../src/pages/updates/UpdateDialog';
-import { UpdateInlineFacts, UpdatePrimaryButton } from '../src/pages/updates/UpdateInline';
+import { UpdateInlineActions, UpdateInlineFacts } from '../src/pages/updates/UpdateInline';
 
 /** Deferred host operations exercise the production controller without an update server. */
 export function UpdatesStateFixture() {
@@ -109,12 +109,6 @@ export function UpdatesStateFixture() {
       if (failSave) throw new Error('保存失败');
     },
   );
-  const versionText = () => {
-    const version = updates.version();
-    // While an operation runs, its title lives on the action button; the row keeps only the version.
-    if (isUpdateBusy(updates.phase())) return version;
-    return [version, updateStatusCopy(updates)].filter(Boolean).join(' · ');
-  };
   return (
     <>
       <View class="flex-1 bg-background">
@@ -237,10 +231,12 @@ export function UpdatesStateFixture() {
           else={
             <View class="flex-1 items-start p-10">
               <View class="gap-6" style={{ maxWidth: 800 }}>
-                <SettingsRow label="应用版本" value={versionText()} testID="fixture-version-row">
-                  <UpdatePrimaryButton updates={updates} />
-                </SettingsRow>
-                <UpdateInlineFacts updates={updates} />
+                <SettingsAbout
+                  updates={updates}
+                  updateAction={<UpdateInlineActions updates={updates} />}
+                >
+                  <UpdateInlineFacts updates={updates} />
+                </SettingsAbout>
               </View>
             </View>
           }

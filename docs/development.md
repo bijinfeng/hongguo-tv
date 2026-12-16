@@ -62,7 +62,7 @@ setup／check 保留合法已有 runtime 配置，dev／package 每次覆盖为�
 
 check／build／test 可加 `--target harness|desktop|tv`，默认三个工程；`dev`／`package` 只接受 `desktop|tv`，Web 预览用 `ui:preview`，harness 不发行。开发中运行改动层的专项检查；批次代码稳定后由一个执行者运行完整 verify，要求见 [ENGINEERING：验收与安全](./ENGINEERING.md#验收与安全)。纯文档调整只检查格式、链接和适用的 OpenSpec，不重跑产品构建。
 
-本地预检用 `pnpm verify:quick`：默认跑 doctor、格式、lint、契约／主题／依赖生成检查、发布版本检查和 tooling 测试；加 `--target` 时再跑 workspace Clippy 与对应 NSH 类型检查。它不跑 build 或三端行为套件，不能替代完整 verify。
+本地预检用 `pnpm verify:quick`：默认跑 doctor、格式、lint、契约与依赖检查、发布版本检查和 tooling 测试（含主题约束）；加 `--target` 时再跑 workspace Clippy 与对应 NSH 类型检查。它不跑 build 或三端行为套件，不能替代完整 verify。
 
 [`tooling/README.md`](../tooling/README.md) 按用途列出全部 Node 入口、fixture 和真机编排命令；新脚本必须在此登记，否则 `pnpm test:tooling` 失败。能注册为 `*.test.tsx` 的行为不要新增 Node wrapper。
 

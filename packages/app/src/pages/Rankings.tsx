@@ -285,7 +285,7 @@ function OfficialRankings(props: RankingsProps) {
           }
         >
           <View
-            class="items-start rounded-xl bg-muted/50"
+            class="items-start rounded-xl bg-surface-subtle"
             style={{ gap: space('sm'), padding: space('md') }}
           >
             <UiText role="title">这个榜单暂时没有内容</UiText>

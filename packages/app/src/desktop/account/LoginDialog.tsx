@@ -167,7 +167,7 @@ export function LoginDialog(props: LoginDialogProps) {
               </Button>
             </If>
             <If when={login()?.state === 'mfa'}>
-              <ContentArrival class="gap-3 rounded-xl bg-muted/50 p-4">
+              <ContentArrival class="gap-3 rounded-xl bg-surface-subtle p-4">
                 <LoginMfaDetails login={login()} />
                 <Button
                   variant="default"
@@ -199,7 +199,7 @@ function QrPlaceholder(props: { state: string }) {
   return (
     <View
       accessibilityLabel={`二维码区域，${props.state}`}
-      class="items-center justify-center rounded-xl bg-muted/50"
+      class="items-center justify-center rounded-xl bg-surface-subtle"
       style={{ width: 224, height: 224, gap: space('sm') }}
     >
       <Icon icon={QrCode} class="text-muted-foreground" size={token('icon-size-lg')} />

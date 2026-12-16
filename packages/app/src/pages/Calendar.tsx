@@ -595,7 +595,7 @@ export function Calendar(props: {
           /* Three options: every one belongs on the row, on both targets. A remote that opens a
              list for three values pays a modal scope and a reopen to change its mind. */
           <View
-            class="rounded-xl bg-muted/50"
+            class="rounded-xl bg-surface-subtle"
             style={{ paddingHorizontal: space('md'), paddingVertical: space('xxs') }}
           >
             <LabeledChoiceList
@@ -623,7 +623,9 @@ export function Calendar(props: {
         <If when={calendar.schema()?.dates.length}>
           <View
             class={
-              desktop ? 'flex-row items-stretch rounded-xl bg-muted/50 overflow-hidden' : 'w-full'
+              desktop
+                ? 'flex-row items-stretch rounded-xl bg-surface-subtle overflow-hidden'
+                : 'w-full'
             }
           >
             <If when={desktop}>
@@ -642,7 +644,7 @@ export function Calendar(props: {
             <Scroll
               horizontal
               testID="calendar-dates"
-              class={desktop ? 'flex-1 min-w-0' : 'rounded-xl bg-muted/50'}
+              class={desktop ? 'flex-1 min-w-0' : 'rounded-xl bg-surface-subtle'}
               scrollbar={desktop ? false : undefined}
               onLayout={({ bounds }) => dateViewportWidth.set(bounds.size.width)}
               style={
@@ -757,7 +759,7 @@ export function Calendar(props: {
       <If when={announcement()}>
         {(item) => (
           <View
-            class={`rounded-xl bg-muted/50 ${desktop ? '' : 'flex-1 min-h-0'}`}
+            class={`rounded-xl bg-surface-subtle ${desktop ? '' : 'flex-1 min-h-0'}`}
             style={{ padding: space('md') }}
             testID="focus-entry-calendar-announcement"
           >
@@ -810,7 +812,7 @@ export function Calendar(props: {
                 }}
               >
                 <View
-                  class={`flex-row items-start ${desktop ? '' : 'rounded-xl bg-muted/50'}`}
+                  class="flex-row items-start"
                   style={{
                     gap: space(desktop ? 'lg' : 'md'),
                     padding: desktop ? undefined : space('md'),

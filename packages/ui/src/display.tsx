@@ -333,7 +333,7 @@ export function ResultRow(props: ResultRowProps) {
     <View
       testID={props.testID}
       style={{ padding: space('md'), gap: space('md'), borderRadius: radius('xl') }}
-      class={`flex-row items-center ${props.selected ? 'bg-accent' : 'bg-card'}`}
+      class={`flex-row items-center ${props.selected ? 'bg-surface-selected' : 'bg-card'}`}
     >
       {props.leading}
       <View class="flex-1 min-w-0" style={{ gap: space('xs') }}>
@@ -341,7 +341,9 @@ export function ResultRow(props: ResultRowProps) {
           {props.title}
         </UiText>
         <If when={props.description}>
-          <UiText role="meta">{props.description}</UiText>
+          <UiText role="meta" tone={props.selected ? 'selected' : 'muted'}>
+            {props.description}
+          </UiText>
         </If>
       </View>
       <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
