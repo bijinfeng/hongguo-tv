@@ -73,6 +73,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$SOURCE_SHA^" 2>/dev/null || true)
           echo "commits=${previous:+$previous..}$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+      - name: Prepare release notes directory
+        run: mkdir -p "$RUNNER_TEMP/release-notes"
       - name: Generate release notes
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         with:

@@ -71,6 +71,10 @@ test('release publishing uses the official action and binds one Markdown body ev
     releaseWorkflow,
     /release-notes:[\s\S]*?needs: \[security\][\s\S]*?fetch-depth: 0[\s\S]*?uses: orhun\/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4\.9\.1[\s\S]*?version: v2\.14\.2[\s\S]*?name: release-notes/,
   );
+  assert.match(
+    releaseWorkflow,
+    /name: Prepare release notes directory[\s\S]*?run: mkdir -p "\$RUNNER_TEMP\/release-notes"[\s\S]*?name: Generate release notes/,
+  );
   assert.doesNotMatch(releaseWorkflow, /release-notes\.json|pnpm release:notes/);
   assert.match(
     releaseWorkflow,
