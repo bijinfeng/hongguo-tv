@@ -10,6 +10,8 @@ useDefault = true
 description = "Deterministic playback and passport fixtures"
 paths = [
   '''^contracts/fixtures/playback/device-crypto\.json$''',
+  # The deterministic passport vector lived in core before the provider split; full-history scans see both paths.
+  '''^crates/core/src/account/passport/fixtures/passport-device-vector\.json$''',
   '''^crates/provider-hongguo/src/account/passport/fixtures/passport-device-vector\.json$''',
   '''^upstream/hongguo/core/cmd/hongguotv/testdata/passport-device-vector\.json$''',
 ]
