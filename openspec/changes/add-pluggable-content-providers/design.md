@@ -172,8 +172,8 @@ AggregateSearchResult {
 
 - `PlaybackCandidate` 绑定请求中的 Provider、series、video 和产生它的 route，包含 `MediaKind`、host-only `MediaRepresentation`（地址、可选 codec、高度和宿主媒体准备可能使用的 key）及候选声明的质量集合。
 - 插件候选不接受自定义 header、cookie、本地路径、任意代理或 CENC key；宿主以 Provider 的网络策略校验地址和 redirect。地址不进入客户端响应或普通诊断。
-- 首版保留 MP4 Range/完整文件的既有媒体投递；HLS 在契约中可表示，但当前宿主未实现 HLS 投递，会明确返回 unsupported media kind。
-- 第二个真实 Provider 若仅提供 HLS，则在同一变更阶段实现 HLS 校验/投递；DRM、密钥和字幕不在此变更承诺范围。
+- MP4 保留 Range/完整文件的既有媒体投递；有限 VOD HLS 由宿主懒加载并改写主/子播放列表、分片、初始化段与 AES-128 密钥，客户端只拿根句柄派生的不透明路径。
+- 直播、SAMPLE-AES/DRM、未知 URI 标签和超限资源明确失败；字幕、转码和平台解码器差异不在此变更承诺范围。
 - 插件返回的媒体 URL 仍由 host 做 HTTPS/域名/私网/redirect/大小/超时校验；不允许插件提供本地路径或任意代理目标。
 
 替代方案“失败后按标题找另一个平台”被否决：标题、集数、剪辑版本、地区版权都不能证明作品身份；自动替换会产生错误的续播和历史。
@@ -220,7 +220,7 @@ SQLite 从 v4 升到 v5，迁移在一个 `IMMEDIATE` 事务内完成，先做�
 - 固定 HTTPS base URL，协议操作按实现进度逐步开放：当前包括 `search`、`detail`、`episodes` 和 `playback_resolve`；请求只带必要的 query、cursor、Provider/native ID、播放选项和插件配置。
 - 响应必须带 Provider 身份、cursor 和规范化媒体候选；host 不发送账号 session、cookie、历史或宿主 secret。
 - 远程服务自己的凭据属于该服务，不进入 host；host 只校验其返回的媒体候选。
-- 播放解析可由远程线路或声明式 HTTP 模板实现；后者只映射响应字段并要求剧集／视频身份与请求一致。声明了 `playback_resolve` 却没有对应播放操作的 manifest 会被拒绝。两种线路返回的 HLS 候选都必须在宿主明确失败，不能借契约可表示来声称可播。
+- 播放解析可由远程线路或声明式 HTTP 模板实现；后者只映射响应字段并要求剧集／视频身份与请求一致。声明了 `playback_resolve` 却没有对应播放操作的 manifest 会被拒绝。两种线路返回的 HLS 候选都进入宿主校验、网络代理和平台播放能力边界，不能借契约可表示来声称任意 HLS 都可播。
 - 远程不可用只影响该 Provider 组，不拖垮本地红果。
 
 本地代码：
@@ -340,7 +340,7 @@ Provider 能力必须嵌入现有信息架构，不新增一级导航，也不�
 
 - 选结构差异明显的平台（非十进制 ID、不同分页、可能 HLS）实现内置 Provider。
 - 验证搜索→详情→选集→播放→历史→重启续播和来源切换；用真实数据/入口验收。
-- 若该平台需要 HLS，再补 HLS 投递；否则保持 HLS 明确 unsupported。
+- 若该平台需要 HLS，使用宿主有限的 VOD HLS 投递并完成真实平台解码验收；不支持的特性保持明确失败。
 
 阶段 3：聚合浏览和页面作用域
 
@@ -354,7 +354,7 @@ Provider 能力必须嵌入现有信息架构，不新增一级导航，也不�
 
 阶段 5：后续能力
 
-- 账号 Provider 能力、跨平台显式同作品映射、插件市场、下载、HLS/DASH 扩展、WASM 沙箱，分别以独立变更推进。
+- 账号 Provider 能力、跨平台显式同作品映射、插件市场、下载、HLS 直播/DRM/字幕等高级特性、DASH 与 WASM 沙箱，分别以独立变更推进。
 
 ## Risks / Trade-offs
 
@@ -364,7 +364,7 @@ Provider 能力必须嵌入现有信息架构，不新增一级导航，也不�
 - [多 Provider UI 复杂、TV 焦点易丢] → 单 Provider 隐藏来源选择；共享 Provider 原语；每页状态快照/generation；桌面和 TV 真实宿主验收。
 - [插件供应链攻击] → 签名、显式权限、域名 allowlist、无 ambient 权限、宿主网络/媒体校验、TOFU + 权限变更确认；首版不加载原生库。
 - [远程服务不可用] → Provider 组级失败，不影响内置来源；用户可停用/重试，不自动替换内容。
-- [HLS/DRM 工作被低估] → 首版只承诺 MP4 与显式 unsupported；HLS 由第二个真实 Provider 触发，DRM 不绕过。
+- [HLS 协议范围膨胀] → 只承诺有限 VOD、AES-128 和资源上限；直播、DRM/高级加密与字幕明确拒绝，平台解码另行真实验收。
 - [和并行播放/账号迁移冲突] → 身份字段扩展而非另建模型；非红果记录不进入旧账号同步队列；按最新迁移版本协调，不声称并行变更已完成。
 - [参考项目 GPL 污染] → 只抽象架构，不复制代码/夹具/文案；实现和测试从头编写，记录参考边界。
 - [平台条款/版权风险] → 插件不得绕过登录、付费、地区或 DRM；真实 Provider 验收只使用允许的公开/授权数据，不把 fixture 当官网成功。

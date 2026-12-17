@@ -97,7 +97,7 @@ pub struct DetailProbe {
 pub struct ProbeCandidate {
     /// Route that produced the candidate.
     pub route_id: String,
-    /// Media container; later host delivery may reject HLS.
+    /// Media container; host delivery still applies feature and resource limits.
     pub media_kind: String,
     /// Normalized ordinary codec hint.
     pub codec: String,

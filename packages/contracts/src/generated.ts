@@ -548,6 +548,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/minireel-proxy/media/{token}/hls/{kind}/{resource}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["hls_media"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head: operations["head_hls_media"];
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4881,21 +4897,21 @@ export interface operations {
                 Range?: string | null;
             };
             path: {
-                /** @description Opaque handle */
+                /** @description Opaque handle; HLS root handles include the .m3u8 extension */
                 token: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description video/mp4 bytes */
+            /** @description MP4 bytes or HLS root playlist */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Partial video/mp4 bytes */
+            /** @description Partial representation bytes */
             206: {
                 headers: {
                     [name: string]: unknown;
@@ -4943,7 +4959,7 @@ export interface operations {
                 Range?: string | null;
             };
             path: {
-                /** @description Opaque handle */
+                /** @description Opaque handle; HLS root handles include the .m3u8 extension */
                 token: string;
             };
             cookie?: never;
@@ -4970,6 +4986,114 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Range unavailable */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    hls_media: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description One byte range */
+                Range?: string | null;
+            };
+            path: {
+                /** @description Root opaque handle */
+                token: string;
+                /** @description Opaque HLS resource kind */
+                kind: string;
+                /** @description Opaque resource handle; child playlists and media include a generic suffix */
+                resource: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Playlist, segment, initialization mapping or key bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Partial resource bytes */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Range unavailable */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    head_hls_media: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description One byte range */
+                Range?: string | null;
+            };
+            path: {
+                /** @description Root opaque handle */
+                token: string;
+                /** @description Opaque HLS resource kind */
+                kind: string;
+                /** @description Opaque resource handle */
+                resource: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Same resource headers as GET; no body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Same partial headers as GET; no body */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
             };
             /** @description Range unavailable */
             416: {

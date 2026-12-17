@@ -966,11 +966,13 @@ impl Request {
     }
 }
 pub(crate) fn token(path: &str) -> Option<&str> {
-    path.strip_prefix("/minireel-proxy/media/").filter(|t| {
-        t.len() == 64
-            && t.bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    })
+    let value = path.strip_prefix("/minireel-proxy/media/")?;
+    let token = value.strip_suffix(".m3u8").unwrap_or(value);
+    (token.len() == 64
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+    .then_some(token)
 }
 pub(crate) fn catalog_error(error: CatalogError) -> Reply {
     let status = match error {
@@ -1104,7 +1106,17 @@ pub(crate) fn statistics_error(error: WatchStatisticsError) -> Reply {
 
 #[cfg(test)]
 mod tests {
-    use super::Request;
+    use super::{Request, token};
+
+    #[test]
+    fn media_release_accepts_the_hls_extension_without_loosening_identity() {
+        let value = "a".repeat(64);
+        assert_eq!(
+            token(&format!("/minireel-proxy/media/{value}.m3u8")),
+            Some(value.as_str())
+        );
+        assert!(token(&format!("/minireel-proxy/media/{value}.m3u8?url=secret")).is_none());
+    }
 
     #[test]
     fn notification_routes_share_strict_query_and_body_parsing() {

@@ -14,8 +14,13 @@ import {
   playbackLease,
   progressSession,
 } from '../src/playback';
+import { prepareErrorCodes } from '../src/pages/player/media';
 
 export function registerPlaybackTests() {
+  test('unsupported HLS features keep their classified playback error', async () => {
+    expect(prepareErrorCodes.has('PLAYBACK_UNSUPPORTED_MEDIA_KIND')).toBe(true);
+  });
+
   test('native transport preserves errors and cancels an unaccepted late media result', async () => {
     let resolve: (reply: string) => void = () => {};
     const events: string[] = [];
@@ -177,7 +182,7 @@ export function registerPlaybackTests() {
   });
   test('media paths retain same-origin boundaries and explicit legacy compatibility', () => {
     configureClient('http://127.0.0.1:8765');
-    for (const token of ['a'.repeat(64), 'b'.repeat(24) + '.mp4']) {
+    for (const token of ['a'.repeat(64), 'c'.repeat(64) + '.m3u8', 'b'.repeat(24) + '.mp4']) {
       const path = '/minireel-proxy/media/' + token;
       expect(mediaURL(path)).toBe('http://127.0.0.1:8765' + path);
     }

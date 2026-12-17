@@ -35,7 +35,7 @@
 
 - 远程插件可执行 `search`、`detail`、`episodes` 和 `playback_resolve`；声明式插件可在受限 HTTP 模板后配置 `search`、`detail` 与 `playback` 字段映射。声明 `playback_resolve` 时必须至少有一条实现播放操作的远程或声明式线路。
 - 播放解析必须核对响应中的剧集和视频身份；远程协议还携带 Provider 身份，声明式结果由宿主绑定已批准的 Provider。候选数组最多 16 项，URL 通过校验后才进入宿主媒体准备。
-- 插件播放候选可声明 MP4 或 HLS。宿主当前只投递 MP4；HLS 会保留到宿主并明确返回 `PLAYBACK_UNSUPPORTED_MEDIA_KIND`，不会假装成功。
+- 插件播放候选可声明 MP4 或有限 VOD HLS。HLS 主播放列表、子播放列表、分片、初始化段和 AES-128 密钥都由宿主懒加载并改写为不透明句柄；播放器拿不到上游地址。直播/无 `ENDLIST`、SAMPLE-AES/DRM、未知带 URI 标签、单个超过 64 MiB 或会话累计超过 512 MiB 的资源会明确失败。HLS 是否需要额外解码器由平台播放器决定，宿主不转码。
 - 插件候选只能返回宿主私有的媒体地址、可选质量和普通 AVC／HEVC codec；不接受自定义 header、cookie、本地路径、任意代理或 CENC key。宿主按 manifest 域名策略校验初始地址和每一跳 redirect，再准备稳定媒体。
 - `browse`、`suggestions`、`seasons`、`rankings`、`calendar`、`account` 和 `share_resolve` 仍会在插件安装时被拒绝，而不是显示为空成功。
 - 支持两类插件：按版本化协议返回规范化数据的远程服务，以及只执行有界 HTTP 模板和字段映射的声明式 JSON／XML Provider。
@@ -54,7 +54,7 @@ manifest 必须声明 manifest schema 版本、协议版本、稳定 `provider_i
 4. 停用立即把 Provider 排除在新搜索和读取之外。
 5. 移除删除安装记录，但不删除或改派已有观看记录、收藏；这些记录显示来源不可用。
 
-设置页的“内容源”沿用现有设置页 tabs、TV 左侧 rail、`SettingsSection`、`SettingsRow`、`ConfirmDialog` 和 `SidePanel`。添加／更新使用同一面板粘贴 manifest 与签名，不虚构平台文件选择器。启用确认展示发布者、签名、域名和能力，并明确插件不能读取本机历史、文件或账号凭据。
+设置页的“内容源”沿用现有设置页 tabs、TV 左侧 rail、`SettingsSection`、`SettingsRow`、`ConfirmDialog` 和 `SidePanel`。添加／更新使用同一面板粘贴签名清单与签名，不虚构平台文件选择器。启用确认只展示发布者、签名、域名和能力；实现细节留在本文。
 
 ## 插件作者本地校验与签名
 
@@ -103,7 +103,7 @@ cargo run -p hongguo-plugin-author -- probe /path/to/manifest.json \
 - 限制连接并发、请求头集合、响应字节数、deadline 和 redirect 次数。
 - 远程协议只发送操作、查询／游标、必要身份和插件自己的配置，不发送账号、Cookie、历史或宿主凭据；播放请求只带内容族、质量和解码策略。
 - 错误只保留稳定代码和脱敏消息，不把响应 body、URL 参数、token 或插件堆栈写入最近错误。
-- 插件返回的媒体地址不进入客户端响应。宿主只发布随机的 `/minireel-proxy/media/<token>` 句柄，Range、大小、期限和释放仍由 `hongguo-media` 管理。
+- 插件返回的媒体地址不进入客户端响应。宿主只发布随机的 `/minireel-proxy/media/<token>` 根句柄；HLS 子资源只能经同一根句柄派生的 `/minireel-proxy/media/<token>/hls/<kind>/<resource>` 访问。Range、大小、期限、资源上限和释放仍由 `hongguo-media` 管理。
 
 ## 身份、聚合搜索和失败
 
@@ -120,7 +120,7 @@ HTTP 和 native bridge 共用同一个 `ProviderService` 与生命周期语义�
 - `POST /api/v1/providers/change`：安装、更新、启用、停用、移除。
 - `/api/v1/search/aggregate` 与 `/api/v1/search/aggregate/continue`：分组搜索和组内续页。
 - `GET /api/v1/play/info`：按 `provider_id`、剧集、视频和播放选项解析并准备媒体，只返回本地 opaque 句柄。
-- `GET|HEAD /minireel-proxy/media/{token}`：按稳定表示读取完整或单个 Range；上游地址、签名参数和插件凭据不越过宿主。
+- `GET|HEAD /minireel-proxy/media/{token}`：按稳定表示读取 MP4；HLS 根路径使用 `{token}.m3u8`，子播放列表句柄同样带 `.m3u8`，媒体段只带白名单中的通用容器扩展名，便于平台播放器按 URL 识别媒体类型。HLS 分片、初始化段和密钥使用同一前缀下的受限子路径；代理只返回白名单中的媒体响应类型，上游地址、签名参数和插件凭据不越过宿主。
 
 错误码按层区分：无效请求 400，网络越界 403，身份冲突 409，不支持的媒体类型 422，超时 504；聚合搜索中的单个来源失败记录在该组，不让整个请求冒充成功空页。
 
@@ -144,4 +144,4 @@ pnpm ui:test --target tv --filter "content sources install disabled"
 openspec validate add-pluggable-content-providers --strict --no-interactive
 ```
 
-离线测试使用合成 manifest、签名和 loopback 上游，只证明协议、权限、网络守卫、播放装配和界面接线正确。真实第三方平台入口、真实签名插件、HLS 投递和物理 TV 仍需单独验收；fixture 通过不能替代真实用户流程。
+离线测试使用合成 manifest、签名和 loopback 上游，只证明协议、权限、网络守卫、HLS 改写与播放装配正确。真实第三方平台入口、真实签名插件、平台 HLS 解码、物理 TV 和长时间播放仍需单独验收；fixture 通过不能替代真实用户流程。

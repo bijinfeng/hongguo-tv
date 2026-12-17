@@ -1,5 +1,10 @@
 use super::mp4;
+mod hls;
+
 use crate::playback::{MediaNetworkPolicy, MediaRepresentation, PlaybackError};
+pub use hls::HlsLease;
+use hls::HlsSession;
+use hongguo_core::playback::MediaKind;
 use hongguo_network::NetworkGuard;
 use hongguo_provider_runtime::providers::ProviderError as NetworkError;
 use reqwest::{Client, Url, header};
@@ -111,16 +116,18 @@ enum Bytes {
         guard: Option<NetworkGuard>,
     },
     File(LocalFile),
+    Hls(Arc<HlsSession>),
 }
 struct Ready {
     http: Client,
     length: u64,
-    codec: &'static str,
+    kind: MediaKind,
+    codec: String,
     bytes: Bytes,
     valid: AtomicBool,
     readers: AtomicUsize,
     closed: Arc<AtomicBool>,
-    _budget: Budget,
+    _budget: Option<Budget>,
 }
 
 /// Prepared representation, before a caller owns an opaque playback handle.
@@ -135,13 +142,14 @@ impl PreparedMedia {
     }
     /// Codec confirmed from MP4 metadata.
     pub fn codec(&self) -> &str {
-        self.inner.codec
+        &self.inner.codec
     }
 }
 
 /// A read lease keeps its media alive through eviction, release and stream cancellation.
 pub struct MediaLease {
     inner: Arc<Ready>,
+    token: String,
 }
 impl Drop for MediaLease {
     fn drop(&mut self) {
@@ -153,15 +161,35 @@ impl MediaLease {
     pub fn length(&self) -> u64 {
         self.inner.length
     }
+    /// Media container represented by this handle.
+    pub fn kind(&self) -> MediaKind {
+        self.inner.kind
+    }
+    /// Browser-safe response type; upstream headers are never relayed.
+    pub fn content_type(&self) -> &'static str {
+        match self.inner.kind {
+            MediaKind::Mp4 => "video/mp4",
+            MediaKind::Hls => "application/vnd.apple.mpegurl",
+        }
+    }
+    /// Select a child resource only after the matching root handle is leased.
+    pub fn into_hls(self, kind: &str, id: &str) -> Result<HlsLease, PlaybackError> {
+        let session = match &self.inner.bytes {
+            Bytes::Hls(session) => session.clone(),
+            _ => return Err(PlaybackError::InvalidInput),
+        };
+        session.lease(self, kind, id)
+    }
     /// Read a single bounded inclusive chunk; dropping the future cancels owned network I/O.
     pub async fn chunk(&self, start: u64, end: u64) -> Result<Vec<u8>, PlaybackError> {
         if !self.inner.valid.load(Ordering::Acquire) || self.inner.closed.load(Ordering::Acquire) {
             return Err(PlaybackError::Expired);
         }
-        if start > end || end >= self.inner.length || end - start >= CHUNK as u64 {
+        if start > end || end >= self.length() || end - start >= CHUNK as u64 {
             return Err(PlaybackError::InvalidInput);
         }
         match &self.inner.bytes {
+            Bytes::Hls(session) => session.root_chunk(&self.token, start, end),
             Bytes::File(file) => {
                 let mut file = File::open(&file.path)
                     .await
@@ -215,6 +243,35 @@ impl MediaLease {
                 Ok(bytes)
             }
         }
+    }
+}
+
+/// One prepared HLS resource returned through an opaque child handle.
+#[derive(Clone)]
+pub struct HlsResource {
+    bytes: Arc<Vec<u8>>,
+    content_type: &'static str,
+}
+
+impl HlsResource {
+    /// Exact resource bytes, including a playlist rewritten for its root handle.
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+    /// Resource byte length.
+    pub fn length(&self) -> u64 {
+        self.bytes.len() as u64
+    }
+    /// Copy one bounded inclusive chunk while the owning resource remains active.
+    pub fn chunk(&self, start: u64, end: u64) -> Result<Vec<u8>, PlaybackError> {
+        if start > end || end >= self.length() || end - start >= CHUNK as u64 {
+            return Err(PlaybackError::InvalidInput);
+        }
+        Ok(self.bytes[start as usize..=end as usize].to_vec())
+    }
+    /// Whitelisted response type.
+    pub fn content_type(&self) -> &'static str {
+        self.content_type
     }
 }
 
@@ -341,6 +398,19 @@ impl MediaStore {
             .await
     }
 
+    /// Prepare a candidate using the container selected by its Provider route.
+    pub async fn prepare_candidate(
+        &self,
+        candidate: &MediaRepresentation,
+        policy: &MediaNetworkPolicy,
+        kind: MediaKind,
+    ) -> Result<PreparedMedia, PlaybackError> {
+        match kind {
+            MediaKind::Mp4 => self.prepare_with_policy(candidate, policy).await,
+            MediaKind::Hls => self.prepare_hls_with_policy(candidate, policy).await,
+        }
+    }
+
     /// Validate and prepare a candidate using its Provider's media network policy.
     pub async fn prepare_with_policy(
         &self,
@@ -398,6 +468,68 @@ impl MediaStore {
         .unwrap_or(Err(PlaybackError::Timeout))
     }
 
+    async fn prepare_hls_with_policy(
+        &self,
+        candidate: &MediaRepresentation,
+        policy: &MediaNetworkPolicy,
+    ) -> Result<PreparedMedia, PlaybackError> {
+        if self.inner.closed.load(Ordering::Acquire) {
+            return Err(PlaybackError::Expired);
+        }
+        if candidate.key().is_some() {
+            return Err(PlaybackError::InvalidMedia);
+        }
+        self.start_janitor();
+        let _permit = self
+            .inner
+            .preparing
+            .try_acquire()
+            .map_err(|_| PlaybackError::Capacity)?;
+        let guard = match policy {
+            MediaNetworkPolicy::HostManaged => None,
+            MediaNetworkPolicy::Allowlisted {
+                domains,
+                allow_loopback,
+            } => Some(
+                NetworkGuard::new(domains.clone(), *allow_loopback).map_err(media_network_error)?,
+            ),
+        };
+        let url = parse_media_url(candidate.url())?;
+        if let Some(guard) = &guard {
+            guard.validate_url(&url).map_err(media_network_error)?;
+        }
+        timeout(Duration::from_secs(90), async {
+            let session = HlsSession::prepare(
+                self.inner.http.clone(),
+                self.inner.fixture.clone(),
+                guard,
+                self.inner.closed.clone(),
+                self.inner.budget.clone(),
+                url,
+            )
+            .await?;
+            let length = session.root_size()?;
+            if self.inner.closed.load(Ordering::Acquire) {
+                return Err(PlaybackError::Expired);
+            }
+            Ok(PreparedMedia {
+                inner: Arc::new(Ready {
+                    http: self.inner.http.clone(),
+                    length,
+                    kind: MediaKind::Hls,
+                    codec: candidate.codec().into(),
+                    bytes: Bytes::Hls(session),
+                    valid: AtomicBool::new(true),
+                    readers: AtomicUsize::new(0),
+                    closed: self.inner.closed.clone(),
+                    _budget: None,
+                }),
+            })
+        })
+        .await
+        .unwrap_or(Err(PlaybackError::Timeout))
+    }
+
     /// Issue a cryptographically random local token after preparation succeeded.
     pub fn publish(&self, prepared: PreparedMedia) -> Result<String, PlaybackError> {
         if !Arc::ptr_eq(&self.inner.closed, &prepared.inner.closed) {
@@ -430,6 +562,10 @@ impl MediaStore {
         if entries.contains_key(&token) {
             return Err(PlaybackError::Capacity);
         }
+        let extension = match prepared.inner.kind {
+            MediaKind::Mp4 => "",
+            MediaKind::Hls => ".m3u8",
+        };
         entries.insert(
             token.clone(),
             Entry {
@@ -438,7 +574,7 @@ impl MediaStore {
             },
         );
         self.inner.wake.notify_one();
-        Ok(format!("/minireel-proxy/media/{token}"))
+        Ok(format!("/minireel-proxy/media/{token}{extension}"))
     }
     /// Resolve only a known opaque token. Invalid input cannot access network or filesystem paths.
     pub fn lease(&self, token: &str) -> Result<MediaLease, PlaybackError> {
@@ -459,6 +595,7 @@ impl MediaStore {
         entry.resource.readers.fetch_add(1, Ordering::AcqRel);
         Ok(MediaLease {
             inner: entry.resource.clone(),
+            token: token.into(),
         })
     }
     /// Idempotent ownership release; active readers retain their current resource until they end.
@@ -578,7 +715,8 @@ impl MediaStore {
             inner: Arc::new(Ready {
                 http: self.inner.http.clone(),
                 length,
-                codec,
+                kind: MediaKind::Mp4,
+                codec: codec.into(),
                 bytes: Bytes::Range {
                     url: resolved_url,
                     etag,
@@ -590,7 +728,7 @@ impl MediaStore {
                 valid: AtomicBool::new(true),
                 readers: AtomicUsize::new(0),
                 closed: self.inner.closed.clone(),
-                _budget: budget,
+                _budget: Some(budget),
             }),
         }))
     }
@@ -699,12 +837,13 @@ impl MediaStore {
             inner: Arc::new(Ready {
                 http: self.inner.http.clone(),
                 length,
-                codec,
+                kind: MediaKind::Mp4,
+                codec: codec.into(),
                 bytes: Bytes::File(owned),
                 valid: AtomicBool::new(true),
                 readers: AtomicUsize::new(0),
                 closed: self.inner.closed.clone(),
-                _budget: budget,
+                _budget: Some(budget),
             }),
         })
     }

@@ -42,7 +42,7 @@ A remote provider plugin SHALL communicate over HTTPS using versioned protocol o
 - **WHEN** an enabled remote provider cannot be reached within its budget
 - **THEN** its group fails independently while other Providers remain usable
 
-当前实现边界：远程服务和声明式 HTTP 都可实现目录操作及 `playback_resolve`。声明播放能力的插件必须至少有一条实现该操作的可用线路，否则安装被拒绝；声明式播放映射要求 manifest schema v2，宿主仍读取 v1 目录 manifest。播放响应最多包含 16 个候选，地址、可选质量和普通 codec 经严格校验后交给宿主；结果必须绑定请求中的 Provider、剧集和视频身份。媒体候选不携带自定义 header、cookie、本地路径、任意代理或目标 key；声明式模板本身的请求 header 仍受宿主允许集合限制。宿主当前只投递 MP4，HLS 候选明确返回 unsupported。
+当前实现边界：远程服务和声明式 HTTP 都可实现目录操作及 `playback_resolve`。声明播放能力的插件必须至少有一条实现该操作的可用线路，否则安装被拒绝；声明式播放映射要求 manifest schema v2，宿主仍读取 v1 目录 manifest。播放响应最多包含 16 个候选，地址、可选质量和普通 codec 经严格校验后交给宿主；结果必须绑定请求中的 Provider、剧集和视频身份。媒体候选不携带自定义 header、cookie、本地路径或任意代理；声明式模板本身的请求 header 仍受宿主允许集合限制。宿主可投递 MP4 与有限 VOD HLS，HLS 子资源只经根句柄派生的受限路径访问；直播、SAMPLE-AES/DRM 和未知 URI 标签仍明确失败。
 
 ### Requirement: No ambient host authority
 

@@ -1,7 +1,7 @@
 //! Provider-agnostic playback sessions, cancellation and host-owned media preparation.
 
 use futures_util::StreamExt;
-use hongguo_core::playback::{MediaKind, PlayInfo};
+use hongguo_core::playback::PlayInfo;
 use hongguo_media::{MediaLease, MediaStore, PreparedMedia};
 use hongguo_provider_runtime::playback::{PlaybackBackend, PlaybackError, PlaybackRequest};
 use std::{
@@ -330,12 +330,8 @@ async fn prepare(
         {
             return Err(PlaybackError::IdentityMismatch);
         }
-        if candidate.kind() != MediaKind::Mp4 {
-            last = PlaybackError::UnsupportedMediaKind;
-            continue;
-        }
         match media
-            .prepare_with_policy(candidate.representation(), &policy)
+            .prepare_candidate(candidate.representation(), &policy, candidate.kind())
             .await
         {
             Ok(prepared) => {

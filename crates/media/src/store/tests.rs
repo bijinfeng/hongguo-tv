@@ -92,6 +92,69 @@ async fn origin_server(bytes: Vec<u8>, mode: Mode) -> Server {
         task,
     }
 }
+
+struct MapServer {
+    origin: String,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for MapServer {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+async fn map_server(routes: Vec<(&'static str, Vec<u8>)>) -> MapServer {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}/", listener.local_addr().unwrap());
+    let routes = Arc::new(
+        routes
+            .into_iter()
+            .map(|(path, body)| (path.to_owned(), body))
+            .collect::<HashMap<_, _>>(),
+    );
+    let task = tokio::spawn(async move {
+        let mut tasks = JoinSet::new();
+        loop {
+            tokio::select! {
+                connection = listener.accept() => {
+                    let (mut socket, _) = connection.unwrap();
+                    let routes = routes.clone();
+                    tasks.spawn(async move {
+                        let mut request = Vec::new();
+                        let mut byte = [0];
+                        while request.len() < 16384 && !request.ends_with(b"\r\n\r\n") {
+                            if socket.read(&mut byte).await.unwrap_or(0) == 0 {
+                                return;
+                            }
+                            request.push(byte[0]);
+                        }
+                        let head = String::from_utf8_lossy(&request);
+                        let path = head
+                            .lines()
+                            .next()
+                            .and_then(|line| line.split_whitespace().nth(1))
+                            .unwrap_or("")
+                            .split('?')
+                            .next()
+                            .unwrap_or("");
+                        let body = routes.get(path);
+                        let status = if body.is_some() { "200 OK" } else { "404 Not Found" };
+                        let body = body.map(Vec::as_slice).unwrap_or(&[]);
+                        let header = format!(
+                            "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+                            body.len()
+                        );
+                        let _ = socket.write_all(header.as_bytes()).await;
+                        let _ = socket.write_all(body).await;
+                    });
+                }
+                _ = tasks.join_next(), if !tasks.is_empty() => {}
+            }
+        }
+    });
+    MapServer { origin, task }
+}
 struct Temp(PathBuf);
 impl Temp {
     fn new() -> Self {
@@ -123,7 +186,215 @@ fn model() -> TestModel {
     ))
 }
 fn token_from(path: &str) -> &str {
-    path.strip_prefix("/minireel-proxy/media/").unwrap()
+    let value = path.strip_prefix("/minireel-proxy/media/").unwrap();
+    value.strip_suffix(".m3u8").unwrap_or(value)
+}
+
+fn hls_child(path: &str) -> (&str, &str) {
+    let parts = path.split('/').collect::<Vec<_>>();
+    assert_eq!(parts.len(), 7);
+    assert_eq!(&parts[..3], ["", "minireel-proxy", "media"]);
+    assert!(valid_token(parts[3]));
+    assert_eq!(parts[4], "hls");
+    let resource = parts[6];
+    let token = resource
+        .get(..64)
+        .expect("HLS resources need an opaque token prefix");
+    assert!(valid_token(token));
+    let suffix = &resource[64..];
+    assert!(matches!(
+        suffix,
+        "" | ".m3u8"
+            | ".ts"
+            | ".m4s"
+            | ".mp4"
+            | ".m4a"
+            | ".m4v"
+            | ".aac"
+            | ".mp3"
+            | ".ac3"
+            | ".vtt"
+    ));
+    if parts[5] == "playlist" {
+        assert_eq!(suffix, ".m3u8");
+    } else if parts[5] == "key" {
+        assert!(suffix.is_empty());
+    } else {
+        assert!(!suffix.is_empty());
+    }
+    (parts[5], resource)
+}
+
+#[tokio::test]
+async fn hls_vod_rewrites_playlists_and_resolves_children_only_through_the_root_handle() {
+    let server = map_server(vec![
+        (
+            "/master.m3u8",
+            "\u{feff}#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=1280x720\nmedia.m3u8\n"
+                .as_bytes()
+                .to_vec(),
+        ),
+        (
+            "/media.m3u8",
+            br#"#EXTM3U
+#EXT-X-MAP:URI="init.mp4"
+#EXT-X-KEY:METHOD=AES-128,URI="key.bin"
+#EXTINF:4,
+segment.mp4
+#EXT-X-ENDLIST
+"#
+            .to_vec(),
+        ),
+        ("/init.mp4", b"initialization".to_vec()),
+        ("/key.bin", vec![7; 16]),
+        ("/segment.mp4", b"encrypted-segment".to_vec()),
+    ])
+    .await;
+    let temp = Temp::new();
+    let store = MediaStore::for_loopback_tests(&temp.0, &server.origin).unwrap();
+    let candidate = MediaRepresentation::new(
+        "https://media.example.invalid/master.m3u8?signed=secret".into(),
+        None,
+        "".into(),
+        720,
+    );
+    let policy = MediaNetworkPolicy::allowlisted(["media.example.invalid"], true);
+    let prepared = store
+        .prepare_candidate(&candidate, &policy, MediaKind::Hls)
+        .await
+        .unwrap();
+    let path = store.publish(prepared).unwrap();
+    assert!(path.ends_with(".m3u8"));
+    let token = token_from(&path);
+    let lease = store.lease(token).unwrap();
+    assert_eq!(lease.kind(), MediaKind::Hls);
+    assert_eq!(lease.content_type(), "application/vnd.apple.mpegurl");
+    let root = lease.chunk(0, lease.length() - 1).await.unwrap();
+    let root = std::str::from_utf8(&root).unwrap();
+    assert!(root.starts_with("#EXTM3U\n"));
+    assert!(!root.contains("media.example.invalid"));
+    assert!(!root.contains("signed=secret"));
+    let child = root
+        .lines()
+        .find(|line| line.starts_with("/minireel-proxy/media/"))
+        .unwrap();
+    let (kind, id) = hls_child(child);
+    assert_eq!(kind, "playlist");
+    assert!(child.ends_with(".m3u8"));
+
+    let playlist = store
+        .lease(token)
+        .unwrap()
+        .into_hls(kind, id)
+        .unwrap()
+        .read()
+        .await
+        .unwrap();
+    let playlist = std::str::from_utf8(playlist.bytes()).unwrap();
+    assert!(playlist.contains("#EXT-X-ENDLIST"));
+    assert!(!playlist.contains("init.mp4"));
+    assert!(!playlist.contains("key.bin"));
+    assert!(!playlist.contains("segment.mp4"));
+    let mut resources = std::collections::BTreeMap::new();
+    for line in playlist.lines() {
+        let Some(at) = line.find("/minireel-proxy/media/") else {
+            continue;
+        };
+        let path = line[at..].trim_end_matches('"');
+        let (kind, id) = hls_child(path);
+        resources.insert(kind, id);
+    }
+    assert!(resources["init"].ends_with(".mp4"));
+    assert!(resources["segment"].ends_with(".mp4"));
+    assert_eq!(resources["key"].len(), 64);
+    for (kind, expected) in [
+        ("init", b"initialization".to_vec()),
+        ("key", vec![7; 16]),
+        ("segment", b"encrypted-segment".to_vec()),
+    ] {
+        let resource = store
+            .lease(token)
+            .unwrap()
+            .into_hls(kind, resources[kind])
+            .unwrap()
+            .read()
+            .await
+            .unwrap();
+        assert_eq!(resource.bytes(), expected.as_slice());
+    }
+
+    let rejected = store
+        .lease(token)
+        .unwrap()
+        .into_hls("segment", &"0".repeat(64));
+    assert!(matches!(rejected, Err(PlaybackError::Expired)));
+    store.release(token).unwrap();
+    assert!(matches!(store.lease(token), Err(PlaybackError::Expired)));
+    drop(lease);
+    assert_eq!(store.inner.budget.load(Ordering::Acquire), 0);
+}
+
+#[tokio::test]
+async fn hls_rejects_unbounded_playlists_drm_and_links_outside_the_provider_domains() {
+    let server = map_server(vec![
+        (
+            "/live.m3u8",
+            b"#EXTM3U\n#EXTINF:4,\nsegment.mp4\n".to_vec(),
+        ),
+        (
+            "/drm.m3u8",
+            b"#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"key.bin\"\n#EXTINF:4,\nsegment.mp4\n#EXT-X-ENDLIST\n"
+                .to_vec(),
+        ),
+        (
+            "/external.m3u8",
+            b"#EXTM3U\n#EXTINF:4,\nhttps://outside.invalid/segment.mp4\n#EXT-X-ENDLIST\n".to_vec(),
+        ),
+        (
+            "/duplicate-uri.m3u8",
+            br#"#EXTM3U
+#EXTINF:4,
+segment.mp4
+#EXT-X-KEY:METHOD=AES-128,URI="key.bin",uri="other.bin"
+#EXT-X-ENDLIST
+"#
+            .to_vec(),
+        ),
+        (
+            "/duplicate-method.m3u8",
+            br#"#EXTM3U
+#EXT-X-KEY:METHOD=NONE,method=AES-128,URI="key.bin"
+#EXTINF:4,
+segment.mp4
+#EXT-X-ENDLIST
+"#
+            .to_vec(),
+        ),
+    ])
+    .await;
+    let policy = MediaNetworkPolicy::allowlisted(["media.example.invalid"], true);
+    for (name, expected) in [
+        ("live.m3u8", PlaybackError::UnsupportedMediaKind),
+        ("drm.m3u8", PlaybackError::UnsupportedMediaKind),
+        ("external.m3u8", PlaybackError::NetworkDenied),
+        ("duplicate-uri.m3u8", PlaybackError::InvalidMedia),
+        ("duplicate-method.m3u8", PlaybackError::InvalidMedia),
+    ] {
+        let temp = Temp::new();
+        let store = MediaStore::for_loopback_tests(&temp.0, &server.origin).unwrap();
+        let candidate = MediaRepresentation::new(
+            format!("https://media.example.invalid/{name}"),
+            None,
+            "".into(),
+            0,
+        );
+        assert!(matches!(
+            store
+                .prepare_candidate(&candidate, &policy, MediaKind::Hls)
+                .await,
+            Err(error) if error == expected
+        ));
+    }
 }
 
 #[tokio::test]

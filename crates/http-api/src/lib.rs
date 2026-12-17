@@ -264,6 +264,10 @@ pub fn media_router(policy: DevPolicy, playback: PlaybackService) -> Router {
             "/minireel-proxy/media/{token}",
             get(playback::media).head(playback::head_media),
         )
+        .route(
+            "/minireel-proxy/media/{token}/hls/{kind}/{resource}",
+            get(playback::hls_media).head(playback::head_hls_media),
+        )
         .fallback(not_found)
         .with_state(MediaState {
             playback: Some(playback),
@@ -372,6 +376,10 @@ pub fn router_with_provider_service(
             "/minireel-proxy/media/{token}",
             get(playback::media).head(playback::head_media),
         )
+        .route(
+            "/minireel-proxy/media/{token}/hls/{kind}/{resource}",
+            get(playback::hls_media).head(playback::head_hls_media),
+        )
         .route("/api/v1/library", get(library::get).post(library::change))
         .route(
             "/api/v1/library/session",
@@ -470,6 +478,8 @@ pub fn router_with_provider_service(
         playback::release,
         playback::media,
         playback::head_media,
+        playback::hls_media,
+        playback::head_hls_media,
         watch_statistics::get,
         watch_statistics::append,
         watch_statistics::reset

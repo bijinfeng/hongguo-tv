@@ -156,11 +156,7 @@ export function SearchResultColumn(props: {
         />
       </If>
       <If when={props.store.allSearchProvidersFailed()}>
-        <Notice
-          error
-          message="所有内容源都没有搜索成功。可以重试全部，或切换内容源。"
-          retry={props.store.results.refetch}
-        />
+        <Notice error message="所有内容源搜索失败" retry={props.store.results.refetch} />
       </If>
       <If when={!props.store.query()}>
         <SearchDiscovery
