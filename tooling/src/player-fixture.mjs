@@ -146,7 +146,14 @@ export async function playerFixture({ port = 0 } = {}) {
         sync: { state: 'local', pending: 0 },
         qr_login_available: false,
       });
-    if (url.pathname === '/api/v1/search') return reply({ items: [drama], has_more: false });
+    if (url.pathname === '/api/v1/search')
+      return reply({
+        provider_id: 'hongguo',
+        items: [drama],
+        has_more: false,
+        next_offset: 0,
+        source: 'app',
+      });
     if (url.pathname === '/api/v1/series/detail') return reply(drama);
     if (
       url.pathname === '/api/v1/series/seasons' &&

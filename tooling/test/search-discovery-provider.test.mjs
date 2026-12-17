@@ -6,6 +6,7 @@ const nshURL =
   'data:text/javascript,' +
   encodeURIComponent(`
     export const cleanup = () => {};
+    export const computed = (fn) => fn;
     export const effect = () => () => {};
   `);
 

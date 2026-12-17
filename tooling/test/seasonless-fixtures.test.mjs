@@ -53,6 +53,35 @@ test('calendar fixture accepts only the registered provider alongside a known dr
   }
 });
 
+test('browsing search fixture returns opaque App cursors and retries the same page', async () => {
+  const fixture = await browsingFixture();
+  const read = (cursor) =>
+    fetch(
+      `${fixture.origin}/api/v1/search?q=story&source=app${cursor == null ? '' : `&cursor=${cursor}`}`,
+    );
+  try {
+    const first = await (await read()).json();
+    assert.equal(first.data.provider_id, 'hongguo');
+    assert.equal(first.data.source, 'app');
+    assert.equal(first.data.has_more, true);
+    assert.equal(first.data.cursor, '1');
+    assert.equal(first.data.items[0].series_id, '123');
+
+    assert.equal((await read('1')).status, 503);
+    const retried = await (await read('1')).json();
+    assert.equal(retried.data.next_offset, 2);
+    assert.equal(retried.data.cursor, '2');
+    assert.equal(retried.data.items.at(-1).series_id, '186');
+
+    const last = await (await read('2')).json();
+    assert.equal(last.data.has_more, false);
+    assert.equal(last.data.cursor, undefined);
+    assert.equal(last.data.items.at(-1).series_id, '202');
+  } finally {
+    await fixture.close();
+  }
+});
+
 test('rankings Web fixture preserves malformed-identity, retry and delayed-detail evidence', async () => {
   const fixture = await rankingsFixture({ destinationFaults: true, detailDelayMs: 30 });
   const detail = (id) =>
