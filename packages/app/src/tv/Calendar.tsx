@@ -1,7 +1,7 @@
 import { Calendar as SharedCalendar } from '../pages/Calendar';
 import { View, platform } from 'nsh';
 import { tvColumns } from '../shell/tv-layout';
-import { ProviderFilter, space } from '@hongguo/ui';
+import { compactPosterWidth, ProviderFilter, space } from '@hongguo/ui';
 
 import type { Store } from '../store';
 
@@ -16,7 +16,7 @@ export function Calendar(props: { store: Store }) {
         columns: (width) => tvColumns('collection', width - 12),
         columnWidth: (width, columns) =>
           Math.max(1, (width - 12 - 16 * Math.max(0, columns - 1)) / columns),
-        cardWidth: (columnWidth) => Math.min(132, columnWidth),
+        cardWidth: (columnWidth) => compactPosterWidth(columnWidth),
         rowGap: space('xs'),
         cardGap: space('md'),
         rowPadding: space('xxs'),

@@ -6,6 +6,7 @@ import {
   Cover,
   EpisodeRail,
   UiText,
+  posterCoverHeight,
   scrollFade,
   space,
 } from '@hongguo/ui';
@@ -104,7 +105,7 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
           <Cover
             src={cover()}
             title={title()}
-            height={space('3xl') * 2 * 1.35}
+            height={posterCoverHeight(space('3xl') * 2)}
             variant="compact-poster"
           />
         </View>

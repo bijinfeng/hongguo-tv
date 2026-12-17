@@ -1,5 +1,5 @@
 import { View, context, token, type JSX } from 'nsh';
-import { ItemGroup } from 'nsh-longbridge';
+import { ItemGroup, Separator } from 'nsh-longbridge';
 import { space } from './foundation';
 import { UiText } from './display';
 
@@ -8,6 +8,17 @@ export const SettingsPanels = context(false);
 
 /** Whether a section draws its own heading; a tab that already names it can leave it out. */
 export const SettingsSectionHeadings = context(true);
+
+/** A square divider placed directly between settings rows. */
+export function SettingsDivider(props: { testID?: string }) {
+  const panel = SettingsPanels();
+  return (
+    <Separator
+      testID={props.testID}
+      style={panel ? { backgroundColor: token('divider-subtle') } : undefined}
+    />
+  );
+}
 
 /** A settings section owns its title and the rhythm between the rows below it. */
 export interface SettingsSectionProps {

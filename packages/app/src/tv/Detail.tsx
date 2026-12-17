@@ -5,6 +5,8 @@ import {
   Cover,
   EpisodeRange,
   ExpandableText,
+  compactPosterMaxWidth,
+  posterCoverHeight,
   ProviderBadge,
   UiText,
   controlMetrics,
@@ -91,11 +93,14 @@ export function Detail(props: DetailPageProps) {
             class="flex-row items-start rounded-xl bg-surface-subtle"
             style={{ gap: space('lg'), padding: space('md') }}
           >
-            <View accessibilityElementsHidden style={{ width: 132, flexShrink: 0 }}>
+            <View
+              accessibilityElementsHidden
+              style={{ width: compactPosterMaxWidth, flexShrink: 0 }}
+            >
               <Cover
                 src={current().cover_fallback || current().cover}
                 title={current().title}
-                height={178}
+                height={Math.round(posterCoverHeight(compactPosterMaxWidth))}
                 variant="compact-poster"
               />
             </View>

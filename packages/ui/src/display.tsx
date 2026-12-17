@@ -7,10 +7,16 @@ import {
   Skeleton as OfficialSkeleton,
   Spinner,
   Button,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
   type IconName,
 } from 'nsh-longbridge';
 import { Text, View, token, type JSX, type ViewProps } from 'nsh';
-import { radius, space, weight } from './foundation';
+import { space, weight } from './foundation';
 import { useErrorToast } from './error-toast';
 
 import {
@@ -332,23 +338,29 @@ export interface ResultRowProps {
 /** Gives identity, copy and trailing actions consistent lanes without nesting press targets. */
 export function ResultRow(props: ResultRowProps) {
   return (
-    <View
+    <Item
       testID={props.testID}
-      style={{ padding: space('md'), gap: space('md'), borderRadius: radius('xl') }}
-      class={`flex-row items-center ${props.selected ? 'bg-surface-selected' : 'bg-card'}`}
+      size="md"
+      class={props.selected ? 'bg-surface-selected' : 'bg-card'}
     >
-      {props.leading}
-      <View class="flex-1 min-w-0" style={{ gap: space('xs') }}>
-        <UiText role="title" tone={props.selected ? 'selected' : 'default'}>
-          {props.title}
-        </UiText>
-        <If when={props.description}>
-          <UiText role="meta" tone={props.selected ? 'selected' : 'muted'}>
-            {props.description}
+      <If when={props.leading}>
+        <ItemMedia>{props.leading}</ItemMedia>
+      </If>
+      <ItemContent>
+        <ItemTitle>
+          <UiText role="title" tone={props.selected ? 'selected' : 'default'}>
+            {props.title}
           </UiText>
+        </ItemTitle>
+        <If when={props.description}>
+          <ItemDescription class="line-clamp-none">
+            <UiText role="meta" tone={props.selected ? 'selected' : 'muted'}>
+              {props.description}
+            </UiText>
+          </ItemDescription>
         </If>
-      </View>
-      <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
+      </ItemContent>
+      <ItemActions class="flex-wrap">
         {props.children}
         <If when={props.action}>
           <Button
@@ -360,7 +372,7 @@ export function ResultRow(props: ResultRowProps) {
             {props.action!.label}
           </Button>
         </If>
-      </View>
-    </View>
+      </ItemActions>
+    </Item>
   );
 }

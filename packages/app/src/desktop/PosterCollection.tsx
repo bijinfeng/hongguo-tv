@@ -1,5 +1,5 @@
 import { List, View } from 'nsh';
-import { space } from '@hongguo/ui';
+import { posterCoverHeight, space } from '@hongguo/ui';
 import { posterGap, posterGrid } from '../shell/poster-grid';
 import {
   CollectionRow,
@@ -47,7 +47,7 @@ function Grid(props: DesktopPosterCollectionProps) {
       each={state.rows()}
       keyExtractor={state.rowKey}
       footer={props.footer}
-      estimatedItemSize={grid().cardWidth * 1.35 + (props.estimatedRowExtra ?? 52)}
+      estimatedItemSize={posterCoverHeight(grid().cardWidth) + (props.estimatedRowExtra ?? 52)}
       // A parent-viewport list takes its full content height in the page scroll, so it must not
       // also claim the leftover height of a flex column: that pair collapses it to nothing.
       class="w-full"

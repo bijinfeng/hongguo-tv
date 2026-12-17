@@ -2,7 +2,7 @@ import { Rankings as SharedRankings, type RankingsLayout } from '../pages/Rankin
 import { View, fontScale, platform } from 'nsh';
 import { TV_TOP } from './PageFrame';
 import { rankingCardWidth, rankingColumns, rankingGutter } from '../pages/rankings/RankingsList';
-import { ProviderFilter, space } from '@hongguo/ui';
+import { compactPosterWidth, posterCoverHeight, ProviderFilter, space } from '@hongguo/ui';
 
 import type { Store } from '../store';
 
@@ -13,9 +13,9 @@ export const tvRankingsLayout: RankingsLayout = {
   list: {
     columns: (width) => rankingColumns(width),
     columnWidth: (width, columns) => rankingCardWidth(width, columns, rankingGutter('poster')),
-    cardWidth: (columnWidth) => Math.min(132, columnWidth),
+    cardWidth: (columnWidth) => compactPosterWidth(columnWidth),
     listStyle: { width: '100%' },
-    estimatedRow: (columnWidth) => columnWidth * 1.35 + 76,
+    estimatedRow: (columnWidth) => posterCoverHeight(columnWidth) + 76,
     contentGap: 4,
     controlsClass: 'w-full items-stretch gap-4',
     controlsGap: 16,

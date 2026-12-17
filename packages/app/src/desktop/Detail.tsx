@@ -6,6 +6,7 @@ import {
   Cover,
   EpisodeRange,
   ExpandableText,
+  posterCoverHeight,
   ProviderBadge,
   UiText,
   controlMetrics,
@@ -71,7 +72,7 @@ export function Detail(props: DetailPageProps) {
               <Cover
                 src={current().cover_fallback || current().cover}
                 title={current().title}
-                height={Math.round(coverWidth() * 1.35)}
+                height={Math.round(posterCoverHeight(coverWidth()))}
               />
             </View>
             <View class="flex-1 min-w-0 self-center" style={{ maxWidth: 720, gap: space('sm') }}>

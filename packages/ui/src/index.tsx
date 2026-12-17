@@ -60,6 +60,9 @@ export {
   ContinueCardSkeleton,
   StoryFeature,
   ResultCard,
+  compactPosterMaxWidth,
+  compactPosterWidth,
+  posterCoverHeight,
 } from './content';
 export {
   CinemaButton,

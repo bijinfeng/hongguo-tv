@@ -1,4 +1,4 @@
-import { space } from '@hongguo/ui';
+import { SettingsDivider, space } from '@hongguo/ui';
 import { SettingsContent as SharedSettingsContent } from '../../pages/settings/content';
 import { SettingsAbout } from '../../pages/settings/about';
 import { SettingsAppearance } from './appearance';
@@ -22,6 +22,7 @@ const tvSections: SettingsSectionRenderers = {
       updateAction={props.updates ? <TvUpdateEntry store={props.store} /> : undefined}
     >
       <If when={!!props.updates}>
+        <SettingsDivider />
         <SettingsUpdates store={props.store} />
       </If>
     </SettingsAbout>

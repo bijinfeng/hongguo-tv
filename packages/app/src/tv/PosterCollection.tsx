@@ -1,5 +1,5 @@
 import { List, View, fontScale, signal } from 'nsh';
-import { space, textLineHeight } from '@hongguo/ui';
+import { compactPosterWidth, posterCoverHeight, space, textLineHeight } from '@hongguo/ui';
 import { tvColumns } from '../shell/tv-layout';
 import { measureLaneTarget } from '../pages/collection/lane-target';
 import {
@@ -46,7 +46,7 @@ function Lane(props: TvPosterCollectionProps) {
   const rowSize = () => (shelf() ? 1 : columns());
   const axis = () => (shelf() ? 'x' : 'y');
   const shelfHeight = () =>
-    Math.min(132, cardWidth()) * 1.35 +
+    posterCoverHeight(compactPosterWidth(cardWidth())) +
     (textLineHeight('content-title') * 2 + textLineHeight('meta') * 2) * fontScale() +
     space('sm') +
     space('xxs') +
@@ -83,7 +83,7 @@ function Lane(props: TvPosterCollectionProps) {
       // The paging action is the lane's own tail: it scrolls with the rows instead of sitting in
       // a fixed band under a window that scrolls on its own.
       footer={props.footer}
-      estimatedItemSize={shelf() ? cardWidth() + 16 : cardWidth() * 1.35 + 52}
+      estimatedItemSize={shelf() ? cardWidth() + 16 : posterCoverHeight(cardWidth()) + 52}
       // `flex-1` without `min-h-0` lets a tall card push the list past its parent instead of
       // scrolling inside it, which is how the filter rows above it started clipping the first
       // poster row.
@@ -107,7 +107,7 @@ function Lane(props: TvPosterCollectionProps) {
             onCardFocus={onCardFocus}
             gap={space('md')}
             card={() => ({
-              width: page() ? cardWidth() : Math.min(132, cardWidth()),
+              width: page() ? cardWidth() : compactPosterWidth(cardWidth()),
               density: 'compact',
               // Only a bounded frame has to fit the grid into the height it was given.
               availableHeight: page() ? undefined : Math.max(0, height() - 16),
