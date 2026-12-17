@@ -89,7 +89,7 @@ export function NativeApp(
               </View>
             </View>
             <If when={props.target === 'desktop'}>
-              <Toaster placement="bottomRight" />
+              <Toaster />
             </If>
           </ErrorToasts.Provider>
         }

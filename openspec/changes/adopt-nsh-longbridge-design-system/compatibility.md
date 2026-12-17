@@ -1,35 +1,60 @@
 # 官方组件兼容性门槛
 
-状态：**当前使用 NSH 0.9.0；2026-12-10 完成接入（分支 `feat/nsh-0.9-design-system`，PR #85，rebase 到 `master` `bdc9b78` 之上）：三端 check/build、工具与 Rust 测试通过（手写组件迁移补齐后按阶段分次复跑，见下文验证段），单次 `pnpm verify` 未取得；`pnpm security` 的 Rust 侧通过，JS `pnpm audit` 因 `apps/site` 的 `css-what` 告警退出 1，与升级无关。`nsh-testing 0.9.0` 在 wasm32 下编译失败：其 `hit_pointer_for`（#5072 引入）无条件调用仅为非 wasm 编译的 `Screen::chain`，Web（wasm32）运行时编译失败，故**任何 Web 宿主（`ui:preview` 与 `ui:test --target web`）在 0.9.0 下都不可用**（比仅「浏览器截图套件不可运行」范围更大）。已用根 `.cargo/config.toml` 把 25 个 crates.io `nsh-*` 全量 pin 到上游修复提交 `4a665bc`（PR #5115，尚未发版）解除，`ui:preview` 已实测启动并 HTTP 200，`ui:test` 已复跑通过（83 项：39 通过、0 失败、44 跳过；desktop 71 张、tv 57 张截图，`failures: []`）。`pnpm ui:test` 的 headless 行为套件（`Business`／`Shared*`，不经 Web 运行时）不受影响。0.9 另带来两处运行行为变化：`AlertDialog` 遮罩不再让按压穿透，对话框内输入框按 Escape 关闭对话框；本仓已按各自 owner 修好。官方裸组件 `AlertDialog` 默认取消焦点、`Select` 禁用后提交与 `DataTable` 焦点在 0.9 下尚未重测，前一版结论不自动外推。最终迁移尚未归档。** 图标包使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [功能台账](../../../docs/feature-ledger.md#基础组件还原)。
+状态：**当前使用 NSH 0.10.0，Longbridge 为 `abffc0390a413a874eb58b302a2d22a7fa09b2ee`。2026-12-17 移除了 0.9 的 Git 依赖补丁和临时 pin 工具，生产依赖改由 crates.io 与提交的 Cargo 锁文件守卫；Linux 窗口、桌面立即更新和 macOS ad hoc 打包使用 0.10 的正式能力。Linux 生产入口已在本机 Ubuntu GNOME 的 XWayland GTK 窗口中打开，确认内容表面只有应用自绘窗口按钮，应用缩放柄和 Linux 窗口边均已移除；真实 CSD 阴影、圆角、缩放边命中、macOS 安装／更新和 Android TV 原生输入仍未在本轮完整验收。最终迁移尚未归档。** 图标包仍使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [功能台账](../../../docs/feature-ledger.md#基础组件还原)。
 
 ## 已核对的版本
 
 | 对象              | 实际来源                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| 仓库 CLI          | `.nsh-version` = `0.9.0`；本地 CLI `nsh 0.9.0 (24aaed6)`                                                      |
-| NSH release       | tag `v0.9.0` → `24aaed6`                                                                                      |
-| Android embedding | `nsh-embed-android.zip` SHA-256 `aee36e3f63a01d04aee601e3437a744e6c2cc01aa27a85eaaf7c224f50f1e818`，由 `tooling/tv-toolchain.json` 固定 |
-| 官方组件库        | Longbridge `a430e34fc24ef80eb630e0f2afe8a5a75974e771`，NSH 0.9 兼容提交                                        |
-| 官方组件库 API    | `nsh-core` / `nsh-base` `0.9`；`Button`、`Input`、`Select`、`Dialog` 可在 NSH 0.9 上编译                      |
+| 仓库 CLI          | `.nsh-version` = `0.10.0`；本地 CLI `nsh 0.10.0 (138a434)`                                                    |
+| NSH release       | tag `v0.10.0` → `138a434c038b0d7604eb8eaf82719aeb882629b2`                                                   |
+| Android embedding | 官方 `nsh-embed-android.zip`；本地计算 SHA-256 `d9d15c5fa2893718b47f308d44467ffa748c3b20a48a2e730219576ea9372db8`，由 `tooling/tv-toolchain.json` 固定 |
+| 官方组件库        | Longbridge `abffc0390a413a874eb58b302a2d22a7fa09b2ee`，无 release tag                                         |
+| 官方组件库 API    | `nsh-core` / `nsh-base` `0.10`；Longbridge 最新 `main` 在该依赖图上编译                                         |
 | 官方图标包        | `nsh-icon`／`nsh-icon-lucide` `0.2.3`，crates.io 发布；来源 commit `9fe25cd866122ad509f1ce94067c9c8b667d7f0a` |
 
-官方组件库 `a430e34f` 已支持 NSH 0.9，含此前 `main` 上未正式发布的 `Dialog.autoFocus`；原先为规避 NSH 0.8.1 缺失该方法而锁定 `b159552` 的理由已解除。仍不修改上游源码。
+官方组件库相对 0.9 锁定版本新增 `DescriptionList`／`DescriptionItem`／`DescriptionTerm`／`DescriptionDetails`、`FilterChip` 和 `Item` 可视部件族，并扩展 `Input`、`Tabs`、`Badge`、`Alert`。仍不修改上游源码。
 
-## NSH 0.9.0 接入（2026-12-10）
+### `abffc03` 新增面与本仓取舍
+
+| 新增／扩展 | 本仓对应 | 结论 |
+| --- | --- | --- |
+| `ItemContent`／`ItemTitle`／`ItemDescription`／`ItemActions` | `SettingsRow` 的说明区与操作区 | 已采用官方可视部件；列宽、换行、面板表面、值和错误／重试仍由业务组合拥有。TV 的 `SettingsToggleRow` 是整行可操作控件，继续用 `Button` 的 `role="switch"`，不改成一排静态 `Item`。 |
+| `DescriptionList`／`DescriptionItem`／`DescriptionTerm`／`DescriptionDetails` | 设置“关于”的构建版本和许可证 | 已采用；只表达只读键值组，不接管设置保存、控件或重试。 |
+| `FilterChip` | `RemovableChipGroup` 的已选条件 | 不替代。官方说明把“带 × 的已输入关键词”归给行尾 `Button size="xs"`；`FilterChip` 是打开筛选弹层的入口，而本仓组合还负责稳定 id、全部清除、空态动作和删除后的前后焦点交接。 |
+| `Input.cleanable` | 生产 `SearchInput`／无生产调用方的 `SearchField` | 生产搜索位于 `InputGroup`，官方明确不在该组内绘制清除按钮，保留快捷键 addon。`SearchField` 还承载 TV 的确认后进入编辑、独立提交与待处理态，不为了展示清空按钮改写整套遥控焦点顺序。 |
+| `Tabs` 的溢出菜单、`metric`、`count`；`Badge` 的 `dot`；`Badge`／`Alert` 的 `success`、`warning`、`info` | 当前页签、状态与提示 | 当前页签集合固定且由产品布局控制，不启用自动溢出；现有提示已是官方 `Alert`，没有需要另起一套的手写状态组件。后续出现长度不确定的页签或定量徽标时优先使用这些官方能力。 |
+
+## NSH 0.10.0 接入（2026-12-17）
+
+按 `ENGINEERING.md` 的祖先关系核对，NSH `v0.10.0` 源码包含 wasm32 Web 构建修复（#5115）、禁用 `Select` 修复（#5795）、Linux `titleBar.controls: "app"`（#6111）、立即更新失败保留暂存包（#5712）、macOS 完整应用替换（#5788）、响应式生命周期修复（#6018／#6084）以及禁用控件的自动聚焦修复（#5591／#5845）。独立 probe 在 0.10.0 上确认禁用 `Select` 与 AlertDialog 初始取消焦点通过；菜单关闭后选中的焦点恢复仍失败，`DataTable` 在焦点交给 Button 后按 Enter 仍会激活旧表格行，两者继续作为待修复上游问题，不写成已解决。
+
+本仓按这些能力完成：
+
+- 删除 `.cargo/config.toml` 的 25-crate Git patch、`tooling/src/nsh-pin.mjs` 与生成脚本；生产依赖正常从 crates.io 解析，`pnpm deps:check` 读取提交的锁文件，拒绝重复版本、Git 来源和版本混用。官方 `install.sh`／setup action 与 `nsh component add` 保持为主线，不维护自定义安装器。
+- Longbridge 升到 `abffc03`，同步三端清单、锁文件和 Rust workspace。`Toaster` 删除 `placement`，位置改由宿主的 `toast-placement` 决定，默认仍是原位置 `bottomRight`；`SettingsRow` 采用官方 `ItemContent`／`ItemTitle`／`ItemDescription`／`ItemActions`，“关于”的只读元数据采用 `DescriptionList`。交互式整行、筛选选项、遥控搜索和媒体组合继续由产品代码拥有行为。
+- Linux 保留 GTK frame 和缩放边界，运行时只设 `titleBar: { style: "hidden", height: 48, controls: "app" }`；删除八条应用缩放柄与 Linux 边框，继续使用应用按钮。Web 仍绘制无窗口宿主的可见边缘。
+- 桌面立即更新不再在 `installAndRestart()` 失败后重新调用 `installOnQuit()`；0.10 保留已暂存的包，由共享更新控制器报告状态。
+- macOS 打包向 `nsh package --target macos` 传 `--sign -`，恢复 ad hoc 签名与更新归档生成。
+
+## NSH 0.10.0 验证（2026-12-17）
+
+以下命令均显式使用 `NSH_BIN=/tmp/nsh-0.10.0-tool/nsh/bin/nsh`，没有使用 PATH 中的 0.9 CLI；需要原生重编译的命令限制 `CARGO_BUILD_JOBS=1`。
+
+| 范围 | 实际结果 | 边界 |
+| --- | --- | --- |
+| 依赖与工具链 | `pnpm fmt:check`、`pnpm lint`、`pnpm deps:check`、`cargo deny --locked --config tooling/deny.toml check`、`pnpm check`、`pnpm build` 均通过；`pnpm check`／`build` 覆盖 Rust workspace 与三端 NSH，compatibility fixture 的 `nsh check`／`build` 也通过；`pnpm test:tooling` 350 项，348 通过、0 失败、2 跳过。`cargo deny` 保留既有 duplicate／yanked warning。 | 这些验证 crates.io 锁文件、单一 NSH 版本、生成检查与构建产物，不代表真实平台业务。 |
+| 产品 headless | Linux 系统 frame、设置页版本、搜索组合、TV 可移除操作焦点顺序、搜索进入终端和立即更新失败保留暂存包等定向用例均通过（1/1 或 2/2）。 | Web／headless 合成业务状态，不是系统窗口、安装器或远端服务验收。 |
+| 纯官方 Web probe | 0.10.0 上禁用 `Select` 为 1/1，`AlertDialog` 初始聚焦 Cancel 为 1/1；关闭菜单后焦点恢复到 trigger 为 0/1，`DataTable` 焦点交给 Button 后按 Enter 仍激活旧表格行为 0/1。 | 纯官方组件、无产品包装；后两项继续作为上游阻塞，不能随版本升级写成已解决。 |
+| 真实 Linux 宿主 | 在 Ubuntu GNOME Wayland、`GDK_BACKEND=x11`／XWayland 的 target linux GTK 宿主运行生产入口 `../App.tsx`，只用 shell fixture 替代网络；临时探针 `1/1`。窗口可见、聚焦、normal，`bounds` 与 `contentBounds` 均为 1180×780；应用按钮行位于 `{x:1044,y:8,width:136,height:32}`、未隐藏未裁切；页面不存在 `window-edge` 或八条 `window-resize-*`。截图为 `artifacts/nsh-0.10.0-linux/chrome.png`。 | 这是实际 GTK 窗口与生产入口，不是 headless 模拟；截图只覆盖内容表面，未独立证明 CSD 阴影／圆角，也未用指针实际拖动或命中窗口外缩放边。临时 ignored 探针已在取证后删除。 |
+
+macOS ad hoc 安装与更新归档、立即安装失败后的真机回退，以及 Android TV 原生 IME／焦点仍需对应宿主复验。
+
+## NSH 0.9.0 接入（历史，2026-12-10）
 
 2026-12-10 把 `.nsh-version` 升到 `0.9.0`：`pnpm deps:pin` 重生成根 `.cargo/config.toml`，根 `Cargo.toml` 的 `nsh-base`／`nsh-core`／`nsh-engine` 为 `=0.9.0`、`nsh-longbridge` rev 更新为 `a430e34f`，三端 `nsh.json`／`nsh.lock` 同步来源，`tooling/tv-toolchain.json` 固定 `nsh 0.9.0`／commit／embedding。本仓手写包装中，`Empty`（`display.tsx`）与 `Accordion`（`overlay.tsx`）删除，调用点改用官方复合组件；`Disclosure`（`overlay.tsx`）不再是手写展开实现，改为官方 `Accordion` 上的单节业务组合；`Notice`／`InlineStatus`（`display.tsx`）改用官方 `Alert`／`AlertTitle`／`AlertDescription`／`AlertAction`，`SidePanel`（`overlay.tsx`）改用官方 `Sheet`／`SheetContent`／`SheetHeader`／`SheetTitle`／`SheetFooter`；`foundation.ts` 字号 token `font-size-*` 改名 `text-control-*`。
 
 接入改动随后 rebase 到 `master`（`bdc9b78`）：该轮 `master` 已由 #84 重写 `Calendar`／`Rankings` 并删除 `Radar` 页，故 `Radar.tsx` 的 `Empty` 迁移整条废弃（页面已不存在），`Rankings.tsx` 的 `Empty` 迁移落进 #84 新抽出的 `state()`，`Calendar.tsx` 的自动合并结果与手写迁移一致。
-
-### wasm32 缺陷与临时 pin（待上游发版后移除）
-
-`nsh-testing 0.9.0` 的 `hit_pointer_for`（#5072 引入）无条件调用 `Screen::chain`，而 `chain` 仍为 `#[cfg(not(target_arch = "wasm32"))]`，故该 crate 在 wasm32 下 `error[E0599]`，**任何 Web 宿主都构建不了**：`ui:preview`（`nsh run Preview.tsx --target web`）与 `ui:test --target web` 都在编译 `nsh-platform-web` → `nsh-testing` 时失败。上游 `main` 已修（PR #5115，提交 `4a665bc457510b87f1aeff0ab7d3489ac2c5853f`，相对 `v0.9.0` 只删该行 `#[cfg]`），但尚未发版（crates.io／rsproxy 最新仍 0.9.0，无 0.9.1）。
-
-上述修复提交被临时 pin 在根 `.cargo/config.toml`。因上游 crates 是一个 workspace、彼此用 path 依赖，只 patch 单个 `nsh-testing` 会在 wasm32 下编出**第二份** `nsh-core`／`nsh-dev` 并报 `E0308`（实测），所以 `tooling/src/nsh-pin.mjs` 对命中 `wasmFixes` 的版本把 25 个 crates.io `nsh-*` **全量** pin 到该 `rev`。这与文件其余部分一致：pin 仍是 `.nsh-version` 的纯函数，例外只有这张按版本键控的表，`.nsh-version` 一移过 0.9.0 即自动消失（守卫测试 `tooling/test/nsh-pin.test.mjs` 已覆盖）。
-
-实测：`ui:preview` 重新构建 web runtime 后启动，`http://127.0.0.1:8798/` 返回 HTTP 200（desktop／synthetic data／Web）。`pnpm deps:check` 与 pin 守卫测试通过。锁文件因 patch 源从 tag 变为 git rev 同步重生成：`Cargo.lock`、`fuzz/Cargo.lock`（根工作区 `cargo check --workspace --all-targets --locked` 通过）。
-
-**移除条件**（新版本修复后必须执行，追踪项见 [tasks.md](./tasks.md) Workflow follow-up）：先按 ENGINEERING「只认祖先关系」确认修复提交 `4a665bc`（或其后继）已是新 release tag 的祖先，把 `.nsh-version` 移过 0.9.0，删除 `tooling/src/nsh-pin.mjs` 的 `wasmFixes` 行与其守卫测试，重跑 `pnpm deps:pin`（配置回到 tag pin）并重生成 `Cargo.lock`／`fuzz/Cargo.lock`，最后删除本节、本文档状态行里的 Web 宿主受阻说明，及 6.1 与[功能台账](../../../docs/feature-ledger.md)「未验与阻塞」中的相应记录。
 
 ### 日常 Gallery 收敛（2026-12-14）
 

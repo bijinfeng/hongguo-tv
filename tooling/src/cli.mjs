@@ -13,6 +13,7 @@ import {
   parallel,
   parseArgs,
   packageCargoEnv,
+  packageSignArgs,
   pnpm,
   prepareNsh,
   nshSpec,
@@ -27,7 +28,7 @@ import { boundaries } from './boundaries.mjs';
 import { entryMatrixOutput, selectJobsReport } from './ci-paths.mjs';
 import { codegen } from './codegen.mjs';
 import { dev } from './dev.mjs';
-import { nshPin } from './nsh-pin.mjs';
+import { checkNshDependencies } from './nsh-deps.mjs';
 import { packageTvHost, tvAbi, tvHostEnvironment } from './tv-host.mjs';
 import { checkReleaseVersion, readProductVersion } from './release.mjs';
 import {
@@ -308,7 +309,7 @@ const verifyReadOnly = async () => {
     ['format', () => fmt(true)],
     ['lint', () => lint()],
     ['codegen', () => codegen(true)],
-    ['NSH pin', () => nshPin(true)],
+    ['NSH dependencies', () => checkNshDependencies()],
     ['site check', () => pnpm(['check:site'])],
     ['site test', () => pnpm(['test:site'])],
     ['status web test', () => pnpm(['test:status-web'])],
@@ -474,6 +475,7 @@ try {
             '--target',
             nativeTarget(target),
             ...(target === 'tv' ? ['--abi', tvAbi()] : []),
+            ...packageSignArgs(target),
           ],
           packageCargoEnv(target),
         );

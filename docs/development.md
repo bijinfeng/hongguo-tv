@@ -19,6 +19,8 @@ pnpm doctor:workspace
 
 Windows 按官方 PowerShell 安装说明设置 `NSH_VERSION`，其余 pnpm 命令相同。`NSH_BIN` 可指定 CLI；setup 校验版本、生成各端类型及连接配置，保留合法已有配置与 `.local/data/`。Rust 工具使用 `~/.cargo/bin`，工程子进程继承工具路径，无需改 shell 配置；辅助工具版本与摘要见 `tooling/tools.json`。
 
+升级 NSH 按同一官方入口设置新的 `NSH_VERSION`，不需要项目自带的下载器、复制二进制或以 `.cargo/config.toml` 为 Cargo 打补丁。CLI 按需通过 `nsh component add android web` 安装 runtime；仓库的 `pnpm deps:check` 只核对生产依赖确实来自 crates.io 的同一版本。
+
 Windows 桌面安装器需要 Inno Setup 6：`winget install --id JRSoftware.InnoSetup --exact --version 6.7.3`。自定义安装位置需将 `ISCC.exe` 所在目录加入当前进程的 PATH。`pnpm package --target desktop` 在构建前检查编译器，构建后确认安装器文件存在且非空，并核对 `.iss` 的 `AppId`、`AppVersion`。便携 ZIP 和安装器的发行职责见[Windows 安装器](./RELEASE.md#windows-安装器)。
 
 桌面需要目标系统 SDK（macOS 为 Xcode CLT）。TV 另需 [Android 宿主说明](../apps/tv/android/README.md)中的固定 JDK、SDK／NDK、Rust targets、NSH runtime 和 ready 设备；使用 `pnpm doctor:workspace --target tv` 检查。NSH runtime 可按需运行 `nsh component add web android`。

@@ -9,6 +9,7 @@ import {
   nativeTarget,
   nshDistribution,
   packageCargoEnv,
+  packageSignArgs,
   parseArgs,
   runtimeConfig,
   runtimeMode,
@@ -108,6 +109,12 @@ test('macOS desktop packaging keeps runner symbols for valid proc-macro dylibs',
   });
   assert.deepEqual(packageCargoEnv('desktop', 'linux'), {});
   assert.deepEqual(packageCargoEnv('tv', 'darwin'), {});
+});
+
+test('macOS desktop packaging keeps ad-hoc signing and update archives enabled', () => {
+  assert.deepEqual(packageSignArgs('desktop', 'darwin'), ['--sign', '-']);
+  assert.deepEqual(packageSignArgs('desktop', 'linux'), []);
+  assert.deepEqual(packageSignArgs('tv', 'darwin'), []);
 });
 
 test('NSH child environment finds Cargo without changing the caller PATH', () =>

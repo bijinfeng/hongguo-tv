@@ -73,21 +73,9 @@ export function desktopUpdates(): UpdateAdapter {
     },
     async restart() {
       if (!staged) throw new Error('更新尚未准备好，请重新下载');
-      try {
-        // The staged update is already promised; this installs it now instead of on quit.
-        await installAndRestart();
-      } catch {
-        // An immediate install drops what waited on quit. The downloaded archive survives a
-        // failed one, so stage it again rather than stranding a verified package.
-        try {
-          await installOnQuit();
-        } catch {
-          await DesktopUpdateReceipt.clear();
-          staged = false;
-          throw new Error('立即重启失败，请重新下载更新');
-        }
-        throw new Error('立即重启失败，更新仍会在退出应用后完成');
-      }
+      // NSH keeps the verified staged update when the immediate install cannot continue; quitting
+      // later still installs it, and the shared controller reports that retained state on failure.
+      await installAndRestart();
       return 'installing';
     },
     async openRelease() {

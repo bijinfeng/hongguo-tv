@@ -58,8 +58,8 @@ process nonce 与合成 nonce 生成，不含真实注册身份、账号凭据�
 ## NSH Longbridge
 
 三个入口锁定官方 `longbridge/nsh-longbridge` 的 Apache-2.0 源码提交
-`a430e34fc24ef80eb630e0f2afe8a5a75974e771`。来源为
-[官方仓库](https://github.com/longbridge/nsh-longbridge/tree/a430e34fc24ef80eb630e0f2afe8a5a75974e771)，
+`abffc0390a413a874eb58b302a2d22a7fa09b2ee`。来源为
+[官方仓库](https://github.com/longbridge/nsh-longbridge/tree/abffc0390a413a874eb58b302a2d22a7fa09b2ee)，
 通过各端 `nsh.json`、`nsh.lock` 及 native Cargo/根 lock 管理，不修改上游源码。
 分发时保留上游 Apache-2.0 LICENSE；实际发布证据另按发行门禁记录。
 

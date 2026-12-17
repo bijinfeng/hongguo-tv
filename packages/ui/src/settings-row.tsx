@@ -1,4 +1,11 @@
-import { Button, Switch } from 'nsh-longbridge';
+import {
+  Button,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+  Switch,
+} from 'nsh-longbridge';
 import { Text, token, View, signal, fontScale, platform, type JSX } from 'nsh';
 import { controlMetrics, radius, space, tvFocusClass } from './foundation';
 import { UiText } from './display';
@@ -78,14 +85,18 @@ export function SettingsRow(props: SettingsRowProps) {
         style={{ minHeight: controlMetrics().height, gap: space(panel && stacked() ? 'sm' : 'lg') }}
         class={stacked() ? 'flex-col items-stretch' : 'flex-row items-center justify-between'}
       >
-        <View class="flex-1 min-w-0" style={{ gap: space(panel ? 'xxs' : 'xs') }}>
-          <Text style={label()}>{props.label}</Text>
+        <ItemContent style={{ gap: space(panel ? 'xxs' : 'xs') }}>
+          <ItemTitle>
+            <Text style={label()}>{props.label}</Text>
+          </ItemTitle>
           <If when={props.description}>
-            <Text style={hint()}>{props.description}</Text>
+            <ItemDescription class="line-clamp-none">
+              <Text style={hint()}>{props.description}</Text>
+            </ItemDescription>
           </If>
-        </View>
-        <View
-          class={`flex-row flex-wrap items-center ${stacked() ? '' : 'justify-end'}`}
+        </ItemContent>
+        <ItemActions
+          class={`flex-wrap ${stacked() ? '' : 'justify-end'}`}
           style={{
             gap: space('sm'),
             minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH,
@@ -97,7 +108,7 @@ export function SettingsRow(props: SettingsRowProps) {
             </UiText>
           </If>
           {props.children}
-        </View>
+        </ItemActions>
       </View>
       <If when={props.error && (!toastErrors || props.onRetry)}>
         <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>

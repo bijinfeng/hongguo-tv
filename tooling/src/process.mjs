@@ -398,6 +398,10 @@ export function packageCargoEnv(target, platform = process.platform) {
     ? { CARGO_PROFILE_RUNNER_STRIP: 'none' }
     : {};
 }
+/** NSH 0.10 only creates macOS update archives for signed apps; packaging owns the ad-hoc identity. */
+export function packageSignArgs(target, platform = process.platform) {
+  return target === 'desktop' && platform === 'darwin' ? ['--sign', '-'] : [];
+}
 export function baseDoctor() {
   const results = [];
   for (const [name, check] of [
