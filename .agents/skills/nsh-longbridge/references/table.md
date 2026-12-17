@@ -288,7 +288,7 @@ table()
 
 ## Tokens
 
-What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `table-row-height-xs`, `table-row-height-sm`, `table-row-height-md`, `table-row-height-lg`, `table-head-height-xs`, `table-head-height-sm`, `table-head-height-md`, `table-head-height-lg`, `table-cell-padding-x`, `table-cell-padding-y`, `table-border`, `table-head-border`, `table-head-foreground`, `table-row-hover`, `table-row-selected`, `table-footer`, `table-sticky-header`, `table-caption-foreground`, `table-caption-gap`.
+What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `table-row-height-xs`, `table-row-height-sm`, `table-row-height-md`, `table-row-height-lg`, `table-head-height-xs`, `table-head-height-sm`, `table-head-height-md`, `table-head-height-lg`, `table-cell-padding-x`, `table-cell-padding-y`, `table-border`, `table-head-border`, `table-head-foreground`, `table-row-hover`, `table-row-selected`, `table-row-stripe-visible`, `table-row-stripe`, `table-footer`, `table-sticky-header`, `table-caption-foreground`, `table-caption-gap`.
 
 ## Full spec
 

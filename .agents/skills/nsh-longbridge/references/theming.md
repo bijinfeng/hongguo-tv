@@ -79,11 +79,14 @@ Tailwind 4's `--line-height` (`text-sm--line-height`).
   - This library's components pair their text's line height with its size through `foundation`'s
     `line_height(size)`, as Tailwind does (12→16, 13→18, 14→20, 16→24, 18→28); the tiers' line-height tokens are
     for an app's own text.
-  - In NSH a class does not read the line-height tokens: `text-sm` takes its size from `text-sm` (with an NSH that
-    has [longbridge/nsh#5823](https://github.com/longbridge/nsh/pull/5823); before it, Tailwind's 14) and keeps the
-    step's own line height, a multiple of the size. NSH keeps a number token without its unit, so it cannot tell
-    `20px` from a multiple of 20. An app's text that should follow the theme's line height names the token:
-    `text-sm leading-(--text-sm--line-height)`, or `token("text-sm--line-height")` in TSX.
+  - From NSH 0.10.0 the `text-*` and `rounded-*` steps' classes read the theme's tokens of their names: `text-sm` takes
+    its size from `text-sm` and its line height from `text-sm--line-height`, `rounded-md` its radius from `radius-md`
+    ([longbridge/nsh#5823](https://github.com/longbridge/nsh/pull/5823),
+    [longbridge/nsh#5885](https://github.com/longbridge/nsh/pull/5885)); `text-sm/6` and `leading-*` still replace the
+    line height; typed methods (`.text_sm()`) keep Tailwind's steps. NSH 0.9.0's steps are `nsh.json` `"tailwind"`'s or
+    Tailwind's (`text-sm` 14 with its own line height, `rounded-md` 6), so there an app's own text names the tokens:
+    `text-(length:--text-sm) leading-(--text-sm--line-height)`, `rounded-(--radius-md)`, or
+    `token("text-sm--line-height")` in TSX.
 - **Icons**: an icon in a control is paired with its type, `icon-size-xs/sm/md/lg` = text-control − 2 / ± 0 / + 2 /
   + 2 (12 / 14 / 16 / 16, by the control's `size`, buttons included). An icon without a size takes its control's; its
   color is its text's.
@@ -250,10 +253,161 @@ it shows (`link-hover-underline`, `accordion-trigger-hover-underline`); a choice
 | `link-cursor` | 1 | The arrow over a link | The pointing hand over a link | `Button`, `BreadcrumbLink` |
 | `link-hover-underline` | 1 | No underline on a link under the pointer | A link underlines under the pointer | `Button` |
 | `accordion-trigger-hover-underline` | 1 | No underline on an accordion's title under the pointer | An accordion's title underlines under the pointer | `AccordionTrigger` |
+| `dialog-close-button-visible` | 1 | No "×", whatever `showCloseButton` says | The "×" at the top right | `DialogContent` |
+| `sheet-close-button-visible` | 1 | No "×", whatever `showCloseButton` says | The "×" at the top right | `SheetContent` |
+| `table-row-stripe-visible` | 0 | No row filled; lines divide the rows | Every other body row filled with `table-row-stripe` | `TableRow`, `DataTable` |
+| `input-clear-button-visible` | 0 | No clear button (when `cleanable` is left out) | A button at the field's end that clears its text, while it holds some | `Input` |
+
+#### `dialog-header-align`
+
+Rust `DialogHeaderAlign`; read by `DialogHeader`, `AlertDialogHeader`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `Auto` | Centered on a window narrower than 640, start-aligned from 640 | ✓ |
+| 1 | `Start` | Start-aligned |  |
+| 2 | `Center` | Centered |  |
+
+#### `dialog-footer-layout`
+
+Rust `DialogFooterLayout`; read by `DialogFooter`, `AlertDialogFooter`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `Auto` | A column on a window narrower than 640, a row at the end from 640 | ✓ |
+| 1 | `Row` | A row at the end |  |
+| 2 | `Fill` | A row of buttons sharing the panel's width |  |
+| 3 | `Column` | A column, each button as wide as the panel |  |
+
+#### `dialog-footer-order`
+
+Rust `DialogFooterOrder`; read by `DialogFooter`, `AlertDialogFooter`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `AsWritten` | As written: the confirming button at a row's end, a column's top | ✓ |
+| 1 | `Reversed` | Reversed: the confirming button at a row's start, a column's bottom |  |
+
+#### `toast-placement`
+
+Rust `ToastPlacement`; read by `Toaster`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `TopLeft` | The top left corner |  |
+| 1 | `TopCenter` | The middle of the top edge |  |
+| 2 | `TopRight` | The top right corner |  |
+| 3 | `BottomLeft` | The bottom left corner |  |
+| 4 | `BottomCenter` | The middle of the bottom edge |  |
+| 5 | `BottomRight` | The bottom right corner | ✓ |
+
+#### `toast-close-button-visible`
+
+Rust `ToastCloseButton`; read by `Toaster`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `Hidden` | No "×" | ✓ |
+| 1 | `Shown` | A "×" |  |
+| 2 | `OnHover` | A "×" shown while the pointer is on the toast or the keyboard focus on it (shown on touch screens) |  |
+
+#### `menu-item-icon-side`
+
+Rust `MenuItemIconSide`; read by `DropdownMenu`, `ContextMenu`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `Start` | A row's `icon` before its label | ✓ |
+| 1 | `End` | A row's `icon` after its label and shortcut |  |
+
+#### `menu-item-check-side`
+
+Rust `MenuItemCheckSide`; read by `DropdownMenu`, `ContextMenu`, `Select`, `Combobox`, `Command`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `End` | A row's check at its end | ✓ |
+| 1 | `Start` | A row's check before its label |  |
+
+#### `menu-presentation`
+
+Rust `MenuPresentation`; read by `DropdownMenu`, `ContextMenu`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `Auto` | A sheet at the bottom of a phone, a popup elsewhere | ✓ |
+| 1 | `Popover` | Always a popup |  |
+| 2 | `Sheet` | Always a sheet |  |
+
+#### `select-cover`
+
+Rust `SelectCover`; read by `Select`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `Auto` | The platform's way: over the trigger on macOS, below it elsewhere | ✓ |
+| 1 | `Over` | Over the trigger, the chosen row on it |  |
+| 2 | `Below` | Below the trigger (above it where there is no room) |  |
+
+#### `select-trigger-icon`
+
+Rust `SelectTriggerIcon`; read by `Select`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `ChevronDown` | A chevron down | ✓ |
+| 1 | `ChevronsUpDown` | Chevrons up and down |  |
+
+#### `date-picker-icon-side`
+
+Rust `DatePickerIconSide`; read by `DatePicker`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `Start` | The calendar icon before the value | ✓ |
+| 1 | `End` | The calendar icon after the value |  |
+
+#### `number-input-controls`
+
+Rust `NumberInputControls`; read by `NumberInput`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `Ends` | A minus before the field and a plus after it | ✓ |
+| 1 | `Right` | A column after the field, a chevron up over a chevron down |  |
+
+#### `accordion-trigger-icon-side`
+
+Rust `AccordionTriggerIconSide`; read by `AccordionTrigger`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `End` | At the title's end, a chevron down that turns up while open | ✓ |
+| 1 | `Start` | Before the title, a chevron right that turns down while open |  |
+
+#### `tabs-list-overflow`
+
+Rust `TabsListOverflow`; read by `TabsList`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `Visible` | Every tab stays in the row, past its parent's end, for the app's scroll view | ✓ |
+| 1 | `Menu` | The tabs that do not fit go to a "More" menu at the row's end |  |
 <!-- /host-conventions -->
 
+- Where a component has a prop for what a token here decides, the prop is one of two kinds (api-design.md D6), by
+  whether a screen has a good reason to turn the part on, or to pick a value, whatever the host's convention:
+  - A platform's convention only (`showCloseButton`, `Toaster`'s and a toast's `closeButton`): the prop can only take
+    the part away. `false` leaves it out, and `true`, its default, leaves it to the token. Where toasts stack
+    (`toast-placement`) has no prop; a screen that needs another value sets the token in a `ThemeScope`.
+  - A screen's choice (`NumberInput`'s `controlsRight`, a compact control in a table cell; `DataTable`'s `stripe`,
+    a table that wants its rows told apart; `Input`'s `cleanable`, a search or filter field; `TabsList`'s
+    `overflow`, a list whose tabs must all stay in sight): the prop is optional. Left out, the token decides; given,
+    the prop wins.
 - They are read in bindings: a theme or a `ThemeScope` that changes one changes what is on screen, an open menu
-  included.
+  included. `number-input-controls` and `input-clear-button-visible` change which elements a field is made of, and
+  `tabs-list-overflow` whether a list measures its tabs for a menu, so they are read when the field or the list is
+  made.
 - `link-cursor` and `link-hover-underline` are about real links only: `Button`'s `link` variant and a
   `BreadcrumbLink`. An app's own pressable text or card is the app's to draw.
 - A host that sets `link-hover-underline` to 0 tells links apart from the text around them some other way (a color
@@ -263,9 +417,15 @@ it shows (`link-hover-underline`, `accordion-trigger-hover-underline`); a choice
 
 ### Setting them from a host
 
-A host writes a convention by its name, not as a bare number. The tables above are generated from the code
-(`NSH_LONGBRIDGE_WRITE=1 cargo test --test host_conventions` regenerates them; the test fails while they are out of
-date).
+A host writes a convention by its name, not as a bare number. The tables above and
+[`docs/host-conventions.json`](https://raw.githubusercontent.com/longbridge/nsh-longbridge/main/docs/host-conventions.json),
+a machine-readable list of the same, are generated from the code (`NSH_LONGBRIDGE_WRITE=1 cargo test --test
+host_conventions` regenerates them; the test fails while they are out of date). The file is an object with a `name` (the
+list's title, `"nsh-longbridge host conventions"`) and `tokens`, an entry per token: its `name`, its `kind` (`switch` or
+`choice`), the Rust `enum` of a choice, its `doc`, its `values` (each a `value`, an UpperCamelCase `name`, the Rust
+variant's, `Off` and `On` for a switch, and a `doc`), its `default` and the components that read it (`read_by`). It has
+no version of its own: it is the library's at the commit or release tag it is read at, and what it holds only grows
+within `0.1.x` (the numbers below), so a host that pins a release reads the file at that release's tag.
 
 A choice's numbers are its Rust enum's discriminants, written out (`TopLeft = 0`). Where a prop chooses the same
 thing, the enum is that prop's own, so the token's numbers are the prop's values in order. The numbers are public API:
@@ -276,7 +436,7 @@ string (`"1"`).
   default, and a setter of the same name. `to_tokens()` gives the ones set as a theme's `(name, value)` pairs, for the
   theme the host gives its apps; `scope_tokens()` gives them as a `ThemeScope`'s; `defaults()` sets each to its
   default. A switch is a `bool`. A choice is an enum that implements `HostConvention`: `TOKEN` (the token's name),
-  `to_token_value()` and `from_token_value()`.
+  `to_token_value()` and `from_token_value()`. The trait is sealed: the library's enums alone implement it.
 
   ```rust
   let tokens = HostConventions::default()
@@ -285,7 +445,8 @@ string (`"1"`).
       .to_tokens(); // [("menu-shortcut-visible", "0"), ("link-cursor", "0")]
   ```
 
-- **TSX**: the library exports no constants to TypeScript (NSH's registry exports components, modules and classes),
-  so a package reads these tokens as the numbers the tables give.
+- **Other languages** (a TSX package, a Swift or Kotlin host): write the numbers the tables give. The library ships
+  no constants for them (NSH's registry exports no constants to TypeScript either); a host that wants named
+  constants generates them from [`docs/host-conventions.json`](https://raw.githubusercontent.com/longbridge/nsh-longbridge/main/docs/host-conventions.json).
 
 How a read resolves and how the library declares its tokens: [docs/tokens.md](https://github.com/longbridge/nsh-longbridge/blob/main/docs/tokens.md).

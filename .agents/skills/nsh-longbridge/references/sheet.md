@@ -58,7 +58,7 @@ No `class` / `style`: the root draws nothing; the panel's are `SheetContent`'s.
 | TSX | Rust | Type | Default | Description |
 |---|---|---|---|---|
 | `side` | `side` | `"right" \| "left" \| "top" \| "bottom"` / `Placement` (NSH's) | `"right"` | The edge the panel is at and slides in from (`nsh/base`'s `Sheet`'s name and type). See "Sides" |
-| `showCloseButton` | `show_close_button` | `boolean` | `true` | The "×" button at the panel's top right (`DialogContent`'s name) |
+| `showCloseButton` | `show_close_button` | `boolean` | `true` | `false`: no "×" button at the panel's top right; `true`: as `sheet-close-button-visible` says (shown, by default). It can take the "×" away, never add one the host leaves out (Decisions 12) |
 | `class` / `style` | `class` / `style` | | | The panel, merged last (`class="sm:max-w-[540px]"`, `class="w-[480px] sm:max-w-none"`: "Variants and sizes") |
 | `overlayClass` / `overlayStyle` | `overlay_class` / `overlay_style` | | | The overlay behind the panel |
 | `closeClass` / `closeStyle` | `close_class` / `close_style` | | | The "×" button |
@@ -163,7 +163,7 @@ sheet()
 
 ## Tokens
 
-What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `sheet`, `sheet-foreground`, `sheet-border`, `sheet-overlay`, `sheet-shadow`, `sheet-max-width`, `sheet-gap`, `sheet-padding`, `sheet-header-gap`, `sheet-footer-gap`, `sheet-title-font-size`, `sheet-description-font-size`, `sheet-description-foreground`, `sheet-close-offset`, `sheet-close-opacity`, `sheet-duration`, `sheet-animate`.
+What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `sheet`, `sheet-foreground`, `sheet-border`, `sheet-overlay`, `sheet-shadow`, `sheet-max-width`, `sheet-gap`, `sheet-padding`, `sheet-header-gap`, `sheet-footer-gap`, `sheet-title-font-size`, `sheet-description-font-size`, `sheet-description-foreground`, `sheet-close-offset`, `sheet-close-opacity`, `sheet-duration`, `sheet-animate`, `sheet-close-button-visible`.
 
 ## Full spec
 

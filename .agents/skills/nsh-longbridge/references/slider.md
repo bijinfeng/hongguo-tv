@@ -74,7 +74,7 @@ the same function, and shows a value's last answer until a new one comes (NSH ga
 | TSX | Rust (`SliderEvent`) | Payload | When |
 |---|---|---|---|
 | `onChange` | `Change(SliderValue)` | `{ value }` | The user changed the value (a press, a drag, a key, a screen reader), each time it changes |
-| `onChangeEnd` | `ChangeEnd(SliderValue)` | `{ value }` | The change ended (released, a key's step done): the time to save it |
+| `onChangeEnd` | `ChangeEnd(SliderValue)` | `{ value }` | The change ended (the pointer or the key released, a screen reader's step done): the time to save it |
 
 `nsh/base`'s events, forwarded, under NSH's names (conventions).
 

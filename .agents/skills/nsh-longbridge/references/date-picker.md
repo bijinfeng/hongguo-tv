@@ -249,7 +249,7 @@ date_picker()
 
 ## Tokens
 
-What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `date-picker-trigger-hover`, `date-picker-segment-focus`, `date-picker-segment-focus-foreground`, `date-picker-preset-description`.
+What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `date-picker-trigger-hover`, `date-picker-segment-focus`, `date-picker-segment-focus-foreground`, `date-picker-preset-description`, `date-picker-icon-side`.
 
 ## Full spec
 
