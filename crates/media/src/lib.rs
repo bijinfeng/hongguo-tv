@@ -5,7 +5,7 @@ mod playback;
 mod range;
 mod store;
 
-pub use store::{MediaLease, MediaStore, PreparedMedia};
+pub use store::{HlsLease, HlsResource, MediaLease, MediaStore, PreparedMedia};
 
 pub use hongguo_network as http;
 pub use playback::*;

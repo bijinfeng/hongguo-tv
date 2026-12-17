@@ -9,7 +9,7 @@ use axum::{
     http::{HeaderMap, Method, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use hongguo_core::playback::PlayInfo;
+use hongguo_core::playback::{MediaKind, PlayInfo};
 use hongguo_media::ByteRange;
 use hongguo_provider_runtime::playback::{PlaybackError, PlaybackRequest};
 use serde::{Deserialize, Serialize};
@@ -119,11 +119,7 @@ pub(crate) async fn release(
     };
     let result = (|| {
         let Json(payload) = payload.map_err(|_| PlaybackError::InvalidInput)?;
-        let token = payload
-            .path
-            .strip_prefix("/minireel-proxy/media/")
-            .filter(|t| valid_token(t))
-            .ok_or(PlaybackError::InvalidInput)?;
+        let token = root_token(&payload.path).ok_or(PlaybackError::InvalidInput)?;
         service.release(token)
     })();
     match result {
@@ -141,8 +137,13 @@ fn valid_token(token: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
+fn root_token(path: &str) -> Option<&str> {
+    let value = path.strip_prefix("/minireel-proxy/media/")?;
+    let token = value.strip_suffix(".m3u8").unwrap_or(value);
+    valid_token(token).then_some(token)
+}
 
-#[utoipa::path(get,path="/minireel-proxy/media/{token}",params(("token"=String,Path,description="Opaque handle"),("Range"=Option<String>,Header,description="One byte range")),responses((status=200,description="video/mp4 bytes"),(status=206,description="Partial video/mp4 bytes"),(status=403,body=ApiError),(status=410,body=ApiError),(status=416,description="Range unavailable"),(status=501,body=ApiError)))]
+#[utoipa::path(get,path="/minireel-proxy/media/{token}",params(("token"=String,Path,description="Opaque handle; HLS root handles include the .m3u8 extension"),("Range"=Option<String>,Header,description="One byte range")),responses((status=200,description="MP4 bytes or HLS root playlist"),(status=206,description="Partial representation bytes"),(status=403,body=ApiError),(status=410,body=ApiError),(status=416,description="Range unavailable"),(status=501,body=ApiError)))]
 pub(crate) async fn media(
     State(state): State<MediaState>,
     Path(token): Path<String>,
@@ -152,23 +153,25 @@ pub(crate) async fn media(
     let Some(service) = state.playback else {
         return unavailable().await;
     };
-    let lease = match service.lease(&token) {
+    let hls_path = token.ends_with(".m3u8");
+    let token_value = token.strip_suffix(".m3u8").unwrap_or(&token);
+    let lease = match valid_token(token_value)
+        .then_some(token_value)
+        .ok_or(PlaybackError::Expired)
+        .and_then(|token| service.lease(token))
+        .and_then(|lease| {
+            if hls_path && lease.kind() != MediaKind::Hls {
+                Err(PlaybackError::InvalidInput)
+            } else {
+                Ok(lease)
+            }
+        }) {
         Ok(lease) => lease,
         Err(error) => return error_response(error),
     };
+    let content_type = lease.content_type();
     let length = lease.length();
-    let range = if headers.get_all(header::RANGE).iter().count() > 1 {
-        None
-    } else {
-        match headers.get(header::RANGE) {
-            None => ByteRange::parse("", length).ok(),
-            Some(value) => value
-                .to_str()
-                .ok()
-                .filter(|v| !v.is_empty())
-                .and_then(|v| ByteRange::parse(v, length).ok()),
-        }
-    };
+    let range = byte_range(&headers, length);
     let Some(range) = range else {
         return Response::builder()
             .status(StatusCode::RANGE_NOT_SATISFIABLE)
@@ -202,7 +205,7 @@ pub(crate) async fn media(
         } else {
             StatusCode::OK
         })
-        .header(header::CONTENT_TYPE, "video/mp4")
+        .header(header::CONTENT_TYPE, content_type)
         .header(header::CONTENT_LENGTH, size.to_string())
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CACHE_CONTROL, "no-store")
@@ -215,13 +218,119 @@ pub(crate) async fn media(
     }
     response.body(body).unwrap()
 }
-#[utoipa::path(head,path="/minireel-proxy/media/{token}",params(("token"=String,Path,description="Opaque handle"),("Range"=Option<String>,Header,description="One byte range")),responses((status=200,description="Same representation headers as GET; no body"),(status=206,description="Same partial headers as GET; no body"),(status=410,description="Expired handle"),(status=416,description="Range unavailable")))]
+#[utoipa::path(head,path="/minireel-proxy/media/{token}",params(("token"=String,Path,description="Opaque handle; HLS root handles include the .m3u8 extension"),("Range"=Option<String>,Header,description="One byte range")),responses((status=200,description="Same representation headers as GET; no body"),(status=206,description="Same partial headers as GET; no body"),(status=410,description="Expired handle"),(status=416,description="Range unavailable")))]
 pub(crate) async fn head_media(
     state: State<MediaState>,
     token: Path<String>,
     headers: HeaderMap,
 ) -> Response {
     media(state, token, Method::HEAD, headers).await
+}
+
+#[derive(Deserialize)]
+pub(crate) struct HlsPath {
+    token: String,
+    kind: String,
+    resource: String,
+}
+
+#[utoipa::path(get,path="/minireel-proxy/media/{token}/hls/{kind}/{resource}",params(("token"=String,Path,description="Root opaque handle"),("kind"=String,Path,description="Opaque HLS resource kind"),("resource"=String,Path,description="Opaque resource handle; child playlists and media include a generic suffix"),("Range"=Option<String>,Header,description="One byte range")),responses((status=200,description="Playlist, segment, initialization mapping or key bytes"),(status=206,description="Partial resource bytes"),(status=403,body=ApiError),(status=410,body=ApiError),(status=416,description="Range unavailable")))]
+pub(crate) async fn hls_media(
+    State(state): State<MediaState>,
+    Path(path): Path<HlsPath>,
+    method: Method,
+    headers: HeaderMap,
+) -> Response {
+    let Some(service) = state.playback else {
+        return unavailable().await;
+    };
+    let lease = match service
+        .lease(&path.token)
+        .and_then(|lease| lease.into_hls(&path.kind, &path.resource))
+    {
+        Ok(lease) => lease,
+        Err(error) => return error_response(error),
+    };
+    let resource = match lease.read().await {
+        Ok(resource) => resource,
+        Err(error) => return error_response(error),
+    };
+    let length = resource.length();
+    let content_type = resource.content_type();
+    let Some(range) = byte_range(&headers, length) else {
+        return range_unavailable(length);
+    };
+    let body = if method == Method::HEAD {
+        Body::empty()
+    } else {
+        let stream = futures_util::stream::try_unfold(
+            (resource, range.start(), range.end()),
+            |(resource, start, last)| async move {
+                if start > last {
+                    return Ok::<_, PlaybackError>(None);
+                }
+                let end = last.min(start + 512 * 1024 - 1);
+                let bytes = resource.chunk(start, end)?;
+                Ok(Some((Bytes::from(bytes), (resource, end + 1, last))))
+            },
+        );
+        Body::from_stream(stream)
+    };
+    let mut response = Response::builder()
+        .status(if range.partial() {
+            StatusCode::PARTIAL_CONTENT
+        } else {
+            StatusCode::OK
+        })
+        .header(header::CONTENT_TYPE, content_type)
+        .header(
+            header::CONTENT_LENGTH,
+            (range.end() - range.start() + 1).to_string(),
+        )
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CACHE_CONTROL, "no-store")
+        .header("x-content-type-options", "nosniff");
+    if range.partial() {
+        response = response.header(
+            header::CONTENT_RANGE,
+            format!("bytes {}-{}/{length}", range.start(), range.end()),
+        );
+    }
+    response.body(body).unwrap()
+}
+
+#[utoipa::path(head,path="/minireel-proxy/media/{token}/hls/{kind}/{resource}",params(("token"=String,Path,description="Root opaque handle"),("kind"=String,Path,description="Opaque HLS resource kind"),("resource"=String,Path,description="Opaque resource handle"),("Range"=Option<String>,Header,description="One byte range")),responses((status=200,description="Same resource headers as GET; no body"),(status=206,description="Same partial headers as GET; no body"),(status=410,body=ApiError),(status=416,description="Range unavailable")))]
+pub(crate) async fn head_hls_media(
+    state: State<MediaState>,
+    path: Path<HlsPath>,
+    headers: HeaderMap,
+) -> Response {
+    hls_media(state, path, Method::HEAD, headers).await
+}
+
+fn byte_range(headers: &HeaderMap, length: u64) -> Option<ByteRange> {
+    if headers.get_all(header::RANGE).iter().count() > 1 {
+        return None;
+    }
+    match headers.get(header::RANGE) {
+        None => ByteRange::parse("", length).ok(),
+        Some(value) => value
+            .to_str()
+            .ok()
+            .filter(|value| !value.is_empty())
+            .and_then(|value| ByteRange::parse(value, length).ok()),
+    }
+}
+
+fn range_unavailable(length: u64) -> Response {
+    Response::builder()
+        .status(StatusCode::RANGE_NOT_SATISFIABLE)
+        .header(header::CONTENT_RANGE, format!("bytes */{length}"))
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CONTENT_LENGTH, "0")
+        .body(Body::empty())
+        .unwrap()
 }
 
 fn error_response(error: PlaybackError) -> Response {

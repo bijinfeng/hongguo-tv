@@ -3448,7 +3448,7 @@
           {
             "name": "token",
             "in": "path",
-            "description": "Opaque handle",
+            "description": "Opaque handle; HLS root handles include the .m3u8 extension",
             "required": true,
             "schema": {
               "type": "string"
@@ -3469,10 +3469,10 @@
         ],
         "responses": {
           "200": {
-            "description": "video/mp4 bytes"
+            "description": "MP4 bytes or HLS root playlist"
           },
           "206": {
-            "description": "Partial video/mp4 bytes"
+            "description": "Partial representation bytes"
           },
           "403": {
             "content": {
@@ -3515,7 +3515,7 @@
           {
             "name": "token",
             "in": "path",
-            "description": "Opaque handle",
+            "description": "Opaque handle; HLS root handles include the .m3u8 extension",
             "required": true,
             "schema": {
               "type": "string"
@@ -3543,6 +3543,151 @@
           },
           "410": {
             "description": "Expired handle"
+          },
+          "416": {
+            "description": "Range unavailable"
+          }
+        }
+      }
+    },
+    "/minireel-proxy/media/{token}/hls/{kind}/{resource}": {
+      "get": {
+        "tags": [
+          "playback"
+        ],
+        "operationId": "hls_media",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "Root opaque handle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "Opaque HLS resource kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resource",
+            "in": "path",
+            "description": "Opaque resource handle; child playlists and media include a generic suffix",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "description": "One byte range",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Playlist, segment, initialization mapping or key bytes"
+          },
+          "206": {
+            "description": "Partial resource bytes"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Range unavailable"
+          }
+        }
+      },
+      "head": {
+        "tags": [
+          "playback"
+        ],
+        "operationId": "head_hls_media",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "Root opaque handle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "Opaque HLS resource kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resource",
+            "in": "path",
+            "description": "Opaque resource handle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "description": "One byte range",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Same resource headers as GET; no body"
+          },
+          "206": {
+            "description": "Same partial headers as GET; no body"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           },
           "416": {
             "description": "Range unavailable"

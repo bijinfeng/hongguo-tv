@@ -416,11 +416,11 @@ export function registerSettingsTests(
         await selectPanel(app, 'providers');
         await app.waitFor('id:settings-provider-hongguo');
         expect(app.texts().some((text) => text.includes('内置来源'))).toBe(true);
+        expect(app.texts().some((text) => text.includes('一个内容源可以包含多条线路'))).toBe(false);
 
         await app.press('id:settings-provider-add');
         await app.waitFor('id:settings-provider-install');
-        expect(app.texts().some((text) => text.includes('宿主当前投递 MP4'))).toBe(true);
-        expect(app.texts().some((text) => text.includes('媒体地址不会进入页面'))).toBe(true);
+        expect(app.texts().some((text) => text.includes('HLS'))).toBe(false);
         for (const [id, value] of [
           ['manifest', '{"provider":{"provider_id":"xifan"}}'],
           ['signature', 'signed-value'],
@@ -433,7 +433,7 @@ export function registerSettingsTests(
         await app.waitFor('id:settings-provider-install', { state: 'gone' });
         await app.waitFor('id:settings-provider-xifan');
         expect(changes[0]?.action).toBe('install');
-        expect(app.texts().some((text) => text.includes('权限或签名范围已经变化'))).toBe(true);
+        expect(app.texts().some((text) => text.includes('权限或签名已变化'))).toBe(true);
 
         await app.press('id:settings-provider-xifan-details');
         await app.waitFor('id:settings-provider-xifan-permissions');
@@ -442,12 +442,11 @@ export function registerSettingsTests(
 
         await app.press('id:settings-provider-xifan-toggle');
         await app.waitFor('id:settings-provider-enable-confirm');
-        expect(app.texts().some((text) => text.includes('会访问：api.example.com'))).toBe(true);
+        expect(app.texts().some((text) => text.includes('签名已验证'))).toBe(true);
+        expect(app.texts().some((text) => text.includes('网络域名：api.example.com'))).toBe(true);
         expect(app.texts().some((text) => text.includes('播放候选'))).toBe(true);
         await app.press('id:settings-provider-enable-confirm-confirm');
-        await app.waitUntil(() =>
-          app.texts().some((text) => text.includes('已启用，将参与后续搜索')),
-        );
+        await app.waitUntil(() => app.texts().some((text) => text.includes('西饭短剧已启用')));
         expect(changes[1]).toMatchObject({
           action: 'enable',
           approve_permissions: true,
@@ -455,7 +454,9 @@ export function registerSettingsTests(
         });
 
         await app.press('id:settings-provider-xifan-toggle');
-        await app.waitUntil(() => app.texts().some((text) => text.includes('已停用；新搜索')));
+        await app.waitUntil(() =>
+          app.texts().some((text) => text.includes('西饭短剧已停用，记录已保留')),
+        );
         expect(changes[2]).toMatchObject({ action: 'disable', provider_id: 'xifan' });
 
         await app.press('id:settings-provider-xifan-update');
@@ -471,7 +472,7 @@ export function registerSettingsTests(
         await app.press('id:settings-provider-install-confirm');
         await app.waitFor('id:settings-provider-install', { state: 'gone' });
         await app.waitUntil(() =>
-          app.texts().some((text) => text.includes('已更新。权限或签名范围有变化')),
+          app.texts().some((text) => text.includes('已更新，请确认后启用')),
         );
         expect(changes[3]).toMatchObject({
           action: 'update',

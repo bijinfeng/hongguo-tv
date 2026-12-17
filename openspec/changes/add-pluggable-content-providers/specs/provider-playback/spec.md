@@ -34,15 +34,19 @@ The system SHALL attempt only routes declared by the selected Provider, in bound
 
 Routes and plugins SHALL return normalized media candidates with a media kind and host-validated source metadata. The contract SHALL represent MP4 and HLS candidates; a host that cannot deliver a kind SHALL report it as unsupported rather than succeed. A candidate SHALL be reported playable only after the host validates and prepares a stable representation.
 
-#### Scenario: Host lacks HLS delivery
-- **WHEN** a plugin returns an HLS candidate and the host has not implemented HLS delivery
-- **THEN** playback returns an explicit unsupported-media-kind failure without fabricating success
+#### Scenario: HLS candidate is prepared
+- **WHEN** a plugin returns a finite VOD HLS candidate whose playlists, segments and keys stay inside the Provider network policy
+- **THEN** the host publishes opaque playlist and child-resource handles without exposing upstream addresses
+
+#### Scenario: HLS uses an unsupported feature
+- **WHEN** an HLS candidate is live, uses DRM/SAMPLE-AES, references an unknown URI-bearing tag or exceeds host resource limits
+- **THEN** playback returns an explicit classified failure without fabricating success
 
 #### Scenario: MP4 metadata is inconsistent
 - **WHEN** a candidate declares a length or range representation that fails host validation
 - **THEN** the candidate is rejected and may be followed only by a permitted same-provider route
 
-当前实现边界：通用播放宿主已经以独立 crate 承接会话与媒体准备，内置红果通过 `PlaybackBackend` 接入。宿主投递 MP4；HLS 虽然能在共享候选协议中表示，但尚未实现 playlist／segment 投递，必须按上述场景明确失败。
+当前实现边界：通用播放宿主已经以独立 crate 承接会话与媒体准备，内置红果通过 `PlaybackBackend` 接入。宿主投递 MP4 与有限 VOD HLS；HLS 主/子播放列表、分片、初始化段和 AES-128 密钥经懒加载代理进入同一不透明句柄树。根和子播放列表句柄带 `.m3u8` 后缀，媒体段只带安全白名单中的通用容器后缀，以帮助平台播放器识别类型；响应类型也只保留白名单中的 HLS 媒体类型。直播、SAMPLE-AES/DRM、未知 URI 标签和超限资源仍明确失败；平台解码器能否播放 HLS 由真实目标验收，宿主不做转码。
 
 ### Requirement: Host-owned network boundary
 

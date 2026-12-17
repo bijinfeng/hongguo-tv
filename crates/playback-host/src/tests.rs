@@ -12,7 +12,11 @@ use std::{
         atomic::{AtomicU64, AtomicUsize, Ordering},
     },
 };
-use tokio::sync::Notify;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+    sync::Notify,
+};
 
 struct Temp(PathBuf);
 
@@ -129,22 +133,48 @@ fn service(
 }
 
 #[tokio::test]
-async fn hls_is_explicitly_unsupported_and_recoverable_for_a_later_candidate() {
-    let (_temp, service) = service(
-        vec![
-            Err(PlaybackError::Transport),
-            Ok(candidate(
-                MediaKind::Hls,
-                "https://media.example.com/master.m3u8",
-            )),
-        ],
-        &["media.example.com"],
+async fn hls_candidates_are_prepared_and_published_without_exposing_upstream_urls() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}/", listener.local_addr().unwrap());
+    let source = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut request = Vec::new();
+        let mut byte = [0];
+        while !request.ends_with(b"\r\n\r\n") {
+            if socket.read(&mut byte).await.unwrap_or(0) == 0 {
+                return;
+            }
+            request.push(byte[0]);
+        }
+        let playlist = b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000\nmedia.m3u8\n";
+        let header = format!(
+            "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+            playlist.len()
+        );
+        let _ = socket.write_all(header.as_bytes()).await;
+        let _ = socket.write_all(playlist).await;
+    });
+    let temp = Temp::new();
+    let backend: Arc<dyn PlaybackBackend> = Arc::new(ScriptedPlayback {
+        items: vec![Ok(candidate(
+            MediaKind::Hls,
+            "https://media.example.com/master.m3u8?token=secret",
+        ))],
+        policy: MediaNetworkPolicy::allowlisted(["media.example.com"], true),
+    });
+    let service = PlaybackService::with_backend(
+        backend,
+        MediaStore::for_loopback_tests(&temp.0, &origin).unwrap(),
     );
-    assert_eq!(
-        service.resolve(&request()).await.unwrap_err(),
-        PlaybackError::UnsupportedMediaKind
-    );
+    let info = service.resolve(&request()).await.unwrap();
+    assert_eq!(info.provider_id, "alpha");
+    assert_eq!(info.video_codec, "hevc");
+    assert_eq!(info.quality, "720P");
+    assert!(info.path.starts_with("/minireel-proxy/media/"));
+    assert!(info.path.ends_with(".m3u8"));
+    assert!(!info.path.contains("secret"));
     service.close();
+    source.abort();
 }
 
 #[tokio::test]

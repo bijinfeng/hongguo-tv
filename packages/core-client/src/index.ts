@@ -201,13 +201,13 @@ export const play = async (
     throw error;
   }
 };
-const mediaPath = /^\/minireel-proxy\/media\/[a-f0-9]{64}$/;
+const mediaPath = /^\/minireel-proxy\/media\/[a-f0-9]{64}(?:\.m3u8)?$/;
 export function mediaURL(path: string) {
   return resolvedMediaURL(path, currentTransport().mediaOrigin);
 }
 function resolvedMediaURL(path: string, origin: string) {
   // The 24-character .mp4 path is retained solely for the read-only legacy transport.
-  if (!/^\/minireel-proxy\/media\/(?:[a-f0-9]{64}|[a-f0-9]{24}\.mp4)$/.test(path))
+  if (!/^\/minireel-proxy\/media\/(?:[a-f0-9]{64}(?:\.m3u8)?|[a-f0-9]{24}\.mp4)$/.test(path))
     throw new Error('播放地址不受支持');
   return validOrigin(origin) + path;
 }

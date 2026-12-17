@@ -222,6 +222,192 @@ async fn serve_declarative_playback() -> Response {
         .unwrap()
 }
 
+async fn serve_hls_master() -> Response {
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "application/vnd.apple.mpegurl")
+        .body(Body::from(
+            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000\n/media.m3u8\n",
+        ))
+        .unwrap()
+}
+
+async fn serve_hls_media() -> Response {
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "application/vnd.apple.mpegurl")
+        .body(Body::from(
+            "#EXTM3U\n#EXTINF:4,\n/segment.ts\n#EXT-X-ENDLIST\n",
+        ))
+        .unwrap()
+}
+
+async fn serve_hls_segment() -> Response {
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "video/mp2t")
+        .body(Body::from("0123456789"))
+        .unwrap()
+}
+
+#[derive(Clone)]
+struct HlsPlayback;
+
+impl PlaybackBackend for HlsPlayback {
+    fn resolve<'a>(&'a self, request: &'a PlaybackRequest) -> PlaybackCandidateStream<'a> {
+        let candidate = PlaybackCandidate::new(
+            request.provider_id().into(),
+            request.series_id().into(),
+            request.vid().into(),
+            "fixture.hls".into(),
+            MediaKind::Hls,
+            MediaRepresentation::new(
+                "https://media.example.invalid/master.m3u8?signed=secret".into(),
+                None,
+                "hevc".into(),
+                720,
+            ),
+            vec!["720P".into()],
+        );
+        Box::pin(stream::once(async move { Ok(candidate) }))
+    }
+
+    fn media_policy(&self) -> MediaNetworkPolicy {
+        MediaNetworkPolicy::allowlisted(["media.example.invalid"], true)
+    }
+}
+
+#[tokio::test]
+async fn hls_playlist_children_and_range_bytes_flow_through_http_without_exposing_upstream() {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "hongguo-hls-http-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}/", listener.local_addr().unwrap());
+    let source = tokio::spawn(async move {
+        let upstream = Router::new()
+            .route("/master.m3u8", get(serve_hls_master))
+            .route("/media.m3u8", get(serve_hls_media))
+            .route("/segment.ts", get(serve_hls_segment));
+        axum::serve(listener, upstream).await.unwrap();
+    });
+    let service = PlaybackService::with_backend(
+        Arc::new(HlsPlayback),
+        MediaStore::for_loopback_tests(&dir, &origin).unwrap(),
+    );
+    let app = router_with_playback(
+        DevPolicy::new(8080, None),
+        CatalogClient::new().unwrap(),
+        None,
+        Some(service.clone()),
+    );
+    let call = |method: &'static str, path: String, range: Option<&'static str>| {
+        let app = app.clone();
+        async move {
+            let mut request = Request::builder()
+                .method(method)
+                .uri(path)
+                .header("host", "127.0.0.1:8080");
+            if let Some(range) = range {
+                request = request.header("range", range);
+            }
+            app.oneshot(request.body(Body::empty()).unwrap())
+                .await
+                .unwrap()
+        }
+    };
+
+    let response = call(
+        "GET",
+        "/api/v1/play/info?series_id=s-1&vid=v-1&mode=range".into(),
+        None,
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let value = json_body(response).await;
+    assert_eq!(value["data"]["video_codec"], "hevc");
+    assert!(!value.to_string().contains("secret"));
+    let root_path = value["data"]["path"].as_str().unwrap().to_owned();
+    assert!(root_path.ends_with(".m3u8"));
+
+    let response = call("GET", root_path.clone(), None).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        "application/vnd.apple.mpegurl"
+    );
+    let master =
+        String::from_utf8(to_bytes(response.into_body(), 4096).await.unwrap().to_vec()).unwrap();
+    assert!(!master.contains("media.example.invalid"));
+    assert!(!master.contains("signed=secret"));
+    let playlist_path = master
+        .lines()
+        .find(|line| line.starts_with("/minireel-proxy/media/"))
+        .unwrap()
+        .to_owned();
+    assert!(playlist_path.ends_with(".m3u8"));
+
+    let response = call("GET", playlist_path, None).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let playlist =
+        String::from_utf8(to_bytes(response.into_body(), 4096).await.unwrap().to_vec()).unwrap();
+    let segment_path = playlist
+        .lines()
+        .find(|line| line.starts_with("/minireel-proxy/media/"))
+        .unwrap()
+        .to_owned();
+    assert!(segment_path.ends_with(".ts"));
+
+    let response = call("GET", segment_path.clone(), Some("bytes=2-5")).await;
+    assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(response.headers()[header::CONTENT_TYPE], "video/mp2t");
+    assert_eq!(response.headers()[header::CONTENT_LENGTH], "4");
+    assert_eq!(response.headers()[header::CONTENT_RANGE], "bytes 2-5/10");
+    assert_eq!(
+        to_bytes(response.into_body(), 1024).await.unwrap(),
+        b"2345".as_slice()
+    );
+
+    let response = call("HEAD", segment_path.clone(), None).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CONTENT_LENGTH], "10");
+    assert!(
+        to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    let invalid = segment_path.replace("/hls/segment/", "/hls/unknown/");
+    let response = call("GET", invalid, None).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(json_body(response).await["code"], "INVALID_PLAYBACK_QUERY");
+
+    let release = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/play/release")
+                .header("host", "127.0.0.1:8080")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({ "path": root_path }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(release.status(), StatusCode::OK);
+    let response = call("GET", segment_path, None).await;
+    assert_eq!(response.status(), StatusCode::GONE);
+    service.close();
+    source.abort();
+    let _ = source.await;
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 struct RegisteredCatalog;
 
 impl CatalogBackend for RegisteredCatalog {}

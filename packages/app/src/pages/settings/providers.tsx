@@ -137,11 +137,11 @@ export function SettingsProviders(props: { store: Store }) {
   };
   const submitInstall = async () => {
     if (!manifest().trim()) {
-      formError.set('请粘贴签名 manifest 的 JSON 文本。');
+      formError.set('请粘贴插件清单。');
       return;
     }
     if (!signature().trim()) {
-      formError.set('请粘贴与 manifest 原始字节对应的 Ed25519 签名。');
+      formError.set('请粘贴签名。');
       return;
     }
     const target = installTarget();
@@ -161,9 +161,9 @@ export function SettingsProviders(props: { store: Store }) {
       notice.set(
         target
           ? current?.pending_consent || !current?.provider.enabled
-            ? `${displayName(result.provider_id)}已更新。权限或签名范围有变化，内容源保持停用，请确认后重新启用。`
+            ? `${displayName(result.provider_id)}已更新，请确认后启用。`
             : `${displayName(result.provider_id)}已更新。`
-          : `${displayName(result.provider_id)}已安装，当前默认停用；启用前会再次展示发布者、签名和权限。`,
+          : `${displayName(result.provider_id)}已安装，默认停用。`,
       );
       manifestInput = undefined;
       installOpen.set(false);
@@ -176,8 +176,8 @@ export function SettingsProviders(props: { store: Store }) {
         errorMessage(
           failure,
           target
-            ? '内容源更新失败，请检查 manifest 和签名。'
-            : '内容源安装失败，请检查 manifest 和签名。',
+            ? '内容源更新失败，请检查插件清单和签名。'
+            : '内容源安装失败，请检查插件清单和签名。',
         ),
       );
     } finally {
@@ -208,7 +208,7 @@ export function SettingsProviders(props: { store: Store }) {
         approve_permissions: false,
         approve_key_change: false,
       });
-      notice.set(`${displayName(id)}已停用；新搜索和浏览会立即排除它，已有观看记录仍然保留。`);
+      notice.set(`${displayName(id)}已停用，记录已保留。`);
     } catch {
       // The shared provider action notice renders the sanitized store error above.
     }
@@ -225,7 +225,7 @@ export function SettingsProviders(props: { store: Store }) {
         approve_key_change: false,
       });
       enableTarget.set('');
-      notice.set(`${displayName(id)}已启用，将参与后续搜索；线路失败只会影响这个来源。`);
+      notice.set(`${displayName(id)}已启用。`);
     } catch (failure) {
       dialogError.set(errorMessage(failure, '内容源未能启用。'));
     }
@@ -244,9 +244,7 @@ export function SettingsProviders(props: { store: Store }) {
       });
       removeTarget.set('');
       expanded.set('');
-      notice.set(
-        `${displayName(id)}已移除。它的观看记录和收藏会保留，但显示为来源不可用，不会转移到其他平台。`,
-      );
+      notice.set(`${displayName(id)}已移除，观看记录和收藏已保留。`);
     } catch (failure) {
       dialogError.set(errorMessage(failure, '内容源未能移除。'));
     }
@@ -264,11 +262,12 @@ export function SettingsProviders(props: { store: Store }) {
     const value = info(id);
     const domains = value?.network_domains ?? [];
     const requested = permissions(value);
+    const trust = value ? trustDescription(value, value.provider.trust) : '';
     return [
       value?.provider.publisher ? `发布者：${value.provider.publisher}` : '',
-      domains.length ? `会访问：${domains.join('、')}` : '',
-      requested.length ? `能力与权限：${requested.join('、')}` : '',
-      '插件不能读取本机历史、文件或账号凭据；它返回的播放候选仍由宿主校验。',
+      trust,
+      domains.length ? `网络域名：${domains.join('、')}` : '',
+      requested.length ? `权限：${requested.join('、')}` : '',
     ]
       .filter(Boolean)
       .join('\n');
@@ -276,15 +275,7 @@ export function SettingsProviders(props: { store: Store }) {
 
   return (
     <SettingsSection title="内容源" testID="settings-providers">
-      <View
-        class="flex-row flex-wrap items-start justify-between"
-        style={{ gap: space('sm'), paddingVertical: space('md') }}
-      >
-        <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
-          <UiText role="meta" tone="muted">
-            一个内容源可以包含多条线路；线路不会变成独立来源。第三方插件默认停用，启用前会展示发布者、签名、域名和能力。
-          </UiText>
-        </View>
+      <View class="flex-row justify-end" style={{ paddingVertical: space('md') }}>
         <Button
           variant="default"
           size="sm"
@@ -354,7 +345,7 @@ export function SettingsProviders(props: { store: Store }) {
               >
                 <SettingsRow
                   label={value().display_name}
-                  description={`${trustDescription(current(), value().trust)} · ${value().publisher} · v${value().version}`}
+                  description={`${value().publisher} · v${value().version}`}
                   value="内置来源 · 始终启用"
                   testID={`settings-provider-${id()}-row`}
                 />
@@ -377,14 +368,14 @@ export function SettingsProviders(props: { store: Store }) {
               </View>
 
               <If when={pending()}>
-                <Notice message="内容源的权限或签名范围已经变化，当前保持停用；请在启用确认中检查域名、能力和发布者。" />
+                <Notice message="权限或签名已变化，请重新确认后启用。" />
               </If>
               <If when={!!error()}>
                 <Notice
                   error
-                  message={`最近错误：${error()!.message}（${error()!.code}）`}
+                  message={`最近错误：${error()!.message}`}
                   retry={() => retryInfo(id())}
-                  retryLabel="重新读取状态"
+                  retryLabel="重试"
                 />
               </If>
 
@@ -492,7 +483,7 @@ export function SettingsProviders(props: { store: Store }) {
 
       <If when={props.store.providerState() === 'ready' && props.store.providers().length === 0}>
         <UiText role="meta" tone="muted">
-          还没有已安装的内容源。
+          暂无内容源。
         </UiText>
       </If>
 
@@ -525,23 +516,12 @@ export function SettingsProviders(props: { store: Store }) {
           </View>
         }
       >
-        <UiText role="body">
-          粘贴签名 manifest 的 JSON 原文和 detached Ed25519
-          签名。宿主先校验签名、协议版本、能力和网络域名，再安装。
-        </UiText>
-        <UiText role="meta" tone="muted">
-          远程与声明式插件可提供搜索、详情、选集和播放候选。宿主当前投递 MP4，HLS
-          播放尚未支持；媒体地址不会进入页面，候选仍会经过身份、数量和网络边界校验。
-        </UiText>
-        <UiText role="meta" tone="muted">
-          安装完成后保持停用，不会同时启用。更新新增域名或能力时会自动停用，并要求重新确认。
-        </UiText>
         <RemoteTextEntry
-          label="签名 manifest（JSON）"
+          label="插件清单（JSON）"
           value={manifest()}
           onChange={({ value }) => manifest.set(value)}
           activation={tv() ? 'confirm' : 'direct'}
-          placeholder="粘贴单行 JSON 原文"
+          placeholder="粘贴 JSON 文本"
           disabled={submitting()}
           invalid={!!formError()}
           maxLength={512 * 1024}
@@ -551,11 +531,11 @@ export function SettingsProviders(props: { store: Store }) {
           }}
         />
         <RemoteTextEntry
-          label="Ed25519 detached signature"
+          label="签名"
           value={signature()}
           onChange={({ value }) => signature.set(value)}
           activation={tv() ? 'confirm' : 'direct'}
-          placeholder="粘贴 base64 或 base64url 签名"
+          placeholder="粘贴签名"
           disabled={submitting()}
           invalid={!!formError()}
           maxLength={2048}
@@ -563,8 +543,8 @@ export function SettingsProviders(props: { store: Store }) {
         />
         <If when={!!installTarget()}>
           <SettingsToggleRow
-            label="允许签名密钥变化"
-            description="只有确认发布者已轮换密钥时才打开。其他签名变化会被宿主拒绝。"
+            label="允许更换签名密钥"
+            description="仅在发布者确认轮换密钥时开启。"
             checked={approveKeyChange()}
             disabled={submitting()}
             tv={tv()}
@@ -603,7 +583,7 @@ export function SettingsProviders(props: { store: Store }) {
         open={!!removeTarget()}
         testID="settings-provider-remove-confirm"
         title={`移除${displayName(removeTarget())}？`}
-        description="内容源安装记录会被删除，新搜索和浏览立即停止。已有观看记录与收藏会保留，但会显示来源不可用；不会自动转移到其他平台。"
+        description="观看记录和收藏会保留。"
         confirmLabel="移除内容源"
         destructive
         pending={busy()}
