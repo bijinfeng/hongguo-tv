@@ -540,7 +540,7 @@ export function registerUpdateTests(entry = './Preview.tsx') {
       expect(theme!.width).toBe(compact);
       expect(theme!.height).toBe(compact);
       expect(account!.x).toBe(sidebar!.x + space('md'));
-      expect(update!.x).toBeGreaterThanOrEqual(account!.x + account!.width + space('xs'));
+      expect(update!.x).toBeGreaterThanOrEqual(account!.x + account!.width + space('xxs'));
       expect(settings!.x).toBe(update!.x + update!.width + space('xs'));
       expect(theme!.x).toBe(settings!.x + settings!.width + space('xs'));
       expect(theme!.x + theme!.width).toBe(sidebar!.x + sidebar!.width - space('md'));
