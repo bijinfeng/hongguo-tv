@@ -1,4 +1,4 @@
-import { cleanup, signal } from 'nsh';
+import { cleanup, effect, signal, untracked } from 'nsh';
 
 export interface AppUpdate {
   version: string;
@@ -262,6 +262,11 @@ export function createUpdates(
     try {
       if (busy || closed) return;
       busy = true;
+      await Promise.resolve();
+      if (closed) {
+        busy = false;
+        return;
+      }
       phase.set('initializing');
       const initial = await adapter.initialize();
       initialized = true;
@@ -296,9 +301,13 @@ export function createUpdates(
     clearTimeout(poll);
     adapter.dispose?.();
   });
-  void initialize().then(() => {
-    // An interrupted update is shown as such until the user acts on it.
-    if (autoUpdateEnabled() && ['idle', 'ready'].includes(phase())) void resumeAutoUpdate();
+  effect(() => {
+    untracked(() => {
+      void initialize().then(() => {
+        // An interrupted update is shown as such until the user acts on it.
+        if (autoUpdateEnabled() && ['idle', 'ready'].includes(phase())) void resumeAutoUpdate();
+      });
+    });
   });
   return {
     phase,

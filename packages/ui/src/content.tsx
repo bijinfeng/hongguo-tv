@@ -15,7 +15,7 @@ import {
   Text,
   View,
   signal,
-  effect,
+  linkedSignal,
   fontScale,
   platform,
   reduceMotion,
@@ -57,10 +57,9 @@ export interface CoverProps {
 
 /** Image failure never removes a card's readable title or action. No per-cell entrance animation. */
 export function Cover(props: CoverProps) {
-  const failed = signal(false);
-  effect(() => {
+  const failed = linkedSignal(() => {
     void props.src;
-    failed.set(false);
+    return false;
   });
   return (
     <View
@@ -416,8 +415,10 @@ export function ContinueCardSkeleton() {
           style={{ width: CONTINUE_THUMBNAIL_WIDTH, height: CONTINUE_THUMBNAIL_HEIGHT }}
         />
         <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
-          <Skeleton style={{ width: '72%', height: textLineHeight('content-title') }} />
-          <Skeleton style={{ width: '46%', height: textLineHeight('meta') }} />
+          <Skeleton
+            style={{ width: '72%', height: textLineHeight('content-title') * fontScale() }}
+          />
+          <Skeleton style={{ width: '46%', height: textLineHeight('meta') * fontScale() }} />
         </View>
       </View>
       <Skeleton

@@ -1,16 +1,17 @@
 import { Icon } from 'nsh-icon';
-import { border, focusRingClass, tvFocusClass } from './foundation';
+import { border, cinemaBackdropFilter, focusRingClass, tvFocusClass } from './foundation';
 import {
   Select,
   Slider,
   Button,
   ThemeScope,
+  Sheet,
+  SheetContent,
   DropdownMenu,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from 'nsh-longbridge';
 import { Lock, Play } from 'nsh-icon-lucide';
-import { bindModalEscape } from './modal-dismiss';
 import { RemoteFocusScope } from './remote-focus-scope';
 import { safeFrameInsets } from './safe-frame';
 import {
@@ -22,6 +23,7 @@ import {
   context,
   effect,
   cleanup,
+  linkedSignal,
   reduceMotion,
   signal,
   token,
@@ -32,7 +34,6 @@ import {
   type ViewRef,
   type ViewProps,
 } from 'nsh';
-import { Sheet } from 'nsh/base';
 
 import { controlMetrics, radius, space } from './foundation';
 import { motionTokens } from './motion';
@@ -546,37 +547,42 @@ export function EpisodePanel(props: {
   label: string;
   children?: JSX.Element;
 }) {
-  const cancel = () => props.onClose();
-  bindModalEscape(() => props.open, cancel);
   return (
     <Sheet
       open={props.open}
-      closeOnEscape={false}
-      onCancel={cancel}
-      side="right"
+      accessibilityLabel={props.label}
       onOpenChange={({ open }) => {
         if (!open) props.onClose();
       }}
-      popupClass={props.cinema ? 'bg-cinema-control' : 'bg-popover'}
-      popupStyle={{ width: Math.min(440, windowSize().width) }}
-      backdropClass="bg-cinema/40"
     >
-      <RemoteFocusScope cinema={props.cinema} />
-      <ThemeScope
-        appearance={props.cinema ? 'dark' : undefined}
-        role="dialog"
-        accessibilityLabel={props.label}
-        class="flex-1"
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        class={`max-w-none ${props.cinema ? 'bg-cinema-control' : 'bg-popover'}`}
         style={{
-          paddingTop: Math.max(space('xl'), safeFrameInsets().top),
-          paddingBottom: Math.max(space('xl'), safeFrameInsets().bottom),
-          paddingLeft: Math.max(space('xl'), safeFrameInsets().left),
-          paddingRight: Math.max(space('xl'), safeFrameInsets().right),
-          gap: space('lg'),
+          width: Math.min(440, windowSize().width),
+          gap: 0,
+          paddingTop: 0,
+          paddingBottom: 0,
+          paddingRight: 0,
         }}
+        overlayClass="bg-cinema/40"
       >
-        {props.children}
-      </ThemeScope>
+        <RemoteFocusScope cinema={props.cinema} />
+        <ThemeScope
+          appearance={props.cinema ? 'dark' : undefined}
+          class="flex-1"
+          style={{
+            paddingTop: Math.max(space('xl'), safeFrameInsets().top),
+            paddingBottom: Math.max(space('xl'), safeFrameInsets().bottom),
+            paddingLeft: Math.max(space('xl'), safeFrameInsets().left),
+            paddingRight: Math.max(space('xl'), safeFrameInsets().right),
+            gap: space('lg'),
+          }}
+        >
+          {props.children}
+        </ThemeScope>
+      </SheetContent>
     </Sheet>
   );
 }
@@ -602,7 +608,11 @@ export function CinemaStageAction(props: {
       <If when={props.showPlay && !props.disabled}>
         <View
           class="items-center justify-center rounded-full bg-cinema/70"
-          style={{ width: space('3xl'), height: space('3xl') }}
+          style={{
+            width: space('3xl'),
+            height: space('3xl'),
+            backdropFilter: cinemaBackdropFilter,
+          }}
           accessibilityElementsHidden
         >
           <Icon icon={Play} size={controlMetrics('lg').iconSize} class="text-cinema-foreground" />
@@ -722,10 +732,9 @@ export function CinemaStage(props: {
   height: number;
   children?: JSX.Element;
 }) {
-  const failed = signal(false);
-  effect(() => {
+  const failed = linkedSignal(() => {
     void props.image;
-    failed.set(false);
+    return false;
   });
   const showImage = () => !!props.image && !failed();
   return (

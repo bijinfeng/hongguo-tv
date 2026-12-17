@@ -18,12 +18,18 @@ import {
   SheetHeader,
   SheetTitle,
 } from 'nsh-longbridge';
-import { bindModalEscape } from './modal-dismiss';
 import { RemoteFocusScope } from './remote-focus-scope';
 import { useErrorToast } from './error-toast';
 import { Scroll, Text, View, cleanup, effect, type JSX, type ViewRef } from 'nsh';
 import { Link as BaseLink, Toolbar as BaseToolbar, ToolbarGroup, ToolbarSeparator } from 'nsh/base';
-import { controlMetrics, space, weight, focusRingClass, tvFocusClass } from './foundation';
+import {
+  controlMetrics,
+  scrollFade,
+  space,
+  weight,
+  focusRingClass,
+  tvFocusClass,
+} from './foundation';
 
 /** A controlled popup's requested state; the caller commits it before a later opening. */
 export interface PopupChangeEvent {
@@ -173,13 +179,10 @@ export function SidePanel(props: SidePanelProps) {
     () => props.returnFocus?.(),
   );
   const cancel = () => props.onOpenChange({ open: false, reason: 'cancel' });
-  bindModalEscape(() => props.open, cancel);
   return (
     <Sheet
       open={props.open}
-      closeOnEscape={false}
       closeOnBackdropPress
-      onCancel={cancel}
       onOpenChange={props.onOpenChange}
       onOpen={() => {
         props.initialFocus?.();
@@ -208,7 +211,11 @@ export function SidePanel(props: SidePanelProps) {
             ></Button>
           </View>
         </SheetHeader>
-        <Scroll class="flex-1 min-h-0" contentStyle={{ gap: space('md'), padding: space('md') }}>
+        <Scroll
+          class="flex-1 min-h-0"
+          fadingEdgeLength={scrollFade}
+          contentStyle={{ gap: space('md'), padding: space('md') }}
+        >
           {props.children}
         </Scroll>
         <If when={props.footer}>

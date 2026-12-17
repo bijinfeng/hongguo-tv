@@ -1,4 +1,5 @@
 import { View, context, token, type JSX } from 'nsh';
+import { ItemGroup } from 'nsh-longbridge';
 import { space } from './foundation';
 import { UiText } from './display';
 
@@ -27,7 +28,7 @@ export function SettingsSection(props: SettingsSectionProps) {
       <If when={headings}>
         <UiText role="section">{props.title}</UiText>
       </If>
-      <View
+      <ItemGroup
         class={panel ? 'rounded-xl' : undefined}
         style={{
           backgroundColor: panel ? token('surface-subtle') : undefined,
@@ -37,7 +38,7 @@ export function SettingsSection(props: SettingsSectionProps) {
         }}
       >
         {props.children}
-      </View>
+      </ItemGroup>
     </View>
   );
 }

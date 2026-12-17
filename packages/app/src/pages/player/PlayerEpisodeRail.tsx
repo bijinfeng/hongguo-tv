@@ -1,6 +1,14 @@
 import { Scroll, View } from 'nsh';
 import { Avatar, Badge } from 'nsh-longbridge';
-import { CinemaButton, CinemaText, Cover, EpisodeRail, UiText, space } from '@hongguo/ui';
+import {
+  CinemaButton,
+  CinemaText,
+  Cover,
+  EpisodeRail,
+  UiText,
+  scrollFade,
+  space,
+} from '@hongguo/ui';
 import { X } from 'nsh-icon-lucide';
 import { SeasonEpisodes } from './SeasonEpisodes';
 import { playerEpisodeLabelWidth } from './layout';
@@ -220,7 +228,15 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
     >
       <If
         when={props.compact}
-        else={props.height ? <Scroll class="flex-1 min-h-0">{panel()}</Scroll> : panel()}
+        else={
+          props.height ? (
+            <Scroll class="flex-1 min-h-0" fadingEdgeLength={scrollFade}>
+              {panel()}
+            </Scroll>
+          ) : (
+            panel()
+          )
+        }
       >
         {compact()}
       </If>

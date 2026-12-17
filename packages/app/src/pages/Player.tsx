@@ -42,6 +42,7 @@ import {
   CinemaSettingRow,
   EpisodePanel,
   UiText,
+  cinemaBackdropFilter,
   useErrorToast,
   controlMetrics,
   radius,
@@ -879,7 +880,10 @@ export function Player(props: {
                     }
                   />
                   <If when={preparing() || buffering() || error() || completed()}>
-                    <View class="absolute inset-0 items-center justify-center bg-cinema/70 p-6">
+                    <View
+                      class="absolute inset-0 items-center justify-center bg-cinema/70 p-6"
+                      style={{ backdropFilter: cinemaBackdropFilter }}
+                    >
                       <View
                         class="items-center w-full"
                         style={{ gap: space('lg'), maxWidth: overlayMeasure }}
