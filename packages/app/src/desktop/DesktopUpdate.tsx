@@ -10,12 +10,7 @@ import {
   DialogTitle,
 } from 'nsh-longbridge';
 import { controlMetrics, formatDownloadBytes, radius, space, UiText } from '@hongguo/ui';
-import {
-  isUpdateBusy,
-  updateCandidateLine,
-  updatePrimaryAction,
-  updateTitles,
-} from '../updates-flow';
+import { isUpdateBusy, updatePrimaryAction, updateTitles } from '../updates-flow';
 import { ReleaseNotes } from '../pages/updates/ReleaseNotes';
 
 import type { UpdatePhase, Updates } from '../updates';
@@ -144,7 +139,10 @@ function UpdateIcon(props: { state: Updates; onPress: () => void }) {
     };
   };
   return (
-    <View style={{ width: 36, height: 36 }}>
+    <View
+      class="shrink-0"
+      style={{ width: controlMetrics('sm').height, height: controlMetrics('sm').height }}
+    >
       <If when={phase() === 'downloading' || phase() === 'cancelling'}>
         <View style={progress()} />
         <View
@@ -163,15 +161,20 @@ function UpdateIcon(props: { state: Updates; onPress: () => void }) {
       <Button
         testID="desktop-update-entry"
         variant="ghost"
-        size="md"
-        style={{ width: 36, height: 36, paddingHorizontal: 0, borderRadius: radius('full') }}
+        size="sm"
+        style={{
+          width: controlMetrics('sm').height,
+          height: controlMetrics('sm').height,
+          paddingHorizontal: 0,
+          borderRadius: radius('full'),
+        }}
         accessibilityLabel={entryLabel(props.state)}
         tooltip={entryLabel(props.state)}
         onPress={props.onPress}
       >
         <Icon
           icon={done() ? Check : attention() ? RefreshCw : ArrowUp}
-          size={controlMetrics('md').iconSize}
+          size={controlMetrics('sm').iconSize}
         />
       </Button>
       <If when={phase() === 'staged'}>
@@ -260,10 +263,14 @@ export function DesktopUpdate(props: { updates: Updates }) {
   const busy = () => isUpdateBusy(updates.phase());
   const closeLabel = () =>
     busy() ? '隐藏' : ['available', 'ready', 'staged'].includes(updates.phase()) ? '稍后' : '关闭';
-  const attention = () =>
-    ['interrupted', 'downloadError', 'saveError', 'installError'].includes(updates.phase());
   return (
-    <>
+    <View
+      class="shrink-0"
+      style={{
+        width: visible() ? controlMetrics('sm').height : 0,
+        height: visible() ? controlMetrics('sm').height : 0,
+      }}
+    >
       <If when={visible()}>
         <UpdateIcon state={updates} onPress={() => open.set(!open())} />
       </If>
@@ -277,14 +284,18 @@ export function DesktopUpdate(props: { updates: Updates }) {
         <DialogContent showCloseButton={true}>
           <If when={announcementView()}>
             <DialogHeader testID="desktop-update-announcement">
-              <DialogTitle>
-                <Text>{'更新完成'}</Text>
-              </DialogTitle>
+              <View class="min-w-0" style={{ gap: space('xxs') }}>
+                <DialogTitle>
+                  <Text>{'更新完成'}</Text>
+                </DialogTitle>
+                <If when={!!announcedVersion()}>
+                  <UiText role="meta" tone="muted">
+                    {`红果短剧 ${announcedVersion()} · 已安装`}
+                  </UiText>
+                </If>
+              </View>
             </DialogHeader>
             <Scroll class="flex-auto" contentClass="gap-4">
-              <UiText role="meta" tone="muted">
-                {`红果短剧 ${announcedVersion()} · 已安装`}
-              </UiText>
               <UiText role="body" tone="muted">
                 {'新版本已经安装完成。以下是这次更新值得注意的变化。'}
               </UiText>
@@ -310,36 +321,16 @@ export function DesktopUpdate(props: { updates: Updates }) {
           </If>
           <If when={!announcementView()}>
             <DialogHeader testID="desktop-update-dialog">
-              <View class="flex-row items-center" style={{ gap: space('md') }}>
-                <View
-                  class="border border-border bg-muted"
-                  style={{
-                    width: 36,
-                    height: 36,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: radius('full'),
-                  }}
-                >
-                  <Icon
-                    icon={attention() ? RefreshCw : ArrowUp}
-                    size={controlMetrics('md').iconSize}
-                  />
-                </View>
-                <View class="min-w-0 flex-1">
-                  <UiText role="meta" tone="muted">
-                    {'自动更新'}
-                  </UiText>
-                  <DialogTitle>
-                    <Text>{title(updates)}</Text>
-                  </DialogTitle>
-                </View>
+              <View class="min-w-0" style={{ gap: space('xxs') }}>
+                <DialogTitle>
+                  <Text>{title(updates)}</Text>
+                </DialogTitle>
+                <UiText role="meta" tone="muted">
+                  {'红果短剧 · 自动更新'}
+                </UiText>
               </View>
             </DialogHeader>
             <Scroll class="flex-auto" contentClass="gap-4">
-              <UiText role="meta" tone="muted">
-                {updateCandidateLine(updates.update())}
-              </UiText>
               <UiText role="body" tone="muted">
                 {lead(updates)}
               </UiText>
@@ -439,6 +430,6 @@ export function DesktopUpdate(props: { updates: Updates }) {
           </If>
         </DialogContent>
       </Dialog>
-    </>
+    </View>
   );
 }

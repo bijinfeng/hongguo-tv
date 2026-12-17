@@ -41,8 +41,8 @@ function inlineAction(state: Updates) {
 }
 
 /**
- * The settings row's end side: a fixed status column and a fixed action column. The status
- * becomes live byte progress while downloading and the action becomes cancel in place.
+ * The settings row's end side: status and one action stay adjacent. The status becomes live
+ * byte progress while downloading and the action becomes cancel in place.
  */
 export function UpdateInlineActions(props: { updates: Updates; focusGuard?: () => () => boolean }) {
   const state = props.updates;
@@ -67,32 +67,26 @@ export function UpdateInlineActions(props: { updates: Updates; focusGuard?: () =
   const compact = () => windowSize().width < 640;
   return (
     <View
-      class={compact() ? 'flex-col items-stretch gap-2' : 'flex-row items-center justify-end gap-4'}
-      style={{ maxWidth: '100%' }}
+      class={compact() ? 'flex-col items-stretch' : 'flex-row items-center justify-end'}
+      style={{ maxWidth: '100%', gap: space('sm') }}
     >
-      <View
-        class={compact() ? 'w-full' : 'flex-row justify-end'}
-        style={compact() ? undefined : { width: 220, minWidth: 220 }}
+      <If when={!!inlineStatus(state)}>
+        <View class={compact() ? 'w-full' : undefined}>
+          <UiText
+            role="meta"
+            tone={errorPhases.includes(state.phase()) ? 'error' : 'muted'}
+            align={compact() ? 'start' : 'end'}
+            lines={compact() ? 0 : 1}
+            testID="update-inline-status"
+          >
+            {inlineStatus(state)}
+          </UiText>
+        </View>
+      </If>
+      <If
+        when={(state.phase() === 'downloading' && state.canCancel) || !isUpdateBusy(state.phase())}
       >
-        <UiText
-          role="meta"
-          tone={errorPhases.includes(state.phase()) ? 'error' : 'muted'}
-          align={compact() ? 'start' : 'end'}
-          lines={compact() ? 0 : 1}
-          testID="update-inline-status"
-        >
-          {inlineStatus(state)}
-        </UiText>
-      </View>
-      <View
-        class={compact() ? 'w-full' : 'flex-row justify-end'}
-        style={compact() ? undefined : { minWidth: 112 }}
-      >
-        <If
-          when={
-            (state.phase() === 'downloading' && state.canCancel) || !isUpdateBusy(state.phase())
-          }
-        >
+        <View class={compact() ? 'w-full' : undefined}>
           <Button
             testID={
               state.phase() === 'downloading'
@@ -114,8 +108,8 @@ export function UpdateInlineActions(props: { updates: Updates; focusGuard?: () =
           >
             {label()}
           </Button>
-        </If>
-      </View>
+        </View>
+      </If>
     </View>
   );
 }

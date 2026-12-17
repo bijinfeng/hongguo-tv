@@ -31,13 +31,15 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
       <View class="flex-1">
         <DesktopNavigation store={props.store} />
       </View>
-      <View class="flex-row items-center justify-between">
-        <AccountButton store={props.store} />
-        <View class="flex-row items-center" style={{ gap: space('sm') }}>
+      <View class="flex-row shrink-0 items-center justify-between" style={{ gap: space('xxs') }}>
+        <View class="shrink-0">
+          <AccountButton store={props.store} />
+        </View>
+        <View class="flex-row shrink-0 items-center" style={{ gap: space('xs') }}>
           <If when={props.updates}>
             <DesktopUpdate updates={props.updates!} />
           </If>
-          <CardControls label="快捷设置" onNavigate={props.store.noteFocusIntent} gap={space('sm')}>
+          <CardControls label="快捷设置" onNavigate={props.store.noteFocusIntent} gap={space('xs')}>
             <CardControl
               enabled={() => true}
               render={(control) => (
@@ -54,7 +56,7 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
                   <Button
                     testID="nav-settings"
                     variant={settingsCurrent() ? 'link' : 'ghost'}
-                    size="md"
+                    size="sm"
                     iconOnly
                     icon="settings"
                     accessibilityLabel="设置"
@@ -80,9 +82,9 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
                 <Button
                   testID="nav-theme"
                   variant="ghost"
-                  size="md"
+                  size="sm"
                   // Longbridge iconOnly hides children, including the Sun and Moon glyphs.
-                  style={{ width: controlMetrics('md').height, paddingHorizontal: 0 }}
+                  style={{ width: controlMetrics('sm').height, paddingHorizontal: 0 }}
                   accessibilityLabel={themeLabel()}
                   tooltip={themeLabel()}
                   ref={control.ref}
