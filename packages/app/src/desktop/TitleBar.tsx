@@ -10,12 +10,10 @@ import { TITLE_BAR_HEIGHT } from './title-bar-metrics';
 export { TITLE_BAR_HEIGHT } from './title-bar-metrics';
 
 /**
- * Linux's GTK window controls ignore the app's sizing and spacing: the desktop theme owns their
- * size, and `titleBar.height` only moves them ([longbridge/nsh#4927]). So on Linux the window is
- * frameless and the app draws its own buttons; macOS and Windows keep the platform's controls,
- * which already match the platform. The NSH Web host — the browser preview and test surface, with
- * no window of its own — draws the same row as Linux, so the controls stay visible while working
- * on them without a native host. Read at module load: the platform does not change at runtime.
+ * Linux keeps GTK's frame but not its window buttons: `titleBar.controls: "app"` hides the
+ * overlay whose theme-owned size cannot match this bar, so the app draws the buttons. The NSH Web
+ * host has no window of its own and draws the same row as Linux. Read at module load: the platform
+ * does not change at runtime.
  */
 const useCustomWindowControls = platform.os === 'linux' || platform.os === 'web';
 
@@ -27,7 +25,7 @@ const controlGap = () => space('sm');
  * Reserved width the system's window controls take on one side.
  * macOS puts traffic lights left and Windows puts caption buttons right; both report their width
  * through `titleBar()`. It returns 0 while the system title bar is visible, off desktops, in full
- * screen, and in Linux's frameless window, where the app's own buttons take the right instead.
+ * screen, and on Linux, where the app's own buttons take the right instead.
  */
 export function controlInset(side: 'left' | 'right'): number {
   if (!isAvailable) return 0;
@@ -103,7 +101,7 @@ function WindowControls() {
 /**
  * The desktop window's title bar: one drag row across the window with the brand, page name, search
  * and account actions inside it. Content never draws the window's controls; it only steps aside
- * for them. On Linux the window is frameless and the app draws the controls at the row's end.
+ * for them. On Linux the app draws the controls at the row's end while GTK keeps the frame.
  *
  * `collapsed` is the cinema and quiet-watching state, where the bar keeps a transparent drag strip
  * so the window can still be moved while only the window controls show.

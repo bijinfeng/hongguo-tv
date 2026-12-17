@@ -1,4 +1,10 @@
 import { appInfo, type JSX } from 'nsh';
+import {
+  DescriptionDetails,
+  DescriptionItem,
+  DescriptionList,
+  DescriptionTerm,
+} from 'nsh-longbridge';
 import { SettingsRow, SettingsSection } from '@hongguo/ui';
 
 import type { Updates } from '../../updates';
@@ -21,10 +27,18 @@ export function SettingsAbout(props: {
         {props.updateAction}
       </SettingsRow>
       {props.children}
-      <If when={appInfo().build !== null}>
-        <SettingsRow label="构建版本" value={String(appInfo().build)} />
-      </If>
-      <SettingsRow label="开源许可" value="MIT" />
+      <DescriptionList accessibilityLabel="应用构建信息" class="py-3">
+        <If when={appInfo().build !== null}>
+          <DescriptionItem>
+            <DescriptionTerm>构建版本</DescriptionTerm>
+            <DescriptionDetails>{String(appInfo().build)}</DescriptionDetails>
+          </DescriptionItem>
+        </If>
+        <DescriptionItem>
+          <DescriptionTerm>开源许可</DescriptionTerm>
+          <DescriptionDetails>MIT</DescriptionDetails>
+        </DescriptionItem>
+      </DescriptionList>
     </SettingsSection>
   );
 }

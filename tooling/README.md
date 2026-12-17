@@ -27,7 +27,7 @@ exists, or when a `package.json` script points at a missing entry.
 | `boundaries.mjs`     | Enforce package/target import boundaries and the path-to-target ownership table.                               |
 | `ci-paths.mjs`       | Decides which CI jobs a changed path can reach.                                                                |
 | `zip.mjs`            | Reads ZIP archives with Node's zlib so UTF-8 entry names never depend on the host's console code page.         |
-| `nsh-pin.mjs`        | Pins the crates.io `nsh-*` set to one upstream revision.                                                       |
+| `nsh-deps.mjs`       | Checks committed Cargo lockfiles for one crates.io NSH release and no duplicate or Git-patched NSH crates.     |
 | `lefthook.mjs`       | Runs Lefthook without its implicit stash and dispatches the whole-tree `hooks:check` gate.                     |
 | `process.mjs`        | Shared process spawning, cancellable acceptance commands, and the Web/WASM toolchain environment.              |
 

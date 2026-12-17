@@ -5,7 +5,7 @@
   "dependencies": {
     "nsh-longbridge": {
       "github": "longbridge/nsh-longbridge",
-      "rev": "a430e34fc24ef80eb630e0f2afe8a5a75974e771"
+      "rev": "abffc0390a413a874eb58b302a2d22a7fa09b2ee"
     }
   }
 }

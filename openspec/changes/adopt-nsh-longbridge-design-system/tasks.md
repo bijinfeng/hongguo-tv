@@ -53,7 +53,7 @@
 
 ## Workflow follow-up
 
-- [ ] Remove the temporary wasm32 pin once NSH ships a release carrying the fix (#5115, commit `4a665bc`). Removal is: confirm the fix is an ancestor of the new release tag (per `ENGINEERING.md`), move `.nsh-version` past 0.9.0, delete the `wasmFixes` row in `tooling/src/nsh-pin.mjs` and its guard test, re-run `pnpm deps:pin` (the config falls back to tag pinning) and regenerate `Cargo.lock` / `fuzz/Cargo.lock`, then drop the "wasm32 缺陷与临时 pin" section in `compatibility.md` and lift the Web-host block noted in 6.1/5.5. Recorded in `compatibility.md`.
+- [x] Remove the temporary wasm32 pin once NSH ships a release carrying the fix (#5115, commit `4a665bc`). 2026-12-17: `v0.10.0` contains the fix; deleted the Git patch, pin generator and tests, regenerated Cargo/NSH locks, and replaced the drift check with a crates.io one-release guard. See `compatibility.md`.
 - Track official component and real-service failures separately; continue every independent implementation and validation task. A blocked subtask does not block the whole migration, and its original acceptance criteria remain required before archive.
 - Archive the change only after implementation, review, required checks, and real-host evidence satisfy the repository's engineering rules.
 - Keep the compatibility spike blocker visible if the user-selected NSH release does not support the pinned official library; do not claim full adoption until that gate passes.

@@ -9,7 +9,7 @@ pnpm 提供统一入口，各语言工具保留自身职责。开发机和 CI �
 | 范围         | 版本／配置入口                                    | 约束                                                                  |
 | ------------ | ------------------------------------------------- | --------------------------------------------------------------------- |
 | Node／pnpm   | `.node-version`、`engines`                        | Node 只声明已验证范围；pnpm 使用最新稳定版；提交单一 `pnpm-lock.yaml` |
-| NSH          | `.nsh-version`                                    | CLI、runtime 与 Rust `nsh-*` 依赖同版本；crates.io patch 由它派生     |
+| NSH          | `.nsh-version`                                    | CLI、runtime 与首方 Rust `nsh-*` 依赖同版本；使用 crates.io 标准依赖  |
 | Rust         | `rust-toolchain.toml`、`Cargo.toml`、`Cargo.lock` | 固定工具链与依赖；Edition 2024、resolver 3；应用锁文件提交            |
 | JS 工具      | 根 devDependencies + pnpm lock                    | Oxlint、Oxfmt、Lefthook、commitlint、生成器使用精确版本               |
 | 原生辅助工具 | `tooling/tools.json`                              | nextest、cargo-deny、llvm-cov、fuzz、扫描与发布工具锁定版本和摘要     |
@@ -20,7 +20,7 @@ pnpm 提供统一入口，各语言工具保留自身职责。开发机和 CI �
 
 **NSH 上游判定。** 一个修复是否可用，只认“该修复的提交是目标 tag 的祖先”，并对 tag 源码树核对修复代码和测试；release notes、issue 状态和 PR 合并状态都不算。nsh 的 release notes 由 `main` 生成，发行 tag 却打在 `release/<minor>` 分支，两者可以长期分叉。用 `gh api repos/longbridge/nsh/compare/<fix-sha>...<tag>` 检查 `behind_by=0`，再核对 tag 源码。
 
-**crates.io pin。** `nsh-icon`／`nsh-icon-lucide` 对 `nsh-core` 没有上界；crates.io 发布新 `nsh-core` 时会与 CLI 固定版本并存并触发 E0308。根 `.cargo/config.toml` 的 `[patch.crates-io]` 把所有 `nsh-*` 钉到 `.nsh-version` 对应 tag，文件由 `pnpm deps:pin` 生成、`pnpm deps:check` 检查漂移。升级 NSH 只改 `.nsh-version` 再重跑。例外只允许 `tooling/src/nsh-pin.mjs` 中按版本键控的 `wasmFixes`：该发行版自带阻断缺陷且修复未发版时，整套 crates 一起钉到修复提交；移过该版本后删掉该行、重生成 `Cargo.lock`／`fuzz/Cargo.lock` 并移除兼容记录。
+**NSH 依赖来源。** 首方 `nsh-*` 必须从 crates.io 解析到 `.nsh-version` 的同一版本；`nsh-icon`／`nsh-icon-lucide` 按独立版本发布，`nsh-longbridge` 固定到经审核的 Git 提交。`Cargo.lock` 与 `fuzz/Cargo.lock` 是实际来源证据，`pnpm deps:check` 拒绝重复的 NSH crate、Git patch 和版本混用；不得用根 `.cargo/config.toml` 把整个上游改回 Git。升级时同步仓库清单、Cargo 依赖和锁文件，由常规 `cargo --locked` 门禁验证锁定结果。
 
 ## TypeScript、NSH 与 UI
 

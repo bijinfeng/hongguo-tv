@@ -6,6 +6,8 @@
 
 当前 NSH（0.9.0）提供 `window.titleBar: { style: "hidden", height }` 与 `TitleBar` 组件：隐藏系统标题栏后，macOS 仍保留原生红绿灯并垂直居中在给定高度内，Windows 由 NSH 按 Win11 风格绘制 caption 按钮。Linux 由 GTK overlay 绘制 `WindowControls`，但其尺寸与间距由桌面主题决定、不读应用的任何设置，`titleBar.height` 只移动其位置（[longbridge/nsh#4927](https://github.com/longbridge/nsh/issues/4927)，官方结论为不提供度量 API）。因此 Linux 改用官方推荐的无边框 + 自绘方案，其余平台保留原生控件。
 
+2026-12-17 更新：NSH 0.10.0 已发布 `titleBar.controls: "app"`，Linux 恢复 GTK frame，只保留应用按钮；无边框与自绘缩放柄已移除。
+
 ## What Changes
 
 - **BREAKING**：桌面窗口从系统标题栏改为隐藏标题栏 + 应用自绘标题栏。窗口外观、可用垂直空间与拖拽区域随之改变。

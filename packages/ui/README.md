@@ -14,7 +14,7 @@ import { Controls } from '@hongguo/ui';
 
 Button 的文案是 children，等待用 `loading`，原生引用用 `ref`；Select 使用 `items: { value, title, disabled? }[]`。Tabs、Field、Dialog 等按官方子组件组合，不再接受旧的 `label/options/footer` 等二次 API。官方内置图标使用 `Button iconOnly icon="x"` 并提供可访问名称；完整 Lucide SVG 或头像放入普通 Button 的内容槽，不能用会隐藏 children 的 iconOnly。产品与测试代码都直接从官方入口导入基础控件；`@hongguo/ui` 只导出红果自己的业务组合和设计辅助。页面只提供布局和业务值，不覆盖基础控件的颜色、圆角、内距或行为。
 
-完整基础 API 以各入口生成的 `.nsh/types/nsh-longbridge.d.ts` 为准；[官方组件说明](https://github.com/longbridge/nsh-longbridge/tree/a430e34fc24ef80eb630e0f2afe8a5a75974e771/docs/components)是设计与行为依据。不要编辑 `.nsh/`。
+完整基础 API 以各入口生成的 `.nsh/types/nsh-longbridge.d.ts` 为准；[官方组件说明](https://github.com/longbridge/nsh-longbridge/tree/abffc0390a413a874eb58b302a2d22a7fa09b2ee/docs/components)是设计与行为依据。不要编辑 `.nsh/`。
 
 ## 本包保留什么
 

@@ -13,7 +13,7 @@ function runRepositoryChecks() {
     ['tooling/src/cli.mjs', 'fmt:check'],
     ['tooling/src/cli.mjs', 'lint'],
     ['tooling/src/codegen.mjs', '--check'],
-    ['tooling/src/nsh-pin.mjs', '--check'],
+    ['tooling/src/nsh-deps.mjs'],
     ['--test', 'tooling/test/agent-contract.test.mjs'],
   ]) {
     const result = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
