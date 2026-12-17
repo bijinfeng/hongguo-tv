@@ -16,6 +16,7 @@ export type ProviderRegistryState = 'idle' | 'loading' | 'ready' | 'error';
 export function createProviderRegistry(
   request: ReturnType<typeof captureRequest>,
   active: () => boolean,
+  changed: () => void = () => {},
 ) {
   const providers = signal<ProviderDescriptor[]>([]);
   const details = signal<Record<string, ProviderPluginInfo>>({});
@@ -62,6 +63,7 @@ export function createProviderRegistry(
       if (!valid.length) throw new Error('来源列表为空');
       providers.set(valid);
       state.set('ready');
+      changed();
     } catch (failure) {
       if (owner !== revision || controller.signal.aborted || disposed) return;
       console.warn('来源列表加载失败', failure);

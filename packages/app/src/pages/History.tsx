@@ -27,7 +27,9 @@ import { Card, CardContent, Checkbox } from 'nsh-longbridge';
 import {
   View,
   cleanup,
+  computed,
   effect,
+  linkedSignal,
   signal,
   untracked,
   type JSX,
@@ -483,15 +485,10 @@ export type HistoryRegister = PersonalRowRegister;
  * unfinished job's original intent.
  */
 export function createHistoryPageState(props: { store: Store }) {
-  const managing = signal(false);
   const statisticsOpen = signal(false);
-  const selected = signal<ReadonlySet<string>>(new Set());
   const providerFilter = signal('all');
-  const confirmation = signal<Confirmation | undefined>(undefined);
-  const localError = signal('');
   let submitting = false;
   let cancelLayout = () => {};
-  const dialogJob = signal<number | undefined>(undefined);
   let returnSource: { key: string; owns: () => boolean } | undefined;
   const refs = new Map<string, ViewRef>();
   const category = () => props.store.libraryKind();
@@ -510,6 +507,29 @@ export function createHistoryPageState(props: { store: Store }) {
     section: category,
     present,
     intent: props.store.focusGuard,
+  });
+  // Each retained page has one state lifetime per visit, account and library tab. A local edit
+  // stays until that identity changes; data refreshes within the lifetime leave it untouched.
+  const stateKey = computed(() => JSON.stringify([present(), focus.scope(), category()]));
+  const managing = linkedSignal(() => {
+    stateKey();
+    return false;
+  });
+  const selected = linkedSignal<ReadonlySet<string>>(() => {
+    stateKey();
+    return new Set();
+  });
+  const confirmation = linkedSignal<Confirmation | undefined>(() => {
+    stateKey();
+    return undefined;
+  });
+  const dialogJob = linkedSignal<number | undefined>(() => {
+    stateKey();
+    return undefined;
+  });
+  const localError = linkedSignal(() => {
+    stateKey();
+    return '';
   });
   const list = createPersonalList({
     focus,
@@ -549,6 +569,7 @@ export function createHistoryPageState(props: { store: Store }) {
       });
   };
   const selectedIds = () => availableIds().filter((id) => selected().has(id));
+  const selectedView = computed(() => new Set(selectedIds()));
   const retryLabel = () =>
     operation()?.status === 'unresolved'
       ? favorites()
@@ -790,36 +811,17 @@ export function createHistoryPageState(props: { store: Store }) {
     returnSource = undefined;
     cancelLayout();
   });
+  // Layout restoration is imperative; the logical state above resets from the same page identity.
   effect(() => {
-    const current = selected();
-    const ids = new Set(entries().map(libraryIdentity));
-    const next = new Set([...current].filter((id) => ids.has(id)));
-    if (next.size !== current.size) selected.set(next);
-  });
-  // This effect depends only on the route, account scope and tab; a data refresh is not a visit.
-  let previousScope = focus.scope();
-  let previousCategory = category();
-  effect(() => {
-    const active = present();
-    const scope = focus.scope();
-    const section = category();
-    if (!active || scope !== previousScope || section !== previousCategory) {
-      managing.set(false);
-      selected.set(new Set());
-      confirmation.set(undefined);
-      dialogJob.set(undefined);
-      rows.clear();
-      returnSource = undefined;
-      localError.set('');
-    }
-    previousScope = scope;
-    previousCategory = section;
+    stateKey();
+    rows.clear();
+    returnSource = undefined;
     cancelLayout();
-    if (active)
-      cancelLayout = afterPersonalLayout(focus, () => {
-        if (list.anchor()) list.restoreAnchor();
-        else restoreTop();
-      });
+    if (!present()) return;
+    cancelLayout = afterPersonalLayout(focus, () => {
+      if (list.anchor()) list.restoreAnchor();
+      else restoreTop();
+    });
   });
   cleanup(() => {
     cancelLayout();
@@ -849,7 +851,7 @@ export function createHistoryPageState(props: { store: Store }) {
     retryLabel,
     operationMessage,
     managing,
-    selected,
+    selected: selectedView,
     confirmation,
     dialogJob,
     localError,

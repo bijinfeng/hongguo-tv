@@ -69,6 +69,7 @@ export function createCalendar(
   request: ReturnType<typeof captureRequest>,
   active: () => boolean,
   provider: () => string = () => HONGGUO_PROVIDER_ID,
+  registerProviderSync: (sync: () => void) => void = () => {},
 ) {
   const mode = signal<CalendarMode>('calendar');
   const date = signal('');
@@ -106,7 +107,7 @@ export function createCalendar(
     abort = undefined;
     loading.set(false);
   };
-  effect(() => {
+  const syncProvider = () => {
     const next = provider();
     const current = providerState();
     if (next === current) return;
@@ -120,8 +121,8 @@ export function createCalendar(
       selected: selected(),
     });
     const restored = snapshots.get(next);
-    cancel();
     batch(() => {
+      cancel();
       providerState.set(next);
       mode.set(restored?.mode ?? 'calendar');
       date.set(restored?.date ?? '');
@@ -132,7 +133,8 @@ export function createCalendar(
       selected.set(restored?.selected ?? '');
       error.set('');
     });
-  });
+  };
+  registerProviderSync(syncProvider);
   const read = async (more = false) => {
     if (!enabled() || loading() || (more && !data()?.has_more)) return;
     const identity = key();

@@ -80,6 +80,36 @@ export function registerCategoryTests(entry = './Preview.tsx', mode: TestMode = 
       expect(app.shows('id:category-owner')).toBe(false);
     },
   );
+  shared(
+    'provider changes retain completed category pages and restore their selection without rereading',
+    async () => {
+      const app = await open(entry, { host: { params: { preview: 'category' } } });
+      await app.press('激活分类');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('read1:')));
+      await app.press('完成首屏');
+      await app.waitFor('text:ids:1,2');
+      await app.press('悬疑筛选');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('read2:')));
+      await app.press('完成当前');
+      await app.press('切换来源');
+      await app.waitFor('text:provider:xifan');
+      await app.waitUntil(() =>
+        app.texts().some((text) => text.includes('read3:') && text.includes('provider_id=xifan')),
+      );
+      await app.press('完成空页');
+      await app.waitFor('text:ids:');
+      await app.press('切回来源');
+      await app.waitFor('text:provider:hongguo');
+      await app.waitFor('text:ids:1,2');
+      expect(
+        app.texts().some((text) => text.includes('selection:') && text.includes('cate_165')),
+      ).toBe(true);
+      await app.press('切换来源');
+      await app.waitFor('text:provider:xifan');
+      await app.waitFor('text:ids:');
+      expect(app.texts().some((text) => text.includes('read4:'))).toBe(false);
+    },
+  );
   native('a visible inactive category owner still reads its first page', async () => {
     // `inactive` means another window has focus, not that the page is out of sight: the reader can
     // still see this grid, so it must not sit on a skeleton until they click. Only `background`

@@ -41,6 +41,7 @@ export function ReservationAction(
   });
   const actionRef = signal<ViewRef | undefined>(undefined);
   const returnFocus = signal<{ live: () => boolean } | undefined>(undefined);
+  let settledReturnFocus: { live: () => boolean } | undefined;
   const setActionRef = (ref: ViewRef) => {
     actionRef.set(ref);
     props.buttonRef?.(ref);
@@ -59,9 +60,9 @@ export function ReservationAction(
   const label = () => (!props.target ? '尚未开放预约' : membership() === true ? '已预约' : '预约');
   effect(() => {
     const plan = returnFocus();
-    if (!plan) return;
+    if (!plan || plan === settledReturnFocus) return;
     if (!plan.live()) {
-      returnFocus.set(undefined);
+      settledReturnFocus = plan;
       return;
     }
     // The account may still be reconciling. Wait for a usable action on this visit.
@@ -70,7 +71,7 @@ export function ReservationAction(
     if (!ready || !ref) return;
     const frame = requestAnimationFrame(() => {
       if (returnFocus() !== plan || !plan.live() || ref !== actionRef()) return;
-      returnFocus.set(undefined);
+      settledReturnFocus = plan;
       ref.reveal({ horizontal: 'nearest', vertical: 'nearest', animated: false });
       ref.focus();
     });

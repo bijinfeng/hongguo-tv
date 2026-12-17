@@ -77,6 +77,7 @@ export function createRankings(
   request: ReturnType<typeof captureRequest>,
   active: () => boolean,
   provider: () => string = () => HONGGUO_PROVIDER_ID,
+  registerProviderSync: (sync: () => void) => void = () => {},
 ) {
   const selection = signal<RankingSelection>({});
   const data = signal<RankResult | undefined>(undefined);
@@ -108,7 +109,7 @@ export function createRankings(
     abort = undefined;
     loading.set(false);
   };
-  effect(() => {
+  const syncProvider = () => {
     const next = provider();
     const current = providerState();
     if (next === current) return;
@@ -120,8 +121,8 @@ export function createRankings(
       dataKey: dataKey(),
     });
     const restored = snapshots.get(next);
-    cancel();
     batch(() => {
+      cancel();
       providerState.set(next);
       selection.set(restored?.selection ?? {});
       data.set(restored?.data);
@@ -130,7 +131,8 @@ export function createRankings(
       dataKey.set(restored?.dataKey ?? '');
       error.set('');
     });
-  });
+  };
+  registerProviderSync(syncProvider);
   const groups = (): RankingChoices[] => {
     const values = selection();
     const root = ranks().find((option) =>
