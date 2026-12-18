@@ -7,6 +7,11 @@ const platformURL =
   encodeURIComponent(`
     export const calls = [];
     export const batch = (run) => run();
+    export const cleanup = () => {};
+    export const effect = (run) => {
+      run();
+      return () => {};
+    };
     export const signal = (value) => Object.assign(() => value, {
       set(next) { value = next; },
     });

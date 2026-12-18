@@ -125,7 +125,9 @@ export function registerTargetShellTests(
           await app.host.send('focus-intent', '');
           await app.wait(250);
           await app.waitFor('id:search-input');
-          expect(app.shows('id:search-suggestions')).toBe(false);
+          expect(app.shows('id:search-suggestions')).toBe(true);
+          await app.host.send('focus-identity', 'outside');
+          await app.waitFor('id:search-suggestions', { state: 'gone' });
         } finally {
           app.dispose();
         }

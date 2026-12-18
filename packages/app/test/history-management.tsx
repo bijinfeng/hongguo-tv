@@ -555,7 +555,10 @@ export function registerHistoryManagementTests(
       await app.press('id:library-tabs-favorites');
       await app.wait(80);
       expect(app.shows(`id:history-${first}`)).toBe(true);
-      await app.scroll('id:history-list', target === 'tv' ? 1600 : 1200);
+      for (let step = 0; step < 6 && !app.shows('id:history-8008'); step++) {
+        await app.scroll('id:history-list', 300);
+        await app.wait(80);
+      }
       await app.wait(80);
       expect(app.shows('id:history-8008')).toBe(true);
       await app.press('id:library-tabs-history');
