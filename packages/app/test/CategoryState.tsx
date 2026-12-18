@@ -36,6 +36,7 @@ export const categoryRows = [
 /** Ignores abort deliberately: late-result ownership is independent of transport cooperation. */
 export function CategoryStateFixture() {
   const active = signal(false);
+  const provider = signal('hongguo');
   const shown = signal(true);
   const events = signal<string[]>([]);
   // Diagnostics tests drive consent here; the product binds the same source from settings.
@@ -45,25 +46,35 @@ export function CategoryStateFixture() {
   const pending = new Map<number, { resolve: (value: unknown) => void; reject: () => void }>();
   let number = 0;
   let category: ReturnType<typeof createCategory> | undefined;
+  let syncProvider: (() => void) | undefined;
   function Owner() {
-    const owned = createCategory(async <T,>(path: string, abort?: AbortSignal, body?: unknown) => {
-      if (body !== undefined) throw new Error('Category must be read-only');
-      const id = ++number;
-      log(`read${id}:${path}`);
-      abort?.addEventListener('abort', () => log(`abort${id}`));
-      return new Promise<unknown>((resolve, reject) =>
-        pending.set(id, {
-          resolve,
-          reject: () => reject(new Error('合成失败')),
-        }),
-      ) as Promise<T>;
-    }, active);
+    const owned = createCategory(
+      async <T,>(path: string, abort?: AbortSignal, body?: unknown) => {
+        if (body !== undefined) throw new Error('Category must be read-only');
+        const id = ++number;
+        log(`read${id}:${path}`);
+        abort?.addEventListener('abort', () => log(`abort${id}`));
+        return new Promise<unknown>((resolve, reject) =>
+          pending.set(id, {
+            resolve,
+            reject: () => reject(new Error('合成失败')),
+          }),
+        ) as Promise<T>;
+      },
+      active,
+      provider,
+      (sync) => {
+        syncProvider = sync;
+      },
+    );
     category = owned;
     cleanup(() => {
       category = undefined;
+      syncProvider = undefined;
     });
     return (
       <View testID="category-owner">
+        <Text>{`provider:${owned.provider()}`}</Text>
         <Text class="line-clamp-2">{`ids:${
           owned
             .data()
@@ -117,6 +128,26 @@ export function CategoryStateFixture() {
       <View class="flex-row flex-wrap">
         <Button variant="outline" onPress={() => active.set(true)} accessibilityLabel="激活分类">
           {'激活分类'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => {
+            provider.set('xifan');
+            syncProvider?.();
+          }}
+          accessibilityLabel="切换来源"
+        >
+          {'切换来源'}
+        </Button>
+        <Button
+          variant="outline"
+          onPress={() => {
+            provider.set('hongguo');
+            syncProvider?.();
+          }}
+          accessibilityLabel="切回来源"
+        >
+          {'切回来源'}
         </Button>
         <Button
           variant="outline"

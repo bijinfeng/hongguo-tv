@@ -159,6 +159,27 @@ export function registerSettingsTests(
     expect(app.texts().some((text) => text.includes('设置未能保存'))).toBe(false);
   });
 
+  shared('settings rows use square separators and never cap the list', async () => {
+    const app = await openSettings();
+    await selectPanel(app, 'playback');
+    await app.waitUntil(() => app.enabled('id:settings-autoplay'));
+    await app.waitFor('id:settings-remember-row');
+    await app.waitFor('id:settings-autoplay-divider');
+    await app.waitFor('id:settings-remember-divider');
+    const first = app.viewStyle('id:settings-autoplay-divider');
+    const second = app.viewStyle('id:settings-remember-divider');
+    expect(first?.cornerRadii ?? null).toBeNull();
+    expect(first?.borderWidths ?? null).toBeNull();
+    expect(first?.backgroundColor).toBeTruthy();
+    expect(second?.cornerRadii ?? null).toBeNull();
+    expect(second?.borderWidths ?? null).toBeNull();
+    expect(app.shows('id:settings-rate-divider')).toBe(target === 'desktop');
+    await selectPanel(app, 'local-data');
+    await app.waitFor('id:settings-local-data-row');
+    expect(app.shows('id:settings-local-data-divider')).toBe(false);
+    app.dispose();
+  });
+
   shared('settings: a stored theme and speed survive a new mount', async () => {
     const first = await openSettings();
     // TV lays both choices on the row itself as segments; desktops open the anchored select.

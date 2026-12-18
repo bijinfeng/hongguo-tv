@@ -186,6 +186,14 @@ export function ReturnFocusStateFixture() {
         >
           {'宿主输入焦点'}
         </Button>
+        <Button
+          variant="outline"
+
+          onPress={() => receiveFocus?.(undefined)}
+          accessibilityLabel="宿主焦点意图"
+        >
+          {'宿主焦点意图'}
+        </Button>
         <Text>{`host-focus:${store.hostFocus()}`}</Text>
         <Button
           variant="outline"

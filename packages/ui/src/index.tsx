@@ -1,11 +1,13 @@
 /** Stable public entry. Internal modules import owners directly, never this barrel. */
 export {
   border,
+  cinemaBackdropFilter,
   controlMetrics,
   focusRing,
   focusRingClass,
   tvFocusClass,
   radius,
+  scrollFade,
   space,
   weight,
   type ProductTarget,
@@ -58,6 +60,9 @@ export {
   ContinueCardSkeleton,
   StoryFeature,
   ResultCard,
+  compactPosterMaxWidth,
+  compactPosterWidth,
+  posterCoverHeight,
 } from './content';
 export {
   CinemaButton,

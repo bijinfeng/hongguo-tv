@@ -1,4 +1,4 @@
-import { cleanup, effect, type ViewRef } from 'nsh';
+import { cleanup, computed, effect, type ViewRef } from 'nsh';
 
 import type { Store } from '../../store';
 import { dramaIdentity } from '../../content-identity';
@@ -9,7 +9,7 @@ import { dramaIdentity } from '../../content-identity';
  * imperative refs while its target page is mounted.
  */
 export function createSearchPageModel(store: Store) {
-  const discoveries = () => {
+  const discoveries = computed(() => {
     const seen = new Set<string>();
     return (store.discoveryData()?.boards ?? [])
       .flatMap((board) => board.items)
@@ -19,12 +19,12 @@ export function createSearchPageModel(store: Store) {
         seen.add(identity);
         return true;
       });
-  };
+  });
   const discoveryFamily = (id: string) =>
     (store.discoveryData()?.boards ?? []).find((board) =>
       board.items.some((item) => dramaIdentity(item) === id),
     )?.id;
-  const suggestions = () => {
+  const suggestions = computed(() => {
     const searchable = store
       .providers()
       .filter(
@@ -51,7 +51,7 @@ export function createSearchPageModel(store: Store) {
       seen.add(query);
       return true;
     });
-  };
+  });
   const items = () => (store.query() ? (store.catalog()?.items ?? []) : discoveries());
   const discoveryTitle = () => {
     if (!discoveries().length) return '试试这些';

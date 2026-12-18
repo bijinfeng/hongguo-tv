@@ -42,6 +42,7 @@ import {
   CinemaSettingRow,
   EpisodePanel,
   UiText,
+  cinemaBackdropFilter,
   useErrorToast,
   controlMetrics,
   radius,
@@ -879,7 +880,10 @@ export function Player(props: {
                     }
                   />
                   <If when={preparing() || buffering() || error() || completed()}>
-                    <View class="absolute inset-0 items-center justify-center bg-cinema/70 p-6">
+                    <View
+                      class="absolute inset-0 items-center justify-center bg-cinema/70 p-6"
+                      style={{ backdropFilter: cinemaBackdropFilter }}
+                    >
                       <View
                         class="items-center w-full"
                         style={{ gap: space('lg'), maxWidth: overlayMeasure }}
@@ -999,55 +1003,61 @@ export function Player(props: {
                     </CinemaText>
                   </View>
                   <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
-                    <CinemaButton
-                      label={paused() || !enabled() ? '播放' : '暂停'}
-                      icon={paused() || !enabled() ? Play : Pause}
-                      disabled={!enabled()}
-                      buttonRef={(ref) => {
-                        playRef = ref;
-                      }}
-                      onPress={toggle}
-                    />
-                    <CinemaButton
-                      label="后退 10 秒"
-                      icon={ChevronLeft}
-                      disabled={!enabled()}
-                      onPress={() => seek(position() - 10)}
-                    />
-                    <CinemaButton
-                      label="前进 10 秒"
-                      icon={ChevronRight}
-                      disabled={!enabled()}
-                      onPress={() => seek(position() + 10)}
-                    />
-                    <CinemaButton
-                      label="下一集"
-                      icon={SkipForward}
-                      disabled={!next()}
-                      onPress={nextEpisode}
-                    />
-                    <View class="flex-1" />
-                    <CinemaButton
-                      testID="player-episode-panel"
-                      label="选集"
-                      icon={List}
-                      buttonRef={(ref) => {
-                        panelRef = ref;
-                      }}
-                      onPress={() => {
-                        panel.set(true);
-                        layer.set('episode-panel');
-                      }}
-                    />
-                    <CinemaButton
-                      testID="player-more"
-                      label="更多"
-                      icon={Settings}
-                      buttonRef={(ref) => {
-                        moreRef = ref;
-                      }}
-                      onPress={() => more.set(true)}
-                    />
+                    <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
+                      <CinemaButton
+                        label={paused() || !enabled() ? '播放' : '暂停'}
+                        icon={paused() || !enabled() ? Play : Pause}
+                        disabled={!enabled()}
+                        buttonRef={(ref) => {
+                          playRef = ref;
+                        }}
+                        onPress={toggle}
+                      />
+                      <CinemaButton
+                        label="后退 10 秒"
+                        icon={ChevronLeft}
+                        disabled={!enabled()}
+                        onPress={() => seek(position() - 10)}
+                      />
+                      <CinemaButton
+                        label="前进 10 秒"
+                        icon={ChevronRight}
+                        disabled={!enabled()}
+                        onPress={() => seek(position() + 10)}
+                      />
+                      <CinemaButton
+                        label="下一集"
+                        icon={SkipForward}
+                        disabled={!next()}
+                        onPress={nextEpisode}
+                      />
+                    </View>
+                    <View
+                      class="flex-row items-center"
+                      style={{ gap: space('xs'), marginLeft: 'auto' }}
+                    >
+                      <CinemaButton
+                        testID="player-episode-panel"
+                        label="选集"
+                        icon={List}
+                        buttonRef={(ref) => {
+                          panelRef = ref;
+                        }}
+                        onPress={() => {
+                          panel.set(true);
+                          layer.set('episode-panel');
+                        }}
+                      />
+                      <CinemaButton
+                        testID="player-more"
+                        label="更多"
+                        icon={Settings}
+                        buttonRef={(ref) => {
+                          moreRef = ref;
+                        }}
+                        onPress={() => more.set(true)}
+                      />
+                    </View>
                   </View>
                 </CinemaControls>
               </If>

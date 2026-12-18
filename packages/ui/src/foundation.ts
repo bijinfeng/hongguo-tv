@@ -16,6 +16,12 @@ const controlGapSteps = { xs: 1, sm: 1, md: 2, lg: 2 } as const;
 /** Hairline border, always one point. */
 export const border = 1;
 
+/** Content fade for a scroll edge without a separator; one short value across the app. */
+export const scrollFade = 12;
+
+/** Legibility material for translucent controls over playing media. */
+export const cinemaBackdropFilter = 'blur(20px)';
+
 /** Official Tailwind line-height pairing, also used by product content that embeds control text. */
 export const controlLineHeight = (fontSize: number) =>
   fontSize <= 18

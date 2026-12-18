@@ -18,6 +18,7 @@ import {
   ContinueCard,
   ContinueCardSkeleton,
   Cover,
+  posterCoverHeight,
   ProviderFilter,
   SkeletonRegion,
   UiText,
@@ -414,7 +415,7 @@ function PosterSkeleton() {
       >
         {() => (
           <View accessibilityElementsHidden style={{ width: width(), gap: space('xs') }}>
-            <Skeleton style={{ width: width(), height: width() * 1.35 }} />
+            <Skeleton style={{ width: width(), height: posterCoverHeight(width()) }} />
             <View style={{ gap: space('xxs') }}>
               <View
                 class="justify-center"

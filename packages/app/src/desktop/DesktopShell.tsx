@@ -57,9 +57,9 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
 
   return (
     <ErrorToasts.Provider value={true}>
-      // The shell owns the surface behind the window bar. In the cinema the bar keeps a transparent
-      // drag strip, so without this the strip showed the page `background` — a white 48-point band
-      // above a black picture in the light theme.
+      {/* The shell owns the surface behind the window bar. In the cinema the bar keeps a transparent
+          drag strip, so without this the strip showed the page `background` — a white 48-point band
+          above a black picture in the light theme. */}
       <View class={`flex-1 flex-col ${cinema() ? 'bg-cinema' : 'bg-sidebar'}`}>
         {/* Full screen drops the bar outright; quiet watching keeps a transparent strip so a native
           window can still be dragged and the window's controls still work. A browser has neither,

@@ -608,6 +608,8 @@ export function registerBrowsingTests(
       await app.waitFor('text:returns:0');
       await app.press('宿主输入焦点');
       await app.waitFor('text:host-focus:search-input');
+      await app.press('宿主焦点意图');
+      expect(app.shows('text:host-focus:search-input')).toBe(true);
       await app.press('打开来源');
       await app.press('返回后遥控移动');
       await app.wait(120);
@@ -928,6 +930,11 @@ export function registerBrowsingTests(
           }
           return ok({ items: keywords });
         }
+        if (url.pathname === '/api/v1/search/discovery')
+          return ok({
+            guesses: [{ series_id: '', title: '古装', query: '古装', cover: '', intro: '' }],
+            boards: [],
+          });
         return fixture(request);
       };
       const app = await open(entry, {
@@ -940,6 +947,7 @@ export function registerBrowsingTests(
       });
       await app.press('id:nav-search');
       await app.waitFor('id:recent-search-古装');
+      expect(app.shows('id:discovery-query-古装')).toBe(false);
       await app.press('id:recent-search-古装');
       await app.waitFor('id:drama-123');
       expect(app.value('id:search-input')).toBe('古装');
@@ -960,9 +968,40 @@ export function registerBrowsingTests(
       await app.press('重试清空');
       await app.waitFor('暂无搜索记录');
       expect(app.shows('id:clear-recent-searches')).toBe(false);
+      await app.waitFor('id:discovery-query-古装');
       app.dispose();
     },
   );
+
+  shared('clearing recent searches restores matching public discovery guesses', async () => {
+    let keywords = ['古装'];
+    const request = (request: StubRequest): StubResponse => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/v1/search/history') {
+        if (request.method === 'POST') keywords = [];
+        return ok({ items: keywords });
+      }
+      if (url.pathname === '/api/v1/search/discovery')
+        return ok({
+          guesses: [{ series_id: '', title: '古装', query: '古装', cover: '', intro: '' }],
+          boards: [{ id: 'short', items: [drama] }],
+        });
+      return fixture(request);
+    };
+    const app = await open(entry, {
+      width: target === 'tv' ? 1920 : 1180,
+      height: target === 'tv' ? 1080 : 780,
+      network: { '*': request, 'POST *': request },
+    });
+    await app.press('id:nav-search');
+    await app.waitFor('id:recent-search-古装');
+    expect(app.shows('id:discovery-query-古装')).toBe(false);
+    await app.press('id:clear-recent-searches');
+    await app.press('id:clear-recent-confirm-confirm');
+    await app.waitFor('暂无搜索记录');
+    await app.waitFor('id:discovery-query-古装');
+    app.dispose();
+  });
 
   shared(
     'search continuation retains results on failure, retries the same cursor and deduplicates appended identities',

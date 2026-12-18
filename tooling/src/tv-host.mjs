@@ -1,8 +1,10 @@
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { nsh, nshVersion, output, root, run } from './process.mjs';
 
 const STRICT_VERIFICATION = '--dependency-verification=strict';
@@ -486,12 +488,35 @@ export function tvTestArgs(argv = []) {
   return args;
 }
 
+/**
+ * Run a suite as its own Node entry point. Importing these modules into the dispatcher leaves
+ * their top-level work attached to the importer and can turn an ordinary suite failure into
+ * Node's unsettled-top-level-await exit (13) instead of the suite's own status.
+ */
+export async function runTvSuite(suite, args = []) {
+  const module = TV_TEST_MODULES[suite];
+  if (!module) throw new Error(`No TV test module for ${suite}`);
+  const subprocess = spawn(
+    process.execPath,
+    [fileURLToPath(new URL(module, import.meta.url)), ...args],
+    { cwd: root, stdio: 'inherit' },
+  );
+  return new Promise((resolve, reject) => {
+    subprocess.once('error', reject);
+    subprocess.once('exit', (code, signal) => resolve({ code, signal }));
+  });
+}
+
 if (import.meta.main) {
   try {
     const [suite, ...args] = process.argv.slice(2);
-    process.argv = [process.argv[0], process.argv[1], ...tvTestArgs([suite, ...args])];
+    const suiteArgs = tvTestArgs([suite, ...args]);
     if (suite === 'emulator') await tvEmulatorAcceptance();
-    else await import(TV_TEST_MODULES[suite]);
+    else {
+      const result = await runTvSuite(suite, suiteArgs);
+      if (result.signal) process.kill(process.pid, result.signal);
+      else process.exitCode = result.code ?? 1;
+    }
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

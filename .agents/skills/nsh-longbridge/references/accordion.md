@@ -143,7 +143,7 @@ accordion()
 
 ## Tokens
 
-What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `accordion-border`, `accordion-trigger-padding-y`, `accordion-trigger-radius`, `accordion-trigger-font-size`, `accordion-trigger-ring`, `accordion-trigger-icon-foreground`, `accordion-panel-font-size`, `accordion-panel-padding-bottom`, `accordion-duration`, `accordion-animate`, `accordion-trigger-hover-underline`.
+What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `accordion-border`, `accordion-trigger-padding-y`, `accordion-trigger-radius`, `accordion-trigger-font-size`, `accordion-trigger-ring`, `accordion-trigger-icon-foreground`, `accordion-panel-font-size`, `accordion-panel-padding-bottom`, `accordion-duration`, `accordion-animate`, `accordion-trigger-hover-underline`, `accordion-trigger-icon-side`.
 
 ## Full spec
 

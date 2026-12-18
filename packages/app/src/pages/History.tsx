@@ -27,7 +27,9 @@ import { Card, CardContent, Checkbox } from 'nsh-longbridge';
 import {
   View,
   cleanup,
+  computed,
   effect,
+  linkedSignal,
   signal,
   untracked,
   type JSX,
@@ -483,15 +485,10 @@ export type HistoryRegister = PersonalRowRegister;
  * unfinished job's original intent.
  */
 export function createHistoryPageState(props: { store: Store }) {
-  const managing = signal(false);
   const statisticsOpen = signal(false);
-  const selected = signal<ReadonlySet<string>>(new Set());
   const providerFilter = signal('all');
-  const confirmation = signal<Confirmation | undefined>(undefined);
-  const localError = signal('');
   let submitting = false;
   let cancelLayout = () => {};
-  const dialogJob = signal<number | undefined>(undefined);
   let returnSource: { key: string; owns: () => boolean } | undefined;
   const refs = new Map<string, ViewRef>();
   const category = () => props.store.libraryKind();
@@ -510,6 +507,25 @@ export function createHistoryPageState(props: { store: Store }) {
     section: category,
     present,
     intent: props.store.focusGuard,
+  });
+  // Each retained page has one state lifetime per visit, account and library tab. A local edit
+  // stays until that identity changes; data refreshes within the lifetime leave it untouched.
+  const stateKey = computed(() => JSON.stringify([present(), focus.scope(), category()]));
+  const managing = linkedSignal(() => {
+    stateKey();
+    return false;
+  });
+  const confirmation = linkedSignal<Confirmation | undefined>(() => {
+    stateKey();
+    return undefined;
+  });
+  const dialogJob = linkedSignal<number | undefined>(() => {
+    stateKey();
+    return undefined;
+  });
+  const localError = linkedSignal(() => {
+    stateKey();
+    return '';
   });
   const list = createPersonalList({
     focus,
@@ -547,6 +563,25 @@ export function createHistoryPageState(props: { store: Store }) {
         seen.add(id);
         return true;
       });
+  };
+  let selectedKey: string | undefined;
+  let retainedSelection: ReadonlySet<string> = new Set();
+  const selected = linkedSignal<ReadonlySet<string>>(() => {
+    const key = stateKey();
+    const available = new Set(availableIds());
+    if (key !== selectedKey) {
+      selectedKey = key;
+      retainedSelection = new Set();
+    } else {
+      const next = new Set([...retainedSelection].filter((id) => available.has(id)));
+      if (next.size !== retainedSelection.size) retainedSelection = next;
+    }
+    return retainedSelection;
+  });
+  const replaceSelected = (ids: Iterable<string>) => {
+    selected();
+    retainedSelection = new Set(ids);
+    selected.set(retainedSelection);
   };
   const selectedIds = () => availableIds().filter((id) => selected().has(id));
   const retryLabel = () =>
@@ -615,7 +650,7 @@ export function createHistoryPageState(props: { store: Store }) {
     const source = await list.capture();
     if (!source?.stamp.live() || !enabled()) return;
     managing.set(!managing());
-    selected.set(new Set());
+    replaceSelected([]);
     cancelLayout();
     cancelLayout = afterPersonalLayout(focus, () => {
       if (source.anchor) list.restoreAnchor(source.anchor);
@@ -708,7 +743,7 @@ export function createHistoryPageState(props: { store: Store }) {
       if (!stamp.inVisit()) return;
       const settled = operation();
       if (settled?.status !== 'complete' || settled.id !== id) return;
-      selected.set(new Set(selectedIds()));
+      replaceSelected(selectedIds());
       if (confirmation() !== current || !enabled()) return;
       const items = entries();
       const survivor = items[Math.min(index, items.length - 1)];
@@ -749,7 +784,7 @@ export function createHistoryPageState(props: { store: Store }) {
     if (!providerOptions().some((option) => option.value === value)) return;
     if (providerValue() === value) return;
     props.store.noteFocusIntent();
-    selected.set(new Set());
+    replaceSelected([]);
     providerFilter.set(value);
   };
   const select = (id: string, checked: boolean) => {
@@ -757,11 +792,11 @@ export function createHistoryPageState(props: { store: Store }) {
     const next = new Set(selected());
     if (checked) next.add(id);
     else next.delete(id);
-    selected.set(next);
+    replaceSelected(next);
   };
   const selectAll = (checked: boolean) => {
     props.store.noteFocusIntent();
-    selected.set(new Set(checked ? availableIds() : []));
+    replaceSelected(checked ? availableIds() : []);
   };
   const remove = (item: LibraryItem) =>
     ask(
@@ -790,36 +825,17 @@ export function createHistoryPageState(props: { store: Store }) {
     returnSource = undefined;
     cancelLayout();
   });
+  // Layout restoration is imperative; the logical state above resets from the same page identity.
   effect(() => {
-    const current = selected();
-    const ids = new Set(entries().map(libraryIdentity));
-    const next = new Set([...current].filter((id) => ids.has(id)));
-    if (next.size !== current.size) selected.set(next);
-  });
-  // This effect depends only on the route, account scope and tab; a data refresh is not a visit.
-  let previousScope = focus.scope();
-  let previousCategory = category();
-  effect(() => {
-    const active = present();
-    const scope = focus.scope();
-    const section = category();
-    if (!active || scope !== previousScope || section !== previousCategory) {
-      managing.set(false);
-      selected.set(new Set());
-      confirmation.set(undefined);
-      dialogJob.set(undefined);
-      rows.clear();
-      returnSource = undefined;
-      localError.set('');
-    }
-    previousScope = scope;
-    previousCategory = section;
+    stateKey();
+    rows.clear();
+    returnSource = undefined;
     cancelLayout();
-    if (active)
-      cancelLayout = afterPersonalLayout(focus, () => {
-        if (list.anchor()) list.restoreAnchor();
-        else restoreTop();
-      });
+    if (!present()) return;
+    cancelLayout = afterPersonalLayout(focus, () => {
+      if (list.anchor()) list.restoreAnchor();
+      else restoreTop();
+    });
   });
   cleanup(() => {
     cancelLayout();

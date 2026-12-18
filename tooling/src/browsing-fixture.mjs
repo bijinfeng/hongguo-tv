@@ -84,6 +84,36 @@ export async function browsingFixture({
         .writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
         .end(JSON.stringify(status === 200 ? { ok: true, data } : { ok: false, error: data }));
     };
+    if (url.pathname === '/api/v1/providers') {
+      if (url.search || req.method !== 'GET') return reply('Providers reject inputs', 400);
+      return reply({
+        providers: [
+          {
+            provider_id: 'hongguo',
+            display_name: '红果',
+            protocol_version: 1,
+            enabled: true,
+            trust: 'builtin',
+            publisher: 'host',
+            version: '1.0.0',
+            capabilities: {
+              detail: true,
+              episodes: true,
+              playback_resolve: true,
+              search: true,
+              browse: true,
+              suggestions: true,
+              seasons: true,
+              rankings: true,
+              calendar: true,
+              account: true,
+              share_resolve: false,
+            },
+            routes: [{ route_id: 'hongguo.app', kind: 'app', priority: 1, enabled: true }],
+          },
+        ],
+      });
+    }
     if (detailExtras) {
       const reject = (message) => {
         unknown.push(record);
@@ -547,7 +577,8 @@ export async function browsingFixture({
       return;
     }
     if (url.pathname === '/api/v1/search') {
-      const offset = Number(url.searchParams.get('offset') || 0);
+      const cursor = url.searchParams.get('cursor');
+      const offset = cursor == null ? 0 : Number(cursor);
       if (!offset) continuations.set(url.searchParams.get('q'), 0);
       if (offset) {
         await new Promise((resolve) => setTimeout(resolve, 1200));
@@ -562,10 +593,12 @@ export async function browsingFixture({
       const start = offset === 0 ? 0 : offset === 1 ? 39 : 63;
       const count = offset === 0 ? 40 : offset === 1 ? 25 : 17;
       reply({
+        provider_id: 'hongguo',
         items: Array.from({ length: count }, (_, i) => drama(start + i)),
         has_more: offset < 2,
         next_offset: offset + 1,
-        source: 'web',
+        source: 'app',
+        ...(offset < 2 ? { cursor: String(offset + 1) } : {}),
       });
       return;
     }

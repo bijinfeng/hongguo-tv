@@ -21,7 +21,7 @@ Button 的文案是 children，等待用 `loading`，原生引用用 `ref`；Sel
 | 业务／官方缺失能力                    | 代码 owner                                                                                                                                                        |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 中文内容字号、业务状态与错误／提示    | [UiText](./src/display.tsx)；Notice／InlineStatus 是官方 Alert 的业务组合                                                                                         |
-| 影视骨架、媒体比例和状态组合          | [ContentSkeleton、MediaProgress](./src/display.tsx)，内部使用官方 Skeleton／Progress                                                                              |
+| 影视骨架、共享海报几何与状态组合      | [ContentSkeleton、MediaProgress](./src/display.tsx)，内部使用官方 Skeleton／Progress；`posterCoverHeight`／`compactPosterWidth` 供卡片、骨架和虚拟列表共用        |
 | 搜索建议与提交、TV 确认编辑／遥控键盘 | [SearchInput](./src/search-input.tsx)、[SearchField／RemoteTextEntry](./src/remote-text-entry.tsx)、[RemoteKeyboard](./src/remote-keyboard.tsx)                   |
 | TV 预览／应用／取消调整               | [RemoteSlider](./src/remote-slider.tsx)；普通滑杆直接用官方 Slider                                                                                                |
 | 目的地、来源和集合方向键              | [NavigationItem](./src/navigation-item.tsx)、[CardControls](./src/card-controls.tsx)、[SourceFocus](./src/source-focus.tsx)；后两者只管理业务焦点，不绘制基础控件 |
@@ -36,6 +36,8 @@ TV 焦点由 `foundation.tvFocusClass(role)` 描述：角色只改变控件自�
 业务状态与请求留在 `packages/app`；本包不读取网络、账号、存储或媒体服务。内部直接导入对应 owner，不循环导入包根。官方组件不够用时先确认确实缺失，再新增有明确业务职责的组合，不重建基础控件。
 
 返回、目的地、日期、选季、搜索建议和设置入口组合使用官方 Button。DateChoice 默认显示一行，`strip` 将星期与月日上下排列，辅助功能名称始终包含完整日期。选季状态和长说明放在固定高度的动作外并自然增高。影视卡片的 CardRoot 不用于普通按钮。 ContinueCard 的 `buttonRef` 与 `detailButtonRef` 分别提供续播和详情入口的来源引用，调用方将返回焦点交还实际触发入口。影院中的官方控件通过 ThemeScope 采用官方深色外观，不覆盖其颜色。
+
+设置行与有独立操作的结果行使用官方 `Item` 系列承担表面、内容/动作布局和错误 footer；整行本身可点击的入口仍由 `Button` 或 `CardRoot` 承担，不把非交互的 `Item` 伪装成按钮。
 
 桌面导航的常驻选中表面由 `NavigationItem` 组合拥有：外层使用 `navigation-selected`，内部 Button 使用官方 `link` variant 的无填充状态。`ChoiceList` 的选中项同样由外层使用 `choice-selected` 承托，内部 Button 使用官方 `link` variant；未选中项继续使用官方 `ghost`。Button 仍提供尺寸、按压、焦点、禁用与可访问状态，不注入或改写它的颜色 token。
 

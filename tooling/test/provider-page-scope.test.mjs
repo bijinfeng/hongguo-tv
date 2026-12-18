@@ -114,12 +114,14 @@ const page = (provider, offset = 0, items = defaultItems(provider, offset)) => (
 
 function scope() {
   const selected = signal('hongguo');
+  let syncProvider = () => {};
   const provider = {
     get value() {
       return selected();
     },
     set value(next) {
       selected.set(next);
+      syncProvider();
     },
   };
   const requests = [];
@@ -132,6 +134,9 @@ function scope() {
     request,
     () => true,
     () => provider.value,
+    (sync) => {
+      syncProvider = sync;
+    },
   );
   return { value, provider, requests };
 }

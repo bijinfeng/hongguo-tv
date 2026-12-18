@@ -39,6 +39,7 @@ Coming from a headless table library: its `columns` and `data` are `columns` and
 | `rowHeight` | `row_height` | `number` | `table-row-height-<size>` (32 at `md`) | `nsh/base`'s default 32 |
 | `headerHeight` | `header_height` | `number` | `table-head-height-<size>` (36 at `md`) | `nsh/base`'s default the row height |
 | `fontSize` | `font_size` | `number` | `font-size-<size>` (14 at `md`) | `nsh/base`'s default 14 |
+| `stripe` | `stripe` | `boolean` | `table-row-stripe-visible` (0: none) | `nsh/base`'s default `false`. Left out, the host's convention; given, it wins (Decisions 10) |
 | `classes` / `styles` | `classes` / `styles` | `DataTableClasses` / `DataTableStyles` | — | The app's, per part, after the library's look |
 
 Added by this library:

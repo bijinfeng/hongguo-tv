@@ -1,5 +1,12 @@
 import { Button } from 'nsh-longbridge';
-import { CardControl, CardControls, PosterCard, UiText, space } from '@hongguo/ui';
+import {
+  CardControl,
+  CardControls,
+  PosterCard,
+  UiText,
+  posterCoverHeight,
+  space,
+} from '@hongguo/ui';
 import {
   List,
   View,
@@ -289,7 +296,7 @@ function ExtrasContent(props: DetailExtrasProps) {
             viewport="parent"
             each={rows()}
             keyExtractor={(row) => row.key}
-            estimatedItemSize={cardWidth() * 1.35 + (target === 'tv' ? 50 : 84)}
+            estimatedItemSize={posterCoverHeight(cardWidth()) + (target === 'tv' ? 50 : 84)}
             class="w-full"
             contentStyle={{
               paddingVertical: inset(),

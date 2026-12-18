@@ -60,7 +60,7 @@ mode is not offered: a non-modal panel is a `Popover`.
 | TSX | Rust | Type | Default | Description |
 |---|---|---|---|---|
 | `placement` | `placement` | `"center" \| "top" \| "fullScreen"` / `DialogPlacement` | `"center"` | Where the panel is: in the middle of the window, `dialog-top-offset` (96) below its top whatever the panel's height, or the whole window (no margin, corners, border or shadow; `dialog-max-width` is not used). See "Placement" |
-| `showCloseButton` | `show_close_button` | `boolean` | `true` | The "×" button at the top right |
+| `showCloseButton` | `show_close_button` | `boolean` | `true` | `false`: no "×" button at the panel's top right; `true`: as `dialog-close-button-visible` says (shown, by default). It can take the "×" away, never add one the host leaves out (Decisions 16) |
 | `class` / `style` | `class` / `style` | | | The panel, merged last |
 | `overlayClass` / `overlayStyle` | `overlay_class` / `overlay_style` | | | The overlay behind the panel |
 | `closeClass` / `closeStyle` | `close_class` / `close_style` | | | The "×" button |
@@ -209,7 +209,7 @@ dialog()
 
 ## Tokens
 
-What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `dialog`, `dialog-foreground`, `dialog-border`, `dialog-overlay`, `dialog-radius`, `dialog-shadow`, `dialog-padding`, `dialog-gap`, `dialog-margin`, `dialog-max-width`, `dialog-top-offset`, `dialog-header-gap`, `dialog-footer-gap`, `dialog-title-font-size`, `dialog-description-font-size`, `dialog-description-foreground`, `dialog-close-offset`, `dialog-close-opacity`, `dialog-duration`, `dialog-animate`, `dialog-from-press`, `dialog-from-press-scale`.
+What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `dialog`, `dialog-foreground`, `dialog-border`, `dialog-overlay`, `dialog-radius`, `dialog-shadow`, `dialog-padding`, `dialog-gap`, `dialog-margin`, `dialog-max-width`, `dialog-top-offset`, `dialog-header-gap`, `dialog-footer-gap`, `dialog-title-font-size`, `dialog-description-font-size`, `dialog-description-foreground`, `dialog-close-offset`, `dialog-close-opacity`, `dialog-duration`, `dialog-animate`, `dialog-from-press`, `dialog-from-press-scale`, `dialog-close-button-visible`, `dialog-header-align`, `dialog-footer-layout`, `dialog-footer-order`.
 
 ## Full spec
 

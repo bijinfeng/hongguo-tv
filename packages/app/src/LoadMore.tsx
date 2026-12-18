@@ -46,13 +46,13 @@ export function LoadMore(props: LoadMoreProps) {
   return (
     <View
       testID={`${props.testID}-layout`}
-      class={
+      class={`relative ${
         inline() && !props.centered
           ? 'flex-row items-center shrink-0'
           : props.centered
             ? 'items-center shrink-0'
             : 'items-end shrink-0'
-      }
+      }`}
       style={{ gap: space('sm'), paddingHorizontal: space('xs'), ...props.style }}
     >
       <If when={!toastErrors && !!props.error}>
@@ -68,9 +68,6 @@ export function LoadMore(props: LoadMoreProps) {
             class={props.buttonClass}
 
             testID={props.testID}
-            // The name stays the action for screen readers; only the visible text reports the wait.
-
-            loading={props.pending}
             disabled={props.disabled}
             variant="ghost"
             size="sm"
@@ -95,6 +92,16 @@ export function LoadMore(props: LoadMoreProps) {
           </Button>
         )}
       />
+      <View
+        accessibilityLiveRegion="polite"
+        accessibilityLabel={props.pending ? '正在加载…' : undefined}
+        class="absolute overflow-hidden"
+        style={{ width: 1, height: 1 }}
+      >
+        <View accessibilityElementsHidden>
+          <UiText role="meta">{props.pending ? '正在加载…' : ''}</UiText>
+        </View>
+      </View>
     </View>
   );
 }

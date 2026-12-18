@@ -1,13 +1,15 @@
 import {
   Button,
+  Item,
   ItemActions,
   ItemContent,
   ItemDescription,
+  ItemFooter,
   ItemTitle,
   Switch,
 } from 'nsh-longbridge';
 import { Text, token, View, signal, fontScale, platform, type JSX } from 'nsh';
-import { controlMetrics, radius, space, tvFocusClass } from './foundation';
+import { controlMetrics, space, tvFocusClass } from './foundation';
 import { UiText } from './display';
 import { textLineHeight, textSize, textWeight } from './typography';
 import { SettingsPanels } from './settings-section';
@@ -60,32 +62,31 @@ export function SettingsRow(props: SettingsRowProps) {
     color: token('muted-foreground'),
   });
   return (
-    <View
+    <Item
       onLayout={({ bounds }) => {
         if (bounds.size.width > 0) width.set(bounds.size.width);
       }}
       testID={props.testID}
+      variant={card() ? 'outline' : 'default'}
+      size={panel ? 'sm' : 'md'}
       style={
         card()
-          ? {
-              gap: space('sm'),
-              paddingVertical: space('md'),
-              paddingHorizontal: space('md'),
-              borderRadius: radius('xl'),
-            }
+          ? undefined
           : {
-              gap: space('sm'),
-              paddingVertical: space(panel ? 'sm' : 'md'),
-              borderBottomColor: panel ? token('divider-subtle') : undefined,
+              paddingHorizontal: 0,
+              borderRadius: 0,
             }
       }
-      class={`${card() ? 'bg-card border border-border' : `${panel ? 'border-b' : 'border-b border-border'} last:border-b-0`} ${platform.os === 'android' || platform.os === 'web' ? 'focus-within:bg-surface-hover' : ''}`}
+      class={`${card() ? 'bg-card' : ''} ${platform.os === 'android' || platform.os === 'web' ? 'focus-within:bg-surface-hover' : ''}`}
     >
       <View
-        style={{ minHeight: controlMetrics().height, gap: space(panel && stacked() ? 'sm' : 'lg') }}
-        class={stacked() ? 'flex-col items-stretch' : 'flex-row items-center justify-between'}
+        class={`flex-1 min-w-0 ${stacked() ? 'flex-col items-stretch' : 'flex-row items-center justify-between'}`}
+        style={{
+          minHeight: controlMetrics().height,
+          gap: space(panel && stacked() ? 'sm' : 'lg'),
+        }}
       >
-        <ItemContent style={{ gap: space(panel ? 'xxs' : 'xs') }}>
+        <ItemContent>
           <ItemTitle>
             <Text style={label()}>{props.label}</Text>
           </ItemTitle>
@@ -96,11 +97,8 @@ export function SettingsRow(props: SettingsRowProps) {
           </If>
         </ItemContent>
         <ItemActions
-          class={`flex-wrap ${stacked() ? '' : 'justify-end'}`}
-          style={{
-            gap: space('sm'),
-            minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH,
-          }}
+          class={`flex-wrap justify-end ${stacked() ? 'w-full' : ''}`}
+          style={{ minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH }}
         >
           <If when={props.value}>
             <UiText role={panel ? 'meta' : 'body'} tone="muted">
@@ -111,7 +109,7 @@ export function SettingsRow(props: SettingsRowProps) {
         </ItemActions>
       </View>
       <If when={props.error && (!toastErrors || props.onRetry)}>
-        <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
+        <ItemFooter>
           <If when={!toastErrors}>
             <Text
               role="alert"
@@ -142,9 +140,9 @@ export function SettingsRow(props: SettingsRowProps) {
               {props.retryLabel ?? '重试'}
             </Button>
           </If>
-        </View>
+        </ItemFooter>
       </If>
-    </View>
+    </Item>
   );
 }
 
@@ -206,11 +204,7 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
     );
   }
   return (
-    <View
-      class={`w-full ${panel ? 'border-b last:border-b-0' : ''}`}
-      style={panel ? { borderBottomColor: token('divider-subtle') } : undefined}
-      testID={props.rowTestID}
-    >
+    <View class="w-full" testID={props.rowTestID}>
       <Button
         variant="ghost"
         class={`w-full ${tvFocusClass('row')} focus:bg-background`}

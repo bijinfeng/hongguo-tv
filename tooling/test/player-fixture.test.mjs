@@ -15,6 +15,12 @@ test('player acceptance fixture serves original byte ranges and records only exp
       ok: true,
       data: { items: [] },
     });
+    const search = (await json('/api/v1/search?q=自制媒体&source=app')).data;
+    assert.equal(search.provider_id, 'hongguo');
+    assert.equal(search.source, 'app');
+    assert.equal(search.has_more, false);
+    assert.equal(search.next_offset, 0);
+    assert.equal(search.items[0].series_id, drama.series_id);
     assert.equal((await fetch(fixture.origin + '/api/v1/series/not-a-route')).status, 404);
     const info = await json('/api/v1/play/info?vid=456');
     assert.match(info.data.path, /^\/minireel-proxy\/media\/a{64}$/);

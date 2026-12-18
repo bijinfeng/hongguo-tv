@@ -34,7 +34,7 @@
 | `defaultValue` | `default_value` | `string[]` | `[]` | The first value while uncontrolled |
 | `query` | `query` | `string` / `Prop<Option<SharedString>>` | Uncontrolled | What is typed (controlled), for an app that filters `items` itself |
 | `defaultQuery` | `default_query` | `string` | — | The query each opening starts with |
-| `placeholder` | `placeholder` | `string` | — | Shown while the input is empty |
+| `placeholder` | `placeholder` | `string` | — | Shown while the input is empty; with `multiple`, only while no value is chosen (Decisions 15) |
 | `size` | `size` | `Size` | `"md"` | The field's height, type, padding and icons, and the rows'; Input's and Select's sizes |
 | `disabled` | `disabled` | `boolean` | `false` | It does not open, takes no focus, is dimmed |
 | `invalid` | `invalid` | `boolean` | `false` | The app rejects the value: the field look's red edge and ring; screen readers say invalid |
@@ -76,9 +76,8 @@ silently).
 
 ### Ref
 
-None yet: `nsh/base`'s `Combobox` gives no handle on its input (no ref, no focus method), so no `ComboboxRef` with
-`focus()` is offered, a `Label`'s `htmlFor` cannot name a combobox, and a `FieldLabel`'s press reaches nothing (NSH
-gaps 8).
+None yet: the library cannot reach `nsh/base`'s `focus()` (NSH gaps 8), so no `ComboboxRef` with `focus()` is
+offered, a `Label`'s `htmlFor` cannot name a combobox, and a `FieldLabel`'s press reaches nothing.
 
 ### Parts
 
@@ -126,7 +125,6 @@ const picked = signal<string[]>(["next"]);
   items={frameworks}
   value={picked()}
   onChange={({ value }) => picked.set(value)}
-  placeholder="Add frameworks"
   accessibilityLabel="Frameworks"
 />
 

@@ -1,5 +1,5 @@
 import { ToggleGroup, ToggleGroupItem } from 'nsh-longbridge';
-import { SettingsRow, SettingsSection, SettingsToggleRow } from '@hongguo/ui';
+import { SettingsDivider, SettingsRow, SettingsSection, SettingsToggleRow } from '@hongguo/ui';
 import { playbackRateOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';
@@ -25,6 +25,7 @@ export function SettingsPlayback(props: { store: Store }) {
         onRetry={settings.retry}
         retryLabel="重试保存"
       />
+      <SettingsDivider testID="settings-autoplay-divider" />
       <SettingsToggleRow
         label="记住播放位置"
         rowTestID="settings-remember-row"
@@ -37,6 +38,7 @@ export function SettingsPlayback(props: { store: Store }) {
         onRetry={settings.retry}
         retryLabel="重试保存"
       />
+      <SettingsDivider testID="settings-remember-divider" />
       <SettingsRow
         label="默认倍速"
         testID="settings-rate-row"

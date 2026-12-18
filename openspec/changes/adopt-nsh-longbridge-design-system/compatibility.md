@@ -1,6 +1,6 @@
 # 官方组件兼容性门槛
 
-状态：**当前使用 NSH 0.10.0，Longbridge 为 `abffc0390a413a874eb58b302a2d22a7fa09b2ee`。2026-12-17 移除了 0.9 的 Git 依赖补丁和临时 pin 工具，生产依赖改由 crates.io 与提交的 Cargo 锁文件守卫；Linux 窗口、桌面立即更新和 macOS ad hoc 打包使用 0.10 的正式能力。Linux 生产入口已在本机 Ubuntu GNOME 的 XWayland GTK 窗口中打开，确认内容表面只有应用自绘窗口按钮，应用缩放柄和 Linux 窗口边均已移除；真实 CSD 阴影、圆角、缩放边命中、macOS 安装／更新和 Android TV 原生输入仍未在本轮完整验收。最终迁移尚未归档。** 图标包仍使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [功能台账](../../../docs/feature-ledger.md#基础组件还原)。
+状态：**当前使用 NSH 0.10.0，Longbridge 为 `abffc0390a413a874eb58b302a2d22a7fa09b2ee`。2026-12-17 移除了 0.9 的 Git 依赖补丁和临时 pin 工具，生产依赖改由 crates.io 与提交的 Cargo 锁文件守卫；Linux 窗口、桌面立即更新和 macOS ad hoc 打包使用 0.10 的正式能力。Linux 生产入口已在本机 Ubuntu GNOME 的 XWayland GTK 窗口中打开，确认内容表面只有应用自绘窗口按钮，应用缩放柄和 Linux 窗口边均已移除。2026-12-18，本机 Android TV API36 x86_64 AVD 用生产 TSX 配合显式 HTTP／媒体 fixture 完成 100／130／200% 字号、DPAD、IME composition、模态焦点与播放验收，独立 T0 安装包门禁也通过；真实 CSD 阴影、圆角、缩放边命中、macOS 安装／更新和 macOS 0.10 真实数据桌面流程仍未在对应宿主完整验收，最终迁移尚未归档。** 图标包仍使用官方 0.2.3，不维护 fork，不修改 NSH 或 Longbridge 上游。真实宿主证据与剩余项统一见 [功能台账](../../../docs/feature-ledger.md#基础组件还原)。
 
 ## 已核对的版本
 
@@ -36,6 +36,8 @@
 - Linux 保留 GTK frame 和缩放边界，运行时只设 `titleBar: { style: "hidden", height: 48, controls: "app" }`；删除八条应用缩放柄与 Linux 边框，继续使用应用按钮。Web 仍绘制无窗口宿主的可见边缘。
 - 桌面立即更新不再在 `installAndRestart()` 失败后重新调用 `installOnQuit()`；0.10 保留已暂存的包，由共享更新控制器报告状态。
 - macOS 打包向 `nsh package --target macos` 传 `--sign -`，恢复 ad hoc 签名与更新归档生成。
+- 设置分组使用官方无圆角 `Separator`，首项前和末项后不渲染；桌面与 TV 回归同时约束视觉圆角和尾部多余分割线。
+- 状态派生改由 `computed`／`linkedSignal` 和显式 provider 回调拥有，不在 effect 中回写状态；TV 播放操作在 200% 字号下保持可达，IME composition 期间遥控键不会误退出输入框。
 
 ## NSH 0.10.0 验证（2026-12-17）
 
@@ -48,7 +50,21 @@
 | 纯官方 Web probe | 0.10.0 上禁用 `Select` 为 1/1，`AlertDialog` 初始聚焦 Cancel 为 1/1；关闭菜单后焦点恢复到 trigger 为 0/1，`DataTable` 焦点交给 Button 后按 Enter 仍激活旧表格行为 0/1。 | 纯官方组件、无产品包装；后两项继续作为上游阻塞，不能随版本升级写成已解决。 |
 | 真实 Linux 宿主 | 在 Ubuntu GNOME Wayland、`GDK_BACKEND=x11`／XWayland 的 target linux GTK 宿主运行生产入口 `../App.tsx`，只用 shell fixture 替代网络；临时探针 `1/1`。窗口可见、聚焦、normal，`bounds` 与 `contentBounds` 均为 1180×780；应用按钮行位于 `{x:1044,y:8,width:136,height:32}`、未隐藏未裁切；页面不存在 `window-edge` 或八条 `window-resize-*`。截图为 `artifacts/nsh-0.10.0-linux/chrome.png`。 | 这是实际 GTK 窗口与生产入口，不是 headless 模拟；截图只覆盖内容表面，未独立证明 CSD 阴影／圆角，也未用指针实际拖动或命中窗口外缩放边。临时 ignored 探针已在取证后删除。 |
 
-macOS ad hoc 安装与更新归档、立即安装失败后的真机回退，以及 Android TV 原生 IME／焦点仍需对应宿主复验。
+2026-12-18 最终工作树复跑 `pnpm fmt:check`、`pnpm lint`、`pnpm security`、`pnpm check`、`pnpm ui:test` 与 `pnpm test:tooling` 均通过。`pnpm test:tooling` 为 352 项（350 通过、0 失败、2 跳过）；`pnpm ui:test` 退出 0，覆盖 desktop／TV 行为与完整截图矩阵（此前单次 1180-dark visual sweep 超时，隔离重跑和本次完整复跑均通过）。`pnpm security` 的 advisories／bans／licenses／sources 通过，`pnpm audit --audit-level moderate` 无已知漏洞，仅保留既有 duplicate／yanked warning；0.9 时期 `css-what` 的 moderate 结果已不再复现。Desktop `nsh test` 为 274 项（141 通过、0 失败、133 跳过），TV `nsh test` 为 208 项（109 通过、0 失败、99 跳过）。
+
+`pnpm test:tv` 的 suite 分发也已修复：非 emulator suite 现在由独立 Node 子进程执行并传播真实退出状态，不再把普通 suite 失败表现成 Node 的 unsettled-top-level-await exit 13。新增回归覆盖该进程边界；无设备执行 `pnpm test:tv browsing` 现为 exit 1，并报告“Start exactly one Android TV emulator.”。本页 Android 宿主证据在修复前由同一 suite 模块直接执行，修复后未重启模拟器重跑硬件矩阵。
+
+## Android TV 0.10.0 宿主验收（2026-12-18）
+
+宿主为本机 Android TV API36 x86_64 AVD `hongguo-tv-api36-x86_64`，1920×1080／density 320（960×540 dp），软件 GPU，`-memory 1536 -cores 2`；产品代码基线为 `aa2f3d4`。验收使用真实 Android 宿主、安装包和平台解码器，但业务响应与媒体来自显式 fixture，不代表真实上游、物理电视或硬解。ENGINEERING 明确允许 API36 x86_64 作为本机 TV 验收宿主。
+
+| 范围 | 结果与产物 | 边界 |
+| --- | --- | --- |
+| 浏览与遥控 | `node tooling/src/tv-browsing.mjs browsing`：light、dark、130%、200% 四档各 `76/76`；覆盖 DPAD、IME composition、搜索、详情、历史、错误／重试、焦点恢复、模态确认和 200% 布局。产物 `artifacts/browsing/tv/`。 | 生产 TSX 在真实 Android 宿主与输入栈运行，HTTP 响应为 fixture；未覆盖物理遥控、完整中文 IME 候选和 TalkBack。 |
+| 播放、设置与选集 | `node tooling/src/tv-browsing.mjs player`：四档各 `32/32`；覆盖播放、暂停、seek、播放设置、选集、返回焦点恢复和 200% 布局。验收 APK 为 `artifacts/playback/tv-apk/红果-player.acceptance.apk`，SHA-256 `4eb4e3cc83336af23d18acdf8f5d1a469482db4d4480507d62d0d0cf2add5a75`；请求／写入记录在同目录。 | 真实 Android 解码器和表面生命周期，媒体与接口为 fixture；未外推真实上游服务或物理电视硬解。 |
+| 独立 T0 安装包 | `HONGGUO_RUNTIME_MODE=t0 pnpm package --target tv` 后执行 `pnpm test:tv emulator`：light `13/13`、dark `13/13`、bridge headless `1/1`。产物 `artifacts/tv-emulator/`；T0 APK SHA-256 `1c9c8454a0e21a62f709c3d9fa6bb6cd4606eab074129006af6725b14024c0c0`。 | 验证打包宿主中的内置 Rust bridge、独立资源和 Android 生命周期，使用打包媒体；不是真实上游或厂商安装器验收。`artifacts/tv-emulator/apk.json` 的 `dirty: true` 仅来自保留的无关未跟踪 `openspec/changes/migrate-ui-to-rust/`。 |
+
+API36 证据关闭 5.2。macOS 真机上的 NSH 0.10 真实数据桌面流程仍没有完整证据，Web、headless、Linux fixture 探针和上述 Android fixture 验收不能替代 5.3，因此整个迁移不归档。
 
 ## NSH 0.9.0 接入（历史，2026-12-10）
 

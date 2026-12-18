@@ -1,4 +1,4 @@
-import { batch, signal, Storage, setColorScheme, type Accessor } from 'nsh';
+import { batch, cleanup, effect, signal, Storage, setColorScheme, type Accessor } from 'nsh';
 import { bindDiagnosticsConsent } from './diagnostics';
 
 /** Appearance follows the system by default; the two fixed schemes stay explicit choices. */
@@ -143,6 +143,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const failedKey = signal<keyof Preferences | undefined>(undefined);
   let writes = Promise.resolve();
   let revision = 0;
+  let disposed = false;
 
   const current = (): Preferences => ({
     theme: theme(),
@@ -206,6 +207,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const load = async () => {
     try {
       const raw = await storage.getItem(SETTINGS_STORAGE_KEY);
+      if (disposed) return;
       error.set('');
       if (!raw) {
         applyColorScheme(theme());
@@ -226,13 +228,20 @@ export function createSettings(options: SettingsOptions = {}): Settings {
       replayConsent(stored.diagnosticsReporting);
       loaded.set(true);
     } catch {
+      if (disposed) return;
       error.set('设置未能读取，正在使用默认设置');
       applyColorScheme(theme());
       replayConsent(diagnosticsReporting());
       loaded.set(true);
     }
   };
-  void load();
+  cleanup(() => {
+    disposed = true;
+    revision++;
+  });
+  effect(() => {
+    void load();
+  });
   // Report sites live in feature modules far from here; they read this one signal.
   bindDiagnosticsConsent(() => diagnosticsReporting());
   return {

@@ -1,4 +1,4 @@
-import { signal, effect, cleanup } from 'nsh';
+import { cleanup, computed, linkedSignal, signal } from 'nsh';
 import { errorMessage } from './error-messages';
 import { observeAccountLibraryState } from './account-library-observer';
 
@@ -18,11 +18,7 @@ export function createAccountLibrary(
   guards: { active: () => boolean; signedIn: () => boolean },
 ) {
   const { active, signedIn } = guards;
-  const confirmation = signal<string | undefined>(undefined);
   const busy = signal<'sync' | 'import' | undefined>(undefined);
-  const failure = signal('');
-  const result = signal<GuestHistoryImportResult | undefined>(undefined);
-  const reconciled = signal(false);
   let returnSource: ImportSource | undefined;
   let disposed = false;
   const account = store.account;
@@ -30,21 +26,27 @@ export function createAccountLibrary(
     const snapshot = account();
     return JSON.stringify([snapshot?.owner_id, snapshot?.owner_epoch]);
   };
+  const scopeKey = computed(scope);
+  const actionKey = computed(() => JSON.stringify([scopeKey(), active(), signedIn()]));
+  const confirmation = linkedSignal<string | undefined>(() => {
+    actionKey();
+    return undefined;
+  });
+  const failure = linkedSignal(() => {
+    scopeKey();
+    return '';
+  });
+  const result = linkedSignal<GuestHistoryImportResult | undefined>(() => {
+    scopeKey();
+    return undefined;
+  });
+  const reconciled = linkedSignal(() => {
+    scopeKey();
+    return false;
+  });
   const blocked = () => !!busy() || store.account.loading();
   const available = () => account()?.guest_history?.available ?? 0;
   const syncState = () => account()?.sync.state;
-  let previousScope = scope();
-  effect(() => {
-    const next = scope();
-    if (next !== previousScope) {
-      previousScope = next;
-      confirmation.set(undefined);
-      failure.set('');
-      result.set(undefined);
-      reconciled.set(false);
-    }
-    if (!active() || !signedIn()) confirmation.set(undefined);
-  });
   observeAccountLibraryState(store, active);
   cleanup(() => {
     disposed = true;

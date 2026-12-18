@@ -9,9 +9,9 @@ import {
   ChoiceList,
   Cover,
   MediaProgress,
-  PosterCard,
   ProviderBadge,
   ProviderFilter,
+  posterCoverHeight,
   SkeletonRegion,
   UiText,
   controlMetrics,
@@ -37,6 +37,7 @@ import {
 import { createHomeHero, type HomeHero as HomeHeroState } from '../pages/home/HomeHero';
 import { DesktopContentColumn } from '../shell/ContentColumn';
 import { contentGridWidth, posterGap, posterGrid } from '../shell/poster-grid';
+import { PosterCollection } from './PosterCollection';
 
 import type { BrowsePagination } from '../browse-pagination';
 import type { Store } from '../store';
@@ -485,7 +486,7 @@ function PosterSkeleton() {
       >
         {() => (
           <View accessibilityElementsHidden style={{ width: width(), gap: space('sm') }}>
-            <Skeleton style={{ width: width(), height: width() * 1.35 }} />
+            <Skeleton style={{ width: width(), height: posterCoverHeight(width()) }} />
             <View style={{ gap: space('xxs') }}>
               <View
                 class="justify-center"
@@ -528,8 +529,11 @@ function CatalogEmpty(props: { section: HomeCatalogSection }) {
 function CatalogSection(props: {
   section: HomeCatalogSection;
   paging: BrowsePagination;
+  active: boolean;
   onNavigate: () => void;
+  onSource: (restore: () => void) => void;
   focusGuard: () => () => boolean;
+  onCapture: (capture: () => void) => void;
 }) {
   const section = props.section;
   return (
@@ -556,29 +560,20 @@ function CatalogSection(props: {
         <CatalogEmpty section={section} />
       </If>
       <If when={section.hasPosters()}>
-        {/* Keep the ordinary page grid: each poster remains a Tab stop, not a TV focus group. */}
-        <View class="flex-row flex-wrap" style={{ gap: posterGap() }}>
-          <Each of={section.items()} key={(drama) => drama.series_id}>
-            {(drama) => {
-              let source: ViewRef | undefined;
-              return (
-                <View style={{ width: posterGrid().cardWidth }}>
-                  <PosterCard
-                    buttonRef={(ref) => {
-                      source = ref;
-                    }}
-                    testID={`${homePosterTestIDPrefix}-${drama().series_id}`}
-                    title={drama().title}
-                    cover={section.cover(drama())}
-                    caption={section.caption(drama())}
-                    width={posterGrid().cardWidth}
-                    onPress={() => section.open(drama(), () => source?.focus())}
-                  />
-                </View>
-              );
-            }}
-          </Each>
-        </View>
+        <PosterCollection
+          active={props.active}
+          items={section.items()}
+          collection={section.collection()}
+          label="短剧片库"
+          selected=""
+          itemTestIDPrefix={homePosterTestIDPrefix}
+          onNavigate={props.onNavigate}
+          focusGuard={props.focusGuard}
+          caption={section.caption}
+          onSource={props.onSource}
+          onOpen={section.open}
+          onCapture={props.onCapture}
+        />
       </If>
       <BrowsePaginationTail
         paging={props.paging}
@@ -597,13 +592,17 @@ export function Home(props: { store: Store }) {
   const catalog = createHomeCatalogSection(store);
   const paging = browsePagination(store.homeCatalog, () => store.activePage('home'));
   const scroll = scrollPagination(paging);
+  let captureCatalog: (() => void) | undefined;
   return (
     <Scroll
       testID="home-scroll"
       class="flex-1 min-h-0"
       contentStyle={{ flexDirection: 'column' }}
       onScroll={scroll.onScroll}
-      onScrollEnd={scroll.onScrollEnd}
+      onScrollEnd={() => {
+        scroll.onScrollEnd();
+        captureCatalog?.();
+      }}
       onLayout={({ bounds }) => scroll.onViewportLayout(bounds.size.height)}
     >
       <DesktopContentColumn onLayout={({ bounds }) => scroll.onContentLayout(bounds.size.height)}>
@@ -623,8 +622,13 @@ export function Home(props: { store: Store }) {
         <CatalogSection
           section={catalog}
           paging={paging}
+          active={store.activePage('home')}
           onNavigate={store.noteFocusIntent}
+          onSource={store.rememberSource}
           focusGuard={store.focusGuard}
+          onCapture={(capture) => {
+            captureCatalog = capture;
+          }}
         />
       </DesktopContentColumn>
     </Scroll>

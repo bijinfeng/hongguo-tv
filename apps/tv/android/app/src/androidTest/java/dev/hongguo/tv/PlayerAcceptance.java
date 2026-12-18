@@ -177,7 +177,7 @@ final class PlayerAcceptance {
             // A moving media clock is not an idle accessibility tree. Pause, then inspect it.
             SystemClock.sleep(5000);
             key(KeyEvent.KEYCODE_MEDIA_PAUSE);
-            check("actual decoder advances first episode", () -> position() >= 1 && has("自制媒体验收 · 第 1 集"));
+            check("actual decoder advances first episode", () -> position() >= 1 && has("红果 · 自制媒体验收 · 第 1 集"));
             key(KeyEvent.KEYCODE_MEDIA_PAUSE);
             check("media pause reveals and focuses paused controls", () -> has("播放") && !has("暂停") && focused("播放"));
             int paused = position(); SystemClock.sleep(1200);
@@ -202,7 +202,10 @@ final class PlayerAcceptance {
             check("media rewind clamps at zero", () -> position() == 0);
             key(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD);
             check("media fast forward applies seek", () -> position() == 10 && has("播放"));
-            navigateTo("更多", KeyEvent.KEYCODE_DPAD_RIGHT); confirm();
+            if ("extra-large-text".equals(appearance))
+                navigateTo("更多", KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT);
+            else navigateTo("更多", KeyEvent.KEYCODE_DPAD_RIGHT);
+            confirm();
             check("DPAD opens named settings", () -> has("播放设置") && has("倍速") && has("清晰度") && has("音量"));
             check("rate choices are on the panel row", () -> has("0.75×") && has("1.5×") && has("2×"));
             check("quality choices are on the panel row too", () -> has("自动") && has("720P"));
@@ -249,11 +252,11 @@ final class PlayerAcceptance {
             key(KeyEvent.KEYCODE_MEDIA_NEXT);
             check("media next changes one episode and disables locked successor", () -> {
                 AccessibilityNodeInfo next = find(root(), "下一集");
-                return has("自制媒体验收 · 第 2 集") && position() >= 1 && next != null && !next.isEnabled();
+                return has("红果 · 自制媒体验收 · 第 2 集") && position() >= 1 && next != null && !next.isEnabled();
             });
             key(KeyEvent.KEYCODE_BACK); key(KeyEvent.KEYCODE_ESCAPE);
             // The retained detail reflects the real checkpoint instead of remounting its old CTA.
-            if (!has("继续第 2 集") || !has("自制媒体验收"))
+            if (!has("继续第 2 集") || !has("红果"))
                 throw new AssertionError("layered Back/Escape returns to the original detail with its latest resume episode");
             result.putString("stream", "TV player acceptance: " + checks + " checks passed\n");
             runner.finish(Activity.RESULT_OK, result);

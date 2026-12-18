@@ -15,7 +15,7 @@ import {
   Text,
   View,
   signal,
-  effect,
+  linkedSignal,
   fontScale,
   platform,
   reduceMotion,
@@ -38,7 +38,13 @@ const CONTINUE_CARD_INSET = 20;
 
 const POSTER_MIN_HEIGHT = 96;
 const POSTER_FALLBACK_HEIGHT = 352;
-const posterHeight = (width: number, maximum = Number.POSITIVE_INFINITY) =>
+/** Compact poster cards keep one shared width when their column is wider. */
+export const compactPosterMaxWidth = 132;
+/** The compact poster occupies at most its column and never becomes negative. */
+export const compactPosterWidth = (available: number) =>
+  Math.min(compactPosterMaxWidth, Math.max(0, available));
+/** Shared portrait geometry for covers, skeletons and virtual-list measurements. */
+export const posterCoverHeight = (width: number, maximum = Number.POSITIVE_INFINITY) =>
   Math.max(POSTER_MIN_HEIGHT, Math.min(width * 1.35, maximum));
 const CARD_MIN_HEIGHT = 340;
 const DETAIL_CARD_MIN_HEIGHT = 380;
@@ -57,10 +63,9 @@ export interface CoverProps {
 
 /** Image failure never removes a card's readable title or action. No per-cell entrance animation. */
 export function Cover(props: CoverProps) {
-  const failed = signal(false);
-  effect(() => {
+  const failed = linkedSignal(() => {
     void props.src;
-    failed.set(false);
+    return false;
   });
   return (
     <View
@@ -125,7 +130,11 @@ export function PosterCardSkeleton(props: { width: number; testID?: string }) {
     <View accessibilityElementsHidden class="flex-1 min-w-0" style={{ gap: space('sm') }}>
       <Skeleton
         testID={props.testID}
-        style={{ width: '100%', height: posterHeight(props.width), borderRadius: radius('xl') }}
+        style={{
+          width: '100%',
+          height: posterCoverHeight(props.width),
+          borderRadius: radius('xl'),
+        }}
       />
       <View style={{ gap: space('xxs') }}>
         <Skeleton style={{ width: '70%', height: textLineHeight('content-title') * fontScale() }} />
@@ -183,7 +192,7 @@ export function PosterCard(props: {
         borderRadius: props.density === 'compact' ? radius('lg') : controlMetrics().radius,
         gap: space('sm'),
         ...(props.density === 'compact'
-          ? { width: props.width ?? 132, maxWidth: '100%', borderWidth: 2 }
+          ? { width: props.width ?? compactPosterMaxWidth, maxWidth: '100%', borderWidth: 2 }
           : {}),
       }}
       class={`group ${compact() ? `border-transparent focus:border-foreground focus-visible:outline-0 ${tvFocusClass('row')}` : platform.os === 'android' || platform.os === 'web' ? 'flex-1 focus-visible:outline-0' : `flex-1 ${focusRingClass(4)}`}`}
@@ -197,7 +206,7 @@ export function PosterCard(props: {
         height={
           // Compact cards keep the portrait ratio of their column. The viewport may cap
           // regular cards to account for their text and surrounding controls.
-          posterHeight(
+          posterCoverHeight(
             props.width ?? 180,
             props.density !== 'compact' &&
               props.availableHeight !== undefined &&
@@ -416,8 +425,10 @@ export function ContinueCardSkeleton() {
           style={{ width: CONTINUE_THUMBNAIL_WIDTH, height: CONTINUE_THUMBNAIL_HEIGHT }}
         />
         <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
-          <Skeleton style={{ width: '72%', height: textLineHeight('content-title') }} />
-          <Skeleton style={{ width: '46%', height: textLineHeight('meta') }} />
+          <Skeleton
+            style={{ width: '72%', height: textLineHeight('content-title') * fontScale() }}
+          />
+          <Skeleton style={{ width: '46%', height: textLineHeight('meta') * fontScale() }} />
         </View>
       </View>
       <Skeleton

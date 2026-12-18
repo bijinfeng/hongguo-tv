@@ -45,7 +45,7 @@ those entries' `group`; `onValueChange` is `onChange`.
 | `open` / `defaultOpen` | `open` / `default_open` | `boolean` | Uncontrolled / `false` | The list's open state |
 | `placement` | `placement` | `Placement` | `"bottom"` | Desktops, below-the-trigger form: the side |
 | `align` | `align` | `Align` | `"start"` | Desktops, that form: the alignment along the side |
-| `cover` | `cover` | `boolean` | The platform's | Desktops: `true` opens with the chosen row over the trigger, `false` on a side; unset: over it on macOS, on a side elsewhere |
+| `cover` | `cover` | `boolean` | (`select-cover`) | Desktops: `true` opens with the chosen row over the trigger, `false` on a side; unset: as `select-cover` says, by default the platform's way (over it on macOS, on a side elsewhere) |
 | `searchable` | `searchable` | `boolean` | `false` | A search field at the top of the list filters the options by title |
 | `searchPlaceholder` | `search_placeholder` | `string` | "Search" (`labels`) | The search field's placeholder, which screen readers also hear as its name ("Search countries") |
 | `empty` | `empty` | element (slot) | "No items found." (`labels`) | What the list shows while no option does (a search that matches nothing) |
@@ -100,7 +100,7 @@ which describes the trigger for screen readers; its `FieldLabel` focuses the tri
 | root | `nsh/base`'s wrapper: the box the trigger fills | `class` / `style` |
 | trigger | The field: value, chevron | `triggerClass` / `triggerStyle` |
 | value | The chosen title or the placeholder; with `renderValue`, the box holding what it draws for the chosen item | `valueClass` / `valueStyle`, `renderValue` |
-| icon | The `chevron-down`, and the clear button's `x` | `iconClass` / `iconStyle` |
+| icon | The `chevron-down` (`chevrons-up-down` while `select-trigger-icon` is 1), and the clear button's `x` | `iconClass` / `iconStyle` |
 | clear | The clear button over the trigger's end (`cleanable`) | its icon: `iconClass` / `iconStyle` |
 | content | The popup or sheet | `contentClass` / `contentStyle` |
 | search | The search field at the top of the list (`searchable`) | `searchClass` / `searchStyle` |
@@ -248,7 +248,7 @@ same interfaces as `nsh/base`'s), so a TSX app imports them from `nsh-longbridge
 
 ## Tokens
 
-What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `select-trigger-hover`, `select-icon-foreground`, `select-clear-foreground`, `select-empty-foreground`, `select-list-max-height`.
+What a theme file or a `ThemeScope` can set for it (types, derived defaults and values in the full spec; how tokens work in [Theming](theming.md)): `select-trigger-hover`, `select-icon-foreground`, `select-clear-foreground`, `select-empty-foreground`, `select-list-max-height`, `select-cover`, `select-trigger-icon`.
 
 ## Full spec
 

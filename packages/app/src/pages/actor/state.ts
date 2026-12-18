@@ -1,5 +1,5 @@
 import { captureRequest, type ActorWorksResult } from '@hongguo/core-client';
-import { effect, lifecycle, resource, signal, type ViewRef } from 'nsh';
+import { lifecycle, resource, signal, type ViewRef } from 'nsh';
 
 import type { Store } from '../../store';
 
@@ -19,25 +19,18 @@ export type ActorPageState = ReturnType<typeof createActorPageState>;
  */
 export function createActorPageState(props: ActorPageProps) {
   const request = captureRequest();
-  const snapshot = signal<ActorWorksResult | undefined>(undefined);
   const selected = signal('');
   let back: ViewRef | undefined;
   const result = resource(
     () =>
-      props.active && lifecycle() === 'active' && !snapshot()
-        ? `${props.providerId}:${props.actorId}`
-        : undefined,
+      props.active && lifecycle() === 'active' ? `${props.providerId}:${props.actorId}` : undefined,
     (id, { signal }) =>
       request<ActorWorksResult>(
         `/api/v1/actors/works?actor_id=${encodeURIComponent(props.actorId)}&provider_id=${encodeURIComponent(props.providerId)}`,
         signal,
       ),
   );
-  effect(() => {
-    const data = result();
-    if (data) snapshot.set(data);
-  });
-  const data = () => snapshot() ?? result();
+  const data = () => result();
   const name = () => data()?.actor.name || props.title;
   const loading = () => result.loading() && !data();
   const empty = () => data()?.items.length === 0;

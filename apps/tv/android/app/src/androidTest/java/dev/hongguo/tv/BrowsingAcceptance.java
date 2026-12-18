@@ -241,9 +241,11 @@ final class BrowsingAcceptance {
         // Local fixture images arrive independently of result text and fade in for 100ms.
         SystemClock.sleep(800);
         File file = new File(runner.getTargetContext().getExternalFilesDir(null), name + "-" + appearance + ".png");
+        Bitmap image = runner.getUiAutomation().takeScreenshot();
         try (FileOutputStream out = new FileOutputStream(file)) {
-            Bitmap image = runner.getUiAutomation().takeScreenshot();
             if (image == null || !image.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new AssertionError("screenshot");
+        } finally {
+            if (image != null) image.recycle();
         }
     }
     void runCategory() {
@@ -363,7 +365,7 @@ final class BrowsingAcceptance {
             activity = runner.startActivitySync(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             focusIn("home-scroll", "home-continue-123");
             check("fixture continuation preserves its saved identity", () -> focusedId("home-continue-123")
-                    && identified("重生之后 · 第 59 集 · 00:15", "home-continue-123"));
+                    && identified("重生之后 · 第 59 集 · 00:15，来源红果", "home-continue-123"));
             screenshot("home");
             if (!typedOnly) {
             click("搜索短剧");
@@ -374,6 +376,14 @@ final class BrowsingAcceptance {
             // Isolate synthetic composition from asynchronous suggestions of the installed IME.
             hideKeyboard();
             SystemClock.sleep(400);
+            runner.runOnMainSync(() -> {
+                EditText edit = input(activity.getWindow().getDecorView());
+                InputConnection connection = edit.onCreateInputConnection(new EditorInfo());
+                // The hidden IME can keep a word composing and finish it later, which would clear
+                // this synthetic span. Settle any installed-IME composition before starting ours.
+                connection.finishComposingText();
+            });
+            SystemClock.sleep(150);
             runner.runOnMainSync(() -> {
                 EditText edit = input(activity.getWindow().getDecorView());
                 InputConnection connection = edit.onCreateInputConnection(new EditorInfo());
@@ -532,9 +542,18 @@ final class BrowsingAcceptance {
             screenshot("history");
             }
             click("搜索短剧");
+            // Focus can bring the installed IME back; settle its composition before ours.
+            hideKeyboard();
+            SystemClock.sleep(400);
             runner.runOnMainSync(() -> {
                 EditText edit = input(activity.getWindow().getDecorView());
                 edit.requestFocus(); edit.setText("");
+                InputConnection connection = edit.onCreateInputConnection(new EditorInfo());
+                connection.finishComposingText();
+            });
+            SystemClock.sleep(150);
+            runner.runOnMainSync(() -> {
+                EditText edit = input(activity.getWindow().getDecorView());
                 InputConnection connection = edit.onCreateInputConnection(new EditorInfo());
                 connection.setComposingText("lin", 1);
             });

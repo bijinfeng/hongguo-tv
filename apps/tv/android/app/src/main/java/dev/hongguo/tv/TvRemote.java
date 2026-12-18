@@ -571,6 +571,7 @@ final class TvRemote extends View {
                 bridge.handleBack();
             return true;
         }
+        if (!inputMethodVisible() && composingInputOwnsKey(event)) return true;
         return focused instanceof EditText
                 && !inputMethodVisible()
                 && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)
@@ -584,6 +585,19 @@ final class TvRemote extends View {
         return insets != null && insets.isVisible(android.view.WindowInsets.Type.ime());
     }
 
+    /**
+     * Android's single-line EditText treats unconsumed vertical remote keys as focus navigation
+     * even while it owns a composing span. Consume them so the editor keeps the input method's
+     * pre-edit text and its focus.
+     */
+    private boolean composingInputOwnsKey(KeyEvent event) {
+        View focused = root.findFocus();
+        int key = event.getKeyCode();
+        return focused instanceof EditText
+                && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)
+                && BaseInputConnection.getComposingSpanStart(((EditText) focused).getText()) >= 0;
+    }
+
     boolean dispatch(KeyEvent event) {
         if (disposed) return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN) noteFocusIntent();
@@ -593,6 +607,7 @@ final class TvRemote extends View {
         View focused = root.findFocus();
         if (focused instanceof EditText) {
             EditText input = (EditText) focused;
+            if (composingInputOwnsKey(event)) return true;
             if (inputMethodVisible() || BaseInputConnection.getComposingSpanStart(input.getText()) >= 0
                     || (key != KeyEvent.KEYCODE_DPAD_UP && key != KeyEvent.KEYCODE_DPAD_DOWN)) return false;
             if (event.getAction() != KeyEvent.ACTION_DOWN) return true;

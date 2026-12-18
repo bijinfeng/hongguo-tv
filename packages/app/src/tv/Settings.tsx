@@ -1,5 +1,5 @@
 import { Scroll, View, fontScale, signal } from 'nsh';
-import { BackButton, CardControls, NavigationItem, Notice, space } from '@hongguo/ui';
+import { BackButton, CardControls, NavigationItem, Notice, scrollFade, space } from '@hongguo/ui';
 import { SettingsContent } from './settings/content';
 import { visibleSettingsPanels, type SettingsPanel } from '../pages/settings/content';
 
@@ -63,7 +63,12 @@ export function Settings(props: { store: Store; updates?: Updates }) {
           accessibilityLabel={readingAbout() ? '关于内容' : undefined}
           class="flex-1 min-h-0"
         >
-          <Scroll testID="settings-content" class="flex-1 min-h-0" contentStyle={{ padding: 6 }}>
+          <Scroll
+            testID="settings-content"
+            class="flex-1 min-h-0"
+            fadingEdgeLength={scrollFade}
+            contentStyle={{ padding: 6 }}
+          >
             <SettingsContent store={props.store} updates={props.updates} panel={panel()} />
           </Scroll>
         </View>

@@ -9,8 +9,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from 'nsh-longbridge';
-import { controlMetrics, formatDownloadBytes, radius, space, UiText } from '@hongguo/ui';
-import { isUpdateBusy, updatePrimaryAction, updateTitles } from '../updates-flow';
+import {
+  controlMetrics,
+  formatDownloadBytes,
+  radius,
+  scrollFade,
+  space,
+  UiText,
+} from '@hongguo/ui';
+import {
+  isUpdateBusy,
+  updatePrimaryAction,
+  updateTitles,
+} from '../updates-flow';
 import { ReleaseNotes } from '../pages/updates/ReleaseNotes';
 
 import type { UpdatePhase, Updates } from '../updates';
@@ -295,7 +306,7 @@ export function DesktopUpdate(props: { updates: Updates }) {
                 </If>
               </View>
             </DialogHeader>
-            <Scroll class="flex-auto" contentClass="gap-4">
+            <Scroll class="flex-auto" contentClass="gap-4" fadingEdgeLength={scrollFade}>
               <UiText role="body" tone="muted">
                 {'新版本已经安装完成。以下是这次更新值得注意的变化。'}
               </UiText>
@@ -330,7 +341,7 @@ export function DesktopUpdate(props: { updates: Updates }) {
                 </UiText>
               </View>
             </DialogHeader>
-            <Scroll class="flex-auto" contentClass="gap-4">
+            <Scroll class="flex-auto" contentClass="gap-4" fadingEdgeLength={scrollFade}>
               <UiText role="body" tone="muted">
                 {lead(updates)}
               </UiText>

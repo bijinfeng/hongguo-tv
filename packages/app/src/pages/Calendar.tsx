@@ -18,6 +18,7 @@ import {
   ExpandableText,
   LabeledChoiceList,
   Notice,
+  posterCoverHeight,
   SkeletonRegion,
   UiText,
   PosterCard,
@@ -977,7 +978,7 @@ export function Calendar(props: {
               items: items().slice(index * columns(), (index + 1) * columns()),
             }))}
             keyExtractor={(row) => row.id}
-            estimatedItemSize={cardWidth() * 1.35 + 84}
+            estimatedItemSize={posterCoverHeight(cardWidth()) + 84}
             style={desktop ? { width: '100%' } : undefined}
             contentStyle={{
               gap: props.layout.rowGap,

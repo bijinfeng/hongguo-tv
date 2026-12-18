@@ -3,9 +3,11 @@ import { CalendarDays } from 'nsh-icon-lucide';
 import { Scroll, Text, View, fontScale, platform, signal } from 'nsh';
 import { Button, Skeleton } from 'nsh-longbridge';
 import {
+  compactPosterWidth,
   controlMetrics,
   LabeledChoiceList,
   Notice,
+  posterCoverHeight,
   ProviderFilter,
   SkeletonRegion,
   UiText,
@@ -91,7 +93,7 @@ export function Discover(props: { store: Store }) {
   const tvGridWidth = signal(0);
   const tvCount = () => tvColumns('collection', tvGridWidth());
   const tvCardWidth = () =>
-    Math.min(132, Math.max(0, (tvGridWidth() - space('md') * (tvCount() - 1)) / tvCount()));
+    compactPosterWidth(Math.max(0, (tvGridWidth() - space('md') * (tvCount() - 1)) / tvCount()));
   const header = () => (
     <View style={{ gap: space('md') }}>
       <ProviderFilter
@@ -128,7 +130,9 @@ export function Discover(props: { store: Store }) {
             <Each of={Array.from({ length: tvCount() }, (_, index) => index)}>
               {() => (
                 <View accessibilityElementsHidden class="flex-1" style={{ gap: space('sm') }}>
-                  <Skeleton style={{ width: tvCardWidth(), height: tvCardWidth() * 1.35 }} />
+                  <Skeleton
+                    style={{ width: tvCardWidth(), height: posterCoverHeight(tvCardWidth()) }}
+                  />
                   <Skeleton style={{ width: '70%', height: textLineHeight('content-title') }} />
                   <Skeleton style={{ width: '40%', height: textLineHeight('meta') }} />
                 </View>

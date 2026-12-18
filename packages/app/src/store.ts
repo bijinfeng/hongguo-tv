@@ -98,11 +98,11 @@ export function createStore(
   if (subscribeFocus)
     cleanup(
       subscribeFocus((id) => {
-        if (id === undefined) {
-          focusIntent++;
-          // The host says no field owns focus now; a page holding an open editor must let it go.
-          hostFocus.set('');
-        } else hostFocus.set(id);
+        // A focus intent announces a move (key or touch) before the host picks its target; the
+        // later focus-identity reports where focus actually landed. Clearing the identity here
+        // would dismiss an open editor before a remote Down could reach its own suggestion row.
+        if (id === undefined) focusIntent++;
+        else hostFocus.set(id);
       }),
     );
   let searchInput: InputRef | undefined;
@@ -119,6 +119,11 @@ export function createStore(
     );
   cleanup(() => cancelAnimationFrame(frame));
   const searchSelection = signal('');
+  const providerSyncs: (() => void)[] = [];
+  const registerProviderSync = (sync: () => void) => providerSyncs.push(sync);
+  const syncPageProviders = () => {
+    for (const sync of providerSyncs) sync();
+  };
   const providerRegistry = createProviderRegistry(
     request,
     () =>
@@ -130,6 +135,7 @@ export function createStore(
         activePage('rankings') ||
         activePage('history') ||
         nav.routes().at(-1)?.name === 'settings'),
+    syncPageProviders,
   );
   const pageProviderSelection = signal<Partial<Record<PageProviderKey, string>>>({});
   const pageCapability: Record<PageProviderKey, keyof ProviderCapabilities> = {
@@ -157,22 +163,26 @@ export function createStore(
     request,
     () => activePage('discover'),
     () => pageProvider('discover'),
+    registerProviderSync,
   );
   /** Home reads the same catalog feed as discovery, but owns its own selection state. */
   const homeCatalog = createCategory(
     request,
     () => activePage('home'),
     () => pageProvider('home'),
+    registerProviderSync,
   );
   const calendar = createCalendar(
     request,
     () => activePage('calendar'),
     () => pageProvider('calendar'),
+    registerProviderSync,
   );
   const rankings = createRankings(
     request,
     () => activePage('rankings'),
     () => pageProvider('rankings'),
+    registerProviderSync,
   );
   const handleCalendarBack = () => activePage('calendar') && (calendarBack?.() ?? false);
   let searchSource: Section = 'home';
@@ -201,6 +211,7 @@ export function createStore(
       }
       return next;
     });
+    syncPageProviders();
     return result;
   };
   const results = {
@@ -400,16 +411,11 @@ export function createStore(
     sources.clear();
     if (next === 'history') library.refetch();
   };
-  const discoverySnapshot = signal<SearchDiscovery | undefined>(undefined);
   const discovery = resource(
     () => (activePage('search') && !query() ? 'public' : undefined),
     (_, { signal }) => request<SearchDiscovery>('/api/v1/search/discovery', signal),
   );
-  effect(() => {
-    const data = discovery();
-    if (data) discoverySnapshot.set(data);
-  });
-  const discoveryData = () => discovery() ?? discoverySnapshot();
+  const discoveryData = () => discovery();
   const recent = createRecentSearches(request, () => activePage('search') && !query());
   const suggestions = createSearchSuggestions(
     request,
@@ -642,6 +648,7 @@ export function createStore(
       pageProviderSelection.update((current) =>
         current[page] === providerId ? current : { ...current, [page]: providerId },
       );
+      syncPageProviders();
     },
     allSearchProvidersFailed: search.allFailed,
     retrySearchGroup: search.retryGroup,
