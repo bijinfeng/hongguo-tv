@@ -6,6 +6,7 @@ import {
   CinemaEpisodeButton,
   EpisodeRange,
   Notice,
+  focusClass,
   space,
   textLineHeight,
   textSize,
@@ -168,6 +169,7 @@ export function Episodes(props: {
               when={props.cinema}
               else={
                 <Button
+                  class={focusClass('chip')}
                   variant="outline"
                   testID={`player-episode-${episode().video_id}`}
                   size="lg"

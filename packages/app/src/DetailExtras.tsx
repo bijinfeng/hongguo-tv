@@ -7,6 +7,7 @@ import {
   UiText,
   posterCoverHeight,
   space,
+  focusClass,
 } from '@hongguo/ui';
 import {
   List,
@@ -235,6 +236,7 @@ function ExtrasContent(props: DetailExtrasProps) {
                       enabled={() => true}
                       render={(control) => (
                         <Button
+                          class={focusClass('row')}
                           variant={target === 'desktop' ? 'secondary' : 'outline'}
                           testID={`detail-actor-${item().actor.actor_id}`}
 

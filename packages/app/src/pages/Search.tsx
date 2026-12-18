@@ -9,15 +9,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from 'nsh-longbridge';
-import {
-  Controls,
-  Notice,
-  ProviderChoice,
-  ProviderGroupHeader,
-  ProviderNotice,
-  UiText,
-  space,
-} from '@hongguo/ui';
+import { Controls, Notice, ProviderFilter, ProviderNotice, UiText, space } from '@hongguo/ui';
 import { SearchX } from 'nsh-icon-lucide';
 import { LoadMore } from '../LoadMore';
 import { errorMessage } from '../error-messages';
@@ -96,21 +88,16 @@ export function SearchDiscovery(props: {
 export function SearchProviderPicker(props: { store: Store; target?: 'desktop' | 'tv' }) {
   return (
     <If when={props.store.searchProviderOptions().length > 2}>
-      <View class="items-start" style={{ gap: space('xxs') }}>
-        <UiText role="meta" tone="muted">
-          {t('search.source')}
-        </UiText>
-        <ProviderChoice
-          label={t('search.source')}
-          target={props.target === 'tv' ? 'tv' : undefined}
-          testID="search-provider"
-          value={props.store.searchScope()}
-          items={props.store.searchProviderOptions()}
-          onChange={props.store.setSearchScope}
-          onNavigate={props.store.noteFocusIntent}
-          onSource={(restore) => props.store.rememberSource(restore)}
-        />
-      </View>
+      <ProviderFilter
+        label={t('search.source')}
+        target={props.target === 'tv' ? 'tv' : undefined}
+        testID="search-provider"
+        value={props.store.searchScope()}
+        items={props.store.searchProviderOptions()}
+        onChange={props.store.setSearchScope}
+        onNavigate={props.store.noteFocusIntent}
+        onSource={(restore) => props.store.rememberSource(restore)}
+      />
     </If>
   );
 }
@@ -335,14 +322,6 @@ function SearchGroupedResults(props: {
               class="w-full"
               style={{ gap: space('sm') }}
             >
-              <ProviderGroupHeader
-                name={group().displayName}
-                detail={
-                  group().items.length
-                    ? t('search.groupCount', { count: group().items.length })
-                    : undefined
-                }
-              />
               <If when={group().loading}>
                 <Text class="text-base text-muted-foreground">
                   {t('search.groupLoading', { provider: group().displayName })}

@@ -8,7 +8,6 @@ import {
   EpisodeRange,
   ExpandableText,
   posterCoverHeight,
-  ProviderBadge,
   UiText,
   controlMetrics,
   space,
@@ -79,10 +78,6 @@ export function Detail(props: DetailPageProps) {
             </View>
             <View class="flex-1 min-w-0 self-center" style={{ maxWidth: 720, gap: space('sm') }}>
               <UiText role="page">{dramaTitle(current().title)}</UiText>
-              <ProviderBadge
-                name={page.store.providerName(current().provider_id)}
-                testID="detail-provider"
-              />
               <If when={page.meta()}>
                 <UiText role="meta">{page.meta()}</UiText>
               </If>

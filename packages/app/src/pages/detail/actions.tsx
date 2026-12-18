@@ -2,7 +2,7 @@ import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Bookmark } from 'nsh-icon-lucide';
 import { Button } from 'nsh-longbridge';
-import { CinemaButton, controlMetrics } from '@hongguo/ui';
+import { CinemaButton, controlMetrics, focusClass } from '@hongguo/ui';
 
 import type { createDetailFavorite } from '../../detail-favorite';
 
@@ -21,6 +21,7 @@ export function DetailFavoriteButton(props: {
       when={props.appearance === 'cinema'}
       else={
         <Button
+          class={focusClass('chip')}
           variant={desktop() ? 'secondary' : 'outline'}
           size={desktop() ? 'lg' : undefined}
           style={

@@ -3,7 +3,7 @@ import { Button } from 'nsh-longbridge';
 import { View, token, type ViewRef } from 'nsh';
 
 import { useCardControl } from './card-controls';
-import { controlMetrics, space, tvFocusClass, type ProductTarget } from './foundation';
+import { controlMetrics, space, tvFocusClass, UiTarget, type ProductTarget } from './foundation';
 
 export interface NavigationItemProps {
   label: string;
@@ -23,6 +23,8 @@ export interface NavigationItemProps {
 
 export function NavigationItem(props: NavigationItemProps) {
   const member = useCardControl(() => !props.disabled);
+  const productTarget = UiTarget();
+  const tv = () => (props.target ?? productTarget()) === 'tv';
   const rail = () => props.presentation === 'rail';
   const bar = () => props.presentation === 'bar';
   const selectedRail = () => rail() && props.current;
@@ -45,7 +47,7 @@ export function NavigationItem(props: NavigationItemProps) {
           rail()
             ? `flex-1 min-w-0 text-left line-clamp-1 ${props.current ? 'font-semibold' : ''}`
             : bar()
-              ? `text-lg font-normal ${props.current ? 'text-foreground' : 'text-muted-foreground'}`
+              ? `text-lg font-normal ${props.current ? 'text-foreground' : 'text-muted-foreground'} group-focus/tv-focus:text-background`
               : undefined
         }
         style={
@@ -54,11 +56,9 @@ export function NavigationItem(props: NavigationItemProps) {
             : bar()
               ? {
                   minHeight: space('3xl') + space('xs'),
-                  paddingHorizontal: 0,
+                  paddingHorizontal: space('sm'),
                   paddingVertical: 0,
                   borderWidth: 0,
-                  outlineWidth: 0,
-                  boxShadow: 'none',
                 }
               : undefined
         }
@@ -69,7 +69,7 @@ export function NavigationItem(props: NavigationItemProps) {
         accessibilityHint={props.accessibilityDescription}
         accessibilityState={{ current: props.current ? 'page' : undefined }}
         testID={props.testID}
-        class={`${rail() ? 'w-full' : ''} ${bar() ? 'group relative focus:outline-0 focus:ring-0 focus-visible:outline-0 focus-visible:ring-0' : props.target === 'tv' ? `group ${tvFocusClass('row')}` : ''}`}
+        class={`${rail() ? 'w-full' : ''} ${bar() ? 'relative' : ''} ${tv() ? `group ${tvFocusClass('row')}` : ''}`}
         ref={(ref) => {
           if (member) member.ref = ref;
           props.buttonRef?.(ref);
@@ -92,7 +92,7 @@ export function NavigationItem(props: NavigationItemProps) {
             icon={props.icon!}
             class={
               rail() && !props.current
-                ? 'text-muted-foreground group-focus:text-foreground'
+                ? 'text-muted-foreground group-focus/tv-focus:text-background'
                 : undefined
             }
           />
@@ -101,8 +101,14 @@ export function NavigationItem(props: NavigationItemProps) {
         <If when={bar() && props.current}>
           <View
             testID={props.testID ? `${props.testID}-current-underline` : undefined}
-            class="absolute left-0 right-0 bg-foreground"
-            style={{ bottom: space('xs'), height: 1.5, borderRadius: 99 }}
+            class="absolute bg-foreground group-focus/tv-focus:opacity-0"
+            style={{
+              left: space('sm'),
+              right: space('sm'),
+              bottom: space('xs'),
+              height: 1.5,
+              borderRadius: 99,
+            }}
           />
         </If>
       </Button>

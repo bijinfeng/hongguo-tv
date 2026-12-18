@@ -3,7 +3,7 @@ import { Button } from 'nsh-longbridge';
 
 import { Text, View, cleanup, effect, signal, token, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
-import { controlMetrics, radius, space, focusRingClass } from './foundation';
+import { controlMetrics, radius, space, focusClass, focusRingClass } from './foundation';
 import { UiText } from './display';
 import { textLineHeight, textSize, textWeight } from './typography';
 
@@ -67,6 +67,7 @@ export function ExpandableText(props: ExpandableTextProps) {
       </View>
       <If when={overflowing()}>
         <Button
+          class={focusClass('back')}
           expandable
           expanded={isExpanded()}
           onPress={toggle}
@@ -161,6 +162,7 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
               onRemoved={() => (() => focusAfterRemoval(value().id))?.()}
               render={(source) => (
                 <Button
+                  class={focusClass('chip')}
                   variant="outline"
 
                   onPress={() => {
@@ -201,6 +203,7 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
       <View class="flex-row flex-wrap items-center" style={{ gap: space('md') }}>
         <If when={props.onClear}>
           <Button
+            class={focusClass()}
             variant="ghost"
             disabled={!props.values.length}
             onBlur={() => {
@@ -217,6 +220,7 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
         </If>
         <If when={props.emptyAction}>
           <Button
+            class={focusClass()}
             variant="ghost"
             ref={(ref) => (emptyRef = ref)}
             onFocus={() => {

@@ -1,6 +1,7 @@
 import { Select } from 'nsh-longbridge';
 import { type ViewRef } from 'nsh';
 import { LabeledChoiceList } from './choice-list';
+import { focusClass } from './foundation';
 
 export function FilterChoices(props: {
   label: string;
@@ -36,6 +37,8 @@ export function FilterChoices(props: {
       }
     >
       <Select
+        triggerClass={focusClass('chip')}
+        itemClass={focusClass('row')}
         testID={props.testID}
         value={props.value}
 

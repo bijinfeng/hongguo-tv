@@ -7,6 +7,7 @@
     ".": "./src/index.tsx",
     "./foundation": "./src/foundation.ts",
     "./preview": "./dev/BusinessGallery.tsx",
+    "./preview/focus": "./dev/FocusCompositions.tsx",
     "./preview/date-choice": "./dev/CalendarChoices.tsx",
     "./preview/ranking-card": "./dev/RankingRows.tsx",
     "./preview/remote-compositions": "./dev/RemoteCompositions.tsx",
@@ -14,6 +15,7 @@
     "./testing/remote-compositions": "./test/remote-compositions.tsx",
     "./testing/ranking-card": "./test/ranking-card.tsx",
     "./testing/season-choice": "./test/season-choice.tsx",
-    "./testing": "./test/index.tsx"
+    "./testing": "./test/index.tsx",
+    "./testing/focus": "./test/focus.tsx"
   }
 }

@@ -221,12 +221,7 @@ function DesktopHistoryRow(props: {
         />
       </View>
       <View class="flex-1 min-w-0 justify-center" style={{ gap: space('xxs') }}>
-        <HistoryRowSummary
-          entry={props.entry}
-          progress={row.progress}
-          provider={props.page.providerName(props.entry)}
-          unavailable={!props.page.sourceAvailable(props.entry)}
-        />
+        <HistoryRowSummary entry={props.entry} progress={row.progress} />
         <If when={!props.page.sourceAvailable(props.entry)}>
           <ProviderNotice
             name={props.page.providerName(props.entry)}

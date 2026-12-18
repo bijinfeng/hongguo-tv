@@ -1,6 +1,12 @@
 import { t } from 'nsh/i18n';
 import { ToggleGroup, ToggleGroupItem } from 'nsh-longbridge';
-import { SettingsDivider, SettingsRow, SettingsSection, SettingsToggleRow } from '@hongguo/ui';
+import {
+  SettingsDivider,
+  SettingsRow,
+  SettingsSection,
+  SettingsToggleRow,
+  tvFocusClass,
+} from '@hongguo/ui';
 import { playbackRateOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';
@@ -59,6 +65,7 @@ export function SettingsPlayback(props: { store: Store }) {
           <Each of={playbackRateOptions()} key={(option) => option.value}>
             {(option) => (
               <ToggleGroupItem
+                class={tvFocusClass('chip')}
                 value={option().value}
                 disabled={!settings.loaded()}
                 testID={`settings-rate-${option().value}`}

@@ -1,8 +1,12 @@
-import { platform, token } from 'nsh';
+import { context, platform, reduceMotion, token } from 'nsh';
 import { textWeight } from './typography';
 
 /** Product input/density family, independent of the host operating system. */
 export type ProductTarget = 'desktop' | 'tv';
+
+export const UiTarget = context<() => ProductTarget>(() =>
+  platform.os === 'android' ? 'tv' : 'desktop',
+);
 
 /** The official size scale; pointer/touch density comes from NSH, not the product target. */
 export type ControlSize = import('nsh-longbridge').Size;
@@ -87,9 +91,7 @@ export const radius = (name: RadiusToken) =>
 export const focusRing = border * 2;
 
 /**
- * Android TV's remote adapter owns one indicator in each native window. An explicit zero
- * outline also mutes NSH's fallback when modal keys reach its native key dispatcher.
- * Desktop and web controls own their CSS focus indicator.
+ * Reading regions retain a quiet native indicator. Interactive TV controls own their visuals.
  */
 export function focusRingClass(offset?: 2 | 4, tone: 'ring' | 'cinema-focus' = 'ring') {
   if (platform.os === 'android') return 'focus-visible:outline-0';
@@ -114,20 +116,21 @@ export type TvFocusRole =
 
 const TV_FOCUS_RESET = 'focus:outline-0 focus:ring-0 focus-visible:outline-0 focus-visible:ring-0';
 
+const TV_FOCUS_FILL = `group/tv-focus ${TV_FOCUS_RESET} focus:bg-foreground focus:text-background focus:border-foreground focus-visible:border-foreground active:opacity-85`;
+
 const TV_FOCUS_CLASSES: Record<TvFocusRole, string> = {
-  action: `${TV_FOCUS_RESET} focus:scale-110 focus:bg-foreground focus:text-background focus:shadow-lg`,
-  primary: `${TV_FOCUS_RESET} focus:scale-110 focus:bg-foreground focus:text-background focus:shadow-lg`,
-  secondary: `${TV_FOCUS_RESET} focus:scale-105 focus:bg-foreground focus:text-background focus:border-foreground focus-visible:border-foreground`,
-  icon: `${TV_FOCUS_RESET} focus:scale-110 focus:bg-foreground focus:text-background`,
-  chip: `${TV_FOCUS_RESET} focus:scale-105 focus:bg-foreground focus:text-background`,
-  row: `${TV_FOCUS_RESET} focus:bg-muted focus:text-foreground`,
-  back: `${TV_FOCUS_RESET} focus:bg-muted focus:text-foreground`,
-  key: `${TV_FOCUS_RESET} focus:scale-105 focus:bg-foreground focus:text-background`,
-  player: `${TV_FOCUS_RESET} focus:scale-105 focus:bg-foreground focus:text-background`,
-  avatar: `${TV_FOCUS_RESET} focus:scale-105 focus:ring-2 focus:ring-foreground`,
+  action: TV_FOCUS_FILL,
+  primary: `${TV_FOCUS_FILL} focus:ring-2 focus:ring-background focus:ring-inset`,
+  secondary: TV_FOCUS_FILL,
+  icon: TV_FOCUS_FILL,
+  chip: TV_FOCUS_FILL,
+  row: TV_FOCUS_FILL,
+  back: TV_FOCUS_FILL,
+  key: TV_FOCUS_FILL,
+  player: TV_FOCUS_FILL,
+  avatar: TV_FOCUS_FILL,
   slider: TV_FOCUS_RESET,
-  input:
-    'focus:outline-2 focus:outline-foreground focus:outline-offset-0 focus:border-foreground focus-visible:outline-2 focus-visible:outline-foreground focus-visible:outline-offset-0 focus-visible:ring-0',
+  input: `${TV_FOCUS_RESET} focus:outline-2 focus:outline-foreground focus:outline-offset-0 focus:border-foreground focus-visible:outline-2 focus-visible:outline-foreground focus-visible:outline-offset-0 invalid:border-destructive invalid:focus:border-destructive invalid:focus:outline-destructive`,
 };
 
 /**
@@ -136,8 +139,15 @@ const TV_FOCUS_CLASSES: Record<TvFocusRole, string> = {
  * the Web TV preview uses the same classes so both hosts show one language.
  */
 export function tvFocusClass(role: TvFocusRole = 'action') {
-  if (platform.os === 'android' || platform.os === 'web') return TV_FOCUS_CLASSES[role];
-  return 'focus-visible:outline-3 focus-visible:outline-foreground focus-visible:outline-offset-2';
+  return `${TV_FOCUS_CLASSES[role]} ${role === 'row' || role === 'input' || role === 'slider' || reduceMotion() ? '' : 'focus:scale-[1.04] transition-transform duration-100'}`;
+}
+
+export function focusClass(role: TvFocusRole = 'action') {
+  return UiTarget()() === 'tv' ? tvFocusClass(role) : '';
+}
+
+export function focusTextClass() {
+  return UiTarget()() === 'tv' ? 'group-focus/tv-focus:text-background' : '';
 }
 
 /** The two label weights the type scale defines. */

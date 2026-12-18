@@ -18,11 +18,11 @@ import {
   ConfirmDialog,
   MediaProgress,
   Notice,
-  ProviderBadge,
   SkeletonRegion,
   SourceFocus,
   UiText,
   space,
+  focusClass,
 } from '@hongguo/ui';
 import { Card, CardContent, Checkbox } from 'nsh-longbridge';
 import {
@@ -175,6 +175,7 @@ export function LibraryStatus(props: {
               <Button
                 variant="outline"
                 testID="history-empty-discover"
+                class={focusClass()}
                 ref={props.emptyRef}
                 onPress={() => {
                   props.store.navigate('discover');
@@ -333,6 +334,7 @@ export function WatchStatisticsPanel(props: {
                 <Button
                   variant="outline"
                   testID="watch-statistics-reset"
+                  class={focusClass()}
                   size={props.actionSize}
                   disabled={state().loading() || !snapshotForOwner()}
                   ref={(ref) => (resetRef = ref)}
@@ -344,6 +346,7 @@ export function WatchStatisticsPanel(props: {
                 <Button
                   variant="outline"
                   testID="watch-statistics-close"
+                  class={focusClass()}
                   size={props.actionSize}
                   onPress={props.onClose}
                   accessibilityLabel={t('history.stats.hide')}
@@ -1007,8 +1010,6 @@ export function createHistoryRow(props: {
 export function HistoryRowSummary(props: {
   entry: LibraryItem;
   progress: () => Entry | undefined;
-  provider: string;
-  unavailable?: boolean;
 }) {
   return (
     <>
@@ -1016,13 +1017,6 @@ export function HistoryRowSummary(props: {
         <UiText role="content-title" lines={1}>
           {dramaTitle(props.entry.drama.title)}
         </UiText>
-        <ProviderBadge
-          name={
-            props.unavailable
-              ? t('library.providerUnavailable', { provider: props.provider })
-              : props.provider
-          }
-        />
       </View>
       <If when={props.progress()}>
         {/* The progress value is a measurement: numeric keeps the tabular figures. */}
@@ -1057,6 +1051,7 @@ export function HistoryRowActions(props: {
     <View class="flex-row flex-wrap shrink-0" style={{ gap: space('xs') }}>
       <Button
         testID={historyItemTestID(props.entry, 'history-open')}
+        class={focusClass()}
         variant="ghost"
         size={props.size}
         ref={(node) => props.detailRef.set?.(node)}
@@ -1071,6 +1066,7 @@ export function HistoryRowActions(props: {
         variant="outline"
         size={props.size}
         testID={historyItemTestID(props.entry, 'history-remove')}
+        class={focusClass()}
         disabled={props.disabled}
         ref={(node) => props.removeRef.set?.(node)}
         onPress={props.remove}
@@ -1110,6 +1106,7 @@ export function HistoryManageBar(props: {
     >
       <Checkbox
         testID="history-select-all"
+        class={focusClass('row')}
         checked={
           !!page.availableIds().length && page.selectedIds().length === page.availableIds().length
         }
@@ -1131,6 +1128,7 @@ export function HistoryManageBar(props: {
         <Button
           variant="outline"
           testID="history-delete-selected"
+          class={focusClass()}
           size={props.size}
           disabled={!page.available() || !page.selectedIds().length}
           ref={(ref) => page.register('selected', ref)}
@@ -1142,6 +1140,7 @@ export function HistoryManageBar(props: {
         <Button
           variant="outline"
           testID="history-clear"
+          class={focusClass()}
           size={props.size}
           disabled={!page.available() || !page.entries().length || !page.canClearAll()}
           ref={(ref) => page.register('clear', ref)}
@@ -1176,6 +1175,7 @@ export function HistoryOperation(props: { page: HistoryPageState; children: JSX.
               <Button
                 variant="outline"
                 testID="history-operation-retry"
+                class={focusClass()}
                 disabled={!page.enabled()}
                 ref={(ref) => page.register('retry', ref)}
                 onPress={page.retry}

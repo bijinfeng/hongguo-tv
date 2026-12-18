@@ -70,7 +70,7 @@ export function LoginDialog(props: LoginDialogProps) {
               <View class="items-center" style={{ gap: space('xs') }}>
                 <Button
                   variant="default"
-                  class={tvFocusClass('action')}
+                  class={tvFocusClass('primary')}
                   loading={props.view.busy}
                   disabled={props.blocked || !props.qrAllowed}
                   onPress={() => {
@@ -139,7 +139,7 @@ export function LoginDialog(props: LoginDialogProps) {
             <If when={login()?.state !== 'mfa'}>
               <Button
                 variant="default"
-                class={tvFocusClass('action')}
+                class={tvFocusClass('primary')}
                 loading={props.view.busy}
                 disabled={props.blocked || !props.phoneAllowed || props.view.expired}
                 onPress={() => {
@@ -156,7 +156,7 @@ export function LoginDialog(props: LoginDialogProps) {
                 <LoginMfaDetails login={login()} />
                 <Button
                   variant="default"
-                  class={tvFocusClass('action')}
+                  class={tvFocusClass('primary')}
                   loading={props.view.busy}
                   disabled={props.blocked || props.view.expired}
                   onPress={() => {

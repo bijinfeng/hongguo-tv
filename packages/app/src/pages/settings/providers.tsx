@@ -11,6 +11,7 @@ import {
   SidePanel,
   UiText,
   space,
+  focusClass,
 } from '@hongguo/ui';
 import { errorMessage } from '../../error-messages';
 import { resolveText, text, type LocalizedText } from '../../i18n';
@@ -291,6 +292,7 @@ export function SettingsProviders(props: { store: Store }) {
     <SettingsSection title={t('settings.panel.providers')} testID="settings-providers">
       <View class="flex-row justify-end" style={{ paddingVertical: space('md') }}>
         <Button
+          class={focusClass('primary')}
           variant="default"
           size="sm"
           testID="settings-provider-add"
@@ -400,6 +402,7 @@ export function SettingsProviders(props: { store: Store }) {
               <If when={!builtin()}>
                 <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
                   <Button
+                    class={focusClass()}
                     variant="ghost"
                     size="sm"
                     testID={`settings-provider-${id()}-details`}
@@ -418,6 +421,7 @@ export function SettingsProviders(props: { store: Store }) {
                       : t('sources.details.show')}
                   </Button>
                   <Button
+                    class={focusClass()}
                     variant="ghost"
                     size="sm"
                     testID={`settings-provider-${id()}-update`}
@@ -433,6 +437,7 @@ export function SettingsProviders(props: { store: Store }) {
                     {t('sources.action.update')}
                   </Button>
                   <Button
+                    class={focusClass()}
                     variant="ghost"
                     size="sm"
                     testID={`settings-provider-${id()}-remove`}
@@ -535,6 +540,7 @@ export function SettingsProviders(props: { store: Store }) {
         footer={
           <View class="flex-row justify-end" style={{ gap: space('sm') }}>
             <Button
+              class={focusClass()}
               variant="ghost"
               onPress={closeInstall}
               accessibilityLabel={t('sources.install.cancelLabel')}
@@ -542,6 +548,7 @@ export function SettingsProviders(props: { store: Store }) {
               {t('sources.action.cancel')}
             </Button>
             <Button
+              class={focusClass('primary')}
               loading={submitting()}
               disabled={submitting()}
               testID="settings-provider-install-confirm"

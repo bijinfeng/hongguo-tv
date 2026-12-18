@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { ToggleGroup, ToggleGroupItem } from 'nsh-longbridge';
-import { SettingsRow, SettingsSection } from '@hongguo/ui';
+import { SettingsRow, SettingsSection, tvFocusClass } from '@hongguo/ui';
 import { languageOptions, themeOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';
@@ -31,6 +31,7 @@ export function SettingsAppearance(props: { store: Store }) {
           <Each of={themeOptions} key={(option) => option.value}>
             {(option) => (
               <ToggleGroupItem
+                class={tvFocusClass('chip')}
                 value={option().value}
                 disabled={!settings.loaded()}
                 testID={`settings-theme-${option().value}`}
@@ -60,6 +61,7 @@ export function SettingsAppearance(props: { store: Store }) {
           <Each of={languageOptions()} key={(option) => option.value}>
             {(option) => (
               <ToggleGroupItem
+                class={tvFocusClass('chip')}
                 value={option().value}
                 disabled={!settings.loaded()}
                 testID={`settings-language-${option().value}`}

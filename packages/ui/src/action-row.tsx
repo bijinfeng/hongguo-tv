@@ -57,14 +57,22 @@ export function ActionRow(props: ActionRowProps) {
         <If when={props.leadingIcon}>
           <Icon
             icon={props.leadingIcon!}
-            class="text-muted-foreground group-focus:text-foreground"
+            class={
+              props.target === 'tv'
+                ? 'text-muted-foreground group-focus/tv-focus:text-background'
+                : 'text-muted-foreground group-focus:text-foreground'
+            }
             size={token('icon-size-sm')}
           />
         </If>
         {props.label}
         <Icon
           icon={props.trailingIcon ?? ChevronRight}
-          class="text-muted-foreground group-focus:text-foreground"
+          class={
+            props.target === 'tv'
+              ? 'text-muted-foreground group-focus/tv-focus:text-background'
+              : 'text-muted-foreground group-focus:text-foreground'
+          }
           size={token('icon-size-sm')}
         />
       </Button>

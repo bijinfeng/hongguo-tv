@@ -3,7 +3,7 @@ import { Text, announce, effect, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from 'nsh-longbridge';
 import { Button } from 'nsh-longbridge';
-import { DownloadProgress, UiText, space } from '@hongguo/ui';
+import { DownloadProgress, UiText, focusClass, space } from '@hongguo/ui';
 import {
   isUpdateBusy,
   updateCandidateLine,
@@ -50,7 +50,7 @@ export function UpdateDialog(props: {
         })();
       }}
     >
-      <DialogContent showCloseButton={true}>
+      <DialogContent showCloseButton={true} closeClass={focusClass('icon')}>
         <RemoteFocusScope />
         <DialogHeader testID="update-dialog">
           <DialogTitle>
@@ -103,6 +103,7 @@ export function UpdateDialog(props: {
             <View class="flex-row flex-wrap justify-end" style={{ gap: space('sm') }}>
               <If when={state.canCancel && state.phase() === 'downloading'}>
                 <Button
+                  class={focusClass()}
                   variant="ghost"
                   testID="update-cancel-download"
                   ref={(ref) => {
@@ -116,6 +117,7 @@ export function UpdateDialog(props: {
               </If>
               <If when={state.phase() === 'installError' && state.update()}>
                 <Button
+                  class={focusClass()}
                   variant="ghost"
                   testID="update-redownload"
                   ref={(ref) => {
@@ -129,6 +131,7 @@ export function UpdateDialog(props: {
               </If>
               <If when={state.phase() === 'available'}>
                 <Button
+                  class={focusClass()}
                   variant="ghost"
                   testID="update-later"
                   onPress={props.onClose}
@@ -139,6 +142,7 @@ export function UpdateDialog(props: {
               </If>
               <View testID="focus-entry-update-primary">
                 <Button
+                  class={focusClass('primary')}
                   variant="default"
                   testID="navigation-primary-update"
                   ref={(ref) => {

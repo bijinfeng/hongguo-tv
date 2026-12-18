@@ -201,6 +201,7 @@ function TvHistoryRow(props: {
     >
       <If when={props.managing}>
         <Checkbox
+          class={tvFocusClass('row')}
           testID={historyItemTestID(props.entry, 'history-select')}
           checked={props.checked ?? false}
           disabled={props.disabled}
@@ -217,12 +218,7 @@ function TvHistoryRow(props: {
         />
       </View>
       <View class="flex-1 min-w-0 justify-center" style={{ gap: space('xs') }}>
-        <HistoryRowSummary
-          entry={props.entry}
-          progress={row.progress}
-          provider={props.page.providerName(props.entry)}
-          unavailable={!props.page.sourceAvailable(props.entry)}
-        />
+        <HistoryRowSummary entry={props.entry} progress={row.progress} />
         <If when={!props.page.sourceAvailable(props.entry)}>
           <ProviderNotice
             name={props.page.providerName(props.entry)}

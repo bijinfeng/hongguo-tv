@@ -1,7 +1,7 @@
 import { Button, ThemeScope } from 'nsh-longbridge';
 import { token, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
-import { tvFocusClass, type ControlSize, type ProductTarget } from './foundation';
+import { focusClass, tvFocusClass, type ControlSize, type ProductTarget } from './foundation';
 
 export type BackButtonTone = 'page' | 'cinema';
 
@@ -47,7 +47,7 @@ export function BackButton(props: BackButtonProps) {
         variant="ghost"
         size={props.size ?? 'sm'}
         icon="chevron-left"
-        class={props.target === 'tv' ? tvFocusClass('back') : undefined}
+        class={props.target === 'tv' ? tvFocusClass('back') : focusClass('back')}
         style={quiet() ? { paddingLeft: 0 } : undefined}
         accessibilityLabel={props.label}
         disabled={props.disabled}
