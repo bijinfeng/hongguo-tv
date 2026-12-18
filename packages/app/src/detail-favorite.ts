@@ -1,7 +1,9 @@
 import { signal } from 'nsh';
+import { t } from 'nsh/i18n';
 import type { Drama } from '@hongguo/core-client';
 import type { Store } from './store';
 import { errorMessage } from './error-messages';
+import { resolveText, type LocalizedText } from './i18n';
 
 /** Both detail layouts use the selected series and the store's durable membership. */
 export function createDetailFavorite(
@@ -12,7 +14,9 @@ export function createDetailFavorite(
   summary: () => Drama | undefined,
   active: () => boolean,
 ) {
-  const failure = signal<{ key: string; message: string } | undefined>(undefined);
+  const failure = signal<{ key: string; message: LocalizedText | undefined } | undefined>(
+    undefined,
+  );
   const scope = () =>
     JSON.stringify([store.library()?.owner_id ?? '', store.account()?.owner_epoch]);
   const key = () =>
@@ -61,7 +65,10 @@ export function createDetailFavorite(
       else await store.setFavorite(drama, !store.isFavorite(drama));
     } catch (cause) {
       if (active() && owned === key())
-        failure.set({ key: owned, message: errorMessage(cause, '收藏未保存，请重试。') });
+        failure.set({
+          key: owned,
+          message: errorMessage(cause, 'errors.operation.favoriteSaveRetry'),
+        });
     }
   };
   return {
@@ -71,18 +78,26 @@ export function createDetailFavorite(
     retryable: () => enabled() && ['failed', 'unresolved'].includes(recovery()?.status ?? ''),
     retryLabel: () =>
       !operation() && recovery()?.status === 'unresolved'
-        ? '确认上一条收藏结果'
+        ? t('favorites.retry.confirmPrevious')
         : operation()?.status === 'unresolved'
-          ? '确认收藏结果'
+          ? t('favorites.retry.confirmCurrent')
           : operation()?.value
-            ? '重试收藏'
-            : '重试取消收藏',
-    message: () =>
-      (failure()?.key === key() ? failure()?.message : '') ||
-      (failed() ? operation()?.error || '收藏结果尚未确认，请重试。' : '') ||
-      (!operation() && ownedOperation()?.status === 'unresolved'
-        ? '上一条收藏结果尚未确认，请先确认结果后再继续收藏。'
-        : ''),
+            ? t('favorites.retry.favorite')
+            : t('favorites.retry.unfavorite'),
+    message: () => {
+      const job = operation();
+      const failedMessage = failed()
+        ? (job?.errorText ? resolveText(job.errorText) : job?.error) ||
+          t('favorites.result.unconfirmed')
+        : '';
+      return (
+        (failure()?.key === key() ? resolveText(failure()?.message) : '') ||
+        failedMessage ||
+        (!operation() && ownedOperation()?.status === 'unresolved'
+          ? t('favorites.previous.unconfirmed')
+          : '')
+      );
+    },
     press: () => run(false),
     retry: () => run(true),
   };

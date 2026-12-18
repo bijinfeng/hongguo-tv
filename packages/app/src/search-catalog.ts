@@ -1,4 +1,5 @@
 import { batch, cleanup, effect, signal } from 'nsh';
+import { t } from 'nsh/i18n';
 import {
   aggregateSearch,
   continueAggregateSearch,
@@ -7,11 +8,11 @@ import {
   type captureRequest,
   type Drama,
   type ProviderDescriptor,
-  type ProviderFailure,
   type SearchResult,
 } from '@hongguo/core-client';
 import { dramaIdentity, providerId } from './content-identity';
 import { errorMessage } from './error-messages';
+import { resolveText, text, type LocalizedText } from './i18n';
 import { reportFailure } from './diagnostics';
 import type { ProviderRegistryState } from './provider-registry';
 
@@ -34,6 +35,11 @@ export interface SearchProviderGroup {
   moreError?: string;
 }
 
+type StoredSearchProviderGroup = Omit<SearchProviderGroup, 'error' | 'moreError'> & {
+  error?: LocalizedText;
+  moreError?: LocalizedText;
+};
+
 const fallbackProvider = { provider_id: 'hongguo', display_name: '红果' };
 
 const hasUsableRoute = (provider: ProviderDescriptor) =>
@@ -54,12 +60,12 @@ const normalizeItems = (provider: string, items: Drama[]) => {
   return normalized;
 };
 
-const groupFailure = (failure?: ProviderFailure): string => failure?.message?.trim() || '搜索失败';
+const groupFailure = (): LocalizedText => text('search.groupFailed');
 
 const validServerGroup = (
   group: AggregateSearchGroup,
   expected: ProviderDescriptor,
-): SearchProviderGroup => {
+): StoredSearchProviderGroup => {
   if (
     !group ||
     group.provider_id !== expected.provider_id ||
@@ -83,20 +89,20 @@ const validServerGroup = (
     cursor,
     hasMore: state === 'ok' && group.has_more && !!cursor,
     state,
-    ...(state === 'ok' ? {} : { error: groupFailure(group.error) }),
+    ...(state === 'ok' ? {} : { error: groupFailure() }),
     retryable: state === 'failed' && (group.error?.retryable ?? true),
     loading: false,
     loadingMore: false,
   };
 };
 
-const missingGroup = (expected: ProviderDescriptor): SearchProviderGroup => ({
+const missingGroup = (expected: ProviderDescriptor): StoredSearchProviderGroup => ({
   providerId: expected.provider_id,
   displayName: expected.display_name,
   items: [],
   hasMore: false,
   state: 'failed',
-  error: '该来源没有返回搜索状态。',
+  error: text('search.sourceNoStatus'),
   retryable: true,
   loading: false,
   loadingMore: false,
@@ -110,7 +116,7 @@ export function createProviderSearch(options: {
 }) {
   const scope = signal('all');
   const mode = signal<SearchMode>('legacy');
-  const groups = signal<SearchProviderGroup[]>([]);
+  const groups = signal<StoredSearchProviderGroup[]>([]);
   const single = signal<SearchResult | undefined>(undefined);
   const loading = signal(false);
   const globalError = signal<unknown>(undefined);
@@ -154,7 +160,7 @@ export function createProviderSearch(options: {
   };
   const updateGroup = (
     provider: string,
-    update: (group: SearchProviderGroup) => SearchProviderGroup,
+    update: (group: StoredSearchProviderGroup) => StoredSearchProviderGroup,
   ) => {
     groups.set(groups().map((group) => (group.providerId === provider ? update(group) : group)));
   };
@@ -168,11 +174,19 @@ export function createProviderSearch(options: {
       })),
     );
   };
-  const visibleGroups = () => {
+  const resolveGroup = (group: StoredSearchProviderGroup): SearchProviderGroup => {
+    const { error, moreError, ...rest } = group;
+    return {
+      ...rest,
+      ...(error !== undefined ? { error: resolveText(error) } : {}),
+      ...(moreError !== undefined ? { moreError: resolveText(moreError) } : {}),
+    };
+  };
+  const visibleGroups = (): SearchProviderGroup[] => {
     const q = options.query();
     if (!q) return [];
     if (globalError() && committedKey() !== key()) return [];
-    return groups();
+    return groups().map(resolveGroup);
   };
   const singleGroup = () =>
     visibleGroups().find((group) => group.providerId === singleProvider().provider_id);
@@ -225,7 +239,7 @@ export function createProviderSearch(options: {
   const legacyGroup = (
     result: SearchResult,
     provider: Pick<ProviderDescriptor, 'provider_id' | 'display_name'>,
-  ): SearchProviderGroup => ({
+  ): StoredSearchProviderGroup => ({
     providerId: provider.provider_id,
     displayName: provider.display_name,
     items: result.items,
@@ -391,7 +405,7 @@ export function createProviderSearch(options: {
         updateGroup(group.providerId, (value) => ({
           ...value,
           loadingMore: false,
-          moreError: errorMessage(failure, '加载失败'),
+          moreError: errorMessage(failure, 'errors.operation.load'),
         }));
       }
     } finally {
@@ -433,7 +447,7 @@ export function createProviderSearch(options: {
         updateGroup(provider, (value) => ({
           ...value,
           loadingMore: false,
-          moreError: normalized.error ?? '搜索失败',
+          moreError: normalized.error ?? text('search.groupFailed'),
         }));
         return;
       }
@@ -459,7 +473,7 @@ export function createProviderSearch(options: {
         updateGroup(provider, (value) => ({
           ...value,
           loadingMore: false,
-          moreError: errorMessage(failure, '加载失败'),
+          moreError: errorMessage(failure, 'errors.operation.load'),
         }));
       }
     } finally {
@@ -493,7 +507,7 @@ export function createProviderSearch(options: {
           ...value,
           loading: false,
           state: 'failed',
-          error: errorMessage(failure, '搜索失败'),
+          error: errorMessage(failure, 'errors.operation.search'),
           retryable: true,
         }));
       }
@@ -503,7 +517,7 @@ export function createProviderSearch(options: {
   };
 
   const providerOptions = () => [
-    { value: 'all', title: '全部来源' },
+    { value: 'all', title: t('search.allSources') },
     ...searchable().map((provider) => ({
       value: provider.provider_id,
       title: provider.display_name,

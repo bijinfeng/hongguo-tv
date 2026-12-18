@@ -27,6 +27,7 @@ import {
 import { boundaries } from './boundaries.mjs';
 import { entryMatrixOutput, selectJobsReport } from './ci-paths.mjs';
 import { codegen } from './codegen.mjs';
+import { checkI18n } from './i18n.mjs';
 import { dev } from './dev.mjs';
 import { checkNshDependencies } from './nsh-deps.mjs';
 import { packageTvHost, tvAbi, tvHostEnvironment } from './tv-host.mjs';
@@ -309,6 +310,7 @@ const verifyReadOnly = async () => {
     ['format', () => fmt(true)],
     ['lint', () => lint()],
     ['codegen', () => codegen(true)],
+    ['i18n', () => checkI18n()],
     ['NSH dependencies', () => checkNshDependencies()],
     ['site check', () => pnpm(['check:site'])],
     ['site test', () => pnpm(['test:site'])],

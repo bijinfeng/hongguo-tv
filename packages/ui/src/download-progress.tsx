@@ -1,4 +1,5 @@
 import { View } from 'nsh';
+import { t } from 'nsh/i18n';
 import { MediaProgress, UiText } from './display';
 import { space } from './foundation';
 
@@ -30,7 +31,7 @@ export function DownloadProgress(props: DownloadProgressProps) {
   return (
     <View style={{ gap: space('sm') }} testID={props.testID}>
       <MediaProgress
-        accessibilityLabel="更新下载进度"
+        accessibilityLabel={t('ui.download.progressLabel')}
         value={props.received}
         max={props.total}
         indeterminate={!props.total}

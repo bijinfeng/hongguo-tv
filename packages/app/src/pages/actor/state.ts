@@ -1,6 +1,7 @@
 import { captureRequest, type ActorWorksResult } from '@hongguo/core-client';
 import { lifecycle, resource, signal, type ViewRef } from 'nsh';
 
+import { actorName } from '../../content-labels';
 import type { Store } from '../../store';
 
 export type ActorPageProps = {
@@ -31,7 +32,7 @@ export function createActorPageState(props: ActorPageProps) {
       ),
   );
   const data = () => result();
-  const name = () => data()?.actor.name || props.title;
+  const name = () => actorName(data()?.actor.name || props.title);
   const loading = () => result.loading() && !data();
   const empty = () => data()?.items.length === 0;
   const error = () => result.error();

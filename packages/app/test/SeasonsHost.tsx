@@ -1,4 +1,5 @@
-import { expect, open, test, type App } from 'nsh/test';
+import { expect, test, type App } from 'nsh/test';
+import { open } from './open';
 
 export type SeasonsHostSuite =
   | 'details'

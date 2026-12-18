@@ -1,0 +1,345 @@
+_version: 2
+
+detail.synopsis.empty:
+  zh: "暂无简介"
+  en: "No synopsis yet"
+
+detail.episodes.loadingLabel:
+  zh: "正在加载详情与选集"
+  en: "Loading details and episodes"
+
+detail.episodes.loading:
+  zh: "正在加载详情与选集…"
+  en: "Loading details and episodes…"
+
+detail.resumeUnavailable:
+  zh: "原观看集已不可用，可选择其他已开放集数从头观看。"
+  en: "The episode you were watching is no longer available. Pick another available episode to start over."
+
+detail.episodes.emptyTitle:
+  zh: "暂时没有可观看的选集"
+  en: "No episodes to watch yet"
+
+detail.episodes.emptyDescription:
+  zh: "这一季还没上线，或者片源还没准备好。"
+  en: "This season isn't out yet, or its media isn't ready."
+
+detail.extras.loading:
+  zh: "正在加载演员与相关作品…"
+  en: "Loading cast and related works…"
+
+detail.cast:
+  zh: "演员"
+  en: "Cast"
+
+detail.related:
+  zh: "相关作品"
+  en: "Related works"
+
+detail.favorite.favorited:
+  zh: "已收藏"
+  en: "Favorited"
+
+detail.favorite.favorite:
+  zh: "收藏"
+  en: "Favorite"
+
+detail.untitledDrama:
+  zh: "未命名短剧"
+  en: "Untitled drama"
+
+actor.works:
+  zh: "作品"
+  en: "Works"
+
+actor.worksLabel:
+  zh: "演员作品"
+  en: "Actor works"
+
+actor.loadingLabel:
+  zh: "正在加载作品"
+  en: "Loading works"
+
+actor.loading:
+  zh: "正在加载作品…"
+  en: "Loading works…"
+
+actor.loadError:
+  zh: "作品未能加载"
+  en: "Couldn't load works"
+
+actor.empty:
+  zh: "暂无作品"
+  en: "No works yet"
+
+actor.emptyTitle:
+  zh: "这位演员还没有可播放的作品"
+  en: "This actor has no playable works yet"
+
+actor.emptyDescription:
+  zh: "作品上线后会出现在这里。"
+  en: "Works will appear here once they're released."
+
+actor.unknown:
+  zh: "未知演员"
+  en: "Unknown actor"
+
+season.picker:
+  zh: "系列选季"
+  en: "Season picker"
+
+season.label:
+  zh: "第 %{season} 季"
+  en: "Season %{season}"
+
+season.current:
+  zh: "当前季"
+  en: "Current season"
+
+season.status.playing:
+  zh: "播放中"
+  en: "Playing"
+
+season.status.resume:
+  zh: "可续播"
+  en: "Resume"
+
+season.status.upcoming:
+  zh: "待上线"
+  en: "Upcoming"
+
+season.status.notReleased:
+  zh: "尚未上线"
+  en: "Not yet released"
+
+season.status.unavailable:
+  zh: "暂不可观看"
+  en: "Unavailable"
+
+season.status.watchable:
+  zh: "可观看"
+  en: "Available"
+
+season.upcoming.notice:
+  zh: "该季尚未上线，没有可播放的选集。"
+  en: "This season isn't released yet, so there are no episodes to play."
+
+season.unavailable.notice:
+  zh: "这一季暂时无法观看。"
+  en: "This season isn't available right now."
+
+season.upcoming:
+  zh: "本季待上线"
+  en: "This season is upcoming"
+
+season.unavailable:
+  zh: "本季暂不可观看"
+  en: "This season isn't available yet"
+
+season.next.finished:
+  zh: "本季已播放完，暂无下一季。"
+  en: "This season has ended. No next season yet."
+
+season.next.upcoming:
+  zh: "本季已播放完，下一季待上线。"
+  en: "This season has ended. The next season is upcoming."
+
+season.next.unavailable:
+  zh: "下一季暂不可观看。"
+  en: "The next season isn't available yet."
+
+episode.label:
+  zh: "第 %{episode} 集"
+  en: "Episode %{episode}"
+
+episode.labelLocked:
+  zh: "第 %{episode} 集 · 未开放"
+  en: "Episode %{episode} · Locked"
+
+episode.count:
+  zh: "%{count} 集"
+  en: "Episodes: %{count}"
+
+episode.total:
+  zh: "共 %{count} 集"
+  en: "Episodes: %{count}"
+
+episode.episodes:
+  zh: "选集"
+  en: "Episodes"
+
+episode.locateCurrent:
+  zh: "定位当前集"
+  en: "Locate current episode"
+
+episode.loading:
+  zh: "正在加载选集…"
+  en: "Loading episodes…"
+
+episode.start.watch:
+  zh: "开始观看"
+  en: "Watch now"
+
+episode.start.continue:
+  zh: "继续第 %{episode} 集"
+  en: "Continue Episode %{episode}"
+
+episode.start.rewatch:
+  zh: "重新观看第 %{episode} 集"
+  en: "Watch Episode %{episode} again"
+
+episode.start.from:
+  zh: "从第 %{episode} 集开始"
+  en: "Start from Episode %{episode}"
+
+player.heading:
+  zh: "%{provider} · %{title} · 第 %{episode} 集"
+  en: "%{provider} · %{title} · Episode %{episode}"
+
+player.actorBadge:
+  zh: "演员·%{name}"
+  en: "Actor · %{name}"
+
+player.playbackFailed:
+  zh: "播放失败，请重试。"
+  en: "Playback failed. Try again."
+
+player.unsupported:
+  zh: "当前服务暂不支持播放，请稍后重试。"
+  en: "Playback isn't supported by this service right now. Try again later."
+
+player.preparing:
+  zh: "正在准备播放…"
+  en: "Preparing playback…"
+
+player.buffering:
+  zh: "正在缓冲…"
+  en: "Buffering…"
+
+player.ended:
+  zh: "本集已播完"
+  en: "Episode finished"
+
+player.loadingNextSeason:
+  zh: "正在加载下一季…"
+  en: "Loading next season…"
+
+player.nextSeasonRetry:
+  zh: "重试下一季"
+  en: "Retry next season"
+
+player.replay:
+  zh: "重新播放"
+  en: "Replay"
+
+player.errorTitle:
+  zh: "播放遇到问题"
+  en: "Playback problem"
+
+player.source:
+  zh: "来源：%{provider}"
+  en: "Source: %{provider}"
+
+player.retry:
+  zh: "重试"
+  en: "Retry"
+
+player.stageAction.confirmSeek:
+  zh: "确认播放位置"
+  en: "Confirm playback position"
+
+player.stageAction.showControls:
+  zh: "显示播放控制"
+  en: "Show playback controls"
+
+player.stageAction.play:
+  zh: "播放画面"
+  en: "Play video"
+
+player.stageAction.pause:
+  zh: "暂停画面"
+  en: "Pause video"
+
+player.seekPreview:
+  zh: "定位到 %{time} · 确认键应用，返回键取消"
+  en: "Jump to %{time} · Press OK to apply, Back to cancel"
+
+player.progress:
+  zh: "播放进度"
+  en: "Playback progress"
+
+player.play:
+  zh: "播放"
+  en: "Play"
+
+player.pause:
+  zh: "暂停"
+  en: "Pause"
+
+player.back10:
+  zh: "后退 10 秒"
+  en: "Back 10 seconds"
+
+player.forward10:
+  zh: "前进 10 秒"
+  en: "Forward 10 seconds"
+
+player.nextEpisode:
+  zh: "下一集"
+  en: "Next episode"
+
+player.more:
+  zh: "更多"
+  en: "More"
+
+player.episodesDisplay:
+  zh: "选集 · 全%{count}集"
+  en: "Episodes · %{count} total"
+
+player.quality:
+  zh: "清晰度"
+  en: "Quality"
+
+player.qualityAuto:
+  zh: "自动"
+  en: "Auto"
+
+player.speed:
+  zh: "播放速度"
+  en: "Speed"
+
+player.speedShort:
+  zh: "倍速"
+  en: "Speed"
+
+player.fullscreen:
+  zh: "全屏"
+  en: "Fullscreen"
+
+player.exitFullscreen:
+  zh: "退出全屏"
+  en: "Exit fullscreen"
+
+player.episodePanelClose:
+  zh: "关闭选集"
+  en: "Close episodes"
+
+player.playbackSettings:
+  zh: "播放设置"
+  en: "Playback settings"
+
+player.playbackSettingsClose:
+  zh: "关闭播放设置"
+  en: "Close playback settings"
+
+player.volume:
+  zh: "音量"
+  en: "Volume"
+
+player.adjustVolume:
+  zh: "调节音量"
+  en: "Adjust volume"
+
+player.railClose:
+  zh: "关闭剧集侧栏"
+  en: "Close episode sidebar"

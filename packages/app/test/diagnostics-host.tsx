@@ -1,4 +1,5 @@
-import { expect, open, test } from 'nsh/test';
+import { expect, test } from 'nsh/test';
+import { open } from './open';
 
 /**
  * The device half of the diagnostics contract: the app must hand the host one sanitized

@@ -1,4 +1,5 @@
-import { expect, open, test, type App } from 'nsh/test';
+import { expect, test, type App } from 'nsh/test';
+import { open } from './open';
 
 const reads = (app: App, path: string, id?: string) =>
   app.requests().filter((request) => {

@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Button } from 'nsh-longbridge';
 import {
@@ -15,6 +16,7 @@ import { FollowNotice } from '../FollowAction';
 import { SignedOut } from '../SignedOut';
 import { PageScroll } from './PageScroll';
 import { businessCover } from '../business-row';
+import { dramaTitle } from '../content-labels';
 import {
   FollowingEmpty,
   FollowingSkeleton,
@@ -41,7 +43,7 @@ export function Following(props: { store: Store }) {
   return (
     <PageScroll testID="following-page" top={24} gap={space('md')} onScrollSettled={page.capture}>
       <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
-        <UiText role="page">追更</UiText>
+        <UiText role="page">{t('following.title')}</UiText>
         {/* Refresh exists to re-read the follow list; signed out there is nothing to re-read, and a
             permanently disabled button next to the page's one real action only competes with it. */}
         <If when={page.signedIn()}>
@@ -52,10 +54,10 @@ export function Following(props: { store: Store }) {
             disabled={!page.active() || page.mutationPending()}
             ref={page.refreshRef}
             onPress={page.refresh}
-            accessibilityLabel="刷新"
+            accessibilityLabel={t('library.action.refresh')}
           >
             <Icon icon={RefreshCw} />
-            {'刷新'}
+            {t('library.action.refresh')}
           </Button>
         </If>
       </View>
@@ -64,7 +66,7 @@ export function Following(props: { store: Store }) {
           <SignedOut
             testID="following-signed-out"
             subject="following"
-            benefit="在详情页点「追更」，就能在这里查看更新。"
+            benefit={t('following.benefit')}
           />
         </View>
       </If>
@@ -116,7 +118,8 @@ function DesktopFollowRow(props: {
   register: FollowingRegister;
 }) {
   const register = followRowActions(props);
-  const title = () => props.item.drama?.title || '内容暂不可用';
+  const title = () =>
+    props.item.drama ? dramaTitle(props.item.drama.title) : t('library.contentUnavailable');
   return (
     <View
       class={rowFrame().class}
@@ -141,7 +144,7 @@ function DesktopFollowRow(props: {
           </If>
         </View>
         <CardControls
-          label={`${title()}的追更操作`}
+          label={t('following.row.actionsLabel', { title: title() })}
           onNavigate={props.page.noteFocusIntent}
           class="flex-wrap max-w-full"
         >
@@ -154,7 +157,7 @@ function DesktopFollowRow(props: {
                   size="sm"
                   testID={`following-open-${props.item.series_id}`}
                   onPress={() => void props.page.openDetail(props.item)}
-                  accessibilityLabel={`查看${title()}详情`}
+                  accessibilityLabel={t('library.action.viewDetailsLabel', { title: title() })}
                   ref={(controlNode) => {
                     control.ref(controlNode);
                     register('open', controlNode);
@@ -166,7 +169,7 @@ function DesktopFollowRow(props: {
                     control.onBlur();
                   }}
                 >
-                  {'查看详情'}
+                  {t('library.action.viewDetails')}
                   <Icon icon={ChevronRight} />
                 </Button>
               )}
@@ -182,7 +185,7 @@ function DesktopFollowRow(props: {
                 loading={props.page.pending(props.item.series_id)}
                 disabled={props.page.blocked()}
                 onPress={() => void props.page.cancel(props.item)}
-                accessibilityLabel={`取消追更${title()}`}
+                accessibilityLabel={t('following.action.unfollowLabel', { title: title() })}
                 ref={(controlNode) => {
                   control.ref(controlNode);
                   register('cancel', controlNode);
@@ -194,7 +197,7 @@ function DesktopFollowRow(props: {
                   control.onBlur();
                 }}
               >
-                {'取消追更'}
+                {t('following.action.unfollow')}
               </Button>
             )}
           />

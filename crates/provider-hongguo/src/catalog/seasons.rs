@@ -165,7 +165,7 @@ fn parse(body: &[u8], relation: bool) -> Result<SeriesSeasonsResult, CatalogErro
                 }
                 continue;
             }
-            let label = label.or_else(|| season_index.map(|n| format!("第{n}季")));
+
             let subscribe = match row.get("subscribe_item") {
                 None | Some(Value::Null) => None,
                 Some(v) if v.is_object() => Some(v),

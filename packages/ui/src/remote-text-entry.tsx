@@ -9,6 +9,7 @@ import {
 } from 'nsh-longbridge';
 
 import { View, signal, effect, cleanup, keymap, type InputHostProps, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 import { type ControlSize, space, tvFocusClass } from './foundation';
 
 /** A controlled text field. Input changes belong to the caller, including during composition. */
@@ -72,6 +73,11 @@ function InputFrame(props: RemoteTextEntryProps) {
     const unbind = keymap.bind('escape', restore, { when: 'always', overFocused: true });
     cleanup(unbind);
   });
+  const describeValue = () =>
+    t('ui.field.valueLabel', {
+      label: props.label,
+      value: props.value || props.placeholder || t('ui.field.empty'),
+    });
   return (
     <If
       when={!confirm() || editing()}
@@ -90,10 +96,9 @@ function InputFrame(props: RemoteTextEntryProps) {
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => input?.focus());
           }}
-          accessibilityLabel={`${props.label}：${props.value || props.placeholder || '未输入'}`}
+          accessibilityLabel={describeValue()}
         >
-          {(props.value || props.placeholder || props.label) ??
-            `${props.label}：${props.value || props.placeholder || '未输入'}`}
+          {(props.value || props.placeholder || props.label) ?? describeValue()}
         </Button>
       }
     >
@@ -165,7 +170,7 @@ export function SearchField(props: SearchFieldProps) {
               class={tvFocusClass('icon')}
               onPress={() => (props.onClear ? props.onClear() : props.onChange({ value: '' }))}
               iconOnly={true}
-              accessibilityLabel="清空搜索"
+              accessibilityLabel={t('ui.search.clear')}
               icon="x"
             ></Button>
           </If>
@@ -176,9 +181,9 @@ export function SearchField(props: SearchFieldProps) {
             testID={props.testID ? `${props.testID}-submit` : undefined}
             class={tvFocusClass('action')}
             onPress={() => props.onSubmit?.()}
-            accessibilityLabel="搜索"
+            accessibilityLabel={t('ui.search.submit')}
           >
-            {'搜索'}
+            {t('ui.search.submit')}
           </Button>
         </View>
         <If when={props.error}>

@@ -1,4 +1,5 @@
 import { View } from 'nsh';
+import { t } from 'nsh/i18n';
 import { ChoiceList, type ChoiceListOption } from './choice-list';
 import { Notice, UiText } from './display';
 import { space } from './foundation';
@@ -8,7 +9,7 @@ export function ProviderBadge(props: { name: string; testID?: string }) {
   return (
     <View
       testID={props.testID}
-      accessibilityLabel={`来源：${props.name}`}
+      accessibilityLabel={t('ui.provider.badgeLabel', { name: props.name })}
       class="self-start rounded-full bg-muted"
       style={{ paddingHorizontal: space('sm'), paddingVertical: space('xxs') }}
     >
@@ -75,7 +76,7 @@ export function ProviderNotice(props: {
   return (
     <Notice
       error={props.error}
-      message={`${props.name}：${props.message}`}
+      message={t('ui.provider.notice', { name: props.name, message: props.message })}
       retry={props.retry}
       retryLabel={props.retryLabel}
       retryTestID={props.retryTestID}
@@ -104,10 +105,10 @@ export function ProviderFilter(props: {
       >
         <View style={{ gap: space('xxs') }}>
           <UiText role="meta" tone="muted">
-            {props.label ?? '内容源'}
+            {props.label ?? t('ui.provider.label')}
           </UiText>
           <ProviderChoice
-            label={props.label ?? '内容源'}
+            label={props.label ?? t('ui.provider.label')}
             value={props.value}
             items={props.items}
             onChange={props.onChange}

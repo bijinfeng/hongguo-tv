@@ -19,6 +19,8 @@ exists, or when a `package.json` script points at a missing entry.
 | `pnpm codegen`                                                                                 | `codegen.mjs`                     | Generates the OpenAPI contract and typed core client from the Rust API source.                                                                                                                                           |
 | `pnpm fuzz`                                                                                    | `cli.mjs`                         | Runs the core fuzz targets.                                                                                                                                                                                              |
 
+`i18n.mjs` syncs the canonical `packages/app/locales/` catalogs to each app's `locales/` directory and checks catalog drift plus zh/en key and placeholder parity.
+
 ## Repository gates
 
 | Entry                | What it does                                                                                                   |

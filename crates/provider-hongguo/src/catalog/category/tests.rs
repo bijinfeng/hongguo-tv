@@ -99,7 +99,7 @@ fn defaults_explicit_all_and_closed_allowlists() {
     assert_eq!(body_payload["session_id"], " opaque ");
     assert_eq!(body_payload["filter_ids"], "11,99999999999999999999");
     assert_eq!(body_payload["req_type"], "default");
-    for (kind, _) in FILTERS {
+    for kind in FILTERS {
         assert!(valid_filter(kind, ""));
         assert!(!valid_filter(kind, "fake"));
     }

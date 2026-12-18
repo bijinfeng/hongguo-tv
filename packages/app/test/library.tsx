@@ -1,4 +1,5 @@
-import { expect, open, test } from 'nsh/test';
+import { expect, test } from 'nsh/test';
+import { open } from './open';
 import { libraryDrama, type Drama } from '@hongguo/core-client';
 
 export function registerLibraryTests(preview = './Preview.tsx') {

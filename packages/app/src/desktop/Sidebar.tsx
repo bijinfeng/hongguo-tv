@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import { CardControl, CardControls, controlMetrics, space } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
@@ -14,7 +15,7 @@ import type { Updates } from '../updates';
 /** Desktop and web outer rail: primary destinations and account. */
 export function Sidebar(props: { store: Store; updates?: Updates }) {
   const goingDark = () => props.store.settings.theme() !== 'dark';
-  const themeLabel = () => (goingDark() ? '切换到深色' : '切换到浅色');
+  const themeLabel = () => (goingDark() ? t('shell.switchToDark') : t('shell.switchToLight'));
   const settingsCurrent = () => props.store.nav.routes().at(-1)?.name === 'settings';
   return (
     <View
@@ -39,7 +40,11 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
           <If when={props.updates}>
             <DesktopUpdate updates={props.updates!} />
           </If>
-          <CardControls label="快捷设置" onNavigate={props.store.noteFocusIntent} gap={space('xs')}>
+          <CardControls
+            label={t('shell.quickSettings')}
+            onNavigate={props.store.noteFocusIntent}
+            gap={space('xs')}
+          >
             <CardControl
               enabled={() => true}
               render={(control) => (
@@ -59,8 +64,8 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
                     size="sm"
                     iconOnly
                     icon="settings"
-                    accessibilityLabel="设置"
-                    tooltip="设置"
+                    accessibilityLabel={t('shell.settings')}
+                    tooltip={t('shell.settings')}
                     selected={settingsCurrent()}
                     accessibilityState={{
                       current: settingsCurrent() ? 'page' : undefined,

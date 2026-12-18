@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Avatar, Button } from 'nsh-longbridge';
 import { UiText, space } from '@hongguo/ui';
@@ -24,8 +25,10 @@ export type AccountIdentityState = ReturnType<typeof createAccountIdentity>;
 export function AccountIdentitySubject(props: { identity: AccountIdentityState }) {
   const identity = props.identity;
   const displayName = () => {
-    if (identity.unready()) return '正在读取账号…';
-    return identity.signedIn() ? identity.name() || '已登录' : '还未登录';
+    if (identity.unready()) return t('account.identity.loading');
+    return identity.signedIn()
+      ? identity.name() || t('account.identity.signedIn')
+      : t('account.identity.signedOut');
   };
   return (
     <View class="flex-row items-center min-w-0" style={{ gap: space('md') }}>
@@ -76,9 +79,9 @@ export function AccountIdentityAction(props: AccountIdentityActionProps & { clas
           testID="account-login-open"
           ref={props.loginRef}
           onPress={props.onLogin}
-          accessibilityLabel="登录账号"
+          accessibilityLabel={t('account.signInButton')}
         >
-          {'登录账号'}
+          {t('account.signInButton')}
         </Button>
       }
     >
@@ -90,9 +93,9 @@ export function AccountIdentityAction(props: AccountIdentityActionProps & { clas
         testID="account-logout"
         ref={props.logoutRef}
         onPress={props.onLogout}
-        accessibilityLabel="退出登录"
+        accessibilityLabel={t('account.signOutButton')}
       >
-        {'退出登录'}
+        {t('account.signOutButton')}
       </Button>
     </If>
   );

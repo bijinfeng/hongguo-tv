@@ -21,6 +21,7 @@ import {
 import { RemoteFocusScope } from './remote-focus-scope';
 import { useErrorToast } from './error-toast';
 import { Scroll, Text, View, cleanup, effect, type JSX, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 import { Link as BaseLink, Toolbar as BaseToolbar, ToolbarGroup, ToolbarSeparator } from 'nsh/base';
 import {
   controlMetrics,
@@ -130,7 +131,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
               cancel = ref;
             }}
           >
-            {props.cancelLabel ?? '取消'}
+            {props.cancelLabel ?? t('ui.action.cancel')}
           </AlertDialogCancel>
           <Button
             variant={props.destructive ? 'destructive' : 'default'}
@@ -206,7 +207,7 @@ export function SidePanel(props: SidePanelProps) {
               class={tvFocusClass('icon')}
               onPress={cancel}
               iconOnly={true}
-              accessibilityLabel="关闭"
+              accessibilityLabel={t('ui.action.close')}
               icon="x"
             ></Button>
           </View>

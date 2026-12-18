@@ -12,7 +12,7 @@ pub struct ActorSummary {
     pub provider_id: String,
     /// Exact actor identity; never use this as a series ID.
     pub id: String,
-    /// Display name, with a neutral fallback when unavailable.
+    /// Display name; empty when unavailable (clients render a localized fallback).
     pub name: String,
     /// Approved public HTTPS image, when available.
     #[serde(skip_serializing_if = "Option::is_none")]

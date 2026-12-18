@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { SettingsToggleRow } from '@hongguo/ui';
 import { UpdateInlineFacts } from '../../pages/updates/UpdateInline';
 
@@ -9,8 +10,8 @@ export function SettingsUpdates(props: { store: Store; updates: Updates }) {
   return (
     <>
       <SettingsToggleRow
-        label="自动更新"
-        description="新版本会自动下载并安装，需要重启时由你确认。"
+        label={t('settings.updates.autoUpdate')}
+        description={t('settings.updates.autoUpdateDescription')}
         rowTestID="settings-auto-updates-row"
         testID="settings-auto-updates"
         checked={props.store.settings.autoUpdate()}
@@ -23,7 +24,7 @@ export function SettingsUpdates(props: { store: Store; updates: Updates }) {
             : undefined
         }
         onRetry={props.store.settings.retry}
-        retryLabel="重试保存"
+        retryLabel={t('settings.action.retrySave')}
       />
       <UpdateInlineFacts updates={props.updates} />
     </>

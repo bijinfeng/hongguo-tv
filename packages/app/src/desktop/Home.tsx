@@ -1,6 +1,8 @@
 import { Icon } from 'nsh-icon';
+import { t } from 'nsh/i18n';
 import { ArrowUpRight, Play, Search } from 'nsh-icon-lucide';
 import { Scroll, View, fontScale, windowSize, type ViewRef } from 'nsh';
+import { dramaTitle } from '../content-labels';
 import { Button, Card, CardContent, Select, Skeleton } from 'nsh-longbridge';
 import {
   CardControl,
@@ -77,7 +79,7 @@ function HeroSkeleton() {
   const size = () => heroFloor();
   return (
     <SkeletonRegion
-      label="正在加载精选内容"
+      label={t('home.hero.loading')}
       testID="home-hero-pending"
       class="overflow-hidden bg-discovery-art flex-row"
       style={{
@@ -153,7 +155,7 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
             <View style={{ marginBottom: space('xs') }}>
               {/* The page keeps its greeting heading, so the featured title stays below it. */}
               <UiText role="display" weight="strong" lines={2}>
-                {drama().title}
+                {dramaTitle(drama().title)}
               </UiText>
             </View>
             <If when={hero.meta()}>
@@ -169,7 +171,7 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
               </View>
             </If>
             <CardControls
-              label="精选"
+              label={t('home.hero.actions')}
               onNavigate={props.onNavigate}
               gap={space('sm')}
               class="flex-wrap"
@@ -210,7 +212,7 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
                     style={{ paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }}
                     testID="home-hero-detail"
                     onPress={() => hero.open(drama(), () => detailRef?.focus())}
-                    accessibilityLabel="查看详情"
+                    accessibilityLabel={t('home.hero.detail')}
                     ref={(controlNode) => {
                       control.ref(controlNode);
                       detailRef = controlNode;
@@ -223,13 +225,13 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
                     }}
                   >
                     <Icon icon={ArrowUpRight} size={controlMetrics('lg').iconSize} />
-                    {'查看详情'}
+                    {t('home.hero.detail')}
                   </Button>
                 )}
               />
             </CardControls>
           </View>
-          <HeroArt src={hero.cover(drama())} title={drama().title} />
+          <HeroArt src={hero.cover(drama())} title={dramaTitle(drama().title)} />
         </View>
       )}
     </If>
@@ -271,7 +273,11 @@ function ContinueTile(props: { entry: ContinueEntry; onNavigate: () => void }) {
               {entry.title()}
             </UiText>
             <ProviderBadge
-              name={entry.available() ? entry.provider() : `${entry.provider()}（来源不可用）`}
+              name={
+                entry.available()
+                  ? entry.provider()
+                  : t('home.continue.providerUnavailable', { provider: entry.provider() })
+              }
             />
             <UiText role="meta" lines={1}>
               {entry.subtitle()}
@@ -280,7 +286,7 @@ function ContinueTile(props: { entry: ContinueEntry; onNavigate: () => void }) {
               <MediaProgress
                 position={entry.position()}
                 duration={entry.duration()}
-                accessibilityLabel="已看进度"
+                accessibilityLabel={t('home.continue.progress')}
               />
             </If>
           </View>
@@ -302,9 +308,9 @@ function ContinueEmpty(props: { rail: ContinueRail }) {
             <Icon icon={Search} class="text-foreground" />
           </View>
           <View class="min-w-0 flex-1" style={{ gap: space('xxs') }}>
-            <UiText role="title">还没有观看记录</UiText>
+            <UiText role="title">{t('home.continue.emptyTitle')}</UiText>
             <UiText role="body" tone="muted" lines={2}>
-              挑一部剧，之后可以从这里接着看。
+              {t('home.continue.emptyBody')}
             </UiText>
           </View>
           <Button
@@ -312,10 +318,10 @@ function ContinueEmpty(props: { rail: ContinueRail }) {
             size="sm"
             testID="home-continue-discover"
             onPress={props.rail.discover}
-            accessibilityLabel="去找剧"
+            accessibilityLabel={t('home.continue.discover')}
             icon="search"
           >
-            {'去找剧'}
+            {t('home.continue.discover')}
           </Button>
         </View>
       </CardContent>
@@ -327,7 +333,7 @@ function ContinueEmpty(props: { rail: ContinueRail }) {
 function ContinueSkeleton() {
   return (
     <SkeletonRegion
-      label="正在加载观看记录"
+      label={t('home.continue.loading')}
       testID="home-continue-pending"
       class="flex-row"
       style={{ gap: space('md') }}
@@ -372,15 +378,15 @@ function ContinueSection(props: { rail: ContinueRail; onNavigate: () => void }) 
         class="flex-row flex-wrap items-center justify-between"
         style={{ marginBottom: space('md') }}
       >
-        <UiText role="section">继续观看</UiText>
+        <UiText role="section">{t('home.continue.title')}</UiText>
         <Button
           variant="ghost"
           size="sm"
           onPress={rail.showAll}
-          accessibilityLabel="全部记录"
+          accessibilityLabel={t('home.continue.all')}
           iconEnd="chevron-right"
         >
-          {'全部记录'}
+          {t('home.continue.all')}
         </Button>
       </View>
       <If when={rail.status() === 'ready'}>
@@ -419,7 +425,7 @@ function CatalogFilters(props: { catalog: HomeCatalogSection['catalog']; onNavig
       <View class="flex-row min-w-0 flex-wrap items-center" style={{ gap: space('sm') }}>
         <View class="min-w-0 flex-1">
           <ChoiceList
-            label="题材"
+            label={t('category.dimension.theme')}
             value={catalog.selection().category_dim_theme}
             items={catalog.choices('category_dim_theme')}
             testID="home-filter-theme"
@@ -438,7 +444,7 @@ function CatalogFilters(props: { catalog: HomeCatalogSection['catalog']; onNavig
               catalog.change('sort', value);
             }
           }}
-          accessibilityLabel="排序方式"
+          accessibilityLabel={t('home.catalog.sort')}
           items={sortChoices()
             .map((choice) => ({ value: choice.value, label: choice.title }))
             .map((option) => ({
@@ -475,7 +481,7 @@ function PosterSkeleton() {
   const width = () => posterGrid().cardWidth;
   return (
     <SkeletonRegion
-      label="正在加载片库"
+      label={t('home.catalog.loading')}
       testID="home-catalog-pending"
       class="flex-row flex-wrap"
       style={{ gap: posterGap() }}
@@ -509,7 +515,7 @@ function PosterSkeleton() {
 function CatalogEmpty(props: { section: HomeCatalogSection }) {
   return (
     <View class="items-start" style={{ gap: space('sm'), paddingVertical: space('lg') }}>
-      <UiText role="title">暂时没有找到这部剧</UiText>
+      <UiText role="title">{t('home.catalog.emptyTitle')}</UiText>
       <UiText role="meta" lines={2}>
         {props.section.emptyMessage()}
       </UiText>
@@ -517,9 +523,9 @@ function CatalogEmpty(props: { section: HomeCatalogSection }) {
         variant="ghost"
         testID="home-catalog-reset"
         onPress={props.section.reset}
-        accessibilityLabel="重置筛选"
+        accessibilityLabel={t('home.catalog.reset')}
       >
-        {'重置筛选'}
+        {t('home.catalog.reset')}
       </Button>
     </View>
   );
@@ -539,7 +545,7 @@ function CatalogSection(props: {
   return (
     <View>
       <View class="flex-row items-center justify-between" style={{ marginBottom: space('md') }}>
-        <UiText role="section">短剧片库</UiText>
+        <UiText role="section">{t('home.catalog.title')}</UiText>
         <If when={section.countLabel()}>
           <UiText role="meta">{section.countLabel()}</UiText>
         </If>
@@ -564,7 +570,7 @@ function CatalogSection(props: {
           active={props.active}
           items={section.items()}
           collection={section.collection()}
-          label="短剧片库"
+          label={t('home.catalog.title')}
           selected=""
           itemTestIDPrefix={homePosterTestIDPrefix}
           onNavigate={props.onNavigate}
@@ -607,7 +613,7 @@ export function Home(props: { store: Store }) {
     >
       <DesktopContentColumn onLayout={({ bounds }) => scroll.onContentLayout(bounds.size.height)}>
         <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('sm') }}>
-          <UiText role="page">发现</UiText>
+          <UiText role="page">{t('nav.discover')}</UiText>
           <ProviderFilter
             value={store.homeCatalog.provider()}
             items={store.pageProviderOptions('home')}

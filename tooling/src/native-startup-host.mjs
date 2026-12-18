@@ -35,7 +35,7 @@ test('native startup notice and retry on Android (font ${scale})', async () => {
   await loading.screenshot(${JSON.stringify(`${artifacts}/loading-dark-${scale}.png`)});
   loading.dispose();
   const app = await open('../NativeStartupPreview.tsx', { host: { params: { scenario: 'failure', target: 'tv', presentation: true } }, colorScheme: 'light', network: {} });
-  await app.waitFor('观看记录暂时无法读取，请重试');
+  await app.waitFor('加载失败：记录暂时无法读写，请检查可用空间和访问权限后重试');
   await app.screenshot(${JSON.stringify(`${artifacts}/failure-light-${scale}.png`)});
   await app.setColorScheme('dark');
   await app.screenshot(${JSON.stringify(`${artifacts}/failure-dark-${scale}.png`)});
@@ -131,7 +131,7 @@ mount(() => <NativeApp logoMark={logoMark} runtime={{ mode: 'native' }} openCore
       device(['shell', 'settings', 'put', 'system', 'font_scale', scale]);
       device(['shell', 'am', 'force-stop', 'dev.hongguo.tv']);
       device(['shell', 'am', 'start', '-n', 'dev.hongguo.tv/.MainActivity']);
-      await waitFor('观看记录暂时无法读取，请重试');
+      await waitFor('加载失败：记录暂时无法读写，请检查可用空间和访问权限后重试');
       device(['shell', 'input', 'keyevent', '20']);
       const failed = snapshot();
       assert(

@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { providerId } from './content-identity';
 
 export type ProviderFilterOption = { value: string; title: string };
@@ -17,7 +18,10 @@ export function libraryProviderView<T extends ProviderEntry>(
   const options: ProviderFilterOption[] =
     ids.length <= 1
       ? ids.map((id) => ({ value: id, title: name(id) }))
-      : [{ value: 'all', title: '全部来源' }, ...ids.map((id) => ({ value: id, title: name(id) }))];
+      : [
+          { value: 'all', title: t('library.filter.allSources') },
+          ...ids.map((id) => ({ value: id, title: name(id) })),
+        ];
   const value =
     options.length <= 1
       ? (options[0]?.value ?? 'all')

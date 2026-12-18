@@ -72,6 +72,7 @@ export async function uiWeb({ command, target, port, browser, filter }) {
             dependencies: manifest.dependencies,
             theme: `../../../../packages/ui/theme${product === 'tv' ? '.tv' : ''}.json`,
             appearance: 'system',
+            timeZones: ['Asia/Shanghai'],
             // The live preview renders real upstream artwork; the generated harness shares the
             // TV host's network policy, not a loopback-only allowlist.
             capabilities: { network: { hosts: ['*'] } },
@@ -91,6 +92,11 @@ export async function uiWeb({ command, target, port, browser, filter }) {
       );
       // Keep transitive icon dependencies on the same resolved versions as the app.
       await cp(resolve(root, 'apps/harness/nsh.lock'), resolve(project, 'nsh.lock'));
+      // The generated project is its own app root; NSH reads `locales/` beside its nsh.json.
+      await rm(resolve(project, 'locales'), { recursive: true, force: true });
+      await cp(resolve(root, 'apps/harness/locales'), resolve(project, 'locales'), {
+        recursive: true,
+      });
       await writeFile(
         resolve(project, 'logo.png'),
         await readFile(resolve(root, 'apps/harness/assets/hongguo-logo.png')),
@@ -151,11 +157,13 @@ export async function uiWeb({ command, target, port, browser, filter }) {
       const tests = {
         Business: businessTestEntry(product),
         ...sweepTestEntries(product, artifacts),
+        LocalizationEn: localizationSweepEntry(product, artifacts),
         Preview: previewTestEntry(product, artifacts),
         ...sharedTestEntries(product),
       };
       // Only screenshot and visual suites need a graphical browser. Behavior runs headless.
-      const browserSuites = (suite) => suite.startsWith('Pages') || suite === 'Preview';
+      const browserSuites = (suite) =>
+        suite.startsWith('Pages') || suite === 'Preview' || suite === 'LocalizationEn';
       const entries = Object.entries(tests);
       // Drop files from an earlier generation: a renamed or split suite must not keep running
       // from a stale file while the new ones run beside it.
@@ -314,6 +322,11 @@ registerRemoteCompositionTests('./Remote.tsx',{target:'${product}'});
 `;
 }
 
+/** Focused English layout screenshots and legible empty/error states for both product targets. */
+export function localizationSweepEntry(product, artifacts) {
+  return `import { registerLocalizationSweep } from '@hongguo/app/testing/visual-sweep';\nregisterLocalizationSweep('${product}', './App.tsx', ${JSON.stringify(artifacts)});\n`;
+}
+
 /** The screenshot sweep, one file per viewport and appearance so the runner parallelizes them. */
 export function sweepTestEntries(product, artifacts) {
   const entry = './App.tsx';
@@ -373,6 +386,7 @@ registerUpdateTests('${preview}');
 ${product === 'desktop' ? `registerTitleBarTests('${preview}', 'shared');\nregisterTopbarTests('${app}', 'shared');\n` : ''}
 `,
     SharedCalendar: `import { registerCalendarTests, registerCalendarBackTests } from '@hongguo/app/testing';\nimport { registerCategoryTests } from '@hongguo/app/testing/category';\nregisterCalendarTests('${preview}', 'shared');\nregisterCalendarBackTests('${preview}');\nregisterCategoryTests('${preview}', 'shared');\n`,
+    SharedLocalization: `import { registerLocalizationTests } from '@hongguo/app/testing';\nregisterLocalizationTests('${product}', '${app}', 'shared');\n`,
     SharedRankings: `import { registerRankingsTests } from '@hongguo/app/testing';\nregisterRankingsTests('${preview}', 'shared');\n`,
     SharedSeasons: `import { registerSeasonsTests } from '@hongguo/app/testing/seasons';
 import { registerSeasonDetailTests } from '@hongguo/app/testing/season-detail';

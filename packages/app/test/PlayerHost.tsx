@@ -1,4 +1,5 @@
-import { expect, open, test } from 'nsh/test';
+import { expect, test } from 'nsh/test';
+import { open } from './open';
 import { TITLE_BAR_HEIGHT } from '../src/desktop/title-bar-metrics';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
 

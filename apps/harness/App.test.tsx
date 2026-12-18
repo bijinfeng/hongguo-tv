@@ -1,4 +1,5 @@
-import { expect, open, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { open } from '@hongguo/app/testing/open';
 import { registerCalendarHostTests } from '@hongguo/app/testing/calendar-host';
 
 // The harness is the Web host's own entry. The shared product suites run once per product in

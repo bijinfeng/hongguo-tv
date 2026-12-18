@@ -745,7 +745,7 @@ export interface components {
             description?: string;
             /** @description Exact actor identity; never use this as a series ID. */
             id: string;
-            /** @description Display name, with a neutral fallback when unavailable. */
+            /** @description Display name; empty when unavailable (clients render a localized fallback). */
             name: string;
             /** @description Stable Provider namespace for this actor identity. */
             provider_id?: string;
@@ -906,12 +906,12 @@ export interface components {
         CategoryFilterOption: {
             /** @description Exact allowlisted protocol value. */
             id: string;
-            /** @description Bounded public display name. */
+            /** @description Bounded public display name; empty for fixed options clients localize by id. */
             label: string;
         };
         /** @description One provider-supplied selector dimension, preserving its source order. */
         CategoryFilterRow: {
-            /** @description Stable reference-client Chinese label. */
+            /** @description Display label; empty when clients derive it from the stable type. */
             label: string;
             /** @description Ordered unique nonempty supported options. */
             options: components["schemas"]["CategoryFilterOption"][];
@@ -1013,7 +1013,7 @@ export interface components {
             series_status?: components["schemas"]["SeriesStatus"];
             /** @description Genre labels. */
             tags?: string[];
-            /** @description Display title. */
+            /** @description Display title; empty when the source supplied none (clients render a localized fallback). */
             title: string;
         };
         /** @description Compact saved progress, compatible with shared history clients. */
@@ -1431,7 +1431,7 @@ export interface components {
             id: string;
             /** @description Source transition category. */
             kind: components["schemas"]["NotificationKind"];
-            /** @description Short user-facing reason, derived locally from the real transition. */
+            /** @description Legacy diagnostic text; clients derive display copy from kind and episode. */
             message: string;
             /** @description Explicit local read flag. */
             read: boolean;
@@ -2122,11 +2122,16 @@ export interface components {
             actor_id?: string;
             /** @description Present only for a supported, explicitly identified drama-name result. */
             drama?: components["schemas"]["Drama"];
+            /**
+             * Format: int32
+             * @description Episode count for a drama suggestion when known; the UI formats its own label.
+             */
+            episode_count?: number;
             /** @description Bounded upstream key, falling back to name; never infer a series ID from this field. */
             key: string;
             /** @description Distinct action meaning; only a drama-name item can carry drama. */
             kind: components["schemas"]["SuggestionKind"];
-            /** @description Bounded upstream categories, heat label and episode count, without invented popularity. */
+            /** @description Bounded upstream categories and heat label, without invented popularity. */
             meta?: string;
             /** @description Plain display name and the term for ordinary keyword search. */
             name: string;

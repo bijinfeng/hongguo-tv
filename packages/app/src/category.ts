@@ -1,7 +1,9 @@
 import { batch, cleanup, effect, lifecycle, signal } from 'nsh';
+import { t } from 'nsh/i18n';
 import type { captureRequest, CategoryResult, CategoryFilterRow } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
 import { reportFailure } from './diagnostics';
+import { resolveText, text, type LocalizedText } from './i18n';
 import { HONGGUO_PROVIDER_ID, dramaIdentity, providerId, validSeriesId } from './content-identity';
 
 type Selection = { genre: string; category_dim_theme: string; sort: string };
@@ -22,7 +24,7 @@ export function createCategory(
   const dataKey = signal<string | undefined>(undefined);
   const rows = signal<CategoryFilterRow[]>([]);
   const loading = signal(false);
-  const error = signal('');
+  const errorState = signal<LocalizedText | undefined>(undefined);
   const selected = signal('');
   const providerState = signal(provider());
   const snapshots = new Map<
@@ -68,7 +70,7 @@ export function createCategory(
       dataKey.set(restored?.dataKey);
       rows.set(restored?.rows ?? []);
       selected.set(restored?.selected ?? '');
-      error.set('');
+      errorState.set(undefined);
     });
   };
   registerProviderSync(syncProvider);
@@ -76,25 +78,33 @@ export function createCategory(
     const options = rows().find((row) => row.type === dimension)?.options ?? [];
     if (dimension === 'genre')
       return [
-        { value: '', title: '全部' },
+        { value: '', title: t('category.filter.all') },
         ...options.flatMap((option) =>
           option.id === 'short_play'
-            ? [{ value: option.id, title: '真人剧' }]
+            ? [{ value: option.id, title: t('category.genre.liveAction') }]
             : option.id === 'comic_series'
-              ? [{ value: option.id, title: '漫剧' }]
+              ? [{ value: option.id, title: t('category.genre.comic') }]
               : [],
         ),
       ];
     if (dimension === 'sort')
       return [
-        { value: '', title: '综合' },
+        { value: '', title: t('category.sort.comprehensive') },
         ...(['online_time', 'hot_score'] as const).flatMap((id) =>
           options.some((option) => option.id === id)
-            ? [{ value: id, title: id === 'online_time' ? '最新' : '热度' }]
+            ? [
+                {
+                  value: id,
+                  title: id === 'online_time' ? t('category.sort.latest') : t('category.sort.hot'),
+                },
+              ]
             : [],
         ),
       ];
-    return [{ value: '', title: '全部' }, ...options.map((o) => ({ value: o.id, title: o.label }))];
+    return [
+      { value: '', title: t('category.filter.all') },
+      ...options.map((o) => ({ value: o.id, title: o.label })),
+    ];
   };
   const read = async (more = false) => {
     if (!enabled() || loading() || (more && !data()?.has_more)) return;
@@ -104,7 +114,7 @@ export function createCategory(
     const prior = more ? data() : undefined;
     const offset = prior?.next_offset ?? 0;
     if (more && (!Number.isInteger(offset) || offset < 1 || offset > 100000)) {
-      error.set('分类分页数据无效，请重新筛选。');
+      errorState.set(text('category.error.invalidPage'));
       return;
     }
     const owner = ++revision;
@@ -127,7 +137,7 @@ export function createCategory(
       );
     }
     loading.set(true);
-    error.set('');
+    errorState.set(undefined);
     try {
       const next = await request<CategoryResult>(`/api/v1/category?${params}`, controller.signal);
       if (!owns()) return;
@@ -190,7 +200,7 @@ export function createCategory(
       if (owns()) {
         console.warn('分类加载失败', failure);
         reportFailure('catalog', '加载分类', failure);
-        error.set(errorMessage(failure, '加载失败'));
+        errorState.set(errorMessage(failure, 'errors.operation.load'));
       }
     } finally {
       if (owns()) {
@@ -206,7 +216,7 @@ export function createCategory(
     }
     // A first page, or a changed selection whose previous page stays visible until the new one lands.
     const behind = data() !== undefined && dataKey() !== key();
-    if ((!data() || behind) && !loading() && !error()) void read();
+    if ((!data() || behind) && !loading() && !errorState()) void read();
   });
   cleanup(() => {
     disposed = true;
@@ -220,7 +230,7 @@ export function createCategory(
       selection.set(next);
       // Keep the previous page visible while the new query loads; `dataKey` marks it stale.
       selected.set('');
-      error.set('');
+      errorState.set(undefined);
     });
   };
   return {
@@ -228,7 +238,7 @@ export function createCategory(
     provider: () => providerState(),
     data,
     loading,
-    error,
+    error: () => resolveText(errorState()),
     selected,
     key,
     /** True while the visible page still answers an earlier selection. */

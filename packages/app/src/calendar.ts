@@ -1,5 +1,7 @@
-import { batch, cleanup, effect, lifecycle, signal } from 'nsh';
+import { batch, cleanup, effect, lifecycle, locale, signal } from 'nsh';
+import { t } from 'nsh/i18n';
 import { unixStampLabel } from './format';
+import { resolveText, text, type LocalizedText } from './i18n';
 import type {
   captureRequest,
   CalendarItem,
@@ -28,14 +30,21 @@ export function validCalendarDate(value: string): boolean {
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   return year > 0 && month > 0 && month <= 12 && day > 0 && day <= days[month - 1];
 }
+const chinaDate = (value: string) =>
+  new Date(`${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6)}T12:00:00+08:00`);
 export function calendarDateLabel(value: string, today?: string): string {
-  return `${value === today ? '今天 · ' : ''}${Number(value.slice(4, 6))}月${Number(value.slice(6))}日`;
+  const date = new Intl.DateTimeFormat(locale(), {
+    timeZone: 'Asia/Shanghai',
+    month: 'short',
+    day: 'numeric',
+  }).format(chinaDate(value));
+  return value === today ? t('calendar.date.today', { date }) : date;
 }
 /** Public release labels use upstream copy, or its exact timestamp in the source's China timezone. */
 export function calendarPublishLabel(item: CalendarItem): string {
   if (item.publish_text) return item.publish_text;
-  if (!item.publish_time) return '上线时间待公布';
-  return `${unixStampLabel(item.publish_time)} 上线`;
+  if (!item.publish_time) return t('calendar.publish.tba');
+  return t('calendar.publish.releases', { time: unixStampLabel(item.publish_time) });
 }
 const validOffset = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100000;
@@ -78,7 +87,7 @@ export function createCalendar(
   const defaultDate = signal('');
   const pages = signal<Record<string, CalendarPage>>({});
   const loading = signal(false);
-  const error = signal('');
+  const errorState = signal<LocalizedText | undefined>(undefined);
   const selected = signal('');
   const providerState = signal(provider());
   const snapshots = new Map<
@@ -131,7 +140,7 @@ export function createCalendar(
       defaultDate.set(restored?.defaultDate ?? '');
       pages.set(restored?.pages ?? {});
       selected.set(restored?.selected ?? '');
-      error.set('');
+      errorState.set(undefined);
     });
   };
   registerProviderSync(syncProvider);
@@ -143,7 +152,7 @@ export function createCalendar(
     const offset = prior?.next_offset ?? 0;
     const subscribe = prior?.next_subscribe_offset;
     if (!validOffset(offset) || (subscribe !== undefined && !validOffset(subscribe))) {
-      error.set('分页数据无效，请重新选择日期。');
+      errorState.set(text('calendar.error.invalidPage'));
       return;
     }
     const controller = new AbortController();
@@ -168,7 +177,7 @@ export function createCalendar(
     const path = `/api/v1/lists/${currentMode === 'calendar' ? 'calendar' : 'new'}${params.toString() ? `?${params}` : ''}`;
     batch(() => {
       loading.set(true);
-      error.set('');
+      errorState.set(undefined);
     });
     try {
       let next: CalendarResult;
@@ -237,7 +246,7 @@ export function createCalendar(
         });
       });
     } catch {
-      if (owns()) error.set('上新内容加载失败，请重试。');
+      if (owns()) errorState.set(text('calendar.error.loadFailed'));
     } finally {
       if (owns()) {
         abort = undefined;
@@ -250,7 +259,7 @@ export function createCalendar(
       cancel();
       return;
     }
-    if (!data() && !loading() && !error()) void read();
+    if (!data() && !loading() && !errorState()) void read();
   });
   cleanup(() => {
     disposed = true;
@@ -261,7 +270,7 @@ export function createCalendar(
       cancel();
       apply();
       selected.set('');
-      error.set('');
+      errorState.set(undefined);
     });
   return {
     provider: () => providerState(),
@@ -271,7 +280,7 @@ export function createCalendar(
     schema,
     data,
     loading,
-    error,
+    error: () => resolveText(errorState()),
     selected,
     key,
     effectiveDate,

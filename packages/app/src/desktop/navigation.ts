@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { createTargetPolicy } from '../navigation-policy';
 import { sectionLabels } from '../sections';
 
@@ -17,7 +18,7 @@ export const desktopNavigationPolicy = createTargetPolicy({
     return { kind: 'navigate', destination: 'home' };
   },
   sectionLabel: (name, libraryKind) =>
-    name === 'history' && libraryKind === 'favorites' ? '收藏' : sectionLabels[name],
+    name === 'history' && libraryKind === 'favorites' ? t('nav.favorites') : sectionLabels[name],
   rootDestination(context) {
     if (context.searchFromCategory()) return 'discover';
     return 'home';

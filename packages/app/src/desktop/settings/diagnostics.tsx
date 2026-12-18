@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { SettingsSection, SettingsToggleRow } from '@hongguo/ui';
 import { diagnosticsAvailable } from '../../diagnostics';
 
@@ -11,10 +12,10 @@ export function SettingsDiagnostics(props: { store: Store }) {
   const settings = props.store.settings;
   return (
     <If when={diagnosticsAvailable()}>
-      <SettingsSection title="诊断数据">
+      <SettingsSection title={t('settings.diagnostics.title')}>
         <SettingsToggleRow
-          label="发送诊断数据"
-          description="把失败类别、错误码和操作名发给开发者，帮助定位问题。不包含账号信息、观看内容或输入的文字。"
+          label={t('settings.diagnostics.send')}
+          description={t('settings.diagnostics.sendDescription')}
           rowTestID="settings-diagnostics-row"
           testID="settings-diagnostics"
           checked={settings.diagnosticsReporting()}

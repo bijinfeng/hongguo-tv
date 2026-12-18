@@ -327,7 +327,7 @@ fn generated_items(
             reservation_id: None,
             title,
             episode: Some(current.episode_count),
-            message: format!("更新至第{}集", current.episode_count),
+            message: String::new(),
             created_at: checked,
             read: false,
             drama: summary(item.drama.as_ref()),
@@ -355,7 +355,7 @@ fn generated_items(
                 current.title.clone()
             },
             episode: None,
-            message: "已上线".into(),
+            message: String::new(),
             created_at: checked,
             read: false,
             drama: current.drama.clone(),

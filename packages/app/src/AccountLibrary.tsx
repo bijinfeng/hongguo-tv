@@ -1,5 +1,7 @@
 import { cleanup, computed, linkedSignal, signal } from 'nsh';
+import { t } from 'nsh/i18n';
 import { errorMessage } from './error-messages';
+import { resolveText, type LocalizedText } from './i18n';
 import { observeAccountLibraryState } from './account-library-observer';
 
 import type { GuestHistoryImportResult } from '@hongguo/core-client';
@@ -32,9 +34,9 @@ export function createAccountLibrary(
     actionKey();
     return undefined;
   });
-  const failure = linkedSignal(() => {
+  const failureText = linkedSignal<LocalizedText | undefined>(() => {
     scopeKey();
-    return '';
+    return undefined;
   });
   const result = linkedSignal<GuestHistoryImportResult | undefined>(() => {
     scopeKey();
@@ -58,11 +60,12 @@ export function createAccountLibrary(
     if (blocked() || !signedIn()) return;
     const owned = scope();
     busy.set('sync');
-    failure.set('');
+    failureText.set(undefined);
     try {
       await store.accountCommand({ action: 'sync' });
     } catch (cause) {
-      if (!disposed && scope() === owned) failure.set(errorMessage(cause, '同步未完成，请重试'));
+      if (!disposed && scope() === owned)
+        failureText.set(errorMessage(cause, 'errors.operation.sync'));
     } finally {
       if (!disposed) busy.set(undefined);
     }
@@ -72,7 +75,7 @@ export function createAccountLibrary(
     if (!owned || owned !== scope() || blocked() || !active() || !signedIn()) return;
     refreshReturnGuard();
     busy.set('import');
-    failure.set('');
+    failureText.set(undefined);
     result.set(undefined);
     reconciled.set(false);
     try {
@@ -84,7 +87,7 @@ export function createAccountLibrary(
       }
     } catch (cause) {
       if (!disposed && scope() === owned)
-        failure.set(errorMessage(cause, '合并结果尚未确认，请重试'));
+        failureText.set(errorMessage(cause, 'errors.operation.mergeUnconfirmed'));
     } finally {
       if (!disposed) busy.set(undefined);
     }
@@ -98,15 +101,16 @@ export function createAccountLibrary(
   };
   return {
     signedIn,
-    title: () => (signedIn() ? '我的片库' : '本机片库'),
+    title: () => (signedIn() ? t('library.title.signedIn') : t('library.title.local')),
     syncLabel: () => {
       const sync = account()?.sync;
-      if (sync?.state === 'syncing') return '正在同步';
-      if (sync?.state === 'error') return sync.error || '同步未完成';
-      if (sync?.pending) return `${sync.pending} 项待同步`;
-      return sync?.last_sync ? '已同步' : '尚未同步';
+      if (sync?.state === 'syncing') return t('library.sync.syncing');
+      if (sync?.state === 'error') return t('library.sync.incomplete');
+      if (sync?.pending) return t('library.sync.pending', { count: sync.pending });
+      return sync?.last_sync ? t('library.sync.synced') : t('library.sync.notSynced');
     },
-    syncActionLabel: () => (syncState() === 'error' ? '重试同步' : '立即同步'),
+    syncActionLabel: () =>
+      syncState() === 'error' ? t('library.sync.retry') : t('library.sync.now'),
     syncPending: () => busy() === 'sync' || syncState() === 'syncing',
     syncDisabled: () => blocked() || syncState() === 'syncing',
     sync: () => void runSync(),
@@ -115,19 +119,24 @@ export function createAccountLibrary(
       const imported = result();
       if (!imported) return '';
       if (imported.remaining)
-        return `已合并 ${imported.imported} 条记录，还剩 ${imported.remaining} 条可合并。`;
-      return imported.imported ? `已合并 ${imported.imported} 条记录。` : '没有可合并的新记录。';
+        return t('library.import.resultRemaining', {
+          imported: imported.imported,
+          remaining: imported.remaining,
+        });
+      return imported.imported
+        ? t('library.import.result', { imported: imported.imported })
+        : t('library.import.resultNone');
     },
     reconciled,
-    failure,
-    failureShown: () => !!failure() && !confirmation(),
+    failure: () => resolveText(failureText()),
+    failureShown: () => !!failureText() && !confirmation(),
     retryFailure: () => void store.refreshAccountLibraryState().catch(() => {}),
     openLibrary(kind: 'history' | 'favorites') {
       store.openLibrary(kind);
       store.restoreFocus();
     },
     openImport(restore: ImportSource['restore']) {
-      failure.set('');
+      failureText.set(undefined);
       const owned = scope();
       returnSource = { scope: owned, owns: store.focusGuard(), restore };
       confirmation.set(owned);
@@ -140,9 +149,8 @@ export function createAccountLibrary(
     importOpen: () => !!confirmation(),
     importing: () => busy() === 'import',
     importDisabled: blocked,
-    importActionLabel: () => `合并登录前观看记录（${available()}）`,
-    importDescription: () =>
-      `将合并 ${available()} 条较新的观看记录，保留原观看时间和游客记录。合并后会同步到当前账号，不包含收藏。`,
+    importActionLabel: () => t('library.import.action', { count: available() }),
+    importDescription: () => t('library.import.description', { count: available() }),
     returnImportFocus,
   };
 }

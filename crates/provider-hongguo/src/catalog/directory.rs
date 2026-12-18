@@ -125,7 +125,7 @@ fn parse(payload: &Value, series_id: &str) -> Result<Drama, CatalogError> {
             index,
             provider_id: crate::PROVIDER_ID.into(),
             video_id: vid,
-            title: Some(format!("第{index}集")),
+            title: None,
             locked: truthy(row.get("disable_play").unwrap_or(&Value::Null)),
         });
     }

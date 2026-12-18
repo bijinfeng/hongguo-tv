@@ -1,0 +1,1021 @@
+_version: 2
+
+account.title:
+  zh: "我的账号"
+  en: "My account"
+
+account.content.title:
+  zh: "我的内容"
+  en: "My content"
+
+account.content.updates:
+  zh: "应用更新"
+  en: "App updates"
+
+account.syncLabel:
+  zh: "账号与同步"
+  en: "Account & sync"
+
+account.loading:
+  zh: "账号加载中"
+  en: "Loading account"
+
+account.signInButton:
+  zh: "登录账号"
+  en: "Sign in"
+
+account.signOutButton:
+  zh: "退出登录"
+  en: "Sign out"
+
+account.signInRequired:
+  zh: "%{subject}需要登录"
+  en: "Sign in to use %{subject}"
+
+account.submit:
+  zh: "登录"
+  en: "Sign in"
+
+account.cancelSignIn:
+  zh: "取消登录"
+  en: "Cancel sign-in"
+
+account.method.label:
+  zh: "登录方式"
+  en: "Sign-in method"
+
+account.method.qr:
+  zh: "扫码登录"
+  en: "Sign in with QR code"
+
+account.method.phone:
+  zh: "手机号登录"
+  en: "Sign in with phone number"
+
+account.country.label:
+  zh: "国家或地区"
+  en: "Country or region"
+
+account.region.title:
+  zh: "地区"
+  en: "Region"
+
+account.country.chinaMainland:
+  zh: "中国大陆 +86"
+  en: "China mainland +86"
+
+account.country.hongKong:
+  zh: "中国香港 +852"
+  en: "Hong Kong +852"
+
+account.country.macao:
+  zh: "中国澳门 +853"
+  en: "Macao +853"
+
+account.country.taiwan:
+  zh: "中国台湾 +886"
+  en: "Taiwan +886"
+
+account.country.malaysia:
+  zh: "马来西亚 +60"
+  en: "Malaysia +60"
+
+account.country.singapore:
+  zh: "新加坡 +65"
+  en: "Singapore +65"
+
+account.country.indonesia:
+  zh: "印度尼西亚 +62"
+  en: "Indonesia +62"
+
+account.country.myanmar:
+  zh: "缅甸 +95"
+  en: "Myanmar +95"
+
+account.country.philippines:
+  zh: "菲律宾 +63"
+  en: "Philippines +63"
+
+account.country.vietnam:
+  zh: "越南 +84"
+  en: "Vietnam +84"
+
+account.country.cambodia:
+  zh: "柬埔寨 +855"
+  en: "Cambodia +855"
+
+account.country.japan:
+  zh: "日本 +81"
+  en: "Japan +81"
+
+account.country.southKorea:
+  zh: "韩国 +82"
+  en: "South Korea +82"
+
+account.country.uae:
+  zh: "阿拉伯联合酋长国 +971"
+  en: "United Arab Emirates +971"
+
+account.error.action:
+  zh: "账号操作未完成，请重试。"
+  en: "Account action didn't finish. Try again."
+
+account.error.cancelUnconfirmed:
+  zh: "登录取消结果尚未确认，请重试。"
+  en: "Cancel sign-in result isn't confirmed yet. Try again."
+
+account.error.invalidPhone:
+  zh: "请输入正确的手机号。"
+  en: "Enter a valid phone number."
+
+account.error.requestCode:
+  zh: "先获取验证码，或选择使用 App 已有验证码。"
+  en: "Get a verification code first, or use a code from the app."
+
+account.error.invalidCode:
+  zh: "请输入正确的验证码。"
+  en: "Enter a valid verification code."
+
+account.identity.loading:
+  zh: "正在读取账号…"
+  en: "Loading account…"
+
+account.identity.signedIn:
+  zh: "已登录"
+  en: "Signed in"
+
+account.identity.signedOut:
+  zh: "还未登录"
+  en: "Not signed in"
+
+account.phone.label:
+  zh: "手机号"
+  en: "Phone number"
+
+account.phone.sendCode:
+  zh: "获取验证码"
+  en: "Get code"
+
+account.phone.retryIn:
+  zh: "%{seconds} 秒后重试"
+  en: "Retry in %{seconds}s"
+
+account.phone.existingCode:
+  zh: "使用 App 已有验证码"
+  en: "Use code from the app"
+
+account.code.label:
+  zh: "验证码"
+  en: "Verification code"
+
+account.qr.waiting:
+  zh: "等待二维码"
+  en: "Waiting for QR code"
+
+account.qr.expired:
+  zh: "已过期"
+  en: "Expired"
+
+account.qr.refresh:
+  zh: "刷新二维码"
+  en: "Refresh QR code"
+
+account.qr.start:
+  zh: "获取登录二维码"
+  en: "Get sign-in QR code"
+
+account.qr.unavailable:
+  zh: "当前扫码登录不可用"
+  en: "QR sign-in isn't available right now"
+
+account.qr.areaLabel:
+  zh: "二维码区域，%{state}"
+  en: "QR code area, %{state}"
+
+account.qr.imageLabel:
+  zh: "红果 App 登录二维码"
+  en: "红果 app sign-in QR code"
+
+account.mfa.instruction:
+  zh: "使用 %{phone} 向 %{number} 发送以下短信"
+  en: "Send the following text message from %{phone} to %{number}"
+
+account.mfa.currentPhone:
+  zh: "当前手机号"
+  en: "current phone number"
+
+account.mfa.designatedNumber:
+  zh: "指定号码"
+  en: "the specified number"
+
+account.mfa.smsUnavailable:
+  zh: "短信内容暂不可用"
+  en: "Text message content isn't available"
+
+account.mfa.qrLabel:
+  zh: "上行短信验证二维码"
+  en: "SMS verification QR code"
+
+account.mfa.verify:
+  zh: "已发送，查询验证结果"
+  en: "Sent. Check verification result"
+
+account.login.status.pending:
+  zh: "请用红果短剧 App 扫码"
+  en: "Scan with the 红果短剧 app"
+
+account.login.status.scanned:
+  zh: "已扫码，请在手机上确认"
+  en: "Scanned. Confirm on your phone."
+
+account.login.status.processing:
+  zh: "正在确认登录"
+  en: "Confirming sign-in"
+
+account.login.status.codeSent:
+  zh: "验证码已发送"
+  en: "Verification code sent"
+
+account.login.status.uncertain:
+  zh: "发送状态未确认，请等待后重试"
+  en: "Send status isn't confirmed yet. Wait and try again."
+
+account.login.status.mfa:
+  zh: "需要短信验证"
+  en: "SMS verification required"
+
+account.login.status.expired:
+  zh: "登录已过期，请重新开始"
+  en: "Sign-in expired. Start again."
+
+account.login.status.cancelled:
+  zh: "登录已取消"
+  en: "Sign-in cancelled"
+
+account.login.status.failed:
+  zh: "登录未完成，请重试"
+  en: "Sign-in didn't finish. Try again."
+
+account.login.waiting:
+  zh: "等待登录确认"
+  en: "Waiting for sign-in confirmation"
+
+account.login.phonePending:
+  zh: "输入验证码后登录"
+  en: "Enter the verification code to sign in"
+
+library.title.signedIn:
+  zh: "我的片库"
+  en: "My library"
+
+library.title.local:
+  zh: "本机片库"
+  en: "On-device library"
+
+library.sync.syncing:
+  zh: "正在同步"
+  en: "Syncing"
+
+library.sync.incomplete:
+  zh: "同步未完成"
+  en: "Sync didn't finish"
+
+library.sync.pending:
+  zh: "%{count} 项待同步"
+  en: "%{count} waiting to sync"
+
+library.sync.synced:
+  zh: "已同步"
+  en: "Synced"
+
+library.sync.notSynced:
+  zh: "尚未同步"
+  en: "Not synced"
+
+library.sync.retry:
+  zh: "重试同步"
+  en: "Retry sync"
+
+library.sync.now:
+  zh: "立即同步"
+  en: "Sync now"
+
+library.sync.failedNotice:
+  zh: "本机记录已保留，账号同步未完成。"
+  en: "On-device records are kept, but account sync didn't finish."
+
+library.sync.pendingNotice:
+  zh: "账号有 %{count} 项待同步。"
+  en: "Account has %{count} items waiting to sync."
+
+library.sync.inProgress:
+  zh: "账号正在同步。"
+  en: "Account is syncing."
+
+library.sync.view:
+  zh: "查看同步"
+  en: "View sync"
+
+library.import.action:
+  zh: "合并登录前观看记录（%{count}）"
+  en: "Merge pre-sign-in watch history (%{count})"
+
+library.import.description:
+  zh: "将合并 %{count} 条较新的观看记录，保留原观看时间和游客记录。合并后会同步到当前账号，不包含收藏。"
+  en: "Merges %{count} newer watch history entries, keeping the original watch times and guest records. The merged history syncs to this account and doesn't include favorites."
+
+library.import.resultRemaining:
+  zh: "已合并 %{imported} 条记录，还剩 %{remaining} 条可合并。"
+  en: "Merged %{imported} records; %{remaining} still available."
+
+library.import.result:
+  zh: "已合并 %{imported} 条记录。"
+  en: "Merged %{imported} records."
+
+library.import.resultNone:
+  zh: "没有可合并的新记录。"
+  en: "No new records to merge."
+
+library.import.confirmTitle:
+  zh: "合并登录前观看记录？"
+  en: "Merge pre-sign-in watch history?"
+
+library.import.confirmAction:
+  zh: "合并记录"
+  en: "Merge records"
+
+library.import.unconfirmed:
+  zh: "合并结果未确认，已重新读取片库。"
+  en: "The merge result isn't confirmed yet. Your library was reloaded."
+
+library.action.refresh:
+  zh: "刷新"
+  en: "Refresh"
+
+library.action.refreshStatus:
+  zh: "刷新状态"
+  en: "Refresh status"
+
+library.action.done:
+  zh: "完成"
+  en: "Done"
+
+library.action.manage:
+  zh: "管理"
+  en: "Manage"
+
+library.action.viewDetails:
+  zh: "查看详情"
+  en: "View details"
+
+library.action.viewDetailsLabel:
+  zh: "查看%{title}详情"
+  en: "View details for %{title}"
+
+library.action.browse:
+  zh: "去找剧"
+  en: "Browse dramas"
+
+library.action.cancel:
+  zh: "取消"
+  en: "Cancel"
+
+library.action.close:
+  zh: "关闭"
+  en: "Close"
+
+library.action.selectAll:
+  zh: "全选"
+  en: "Select all"
+
+library.action.remove:
+  zh: "移除"
+  en: "Remove"
+
+library.contentUnavailable:
+  zh: "内容暂不可用"
+  en: "Content unavailable"
+
+library.providerUnavailable:
+  zh: "%{provider}（来源不可用）"
+  en: "%{provider} (source unavailable)"
+
+library.filter.label:
+  zh: "来源"
+  en: "Source"
+
+library.filter.allSources:
+  zh: "全部来源"
+  en: "All sources"
+
+library.tabs.label:
+  zh: "片库"
+  en: "Library"
+
+library.loading.history:
+  zh: "正在读取观看记录"
+  en: "Loading watch history"
+
+library.loading.favorites:
+  zh: "正在读取收藏"
+  en: "Loading favorites"
+
+library.empty.filteredTitle:
+  zh: "这个来源还没有记录"
+  en: "No records from this source yet"
+
+library.empty.filteredDescription:
+  zh: "切换到全部来源，或选择其他内容源查看。"
+  en: "Switch to All sources or choose another source to view."
+
+library.error.providerDisabled:
+  zh: "该记录的内容源已停用。可在设置中启用后再打开。"
+  en: "This record's source is disabled. Enable it in Settings to open it."
+
+library.operation.retryRemaining:
+  zh: "重试剩余（%{count}）"
+  en: "Retry remaining (%{count})"
+
+library.otherBusy:
+  zh: "另一栏目仍有未完成的管理操作，请切换栏目确认。"
+  en: "Another tab still has an unfinished management action. Switch tabs to confirm it."
+
+library.providerDisabledNotice:
+  zh: "来源已停用，记录仍保留。"
+  en: "The source is disabled. The record is kept."
+
+library.sourceSettings:
+  zh: "内容源设置"
+  en: "Source settings"
+
+history.title:
+  zh: "观看记录"
+  en: "Watch history"
+
+history.label.favorite:
+  zh: "%{title} · 收藏"
+  en: "%{title} · Favorite"
+
+history.label.completedEpisode:
+  zh: "%{title} · 第 %{episode} 集 · 本集已看完"
+  en: "%{title} · Episode %{episode} · Finished"
+
+history.label.completed:
+  zh: "%{title} · 本集已看完"
+  en: "%{title} · Finished"
+
+history.label.watchingEpisode:
+  zh: "%{title} · 第 %{episode} 集 · %{time}"
+  en: "%{title} · Episode %{episode} · %{time}"
+
+history.label.watching:
+  zh: "%{title} · %{time}"
+  en: "%{title} · %{time}"
+
+history.empty.title:
+  zh: "还没有观看记录"
+  en: "No watch history yet"
+
+history.empty.description:
+  zh: "看过的短剧会保存在这里，下次可以从上次的位置接着看。"
+  en: "Dramas you watch are saved here so you can pick up where you left off."
+
+history.confirm.defaultTitle:
+  zh: "删除观看记录？"
+  en: "Delete watch history?"
+
+history.confirm.removeOneTitle:
+  zh: "移除《%{title}》的观看记录？"
+  en: "Remove %{title} from watch history?"
+
+history.confirm.removeSelectedTitle:
+  zh: "删除所选观看记录？"
+  en: "Delete selected watch history?"
+
+history.confirm.clearTitle:
+  zh: "清空本机观看记录？"
+  en: "Clear on-device watch history?"
+
+history.confirm.removeSingleDescription:
+  zh: "仅删除本机观看记录和已保存的观看位置，再次播放会重新记录。"
+  en: "Deletes the watch history entry and saved position on this device. Playing again records it anew."
+
+history.confirm.removeSelectedDescription:
+  zh: "将删除本机 %{count} 条观看记录和已保存的观看位置，再次播放会重新记录。"
+  en: "Deletes %{count} watch history entries and their saved positions on this device. Playing again records them anew."
+
+history.confirm.removeRecord:
+  zh: "移除记录"
+  en: "Remove record"
+
+history.confirm.deleteRecords:
+  zh: "删除记录"
+  en: "Delete records"
+
+history.clear.action:
+  zh: "清空本机记录"
+  en: "Clear watch history"
+
+history.clear.blocked:
+  zh: "切换全部来源后可清空本机记录"
+  en: "Switch to All sources to clear on-device watch history"
+
+history.row.removeLabel:
+  zh: "移除%{title}的观看记录"
+  en: "Remove %{title} from watch history"
+
+history.operation.confirmResult:
+  zh: "确认删除结果"
+  en: "Confirm removal result"
+
+history.operation.pending:
+  zh: "正在删除观看记录（%{completed}/%{total}）…"
+  en: "Removing watch history (%{completed}/%{total})…"
+
+history.operation.unresolved:
+  zh: "删除结果尚未确认，请确认结果后再继续管理。"
+  en: "The removal result isn't confirmed yet. Confirm it before continuing."
+
+history.operation.partial:
+  zh: "已删除 %{completed} 条，还有 %{remaining} 条未删除。"
+  en: "%{completed} removed, %{remaining} remaining."
+
+history.selected.delete:
+  zh: "删除所选（%{count}）"
+  en: "Delete selected (%{count})"
+
+history.stats.title:
+  zh: "观看统计"
+  en: "Watch stats"
+
+history.stats.reset:
+  zh: "重置统计"
+  en: "Reset stats"
+
+history.stats.hide:
+  zh: "收起"
+  en: "Hide"
+
+history.stats.hideStats:
+  zh: "收起统计"
+  en: "Hide stats"
+
+history.stats.loading:
+  zh: "正在读取观看统计…"
+  en: "Loading watch stats…"
+
+history.stats.unavailable:
+  zh: "暂时没有可显示的观看统计。开始观看后会出现在这里。"
+  en: "No watch stats to show yet. Start watching and they'll appear here."
+
+history.stats.period.label:
+  zh: "统计周期"
+  en: "Stats period"
+
+history.stats.period.today:
+  zh: "今天"
+  en: "Today"
+
+history.stats.period.week:
+  zh: "近 7 天"
+  en: "Last 7 days"
+
+history.stats.period.month:
+  zh: "近 31 天"
+  en: "Last 31 days"
+
+history.stats.periodEmpty:
+  zh: "这个周期还没有观看统计。开始观看后会显示在这里。"
+  en: "No watch stats for this period yet. Start watching and they'll appear here."
+
+history.stats.totalLabel:
+  zh: "累计观看"
+  en: "Total watched"
+
+history.stats.sinceLabel:
+  zh: "统计起点"
+  en: "Tracking since"
+
+history.stats.recent7:
+  zh: "最近 7 天"
+  en: "Last 7 days"
+
+history.stats.barLabel:
+  zh: "%{day} %{duration}"
+  en: "%{day} %{duration}"
+
+history.stats.contentTypes:
+  zh: "内容类型"
+  en: "Content type"
+
+history.stats.genres:
+  zh: "题材"
+  en: "Genre"
+
+history.stats.bucketLabel:
+  zh: "%{label} · %{duration}"
+  en: "%{label} · %{duration}"
+
+history.stats.duration.minutes:
+  zh: "%{minutes} 分钟"
+  en: "%{minutes} min"
+
+history.stats.duration.hoursMinutes:
+  zh: "%{hours} 小时 %{rest} 分钟"
+  en: "%{hours} hr %{rest} min"
+
+history.stats.duration.hours:
+  zh: "%{hours} 小时"
+  en: "%{hours} hr"
+
+history.stats.contentType.real:
+  zh: "真人"
+  en: "Live action"
+
+history.stats.contentType.comic:
+  zh: "漫剧"
+  en: "Comic drama"
+
+history.stats.contentType.ai:
+  zh: "AI"
+  en: "AI"
+
+history.stats.contentType.unknown:
+  zh: "未知"
+  en: "Unknown"
+
+history.stats.resetConfirmTitle:
+  zh: "重置观看统计？"
+  en: "Reset watch stats?"
+
+history.stats.resetConfirmDescription:
+  zh: "仅重置当前设备当前用户的观看统计，观看记录和播放进度不会删除。"
+  en: "This resets watch stats for the current user on this device only. Watch history and playback progress stay."
+
+favorites.title:
+  zh: "收藏"
+  en: "Favorites"
+
+favorites.empty.title:
+  zh: "还没有收藏的短剧"
+  en: "No favorites yet"
+
+favorites.empty.description:
+  zh: "在详情页点「收藏」，这部剧就会保存在这里。"
+  en: "Tap Favorite on a detail page to keep a drama here."
+
+favorites.operation.confirmResult:
+  zh: "确认收藏处理结果"
+  en: "Confirm favorites result"
+
+favorites.operation.pending:
+  zh: "正在处理收藏（%{completed}/%{total}）…"
+  en: "Updating favorites (%{completed}/%{total})…"
+
+favorites.operation.unresolved:
+  zh: "收藏处理结果尚未确认，请确认结果后再继续管理。"
+  en: "The favorites result isn't confirmed yet. Confirm it before continuing."
+
+favorites.operation.partial:
+  zh: "已处理 %{completed} 条，还有 %{remaining} 条未处理。"
+  en: "%{completed} updated, %{remaining} remaining."
+
+favorites.confirm.removeOneTitle:
+  zh: "取消收藏《%{title}》？"
+  en: "Remove %{title} from favorites?"
+
+favorites.confirm.removeSelectedTitle:
+  zh: "取消收藏所选短剧？"
+  en: "Remove selected dramas from favorites?"
+
+favorites.confirm.clearTitle:
+  zh: "清空本机收藏？"
+  en: "Clear on-device favorites?"
+
+favorites.confirm.clearSyncedDescription:
+  zh: "仅清空本机收藏，不取消账号云端收藏；观看记录保留。"
+  en: "Clears favorites on this device only. Cloud favorites and watch history stay."
+
+favorites.confirm.clearLocalDescription:
+  zh: "仅清空本机收藏，观看记录保留。"
+  en: "Clears favorites on this device only. Watch history stays."
+
+favorites.confirm.removeSyncedDescription:
+  zh: "取消收藏会同步到当前账号；观看记录保留。"
+  en: "Removing favorites syncs to your account. Watch history stays."
+
+favorites.confirm.removeLocalDescription:
+  zh: "从本机收藏移除，观看记录保留。"
+  en: "Removes favorites on this device. Watch history stays."
+
+favorites.selected.remove:
+  zh: "取消收藏所选（%{count}）"
+  en: "Remove selected from favorites (%{count})"
+
+favorites.clear.blocked:
+  zh: "切换全部来源后可清空本机收藏"
+  en: "Switch to All sources to clear on-device favorites"
+
+favorites.clear.action:
+  zh: "清空本机收藏"
+  en: "Clear favorites"
+
+favorites.action.remove:
+  zh: "取消收藏"
+  en: "Remove from favorites"
+
+favorites.row.unfavoriteLabel:
+  zh: "取消收藏%{title}"
+  en: "Remove %{title} from favorites"
+
+favorites.retry.confirmPrevious:
+  zh: "确认上一条收藏结果"
+  en: "Confirm previous favorite result"
+
+favorites.retry.confirmCurrent:
+  zh: "确认收藏结果"
+  en: "Confirm favorite result"
+
+favorites.retry.favorite:
+  zh: "重试收藏"
+  en: "Retry favorite"
+
+favorites.retry.unfavorite:
+  zh: "重试取消收藏"
+  en: "Retry remove from favorites"
+
+favorites.result.unconfirmed:
+  zh: "收藏结果尚未确认，请重试。"
+  en: "The favorite result isn't confirmed yet. Try again."
+
+favorites.previous.unconfirmed:
+  zh: "上一条收藏结果尚未确认，请先确认结果后再继续收藏。"
+  en: "The previous favorite result isn't confirmed yet. Confirm it before favoriting again."
+
+following.title:
+  zh: "追更"
+  en: "Following"
+
+following.benefit:
+  zh: "在详情页点「追更」，就能在这里查看更新。"
+  en: "Tap Follow on a drama's detail page to see updates here."
+
+following.loading:
+  zh: "正在读取追更"
+  en: "Loading following"
+
+following.empty.stale:
+  zh: "上次读取时没有追更"
+  en: "No followed dramas in the last read"
+
+following.empty.none:
+  zh: "还没有追更的剧"
+  en: "No followed dramas yet"
+
+following.action.follow:
+  zh: "追更"
+  en: "Follow"
+
+following.action.following:
+  zh: "已追更"
+  en: "Following"
+
+following.action.ended:
+  zh: "已完结"
+  en: "Ended"
+
+following.action.unfollow:
+  zh: "取消追更"
+  en: "Unfollow"
+
+following.action.unfollowLabel:
+  zh: "取消追更%{title}"
+  en: "Unfollow %{title}"
+
+following.action.retryFollow:
+  zh: "重试追更"
+  en: "Retry follow"
+
+following.action.retryUnfollow:
+  zh: "重试取消追更"
+  en: "Retry unfollow"
+
+following.action.unconfirmed:
+  zh: "请求已提交，追更结果待确认。"
+  en: "Request submitted. Your following change is awaiting confirmation."
+
+following.action.unknown:
+  zh: "追更结果待确认，请先刷新状态。"
+  en: "The following change isn't confirmed yet. Refresh first."
+
+following.action.stale:
+  zh: "当前追更列表尚未刷新。"
+  en: "Your following list hasn't refreshed yet."
+
+following.action.loading:
+  zh: "正在读取追更状态…"
+  en: "Loading following status…"
+
+following.error.unconfirmed:
+  zh: "操作已受理，追更状态尚未确认"
+  en: "Request accepted. Following status isn't confirmed yet."
+
+following.error.unknown:
+  zh: "操作结果未知，请刷新状态"
+  en: "The result is unknown. Refresh to check."
+
+following.row.actionsLabel:
+  zh: "%{title}的追更操作"
+  en: "Following actions for %{title}"
+
+following.caption.ended:
+  zh: "已完结"
+  en: "Ended"
+
+following.caption.ongoing:
+  zh: "连载中"
+  en: "Ongoing"
+
+following.caption.latestWatched:
+  zh: "上次看到第 %{episode} 集"
+  en: "Last watched: Episode %{episode}"
+
+following.caption.caughtUp:
+  zh: "已看到最新集"
+  en: "Caught up"
+
+reminders.title:
+  zh: "预约"
+  en: "Reminders"
+
+reminders.benefit:
+  zh: "在未上线的剧集上点「预约」，上线时会提醒你。"
+  en: "Tap Remind me on an upcoming episode and we'll let you know when it's released."
+
+reminders.loading:
+  zh: "正在读取预约"
+  en: "Loading reminders"
+
+reminders.mode.online:
+  zh: "已上线"
+  en: "Released"
+
+reminders.mode.upcoming:
+  zh: "待上线"
+  en: "Upcoming"
+
+reminders.empty.stale:
+  zh: "上次读取时没有%{status}预约。"
+  en: "No %{status} reminders in the last read."
+
+reminders.empty.none:
+  zh: "暂无%{status}的预约。"
+  en: "No %{status} reminders yet."
+
+reminders.action.remindMe:
+  zh: "预约"
+  en: "Remind me"
+
+reminders.action.reminderSet:
+  zh: "已预约"
+  en: "Reminder set"
+
+reminders.action.notOpen:
+  zh: "尚未开放预约"
+  en: "Reminders aren't open yet"
+
+reminders.action.cancel:
+  zh: "取消预约"
+  en: "Cancel reminder"
+
+reminders.action.cancelLabel:
+  zh: "取消预约%{title}"
+  en: "Cancel reminder for %{title}"
+
+reminders.action.retryRemind:
+  zh: "重试预约"
+  en: "Retry reminder"
+
+reminders.action.retryCancel:
+  zh: "重试取消预约"
+  en: "Retry cancel reminder"
+
+reminders.action.unconfirmed:
+  zh: "请求已提交，预约结果待确认。"
+  en: "Request submitted. Your reminder change is awaiting confirmation."
+
+reminders.action.unknown:
+  zh: "预约结果待确认，请先刷新状态。"
+  en: "The reminder change isn't confirmed yet. Refresh first."
+
+reminders.action.stale:
+  zh: "当前预约列表尚未刷新。"
+  en: "Your reminder list hasn't refreshed yet."
+
+reminders.action.loading:
+  zh: "正在读取预约状态…"
+  en: "Loading reminder status…"
+
+reminders.error.unconfirmed:
+  zh: "操作已受理，预约状态尚未确认"
+  en: "Request accepted. Reminder status isn't confirmed yet."
+
+reminders.error.unknown:
+  zh: "操作结果未知，请刷新状态"
+  en: "The result is unknown. Refresh to check."
+
+reminders.statusLabel:
+  zh: "预约状态"
+  en: "Reminder status"
+
+reminders.row.actionsLabel:
+  zh: "%{title}的预约操作"
+  en: "Reminder actions for %{title}"
+
+reminders.cannotCancel:
+  zh: "暂时无法取消预约"
+  en: "Can't cancel this reminder right now"
+
+reminders.action.calendar:
+  zh: "去上新日历"
+  en: "Open release calendar"
+
+reminders.publish.releaseAt:
+  zh: "%{time} 上线"
+  en: "Releases %{time}"
+
+notifications.title:
+  zh: "更新提醒"
+  en: "Notifications"
+
+notifications.loading:
+  zh: "正在读取更新提醒"
+  en: "Loading notifications"
+
+notifications.stale:
+  zh: "显示上次读取的更新提醒。"
+  en: "Showing the notifications from the last read."
+
+notifications.empty.title:
+  zh: "还没有更新提醒"
+  en: "No notifications yet"
+
+notifications.description.desktop:
+  zh: "追更有更新或预约的剧上线时，会在这里提醒你。"
+  en: "Notifications appear here when followed dramas get new episodes or a drama you set a reminder for is released."
+
+notifications.description.tv:
+  zh: "追更的剧有新集时，会在这里提醒你一次。"
+  en: "We'll notify you here once when a followed drama has a new episode."
+
+notifications.benefit.tvSignedOut:
+  zh: "追更的剧有新集时，会在 App 内提醒你一次。"
+  en: "We'll notify you in the app once when a followed drama has a new episode."
+
+notifications.unreadCount:
+  zh: "%{count} 条未读"
+  en: "%{count} unread"
+
+notifications.unread:
+  zh: "未读"
+  en: "Unread"
+
+notifications.markAllRead:
+  zh: "全部标为已读"
+  en: "Mark all as read"
+
+notifications.action.markRead:
+  zh: "标为已读"
+  en: "Mark as read"
+
+notifications.action.markReadLabel:
+  zh: "将%{title}标为已读"
+  en: "Mark %{title} as read"
+
+notifications.episode:
+  zh: "第 %{episode} 集"
+  en: "Episode %{episode}"
+
+notifications.item.label.followUpdate:
+  zh: "追更有更新"
+  en: "Following update"
+
+notifications.item.label.reservationOnline:
+  zh: "预约已上线"
+  en: "Reminder released"
+
+notifications.item.detail.followUpdateEpisode:
+  zh: "更新至第 %{episode} 集"
+  en: "Episode %{episode}"
+
+notifications.item.detail.reservationOnline:
+  zh: "已上线"
+  en: "Released"
+
+notifications.error.refresh:
+  zh: "更新提醒刷新失败，请稍后重试"
+  en: "Couldn't refresh notifications. Try again later."
+
+notifications.error.unknown:
+  zh: "已读结果未知，请刷新状态"
+  en: "Read status is unknown. Refresh to check."

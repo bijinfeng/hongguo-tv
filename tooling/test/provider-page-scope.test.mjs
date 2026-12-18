@@ -1,4 +1,17 @@
 import assert from 'node:assert/strict';
+import { i18nURL } from './i18n-mock.mjs';
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'nsh/i18n') return { url: i18nURL, shortCircuit: true };
+    if (
+      specifier.startsWith('./') &&
+      !specifier.endsWith('.ts') &&
+      context.parentURL?.includes('/packages/')
+    )
+      return next(`${specifier}.ts`, context);
+    return next(specifier, context);
+  },
+});
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 

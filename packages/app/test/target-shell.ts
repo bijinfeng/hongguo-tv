@@ -1,4 +1,5 @@
-import { expect, open, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, type StubRequest, type StubResponse } from 'nsh/test';
+import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
 /**

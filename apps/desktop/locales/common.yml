@@ -1,0 +1,29 @@
+_version: 2
+
+language.name:
+  zh: "简体中文"
+  en: "English"
+
+settings.language.label:
+  zh: "语言"
+  en: "Language"
+
+settings.language.system:
+  zh: "跟随系统"
+  en: "System"
+
+history.progress.episodeCompleted:
+  zh: "第 %{episode} 集 · 本集已看完"
+  en: "Episode %{episode} · Finished"
+
+history.progress.episodeWatching:
+  zh: "第 %{episode} 集 · 看到 %{time}"
+  en: "Episode %{episode} · Watched to %{time}"
+
+history.progress.completed:
+  zh: "本集已看完"
+  en: "Finished"
+
+history.progress.watching:
+  zh: "看到 %{time}"
+  en: "Watched to %{time}"

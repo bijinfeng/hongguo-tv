@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import {
   Button,
@@ -11,6 +12,7 @@ import {
 import { Notice, SkeletonRegion, space } from '@hongguo/ui';
 import { View, effect, type ViewProps, type ViewRef } from 'nsh';
 import { BellRing } from 'nsh-icon-lucide';
+import { dramaTitle } from '../content-labels';
 
 import type { Account, NotificationItem } from '@hongguo/core-client';
 import type { Store } from '../store';
@@ -26,21 +28,27 @@ import {
 import type { PersonalListSource } from './personal-list';
 
 export function notificationLabel(item: NotificationItem): string {
-  return item.kind === 'reservation_online' ? '预约已上线' : '追更有更新';
+  return item.kind === 'reservation_online'
+    ? t('notifications.item.label.reservationOnline')
+    : t('notifications.item.label.followUpdate');
 }
 
-/** The title names what happened; the detail line uses the backend's own message. */
+/** The title is the drama title; an absent title uses the localized fallback. */
+export function notificationTitle(item: NotificationItem): string {
+  return dramaTitle(item.title);
+}
+
+/** The detail line is derived from the structured kind and episode, never the backend message. */
 export function notificationDetail(item: NotificationItem): string {
-  const message = (item.message ?? '').trim();
-  return message || notificationLabel(item);
+  if (item.kind === 'reservation_online') return t('notifications.item.detail.reservationOnline');
+  return item.episode !== undefined
+    ? t('notifications.item.detail.followUpdateEpisode', { episode: item.episode })
+    : notificationLabel(item);
 }
 
-/** Whether the backend's message only repeats the episode, so a second episode line would echo it. */
+/** Whether the detail line already names the episode, so a second episode line would repeat it. */
 export function notificationRepeatsEpisode(item: NotificationItem): boolean {
-  return (
-    item.episode !== undefined &&
-    notificationDetail(item).replace(/\s+/g, '') === `更新至第${item.episode}集`
-  );
+  return item.kind === 'follow_update' && item.episode !== undefined;
 }
 
 export type NotificationsRegister = PersonalRowRegister;
@@ -174,7 +182,7 @@ export function NotificationsSkeleton(props: {
 }) {
   return (
     <SkeletonRegion
-      label="正在读取更新提醒"
+      label={t('notifications.loading')}
       testID="notifications-pending"
       class="flex-col"
       style={{ gap: space('sm'), paddingVertical: props.paddingVertical }}
@@ -208,7 +216,7 @@ export function NotificationsFailure(props: { page: NotificationsPageState }) {
 
 /** Rows from the last successful read stay on screen and say so. */
 export function NotificationsStale(props: { page: NotificationsPageState }) {
-  return <Notice message="显示上次读取的更新提醒。" retry={props.page.refresh} />;
+  return <Notice message={t('notifications.stale')} retry={props.page.refresh} />;
 }
 
 /** Signed in with nothing to report. `description` is each layout's own sentence. */
@@ -220,7 +228,7 @@ export function NotificationsEmpty(props: { description: string }) {
           <EmptyMedia variant="icon">
             <Icon icon={BellRing} />
           </EmptyMedia>
-          <EmptyTitle>还没有更新提醒</EmptyTitle>
+          <EmptyTitle>{t('notifications.empty.title')}</EmptyTitle>
           <EmptyDescription>{props.description}</EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -240,9 +248,9 @@ export function NotificationsMarkAll(props: { page: NotificationsPageState; clas
         loading={page.notifications.mutation()?.all === true}
         disabled={page.notifications.busy() || !page.active()}
         onPress={page.markAll}
-        accessibilityLabel="全部标为已读"
+        accessibilityLabel={t('notifications.markAllRead')}
       >
-        {'全部标为已读'}
+        {t('notifications.markAllRead')}
       </Button>
     </If>
   );

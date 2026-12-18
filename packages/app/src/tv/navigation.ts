@@ -1,10 +1,11 @@
+import { t, type TranslationKey } from 'nsh/i18n';
 import { createTargetPolicy } from '../navigation-policy';
 import { sectionLabels } from '../sections';
 
 const personalSections = new Set(['history', 'following', 'reservations', 'notifications']);
-const tvAliases: Partial<Record<keyof typeof sectionLabels, string>> = {
-  home: '精选',
-  rankings: '榜单',
+const tvAliasKeys: Partial<Record<keyof typeof sectionLabels, TranslationKey>> = {
+  home: 'nav.featured',
+  rankings: 'nav.rankingsTv',
 };
 
 /** TV policy: remote navigation owns Mine/exit roots and opens updates in place. */
@@ -29,10 +30,11 @@ export const tvNavigationPolicy = createTargetPolicy({
     if (section === 'home') return { kind: 'confirm-exit' };
     return { kind: 'navigate', destination: 'home' };
   },
-  sectionLabel: (name, libraryKind) =>
-    name === 'history' && libraryKind === 'favorites'
-      ? '收藏'
-      : (tvAliases[name] ?? sectionLabels[name]),
+  sectionLabel: (name, libraryKind) => {
+    if (name === 'history' && libraryKind === 'favorites') return t('nav.favorites');
+    const alias = tvAliasKeys[name];
+    return alias ? t(alias) : sectionLabels[name];
+  },
   rootDestination(context) {
     const section = context.section();
     if (section === 'search') return context.searchSource();

@@ -1,4 +1,5 @@
 import { Scroll, Text, View, fontScale, platform } from 'nsh';
+import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import { BackButton, Notice, RemoteKeyboard, space, tvFocusClass } from '@hongguo/ui';
 import { SearchForm } from '../SearchForm';
@@ -92,17 +93,19 @@ export function Search(props: { store: Store }) {
                   variant="ghost"
                   size="sm"
                   onPress={props.store.clearQuery}
-                  accessibilityLabel="清除搜索"
+                  accessibilityLabel={t('search.clearQuery')}
                 >
-                  {'清除搜索'}
+                  {t('search.clearQuery')}
                 </Button>
               </If>
             </View>
           }
           stale={<Notice message={page.staleMessage()} />}
-          pending={<Text class="text-base text-muted-foreground">正在找剧…</Text>}
+          pending={
+            <Text class="text-base text-muted-foreground">{t('browse.loadingProgress')}</Text>
+          }
           discoveryVariant="outline"
-          discoveryTitle={() => '试试这些故事'}
+          discoveryTitle={() => t('search.discovery.story')}
           resultsTestID="results"
           moreInlineError={false}
           moreCentered={false}

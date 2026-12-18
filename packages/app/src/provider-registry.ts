@@ -9,6 +9,7 @@ import type {
   ProviderPluginInfo,
 } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
+import { resolveText, type LocalizedText } from './i18n';
 
 export type ProviderRegistryState = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -21,9 +22,9 @@ export function createProviderRegistry(
   const providers = signal<ProviderDescriptor[]>([]);
   const details = signal<Record<string, ProviderPluginInfo>>({});
   const state = signal<ProviderRegistryState>('idle');
-  const error = signal('');
+  const error = signal<LocalizedText | undefined>(undefined);
   const actionState = signal<'idle' | 'loading' | 'error'>('idle');
-  const actionError = signal('');
+  const actionError = signal<LocalizedText | undefined>(undefined);
   let abort: AbortController | undefined;
   let actionAbort: AbortController | undefined;
   let revision = 0;
@@ -39,7 +40,7 @@ export function createProviderRegistry(
     const controller = new AbortController();
     abort = controller;
     state.set('loading');
-    error.set('');
+    error.set(undefined);
     try {
       const list = await request<ProviderList>('/api/v1/providers', controller.signal);
       if (owner !== revision || controller.signal.aborted || disposed) return;
@@ -68,7 +69,7 @@ export function createProviderRegistry(
       if (owner !== revision || controller.signal.aborted || disposed) return;
       console.warn('来源列表加载失败', failure);
       state.set('error');
-      error.set(errorMessage(failure, '内容源未能加载'));
+      error.set(errorMessage(failure, 'errors.operation.sourceLoad'));
     } finally {
       if (owner === revision && !disposed) abort = undefined;
     }
@@ -114,7 +115,7 @@ export function createProviderRegistry(
     const controller = new AbortController();
     actionAbort = controller;
     actionState.set('loading');
-    actionError.set('');
+    actionError.set(undefined);
     try {
       const result = await request<ProviderPluginChangeResult>(
         '/api/v1/providers/change',
@@ -143,7 +144,7 @@ export function createProviderRegistry(
     } catch (failure) {
       if (!controller.signal.aborted && !disposed) {
         actionState.set('error');
-        actionError.set(errorMessage(failure, '内容源操作失败'));
+        actionError.set(errorMessage(failure, 'errors.operation.sourceAction'));
       }
       throw failure;
     } finally {
@@ -162,9 +163,9 @@ export function createProviderRegistry(
       return details()[providerId];
     },
     state: () => state(),
-    error: () => error(),
+    error: () => resolveText(error()),
     actionState: () => actionState(),
-    actionError: () => actionError(),
+    actionError: () => resolveText(actionError()),
     enabled,
     searchable,
     descriptor(providerId: string) {

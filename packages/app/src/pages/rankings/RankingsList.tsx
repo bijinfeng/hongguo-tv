@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Skeleton } from 'nsh-longbridge';
 import { List, View, cleanup, effect, signal, type JSX, type ListRef, type ViewRef } from 'nsh';
 import { collectionTargetVisible } from '../../collection-visibility';
@@ -5,6 +6,7 @@ import { CardControls, PosterCardSkeleton, RankingCard, SkeletonRegion, space } 
 import { rankingIdentity, rankingTestID, type RankingsController } from '../../rankings';
 import type { BrowsePagination } from '../../browse-pagination';
 import { RANKING_ROW_SAFE } from './layout';
+import { actorName, dramaTitle } from '../../content-labels';
 import { tvColumns } from '../../shell/tv-layout';
 
 import type { Drama, RankItem } from '@hongguo/core-client';
@@ -226,7 +228,9 @@ export function RankingsList(props: RankingsListProps) {
     };
   };
   const title = (item: RankItem) =>
-    item.entry.kind === 'drama' ? item.entry.drama.title : item.entry.actor.name;
+    item.entry.kind === 'drama'
+      ? dramaTitle(item.entry.drama.title)
+      : actorName(item.entry.actor.name);
   const subtitle = (item: RankItem) =>
     item.entry.kind === 'drama' ? item.entry.drama.intro : item.entry.actor.description;
   const cover = (item: RankItem) =>
@@ -278,7 +282,7 @@ export function RankingsList(props: RankingsListProps) {
           }}
         >
           <CardControls
-            label="榜单条目"
+            label={t('rankings.list.label')}
             class={props.layout.controlsClass}
             onNavigate={props.onNavigate}
             gap={props.layout.controlsGap}
@@ -308,7 +312,11 @@ export function RankingsList(props: RankingsListProps) {
                           metadata={metadata(item())}
                           rank={rankFor(item(), index() * columns() + slot())}
                           reserveRankLane={ranked()}
-                          actionLabel={item().entry.kind === 'drama' ? '查看详情' : '查看作品'}
+                          actionLabel={
+                            item().entry.kind === 'drama'
+                              ? t('rankings.action.drama')
+                              : t('rankings.action.actor')
+                          }
                           actionPlacement={props.layout.actionPlacement}
                           density="compact"
                           surface={props.layout.surface}
@@ -366,7 +374,7 @@ export function RankingsPending(props: { layout: RankingsListLayout }) {
   const renderWidth = () => props.layout.cardWidth(cardWidth());
   if (props.layout.pending === 'poster')
     return (
-      <SkeletonRegion label="正在加载榜单" testID="ranking-pending" class="flex-1">
+      <SkeletonRegion label={t('rankings.loading')} testID="ranking-pending" class="flex-1">
         <View
           class="flex-row"
           style={{ gap: space('md'), padding: RANKING_ROW_SAFE }}
@@ -386,7 +394,7 @@ export function RankingsPending(props: { layout: RankingsListLayout }) {
     );
   const cover = { width: 70, height: 94 };
   return (
-    <SkeletonRegion label="正在加载榜单" testID="ranking-pending" class="flex-1">
+    <SkeletonRegion label={t('rankings.loading')} testID="ranking-pending" class="flex-1">
       {/* Mirrors the loaded list: the rows carry the same gutter, and the surrounding view reaches
           past the column by it, so the rounded rows land on the filter band's edges. */}
       <View style={{ marginHorizontal: -RANKING_ROW_SAFE }}>

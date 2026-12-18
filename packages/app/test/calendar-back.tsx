@@ -1,4 +1,5 @@
-import { expect, open, test } from 'nsh/test';
+import { expect, test } from 'nsh/test';
+import { open } from './open';
 
 /** Back ownership is checked without a media/native host or real content requests. */
 export function registerCalendarBackTests(entry = './Preview.tsx') {

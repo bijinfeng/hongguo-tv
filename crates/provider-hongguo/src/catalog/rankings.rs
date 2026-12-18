@@ -200,7 +200,7 @@ fn ranked_drama(row: &Value) -> Option<Drama> {
     Some(Drama {
         provider_id: crate::PROVIDER_ID.into(),
         series_id,
-        title: text(&row["title"], 100).unwrap_or_else(|| "未命名短剧".into()),
+        title: text(&row["title"], 100).unwrap_or_default(),
         cover_fallback: super::parse::cover_fallback(&cover),
         cover,
         intro: text(&row["video_desc"], 1024).unwrap_or_default(),
@@ -299,7 +299,7 @@ pub fn parse_rankings(body: &[u8], query: &RankQuery) -> Result<RankResult, Cata
             let actor = ActorSummary {
                 provider_id: crate::PROVIDER_ID.into(),
                 id,
-                name: text(&base["user_name"], 100).unwrap_or_else(|| "未知演员".into()),
+                name: text(&base["user_name"], 100).unwrap_or_default(),
                 avatar: (!avatar.is_empty()).then_some(avatar),
                 description: text(&row["intro"], 1024),
             };

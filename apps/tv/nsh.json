@@ -8,6 +8,7 @@
   "rust": "native",
   "theme": "../../packages/ui/theme.tv.json",
   "appearance": "system",
+  "timeZones": ["Asia/Shanghai"],
   "capabilities": {
     "network": {
       "hosts": ["127.0.0.1", "*.byteimg.com", "*.byteacctimg.com", "*.fqnovelpic.com"]

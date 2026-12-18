@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { cleanup, effect, signal, token, View } from 'nsh';
 import { Popover, Slider } from 'nsh-longbridge';
 import { CinemaButton, CinemaText, controlMetrics, radius, space } from '@hongguo/ui';
@@ -81,7 +82,7 @@ export function PlayerVolume(props: {
             testID="player-volume"
             media
             iconOnly
-            label="调节音量"
+            label={t('player.adjustVolume')}
             icon={props.value ? Volume2 : VolumeX}
             disabled={props.disabled}
             onPress={() => publish(!open())}
@@ -129,7 +130,7 @@ export function PlayerVolume(props: {
         >
           <Slider
             testID="player-volume-slider"
-            accessibilityLabel="音量"
+            accessibilityLabel={t('player.volume')}
             value={Math.round(props.value * 100)}
             min={0}
             max={100}

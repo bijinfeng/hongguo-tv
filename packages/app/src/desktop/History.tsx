@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Button, Checkbox, Tabs, TabsList, TabsTrigger } from 'nsh-longbridge';
 import {
   Cover,
@@ -11,6 +12,7 @@ import {
 } from '@hongguo/ui';
 import { List, View } from 'nsh';
 import { LibrarySyncNotice } from '../LibrarySyncNotice';
+import { dramaTitle } from '../content-labels';
 import { PageScroll } from './PageScroll';
 import { businessCover } from '../business-row';
 import {
@@ -48,16 +50,18 @@ export function History(props: { store: Store }) {
       <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
         {/* The heading names the page, and the tab switches it: a fixed 观看记录 would mislabel the
             收藏 view, and would repeat the tab a second time. */}
-        <UiText role="page">{page.favorites() ? '收藏' : '观看记录'}</UiText>
+        <UiText role="page">{t(page.favorites() ? 'favorites.title' : 'history.title')}</UiText>
         <View class="flex-row flex-wrap" style={{ gap: space('xs') }}>
           <Button
             variant="outline"
             testID="history-statistics"
             ref={page.statisticsRef}
             onPress={page.toggleStatistics}
-            accessibilityLabel={page.statisticsOpen() ? '收起统计' : '观看统计'}
+            accessibilityLabel={t(
+              page.statisticsOpen() ? 'history.stats.hideStats' : 'history.stats.title',
+            )}
           >
-            {page.statisticsOpen() ? '收起统计' : '观看统计'}
+            {t(page.statisticsOpen() ? 'history.stats.hideStats' : 'history.stats.title')}
           </Button>
           <Button
             variant="outline"
@@ -65,9 +69,11 @@ export function History(props: { store: Store }) {
             ref={(ref) => page.register('manage', ref)}
             disabled={!page.enabled() || (!page.managing() && !page.entries().length)}
             onPress={() => void page.toggleManaging()}
-            accessibilityLabel={page.managing() ? '完成' : '管理'}
+            accessibilityLabel={t(
+              page.managing() ? 'library.action.done' : 'library.action.manage',
+            )}
           >
-            {page.managing() ? '完成' : '管理'}
+            {t(page.managing() ? 'library.action.done' : 'library.action.manage')}
           </Button>
         </View>
       </View>
@@ -76,8 +82,8 @@ export function History(props: { store: Store }) {
         onChange={({ value }) => page.changeKind(value)}
         testID="library-tabs"
       >
-        <TabsList accessibilityLabel="片库">
-          <Each of={libraryTabs} key={(option) => option.value}>
+        <TabsList accessibilityLabel={t('library.tabs.label')}>
+          <Each of={libraryTabs()} key={(option) => option.value}>
             {(option) => (
               <TabsTrigger value={option().value} testID={`${'library-tabs'}-${option().value}`}>
                 {option().title}
@@ -87,7 +93,7 @@ export function History(props: { store: Store }) {
         </TabsList>
       </Tabs>
       <ProviderFilter
-        label="来源"
+        label={t('library.filter.label')}
         value={page.providerFilter()}
         items={page.providerOptions()}
         onChange={page.changeProvider}
@@ -113,7 +119,7 @@ export function History(props: { store: Store }) {
         <HistoryManageBar page={page} size="sm" paddingHorizontal={space('md')} />
       </If>
       <If when={page.otherBusy()}>
-        <Notice message="另一栏目仍有未完成的管理操作，请切换栏目确认。" />
+        <Notice message={t('library.otherBusy')} />
       </If>
       <If when={page.operationMessage() || page.localError()}>
         <HistoryOperation page={page}>
@@ -202,14 +208,14 @@ function DesktopHistoryRow(props: {
           checked={props.checked ?? false}
           disabled={props.disabled}
           onChange={(event) => props.page.select(props.page.identity(props.entry), event.checked)}
-          accessibilityLabel={props.entry.drama.title}
+          accessibilityLabel={dramaTitle(props.entry.drama.title)}
           ref={(ref) => row.selectRef.set(ref.node)}
         />
       </If>
       <View style={businessCover.card}>
         <Cover
           src={props.entry.drama.cover_fallback || props.entry.drama.cover}
-          title={props.entry.drama.title}
+          title={dramaTitle(props.entry.drama.title)}
           class="w-full h-full"
           compactPlaceholder
         />
@@ -224,9 +230,9 @@ function DesktopHistoryRow(props: {
         <If when={!props.page.sourceAvailable(props.entry)}>
           <ProviderNotice
             name={props.page.providerName(props.entry)}
-            message="来源已停用，记录仍保留。"
+            message={t('library.providerDisabledNotice')}
             retry={props.page.openSourceSettings}
-            retryLabel="内容源设置"
+            retryLabel={t('library.sourceSettings')}
             testID={historyItemTestID(props.entry, 'history-provider-settings')}
             retryTestID={historyItemTestID(props.entry, 'history-provider-settings-action')}
           />

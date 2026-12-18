@@ -1,6 +1,8 @@
 import { batch, cleanup, effect, lifecycle, signal } from 'nsh';
+import { t } from 'nsh/i18n';
 import type { captureRequest, RankItem, RankOption, RankResult } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
+import { resolveText, text, type LocalizedText } from './i18n';
 import {
   HONGGUO_PROVIDER_ID,
   actorIdentity,
@@ -83,7 +85,7 @@ export function createRankings(
   const data = signal<RankResult | undefined>(undefined);
   const ranks = signal<RankOption[]>([]);
   const loading = signal(false);
-  const error = signal('');
+  const errorState = signal<LocalizedText | undefined>(undefined);
   const selected = signal('');
   const providerState = signal(provider());
   const snapshots = new Map<
@@ -129,7 +131,7 @@ export function createRankings(
       ranks.set(restored?.ranks ?? []);
       selected.set(restored?.selected ?? '');
       dataKey.set(restored?.dataKey ?? '');
-      error.set('');
+      errorState.set(undefined);
     });
   };
   registerProviderSync(syncProvider);
@@ -139,7 +141,15 @@ export function createRankings(
       values.rank === undefined ? option.selected : option.id === values.rank,
     );
     const result: RankingChoices[] = ranks().length
-      ? [{ id: 'rank', dimension: 'rank', label: '榜单', options: ranks(), value: root?.id }]
+      ? [
+          {
+            id: 'rank',
+            dimension: 'rank',
+            label: t('rankings.dimension.rank'),
+            options: ranks(),
+            value: root?.id,
+          },
+        ]
       : [];
     if (!root) return result;
     const path = branch(root.children, values.rank_sub);
@@ -194,7 +204,7 @@ export function createRankings(
     const prior = more ? data() : undefined;
     const offset = prior?.next_offset ?? 0;
     if (more && (!Number.isInteger(offset) || offset < 1 || offset > 100000)) {
-      error.set('榜单分页数据无效，请重新选择榜单。');
+      errorState.set(text('rankings.error.invalidPage'));
       return;
     }
     const owner = ++revision;
@@ -228,7 +238,7 @@ export function createRankings(
     const suffix = params.toString();
     const requestKey = key();
     loading.set(true);
-    error.set('');
+    errorState.set(undefined);
     try {
       const next = await request<RankResult>(
         `/api/v1/lists/rank${suffix ? `?${suffix}` : ''}`,
@@ -261,7 +271,7 @@ export function createRankings(
         dataKey.set(requestKey);
       });
     } catch (failure) {
-      if (owns()) error.set(errorMessage(failure, '加载失败'));
+      if (owns()) errorState.set(errorMessage(failure, 'errors.operation.load'));
     } finally {
       if (owns()) {
         abort = undefined;
@@ -276,7 +286,7 @@ export function createRankings(
     }
     // A changed selection re-reads while the previous board stays visible; `dataKey` marks it.
     const behind = data() !== undefined && dataKey() !== key();
-    if ((!data() || behind) && !loading() && !error()) void read();
+    if ((!data() || behind) && !loading() && !errorState()) void read();
   });
   cleanup(() => {
     disposed = true;
@@ -290,7 +300,7 @@ export function createRankings(
     stale: () => data() !== undefined && dataKey() !== key(),
     ranks,
     loading,
-    error,
+    error: () => resolveText(errorState()),
     selected,
     key,
     groups,
@@ -327,7 +337,7 @@ export function createRankings(
         // switching the board itself drops it, because those rows belong to another list.
         if (newBoard) data.set(undefined);
         selected.set('');
-        error.set('');
+        errorState.set(undefined);
       });
     },
     retry() {

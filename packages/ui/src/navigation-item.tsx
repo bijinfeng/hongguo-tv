@@ -43,7 +43,7 @@ export function NavigationItem(props: NavigationItemProps) {
         size="lg"
         labelClass={
           rail()
-            ? `flex-1 text-left ${props.current ? 'font-semibold' : ''}`
+            ? `flex-1 min-w-0 text-left line-clamp-1 ${props.current ? 'font-semibold' : ''}`
             : bar()
               ? `text-lg font-normal ${props.current ? 'text-foreground' : 'text-muted-foreground'}`
               : undefined
@@ -64,6 +64,7 @@ export function NavigationItem(props: NavigationItemProps) {
         }
         selected={bar() ? false : props.current}
         disabled={props.disabled}
+        tooltip={rail() ? props.label : undefined}
         accessibilityLabel={props.label}
         accessibilityHint={props.accessibilityDescription}
         accessibilityState={{ current: props.current ? 'page' : undefined }}

@@ -1,4 +1,5 @@
-import { expect, open } from 'nsh/test';
+import { expect } from 'nsh/test';
+import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
 export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 'all') {

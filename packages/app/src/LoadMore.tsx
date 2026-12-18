@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import { SourceFocus, Notice, UiText, space, tvFocusClass, useErrorToast } from '@hongguo/ui';
 import { View, type ViewProps, type ViewRef } from 'nsh';
@@ -77,7 +78,9 @@ export function LoadMore(props: LoadMoreProps) {
               if (props.error) props.onRetry();
               else props.onLoadMore();
             }}
-            accessibilityLabel={props.error ? '重试加载更多' : (props.label ?? '加载更多')}
+            accessibilityLabel={
+              props.error ? t('browse.loadMore.retry') : (props.label ?? t('browse.loadMore.more'))
+            }
             onFocus={() => {
               source.onFocus();
               props.onFocus?.();
@@ -87,19 +90,21 @@ export function LoadMore(props: LoadMoreProps) {
             }}
             iconEnd="chevron-right"
           >
-            {(props.pending ? '正在加载…' : undefined) ??
-              (props.error ? '重试加载更多' : (props.label ?? '加载更多'))}
+            {(props.pending ? t('browse.loadMore.loading') : undefined) ??
+              (props.error
+                ? t('browse.loadMore.retry')
+                : (props.label ?? t('browse.loadMore.more')))}
           </Button>
         )}
       />
       <View
         accessibilityLiveRegion="polite"
-        accessibilityLabel={props.pending ? '正在加载…' : undefined}
+        accessibilityLabel={props.pending ? t('browse.loadMore.loading') : undefined}
         class="absolute overflow-hidden"
         style={{ width: 1, height: 1 }}
       >
         <View accessibilityElementsHidden>
-          <UiText role="meta">{props.pending ? '正在加载…' : ''}</UiText>
+          <UiText role="meta">{props.pending ? t('browse.loadMore.loading') : ''}</UiText>
         </View>
       </View>
     </View>
@@ -133,7 +138,7 @@ export function BrowsePaginationTail(props: {
           when={showAction()}
           else={
             <View class="items-center" accessibilityLiveRegion="polite">
-              <UiText role="meta">正在加载…</UiText>
+              <UiText role="meta">{t('browse.loadMore.loading')}</UiText>
             </View>
           }
         >

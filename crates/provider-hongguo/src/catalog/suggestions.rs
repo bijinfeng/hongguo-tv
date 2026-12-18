@@ -76,9 +76,6 @@ fn metadata(row: &Value) -> Option<String> {
     if let Some(heat) = text(&row["hot_score_data"]["text"], 80) {
         parts.push(heat);
     }
-    if let Some(count) = count(row) {
-        parts.push(format!("全{count}集"));
-    }
     (!parts.is_empty()).then(|| parts.join(" · "))
 }
 
@@ -129,6 +126,7 @@ pub fn parse_suggestions(body: &[u8]) -> Result<SearchSuggestions, CatalogError>
             continue;
         }
         let meta = drama.as_ref().and_then(|_| metadata(&row["video_data"]));
+        let episode_count = drama.as_ref().and_then(|drama| drama.episode_count);
         items.push(SearchSuggestion {
             provider_id: crate::PROVIDER_ID.into(),
             kind,
@@ -136,6 +134,7 @@ pub fn parse_suggestions(body: &[u8]) -> Result<SearchSuggestions, CatalogError>
             name,
             actor_id,
             meta,
+            episode_count,
             drama,
         });
         if items.len() == 10 {

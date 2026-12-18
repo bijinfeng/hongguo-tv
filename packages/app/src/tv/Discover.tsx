@@ -1,4 +1,5 @@
 import { Icon } from 'nsh-icon';
+import { t } from 'nsh/i18n';
 import { CalendarDays } from 'nsh-icon-lucide';
 import { Scroll, Text, View, fontScale, platform, signal } from 'nsh';
 import { Button, Skeleton } from 'nsh-longbridge';
@@ -52,8 +53,8 @@ function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscover
       class="flex-row items-start rounded-xl bg-surface-subtle"
       style={{ gap: space('sm'), paddingHorizontal: space('md'), paddingVertical: space('xs') }}
     >
-      <View class="flex-1 min-w-0">{filterGroup('genre', '类型')}</View>
-      <View class="flex-1 min-w-0">{filterGroup('sort', '排序')}</View>
+      <View class="flex-1 min-w-0">{filterGroup('genre', t('category.dimension.genre'))}</View>
+      <View class="flex-1 min-w-0">{filterGroup('sort', t('category.dimension.sort'))}</View>
       <View class="flex-1 min-w-0">
         <Scroll
           testID="discover-theme-filters"
@@ -66,7 +67,7 @@ function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscover
           }}
           contentStyle={{ paddingHorizontal: RING_RESERVE }}
         >
-          {filterGroup('category_dim_theme', '题材')}
+          {filterGroup('category_dim_theme', t('category.dimension.theme'))}
         </Scroll>
       </View>
       <View class="shrink-0" style={{ paddingTop: RING_RESERVE }}>
@@ -76,10 +77,10 @@ function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscover
           size="sm"
           variant="outline"
           onPress={() => props.store.navigate('calendar')}
-          accessibilityLabel="新剧"
+          accessibilityLabel={t('nav.newReleases')}
         >
           <Icon icon={CalendarDays} size={controlMetrics('sm').iconSize} />
-          {'新剧'}
+          {t('nav.newReleases')}
         </Button>
       </View>
     </View>
@@ -122,7 +123,7 @@ export function Discover(props: { store: Store }) {
       <If when={page.pending()}>
         <View onLayout={({ bounds }) => tvGridWidth.set(bounds.size.width)}>
           <SkeletonRegion
-            label="正在找剧"
+            label={t('browse.loading')}
             testID="category-pending"
             class="flex-row"
             style={{ gap: space('md'), paddingVertical: space('xs') }}
@@ -144,7 +145,7 @@ export function Discover(props: { store: Store }) {
       <If when={page.empty()}>
         <View class="items-start gap-4">
           <UiText role="body">
-            {category.data()?.has_more ? page.emptyTitle() : '没有找到相关短剧，试试其他筛选。'}
+            {category.data()?.has_more ? page.emptyTitle() : t('browse.emptyHint')}
           </UiText>
           <If when={page.hasFilters()}>
             <Button
@@ -152,9 +153,9 @@ export function Discover(props: { store: Store }) {
               class={tvFocusClass()}
               variant="ghost"
               onPress={page.clearFilters}
-              accessibilityLabel="清除筛选"
+              accessibilityLabel={t('browse.clearFilters')}
             >
-              {'清除筛选'}
+              {t('browse.clearFilters')}
             </Button>
           </If>
         </View>

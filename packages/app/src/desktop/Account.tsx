@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Bell, BellRing, Bookmark, CalendarDays, Download, History } from 'nsh-icon-lucide';
 import { Scroll, View, type ViewRef } from 'nsh';
 import { Button } from 'nsh-longbridge';
@@ -50,23 +51,23 @@ function AccountIdentity(props: AccountIdentityActionProps) {
 function AccountContent(props: AccountContentActions) {
   let updatesRow: ViewRef | undefined;
   return (
-    <AccountCard title="我的内容" testID="account-content">
+    <AccountCard title={t('account.content.title')} testID="account-content">
       <View style={{ gap: space('xxs') }}>
         <ActionRow
-          label={accountContentLabels.following}
+          label={t(accountContentLabels.following)}
           leadingIcon={Bell}
           testID="account-following"
           onPress={props.onFollowing}
         />
         <ActionRow
-          label={accountContentLabels.reservations}
+          label={t(accountContentLabels.reservations)}
           leadingIcon={CalendarDays}
           testID="account-reservations"
           onPress={props.onReservations}
         />
         <If when={props.onNotifications}>
           <ActionRow
-            label={accountContentLabels.notifications}
+            label={t(accountContentLabels.notifications)}
             leadingIcon={BellRing}
             testID="account-notifications"
             onPress={props.onNotifications!}
@@ -74,7 +75,7 @@ function AccountContent(props: AccountContentActions) {
         </If>
         <If when={props.onUpdates}>
           <ActionRow
-            label={accountContentLabels.updates}
+            label={t(accountContentLabels.updates)}
             leadingIcon={Download}
             testID="account-updates"
             buttonRef={(ref) => {
@@ -100,7 +101,7 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
       <AccountCard title={library.title()}>
         <View style={{ gap: space('xxs') }}>
           <ActionRow
-            label="观看记录"
+            label={t('history.title')}
             leadingIcon={History}
             testID="account-history"
             buttonRef={(ref) => {
@@ -109,7 +110,7 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
             onPress={() => library.openLibrary('history')}
           />
           <ActionRow
-            label="收藏"
+            label={t('favorites.title')}
             leadingIcon={Bookmark}
             testID="account-favorites"
             onPress={() => library.openLibrary('favorites')}
@@ -189,7 +190,7 @@ export function Account(props: {
               target="desktop"
               onPress={props.store.back}
             />
-            <UiText role="page">我的账号</UiText>
+            <UiText role="page">{t('account.title')}</UiText>
           </View>
           <AccountIdentity
             identity={page.identity}

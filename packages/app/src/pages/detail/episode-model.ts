@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import type { Episode } from '@hongguo/core-client';
 import { providerId } from '../../content-identity';
 
@@ -40,5 +41,7 @@ export function visibleEpisodes(
 }
 
 export function episodeAccessibilityLabel(episode: Episode) {
-  return `第 ${episode.index} 集${episode.locked ? ' · 未开放' : ''}`;
+  return episode.locked
+    ? t('episode.labelLocked', { episode: episode.index })
+    : t('episode.label', { episode: episode.index });
 }

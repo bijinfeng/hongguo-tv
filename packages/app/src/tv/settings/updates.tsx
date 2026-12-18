@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import { SettingsToggleRow } from '@hongguo/ui';
 import { updateStatusCopy } from '../../updates-flow';
@@ -15,8 +16,8 @@ export function updateVersionText(updates: Updates): string {
 export function SettingsUpdates(props: { store: Store }) {
   return (
     <SettingsToggleRow
-      label="自动更新"
-      description="新版本会自动下载并交给系统安装，系统授权或重启时由你确认。"
+      label={t('settings.updates.autoUpdate')}
+      description={t('settings.updates.autoUpdateDescriptionTv')}
       rowTestID="settings-auto-updates-row"
       testID="settings-auto-updates"
       checked={props.store.settings.autoUpdate()}
@@ -27,7 +28,7 @@ export function SettingsUpdates(props: { store: Store }) {
         props.store.settings.failedKey() === 'autoUpdate' ? props.store.settings.error() : undefined
       }
       onRetry={props.store.settings.retry}
-      retryLabel="重试保存"
+      retryLabel={t('settings.action.retrySave')}
     />
   );
 }
@@ -45,9 +46,9 @@ export function TvUpdateEntry(props: { store: Store }) {
       variant="ghost"
       size="sm"
       onPress={() => props.store.openUpdateDialog(() => entry?.focus())}
-      accessibilityLabel="检查更新"
+      accessibilityLabel={t('settings.updates.check')}
     >
-      {'检查更新'}
+      {t('settings.updates.check')}
     </Button>
   );
 }

@@ -42,6 +42,8 @@ NSH overrides 使用其实际 globals（含 `If/Each`），不启用 React hooks
 
 应用图标只用 Lucide 官方 SVG：调用方从 `nsh-icon-lucide` 导入常量，直接使用 `nsh-icon` 的 `<Icon icon={Search} />`；不保留 `packages/ui` 图标包装或名称表，业务页面和各端入口不复制图标路径。三端 `nsh.json` 声明官方包精确版本，来源和 checksum 由 `nsh.lock`／`Cargo.lock` 管理；新增依赖执行 `pnpm security`。不维护与产品并行的 HTML/CSS 实现，视觉真相是 `DESIGN.md` 与产品代码；浏览器只作为生产 NSH 的验收宿主。
 
+**界面文案与 locale。** 唯一编辑源是 `packages/app/locales/*.yml`（`_version: 2`，`zh`/`en` 并排、key 全局唯一、参数 `%{name}` 两侧一致）；`pnpm i18n:sync` 生成并提交 `apps/desktop|tv|harness/locales/`，`pnpm i18n:check` 在 `verifyReadOnly`／`pnpm verify:quick` 中校验副本漂移、多余文件与个人目录完整度，禁止直接修改 app 副本。`nsh check` 依据各 app 的 `locales/` 生成 `translations.d.ts`，缺 key 或参数不匹配必须清零；`pnpm ui:test` 生成的验收项目也复制目录并声明 `timeZones: ["Asia/Shanghai"]`。TSX 只在渲染或计算期调用 `t()`；持久状态保存 `LocalizedText` 描述符（`packages/app/src/i18n.ts`），错误通过稳定 code 映射（`error-messages.ts`），缺失内容标题和演员名经 `content-labels.ts` 本地化。`tooling/test/hardcoded-chinese.test.mjs` 扫描 `packages/app/src` 与 `packages/ui/src` 的未翻译中文，仅豁免品牌、诊断日志、内部抛错与内容分类词；新增界面文案必须走目录。
+
 ## Rust 与核心测试
 
 Rust 检查覆盖 core、HTTP 层、core-api、native bridge 及实际宿主成员，不用空 crate 通过检查来声称核心和原生工程完备。

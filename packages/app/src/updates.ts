@@ -1,4 +1,7 @@
 import { cleanup, effect, signal, untracked } from 'nsh';
+import type { TranslationKey } from 'nsh/i18n';
+import { errorMessage } from './error-messages';
+import { resolveText, text, type LocalizedText } from './i18n';
 
 export interface AppUpdate {
   version: string;
@@ -81,7 +84,7 @@ export function createUpdates(
   const total = signal<number | undefined>(undefined);
   const announcement = signal<UpdateAnnouncement | undefined>(undefined);
   const downloadCancelled = signal(false);
-  const error = signal('');
+  const errorState = signal<LocalizedText | undefined>(undefined);
   let closed = false;
   let initialized = false;
   let busy = false;
@@ -89,11 +92,24 @@ export function createUpdates(
   let autoDriving = false;
   let poll: ReturnType<typeof setTimeout> | undefined;
   const autoUpdateEnabled = () => !closed && (options.autoUpdate?.() ?? false);
-  const message = (reason: unknown, fallback: string) =>
-    reason instanceof Error ? reason.message : fallback;
-  const fail = (state: UpdatePhase, reason: unknown, fallback: string) => {
+  const failureCopy = (
+    reason: unknown,
+    fallback: TranslationKey = 'updates.error.generic',
+    operation: TranslationKey = 'errors.operation.load',
+  ): LocalizedText => {
+    // Host details stay in console/diagnostics; only catalog copy reaches the UI.
+    if (reason !== undefined && reason !== null) console.warn('Update operation failed:', reason);
+    const mapped = errorMessage(reason, operation);
+    return mapped && mapped.key !== 'errors.retry' ? mapped : text(fallback);
+  };
+  const fail = (
+    state: UpdatePhase,
+    reason: unknown,
+    fallback: TranslationKey = 'updates.error.generic',
+    operation?: TranslationKey,
+  ) => {
     if (closed) return;
-    error.set(message(reason, fallback));
+    errorState.set(failureCopy(reason, fallback, operation));
     phase.set(state);
   };
   const polling = () => {
@@ -108,7 +124,7 @@ export function createUpdates(
         polling();
         if (state === 'ready' && autoUpdateEnabled()) void resumeAutoUpdate();
       } catch (reason) {
-        fail('installError', reason, '安装未完成，请重试');
+        fail('installError', reason, 'updates.error.installIncomplete');
       }
     }, 750);
   };
@@ -134,7 +150,7 @@ export function createUpdates(
     }
     busy = true;
     downloadCancelled.set(false);
-    error.set('');
+    errorState.set(undefined);
     phase.set('checking');
     try {
       const candidate = await adapter.check();
@@ -142,7 +158,7 @@ export function createUpdates(
       update.set(candidate ?? undefined);
       phase.set(candidate ? (candidate.canInstall ? 'available' : 'manual') : 'latest');
     } catch (reason) {
-      fail('checkError', reason, '无法检查更新，请稍后重试');
+      fail('checkError', reason, 'updates.error.checkFailed');
     } finally {
       busy = false;
     }
@@ -155,7 +171,7 @@ export function createUpdates(
     downloadCancelled.set(false);
     received.set(0);
     total.set(update()?.size);
-    error.set('');
+    errorState.set(undefined);
     phase.set('downloading');
     let ownsProgress = true;
     try {
@@ -168,7 +184,7 @@ export function createUpdates(
     } catch (reason) {
       if (cancelled) {
         if (!closed) phase.set('available');
-      } else fail('downloadError', reason, '更新下载失败，请重试');
+      } else fail('downloadError', reason, 'updates.error.downloadFailed');
     } finally {
       ownsProgress = false;
       busy = false;
@@ -180,12 +196,12 @@ export function createUpdates(
     if (closed || busy || !['ready', 'saveError', 'installError'].includes(phase())) return;
     if (auto && !autoUpdateEnabled()) return;
     busy = true;
-    error.set('');
+    errorState.set(undefined);
     phase.set('saving');
     try {
       await prepare();
     } catch (reason) {
-      fail('saveError', reason, '观看进度未能保存，请重试');
+      fail('saveError', reason, 'updates.error.saveFailed', 'errors.operation.progressSave');
       busy = false;
       return;
     }
@@ -206,7 +222,7 @@ export function createUpdates(
         polling();
       }
     } catch (reason) {
-      fail('installError', reason, '更新安装失败，请重试');
+      fail('installError', reason, 'updates.error.installFailed');
     } finally {
       busy = false;
     }
@@ -243,7 +259,7 @@ export function createUpdates(
   const restart = async () => {
     if (closed || busy || phase() !== 'staged' || !adapter.restart) return;
     busy = true;
-    error.set('');
+    errorState.set(undefined);
     phase.set('installing');
     try {
       const state = await adapter.restart();
@@ -253,7 +269,7 @@ export function createUpdates(
       }
     } catch (reason) {
       // The staged update still lands on quit; only this early restart failed.
-      fail('staged', reason, '无法立即重启，更新仍会在退出应用后完成');
+      fail('staged', reason, 'updates.error.restartFailed');
     } finally {
       busy = false;
     }
@@ -293,7 +309,7 @@ export function createUpdates(
       polling();
     } catch (reason) {
       busy = false;
-      fail('checkError', reason, '无法打开更新服务，请重试');
+      fail('checkError', reason, 'updates.error.serviceUnavailable');
     }
   };
   cleanup(() => {
@@ -315,7 +331,7 @@ export function createUpdates(
     update,
     received,
     total,
-    error,
+    error: () => resolveText(errorState()),
     announcement,
     downloadCancelled,
     check,
@@ -353,14 +369,14 @@ export function createUpdates(
         await adapter.openPermission();
         polling();
       } catch (reason) {
-        fail('installError', reason, '无法打开安装授权设置');
+        fail('installError', reason, 'updates.error.permissionSettings');
       }
     },
     async openRelease() {
       try {
         await adapter.openRelease();
       } catch (reason) {
-        if (!closed) error.set(message(reason, '无法打开下载页面'));
+        if (!closed) errorState.set(failureCopy(reason, 'updates.error.releasePage'));
       }
     },
   };

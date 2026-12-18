@@ -9,6 +9,7 @@
     "./tv": "./src/tv/index.ts",
     "./testing/app": "./test/TargetApp.tsx",
     "./testing": "./test/index.tsx",
+    "./testing/open": "./test/open.ts",
     "./preview": "./test/Preview.tsx",
     "./testing/host": "./test/host-tests.ts",
     "./testing/title-bar": "./test/title-bar.tsx",

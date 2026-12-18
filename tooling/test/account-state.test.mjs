@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
+import { i18nURL } from './i18n-mock.mjs';
+import { registerHooks } from 'node:module';
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'nsh/i18n') return { url: i18nURL, shortCircuit: true };
+    if (
+      specifier.startsWith('./') &&
+      !specifier.endsWith('.ts') &&
+      context.parentURL?.includes('/packages/')
+    )
+      return next(`${specifier}.ts`, context);
+    return next(specifier, context);
+  },
+});
 import test from 'node:test';
-import { accountCountries, createAccountState } from '../../packages/app/src/account-state.ts';
+const { accountCountries, createAccountState } =
+  await import('../../packages/app/src/account-state.ts');
+const { resolveText } = await import('../../packages/app/src/i18n.ts');
 
 const deferred = () => {
   let resolve;
@@ -99,7 +115,7 @@ test('QR polls every 1800 ms, reports core errors, and never auto-generates an a
   await f.advance(1);
   assert.equal(f.flow.state().login.state, 'scanned');
   await f.advance(1800);
-  assert.equal(f.flow.state().error, '扫码验证失败');
+  assert.equal(resolveText(f.flow.state().error), '账号操作未完成，请重试。');
   await f.advance(10_000);
   assert.equal(f.calls.length, 3);
   f.flow.dispose();
@@ -224,7 +240,7 @@ test('upstream SMS verification requires an explicit query and failed input rema
   await f.advance(5000);
   assert.equal(f.calls.length, 2);
   await f.flow.verify();
-  assert.equal(f.flow.state().error, '尚未收到短信');
+  assert.equal(resolveText(f.flow.state().error), '账号操作未完成，请重试');
   assert.equal(f.flow.state().phone, '13800138000');
   assert.equal(f.flow.state().code, '123456');
   f.flow.dispose();
@@ -242,7 +258,7 @@ test('a lost cancellation remains a barrier until the exact old attempt is expli
   await f.flow.startQr();
   await f.flow.startQr();
   assert.equal(f.calls.length, 2);
-  assert.equal(f.flow.state().error, '取消结果未确认');
+  assert.equal(resolveText(f.flow.state().error), '账号操作未完成，请重试');
   assert.equal(f.flow.state().busy, false);
   await f.flow.startQr();
   assert.deepEqual(f.calls[2].command, { action: 'cancel', id: 'qr-1' });

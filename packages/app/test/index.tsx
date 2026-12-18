@@ -19,3 +19,4 @@ export { registerNotificationsStateTests } from './notifications-state';
 export { registerSettingsTests } from './settings';
 export { registerDiagnosticsTests } from './diagnostics';
 export { registerDiagnosticsHostTests } from './diagnostics-host';
+export { registerLocalizationTests } from './localization';

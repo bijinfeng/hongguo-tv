@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import {
   CardControl,
@@ -22,6 +23,7 @@ import {
 import type { Drama, SeriesActor, SeriesDetail } from '@hongguo/core-client';
 import type { Store } from './store';
 import { HONGGUO_PROVIDER_ID, dramaIdentity, validSeriesId } from './content-identity';
+import { actorName, dramaTitle } from './content-labels';
 
 const dramaKey = (drama: Drama) => JSON.stringify([dramaIdentity(drama), drama.content_type ?? '']);
 const actorKey = (actor: SeriesActor, index: number) =>
@@ -175,9 +177,9 @@ function ExtrasContent(props: DetailExtrasProps) {
     <View testID="detail-extras" class="w-full gap-8">
       <If when={actors().length}>
         <View testID="detail-actors" class="gap-4">
-          <UiText role="section">演员</UiText>
+          <UiText role="section">{t('detail.cast')}</UiText>
           <CardControls
-            label="演员"
+            label={t('detail.cast')}
             class={target === 'desktop' ? 'flex-wrap items-center' : 'flex-wrap p-2'}
             gap={target === 'desktop' ? space('xs') : undefined}
             onNavigate={props.store.noteFocusIntent}
@@ -211,7 +213,9 @@ function ExtrasContent(props: DetailExtrasProps) {
                         }
                         focusable={target === 'tv'}
                         role={target === 'tv' ? 'region' : undefined}
-                        accessibilityLabel={target === 'tv' ? item().actor.name : undefined}
+                        accessibilityLabel={
+                          target === 'tv' ? actorName(item().actor.name) : undefined
+                        }
                         class="min-w-0"
                         style={{
                           maxWidth: '100%',
@@ -222,7 +226,7 @@ function ExtrasContent(props: DetailExtrasProps) {
                         }}
                       >
                         <UiText testID={`detail-actor-name-${item().index}`}>
-                          {item().actor.name}
+                          {actorName(item().actor.name)}
                         </UiText>
                       </View>
                     }
@@ -246,7 +250,7 @@ function ExtrasContent(props: DetailExtrasProps) {
                               actorProvider,
                             );
                           }}
-                          accessibilityLabel={item().actor.name}
+                          accessibilityLabel={actorName(item().actor.name)}
                           ref={(controlNode) => {
                             control.ref(controlNode);
                             ((node) => {
@@ -268,7 +272,7 @@ function ExtrasContent(props: DetailExtrasProps) {
                             control.onBlur();
                           }}
                         >
-                          {item().actor.name}
+                          {actorName(item().actor.name)}
                         </Button>
                       )}
                     />
@@ -287,7 +291,7 @@ function ExtrasContent(props: DetailExtrasProps) {
             if (bounds.size.width > 0) width.set(bounds.size.width);
           }}
         >
-          <UiText role="section">相关作品</UiText>
+          <UiText role="section">{t('detail.related')}</UiText>
           <List
             testID="detail-related"
             ref={(ref) => {
@@ -344,11 +348,13 @@ function ExtrasContent(props: DetailExtrasProps) {
                             >
                               <PosterCard
                                 testID={`drama-${drama().series_id}`}
-                                title={drama().title}
+                                title={dramaTitle(drama().title)}
                                 cover={drama().cover_fallback || drama().cover}
                                 width={cardWidth()}
                                 caption={
-                                  drama().episode_count ? `${drama().episode_count} 集` : undefined
+                                  drama().episode_count
+                                    ? t('episode.count', { count: drama().episode_count ?? 0 })
+                                    : undefined
                                 }
                                 selected={selected() === dramaKey(drama())}
                                 buttonRef={(node) => {

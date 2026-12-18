@@ -10,6 +10,7 @@ import {
   type captureRequest,
 } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
+import { resolveText, text, type LocalizedText } from './i18n';
 
 type Mutation = {
   series_id: string;
@@ -20,8 +21,8 @@ const key = (account: Account | undefined) =>
   account?.logged_in && account.owner_id && account.owner_epoch
     ? JSON.stringify([account.owner_id, account.owner_epoch])
     : '';
-const unresolved = (state: Mutation['state']) =>
-  state === 'unconfirmed' ? '操作已受理，追更状态尚未确认' : '操作结果未知，请刷新状态';
+const unresolved = (state: Mutation['state']): LocalizedText =>
+  state === 'unconfirmed' ? text('following.error.unconfirmed') : text('following.error.unknown');
 
 /** Online account membership; a lost reply is read back, never automatically posted again. */
 export function createFollowState(
@@ -32,7 +33,7 @@ export function createFollowState(
   const snapshot = signal<FollowSnapshot | undefined>(undefined);
   const loading = signal(false);
   const stale = signal(false);
-  const error = signal('');
+  const errorText = signal<LocalizedText | undefined>(undefined);
   const mutation = signal<Mutation | undefined>(undefined);
   let scopeKey = '';
   let scope: FollowQuery | undefined;
@@ -65,7 +66,7 @@ export function createFollowState(
     batch(() => {
       loading.set(true);
       stale.set(!!snapshot() || !!mutation());
-      error.set('');
+      errorText.set(undefined);
     });
     try {
       const next = await readFollow(request, expected, controller.signal);
@@ -77,13 +78,13 @@ export function createFollowState(
         if (intent) {
           const observed = next.items.some((item) => item.series_id === intent.series_id);
           if (observed === intent.enabled) mutation.set(undefined);
-          else error.set(unresolved(intent.state));
+          else errorText.set(unresolved(intent.state));
         }
       });
     } catch (cause) {
       if (owns()) {
         stale.set(true);
-        error.set(errorMessage(cause, '追更读取未完成'));
+        errorText.set(errorMessage(cause, 'errors.operation.followLoad'));
       }
     } finally {
       if (owns()) {
@@ -99,7 +100,7 @@ export function createFollowState(
     writeAbort = controller;
     const owns = () => available() && owned === operation && !controller.signal.aborted;
     mutation.set({ series_id: intent.series_id, enabled: intent.enabled, state: 'pending' });
-    error.set('');
+    errorText.set(undefined);
     try {
       const result = await setFollow(request, intent, controller.signal);
       if (!owns()) return;
@@ -113,7 +114,7 @@ export function createFollowState(
             enabled: intent.enabled,
             state: 'unconfirmed',
           });
-          error.set(unresolved('unconfirmed'));
+          errorText.set(unresolved('unconfirmed'));
         }
       });
     } catch (cause) {
@@ -132,10 +133,10 @@ export function createFollowState(
       stale.set(true);
       if (definite) {
         mutation.set(undefined);
-        error.set(errorMessage(cause, '追更操作未完成'));
+        errorText.set(errorMessage(cause, 'errors.operation.followAction'));
       } else {
         mutation.set({ series_id: intent.series_id, enabled: intent.enabled, state: 'unknown' });
-        error.set(unresolved('unknown'));
+        errorText.set(unresolved('unknown'));
         await refresh();
       }
     } finally {
@@ -158,7 +159,7 @@ export function createFollowState(
           snapshot.set(undefined);
           mutation.set(undefined);
           stale.set(false);
-          error.set('');
+          errorText.set(undefined);
         });
       }
       if (!nextVisible && visible) {
@@ -169,7 +170,7 @@ export function createFollowState(
         if (intent?.state === 'pending') {
           mutation.set({ ...intent, state: 'unknown' });
           stale.set(true);
-          error.set(unresolved('unknown'));
+          errorText.set(unresolved('unknown'));
         }
       }
       const entering = nextVisible && (!visible || changed);
@@ -188,7 +189,7 @@ export function createFollowState(
     snapshot,
     loading,
     stale,
-    error,
+    error: () => resolveText(errorText()),
     mutation,
     busy: () => loading() || !!mutation(),
     membership: (seriesId: string): boolean | undefined =>

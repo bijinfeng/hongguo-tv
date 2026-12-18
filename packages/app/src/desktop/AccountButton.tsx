@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Avatar, Button } from 'nsh-longbridge';
 import { controlMetrics, radius } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
@@ -39,8 +40,8 @@ export function AccountButton(props: { store: Store }) {
           paddingHorizontal: 0,
           borderRadius: radius('full'),
         }}
-        accessibilityLabel="我的账号"
-        tooltip="我的账号"
+        accessibilityLabel={t('account.title')}
+        tooltip={t('account.title')}
         selected={current()}
         accessibilityState={{ current: current() ? 'page' : undefined }}
         ref={(ref) => {

@@ -80,7 +80,7 @@ pub fn parse_app_search(
             let Some(mut drama) = normalize_app_search(video) else {
                 continue;
             };
-            if drama.title == "未命名短剧"
+            if drama.title.is_empty()
                 && let Some(title) = fallback_title
             {
                 drama.title = title.into();
@@ -163,7 +163,7 @@ pub(super) fn detail_data(data: &Value, series_id: &str) -> Result<Drama, Catalo
                 index,
                 provider_id: crate::PROVIDER_ID.into(),
                 video_id,
-                title: Some(format!("第{index}集")),
+                title: None,
                 locked: index > accessible,
             })
             .collect(),
@@ -279,8 +279,7 @@ pub(crate) fn normalize(data: &Value) -> Option<Drama> {
     Some(Drama {
         provider_id: crate::PROVIDER_ID.into(),
         series_id,
-        title: first(data, &["series_title", "series_name", "title"])
-            .unwrap_or_else(|| "未命名短剧".into()),
+        title: first(data, &["series_title", "series_name", "title"]).unwrap_or_default(),
         cover_fallback: cover_fallback(&cover),
         cover,
         intro: first(

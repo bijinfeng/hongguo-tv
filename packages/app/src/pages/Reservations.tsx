@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Skeleton } from 'nsh-longbridge';
 import { SkeletonRegion, space } from '@hongguo/ui';
 import { View, cleanup, effect, signal, type ViewProps, type ViewRef } from 'nsh';
@@ -39,7 +40,9 @@ export function createReservationsPageState(props: { store: Store }) {
     (reservations.snapshot()?.items ?? []).filter((item) => item.online === (mode() === 'online'));
   const emptyMessage = () => {
     const status = reservationModeLabel(mode());
-    return reservations.stale() ? `上次读取时没有${status}预约。` : `暂无${status}的预约。`;
+    return reservations.stale()
+      ? t('reminders.empty.stale', { status })
+      : t('reminders.empty.none', { status });
   };
   const focus = createPersonalPageFocus({
     scope: () => personalAccountScope(props.store.account()),
@@ -185,7 +188,7 @@ export function ReservationsSkeleton(props: {
 }) {
   return (
     <SkeletonRegion
-      label="正在读取预约"
+      label={t('reminders.loading')}
       testID="reservations-pending"
       class="flex-col"
       style={{ gap: space('sm'), paddingVertical: props.paddingVertical }}

@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
 import { createSeasonDetail, seasonEpisode } from '../../season-detail';
 import { createSeasons } from '../../seasons';
@@ -129,27 +130,29 @@ export function createDetailPageState(props: DetailPageProps) {
 
   const startLabel = () =>
     seasons.availability() === 'upcoming'
-      ? '尚未上线'
+      ? t('season.status.notReleased')
       : seasons.availability() === 'unavailable'
-        ? '暂不可观看'
+        ? t('season.status.unavailable')
         : !resume()?.video_id
-          ? '开始观看'
+          ? t('episode.start.watch')
           : saved()
-            ? `${resume()?.completed ? '重新观看' : '继续'}第 ${saved()!.index} 集`
+            ? resume()?.completed
+              ? t('episode.start.rewatch', { episode: saved()!.index })
+              : t('episode.start.continue', { episode: saved()!.index })
             : startEpisode()
-              ? `从第 ${startEpisode()!.index} 集开始`
-              : '开始观看';
+              ? t('episode.start.from', { episode: startEpisode()!.index })
+              : t('episode.start.watch');
 
   const meta = () => {
     const count = episodes().length || current().episode_count;
     const availability = seasons.availability();
     return [
       availability === 'upcoming'
-        ? '待上线'
+        ? t('season.status.upcoming')
         : availability === 'unavailable'
-          ? '暂不可观看'
+          ? t('season.status.unavailable')
           : count
-            ? `${count} 集`
+            ? t('episode.count', { count })
             : '',
       ...(current().tags ?? []),
     ]

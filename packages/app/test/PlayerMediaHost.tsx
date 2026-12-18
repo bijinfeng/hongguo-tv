@@ -1,4 +1,5 @@
-import { expect, open, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { open } from './open';
 
 /** Real decoder, synthetic footage, stubbed persistence. Never a live content acceptance test. */
 export function registerPlayerMediaHost(

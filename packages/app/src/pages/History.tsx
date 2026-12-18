@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import {
   Badge,
@@ -40,6 +41,7 @@ import {
 import { Heart, History as HistoryIcon } from 'nsh-icon-lucide';
 import { historyProgress, playbackTime } from '../format';
 import { errorMessage } from '../error-messages';
+import { resolveText, text, type LocalizedText } from '../i18n';
 
 import type { FavoriteEntry, Library, LibraryKind } from '@hongguo/core-client';
 import type { Store } from '../store';
@@ -55,6 +57,7 @@ import {
 } from '../business-row';
 import { scrollToAnchor } from './personal-list';
 import { dramaIdentity } from '../content-identity';
+import { dramaTitle } from '../content-labels';
 import { libraryProviderView } from '../library-providers';
 
 type Entry = Library['entries'][number];
@@ -76,15 +79,28 @@ export const historyItemTestID = (entry: LibraryItem, prefix = 'history') => {
     ? `${prefix}-${entry.drama.series_id}`
     : `${prefix}-${provider}-${entry.drama.series_id}`;
 };
-export const historyLabel = (entry: LibraryItem) =>
-  'favorite_at' in entry
-    ? `${entry.drama.title} · 收藏`
-    : `${entry.drama.title}${(entry.episode ?? 0) > 0 ? ` · 第 ${entry.episode} 集` : ''} · ${entry.completed ? '本集已看完' : playbackTime(entry.position)}`;
+export const historyLabel = (entry: LibraryItem) => {
+  if ('favorite_at' in entry)
+    return t('history.label.favorite', { title: dramaTitle(entry.drama.title) });
+  const title = dramaTitle(entry.drama.title);
+  const episode = entry.episode ?? 0;
+  if (episode > 0)
+    return entry.completed
+      ? t('history.label.completedEpisode', { title, episode })
+      : t('history.label.watchingEpisode', {
+          title,
+          episode,
+          time: playbackTime(entry.position),
+        });
+  return entry.completed
+    ? t('history.label.completed', { title })
+    : t('history.label.watching', { title, time: playbackTime(entry.position) });
+};
 
 /** The two groups the page splits a reader's library into. */
-export const libraryTabs = [
-  { value: 'history', title: '观看记录' },
-  { value: 'favorites', title: '收藏' },
+export const libraryTabs = () => [
+  { value: 'history', title: t('history.title') },
+  { value: 'favorites', title: t('favorites.title') },
 ];
 
 export function LibraryStatus(props: {
@@ -97,6 +113,8 @@ export function LibraryStatus(props: {
   filtered?: boolean;
 }) {
   const favorites = () => props.kind === 'favorites';
+  const libraryError = () =>
+    resolveText(errorMessage(props.store.library.error(), 'errors.operation.recordLoad'));
   const empty = () =>
     !(
       props.hasItems?.() ?? (favorites() ? props.store.favorites() : props.store.entries()).length
@@ -107,7 +125,7 @@ export function LibraryStatus(props: {
         <If when={props.store.library.loading()}>
           {/* Record rows keep their own geometry: cover, title, one meta line. */}
           <SkeletonRegion
-            label={favorites() ? '正在读取收藏' : '正在读取观看记录'}
+            label={t(favorites() ? 'library.loading.favorites' : 'library.loading.history')}
             testID="library-pending"
             class="flex-col"
             style={{ gap: space('sm') }}
@@ -129,12 +147,8 @@ export function LibraryStatus(props: {
             </Each>
           </SkeletonRegion>
         </If>
-        <If when={errorMessage(props.store.library.error(), '记录加载失败')}>
-          <Notice
-            error
-            message={errorMessage(props.store.library.error(), '记录加载失败')}
-            retry={props.store.library.refetch}
-          />
+        <If when={libraryError()}>
+          <Notice error message={libraryError()} retry={props.store.library.refetch} />
         </If>
         <If when={empty()}>
           <Empty testID="library-empty">
@@ -144,17 +158,17 @@ export function LibraryStatus(props: {
               </EmptyMedia>
               <EmptyTitle>
                 {props.filtered
-                  ? '这个来源还没有记录'
+                  ? t('library.empty.filteredTitle')
                   : favorites()
-                    ? '还没有收藏的短剧'
-                    : '还没有观看记录'}
+                    ? t('favorites.empty.title')
+                    : t('history.empty.title')}
               </EmptyTitle>
               <EmptyDescription>
                 {props.filtered
-                  ? '切换到全部来源，或选择其他内容源查看。'
+                  ? t('library.empty.filteredDescription')
                   : favorites()
-                    ? '在详情页点「收藏」，这部剧就会保存在这里。'
-                    : '看过的短剧会保存在这里，下次可以从上次的位置接着看。'}
+                    ? t('favorites.empty.description')
+                    : t('history.empty.description')}
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
@@ -166,9 +180,9 @@ export function LibraryStatus(props: {
                   props.store.navigate('discover');
                   props.store.restoreFocus();
                 }}
-                accessibilityLabel="去找剧"
+                accessibilityLabel={t('library.action.browse')}
               >
-                {'去找剧'}
+                {t('library.action.browse')}
               </Button>
             </EmptyContent>
           </Empty>
@@ -192,17 +206,27 @@ const statisticsToday = () => {
 
 const statisticsDuration = (value: number) => {
   const minutes = Math.max(0, Math.round(value / 60_000));
-  if (minutes < 60) return `${minutes} 分钟`;
+  if (minutes < 60) return t('history.stats.duration.minutes', { minutes });
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest ? `${hours} 小时 ${rest} 分钟` : `${hours} 小时`;
+  return rest
+    ? t('history.stats.duration.hoursMinutes', { hours, rest })
+    : t('history.stats.duration.hours', { hours });
 };
 
-const statisticsContentTypeLabel: Record<string, string> = {
-  real: '真人',
-  comic: '漫剧',
-  ai: 'AI',
-  unknown: '未知',
+const statisticsContentTypeLabel = (value: string) => {
+  switch (value) {
+    case 'real':
+      return t('history.stats.contentType.real');
+    case 'comic':
+      return t('history.stats.contentType.comic');
+    case 'ai':
+      return t('history.stats.contentType.ai');
+    case 'unknown':
+      return t('history.stats.contentType.unknown');
+    default:
+      return value;
+  }
 };
 
 type HistoryButtonSize = Parameters<typeof Button>[0]['size'];
@@ -219,7 +243,7 @@ export function WatchStatisticsPanel(props: {
   const period = signal<StatisticsPeriod>('week');
   const resetOpen = signal(false);
   const resetBusy = signal(false);
-  const localError = signal('');
+  const localError = signal<LocalizedText | undefined>(undefined);
   const readyScope = signal<string | undefined>(undefined);
   let resetRef: ViewRef | undefined;
   let returnFocus: (() => boolean) | undefined;
@@ -242,7 +266,7 @@ export function WatchStatisticsPanel(props: {
       returnFocus = undefined;
       resetOpen.set(false);
       resetBusy.set(false);
-      localError.set('');
+      localError.set(undefined);
     }
     if (props.open) untracked(() => load(false));
   });
@@ -275,7 +299,7 @@ export function WatchStatisticsPanel(props: {
   const maxBar = () => Math.max(1, ...bars().map((bar) => bar.value));
   const closeReset = (owns: () => boolean) => {
     returnFocus = owns;
-    localError.set('');
+    localError.set(undefined);
     resetOpen.set(false);
   };
   const reset = async () => {
@@ -283,18 +307,18 @@ export function WatchStatisticsPanel(props: {
     props.store.noteFocusIntent();
     const stamp = props.focus.stamp();
     resetBusy.set(true);
-    localError.set('');
+    localError.set(undefined);
     try {
       await state().reset();
       if (stamp.sameOwner()) closeReset(stamp.live);
     } catch (cause) {
-      if (stamp.sameOwner()) localError.set(errorMessage(cause, '统计重置失败，请重试'));
+      if (stamp.sameOwner()) localError.set(errorMessage(cause, 'errors.operation.statsReset'));
     } finally {
       if (stamp.sameOwner()) resetBusy.set(false);
     }
   };
   /** A reset failure belongs to the dialog that owns the action, not to the panel behind it. */
-  const resetError = () => (resetOpen() ? localError() : '');
+  const resetError = () => (resetOpen() ? resolveText(localError()) : '');
   return (
     <If when={props.open}>
       <Card testID="watch-statistics-panel">
@@ -304,7 +328,7 @@ export function WatchStatisticsPanel(props: {
               class="flex-row flex-wrap items-center justify-between"
               style={{ gap: space('sm') }}
             >
-              <UiText role="section">观看统计</UiText>
+              <UiText role="section">{t('history.stats.title')}</UiText>
               <View class="flex-row" style={{ gap: space('xs') }}>
                 <Button
                   variant="outline"
@@ -313,29 +337,29 @@ export function WatchStatisticsPanel(props: {
                   disabled={state().loading() || !snapshotForOwner()}
                   ref={(ref) => (resetRef = ref)}
                   onPress={() => resetOpen.set(true)}
-                  accessibilityLabel="重置统计"
+                  accessibilityLabel={t('history.stats.reset')}
                 >
-                  {'重置统计'}
+                  {t('history.stats.reset')}
                 </Button>
                 <Button
                   variant="outline"
                   testID="watch-statistics-close"
                   size={props.actionSize}
                   onPress={props.onClose}
-                  accessibilityLabel="收起"
+                  accessibilityLabel={t('history.stats.hide')}
                 >
-                  {'收起'}
+                  {t('history.stats.hide')}
                 </Button>
               </View>
             </View>
             <If when={state().loading()}>
-              <Notice message="正在读取观看统计…" />
+              <Notice message={t('history.stats.loading')} />
             </If>
             <If when={state().error()}>
               <Notice error message={state().error()} retry={() => load(true)} />
             </If>
             <If when={!state().loading() && !state().error() && !snapshotForOwner()}>
-              <Notice message="暂时没有可显示的观看统计。开始观看后会出现在这里。" />
+              <Notice message={t('history.stats.unavailable')} />
             </If>
             <If when={!!snapshotForOwner() && !state().loading()}>
               <Tabs
@@ -343,12 +367,12 @@ export function WatchStatisticsPanel(props: {
                 onChange={(event) => period.set(event.value as StatisticsPeriod)}
                 testID="watch-statistics-period"
               >
-                <TabsList accessibilityLabel="统计周期">
+                <TabsList accessibilityLabel={t('history.stats.period.label')}>
                   <Each
                     of={[
-                      { value: 'today', label: '今天' },
-                      { value: 'week', label: '近 7 天' },
-                      { value: 'month', label: '近 31 天' },
+                      { value: 'today', label: t('history.stats.period.today') },
+                      { value: 'week', label: t('history.stats.period.week') },
+                      { value: 'month', label: t('history.stats.period.month') },
                     ]}
                     key={(option) => option.value}
                   >
@@ -365,26 +389,26 @@ export function WatchStatisticsPanel(props: {
                 </TabsList>
               </Tabs>
               <If when={!hasPeriodData()}>
-                <Notice message="这个周期还没有观看统计。开始观看后会显示在这里。" />
+                <Notice message={t('history.stats.periodEmpty')} />
               </If>
               <If when={hasPeriodData()}>
                 <View class="flex-row flex-wrap" style={{ gap: space('lg') }}>
                   <View class="min-w-[160px]" style={{ gap: space('xxs') }}>
                     <UiText role="meta" tone="muted">
-                      累计观看
+                      {t('history.stats.totalLabel')}
                     </UiText>
                     <UiText role="numeric">{statisticsDuration(total())}</UiText>
                   </View>
                   <View class="min-w-[160px]" style={{ gap: space('xxs') }}>
                     <UiText role="meta" tone="muted">
-                      统计起点
+                      {t('history.stats.sinceLabel')}
                     </UiText>
                     <UiText role="numeric">{snapshotForOwner()?.since ?? '—'}</UiText>
                   </View>
                 </View>
                 <View style={{ gap: space('xs') }}>
                   <UiText role="meta" tone="muted">
-                    最近 7 天
+                    {t('history.stats.recent7')}
                   </UiText>
                   <View
                     class="flex-row items-end"
@@ -407,7 +431,10 @@ export function WatchStatisticsPanel(props: {
                                   : 0,
                             }}
                             accessible
-                            accessibilityLabel={`${bar().day} ${statisticsDuration(bar().value)}`}
+                            accessibilityLabel={t('history.stats.barLabel', {
+                              day: bar().day,
+                              duration: statisticsDuration(bar().value),
+                            })}
                           />
                           <UiText role="meta" tone="muted">
                             {bar().day.slice(5)}
@@ -420,21 +447,31 @@ export function WatchStatisticsPanel(props: {
                 <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
                   <View class="flex-1 min-w-[220px]" style={{ gap: space('xs') }}>
                     <UiText role="meta" tone="muted">
-                      内容类型
+                      {t('history.stats.contentTypes')}
                     </UiText>
                     <Each of={buckets('content_types')} key={(entry) => entry[0]}>
                       {(entry) => (
-                        <Badge variant="secondary">{`${statisticsContentTypeLabel[entry()[0]] ?? entry()[0]} · ${statisticsDuration(entry()[1])}`}</Badge>
+                        <Badge variant="secondary">
+                          {t('history.stats.bucketLabel', {
+                            label: statisticsContentTypeLabel(entry()[0]),
+                            duration: statisticsDuration(entry()[1]),
+                          })}
+                        </Badge>
                       )}
                     </Each>
                   </View>
                   <View class="flex-1 min-w-[220px]" style={{ gap: space('xs') }}>
                     <UiText role="meta" tone="muted">
-                      题材
+                      {t('history.stats.genres')}
                     </UiText>
                     <Each of={buckets('genres')} key={(entry) => entry[0]}>
                       {(entry) => (
-                        <Badge variant="secondary">{`${entry()[0]} · ${statisticsDuration(entry()[1])}`}</Badge>
+                        <Badge variant="secondary">
+                          {t('history.stats.bucketLabel', {
+                            label: entry()[0],
+                            duration: statisticsDuration(entry()[1]),
+                          })}
+                        </Badge>
                       )}
                     </Each>
                   </View>
@@ -447,8 +484,8 @@ export function WatchStatisticsPanel(props: {
       <ConfirmDialog
         testID="watch-statistics-reset-confirm"
         open={resetOpen()}
-        title="重置观看统计？"
-        description="仅重置当前设备当前用户的观看统计，观看记录和播放进度不会删除。"
+        title={t('history.stats.resetConfirmTitle')}
+        description={t('history.stats.resetConfirmDescription')}
         destructive
         pending={resetBusy()}
         error={resetError()}
@@ -461,7 +498,7 @@ export function WatchStatisticsPanel(props: {
           if (owns?.() && props.open) resetRef?.focus();
         }}
         onConfirm={() => void reset()}
-        confirmLabel="重置统计"
+        confirmLabel={t('history.stats.reset')}
       />
     </If>
   );
@@ -470,7 +507,7 @@ export function WatchStatisticsPanel(props: {
 type Confirmation = {
   kind: 'single' | 'selected' | 'clear';
   ids: string[];
-  title: string;
+  title: LocalizedText;
   source: string;
   index: number;
   inVisit: () => boolean;
@@ -523,9 +560,9 @@ export function createHistoryPageState(props: { store: Store }) {
     stateKey();
     return undefined;
   });
-  const localError = linkedSignal(() => {
+  const localErrorText = linkedSignal<LocalizedText | undefined>(() => {
     stateKey();
-    return '';
+    return undefined;
   });
   const list = createPersonalList({
     focus,
@@ -587,23 +624,35 @@ export function createHistoryPageState(props: { store: Store }) {
   const retryLabel = () =>
     operation()?.status === 'unresolved'
       ? favorites()
-        ? '确认收藏处理结果'
-        : '确认删除结果'
-      : `重试剩余（${operation()?.remainingIds.length ?? 0}）`;
+        ? t('favorites.operation.confirmResult')
+        : t('history.operation.confirmResult')
+      : t('library.operation.retryRemaining', {
+          count: operation()?.remainingIds.length ?? 0,
+        });
   const operationMessage = () => {
     const job = operation();
     if (!job || job.status === 'complete') return '';
     if (job.status === 'pending')
       return favorites()
-        ? `正在处理收藏（${job.completedIds.length}/${job.ids.length}）…`
-        : `正在删除观看记录（${job.completedIds.length}/${job.ids.length}）…`;
+        ? t('favorites.operation.pending', {
+            completed: job.completedIds.length,
+            total: job.ids.length,
+          })
+        : t('history.operation.pending', {
+            completed: job.completedIds.length,
+            total: job.ids.length,
+          });
     if (job.status === 'unresolved')
-      return favorites()
-        ? '收藏处理结果尚未确认，请确认结果后再继续管理。'
-        : '删除结果尚未确认，请确认结果后再继续管理。';
+      return favorites() ? t('favorites.operation.unresolved') : t('history.operation.unresolved');
     return favorites()
-      ? `已处理 ${job.completedIds.length} 条，还有 ${job.remainingIds.length} 条未处理。`
-      : `已删除 ${job.completedIds.length} 条，还有 ${job.remainingIds.length} 条未删除。`;
+      ? t('favorites.operation.partial', {
+          completed: job.completedIds.length,
+          remaining: job.remainingIds.length,
+        })
+      : t('history.operation.partial', {
+          completed: job.completedIds.length,
+          remaining: job.remainingIds.length,
+        });
   };
   const queueFocus = (
     key: string,
@@ -629,7 +678,7 @@ export function createHistoryPageState(props: { store: Store }) {
   const openDetail = async (item: LibraryItem) => {
     props.store.noteFocusIntent();
     if (!props.store.providerAvailable(item.drama.provider_id)) {
-      localError.set('该记录的内容源已停用。可在设置中启用后再打开。');
+      localErrorText.set(text('library.error.providerDisabled'));
       return;
     }
     const source = await list.capture();
@@ -669,7 +718,7 @@ export function createHistoryPageState(props: { store: Store }) {
       ? { key: current.source, owns: focus.stamp().live }
       : undefined;
     confirmation.set(undefined);
-    localError.set('');
+    localErrorText.set(undefined);
   };
   const restoreDialogSource = () => {
     const source = returnSource;
@@ -691,13 +740,13 @@ export function createHistoryPageState(props: { store: Store }) {
               : 'empty';
     queueFocus(key, source.owns);
   };
-  const ask = (kind: Confirmation['kind'], ids: string[], title: string, source: string) => {
+  const ask = (kind: Confirmation['kind'], ids: string[], title: LocalizedText, source: string) => {
     if (!available() || !ids.length) return;
     props.store.noteFocusIntent();
     rows.clear();
     returnSource = undefined;
     dialogJob.set(undefined);
-    localError.set('');
+    localErrorText.set(undefined);
     confirmation.set({
       kind,
       ids: [...ids],
@@ -729,7 +778,7 @@ export function createHistoryPageState(props: { store: Store }) {
         ),
       );
     submitting = true;
-    localError.set('');
+    localErrorText.set(undefined);
     const stamp = focus.stamp();
     try {
       const result = retry
@@ -759,8 +808,11 @@ export function createHistoryPageState(props: { store: Store }) {
       }
     } catch (cause) {
       if (stamp.inVisit())
-        localError.set(
-          errorMessage(cause, favorites() ? '暂时无法处理收藏' : '暂时无法删除观看记录'),
+        localErrorText.set(
+          errorMessage(
+            cause,
+            favorites() ? 'errors.operation.favoriteSave' : 'errors.operation.deleteUnconfirmed',
+          ),
         );
     } finally {
       submitting = false;
@@ -802,21 +854,27 @@ export function createHistoryPageState(props: { store: Store }) {
     ask(
       'single',
       [libraryIdentity(item)],
-      favorites() ? `取消收藏《${item.drama.title}》？` : `移除《${item.drama.title}》的观看记录？`,
+      text(favorites() ? 'favorites.confirm.removeOneTitle' : 'history.confirm.removeOneTitle', {
+        title: dramaTitle(item.drama.title),
+      }),
       `remove:${libraryIdentity(item)}`,
     );
   const removeSelected = () =>
     ask(
       'selected',
       selectedIds(),
-      favorites() ? '取消收藏所选短剧？' : '删除所选观看记录？',
+      text(
+        favorites()
+          ? 'favorites.confirm.removeSelectedTitle'
+          : 'history.confirm.removeSelectedTitle',
+      ),
       'selected',
     );
   const clearAll = () =>
     ask(
       'clear',
       entries().map(libraryIdentity),
-      favorites() ? '清空本机收藏？' : '清空本机观看记录？',
+      text(favorites() ? 'favorites.confirm.clearTitle' : 'history.confirm.clearTitle'),
       'clear',
     );
   effect(() => {
@@ -868,7 +926,7 @@ export function createHistoryPageState(props: { store: Store }) {
     selected,
     confirmation,
     dialogJob,
-    localError,
+    localError: () => resolveText(localErrorText()),
     statisticsOpen,
     focus,
     register,
@@ -956,10 +1014,14 @@ export function HistoryRowSummary(props: {
     <>
       <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
         <UiText role="content-title" lines={1}>
-          {props.entry.drama.title}
+          {dramaTitle(props.entry.drama.title)}
         </UiText>
         <ProviderBadge
-          name={props.unavailable ? `${props.provider}（来源不可用）` : props.provider}
+          name={
+            props.unavailable
+              ? t('library.providerUnavailable', { provider: props.provider })
+              : props.provider
+          }
         />
       </View>
       <If when={props.progress()}>
@@ -999,9 +1061,11 @@ export function HistoryRowActions(props: {
         size={props.size}
         ref={(node) => props.detailRef.set?.(node)}
         onPress={props.open}
-        accessibilityLabel={`查看${props.entry.drama.title}的详情`}
+        accessibilityLabel={t('library.action.viewDetailsLabel', {
+          title: dramaTitle(props.entry.drama.title),
+        })}
       >
-        {'查看详情'}
+        {t('library.action.viewDetails')}
       </Button>
       <Button
         variant="outline"
@@ -1012,11 +1076,11 @@ export function HistoryRowActions(props: {
         onPress={props.remove}
         accessibilityLabel={
           props.progress()
-            ? `移除${props.entry.drama.title}的观看记录`
-            : `取消收藏${props.entry.drama.title}`
+            ? t('history.row.removeLabel', { title: dramaTitle(props.entry.drama.title) })
+            : t('favorites.row.unfavoriteLabel', { title: dramaTitle(props.entry.drama.title) })
         }
       >
-        {props.progress() ? '移除' : '取消收藏'}
+        {props.progress() ? t('library.action.remove') : t('favorites.action.remove')}
       </Button>
     </View>
   );
@@ -1029,6 +1093,12 @@ export function HistoryManageBar(props: {
   size?: HistoryButtonSize;
 }) {
   const page = props.page;
+  const selectedLabel = () =>
+    page.favorites()
+      ? t('favorites.selected.remove', { count: page.selectedIds().length })
+      : t('history.selected.delete', { count: page.selectedIds().length });
+  const clearLabel = () =>
+    page.favorites() ? t('favorites.clear.action') : t('history.clear.action');
   return (
     <View
       class="flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle"
@@ -1048,14 +1118,14 @@ export function HistoryManageBar(props: {
         }
         disabled={!page.available() || !page.availableIds().length}
         onChange={(event) => page.selectAll(event.checked)}
-        accessibilityLabel="全选"
+        accessibilityLabel={t('library.action.selectAll')}
       >
-        {'全选'}
+        {t('library.action.selectAll')}
       </Checkbox>
       <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
         <If when={!page.canClearAll()}>
           <UiText role="meta" tone="muted">
-            {page.favorites() ? '切换全部来源后可清空本机收藏' : '切换全部来源后可清空本机记录'}
+            {t(page.favorites() ? 'favorites.clear.blocked' : 'history.clear.blocked')}
           </UiText>
         </If>
         <Button
@@ -1065,15 +1135,9 @@ export function HistoryManageBar(props: {
           disabled={!page.available() || !page.selectedIds().length}
           ref={(ref) => page.register('selected', ref)}
           onPress={page.removeSelected}
-          accessibilityLabel={
-            page.favorites()
-              ? `取消收藏所选（${page.selectedIds().length}）`
-              : `删除所选（${page.selectedIds().length}）`
-          }
+          accessibilityLabel={selectedLabel()}
         >
-          {page.favorites()
-            ? `取消收藏所选（${page.selectedIds().length}）`
-            : `删除所选（${page.selectedIds().length}）`}
+          {selectedLabel()}
         </Button>
         <Button
           variant="outline"
@@ -1082,15 +1146,9 @@ export function HistoryManageBar(props: {
           disabled={!page.available() || !page.entries().length || !page.canClearAll()}
           ref={(ref) => page.register('clear', ref)}
           onPress={page.clearAll}
-          accessibilityLabel={
-            page.canClearAll()
-              ? page.favorites()
-                ? '清空本机收藏'
-                : '清空本机记录'
-              : '切换全部来源后可清空本机记录'
-          }
+          accessibilityLabel={page.canClearAll() ? clearLabel() : t('history.clear.blocked')}
         >
-          {page.favorites() ? '清空本机收藏' : '清空本机记录'}
+          {clearLabel()}
         </Button>
       </View>
     </View>
@@ -1140,48 +1198,59 @@ export function HistoryOperation(props: { page: HistoryPageState; children: JSX.
   );
 }
 
+const operationError = (job: { error?: string; errorText?: LocalizedText } | undefined) =>
+  job?.errorText ? resolveText(job.errorText) : (job?.error ?? '');
+
 /** Asks before a removal, and stays open on a partial or unconfirmed result to offer the retry. */
 export function HistoryConfirmation(props: { page: HistoryPageState }) {
   const page = props.page;
   const operation = page.operation;
+  const confirmation = () => page.confirmation();
   const job = () => operation()?.id === page.dialogJob();
   const unresolved = () => job() && ['partial', 'unresolved'].includes(operation()?.status ?? '');
   return (
     <ConfirmDialog
       testID="history-confirm"
-      open={!!page.confirmation()}
-      title={page.confirmation()?.title ?? '删除观看记录？'}
+      open={!!confirmation()}
+      title={resolveText(confirmation()?.title) || t('history.confirm.defaultTitle')}
       description={
         page.favorites()
-          ? page.confirmation()?.kind === 'clear'
+          ? confirmation()?.kind === 'clear'
             ? page.owner()
-              ? '仅清空本机收藏，不取消账号云端收藏；观看记录保留。'
-              : '仅清空本机收藏，观看记录保留。'
+              ? t('favorites.confirm.clearSyncedDescription')
+              : t('favorites.confirm.clearLocalDescription')
             : page.owner()
-              ? '取消收藏会同步到当前账号；观看记录保留。'
-              : '从本机收藏移除，观看记录保留。'
-          : page.confirmation()?.kind === 'single'
-            ? '仅删除本机观看记录和已保存的观看位置，再次播放会重新记录。'
-            : `将删除本机 ${page.confirmation()?.ids.length ?? 0} 条观看记录和已保存的观看位置，再次播放会重新记录。`
+              ? t('favorites.confirm.removeSyncedDescription')
+              : t('favorites.confirm.removeLocalDescription')
+          : confirmation()?.kind === 'single'
+            ? t('history.confirm.removeSingleDescription')
+            : t('history.confirm.removeSelectedDescription', {
+                count: confirmation()?.ids.length ?? 0,
+              })
       }
       destructive
       pending={job() && operation()?.status === 'pending'}
-      cancelLabel={job() && operation()?.status === 'pending' ? '关闭' : '取消'}
+      cancelLabel={
+        job() && operation()?.status === 'pending'
+          ? t('library.action.close')
+          : t('library.action.cancel')
+      }
       confirmLabel={
         unresolved()
           ? page.retryLabel()
-          : page.confirmation()?.kind === 'clear'
+          : confirmation()?.kind === 'clear'
             ? page.favorites()
-              ? '清空本机收藏'
-              : '清空本机记录'
+              ? t('favorites.clear.action')
+              : t('history.clear.action')
             : page.favorites()
-              ? '取消收藏'
-              : page.confirmation()?.kind === 'single'
-                ? '移除记录'
-                : '删除记录'
+              ? t('favorites.action.remove')
+              : confirmation()?.kind === 'single'
+                ? t('history.confirm.removeRecord')
+                : t('history.confirm.deleteRecords')
       }
       error={
-        page.localError() || (job() && operation()?.status !== 'pending' ? operation()?.error : '')
+        page.localError() ||
+        (job() && operation()?.status !== 'pending' ? operationError(operation()) : '')
       }
       onOpenChange={(event) => {
         if (!event.open) page.close();

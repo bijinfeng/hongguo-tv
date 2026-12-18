@@ -1,4 +1,5 @@
-import { expect, open, type OpenOptions, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, type OpenOptions, type StubRequest, type StubResponse } from 'nsh/test';
+import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
@@ -199,6 +200,55 @@ export function registerSettingsTests(
     await selectPanel(second, 'playback');
     expect(second.texts().some((text) => text.includes('1.5×'))).toBe(true);
   });
+
+  shared(
+    'settings: language switches immediately, survives remounting and resets to system',
+    async () => {
+      const first = await openSettings();
+      expect(first.shows('id:settings-language-row')).toBe(true);
+      await first.waitUntil(() =>
+        first.enabled(target === 'tv' ? 'id:settings-language-en' : 'id:settings-language'),
+      );
+      if (target === 'tv') {
+        expect(first.shows('id:settings-language-system')).toBe(true);
+        expect(first.shows('id:settings-language-zh')).toBe(true);
+        await first.waitUntil(() => first.texts().some((text) => text.includes('简体中文')));
+        expect(first.texts().some((text) => text.includes('English'))).toBe(true);
+        await first.press('id:settings-language-en');
+      } else {
+        await first.press('id:settings-language');
+        await first.waitUntil(() => first.texts().some((text) => text.includes('简体中文')));
+        expect(first.texts().some((text) => text.includes('English'))).toBe(true);
+        expect(first.texts().some((text) => text.includes('跟随系统'))).toBe(true);
+        await first.press('English');
+      }
+      await first.waitUntil(() => stored(first)?.language === 'en');
+      await first.waitUntil(
+        () =>
+          first.texts().some((text) => text.includes('Language')) &&
+          first.texts().some((text) => text.includes('Appearance')),
+      );
+
+      const second = await openSettings({ storage: first.storage() });
+      await second.waitUntil(
+        () =>
+          second.texts().some((text) => text.includes('Language')) &&
+          second.texts().some((text) => text.includes('Appearance')),
+      );
+      expect(stored(second)?.language).toBe('en');
+      await selectPanel(second, 'local-data');
+      await second.waitUntil(() => second.enabled('id:settings-reset'));
+      await second.press('id:settings-reset');
+      await second.press('id:settings-reset-confirm-confirm');
+      await second.waitUntil(() => stored(second)?.language === 'system');
+      await second.waitFor('id:settings-reset-confirm', { state: 'gone' });
+      await selectPanel(second, 'appearance');
+      await second.waitUntil(() => second.texts().some((text) => text.includes('外观')));
+      expect(second.texts().some((text) => text.includes('Language'))).toBe(false);
+      first.dispose();
+      second.dispose();
+    },
+  );
 
   // Quiet watching belongs to the desktop window player, so the TV player never lists the row.
   if (target === 'desktop')

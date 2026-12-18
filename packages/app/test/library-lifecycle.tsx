@@ -1,4 +1,5 @@
-import { expect, open, test } from 'nsh/test';
+import { expect, test } from 'nsh/test';
+import { open } from './open';
 
 export function registerLibraryLifecycleTests(entry = './Preview.tsx') {
   test('library lifetime: an owner disposed in the save turn cannot lazily open a session or dispatch queued progress', async () => {

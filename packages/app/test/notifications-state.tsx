@@ -1,4 +1,5 @@
-import { expect, open, test } from 'nsh/test';
+import { expect, test } from 'nsh/test';
+import { open } from './open';
 
 export function registerNotificationsStateTests(entry = './Preview.tsx') {
   const start = () =>

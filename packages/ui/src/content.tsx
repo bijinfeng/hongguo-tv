@@ -23,6 +23,7 @@ import {
   type JSX,
   type ViewRef,
 } from 'nsh';
+import { t } from 'nsh/i18n';
 import { controlMetrics, radius, space, focusRingClass, tvFocusClass } from './foundation';
 import { textLineHeight, textSize, textWeight } from './typography';
 
@@ -98,7 +99,7 @@ export function Cover(props: CoverProps) {
                   padding: space('md'),
                 }}
               >
-                封面暂不可用
+                {t('ui.cover.unavailable')}
               </Text>
             }
           >
@@ -271,7 +272,10 @@ export function EpisodeRange(props: {
   const rangeTabLabel = (index: number) =>
     `${index * props.pageSize + 1}-${Math.min((index + 1) * props.pageSize, props.count)}`;
   const rangeTitle = (index: number) =>
-    `${index * props.pageSize + 1}–${Math.min((index + 1) * props.pageSize, props.count)} 集`;
+    t('ui.episodes.rangeTitle', {
+      start: index * props.pageSize + 1,
+      end: Math.min((index + 1) * props.pageSize, props.count),
+    });
   const ranges = () => Array.from({ length: Math.ceil(props.count / props.pageSize) }, (_, i) => i);
   if (props.tabs)
     return (
@@ -296,7 +300,7 @@ export function EpisodeRange(props: {
                 variant="line"
                 size="md"
                 role="radiogroup"
-                accessibilityLabel="集数区间"
+                accessibilityLabel={t('ui.episodes.rangeGroup')}
                 class="w-full justify-start"
                 style={{ gap: space('xl') }}
               >
@@ -327,7 +331,7 @@ export function EpisodeRange(props: {
           variant="ghost"
           size="md"
           iconOnly
-          accessibilityLabel="下一组选集"
+          accessibilityLabel={t('ui.episodes.nextGroup')}
           onPress={() => props.onChange((props.value + 1) % ranges().length)}
         >
           <Icon icon={ChevronRight} size={controlMetrics('md').iconSize} />
@@ -338,7 +342,7 @@ export function EpisodeRange(props: {
     return (
       <View
         testID="episode-range-inline"
-        accessibilityLabel="集数区间"
+        accessibilityLabel={t('ui.episodes.rangeGroup')}
         class="flex-row flex-wrap items-center"
         style={{ gap: space('xs') }}
       >
@@ -378,7 +382,7 @@ export function EpisodeRange(props: {
   return (
     <OfficialSelect
       testID="episode-range"
-      accessibilityLabel="集数区间"
+      accessibilityLabel={t('ui.episodes.rangeGroup')}
       value={String(props.value)}
       items={ranges().map((i) => ({ value: String(i), title: rangeTitle(i) }))}
       onChange={({ value }) => {
@@ -496,7 +500,11 @@ export function ContinueCard(props: {
             </Text>
             <If when={props.provider}>
               <ProviderBadge
-                name={props.unavailable ? `${props.provider}（来源不可用）` : props.provider!}
+                name={
+                  props.unavailable
+                    ? t('ui.provider.unavailableName', { name: props.provider! })
+                    : props.provider!
+                }
               />
             </If>
             <Text
@@ -560,7 +568,11 @@ export function ContinueCard(props: {
             </UiText>
             <If when={props.provider}>
               <ProviderBadge
-                name={props.unavailable ? `${props.provider}（来源不可用）` : props.provider!}
+                name={
+                  props.unavailable
+                    ? t('ui.provider.unavailableName', { name: props.provider! })
+                    : props.provider!
+                }
               />
             </If>
             <UiText role="meta" lines={1}>
@@ -580,7 +592,7 @@ export function ContinueCard(props: {
             testID={props.testID ? `${props.testID}-detail` : undefined}
             onPress={() => props.onDetail?.()}
             ref={(ref) => props.detailButtonRef?.(ref)}
-            accessibilityLabel="选集与详情"
+            accessibilityLabel={t('ui.continue.episodesAndDetails')}
             icon="chevron-right"
           />
         </If>
@@ -698,7 +710,7 @@ export function ResultCard(props: {
           accessibilityElementsHidden
         >
           <UiText role={filled() ? 'meta' : 'body'} tone={detailTone()}>
-            查看详情
+            {t('ui.result.viewDetails')}
           </UiText>
           <Icon
             icon={ChevronRight}
@@ -727,8 +739,8 @@ export function ResultCard(props: {
         ref={props.buttonRef}
         testID={props.testID}
         selected={props.selected}
-        accessibilityLabel={props.label ?? '记录'}
-        accessibilityDescription="查看详情"
+        accessibilityLabel={props.label ?? t('ui.result.recordLabel')}
+        accessibilityDescription={t('ui.result.viewDetails')}
         onPress={() => props.onPress?.()}
         style={rowStyle()}
         class={`flex-row items-center ${interaction()} ${filled() ? background() : 'border border-transparent border-b-border'} ${focusRingClass(4)}`}

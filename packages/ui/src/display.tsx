@@ -16,6 +16,7 @@ import {
   type IconName,
 } from 'nsh-longbridge';
 import { Text, View, token, type JSX, type ViewProps } from 'nsh';
+import { t } from 'nsh/i18n';
 import { space, weight } from './foundation';
 import { useErrorToast } from './error-toast';
 
@@ -178,9 +179,9 @@ export function Notice(props: NoticeProps) {
       testID={props.retryTestID}
       onPress={() => props.retry?.()}
       variant={cinema() || toastErrors ? 'ghost' : undefined}
-      accessibilityLabel={props.retryLabel ?? '重试'}
+      accessibilityLabel={props.retryLabel ?? t('ui.action.retry')}
     >
-      {props.retryLabel ?? '重试'}
+      {props.retryLabel ?? t('ui.action.retry')}
     </Button>
   );
   return (
@@ -226,7 +227,7 @@ export interface ContentSkeletonProps {
 /** Preserves the expected content geometry and exposes one loading announcement. */
 export function ContentSkeleton(props: ContentSkeletonProps) {
   return (
-    <SkeletonRegion testID={props.testID} label={props.label ?? '正在加载内容'}>
+    <SkeletonRegion testID={props.testID} label={props.label ?? t('ui.skeleton.loadingContent')}>
       <If when={props.variant === 'poster'}>
         <OfficialSkeleton style={{ height: INLINE_IMAGE_MIN_HEIGHT }} />
       </If>
@@ -313,7 +314,7 @@ export function MediaProgress(props: MediaProgressProps) {
         </View>
       </If>
       <OfficialProgress
-        accessibilityLabel={props.accessibilityLabel ?? props.label ?? '进度'}
+        accessibilityLabel={props.accessibilityLabel ?? props.label ?? t('ui.progress.label')}
         value={percentage()}
         indeterminate={unknown()}
       />

@@ -1,4 +1,5 @@
-import { effect, signal, token, View, type ViewRef } from 'nsh';
+import { locale, effect, signal, token, View, type ViewRef } from 'nsh';
+import { t, type TranslationKey } from 'nsh/i18n';
 import { Button, type InputRef } from 'nsh-longbridge';
 import {
   ConfirmDialog,
@@ -12,6 +13,7 @@ import {
   space,
 } from '@hongguo/ui';
 import { errorMessage } from '../../error-messages';
+import { resolveText, text, type LocalizedText } from '../../i18n';
 
 import type { Store } from '../../store';
 import type {
@@ -21,62 +23,68 @@ import type {
   ProviderTrust,
 } from '@hongguo/core-client';
 
-const trustLabel: Record<ProviderTrust, string> = {
-  builtin: '内置来源',
-  verified: '签名已验证',
-  unsigned: '未签名（仅调试）',
-  untrusted: '签名不可信',
+const trustLabel: Record<ProviderTrust, TranslationKey> = {
+  builtin: 'sources.trust.builtin',
+  verified: 'sources.trust.verified',
+  unsigned: 'sources.trust.unsigned',
+  untrusted: 'sources.trust.untrusted',
 };
 
-const capabilityLabel: Record<keyof ProviderCapabilities, string> = {
-  account: '账号',
-  browse: '浏览',
-  calendar: '日历',
-  detail: '详情',
-  episodes: '选集',
-  playback_resolve: '播放',
-  rankings: '榜单',
-  search: '搜索',
-  seasons: '多季',
-  share_resolve: '分享解析',
-  suggestions: '建议',
+const capabilityLabel: Record<keyof ProviderCapabilities, TranslationKey> = {
+  account: 'sources.capability.account',
+  browse: 'sources.capability.browse',
+  calendar: 'sources.capability.calendar',
+  detail: 'sources.capability.detail',
+  episodes: 'sources.capability.episodes',
+  playback_resolve: 'sources.capability.playback',
+  rankings: 'sources.capability.rankings',
+  search: 'sources.capability.search',
+  seasons: 'sources.capability.seasons',
+  share_resolve: 'sources.capability.share',
+  suggestions: 'sources.capability.suggestions',
 };
 
-const permissionLabel: Record<string, string> = {
-  'capability:account': '账号',
-  'capability:browse': '浏览',
-  'capability:calendar': '日历',
-  'capability:detail': '剧集详情',
-  'capability:episodes': '选集',
-  'capability:playback_resolve': '播放候选',
-  'capability:rankings': '榜单',
-  'capability:search': '搜索',
-  'capability:seasons': '多季',
-  'capability:share_resolve': '分享解析',
-  'capability:suggestions': '搜索建议',
+const permissionLabel: Record<string, TranslationKey> = {
+  'capability:account': 'sources.capability.account',
+  'capability:browse': 'sources.capability.browse',
+  'capability:calendar': 'sources.capability.calendar',
+  'capability:detail': 'sources.permission.detail',
+  'capability:episodes': 'sources.capability.episodes',
+  'capability:playback_resolve': 'sources.permission.playback',
+  'capability:rankings': 'sources.capability.rankings',
+  'capability:search': 'sources.capability.search',
+  'capability:seasons': 'sources.capability.seasons',
+  'capability:share_resolve': 'sources.capability.share',
+  'capability:suggestions': 'sources.permission.suggestions',
 };
+
+const listSeparator = () => (locale().startsWith('zh') ? '、' : ', ');
+const joinList = (values: string[]) => values.join(listSeparator());
 
 const capabilities = (value: ProviderCapabilities) =>
   (Object.entries(value) as [keyof ProviderCapabilities, boolean][])
     .filter(([, enabled]) => enabled)
-    .map(([key]) => capabilityLabel[key]);
+    .map(([key]) => t(capabilityLabel[key]));
 
 const permissions = (value?: ProviderPluginInfo) =>
-  (value?.permissions ?? []).map(
-    (permission) =>
-      permissionLabel[permission] ??
-      (permission.startsWith('network:')
-        ? `网络：${permission.slice('network:'.length)}`
-        : permission),
-  );
+  (value?.permissions ?? []).map((permission) => {
+    const label = permissionLabel[permission];
+    if (label) return t(label);
+    if (permission.startsWith('network:'))
+      return t('sources.permission.network', {
+        domain: permission.slice('network:'.length),
+      });
+    return permission;
+  });
 
 const trustDescription = (value?: ProviderPluginInfo, fallback?: ProviderTrust) => {
-  if (value?.builtin || fallback === 'builtin') return trustLabel.builtin;
+  if (value?.builtin || fallback === 'builtin') return t('sources.trust.builtin');
   const trust = value?.provider.trust ?? fallback ?? 'untrusted';
   const fingerprint = value?.fingerprint;
+  const label = t(trustLabel[trust]);
   return fingerprint
-    ? `${trustLabel[trust]} · 指纹 ${fingerprint.slice(0, 16)}…`
-    : trustLabel[trust];
+    ? t('sources.trust.fingerprint', { trust: label, fingerprint: fingerprint.slice(0, 16) })
+    : label;
 };
 
 /** Content-source inventory and plugin lifecycle inside the shared settings panel. */
@@ -87,12 +95,12 @@ export function SettingsProviders(props: { store: Store }) {
   const manifest = signal('');
   const signature = signal('');
   const approveKeyChange = signal(false);
-  const formError = signal('');
+  const formError = signal<LocalizedText | undefined>(undefined);
   const submitting = signal(false);
   const enableTarget = signal('');
   const removeTarget = signal('');
-  const dialogError = signal('');
-  const notice = signal('');
+  const dialogError = signal<LocalizedText | undefined>(undefined);
+  const notice = signal<LocalizedText | undefined>(undefined);
   let addButton: ViewRef | undefined;
   let manifestInput: InputRef | undefined;
   let enableFocusId = '';
@@ -105,8 +113,14 @@ export function SettingsProviders(props: { store: Store }) {
   const provider = (id: string) =>
     props.store.providers().find((value) => value.provider_id === id);
   const info = (id: string) => props.store.providerInfo(id);
-  const displayName = (id: string) =>
-    provider(id)?.display_name ?? info(id)?.provider.display_name ?? (id || '内容源');
+  const nameParam = (id: string): string | LocalizedText =>
+    provider(id)?.display_name ??
+    info(id)?.provider.display_name ??
+    (id || text('sources.defaultName'));
+  const displayName = (id: string) => {
+    const value = nameParam(id);
+    return typeof value === 'string' ? value : resolveText(value);
+  };
 
   effect(() => {
     if (props.store.providerState() !== 'ready') return;
@@ -125,23 +139,23 @@ export function SettingsProviders(props: { store: Store }) {
     manifest.set('');
     signature.set('');
     approveKeyChange.set(false);
-    formError.set('');
-    notice.set('');
+    formError.set(undefined);
+    notice.set(undefined);
     installOpen.set(true);
   };
   const closeInstall = () => {
     if (!installOpen()) return;
     manifestInput = undefined;
     installOpen.set(false);
-    formError.set('');
+    formError.set(undefined);
   };
   const submitInstall = async () => {
     if (!manifest().trim()) {
-      formError.set('请粘贴插件清单。');
+      formError.set(text('sources.install.manifestRequired'));
       return;
     }
     if (!signature().trim()) {
-      formError.set('请粘贴签名。');
+      formError.set(text('sources.install.signatureRequired'));
       return;
     }
     const target = installTarget();
@@ -154,20 +168,20 @@ export function SettingsProviders(props: { store: Store }) {
       approve_permissions: false,
     };
     submitting.set(true);
-    formError.set('');
+    formError.set(undefined);
     try {
       const result = await props.store.changeProvider(change);
       const current = result.provider;
       notice.set(
         target
           ? current?.pending_consent || !current?.provider.enabled
-            ? `${displayName(result.provider_id)}已更新，请确认后启用。`
-            : `${displayName(result.provider_id)}已更新。`
-          : `${displayName(result.provider_id)}已安装，默认停用。`,
+            ? text('sources.notice.updatedPending', { name: nameParam(result.provider_id) })
+            : text('sources.notice.updated', { name: nameParam(result.provider_id) })
+          : text('sources.notice.installed', { name: nameParam(result.provider_id) }),
       );
       manifestInput = undefined;
       installOpen.set(false);
-      formError.set('');
+      formError.set(undefined);
       manifest.set('');
       signature.set('');
       approveKeyChange.set(false);
@@ -175,9 +189,7 @@ export function SettingsProviders(props: { store: Store }) {
       formError.set(
         errorMessage(
           failure,
-          target
-            ? '内容源更新失败，请检查插件清单和签名。'
-            : '内容源安装失败，请检查插件清单和签名。',
+          target ? 'errors.operation.sourceUpdate' : 'errors.operation.sourceInstall',
         ),
       );
     } finally {
@@ -185,14 +197,14 @@ export function SettingsProviders(props: { store: Store }) {
     }
   };
   const beginEnable = async (id: string) => {
-    dialogError.set('');
-    notice.set('');
+    dialogError.set(undefined);
+    notice.set(undefined);
     try {
       if (!info(id)) await props.store.loadProviderInfo(id);
       enableFocusId = id;
       enableTarget.set(id);
     } catch (failure) {
-      notice.set(errorMessage(failure, '内容源详情未能加载，暂时不能启用。'));
+      notice.set(errorMessage(failure, 'errors.operation.sourceDetails'));
     }
   };
   const setEnabled = async (id: string, enabled: boolean) => {
@@ -200,7 +212,7 @@ export function SettingsProviders(props: { store: Store }) {
       await beginEnable(id);
       return;
     }
-    notice.set('');
+    notice.set(undefined);
     try {
       await props.store.changeProvider({
         action: 'disable',
@@ -208,7 +220,7 @@ export function SettingsProviders(props: { store: Store }) {
         approve_permissions: false,
         approve_key_change: false,
       });
-      notice.set(`${displayName(id)}已停用，记录已保留。`);
+      notice.set(text('sources.notice.disabled', { name: nameParam(id) }));
     } catch {
       // The shared provider action notice renders the sanitized store error above.
     }
@@ -216,7 +228,7 @@ export function SettingsProviders(props: { store: Store }) {
   const confirmEnable = async () => {
     const id = enableTarget();
     if (!id) return;
-    dialogError.set('');
+    dialogError.set(undefined);
     try {
       await props.store.changeProvider({
         action: 'enable',
@@ -225,15 +237,15 @@ export function SettingsProviders(props: { store: Store }) {
         approve_key_change: false,
       });
       enableTarget.set('');
-      notice.set(`${displayName(id)}已启用。`);
+      notice.set(text('sources.notice.enabled', { name: nameParam(id) }));
     } catch (failure) {
-      dialogError.set(errorMessage(failure, '内容源未能启用。'));
+      dialogError.set(errorMessage(failure, 'errors.operation.sourceEnable'));
     }
   };
   const confirmRemove = async () => {
     const id = removeTarget();
     if (!id) return;
-    dialogError.set('');
+    dialogError.set(undefined);
     removeFocusId = id;
     try {
       await props.store.changeProvider({
@@ -244,9 +256,9 @@ export function SettingsProviders(props: { store: Store }) {
       });
       removeTarget.set('');
       expanded.set('');
-      notice.set(`${displayName(id)}已移除，观看记录和收藏已保留。`);
+      notice.set(text('sources.notice.removed', { name: nameParam(id) }));
     } catch (failure) {
-      dialogError.set(errorMessage(failure, '内容源未能移除。'));
+      dialogError.set(errorMessage(failure, 'errors.operation.sourceRemove'));
     }
   };
   const retryInfo = (id: string) => {
@@ -264,17 +276,19 @@ export function SettingsProviders(props: { store: Store }) {
     const requested = permissions(value);
     const trust = value ? trustDescription(value, value.provider.trust) : '';
     return [
-      value?.provider.publisher ? `发布者：${value.provider.publisher}` : '',
+      value?.provider.publisher
+        ? t('sources.enable.publisher', { publisher: value.provider.publisher })
+        : '',
       trust,
-      domains.length ? `网络域名：${domains.join('、')}` : '',
-      requested.length ? `权限：${requested.join('、')}` : '',
+      domains.length ? t('sources.enable.domains', { domains: joinList(domains) }) : '',
+      requested.length ? t('sources.enable.permissions', { permissions: joinList(requested) }) : '',
     ]
       .filter(Boolean)
       .join('\n');
   };
 
   return (
-    <SettingsSection title="内容源" testID="settings-providers">
+    <SettingsSection title={t('settings.panel.providers')} testID="settings-providers">
       <View class="flex-row justify-end" style={{ paddingVertical: space('md') }}>
         <Button
           variant="default"
@@ -285,30 +299,30 @@ export function SettingsProviders(props: { store: Store }) {
           }}
           disabled={submitting()}
           onPress={() => openInstall()}
-          accessibilityLabel="添加内容源"
+          accessibilityLabel={t('sources.add')}
         >
-          添加内容源
+          {t('sources.add')}
         </Button>
       </View>
 
       <If when={props.store.providerState() === 'loading' && !props.store.providers().length}>
         <UiText role="meta" tone="muted">
-          正在读取内容源…
+          {t('sources.loading')}
         </UiText>
       </If>
       <If when={props.store.providerState() === 'error'}>
         <Notice
           error
-          message={errorMessage(props.store.providerError(), '内容源未能加载')}
+          message={props.store.providerError()}
           retry={props.store.reloadProviders}
-          retryLabel="重新读取内容源"
+          retryLabel={t('sources.retryLoad')}
         />
       </If>
       <If when={props.store.providerActionState() === 'error'}>
-        <Notice error message={errorMessage(props.store.providerActionError(), '内容源操作失败')} />
+        <Notice error message={props.store.providerActionError()} />
       </If>
       <If when={!!notice()}>
-        <Notice message={notice()} />
+        <Notice message={resolveText(notice())} />
       </If>
 
       <Each of={props.store.providers()} key={(value) => value.provider_id}>
@@ -333,7 +347,11 @@ export function SettingsProviders(props: { store: Store }) {
                 else={
                   <SettingsToggleRow
                     label={value().display_name}
-                    description={`第三方插件 · ${value().publisher} · v${value().version} · ${trustDescription(current(), value().trust)}`}
+                    description={t('sources.plugin.meta', {
+                      publisher: value().publisher,
+                      version: value().version,
+                      trust: trustDescription(current(), value().trust),
+                    })}
                     checked={value().enabled}
                     disabled={busy()}
                     tv={tv()}
@@ -346,7 +364,7 @@ export function SettingsProviders(props: { store: Store }) {
                 <SettingsRow
                   label={value().display_name}
                   description={`${value().publisher} · v${value().version}`}
-                  value="内置来源 · 始终启用"
+                  value={t('sources.builtin.status')}
                   testID={`settings-provider-${id()}-row`}
                 />
               </If>
@@ -368,14 +386,14 @@ export function SettingsProviders(props: { store: Store }) {
               </View>
 
               <If when={pending()}>
-                <Notice message="权限或签名已变化，请重新确认后启用。" />
+                <Notice message={t('sources.pendingConsent')} />
               </If>
               <If when={!!error()}>
                 <Notice
                   error
-                  message={`最近错误：${error()!.message}`}
+                  message={t('sources.lastError', { code: error()!.code })}
                   retry={() => retryInfo(id())}
-                  retryLabel="重试"
+                  retryLabel={t('sources.retryState')}
                 />
               </If>
 
@@ -389,9 +407,15 @@ export function SettingsProviders(props: { store: Store }) {
                       detailButtons.set(id(), ref);
                     }}
                     onPress={() => expanded.set(expanded() === id() ? '' : id())}
-                    accessibilityLabel={`${expanded() === id() ? '收起' : '展开'}${value().display_name}的权限、域名与签名`}
+                    accessibilityLabel={
+                      expanded() === id()
+                        ? t('sources.details.collapseLabel', { name: value().display_name })
+                        : t('sources.details.expandLabel', { name: value().display_name })
+                    }
                   >
-                    {expanded() === id() ? '收起权限信息' : '权限、域名与签名'}
+                    {expanded() === id()
+                      ? t('sources.details.collapse')
+                      : t('sources.details.show')}
                   </Button>
                   <Button
                     variant="ghost"
@@ -402,9 +426,11 @@ export function SettingsProviders(props: { store: Store }) {
                     }}
                     disabled={busy()}
                     onPress={() => openInstall(id())}
-                    accessibilityLabel={`更新${value().display_name}`}
+                    accessibilityLabel={t('sources.action.updateLabel', {
+                      name: value().display_name,
+                    })}
                   >
-                    更新
+                    {t('sources.action.update')}
                   </Button>
                   <Button
                     variant="ghost"
@@ -412,14 +438,16 @@ export function SettingsProviders(props: { store: Store }) {
                     testID={`settings-provider-${id()}-remove`}
                     disabled={busy()}
                     onPress={() => {
-                      dialogError.set('');
-                      notice.set('');
+                      dialogError.set(undefined);
+                      notice.set(undefined);
                       removeFocusId = id();
                       removeTarget.set(id());
                     }}
-                    accessibilityLabel={`移除${value().display_name}`}
+                    accessibilityLabel={t('sources.action.removeLabel', {
+                      name: value().display_name,
+                    })}
                   >
-                    移除
+                    {t('sources.action.remove')}
                   </Button>
                 </View>
 
@@ -436,13 +464,13 @@ export function SettingsProviders(props: { store: Store }) {
                     <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
                       <View class="flex-1" style={{ minWidth: 160, gap: space('xxs') }}>
                         <UiText role="meta" tone="muted">
-                          发布者
+                          {t('sources.detail.publisher')}
                         </UiText>
                         <UiText role="body">{value().publisher}</UiText>
                       </View>
                       <View class="flex-1" style={{ minWidth: 160, gap: space('xxs') }}>
                         <UiText role="meta" tone="muted">
-                          签名
+                          {t('sources.detail.signature')}
                         </UiText>
                         <UiText role="body">{trustDescription(current(), value().trust)}</UiText>
                       </View>
@@ -450,25 +478,26 @@ export function SettingsProviders(props: { store: Store }) {
                     <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
                       <View class="flex-1" style={{ minWidth: 160, gap: space('xxs') }}>
                         <UiText role="meta" tone="muted">
-                          网络域名
+                          {t('sources.detail.domains')}
                         </UiText>
                         <UiText role="body">
-                          {current()?.network_domains.join('、') || '未声明'}
+                          {joinList(current()?.network_domains ?? []) ||
+                            t('sources.detail.domainsNone')}
                         </UiText>
                       </View>
                       <View class="flex-1" style={{ minWidth: 160, gap: space('xxs') }}>
                         <UiText role="meta" tone="muted">
-                          插件权限
+                          {t('sources.detail.permissions')}
                         </UiText>
                         <UiText role="body">
-                          {permissions(current()).join('、') || '仅本地安装记录'}
+                          {joinList(permissions(current())) || t('sources.detail.permissionsNone')}
                         </UiText>
                       </View>
                     </View>
                     <If when={current()?.fingerprint}>
                       <View style={{ gap: space('xxs') }}>
                         <UiText role="meta" tone="muted">
-                          签名密钥指纹
+                          {t('sources.detail.fingerprint')}
                         </UiText>
                         <UiText role="meta">{current()!.fingerprint!}</UiText>
                       </View>
@@ -483,13 +512,17 @@ export function SettingsProviders(props: { store: Store }) {
 
       <If when={props.store.providerState() === 'ready' && props.store.providers().length === 0}>
         <UiText role="meta" tone="muted">
-          暂无内容源。
+          {t('sources.empty')}
         </UiText>
       </If>
 
       <SidePanel
         open={installOpen()}
-        title={installTarget() ? `更新${displayName(installTarget())}` : '添加内容源'}
+        title={
+          installTarget()
+            ? t('sources.install.updateTitle', { name: displayName(installTarget()) })
+            : t('sources.add')
+        }
         testID="settings-provider-install"
         onOpenChange={(event) => {
           if (!event.open) closeInstall();
@@ -501,27 +534,37 @@ export function SettingsProviders(props: { store: Store }) {
         }}
         footer={
           <View class="flex-row justify-end" style={{ gap: space('sm') }}>
-            <Button variant="ghost" onPress={closeInstall} accessibilityLabel="取消添加内容源">
-              取消
+            <Button
+              variant="ghost"
+              onPress={closeInstall}
+              accessibilityLabel={t('sources.install.cancelLabel')}
+            >
+              {t('sources.action.cancel')}
             </Button>
             <Button
               loading={submitting()}
               disabled={submitting()}
               testID="settings-provider-install-confirm"
               onPress={() => void submitInstall()}
-              accessibilityLabel={installTarget() ? '更新内容源' : '安装内容源'}
+              accessibilityLabel={
+                installTarget()
+                  ? t('sources.install.confirmUpdate')
+                  : t('sources.install.confirmInstall')
+              }
             >
-              {installTarget() ? '更新内容源' : '安装内容源'}
+              {installTarget()
+                ? t('sources.install.confirmUpdate')
+                : t('sources.install.confirmInstall')}
             </Button>
           </View>
         }
       >
         <RemoteTextEntry
-          label="插件清单（JSON）"
+          label={t('sources.install.manifestLabel')}
           value={manifest()}
           onChange={({ value }) => manifest.set(value)}
           activation={tv() ? 'confirm' : 'direct'}
-          placeholder="粘贴 JSON 文本"
+          placeholder={t('sources.install.manifestPlaceholder')}
           disabled={submitting()}
           invalid={!!formError()}
           maxLength={512 * 1024}
@@ -531,11 +574,11 @@ export function SettingsProviders(props: { store: Store }) {
           }}
         />
         <RemoteTextEntry
-          label="签名"
+          label={t('sources.install.signatureLabel')}
           value={signature()}
           onChange={({ value }) => signature.set(value)}
           activation={tv() ? 'confirm' : 'direct'}
-          placeholder="粘贴签名"
+          placeholder={t('sources.install.signaturePlaceholder')}
           disabled={submitting()}
           invalid={!!formError()}
           maxLength={2048}
@@ -543,8 +586,8 @@ export function SettingsProviders(props: { store: Store }) {
         />
         <If when={!!installTarget()}>
           <SettingsToggleRow
-            label="允许更换签名密钥"
-            description="仅在发布者确认轮换密钥时开启。"
+            label={t('sources.install.allowKeyChange')}
+            description={t('sources.install.allowKeyChangeDescription')}
             checked={approveKeyChange()}
             disabled={submitting()}
             tv={tv()}
@@ -554,22 +597,22 @@ export function SettingsProviders(props: { store: Store }) {
           />
         </If>
         <If when={!!formError()}>
-          <Notice error message={formError()} />
+          <Notice error message={resolveText(formError())} />
         </If>
       </SidePanel>
 
       <ConfirmDialog
         open={!!enableTarget()}
         testID="settings-provider-enable-confirm"
-        title={`启用${displayName(enableTarget())}？`}
+        title={t('sources.enable.title', { name: displayName(enableTarget()) })}
         description={enableDescription(enableTarget())}
-        confirmLabel="启用内容源"
+        confirmLabel={t('sources.enable.confirm')}
         pending={busy()}
-        error={dialogError()}
+        error={resolveText(dialogError())}
         onOpenChange={({ open }) => {
           if (!open) {
             enableTarget.set('');
-            dialogError.set('');
+            dialogError.set(undefined);
           }
         }}
         returnFocus={() => {
@@ -582,16 +625,16 @@ export function SettingsProviders(props: { store: Store }) {
       <ConfirmDialog
         open={!!removeTarget()}
         testID="settings-provider-remove-confirm"
-        title={`移除${displayName(removeTarget())}？`}
-        description="观看记录和收藏会保留。"
-        confirmLabel="移除内容源"
+        title={t('sources.remove.title', { name: displayName(removeTarget()) })}
+        description={t('sources.remove.description')}
+        confirmLabel={t('sources.remove.confirm')}
         destructive
         pending={busy()}
-        error={dialogError()}
+        error={resolveText(dialogError())}
         onOpenChange={({ open }) => {
           if (!open) {
             removeTarget.set('');
-            dialogError.set('');
+            dialogError.set(undefined);
           }
         }}
         returnFocus={() => {

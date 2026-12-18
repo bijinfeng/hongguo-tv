@@ -11,6 +11,7 @@ import {
   type Library,
 } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
+import { resolveText, type LocalizedText } from './i18n';
 import { reportFailure } from './diagnostics';
 import { HONGGUO_PROVIDER_ID, splitContentIdentity } from './content-identity';
 
@@ -28,6 +29,7 @@ export interface FavoriteOperation {
   readonly value: boolean;
   readonly status: 'pending' | 'failed' | 'unresolved' | 'complete';
   readonly error: string;
+  readonly errorText?: LocalizedText;
 }
 
 type Checkpoint = {
@@ -51,6 +53,7 @@ export interface HistoryOperation {
   readonly completedProviders: readonly string[];
   readonly status: 'pending' | 'partial' | 'unresolved' | 'complete';
   readonly error: string;
+  readonly errorText?: LocalizedText;
 }
 
 const validOwner = (value: unknown): value is string =>
@@ -90,7 +93,7 @@ export function createLibraryState(
   const state = signal<ResourceState>('unresolved');
   const loading = signal(false);
   const error = signal<unknown>(undefined);
-  const warning = signal('');
+  const warningText = signal<LocalizedText | undefined>(undefined);
   const failedProgress = new Map<string, Checkpoint>();
   const removedThrough = new Map<string, number>();
   const clearedThrough = new Map<string, number>();
@@ -321,7 +324,7 @@ export function createLibraryState(
   const unresolved = () =>
     new CoreError('片库操作结果尚未确认，请先重试该操作。', 'LIBRARY_OPERATION_UNRESOLVED', 409);
   const clearWarning = () => {
-    if (!failedProgress.size) warning.set('');
+    if (!failedProgress.size) warningText.set(undefined);
   };
   const reconcile = async () => {
     if (!mayDispatch()) throw new CoreError('观看记录已关闭。', 'LIBRARY_DISPOSED', 410);
@@ -334,7 +337,12 @@ export function createLibraryState(
       pendingDispatch = undefined;
       publish(result.library, pending.scope);
       if (pending.change.action === 'favorite' && favoriteOperation()?.id === pending.sequence)
-        favoriteOperation.set({ ...favoriteOperation()!, status: 'complete', error: '' });
+        favoriteOperation.set({
+          ...favoriteOperation()!,
+          status: 'complete',
+          error: '',
+          errorText: undefined,
+        });
       if (pending.change.action === 'progress') {
         const key = keyFor(pending.change);
         if ((failedProgress.get(key)?.sequence ?? 0) <= pending.sequence)
@@ -349,7 +357,8 @@ export function createLibraryState(
           favoriteOperation.set({
             ...favoriteOperation()!,
             status: 'failed',
-            error: errorMessage(cause, '收藏未保存'),
+            error: '',
+            errorText: errorMessage(cause, 'errors.operation.favoriteSave'),
           });
       }
       throw cause;
@@ -387,6 +396,7 @@ export function createLibraryState(
         completedProviders: [...completedProviders],
         status,
         error: status === 'pending' ? '' : job.error,
+        errorText: status === 'pending' ? undefined : job.errorText,
       });
     };
     try {
@@ -484,7 +494,8 @@ export function createLibraryState(
           remainingTargets: [...remainingTargets],
           completedProviders: [...completedProviders],
           status: pendingDispatch ? 'unresolved' : 'partial',
-          error: errorMessage(cause, '删除结果未确认'),
+          error: '',
+          errorText: errorMessage(cause, 'errors.operation.deleteUnconfirmed'),
         });
     }
   };
@@ -547,7 +558,13 @@ export function createLibraryState(
       return Promise.resolve();
     checkScope(current.scope);
     const scope = admit({ action: 'clear', kind: category, owner_id: current.ownerId });
-    const job = { ...current, scope, status: 'pending' as const, error: '' };
+    const job = {
+      ...current,
+      scope,
+      status: 'pending' as const,
+      error: '',
+      errorText: undefined,
+    };
     operation.set(job);
     const mutation = ++sequence;
     return enqueue(() => runOperation(job, true, mutation));
@@ -571,13 +588,19 @@ export function createLibraryState(
       }
       if (recovered?.sequence !== job.id) await send(intent.change, intent.scope, job.id);
       if (favoriteOperation()?.id === job.id)
-        favoriteOperation.set({ ...job, status: 'complete', error: '' });
+        favoriteOperation.set({
+          ...job,
+          status: 'complete',
+          error: '',
+          errorText: undefined,
+        });
     } catch (cause) {
       if (favoriteOperation()?.id === job.id)
         favoriteOperation.set({
           ...job,
           status: pendingDispatch ? 'unresolved' : 'failed',
-          error: errorMessage(cause, '收藏未保存'),
+          error: '',
+          errorText: errorMessage(cause, 'errors.operation.favoriteSave'),
         });
     }
   };
@@ -596,7 +619,12 @@ export function createLibraryState(
       revision++;
       cancelRead();
     } else admit(intent.change);
-    const job = { ...current, status: 'pending' as const, error: '' };
+    const job = {
+      ...current,
+      status: 'pending' as const,
+      error: '',
+      errorText: undefined,
+    };
     favoriteOperation.set(job);
     return enqueue(() => runFavorite(job, intent, true));
   };
@@ -607,7 +635,7 @@ export function createLibraryState(
   });
   const api = {
     library: Object.assign(() => data(), { state, loading, error, refetch: () => read() }),
-    warning,
+    warning: () => resolveText(warningText()),
     /** Observe the current owner without resetting writer identity or management recovery. */
     observe(
       fetch: (abort: AbortSignal) => Promise<Library>,
@@ -669,7 +697,7 @@ export function createLibraryState(
           operation.set(undefined);
           favoriteOperation.set(undefined);
           favoriteIntent = undefined;
-          warning.set('');
+          warningText.set(undefined);
           data.set(next);
           error.set(undefined);
           state.set('ready');
@@ -745,7 +773,7 @@ export function createLibraryState(
           failedProgress.set(key, checkpoint);
         console.warn('观看进度写入失败', cause);
         reportFailure('storage', '保存观看进度', cause);
-        warning.set(errorMessage(cause, '观看进度未保存'));
+        warningText.set(errorMessage(cause, 'errors.operation.progressSave'));
       };
       let scope: OwnerScope;
       try {
@@ -755,7 +783,7 @@ export function createLibraryState(
         // Before the first read, retain progress for explicit recovery. Foreign/transition
         // rejections never join a different owner's retry queue.
         if (cause instanceof CoreError && cause.code === 'LIBRARY_NOT_READY') failed(cause);
-        else warning.set(errorMessage(cause, '观看进度未保存'));
+        else warningText.set(errorMessage(cause, 'errors.operation.progressSave'));
         return Promise.resolve();
       }
       return enqueue(async () => {

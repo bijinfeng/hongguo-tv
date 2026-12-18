@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Button, Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-longbridge';
 import {
@@ -16,6 +17,7 @@ import { ReservationNotice } from '../ReservationAction';
 import { SignedOut } from '../SignedOut';
 import { PageScroll } from './PageScroll';
 import { businessCover } from '../business-row';
+import { dramaTitle } from '../content-labels';
 import {
   ReservationsSkeleton,
   createReservationsPageState,
@@ -53,21 +55,25 @@ export function Reservations(props: { store: Store }) {
       onScrollSettled={page.capture}
     >
       <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
-        <UiText role="page">预约</UiText>
+        <UiText role="page">{t('reminders.title')}</UiText>
         <Button
           variant="outline"
           testID="reservations-refresh"
           loading={page.reservations.loading()}
           disabled={!page.signedIn() || !page.active() || page.mutationPending()}
           onPress={page.refresh}
-          accessibilityLabel="刷新"
+          accessibilityLabel={t('library.action.refresh')}
         >
           <Icon icon={RefreshCw} size={controlMetrics('md').iconSize} />
-          {'刷新'}
+          {t('library.action.refresh')}
         </Button>
       </View>
       <View class="self-start rounded-lg bg-surface-subtle" style={{ padding: space('xxs') }}>
-        <CardControls label="预约状态" onNavigate={page.noteFocusIntent} gap={space('xxs')}>
+        <CardControls
+          label={t('reminders.statusLabel')}
+          onNavigate={page.noteFocusIntent}
+          gap={space('xxs')}
+        >
           <Each of={reservationModes} key={(value) => value}>
             {(value) => (
               <CardControl
@@ -104,7 +110,7 @@ export function Reservations(props: { store: Store }) {
           <SignedOut
             testID="reservations-signed-out"
             subject="reservations"
-            benefit="在未上线的剧集上点「预约」，上线时会提醒你。"
+            benefit={t('reminders.benefit')}
           />
         </View>
       </If>
@@ -135,9 +141,9 @@ export function Reservations(props: { store: Store }) {
                 variant="outline"
                 testID="reservations-empty-calendar"
                 onPress={page.openCalendar}
-                accessibilityLabel="去上新日历"
+                accessibilityLabel={t('reminders.action.calendar')}
               >
-                {'去上新日历'}
+                {t('reminders.action.calendar')}
               </Button>
             </EmptyContent>
           </Empty>
@@ -175,7 +181,9 @@ function DesktopReservationRow(props: {
   register: ReservationsRegister;
 }) {
   const register = reservationRowActions(props);
-  const title = () => props.item.title || props.item.drama?.title || '内容暂不可用';
+  const title = () =>
+    props.item.title ||
+    (props.item.drama ? dramaTitle(props.item.drama.title) : t('library.contentUnavailable'));
   return (
     <View
       class={rowFrame().class}
@@ -210,13 +218,13 @@ function DesktopReservationRow(props: {
           </If>
           <If when={!props.item.reservation_id}>
             <UiText role="meta" tone="muted">
-              暂时无法取消预约
+              {t('reminders.cannotCancel')}
             </UiText>
           </If>
         </View>
         <If when={props.item.reservation_id || reservationItemDrama(props.item)}>
           <CardControls
-            label={`${title()}的预约操作`}
+            label={t('reminders.row.actionsLabel', { title: title() })}
             onNavigate={props.page.noteFocusIntent}
             class="flex-wrap max-w-full"
           >
@@ -229,7 +237,9 @@ function DesktopReservationRow(props: {
                     size="sm"
                     testID={`reservations-open-${reservationItemId(props.item)}`}
                     onPress={() => void props.page.openDetail(props.item)}
-                    accessibilityLabel={`查看${title()}详情`}
+                    accessibilityLabel={t('library.action.viewDetailsLabel', {
+                      title: title(),
+                    })}
                     ref={(controlNode) => {
                       control.ref(controlNode);
                       register('open', controlNode);
@@ -241,7 +251,7 @@ function DesktopReservationRow(props: {
                       control.onBlur();
                     }}
                   >
-                    {'查看详情'}
+                    {t('library.action.viewDetails')}
                     <Icon icon={ChevronRight} />
                   </Button>
                 )}
@@ -258,7 +268,9 @@ function DesktopReservationRow(props: {
                     loading={props.page.pending(props.item)}
                     disabled={props.page.blocked()}
                     onPress={() => void props.page.cancel(props.item)}
-                    accessibilityLabel={`取消预约${title()}`}
+                    accessibilityLabel={t('reminders.action.cancelLabel', {
+                      title: title(),
+                    })}
                     ref={(controlNode) => {
                       control.ref(controlNode);
                       register('cancel', controlNode);
@@ -270,7 +282,7 @@ function DesktopReservationRow(props: {
                       control.onBlur();
                     }}
                   >
-                    {'取消预约'}
+                    {t('reminders.action.cancel')}
                   </Button>
                 )}
               />

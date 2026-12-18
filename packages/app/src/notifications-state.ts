@@ -9,6 +9,7 @@ import {
   type captureRequest,
 } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
+import { resolveText, text, type LocalizedText } from './i18n';
 
 type Mutation = {
   id?: string;
@@ -19,7 +20,7 @@ const key = (account: Account | undefined) =>
   account?.logged_in && account.owner_id && account.owner_epoch
     ? JSON.stringify([account.owner_id, account.owner_epoch])
     : '';
-const unresolved = () => '已读结果未知，请刷新状态';
+const unresolved = (): LocalizedText => text('notifications.error.unknown');
 
 /** Foreground-only local notification state. A lost POST is never replayed automatically. */
 export function createNotificationsState(
@@ -30,7 +31,7 @@ export function createNotificationsState(
   const snapshot = signal<NotificationSnapshot | undefined>(undefined);
   const loading = signal(false);
   const stale = signal(false);
-  const error = signal('');
+  const errorText = signal<LocalizedText | undefined>(undefined);
   const mutation = signal<Mutation | undefined>(undefined);
   let scopeKey = '';
   let scope: { owner_id: string; owner_epoch: string } | undefined;
@@ -63,7 +64,7 @@ export function createNotificationsState(
     batch(() => {
       loading.set(true);
       stale.set(!!snapshot());
-      error.set('');
+      errorText.set(undefined);
     });
     try {
       const next = await readNotifications(request, expected, controller.signal);
@@ -71,13 +72,13 @@ export function createNotificationsState(
       batch(() => {
         snapshot.set(next);
         stale.set(next.stale);
-        error.set(next.error ?? '');
+        errorText.set(next.error ? text('notifications.error.refresh') : undefined);
         mutation.set(undefined);
       });
     } catch (cause) {
       if (owns()) {
         stale.set(true);
-        error.set(errorMessage(cause, '更新提醒读取未完成'));
+        errorText.set(errorMessage(cause, 'errors.operation.notificationLoad'));
       }
     } finally {
       if (owns()) {
@@ -93,7 +94,7 @@ export function createNotificationsState(
     writeAbort = controller;
     const all = intent.all === true;
     mutation.set({ id: intent.id, all, state: 'pending' });
-    error.set('');
+    errorText.set(undefined);
     const owns = () => available() && owned === operation && !controller.signal.aborted;
     try {
       const next = await markNotificationRead(request, intent, controller.signal);
@@ -101,7 +102,7 @@ export function createNotificationsState(
       batch(() => {
         snapshot.set(next);
         stale.set(next.stale);
-        error.set(next.error ?? '');
+        errorText.set(next.error ? text('notifications.error.refresh') : undefined);
         mutation.set(undefined);
       });
     } catch (cause) {
@@ -117,11 +118,11 @@ export function createNotificationsState(
       ) {
         mutation.set(undefined);
         stale.set(true);
-        error.set(errorMessage(cause, '更新提醒操作未完成'));
+        errorText.set(errorMessage(cause, 'errors.operation.notificationAction'));
       } else {
         mutation.set({ id: intent.id, all, state: 'unknown' });
         stale.set(true);
-        error.set(unresolved());
+        errorText.set(unresolved());
       }
     } finally {
       if (owns()) writeAbort = undefined;
@@ -143,7 +144,7 @@ export function createNotificationsState(
           snapshot.set(undefined);
           mutation.set(undefined);
           stale.set(false);
-          error.set('');
+          errorText.set(undefined);
         });
       }
       if (!nextVisible && visible) {
@@ -154,7 +155,7 @@ export function createNotificationsState(
         if (pending?.state === 'pending') {
           mutation.set({ ...pending, state: 'unknown' });
           stale.set(true);
-          error.set(unresolved());
+          errorText.set(unresolved());
         }
       }
       const entering = nextVisible && (!visible || changed);
@@ -173,7 +174,7 @@ export function createNotificationsState(
     snapshot,
     loading,
     stale,
-    error,
+    error: () => resolveText(errorText()),
     mutation,
     busy: () => loading() || !!mutation(),
     unreadCount: () => snapshot()?.unread_count,

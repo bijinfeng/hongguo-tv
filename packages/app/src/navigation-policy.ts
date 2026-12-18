@@ -1,3 +1,4 @@
+import { t, type TranslationKey } from 'nsh/i18n';
 import type { ProductTarget } from '@hongguo/ui';
 import { sectionLabels } from './sections';
 
@@ -59,13 +60,14 @@ export function resolveBackPreflight(preflight: BackPreflight): BackPreflightPla
   return { kind: 'target' };
 }
 
-const routeLabels: Record<Exclude<Route['name'], 'browse'>, string> = {
-  detail: '详情',
-  actor: '演员作品',
-  player: '播放',
-  account: '账号',
-  settings: '设置',
+const routeLabelKeys: Record<Exclude<Route['name'], 'browse'>, TranslationKey> = {
+  detail: 'nav.route.detail',
+  actor: 'nav.route.actor',
+  player: 'nav.route.player',
+  account: 'nav.route.account',
+  settings: 'nav.route.settings',
 };
+const routeLabelFor = (name: Exclude<Route['name'], 'browse'>) => t(routeLabelKeys[name]);
 
 /** Build the neutral policy surface without importing either target composition. */
 export function createTargetPolicy(spec: TargetPolicySpec): TargetPolicy {
@@ -77,9 +79,12 @@ export function createTargetPolicy(spec: TargetPolicySpec): TargetPolicy {
     backLabel(context) {
       const previous = context.routes().at(-2);
       const label = (name: Section) => spec.sectionLabel(name, context.libraryKind());
-      if (previous)
-        return `返回${previous.name === 'browse' ? label(context.section()) : routeLabels[previous.name]}`;
-      return `返回${label(spec.rootDestination(context))}`;
+      const destination = previous
+        ? previous.name === 'browse'
+          ? label(context.section())
+          : routeLabelFor(previous.name)
+        : label(spec.rootDestination(context));
+      return t('nav.backTo', { destination });
     },
   };
 }
@@ -93,36 +98,13 @@ const personalSections = new Set<Section>([
 
 const compatibilitySectionLabel =
   (target: ProductTarget) => (name: Section, libraryKind: 'history' | 'favorites') => {
-    if (name === 'history' && libraryKind === 'favorites') return '收藏';
-    if (target === 'tv')
-      return (
-        (
-          {
-            home: '精选',
-            search: '搜索',
-            rankings: '榜单',
-          } as Partial<Record<Section, string>>
-        )[name] ?? sectionLabels[name]
-      );
-    return name === 'home'
-      ? '发现'
-      : name === 'discover'
-        ? '找剧'
-        : name === 'search'
-          ? '搜索'
-          : name === 'calendar'
-            ? '上新日历'
-            : name === 'rankings'
-              ? '排行榜'
-              : name === 'history'
-                ? '观看记录'
-                : name === 'following'
-                  ? '追更'
-                  : name === 'reservations'
-                    ? '预约'
-                    : name === 'notifications'
-                      ? '更新提醒'
-                      : '我的';
+    if (name === 'history' && libraryKind === 'favorites') return t('nav.favorites');
+    if (target === 'tv') {
+      if (name === 'home') return t('nav.featured');
+      if (name === 'search') return t('nav.search');
+      if (name === 'rankings') return t('nav.rankingsTv');
+    }
+    return sectionLabels[name];
   };
 
 /** Compatibility factory for existing createStore(target, ...) tests and neutral previews. */

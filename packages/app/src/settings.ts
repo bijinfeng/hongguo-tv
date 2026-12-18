@@ -1,5 +1,13 @@
 import { batch, cleanup, effect, signal, Storage, setColorScheme, type Accessor } from 'nsh';
 import { bindDiagnosticsConsent } from './diagnostics';
+import {
+  applyLanguage,
+  LANGUAGE_PREFERENCES,
+  resolveText,
+  text,
+  type LanguagePreference,
+  type LocalizedText,
+} from './i18n';
 
 /** Appearance follows the system by default; the two fixed schemes stay explicit choices. */
 export type ThemeMode = 'system' | 'dark' | 'light';
@@ -10,6 +18,7 @@ export const PLAYBACK_RATES: PlaybackRate[] = ['0.75', '1', '1.25', '1.5', '2'];
 
 export interface Preferences {
   theme: ThemeMode;
+  language: LanguagePreference;
   autoplayNext: boolean;
   rememberPosition: boolean;
   defaultRate: PlaybackRate;
@@ -22,6 +31,7 @@ export interface Preferences {
 /** Only settings with real behavior live here; host-only abilities stay out of the page. */
 export const defaultPreferences: Preferences = {
   theme: 'system',
+  language: 'system',
   autoplayNext: true,
   rememberPosition: true,
   defaultRate: '1',
@@ -50,6 +60,9 @@ const readPreferences = (value: unknown): Preferences | undefined => {
   const theme = themes.includes(input.theme as ThemeMode)
     ? (input.theme as ThemeMode)
     : defaultPreferences.theme;
+  const language = LANGUAGE_PREFERENCES.includes(input.language as LanguagePreference)
+    ? (input.language as LanguagePreference)
+    : defaultPreferences.language;
   const defaultRate = PLAYBACK_RATES.includes(input.defaultRate as PlaybackRate)
     ? (input.defaultRate as PlaybackRate)
     : defaultPreferences.defaultRate;
@@ -62,6 +75,7 @@ const readPreferences = (value: unknown): Preferences | undefined => {
         : defaultPreferences.autoUpdate;
   return {
     theme,
+    language,
     autoplayNext: pick('autoplayNext'),
     rememberPosition: pick('rememberPosition'),
     defaultRate,
@@ -81,6 +95,8 @@ export interface SettingsOptions {
   storage?: SettingsStorage;
   /** Applying appearance is the host's job; tests can observe it without a native window. */
   applyColorScheme?: (theme: ThemeMode) => void;
+  /** Applying the language is the host's job; tests can observe it without a native surface. */
+  applyLocale?: (value: LanguagePreference) => void;
   /**
    * Tells the host whether diagnostics reporting is on. Resolving keeps the preference; a
    * rejection (or a non-boolean answer) leaves it unchanged and reports the row's error.
@@ -90,6 +106,7 @@ export interface SettingsOptions {
 
 export interface Settings {
   readonly theme: Accessor<ThemeMode>;
+  readonly language: Accessor<LanguagePreference>;
   readonly autoplayNext: Accessor<boolean>;
   readonly rememberPosition: Accessor<boolean>;
   readonly defaultRate: Accessor<PlaybackRate>;
@@ -103,6 +120,7 @@ export interface Settings {
   /** The preference whose save failed, or undefined when the failure is a read. */
   readonly failedKey: Accessor<keyof Preferences | undefined>;
   setTheme(theme: ThemeMode): void;
+  setLanguage(value: LanguagePreference): void;
   setAutoplayNext(value: boolean): void;
   setRememberPosition(value: boolean): void;
   setDefaultRate(value: PlaybackRate): void;
@@ -129,8 +147,10 @@ export interface Settings {
 export function createSettings(options: SettingsOptions = {}): Settings {
   const storage = options.storage ?? Storage;
   const applyColorScheme = options.applyColorScheme ?? setColorScheme;
+  const applyLocale = options.applyLocale ?? applyLanguage;
   const applyDiagnosticsConsent = options.applyDiagnosticsConsent;
   const theme = signal<ThemeMode>(defaultPreferences.theme);
+  const language = signal<LanguagePreference>(defaultPreferences.language);
   const autoplayNext = signal(defaultPreferences.autoplayNext);
   const rememberPosition = signal(defaultPreferences.rememberPosition);
   const defaultRate = signal<PlaybackRate>(defaultPreferences.defaultRate);
@@ -138,7 +158,9 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const autoUpdate = signal(defaultPreferences.autoUpdate);
   const diagnosticsReporting = signal(defaultPreferences.diagnosticsReporting);
   const loaded = signal(false);
-  const error = signal('');
+  const error = signal<LocalizedText | undefined>(undefined);
+  /** A failed read keeps its own state so writes never mistake defaults for saved values. */
+  const loadFailed = signal(false);
   /** Which preference the last save failure belongs to, so the row can own the message. */
   const failedKey = signal<keyof Preferences | undefined>(undefined);
   let writes = Promise.resolve();
@@ -147,6 +169,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
 
   const current = (): Preferences => ({
     theme: theme(),
+    language: language(),
     autoplayNext: autoplayNext(),
     rememberPosition: rememberPosition(),
     defaultRate: defaultRate(),
@@ -156,6 +179,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   });
   const apply = (values: Preferences) => {
     theme.set(values.theme);
+    language.set(values.language);
     autoplayNext.set(values.autoplayNext);
     rememberPosition.set(values.rememberPosition);
     defaultRate.set(values.defaultRate);
@@ -163,25 +187,24 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     autoUpdate.set(values.autoUpdate);
     diagnosticsReporting.set(values.diagnosticsReporting);
   };
-  const readFailed = () => error().startsWith('设置未能读取');
   const persist = (key?: keyof Preferences) => {
     // After a failed read the values in memory are defaults, not what the user saved: writing
     // them back would silently replace stored preferences. The read must succeed first.
-    if (!loaded() || readFailed()) return;
+    if (!loaded() || loadFailed()) return;
     const owned = ++revision;
     const raw = JSON.stringify(current());
     writes = writes.then(async () => {
       try {
         await storage.setItem(SETTINGS_STORAGE_KEY, raw);
         if (owned === revision) {
-          error.set('');
+          error.set(undefined);
           failedKey.set(undefined);
         }
       } catch {
         if (owned === revision) {
           batch(() => {
             failedKey.set(key);
-            error.set('设置未能保存，请重试');
+            error.set(text('settings.error.saveFailed'));
           });
         }
       }
@@ -191,7 +214,8 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     // Apply for this session so the control answers, but never persist over an unread store.
     apply({ ...current(), [key]: value });
     if (key === 'theme') applyColorScheme(value as ThemeMode);
-    if (readFailed()) error.set('设置未能读取，本次改动未保存；请先重试读取。');
+    if (key === 'language') applyLocale(value as LanguagePreference);
+    if (loadFailed()) error.set(text('settings.error.readFailedChange'));
     persist(key);
   };
   /**
@@ -208,29 +232,35 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     try {
       const raw = await storage.getItem(SETTINGS_STORAGE_KEY);
       if (disposed) return;
-      error.set('');
+      error.set(undefined);
+      loadFailed.set(false);
       if (!raw) {
         applyColorScheme(theme());
+        applyLocale(language());
         replayConsent(diagnosticsReporting());
         loaded.set(true);
         return;
       }
       const stored = readPreferences(JSON.parse(raw));
       if (!stored) {
-        error.set('已保存的设置无法识别，正在使用默认设置');
+        error.set(text('settings.error.unrecognized'));
         applyColorScheme(theme());
+        applyLocale(language());
         replayConsent(diagnosticsReporting());
         loaded.set(true);
         return;
       }
       apply(stored);
       applyColorScheme(stored.theme);
+      applyLocale(stored.language);
       replayConsent(stored.diagnosticsReporting);
       loaded.set(true);
     } catch {
       if (disposed) return;
-      error.set('设置未能读取，正在使用默认设置');
+      error.set(text('settings.error.readFailed'));
+      loadFailed.set(true);
       applyColorScheme(theme());
+      applyLocale(language());
       replayConsent(diagnosticsReporting());
       loaded.set(true);
     }
@@ -246,6 +276,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   bindDiagnosticsConsent(() => diagnosticsReporting());
   return {
     theme: () => theme(),
+    language: () => language(),
     autoplayNext: () => autoplayNext(),
     rememberPosition: () => rememberPosition(),
     defaultRate: () => defaultRate(),
@@ -253,10 +284,13 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     autoUpdate: () => autoUpdate(),
     diagnosticsReporting: () => diagnosticsReporting(),
     loaded: () => loaded(),
-    error: () => error(),
+    error: () => resolveText(error()),
     failedKey: () => failedKey(),
     setTheme(value) {
       change('theme', value);
+    },
+    setLanguage(value) {
+      change('language', value);
     },
     setAutoplayNext(value) {
       change('autoplayNext', value);
@@ -280,12 +314,12 @@ export function createSettings(options: SettingsOptions = {}): Settings {
           const taken = await applyDiagnosticsConsent(value);
           if (!taken) {
             failedKey.set('diagnosticsReporting');
-            error.set('诊断上报未能开启，请重试');
+            error.set(text('settings.error.diagnosticsRefused'));
             return false;
           }
         } catch {
           failedKey.set('diagnosticsReporting');
-          error.set('诊断上报未能开启，请检查设备状态后重试');
+          error.set(text('settings.error.diagnosticsFailed'));
           return false;
         }
       }
@@ -301,18 +335,19 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     reset() {
       apply(defaultPreferences);
       applyColorScheme(defaultPreferences.theme);
+      applyLocale(defaultPreferences.language);
       persist();
     },
     retry() {
       // A failed read must be read again, never turned into a write of the defaults: that would
       // overwrite a saved preference the user never touched. Only a failed save republishes.
-      if (!loaded() || readFailed()) {
+      if (!loaded() || loadFailed()) {
         loaded.set(false);
         revision++;
         void load();
         return;
       }
-      error.set('');
+      error.set(undefined);
       persist(failedKey());
     },
     flush() {

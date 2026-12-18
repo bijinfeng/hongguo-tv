@@ -1,5 +1,7 @@
 import { openAccount } from './navigation';
-import { expect, open, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, type StubRequest, type StubResponse } from 'nsh/test';
+import { setLocale } from 'nsh/i18n';
+import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { followCaption } from '../src/pages/following-caption';
 
@@ -182,6 +184,7 @@ export function registerFollowingTests(
   shared(
     'follow captions use only real optional observations and never infer a schedule from timestamps',
     () => {
+      setLocale('zh-CN');
       expect(followCaption({ series_id: '123' })).toBe('');
       expect(
         followCaption({

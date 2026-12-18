@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Avatar, Button } from 'nsh-longbridge';
 import { ActionRow, CardControls, Notice, space, tvFocusClass, UiText } from '@hongguo/ui';
 import {
@@ -12,6 +13,7 @@ import {
 import { Icon } from 'nsh-icon';
 import { platform, Scroll, signal, View, type ViewRef } from 'nsh';
 import { errorMessage } from '../error-messages';
+import { resolveText } from '../i18n';
 import { createAccountIdentity } from '../pages/account/identity';
 import { accountContentLabels, openPersonalDestination } from '../pages/account/content';
 import { ContinueSection } from './Home';
@@ -20,11 +22,11 @@ import { TV_TOP } from './PageFrame';
 import type { Store } from '../store';
 
 const destinations = [
-  { id: 'history', label: '观看记录', icon: History },
-  { id: 'favorites', label: '收藏', icon: Heart },
-  { id: 'following', label: accountContentLabels.following, icon: Bell },
-  { id: 'reservations', label: accountContentLabels.reservations, icon: CalendarDays },
-  { id: 'notifications', label: accountContentLabels.notifications, icon: BellRing },
+  { id: 'history', labelKey: 'history.title', icon: History },
+  { id: 'favorites', labelKey: 'favorites.title', icon: Heart },
+  { id: 'following', labelKey: accountContentLabels.following, icon: Bell },
+  { id: 'reservations', labelKey: accountContentLabels.reservations, icon: CalendarDays },
+  { id: 'notifications', labelKey: accountContentLabels.notifications, icon: BellRing },
 ] as const;
 
 export function Mine(props: { store: Store }) {
@@ -33,9 +35,11 @@ export function Mine(props: { store: Store }) {
   const account = props.store.account;
   const identity = createAccountIdentity(account);
   const accountLabel = () => {
-    if (identity.signedIn()) return identity.name() || '账号与同步';
-    return identity.loading() ? '账号加载中' : '登录账号';
+    if (identity.signedIn()) return identity.name() || t('account.syncLabel');
+    return identity.loading() ? t('account.loading') : t('account.signInButton');
   };
+  const accountError = () =>
+    resolveText(errorMessage(account.error(), 'errors.operation.accountLoad'));
   let accountEntry: ViewRef | undefined;
   return (
     <Scroll
@@ -78,16 +82,12 @@ export function Mine(props: { store: Store }) {
               <Icon icon={ChevronRight} class="text-muted-foreground" />
             </View>
           </Button>
-          <If when={account.error()}>
-            <Notice
-              error
-              message={errorMessage(account.error(), '账号读取失败')}
-              retry={account.refetch}
-            />
+          <If when={accountError()}>
+            <Notice error message={accountError()} retry={account.refetch} />
           </If>
           <View class="rounded-xl bg-surface-subtle" style={{ padding: space('xs') }}>
             <CardControls
-              label="我的片库"
+              label={t('library.title.signedIn')}
               vertical
               onNavigate={props.store.noteFocusIntent}
               gap={space('xxs')}
@@ -100,7 +100,7 @@ export function Mine(props: { store: Store }) {
                     <ActionRow
                       target="tv"
                       testID={`mine-${destination().id}`}
-                      label={destination().label}
+                      label={t(destination().labelKey)}
                       leadingIcon={destination().icon}
                       buttonRef={(ref) => {
                         entry = ref;

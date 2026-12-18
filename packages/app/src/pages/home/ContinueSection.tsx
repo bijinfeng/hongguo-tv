@@ -1,7 +1,10 @@
+import { t } from 'nsh/i18n';
 import { computed } from 'nsh';
 import { Notice } from '@hongguo/ui';
 import { errorMessage } from '../../error-messages';
 import { playbackTime } from '../../format';
+import { resolveText } from '../../i18n';
+import { dramaTitle } from '../../content-labels';
 import { historyLabel } from '../History';
 
 import type { Library } from '@hongguo/core-client';
@@ -38,7 +41,7 @@ export function createContinueRail(store: ContinueRailSource, limit: () => numbe
     entries,
     status,
     tile: (entry: () => Entry) => createContinueEntry(store, entry),
-    failure: () => errorMessage(library.error(), '记录加载失败'),
+    failure: () => resolveText(errorMessage(library.error(), 'errors.operation.recordLoad')),
     retry: () => library.refetch(),
     showAll() {
       store.openLibrary('history');
@@ -64,28 +67,39 @@ function createContinueEntry(
   const available = () => store.providerAvailable(entry().drama.provider_id);
   // A missing duration stays unknown: no bar claims the entry is at the start.
   const known = () => duration() !== undefined && duration()! > 0;
+  /** The episode is only named when the record has one; unknown is not episode 1. */
+  const episodeNumber = () => entry().episode ?? 0;
   const remaining = () => {
     if (!known()) return '';
     const left = duration()! - position();
-    return left > 0 ? `· 剩余 ${playbackTime(left)}` : '';
+    return left > 0 ? playbackTime(left) : '';
   };
-  /** The episode is only named when the record has one; unknown is not episode 1. */
-  const episodeLabel = () => {
-    const episode = entry().episode ?? 0;
-    return episode > 0 ? `第 ${episode} 集` : '';
+  const subtitle = () => {
+    if (!available()) return t('home.continue.sourceDisabled');
+    const episode = episodeNumber();
+    const time = remaining();
+    if (episode > 0 && time) return t('home.continue.episodeRemaining', { episode, time });
+    if (episode > 0) return t('home.continue.episode', { episode });
+    return time ? t('home.continue.remaining', { time }) : '';
+  };
+  const accessibilityLabel = () => {
+    const progress = historyLabel(entry());
+    const source = provider();
+    return available()
+      ? t('home.continue.accessibility', { progress, provider: source })
+      : t('home.continue.accessibilityUnavailable', { progress, provider: source });
   };
   return {
     testID: () =>
       (entry().drama.provider_id ?? 'hongguo') === 'hongguo'
         ? `home-continue-${entry().drama.series_id}`
         : `home-continue-${entry().drama.provider_id}-${entry().drama.series_id}`,
-    title: () => entry().drama.title,
+    title: () => dramaTitle(entry().drama.title),
     cover: () => entry().drama.cover_fallback || entry().drama.cover,
     provider,
     available,
-    subtitle: () => (available() ? `${episodeLabel()}${remaining()}` : '来源已停用，记录仍保留'),
-    accessibilityLabel: () =>
-      `${historyLabel(entry())}，来源${provider()}${available() ? '' : '，来源不可用'}`,
+    subtitle,
+    accessibilityLabel,
     duration,
     position,
     known,
@@ -107,7 +121,7 @@ export type ContinueEntry = ReturnType<typeof createContinueEntry>;
 export function ContinueFailure(props: { rail: ContinueRail }) {
   return (
     <Notice
-      title="观看记录加载失败"
+      title={t('home.continue.failedTitle')}
       message={props.rail.failure()}
       error
       retry={props.rail.retry}

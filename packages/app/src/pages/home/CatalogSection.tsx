@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Notice } from '@hongguo/ui';
 
 import type { Drama } from '@hongguo/core-client';
@@ -29,17 +30,20 @@ export function createHomeCatalogSection(store: Pick<Store, 'homeCatalog' | 'ope
     empty: () => settledContent() && items().length === 0,
     countLabel: () => {
       if (failed() || items().length === 0) return '';
-      return catalog.loading() && catalog.stale() ? '正在更新…' : `${items().length} 部剧`;
+      return catalog.loading() && catalog.stale()
+        ? t('home.catalog.updating')
+        : t('home.catalog.count', { count: items().length });
     },
     failure: () => catalog.error(),
     emptyMessage: () =>
       catalog.selection().category_dim_theme || catalog.selection().genre
-        ? '换一个题材，或重置筛选看看全部剧。'
-        : '片库正在更新，稍后再来。',
+        ? t('home.catalog.emptyFiltered')
+        : t('home.catalog.emptyUpdating'),
     retry: () => catalog.retry(),
     reset: () => catalog.clear(),
     cover: (drama: Drama) => drama.cover_fallback || drama.cover,
-    caption: (drama: Drama) => (drama.episode_count ? `全 ${drama.episode_count} 集` : undefined),
+    caption: (drama: Drama) =>
+      drama.episode_count ? t('home.catalog.episodes', { count: drama.episode_count }) : undefined,
     open: (drama: Drama, restore: SourceRestore) => store.open(drama, restore),
   };
 }
@@ -50,7 +54,7 @@ export type HomeCatalogSection = ReturnType<typeof createHomeCatalogSection>;
 export function CatalogFailure(props: { section: HomeCatalogSection }) {
   return (
     <Notice
-      title="片库加载失败"
+      title={t('home.catalog.failedTitle')}
       message={props.section.failure()}
       error
       retry={props.section.retry}

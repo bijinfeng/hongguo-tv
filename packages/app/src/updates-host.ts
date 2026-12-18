@@ -61,11 +61,12 @@ export function mapAndroidInstallation(
       : { state: 'permission', awaitingPermission: true };
   if (info.state === 'success') return { state: 'success', awaitingPermission: false };
   if (info.state === 'installing') return { state: 'installing', awaitingPermission: false };
+  // Host probe messages are opaque diagnostic detail; the controller maps failures to catalog copy.
   if (info.state === 'installError')
     return {
       state: 'installError',
       awaitingPermission: false,
-      message: info.message || '安装未完成，请重试',
+      message: info.message,
     };
   return info.permission
     ? { state: 'ready', awaitingPermission: false }

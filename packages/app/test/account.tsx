@@ -1,5 +1,6 @@
 import { openHistory, openAccount } from './navigation';
-import { expect, open, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { open } from './open';
 import type { TestMode } from './host-tests';
 
 import type {
@@ -332,7 +333,7 @@ export function registerAccountTests(
     await app.wait(1800);
     await app.waitFor('已扫码，请在手机上确认');
     await app.wait(1800);
-    await app.waitFor('合成扫码轮询失败');
+    await app.waitFor('账号操作未完成：内容服务连接失败，请稍后重试');
     await app.wait(4000);
     expect(fixture.commands.map(({ command }) => command.action)).toEqual([
       'qr_start',
@@ -402,7 +403,7 @@ export function registerAccountTests(
     await app.wait(80);
     if (target === 'tv') await app.keyboard.press('escape');
     await app.press('id:account-phone-login');
-    await app.waitFor('id:account-login-feedback >> text:合成登录未完成');
+    await app.waitFor('id:account-login-feedback >> text:账号操作未完成，请重试。');
     expect(app.enabled('id:account-phone-login')).toBe(true);
     if (options.artifacts) {
       await app.screenshot(`${options.artifacts}/phone-failure-light.png`);
@@ -560,7 +561,7 @@ export function registerAccountTests(
     await app.waitFor('id:account-sync');
     expect(fixture.commands.length).toBe(0);
     await app.press('id:account-sync');
-    await app.waitFor('合成同步失败');
+    await app.waitFor('同步未完成');
     expect(app.shows('id:account-history')).toBe(true);
     expect(fixture.commands.length).toBe(1);
     await app.waitUntil(() => app.enabled('id:account-sync'));

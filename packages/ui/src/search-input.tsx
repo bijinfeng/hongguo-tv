@@ -1,5 +1,6 @@
 import { Input as OfficialInput, type InputRef } from 'nsh-longbridge';
 import { type InputHostProps } from 'nsh';
+import { t } from 'nsh/i18n';
 import { tvFocusClass, type ControlSize } from './foundation';
 
 /** Shared application-search input; the caller supplies the current validation explanation. */
@@ -34,8 +35,8 @@ export function SearchInput(props: SearchInputProps) {
       expanded={props.expanded}
       size={props.size}
       role="combobox"
-      placeholder="搜索短剧、演员"
-      accessibilityLabel="搜索短剧、演员"
+      placeholder={t('ui.search.placeholder')}
+      accessibilityLabel={t('ui.search.inputLabel')}
       accessibilityDescription={props.description}
       class={`flex-1 min-w-0 ${props.tv ? tvFocusClass('input') : ''}`}
     />

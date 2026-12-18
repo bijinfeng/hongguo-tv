@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { View } from 'nsh';
 import { Avatar, Empty, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-longbridge';
 import { BackButton, ExpandableText, Notice, UiText, space } from '@hongguo/ui';
@@ -46,13 +47,13 @@ export function Actor(props: ActorPageProps) {
       </View>
       <View style={{ marginTop: space('md') }}>
         <UiText role="section" testID="actor-works-title">
-          作品
+          {t('actor.works')}
         </UiText>
       </View>
       <If when={page.loading()}>
         <PosterGridSkeleton
           testID="actor-loading"
-          label="正在加载作品"
+          label={t('actor.loadingLabel')}
           rowGap={POSTER_PAGE_ROW_GAP}
         />
       </If>
@@ -60,7 +61,7 @@ export function Actor(props: ActorPageProps) {
         <Notice
           testID="actor-load-error"
           error
-          message="作品未能加载"
+          message={t('actor.loadError')}
           retry={page.result.refetch}
         />
       </If>
@@ -71,7 +72,7 @@ export function Actor(props: ActorPageProps) {
               <EmptyMedia variant="icon">
                 <Icon icon={Clapperboard} />
               </EmptyMedia>
-              <EmptyTitle>暂无作品</EmptyTitle>
+              <EmptyTitle>{t('actor.empty')}</EmptyTitle>
             </EmptyHeader>
           </Empty>
         </View>
@@ -85,13 +86,15 @@ export function Actor(props: ActorPageProps) {
       testID="actor-results"
       pageTestID="actor-works"
       collection={`${props.providerId}:${props.actorId}`}
-      label="演员作品"
+      label={t('actor.worksLabel')}
       items={page.data()?.items ?? []}
       selected={page.selected()}
       onNavigate={page.onNavigate}
       focusGuard={page.focusGuard}
       frame={{ top: space('md'), gap: space('sm') }}
-      caption={(drama) => (drama.episode_count ? `${drama.episode_count} 集` : undefined)}
+      caption={(drama) =>
+        drama.episode_count ? t('episode.count', { count: drama.episode_count ?? 0 }) : undefined
+      }
       onOpen={page.open}
       header={header}
     />

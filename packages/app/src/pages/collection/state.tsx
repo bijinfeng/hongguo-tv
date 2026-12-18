@@ -1,6 +1,7 @@
 import { CardControls, PosterCard } from '@hongguo/ui';
 import { View, cleanup, computed, effect, signal, type JSX, type ViewRef } from 'nsh';
 import { createCollectionModel } from './model';
+import { dramaTitle } from '../../content-labels';
 
 import type { Drama } from '@hongguo/core-client';
 import type { CollectionModel, CollectionModelOptions, CollectionRow } from './model';
@@ -146,7 +147,7 @@ function CollectionCard(props: {
       testID={`${props.page.itemTestIDPrefix ?? 'drama'}-${id()}`}
       width={props.geometry().width}
       availableHeight={props.geometry().availableHeight}
-      title={props.drama().title}
+      title={dramaTitle(props.drama().title)}
       accessibilityLabel={props.page.accessibilityLabel?.(props.drama())}
       cover={props.drama().cover_fallback || props.drama().cover}
       caption={props.page.caption(props.drama())}

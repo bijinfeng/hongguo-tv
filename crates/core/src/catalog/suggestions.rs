@@ -32,10 +32,14 @@ pub struct SearchSuggestion {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pub actor_id: Option<String>,
-    /// Bounded upstream categories, heat label and episode count, without invented popularity.
+    /// Bounded upstream categories and heat label, without invented popularity.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pub meta: Option<String>,
+    /// Episode count for a drama suggestion when known; the UI formats its own label.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub episode_count: Option<u32>,
     /// Present only for a supported, explicitly identified drama-name result.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]

@@ -8,13 +8,14 @@ import {
   Search,
 } from 'nsh-icon-lucide';
 import { View } from 'nsh';
+import { t, type TranslationKey } from 'nsh/i18n';
 import { CardControls, NavigationItem, space } from '@hongguo/ui';
 
 import type { Section, Store } from '../store';
 
 type NavItem = {
   name: Section;
-  label: string;
+  labelKey: TranslationKey;
   icon?: string;
   testID: string;
   selected: (store: Store) => boolean;
@@ -25,28 +26,28 @@ type NavItem = {
 const desktopRail: NavItem[] = [
   {
     name: 'home',
-    label: '发现',
+    labelKey: 'nav.discover',
     icon: House,
     testID: 'nav-home',
     selected: (store) => store.activePage('home'),
   },
   {
     name: 'discover',
-    label: '找剧',
+    labelKey: 'nav.browse',
     icon: Search,
     testID: 'nav-discover',
     selected: (store) => store.activePage('discover') || store.activePage('search'),
   },
   {
     name: 'rankings',
-    label: '排行榜',
+    labelKey: 'nav.rankings',
     icon: ChartNoAxesColumnIncreasing,
     testID: 'nav-rank',
     selected: (store) => store.activePage('rankings'),
   },
   {
     name: 'calendar',
-    label: '上新日历',
+    labelKey: 'nav.calendar',
     icon: CalendarDays,
     testID: 'nav-calendar',
     selected: (store) => store.activePage('calendar'),
@@ -56,21 +57,21 @@ const desktopRail: NavItem[] = [
 const desktopLibrary: NavItem[] = [
   {
     name: 'history',
-    label: '观看记录',
+    labelKey: 'nav.history',
     icon: History,
     testID: 'nav-history',
     selected: (store) => store.activePage('history'),
   },
   {
     name: 'following',
-    label: '追更',
+    labelKey: 'nav.following',
     icon: Bell,
     testID: 'nav-following',
     selected: (store) => store.activePage('following'),
   },
   {
     name: 'notifications',
-    label: '更新提醒',
+    labelKey: 'nav.notifications',
     icon: BellRing,
     testID: 'nav-notifications',
     selected: (store) => store.activePage('notifications'),
@@ -81,13 +82,13 @@ const desktopLibrary: NavItem[] = [
 const tvRail: NavItem[] = [
   {
     name: 'home',
-    label: '精选',
+    labelKey: 'nav.featured',
     testID: 'nav-home',
     selected: (store) => store.activePage('home'),
   },
   {
     name: 'discover',
-    label: '找剧',
+    labelKey: 'nav.browse',
     testID: 'nav-discover',
     // Search is opened from this destination's header, so it stays inside 找剧 — the desktop rail
     // already reads it that way. Without `search` here the TV header painted no current pill at
@@ -97,13 +98,13 @@ const tvRail: NavItem[] = [
   },
   {
     name: 'rankings',
-    label: '榜单',
+    labelKey: 'nav.rankingsTv',
     testID: 'nav-rank',
     selected: (store) => store.activePage('rankings'),
   },
   {
     name: 'mine',
-    label: '我的',
+    labelKey: 'nav.mine',
     testID: 'nav-mine',
     selected: (store) =>
       store.nav.routes().at(-1)?.name === 'account' ||
@@ -129,13 +130,13 @@ type NavigationSpec = {
 function NavigationTree(props: { store: Store; spec: NavigationSpec }) {
   return (
     <CardControls
-      label="主导航"
+      label={t('shell.mainNav')}
       onNavigate={props.store.noteFocusIntent}
       vertical={props.spec.vertical}
       class={props.spec.class}
       gap={props.spec.gap}
     >
-      <Each of={props.spec.groups} key={(group) => group.label}>
+      <Each of={props.spec.groups} key={(group) => group.items[0]?.name ?? group.label}>
         {(group) => (
           <View
             role="group"
@@ -154,7 +155,7 @@ function NavigationTree(props: { store: Store; spec: NavigationSpec }) {
                     testID={item().testID}
                     buttonRef={(ref) => props.store.primaryRef(item().name, ref)}
                     icon={item().icon}
-                    label={item().label}
+                    label={t(item().labelKey)}
                     current={on()}
                     class={props.spec.itemClass}
                     onPress={() => {
@@ -179,8 +180,8 @@ export function DesktopNavigation(props: { store: Store }) {
       store={props.store}
       spec={{
         groups: [
-          { label: '主要导航', items: desktopRail },
-          { label: '我的片单', items: desktopLibrary },
+          { label: t('shell.primaryNav'), items: desktopRail },
+          { label: t('shell.libraryGroup'), items: desktopLibrary },
         ],
         vertical: true,
         presentation: 'rail',
@@ -199,7 +200,7 @@ export function TvNavigation(props: { store: Store }) {
     <NavigationTree
       store={props.store}
       spec={{
-        groups: [{ label: '主导航', items: tvRail }],
+        groups: [{ label: t('shell.mainNav'), items: tvRail }],
         vertical: false,
         presentation: 'bar',
         class: 'items-center',

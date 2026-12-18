@@ -1,5 +1,6 @@
 import { RemoteFocusScope } from '@hongguo/ui';
 import { Text, announce, effect, View, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from 'nsh-longbridge';
 import { Button } from 'nsh-longbridge';
 import { DownloadProgress, UiText, space } from '@hongguo/ui';
@@ -41,7 +42,7 @@ export function UpdateDialog(props: {
         if (!event.open) props.onClose();
       }}
 
-      accessibilityLabel="应用更新"
+      accessibilityLabel={t('updates.dialog.label')}
       onOpen={() => {
         (() => {
           if (!busy()) primary?.focus();
@@ -53,11 +54,13 @@ export function UpdateDialog(props: {
         <RemoteFocusScope />
         <DialogHeader testID="update-dialog">
           <DialogTitle>
-            <Text>{'应用更新'}</Text>
+            <Text>{t('updates.dialog.label')}</Text>
           </DialogTitle>
         </DialogHeader>
         <UiText role="meta" tone="muted">
-          {state.version() ? `当前版本 ${state.version()}` : '正在读取当前版本'}
+          {state.version()
+            ? t('updates.dialog.currentVersion', { version: state.version() })
+            : t('updates.dialog.readingVersion')}
         </UiText>
         <View>
           <UiText testID="update-status" role="section">
@@ -79,17 +82,17 @@ export function UpdateDialog(props: {
         </If>
         <If when={state.phase() === 'permission'}>
           <UiText role="body" tone="muted">
-            在系统设置中允许红果安装应用，返回后继续安装
+            {t('updates.dialog.permissionHint')}
           </UiText>
         </If>
         <If when={state.phase() === 'staged'}>
           <UiText role="body" tone="muted">
-            更新已校验；退出应用时安装，下次打开即为新版本
+            {t('updates.dialog.stagedHint')}
           </UiText>
         </If>
         <If when={state.phase() === 'interrupted'}>
           <UiText role="body" tone="muted">
-            之前准备的更新未能安装，当前仍是原版本
+            {t('updates.dialog.interruptedHint')}
           </UiText>
         </If>
         <If when={state.update()?.notes}>
@@ -106,9 +109,9 @@ export function UpdateDialog(props: {
                     secondary = ref;
                   }}
                   onPress={state.cancel}
-                  accessibilityLabel="取消下载"
+                  accessibilityLabel={t('updates.action.cancelDownload')}
                 >
-                  {'取消下载'}
+                  {t('updates.action.cancelDownload')}
                 </Button>
               </If>
               <If when={state.phase() === 'installError' && state.update()}>
@@ -119,9 +122,9 @@ export function UpdateDialog(props: {
                     secondary = ref;
                   }}
                   onPress={() => void state.redownload()}
-                  accessibilityLabel="重新下载"
+                  accessibilityLabel={t('updates.action.downloadAgain')}
                 >
-                  {'重新下载'}
+                  {t('updates.action.downloadAgain')}
                 </Button>
               </If>
               <If when={state.phase() === 'available'}>
@@ -129,9 +132,9 @@ export function UpdateDialog(props: {
                   variant="ghost"
                   testID="update-later"
                   onPress={props.onClose}
-                  accessibilityLabel="稍后"
+                  accessibilityLabel={t('updates.action.later')}
                 >
-                  {'稍后'}
+                  {t('updates.action.later')}
                 </Button>
               </If>
               <View testID="focus-entry-update-primary">

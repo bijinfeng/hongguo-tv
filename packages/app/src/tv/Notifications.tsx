@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Badge, Button } from 'nsh-longbridge';
 import { ContentArrival, Cover, UiText, space, tvFocusClass } from '@hongguo/ui';
@@ -14,7 +15,9 @@ import {
   NotificationsStale,
   createNotificationsPageState,
   notificationDetail,
+  notificationRepeatsEpisode,
   notificationRowActions,
+  notificationTitle,
   type NotificationsPageState,
   type NotificationsRegister,
 } from '../pages/Notifications';
@@ -22,7 +25,6 @@ import {
 import type { NotificationItem } from '@hongguo/core-client';
 import type { Store } from '../store';
 
-const description = '追更的剧有新集时，会在这里提醒你一次。';
 const rowFrame = (unread = false) => ({
   class: `flex-row min-w-0 items-center rounded-xl ${unread ? 'bg-surface-strong' : 'bg-surface-subtle'}`,
   style: { gap: space('xs'), paddingHorizontal: space('sm'), paddingVertical: space('sm') },
@@ -59,7 +61,7 @@ export function Notifications(props: { store: Store }) {
     <PageFrame testID="notifications-page" gap={space('xs')}>
       <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
         <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
-          <UiText role="page">更新提醒</UiText>
+          <UiText role="page">{t('notifications.title')}</UiText>
           <If
             when={
               page.signedIn() &&
@@ -68,7 +70,9 @@ export function Notifications(props: { store: Store }) {
             }
           >
             <Badge testID="notifications-badge" variant={'default'}>
-              {`${page.notifications.unreadCount()} 条未读`}
+              {t('notifications.unreadCount', {
+                count: page.notifications.unreadCount() ?? 0,
+              })}
             </Badge>
           </If>
         </View>
@@ -88,10 +92,10 @@ export function Notifications(props: { store: Store }) {
                 claimEntry();
               }}
               onPress={page.refresh}
-              accessibilityLabel="刷新"
+              accessibilityLabel={t('library.action.refresh')}
             >
               <Icon icon={RefreshCw} />
-              {'刷新'}
+              {t('library.action.refresh')}
             </Button>
           </View>
         </If>
@@ -109,7 +113,7 @@ export function Notifications(props: { store: Store }) {
             }
             testID="notifications-signed-out"
             subject="notifications"
-            benefit="追更的剧有新集时，会在 App 内提醒你一次。"
+            benefit={t('notifications.benefit.tvSignedOut')}
           />
         </View>
       </If>
@@ -130,7 +134,7 @@ export function Notifications(props: { store: Store }) {
           !page.notifications.loading()
         }
       >
-        <NotificationsEmpty description={description} />
+        <NotificationsEmpty description={t('notifications.description.tv')} />
       </If>
       <If when={page.signedIn() && page.notifications.snapshot()}>
         <NotificationsMarkAll page={page} class={`self-start ${tvFocusClass('action')}`} />
@@ -176,7 +180,7 @@ function TvNotificationRow(props: {
       <View class="shrink-0" style={businessCover.thumbnail}>
         <Cover
           src={props.item.drama?.cover_fallback || props.item.drama?.cover}
-          title={props.item.title}
+          title={notificationTitle(props.item)}
           variant="poster"
           class="w-full h-full"
         />
@@ -186,18 +190,20 @@ function TvNotificationRow(props: {
           <View class="flex-row items-center" style={{ gap: space('xxs') }}>
             <View class="min-w-0 shrink">
               <UiText role="content-title" lines={2}>
-                {props.item.title}
+                {notificationTitle(props.item)}
               </UiText>
             </View>
             <If when={unread()}>
-              <Badge variant="default">{'未读'}</Badge>
+              <Badge variant="default">{t('notifications.unread')}</Badge>
             </If>
           </View>
           <UiText role="meta" tone={detailTone()}>
             {notificationDetail(props.item)}
           </UiText>
-          <If when={props.item.episode !== undefined}>
-            <UiText role="meta" tone={detailTone()}>{`第 ${props.item.episode} 集`}</UiText>
+          <If when={props.item.episode !== undefined && !notificationRepeatsEpisode(props.item)}>
+            <UiText role="meta" tone={detailTone()}>
+              {t('notifications.episode', { episode: props.item.episode! })}
+            </UiText>
           </If>
         </View>
         <View class="shrink-0" style={{ gap: space('xs') }}>
@@ -208,9 +214,11 @@ function TvNotificationRow(props: {
               testID={`notification-detail-${props.item.id}`}
               ref={(ref) => register('detail', ref)}
               onPress={() => void props.page.open(props.item)}
-              accessibilityLabel={`查看${props.item.title}详情`}
+              accessibilityLabel={t('library.action.viewDetailsLabel', {
+                title: notificationTitle(props.item),
+              })}
             >
-              {'查看详情'}
+              {t('library.action.viewDetails')}
             </Button>
           </If>
           <If when={unread()}>
@@ -222,9 +230,11 @@ function TvNotificationRow(props: {
               loading={props.page.reading(props.item.id)}
               disabled={props.page.reading(props.item.id)}
               onPress={() => void props.page.markRead(props.item)}
-              accessibilityLabel={`将${props.item.title}标为已读`}
+              accessibilityLabel={t('notifications.action.markReadLabel', {
+                title: notificationTitle(props.item),
+              })}
             >
-              {'标为已读'}
+              {t('notifications.action.markRead')}
             </Button>
           </If>
         </View>

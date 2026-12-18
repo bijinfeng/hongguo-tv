@@ -1,13 +1,6 @@
-import {
-  Database,
-  Info,
-  Monitor,
-  Play,
-  Server,
-  ShieldCheck,
-  UserRound,
-} from 'nsh-icon-lucide';
+import { Database, Info, Monitor, Play, Server, ShieldCheck, UserRound } from 'nsh-icon-lucide';
 import { View, type JSX } from 'nsh';
+import { t, type TranslationKey } from 'nsh/i18n';
 import { SettingsPanels } from '@hongguo/ui';
 import { diagnosticsAvailable } from '../../diagnostics';
 import { SettingsAccount } from './account';
@@ -17,6 +10,7 @@ import { SettingsProviders } from './providers';
 import type { Store } from '../../store';
 import type { Updates } from '../../updates';
 import { PLAYBACK_RATES, type PlaybackRate, type ThemeMode } from '../../settings';
+import type { LanguagePreference } from '../../i18n';
 
 export type SettingsPanel =
   | 'appearance'
@@ -27,14 +21,14 @@ export type SettingsPanel =
   | 'diagnostics'
   | 'about';
 
-export const settingsPanels: { id: SettingsPanel; label: string; icon: string }[] = [
-  { id: 'appearance', label: '外观', icon: Monitor },
-  { id: 'playback', label: '播放', icon: Play },
-  { id: 'providers', label: '内容源', icon: Server },
-  { id: 'account', label: '账号', icon: UserRound },
-  { id: 'local-data', label: '本机数据', icon: Database },
-  { id: 'diagnostics', label: '诊断数据', icon: ShieldCheck },
-  { id: 'about', label: '关于', icon: Info },
+export const settingsPanels: { id: SettingsPanel; labelKey: TranslationKey; icon: string }[] = [
+  { id: 'appearance', labelKey: 'settings.panel.appearance', icon: Monitor },
+  { id: 'playback', labelKey: 'settings.panel.playback', icon: Play },
+  { id: 'providers', labelKey: 'settings.panel.providers', icon: Server },
+  { id: 'account', labelKey: 'settings.panel.account', icon: UserRound },
+  { id: 'local-data', labelKey: 'settings.panel.localData', icon: Database },
+  { id: 'diagnostics', labelKey: 'settings.panel.diagnostics', icon: ShieldCheck },
+  { id: 'about', labelKey: 'settings.panel.about', icon: Info },
 ];
 
 export function visibleSettingsPanels() {
@@ -42,16 +36,28 @@ export function visibleSettingsPanels() {
 }
 
 /** The short appearance choices both target layouts render with their own control. */
-export const themeOptions: { value: ThemeMode; label: string }[] = [
-  { value: 'system', label: '跟随系统' },
-  { value: 'dark', label: '深色' },
-  { value: 'light', label: '浅色' },
+export const themeOptions: { value: ThemeMode; labelKey: TranslationKey }[] = [
+  { value: 'system', labelKey: 'settings.theme.system' },
+  { value: 'dark', labelKey: 'settings.theme.dark' },
+  { value: 'light', labelKey: 'settings.theme.light' },
 ];
 
+/** Language names come from each catalog, so Chinese stays readable in English too. */
+export function languageOptions(): { value: LanguagePreference; label: string }[] {
+  return [
+    { value: 'system', label: t('settings.language.system') },
+    { value: 'zh', label: t('language.name', { locale: 'zh' }) },
+    { value: 'en', label: t('language.name', { locale: 'en' }) },
+  ];
+}
+
 /** The same rates the player offers; each target chooses its control. */
-export const playbackRateOptions: { value: PlaybackRate; label: string }[] = PLAYBACK_RATES.map(
-  (rate) => ({ value: rate, label: `${rate}×` }),
-);
+export function playbackRateOptions(): { value: PlaybackRate; label: string }[] {
+  return PLAYBACK_RATES.map((rate) => ({
+    value: rate,
+    label: t('settings.playback.rateOption', { rate }),
+  }));
+}
 
 export type SettingsSectionProps = { store: Store; updates?: Updates };
 export type SettingsSectionRenderer = (props: SettingsSectionProps) => JSX.Element;

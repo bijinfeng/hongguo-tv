@@ -29,6 +29,7 @@ import { dramaIdentity } from './content-identity';
 import { createSettings } from './settings';
 import { setDiagnosticsConsent } from './diagnostics';
 import { validateSearchInput } from './search-input';
+import { resolveText, type LocalizedText } from './i18n';
 import { createCategory } from './category';
 import { createCalendar } from './calendar';
 import { createRankings } from './rankings';
@@ -435,8 +436,13 @@ export function createStore(
       return search.scope() === 'all' ? undefined : search.scope();
     },
   );
-  const searchFailure = signal<{ raw: string; message: string } | undefined>(undefined);
-  const searchError = () => (searchFailure()?.raw === draft() ? searchFailure()!.message : '');
+  const searchFailure = signal<{ raw: string; message: LocalizedText | undefined } | undefined>(
+    undefined,
+  );
+  const searchError = () => {
+    const failure = searchFailure();
+    return failure?.raw === draft() ? resolveText(failure.message) : '';
+  };
   const warning = history.warning;
   const restoreFocus = () => {
     const owned = focusIntent;
