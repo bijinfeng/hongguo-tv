@@ -515,10 +515,6 @@ export function createHistoryPageState(props: { store: Store }) {
     stateKey();
     return false;
   });
-  const selected = linkedSignal<ReadonlySet<string>>(() => {
-    stateKey();
-    return new Set();
-  });
   const confirmation = linkedSignal<Confirmation | undefined>(() => {
     stateKey();
     return undefined;
@@ -568,8 +564,26 @@ export function createHistoryPageState(props: { store: Store }) {
         return true;
       });
   };
+  let selectedKey: string | undefined;
+  let retainedSelection: ReadonlySet<string> = new Set();
+  const selected = linkedSignal<ReadonlySet<string>>(() => {
+    const key = stateKey();
+    const available = new Set(availableIds());
+    if (key !== selectedKey) {
+      selectedKey = key;
+      retainedSelection = new Set();
+    } else {
+      const next = new Set([...retainedSelection].filter((id) => available.has(id)));
+      if (next.size !== retainedSelection.size) retainedSelection = next;
+    }
+    return retainedSelection;
+  });
+  const replaceSelected = (ids: Iterable<string>) => {
+    selected();
+    retainedSelection = new Set(ids);
+    selected.set(retainedSelection);
+  };
   const selectedIds = () => availableIds().filter((id) => selected().has(id));
-  const selectedView = computed(() => new Set(selectedIds()));
   const retryLabel = () =>
     operation()?.status === 'unresolved'
       ? favorites()
@@ -636,7 +650,7 @@ export function createHistoryPageState(props: { store: Store }) {
     const source = await list.capture();
     if (!source?.stamp.live() || !enabled()) return;
     managing.set(!managing());
-    selected.set(new Set());
+    replaceSelected([]);
     cancelLayout();
     cancelLayout = afterPersonalLayout(focus, () => {
       if (source.anchor) list.restoreAnchor(source.anchor);
@@ -729,7 +743,7 @@ export function createHistoryPageState(props: { store: Store }) {
       if (!stamp.inVisit()) return;
       const settled = operation();
       if (settled?.status !== 'complete' || settled.id !== id) return;
-      selected.set(new Set(selectedIds()));
+      replaceSelected(selectedIds());
       if (confirmation() !== current || !enabled()) return;
       const items = entries();
       const survivor = items[Math.min(index, items.length - 1)];
@@ -770,7 +784,7 @@ export function createHistoryPageState(props: { store: Store }) {
     if (!providerOptions().some((option) => option.value === value)) return;
     if (providerValue() === value) return;
     props.store.noteFocusIntent();
-    selected.set(new Set());
+    replaceSelected([]);
     providerFilter.set(value);
   };
   const select = (id: string, checked: boolean) => {
@@ -778,11 +792,11 @@ export function createHistoryPageState(props: { store: Store }) {
     const next = new Set(selected());
     if (checked) next.add(id);
     else next.delete(id);
-    selected.set(next);
+    replaceSelected(next);
   };
   const selectAll = (checked: boolean) => {
     props.store.noteFocusIntent();
-    selected.set(new Set(checked ? availableIds() : []));
+    replaceSelected(checked ? availableIds() : []);
   };
   const remove = (item: LibraryItem) =>
     ask(
@@ -851,7 +865,7 @@ export function createHistoryPageState(props: { store: Store }) {
     retryLabel,
     operationMessage,
     managing,
-    selected: selectedView,
+    selected,
     confirmation,
     dialogJob,
     localError,
