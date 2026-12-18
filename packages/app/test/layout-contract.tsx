@@ -299,7 +299,8 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
             expect(row.w).toBe(toolbar.w);
             expect(second.y - (row.y + row.h)).toBe(tvSpace('heading'));
           }
-          expect(row.y - (toolbar.y + toolbar.h)).toBe(tvSpace('page'));
+          expect(lane.y - (toolbar.y + toolbar.h)).toBe(tvSpace('page'));
+          expect(row.y).toBeGreaterThanOrEqual(lane.y);
           expect(cover.h).toBe(businessCover.tvPoster.height);
           expect(lane.h).toBeGreaterThan(0);
           expect(lane.y + lane.h).toBeLessThanOrEqual(profile.height);

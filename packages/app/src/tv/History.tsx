@@ -180,6 +180,7 @@ export function History(props: { store: Store }) {
           estimatedItemSize={128 * fontScale()}
           class="flex-1 min-h-0"
           contentStyle={{
+            paddingTop: space('xs'),
             paddingBottom: tvSpace('page'),
             columnGap: tvSpace('heading'),
           }}
