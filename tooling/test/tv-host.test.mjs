@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chmodSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,6 +11,7 @@ import {
   tvTestArgs,
   writeTvThemeResources,
 } from '../src/tv-host.mjs';
+import { root } from '../src/process.mjs';
 
 // TV suites used to repeat this preamble. `output` shells out to adb, so these tests hand
 // it a fake adb: a node script that answers `devices` and `emu avd name` from a fixture and
@@ -131,6 +133,20 @@ test('the test:tv dispatcher forwards suite arguments and names every suite', ()
   assert.throws(() => tvTestArgs(['retry', 'extra']), /takes no arguments/);
   assert.throws(() => tvTestArgs([]), /Expected test:tv </);
   assert.throws(() => tvTestArgs(['unknown']), /Expected test:tv </);
+});
+
+test('the test:tv dispatcher runs suites in a child process and preserves their failure status', (t) => {
+  const javaHome = mkdtempSync(join(tmpdir(), 'missing-tv-java-'));
+  t.after(() => rmSync(javaHome, { recursive: true, force: true }));
+  const result = spawnSync(process.execPath, ['tooling/src/tv-host.mjs', 'browsing'], {
+    cwd: root,
+    env: { ...process.env, TV_JAVA_HOME: javaHome },
+    encoding: 'utf8',
+    timeout: 15000,
+  });
+  assert.equal(result.status, 1, result.error?.message);
+  assert.doesNotMatch(result.stderr, /unsettled top-level await/);
+  assert.match(result.stderr, /ENOENT|No such file or directory/);
 });
 
 function themeFixture(t) {
