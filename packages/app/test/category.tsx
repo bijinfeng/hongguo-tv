@@ -3,8 +3,7 @@ import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
 export function registerCategoryTests(entry = './Preview.tsx', mode: TestMode = 'all') {
-  // The native entry owns the lifecycle assertions; the shared run skips them.
-  const { native, shared } = hostTests(mode);
+  const { shared } = hostTests(mode);
   shared(
     'category selection cancels stale continuation, preserves dynamic choices and retries the same empty-page cursor',
     async () => {
@@ -111,7 +110,7 @@ export function registerCategoryTests(entry = './Preview.tsx', mode: TestMode = 
       expect(app.texts().some((text) => text.includes('read4:'))).toBe(false);
     },
   );
-  native('a visible inactive category owner still reads its first page', async () => {
+  shared('a visible inactive category owner still reads its first page', async () => {
     // `inactive` means another window has focus, not that the page is out of sight: the reader can
     // still see this grid, so it must not sit on a skeleton until they click. Only `background`
     // cancels. Category shares this rule with calendar, rankings and season browsing.
@@ -123,7 +122,7 @@ export function registerCategoryTests(entry = './Preview.tsx', mode: TestMode = 
     await app.press('完成首屏');
     await app.waitFor('text:ids:1,2');
   });
-  native(
+  shared(
     'category background cancels pending work, retains successful pages and bounds shown to the last 128 exact ids',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'category' } } });

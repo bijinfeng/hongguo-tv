@@ -8,6 +8,7 @@ import {
   Notice,
   UiText,
   space,
+  tvSpace,
   tvFocusClass,
 } from '@hongguo/ui';
 import type { AccountLibraryState } from '../AccountLibrary';
@@ -212,7 +213,7 @@ export function Account(props: {
         class="flex-1 min-h-0"
         contentStyle={{ flexDirection: 'column' }}
       >
-        <View class="gap-4" style={{ paddingBottom: space('xl') }}>
+        <View style={{ paddingBottom: tvSpace('section'), gap: tvSpace('section') }}>
           <BackButton
             testID="account-back"
             label={props.store.backLabel()}

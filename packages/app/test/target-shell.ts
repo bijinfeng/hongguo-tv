@@ -36,18 +36,37 @@ export function registerTargetShellTests(
 
   if (target === 'tv') {
     shared(
-      'TV remote entry starts in the header and keeps search focus in the target pane',
+      'TV navigation confirms destinations and keeps search focus in the target pane',
       async () => {
         const app = await open(entry, {
           width: 960,
           height: 540,
-          platform,
+          platform: 'macos',
           reducedMotion: true,
           clock: {},
           network: { '*': () => ({ body: { ok: true, data: { items: [], has_more: false } } }) },
         });
         try {
           await app.waitFor('id:nav-search', { timeout: 20_000 });
+          await app.press('id:nav-home');
+          await app.keyboard.press('tab');
+          await app.keyboard.press('right');
+          expect(app.shows('id:home-scroll')).toBe(true);
+          expect(app.shows('id:nav-home-current-underline')).toBe(true);
+          expect(app.shows('id:nav-discover-current-underline')).toBe(false);
+          await app.keyboard.press('enter');
+          await app.waitFor('id:category-tv-filters');
+          expect(app.shows('id:nav-discover-current-underline')).toBe(true);
+          await app.keyboard.press('end');
+          expect(app.shows('id:category-tv-filters')).toBe(true);
+          expect(app.shows('id:nav-mine-current-underline')).toBe(false);
+          await app.keyboard.press('enter');
+          await app.waitFor('id:mine-scroll');
+          await app.keyboard.press('home');
+          expect(app.shows('id:mine-scroll')).toBe(true);
+          expect(app.shows('id:nav-mine-current-underline')).toBe(true);
+          await app.keyboard.press('space');
+          await app.waitFor('id:home-scroll');
           await app.press('id:nav-search');
           await app.waitFor('id:search-input');
           expect(app.shows('id:search-editor-scroll')).toBe(true);

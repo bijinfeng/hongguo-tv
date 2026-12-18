@@ -1,6 +1,14 @@
 import { Scroll, View, fontScale, signal } from 'nsh';
 import { t } from 'nsh/i18n';
-import { BackButton, CardControls, NavigationItem, Notice, scrollFade, space } from '@hongguo/ui';
+import {
+  BackButton,
+  CardControls,
+  NavigationItem,
+  Notice,
+  scrollFade,
+  space,
+  tvSpace,
+} from '@hongguo/ui';
 import { SettingsContent } from './settings/content';
 import { visibleSettingsPanels, type SettingsPanel } from '../pages/settings/content';
 
@@ -13,7 +21,7 @@ export function Settings(props: { store: Store; updates?: Updates }) {
   const readingAbout = () => panel() === 'about';
   const panels = () => visibleSettingsPanels();
   return (
-    <View testID="settings-page" class="flex-1 min-h-0" style={{ gap: space('md') }}>
+    <View testID="settings-page" class="flex-1 min-h-0" style={{ gap: tvSpace('page') }}>
       <BackButton
         testID="settings-back"
         label={props.store.backLabel()}

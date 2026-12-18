@@ -9,7 +9,7 @@ import {
   EmptyTitle,
 } from 'nsh-longbridge';
 import { Icon } from 'nsh-icon';
-import { focusClass } from '@hongguo/ui';
+import { focusClass, space } from '@hongguo/ui';
 import { Bell, BellRing, CalendarDays } from 'nsh-icon-lucide';
 import type { JSX, ViewRef } from 'nsh';
 import type { Store } from './store';
@@ -38,20 +38,35 @@ export function SignedOut(props: {
   testID?: string;
   /** The layout's own way into the sign-in flow; a layout without one leaves it out. */
   action?: JSX.Element;
+  layout?: 'inline';
 }) {
   const subject = () => subjects[props.subject];
   const action = props.action;
   return (
-    <Empty testID={props.testID}>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <Icon icon={subject().icon} />
-        </EmptyMedia>
-        <EmptyTitle>{t('account.signInRequired', { subject: t(subject().labelKey) })}</EmptyTitle>
-        <EmptyDescription>{props.benefit}</EmptyDescription>
+    <Empty
+      testID={props.testID}
+      class={props.layout === 'inline' ? 'flex-row flex-wrap justify-between' : undefined}
+      style={props.layout === 'inline' ? { padding: space('lg'), gap: space('md') } : undefined}
+    >
+      <EmptyHeader
+        class={props.layout === 'inline' ? 'items-start flex-1 min-w-0 max-w-none' : undefined}
+      >
+        <If when={props.layout !== 'inline'}>
+          <EmptyMedia variant="icon">
+            <Icon icon={subject().icon} />
+          </EmptyMedia>
+        </If>
+        <EmptyTitle class={props.layout === 'inline' ? 'text-left' : undefined}>
+          {t('account.signInRequired', { subject: t(subject().labelKey) })}
+        </EmptyTitle>
+        <EmptyDescription class={props.layout === 'inline' ? 'text-left' : undefined}>
+          {props.benefit}
+        </EmptyDescription>
       </EmptyHeader>
       <If when={action}>
-        <EmptyContent>{action}</EmptyContent>
+        <EmptyContent class={props.layout === 'inline' ? 'w-auto shrink-0' : undefined}>
+          {action}
+        </EmptyContent>
       </If>
     </Empty>
   );
@@ -63,6 +78,7 @@ export function SignedOutLogin(props: {
   subject: PersonalSubject;
   active: boolean;
   entryRef: (ref: ViewRef) => void;
+  size?: 'lg';
 }) {
   const focus = createPersonalPageFocus({
     scope: () => personalAccountScope(props.store.account()),
@@ -74,6 +90,7 @@ export function SignedOutLogin(props: {
     <Button
       class={focusClass()}
       variant="outline"
+      size={props.size}
       testID={`${props.subject}-login`}
       ref={(ref) => {
         login = ref;

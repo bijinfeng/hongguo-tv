@@ -1,7 +1,7 @@
 import { Calendar as SharedCalendar } from '../pages/Calendar';
-import { View, platform } from 'nsh';
+import { View } from 'nsh';
 import { tvColumns } from '../shell/tv-layout';
-import { compactPosterWidth, ProviderFilter, space } from '@hongguo/ui';
+import { compactPosterWidth, ProviderFilter, space, tvSpace } from '@hongguo/ui';
 
 import type { Store } from '../store';
 
@@ -29,9 +29,7 @@ export function Calendar(props: { store: Store }) {
             testID="release-calendar"
             class="flex-1"
             style={{
-              paddingTop: space('md'),
-              paddingHorizontal: platform.os === 'web' ? space('xs') : undefined,
-              gap: space('sm'),
+              gap: tvSpace('page'),
             }}
           >
             {body()}

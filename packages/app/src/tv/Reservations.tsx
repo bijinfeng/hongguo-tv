@@ -54,7 +54,7 @@ export function Reservations(props: { store: Store }) {
     if (primary) props.store.primaryRef('reservations', primary);
   });
   return (
-    <PageFrame testID="reservations-page" gap={space('xs')}>
+    <PageFrame testID="reservations-page">
       <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
         <UiText role="page">{t('reminders.title')}</UiText>
         <Button

@@ -3,14 +3,15 @@ import { resolve } from 'node:path';
 import { startCoreApi, stop } from './dev.mjs';
 import { child, executable, output, root, rustEnvironment, wasmEnvironment } from './process.mjs';
 
-/** All UI work uses the NSH Web host; target identifies the product layout only. */
+/** Behavior uses headless; Web is reserved for development previews and explicit captures. */
 export async function uiWeb({ command, target, port, browser, filter }) {
+  const capture = command === 'capture';
   const selectedBrowser = browser
     ? { executable: resolve(root, browser), version: output(resolve(root, browser), ['--version']) }
     : undefined;
   const environment = {
-    ...wasmEnvironment(rustEnvironment()),
-    CARGO_TARGET_DIR: resolve(root, 'apps/harness/target'),
+    ...(command === 'test' ? rustEnvironment() : wasmEnvironment(rustEnvironment())),
+    ...(command !== 'preview' && { CARGO_TARGET_DIR: resolve(root, 'apps/harness/target') }),
   };
   let core;
   let host;
@@ -39,11 +40,14 @@ export async function uiWeb({ command, target, port, browser, filter }) {
   try {
     // Page suites read the real upstream through Rust. Keep their writes out of the developer's
     // `.local/data/rust` store so repeated runs start from the same anonymous state.
-    const dataDir = resolve(root, command === 'test' ? '.local/data/ui-test' : '.local/data/rust');
-    if (command === 'test') await rm(dataDir, { recursive: true, force: true });
+    const dataDir = resolve(
+      root,
+      command === 'preview' ? '.local/data/rust' : `.local/data/ui-${command}`,
+    );
+    if (command !== 'preview') await rm(dataDir, { recursive: true, force: true });
     core = await startCoreApi(`http://127.0.0.1:${port}`, {
       dataDir,
-      loopbackOrigins: command === 'test',
+      loopbackOrigins: command !== 'preview',
     });
     if (closing) {
       await core.close();
@@ -56,12 +60,14 @@ export async function uiWeb({ command, target, port, browser, filter }) {
       const project = resolve(
         root,
         'apps/harness/.nsh',
-        command === 'preview' ? `ui-${product}-live-${port}` : `ui-${product}`,
+        command === 'preview'
+          ? `ui-${product}-live-${port}`
+          : `ui-${product}${capture ? '-capture' : ''}`,
       );
-      const artifacts = resolve(root, 'artifacts/ui/web', product);
+      const artifacts = resolve(root, `artifacts/ui/${capture ? 'web' : 'headless'}`, product);
       const previewRemoteKeys = command === 'preview' && product === 'tv';
       await mkdir(project, { recursive: true });
-      if (command === 'test') await rm(artifacts, { recursive: true, force: true });
+      if (command !== 'preview') await rm(artifacts, { recursive: true, force: true });
       await mkdir(artifacts, { recursive: true });
       const manifest = JSON.parse(await readFile(resolve(root, 'apps/harness/nsh.json'), 'utf8'));
       await writeFile(
@@ -72,7 +78,7 @@ export async function uiWeb({ command, target, port, browser, filter }) {
             id: `dev.hongguo.ui.${product}`,
             version: '0.0.0',
             build: 1,
-            rust: resolve(root, 'apps/harness', manifest.rust),
+            ...(command !== 'preview' && { rust: resolve(root, 'apps/harness', manifest.rust) }),
             dependencies: manifest.dependencies,
             theme: `../../../../packages/ui/theme${product === 'tv' ? '.tv' : ''}.json`,
             appearance: 'system',
@@ -159,16 +165,10 @@ export async function uiWeb({ command, target, port, browser, filter }) {
         ]);
         continue;
       }
-      const tests = {
-        Business: businessTestEntry(product),
-        ...sweepTestEntries(product, artifacts),
-        LocalizationEn: localizationSweepEntry(product, artifacts),
-        Preview: previewTestEntry(product, artifacts),
-        ...sharedTestEntries(product),
-      };
-      // Only screenshot and visual suites need a graphical browser. Behavior runs headless.
-      const browserSuites = (suite) =>
-        suite.startsWith('Pages') || suite === 'Preview' || suite === 'LocalizationEn';
+      const tests = uiTestEntries(product, artifacts, {
+        capture,
+        includeCore: product === products[0],
+      });
       const entries = Object.entries(tests);
       // Drop files from an earlier generation: a renamed or split suite must not keep running
       // from a stale file while the new ones run beside it.
@@ -177,14 +177,13 @@ export async function uiWeb({ command, target, port, browser, filter }) {
       for (const [suite, source] of entries)
         await writeFile(resolve(project, `${suite}.test.tsx`), source);
       const runSuite = async ([suite]) => {
-        const browser = browserSuites(suite);
         try {
           const subprocess = child(
             executable('nsh'),
             [
               'test',
               `${suite}.test.tsx`,
-              ...(browser
+              ...(capture
                 ? [
                     '--target',
                     'web',
@@ -212,10 +211,10 @@ export async function uiWeb({ command, target, port, browser, filter }) {
           {
             source: output('git', ['rev-parse', 'HEAD']),
             dirty: !!output('git', ['status', '--porcelain']),
-            host: 'web',
+            host: capture ? 'web' : 'headless',
             browser: selectedBrowser,
             product,
-            command: `pnpm ui:test --target ${product}${filter ? ` --filter ${JSON.stringify(filter)}` : ''}`,
+            command: `pnpm ui:${capture ? 'capture' : 'test'} --target ${product}${filter ? ` --filter ${JSON.stringify(filter)}` : ''}${selectedBrowser ? ` --browser ${JSON.stringify(selectedBrowser.executable)}` : ''}`,
             screenshots: (await readdir(artifacts)).filter((name) => name.endsWith('.png')).sort(),
             scope:
               'Production TSX against the real Rust API; explicit network stubs cover boundary states; no native IME, remote adapter or decoding acceptance.',
@@ -228,7 +227,7 @@ export async function uiWeb({ command, target, port, browser, filter }) {
         ) + '\n',
       );
     }
-    if (failures.length) throw new AggregateError(failures, 'UI Web suites failed');
+    if (failures.length) throw new AggregateError(failures, 'UI suites failed');
   } catch (error) {
     if (!closing) throw error;
   } finally {
@@ -334,6 +333,24 @@ export function localizationSweepEntry(product, artifacts) {
   return `import { registerLocalizationSweep } from '@hongguo/app/testing/visual-sweep';\nregisterLocalizationSweep('${product}', './App.tsx', ${JSON.stringify(artifacts)});\n`;
 }
 
+export function uiTestEntries(product, artifacts, { capture = false, includeCore = true } = {}) {
+  if (capture)
+    return {
+      ...sweepTestEntries(product, artifacts),
+      LocalizationEn: localizationSweepEntry(product, artifacts),
+      Preview: previewTestEntry(product, artifacts),
+    };
+  return {
+    Business: businessTestEntry(product),
+    Pages:
+      product === 'tv'
+        ? `import { registerVisualSweep } from '@hongguo/app/testing/visual-sweep';\nregisterVisualSweep('./App.tsx', undefined, { scheme: 'light' });\n`
+        : `import { registerDesktopVisualSweep } from '@hongguo/app/testing/visual-sweep';\nregisterDesktopVisualSweep('./App.tsx', undefined, { width: 1440, height: 1000, colorScheme: 'light' });\n`,
+    LocalizationEn: localizationSweepEntry(product),
+    ...sharedTestEntries(product, { includeCore }),
+  };
+}
+
 /** The screenshot sweep, one file per viewport and appearance so the runner parallelizes them. */
 export function sweepTestEntries(product, artifacts) {
   const entry = './App.tsx';
@@ -362,10 +379,10 @@ export function sweepTestEntries(product, artifacts) {
  * app's single preview page and the product layout. They run on the headless engine: only the
  * screenshot suites need Chromium, and a headless run needs no browser at all.
  *
- * The mode is `shared`: the `native` declarations belong to each app's own entry, which runs
- * them on the native host. A local `nsh test` in `apps/*` is `all`, so it still covers both.
+ * The mode is `shared`: the `native` declarations belong to each app's own entry, also headless
+ * by default. Target-independent state runs once; product compositions retain both layouts.
  */
-export function sharedTestEntries(product) {
+export function sharedTestEntries(product, { includeCore = true } = {}) {
   const preview = './SuitePreview.tsx';
   const app = './App.tsx';
   return {
@@ -374,41 +391,65 @@ export function sharedTestEntries(product) {
   registerBrowsingTests,
   registerAccountTests,
   registerSettingsTests,
-  registerLibraryTests,
-  registerPlaybackTests,
-  registerWatchStatisticsTests,
   registerTitleBarTests,
   registerTopbarTests,
   registerTargetShellTests,
-  registerUpdateTests,
 } from '@hongguo/app/testing';
 registerBrowsingTests('${product}', '${app}', '${preview}', 'shared');
 registerAccountTests('${product}', '${app}', { mode: 'shared' });
 registerSettingsTests('${product}', '${app}', 'shared');
+registerTargetShellTests('${product}', '${app}', 'shared');
+${product === 'desktop' ? `registerTitleBarTests('${preview}', 'shared');\nregisterTopbarTests('${app}', 'shared');\n` : ''}
+`,
+    ...(includeCore
+      ? {
+          SharedCore: `import {
+  registerCalendarTests,
+  registerCalendarBackTests,
+  registerRankingsTests,
+  registerNativeStartupTests,
+  registerLibraryLifecycleTests,
+  registerDiagnosticsTests,
+  registerLibraryTests,
+  registerPlaybackTests,
+  registerWatchStatisticsTests,
+  registerUpdateTests,
+} from '@hongguo/app/testing';
+import { registerSeasonsTests } from '@hongguo/app/testing/seasons';
+import { registerSeasonDetailTests } from '@hongguo/app/testing/season-detail';
+import { registerNotificationsStateTests } from '@hongguo/app/testing/notifications-state-tests';
+import { registerReservationStateTests } from '@hongguo/app/testing/reservations-state-tests';
+import { registerCategoryTests } from '@hongguo/app/testing/category';
+registerCalendarTests('${preview}', 'shared');
+registerCalendarBackTests('${preview}');
+registerRankingsTests('${preview}', 'shared');
+registerNativeStartupTests('${preview}');
+registerLibraryLifecycleTests('${preview}');
+registerDiagnosticsTests();
 registerLibraryTests('${preview}');
 registerPlaybackTests();
 registerWatchStatisticsTests();
-registerTargetShellTests('${product}', '${app}', 'shared');
 registerUpdateTests('${preview}');
-${product === 'desktop' ? `registerTitleBarTests('${preview}', 'shared');\nregisterTopbarTests('${app}', 'shared');\n` : ''}
-`,
-    SharedCalendar: `import { registerCalendarTests, registerCalendarBackTests } from '@hongguo/app/testing';\nimport { registerCategoryTests } from '@hongguo/app/testing/category';\nregisterCalendarTests('${preview}', 'shared');\nregisterCalendarBackTests('${preview}');\nregisterCategoryTests('${preview}', 'shared');\n`,
-    SharedLocalization: `import { registerLocalizationTests } from '@hongguo/app/testing';\nregisterLocalizationTests('${product}', '${app}', 'shared');\n`,
-    SharedRankings: `import { registerRankingsTests } from '@hongguo/app/testing';\nregisterRankingsTests('${preview}', 'shared');\n`,
-    SharedSeasons: `import { registerSeasonsTests } from '@hongguo/app/testing/seasons';
-import { registerSeasonDetailTests } from '@hongguo/app/testing/season-detail';
-import { registerSeasonPickerTests } from '@hongguo/app/testing/season-picker';
-import { registerDetailExtrasStateTests } from '@hongguo/app/testing/detail-extras-state-tests';
-import { registerHistoryManagementTests } from '@hongguo/app/testing/history-management';
-import { registerNotificationsStateTests } from '@hongguo/app/testing/notifications-state-tests';
-import { registerReservationStateTests } from '@hongguo/app/testing/reservations-state-tests';
 registerSeasonsTests('${preview}', 'shared');
 registerSeasonDetailTests('${preview}', 'shared');
+registerNotificationsStateTests('${preview}');
+registerReservationStateTests('${preview}');
+registerCategoryTests('${preview}', 'shared');
+`,
+        }
+      : {}),
+    SharedLocalization: `import { registerLocalizationTests } from '@hongguo/app/testing';\nregisterLocalizationTests('${product}', '${app}', 'shared');\n`,
+    ...(product === 'tv'
+      ? {
+          SharedLayout: `import { registerLayoutContractTests } from '@hongguo/app/testing';\nregisterLayoutContractTests('${app}', 'shared');\n`,
+        }
+      : {}),
+    SharedSeasons: `import { registerSeasonPickerTests } from '@hongguo/app/testing/season-picker';
+import { registerDetailExtrasStateTests } from '@hongguo/app/testing/detail-extras-state-tests';
+import { registerHistoryManagementTests } from '@hongguo/app/testing/history-management';
 registerSeasonPickerTests('${preview}', '${product}', 'shared');
 registerDetailExtrasStateTests('${preview}', '${product}', 'shared');
 registerHistoryManagementTests('${preview}', '${product}', undefined, 'shared');
-registerNotificationsStateTests('${preview}');
-registerReservationStateTests('${preview}');
 `,
   };
 }

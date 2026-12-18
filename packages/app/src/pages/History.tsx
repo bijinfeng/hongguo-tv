@@ -238,6 +238,7 @@ export function WatchStatisticsPanel(props: {
   open: boolean;
   onClose: () => void;
   actionSize?: HistoryButtonSize;
+  closeRef?: (ref: ViewRef) => void;
   gap: number;
   chart: { height: number; barHeight: number; maxBarWidth?: number };
 }) {
@@ -346,6 +347,7 @@ export function WatchStatisticsPanel(props: {
                 <Button
                   variant="outline"
                   testID="watch-statistics-close"
+                  ref={props.closeRef}
                   class={focusClass()}
                   size={props.actionSize}
                   onPress={props.onClose}
@@ -1010,11 +1012,17 @@ export function createHistoryRow(props: {
 export function HistoryRowSummary(props: {
   entry: LibraryItem;
   progress: () => Entry | undefined;
+  titleRole?: 'content-title' | 'title';
+  titleLines?: number;
 }) {
   return (
     <>
-      <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
-        <UiText role="content-title" lines={1}>
+      <View class="min-w-0">
+        <UiText
+          testID={historyItemTestID(props.entry, 'history-title')}
+          role={props.titleRole ?? 'content-title'}
+          lines={props.titleLines ?? 1}
+        >
           {dramaTitle(props.entry.drama.title)}
         </UiText>
       </View>
@@ -1041,6 +1049,7 @@ export function HistoryRowActions(props: {
   entry: LibraryItem;
   progress: () => Entry | undefined;
   size?: HistoryButtonSize;
+  orientation?: 'vertical';
   disabled?: boolean;
   open: () => void;
   remove: () => void;
@@ -1048,7 +1057,10 @@ export function HistoryRowActions(props: {
   removeRef: Signal<ViewRef | undefined>;
 }) {
   return (
-    <View class="flex-row flex-wrap shrink-0" style={{ gap: space('xs') }}>
+    <View
+      class={`${props.orientation === 'vertical' ? 'flex-col' : 'flex-row flex-wrap'} shrink-0`}
+      style={{ gap: space('xs') }}
+    >
       <Button
         testID={historyItemTestID(props.entry, 'history-open')}
         class={focusClass()}

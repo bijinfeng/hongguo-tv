@@ -191,7 +191,7 @@ async function openFeaturedDetail(app: App) {
 /** Same production pages and live API data, with the desktop shell's destinations and viewport. */
 export function registerDesktopVisualSweep(
   entry: string,
-  artifacts: string,
+  artifacts: string | undefined,
   /** Restrict the sweep to one viewport and appearance; the default runs all four. */
   variant?: { width: number; height: number; colorScheme: 'light' | 'dark' },
 ) {
@@ -257,6 +257,7 @@ export function registerDesktopVisualSweep(
       });
       const suffix = `${width}-${colorScheme}`;
       const capture = async (name: string) => {
+        if (!artifacts) return;
         await app.wait(400);
         await app.screenshot(`${artifacts}/desktop-${name}-${suffix}.png`);
       };
@@ -607,7 +608,12 @@ function localizationEmptyNetwork(fail: () => boolean) {
 }
 
 /** The English layout probes: key screens, localized controls and readable edge states. */
-function localizationHelpers(app: App, rootId: string, product: string, artifacts: string) {
+function localizationHelpers(
+  app: App,
+  rootId: string,
+  product: string,
+  artifacts: string | undefined,
+) {
   const has = (value: string) => app.texts().some((text) => text.includes(value));
   const expectText = async (value: string, timeout = 12_000) => {
     await app.waitUntil(() => has(value), { timeout });
@@ -632,6 +638,7 @@ function localizationHelpers(app: App, rootId: string, product: string, artifact
     expect(layoutContains(outer!, control!)).toBe(true);
   };
   const capture = async (name: string) => {
+    if (!artifacts) return;
     await app.wait(400);
     await app.screenshot(`${artifacts}/${product}-en-${name}.png`);
   };
@@ -641,7 +648,7 @@ function localizationHelpers(app: App, rootId: string, product: string, artifact
 export function registerLocalizationSweep(
   product: 'desktop' | 'tv',
   entry: string,
-  artifacts: string,
+  artifacts: string | undefined,
 ) {
   const tv = product === 'tv';
   const rootId = tv ? 'app-tv' : 'app-desktop';

@@ -1,13 +1,14 @@
 import { pathToFileURL } from 'node:url';
 import { uiWeb } from './ui-web.mjs';
 
-/** Targets are product layouts; the rendering host is always Web. */
+/** Targets are product layouts; tests are headless, previews and captures use Web. */
 export function uiComponentsOptions(argv) {
   const [command, ...rest] = argv;
-  if (!['preview', 'test'].includes(command)) throw new Error('Expected preview|test');
+  if (!['preview', 'test', 'capture'].includes(command))
+    throw new Error('Expected preview|test|capture');
   const options = {
     command,
-    target: command === 'test' ? 'all' : 'desktop',
+    target: command === 'preview' ? 'desktop' : 'all',
     port: 8798,
   };
   for (let index = 0; index < rest.length; index += 2) {
@@ -17,12 +18,9 @@ export function uiComponentsOptions(argv) {
     if (flag === '--target' && ['desktop', 'tv', 'all'].includes(value)) {
       if (command === 'preview' && value === 'all') throw new Error('Preview needs desktop|tv');
       options.target = value;
-    } else if (flag === '--browser' && command === 'test') {
+    } else if (flag === '--browser' && command === 'capture') {
       options.browser = value;
-    } else if (flag === '--filter' && command === 'test') {
-      // A local iteration runs the suites that can be affected, not the whole matrix: the Web
-      // host is quicker cold but slower per test than the native runner, so a full pass is a
-      // batch gate, not the edit loop.
+    } else if (flag === '--filter' && command !== 'preview') {
       options.filter = value;
     } else if (flag === '--port' && command === 'preview') {
       const port = Number(value);

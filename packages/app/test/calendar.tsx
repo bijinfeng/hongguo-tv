@@ -3,9 +3,8 @@ import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
 export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 'all') {
-  // The native entry owns the lifecycle assertions; the shared run skips them.
-  const { native, shared } = hostTests(mode);
-  native('a visible inactive calendar keeps its read while background cancels it', async () => {
+  const { shared } = hostTests(mode);
+  shared('a visible inactive calendar keeps its read while background cancels it', async () => {
     const app = await open(entry, { host: { params: { preview: 'calendar' } } });
     await app.press('激活日历');
     await app.waitUntil(() => app.texts().some((text) => text.includes('read1:')));
@@ -130,7 +129,7 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       );
     },
   );
-  native('calendar hidden, background and disposed ownership rejects late completion', async () => {
+  shared('calendar hidden, background and disposed ownership rejects late completion', async () => {
     const app = await open(entry, { host: { params: { preview: 'calendar' } } });
     await app.press('激活日历');
     await app.waitUntil(() => app.texts().some((text) => text.includes('read1:')));
@@ -176,7 +175,7 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       expect(app.texts().some((text) => text.includes('read4:'))).toBe(false);
     },
   );
-  native(
+  shared(
     'calendar pins the accepted default day and retains completed work across visibility and lifecycle',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'calendar' } } });

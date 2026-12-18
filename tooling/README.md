@@ -10,14 +10,14 @@ exists, or when a `package.json` script points at a missing entry.
 
 ## Everyday commands
 
-| Command                                                                                        | Entry                             | What it does                                                                                                                                                                                                             |
-| ---------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm setup:workspace`, `doctor`, `check`, `build`, `test`, `fmt`, `lint`, `verify`, `package` | `cli.mjs`                         | Dispatches workspace setup, Rust/NSH checks, builds, tests, formatting, release gates and packaging.                                                                                                                     |
-| `pnpm dev`, `pnpm dev:api`                                                                     | `dev.mjs`                         | Starts the real bundled Rust core or the loopback Rust API and owns its child processes.                                                                                                                                 |
-| `pnpm ui:test`, `pnpm ui:preview`                                                              | `ui-components.mjs`, `ui-web.mjs` | Parses target/filter/browser options, starts the real loopback Rust API, generates one NSH project per product, and runs the page suites (headless) or screenshots (Web). `ui:test` uses isolated `.local/data/ui-test`. |
-| `pnpm coverage:ui`                                                                             | `ui-coverage.mjs`                 | Runs each app entry with coverage and JUnit output and requires both reports.                                                                                                                                            |
-| `pnpm codegen`                                                                                 | `codegen.mjs`                     | Generates the OpenAPI contract and typed core client from the Rust API source.                                                                                                                                           |
-| `pnpm fuzz`                                                                                    | `cli.mjs`                         | Runs the core fuzz targets.                                                                                                                                                                                              |
+| Command                                                                                        | Entry                             | What it does                                                                                                                                                                                               |
+| ---------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm setup:workspace`, `doctor`, `check`, `build`, `test`, `fmt`, `lint`, `verify`, `package` | `cli.mjs`                         | Dispatches workspace setup, Rust/NSH checks, builds, tests, formatting, release gates and packaging.                                                                                                       |
+| `pnpm dev`, `pnpm dev:api`                                                                     | `dev.mjs`                         | Starts the real bundled Rust core or the loopback Rust API and owns its child processes.                                                                                                                   |
+| `pnpm ui:test`, `pnpm ui:preview`, `pnpm ui:capture`                                           | `ui-components.mjs`, `ui-web.mjs` | Runs behavior and layout gates entirely headless. Web is only for development previews and explicit captures; captures do not rerun shared behavior suites or gate CI. Test and capture data are isolated. |
+| `pnpm coverage:ui`                                                                             | `ui-coverage.mjs`                 | Runs each app entry with coverage and JUnit output and requires both reports.                                                                                                                              |
+| `pnpm codegen`                                                                                 | `codegen.mjs`                     | Generates the OpenAPI contract and typed core client from the Rust API source.                                                                                                                             |
+| `pnpm fuzz`                                                                                    | `cli.mjs`                         | Runs the core fuzz targets.                                                                                                                                                                                |
 
 `i18n.mjs` syncs the canonical `packages/app/locales/` catalogs to each app's `locales/` directory and checks catalog drift plus zh/en key and placeholder parity.
 
@@ -53,7 +53,8 @@ are read-only unless a suite explicitly exercises a writer; they cover failure, 
 host-boundary cases, never stand in for a passing real flow.
 
 `apps/harness/native` anchors NSH acceptance hosts to the workspace Cargo lock. Generated UI
-projects reuse that assembly and `apps/harness/target`; the empty registry adds no business API.
+test projects reuse that assembly and `apps/harness/target`; the empty registry adds no business
+API. Live previews use the pure TSX Web host and connect to the loopback Rust API separately.
 
 | Entry                                                                                         | What it serves                                                                                                                                                                                        |
 | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -86,6 +87,12 @@ suites. Its subcommand selects the suite; the host and flags follow as before.
 
 ## Rule of thumb
 
+- `nsh test` is headless unless `--target` selects a host. The `shared`/`native` declaration
+  modes select ownership, not the renderer. Keep simulated lifecycle, audio and focus cases
+  in shared suites; explicit host suites add only observations that need the real platform.
+- `ui-web.mjs` generates target-independent `SharedCore` once per invocation, including
+  single-target runs. Product-specific compositions still run for each selected layout.
+  Register nested suites through their owner only, without repeating them in app entries.
 - A test that can run as `*.test.tsx` belongs in `apps/*/App.test.tsx` or `ui:test`, not in a new
   Node wrapper.
 - A Node script that only writes a temporary entry and calls `nsh test` is a wrapper, not

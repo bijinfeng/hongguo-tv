@@ -1,8 +1,12 @@
-import { fontScale, safeArea, windowSize } from 'nsh';
+import { fontScale, platform, safeArea, windowSize } from 'nsh';
+import { space } from '@hongguo/ui';
 import { tvGridColumns, type TvCollectionKind } from './tv-layout-metrics';
 
 /** Width is the laid-out region, never the television panel's pixel resolution. */
-export function tvColumns(kind: TvCollectionKind, width = windowSize().width - 84) {
+export function tvColumns(
+  kind: TvCollectionKind,
+  width = windowSize().width - tvInsets().left - tvInsets().right,
+) {
   return tvGridColumns(kind, width, fontScale());
 }
 
@@ -10,10 +14,11 @@ export function tvColumns(kind: TvCollectionKind, width = windowSize().width - 8
 export function tvInsets(overscan = false, system = safeArea()) {
   const x = overscan ? 48 : 36;
   const y = overscan ? 27 : 24;
+  const horizontalClearance = 6 + (platform.os === 'web' ? space('xs') : 0);
   return {
     top: Math.max(system.top, y) + 6,
-    right: Math.max(system.right, x) + 6,
+    right: Math.max(system.right, x) + horizontalClearance,
     bottom: Math.max(system.bottom, y) + 6,
-    left: Math.max(system.left, x) + 6,
+    left: Math.max(system.left, x) + horizontalClearance,
   };
 }

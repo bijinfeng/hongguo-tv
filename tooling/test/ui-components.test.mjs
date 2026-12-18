@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { uiComponentsOptions } from '../src/ui-components.mjs';
 import {
@@ -7,6 +8,8 @@ import {
   businessTestEntry,
   localizationSweepEntry,
   sweepTestEntries,
+  sharedTestEntries,
+  uiTestEntries,
 } from '../src/ui-web.mjs';
 
 // The option parser stays pure so these tests can exercise it without generating a host.
@@ -44,27 +47,49 @@ test('obsolete hosts, malformed arguments and native targets fail before startin
     ['test', '--data', 'live'],
     ['preview', '--data'],
     ['preview', '--browser', '/path/to/chromium'],
-    ['test', '--browser'],
+    ['test', '--browser', '/path/to/chromium'],
+    ['capture', '--browser'],
   ])
     assert.throws(() => uiComponentsOptions(args), Error, args.join(' '));
 });
 
-test('UI tests pass an explicitly selected browser path with spaces intact', () => {
+test('only explicit captures accept a browser path', () => {
   const browser = '/path/Google Chrome for Testing';
-  assert.equal(uiComponentsOptions(['test', '--browser', browser]).browser, browser);
+  assert.equal(uiComponentsOptions(['capture', '--browser', browser]).browser, browser);
   assert.equal(uiComponentsOptions(['test']).browser, undefined);
+  assert.equal(uiComponentsOptions(['capture']).target, 'all');
 });
 
-test('the CI job pairs the full matrix with a pinned browser path', () => {
-  const options = uiComponentsOptions([
-    'test',
-    '--target',
-    'all',
-    '--browser',
-    '/opt/chrome-for-testing/chrome',
-  ]);
-  assert.equal(options.target, 'all');
-  assert.equal(options.browser, '/opt/chrome-for-testing/chrome');
+test('headless gates keep page and English layout assertions without capture matrices', () => {
+  for (const product of ['desktop', 'tv']) {
+    const entries = uiTestEntries(product, '/artifacts');
+    assert.ok(entries.Business);
+    assert.ok(entries.SharedCore);
+    assert.ok(entries.SharedLocalization);
+    assert.match(entries.Pages, /undefined,/);
+    assert.match(entries.LocalizationEn, /undefined/);
+    assert.equal(entries.Preview, undefined);
+    assert.deepEqual(
+      Object.keys(entries).filter((name) => name.startsWith('Pages')),
+      ['Pages'],
+    );
+    const captures = uiTestEntries(product, '/artifacts', { capture: true });
+    assert.ok(captures.Preview);
+    assert.match(captures.LocalizationEn, /"\/artifacts"/);
+    assert.equal(captures.Business, undefined);
+    assert.equal(captures.SharedCore, undefined);
+  }
+  assert.equal(uiTestEntries('tv', '/artifacts', { includeCore: false }).SharedCore, undefined);
+});
+
+test('the UI CI gate requires headless without browser or WASM installation', async () => {
+  const workflow = await readFile(
+    new URL('../../.github/workflows/ci.yml', import.meta.url),
+    'utf8',
+  );
+  const ui = workflow.split('\n  ui:\n')[1].split('\n  security:\n')[0];
+  assert.match(ui, /run: pnpm ui:test --target all\n/);
+  assert.doesNotMatch(ui, /--browser|--target web|ui:capture|CFT_BROWSER|wasm32|apt-get/);
 });
 
 test('a filtered run narrows the suites without changing the matrix', () => {
@@ -106,6 +131,40 @@ test('generated Web entries mount production code without native runtime configu
     // Routine tests cover app-owned compositions only; the official-primitive Gallery is gone.
     assert.doesNotMatch(tests, /Gallery|registerComponentTests|registerOverlayTests/);
   }
+});
+
+test('TV layout contracts run with the shared behavior suites', () => {
+  const tv = sharedTestEntries('tv');
+  assert.match(tv.SharedLayout, /registerLayoutContractTests\('\.\/App\.tsx', 'shared'\)/);
+  assert.equal(sharedTestEntries('desktop').SharedLayout, undefined);
+});
+
+test('target-independent state suites run once and remain available in a single-target run', () => {
+  const desktop = sharedTestEntries('desktop', { includeCore: true });
+  const tv = sharedTestEntries('tv', { includeCore: false });
+  const sources = [...Object.values(desktop), ...Object.values(tv)].join('\n');
+  for (const name of [
+    'registerUpdateTests',
+    'registerCalendarBackTests',
+    'registerCalendarTests',
+    'registerCategoryTests',
+    'registerRankingsTests',
+    'registerLibraryLifecycleTests',
+    'registerNativeStartupTests',
+    'registerDiagnosticsTests',
+    'registerPlaybackTests',
+    'registerWatchStatisticsTests',
+    'registerLibraryTests',
+    'registerSeasonsTests',
+    'registerSeasonDetailTests',
+    'registerNotificationsStateTests',
+    'registerReservationStateTests',
+  ])
+    assert.equal(sources.split(`${name}(`).length - 1, 1, name);
+  assert.equal(tv.SharedCore, undefined);
+  assert.ok(sharedTestEntries('tv').SharedCore);
+  for (const product of ['desktop', 'tv'])
+    assert.match(sharedTestEntries(product).SharedSeasons, /registerHistoryManagementTests/);
 });
 
 test('the screenshot sweep is split into independent files', () => {

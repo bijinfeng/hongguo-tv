@@ -1,16 +1,8 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Button } from 'nsh-longbridge';
-import {
-  CardControl,
-  CardControls,
-  ContentArrival,
-  Cover,
-  UiText,
-  focusClass,
-  space,
-} from '@hongguo/ui';
-import { List, View, effect, fontScale } from 'nsh';
+import { Cover, UiText, focusClass, space, tvSpace } from '@hongguo/ui';
+import { List, View, effect, fontScale, signal } from 'nsh';
 import { RefreshCw } from 'nsh-icon-lucide';
 import { FollowNotice } from '../FollowAction';
 import { SignedOut, SignedOutLogin } from '../SignedOut';
@@ -31,8 +23,8 @@ import type { FollowItem } from '@hongguo/core-client';
 import type { Store } from '../store';
 
 const rowFrame = () => ({
-  class: 'flex-row flex-wrap items-center rounded-xl bg-surface-subtle',
-  style: { gap: space('sm'), paddingHorizontal: space('sm'), paddingVertical: space('sm') },
+  class: 'flex-row items-center rounded-xl bg-surface-subtle',
+  style: { gap: tvSpace('heading'), paddingHorizontal: space('md'), paddingVertical: space('sm') },
 });
 
 /**
@@ -41,6 +33,8 @@ const rowFrame = () => ({
  */
 export function Following(props: { store: Store }) {
   const page = createFollowingPageState(props);
+  const width = signal(0);
+  const columns = () => (width() >= 2 * 360 * fontScale() + tvSpace('heading') ? 2 : 1);
   const claimEntry = () => {
     if (!page.active() || !page.signedIn()) return;
     const first = page.items()[0];
@@ -71,8 +65,12 @@ export function Following(props: { store: Store }) {
     props.store.primaryReady('following');
   });
   return (
-    <PageFrame testID="following-page" gap={space('xs')}>
-      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
+    <PageFrame testID="following-page">
+      <View
+        testID="following-toolbar"
+        class="flex-row flex-wrap items-center justify-between"
+        style={{ gap: tvSpace('control') }}
+      >
         <UiText role="page">{t('following.title')}</UiText>
         {/* Refresh exists to re-read the follow list; signed out there is nothing to re-read, and a
             permanently disabled button next to the page's one real action only competes with it. */}
@@ -80,6 +78,7 @@ export function Following(props: { store: Store }) {
           <Button
             class={focusClass()}
             variant="outline"
+            size="lg"
             testID="following-refresh"
             loading={page.follow.loading()}
             disabled={!page.active() || page.mutationPending()}
@@ -102,12 +101,14 @@ export function Following(props: { store: Store }) {
               <SignedOutLogin
                 store={props.store}
                 subject="following"
+                size="lg"
                 active={page.active()}
                 entryRef={(ref) => props.store.primaryRef('following', ref)}
               />
             }
             testID="following-signed-out"
             subject="following"
+            layout="inline"
             benefit={t('following.benefit')}
           />
         </View>
@@ -116,43 +117,64 @@ export function Following(props: { store: Store }) {
         store={props.store}
         active={page.active()}
         testID="following-state"
-        showInitialLoading
+        showInitialLoading={false}
       />
-      <If when={page.signedIn() && page.follow.loading() && !page.follow.snapshot()}>
-        <FollowingSkeleton frame={rowFrame()} cover={businessCover.poster} />
-      </If>
-      <If when={page.signedIn() && page.follow.snapshot() && !page.items().length}>
-        <FollowingEmpty page={page} />
-      </If>
-      <If when={page.signedIn() && page.follow.snapshot()}>
-        <ContentArrival class="flex-1">
-          <List
-            ref={page.list}
-            testID="following-list"
-            viewport="own"
-            each={page.items()}
-            keyExtractor={(item) => item.series_id}
-            estimatedItemSize={114 * fontScale()}
-            class="flex-1"
-            contentStyle={{
-              paddingVertical: space('xs'),
-              paddingHorizontal: space('xs'),
-              gap: space('sm'),
-            }}
-            onLayout={page.onLayout}
-            onScroll={() => {
-              if (page.active()) void page.capture();
-            }}
-          >
-            {(item) => <TvFollowRow item={item()} page={page} register={register} />}
-          </List>
-        </ContentArrival>
+      <If when={page.signedIn()}>
+        <List
+          ref={page.list}
+          testID="following-list"
+          viewport="own"
+          each={page.items()}
+          numColumns={columns()}
+          header={
+            page.follow.loading() && !page.follow.snapshot()
+              ? () => (
+                  <FollowingSkeleton
+                    frame={{
+                      ...rowFrame(),
+                      style: {
+                        ...rowFrame().style,
+                        width: Math.max(
+                          1,
+                          (width() - (columns() - 1) * tvSpace('heading')) / columns(),
+                        ),
+                      },
+                    }}
+                    cover={businessCover.tvPoster}
+                    columns={columns()}
+                    gap={tvSpace('heading')}
+                  />
+                )
+              : page.follow.snapshot() && !page.items().length
+                ? () => <FollowingEmpty page={page} layout="inline" actionSize="lg" />
+                : undefined
+          }
+          keyExtractor={(item) => item.series_id}
+          estimatedItemSize={128 * fontScale()}
+          class="flex-1 min-h-0"
+          contentStyle={{
+            paddingBottom: tvSpace('page'),
+            columnGap: tvSpace('heading'),
+          }}
+          onLayout={({ bounds }) => {
+            width.set(bounds.size.width);
+            page.onLayout();
+          }}
+          onScroll={() => {
+            if (page.active()) void page.capture();
+          }}
+        >
+          {(item) => (
+            <View style={{ paddingBottom: tvSpace('heading') }}>
+              <TvFollowRow item={item()} page={page} register={register} />
+            </View>
+          )}
+        </List>
       </If>
     </PageFrame>
   );
 }
 
-/** The remote-sized row: its actions sit under the title, where a remote reaches them in order. */
 function TvFollowRow(props: {
   item: FollowItem;
   page: FollowingPageState;
@@ -168,7 +190,11 @@ function TvFollowRow(props: {
       testID={`following-row-${props.item.series_id}`}
     >
       <If when={props.item.drama}>
-        <View style={businessCover.poster}>
+        <View
+          testID={`following-cover-${props.item.series_id}`}
+          class="shrink-0"
+          style={businessCover.tvPoster}
+        >
           <Cover
             src={props.item.drama?.cover_fallback || props.item.drama?.cover}
             title={title()}
@@ -178,71 +204,45 @@ function TvFollowRow(props: {
       </If>
       <View class="flex-1 min-w-0" style={{ gap: space('xs') }}>
         <View style={{ gap: space('xs') }}>
-          <UiText role="content-title">{title()}</UiText>
+          <UiText role="title" lines={2} testID={`following-title-${props.item.series_id}`}>
+            {title()}
+          </UiText>
           <If when={followCaption(props.item)}>
-            <UiText role="body" tone="muted">
+            <UiText role="body" tone="muted" lines={3}>
               {followCaption(props.item)}
             </UiText>
           </If>
         </View>
-        <CardControls
-          label={t('following.row.actionsLabel', { title: title() })}
-          onNavigate={props.page.noteFocusIntent}
-          class="flex-wrap"
+      </View>
+      <View class="shrink-0" style={{ gap: tvSpace('content') }}>
+        <If when={props.item.drama}>
+          <Button
+            class={focusClass()}
+            variant="ghost"
+            testID={`following-open-${props.item.series_id}`}
+            onPress={() => void props.page.openDetail(props.item)}
+            accessibilityLabel={t('library.action.viewDetailsLabel', { title: title() })}
+            ref={(controlNode) => {
+              register('open', controlNode);
+            }}
+          >
+            {t('library.action.viewDetails')}
+          </Button>
+        </If>
+        <Button
+          class={focusClass()}
+          variant="outline"
+          testID={`following-cancel-${props.item.series_id}`}
+          loading={props.page.pending(props.item.series_id)}
+          disabled={props.page.blocked()}
+          onPress={() => void props.page.cancel(props.item)}
+          accessibilityLabel={t('following.action.unfollowLabel', { title: title() })}
+          ref={(controlNode) => {
+            register('cancel', controlNode);
+          }}
         >
-          <If when={props.item.drama}>
-            <CardControl
-              enabled={() => true}
-              render={(control) => (
-                <Button
-                  class={focusClass()}
-                  variant="outline"
-                  testID={`following-open-${props.item.series_id}`}
-                  onPress={() => void props.page.openDetail(props.item)}
-                  accessibilityLabel={t('library.action.viewDetailsLabel', { title: title() })}
-                  ref={(controlNode) => {
-                    control.ref(controlNode);
-                    register('open', controlNode);
-                  }}
-                  onFocus={() => {
-                    control.onFocus();
-                  }}
-                  onBlur={() => {
-                    control.onBlur();
-                  }}
-                >
-                  {t('library.action.viewDetails')}
-                </Button>
-              )}
-            />
-          </If>
-          <CardControl
-            enabled={() => !props.page.blocked()}
-            render={(control) => (
-              <Button
-                class={focusClass()}
-                variant="outline"
-                testID={`following-cancel-${props.item.series_id}`}
-                loading={props.page.pending(props.item.series_id)}
-                disabled={props.page.blocked()}
-                onPress={() => void props.page.cancel(props.item)}
-                accessibilityLabel={t('following.action.unfollowLabel', { title: title() })}
-                ref={(controlNode) => {
-                  control.ref(controlNode);
-                  register('cancel', controlNode);
-                }}
-                onFocus={() => {
-                  control.onFocus();
-                }}
-                onBlur={() => {
-                  control.onBlur();
-                }}
-              >
-                {t('following.action.unfollow')}
-              </Button>
-            )}
-          />
-        </CardControls>
+          {t('following.action.unfollow')}
+        </Button>
       </View>
     </View>
   );

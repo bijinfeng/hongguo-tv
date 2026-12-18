@@ -1,6 +1,6 @@
 import { View, context, token, type JSX } from 'nsh';
 import { ItemGroup, Separator } from 'nsh-longbridge';
-import { space } from './foundation';
+import { space, tvSpace, UiTarget } from './foundation';
 import { UiText } from './display';
 
 /** Selects the appearance of desktop section surfaces and their rows. */
@@ -33,9 +33,13 @@ export interface SettingsSectionProps {
 export function SettingsSection(props: SettingsSectionProps) {
   const panel = SettingsPanels();
   const headings = SettingsSectionHeadings();
+  const target = UiTarget();
   const divided = () => props.variant !== 'card';
   return (
-    <View testID={props.testID} style={{ gap: space('sm') }}>
+    <View
+      testID={props.testID}
+      style={{ gap: target() === 'tv' ? tvSpace('heading') : space('sm') }}
+    >
       <If when={headings}>
         <UiText role="section">{props.title}</UiText>
       </If>

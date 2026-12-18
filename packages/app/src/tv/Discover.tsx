@@ -1,7 +1,7 @@
 import { Icon } from 'nsh-icon';
 import { t } from 'nsh/i18n';
 import { CalendarDays } from 'nsh-icon-lucide';
-import { Scroll, Text, View, fontScale, platform, signal } from 'nsh';
+import { Scroll, Text, View, fontScale, signal } from 'nsh';
 import { Button, Skeleton } from 'nsh-longbridge';
 import {
   compactPosterWidth,
@@ -13,6 +13,7 @@ import {
   SkeletonRegion,
   UiText,
   space,
+  tvSpace,
   textLineHeight,
   textSize,
   tvFocusClass,
@@ -180,11 +181,7 @@ export function Discover(props: { store: Store }) {
       header={header}
       footer={footer}
       pageView={(collection) => (
-        <PosterPage
-          {...collection}
-          tvFrame={{ gap: space('md'), inset: platform.os === 'web' ? space('xs') : undefined }}
-          pagination={page.paging}
-        />
+        <PosterPage {...collection} tvFrame={{ gap: tvSpace('page') }} pagination={page.paging} />
       )}
     />
   );

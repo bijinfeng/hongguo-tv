@@ -7,9 +7,8 @@ export function registerFocusedRemovalTests(
   artifacts?: string,
   mode: TestMode = 'all',
 ) {
-  // Web cannot assert the native window's focus handoff or its own Tab order; keep them native.
-  const { native } = hostTests(mode);
-  native(
+  const { shared } = hostTests(mode);
+  shared(
     'removable action retains native button activation and hands off its owned focus',
     async () => {
       for (const key of ['enter', 'space']) {
@@ -37,7 +36,7 @@ export function registerFocusedRemovalTests(
       }
     },
   );
-  native(
+  shared(
     'removable action skips disabled activation, has one Tab stop and respects newer focus',
     async () => {
       const app = await open(entry, {
@@ -81,8 +80,8 @@ export function registerFocusedRemovalTests(
 
 /** The real Search mounts here; an abort-ignoring transport completes only on command. */
 export function registerSearchFocusTests(entry: string, mode: TestMode = 'all') {
-  const { native } = hostTests(mode);
-  native(
+  const { shared } = hostTests(mode);
+  shared(
     'Search terminal handoff rejects newer query, refresh, navigation and owner removal',
     async () => {
       for (const action of ['完成旧页', '搜索新查询', '刷新查询', '离开查询', '移除查询']) {

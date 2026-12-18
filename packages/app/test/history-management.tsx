@@ -10,9 +10,7 @@ export function registerHistoryManagementTests(
   artifacts?: string,
   mode: TestMode = 'all',
 ) {
-  // This fixture's management list and its Back/focus handoffs are native contracts; the Web
-  // preview does not render the same management surface, so the group stays in the native entry.
-  const { native } = hostTests(mode);
+  const { shared } = hostTests(mode);
   const options: OpenOptions = {
     platform: 'macos',
     width: target === 'tv' ? 1920 : 1440,
@@ -32,7 +30,7 @@ export function registerHistoryManagementTests(
     }
     await app.setColorScheme('light');
   };
-  native('single removal keeps exact identity and cancel is the default safe action', async () => {
+  shared('single removal keeps exact identity and cancel is the default safe action', async () => {
     const app = await open(entry, options);
     await app.press('id:history-manage');
     await app.press(`id:history-remove-${second}`);
@@ -48,7 +46,7 @@ export function registerHistoryManagementTests(
     expect(app.shows(`id:history-${first}`)).toBe(true);
     expect(app.requests()).toEqual([]);
   });
-  native(
+  shared(
     'select all captures offscreen records and committed partial deletion retries only remaining IDs',
     async () => {
       const app = await open(entry, options);
@@ -69,7 +67,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'an unknown outcome is reconciled explicitly before retrying a failed deletion',
     async () => {
       const app = await open(entry, options);
@@ -92,7 +90,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'closing pending presentation preserves the job and leaving clears page selection',
     async () => {
       const app = await open(entry, options);
@@ -121,7 +119,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native('clear uses all records and unavailable owners cannot create a deletion', async () => {
+  shared('clear uses all records and unavailable owners cannot create a deletion', async () => {
     const app = await open(entry, options);
     await app.press('id:history-manage');
     await app.press('id:history-clear');
@@ -144,7 +142,7 @@ export function registerHistoryManagementTests(
     expect(foreign.shows('id:history-select-all')).toBe(false);
     expect(foreign.requests()).toEqual([]);
   });
-  native(
+  shared(
     'a removed final virtual row returns to its surviving neighbor and clear focuses empty recovery',
     async () => {
       const app = await open(entry, options);
@@ -170,7 +168,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native('newer focus intent wins while deletion restoration is queued', async () => {
+  shared('newer focus intent wins while deletion restoration is queued', async () => {
     const app = await open(entry, options);
     await app.press('id:history-fixture-interrupt');
     await app.press('id:history-manage');
@@ -185,7 +183,7 @@ export function registerHistoryManagementTests(
     ).toBe(true);
     expect(app.requests()).toEqual([]);
   });
-  native(
+  shared(
     'cancelling a recycled row restores its exact remove action without deleting',
     async () => {
       const app = await open(entry, options);
@@ -208,7 +206,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'switching management density preserves a middle reading context without writes',
     async () => {
       const app = await open(entry, options);
@@ -230,7 +228,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'mixed selection selects all, all selection clears, and committed snapshot removal prunes selection',
     async () => {
       const app = await open(entry, options);
@@ -257,7 +255,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'multiple sources filter without merging identical native IDs and keep clear-all unfiltered only',
     async () => {
       const app = await open(entry, options);
@@ -285,7 +283,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'a disabled retained source stays visible but opens settings instead of a same-ID drama',
     async () => {
       const app = await open(entry, options);
@@ -303,7 +301,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'selection counts stable series identities once when a snapshot repeats a row',
     async () => {
       const app = await open(entry, options);
@@ -316,7 +314,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'selection and recycled row actions keep their exact identities after scrolling away and back',
     async () => {
       const app = await open(entry, options);
@@ -348,7 +346,7 @@ export function registerHistoryManagementTests(
     },
     90_000,
   );
-  native(
+  shared(
     'Back cancels each destructive scope without calls and returns to its surviving source',
     async () => {
       const app = await open(entry, options);
@@ -375,7 +373,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'closing a failed confirmation focuses its available retry instead of disabled selection',
     async () => {
       const app = await open(entry, options);
@@ -397,7 +395,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'partial work survives leaving without automatic replay and explicit retry restores a committed neighbor',
     async () => {
       const app = await open(entry, options);
@@ -424,7 +422,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'a dismissed pending deletion completes in background without taking system-owned focus on reactivation',
     async () => {
       const app = await open(entry, options);
@@ -454,7 +452,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'a page retry completing in background neither restores its neighbor nor replays on reactivation',
     async () => {
       const app = await open(entry, options);
@@ -493,7 +491,7 @@ export function registerHistoryManagementTests(
     },
     60_000,
   );
-  native(
+  shared(
     'favorites use real favorite entries and clearing stays local while viewing history survives',
     async () => {
       const app = await open(entry, options);
@@ -519,7 +517,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'tab switching preserves an unresolved favorite and prevents a second management intent',
     async () => {
       const app = await open(entry, options);
@@ -548,7 +546,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'each tab restores its own reading anchor without carrying management selection',
     async () => {
       const app = await open(entry, options);
@@ -574,7 +572,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'a same-owner epoch change dismisses stale confirmation without dispatching removal',
     async () => {
       const app = await open(entry, options);
@@ -620,7 +618,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'detail unfavorite returns to a surviving favorite and an empty library returns to discovery',
     async () => {
       const app = await open(entry, options);
@@ -646,7 +644,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native(
+  shared(
     'history retry admitted before background cannot focus after foreground resumes',
     async () => {
       const app = await open(entry, options);
@@ -677,7 +675,7 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
-  native('detail source from an old owner cannot steal the new owner focus', async () => {
+  shared('detail source from an old owner cannot steal the new owner focus', async () => {
     const app = await open(entry, options);
     await app.press('id:history-fixture-detail-flow');
     await app.press('id:library-tabs-favorites');
@@ -692,7 +690,7 @@ export function registerHistoryManagementTests(
     expect(app.shows('id:history-fixture-detail-return')).toBe(false);
     expect(app.requests()).toEqual([]);
   });
-  native(
+  shared(
     'a completed history job cannot hide an unresolved favorite in the other tab',
     async () => {
       const app = await open(entry, options);

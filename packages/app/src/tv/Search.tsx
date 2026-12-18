@@ -1,7 +1,7 @@
 import { Scroll, Text, View, fontScale, platform } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
-import { BackButton, Notice, RemoteKeyboard, space, tvFocusClass } from '@hongguo/ui';
+import { BackButton, Notice, RemoteKeyboard, space, tvSpace, tvFocusClass } from '@hongguo/ui';
 import { SearchForm } from '../SearchForm';
 import { SearchHistory } from '../pages/search/SearchHistory';
 import {
@@ -45,7 +45,7 @@ export function Search(props: { store: Store }) {
     />
   );
   return (
-    <View class="flex-1 min-h-0" style={{ gap: space('md') }}>
+    <View class="flex-1 min-h-0" style={{ gap: tvSpace('page') }}>
       <If when={props.store.searchFromCategory()}>
         <BackButton
           testID="search-back"
@@ -59,8 +59,8 @@ export function Search(props: { store: Store }) {
           class="min-h-0 rounded-xl bg-surface-subtle"
           style={{
             width: fontScale() >= 1.25 ? 332 : 292,
-            gap: space('sm'),
-            padding: space('xs'),
+            gap: tvSpace('heading'),
+            padding: tvSpace('heading'),
           }}
         >
           <SearchForm store={props.store} target="tv" />
@@ -68,7 +68,7 @@ export function Search(props: { store: Store }) {
           <Scroll
             class="flex-1 min-h-0"
             testID="search-editor-scroll"
-            contentStyle={{ gap: space('lg'), padding: space('xxs') }}
+            contentStyle={{ gap: tvSpace('section'), padding: space('xxs') }}
           >
             <SearchHistory store={props.store} target="tv" />
             <SearchKeyboard store={props.store} />
@@ -80,7 +80,7 @@ export function Search(props: { store: Store }) {
           collection={results}
           groupCollection={(collection) => <PosterCollection {...collection} density="search" />}
           class="flex-1 min-w-0 min-h-0"
-          gap={space('sm')}
+          gap={tvSpace('heading')}
           heading={
             <View
               class="flex-row flex-wrap items-center justify-between"

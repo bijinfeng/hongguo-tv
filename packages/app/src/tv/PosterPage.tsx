@@ -1,12 +1,10 @@
 import type { JSX } from 'nsh';
-import { PageFrame, TV_TOP } from './PageFrame';
+import { PageFrame } from './PageFrame';
+import { tvSpace } from '@hongguo/ui';
 import { PosterCollection } from './PosterCollection';
 
 import type { BrowsePagination } from '../browse-pagination';
 import type { CollectionProps } from '../pages/collection/state';
-
-/** The gap a poster page keeps between its chrome and the lane; the top is the shared page inset. */
-const LANE_GAP = 14;
 
 export interface TvPosterPageProps extends CollectionProps {
   /** The lane's test id; the page's own is `pageTestID` when a page needs both. */
@@ -29,10 +27,10 @@ export function PosterPage(props: TvPosterPageProps) {
   return (
     <PageFrame
       testID={props.pageTestID}
-      top={props.tvFrame?.top ?? TV_TOP}
+      top={props.tvFrame?.top}
       bottom={props.tvFrame?.bottom}
       inset={props.tvFrame?.inset}
-      gap={props.tvFrame?.gap ?? LANE_GAP}
+      gap={props.tvFrame?.gap ?? tvSpace('page')}
     >
       {props.header?.()}
       <PosterCollection

@@ -12,11 +12,13 @@ export {
   radius,
   scrollFade,
   space,
+  tvSpace,
   weight,
   type ProductTarget,
   type ControlSize,
   type RadiusToken,
   type SpaceToken,
+  type TvSpacingRole,
 } from './foundation';
 export { Logo } from './branding';
 export { NavigationItem, type NavigationItemProps } from './navigation-item';

@@ -85,6 +85,7 @@ pnpm doctor:workspace
 ```sh
 pnpm ui:preview                 # Web UI，连接真实 Rust API
 pnpm ui:test                    # 两端页面回归
+pnpm ui:capture --target tv     # 按需生成 Web 截图，供效果审阅
 pnpm dev --target desktop       # 桌面宿主
 pnpm dev --target tv            # Android TV 宿主
 pnpm dev:api                    # 宿主验收用的 loopback Rust API

@@ -11,6 +11,7 @@ import {
   UiText,
   controlMetrics,
   space,
+  tvSpace,
   tvFocusClass,
 } from '@hongguo/ui';
 import { Lock, Play } from 'nsh-icon-lucide';
@@ -74,15 +75,15 @@ export function Detail(props: DetailPageProps) {
       testID="detail-scroll"
       class="flex-1"
       contentStyle={{
-        paddingBottom: space('md'),
+        paddingBottom: tvSpace('section'),
         paddingTop: space('xxs'),
-        gap: space('lg'),
+        gap: tvSpace('section'),
         width: '100%',
         alignItems: 'stretch',
       }}
     >
-      <View class="w-full" style={{ gap: space('lg') }}>
-        <View style={{ gap: space('lg') }}>
+      <View class="w-full" style={{ gap: tvSpace('section') }}>
+        <View style={{ gap: tvSpace('page') }}>
           <BackButton
             testID="detail-back"
             label={page.store.backLabel()}
@@ -92,7 +93,7 @@ export function Detail(props: DetailPageProps) {
           <View
             testID="detail-story"
             class="flex-row items-start rounded-xl bg-surface-subtle"
-            style={{ gap: space('lg'), padding: space('md') }}
+            style={{ gap: space('lg'), padding: tvSpace('page') }}
           >
             <View
               accessibilityElementsHidden
@@ -105,7 +106,7 @@ export function Detail(props: DetailPageProps) {
                 variant="compact-poster"
               />
             </View>
-            <View class="flex-1 min-w-0" style={{ gap: space('sm') }}>
+            <View class="flex-1 min-w-0" style={{ gap: tvSpace('heading') }}>
               <UiText role="display" lines={2}>
                 {dramaTitle(current().title)}
               </UiText>
@@ -159,7 +160,7 @@ export function Detail(props: DetailPageProps) {
           </Text>
         </If>
         <DetailBrowseFeedback page={page} />
-        <View testID="detail-episodes" style={{ gap: space('sm') }}>
+        <View testID="detail-episodes" style={{ gap: tvSpace('heading') }}>
           <UiText role="section">{t('episode.episodes')}</UiText>
           <SeasonPicker
             seasons={page.seasons}

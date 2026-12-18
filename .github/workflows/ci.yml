@@ -440,11 +440,8 @@ jobs:
           apk_name="$(node --input-type=module -e "import fs from 'node:fs'; console.log(JSON.parse(fs.readFileSync('../nsh.json', 'utf8')).name + '.apk')")"
           test -s "$GITHUB_WORKSPACE/apps/tv/.nsh/out/$apk_name"
           "$ANDROID_HOME/build-tools/$build_tools/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
-  # The Web UI suite is the default host for page behavior: it renders the production TSX and
-  # the shared suites against synthetic HTTP. It is the one job a UI-only change needs besides
-  # `checks`, and it replaces most of what the native entry used to prove. The wasm runtime and
-  # the headless browser are the two inputs that make it slower than the native headless runner,
-  # so both are cached and the browser is pinned by the same version the local evidence used.
+  # Product behavior and layout contracts use the headless engine. Web captures are a local
+  # development tool (`pnpm ui:capture`), not a product gate.
   ui:
     needs: [scope, checks]
     if: needs.scope.outputs.ui == 'true'
@@ -461,32 +458,6 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: ./.github/actions/setup-nsh
-      # Apple's clang has no wasm backend, and the Ubuntu runner's default clang is enough here.
-      # The tool only selects the target-specific compiler; native builds keep their own CC/AR.
-      - name: Install the Web engine's WASM toolchain
-        run: |
-          rustup target add wasm32-unknown-unknown
-          sudo apt-get update
-          sudo apt-get install -y clang llvm \
-            libnss3 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
-            libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
-      # Chrome for Testing pinned by exact version, the same channel the local UI evidence used.
-      # A runner image update must not silently change rendering under the suite; the version
-      # below is the one recorded in `docs/feature-ledger.md`, and `ui:test --browser` takes the path.
-      - name: Install Chrome for Testing
-        env:
-          CFT_VERSION: 148.0.7778.96
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location \
-            "https://storage.googleapis.com/chrome-for-testing-public/${CFT_VERSION}/linux64/chrome-linux64.zip" \
-            -o "$RUNNER_TEMP/chrome-linux64.zip"
-          unzip -q "$RUNNER_TEMP/chrome-linux64.zip" -d "$RUNNER_TEMP"
-          sudo install -o root -g root -m 4755 \
-            "$RUNNER_TEMP/chrome-linux64/chrome_sandbox" /usr/local/sbin/hongguo-chrome-sandbox
-          echo "CHROME_DEVEL_SANDBOX=/usr/local/sbin/hongguo-chrome-sandbox" >> "$GITHUB_ENV"
-          echo "CFT_BROWSER=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
-
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
@@ -494,7 +465,6 @@ jobs:
             apps/harness/target/debug/build
             apps/harness/target/debug/.fingerprint
             apps/harness/target/debug/nsh-app-*
-            apps/harness/target/wasm32-unknown-unknown
           key: ui-nsh-v3-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.nsh-version', 'rust-toolchain.toml', 'apps/harness/nsh.lock', 'apps/harness/native/**') }}
           restore-keys: ui-nsh-v3-
       # Same generation and directories as `workspace`: both jobs compile the app crates, and
@@ -518,8 +488,8 @@ jobs:
           for target in desktop tv; do
             (cd "apps/$target" && nsh check && nsh build)
           done
-      - name: Web UI suites
-        run: pnpm ui:test --target all --browser "$CFT_BROWSER"
+      - name: Headless UI suites
+        run: pnpm ui:test --target all
       - name: Harness native test
         run: (cd apps/harness && nsh test)
   security:

@@ -26,6 +26,7 @@ import {
 export const businessCover = {
   card: { width: 64, height: 80 },
   poster: { width: 54, height: 76 },
+  tvPoster: { width: 64, height: 88 },
   thumbnail: { width: 36, height: 48 },
 } as const;
 

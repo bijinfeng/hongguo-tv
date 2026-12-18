@@ -4,18 +4,29 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { parseArgs } from 'node:util';
 import { acceptanceCommand, root } from './process.mjs';
 import {
   fontScaleRestoreArgs,
+  tvAcceptanceProfiles,
   tvApiLevel,
   tvEmulator,
   tvGradleArgs,
   tvHostEnvironment,
 } from './tv-host.mjs';
 
-const suite = process.argv[2] ?? 'playback';
-if (!['playback', 'settings'].includes(suite) || process.argv.length > 3)
-  throw new Error('Expected tv-native-business.mjs [playback|settings]');
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { profile: { type: 'string' } },
+});
+const suite = positionals[0] ?? 'playback';
+if (!['playback', 'settings'].includes(suite) || positionals.length > 1)
+  throw new Error(
+    'Expected tv-native-business.mjs [playback|settings] [--profile standard|all|light|dark|large-text]',
+  );
+const profiles = tvAcceptanceProfiles(
+  values.profile ?? (suite === 'playback' ? 'light' : 'standard'),
+);
 const env = tvHostEnvironment();
 const adb = resolve(env.ANDROID_HOME, 'platform-tools/adb');
 const { serial, device } = tvEmulator({ adb });
@@ -236,11 +247,7 @@ try {
       2,
     ) + '\n',
   );
-  for (const [appearance, night, fontScale] of [
-    ['light', 'no', '1.0'],
-    ['dark', 'yes', '1.0'],
-    ['large-text', 'yes', '1.3'],
-  ]) {
+  for (const { name: appearance, night, font: fontScale } of profiles) {
     controller.signal.throwIfAborted();
     appearanceTouched = true;
     device(['shell', 'cmd', 'uimode', 'night', night]);

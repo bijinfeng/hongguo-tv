@@ -45,6 +45,21 @@ export function registerFocusTests(entry: string, target: ProductTarget) {
       if (target === 'tv') {
         expect(app.viewStyle('id:focus-nav-featured')?.backgroundColor === navIdle).toBe(false);
       }
+      await app.keyboard.press('right');
+      expect(app.shows('id:focus-nav-featured-current-underline')).toBe(true);
+      expect(app.shows('id:focus-nav-browse-current-underline')).toBe(false);
+      await app.keyboard.press('enter');
+      await app.waitFor('id:focus-nav-browse-current-underline');
+      expect(app.shows('id:focus-nav-featured-current-underline')).toBe(false);
+      await app.keyboard.press('end');
+      expect(app.shows('id:focus-nav-browse-current-underline')).toBe(true);
+      expect(app.shows('id:focus-nav-mine-current-underline')).toBe(false);
+      await app.keyboard.press('enter');
+      await app.waitFor('id:focus-nav-mine-current-underline');
+      await app.keyboard.press('home');
+      expect(app.shows('id:focus-nav-mine-current-underline')).toBe(true);
+      await app.keyboard.press('enter');
+      await app.waitFor('id:focus-nav-featured-current-underline');
       const idle = app.viewStyle('id:focus-choice-two')?.backgroundColor;
       await app.press('id:focus-reset');
       await app.keyboard.press('right');

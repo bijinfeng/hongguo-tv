@@ -16,9 +16,8 @@ function params(app: App, id: number) {
 const read = (app: App, id: number) => app.waitUntil(() => !!path(app, id));
 
 export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 'all') {
-  // The native entry owns the lifecycle assertions; the shared run skips them.
-  const { native, shared } = hostTests(mode);
-  native(
+  const { shared } = hostTests(mode);
+  shared(
     'visible inactive rankings accept first and continued reads while background cancels late writes',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'rankings' } } });
@@ -272,7 +271,7 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
     },
   );
 
-  native(
+  shared(
     'ranking background cancellation retains completed pages and bounds shown to 128 unique raw IDs',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'rankings' } } });
