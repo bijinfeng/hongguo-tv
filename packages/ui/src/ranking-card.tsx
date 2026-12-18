@@ -1,12 +1,20 @@
 import { Icon } from 'nsh-icon';
 import { Avatar } from 'nsh-longbridge';
 import { ChevronRight } from 'nsh-icon-lucide';
-import { Text, View, reduceMotion, token, type ViewRef } from 'nsh';
+import { Text, View, reduceMotion, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { CardRoot } from './card-controls';
 import { Cover, PosterCard } from './content';
 import { UiText } from './display';
-import { controlMetrics, space, border, focusRingClass, radius } from './foundation';
+import {
+  controlMetrics,
+  space,
+  border,
+  focusClass,
+  focusTextClass,
+  focusRingClass,
+  radius,
+} from './foundation';
 
 import { motionTokens } from './motion';
 import { textLineHeight, textSize, textWeight } from './typography';
@@ -110,7 +118,7 @@ export function RankingCard(props: RankingCardProps) {
       </UiText>
       <Icon
         icon={ChevronRight}
-        class={props.selected ? 'text-accent-foreground' : 'text-foreground'}
+        class={`${props.selected ? 'text-accent-foreground' : 'text-foreground'} ${focusTextClass()}`}
       />
     </View>
   );
@@ -126,7 +134,7 @@ export function RankingCard(props: RankingCardProps) {
           selected={props.selected}
           onFocus={props.onFocus}
           onPress={props.onPress}
-          class={`flex-row items-center border-b-border ${focusRingClass(4)} ${props.selected ? 'bg-surface-selected' : card() ? 'bg-surface-subtle hover:bg-surface-hover active:bg-surface-active' : 'bg-transparent hover:bg-surface-hover active:bg-surface-active'}`}
+          class={`flex-row items-center border-b-border ${focusClass('row') || focusRingClass(4)} ${props.selected ? 'bg-surface-selected' : card() ? 'bg-surface-subtle hover:bg-surface-hover active:bg-surface-active' : 'bg-transparent hover:bg-surface-hover active:bg-surface-active'}`}
           style={{
             minHeight: MIN_ROW_HEIGHT[props.density ?? 'regular'],
             paddingVertical: row().padding,
@@ -150,20 +158,11 @@ export function RankingCard(props: RankingCardProps) {
               style={{ minWidth: row().lane }}
             >
               <Text
-                class="tabular-nums"
+                class={`tabular-nums ${props.selected ? 'text-accent-foreground' : (rank() ?? 0) <= 3 ? 'text-primary' : 'text-muted-foreground'} ${focusTextClass()}`}
                 style={{
                   fontSize: textSize('section'),
                   lineHeight: textLineHeight('section'),
                   fontWeight: textWeight('numeric'),
-                  color: token(
-                    props.selected
-                      ? 'accent-foreground'
-                      : // The podium is the glanceable spine of a ranking board; keep its rank number
-                        // on the official primary foreground while the rest stays muted.
-                        (rank() ?? 0) <= 3
-                        ? 'primary'
-                        : 'muted-foreground',
-                  ),
                 }}
               >
                 {String(rank())}
@@ -212,12 +211,12 @@ export function RankingCard(props: RankingCardProps) {
               }}
             >
               <Text
+                class={`${props.selected ? 'text-accent-foreground' : 'text-foreground'} ${focusTextClass()}`}
                 style={{
                   flexShrink: 1,
                   fontSize: textSize(card() ? 'content-title' : 'title'),
                   lineHeight: textLineHeight(card() ? 'content-title' : 'title'),
                   fontWeight: textWeight(card() ? 'content-title' : 'title'),
-                  color: token(props.selected ? 'accent-foreground' : 'foreground'),
                   numberOfLines: 2,
                 }}
               >

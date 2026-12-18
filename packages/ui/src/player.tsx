@@ -1,5 +1,12 @@
 import { Icon } from 'nsh-icon';
-import { border, cinemaBackdropFilter, focusRingClass, tvFocusClass } from './foundation';
+import {
+  border,
+  cinemaBackdropFilter,
+  focusClass,
+  focusTextClass,
+  focusRingClass,
+  tvFocusClass,
+} from './foundation';
 import {
   Select,
   Slider,
@@ -70,6 +77,10 @@ export function CinemaButton(props: {
   class?: string;
   style?: ViewProps['style'];
   onPress: () => void;
+  /** It took the keyboard focus (Tab, remote D-pad or `focus()`). */
+  onFocus?: () => void;
+  /** It lost the keyboard focus. */
+  onBlur?: () => void;
   buttonRef?: (ref: ViewRef) => void;
   testID?: string;
 }) {
@@ -81,8 +92,10 @@ export function CinemaButton(props: {
       loading={props.pending}
       disabled={props.disabled || !enabled()}
       testID={props.testID}
-      class={`${props.media || props.transport ? '' : tvFocusClass('player')} ${props.class ?? ''}`}
+      class={`${props.media || props.transport ? '' : focusClass('player')} ${props.class ?? ''}`}
       ref={(node) => props.buttonRef?.(node)}
+      onFocus={props.onFocus}
+      onBlur={props.onBlur}
       onPress={props.onPress}
       style={
         props.media && props.iconOnly
@@ -103,7 +116,7 @@ export function CinemaButton(props: {
       <If when={props.icon && !props.dropdown}>
         <Icon
           icon={props.icon!}
-          class={props.iconClass}
+          class={`${props.iconClass ?? ''} ${focusTextClass()}`}
           size={
             props.media
               ? controlMetrics('lg').iconSize
@@ -115,7 +128,11 @@ export function CinemaButton(props: {
       </If>
       <If when={!props.iconOnly}>{props.displayLabel ?? props.label}</If>
       <If when={props.endIcon && !props.dropdown}>
-        <Icon icon={props.endIcon!} class={props.iconClass} size={controlMetrics('sm').iconSize} />
+        <Icon
+          icon={props.endIcon!}
+          class={`${props.iconClass ?? ''} ${focusTextClass()}`}
+          size={controlMetrics('sm').iconSize}
+        />
       </If>
     </Button>
   );
@@ -309,6 +326,8 @@ export function CinemaSelect(props: {
   const enabled = CinemaEnabled();
   return (
     <Select
+      triggerClass={focusClass('chip')}
+      itemClass={focusClass('row')}
       accessibilityLabel={props.label}
       value={props.value}
       items={props.items}
@@ -643,7 +662,7 @@ export function CinemaEpisodeButton(props: {
       disabled={props.disabled || props.locked || !enabled()}
       selected={props.selected}
       variant={props.desktop ? (props.selected ? 'default' : 'secondary') : 'outline'}
-      class={props.desktop ? undefined : tvFocusClass('chip')}
+      class={props.desktop ? undefined : focusClass('chip')}
       testID={props.testID}
       onPress={props.onPress}
       accessibilityLabel={props.label}

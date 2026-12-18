@@ -10,7 +10,7 @@ import {
 
 import { View, signal, effect, cleanup, keymap, type InputHostProps, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
-import { type ControlSize, space, tvFocusClass } from './foundation';
+import { type ControlSize, focusClass, space } from './foundation';
 
 /** A controlled text field. Input changes belong to the caller, including during composition. */
 export interface RemoteTextEntryProps {
@@ -86,7 +86,7 @@ function InputFrame(props: RemoteTextEntryProps) {
           variant="outline"
           size={props.size}
           disabled={props.disabled}
-          class={tvFocusClass('action')}
+          class={focusClass('action')}
           testID={props.testID ? `${props.testID}-activate` : undefined}
           ref={(ref) => {
             source = ref;
@@ -108,7 +108,7 @@ function InputFrame(props: RemoteTextEntryProps) {
           props.inputRef?.(ref);
         }}
         testID={props.testID}
-        class={tvFocusClass('input')}
+        class={focusClass('input')}
         accessibilityLabel={props.label}
         accessibilityDescription={props.description}
         value={props.value}
@@ -167,7 +167,7 @@ export function SearchField(props: SearchFieldProps) {
               size={props.size}
               disabled={props.disabled}
               testID={props.testID ? `${props.testID}-clear` : undefined}
-              class={tvFocusClass('icon')}
+              class={focusClass('icon')}
               onPress={() => (props.onClear ? props.onClear() : props.onChange({ value: '' }))}
               iconOnly={true}
               accessibilityLabel={t('ui.search.clear')}
@@ -179,7 +179,7 @@ export function SearchField(props: SearchFieldProps) {
             disabled={props.disabled}
             loading={props.pending}
             testID={props.testID ? `${props.testID}-submit` : undefined}
-            class={tvFocusClass('action')}
+            class={focusClass('primary')}
             onPress={() => props.onSubmit?.()}
             accessibilityLabel={t('ui.search.submit')}
           >

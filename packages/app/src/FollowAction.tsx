@@ -1,7 +1,14 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Button } from 'nsh-longbridge';
-import { CinemaButton, CinemaRailButton, Notice, UiText, controlMetrics } from '@hongguo/ui';
+import {
+  CinemaButton,
+  CinemaRailButton,
+  Notice,
+  UiText,
+  controlMetrics,
+  focusClass,
+} from '@hongguo/ui';
 import { View, type ViewRef } from 'nsh';
 import { Bell } from 'nsh-icon-lucide';
 
@@ -72,6 +79,7 @@ export function AccountActionButton(props: {
       }
     >
       <Button
+        class={focusClass()}
         variant={emphasized() ? 'secondary' : 'outline'}
         size={emphasized() ? 'lg' : undefined}
         style={
@@ -222,6 +230,7 @@ export function AccountActionNotice(
           <If when={unresolved()}>
             <View class="flex-row">
               <Button
+                class={focusClass()}
                 variant="outline"
                 testID={`${props.testID}-retry`}
                 disabled={!props.active || state.loading()}

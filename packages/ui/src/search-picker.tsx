@@ -13,7 +13,7 @@ import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import { CardControls, useCardControl } from './card-controls';
 
-import { border, controlMetrics, radius, space } from './foundation';
+import { border, controlMetrics, focusClass, focusTextClass, radius, space } from './foundation';
 import { motionTokens } from './motion';
 
 /** Enough rows to scan before the list itself scrolls. */
@@ -107,7 +107,7 @@ export function SearchSuggestionRow(props: {
         props.onBlur();
       }}
       onPress={props.onPress}
-      class="w-full"
+      class={`w-full ${focusClass('row')}`}
     >
       <Icon icon={props.icon} size={controlMetrics().iconSize} />
       <View class="flex-1 min-w-0 flex-row items-center" style={{ gap: space('xs') }}>
@@ -115,7 +115,10 @@ export function SearchSuggestionRow(props: {
           {props.label}
         </Text>
         <If when={props.meta}>
-          <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+          <Text
+            class={`text-xs text-muted-foreground ${focusTextClass()}`}
+            style={{ numberOfLines: 1 }}
+          >
             {props.meta}
           </Text>
         </If>

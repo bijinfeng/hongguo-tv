@@ -15,9 +15,18 @@ import {
   ItemTitle,
   type IconName,
 } from 'nsh-longbridge';
-import { Text, View, token, type JSX, type ViewProps } from 'nsh';
+import { Text, View, type JSX, type ViewProps } from 'nsh';
 import { t } from 'nsh/i18n';
-import { space, weight } from './foundation';
+import {
+  focusClass,
+  focusTextClass,
+  space,
+  UiTarget,
+  weight,
+  type ProductTarget,
+} from './foundation';
+import { Icon } from 'nsh-icon';
+import { Check } from 'nsh-icon-lucide';
 import { useErrorToast } from './error-toast';
 
 import {
@@ -29,6 +38,20 @@ import {
 } from './typography';
 
 const INLINE_IMAGE_MIN_HEIGHT = 180;
+
+export function SelectionMark(props: { selected?: boolean; target?: ProductTarget }) {
+  const target = UiTarget();
+  return (
+    <If when={(props.target ?? target()) === 'tv'}>
+      <Icon
+        icon={Check}
+        size={14}
+        class={props.selected ? undefined : 'opacity-0'}
+        accessibilityElementsHidden
+      />
+    </If>
+  );
+}
 
 export type { TextRole } from './typography';
 /** Semantic foregrounds; consumers cannot supply fonts or colors. */
@@ -50,14 +73,14 @@ export interface UiTextProps {
 
 const textTone = (tone?: TextTone, role?: TextRole) =>
   tone === 'error'
-    ? 'destructive'
+    ? 'text-destructive'
     : tone === 'selected'
-      ? 'accent-foreground'
+      ? 'text-accent-foreground'
       : tone === 'cinema'
-        ? 'cinema-foreground'
+        ? 'text-cinema-foreground'
         : tone === 'muted' || (!tone && role === 'meta')
-          ? 'muted-foreground'
-          : 'foreground';
+          ? 'text-muted-foreground'
+          : 'text-foreground';
 
 /** Renders one shared text role, retaining system font scaling and native selection. */
 export function UiText(props: UiTextProps) {
@@ -95,9 +118,8 @@ export function UiText(props: UiTextProps) {
                 : textWeight(props.role),
           numberOfLines: props.lines ?? 0,
           textAlign: props.align ?? 'start',
-          color: token(textTone(props.tone, props.role)),
         }}
-        class={`${props.role === 'numeric' ? 'tabular-nums' : ''} selection:bg-accent`}
+        class={`${props.role === 'numeric' ? 'tabular-nums' : ''} ${textTone(props.tone, props.role)} selection:bg-accent ${props.tone === 'error' ? '' : focusTextClass()}`}
       >
         {props.children}
       </Text>
@@ -142,6 +164,7 @@ export function InlineStatus(props: InlineStatusProps) {
       <If when={props.action}>
         <AlertAction>
           <Button
+            class={focusClass()}
             onPress={() => props.action?.onPress()}
             variant="ghost"
             accessibilityLabel={props.action!.label}
@@ -176,6 +199,7 @@ export function Notice(props: NoticeProps) {
   );
   const retry = () => (
     <Button
+      class={focusClass('primary')}
       testID={props.retryTestID}
       onPress={() => props.retry?.()}
       variant={cinema() || toastErrors ? 'ghost' : undefined}
@@ -291,6 +315,7 @@ export interface MediaProgressProps {
 
 /** Native range semantics and bounded motion; unknown totals never produce a percentage. */
 export function MediaProgress(props: MediaProgressProps) {
+  const target = UiTarget();
   const max = () => props.max ?? props.duration ?? 100;
   const value = () => props.value ?? props.position;
   const unknown = () =>
@@ -314,6 +339,8 @@ export function MediaProgress(props: MediaProgressProps) {
         </View>
       </If>
       <OfficialProgress
+        class={target() === 'tv' ? 'group-focus/tv-focus:bg-background/20' : undefined}
+        indicatorClass={target() === 'tv' ? 'group-focus/tv-focus:bg-background' : undefined}
         accessibilityLabel={props.accessibilityLabel ?? props.label ?? t('ui.progress.label')}
         value={percentage()}
         indeterminate={unknown()}
@@ -366,7 +393,7 @@ export function ResultRow(props: ResultRowProps) {
         <If when={props.action}>
           <Button
             variant="outline"
-
+            class={focusClass()}
             onPress={() => props.action?.onPress()}
             accessibilityLabel={props.action!.label}
           >

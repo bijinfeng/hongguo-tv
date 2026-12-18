@@ -1,5 +1,5 @@
 import { CardControl, CardControls } from './card-controls';
-import { Button } from 'nsh-longbridge';
+import { Button, ThemeScope } from 'nsh-longbridge';
 import { View, cleanup, effect, fontScale, token, type ViewRef } from 'nsh';
 import { UiText } from './display';
 import { controlMetrics, space, tvFocusClass } from './foundation';
@@ -52,7 +52,7 @@ export function ChoiceList(props: ChoiceListProps) {
   const refs = new Map<string, ViewRef>();
   const source = (value: string) => props.restoreFor?.(value) ?? (() => refs.get(value)?.focus());
   return (
-    <View style={{ paddingVertical: RING_RESERVE }}>
+    <ThemeScope tokens={{ 'link-hover-underline': 0 }} style={{ paddingVertical: RING_RESERVE }}>
       <CardControls
         label={props.label}
         onNavigate={props.onNavigate}
@@ -141,7 +141,7 @@ export function ChoiceList(props: ChoiceListProps) {
           }}
         </Each>
       </CardControls>
-    </View>
+    </ThemeScope>
   );
 }
 

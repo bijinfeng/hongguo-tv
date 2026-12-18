@@ -111,7 +111,7 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
         expect(currentBg ?? 'transparent').toBe(toolBg ?? 'transparent');
         const underline = boxOf(app, 'id:nav-home-current-underline');
         expect(underline).not.toBeNull();
-        expect(underline!.w).toBe(destination!.w);
+        expect(underline!.w).toBe(destination!.w - space('sm') * 2);
         expect(underline!.h).toBeGreaterThan(0);
       } finally {
         app.dispose();

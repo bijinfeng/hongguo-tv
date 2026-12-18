@@ -9,6 +9,7 @@ import {
   EmptyTitle,
 } from 'nsh-longbridge';
 import { Icon } from 'nsh-icon';
+import { focusClass } from '@hongguo/ui';
 import { Bell, BellRing, CalendarDays } from 'nsh-icon-lucide';
 import type { JSX, ViewRef } from 'nsh';
 import type { Store } from './store';
@@ -71,6 +72,7 @@ export function SignedOutLogin(props: {
   let login: ViewRef | undefined;
   return (
     <Button
+      class={focusClass()}
       variant="outline"
       testID={`${props.subject}-login`}
       ref={(ref) => {

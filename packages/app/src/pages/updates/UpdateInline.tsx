@@ -1,7 +1,7 @@
 import { cleanup, effect, token, View, windowSize, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
-import { formatDownloadBytes, space, UiText, useErrorToast } from '@hongguo/ui';
+import { focusClass, formatDownloadBytes, space, UiText, useErrorToast } from '@hongguo/ui';
 import {
   isUpdateBusy,
   updatePrimaryAction,
@@ -98,7 +98,7 @@ export function UpdateInlineActions(props: { updates: Updates; focusGuard?: () =
               primary = ref;
             }}
             variant={action()?.variant === 'primary' ? 'default' : 'ghost'}
-            class={compact() ? 'w-full' : undefined}
+            class={`${compact() ? 'w-full' : ''} ${focusClass()}`}
             onPress={() => {
               const current = action();
               if (!current) return;
@@ -161,6 +161,7 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
         <If when={state.phase() === 'installError' && state.update()}>
           <View>
             <Button
+              class={focusClass()}
               variant="ghost"
               size="sm"
               testID="update-redownload"

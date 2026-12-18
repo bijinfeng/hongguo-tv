@@ -1,7 +1,15 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Button } from 'nsh-longbridge';
-import { CardControl, CardControls, ContentArrival, Cover, UiText, space } from '@hongguo/ui';
+import {
+  CardControl,
+  CardControls,
+  ContentArrival,
+  Cover,
+  UiText,
+  focusClass,
+  space,
+} from '@hongguo/ui';
 import { List, View, effect, fontScale } from 'nsh';
 import { RefreshCw } from 'nsh-icon-lucide';
 import { FollowNotice } from '../FollowAction';
@@ -70,6 +78,7 @@ export function Following(props: { store: Store }) {
             permanently disabled button next to the page's one real action only competes with it. */}
         <If when={page.signedIn()}>
           <Button
+            class={focusClass()}
             variant="outline"
             testID="following-refresh"
             loading={page.follow.loading()}
@@ -186,6 +195,7 @@ function TvFollowRow(props: {
               enabled={() => true}
               render={(control) => (
                 <Button
+                  class={focusClass()}
                   variant="outline"
                   testID={`following-open-${props.item.series_id}`}
                   onPress={() => void props.page.openDetail(props.item)}
@@ -210,6 +220,7 @@ function TvFollowRow(props: {
             enabled={() => !props.page.blocked()}
             render={(control) => (
               <Button
+                class={focusClass()}
                 variant="outline"
                 testID={`following-cancel-${props.item.series_id}`}
                 loading={props.page.pending(props.item.series_id)}

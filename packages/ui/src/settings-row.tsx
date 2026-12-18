@@ -8,9 +8,9 @@ import {
   ItemTitle,
   Switch,
 } from 'nsh-longbridge';
-import { Text, token, View, signal, fontScale, platform, type JSX } from 'nsh';
+import { Text, token, View, signal, fontScale, type JSX } from 'nsh';
 import { t } from 'nsh/i18n';
-import { controlMetrics, space, tvFocusClass } from './foundation';
+import { controlMetrics, focusClass, focusTextClass, space, tvFocusClass } from './foundation';
 import { UiText } from './display';
 import { textLineHeight, textSize, textWeight } from './typography';
 import { SettingsPanels } from './settings-section';
@@ -78,7 +78,7 @@ export function SettingsRow(props: SettingsRowProps) {
               borderRadius: 0,
             }
       }
-      class={`${card() ? 'bg-card' : ''} ${platform.os === 'android' || platform.os === 'web' ? 'focus-within:bg-surface-hover' : ''}`}
+      class={card() ? 'bg-card' : undefined}
     >
       <View
         class={`flex-1 min-w-0 ${stacked() ? 'flex-col items-stretch' : 'flex-row items-center justify-between'}`}
@@ -129,11 +129,7 @@ export function SettingsRow(props: SettingsRowProps) {
             <Button
               variant="ghost"
               size="sm"
-              class={
-                platform.os === 'android' || platform.os === 'web'
-                  ? tvFocusClass('action')
-                  : undefined
-              }
+              class={focusClass('action')}
               testID={props.testID ? `${props.testID}-retry` : undefined}
               onPress={() => props.onRetry?.()}
               accessibilityLabel={props.retryLabel ?? t('ui.action.retry')}
@@ -170,13 +166,11 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
     fontSize: textSize('body'),
     lineHeight: textLineHeight('body'),
     fontWeight: textWeight('body'),
-    color: token('foreground'),
   });
   const hintStyle = () => ({
     fontSize: textSize('meta'),
     lineHeight: textLineHeight('meta'),
     fontWeight: textWeight('meta'),
-    color: token('muted-foreground'),
   });
   const errorStyle = () => ({
     fontSize: textSize('meta'),
@@ -208,7 +202,7 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
     <View class="w-full" testID={props.rowTestID}>
       <Button
         variant="ghost"
-        class={`w-full ${tvFocusClass('row')} focus:bg-background`}
+        class={`w-full ${tvFocusClass('row')}`}
         labelClass="w-full"
         style={{
           minHeight: controlMetrics().height,
@@ -225,9 +219,13 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
       >
         <View class="w-full flex-row items-center justify-between" style={{ gap: space('lg') }}>
           <View class="flex-1 min-w-0" style={{ gap: space(panel ? 'xxs' : 'xs') }}>
-            <Text style={labelStyle()}>{props.label}</Text>
+            <Text class={`text-foreground ${focusTextClass()}`} style={labelStyle()}>
+              {props.label}
+            </Text>
             <If when={props.description}>
-              <Text style={hintStyle()}>{props.description}</Text>
+              <Text class={`text-muted-foreground ${focusTextClass()}`} style={hintStyle()}>
+                {props.description}
+              </Text>
             </If>
           </View>
           <View

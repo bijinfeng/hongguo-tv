@@ -487,29 +487,16 @@ jobs:
           echo "CHROME_DEVEL_SANDBOX=/usr/local/sbin/hongguo-chrome-sandbox" >> "$GITHUB_ENV"
           echo "CFT_BROWSER=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
 
-      # `ui:test` runs `nsh test` from a generated `apps/harness/.nsh/ui-*` project, which has no
-      # target of its own, so nsh compiles the nshm crates (nsh-icon, nsh-icon-lucide,
-      # nsh-longbridge) and the headless runner into `~/.nsh/target/debug`, a global tree that
-      # rust-cache's workspace pruning never sees. `deps` holds the artifacts, `build` the
-      # build-script output and `.fingerprint` the freshness records cargo compares before it
-      # trusts them: artifacts without the fingerprints are dirty again, so all of them are
-      # needed. The runner binaries live at `debug/nsh-app-*`, and the Web runtime under
-      # `~/.nsh/target/wasm32-unknown-unknown`; the old entry intentionally left the runtime out
-      # but that rebuilt 5m43s of the 20m34s suite step (run 48984481460). `v2` is the generation
-      # that includes it, plus the runner binaries and the wasm runtime; the previous entry stays
-      # until the repository's 10 GB allowance evicts it.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            ~/.nsh/target/debug/deps
-            ~/.nsh/target/debug/build
-            ~/.nsh/target/debug/.fingerprint
-            ~/.nsh/target/debug/nsh-app-*
-            ~/.nsh/target/wasm32-unknown-unknown
-          key: ui-nsh-v2-${{ runner.os }}-${{ hashFiles('.nsh-version', 'rust-toolchain.toml', 'apps/harness/nsh.lock') }}
-          # The old generation still holds the host deps and fingerprints; the first v2 run
-          # restores it, builds the wasm runtime it lacks, and saves the larger v2 entry.
-          restore-keys: ui-nsh-
+            apps/harness/target/debug/deps
+            apps/harness/target/debug/build
+            apps/harness/target/debug/.fingerprint
+            apps/harness/target/debug/nsh-app-*
+            apps/harness/target/wasm32-unknown-unknown
+          key: ui-nsh-v3-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.nsh-version', 'rust-toolchain.toml', 'apps/harness/nsh.lock', 'apps/harness/native/**') }}
+          restore-keys: ui-nsh-v3-
       # Same generation and directories as `workspace`: both jobs compile the app crates, and
       # two keys would make each one cold. Only master writes, for the reason stated there.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3

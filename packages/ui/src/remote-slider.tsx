@@ -1,7 +1,15 @@
 import { Slider as BaseSlider } from 'nsh-longbridge';
 import { Text, View, signal, effect, cleanup, keymap, token, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
-import { controlMetrics, space, weight, type ControlSize, focusRingClass } from './foundation';
+import {
+  controlMetrics,
+  focusClass,
+  focusRingClass,
+  space,
+  weight,
+  UiTarget,
+  type ControlSize,
+} from './foundation';
 
 /** A controlled numeric preview with a separate completion event. */
 export interface RemoteSliderProps {
@@ -34,6 +42,8 @@ export function RemoteSlider(props: RemoteSliderProps) {
   const size = () => controlMetrics(props.size);
   const editing = signal(false);
   const focused = signal(false);
+  const target = UiTarget();
+  const focusedTv = () => target() === 'tv' && focused();
   let entryValue = 0;
   let adjustment: ViewRef | undefined;
   const bounded = (value: number) =>
@@ -107,7 +117,7 @@ export function RemoteSlider(props: RemoteSliderProps) {
         focused.set(false);
         if (editing()) cancel();
       }}
-      class={`${focusRingClass(4)}`}
+      class={`${focusClass('slider') || focusRingClass(4)} ${target() === 'tv' ? 'disabled:opacity-50' : ''}`}
       style={{ gap: space('xs') }}
     >
       <Text
@@ -122,6 +132,10 @@ export function RemoteSlider(props: RemoteSliderProps) {
       </Text>
       <View accessibilityElementsHidden>
         <BaseSlider
+          class={target() === 'tv' ? 'disabled:opacity-100' : undefined}
+          trackClass={focusedTv() ? 'h-1.5' : undefined}
+          rangeClass={focusedTv() ? 'bg-foreground' : undefined}
+          thumbClass={focusedTv() ? 'scale-150 bg-foreground' : undefined}
           testID={props.testID}
           accessibilityLabel={props.label}
           value={props.value}

@@ -90,6 +90,37 @@ import {
 
 type TvLayer = 'hidden' | 'controls' | 'seek-preview' | 'episode-panel';
 
+/**
+ * TV bottom controls rest as square icon buttons; the remote-selected control opens its label so
+ * the action stays named without widening the whole row.
+ */
+function TvControlButton(props: {
+  label: string;
+  icon?: string;
+  endIcon?: string;
+  disabled?: boolean;
+  testID?: string;
+  onPress: () => void;
+  buttonRef?: (ref: ViewRef) => void;
+}) {
+  const focused = signal(false);
+  return (
+    <CinemaButton
+      label={props.label}
+      icon={props.icon}
+      endIcon={props.endIcon}
+      disabled={props.disabled}
+      testID={props.testID}
+      buttonRef={props.buttonRef}
+      iconOnly={!focused()}
+      style={focused() ? undefined : { width: controlMetrics().height, paddingHorizontal: 0 }}
+      onFocus={() => focused.set(true)}
+      onBlur={() => focused.set(false)}
+      onPress={props.onPress}
+    />
+  );
+}
+
 export function Player(props: {
   drama: Drama;
   episode: Episode;
@@ -1025,7 +1056,7 @@ export function Player(props: {
                   </View>
                   <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
                     <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
-                      <CinemaButton
+                      <TvControlButton
                         label={playPauseLabel()}
                         icon={paused() || !enabled() ? Play : Pause}
                         disabled={!enabled()}
@@ -1034,19 +1065,19 @@ export function Player(props: {
                         }}
                         onPress={toggle}
                       />
-                      <CinemaButton
+                      <TvControlButton
                         label={t('player.back10')}
                         icon={ChevronLeft}
                         disabled={!enabled()}
                         onPress={() => seek(position() - 10)}
                       />
-                      <CinemaButton
+                      <TvControlButton
                         label={t('player.forward10')}
-                        icon={ChevronRight}
+                        endIcon={ChevronRight}
                         disabled={!enabled()}
                         onPress={() => seek(position() + 10)}
                       />
-                      <CinemaButton
+                      <TvControlButton
                         label={t('player.nextEpisode')}
                         icon={SkipForward}
                         disabled={!next()}
@@ -1057,7 +1088,7 @@ export function Player(props: {
                       class="flex-row items-center"
                       style={{ gap: space('xs'), marginLeft: 'auto' }}
                     >
-                      <CinemaButton
+                      <TvControlButton
                         testID="player-episode-panel"
                         label={t('episode.episodes')}
                         icon={List}
@@ -1069,7 +1100,7 @@ export function Player(props: {
                           layer.set('episode-panel');
                         }}
                       />
-                      <CinemaButton
+                      <TvControlButton
                         testID="player-more"
                         label={t('player.more')}
                         icon={Settings}

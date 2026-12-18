@@ -17,6 +17,7 @@ import {
   RemoteFocusScope,
   RemoteTextEntry,
   UiText,
+  focusClass,
 } from '@hongguo/ui';
 import type { AccountUiState } from '../../account-state';
 import { resolveText } from '../../i18n';
@@ -37,7 +38,7 @@ export function LoginDialogFrame(
       onOpen={props.onOpen}
       onClose={props.returnFocus}
     >
-      <DialogContent showCloseButton={true}>
+      <DialogContent showCloseButton={true} closeClass={focusClass('icon')}>
         <RemoteFocusScope />
         <DialogHeader testID="account-login-dialog">
           <DialogTitle>
@@ -134,7 +135,7 @@ export function LoginPhoneFields(
           </View>
           <Button
             variant="outline"
-            class={props.buttonClass}
+            class={`${focusClass()} ${props.buttonClass ?? ''}`}
             disabled={props.blocked || !props.phoneAllowed || props.view.retryIn > 0}
             onPress={() => {
               void props.flow.sendCode();
@@ -180,7 +181,7 @@ export function LoginCancel(props: Pick<LoginDialogProps, 'flow'> & { class?: st
   return (
     <Button
       variant="ghost"
-      class={props.class}
+      class={`${focusClass()} ${props.class ?? ''}`}
       onPress={() => {
         void props.flow.cancel().catch(() => {});
       }}

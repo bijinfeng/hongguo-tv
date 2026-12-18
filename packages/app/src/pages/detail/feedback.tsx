@@ -11,7 +11,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from 'nsh-longbridge';
-import { Notice } from '@hongguo/ui';
+import { focusClass, Notice } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';
 import { View, Text, lifecycle } from 'nsh';
@@ -32,6 +32,7 @@ export function DetailActionFeedback(props: { page: DetailPageState }) {
           <If when={page.favorite.retryable()}>
             <View class="flex-row">
               <Button
+                class={focusClass()}
                 variant="outline"
                 testID="detail-favorite-retry"
                 onPress={() => void page.favorite.retry()}

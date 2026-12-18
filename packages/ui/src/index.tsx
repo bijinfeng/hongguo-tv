@@ -6,6 +6,9 @@ export {
   focusRing,
   focusRingClass,
   tvFocusClass,
+  focusClass,
+  focusTextClass,
+  UiTarget,
   radius,
   scrollFade,
   space,
@@ -82,12 +85,6 @@ export {
 } from './player';
 
 export { SourceFocus } from './source-focus';
-export {
-  ProviderBadge,
-  ProviderChoice,
-  ProviderFilter,
-  ProviderGroupHeader,
-  ProviderNotice,
-} from './provider';
+export { ProviderFilter, ProviderNotice } from './provider';
 
 export { RemoteFocusScope } from './remote-focus-scope';

@@ -2,7 +2,13 @@ import { Button } from 'nsh-longbridge';
 import { Text, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { useCardControl } from './card-controls';
-import { tvFocusClass, controlMetrics, space, type ControlSize } from './foundation';
+import {
+  tvFocusClass,
+  focusTextClass,
+  controlMetrics,
+  space,
+  type ControlSize,
+} from './foundation';
 
 function dateParts(value: string) {
   if (!/^\d{8}$/.test(value)) return;
@@ -83,12 +89,12 @@ export function DateChoice(props: DateChoiceProps) {
           >
             <View class="items-center" accessibilityElementsHidden>
               <Text
-                class={`text-xs leading-none ${props.selected ? 'text-primary-foreground' : 'text-muted-foreground'}`}
+                class={`text-xs leading-none ${props.selected ? 'text-primary-foreground' : 'text-muted-foreground'} ${focusTextClass()}`}
               >
                 {props.label}
               </Text>
               <Text
-                class={`text-base leading-none font-semibold ${props.selected ? 'text-primary-foreground' : 'text-foreground'}`}
+                class={`text-base leading-none font-semibold ${props.selected ? 'text-primary-foreground' : 'text-foreground'} ${focusTextClass()}`}
               >
                 {props.stripDay ? String(date().day) : `${date().month}/${date().day}`}
               </Text>

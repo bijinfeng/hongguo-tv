@@ -10,7 +10,7 @@ import {
   EmptyTitle,
   Skeleton,
 } from 'nsh-longbridge';
-import { SkeletonRegion, space } from '@hongguo/ui';
+import { SkeletonRegion, focusClass, space } from '@hongguo/ui';
 import { View, cleanup, effect, type ViewProps, type ViewRef } from 'nsh';
 import { Bell } from 'nsh-icon-lucide';
 
@@ -201,6 +201,7 @@ export function FollowingEmpty(props: { page: FollowingPageState }) {
           <Button
             variant="outline"
             testID="following-empty-discover"
+            class={focusClass()}
             ref={props.page.emptyRef}
             onPress={props.page.discover}
             accessibilityLabel={t('library.action.browse')}

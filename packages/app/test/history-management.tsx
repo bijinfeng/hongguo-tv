@@ -267,7 +267,8 @@ export function registerHistoryManagementTests(
       expect(app.shows('id:history-xifan-9007199254740992')).toBe(true);
       expect(app.shows('id:history-xifan-xf-other')).toBe(true);
 
-      await app.press('id:history-provider-xifan');
+      await app.press('id:history-provider-trigger');
+      await app.press('text:西饭');
       await app.waitFor('id:history-9007199254740992', { state: 'gone' });
       expect(app.shows('id:history-xifan-9007199254740992')).toBe(true);
       expect(app.shows('id:history-xifan-xf-other')).toBe(true);
@@ -276,7 +277,8 @@ export function registerHistoryManagementTests(
       await app.waitFor('id:history-clear');
       expect(app.enabled('id:history-clear')).toBe(false);
       expect(app.texts()).toContain('切换全部来源后可清空本机记录');
-      await app.press('id:history-provider-all');
+      await app.press('id:history-provider-trigger');
+      await app.press('text:全部来源');
       await app.waitFor('id:history-9007199254740992');
       expect(app.enabled('id:history-clear')).toBe(true);
       expect(app.texts()).toContain('清空本机记录');
@@ -291,7 +293,7 @@ export function registerHistoryManagementTests(
       await app.press('id:history-fixture-provider-disabled');
       await app.waitFor('text:provider-unavailable:true');
       await app.waitFor('text:西饭：来源已停用，记录仍保留。');
-      expect(app.texts()).toContain('西饭（来源不可用）');
+      expect(app.texts().includes('西饭（来源不可用）')).toBe(false);
       expect(app.shows('id:history-xifan-xf-other')).toBe(true);
       expect(app.texts()).toContain(
         'synthetic · mode:success · active:true · count:3 · opened:none',

@@ -128,7 +128,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
 
                 size="sm"
                 variant="default"
-                class={tvFocusClass('action')}
+                class={tvFocusClass('primary')}
                 disabled={props.disabled || !props.value.trim()}
                 onPress={() => props.onSubmit?.()}
                 accessibilityLabel={t('ui.keyboard.submit')}

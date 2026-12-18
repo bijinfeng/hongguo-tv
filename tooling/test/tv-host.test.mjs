@@ -176,8 +176,8 @@ test('Android resources preserve numeric radius and convert RGBA into ARGB in bo
   assert.match(light, /<color name="tv_cinema_focus">#ffffff<\/color>/);
   assert.match(dark, /<color name="tv_background">#04010203<\/color>/);
   assert.match(light, /<dimen name="tv_radius">12dp<\/dimen>/);
-  assert.match(light, /<dimen name="tv_radius_lg">16dp<\/dimen>/);
-  assert.match(dark, /<dimen name="tv_radius_lg">16dp<\/dimen>/);
+  assert.match(dark, /<dimen name="tv_radius">12dp<\/dimen>/);
+  assert.doesNotMatch(light, /tv_radius_lg/);
   assert.doesNotMatch(light, /name="tv_primary/);
   await writeTvThemeResources(theme, directory, ['background', 'primary', 'primary-foreground']);
   const fixture = readFileSync(join(directory, 'res/values/colors.xml'), 'utf8');
@@ -207,7 +207,7 @@ test('Android resources fill omitted base neutral tokens without copying them in
   assert.match(dark, /<color name="tv_primary">#ffe5e5e5<\/color>/);
   assert.match(light, /<color name="tv_cinema_focus">#ffffff<\/color>/);
   assert.match(light, /<dimen name="tv_radius">10dp<\/dimen>/);
-  assert.match(light, /<dimen name="tv_radius_lg">10dp<\/dimen>/);
+  assert.doesNotMatch(light, /tv_radius_lg/);
 });
 
 test('Android resources reject unresolved or invalid radius tokens', async (t) => {

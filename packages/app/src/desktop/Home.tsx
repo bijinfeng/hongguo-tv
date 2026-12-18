@@ -11,7 +11,6 @@ import {
   ChoiceList,
   Cover,
   MediaProgress,
-  ProviderBadge,
   ProviderFilter,
   posterCoverHeight,
   SkeletonRegion,
@@ -272,13 +271,6 @@ function ContinueTile(props: { entry: ContinueEntry; onNavigate: () => void }) {
             <UiText role="body" weight="strong" lines={1}>
               {entry.title()}
             </UiText>
-            <ProviderBadge
-              name={
-                entry.available()
-                  ? entry.provider()
-                  : t('home.continue.providerUnavailable', { provider: entry.provider() })
-              }
-            />
             <UiText role="meta" lines={1}>
               {entry.subtitle()}
             </UiText>

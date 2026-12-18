@@ -8,14 +8,13 @@ import {
   ExpandableText,
   compactPosterMaxWidth,
   posterCoverHeight,
-  ProviderBadge,
   UiText,
   controlMetrics,
   space,
   tvFocusClass,
 } from '@hongguo/ui';
 import { Lock, Play } from 'nsh-icon-lucide';
-import { Scroll, Text, View, cleanup, effect, lifecycle, token, type ViewRef } from 'nsh';
+import { Scroll, Text, View, cleanup, effect, lifecycle, type ViewRef } from 'nsh';
 import { FollowAction } from '../FollowAction';
 import { dramaTitle } from '../content-labels';
 import { SeasonPicker } from '../SeasonPicker';
@@ -110,10 +109,6 @@ export function Detail(props: DetailPageProps) {
               <UiText role="display" lines={2}>
                 {dramaTitle(current().title)}
               </UiText>
-              <ProviderBadge
-                name={page.store.providerName(current().provider_id)}
-                testID="detail-provider"
-              />
               <UiText role="meta">{page.meta()}</UiText>
               <ExpandableText
                 testID="detail-intro"
@@ -123,7 +118,7 @@ export function Detail(props: DetailPageProps) {
               <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
                 <Button
                   variant="default"
-                  class={tvFocusClass()}
+                  class={tvFocusClass('primary')}
                   testID="detail-start"
                   size="lg"
                   disabled={!page.startEpisode()}
@@ -253,19 +248,6 @@ function TvEpisodeGrid(props: {
                   </If>
                   {String(episode().index)}
                 </Button>
-                <If when={current()}>
-                  <View
-                    class="absolute"
-                    style={{
-                      left: space('sm'),
-                      right: space('sm'),
-                      bottom: 2,
-                      height: 2,
-                      borderRadius: 99,
-                      backgroundColor: token('brand'),
-                    }}
-                  />
-                </If>
               </View>
             );
           }}

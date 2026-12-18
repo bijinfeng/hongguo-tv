@@ -24,13 +24,12 @@ import {
   type ViewRef,
 } from 'nsh';
 import { t } from 'nsh/i18n';
-import { controlMetrics, radius, space, focusRingClass, tvFocusClass } from './foundation';
+import { controlMetrics, radius, space, focusClass, focusRingClass, UiTarget } from './foundation';
 import { textLineHeight, textSize, textWeight } from './typography';
 
 import { CardRoot } from './card-controls';
 import { CinemaButton } from './player';
-import { MediaProgress, UiText } from './display';
-import { ProviderBadge } from './provider';
+import { MediaProgress, SelectionMark, UiText } from './display';
 
 /** Continue cards keep a fixed thumbnail lane and a generous inset around the copy. */
 const CONTINUE_CARD_MIN_HEIGHT = 170;
@@ -173,6 +172,7 @@ export function PosterCard(props: {
 }) {
   const focused = signal(false);
   const compact = () => props.density === 'compact';
+  const target = UiTarget();
   return (
     <CardRoot
       ref={(ref) => props.buttonRef?.(ref)}
@@ -196,31 +196,42 @@ export function PosterCard(props: {
           ? { width: props.width ?? compactPosterMaxWidth, maxWidth: '100%', borderWidth: 2 }
           : {}),
       }}
-      class={`group ${compact() ? `border-transparent focus:border-foreground focus-visible:outline-0 ${tvFocusClass('row')}` : platform.os === 'android' || platform.os === 'web' ? 'flex-1 focus-visible:outline-0' : `flex-1 ${focusRingClass(4)}`}`}
+      class={`group ${compact() ? 'border-transparent' : 'flex-1'} ${target() === 'tv' ? 'focus:outline-0 focus:ring-0 focus-visible:outline-0 focus-visible:ring-0' : focusRingClass(4)}`}
     >
-      <Cover
+      <View
         testID={`${props.testID}-focus-art`}
-        src={props.cover}
-        title={props.title}
-        variant={props.density === 'compact' ? 'compact-poster' : 'poster'}
-        class={`w-full group-hover:opacity-95 group-active:opacity-85 ${reduceMotion() ? '' : 'transition-opacity duration-100'} ${platform.os === 'android' || platform.os === 'web' ? (compact() ? 'group-focus:scale-[1.02] group-focus:origin-bottom group-focus:shadow-lg' : focused() ? 'ring-2 ring-foreground scale-105 origin-bottom shadow-lg' : '') : ''}`}
-        height={
-          // Compact cards keep the portrait ratio of their column. The viewport may cap
-          // regular cards to account for their text and surrounding controls.
-          posterCoverHeight(
-            props.width ?? 180,
-            props.density !== 'compact' &&
-              props.availableHeight !== undefined &&
-              props.availableHeight > 0
-              ? (props.availableHeight || POSTER_FALLBACK_HEIGHT) -
-                  (textLineHeight('content-title') * 2 + textLineHeight('meta') * 2) * fontScale() -
-                  space('sm') -
-                  space('xxs') -
-                  12
-              : undefined,
-          )
-        }
-      />
+        class={`relative w-full ${reduceMotion() ? '' : 'transition-transform duration-100'} ${target() === 'tv' && focused() ? `ring-2 ring-foreground ${reduceMotion() ? '' : 'scale-[1.04] origin-bottom'}` : ''}`}
+        style={{ borderRadius: radius(props.density === 'compact' ? 'lg' : 'xl') }}
+      >
+        <Cover
+          src={props.cover}
+          title={props.title}
+          variant={props.density === 'compact' ? 'compact-poster' : 'poster'}
+          class="w-full group-hover:opacity-95 group-active:opacity-85"
+          height={
+            // Compact cards keep the portrait ratio of their column. The viewport may cap
+            // regular cards to account for their text and surrounding controls.
+            posterCoverHeight(
+              props.width ?? 180,
+              props.density !== 'compact' &&
+                props.availableHeight !== undefined &&
+                props.availableHeight > 0
+                ? (props.availableHeight || POSTER_FALLBACK_HEIGHT) -
+                    (textLineHeight('content-title') * 2 + textLineHeight('meta') * 2) *
+                      fontScale() -
+                    space('sm') -
+                    space('xxs') -
+                    12
+                : undefined,
+            )
+          }
+        />
+        <If when={target() === 'tv' && props.selected}>
+          <View class="absolute top-2 right-2 bg-foreground text-background rounded-full p-1">
+            <SelectionMark selected target="tv" />
+          </View>
+        </If>
+      </View>
       <View style={{ gap: space('xxs') }}>
         <Text
           style={{
@@ -307,10 +318,10 @@ export function EpisodeRange(props: {
                 <Each of={ranges()} key={(index) => String(index)}>
                   {(index) => (
                     <TabsTrigger
+                      class={`flex-none ${focusClass('chip')}`}
                       testID={`episode-range-${index()}`}
                       value={String(index())}
                       accessibilityLabel={rangeTitle(index())}
-                      class="flex-none"
                       labelStyle={{
                         fontSize: textSize('body'),
                         lineHeight: textLineHeight('body'),
@@ -328,6 +339,7 @@ export function EpisodeRange(props: {
         </View>
         <Button
           testID="episode-range-next"
+          class={focusClass('icon')}
           variant="ghost"
           size="md"
           iconOnly
@@ -352,6 +364,7 @@ export function EpisodeRange(props: {
               when={props.cinema}
               else={
                 <Button
+                  class={focusClass('chip')}
                   variant="outline"
                   testID={`episode-range-${index()}`}
 
@@ -409,10 +422,11 @@ function CompactContinueSurface(props: {
   resumeFocused?: boolean;
   children?: JSX.Element;
 }) {
+  const target = UiTarget();
   return (
     <View
       testID={props.testID}
-      class={`grow flex-row items-center bg-surface-subtle ${props.interactive ? 'hover:bg-surface-hover focus-within:bg-surface-hover active:bg-surface-active' : ''} ${props.resumeFocused && platform.os !== 'android' ? 'outline-3 outline-foreground outline-offset-2' : ''}`}
+      class={`grow flex-row items-center bg-surface-subtle ${props.interactive ? `hover:bg-surface-hover active:bg-surface-active ${target() === 'desktop' ? 'focus-within:bg-surface-hover' : ''}` : ''} ${target() === 'desktop' && props.resumeFocused && platform.os !== 'android' ? 'outline-3 outline-foreground outline-offset-2' : ''}`}
       style={{ paddingRight: space('xs'), borderRadius: radius('xl') }}
     >
       {props.children}
@@ -450,8 +464,6 @@ export function ContinueCard(props: {
   title: string;
   image?: string;
   subtitle: string;
-  provider?: string;
-  unavailable?: boolean;
   position: number;
   duration?: number;
   label: string;
@@ -498,15 +510,6 @@ export function ContinueCard(props: {
             >
               {props.title}
             </Text>
-            <If when={props.provider}>
-              <ProviderBadge
-                name={
-                  props.unavailable
-                    ? t('ui.provider.unavailableName', { name: props.provider! })
-                    : props.provider!
-                }
-              />
-            </If>
             <Text
               class="text-muted-foreground"
               style={{
@@ -524,6 +527,7 @@ export function ContinueCard(props: {
             </View>
             <View class="items-start" style={{ paddingTop: space('sm') }}>
               <Button
+                class={focusClass()}
                 variant="outline"
 
                 onPress={props.onPress}
@@ -550,7 +554,7 @@ export function ContinueCard(props: {
           onFocus={() => resumeFocused.set(true)}
           onBlur={() => resumeFocused.set(false)}
           accessibilityLabel={props.accessibilityLabel}
-          class="flex-1 min-w-0 self-stretch flex-row items-center bg-transparent focus-visible:outline-0"
+          class={`flex-1 min-w-0 self-stretch flex-row items-center bg-transparent ${focusClass('row') || 'focus-visible:outline-0'}`}
           style={compactContinueBody()}
         >
           <View class="shrink-0" style={{ width: CONTINUE_THUMBNAIL_WIDTH }}>
@@ -566,15 +570,6 @@ export function ContinueCard(props: {
             <UiText role="content-title" lines={2}>
               {props.title}
             </UiText>
-            <If when={props.provider}>
-              <ProviderBadge
-                name={
-                  props.unavailable
-                    ? t('ui.provider.unavailableName', { name: props.provider! })
-                    : props.provider!
-                }
-              />
-            </If>
             <UiText role="meta" lines={1}>
               {props.subtitle}
             </UiText>
@@ -588,7 +583,7 @@ export function ContinueCard(props: {
             size={CONTINUE_DETAIL_SIZE}
             variant="ghost"
             iconOnly
-            class={`shrink-0 hover:bg-transparent ${tvFocusClass('icon')}`}
+            class={`shrink-0 hover:bg-transparent ${focusClass('icon')}`}
             testID={props.testID ? `${props.testID}-detail` : undefined}
             onPress={() => props.onDetail?.()}
             ref={(ref) => props.detailButtonRef?.(ref)}
@@ -743,7 +738,7 @@ export function ResultCard(props: {
         accessibilityDescription={t('ui.result.viewDetails')}
         onPress={() => props.onPress?.()}
         style={rowStyle()}
-        class={`flex-row items-center ${interaction()} ${filled() ? background() : 'border border-transparent border-b-border'} ${focusRingClass(4)}`}
+        class={`flex-row items-center ${interaction()} ${filled() ? background() : 'border border-transparent border-b-border'} ${focusClass('row') || focusRingClass(4)}`}
       >
         {body()}
       </CardRoot>

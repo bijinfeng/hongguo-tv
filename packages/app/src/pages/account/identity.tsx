@@ -1,7 +1,7 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Avatar, Button } from 'nsh-longbridge';
-import { UiText, space } from '@hongguo/ui';
+import { UiText, focusClass, space } from '@hongguo/ui';
 import { View, type ViewRef } from 'nsh';
 import { User } from 'nsh-icon-lucide';
 
@@ -72,7 +72,7 @@ export function AccountIdentityAction(props: AccountIdentityActionProps & { clas
       when={props.identity.signedIn()}
       else={
         <Button
-          class={props.class}
+          class={`${focusClass('primary')} ${props.class ?? ''}`}
           variant="default"
           disabled={props.busy || props.identity.unready()}
           loading={props.busy}
@@ -86,7 +86,7 @@ export function AccountIdentityAction(props: AccountIdentityActionProps & { clas
       }
     >
       <Button
-        class={props.class}
+        class={`${focusClass()} ${props.class ?? ''}`}
         variant="outline"
         disabled={props.busy || props.identity.unready()}
         loading={props.busy}

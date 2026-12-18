@@ -29,7 +29,7 @@ import {
   space,
   weight,
   focusRingClass,
-  tvFocusClass,
+  focusClass,
 } from './foundation';
 
 /** A controlled popup's requested state; the caller commits it before a later opening. */
@@ -126,7 +126,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         <AlertDialogFooter>
           <AlertDialogCancel
             testID={props.testID ? `${props.testID}-cancel` : undefined}
-            class={tvFocusClass('action')}
+            class={focusClass('action')}
             ref={(ref) => {
               cancel = ref;
             }}
@@ -137,7 +137,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             variant={props.destructive ? 'destructive' : 'default'}
             loading={props.pending}
             testID={props.testID ? `${props.testID}-confirm` : undefined}
-            class={tvFocusClass('action')}
+            class={focusClass('primary')}
             onPress={props.onConfirm}
             accessibilityLabel={props.confirmLabel}
           >
@@ -204,7 +204,7 @@ export function SidePanel(props: SidePanelProps) {
             <Button
               variant="ghost"
               testID={props.testID ? `${props.testID}-close` : undefined}
-              class={tvFocusClass('icon')}
+              class={focusClass('icon')}
               onPress={cancel}
               iconOnly={true}
               accessibilityLabel={t('ui.action.close')}
@@ -298,6 +298,7 @@ export function Disclosure(props: DisclosureProps) {
     >
       <AccordionItem value="section" disabled={props.disabled}>
         <AccordionTrigger
+          class={focusClass('row')}
           accessibilityLabel={props.title}
           testID={props.testID ? `${props.testID}-trigger` : undefined}
         >
@@ -333,14 +334,14 @@ export function Link(props: LinkProps) {
       accessibilityLabel={props.label}
       onOpen={props.onOpen}
       testID={props.testID}
-      class={`group flex-row items-center ${focusRingClass(2)}`}
+      class={`group flex-row items-center ${focusClass('back') || focusRingClass(2)}`}
       style={{ minHeight: controlMetrics().height, borderRadius: controlMetrics().radius }}
     >
       <Text
         class={
           props.disabled || !props.href
             ? 'text-muted-foreground'
-            : 'text-foreground underline group-hover:text-accent-foreground'
+            : 'text-foreground underline group-hover:text-accent-foreground group-focus/tv-focus:text-background'
         }
         style={{
           fontSize: controlMetrics().fontSize,

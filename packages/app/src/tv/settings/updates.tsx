@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
-import { SettingsToggleRow } from '@hongguo/ui';
+import { SettingsToggleRow, focusClass } from '@hongguo/ui';
 import { updateStatusCopy } from '../../updates-flow';
 
 import type { ViewRef } from 'nsh';
@@ -38,6 +38,7 @@ export function TvUpdateEntry(props: { store: Store }) {
   let entry: ViewRef | undefined;
   return (
     <Button
+      class={focusClass()}
       testID="settings-check-updates"
       ref={(ref) => {
         entry = ref;

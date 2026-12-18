@@ -591,7 +591,7 @@ export function Calendar(props: {
               props.onSource(value === 'calendar' ? focusPrimary : focusNew);
             }}
           >
-            <TabsList accessibilityLabel={t('calendar.mode.label')} size="sm">
+            <TabsList accessibilityLabel={t('calendar.mode.label')}>
               <TabsTrigger
                 value="calendar"
                 testID="calendar-mode-calendar"

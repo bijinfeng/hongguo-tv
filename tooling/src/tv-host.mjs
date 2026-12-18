@@ -187,10 +187,7 @@ export async function writeTvThemeResources(
   const tokenValue = (tokens, name, fallback) =>
     Object.hasOwn(tokens, name) ? tokens[name] : fallback;
   const radius = tokenValue(theme.cssVars.theme, 'radius', 10);
-  const dimensions = [
-    ['radius', radius],
-    ['radius-lg', tokenValue(theme.cssVars.theme, 'radius-lg', radius)],
-  ]
+  const dimensions = [['radius', radius]]
     .map(([name, value]) => {
       if (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
         throw new Error(`TV theme ${name} must be a finite nonnegative number`);

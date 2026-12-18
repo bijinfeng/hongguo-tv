@@ -185,7 +185,7 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
                   <Button
                     variant="default"
                     size="lg"
-                    class={tvFocusClass()}
+                    class={tvFocusClass('primary')}
                     testID="home-hero-watch"
                     onPress={() => hero.watch(drama(), () => watchRef?.focus())}
                     accessibilityLabel={hero.watchLabel()}
@@ -262,8 +262,6 @@ function ContinueTile(props: { entry: ContinueEntry; width: number }) {
         title={entry.title()}
         image={entry.cover()}
         subtitle={entry.subtitle()}
-        provider={entry.provider()}
-        unavailable={!entry.available()}
         position={entry.position()}
         duration={entry.duration()}
         label={t('home.continue.title')}
@@ -301,7 +299,7 @@ function ContinueEmpty(props: { rail: ContinueRail }) {
             </UiText>
           </View>
           <Button
-            class={tvFocusClass()}
+            class={tvFocusClass('primary')}
             variant="default"
             size="md"
             testID="home-continue-discover"

@@ -5,6 +5,7 @@
   "version": "0.1.14",
   "build": 15,
   "nsh": ">=0.10, <0.11",
+  "rust": "native",
   "theme": "../../packages/ui/theme.json",
   "appearance": "system",
   "timeZones": ["Asia/Shanghai"],

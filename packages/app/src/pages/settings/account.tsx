@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Avatar, Button } from 'nsh-longbridge';
-import { SettingsSection, UiText, space } from '@hongguo/ui';
+import { SettingsSection, UiText, focusClass, space } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
 import { UserRound } from 'nsh-icon-lucide';
 import { View, type ViewRef } from 'nsh';
@@ -42,6 +42,7 @@ export function SettingsAccount(props: { store: Store }) {
           </View>
         </View>
         <Button
+          class={focusClass()}
           variant="ghost"
           size="sm"
           ref={(ref) => {

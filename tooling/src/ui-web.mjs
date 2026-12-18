@@ -8,7 +8,10 @@ export async function uiWeb({ command, target, port, browser, filter }) {
   const selectedBrowser = browser
     ? { executable: resolve(root, browser), version: output(resolve(root, browser), ['--version']) }
     : undefined;
-  const environment = wasmEnvironment(rustEnvironment());
+  const environment = {
+    ...wasmEnvironment(rustEnvironment()),
+    CARGO_TARGET_DIR: resolve(root, 'apps/harness/target'),
+  };
   let core;
   let host;
   let closing = false;
@@ -69,6 +72,7 @@ export async function uiWeb({ command, target, port, browser, filter }) {
             id: `dev.hongguo.ui.${product}`,
             version: '0.0.0',
             build: 1,
+            rust: resolve(root, 'apps/harness', manifest.rust),
             dependencies: manifest.dependencies,
             theme: `../../../../packages/ui/theme${product === 'tv' ? '.tv' : ''}.json`,
             appearance: 'system',
@@ -125,6 +129,7 @@ export async function uiWeb({ command, target, port, browser, filter }) {
         await readFile(resolve(root, `apps/${product}/assets/hongguo-logo.png`)),
       );
       const samples = [
+        ['Focus', 'FocusCompositions', '@hongguo/ui/preview/focus', true],
         ['Dates', 'CalendarChoices', '@hongguo/ui/preview/date-choice', false],
         ['Seasons', 'SeasonChoices', '@hongguo/ui/preview/season-choice', false],
         ['Rankings', 'RankingRows', '@hongguo/ui/preview/ranking-card', true],
@@ -133,7 +138,7 @@ export async function uiWeb({ command, target, port, browser, filter }) {
       for (const [file, component, module, targeted] of samples)
         await writeFile(
           resolve(project, `${file}.tsx`),
-          `import {mount} from 'nsh';\nimport {${component}} from '${module}';\nmount(() => <${component}${targeted ? ` target="${product}"` : ''} />);\n`,
+          `import {mount} from 'nsh';\nimport {UiTarget} from '@hongguo/ui';\nimport {${component}} from '${module}';\nmount(() => <UiTarget.Provider value={() => '${product}'}><${component}${targeted ? ` target="${product}"` : ''} /></UiTarget.Provider>);\n`,
         );
       if (command === 'preview') {
         console.log(`UI preview · ${product} · live Rust core · Web · http://127.0.0.1:${port}`);
@@ -313,12 +318,14 @@ mount(() => <View class="flex-1 min-h-0 bg-background">
 
 export function businessTestEntry(product) {
   return `import {registerDateChoiceTests,registerRemoteCompositionTests} from '@hongguo/ui/testing';
+import {registerFocusTests} from '@hongguo/ui/testing/focus';
 import {registerSeasonChoiceTests} from '@hongguo/ui/testing/season-choice';
 import {registerRankingCardTests} from '@hongguo/ui/testing/ranking-card';
 registerDateChoiceTests('./Dates.tsx','${product}');
 registerSeasonChoiceTests('./Seasons.tsx','${product}');
 registerRankingCardTests('./Rankings.tsx','${product}');
 registerRemoteCompositionTests('./Remote.tsx',{target:'${product}'});
+registerFocusTests('./Focus.tsx','${product}');
 `;
 }
 

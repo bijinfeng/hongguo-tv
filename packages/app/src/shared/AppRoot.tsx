@@ -1,5 +1,5 @@
 import { cleanup, effect, keymap, untracked, type ImageAsset, type JSX } from 'nsh';
-import type { ProductTarget } from '@hongguo/ui';
+import { UiTarget, type ProductTarget } from '@hongguo/ui';
 import { createUpdates, type UpdateAdapter, type Updates } from '../updates';
 import { createStore, type FocusSource, type Store } from '../store';
 import type { TargetPolicy } from '../navigation-policy';
@@ -48,5 +48,7 @@ export function AppRoot(
     { when: 'always', passThrough: true },
   );
   props.onReady?.();
-  return props.render(store, updates);
+  return (
+    <UiTarget.Provider value={() => props.target}>{props.render(store, updates)}</UiTarget.Provider>
+  );
 }

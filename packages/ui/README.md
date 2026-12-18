@@ -26,10 +26,11 @@ Button 的文案是 children，等待用 `loading`，原生引用用 `ref`；Sel
 | TV 预览／应用／取消调整               | [RemoteSlider](./src/remote-slider.tsx)；普通滑杆直接用官方 Slider                                                                                                |
 | 目的地、来源和集合方向键              | [NavigationItem](./src/navigation-item.tsx)、[CardControls](./src/card-controls.tsx)、[SourceFocus](./src/source-focus.tsx)；后两者只管理业务焦点，不绘制基础控件 |
 
-TV 焦点由 `foundation.tvFocusClass(role)` 描述：角色只改变控件自身（按钮、图标、chip、行、键盘、播放器、输入框），海报由 `PosterCard` 的 `focused` 状态贴边描边并轻抬封面；页面不另画外环，原生 `TvRemote` 也不叠加。二元设置使用 `SettingsToggleRow`：整行是 switch 焦点，右侧官方 Switch 只显示状态，确认键切换。
 | 异步确认、官方 Sheet 上的侧板、工具栏与折叠内容 | [overlay](./src/overlay.tsx)；确认使用官方 AlertDialog，侧板使用官方 Sheet，普通 Dialog／Popover／DropdownMenu／Tooltip／Toaster 直接使用官方组件 |
 | 设置、筛选、日期、选季与榜单 | 对应 SettingsRow／SettingsSection／FilterChoices／ChoiceList／DateChoice／SeasonChoice／RankingCard 源文件 |
 | 影视封面、继续观看、选集与影院布局 | [content](./src/content.tsx)、[player](./src/player.tsx)；内部动作和滑杆使用官方组件 |
+
+TV 采用「反色轻抬」。`AppRoot`／预览入口通过 `UiTarget` 提供产品作用域，共享控件使用 `focusClass(role)`，只用于 TV 的组合使用 `tvFocusClass(role)`；桌面采用官方默认。动作、图标、chip、键盘和播控反色并轻抬 1.04，整行反色不缩放；子内容用 `focusTextClass()` 同步前景。导航与有选中表面的选项不在文字前重复加勾选，也不保留空图标位；选择语义和功能图标保留。`SelectionMark` 仅用于海报独立角标。`PosterCard` 只描封面边缘并轻抬；输入保留错误边界，滑杆改变轨道／滑块。减少动效去掉缩放与过渡。页面不另画外环，原生 `TvRemote` 只绘制阅读停靠提示。二元设置使用 `SettingsToggleRow`：整行是 switch 焦点，右侧官方 Switch 只显示状态，确认键切换。业务预览的「遥控焦点」组合覆盖焦点、选择、禁用、只读、错误及弹层返回。
 
 图标直接从 `nsh-icon` 导入 `Icon`，从 `nsh-icon-lucide` 导入图标常量；不经本包包装或转出。与 Longbridge 控件的有限 `IconName` 区分，尺寸和颜色规则见 [统一图标](../../DESIGN.md#统一图标)。
 
@@ -41,7 +42,11 @@ TV 焦点由 `foundation.tvFocusClass(role)` 描述：角色只改变控件自�
 
 桌面导航的常驻选中表面由 `NavigationItem` 组合拥有：外层使用 `navigation-selected`，内部 Button 使用官方 `link` variant 的无填充状态。`ChoiceList` 的选中项同样由外层使用 `choice-selected` 承托，内部 Button 使用官方 `link` variant；未选中项继续使用官方 `ghost`。Button 仍提供尺寸、按压、焦点、禁用与可访问状态，不注入或改写它的颜色 token。
 
+这两种组合通过本地官方 `ThemeScope` 将 `link-hover-underline` 设为 0，避免选中项在 hover／按下时出现链接下划线。作用域不影响产品中的真实链接，也不改变选中表面和输入行为。
+
 ## 主题与验收
+
+`ProviderFilter` 只在有多个选项时提供官方 Select；单来源不渲染占位。来源身份不作为内容卡片或详情标题的胶囊，异常由 `ProviderNotice` 提供名称和恢复操作。显示规则与身份边界见 [DESIGN](../../DESIGN.md#overview)。
 
 `DESIGN.md` 只补官方没有的品牌、影视、影院与内容语义。官方基础语义色由 `nsh-base` 提供，`button-*`、`input-*`、`dialog-*`、`menu-*` 等组件 token 由 `nsh-longbridge` 自动派生；`theme.json`／`theme.tv.json` 只写红果自有颜色、内容字级，以及产品布局直接度量的 `spacing`、`text-control`、`control-height-*`、`icon-size-*`。不复制官方主题、不维护主题摘要，也不生成主题类型；内容字级比例在 `src/typography.ts`，间距与圆角从官方 seed 推导。
 
