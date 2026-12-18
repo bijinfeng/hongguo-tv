@@ -1,5 +1,5 @@
 import { Icon } from 'nsh-icon';
-import { Button } from 'nsh-longbridge';
+import { Button, ThemeScope } from 'nsh-longbridge';
 import { View, token, type ViewRef } from 'nsh';
 
 import { useCardControl } from './card-controls';
@@ -29,7 +29,8 @@ export function NavigationItem(props: NavigationItemProps) {
   const bar = () => props.presentation === 'bar';
   const selectedRail = () => rail() && props.current;
   return (
-    <View
+    <ThemeScope
+      tokens={{ 'link-hover-underline': 0 }}
       class={rail() ? props.class : undefined}
       style={
         selectedRail()
@@ -112,6 +113,6 @@ export function NavigationItem(props: NavigationItemProps) {
           />
         </If>
       </Button>
-    </View>
+    </ThemeScope>
   );
 }

@@ -52,6 +52,13 @@ export function FocusCompositions(props: { target: ProductTarget }) {
               testID="focus-nav-browse"
             />
           </CardControls>
+          <NavigationItem
+            presentation="rail"
+            label="发现"
+            current={destination() === 'featured'}
+            onPress={() => destination.set('featured')}
+            testID="focus-nav-discover"
+          />
           <Button class={focusClass()} testID="focus-reset-nav" onPress={() => featured?.focus()}>
             回到频道
           </Button>

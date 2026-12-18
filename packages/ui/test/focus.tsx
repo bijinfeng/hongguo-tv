@@ -3,6 +3,31 @@ import { open } from './open';
 import type { ProductTarget } from '../src/foundation';
 
 export function registerFocusTests(entry: string, target: ProductTarget) {
+  test('selected navigation and filter labels have no underline on hover or press', async () => {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      const app = await open(entry, {
+        platform: 'macos',
+        width: 960,
+        height: 1080,
+        colorScheme,
+        reducedMotion: true,
+        network: {},
+        clock: {},
+      });
+      await app.hover('id:focus-nav-discover');
+      expect(app.spanStyle('id:focus-nav-discover >> text:发现').underline).toBe(false);
+      await app.press('id:focus-nav-discover');
+      expect(app.spanStyle('id:focus-nav-discover >> text:发现').underline).toBe(false);
+      expect(app.accessibility('id:focus-nav-discover')?.selected).toBe(true);
+      await app.hover('id:focus-choice-one');
+      expect(app.spanStyle('id:focus-choice-one >> text:都市').underline).toBe(false);
+      await app.press('id:focus-choice-two');
+      await app.hover('id:focus-choice-two');
+      expect(app.spanStyle('id:focus-choice-two >> text:古装').underline).toBe(false);
+      expect(app.accessibility('id:focus-choice-two')?.selected).toBe(true);
+      app.dispose();
+    }
+  });
   test('focus inversion preserves selection, skips disabled choices and restores dialog source', async () => {
     for (const colorScheme of ['light', 'dark'] as const) {
       const app = await open(entry, {
