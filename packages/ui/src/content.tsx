@@ -683,6 +683,7 @@ export function ResultCard(props: {
   buttonRef: (ref: ViewRef) => void;
   label?: string;
   surface?: 'card';
+  detailHint?: 'chevron';
 }) {
   const filled = () => props.surface === 'card';
   const background = () => (props.selected ? 'bg-surface-selected' : 'bg-surface-subtle');
@@ -704,9 +705,11 @@ export function ResultCard(props: {
           style={{ gap: space('xs') }}
           accessibilityElementsHidden
         >
-          <UiText role={filled() ? 'meta' : 'body'} tone={detailTone()}>
-            {t('ui.result.viewDetails')}
-          </UiText>
+          <If when={props.detailHint !== 'chevron'}>
+            <UiText role={filled() ? 'meta' : 'body'} tone={detailTone()}>
+              {t('ui.result.viewDetails')}
+            </UiText>
+          </If>
           <Icon
             icon={ChevronRight}
             class={props.selected ? 'text-accent-foreground' : 'text-muted-foreground'}

@@ -1,6 +1,7 @@
 import { expect, test, type StubRequest, type StubResponse } from 'nsh/test';
 import { open } from '@hongguo/app/testing/open';
 import { registerCalendarHostTests } from '@hongguo/app/testing/calendar-host';
+import { registerLayoutContractTests, registerTargetShellTests } from '@hongguo/app/testing';
 
 // The harness is the Web host's own entry. The shared product suites run once per product in
 // `apps/desktop` and `apps/tv`; only behavior that needs this host's fixtures stays here, in
@@ -156,3 +157,5 @@ test('tv player omits the total instead of printing a zero count', async () => {
 // already a test stub, so the same suite runs here with no fixture process.
 registerCalendarHostTests('./App.tsx', undefined, 'headless', 'desktop');
 registerCalendarHostTests('./TvApp.tsx', undefined, 'headless', 'tv');
+registerLayoutContractTests('./TvApp.tsx');
+registerTargetShellTests('tv', './TvApp.tsx', 'shared');

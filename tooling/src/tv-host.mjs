@@ -124,6 +124,20 @@ export function fontScaleRestoreArgs(value) {
   ];
 }
 
+export function tvAcceptanceProfiles(selected = 'standard', extraLarge = false) {
+  const profiles = [
+    { name: 'light', night: 'no', font: '1.0' },
+    { name: 'dark', night: 'yes', font: '1.0' },
+    { name: 'large-text', night: 'yes', font: '1.3' },
+    ...(extraLarge ? [{ name: 'extra-large-text', night: 'yes', font: '2.0' }] : []),
+  ];
+  if (selected === 'standard') return profiles.filter((profile) => profile.font === '1.0');
+  if (selected === 'all') return profiles;
+  const profile = profiles.find((profile) => profile.name === selected);
+  if (!profile) throw new Error(`Unknown TV acceptance profile: ${selected}`);
+  return [profile];
+}
+
 /**
  * TV suites each opened with the same paragraph: resolve adb from the SDK, list targets,
  * insist on exactly one ready emulator, then build a `device(args)` helper pinned to its serial.

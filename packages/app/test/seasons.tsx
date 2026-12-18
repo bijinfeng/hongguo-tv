@@ -18,8 +18,7 @@ const drama = (id: string): Drama => ({
 });
 
 export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = 'all') {
-  // The native entry owns the lifecycle assertions; the shared run skips them.
-  const { native, shared } = hostTests(mode);
+  const { shared } = hostTests(mode);
   shared(
     'true final episode requires complete exact unlocked identities, not a missing next playable episode',
     () => {
@@ -78,7 +77,7 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
       expect(app.texts().some((value) => value.includes('read2:'))).toBe(false);
     },
   );
-  native(
+  shared(
     'selector source changes, hiding, background and disposal cancel stale reads independently of abort cooperation',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'seasons-state' } } });
@@ -149,7 +148,7 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
       expect(app.shows('text:source:100')).toBe(true);
     },
   );
-  native(
+  shared(
     'manual season choice cancels pending successor detail; background and disposal suppress late continuation',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'seasons-state' } } });
@@ -327,7 +326,7 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
     });
   }
 
-  native(
+  shared(
     'visible inactive browsing completes but relation and successor detail continuation require active foreground',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'seasons-state' } } });

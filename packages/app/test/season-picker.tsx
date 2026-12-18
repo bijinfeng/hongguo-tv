@@ -9,8 +9,7 @@ export function registerSeasonPickerTests(
   target: ProductTarget = 'desktop',
   mode: TestMode = 'all',
 ) {
-  // Web cannot read the app's audio calls; the media-free assertions stay native.
-  const { native, shared } = hostTests(mode);
+  const { shared } = hostTests(mode);
   const settings = {
     platform: 'macos' as const,
     width: target === 'tv' ? 1920 : 1440,
@@ -20,7 +19,7 @@ export function registerSeasonPickerTests(
     clock: {},
     host: { params: { preview: 'season-components', target } },
   };
-  native(
+  shared(
     'season browsing keeps complete server order and the missing original source without guessing season numbers',
     async () => {
       const app = await open(entry, settings);
@@ -74,7 +73,7 @@ export function registerSeasonPickerTests(
       app.dispose();
     },
   );
-  native(
+  shared(
     'browsing selection never changes the real playing season, including a source missing from the service list',
     async () => {
       const app = await open(entry, settings);
@@ -99,7 +98,7 @@ export function registerSeasonPickerTests(
       app.dispose();
     },
   );
-  native(
+  shared(
     'only unfinished history with a saved video is resumable, while real playback takes precedence',
     async () => {
       const app = await open(entry, settings);

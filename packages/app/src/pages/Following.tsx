@@ -160,13 +160,15 @@ export function FollowingSkeleton(props: {
   frame: BusinessRowLayout;
   cover: ViewProps['style'];
   paddingVertical?: number;
+  columns?: number;
+  gap?: number;
 }) {
   return (
     <SkeletonRegion
       label={t('following.loading')}
       testID="following-pending"
-      class="flex-col"
-      style={{ gap: space('sm'), paddingVertical: props.paddingVertical }}
+      class={props.columns && props.columns > 1 ? 'flex-row flex-wrap' : 'flex-col'}
+      style={{ gap: props.gap ?? space('sm'), paddingVertical: props.paddingVertical }}
     >
       <Each of={[0, 1, 2]}>
         {() => (
@@ -184,22 +186,37 @@ export function FollowingSkeleton(props: {
 }
 
 /** Signed in with nothing followed: the page's one action returns the reader to discovery. */
-export function FollowingEmpty(props: { page: FollowingPageState }) {
+export function FollowingEmpty(props: {
+  page: FollowingPageState;
+  layout?: 'inline';
+  actionSize?: 'lg';
+}) {
   return (
     <View class="rounded-xl bg-surface-subtle">
-      <Empty testID="following-empty">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <Icon icon={Bell} />
-          </EmptyMedia>
-          <EmptyTitle>
+      <Empty
+        testID="following-empty"
+        class={props.layout === 'inline' ? 'flex-row flex-wrap justify-between' : undefined}
+        style={props.layout === 'inline' ? { padding: space('lg'), gap: space('md') } : undefined}
+      >
+        <EmptyHeader
+          class={props.layout === 'inline' ? 'items-start flex-1 min-w-0 max-w-none' : undefined}
+        >
+          <If when={props.layout !== 'inline'}>
+            <EmptyMedia variant="icon">
+              <Icon icon={Bell} />
+            </EmptyMedia>
+          </If>
+          <EmptyTitle class={props.layout === 'inline' ? 'text-left' : undefined}>
             {t(props.page.follow.stale() ? 'following.empty.stale' : 'following.empty.none')}
           </EmptyTitle>
-          <EmptyDescription>{t('following.benefit')}</EmptyDescription>
+          <EmptyDescription class={props.layout === 'inline' ? 'text-left' : undefined}>
+            {t('following.benefit')}
+          </EmptyDescription>
         </EmptyHeader>
-        <EmptyContent>
+        <EmptyContent class={props.layout === 'inline' ? 'w-auto shrink-0' : undefined}>
           <Button
             variant="outline"
+            size={props.actionSize}
             testID="following-empty-discover"
             class={focusClass()}
             ref={props.page.emptyRef}

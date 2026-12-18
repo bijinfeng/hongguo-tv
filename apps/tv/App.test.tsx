@@ -1,34 +1,22 @@
 import {
   registerApplicationTests,
-  registerAccountTests,
-  registerSettingsTests,
   registerBrowsingTests,
-  registerLayoutContractTests,
   registerDiagnosticsHostTests,
   registerTargetShellTests,
 } from '@hongguo/app/testing';
 import type { TestMode } from '@hongguo/app/testing/host';
 
 /**
- * The TV entry's native-only run: `pnpm ui:test` proves the shared page behavior on the Web
- * host, so every suite here runs in `native` mode and its `shared(...)` declarations are
- * reported as skipped. A local `nsh test` without a mode still runs both halves.
+ * Shared fixture behavior belongs to `pnpm ui:test`'s headless suites. `native` selects the
+ * remaining product contracts here; it does not request a graphical host.
  */
 const mode: TestMode = 'native';
-import { registerDetailExtrasStateTests } from '@hongguo/app/testing/detail-extras-state-tests';
-import { registerHistoryManagementTests } from '@hongguo/app/testing/history-management';
-import { registerSeasonPickerTests } from '@hongguo/app/testing/season-picker';
-import { registerSeasonDetailTests } from '@hongguo/app/testing/season-detail';
-import { registerSeasonsTests } from '@hongguo/app/testing/seasons';
-import { registerDateChoiceTests } from '@hongguo/ui/testing';
-import { registerRankingCardTests } from '@hongguo/ui/testing/ranking-card';
-import { registerSeasonChoiceTests } from '@hongguo/ui/testing/season-choice';
 import { expect, test } from 'nsh/test';
 import { open } from '@hongguo/app/testing/open';
 
 // One entry per product: every suite the TV build owns runs here, in one file, so the test
-// runner opens one app at a time instead of one per suite. The Web entry (`pnpm ui:test`)
-// owns the target-neutral UI suites; only host-specific behavior stays in this native entry.
+// runner opens one app at a time instead of one per suite. `pnpm ui:test` owns shared fixture
+// behavior; this entry keeps product assembly and host-specific contracts, headless by default.
 test('TV T0 mixed bridge calls, cancels owner work and releases classes', async () => {
   const taskApp = await open('./T0Probe.tsx', { platform: 'android', clock: {} });
   await taskApp.waitFor('tv-t0-rust');
@@ -47,22 +35,9 @@ test('TV T0 mixed bridge calls, cancels owner work and releases classes', async 
 
 registerApplicationTests('tv', './HttpFixture.tsx', undefined, mode);
 registerBrowsingTests('tv', './HttpFixture.tsx', './Preview.tsx', mode);
-registerAccountTests('tv', './HttpFixture.tsx', { mode });
-registerSettingsTests('tv', './HttpFixture.tsx', mode);
-// The TV shell's token-owned geometry, read from the real app rather than a prototype.
-registerLayoutContractTests('./HttpFixture.tsx', mode);
 // Diagnostics reporting is a TV change: the host channel is granted in this app's nsh.json.
 registerDiagnosticsHostTests();
 registerTargetShellTests('tv', './HttpFixture.tsx', mode);
-
-registerDateChoiceTests('./Preview.tsx', 'tv');
-registerDetailExtrasStateTests('./Preview.tsx', 'tv', mode);
-registerHistoryManagementTests('./Preview.tsx', 'tv', undefined, mode);
-registerRankingCardTests('./Preview.tsx', 'tv');
-registerSeasonChoiceTests('./Preview.tsx', 'tv');
-registerSeasonPickerTests('./Preview.tsx', 'tv', mode);
-registerSeasonDetailTests('./Preview.tsx', mode);
-registerSeasonsTests('./Preview.tsx', mode);
 
 test('thousand-episode browsing retains playing identity and cannot activate the locked final item', async () => {
   const app = await open('./EpisodeGridPreview.tsx', {

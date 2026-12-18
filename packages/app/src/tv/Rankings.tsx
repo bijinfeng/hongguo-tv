@@ -1,8 +1,7 @@
 import { Rankings as SharedRankings, type RankingsLayout } from '../pages/Rankings';
-import { View, fontScale, platform } from 'nsh';
-import { TV_TOP } from './PageFrame';
+import { View, fontScale } from 'nsh';
 import { rankingCardWidth, rankingColumns, rankingGutter } from '../pages/rankings/RankingsList';
-import { compactPosterWidth, posterCoverHeight, ProviderFilter, space } from '@hongguo/ui';
+import { compactPosterWidth, posterCoverHeight, ProviderFilter, space, tvSpace } from '@hongguo/ui';
 
 import type { Store } from '../store';
 
@@ -34,7 +33,7 @@ export const tvRankingsLayout: RankingsLayout = {
       padHorizontal: 0,
       chipHeight: 36,
       showLabel: false,
-      showToggle: true,
+      showToggle: false,
     },
   },
   frame: ({ toolbar, state, results, onHeight }) => (
@@ -43,17 +42,14 @@ export const tvRankingsLayout: RankingsLayout = {
       onLayout={({ bounds }) => onHeight(bounds.size.height)}
       class="flex-1 min-h-0"
       style={{
-        // SafeFrame owns the TV content insets; the page top is the shared one.
-        paddingTop: TV_TOP,
-        paddingHorizontal: platform.os === 'web' ? space('xs') : undefined,
-        gap: space('sm'),
+        gap: tvSpace('page'),
       }}
     >
       <View class="flex-1 min-h-0 flex-row" style={{ gap: space('md') }}>
         <View class="min-h-0" style={{ width: fontScale() >= 1.75 ? 184 : 144, flexShrink: 0 }}>
           {toolbar}
         </View>
-        <View class="flex-1 min-h-0" style={{ gap: 12 }}>
+        <View class="flex-1 min-h-0" style={{ gap: tvSpace('heading') }}>
           {state}
           {results}
         </View>

@@ -4,8 +4,7 @@ import { hostTests, type TestMode } from './host-tests';
 import { seasonEpisode } from '../src/season-detail';
 
 export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMode = 'all') {
-  // The native entry owns the lifecycle assertions; the shared run skips them.
-  const { native, shared } = hostTests(mode);
+  const { shared } = hostTests(mode);
   shared(
     'episode membership requires exact unique unlocked video and index within the verified owner',
     () => {
@@ -27,7 +26,7 @@ export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMod
     },
   );
 
-  native(
+  shared(
     'browsing caches only validated current details and never reads upcoming or unavailable selections',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'season-detail' } } });
@@ -261,7 +260,7 @@ export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMod
     },
   );
 
-  native(
+  shared(
     'visible inactive detail reads finish; background cancels and rereads without accepting the late result',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'season-detail' } } });
@@ -334,7 +333,7 @@ export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMod
     },
   );
 
-  native(
+  shared(
     'already supplied validated details are reused without a redundant detail or side-effect read',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'season-detail' } } });
@@ -348,7 +347,7 @@ export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMod
     },
   );
 
-  native(
+  shared(
     'supplied episodes remain usable while metadata is read once, retries, and caches complete empty extras',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'season-detail' } } });
@@ -374,7 +373,7 @@ export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMod
     },
   );
 
-  native(
+  shared(
     'detail-only metadata preserves exact identities and is cached separately for a new source',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'season-detail' } } });
@@ -403,7 +402,7 @@ export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMod
     },
   );
 
-  native(
+  shared(
     'supplied complete metadata follows core normalization without unsafe links, duplicate keys or episode payloads',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'season-detail' } } });
@@ -420,7 +419,7 @@ export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMod
     },
   );
 
-  native(
+  shared(
     'oversized supplied actors, related rows and related episode counts require a validated read',
     async () => {
       for (const action of ['提供超量演员详情', '提供超量相关详情', '提供超大相关集数']) {

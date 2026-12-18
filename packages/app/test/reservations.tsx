@@ -221,8 +221,7 @@ export function registerReservationTests(
   entry: string,
   mode: TestMode = 'all',
 ) {
-  // This virtualized return path stays in the native entry.
-  const { native, shared } = hostTests(mode);
+  const { shared } = hostTests(mode);
   const openFixture = (f: ReturnType<typeof fixture>, colorScheme: 'light' | 'dark' = 'light') =>
     open(entry, {
       width: target === 'tv' ? 1920 : 1440,
@@ -410,7 +409,7 @@ export function registerReservationTests(
       expect(app.shows('id:reservations-state-retry')).toBe(true);
     },
   );
-  native(
+  shared(
     'calendar reserves the exact item without using its optional series as playable media',
     async () => {
       const f = fixture(true, []);
@@ -479,7 +478,7 @@ export function registerReservationTests(
       expect(goals(f)).toEqual([['item', '777', true]]);
     },
   );
-  native(
+  shared(
     'virtualized online detail returns preserve the exact source without writing viewing progress',
     async () => {
       const f = fixture(true, [

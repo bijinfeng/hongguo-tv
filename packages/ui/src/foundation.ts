@@ -74,6 +74,18 @@ export type SpaceToken = keyof typeof spaceSteps;
 /** One step of the spacing scale in the current theme. */
 export const space = (name: SpaceToken) => token('spacing') * spaceSteps[name];
 
+const tvSpacingSteps = {
+  page: 'lg',
+  section: 'xl',
+  heading: 'md',
+  control: 'sm',
+  content: 'xs',
+} as const;
+
+export type TvSpacingRole = keyof typeof tvSpacingSteps;
+
+export const tvSpace = (role: TvSpacingRole) => space(tvSpacingSteps[role]);
+
 const radiusOffsets = {
   sm: -4,
   md: -2,

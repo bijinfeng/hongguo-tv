@@ -6,6 +6,7 @@ import { playerFixture } from './player-fixture.mjs';
 import { root, run } from './process.mjs';
 import {
   fontScaleRestoreArgs,
+  tvAcceptanceProfiles,
   tvApiLevel,
   tvEmulator,
   tvGradleArgs,
@@ -16,12 +17,12 @@ const env = tvHostEnvironment();
 const suite = process.argv[2] || 'browsing';
 const selectedProfile = process.argv.includes('--profile')
   ? process.argv[process.argv.indexOf('--profile') + 1]
-  : undefined;
-if (
-  process.argv.includes('--profile') &&
-  !['light', 'dark', 'large-text', 'extra-large-text'].includes(selectedProfile)
-)
-  throw new Error('Expected --profile light|dark|large-text|extra-large-text');
+  : suite === 'player'
+    ? 'light'
+    : 'standard';
+if (process.argv.includes('--profile') && !selectedProfile)
+  throw new Error('Expected a value after --profile');
+const profiles = tvAcceptanceProfiles(selectedProfile, true);
 if (!['browsing', 'player', 'suggestions', 'category'].includes(suite))
   throw new Error('Expected browsing|player|suggestions|category');
 const adb = resolve(env.ANDROID_HOME, 'platform-tools/adb');
@@ -95,14 +96,8 @@ try {
   device(['reverse', `tcp:${port}`, `tcp:${port}`]);
   reversed = true;
   console.log(`ADB reverse: ${device(['reverse', '--list'])}`);
-  const profiles = [
-    ['light', 'no', '1.0'],
-    ['dark', 'yes', '1.0'],
-    ['large-text', 'yes', '1.3'],
-    ['extra-large-text', 'yes', '2.0'],
-  ].filter(([name]) => !selectedProfile || name === selectedProfile);
-  console.log(`Acceptance profiles: ${profiles.map(([name]) => name).join(', ')}`);
-  for (const [appearance, night, fontScale] of profiles) {
+  console.log(`Acceptance profiles: ${profiles.map(({ name }) => name).join(', ')}`);
+  for (const { name: appearance, night, font: fontScale } of profiles) {
     device(['shell', 'cmd', 'uimode', 'night', night]);
     device(['shell', 'settings', 'put', 'system', 'font_scale', fontScale]);
     device(['shell', 'am', 'force-stop', 'dev.hongguo.tv']);

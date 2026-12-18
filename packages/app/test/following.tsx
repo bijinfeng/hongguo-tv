@@ -163,9 +163,7 @@ export function registerFollowingTests(
   entry: string,
   mode: TestMode = 'all',
 ) {
-  // These two assert native focus restoration after the detail page returns; the native entry
-  // owns them.
-  const { native, shared } = hostTests(mode);
+  const { shared } = hostTests(mode);
   const start = async (f: ReturnType<typeof fixture>) => {
     const app = await open(entry, {
       width: target === 'tv' ? 1920 : 1440,
@@ -373,7 +371,7 @@ export function registerFollowingTests(
       app.dispose();
     },
   );
-  native(
+  shared(
     'a delayed follow cancellation cannot steal focus from a newer detail visit and return',
     async () => {
       const f = fixture(true, [
@@ -412,7 +410,7 @@ export function registerFollowingTests(
     await app.waitFor('id:following-state');
     expect(app.shows('还没有追更的剧')).toBe(false);
     expect(app.shows('id:following-empty-discover')).toBe(false);
-    expect(app.shows('id:following-list')).toBe(false);
+    expect(app.shows('id:following-open-123')).toBe(false);
     f.fail(false);
     await app.press('id:following-state >> role:button[刷新状态]');
     await app.waitFor('id:following-open-123');
@@ -479,7 +477,7 @@ export function registerFollowingTests(
       expect(app.shows('id:following-state-retry')).toBe(true);
     },
   );
-  native(
+  shared(
     'a recycled follow source removed in details returns to a surviving neighbor without creating viewing progress',
     async () => {
       const f = fixture(true, [

@@ -1,7 +1,5 @@
 import { View, type JSX } from 'nsh';
-
-/** Where a TV page's first line begins under the shell header; one value for every page. */
-export const TV_TOP = 16;
+import { tvSpace } from '@hongguo/ui';
 
 /**
  * TV's bounded page frame. A remote moves focus between lanes rather than dragging a page, so a
@@ -25,10 +23,10 @@ export function PageFrame(props: {
       testID={props.testID}
       class="flex-1"
       style={{
-        paddingTop: props.top ?? TV_TOP,
+        paddingTop: props.top ?? 0,
         paddingBottom: props.bottom ?? 0,
         paddingHorizontal: props.inset,
-        gap: props.gap ?? 12,
+        gap: props.gap ?? tvSpace('page'),
       }}
     >
       {props.children}

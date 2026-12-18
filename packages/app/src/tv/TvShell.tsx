@@ -1,7 +1,7 @@
 import { View, signal, cleanup, effect, type ImageAsset } from 'nsh';
 import { t } from 'nsh/i18n';
 import { BackHandler } from 'nsh/mobile';
-import { ConfirmDialog, SafeFrame } from '@hongguo/ui';
+import { ConfirmDialog, SafeFrame, tvSpace } from '@hongguo/ui';
 import { UpdateDialog } from '../pages/updates/UpdateDialog';
 import { Pages } from './Pages';
 import { TvHeader } from './TvHeader';
@@ -32,11 +32,12 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
       <SafeFrame insets={tvInsets()} edgeToEdge={edgeToEdge()} enabled={!props.store.playing()}>
         <If when={rootPage()}>
           <View
-            style={
-              edgeToEdge()
+            style={{
+              paddingBottom: tvSpace('page'),
+              ...(edgeToEdge()
                 ? { paddingLeft: tvInsets().left, paddingRight: tvInsets().right }
-                : undefined
-            }
+                : {}),
+            }}
           >
             <TvHeader store={props.store} logoMark={props.logoMark} />
           </View>

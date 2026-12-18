@@ -56,7 +56,6 @@ export function NavigationItem(props: NavigationItemProps) {
             ? { paddingHorizontal: space('sm') }
             : bar()
               ? {
-                  minHeight: space('3xl') + space('xs'),
                   paddingHorizontal: space('sm'),
                   paddingVertical: 0,
                   borderWidth: 0,
@@ -77,9 +76,6 @@ export function NavigationItem(props: NavigationItemProps) {
         }}
         onFocus={() => {
           member?.focus();
-          // The TV top bar is a destination strip: moving onto a tab is choosing it, so the page
-          // changes with the remote's left/right instead of waiting for a second confirm press.
-          if (bar() && !props.current) props.onPress();
           props.onFocus?.();
         }}
         onBlur={() => {

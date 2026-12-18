@@ -243,6 +243,34 @@ export function RankingsToolbarSkeleton(props: {
     [72, 64],
     [72, 64],
   ];
+  if (layout.bounded)
+    return (
+      <SkeletonRegion
+        label={t('rankings.filters.loading')}
+        testID="ranking-filters-pending"
+        class="flex-1 min-h-0 rounded-xl bg-surface-subtle"
+      >
+        <Scroll class="flex-1 min-h-0" contentStyle={{ gap: space('sm'), padding: space('xs') }}>
+          <Each of={rows}>
+            {(row) => (
+              <View style={{ gap: space('xs') }}>
+                <Skeleton style={{ width: 72, height: 14 }} />
+                <View style={{ gap: space('xxs') }}>
+                  <Each of={widths[row()]}>
+                    {(_, index) => (
+                      <Skeleton
+                        testID={`ranking-filter-pending-${row()}-option-${index()}`}
+                        style={{ width: '100%', height: layout.skeleton.chipHeight }}
+                      />
+                    )}
+                  </Each>
+                </View>
+              </View>
+            )}
+          </Each>
+        </Scroll>
+      </SkeletonRegion>
+    );
   return (
     <SkeletonRegion
       label={t('rankings.filters.loading')}
@@ -260,7 +288,7 @@ export function RankingsToolbarSkeleton(props: {
       >
         <Each of={rows}>
           {(row) => (
-            <View class="flex-row items-center gap-2" style={{ height: rowHeight }}>
+            <View class="flex-row flex-wrap items-center gap-2" style={{ minHeight: rowHeight }}>
               <If when={layout.skeleton.showLabel}>
                 <Skeleton style={{ width: 72, height: 14 }} />
               </If>

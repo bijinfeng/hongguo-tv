@@ -108,8 +108,7 @@ export function registerLibraryFavoritesTests(
   entry: string,
   mode: TestMode = 'all',
 ) {
-  // The native entry owns the lifecycle assertions; the shared run skips them.
-  const { native, shared } = hostTests(mode);
+  const { shared } = hostTests(mode);
   const start = async (f: ReturnType<typeof fixture>) => {
     const app = await open(entry, {
       width: target === 'tv' ? 1920 : 1440,
@@ -202,7 +201,7 @@ export function registerLibraryFavoritesTests(
       expect(f.library().entries).toEqual([]);
     },
   );
-  native(
+  shared(
     'detail observes account sync failures without cloud writes and pauses observation in background',
     async () => {
       const f = fixture();

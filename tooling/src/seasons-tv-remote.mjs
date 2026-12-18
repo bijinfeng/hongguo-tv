@@ -8,6 +8,7 @@ import { acceptanceCommand, executable, nshVersion, root, rustEnvironment } from
 import {
   fontScaleRestoreArgs,
   prepareTvBranding,
+  tvAcceptanceProfiles,
   tvAbi,
   tvApiLevel,
   tvEmulator,
@@ -126,17 +127,14 @@ async function main() {
       flags.has(args[index])
     )
       throw new Error(
-        'Expected prepare|run [--suite all|details|mismatch|player-browse] [--profile all|light|dark|large-text|extra-large-text]',
+        'Expected prepare|run [--suite all|details|mismatch|player-browse] [--profile standard|all|light|dark|large-text|extra-large-text]',
       );
     flags.set(args[index], args[index + 1]);
   }
   const selectedSuite = flags.get('--suite') ?? 'all';
-  const selectedProfile = flags.get('--profile') ?? 'all';
-  if (
-    !['all', ...suiteNames].includes(selectedSuite) ||
-    !['all', 'light', 'dark', 'large-text', 'extra-large-text'].includes(selectedProfile)
-  )
-    throw new Error('Unknown seasons suite or profile');
+  const selectedProfile = flags.get('--profile') ?? 'standard';
+  const profiles = tvAcceptanceProfiles(selectedProfile, true);
+  if (!['all', ...suiteNames].includes(selectedSuite)) throw new Error('Unknown seasons suite');
   if (!['prepare', 'run'].includes(mode))
     throw new Error('Expected seasons-tv-remote.mjs prepare|run');
   const appId = 'dev.hongguo.seasonsacceptance';
@@ -432,15 +430,7 @@ mount(() => <App logoMark={logoMark} subscribeFocus={subscribeFocus} subscribePl
       ]);
       device(['reverse', `tcp:${port}`, `tcp:${port}`]);
       reversed = true;
-      const profiles = [
-        { name: 'light', night: 'no', font: '1.0' },
-        { name: 'dark', night: 'yes', font: '1.0' },
-        { name: 'large-text', night: 'yes', font: '1.3' },
-        { name: 'extra-large-text', night: 'yes', font: '2.0' },
-      ];
-      for (const profile of profiles.filter(
-        (entry) => selectedProfile === 'all' || entry.name === selectedProfile,
-      ))
+      for (const profile of profiles)
         for (const suite of suiteNames.filter(
           (entry) => selectedSuite === 'all' || entry === selectedSuite,
         )) {

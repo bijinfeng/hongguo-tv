@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import {
   fontScaleRestoreArgs,
   tvEmulator,
+  tvAcceptanceProfiles,
   tvTestArgs,
   writeTvThemeResources,
 } from '../src/tv-host.mjs';
@@ -19,6 +20,27 @@ import { root } from '../src/process.mjs';
 // exactly one ready emulator, the serial pinned onto every later call, and an optional AVD check.
 
 const ONE_EMULATOR = 'List of devices attached\nemulator-5554\tdevice\n';
+
+test('routine TV acceptance does not multiply device runs by font extremes', () => {
+  assert.deepEqual(
+    tvAcceptanceProfiles().map((profile) => profile.name),
+    ['light', 'dark'],
+  );
+  assert.equal(
+    tvAcceptanceProfiles().every((profile) => profile.font === '1.0'),
+    true,
+  );
+  assert.equal(tvAcceptanceProfiles('light').length, 1);
+});
+
+test('TV font boundary profiles remain explicit and reject unsupported selections', () => {
+  assert.equal(tvAcceptanceProfiles('large-text')[0].font, '1.3');
+  assert.equal(tvAcceptanceProfiles('extra-large-text', true)[0].font, '2.0');
+  assert.equal(tvAcceptanceProfiles('all', true).length, 4);
+  assert.equal(tvAcceptanceProfiles('all').length, 3);
+  assert.throws(() => tvAcceptanceProfiles('extra-large-text'), /Unknown TV acceptance profile/);
+  assert.throws(() => tvAcceptanceProfiles('typo'), /Unknown TV acceptance profile/);
+});
 
 /** A throwaway adb that records calls and answers from `answers`. */
 function fakeAdb(t, answers) {

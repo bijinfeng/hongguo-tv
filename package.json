@@ -31,6 +31,7 @@
     "test:rust": "node tooling/src/cli.mjs test:rust",
     "fuzz": "node tooling/src/cli.mjs fuzz",
     "ui:test": "node tooling/src/ui-components.mjs test",
+    "ui:capture": "node tooling/src/ui-components.mjs capture",
     "ui:preview": "node tooling/src/ui-components.mjs preview",
     "coverage:ui": "node tooling/src/ui-coverage.mjs",
     "dev": "node tooling/src/cli.mjs dev",

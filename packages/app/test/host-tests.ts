@@ -3,14 +3,13 @@ import { test } from 'nsh/test';
 /**
  * Which declarations a run executes.
  *
- * A suite mixes two kinds of assertion. `shared` is page behavior any engine proves; `native`
- * needs the native lifecycle, window, audio channel or Android platform. CI runs each exactly
- * once: the `ui` job runs `shared` (on the headless engine — no browser, 120 declarations in
- * 3.8 s against 4.5 min in Chromium), and each app's own entry runs `native`.
+ * `shared` belongs to the common headless suites, including simulated lifecycle, audio and focus.
+ * `native` keeps product assembly and host-specific contracts in the app's own entry. It does not
+ * select a rendering engine: `nsh test` there is also headless unless a target is requested.
  *
  * The mode is what to run, not where. The engine is the caller's choice (`nsh test --target`),
- * because the screenshot suites need Chromium while behavior does not: `ui:test` runs `shared`
- * on headless and the screenshot sweep on the browser independently.
+ * because only screenshots or actual host observations need a graphical target. An engine's
+ * injected lifecycle or window state is not evidence about a real system window.
  *
  * `all` is the default so a local `nsh test` still covers the complete suite.
  */

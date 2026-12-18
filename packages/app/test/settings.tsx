@@ -84,8 +84,7 @@ export function registerSettingsTests(
   entry = './App.tsx',
   mode: TestMode = 'all',
 ) {
-  // `modules` stand-ins are headless-only; the storage-failure case stays in the native entry.
-  const { native, shared } = hostTests(mode);
+  const { shared } = hostTests(mode);
   const selectPanel = async (app: Awaited<ReturnType<typeof open>>, panel: string) => {
     await app.press(`id:${target === 'tv' ? 'settings-panel' : 'settings-tab'}-${panel}`);
   };
@@ -269,7 +268,7 @@ export function registerSettingsTests(
       },
     );
 
-  native(
+  shared(
     'settings: failed saves keep their row and retry the intended value until it survives reopening',
     async () => {
       const values = new Map<string, string>();

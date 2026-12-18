@@ -10,8 +10,7 @@ export function registerDetailExtrasStateTests(
   target: ProductTarget = 'desktop',
   mode: TestMode = 'all',
 ) {
-  // The native entry owns the lifecycle assertions; the shared run skips them.
-  const { native } = hostTests(mode);
+  const { shared } = hostTests(mode);
   const options: OpenOptions = {
     platform: 'macos',
     width: target === 'tv' ? 1920 : 1440,
@@ -24,7 +23,7 @@ export function registerDetailExtrasStateTests(
   const actor = '7007199254740993';
   const related = '9007199254740993';
   const later = '5011';
-  native(
+  shared(
     'actor and offscreen related returns retain exact identities and Enter activates the same source',
     async () => {
       const app = await open(entry, options);
@@ -52,7 +51,7 @@ export function registerDetailExtrasStateTests(
       expect(app.audio()).toEqual([]);
     },
   );
-  native(
+  shared(
     'a new input in the same turn wins over queued actor and related focus restoration',
     async () => {
       for (const [kind, selector, id] of [
@@ -72,7 +71,7 @@ export function registerDetailExtrasStateTests(
       }
     },
   );
-  native(
+  shared(
     'old actor and related callbacks cannot restore or navigate after collection replacement or disposal',
     async () => {
       for (const selector of [`id:detail-actor-${actor}`, `id:drama-${related}`]) {
@@ -98,7 +97,7 @@ export function registerDetailExtrasStateTests(
       }
     },
   );
-  native(
+  shared(
     'inactive and background owners cannot open actor or related destinations or apply old returns',
     async () => {
       const app = await open(entry, options);
@@ -123,7 +122,7 @@ export function registerDetailExtrasStateTests(
       expect(app.audio()).toEqual([]);
     },
   );
-  native('related identity survives viewport changes and repeated source restoration', async () => {
+  shared('related identity survives viewport changes and repeated source restoration', async () => {
     const app = await open(entry, options);
     await app.press(`id:drama-${later}`);
     // Headless press dispatches activation without focusing; establish real focus before resizing.
@@ -145,7 +144,7 @@ export function registerDetailExtrasStateTests(
     await app.waitFor(`text:opened:related:${later} · opens:3 · alternate:1`);
     expect(app.requests()).toEqual([]);
   });
-  native(
+  shared(
     'incomplete final rows expose each valid work without retaining removed slots',
     async () => {
       const app = await open(entry, options);

@@ -29,16 +29,20 @@ Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不�
 
 ## 运行模式与数据
 
-**开发在 Web，验收在真实宿主。** 两端界面开发与状态核对走 `apps/harness`（浏览器里跑同一份产品代码）；原生能力验收使用 `desktop`／`tv` 的真实宿主。日常 UI 预览与渲染测试统一使用 NSH Web，不依赖本机桌面窗口或 Android 设备。
+两端界面预览走 `apps/harness`（浏览器里跑同一份产品代码）；状态和行为回归默认 headless，截图走 NSH Web，原生能力才使用 `desktop`／`tv` 的真实宿主。日常验证不依赖本机桌面窗口或 Android 设备。
 
 ```sh
 pnpm ui:preview              # 真实 Rust core；可切换桌面／TV 与浅深主题
-pnpm ui:test                 # 真实 Rust API 页面回归；截图在 artifacts/ui/web/
+pnpm ui:test                 # 真实 Rust API 页面回归，全部 headless
 pnpm ui:test --filter 日期   # 只跑名称匹配的用例
+pnpm ui:test --target desktop --filter 观看记录 # 只验桌面相关行为
+pnpm ui:capture --target tv  # 按需 Web 截图，供效果审阅，不作为门禁
 pnpm coverage:ui             # 入口 headless 覆盖率与 JUnit，报告在 coverage/ui/
 ```
 
 `ui:*` 不单独测试官方基础组件或图标；`coverage:ui` 只采集 headless TSX 覆盖，NSH 只记录入口工程内的源码，workspace 模块不在 LCOV 中，也不代表 Web 渲染或原生宿主已验收。原生 IME、DPAD、Back、弹层和媒体能力仍按下文定向验收。
+
+桌面与 TV 共用的状态套件每轮只执行一次；单端运行仍包含它们，端型相关页面组合各自保留。`apps/*/App.test.tsx` 的 `native` 分类也默认 headless，只有显式 `nsh test --target macos|web|android` 才选择其他宿主。修改状态、竞态或模拟焦点逻辑时优先过滤 headless 用例；无需再跑整套窗口／设备矩阵。实际窗口、系统呈现、IME 和媒体变化才补对应专项，选择规则见[工程规范](./ENGINEERING.md#桌面与-tv-测试成本与分层)。
 
 ```sh
 pnpm dev --target desktop           # 默认真实包内 Rust
@@ -46,7 +50,7 @@ pnpm dev --target tv                # 真实 TV 宿主
 pnpm dev:api                        # 单独启动 loopback Rust API
 ```
 
-`ui:preview` 与 `ui:test` 都构建并启动 loopback Rust API，配置宿主 URL 的精确 Origin，退出时一并停止。产品页读取当前真实上游数据；真实上游失败必须显示错误，不回退合成数据。只有失败、极值、竞态等边界用例显式注入网络桩，这些用例通过不能替代真实流程验收。预览中的业务组合样例是组件板，不是产品页数据。`ui:test` 使用独立 `.local/data/ui-test` 并在启动前清空，避免写入开发数据。不同预览端口使用独立的生成目录；`--port` 默认 8798。`ui:test --browser /path/to/chromium` 把路径传给官方 `nsh test --browser`，manifest 记录路径和版本；无效路径直接失败，不切换浏览器。
+`ui:preview`、`ui:test` 与 `ui:capture` 都构建并启动 loopback Rust API，配置宿主 URL 的精确 Origin，退出时一并停止。产品页读取当前真实上游数据；真实上游失败必须显示错误，不回退合成数据。只有失败、极值、竞态等边界用例显式注入网络桩，这些用例通过不能替代真实流程验收。预览中的业务组合样例是组件板，不是产品页数据。`ui:test` 与 `ui:capture` 分别使用独立 `.local/data/ui-test`／`.local/data/ui-capture`，启动前清空，避免写入开发数据。不同预览端口使用独立的生成目录；`--port` 默认 8798。`ui:test` 无需 Chromium 或 WASM 工具链，报告在 `artifacts/ui/headless/<target>/`；`ui:capture` 显式生成 Web 截图至 `artifacts/ui/web/<target>/`，不重跑共享行为套件。指定浏览器使用 `ui:capture --browser /path/to/chromium`，manifest 记录路径和版本；无效路径直接失败，不切换浏览器。截图是效果审阅材料，不作为 CI 门禁，也不能代表原生宿主的渲染结果。
 
 `pnpm dev` 只启动真实包内 Rust 或真实 loopback API；`--data` 与本地合成服务切换已移除。`dev:web*`、`dev:desktop`／`dev:tv`、`dev:fixture:*` 别名已移除；Web 统一用 `ui:preview`，原生统一用 `dev --target desktop|tv`。
 
@@ -95,6 +99,8 @@ pnpm package --target tv
 
 TV 套件统一从 `pnpm test:tv <suite>` 进入；suite 为
 `emulator|browsing|calendar|startup|business|retry|updates`，子参数沿用原命令。
+
+原生测试的默认矩阵与分层见 [桌面与 TV 测试成本与分层](./ENGINEERING.md#桌面与-tv-测试成本与分层)。例如 `pnpm test:tv browsing category --profile dark` 只验对应外观；需要双倍字号时显式运行 `pnpm test:tv browsing category --profile extra-large-text`。独立播放的常规验证使用 `pnpm test:tv business playback`；指定 `--profile all` 才在所有支持档位重复完整流程。
 
 `pnpm test:tv business` 重新打包并核对实际安装 APK／bytecode，使用 Android TV AVD（API34 arm64 或 API36 x86_64，记录实际 API／ABI）、真实目录／媒体和宿主 SQLite。分阶段强停后取新 SQLite／WAL／SHM 快照，检查实际时钟增长、暂停稳定、定位和重启持久化；播放错误有限重试且保留原失败。正常／失败／SIGINT／SIGTERM 恢复所属配置，SIGKILL 不保证清理；不把强停测试用于用户正在观看的会话。当前结果和重试边界在功能台账。
 

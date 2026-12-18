@@ -38,11 +38,21 @@ NSH overrides 使用其实际 globals（含 `If/Each`），不启用 React hooks
 
 **UI 边界。** 官方基础组件直接从 `nsh-longbridge` 导入，产品与测试代码不通过 `@hongguo/ui` 二次转出；`@hongguo/ui` 只拥有红果自己的业务组合、语义封装和设计辅助。该包 `src/index.tsx` 仅负责公开导出，内部模块直接导入所属模块，禁止循环回引入口。一个 package 共用 API／值／状态；端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，只维护红果自有语义与少量布局度量，官方组件 token 由 `nsh-longbridge` 派生），尺寸集中于 foundation 并从官方 seed 推导。组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
 
-日常 UI 只有 `pnpm ui:preview` 与 `pnpm ui:test`，统一使用 NSH Web 宿主和同一份生产 TSX。两者都启动真实 Rust API；页面回归读取真实上游数据，只有失败、极值、竞态等边界用例显式注入网络桩；`--target desktop|tv` 选择布局，`ui:test` 默认覆盖两端并使用独立 `.local/data/ui-test`。行为套件跑 headless，截图套件跑 Web（Chromium）；截图按视口×外观拆分，产物在 `artifacts/ui/web/<target>/`，不重复官方组件和图标的通用测试。每个 App 只有一个原生测试入口 `App.test.tsx`，共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载；原生入口只保留浏览器引擎无法证明的宿主套件（启动、更新器、窗口、Android／IME、真实媒体）。
+UI 使用同一份生产 TSX：`pnpm ui:test` 为 headless 行为与布局门禁，`pnpm ui:preview` 为 Web 开发预览，`pnpm ui:capture` 按需生成 Web 截图。三者均启动真实 Rust API；页面回归读取真实上游数据，只有失败、极值、竞态等边界用例显式注入网络桩；`--target desktop|tv` 选择布局。`ui:test` 默认覆盖两端并使用独立 `.local/data/ui-test`，报告在 `artifacts/ui/headless/<target>/`；页面巡检每端只跑一个默认字号／外观代表场景，保留交互、加载、可达性与几何断言。`ui:capture` 使用独立 `.local/data/ui-capture`，显式生成视口×外观截图，产物在 `artifacts/ui/web/<target>/`；不重跑共享状态套件，不进入 CI 门禁。Web 仅用于开发与效果审阅，headless 不宣称像素渲染正确。每个 App 只有一个产品测试入口 `App.test.tsx`，保留独有装配与宿主契约，默认也跑 headless；共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载。真实窗口、Android 输入、IME 和媒体能力由显式宿主专项验收，不重复官方组件和图标的通用测试。
 
 应用图标只用 Lucide 官方 SVG：调用方从 `nsh-icon-lucide` 导入常量，直接使用 `nsh-icon` 的 `<Icon icon={Search} />`；不保留 `packages/ui` 图标包装或名称表，业务页面和各端入口不复制图标路径。三端 `nsh.json` 声明官方包精确版本，来源和 checksum 由 `nsh.lock`／`Cargo.lock` 管理；新增依赖执行 `pnpm security`。不维护与产品并行的 HTML/CSS 实现，视觉真相是 `DESIGN.md` 与产品代码；浏览器只作为生产 NSH 的验收宿主。
 
 **界面文案与 locale。** 唯一编辑源是 `packages/app/locales/*.yml`（`_version: 2`，`zh`/`en` 并排、key 全局唯一、参数 `%{name}` 两侧一致）；`pnpm i18n:sync` 生成并提交 `apps/desktop|tv|harness/locales/`，`pnpm i18n:check` 在 `verifyReadOnly`／`pnpm verify:quick` 中校验副本漂移、多余文件与个人目录完整度，禁止直接修改 app 副本。`nsh check` 依据各 app 的 `locales/` 生成 `translations.d.ts`，缺 key 或参数不匹配必须清零；`pnpm ui:test` 生成的验收项目也复制目录并声明 `timeZones: ["Asia/Shanghai"]`。TSX 只在渲染或计算期调用 `t()`；持久状态保存 `LocalizedText` 描述符（`packages/app/src/i18n.ts`），错误通过稳定 code 映射（`error-messages.ts`），缺失内容标题和演员名经 `content-labels.ts` 本地化。`tooling/test/hardcoded-chinese.test.mjs` 扫描 `packages/app/src` 与 `packages/ui/src` 的未翻译中文，仅豁免品牌、诊断日志、内部抛错与内容分类词；新增界面文案必须走目录。
+
+### 桌面与 TV 测试成本与分层
+
+纯状态、组件受控值、布局几何与合成接口竞态由 `shared` headless 套件负责；两端产品入口不重复注册已有共享覆盖的用例。`native` 是产品入口的用例归属，不是渲染模式；未传 `nsh test --target` 时仍是 headless。模拟生命周期、音频事件、窗口状态和焦点恢复能在 headless 证明的部分只测一次，不能据此宣称真实系统行为已验收。
+
+与端型无关的状态／控制器由 `SharedCore` 在每轮 `ui:test` 中执行一次；单端运行也保留该套件。实际桌面与 TV 页面组合、导航和布局仍按端覆盖。共享注册函数由唯一入口拥有，禁止父套件和产品入口重复注册同一子套件。只有需要真实渲染、系统窗口、IME、设备输入或媒体的断言才进入相应高成本专项；同一行为不再在 headless、浏览器和设备逐层复跑，专项只补充该层独有证据。
+
+支持 `--profile` 的浏览、榜单、季选择与独立业务验收，常规 profile 为 `standard`：默认字号的深浅色。字号专项显式使用 `--profile large-text`；支持双倍字号的浏览与季选择专项使用 `--profile extra-large-text`；`--profile all` 才展开完整矩阵。独立播放与播放器专项默认只跑一次 `light`，保留时钟、续播与持久化检查；主题和字体变化由相关界面专项覆盖。日历保留一个原生大字代表场景。真实 Android 输入、IME、音频焦点和独立持久化的证据不能用 headless 替代。
+
+每次修改选择相关模块及最低可证明层级，公共布局变化补字号专项，宿主或媒体变化补对应原生流程；全矩阵留给相关集成或发行验收。删除用例前必须指出已有的替代覆盖；单纯比较主题 token 不同、重复官方控件实现或在每个主题下重跑相同状态机不能替代视觉审阅。合成边界、工程门禁与真实设备结果分别记录。
 
 ## Rust 与核心测试
 

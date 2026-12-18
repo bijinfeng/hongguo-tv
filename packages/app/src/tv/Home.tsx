@@ -1,17 +1,7 @@
 import { Icon } from 'nsh-icon';
 import { t } from 'nsh/i18n';
 import { ArrowUpRight, Play, Search } from 'nsh-icon-lucide';
-import {
-  Scroll,
-  Text,
-  View,
-  fontScale,
-  platform,
-  signal,
-  token,
-  windowSize,
-  type ViewRef,
-} from 'nsh';
+import { Scroll, Text, View, fontScale, signal, token, windowSize, type ViewRef } from 'nsh';
 import { Button, Card, CardContent, Skeleton } from 'nsh-longbridge';
 import { dramaTitle } from '../content-labels';
 import {
@@ -28,6 +18,7 @@ import {
   radius,
   safeFrameInsets,
   space,
+  tvSpace,
   textLineHeight,
   textSize,
   textWeight,
@@ -61,9 +52,9 @@ import type { Store } from '../store';
 const tvCoverWidth = 96;
 const tvCoverHeight = 128;
 const tvHeroStyle = () => ({
-  padding: space('md'),
+  padding: tvSpace('page'),
   gap: space('lg'),
-  minHeight: tvCoverHeight + space('md') * 2,
+  minHeight: tvCoverHeight + tvSpace('page') * 2,
 });
 const showTvCover = () => fontScale() < 1.25;
 
@@ -125,6 +116,7 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
     >
       {(drama) => (
         <View
+          testID="home-hero"
           class="bg-surface-subtle"
           style={{
             borderRadius: radius('xl'),
@@ -347,19 +339,25 @@ function ContinueSkeleton(props: { width: number; count: number }) {
  * “继续观看” rail from the home draft. Mine reuses it without the library link; its columns
  * follow the width it is actually laid out at, never the panel's resolution.
  */
-export function ContinueSection(props: { store: ContinueRailSource; showAll?: boolean }) {
+export function ContinueSection(props: {
+  store: ContinueRailSource;
+  showAll?: boolean;
+  testID?: string;
+  columns?: (width: number) => number;
+}) {
   const width = signal(0);
-  const count = () => tvColumns('continue', width());
+  const count = () => props.columns?.(width()) ?? tvColumns('continue', width());
   const rail = createContinueRail(props.store, count);
   return (
     <View
+      testID={props.testID ?? 'home-continue-section'}
       onLayout={({ bounds }) => {
         if (bounds.size.width > 0) width.set(bounds.size.width);
       }}
     >
       <View
         class="flex-row flex-wrap items-center justify-between"
-        style={{ marginBottom: space('md') }}
+        style={{ marginBottom: tvSpace('heading') }}
       >
         <UiText role="section">{t('home.continue.title')}</UiText>
         <If when={props.showAll !== false}>
@@ -464,10 +462,11 @@ function CatalogSection(
 ) {
   const section = props.section;
   return (
-    <View>
+    <View testID="home-catalog-section">
       <View
+        testID="home-catalog-heading"
         class="flex-row items-baseline"
-        style={{ gap: space('sm'), marginBottom: space('xxs') }}
+        style={{ gap: space('sm'), marginBottom: tvSpace('heading') }}
       >
         <UiText role="section">{t('home.catalog.tvTitle')}</UiText>
         <If when={section.countLabel()}>
@@ -529,7 +528,6 @@ export function Home(props: { store: Store }) {
   const hero = createHomeHero(store);
   const catalog = createHomeCatalogSection(store);
   const active = () => store.activePage('home');
-  const outlineClearance = () => (platform.os === 'web' ? space('xs') : 0);
   const paging = browsePagination(store.homeCatalog, active);
   // The catalog is laid out inside this page's scroll, so the page reports when that scroll
   // settles; the collection then records the reading position for the way back from a detail.
@@ -548,8 +546,8 @@ export function Home(props: { store: Store }) {
       }}
       contentStyle={{
         flexDirection: 'column',
-        paddingLeft: safeFrameInsets().left + outlineClearance(),
-        paddingRight: safeFrameInsets().right + outlineClearance(),
+        paddingLeft: safeFrameInsets().left,
+        paddingRight: safeFrameInsets().right,
         paddingBottom: safeFrameInsets().bottom,
       }}
     >

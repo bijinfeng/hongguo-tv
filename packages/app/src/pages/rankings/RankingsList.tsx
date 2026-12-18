@@ -381,10 +381,10 @@ export function RankingsPending(props: { layout: RankingsListLayout }) {
           onLayout={({ bounds }) => width.set(bounds.size.width)}
         >
           <Each of={Array.from({ length: width() > 0 ? columns() : 0 }, (_, index) => index)}>
-            {() => (
+            {(slot) => (
               <View class="flex-1 min-w-0">
                 <View style={{ width: renderWidth() }}>
-                  <PosterCardSkeleton width={renderWidth()} />
+                  <PosterCardSkeleton width={renderWidth()} testID={`ranking-pending-${slot()}`} />
                 </View>
               </View>
             )}

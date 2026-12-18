@@ -58,7 +58,7 @@ export function Notifications(props: { store: Store }) {
   };
   effect(claimEntry);
   return (
-    <PageFrame testID="notifications-page" gap={space('xs')}>
+    <PageFrame testID="notifications-page">
       <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
         <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
           <UiText role="page">{t('notifications.title')}</UiText>

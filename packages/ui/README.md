@@ -40,11 +40,15 @@ TV 采用「反色轻抬」。`AppRoot`／预览入口通过 `UiTarget` 提供�
 
 设置行与有独立操作的结果行使用官方 `Item` 系列承担表面、内容/动作布局和错误 footer；整行本身可点击的入口仍由 `Button` 或 `CardRoot` 承担，不把非交互的 `Item` 伪装成按钮。
 
+紧凑横卡可给 `ResultCard` 设置 `detailHint="chevron"`，只展示右侧方向图标；详情操作的可访问描述仍保留，其他调用默认展示原有提示文案。
+
 桌面导航的常驻选中表面由 `NavigationItem` 组合拥有：外层使用 `navigation-selected`，内部 Button 使用官方 `link` variant 的无填充状态。`ChoiceList` 的选中项同样由外层使用 `choice-selected` 承托，内部 Button 使用官方 `link` variant；未选中项继续使用官方 `ghost`。Button 仍提供尺寸、按压、焦点、禁用与可访问状态，不注入或改写它的颜色 token。
 
 这两种组合通过本地官方 `ThemeScope` 将 `link-hover-underline` 设为 0，避免选中项在 hover／按下时出现链接下划线。作用域不影响产品中的真实链接，也不改变选中表面和输入行为。
 
 ## 主题与验收
+
+TV 页面、区块和标题的纵向间距统一从 `tvSpace(role)` 读取；角色、数值和布局所有权见 [TV 纵向间距](../../docs/design/tv-redesign.md#纵向间距)。`space()` 继续提供基础刻度，桌面和官方控件内部尺寸沿用现有规则。
 
 `ProviderFilter` 只在有多个选项时提供官方 Select；单来源不渲染占位。来源身份不作为内容卡片或详情标题的胶囊，异常由 `ProviderNotice` 提供名称和恢复操作。显示规则与身份边界见 [DESIGN](../../DESIGN.md#overview)。
 

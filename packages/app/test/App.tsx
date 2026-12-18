@@ -6,7 +6,6 @@ import { setLocale } from 'nsh/i18n';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { registerFocusedRemovalTests, registerSearchFocusTests } from './focused-removal';
-import { registerCategoryTests } from './category';
 import { CoreError, libraryDrama } from '@hongguo/core-client';
 import { historyProgress, playbackTime } from '../src/format';
 import { playbackForeground } from '../src/playback';
@@ -132,7 +131,6 @@ export function registerBrowsingTests(
   registerLibraryFavoritesTests(target, entry, mode);
   registerFollowingTests(target, entry, mode);
   registerReservationTests(target, entry, mode);
-  registerCategoryTests(preview, mode);
   for (const [source, autoplay, title] of [
     ['id:home-hero-detail', false, '精选故事'],
     ['id:home-hero-watch', true, '精选故事'],

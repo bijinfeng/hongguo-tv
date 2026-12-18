@@ -9,6 +9,7 @@ import { acceptanceCommand, executable, nshVersion, root, rustEnvironment } from
 import {
   fontScaleRestoreArgs,
   prepareTvBranding,
+  tvAcceptanceProfiles,
   tvAbi,
   tvApiLevel,
   tvEmulator,
@@ -135,17 +136,16 @@ const flags = new Map();
 for (let index = 0; index < args.length; index += 2) {
   if (!['--suite', '--profile'].includes(args[index]) || !args[index + 1] || flags.has(args[index]))
     throw new Error(
-      'Expected prepare|run [--suite all|identity|selectors|pagination|newer-selector|newer-focus|later|dense|detail-extras|player] [--profile all|light|dark|large-text]',
+      'Expected prepare|run [--suite all|identity|selectors|pagination|newer-selector|newer-focus|later|dense|detail-extras|player] [--profile standard|all|light|dark|large-text]',
     );
   flags.set(args[index], args[index + 1]);
 }
 const selectedSuite = flags.get('--suite') ?? 'all';
-const selectedProfile = flags.get('--profile') ?? 'all';
-if (
-  !['all', 'player', ...suiteNames].includes(selectedSuite) ||
-  !['all', 'light', 'dark', 'large-text'].includes(selectedProfile)
-)
-  throw new Error('Unknown rankings suite or profile');
+const selectedProfile =
+  flags.get('--profile') ?? (selectedSuite === 'player' ? 'light' : 'standard');
+const profiles = tvAcceptanceProfiles(selectedProfile);
+if (!['all', 'player', ...suiteNames].includes(selectedSuite))
+  throw new Error('Unknown rankings suite');
 if (!['prepare', 'run'].includes(mode))
   throw new Error('Expected rankings-tv-remote.mjs prepare|run');
 const appId = 'dev.hongguo.rankingsacceptance';
@@ -448,14 +448,7 @@ mount(() => <App logoMark={logoMark} subscribeFocus={subscribeFocus} subscribePl
     ]);
     device(['reverse', `tcp:${port}`, `tcp:${port}`]);
     reversed = true;
-    const profiles = [
-      { name: 'light', night: 'no', font: '1.0' },
-      { name: 'dark', night: 'yes', font: '1.0' },
-      { name: 'large-text', night: 'yes', font: '1.3' },
-    ];
-    for (const profile of profiles.filter(
-      (entry) => selectedProfile === 'all' || entry.name === selectedProfile,
-    ))
+    for (const profile of profiles)
       for (const suite of (selectedSuite === 'player' ? ['player'] : suiteNames).filter(
         (entry) => selectedSuite === 'all' || entry === selectedSuite,
       )) {

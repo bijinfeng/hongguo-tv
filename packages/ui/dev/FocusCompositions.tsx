@@ -35,7 +35,7 @@ export function FocusCompositions(props: { target: ProductTarget }) {
       <Scroll class="flex-1 bg-background" contentStyle={{ padding: 24 }}>
         <View class="gap-6 bg-background" testID="focus-compositions">
           <UiText role="section">遥控焦点组合</UiText>
-          <CardControls label="频道">
+          <CardControls label="主导航">
             <NavigationItem
               presentation="bar"
               label="精选"
@@ -50,6 +50,20 @@ export function FocusCompositions(props: { target: ProductTarget }) {
               current={destination() === 'browse'}
               onPress={() => destination.set('browse')}
               testID="focus-nav-browse"
+            />
+            <NavigationItem
+              presentation="bar"
+              label="榜单"
+              current={destination() === 'rankings'}
+              onPress={() => destination.set('rankings')}
+              testID="focus-nav-rankings"
+            />
+            <NavigationItem
+              presentation="bar"
+              label="我的"
+              current={destination() === 'mine'}
+              onPress={() => destination.set('mine')}
+              testID="focus-nav-mine"
             />
           </CardControls>
           <NavigationItem
