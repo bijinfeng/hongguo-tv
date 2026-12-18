@@ -1,4 +1,5 @@
-import { expect, open, test } from 'nsh/test';
+import { expect, test } from 'nsh/test';
+import { open } from './open';
 
 /** Explicit graphical-host matrix. It proves controls, never decoding or viewing history. */
 export function registerPlayerControlsHost(

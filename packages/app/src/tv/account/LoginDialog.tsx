@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { View, token, type ViewRef } from 'nsh';
 import { Button } from 'nsh-longbridge';
 import {
@@ -29,6 +30,7 @@ export function LoginDialog(props: LoginDialogProps) {
   let qrRef: ViewRef | undefined;
   let phoneRef: ViewRef | undefined;
   const login = () => props.view.login;
+  const qrActionLabel = () => (login() ? t('account.qr.refresh') : t('account.qr.start'));
   return (
     <LoginDialogFrame
       open={props.open}
@@ -42,12 +44,12 @@ export function LoginDialog(props: LoginDialogProps) {
       <View class="gap-4" style={{ alignSelf: 'center', width: '100%', maxWidth: 420 }}>
         <ChoiceList
           target="tv"
-          label="登录方式"
+          label={t('account.method.label')}
           testID="account-method"
           value={props.view.method}
           items={[
-            { value: 'qr', title: '扫码登录', disabled: !props.qrAllowed },
-            { value: 'phone', title: '手机号登录', disabled: !props.phoneAllowed },
+            { value: 'qr', title: t('account.method.qr'), disabled: !props.qrAllowed },
+            { value: 'phone', title: t('account.method.phone'), disabled: !props.phoneAllowed },
           ]}
           onChange={(value) => props.flow.setMethod(value === 'phone' ? 'phone' : 'qr')}
         />
@@ -55,7 +57,11 @@ export function LoginDialog(props: LoginDialogProps) {
           <View class="items-center gap-3">
             <LoginQrCode
               view={props.view}
-              placeholder={<QrPlaceholder state={props.view.expired ? '已过期' : '等待二维码'} />}
+              placeholder={
+                <QrPlaceholder
+                  state={props.view.expired ? t('account.qr.expired') : t('account.qr.waiting')}
+                />
+              }
             />
             <View class="items-center" style={{ gap: space('sm') }}>
               <If when={login() || props.view.expired}>
@@ -74,16 +80,16 @@ export function LoginDialog(props: LoginDialogProps) {
                     qrRef = ref;
                   }}
                   testID="account-qr-start"
-                  accessibilityLabel={login() ? '刷新二维码' : '获取登录二维码'}
+                  accessibilityLabel={qrActionLabel()}
                 >
-                  {login() ? '刷新二维码' : '获取登录二维码'}
+                  {qrActionLabel()}
                 </Button>
                 <If when={login() && !props.view.expired}>
                   <LoginCancel flow={props.flow} class={tvFocusClass('action')} />
                 </If>
               </View>
               <If when={!props.qrAllowed}>
-                <UiText tone="muted">当前扫码登录不可用</UiText>
+                <UiText tone="muted">{t('account.qr.unavailable')}</UiText>
               </If>
             </View>
           </View>
@@ -92,12 +98,12 @@ export function LoginDialog(props: LoginDialogProps) {
           <View class="gap-4">
             {/* Regions stay on the rows so a remote does not have to traverse an anchored menu. */}
             <LabeledChoiceList
-              title="地区"
-              label="国家或地区"
+              title={t('account.region.title')}
+              label={t('account.country.label')}
               value={props.view.country}
               items={accountCountries.map((country) => ({
                 value: country.value,
-                title: country.label,
+                title: t(country.labelKey),
               }))}
               onChange={(value) => {
                 if (!props.blocked) props.flow.setCountry(value);
@@ -123,9 +129,9 @@ export function LoginDialog(props: LoginDialogProps) {
                 void props.flow.useExistingCode();
               }}
               testID="account-existing-code"
-              accessibilityLabel="使用 App 已有验证码"
+              accessibilityLabel={t('account.phone.existingCode')}
             >
-              {'使用 App 已有验证码'}
+              {t('account.phone.existingCode')}
             </Button>
             <If when={login()?.method === 'phone' || props.view.expired}>
               <UiText tone="muted">{phoneLoginStatus(props.view)}</UiText>
@@ -140,9 +146,9 @@ export function LoginDialog(props: LoginDialogProps) {
                   void props.flow.submit();
                 }}
                 testID="account-phone-login"
-                accessibilityLabel="登录"
+                accessibilityLabel={t('account.submit')}
               >
-                {'登录'}
+                {t('account.submit')}
               </Button>
             </If>
             <If when={login()?.state === 'mfa'}>
@@ -157,9 +163,9 @@ export function LoginDialog(props: LoginDialogProps) {
                     void props.flow.verify();
                   }}
                   testID="account-phone-verify"
-                  accessibilityLabel="已发送，查询验证结果"
+                  accessibilityLabel={t('account.mfa.verify')}
                 >
-                  {'已发送，查询验证结果'}
+                  {t('account.mfa.verify')}
                 </Button>
               </ContentArrival>
             </If>
@@ -177,7 +183,7 @@ export function LoginDialog(props: LoginDialogProps) {
 function QrPlaceholder(props: { state: string }) {
   return (
     <View
-      accessibilityLabel={`二维码区域，${props.state}`}
+      accessibilityLabel={t('account.qr.areaLabel', { state: props.state })}
       class="items-center justify-center"
       style={{
         width: 150,

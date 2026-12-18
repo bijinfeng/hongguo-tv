@@ -4172,7 +4172,7 @@
           },
           "name": {
             "type": "string",
-            "description": "Display name, with a neutral fallback when unavailable."
+            "description": "Display name; empty when unavailable (clients render a localized fallback)."
           },
           "provider_id": {
             "type": "string",
@@ -4585,7 +4585,7 @@
           },
           "label": {
             "type": "string",
-            "description": "Bounded public display name."
+            "description": "Bounded public display name; empty for fixed options clients localize by id."
           }
         }
       },
@@ -4600,7 +4600,7 @@
         "properties": {
           "label": {
             "type": "string",
-            "description": "Stable reference-client Chinese label."
+            "description": "Display label; empty when clients derive it from the stable type."
           },
           "options": {
             "type": "array",
@@ -4849,7 +4849,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Display title."
+            "description": "Display title; empty when the source supplied none (clients render a localized fallback)."
           }
         }
       },
@@ -5832,7 +5832,7 @@
           },
           "message": {
             "type": "string",
-            "description": "Short user-facing reason, derived locally from the real transition."
+            "description": "Legacy diagnostic text; clients derive display copy from kind and episode."
           },
           "read": {
             "type": "boolean",
@@ -7512,6 +7512,12 @@
             "$ref": "#/components/schemas/Drama",
             "description": "Present only for a supported, explicitly identified drama-name result."
           },
+          "episode_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Episode count for a drama suggestion when known; the UI formats its own label.",
+            "minimum": 0
+          },
           "key": {
             "type": "string",
             "description": "Bounded upstream key, falling back to name; never infer a series ID from this field."
@@ -7522,7 +7528,7 @@
           },
           "meta": {
             "type": "string",
-            "description": "Bounded upstream categories, heat label and episode count, without invented popularity."
+            "description": "Bounded upstream categories and heat label, without invented popularity."
           },
           "name": {
             "type": "string",

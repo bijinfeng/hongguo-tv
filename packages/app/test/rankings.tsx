@@ -1,4 +1,5 @@
-import { expect, open, type App } from 'nsh/test';
+import { expect, type App } from 'nsh/test';
+import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
 function path(app: App, id: number): string {

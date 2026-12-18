@@ -1,4 +1,5 @@
 import { cleanup, effect, signal, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 import { CalendarDays } from 'nsh-icon-lucide';
 
 import {
@@ -57,7 +58,12 @@ export function ReservationAction(
   const pending = () =>
     sameReservationTarget(reservations.mutation()?.target, props.target) &&
     reservations.mutation()?.state === 'pending';
-  const label = () => (!props.target ? '尚未开放预约' : membership() === true ? '已预约' : '预约');
+  const label = () =>
+    !props.target
+      ? t('reminders.action.notOpen')
+      : membership() === true
+        ? t('reminders.action.reminderSet')
+        : t('reminders.action.remindMe');
   effect(() => {
     const plan = returnFocus();
     if (!plan || plan === settledReturnFocus) return;
@@ -118,7 +124,7 @@ export function ReservationNotice(props: ActionNoticeProps & { store: Reservatio
     <AccountActionNotice
       store={props.store}
       controller={props.store.reservations}
-      subject="预约"
+      subject="reminders"
       active={props.active}
       testID={props.testID}
       showInitialLoading={props.showInitialLoading}

@@ -7,6 +7,8 @@ import {
   type WatchStatisticsBatch,
 } from '@hongguo/core-client';
 import type { WatchStatisticsBatch as CollectedBatch } from './watch-statistics';
+import { errorMessage } from './error-messages';
+import { resolveText, type LocalizedText } from './i18n';
 
 /** The transport this state writes through; tests inject a fake to control response order. */
 export interface WatchStatisticsClient {
@@ -32,16 +34,13 @@ const today = () => {
   return `${year}-${month}-${day}`;
 };
 
-const message = (cause: unknown) =>
-  cause instanceof Error ? cause.message : '观看统计暂时不可用，请重试。';
-
 export function createWatchStatisticsState(
   account: () => Account | undefined,
   client: WatchStatisticsClient = defaultClient,
 ) {
   const snapshot = signal<WatchStatisticsSnapshot | undefined>(undefined);
   const loading = signal(false);
-  const error = signal('');
+  const errorText = signal<LocalizedText | undefined>(undefined);
   let scopeKey = '';
   let revision = 0;
   let writes = 0;
@@ -72,7 +71,7 @@ export function createWatchStatisticsState(
     if (!force && snapshot() && scopeKey === currentKey) return snapshot();
     const owned = ++revision;
     beginLoad();
-    error.set('');
+    errorText.set(undefined);
     const request = client.read({ ...current, day: today() });
     active = request;
     try {
@@ -82,7 +81,8 @@ export function createWatchStatisticsState(
       snapshot.set(result);
       return result;
     } catch (cause) {
-      if (owned === revision && key(scope()) === currentKey) error.set(message(cause));
+      if (owned === revision && key(scope()) === currentKey)
+        errorText.set(errorMessage(cause, 'errors.operation.load'));
       return undefined;
     } finally {
       if (active === request) active = undefined;
@@ -124,7 +124,7 @@ export function createWatchStatisticsState(
     const currentKey = key(current);
     const owned = ++writes;
     beginLoad();
-    error.set('');
+    errorText.set(undefined);
     try {
       const result = await client.reset({ ...current, day: today() });
       if (owned === writes && key(scope()) === currentKey) {
@@ -133,14 +133,24 @@ export function createWatchStatisticsState(
       }
       return result;
     } catch (cause) {
-      if (owned === writes && key(scope()) === currentKey) error.set(message(cause));
+      if (owned === writes && key(scope()) === currentKey)
+        errorText.set(errorMessage(cause, 'errors.operation.statsReset'));
       throw cause;
     } finally {
       endLoad();
     }
   };
 
-  return { snapshot, loading, error, scope, ensure, refetch, append, reset };
+  return {
+    snapshot,
+    loading,
+    error: () => resolveText(errorText()),
+    scope,
+    ensure,
+    refetch,
+    append,
+    reset,
+  };
 }
 
 export type WatchStatisticsState = ReturnType<typeof createWatchStatisticsState>;

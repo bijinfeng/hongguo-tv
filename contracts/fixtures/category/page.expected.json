@@ -24,7 +24,7 @@
   "filters": [
     {
       "type": "category_dim_theme",
-      "label": "主题",
+      "label": "",
       "options": [
         {
           "id": "cate_165",
@@ -34,15 +34,15 @@
     },
     {
       "type": "creation_status",
-      "label": "状态",
+      "label": "",
       "options": [
         {
           "id": "creation_status_0",
-          "label": "已完结"
+          "label": ""
         },
         {
           "id": "creation_status_1",
-          "label": "连载中"
+          "label": ""
         }
       ]
     }

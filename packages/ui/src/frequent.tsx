@@ -2,6 +2,7 @@ import { SourceFocus } from './source-focus';
 import { Button } from 'nsh-longbridge';
 
 import { Text, View, cleanup, effect, signal, token, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 import { controlMetrics, radius, space, focusRingClass } from './foundation';
 import { UiText } from './display';
 import { textLineHeight, textSize, textWeight } from './typography';
@@ -72,10 +73,14 @@ export function ExpandableText(props: ExpandableTextProps) {
           variant="ghost"
           testID={props.testID ? `${props.testID}-toggle` : undefined}
           accessibilityLabel={
-            isExpanded() ? (props.collapseLabel ?? '收起简介') : (props.expandLabel ?? '展开简介')
+            isExpanded()
+              ? (props.collapseLabel ?? t('ui.synopsis.collapse'))
+              : (props.expandLabel ?? t('ui.synopsis.expand'))
           }
         >
-          {isExpanded() ? (props.collapseLabel ?? '收起简介') : (props.expandLabel ?? '展开简介')}
+          {isExpanded()
+            ? (props.collapseLabel ?? t('ui.synopsis.collapse'))
+            : (props.expandLabel ?? t('ui.synopsis.expand'))}
         </Button>
       </If>
     </View>
@@ -167,7 +172,7 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
 
                   ref={(ref) => refs.set(value().id, ref)}
                   testID={props.testID ? `${props.testID}-${value().id}` : undefined}
-                  accessibilityLabel={`移除条件：${value().label}`}
+                  accessibilityLabel={t('ui.filter.removeChip', { label: value().label })}
                   onFocus={() => {
                     source.onFocus();
                     (() => {
@@ -183,14 +188,14 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
                   }}
                   icon="x"
                 >
-                  {value().label ?? `移除条件：${value().label}`}
+                  {value().label ?? t('ui.filter.removeChip', { label: value().label })}
                 </Button>
               )}
             />
           )}
         </Each>
         <If when={!props.values.length}>
-          <UiText>{props.emptyLabel ?? '未设置筛选条件'}</UiText>
+          <UiText>{props.emptyLabel ?? t('ui.filter.empty')}</UiText>
         </If>
       </View>
       <View class="flex-row flex-wrap items-center" style={{ gap: space('md') }}>
@@ -205,9 +210,9 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
               clearing = true;
               props.onClear?.();
             }}
-            accessibilityLabel={props.clearLabel ?? '清空条件'}
+            accessibilityLabel={props.clearLabel ?? t('ui.filter.clear')}
           >
-            {props.clearLabel ?? '清空条件'}
+            {props.clearLabel ?? t('ui.filter.clear')}
           </Button>
         </If>
         <If when={props.emptyAction}>

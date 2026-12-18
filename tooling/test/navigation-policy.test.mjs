@@ -1,4 +1,17 @@
 import assert from 'node:assert/strict';
+import { i18nURL } from './i18n-mock.mjs';
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'nsh/i18n') return { url: i18nURL, shortCircuit: true };
+    if (
+      specifier.startsWith('./') &&
+      !specifier.endsWith('.ts') &&
+      context.parentURL?.includes('/packages/')
+    )
+      return next(`${specifier}.ts`, context);
+    return next(specifier, context);
+  },
+});
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 
@@ -178,6 +191,11 @@ test('the store delegates root back, labels, update presentation and suggestions
                 setItem: async (key, value) => { preferences.set(key, value); },
               };
               export const setColorScheme = () => {};
+              export const locale = () => 'zh-CN';
+              export const localeSettings = () => ({
+                languages: ['zh-CN'], timeZone: 'UTC', hourCycle: 'h23', firstDayOfWeek: 1,
+                measurementSystem: 'metric', temperatureUnit: 'celsius',
+              });
               export const signal = (initial) => {
                 let value = initial;
                 return Object.assign(() => value, {

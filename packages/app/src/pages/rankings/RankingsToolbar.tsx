@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Skeleton } from 'nsh-longbridge';
 import { Button } from 'nsh-longbridge';
 import { LabeledChoiceList, SkeletonRegion, UiText, space } from '@hongguo/ui';
@@ -28,7 +29,11 @@ export interface RankingsToolbarLayout {
  * which is the only thing that distinguishes several panel rows from each other.
  */
 const dimensionLabel = (group: RankingChoices) =>
-  group.dimension === 'rank' ? '榜单' : group.dimension === 'rank_sub' ? '子榜' : group.label;
+  group.dimension === 'rank'
+    ? t('rankings.dimension.rank')
+    : group.dimension === 'rank_sub'
+      ? t('rankings.dimension.subRank')
+      : group.label;
 
 /** One filter row: the shared labelled option list, with this page's focus and reveal behaviour. */
 function RankingGroupSelector(props: {
@@ -191,7 +196,7 @@ export function RankingsToolbar(props: {
         >
           <If when={collapsed() && props.hiddenChoices > 0}>
             <UiText role="meta" tone="muted" lines={1}>
-              {`已选 ${props.hiddenChoices} 项`}
+              {t('rankings.filters.selectedCount', { count: props.hiddenChoices })}
             </UiText>
           </If>
           <Button
@@ -202,7 +207,9 @@ export function RankingsToolbar(props: {
             expanded={props.expanded}
             selected={props.expanded}
             accessibilityHint={
-              props.hiddenChoices ? `已收起 ${props.hiddenChoices} 个筛选条件` : '显示其余筛选条件'
+              props.hiddenChoices
+                ? t('rankings.filters.collapsedHint', { count: props.hiddenChoices })
+                : t('rankings.filters.showMoreHint')
             }
 
             onFocus={() => props.onSource(() => {})}
@@ -210,9 +217,11 @@ export function RankingsToolbar(props: {
               props.onNavigate();
               props.onExpandedChange(!props.expanded);
             }}
-            accessibilityLabel={props.expanded ? '收起筛选' : '展开筛选'}
+            accessibilityLabel={
+              props.expanded ? t('rankings.filters.collapse') : t('rankings.filters.expand')
+            }
           >
-            {props.expanded ? '收起筛选' : '展开筛选'}
+            {props.expanded ? t('rankings.filters.collapse') : t('rankings.filters.expand')}
             <Icon icon={props.expanded ? ChevronUp : ChevronDown} />
           </Button>
         </View>
@@ -236,7 +245,7 @@ export function RankingsToolbarSkeleton(props: {
   ];
   return (
     <SkeletonRegion
-      label="正在加载筛选条件"
+      label={t('rankings.filters.loading')}
       testID="ranking-filters-pending"
       class="rounded-xl bg-surface-subtle"
       style={{ flexShrink: 0 }}

@@ -2,6 +2,7 @@ import { Icon } from 'nsh-icon';
 import { Avatar } from 'nsh-longbridge';
 import { ChevronRight } from 'nsh-icon-lucide';
 import { Text, View, reduceMotion, token, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 import { CardRoot } from './card-controls';
 import { Cover, PosterCard } from './content';
 import { UiText } from './display';
@@ -74,6 +75,31 @@ export function RankingCard(props: RankingCardProps) {
   const inline = () => props.actionPlacement === 'inline';
   const card = () => props.surface === 'card';
   const subtitleTone = () => (props.selected ? 'selected' : 'muted');
+  const accessibleLabel = () => {
+    const position = rank();
+    if (position === undefined)
+      return t('ui.ranking.actionLabel', { title: props.title, action: props.actionLabel });
+    return t('ui.ranking.actionLabelRanked', {
+      rank: position,
+      title: props.title,
+      action: props.actionLabel,
+    });
+  };
+  const accessibleDescription = () => {
+    if (props.subtitle && props.metadata)
+      return t('ui.ranking.description', {
+        subtitle: props.subtitle,
+        metadata: props.metadata,
+      });
+    return props.subtitle || props.metadata || undefined;
+  };
+  const posterCaption = () => {
+    const position = rank();
+    if (position === undefined) return props.metadata || undefined;
+    return props.metadata
+      ? t('ui.ranking.posterCaptionWithMeta', { rank: position, metadata: props.metadata })
+      : t('ui.ranking.posterCaption', { rank: position });
+  };
   const action = () => (
     <View class="flex-row items-center shrink-0" style={{ gap: controlMetrics().gap }}>
       <UiText
@@ -95,10 +121,8 @@ export function RankingCard(props: RankingCardProps) {
         <CardRoot
           ref={(ref) => props.buttonRef(ref)}
           testID={props.testID}
-          accessibilityLabel={`${rank() === undefined ? '' : `第${rank()}名，`}${props.title}，${props.actionLabel}`}
-          accessibilityDescription={
-            [props.subtitle, props.metadata].filter(Boolean).join('，') || undefined
-          }
+          accessibilityLabel={accessibleLabel()}
+          accessibilityDescription={accessibleDescription()}
           selected={props.selected}
           onFocus={props.onFocus}
           onPress={props.onPress}
@@ -225,11 +249,7 @@ export function RankingCard(props: RankingCardProps) {
         title={props.title}
         cover={props.cover}
         width={props.width}
-        caption={
-          [rank() === undefined ? '' : `第 ${rank()} 名`, props.metadata]
-            .filter(Boolean)
-            .join(' · ') || undefined
-        }
+        caption={posterCaption()}
         selected={props.selected}
         testID={props.testID}
         buttonRef={props.buttonRef}

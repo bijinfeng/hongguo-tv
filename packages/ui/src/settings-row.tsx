@@ -9,6 +9,7 @@ import {
   Switch,
 } from 'nsh-longbridge';
 import { Text, token, View, signal, fontScale, platform, type JSX } from 'nsh';
+import { t } from 'nsh/i18n';
 import { controlMetrics, space, tvFocusClass } from './foundation';
 import { UiText } from './display';
 import { textLineHeight, textSize, textWeight } from './typography';
@@ -135,9 +136,9 @@ export function SettingsRow(props: SettingsRowProps) {
               }
               testID={props.testID ? `${props.testID}-retry` : undefined}
               onPress={() => props.onRetry?.()}
-              accessibilityLabel={props.retryLabel ?? '重试'}
+              accessibilityLabel={props.retryLabel ?? t('ui.action.retry')}
             >
-              {props.retryLabel ?? '重试'}
+              {props.retryLabel ?? t('ui.action.retry')}
             </Button>
           </If>
         </ItemFooter>
@@ -250,9 +251,9 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
               class={tvFocusClass('action')}
               testID={props.rowTestID ? `${props.rowTestID}-retry` : undefined}
               onPress={() => props.onRetry?.()}
-              accessibilityLabel={props.retryLabel ?? '重试'}
+              accessibilityLabel={props.retryLabel ?? t('ui.action.retry')}
             >
-              {props.retryLabel ?? '重试'}
+              {props.retryLabel ?? t('ui.action.retry')}
             </Button>
           </If>
         </View>

@@ -43,7 +43,7 @@ pub struct CategoryParams {
 pub struct CategoryFilterOption {
     /// Exact allowlisted protocol value.
     pub id: String,
-    /// Bounded public display name.
+    /// Bounded public display name; empty for fixed options clients localize by id.
     pub label: String,
 }
 
@@ -52,7 +52,7 @@ pub struct CategoryFilterOption {
 pub struct CategoryFilterRow {
     /// One of the eight supported protocol filter kinds.
     pub r#type: String,
-    /// Stable reference-client Chinese label.
+    /// Display label; empty when clients derive it from the stable type.
     pub label: String,
     /// Ordered unique nonempty supported options.
     pub options: Vec<CategoryFilterOption>,

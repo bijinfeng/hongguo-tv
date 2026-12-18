@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Text, Image, View, type JSX, type ViewRef } from 'nsh';
 import {
   Button,
@@ -18,6 +19,7 @@ import {
   UiText,
 } from '@hongguo/ui';
 import type { AccountUiState } from '../../account-state';
+import { resolveText } from '../../i18n';
 import type { LoginDialogProps } from './login-contract';
 
 /** Common dialog semantics, with focus order and content supplied by the product view. */
@@ -31,7 +33,7 @@ export function LoginDialogFrame(
     <Dialog
       open={props.open}
       onOpenChange={({ open }) => props.onOpenChange(open)}
-      accessibilityLabel="登录账号"
+      accessibilityLabel={t('account.signInButton')}
       onOpen={props.onOpen}
       onClose={props.returnFocus}
     >
@@ -39,7 +41,7 @@ export function LoginDialogFrame(
         <RemoteFocusScope />
         <DialogHeader testID="account-login-dialog">
           <DialogTitle>
-            <Text>{'登录账号'}</Text>
+            <Text>{t('account.signInButton')}</Text>
           </DialogTitle>
         </DialogHeader>
         {props.children}
@@ -56,7 +58,7 @@ export function LoginQrCode(props: { view: AccountUiState; placeholder: JSX.Elem
         <ContentArrival>
           <Image
             src={props.view.login?.image}
-            accessibilityLabel="红果 App 登录二维码"
+            accessibilityLabel={t('account.qr.imageLabel')}
             style={{ width: 224, height: 224 }}
           />
         </ContentArrival>
@@ -75,17 +77,21 @@ export function LoginPhoneFields(
     buttonClass?: string;
   },
 ) {
-  const phoneError = () => (props.view.errorField === 'phone' ? props.view.error : '');
-  const codeError = () => (props.view.errorField === 'code' ? props.view.error : '');
+  const phoneError = () => (props.view.errorField === 'phone' ? resolveText(props.view.error) : '');
+  const codeError = () => (props.view.errorField === 'code' ? resolveText(props.view.error) : '');
+  const sendCodeLabel = () =>
+    props.view.retryIn
+      ? t('account.phone.retryIn', { seconds: props.view.retryIn })
+      : t('account.phone.sendCode');
   return (
     <>
       <Field invalid={!!phoneError()}>
         <FieldLabel>
-          <Text>手机号</Text>
+          <Text>{t('account.phone.label')}</Text>
         </FieldLabel>
         <RemoteTextEntry
           activation={props.activation}
-          label="手机号"
+          label={t('account.phone.label')}
           value={props.view.phone}
           keyboardType="phone-pad"
           autoComplete="tel"
@@ -105,13 +111,13 @@ export function LoginPhoneFields(
       </Field>
       <Field invalid={!!codeError()}>
         <FieldLabel>
-          <Text>验证码</Text>
+          <Text>{t('account.code.label')}</Text>
         </FieldLabel>
         <View class="flex-row items-center gap-3">
           <View class="flex-1 min-w-0">
             <RemoteTextEntry
               activation={props.activation}
-              label="验证码"
+              label={t('account.code.label')}
               value={props.view.code}
               keyboardType="number-pad"
               autoComplete="one-time-code"
@@ -134,11 +140,9 @@ export function LoginPhoneFields(
               void props.flow.sendCode();
             }}
             testID="account-send-code"
-            accessibilityLabel={
-              props.view.retryIn ? `${props.view.retryIn} 秒后重试` : '获取验证码'
-            }
+            accessibilityLabel={sendCodeLabel()}
           >
-            {props.view.retryIn ? `${props.view.retryIn} 秒后重试` : '获取验证码'}
+            {sendCodeLabel()}
           </Button>
         </View>
         <If when={codeError()}>
@@ -155,14 +159,16 @@ export function LoginMfaDetails(props: { login: AccountUiState['login'] }) {
   return (
     <>
       <UiText>
-        使用 {props.login?.phone || '当前手机号'} 向 {props.login?.sms_number || '指定号码'}{' '}
-        发送以下短信
+        {t('account.mfa.instruction', {
+          phone: props.login?.phone || t('account.mfa.currentPhone'),
+          number: props.login?.sms_number || t('account.mfa.designatedNumber'),
+        })}
       </UiText>
-      <UiText selectable>{props.login?.sms_content || '短信内容暂不可用'}</UiText>
+      <UiText selectable>{props.login?.sms_content || t('account.mfa.smsUnavailable')}</UiText>
       <If when={props.login?.sms_image}>
         <Image
           src={props.login?.sms_image}
-          accessibilityLabel="上行短信验证二维码"
+          accessibilityLabel={t('account.mfa.qrLabel')}
           style={{ width: 224, height: 224 }}
         />
       </If>
@@ -178,9 +184,9 @@ export function LoginCancel(props: Pick<LoginDialogProps, 'flow'> & { class?: st
       onPress={() => {
         void props.flow.cancel().catch(() => {});
       }}
-      accessibilityLabel="取消登录"
+      accessibilityLabel={t('account.cancelSignIn')}
     >
-      {'取消登录'}
+      {t('account.cancelSignIn')}
     </Button>
   );
 }

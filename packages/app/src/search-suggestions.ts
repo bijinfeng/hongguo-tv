@@ -1,11 +1,14 @@
-import { cleanup, effect, signal } from 'nsh';
+import { cleanup, effect, locale, signal } from 'nsh';
+import { t } from 'nsh/i18n';
 import {
   type SearchSuggestion,
   type SearchSuggestions,
   type captureRequest,
 } from '@hongguo/core-client';
 import { suggestionInput } from './search-input';
+import { resolveText, text, type LocalizedText } from './i18n';
 import { HONGGUO_PROVIDER_ID, validActorId, validSeriesId } from './content-identity';
+import { reportFailure } from './diagnostics';
 
 const itemProvider = (item: SearchSuggestion) => item.provider_id ?? HONGGUO_PROVIDER_ID;
 export const suggestionAction = (item: SearchSuggestion) =>
@@ -33,6 +36,17 @@ export const suggestionTestID = (item: SearchSuggestion) => {
     : `suggestion-${itemProvider(item)}-${action}:${native}`;
 };
 
+/** Upstream metadata plus the localized episode count; whole phrases stay in the catalog. */
+export function suggestionMeta(item: SearchSuggestion): string | undefined {
+  const meta = item.meta?.trim();
+  const count = item.episode_count;
+  if (count === undefined) return meta || undefined;
+  const episodes = t('search.suggestions.episodeCount', {
+    count: new Intl.NumberFormat(locale()).format(count),
+  });
+  return meta ? t('search.suggestions.metaWithEpisodes', { meta, episodes }) : episodes;
+}
+
 /** One input interaction; a response can act only while it still owns the current draft. */
 export function createSearchSuggestions(
   request: ReturnType<typeof captureRequest>,
@@ -44,7 +58,7 @@ export function createSearchSuggestions(
   const composing = signal(false);
   const data = signal<SearchSuggestions | undefined>(undefined);
   const loading = signal(false);
-  const error = signal('');
+  const errorState = signal<LocalizedText | undefined>(undefined);
   const refresh = signal(0);
   let cached: { query: string; provider?: string; data: SearchSuggestions } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -72,7 +86,7 @@ export function createSearchSuggestions(
     if (cached?.query !== query || cached.provider !== providerId) {
       cached = undefined;
       data.set(undefined);
-      error.set('');
+      errorState.set(undefined);
     }
     if (!available) engaged.set(false);
     if (!available || !enabled || marked || !query) return;
@@ -93,7 +107,7 @@ export function createSearchSuggestions(
         providerId === provider() &&
         eligible();
       loading.set(true);
-      error.set('');
+      errorState.set(undefined);
       try {
         const result = await request<SearchSuggestions>(
           `/api/v1/search/suggestions?q=${encodeURIComponent(query)}${providerId ? `&provider_id=${encodeURIComponent(providerId)}` : ''}`,
@@ -112,8 +126,11 @@ export function createSearchSuggestions(
         cached = { query, ...(providerId ? { provider: providerId } : {}), data: current };
         data.set(current);
       } catch (cause) {
-        if (owns())
-          error.set(`建议加载失败：${cause instanceof Error ? cause.message : String(cause)}`);
+        if (owns()) {
+          console.warn('建议加载失败', cause);
+          reportFailure('catalog', '加载搜索建议', cause);
+          errorState.set(text('search.suggestions.loadError'));
+        }
       } finally {
         if (owns()) {
           loading.set(false);
@@ -129,9 +146,9 @@ export function createSearchSuggestions(
   return {
     composing,
     loading,
-    error,
+    error: () => resolveText(errorState()),
     items: () => data()?.items ?? [],
-    open: () => eligible() && (data() !== undefined || loading() || !!error()),
+    open: () => eligible() && (data() !== undefined || loading() || !!errorState()),
     focus() {
       engaged.set(true);
     },

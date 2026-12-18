@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Scroll, View, fontScale, reduceMotion, signal, type ViewRef } from 'nsh';
 import {
   CardControls,
@@ -8,9 +9,10 @@ import {
   type ProductTarget,
 } from '@hongguo/ui';
 
-import type { SeasonsController } from './seasons';
+import { seasonTitle, type SeasonsController } from './seasons';
 import type { Drama, SeriesSeason } from '@hongguo/core-client';
 import { dramaIdentity } from './content-identity';
+import { dramaTitle } from './content-labels';
 
 export interface SeasonPickerProps {
   seasons: SeasonsController;
@@ -39,16 +41,16 @@ export function SeasonPicker(props: SeasonPickerProps) {
     if (props.seasons.select(id)) props.onChange?.(id);
   };
   const playbackStatus = (drama: Drama) => {
-    if (dramaIdentity(drama) === props.playingIdentity) return '播放中';
+    if (dramaIdentity(drama) === props.playingIdentity) return t('season.status.playing');
     const saved = props.resume?.(drama);
-    return saved?.video_id && !saved.completed ? '可续播' : undefined;
+    return saved?.video_id && !saved.completed ? t('season.status.resume') : undefined;
   };
   const status = (row: SeriesSeason) =>
     row.upcoming
-      ? '待上线'
+      ? t('season.status.upcoming')
       : !row.playable
-        ? '暂不可观看'
-        : (playbackStatus(row.drama) ?? '可观看');
+        ? t('season.status.unavailable')
+        : (playbackStatus(row.drama) ?? t('season.status.watchable'));
   const missingSource = () => {
     const source = props.seasons.source();
     return source && !props.seasons.items().some((row) => row.drama.series_id === source.series_id)
@@ -77,7 +79,7 @@ export function SeasonPicker(props: SeasonPickerProps) {
             contentStyle={{ padding: inset() }}
           >
             <View onLayout={({ bounds }) => contentHeight.set(bounds.size.height)}>
-              <CardControls label="系列选季" class="gap-3 flex-nowrap items-start">
+              <CardControls label={t('season.picker')} class="gap-3 flex-nowrap items-start">
                 <If when={missingSource()}>
                   {(source) => {
                     let ref: ViewRef | undefined;
@@ -85,7 +87,7 @@ export function SeasonPicker(props: SeasonPickerProps) {
                       <SeasonChoice
                         testID="season-source"
                         size={size()}
-                        title={source().title}
+                        title={dramaTitle(source().title)}
                         status={playbackStatus(source())}
                         selected={props.seasons.selectedId() === source().series_id}
                         buttonRef={(value) => (ref = value)}
@@ -107,7 +109,7 @@ export function SeasonPicker(props: SeasonPickerProps) {
                       <SeasonChoice
                         testID={`season-${item().drama.series_id}`}
                         size={size()}
-                        title={item().label?.trim() || item().drama.title}
+                        title={seasonTitle(item())}
                         status={status(item())}
                         selected={props.seasons.selectedId() === item().drama.series_id}
                         buttonRef={(value) => (ref = value)}

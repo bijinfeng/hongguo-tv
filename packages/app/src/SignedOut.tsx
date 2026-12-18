@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import {
   Button,
   Empty,
@@ -20,9 +21,9 @@ import { createPersonalPageFocus, personalAccountScope } from './business-row';
  * page from three metres away.
  */
 const subjects = {
-  following: { label: '追更', icon: Bell },
-  reservations: { label: '预约', icon: CalendarDays },
-  notifications: { label: '更新提醒', icon: BellRing },
+  following: { labelKey: 'following.title', icon: Bell },
+  reservations: { labelKey: 'reminders.title', icon: CalendarDays },
+  notifications: { labelKey: 'notifications.title', icon: BellRing },
 } as const;
 
 export type PersonalSubject = keyof typeof subjects;
@@ -45,7 +46,7 @@ export function SignedOut(props: {
         <EmptyMedia variant="icon">
           <Icon icon={subject().icon} />
         </EmptyMedia>
-        <EmptyTitle>{`${subject().label}需要登录`}</EmptyTitle>
+        <EmptyTitle>{t('account.signInRequired', { subject: t(subject().labelKey) })}</EmptyTitle>
         <EmptyDescription>{props.benefit}</EmptyDescription>
       </EmptyHeader>
       <If when={action}>
@@ -90,9 +91,9 @@ export function SignedOutLogin(props: {
           { openLogin: true },
         );
       }}
-      accessibilityLabel="登录账号"
+      accessibilityLabel={t('account.signInButton')}
     >
-      {'登录账号'}
+      {t('account.signInButton')}
     </Button>
   );
 }

@@ -1,4 +1,6 @@
+import { t } from 'nsh/i18n';
 import type { ReservationItem, ReservationTarget } from '@hongguo/core-client';
+import { unixStampLabel } from '../format';
 
 /** Exact reservation identity; an item identifier never becomes a playable series identifier. */
 export function sameReservationTarget(a?: ReservationTarget, b?: ReservationTarget): boolean {
@@ -14,7 +16,7 @@ export type ReservationMode = 'upcoming' | 'online';
 export const reservationModes: readonly ReservationMode[] = ['upcoming', 'online'];
 
 export const reservationModeLabel = (mode: ReservationMode) =>
-  mode === 'online' ? '已上线' : '待上线';
+  mode === 'online' ? t('reminders.mode.online') : t('reminders.mode.upcoming');
 
 /** A page row writes through its own reservation item, never through the series it may name. */
 export function reservationItemTarget(item: ReservationItem): ReservationTarget {
@@ -30,7 +32,5 @@ export function reservationItemId(item: ReservationItem): string {
 export function reservationPublishLabel(item: ReservationItem): string {
   if (item.publish_text) return item.publish_text;
   if (!item.publish_time) return '';
-  const date = new Date((item.publish_time + 8 * 3600) * 1000);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getUTCFullYear()}年${date.getUTCMonth() + 1}月${date.getUTCDate()}日 ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} 上线`;
+  return t('reminders.publish.releaseAt', { time: unixStampLabel(item.publish_time) });
 }

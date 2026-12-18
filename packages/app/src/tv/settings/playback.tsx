@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { ToggleGroup, ToggleGroupItem } from 'nsh-longbridge';
 import { SettingsDivider, SettingsRow, SettingsSection, SettingsToggleRow } from '@hongguo/ui';
 import { playbackRateOptions } from '../../pages/settings/content';
@@ -12,9 +13,9 @@ export function SettingsPlayback(props: { store: Store }) {
   const rowError = (key: 'autoplayNext' | 'rememberPosition' | 'defaultRate') =>
     settings.failedKey() === key ? settings.error() : undefined;
   return (
-    <SettingsSection title="播放">
+    <SettingsSection title={t('settings.playback.title')}>
       <SettingsToggleRow
-        label="自动播放下一集"
+        label={t('settings.playback.autoplayNext')}
         rowTestID="settings-autoplay-row"
         testID="settings-autoplay"
         checked={settings.autoplayNext()}
@@ -23,11 +24,11 @@ export function SettingsPlayback(props: { store: Store }) {
         onChange={(checked) => settings.setAutoplayNext(checked)}
         error={rowError('autoplayNext')}
         onRetry={settings.retry}
-        retryLabel="重试保存"
+        retryLabel={t('settings.action.retrySave')}
       />
       <SettingsDivider testID="settings-autoplay-divider" />
       <SettingsToggleRow
-        label="记住播放位置"
+        label={t('settings.playback.rememberPosition')}
         rowTestID="settings-remember-row"
         testID="settings-remember"
         checked={settings.rememberPosition()}
@@ -36,26 +37,26 @@ export function SettingsPlayback(props: { store: Store }) {
         onChange={(checked) => settings.setRememberPosition(checked)}
         error={rowError('rememberPosition')}
         onRetry={settings.retry}
-        retryLabel="重试保存"
+        retryLabel={t('settings.action.retrySave')}
       />
       <SettingsDivider testID="settings-remember-divider" />
       <SettingsRow
-        label="默认倍速"
+        label={t('settings.playback.defaultRate')}
         testID="settings-rate-row"
         error={rowError('defaultRate')}
         onRetry={settings.retry}
-        retryLabel="重试保存"
+        retryLabel={t('settings.action.retrySave')}
       >
         <ToggleGroup
           value={[settings.defaultRate()]}
           onChange={({ value }) => {
             if (value[0] !== undefined) settings.setDefaultRate(value[0] as PlaybackRate);
           }}
-          accessibilityLabel="默认倍速"
+          accessibilityLabel={t('settings.playback.defaultRate')}
           disabled={!settings.loaded()}
           testID="settings-rate"
         >
-          <Each of={playbackRateOptions} key={(option) => option.value}>
+          <Each of={playbackRateOptions()} key={(option) => option.value}>
             {(option) => (
               <ToggleGroupItem
                 value={option().value}

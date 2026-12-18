@@ -1,6 +1,7 @@
 import { CoreError } from '@hongguo/core-client';
 import { playbackLease } from '../../playback';
 import { errorMessage } from '../../error-messages';
+import { text, type LocalizedText } from '../../i18n';
 import { reportFailure } from '../../diagnostics';
 import { prepareErrorCodes, type Media, type Representation } from './media';
 
@@ -10,7 +11,7 @@ export interface MediaLeaseSink {
   preparing: { set(value: boolean): void };
   loaded: { set(value: boolean): void };
   buffering: { set(value: boolean): void };
-  error: { set(value: string): void };
+  error: { set(value: LocalizedText | undefined): void };
   qualities: { set(value: string[]): void };
   /** The stage should forget the old video element before a new source prepares. */
   onPending: () => void;
@@ -31,7 +32,7 @@ export function createMediaLease(sink: MediaLeaseSink) {
       sink.preparing.set(true);
       sink.loaded.set(false);
       sink.buffering.set(false);
-      sink.error.set('');
+      sink.error.set(undefined);
     },
     ready(info, revision) {
       sink.media.set({ info, revision });
@@ -54,8 +55,8 @@ export function createMediaLease(sink: MediaLeaseSink) {
       sink.preparing.set(false);
       sink.error.set(
         reason instanceof CoreError && reason.status === 501
-          ? '当前服务暂不支持播放，请稍后重试。'
-          : errorMessage(reason, '播放失败'),
+          ? text('player.unsupported')
+          : errorMessage(reason, 'errors.operation.playback'),
       );
       sink.onFailed();
     },

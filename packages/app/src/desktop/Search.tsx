@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { PageScroll } from './PageScroll';
 import { PosterCollection } from './PosterCollection';
 import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
@@ -23,7 +24,7 @@ export function Search(props: { store: Store }) {
       store={props.store}
       page={page}
       resultsTestID="results-grid"
-      moreLabel="查看更多结果"
+      moreLabel={t('search.more')}
       moreInlineError
       moreCentered
       onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}
@@ -59,16 +60,16 @@ export function Search(props: { store: Store }) {
                 class="flex-row flex-wrap items-center justify-between"
                 style={{ gap: space('xs') }}
               >
-                <UiText role="page">搜索</UiText>
+                <UiText role="page">{t('nav.search')}</UiText>
                 <If when={props.store.query()}>
                   <Button
                     testID="clear-query"
                     variant="ghost"
                     size="sm"
                     onPress={props.store.clearQuery}
-                    accessibilityLabel="清除搜索"
+                    accessibilityLabel={t('search.clearQuery')}
                   >
-                    {'清除搜索'}
+                    {t('search.clearQuery')}
                   </Button>
                 </If>
               </View>
@@ -85,16 +86,20 @@ export function Search(props: { store: Store }) {
             <If
               when={page.items().length > 0}
               else={
-                <PosterGridSkeleton testID="search-pending" label="正在找剧" rowGap={posterGap()} />
+                <PosterGridSkeleton
+                  testID="search-pending"
+                  label={t('browse.loading')}
+                  rowGap={posterGap()}
+                />
               }
             >
-              <Text class="text-base text-muted-foreground">正在找剧…</Text>
+              <Text class="text-base text-muted-foreground">{t('browse.loadingProgress')}</Text>
             </If>
           }
           discoveryVariant="secondary"
           discoveryTitle={page.discoveryTitle}
           resultsTestID="results-grid"
-          moreLabel="查看更多结果"
+          moreLabel={t('search.more')}
           moreInlineError
           moreCentered
           onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}

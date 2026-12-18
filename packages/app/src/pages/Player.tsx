@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import {
   Scroll,
   View,
@@ -20,7 +21,9 @@ import { play, type Drama, type Episode } from '@hongguo/core-client';
 import { type Store } from '../store';
 import { playbackActivity } from '../playback';
 import { dramaIdentity, episodeIdentity as contentEpisodeIdentity } from '../content-identity';
+import { resolveText, text, type LocalizedText } from '../i18n';
 import { createPlayerStatistics } from './player/statistics';
+import { actorName, dramaTitle } from '../content-labels';
 import { createMediaLease } from './player/media-session';
 import { watchContentType } from '../watch-statistics';
 import { playbackTime as timeLabel } from '../format';
@@ -127,7 +130,8 @@ export function Player(props: {
   const completed = signal(false);
   const position = signal(0);
   const duration = signal(0);
-  const error = signal('');
+  const errorState = signal<LocalizedText | undefined>(undefined);
+  const error = () => resolveText(errorState());
   const toastErrors = useErrorToast(() => (active() ? error() : undefined));
   useErrorToast(() => (active() && completed() ? seasons.nextError() : undefined));
   const buffering = signal(false);
@@ -196,14 +200,18 @@ export function Player(props: {
   const playbackMeta = () => {
     const drama = props.drama;
     const total = drama.episode_count ?? drama.episodes?.length;
-    return [`第 ${props.episode.index} 集`, total ? `共 ${total} 集` : '', ...(drama.tags ?? [])]
+    return [
+      t('episode.label', { episode: props.episode.index }),
+      total ? t('episode.total', { count: total }) : '',
+      ...(drama.tags ?? []),
+    ]
       .filter(Boolean)
       .join(' · ');
   };
   /** The TV title already names the episode, so this line carries only the rest. */
   const episodeTotal = () => {
     const total = props.drama.episode_count ?? props.drama.episodes?.length;
-    return total ? `共 ${total} 集` : '';
+    return total ? t('episode.total', { count: total }) : '';
   };
   const episodeCount = () =>
     props.drama.episode_count ?? props.drama.episodes?.length ?? seasons.items().length;
@@ -212,7 +220,10 @@ export function Player(props: {
     const detail = seasonDetail.drama();
     const actors =
       detail && 'actors' in detail && Array.isArray(detail.actors) ? detail.actors : [];
-    if (actors.length > 0) return actors.slice(0, 3).map((actor) => `演员·${actor.name}`);
+    if (actors.length > 0)
+      return actors
+        .slice(0, 3)
+        .map((actor) => t('player.actorBadge', { name: actorName(actor.name) }));
     return (props.drama.tags ?? []).slice(0, 3);
   };
   const { session, statistics, statisticsSampleTime } = createPlayerStatistics(
@@ -228,7 +239,7 @@ export function Player(props: {
     preparing,
     loaded,
     buffering,
-    error,
+    error: errorState,
     qualities,
     onPending: () => {
       video = undefined;
@@ -236,6 +247,7 @@ export function Player(props: {
     onFailed: () => layer.set('controls'),
   });
   const enabled = () => loaded() && !error() && !preparing();
+  const playPauseLabel = () => (paused() || !enabled() ? t('player.play') : t('player.pause'));
   const running = () =>
     enabled() && active() && lifecycle() === 'active' && !paused() && !buffering() && !completed();
   const playingIdentity = () => (running() && advancing() ? dramaIdentity(props.drama) : undefined);
@@ -666,7 +678,11 @@ export function Player(props: {
             class="flex-1 min-w-0"
             style={{ gap: space('xxs') }}
             accessible
-            accessibilityLabel={`${props.store.providerName(props.drama.provider_id)} · ${props.drama.title} · 第 ${props.episode.index} 集`}
+            accessibilityLabel={t('player.heading', {
+              provider: props.store.providerName(props.drama.provider_id),
+              title: dramaTitle(props.drama.title),
+              episode: props.episode.index,
+            })}
           >
             <CinemaText testID="player-heading-meta" appearance="page" variant="time" lines={1}>
               {playbackMeta()}
@@ -706,7 +722,7 @@ export function Player(props: {
                 // The resting poster composition is a desktop reading of the draft. TV draws its
                 // own full-stage video with overlay controls, so it keeps no poster layer.
                 image={tv ? undefined : poster()}
-                imageTitle={props.drama.title}
+                imageTitle={dramaTitle(props.drama.title)}
                 posterVisible={!loaded()}
                 height={tv ? windowSize().height : stageHeight()}
               >
@@ -825,7 +841,7 @@ export function Player(props: {
                             return;
                           }
                           console.warn('播放媒体失败', { code, revision });
-                          error.set('播放失败，请重试。');
+                          errorState.set(text('player.playbackFailed'));
                         }}
                         onEnd={() => {
                           if (
@@ -855,11 +871,11 @@ export function Player(props: {
                     label={
                       tv
                         ? layer() === 'seek-preview'
-                          ? '确认播放位置'
-                          : '显示播放控制'
+                          ? t('player.stageAction.confirmSeek')
+                          : t('player.stageAction.showControls')
                         : paused()
-                          ? '播放画面'
-                          : '暂停画面'
+                          ? t('player.stageAction.play')
+                          : t('player.stageAction.pause')
                     }
                     showPlay={
                       props.layout.showPlay && paused() && !buffering() && !completed() && !error()
@@ -902,29 +918,31 @@ export function Player(props: {
                           </View>
                           <View class="items-center w-full" style={{ gap: space('xs') }}>
                             <CinemaText variant="title" align="center">
-                              播放遇到问题
+                              {t('player.errorTitle')}
                             </CinemaText>
                             <CinemaText align="center">
-                              {`来源：${props.store.providerName(props.drama.provider_id)}`}
+                              {t('player.source', {
+                                provider: props.store.providerName(props.drama.provider_id),
+                              })}
                             </CinemaText>
                             <If when={!toastErrors}>
                               <CinemaText align="center">{error()}</CinemaText>
                             </If>
                           </View>
-                          <CinemaButton label="重试" onPress={refresh} />
+                          <CinemaButton label={t('player.retry')} onPress={refresh} />
                         </If>
                         <If when={!error()}>
                           <CinemaText variant="title" align="center">
                             {completed()
-                              ? '本集已播完'
+                              ? t('player.ended')
                               : preparing()
-                                ? '正在准备播放…'
-                                : '正在缓冲…'}
+                                ? t('player.preparing')
+                                : t('player.buffering')}
                           </CinemaText>
                         </If>
                         <If when={completed() && !next()}>
                           <If when={seasons.nextLoading()}>
-                            <CinemaText align="center">正在加载下一季…</CinemaText>
+                            <CinemaText align="center">{t('player.loadingNextSeason')}</CinemaText>
                           </If>
                           <If when={seasons.nextStatus()}>
                             <CinemaText align="center">{seasons.nextStatus()}</CinemaText>
@@ -935,11 +953,11 @@ export function Player(props: {
                             </If>
                             <CinemaButton
                               testID="player-next-season-retry"
-                              label="重试下一季"
+                              label={t('player.nextSeasonRetry')}
                               onPress={() => void nextSeason(true)}
                             />
                           </If>
-                          <CinemaButton label="重新播放" icon={Play} onPress={toggle} />
+                          <CinemaButton label={t('player.replay')} icon={Play} onPress={toggle} />
                         </If>
                       </View>
                     </View>
@@ -969,8 +987,11 @@ export function Player(props: {
                     />
                     <View class="min-w-0 flex-1">
                       <CinemaText variant="title" lines={1}>
-                        {props.store.providerName(props.drama.provider_id)} · {props.drama.title} ·
-                        第 {props.episode.index} 集
+                        {t('player.heading', {
+                          provider: props.store.providerName(props.drama.provider_id),
+                          title: dramaTitle(props.drama.title),
+                          episode: props.episode.index,
+                        })}
                       </CinemaText>
                     </View>
                     <CinemaText>{episodeTotal()}</CinemaText>
@@ -979,13 +1000,13 @@ export function Player(props: {
                 <CinemaControls visible={layer() !== 'hidden'} variant="overlay">
                   <If when={layer() === 'seek-preview'}>
                     <CinemaText variant="preview">
-                      定位到 {timeLabel(preview() ?? position())} · 确认键应用，返回键取消
+                      {t('player.seekPreview', { time: timeLabel(preview() ?? position()) })}
                     </CinemaText>
                   </If>
                   <View class="flex-row items-center" style={{ gap: 14 }}>
                     <CinemaSlider
                       testID="player-timeline"
-                      label="播放进度"
+                      label={t('player.progress')}
                       tv
                       value={preview() ?? position()}
                       max={duration()}
@@ -1005,7 +1026,7 @@ export function Player(props: {
                   <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
                     <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
                       <CinemaButton
-                        label={paused() || !enabled() ? '播放' : '暂停'}
+                        label={playPauseLabel()}
                         icon={paused() || !enabled() ? Play : Pause}
                         disabled={!enabled()}
                         buttonRef={(ref) => {
@@ -1014,19 +1035,19 @@ export function Player(props: {
                         onPress={toggle}
                       />
                       <CinemaButton
-                        label="后退 10 秒"
+                        label={t('player.back10')}
                         icon={ChevronLeft}
                         disabled={!enabled()}
                         onPress={() => seek(position() - 10)}
                       />
                       <CinemaButton
-                        label="前进 10 秒"
+                        label={t('player.forward10')}
                         icon={ChevronRight}
                         disabled={!enabled()}
                         onPress={() => seek(position() + 10)}
                       />
                       <CinemaButton
-                        label="下一集"
+                        label={t('player.nextEpisode')}
                         icon={SkipForward}
                         disabled={!next()}
                         onPress={nextEpisode}
@@ -1038,7 +1059,7 @@ export function Player(props: {
                     >
                       <CinemaButton
                         testID="player-episode-panel"
-                        label="选集"
+                        label={t('episode.episodes')}
                         icon={List}
                         buttonRef={(ref) => {
                           panelRef = ref;
@@ -1050,7 +1071,7 @@ export function Player(props: {
                       />
                       <CinemaButton
                         testID="player-more"
-                        label="更多"
+                        label={t('player.more')}
                         icon={Settings}
                         buttonRef={(ref) => {
                           moreRef = ref;
@@ -1084,7 +1105,7 @@ export function Player(props: {
                         headingLevel={2}
                         lines={1}
                       >
-                        {props.drama.title}
+                        {dramaTitle(props.drama.title)}
                       </CinemaText>
                       <If when={stageBadges().length > 0}>
                         <View class="flex-row flex-wrap" style={{ gap: 6 }}>
@@ -1108,8 +1129,8 @@ export function Player(props: {
                       </If>
                       <CinemaButton
                         testID="player-stage-episodes"
-                        label="选集"
-                        displayLabel={`选集 · 全${episodeCount()}集`}
+                        label={t('episode.episodes')}
+                        displayLabel={t('player.episodesDisplay', { count: episodeCount() })}
                         endIcon={ChevronRight}
                         quiet
                         labelStyle={{ color: token('cinema-foreground') }}
@@ -1136,7 +1157,7 @@ export function Player(props: {
                     >
                       <CinemaSlider
                         testID="player-timeline"
-                        label="播放进度"
+                        label={t('player.progress')}
                         media
                         value={preview() ?? position()}
                         max={duration()}
@@ -1162,7 +1183,7 @@ export function Player(props: {
                       <CinemaButton
                         media
                         iconOnly
-                        label={paused() || !enabled() ? '播放' : '暂停'}
+                        label={playPauseLabel()}
                         icon={paused() || !enabled() ? Play : Pause}
                         disabled={!enabled()}
                         buttonRef={(ref) => {
@@ -1173,7 +1194,7 @@ export function Player(props: {
                       <CinemaButton
                         media
                         iconOnly
-                        label="下一集"
+                        label={t('player.nextEpisode')}
                         icon={SkipForward}
                         disabled={!next()}
                         onPress={nextEpisode}
@@ -1187,11 +1208,11 @@ export function Player(props: {
                       <View class="flex-1" />
                       <CinemaMenu
                         testID="player-quality"
-                        label="清晰度"
+                        label={t('player.quality')}
                         value={quality()}
-                        displayValue={quality() || media()?.info.quality || '自动'}
+                        displayValue={quality() || media()?.info.quality || t('player.qualityAuto')}
                         items={[
-                          { value: '', title: '自动' },
+                          { value: '', title: t('player.qualityAuto') },
                           ...qualities().map((value) => ({ value, title: value })),
                         ]}
                         disabled={!enabled()}
@@ -1203,9 +1224,9 @@ export function Player(props: {
                       />
                       <CinemaMenu
                         testID="player-rate"
-                        label="播放速度"
+                        label={t('player.speed')}
                         value={rate()}
-                        displayValue="倍速"
+                        displayValue={t('player.speedShort')}
                         items={PLAYBACK_RATES.map((value) => ({
                           value,
                           title: `${value}×`,
@@ -1226,7 +1247,7 @@ export function Player(props: {
                           testID="player-fullscreen"
                           media
                           iconOnly
-                          label={fullScreen() ? '退出全屏' : '全屏'}
+                          label={fullScreen() ? t('player.exitFullscreen') : t('player.fullscreen')}
                           icon={fullScreen() ? Minimize : Maximize}
                           buttonRef={(ref) => {
                             fullScreenRef = ref;
@@ -1257,22 +1278,27 @@ export function Player(props: {
           </If>
         </View>
       </Scroll>
-      <EpisodePanel open={panel()} onClose={closePanel} cinema={panelCinema()} label="选集">
+      <EpisodePanel
+        open={panel()}
+        onClose={closePanel}
+        cinema={panelCinema()}
+        label={t('episode.episodes')}
+      >
         <View class="flex-row items-center justify-between">
           <If
             when={panelCinema()}
             else={
               <UiText role="title" accessibilityLevel={2} testID="player-episodes-panel-title">
-                选集
+                {t('episode.episodes')}
               </UiText>
             }
           >
             <CinemaText variant="title" headingLevel={2} testID="player-episodes-panel-title">
-              选集
+              {t('episode.episodes')}
             </CinemaText>
           </If>
           <CinemaButton
-            label="关闭选集"
+            label={t('player.episodePanelClose')}
             icon={X}
             iconOnly
             transport={props.layout.transport}
@@ -1296,41 +1322,51 @@ export function Player(props: {
           },
         )}
       </EpisodePanel>
-      <EpisodePanel open={more()} onClose={closeMore} cinema={panelCinema()} label="播放设置">
+      <EpisodePanel
+        open={more()}
+        onClose={closeMore}
+        cinema={panelCinema()}
+        label={t('player.playbackSettings')}
+      >
         <View class="flex-row items-center justify-between">
           <If
             when={panelCinema()}
             else={
               <UiText role="title" accessibilityLevel={2} testID="player-settings-panel-title">
-                播放设置
+                {t('player.playbackSettings')}
               </UiText>
             }
           >
             <CinemaText variant="title" headingLevel={2} testID="player-settings-panel-title">
-              播放设置
+              {t('player.playbackSettings')}
             </CinemaText>
           </If>
-          <CinemaButton label="关闭播放设置" icon={X} iconOnly onPress={closeMore} />
+          <CinemaButton
+            label={t('player.playbackSettingsClose')}
+            icon={X}
+            iconOnly
+            onPress={closeMore}
+          />
         </View>
         <View testID="focus-entry-playback-settings" style={{ gap: space('lg') }}>
-          <CinemaSettingRow label="倍速" cinema={panelCinema()}>
+          <CinemaSettingRow label={t('player.speedShort')} cinema={panelCinema()}>
             {/* Five rates, all on the row: the panel is already an overlay, so a popup here would be
                 a second overlay a remote has to enter, walk and leave. 清晰度 no longer closes the
                 panel on choice either, so both rows behave the same way. */}
             <CinemaChips
-              label="播放速度"
+              label={t('player.speed')}
               value={rate()}
               items={PLAYBACK_RATES.map((value) => ({ value, title: `${value}×` }))}
               disabled={!enabled()}
               onChange={(value) => rate.set(value as PlaybackRate)}
             />
           </CinemaSettingRow>
-          <CinemaSettingRow label="清晰度" cinema={panelCinema()}>
+          <CinemaSettingRow label={t('player.quality')} cinema={panelCinema()}>
             <CinemaChips
-              label="清晰度"
+              label={t('player.quality')}
               value={quality()}
               items={[
-                { value: '', title: '自动' },
+                { value: '', title: t('player.qualityAuto') },
                 ...qualities().map((value) => ({ value, title: value })),
               ]}
               disabled={!enabled()}
@@ -1345,9 +1381,9 @@ export function Player(props: {
               }}
             />
           </CinemaSettingRow>
-          <CinemaSettingRow label="音量" cinema={panelCinema()}>
+          <CinemaSettingRow label={t('player.volume')} cinema={panelCinema()}>
             <CinemaSlider
-              label="音量"
+              label={t('player.volume')}
               compact
               tv={tv}
               value={volume()}

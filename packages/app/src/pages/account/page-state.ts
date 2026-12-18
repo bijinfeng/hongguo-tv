@@ -2,6 +2,7 @@ import { cleanup, effect, lifecycle, signal } from 'nsh';
 import { createAccountState, type AccountUiState } from '../../account-state';
 import { createAccountLibrary } from '../../AccountLibrary';
 import { errorMessage } from '../../error-messages';
+import { resolveText } from '../../i18n';
 import { createAccountContentActions, type AccountContentActions } from './content';
 import { createAccountIdentity } from './identity';
 
@@ -10,7 +11,7 @@ import type { Store } from '../../store';
 const emptyAccountView: AccountUiState = {
   method: 'qr',
   busy: false,
-  error: '',
+  error: undefined,
   country: '+86',
   phone: '',
   code: '',
@@ -50,7 +51,13 @@ export function createAccountPageState(props: {
   });
   cleanup(() => flow.dispose());
   const failure = () =>
-    view().error || errorMessage(store.account.error() || store.account()?.error, '账号操作未完成');
+    resolveText(view().error) ||
+    resolveText(
+      errorMessage(
+        store.account.error() || store.account()?.error,
+        'errors.operation.accountAction',
+      ),
+    );
   const blocked = () => view().busy || identity.loading();
   const qrAllowed = () => store.account()?.qr_login_available === true;
   const phoneAllowed = () => store.account()?.phone_login_available === true;

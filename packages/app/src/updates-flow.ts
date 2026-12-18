@@ -1,57 +1,128 @@
+import { t } from 'nsh/i18n';
 import type { AppUpdate, Updates, UpdatePhase } from './updates';
+
+const phaseTitles: Record<UpdatePhase, () => string> = {
+  initializing: () => t('updates.phase.initializing'),
+  idle: () => t('updates.phase.idle'),
+  checking: () => t('updates.phase.checking'),
+  latest: () => t('updates.phase.latest'),
+  available: () => t('updates.phase.available'),
+  manual: () => t('updates.phase.manual'),
+  downloading: () => t('updates.phase.downloading'),
+  cancelling: () => t('updates.phase.cancelling'),
+  ready: () => t('updates.phase.ready'),
+  saving: () => t('updates.phase.saving'),
+  staging: () => t('updates.phase.staging'),
+  staged: () => t('updates.phase.staged'),
+  interrupted: () => t('updates.phase.interrupted'),
+  installing: () => t('updates.phase.installing'),
+  permission: () => t('updates.phase.permission'),
+  success: () => t('updates.phase.success'),
+  checkError: () => t('updates.phase.checkError'),
+  downloadError: () => t('updates.phase.downloadError'),
+  saveError: () => t('updates.phase.saveError'),
+  installError: () => t('updates.phase.installError'),
+};
 
 /**
  * One copy source for the update phases; the dialog, the settings row and the fixtures render
  * the same words instead of keeping per-surface state machines.
  */
+export function updateTitle(phase: UpdatePhase): string {
+  return phaseTitles[phase]();
+}
+
+/** Live map for existing callers: each entry resolves in the current language when read. */
 export const updateTitles: Record<UpdatePhase, string> = {
-  initializing: '正在打开更新服务',
-  idle: '检查应用更新',
-  checking: '正在检查更新',
-  latest: '已是最新版本',
-  available: '发现新版本',
-  manual: '前往下载更新',
-  downloading: '正在下载更新',
-  cancelling: '正在取消下载',
-  ready: '更新已准备好',
-  saving: '正在保存观看进度',
-  staging: '正在准备安装',
-  staged: '退出应用后完成更新',
-  interrupted: '上次更新未完成',
-  installing: '等待更新完成',
-  permission: '需要允许安装应用',
-  success: '应用已更新',
-  checkError: '无法检查更新',
-  downloadError: '更新下载失败',
-  saveError: '观看进度未能保存',
-  installError: '安装未完成',
+  get initializing() {
+    return updateTitle('initializing');
+  },
+  get idle() {
+    return updateTitle('idle');
+  },
+  get checking() {
+    return updateTitle('checking');
+  },
+  get latest() {
+    return updateTitle('latest');
+  },
+  get available() {
+    return updateTitle('available');
+  },
+  get manual() {
+    return updateTitle('manual');
+  },
+  get downloading() {
+    return updateTitle('downloading');
+  },
+  get cancelling() {
+    return updateTitle('cancelling');
+  },
+  get ready() {
+    return updateTitle('ready');
+  },
+  get saving() {
+    return updateTitle('saving');
+  },
+  get staging() {
+    return updateTitle('staging');
+  },
+  get staged() {
+    return updateTitle('staged');
+  },
+  get interrupted() {
+    return updateTitle('interrupted');
+  },
+  get installing() {
+    return updateTitle('installing');
+  },
+  get permission() {
+    return updateTitle('permission');
+  },
+  get success() {
+    return updateTitle('success');
+  },
+  get checkError() {
+    return updateTitle('checkError');
+  },
+  get downloadError() {
+    return updateTitle('downloadError');
+  },
+  get saveError() {
+    return updateTitle('saveError');
+  },
+  get installError() {
+    return updateTitle('installError');
+  },
 };
 
 /** Settings-row copy for the value column: the same facts in the row's phrasing. */
 export function updateStatusCopy(state: Updates): string {
   const phase = state.phase();
-  if (phase === 'initializing') return '正在打开更新服务';
-  if (phase === 'checking') return '正在检查更新';
-  if (phase === 'latest') return '已是最新版本';
+  if (phase === 'initializing') return t('updates.phase.initializing');
+  if (phase === 'checking') return t('updates.phase.checking');
+  if (phase === 'latest') return t('updates.phase.latest');
   if (phase === 'available') {
     const version = state.update()?.version;
-    return version ? `有新版本 ${version}` : '有新版本可用';
+    return version
+      ? t('updates.status.availableVersion', { version })
+      : t('updates.status.available');
   }
-  if (phase === 'downloading') return '正在下载更新';
-  if (phase === 'cancelling') return '正在取消下载';
-  if (phase === 'ready') return '更新已下载，可以安装';
-  if (phase === 'saving' || phase === 'staging') return '正在准备安装';
-  if (phase === 'staged') return '退出应用后完成更新';
-  if (phase === 'installing') return '正在安装更新';
-  if (phase === 'interrupted') return '上次更新未完成';
-  if (phase === 'success') return '应用已更新';
-  if (phase === 'checkError') return '无法检查更新';
-  if (phase === 'downloadError') return '更新下载失败';
-  if (phase === 'saveError') return '观看进度未能保存';
-  if (phase === 'installError') return '更新安装失败';
-  if (phase === 'permission') return '需要安装权限';
-  if (phase === 'manual') return '请前往发布页面下载';
-  return '尚未检查更新';
+  if (phase === 'downloading') return t('updates.phase.downloading');
+  if (phase === 'cancelling') return t('updates.phase.cancelling');
+  if (phase === 'ready') return t('updates.status.ready');
+  if (phase === 'saving' || phase === 'staging') return t('updates.status.preparing');
+  if (phase === 'staged') return t('updates.phase.staged');
+  if (phase === 'installing') return t('updates.status.installing');
+  if (phase === 'interrupted') return t('updates.phase.interrupted');
+  if (phase === 'success') return t('updates.phase.success');
+  if (phase === 'checkError') return t('updates.phase.checkError');
+  if (phase === 'downloadError') return t('updates.phase.downloadError');
+  if (phase === 'saveError') return t('updates.phase.saveError');
+  if (phase === 'installError') return t('updates.status.installError');
+  if (phase === 'permission') return t('updates.status.permission');
+  if (phase === 'manual') return t('updates.status.manual');
+  return t('updates.status.notChecked');
 }
 
 /** Phases where an operation is in flight and the primary action is unavailable. */
@@ -75,7 +146,12 @@ export function updateSizeText(size: number): string {
 /** The checked candidate line: 新版本 x.y.z · size. */
 export function updateCandidateLine(update: AppUpdate | undefined): string {
   if (!update) return '';
-  return `新版本 ${update.version}${update.size ? ` · ${updateSizeText(update.size)}` : ''}`;
+  return update.size
+    ? t('updates.candidate.withSize', {
+        version: update.version,
+        size: updateSizeText(update.size),
+      })
+    : t('updates.candidate.withoutSize', { version: update.version });
 }
 
 export interface UpdatePrimaryAction {
@@ -95,42 +171,70 @@ export function updatePrimaryAction(
 ): UpdatePrimaryAction | undefined {
   switch (phase) {
     case 'available':
-      return { label: '下载更新', variant: 'primary', run: (state) => void state.download() };
+      return {
+        label: t('updates.action.downloadUpdate'),
+        variant: 'primary',
+        run: (state) => void state.download(),
+      };
     case 'downloadError':
-      return { label: '重新下载', variant: 'primary', run: (state) => void state.download() };
+      return {
+        label: t('updates.action.downloadAgain'),
+        variant: 'primary',
+        run: (state) => void state.download(),
+      };
     case 'ready':
       return {
-        label: tv ? '安装更新…' : '准备安装',
+        label: tv ? t('updates.action.installUpdate') : t('updates.action.prepareInstall'),
         variant: 'primary',
         run: (state) => void state.install(),
       };
     case 'installError':
     case 'saveError':
       return {
-        label: tv ? '重新安装…' : '重试安装',
+        label: tv ? t('updates.action.installAgain') : t('updates.action.retryInstall'),
         variant: 'primary',
         run: (state) => void state.install(),
       };
     case 'staged':
-      return { label: '立即重启更新', variant: 'primary', run: (state) => void state.restart() };
+      return {
+        label: t('updates.action.restartUpdate'),
+        variant: 'primary',
+        run: (state) => void state.restart(),
+      };
     case 'permission':
-      return { label: '前往设置…', variant: 'primary', run: (state) => void state.permission() };
+      return {
+        label: t('updates.action.openSettings'),
+        variant: 'primary',
+        run: (state) => void state.permission(),
+      };
     case 'manual':
       return {
-        label: '前往下载页面…',
+        label: t('updates.action.openRelease'),
         variant: 'primary',
         run: (state) => void state.openRelease(),
       };
     case 'success':
     case 'latest':
     case 'interrupted':
-      return { label: '再次检查', variant: 'quiet', run: (state) => void state.check() };
+      return {
+        label: t('updates.action.checkAgain'),
+        variant: 'quiet',
+        run: (state) => void state.check(),
+      };
     case 'checkError':
-      return { label: '重试', variant: 'primary', run: (state) => void state.check() };
+      return {
+        label: t('updates.action.retry'),
+        variant: 'primary',
+        run: (state) => void state.check(),
+      };
     default:
       return isUpdateBusy(phase)
         ? undefined
-        : { label: '检查更新', variant: 'quiet', run: (state) => void state.check() };
+        : {
+            label: t('updates.action.checkForUpdates'),
+            variant: 'quiet',
+            run: (state) => void state.check(),
+          };
   }
 }
 

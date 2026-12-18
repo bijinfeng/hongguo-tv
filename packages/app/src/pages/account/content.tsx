@@ -1,12 +1,16 @@
+import type { TranslationKey } from 'nsh/i18n';
 import type { SourceRestore } from '../../shared/page-contract';
 import type { Store } from '../../store';
 
-export const accountContentLabels = {
-  following: '追更',
-  reservations: '预约',
-  notifications: '更新提醒',
-  updates: '应用更新',
-} as const;
+export const accountContentLabels: Record<
+  'following' | 'reservations' | 'notifications' | 'updates',
+  TranslationKey
+> = {
+  following: 'following.title',
+  reservations: 'reminders.title',
+  notifications: 'notifications.title',
+  updates: 'account.content.updates',
+};
 
 type Activity = Exclude<keyof typeof accountContentLabels, 'updates'>;
 type PersonalDestination = 'history' | 'favorites' | Activity;

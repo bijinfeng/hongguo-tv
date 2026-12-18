@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import { Logo, space } from '@hongguo/ui';
 
@@ -29,7 +30,7 @@ export function TvHeader(props: { store: Store; logoMark: ImageAsset }) {
           }}
           ref={(ref) => props.store.primaryRef('search', ref)}
           onPress={props.store.openSearch}
-          accessibilityLabel="搜索短剧"
+          accessibilityLabel={t('shell.searchDramas')}
           icon="search"
         />
         <Button
@@ -44,7 +45,7 @@ export function TvHeader(props: { store: Store; logoMark: ImageAsset }) {
           }}
           ref={(ref) => props.store.primaryRef('settings', ref)}
           onPress={() => props.store.settingsPage()}
-          accessibilityLabel="设置"
+          accessibilityLabel={t('shell.settings')}
           icon="settings"
         />
       </View>

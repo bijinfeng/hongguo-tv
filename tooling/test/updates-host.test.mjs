@@ -73,7 +73,7 @@ test('Android installation probes preserve permission, install, success and erro
   );
   assert.deepEqual(
     mapAndroidInstallation({ permission: false, state: 'installError', message: '' }, false),
-    { state: 'installError', awaitingPermission: false, message: '安装未完成，请重试' },
+    { state: 'installError', awaitingPermission: false, message: '' },
   );
 });
 

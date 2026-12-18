@@ -1,14 +1,26 @@
 import { cleanup, resource, View, type JSX } from 'nsh';
+import { t } from 'nsh/i18n';
 import { configureClient, configureTransport, CoreError } from '@hongguo/core-client';
 import { createNativeTransport, type NativeSession } from '@hongguo/core-client/native';
 import { Toaster } from 'nsh-longbridge';
 import { ErrorToasts, Notice, type ProductTarget } from '@hongguo/ui';
+import { errorMessage } from './error-messages';
+import { resolveText, text, type LocalizedText } from './i18n';
 import type { AppProps } from './shared/AppRoot';
 
 export type NativeAppProps = Omit<AppProps, 'onReady' | 'onShutdown'> & {
   runtime: { mode: string; coreOrigin?: string };
   openCore: () => Promise<NativeSession>;
 };
+
+function configurationError(): CoreError {
+  console.warn('Native runtime configuration is invalid');
+  return new CoreError(
+    '应用配置不可用，请重新安装或联系维护者',
+    'NATIVE_CONFIGURATION_INVALID',
+    500,
+  );
+}
 
 function initializationError(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
@@ -24,6 +36,17 @@ function initializationError(error: unknown): Error {
   return new CoreError('应用启动失败，请重试', 'NATIVE_INITIALIZATION_FAILED', 500);
 }
 
+/** Map a failed startup to catalog copy; the original failure stays in diagnostics and console. */
+function startupErrorText(error: unknown): LocalizedText {
+  const code = error instanceof CoreError ? error.code : undefined;
+  if (code === 'NATIVE_DATA_UNAVAILABLE') return text('startup.dataUnavailable');
+  if (code === 'NATIVE_CONFIGURATION_INVALID') return text('startup.configurationInvalid');
+  if (code === 'NATIVE_INITIALIZATION_FAILED' || !code) return text('startup.failed');
+  const mapped = errorMessage(error, 'errors.operation.load');
+  if (mapped && mapped.key !== 'errors.retry') return mapped;
+  return text('startup.failed');
+}
+
 /** Own one native core for the mounted application; failed opens never select an HTTP fallback. */
 export function NativeApp(
   props: NativeAppProps & {
@@ -35,16 +58,16 @@ export function NativeApp(
   let handedOff = false;
   const ready = resource(async ({ signal }) => {
     if (props.runtime.mode === 'http-preview') {
-      if (!props.runtime.coreOrigin) throw new Error('应用配置不可用，请重新安装或联系维护者');
+      if (!props.runtime.coreOrigin) throw configurationError();
       try {
         configureClient(props.runtime.coreOrigin);
       } catch {
-        throw new Error('应用配置不可用，请重新安装或联系维护者');
+        throw configurationError();
       }
       return true;
     }
     if (props.runtime.mode !== 'native' || props.runtime.coreOrigin !== undefined)
-      throw new Error('应用配置不可用，请重新安装或联系维护者');
+      throw configurationError();
     let session: NativeSession | undefined;
     try {
       session = await props.openCore();
@@ -58,12 +81,18 @@ export function NativeApp(
       return true;
     } catch (error) {
       session?.dispose();
+      console.warn('Native core failed to open:', error);
       throw initializationError(error);
     }
   });
   cleanup(() => {
     if (!handedOff) transport?.close();
   });
+  const startupMessage = () => {
+    if (ready.loading()) return t('startup.opening');
+    const error = ready.error();
+    return error ? resolveText(startupErrorText(error)) : t('startup.opening');
+  };
   return (
     <>
       <If
@@ -76,13 +105,7 @@ export function NativeApp(
             >
               <View class="w-full max-w-2xl">
                 <Notice
-                  message={
-                    ready.loading()
-                      ? '正在打开…'
-                      : ready.error() instanceof Error
-                        ? (ready.error() as Error).message
-                        : '正在打开…'
-                  }
+                  message={startupMessage()}
                   error={!ready.loading() && !!ready.error()}
                   retry={ready.error() && !ready.loading() ? ready.refetch : undefined}
                 />

@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Bookmark } from 'nsh-icon-lucide';
 import { Button } from 'nsh-longbridge';
@@ -13,6 +14,8 @@ export function DetailFavoriteButton(props: {
   appearance: DetailActionAppearance;
 }) {
   const desktop = () => props.appearance === 'desktop';
+  const label = () =>
+    props.favorite.selected() ? t('detail.favorite.favorited') : t('detail.favorite.favorite');
   return (
     <If
       when={props.appearance === 'cinema'}
@@ -30,16 +33,16 @@ export function DetailFavoriteButton(props: {
           loading={props.favorite.pending()}
           disabled={props.favorite.disabled()}
           onPress={() => void props.favorite.press()}
-          accessibilityLabel={props.favorite.selected() ? '已收藏' : '收藏'}
+          accessibilityLabel={label()}
         >
           <Icon icon={Bookmark} size={controlMetrics(desktop() ? 'lg' : 'md').iconSize} />
-          {props.favorite.selected() ? '已收藏' : '收藏'}
+          {label()}
         </Button>
       }
     >
       <CinemaButton
         testID="detail-favorite"
-        label={props.favorite.selected() ? '已收藏' : '收藏'}
+        label={label()}
         icon={Bookmark}
         selected={props.favorite.selected()}
         pending={props.favorite.pending()}

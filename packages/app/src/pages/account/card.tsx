@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { ConfirmDialog, Notice, UiText, space } from '@hongguo/ui';
 import { View, type JSX } from 'nsh';
 
@@ -28,7 +29,7 @@ export function AccountImportFeedback(props: { library: AccountLibraryState }) {
         <Notice message={library.resultMessage()} />
       </If>
       <If when={library.reconciled()}>
-        <Notice message="合并结果未确认，已重新读取片库。" />
+        <Notice message={t('library.import.unconfirmed')} />
       </If>
     </>
   );
@@ -49,10 +50,10 @@ export function AccountImportDialog(props: { library: AccountLibraryState }) {
   return (
     <ConfirmDialog
       open={library.importOpen()}
-      title="合并登录前观看记录？"
+      title={t('library.import.confirmTitle')}
       description={library.importDescription()}
-      confirmLabel="合并记录"
-      cancelLabel={library.importing() ? '关闭' : '取消'}
+      confirmLabel={t('library.import.confirmAction')}
+      cancelLabel={library.importing() ? t('library.action.close') : t('library.action.cancel')}
       pending={library.importing()}
       error={library.failure()}
       testID="account-import"

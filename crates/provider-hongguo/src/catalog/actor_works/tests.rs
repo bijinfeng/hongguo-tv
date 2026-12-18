@@ -22,7 +22,7 @@ fn exact_fixture_identity_and_order_are_stable() {
     ))
     .unwrap();
     assert_eq!(serde_json::to_value(actual).unwrap(), expected);
-    assert_eq!(parse(page()).unwrap().actor.name, "未知演员");
+    assert_eq!(parse(page()).unwrap().actor.name, "");
     assert!(parse(page()).unwrap().items.is_empty());
 }
 #[test]
@@ -109,7 +109,7 @@ fn text_images_content_families_and_episode_summaries_are_bounded() {
     assert!(actual.actor.avatar.is_none());
     assert!(actual.actor.description.is_none());
     let first = &actual.items[0];
-    assert_eq!(first.title, "未命名短剧");
+    assert_eq!(first.title, "");
     assert_eq!(first.intro, "");
     assert_eq!(first.cover, "");
     assert_eq!(first.episode_count, Some(2));

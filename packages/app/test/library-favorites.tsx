@@ -1,5 +1,6 @@
 import { openHistory } from './navigation';
-import { expect, open, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, type StubRequest, type StubResponse } from 'nsh/test';
+import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
 import type { Account, Drama, Library, LibraryChange } from '@hongguo/core-client';
@@ -208,7 +209,7 @@ export function registerLibraryFavoritesTests(
       const app = await start(f);
       await app.waitFor('账号有 1 项待同步。');
       f.account.sync = { state: 'error', pending: 1, error: '合成云端同步失败' };
-      await app.waitFor('合成云端同步失败');
+      await app.waitFor('本机记录已保留，账号同步未完成。');
       expect(f.writes).toEqual([]);
       await app.setLifecycle('background');
       const before = f.observations();

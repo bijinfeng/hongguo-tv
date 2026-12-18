@@ -1,4 +1,5 @@
 import { View, cleanup, effect, signal, type JSX, type ScrollRef, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 import {
   Button,
   Empty,
@@ -56,6 +57,9 @@ export interface RankingsLayout {
   toolbar: RankingsToolbarLayout;
   frame: (props: RankingsFrameProps) => JSX.Element;
 }
+
+/** Upstream labels that name the whole ranking rather than a specific board. */
+const genericRankLabels = ['\u5168\u90e8', '\u603b\u699c', '\u7efc\u5408'];
 
 function OfficialRankings(props: RankingsProps) {
   const tv = props.layout.bounded;
@@ -141,14 +145,14 @@ function OfficialRankings(props: RankingsProps) {
    */
   const rankLabel = () => {
     const root = selectedRank();
-    if (!root) return '排行榜';
-    const generic = ['全部', '总榜', '综合'].includes(root.label.trim());
+    if (!root) return t('rankings.title');
+    const generic = genericRankLabels.includes(root.label.trim());
     if (!generic) return root.label;
     const sub = props.rankings
       .groups()
       .find((group) => group.dimension === 'rank_sub' && group.value !== undefined);
     const chosen = sub?.options.find((option) => option.id === sub.value);
-    return chosen?.label ?? '排行榜';
+    return chosen?.label ?? t('rankings.title');
   };
   const unknown = () => !props.rankings.data() && !props.rankings.error();
   const paging = browsePagination(props.rankings, () => props.active);
@@ -196,7 +200,7 @@ function OfficialRankings(props: RankingsProps) {
     focusPrimary();
   };
   const staleMessage = () =>
-    props.rankings.error() ? '榜单未切换，仍是上一次的结果' : '正在切换榜单…';
+    props.rankings.error() ? t('rankings.staleError') : t('rankings.switching');
   const toolbar = () => (
     <If
       when={props.rankings.groups().length > 0}
@@ -262,9 +266,9 @@ function OfficialRankings(props: RankingsProps) {
                 <EmptyMedia variant="icon">
                   <Icon icon={ListOrdered} />
                 </EmptyMedia>
-                <EmptyTitle>这个榜单暂时没有内容</EmptyTitle>
+                <EmptyTitle>{t('rankings.emptyTitle')}</EmptyTitle>
                 <If when={!!props.rankings.data()?.has_more}>
-                  <EmptyDescription>本页暂无内容，可以继续浏览。</EmptyDescription>
+                  <EmptyDescription>{t('rankings.emptyPage')}</EmptyDescription>
                 </If>
               </EmptyHeader>
               <EmptyContent>
@@ -272,9 +276,9 @@ function OfficialRankings(props: RankingsProps) {
                   variant="outline"
                   testID="ranking-empty-switch"
                   onPress={switchBoard}
-                  accessibilityLabel="换个榜单"
+                  accessibilityLabel={t('rankings.switch')}
                 >
-                  {'换个榜单'}
+                  {t('rankings.switch')}
                 </Button>
               </EmptyContent>
             </Empty>
@@ -284,20 +288,20 @@ function OfficialRankings(props: RankingsProps) {
             class="items-start rounded-xl bg-surface-subtle"
             style={{ gap: space('sm'), padding: space('md') }}
           >
-            <UiText role="title">这个榜单暂时没有内容</UiText>
+            <UiText role="title">{t('rankings.emptyTitle')}</UiText>
             <UiText role="meta" tone="muted" lines={2}>
               {props.rankings.data()?.has_more
-                ? '本页暂无内容，可以继续浏览。'
-                : '该榜单当前没有可展示的条目，换个榜单或稍后再看。'}
+                ? t('rankings.emptyPage')
+                : t('rankings.emptyDetail')}
             </UiText>
             <Button
               class={tvFocusClass()}
               variant="ghost"
               testID="ranking-empty-switch"
               onPress={switchBoard}
-              accessibilityLabel="换个榜单"
+              accessibilityLabel={t('rankings.switch')}
             >
-              {'换个榜单'}
+              {t('rankings.switch')}
             </Button>
           </View>
         </If>

@@ -1,11 +1,12 @@
-import { expect, open, test } from 'nsh/test';
+import { expect, test } from 'nsh/test';
+import { open } from './open';
 
 export function registerNativeStartupTests(entry = './Preview.tsx') {
   test('native startup preserves failure, retries into shared UI and closes its owned session', async () => {
     const app = await open(entry, {
       host: { params: { preview: 'native-startup', scenario: 'failure' } },
     });
-    await app.waitFor('观看记录暂时无法读取，请重试');
+    await app.waitFor('加载失败：记录暂时无法读写，请检查可用空间和访问权限后重试');
     expect(app.shows('id:app-desktop')).toBe(false);
     expect(app.requests().some((r) => r.url.includes('/api/v1'))).toBe(false);
     await app.press('重试');

@@ -1,4 +1,5 @@
 import type { JSX } from 'nsh';
+import { t } from 'nsh/i18n';
 import { createDiscoverPageModel, type DiscoverPageModel } from './discover/model';
 
 import type { CollectionProps } from './collection/state';
@@ -34,13 +35,15 @@ export function DiscoverResults(props: {
       active={props.store.activePage('discover')}
       testID="category-results"
       collection={category.key()}
-      label="分类短剧"
+      label={t('browse.collectionLabel')}
       items={category.data()?.items ?? []}
       selected={category.selected()}
       onNavigate={props.store.noteFocusIntent}
       onSource={props.store.categorySource}
       focusGuard={props.store.focusGuard}
-      caption={(drama) => (drama.episode_count ? `${drama.episode_count} 集` : undefined)}
+      caption={(drama) =>
+        drama.episode_count ? t('browse.episodes', { count: drama.episode_count }) : undefined
+      }
       onOpen={(drama, restore) => {
         category.selected.set(drama.series_id);
         props.store.open(drama, restore);

@@ -1,41 +1,63 @@
-/** User-facing recovery text. Keep the original error in the resource or catch-site diagnostics. */
-const reasons: Record<string, string> = {
-  CORE_NOT_IMPLEMENTED: '此功能尚未开放',
-  SEARCH_PAGE_INVALID: '搜索分页数据无效，请重试',
-  UPSTREAM_TIMEOUT: '内容服务连接超时，请重试',
-  UPSTREAM_UNAVAILABLE: '内容服务连接失败，请稍后重试',
-  UPSTREAM_HTTP_ERROR: '内容服务暂时不可用，请稍后重试',
-  UPSTREAM_INVALID_DATA: '内容数据暂时无法读取，请稍后重试',
-  SEARCH_VERIFICATION_REQUIRED: '内容来源需要验证，请稍后重试',
-  UNSUPPORTED_CONTENT_TYPE: '此内容类型尚未开放',
-  LIBRARY_OWNER_CHANGED: '记录所属账号已变化，请重新加载',
-  LIBRARY_DATABASE_INVALID: '记录无法读取，请保留本机数据并检查版本或备份',
-  SEARCH_HISTORY_DATABASE_INVALID: '搜索记录无法读取，请保留本机数据并检查版本或备份',
-  LIBRARY_STORAGE_UNAVAILABLE: '记录暂时无法读写，请检查可用空间和访问权限后重试',
-  SEARCH_HISTORY_STORAGE_UNAVAILABLE: '搜索记录暂时无法读写，请检查可用空间和访问权限后重试',
-  ACCOUNT_FOLLOW_INCOMPLETE: '追更列表未完整读取，请刷新状态',
-  ACCOUNT_FOLLOW_REJECTED: '追更服务未接受此次操作，请刷新后再试',
-  ACCOUNT_FOLLOW_BUSY: '另一项追更操作尚未结束，请稍后刷新状态',
-  ACCOUNT_FOLLOW_UNCERTAIN: '追更操作结果尚未确认，请刷新状态',
-  ACCOUNT_FOLLOW_RESPONSE_INVALID: '追更响应无法确认，请刷新状态',
-  ACCOUNT_RESERVATION_INCOMPLETE: '预约列表未完整读取，请刷新状态',
-  ACCOUNT_RESERVATION_REJECTED: '预约服务未接受此次操作，请刷新后再试',
-  ACCOUNT_RESERVATION_BUSY: '另一项预约操作尚未结束，请稍后刷新状态',
-  ACCOUNT_RESERVATION_UNCERTAIN: '预约操作结果尚未确认，请刷新状态',
-  ACCOUNT_RESERVATION_RESPONSE_INVALID: '预约响应无法确认，请刷新状态',
+import type { TranslationKey } from 'nsh/i18n';
+import { text, type LocalizedText } from './i18n';
+
+/** Stable service codes to the recovery sentence they show. Original errors stay in diagnostics. */
+const reasons: Record<string, TranslationKey> = {
+  CORE_NOT_IMPLEMENTED: 'errors.code.CORE_NOT_IMPLEMENTED',
+  SEARCH_PAGE_INVALID: 'errors.code.SEARCH_PAGE_INVALID',
+  UPSTREAM_TIMEOUT: 'errors.code.UPSTREAM_TIMEOUT',
+  UPSTREAM_UNAVAILABLE: 'errors.code.UPSTREAM_UNAVAILABLE',
+  UPSTREAM_HTTP_ERROR: 'errors.code.UPSTREAM_HTTP_ERROR',
+  UPSTREAM_INVALID_DATA: 'errors.code.UPSTREAM_INVALID_DATA',
+  SEARCH_VERIFICATION_REQUIRED: 'errors.code.SEARCH_VERIFICATION_REQUIRED',
+  UNSUPPORTED_CONTENT_TYPE: 'errors.code.UNSUPPORTED_CONTENT_TYPE',
+  LIBRARY_OWNER_CHANGED: 'errors.code.LIBRARY_OWNER_CHANGED',
+  LIBRARY_DATABASE_INVALID: 'errors.code.LIBRARY_DATABASE_INVALID',
+  SEARCH_HISTORY_DATABASE_INVALID: 'errors.code.SEARCH_HISTORY_DATABASE_INVALID',
+  LIBRARY_STORAGE_UNAVAILABLE: 'errors.code.LIBRARY_STORAGE_UNAVAILABLE',
+  SEARCH_HISTORY_STORAGE_UNAVAILABLE: 'errors.code.SEARCH_HISTORY_STORAGE_UNAVAILABLE',
+  ACCOUNT_FOLLOW_INCOMPLETE: 'errors.code.ACCOUNT_FOLLOW_INCOMPLETE',
+  ACCOUNT_FOLLOW_REJECTED: 'errors.code.ACCOUNT_FOLLOW_REJECTED',
+  ACCOUNT_FOLLOW_BUSY: 'errors.code.ACCOUNT_FOLLOW_BUSY',
+  ACCOUNT_FOLLOW_UNCERTAIN: 'errors.code.ACCOUNT_FOLLOW_UNCERTAIN',
+  ACCOUNT_FOLLOW_RESPONSE_INVALID: 'errors.code.ACCOUNT_FOLLOW_RESPONSE_INVALID',
+  ACCOUNT_RESERVATION_INCOMPLETE: 'errors.code.ACCOUNT_RESERVATION_INCOMPLETE',
+  ACCOUNT_RESERVATION_REJECTED: 'errors.code.ACCOUNT_RESERVATION_REJECTED',
+  ACCOUNT_RESERVATION_BUSY: 'errors.code.ACCOUNT_RESERVATION_BUSY',
+  ACCOUNT_RESERVATION_UNCERTAIN: 'errors.code.ACCOUNT_RESERVATION_UNCERTAIN',
+  ACCOUNT_RESERVATION_RESPONSE_INVALID: 'errors.code.ACCOUNT_RESERVATION_RESPONSE_INVALID',
 };
 
-/** Maps stable error categories; arbitrary service messages never become product copy. */
-export function errorMessage(error: unknown, operation: string): string {
-  if (error === undefined || error === null || error === '') return '';
+/**
+ * Maps stable error categories to localized text resolved at render time; arbitrary service
+ * messages never become product copy. Cancellation shows nothing.
+ */
+export function errorMessage(error: unknown, operation: TranslationKey): LocalizedText | undefined {
+  if (error === undefined || error === null || error === '') return undefined;
   const failure = error as { code?: unknown; status?: unknown; name?: unknown };
-  if (failure.name === 'AbortError' || failure.code === 'ABORT_ERR') return '';
+  if (failure.name === 'AbortError' || failure.code === 'ABORT_ERR') return undefined;
   const reason = typeof failure.code === 'string' ? reasons[failure.code] : undefined;
-  if (reason) return `${operation}：${reason}`;
-  if (failure.status === 401) return `${operation}：登录状态已失效，请重新登录`;
-  if (failure.status === 403) return `${operation}：暂时没有访问权限`;
-  if (failure.status === 429) return `${operation}：请求过于频繁，请稍后再试`;
+  if (reason)
+    return text('errors.withReason', { operation: text(operation), reason: text(reason) });
+  if (failure.status === 401)
+    return text('errors.withReason', {
+      operation: text(operation),
+      reason: text('errors.status.unauthorized'),
+    });
+  if (failure.status === 403)
+    return text('errors.withReason', {
+      operation: text(operation),
+      reason: text('errors.status.forbidden'),
+    });
+  if (failure.status === 429)
+    return text('errors.withReason', {
+      operation: text(operation),
+      reason: text('errors.status.rateLimited'),
+    });
   if (typeof failure.status === 'number' && failure.status >= 500)
-    return `${operation}：服务暂时不可用，请稍后重试`;
-  return `${operation}，请重试`;
+    return text('errors.withReason', {
+      operation: text(operation),
+      reason: text('errors.status.unavailable'),
+    });
+  return text('errors.retry', { operation: text(operation) });
 }

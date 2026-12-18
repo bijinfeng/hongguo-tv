@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import type { FollowItem } from '@hongguo/core-client';
 
 /**
@@ -6,10 +7,16 @@ import type { FollowItem } from '@hongguo/core-client';
  */
 export function followCaption(item: FollowItem): string {
   return [
-    item.series_status === 'ended' ? '已完结' : item.series_status === 'ongoing' ? '连载中' : '',
+    item.series_status === 'ended'
+      ? t('following.caption.ended')
+      : item.series_status === 'ongoing'
+        ? t('following.caption.ongoing')
+        : '',
     item.show_update_frequency,
-    item.latest_watched_episode ? `上次看到第 ${item.latest_watched_episode} 集` : '',
-    item.has_watched_latest_episode === true ? '已看到最新集' : '',
+    item.latest_watched_episode
+      ? t('following.caption.latestWatched', { episode: item.latest_watched_episode })
+      : '',
+    item.has_watched_latest_episode === true ? t('following.caption.caughtUp') : '',
   ]
     .filter(Boolean)
     .join(' · ');

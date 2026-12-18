@@ -23,7 +23,8 @@ import { registerSeasonsTests } from '@hongguo/app/testing/seasons';
 import { registerDateChoiceTests } from '@hongguo/ui/testing';
 import { registerRankingCardTests } from '@hongguo/ui/testing/ranking-card';
 import { registerSeasonChoiceTests } from '@hongguo/ui/testing/season-choice';
-import { expect, open, test } from 'nsh/test';
+import { expect, test } from 'nsh/test';
+import { open } from '@hongguo/app/testing/open';
 
 // One entry per product: every suite the TV build owns runs here, in one file, so the test
 // runner opens one app at a time instead of one per suite. The Web entry (`pnpm ui:test`)

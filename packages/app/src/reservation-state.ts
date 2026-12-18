@@ -12,6 +12,7 @@ import {
   type captureRequest,
 } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
+import { resolveText, text, type LocalizedText } from './i18n';
 
 type Mutation = {
   target: ReservationTarget;
@@ -22,8 +23,8 @@ const key = (account: Account | undefined) =>
   account?.logged_in && account.owner_id && account.owner_epoch
     ? JSON.stringify([account.owner_id, account.owner_epoch])
     : '';
-const unresolved = (state: Mutation['state']) =>
-  state === 'unconfirmed' ? '操作已受理，预约状态尚未确认' : '操作结果未知，请刷新状态';
+const unresolved = (state: Mutation['state']): LocalizedText =>
+  state === 'unconfirmed' ? text('reminders.error.unconfirmed') : text('reminders.error.unknown');
 
 /** Online account membership; a lost reply is read back, never automatically posted again. */
 export function createReservationState(
@@ -34,7 +35,7 @@ export function createReservationState(
   const snapshot = signal<ReservationSnapshot | undefined>(undefined);
   const loading = signal(false);
   const stale = signal(false);
-  const error = signal('');
+  const errorText = signal<LocalizedText | undefined>(undefined);
   const mutation = signal<Mutation | undefined>(undefined);
   let scopeKey = '';
   let scope: ReservationQuery | undefined;
@@ -67,7 +68,7 @@ export function createReservationState(
     batch(() => {
       loading.set(true);
       stale.set(!!snapshot() || !!mutation());
-      error.set('');
+      errorText.set(undefined);
     });
     try {
       const next = await readReservations(request, expected, controller.signal);
@@ -79,13 +80,13 @@ export function createReservationState(
         if (intent) {
           const observed = reservationMembership(next, intent.target);
           if (observed === intent.enabled) mutation.set(undefined);
-          else error.set(unresolved(intent.state));
+          else errorText.set(unresolved(intent.state));
         }
       });
     } catch (cause) {
       if (owns()) {
         stale.set(true);
-        error.set(errorMessage(cause, '预约读取未完成'));
+        errorText.set(errorMessage(cause, 'errors.operation.reminderLoad'));
       }
     } finally {
       if (owns()) {
@@ -101,7 +102,7 @@ export function createReservationState(
     writeAbort = controller;
     const owns = () => available() && owned === operation && !controller.signal.aborted;
     mutation.set({ target: { ...intent.target }, enabled: intent.enabled, state: 'pending' });
-    error.set('');
+    errorText.set(undefined);
     try {
       const result = await setReservation(request, intent, controller.signal);
       if (!owns()) return;
@@ -115,7 +116,7 @@ export function createReservationState(
             enabled: intent.enabled,
             state: 'unconfirmed',
           });
-          error.set(unresolved('unconfirmed'));
+          errorText.set(unresolved('unconfirmed'));
         }
       });
     } catch (cause) {
@@ -134,10 +135,10 @@ export function createReservationState(
       stale.set(true);
       if (definite) {
         mutation.set(undefined);
-        error.set(errorMessage(cause, '预约操作未完成'));
+        errorText.set(errorMessage(cause, 'errors.operation.reminderAction'));
       } else {
         mutation.set({ target: { ...intent.target }, enabled: intent.enabled, state: 'unknown' });
-        error.set(unresolved('unknown'));
+        errorText.set(unresolved('unknown'));
         await refresh();
       }
     } finally {
@@ -160,7 +161,7 @@ export function createReservationState(
           snapshot.set(undefined);
           mutation.set(undefined);
           stale.set(false);
-          error.set('');
+          errorText.set(undefined);
         });
       }
       if (!nextVisible && visible) {
@@ -171,7 +172,7 @@ export function createReservationState(
         if (intent?.state === 'pending') {
           mutation.set({ ...intent, state: 'unknown' });
           stale.set(true);
-          error.set(unresolved('unknown'));
+          errorText.set(unresolved('unknown'));
         }
       }
       const entering = nextVisible && (!visible || changed);
@@ -190,7 +191,7 @@ export function createReservationState(
     snapshot,
     loading,
     stale,
-    error,
+    error: () => resolveText(errorText()),
     mutation,
     busy: () => loading() || !!mutation(),
     membership: (target: ReservationTarget): boolean | undefined =>

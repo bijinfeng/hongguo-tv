@@ -1,4 +1,5 @@
 import { signal, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import { ConfirmDialog, SettingsRow, SettingsSection } from '@hongguo/ui';
 
@@ -9,11 +10,11 @@ export function SettingsLocalData(props: { store: Store }) {
   const settings = props.store.settings;
   const confirm = signal(false);
   const pending = signal(false);
-  const error = signal('');
+  const failed = signal(false);
   let source: ViewRef | undefined;
   return (
-    <SettingsSection title="本机数据">
-      <SettingsRow label="恢复默认设置" testID="settings-local-data-row">
+    <SettingsSection title={t('settings.localData.title')}>
+      <SettingsRow label={t('settings.localData.reset')} testID="settings-local-data-row">
         <Button
           variant="ghost"
           size="sm"
@@ -24,22 +25,22 @@ export function SettingsLocalData(props: { store: Store }) {
           }}
           disabled={settings.isDefault()}
           onPress={() => {
-            error.set('');
+            failed.set(false);
             confirm.set(true);
           }}
-          accessibilityLabel="恢复默认设置"
+          accessibilityLabel={t('settings.localData.reset')}
         >
-          {'恢复默认设置'}
+          {t('settings.localData.reset')}
         </Button>
       </SettingsRow>
       <ConfirmDialog
         open={confirm()}
         testID="settings-reset-confirm"
-        title="恢复默认设置？"
-        description="恢复本机的外观和播放偏好，观看记录与账号数据会保留。"
-        confirmLabel="恢复默认设置"
+        title={t('settings.localData.resetTitle')}
+        description={t('settings.localData.resetDescription')}
+        confirmLabel={t('settings.localData.reset')}
         pending={pending()}
-        error={error()}
+        error={failed() ? settings.error() : undefined}
         onOpenChange={({ open }) => confirm.set(open)}
         returnFocus={() => source?.focus()}
         onConfirm={() => {
@@ -47,8 +48,9 @@ export function SettingsLocalData(props: { store: Store }) {
           settings.reset();
           void settings.flush().then(() => {
             pending.set(false);
-            error.set(settings.error());
-            if (!settings.error()) confirm.set(false);
+            const failure = settings.error();
+            failed.set(!!failure);
+            if (!failure) confirm.set(false);
           });
         }}
       />

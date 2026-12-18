@@ -79,8 +79,7 @@ pub(crate) fn summary(row: &Value) -> Option<Drama> {
     Some(Drama {
         provider_id: crate::PROVIDER_ID.into(),
         series_id: id,
-        title: first(row, &["series_title", "series_name", "title"], 100)
-            .unwrap_or_else(|| "未命名短剧".into()),
+        title: first(row, &["series_title", "series_name", "title"], 100).unwrap_or_default(),
         cover_fallback: super::parse::cover_fallback(&cover),
         cover,
         intro: first(row, &["series_intro", "video_desc", "description"], 1024).unwrap_or_default(),
@@ -134,8 +133,7 @@ pub fn parse_actor_works(
         actor: ActorSummary {
             provider_id: crate::PROVIDER_ID.into(),
             id: query.id().into(),
-            name: first(&page["userInfo"], &["user_name", "name"], 100)
-                .unwrap_or_else(|| "未知演员".into()),
+            name: first(&page["userInfo"], &["user_name", "name"], 100).unwrap_or_default(),
             avatar: (!avatar.is_empty()).then_some(avatar),
             description: first(&page["userInfo"], &["description", "intro"], 1024),
         },

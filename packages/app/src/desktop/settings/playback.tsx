@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Select, Switch } from 'nsh-longbridge';
 import { SettingsDivider, SettingsRow, SettingsSection, SettingsToggleRow } from '@hongguo/ui';
 import { playbackRateOptions } from '../../pages/settings/content';
@@ -12,9 +13,9 @@ export function SettingsPlayback(props: { store: Store }) {
   const rowError = (key: 'autoplayNext' | 'rememberPosition' | 'defaultRate' | 'quietWatching') =>
     settings.failedKey() === key ? settings.error() : undefined;
   return (
-    <SettingsSection title="播放">
+    <SettingsSection title={t('settings.playback.title')}>
       <SettingsToggleRow
-        label="自动播放下一集"
+        label={t('settings.playback.autoplayNext')}
         rowTestID="settings-autoplay-row"
         testID="settings-autoplay"
         checked={settings.autoplayNext()}
@@ -23,11 +24,11 @@ export function SettingsPlayback(props: { store: Store }) {
         onChange={(checked) => settings.setAutoplayNext(checked)}
         error={rowError('autoplayNext')}
         onRetry={settings.retry}
-        retryLabel="重试保存"
+        retryLabel={t('settings.action.retrySave')}
       />
       <SettingsDivider testID="settings-autoplay-divider" />
       <SettingsToggleRow
-        label="记住播放位置"
+        label={t('settings.playback.rememberPosition')}
         rowTestID="settings-remember-row"
         testID="settings-remember"
         checked={settings.rememberPosition()}
@@ -36,25 +37,24 @@ export function SettingsPlayback(props: { store: Store }) {
         onChange={(checked) => settings.setRememberPosition(checked)}
         error={rowError('rememberPosition')}
         onRetry={settings.retry}
-        retryLabel="重试保存"
+        retryLabel={t('settings.action.retrySave')}
       />
       <SettingsDivider testID="settings-remember-divider" />
       <SettingsRow
-        label="默认倍速"
+        label={t('settings.playback.defaultRate')}
         testID="settings-rate-row"
         error={rowError('defaultRate')}
         onRetry={settings.retry}
-        retryLabel="重试保存"
+        retryLabel={t('settings.action.retrySave')}
       >
         <Select
           value={settings.defaultRate()}
-
           disabled={!settings.loaded()}
           onChange={(event) => settings.setDefaultRate((event.value as PlaybackRate) ?? '1')}
           testID="settings-rate"
           style={{ minWidth: 200 }}
-          accessibilityLabel="默认倍速"
-          items={playbackRateOptions.map((option) => ({
+          accessibilityLabel={t('settings.playback.defaultRate')}
+          items={playbackRateOptions().map((option) => ({
             value: option.value,
             title: option.label,
           }))}
@@ -62,19 +62,19 @@ export function SettingsPlayback(props: { store: Store }) {
       </SettingsRow>
       <SettingsDivider testID="settings-rate-divider" />
       <SettingsRow
-        label="安静观看"
-        description="播放时收起侧栏与顶栏，只保留画面和播放控件。"
+        label={t('settings.playback.quietWatching')}
+        description={t('settings.playback.quietWatchingDescription')}
         testID="settings-quiet-row"
         error={rowError('quietWatching')}
         onRetry={settings.retry}
-        retryLabel="重试保存"
+        retryLabel={t('settings.action.retrySave')}
       >
         <Switch
           checked={settings.quietWatching()}
           disabled={!settings.loaded()}
           onChange={(event) => settings.setQuietWatching(event.checked)}
           testID="settings-quiet"
-          accessibilityLabel="安静观看"
+          accessibilityLabel={t('settings.playback.quietWatching')}
         ></Switch>
       </SettingsRow>
     </SettingsSection>

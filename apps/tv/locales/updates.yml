@@ -1,0 +1,469 @@
+_version: 2
+
+updates.phase.initializing:
+  zh: "正在打开更新服务"
+  en: "Opening the update service"
+
+updates.phase.idle:
+  zh: "检查应用更新"
+  en: "Check for updates"
+
+updates.phase.checking:
+  zh: "正在检查更新"
+  en: "Checking for updates"
+
+updates.phase.latest:
+  zh: "已是最新版本"
+  en: "Up to date"
+
+updates.phase.available:
+  zh: "发现新版本"
+  en: "Update available"
+
+updates.phase.manual:
+  zh: "前往下载更新"
+  en: "Download the update"
+
+updates.phase.downloading:
+  zh: "正在下载更新"
+  en: "Downloading update"
+
+updates.phase.cancelling:
+  zh: "正在取消下载"
+  en: "Cancelling download"
+
+updates.phase.ready:
+  zh: "更新已准备好"
+  en: "Update ready"
+
+updates.phase.saving:
+  zh: "正在保存观看进度"
+  en: "Saving watch progress"
+
+updates.phase.staging:
+  zh: "正在准备安装"
+  en: "Preparing to install"
+
+updates.phase.staged:
+  zh: "退出应用后完成更新"
+  en: "Finishes when you quit the app"
+
+updates.phase.interrupted:
+  zh: "上次更新未完成"
+  en: "Last update didn't finish"
+
+updates.phase.installing:
+  zh: "等待更新完成"
+  en: "Waiting for update to finish"
+
+updates.phase.permission:
+  zh: "需要允许安装应用"
+  en: "Allow app installation"
+
+updates.phase.success:
+  zh: "应用已更新"
+  en: "App updated"
+
+updates.phase.checkError:
+  zh: "无法检查更新"
+  en: "Couldn't check for updates"
+
+updates.phase.downloadError:
+  zh: "更新下载失败"
+  en: "Update download failed"
+
+updates.phase.saveError:
+  zh: "观看进度未能保存"
+  en: "Watch progress wasn't saved"
+
+updates.phase.installError:
+  zh: "安装未完成"
+  en: "Installation didn't finish"
+
+updates.status.availableVersion:
+  zh: "有新版本 %{version}"
+  en: "New version %{version} is available"
+
+updates.status.available:
+  zh: "有新版本可用"
+  en: "New version available"
+
+updates.status.ready:
+  zh: "更新已下载，可以安装"
+  en: "Update downloaded and ready to install"
+
+updates.status.preparing:
+  zh: "正在准备安装"
+  en: "Preparing to install"
+
+updates.status.installing:
+  zh: "正在安装更新"
+  en: "Installing update"
+
+updates.status.installError:
+  zh: "更新安装失败"
+  en: "Update install failed"
+
+updates.status.permission:
+  zh: "需要安装权限"
+  en: "Install permission needed"
+
+updates.status.manual:
+  zh: "请前往发布页面下载"
+  en: "Download from the release page"
+
+updates.status.notChecked:
+  zh: "尚未检查更新"
+  en: "Not checked yet"
+
+updates.status.downloadingProgress:
+  zh: "正在下载 · %{progress}"
+  en: "Downloading · %{progress}"
+
+updates.status.downloadingPercent:
+  zh: "正在下载 %{percentage}% · %{progress}"
+  en: "Downloading %{percentage}% · %{progress}"
+
+updates.candidate.withSize:
+  zh: "新版本 %{version} · %{size}"
+  en: "New version %{version} · %{size}"
+
+updates.candidate.withoutSize:
+  zh: "新版本 %{version}"
+  en: "New version %{version}"
+
+updates.action.downloadUpdate:
+  zh: "下载更新"
+  en: "Download update"
+
+updates.action.downloadAgain:
+  zh: "重新下载"
+  en: "Download again"
+
+updates.action.installUpdate:
+  zh: "安装更新…"
+  en: "Install update…"
+
+updates.action.prepareInstall:
+  zh: "准备安装"
+  en: "Prepare to install"
+
+updates.action.installAgain:
+  zh: "重新安装…"
+  en: "Install again…"
+
+updates.action.retryInstall:
+  zh: "重试安装"
+  en: "Retry install"
+
+updates.action.restartUpdate:
+  zh: "立即重启更新"
+  en: "Restart to update now"
+
+updates.action.openSettings:
+  zh: "前往设置…"
+  en: "Open settings…"
+
+updates.action.openRelease:
+  zh: "前往下载页面…"
+  en: "Open download page…"
+
+updates.action.checkAgain:
+  zh: "再次检查"
+  en: "Check again"
+
+updates.action.retry:
+  zh: "重试"
+  en: "Retry"
+
+updates.action.checkForUpdates:
+  zh: "检查更新"
+  en: "Check for updates"
+
+updates.action.cancelDownload:
+  zh: "取消下载"
+  en: "Cancel download"
+
+updates.action.later:
+  zh: "稍后"
+  en: "Later"
+
+updates.action.hide:
+  zh: "隐藏"
+  en: "Hide"
+
+updates.action.close:
+  zh: "关闭"
+  en: "Close"
+
+updates.action.reviewLater:
+  zh: "稍后再看"
+  en: "Review later"
+
+updates.action.startUsing:
+  zh: "开始使用"
+  en: "Get started"
+
+updates.action.restartNow:
+  zh: "立即重启"
+  en: "Restart now"
+
+updates.error.generic:
+  zh: "更新操作失败，请重试"
+  en: "Update failed. Try again."
+
+updates.error.installIncomplete:
+  zh: "安装未完成，请重试"
+  en: "Installation didn't finish. Try again."
+
+updates.error.checkFailed:
+  zh: "无法检查更新，请稍后重试"
+  en: "Couldn't check for updates. Try again later."
+
+updates.error.downloadFailed:
+  zh: "更新下载失败，请重试"
+  en: "Update download failed. Try again."
+
+updates.error.saveFailed:
+  zh: "观看进度未能保存，请重试"
+  en: "Watch progress wasn't saved. Try again."
+
+updates.error.installFailed:
+  zh: "更新安装失败，请重试"
+  en: "Update installation failed. Try again."
+
+updates.error.restartFailed:
+  zh: "无法立即重启，更新仍会在退出应用后完成"
+  en: "Couldn't restart right now. The update will still finish after you quit the app."
+
+updates.error.serviceUnavailable:
+  zh: "无法打开更新服务，请重试"
+  en: "Couldn't open the update service. Try again."
+
+updates.error.permissionSettings:
+  zh: "无法打开安装授权设置"
+  en: "Couldn't open installation permission settings."
+
+updates.error.releasePage:
+  zh: "无法打开下载页面"
+  en: "Couldn't open the download page."
+
+updates.dialog.label:
+  zh: "应用更新"
+  en: "App updates"
+
+updates.dialog.brandSubtitle:
+  zh: "红果短剧 · 自动更新"
+  en: "红果短剧 · Automatic updates"
+
+updates.dialog.currentVersion:
+  zh: "当前版本 %{version}"
+  en: "Current version %{version}"
+
+updates.dialog.readingVersion:
+  zh: "正在读取当前版本"
+  en: "Reading current version"
+
+updates.dialog.permissionHint:
+  zh: "在系统设置中允许红果安装应用，返回后继续安装"
+  en: "Allow 红果 to install apps in system settings, then return to continue."
+
+updates.dialog.stagedHint:
+  zh: "更新已校验；退出应用时安装，下次打开即为新版本"
+  en: "Verified; installs when you quit the app and is active the next time you open it"
+
+updates.dialog.interruptedHint:
+  zh: "之前准备的更新未能安装，当前仍是原版本"
+  en: "The previous update couldn't be installed. This is still the original version"
+
+updates.inline.stagedHint:
+  zh: "更新已校验；退出应用时安装，下次打开即为新版本。"
+  en: "Verified; installs when you quit the app and is active the next time you open it."
+
+updates.inline.interruptedHint:
+  zh: "之前准备的更新未能安装，当前仍是原版本。"
+  en: "The previous update couldn't be installed. This is still the original version."
+
+updates.inline.downloadWillVerify:
+  zh: "下载完成后自动校验"
+  en: "Verified automatically after download"
+
+updates.inline.downloadBackgroundHint:
+  zh: "可继续使用应用，安装前会自动保存观看进度。"
+  en: "You can keep using the app. Watch progress is saved automatically before installation."
+
+updates.inline.packageSize:
+  zh: "安装包 %{size}"
+  en: "Package %{size}"
+
+updates.lead.available:
+  zh: "新版本已经找到，下载后会自动保存观看进度并准备安装。"
+  en: "A new version is available. Downloading saves watch progress automatically and prepares the install."
+
+updates.lead.downloading:
+  zh: "新版本正在下载。收起后仍会在后台继续，可以照常使用应用。"
+  en: "The new version is downloading. It continues in the background after you close this, and you can keep using the app."
+
+updates.lead.cancelling:
+  zh: "正在停止本次下载，当前应用不会受到影响。"
+  en: "Stopping this download. The current app isn't affected."
+
+updates.lead.ready:
+  zh: "更新包已经下载并校验。准备安装后，需要重启时由你确认。"
+  en: "The update package is downloaded and verified. Prepare the install; you confirm when a restart is needed."
+
+updates.lead.saving:
+  zh: "更新包已下载完成，正在保存观看进度，无需操作。"
+  en: "The update package is downloaded. Saving watch progress; no action needed."
+
+updates.lead.staging:
+  zh: "观看进度已保存，正在准备安装包，无需操作。"
+  en: "Watch progress is saved. Preparing the installation package; no action needed."
+
+updates.lead.staged:
+  zh: "更新已经准备好。立即重启即可完成更新；选择稍后，退出应用时也会自动安装。"
+  en: "The update is ready. Restart now to finish, or choose Later and it installs automatically when you quit the app."
+
+updates.lead.installing:
+  zh: "正在完成安装。应用重新打开后，这里会显示本版更新内容。"
+  en: "Finishing the install. When the app reopens, this update's release notes appear here."
+
+updates.lead.permission:
+  zh: "需要在系统设置中允许安装应用，返回后会继续准备更新。"
+  en: "Allow app installation in system settings, then return to continue preparing the update."
+
+updates.lead.manual:
+  zh: "当前环境不能自动安装，可以前往 GitHub 发布页下载完整安装包。"
+  en: "This environment can't install updates automatically. Download the full package from the GitHub release page."
+
+updates.lead.interrupted:
+  zh: "之前准备的更新没有生效，当前仍是原版本。"
+  en: "The previous update didn't take effect. This is still the original version."
+
+updates.lead.downloadError:
+  zh: "更新没有下载完成，检查网络后可以重新下载。"
+  en: "The update didn't finish downloading. Check your connection and download again."
+
+updates.lead.saveError:
+  zh: "观看进度没有保存成功，已停止安装。重试前不会覆盖现有进度。"
+  en: "Watch progress wasn't saved, so installation stopped. Existing progress isn't overwritten before you retry."
+
+updates.lead.installError:
+  zh: "更新包没有通过检查或未能准备安装，可以重新下载后再试。"
+  en: "The update package didn't pass checks or couldn't be prepared. Download again and try again."
+
+updates.lead.cancelled:
+  zh: "更新包没有下载完整。需要更新时可以重新下载，应用不会在后台继续。"
+  en: "The update package didn't finish downloading. Download again when you need the update; it won't continue in the background."
+
+updates.title.cancelledDownload:
+  zh: "已取消下载"
+  en: "Download cancelled"
+
+updates.title.downloaded:
+  zh: "下载完成"
+  en: "Download complete"
+
+updates.title.staged:
+  zh: "更新已就绪"
+  en: "Update ready"
+
+updates.chip.preparing:
+  zh: "准备中"
+  en: "Preparing"
+
+updates.chip.restartPending:
+  zh: "待重启"
+  en: "Restart pending"
+
+updates.chip.installing:
+  zh: "正在安装"
+  en: "Installing"
+
+updates.chip.notDownloaded:
+  zh: "未下载"
+  en: "Not downloaded"
+
+updates.progress.downloadedPercent:
+  zh: "已下载 %{percentage}%"
+  en: "Downloaded %{percentage}%"
+
+updates.entry.downloading:
+  zh: "打开下载中的更新"
+  en: "Open downloading update"
+
+updates.entry.restartPrompt:
+  zh: "打开重启提示"
+  en: "Open restart prompt"
+
+updates.entry.preparation:
+  zh: "查看更新准备状态"
+  en: "View update preparation status"
+
+updates.entry.releaseNotes:
+  zh: "查看本版更新内容"
+  en: "View release notes"
+
+updates.entry.notice:
+  zh: "打开更新提示"
+  en: "Open update notice"
+
+updates.steps.title:
+  zh: "准备进度"
+  en: "Preparation progress"
+
+updates.step.downloadVerify:
+  zh: "下载并校验更新包"
+  en: "Download and verify update"
+
+updates.step.saveProgress:
+  zh: "保存观看进度"
+  en: "Save watch progress"
+
+updates.step.preparePackage:
+  zh: "准备安装包"
+  en: "Prepare installation package"
+
+updates.step.done:
+  zh: "已完成"
+  en: "Done"
+
+updates.step.next:
+  zh: "随后"
+  en: "Next"
+
+updates.step.running:
+  zh: "进行中"
+  en: "In progress"
+
+updates.announcement.title:
+  zh: "更新完成"
+  en: "Update complete"
+
+updates.announcement.version:
+  zh: "红果短剧 %{version} · 已安装"
+  en: "红果短剧 %{version} · Installed"
+
+updates.announcement.body:
+  zh: "新版本已经安装完成。以下是这次更新值得注意的变化。"
+  en: "The new version is installed. Here's what changed in this update."
+
+updates.announcement.noNotes:
+  zh: "此版本未附更新说明。"
+  en: "This version doesn't include release notes."
+
+startup.opening:
+  zh: "正在打开…"
+  en: "Opening…"
+
+startup.configurationInvalid:
+  zh: "应用配置不可用，请重新安装或联系维护者"
+  en: "App configuration is unavailable. Reinstall or contact the maintainer."
+
+startup.dataUnavailable:
+  zh: "应用数据目录不可用，请重新打开应用"
+  en: "App data storage is unavailable. Reopen the app."
+
+startup.failed:
+  zh: "应用启动失败，请重试"
+  en: "Couldn't start the app. Try again."

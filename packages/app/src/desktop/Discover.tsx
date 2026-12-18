@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Button, Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-longbridge';
 import { FilterChoices, Notice, ProviderFilter, UiText, space } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
@@ -49,7 +50,7 @@ export function Discover(props: { store: Store }) {
   const header = () => (
     <View style={{ gap: space('md') }}>
       <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
-        <UiText role="page">找剧</UiText>
+        <UiText role="page">{t('nav.browse')}</UiText>
         <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
           <ProviderFilter
             value={category.provider()}
@@ -69,7 +70,7 @@ export function Discover(props: { store: Store }) {
       <DesktopFilters store={props.store} page={page} />
       <If when={page.pending()}>
         <PosterGridSkeleton
-          label="正在找剧"
+          label={t('browse.loading')}
           testID="category-pending"
           rowGap={POSTER_PAGE_ROW_GAP}
         />
@@ -88,9 +89,9 @@ export function Discover(props: { store: Store }) {
                 variant="outline"
                 testID="category-clear"
                 onPress={page.clearFilters}
-                accessibilityLabel="清除筛选"
+                accessibilityLabel={t('browse.clearFilters')}
               >
-                {'清除筛选'}
+                {t('browse.clearFilters')}
               </Button>
             </EmptyContent>
           </If>

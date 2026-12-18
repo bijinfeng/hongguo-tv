@@ -1,4 +1,5 @@
 import { appInfo, type JSX } from 'nsh';
+import { t } from 'nsh/i18n';
 import {
   DescriptionDetails,
   DescriptionItem,
@@ -17,25 +18,28 @@ export function SettingsAbout(props: {
   children?: JSX.Element;
 }) {
   return (
-    <SettingsSection title="关于" testID="settings-about">
+    <SettingsSection title={t('settings.about.title')} testID="settings-about">
       <SettingsRow
         label={appInfo().name || '红果短剧'}
         value={
-          props.versionText || props.updates?.version() || appInfo().version || '版本信息不可用'
+          props.versionText ||
+          props.updates?.version() ||
+          appInfo().version ||
+          t('settings.about.versionUnavailable')
         }
       >
         {props.updateAction}
       </SettingsRow>
       {props.children}
-      <DescriptionList accessibilityLabel="应用构建信息" class="py-3">
+      <DescriptionList accessibilityLabel={t('settings.about.buildInfo')} class="py-3">
         <If when={appInfo().build !== null}>
           <DescriptionItem>
-            <DescriptionTerm>构建版本</DescriptionTerm>
+            <DescriptionTerm>{t('settings.about.build')}</DescriptionTerm>
             <DescriptionDetails>{String(appInfo().build)}</DescriptionDetails>
           </DescriptionItem>
         </If>
         <DescriptionItem>
-          <DescriptionTerm>开源许可</DescriptionTerm>
+          <DescriptionTerm>{t('settings.about.licenses')}</DescriptionTerm>
           <DescriptionDetails>MIT</DescriptionDetails>
         </DescriptionItem>
       </DescriptionList>

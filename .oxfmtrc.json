@@ -8,6 +8,8 @@
     ".claude/**",
     ".local/**",
     "artifacts/**",
+    "apps/*/locales/**",
+    "packages/app/locales/**",
     "**/.nsh/**",
     "**/node_modules/**",
     "**/target/**",

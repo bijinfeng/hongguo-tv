@@ -1,0 +1,237 @@
+_version: 2
+
+errors.withReason:
+  zh: "%{operation}：%{reason}"
+  en: "%{operation}: %{reason}"
+
+errors.retry:
+  zh: "%{operation}，请重试"
+  en: "%{operation}. Try again."
+
+errors.code.CORE_NOT_IMPLEMENTED:
+  zh: "此功能尚未开放"
+  en: "This feature isn't available yet"
+
+errors.code.SEARCH_PAGE_INVALID:
+  zh: "搜索分页数据无效，请重试"
+  en: "Search pagination data is invalid. Try again."
+
+errors.code.UPSTREAM_TIMEOUT:
+  zh: "内容服务连接超时，请重试"
+  en: "The content service timed out. Try again."
+
+errors.code.UPSTREAM_UNAVAILABLE:
+  zh: "内容服务连接失败，请稍后重试"
+  en: "Couldn't connect to the content service. Try again later."
+
+errors.code.UPSTREAM_HTTP_ERROR:
+  zh: "内容服务暂时不可用，请稍后重试"
+  en: "The content service is temporarily unavailable. Try again later."
+
+errors.code.UPSTREAM_INVALID_DATA:
+  zh: "内容数据暂时无法读取，请稍后重试"
+  en: "Content data can't be read right now. Try again later."
+
+errors.code.SEARCH_VERIFICATION_REQUIRED:
+  zh: "内容来源需要验证，请稍后重试"
+  en: "The content source needs verification. Try again later."
+
+errors.code.UNSUPPORTED_CONTENT_TYPE:
+  zh: "此内容类型尚未开放"
+  en: "This content type isn't supported yet"
+
+errors.code.LIBRARY_OWNER_CHANGED:
+  zh: "记录所属账号已变化，请重新加载"
+  en: "The account for this data changed. Reload to continue."
+
+errors.code.LIBRARY_DATABASE_INVALID:
+  zh: "记录无法读取，请保留本机数据并检查版本或备份"
+  en: "Your saved data can't be read. Keep it on this device and check the app version or a backup."
+
+errors.code.SEARCH_HISTORY_DATABASE_INVALID:
+  zh: "搜索记录无法读取，请保留本机数据并检查版本或备份"
+  en: "Search history can't be read. Keep it on this device and check the app version or a backup."
+
+errors.code.LIBRARY_STORAGE_UNAVAILABLE:
+  zh: "记录暂时无法读写，请检查可用空间和访问权限后重试"
+  en: "Saved data can't be read or written right now. Check available space and permissions, then try again."
+
+errors.code.SEARCH_HISTORY_STORAGE_UNAVAILABLE:
+  zh: "搜索记录暂时无法读写，请检查可用空间和访问权限后重试"
+  en: "Search history can't be read or written right now. Check available space and permissions, then try again."
+
+errors.code.ACCOUNT_FOLLOW_INCOMPLETE:
+  zh: "追更列表未完整读取，请刷新状态"
+  en: "Your following list didn't fully load. Refresh to see the current state."
+
+errors.code.ACCOUNT_FOLLOW_REJECTED:
+  zh: "追更服务未接受此次操作，请刷新后再试"
+  en: "The following service didn't accept that change. Refresh and try again."
+
+errors.code.ACCOUNT_FOLLOW_BUSY:
+  zh: "另一项追更操作尚未结束，请稍后刷新状态"
+  en: "Another following change is still in progress. Refresh in a moment."
+
+errors.code.ACCOUNT_FOLLOW_UNCERTAIN:
+  zh: "追更操作结果尚未确认，请刷新状态"
+  en: "The following change isn't confirmed yet. Refresh to check."
+
+errors.code.ACCOUNT_FOLLOW_RESPONSE_INVALID:
+  zh: "追更响应无法确认，请刷新状态"
+  en: "The following response couldn't be confirmed. Refresh to check."
+
+errors.code.ACCOUNT_RESERVATION_INCOMPLETE:
+  zh: "预约列表未完整读取，请刷新状态"
+  en: "Your reminders didn't fully load. Refresh to see the current state."
+
+errors.code.ACCOUNT_RESERVATION_REJECTED:
+  zh: "预约服务未接受此次操作，请刷新后再试"
+  en: "The reminders service didn't accept that change. Refresh and try again."
+
+errors.code.ACCOUNT_RESERVATION_BUSY:
+  zh: "另一项预约操作尚未结束，请稍后刷新状态"
+  en: "Another reminder change is still in progress. Refresh in a moment."
+
+errors.code.ACCOUNT_RESERVATION_UNCERTAIN:
+  zh: "预约操作结果尚未确认，请刷新状态"
+  en: "The reminder change isn't confirmed yet. Refresh to check."
+
+errors.code.ACCOUNT_RESERVATION_RESPONSE_INVALID:
+  zh: "预约响应无法确认，请刷新状态"
+  en: "The reminder response couldn't be confirmed. Refresh to check."
+
+errors.status.unauthorized:
+  zh: "登录状态已失效，请重新登录"
+  en: "Your session has expired. Sign in again."
+
+errors.status.forbidden:
+  zh: "暂时没有访问权限"
+  en: "You don't have permission to do that."
+
+errors.status.rateLimited:
+  zh: "请求过于频繁，请稍后再试"
+  en: "Too many requests. Try again later."
+
+errors.status.unavailable:
+  zh: "服务暂时不可用，请稍后重试"
+  en: "The service is temporarily unavailable. Try again later."
+
+errors.operation.nextSeasonLoad:
+  zh: "下一季加载失败"
+  en: "Couldn't load the next season"
+
+errors.operation.sourceAction:
+  zh: "内容源操作失败"
+  en: "Source action failed"
+
+errors.operation.sourceLoad:
+  zh: "内容源未能加载"
+  en: "Couldn't load sources"
+
+errors.operation.sourceEnable:
+  zh: "内容源未能启用。"
+  en: "Couldn't enable the source"
+
+errors.operation.sourceRemove:
+  zh: "内容源未能移除。"
+  en: "Couldn't remove the source"
+
+errors.operation.sourceDetails:
+  zh: "内容源详情未能加载，暂时不能启用。"
+  en: "Couldn't load source details, so it can't be enabled yet."
+
+errors.operation.sourceUpdate:
+  zh: "内容源更新失败，请检查插件清单和签名。"
+  en: "Couldn't update the source. Check the plugin manifest and signature."
+
+errors.operation.sourceInstall:
+  zh: "内容源安装失败，请检查插件清单和签名。"
+  en: "Couldn't install the source. Check the plugin manifest and signature."
+
+errors.operation.deleteUnconfirmed:
+  zh: "删除结果未确认"
+  en: "Deletion isn't confirmed"
+
+errors.operation.load:
+  zh: "加载失败"
+  en: "Couldn't load"
+
+errors.operation.mergeUnconfirmed:
+  zh: "合并结果尚未确认，请重试"
+  en: "Merge isn't confirmed yet"
+
+errors.operation.sync:
+  zh: "同步未完成，请重试"
+  en: "Sync didn't finish"
+
+errors.operation.search:
+  zh: "搜索失败"
+  en: "Search failed"
+
+errors.operation.searchHistoryLoad:
+  zh: "搜索记录未能加载"
+  en: "Couldn't load search history"
+
+errors.operation.playback:
+  zh: "播放失败"
+  en: "Playback failed"
+
+errors.operation.favoriteSave:
+  zh: "收藏未保存"
+  en: "Favorite not saved"
+
+errors.operation.favoriteSaveRetry:
+  zh: "收藏未保存，请重试。"
+  en: "Favorite not saved"
+
+errors.operation.notificationAction:
+  zh: "更新提醒操作未完成"
+  en: "Notification action didn't finish"
+
+errors.operation.notificationLoad:
+  zh: "更新提醒读取未完成"
+  en: "Couldn't load notifications"
+
+errors.operation.seriesLoad:
+  zh: "系列加载失败"
+  en: "Couldn't load seasons"
+
+errors.operation.statsReset:
+  zh: "统计重置失败，请重试"
+  en: "Couldn't reset watch stats"
+
+errors.operation.progressSave:
+  zh: "观看进度未保存"
+  en: "Watch progress not saved"
+
+errors.operation.recordLoad:
+  zh: "记录加载失败"
+  en: "Couldn't load saved data"
+
+errors.operation.detailLoad:
+  zh: "详情加载失败"
+  en: "Couldn't load details"
+
+errors.operation.accountAction:
+  zh: "账号操作未完成"
+  en: "Account action didn't finish"
+
+errors.operation.accountLoad:
+  zh: "账号读取失败"
+  en: "Couldn't load account"
+
+errors.operation.followAction:
+  zh: "追更操作未完成"
+  en: "Following action didn't finish"
+
+errors.operation.followLoad:
+  zh: "追更读取未完成"
+  en: "Couldn't load following"
+
+errors.operation.reminderAction:
+  zh: "预约操作未完成"
+  en: "Reminder action didn't finish"
+
+errors.operation.reminderLoad:
+  zh: "预约读取未完成"
+  en: "Couldn't load reminders"

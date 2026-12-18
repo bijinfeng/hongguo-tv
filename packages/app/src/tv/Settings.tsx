@@ -1,4 +1,5 @@
 import { Scroll, View, fontScale, signal } from 'nsh';
+import { t } from 'nsh/i18n';
 import { BackButton, CardControls, NavigationItem, Notice, scrollFade, space } from '@hongguo/ui';
 import { SettingsContent } from './settings/content';
 import { visibleSettingsPanels, type SettingsPanel } from '../pages/settings/content';
@@ -35,7 +36,7 @@ export function Settings(props: { store: Store; updates?: Updates }) {
           contentStyle={{ padding: space('xs') }}
         >
           <CardControls
-            label="设置分类"
+            label={t('settings.categories')}
             vertical
             onNavigate={props.store.noteFocusIntent}
             gap={space('xs')}
@@ -44,7 +45,7 @@ export function Settings(props: { store: Store; updates?: Updates }) {
               {(item) => (
                 <NavigationItem
                   testID={`settings-panel-${item().id}`}
-                  label={item().label}
+                  label={t(item().labelKey)}
                   icon={item().icon}
                   presentation="rail"
                   target="tv"
@@ -60,7 +61,7 @@ export function Settings(props: { store: Store; updates?: Updates }) {
           testID={readingAbout() ? 'focus-region-settings-about' : undefined}
           focusable={readingAbout()}
           role={readingAbout() ? 'region' : undefined}
-          accessibilityLabel={readingAbout() ? '关于内容' : undefined}
+          accessibilityLabel={readingAbout() ? t('settings.about.region') : undefined}
           class="flex-1 min-h-0"
         >
           <Scroll

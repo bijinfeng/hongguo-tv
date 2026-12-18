@@ -1,4 +1,5 @@
-import { expect, open, test, type OpenOptions } from 'nsh/test';
+import { expect, test, type OpenOptions } from 'nsh/test';
+import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
 import type { ProductTarget } from '@hongguo/ui';

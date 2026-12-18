@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { View } from 'nsh';
 import {
   Avatar,
@@ -55,16 +56,16 @@ export function Actor(props: ActorPageProps) {
         </View>
       </View>
       <UiText role="section" testID="actor-works-title">
-        作品
+        {t('actor.works')}
       </UiText>
       <If when={page.loading()}>
-        <Notice testID="actor-loading" message="正在加载作品…" />
+        <Notice testID="actor-loading" message={t('actor.loading')} />
       </If>
       <If when={page.error()}>
         <Notice
           testID="actor-load-error"
           error
-          message="作品未能加载"
+          message={t('actor.loadError')}
           retry={page.result.refetch}
         />
       </If>
@@ -75,8 +76,8 @@ export function Actor(props: ActorPageProps) {
               <EmptyMedia variant="icon">
                 <Icon icon={Clapperboard} />
               </EmptyMedia>
-              <EmptyTitle>这位演员还没有可播放的作品</EmptyTitle>
-              <EmptyDescription>作品上线后会出现在这里。</EmptyDescription>
+              <EmptyTitle>{t('actor.emptyTitle')}</EmptyTitle>
+              <EmptyDescription>{t('actor.emptyDescription')}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         </View>
@@ -90,13 +91,15 @@ export function Actor(props: ActorPageProps) {
       testID="actor-results"
       pageTestID="actor-works"
       collection={`${props.providerId}:${props.actorId}`}
-      label="演员作品"
+      label={t('actor.worksLabel')}
       items={page.data()?.items ?? []}
       selected={page.selected()}
       onNavigate={page.onNavigate}
       focusGuard={page.focusGuard}
       tvFrame={{ top: space('xxs'), gap: space('md') }}
-      caption={(drama) => (drama.episode_count ? `${drama.episode_count} 集` : undefined)}
+      caption={(drama) =>
+        drama.episode_count ? t('episode.count', { count: drama.episode_count ?? 0 }) : undefined
+      }
       onOpen={page.open}
       header={header}
     />

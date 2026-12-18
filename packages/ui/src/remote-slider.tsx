@@ -1,5 +1,6 @@
 import { Slider as BaseSlider } from 'nsh-longbridge';
 import { Text, View, signal, effect, cleanup, keymap, token, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 import { controlMetrics, space, weight, type ControlSize, focusRingClass } from './foundation';
 
 /** A controlled numeric preview with a separate completion event. */
@@ -87,11 +88,11 @@ export function RemoteSlider(props: RemoteSliderProps) {
       testID={props.testID ? `${props.testID}-adjust` : undefined}
       role="adjustable"
       accessibilityLabel={props.label}
-      accessibilityHint={editing() ? '左右调整；确认应用，返回取消' : '确认后调整'}
+      accessibilityHint={editing() ? t('ui.slider.editHint') : t('ui.slider.idleHint')}
       accessibilityValue={{ min: props.min ?? 0, max: props.max, now: props.value }}
       accessibilityActions={[
-        { name: 'increment', label: '增大' },
-        { name: 'decrement', label: '减小' },
+        { name: 'increment', label: t('ui.slider.increase') },
+        { name: 'decrement', label: t('ui.slider.decrease') },
       ]}
       onAccessibilityAction={({ actionName }) => {
         if (props.disabled || !['increment', 'decrement'].includes(actionName)) return;
@@ -117,7 +118,7 @@ export function RemoteSlider(props: RemoteSliderProps) {
           color: token('foreground'),
         }}
       >
-        {props.label}：{props.value}
+        {t('ui.slider.value', { label: props.label, value: props.value })}
       </Text>
       <View accessibilityElementsHidden>
         <BaseSlider

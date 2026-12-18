@@ -29,6 +29,7 @@ MVP 的 macOS 发行包使用 ad hoc 签名，不要求开发者账号、Develop
 | Status Agent MCP                                       | 已验收               | [Status Agent MCP](#status-agent-mcp)                                           |
 | VPS 状态运维页                                         | 已验收               | [官网与状态服务](#官网与状态服务)                                               |
 | 官网／下载                                             | 部分验收             | [官网与状态服务](#官网与状态服务)                                               |
+| 界面文案与语言（zh／en）                               | 已验收               | [界面文案与语言](#界面文案与语言)                                               |
 | 发行／隔离                                             | 部分验收             | [平台、发行与安全](#平台发行与安全)                                             |
 
 ## 当前边界
@@ -80,6 +81,10 @@ SQLite 每日在线备份并保留 14 天，完整性检查与独立恢复演练
 - 当前产品版本 `0.1.12` / build 13；macOS 为 ad hoc 签名。2026-12-11 已在真机用正式 `0.1.9 → 0.1.10` 通过安装、应用内下载／校验、退出后换入、强杀回执与立即重启；该证据早于 NSH 0.10。新工具链显式传 `--sign -`，并在立即安装失败时保留暂存包，不重新调用退出安装；这两条改动仍须 macOS 真机复验。`v0.1.11` 已于 2026-12-12 发布，真机安装与应用内更新尚未记录。Developer ID／公证不作为 MVP 条件。2026-12-14 工作区（基于 `97f2f1f`）在 Windows x64 用正式 `0.1.11` 安装器完成静默安装、启动、正常退出和卸载，开始菜单／桌面入口与应用注册项清理，`%APPDATA%`／`%LOCALAPPDATA%` 应用数据保留；安装包未签名，2026-12-15 手动验证 SmartScreen 放行、应用内更新和 N-1 升级通过。Linux 真机安装、应用内更新和 N-1 升级未验；2026-12-17 的 target linux 生产入口探针已在本机 GTK/XWayland 宿主确认应用按钮行、无应用缩放层和窗口边（见桌面 native），但 CSD 阴影、圆角与窗口外缩放边命中仍未验。
 - TV 的未知来源授权、系统安装／拒绝、真机安装器和进程重启升级未验；打开安装器不算成功。2026-12-13 官方 release APK 在验收 AVD 上因既有 `0.1.10` 为 debug 签名而 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`；干净 AVD 首装与 `0.1.10 → 0.1.11` 覆盖升级／历史保留通过。未知来源安装与真机安装器仍未验。
 - 2026-12-11 根工作区 `pnpm security` 退出 0：`cargo deny` 的 advisories／bans／licenses／sources 均 ok，`pnpm audit --audit-level moderate` 无已知漏洞。Gitleaks、SPDX SBOM、构建证明与 NOTICE 已接入 CI／发布工作流；2026-12-12 `v0.1.11` 发布工作流在 GitHub Actions 成功，资产含 `sbom/`、`THIRD_PARTY_NOTICES.md` 与签名更新元数据。完整 NOTICE 待核对，NSH 生成宿主锁仍未纳入同一策略。
+
+### 界面文案与语言
+
+2026-12-17 工作区（基 `e44769056`）接入 `nsh/i18n`，`packages/app/locales/` 维护 zh／en 目录并同步到三端；设置外观页可切换跟随系统／简体中文／English，默认跟随系统并持久化；日期／数字用 `Intl` 且内容时间固定 `Asia/Shanghai`；状态保存本地化描述符，错误按稳定 code 映射，Rust 保持语言中立；硬编码中文扫描与本地化回归已接入验证；资料内容与品牌名不翻译。真实宿主验收：macOS arm64 生产入口 `apps/desktop/App.tsx`（native Rust、真实上游）走通中英文切换、首页／搜索／详情及宿主存储重挂载后的语言恢复；Android TV API34 arm64 AVD 当前工作区 debug APK（原生 Rust、真实上游）走通中英文切换、强杀重启持久化、首页／搜索／详情、真实视频播放器中英文控件与恢复跟随系统；`pnpm ui:test` 英文布局回归覆盖 desktop／tv 设置、导航／顶栏、首页、详情、播放器控件与搜索空／错状态，英文侧栏标签改为省略号并保留完整名称／tooltip。未验：Desktop 自动化窗口非聚焦、播放启动未复走（既有 macOS 播放证据见桌面 native），TV 仅模拟器 debug 包且系统语言 en-US，物理电视／真实遥控／硬解／4K 未验。
 
 ## 不提供与待核对
 

@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Scroll, View } from 'nsh';
 import { Avatar, Badge } from 'nsh-longbridge';
 import {
@@ -13,6 +14,7 @@ import {
 import { X } from 'nsh-icon-lucide';
 import { SeasonEpisodes } from './SeasonEpisodes';
 import { playerEpisodeLabelWidth } from './layout';
+import { actorName, dramaTitle } from '../../content-labels';
 
 import type { Drama, Episode, SeriesDetail } from '@hongguo/core-client';
 
@@ -50,7 +52,7 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
   const shown = () => props.detail.summary() ?? props.drama;
   const full = () => props.detail.drama();
   const cover = () => shown().cover_fallback || shown().cover;
-  const title = () => shown().title;
+  const title = () => dramaTitle(shown().title);
   const intro = () => full()?.intro || shown().intro;
   const tags = () => (full()?.tags ?? shown().tags ?? []).slice(0, 4);
   const actors = () => {
@@ -86,12 +88,12 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
           when={cinema()}
           else={
             <UiText role="title" accessibilityLevel={2} testID="player-episodes-title">
-              选集
+              {t('episode.episodes')}
             </UiText>
           }
         >
           <CinemaText variant="title" headingLevel={2} testID="player-episodes-title">
-            选集
+            {t('episode.episodes')}
           </CinemaText>
         </If>
       </View>
@@ -133,7 +135,7 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
         <If when={props.onClose}>
           <CinemaButton
             testID="player-episode-rail-close"
-            label="关闭剧集侧栏"
+            label={t('player.railClose')}
             icon={X}
             iconOnly
             quiet
@@ -153,11 +155,11 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
             when={cinema()}
             else={
               <UiText role="meta" tone="muted">
-                演员
+                {t('detail.cast')}
               </UiText>
             }
           >
-            <CinemaText variant="time">演员</CinemaText>
+            <CinemaText variant="time">{t('detail.cast')}</CinemaText>
           </If>
           <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
             <Each of={actors()} key={(actor) => actor.actor_id ?? actor.name}>
@@ -165,7 +167,7 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
                 <View class="items-center" style={{ width: 56, gap: space('xxs') }}>
                   <Avatar
                     src={actor().avatar}
-                    name={actor().name}
+                    name={actorName(actor().name)}
                     size="md"
                     accessibilityLabel=""
                   />
@@ -173,12 +175,12 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
                     when={cinema()}
                     else={
                       <UiText role="meta" tone="muted" lines={1}>
-                        {actor().name}
+                        {actorName(actor().name)}
                       </UiText>
                     }
                   >
                     <CinemaText variant="time" lines={1}>
-                      {actor().name}
+                      {actorName(actor().name)}
                     </CinemaText>
                   </If>
                 </View>
@@ -198,23 +200,23 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
           when={cinema()}
           else={
             <UiText role="title" accessibilityLevel={2} testID="player-episodes-title">
-              选集
+              {t('episode.episodes')}
             </UiText>
           }
         >
           <CinemaText variant="title" headingLevel={2} testID="player-episodes-title">
-            选集
+            {t('episode.episodes')}
           </CinemaText>
         </If>
         <If
           when={cinema()}
           else={
             <UiText role="meta" tone="muted">
-              共 {episodeCount()} 集
+              {t('episode.total', { count: episodeCount() })}
             </UiText>
           }
         >
-          <CinemaText variant="time">共 {episodeCount()} 集</CinemaText>
+          <CinemaText variant="time">{t('episode.total', { count: episodeCount() })}</CinemaText>
         </If>
       </View>
       {episodes()}

@@ -1,9 +1,11 @@
 import { View, signal, cleanup, effect, type ImageAsset } from 'nsh';
+import { t } from 'nsh/i18n';
 import { BackHandler } from 'nsh/mobile';
 import { ConfirmDialog, SafeFrame } from '@hongguo/ui';
 import { UpdateDialog } from '../pages/updates/UpdateDialog';
 import { Pages } from './Pages';
 import { TvHeader } from './TvHeader';
+import { resolveText, text, type LocalizedText } from '../i18n';
 import { tvInsets } from '../shell/tv-layout';
 import { canPromptUpdate } from '../updates-flow';
 
@@ -15,7 +17,7 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
   const rootPage = () => props.store.nav.routes().at(-1)?.name === 'browse';
   const edgeToEdge = () => rootPage() && props.store.section() === 'home';
   const exiting = signal(false);
-  const exitError = signal('');
+  const exitError = signal<LocalizedText | undefined>(undefined);
   // An actionable startup update prompts once, never over playback.
   effect(() => {
     if (!props.updates || props.store.updateDialogOpen()) return;
@@ -45,15 +47,15 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
       </SafeFrame>
       <ConfirmDialog
         open={props.store.exitConfirmation()}
-        title="退出红果？"
-        description="观看记录和设置会保留。"
-        confirmLabel="退出应用"
+        title={t('shell.tvExit.title')}
+        description={t('shell.tvExit.description')}
+        confirmLabel={t('shell.tvExit.confirm')}
         testID="tv-exit-confirm"
         pending={exiting()}
-        error={exitError()}
+        error={resolveText(exitError())}
         onOpenChange={({ open }) => {
           props.store.setExitConfirmation(open);
-          if (!open) exitError.set('');
+          if (!open) exitError.set(undefined);
         }}
         returnFocus={props.store.focusPrimary}
         onConfirm={() => {
@@ -65,7 +67,7 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
               if (props.store.settings.error()) throw new Error('设置未保存，请重试');
               BackHandler.exitApp();
             })
-            .catch(() => exitError.set('退出前未能保存数据，请重试'))
+            .catch(() => exitError.set(text('shell.tvExit.saveFailed')))
             .finally(() => exiting.set(false));
         }}
       />

@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Avatar, Button } from 'nsh-longbridge';
 import { SettingsSection, UiText, space } from '@hongguo/ui';
 import { Icon } from 'nsh-icon';
@@ -14,9 +15,13 @@ export function SettingsAccount(props: { store: Store }) {
   /** An unsettled read is neither guest nor signed in, and must not claim the guest row. */
   const unready = () => !props.store.account() && props.store.account.loading();
   const displayName = () =>
-    unready() ? '正在读取账号状态…' : signedIn() ? name() || '已登录' : '未登录';
+    unready()
+      ? t('settings.account.loading')
+      : signedIn()
+        ? name() || t('settings.account.signedIn')
+        : t('settings.account.signedOut');
   return (
-    <SettingsSection title="账号">
+    <SettingsSection title={t('settings.account.title')}>
       <View
         testID="settings-account-row"
         class="flex-row items-center justify-between"
@@ -44,10 +49,10 @@ export function SettingsAccount(props: { store: Store }) {
           }}
           onPress={() => props.store.accountPage(() => accountRef?.focus())}
           testID="settings-account"
-          accessibilityLabel="查看账号"
+          accessibilityLabel={t('settings.account.view')}
           icon="user"
         >
-          {'查看账号'}
+          {t('settings.account.view')}
         </Button>
       </View>
     </SettingsSection>

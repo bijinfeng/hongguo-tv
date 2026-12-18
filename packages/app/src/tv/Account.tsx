@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Scroll, View, type JSX, type ViewRef } from 'nsh';
 import { Button } from 'nsh-longbridge';
 import {
@@ -95,23 +96,23 @@ function AccountRowButton(props: {
 function AccountContent(props: AccountContentActions) {
   let updatesEntry: ViewRef | undefined;
   return (
-    <CardControls label="我的内容" class="w-full">
+    <CardControls label={t('account.content.title')} class="w-full">
       <AccountRowButton
         class={tvFocusClass('action')}
-        label={accountContentLabels.following}
+        label={t(accountContentLabels.following)}
         testID="account-following"
         onPress={props.onFollowing}
       />
       <AccountRowButton
         class={tvFocusClass('action')}
-        label={accountContentLabels.reservations}
+        label={t(accountContentLabels.reservations)}
         testID="account-reservations"
         onPress={props.onReservations}
       />
       <If when={props.onNotifications}>
         <AccountRowButton
           class={tvFocusClass('action')}
-          label={accountContentLabels.notifications}
+          label={t(accountContentLabels.notifications)}
           testID="account-notifications"
           onPress={props.onNotifications!}
         />
@@ -119,7 +120,7 @@ function AccountContent(props: AccountContentActions) {
       <If when={props.onUpdates}>
         <AccountRowButton
           class={tvFocusClass('action')}
-          label={accountContentLabels.updates}
+          label={t(accountContentLabels.updates)}
           testID="account-updates"
           buttonRef={(ref) => {
             updatesEntry = ref;
@@ -151,9 +152,9 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
           </UiText>
         </If>
       </View>
-      <CardControls label="我的片库">
+      <CardControls label={t('library.title.signedIn')}>
         <AccountRowButton
-          label="观看记录"
+          label={t('history.title')}
           testID="account-history"
           onPress={() => library.openLibrary('history')}
           buttonRef={(ref) => {
@@ -161,7 +162,7 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
           }}
         />
         <AccountRowButton
-          label="收藏"
+          label={t('favorites.title')}
           testID="account-favorites"
           onPress={() => library.openLibrary('favorites')}
         />

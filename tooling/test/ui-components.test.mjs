@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { uiComponentsOptions } from '../src/ui-components.mjs';
-import { pageEntry, previewEntry, businessTestEntry, sweepTestEntries } from '../src/ui-web.mjs';
+import {
+  pageEntry,
+  previewEntry,
+  businessTestEntry,
+  localizationSweepEntry,
+  sweepTestEntries,
+} from '../src/ui-web.mjs';
 
 // The option parser stays pure so these tests can exercise it without generating a host.
 
@@ -124,5 +130,15 @@ test('the screenshot sweep is split into independent files', () => {
   for (const [name, source] of Object.entries(tv)) {
     assert.match(source, /registerVisualSweep/);
     assert.ok(source.includes(`scheme: '${name.slice('Pages-'.length)}'`), name);
+  }
+});
+
+test('the English localization sweep is generated for each product', () => {
+  for (const product of ['desktop', 'tv']) {
+    const source = localizationSweepEntry(product, '/artifacts');
+    assert.match(source, /registerLocalizationSweep/);
+    assert.ok(
+      source.includes(`registerLocalizationSweep('${product}', './App.tsx', "/artifacts")`),
+    );
   }
 });

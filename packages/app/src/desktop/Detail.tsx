@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Button } from 'nsh-longbridge';
 import {
@@ -15,6 +16,7 @@ import {
 import { Lock, Play } from 'nsh-icon-lucide';
 import { Scroll, View, lifecycle, type ViewRef } from 'nsh';
 import { FollowAction } from '../FollowAction';
+import { dramaTitle } from '../content-labels';
 import { SeasonPicker } from '../SeasonPicker';
 import { desktopContentFrame } from '../shell/ContentColumn';
 import { contentGridWidth } from '../shell/poster-grid';
@@ -71,12 +73,12 @@ export function Detail(props: DetailPageProps) {
             <View class="shrink-0" style={{ width: coverWidth() }}>
               <Cover
                 src={current().cover_fallback || current().cover}
-                title={current().title}
+                title={dramaTitle(current().title)}
                 height={Math.round(posterCoverHeight(coverWidth()))}
               />
             </View>
             <View class="flex-1 min-w-0 self-center" style={{ maxWidth: 720, gap: space('sm') }}>
-              <UiText role="page">{current().title}</UiText>
+              <UiText role="page">{dramaTitle(current().title)}</UiText>
               <ProviderBadge
                 name={page.store.providerName(current().provider_id)}
                 testID="detail-provider"
@@ -86,7 +88,7 @@ export function Detail(props: DetailPageProps) {
               </If>
               <ExpandableText
                 testID="detail-intro"
-                text={current().intro || '暂无简介'}
+                text={current().intro || t('detail.synopsis.empty')}
                 collapsedLines={4}
               />
               <View
@@ -131,11 +133,14 @@ export function Detail(props: DetailPageProps) {
         </View>
         <DetailActionFeedback page={page} />
         <If when={page.browse.loading() && !page.episodes().length}>
-          <ContentSkeleton testID="detail-episodes-loading" label="正在加载详情与选集" />
+          <ContentSkeleton
+            testID="detail-episodes-loading"
+            label={t('detail.episodes.loadingLabel')}
+          />
         </If>
         <DetailBrowseFeedback page={page} />
         <View testID="detail-episodes" style={{ gap: space('sm') }}>
-          <UiText role="section">选集</UiText>
+          <UiText role="section">{t('episode.episodes')}</UiText>
           <SeasonPicker
             seasons={page.seasons}
             target="desktop"
@@ -183,9 +188,9 @@ function DesktopEpisodeGrid(props: {
           size="sm"
           disabled={!page.resume()}
           onPress={page.locateSegment}
-          accessibilityLabel="定位当前集"
+          accessibilityLabel={t('episode.locateCurrent')}
         >
-          {'定位当前集'}
+          {t('episode.locateCurrent')}
         </Button>
       </View>
       <View class="flex-row flex-wrap" style={{ gap: episodeGap() }}>

@@ -1,4 +1,5 @@
 import { View, signal } from 'nsh';
+import { t } from 'nsh/i18n';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from 'nsh-longbridge';
 import { BackButton, Notice, SettingsSectionHeadings, UiText, space } from '@hongguo/ui';
 import { SettingsContent } from './settings/content';
@@ -28,7 +29,7 @@ export function Settings(props: { store: Store; updates?: Updates }) {
             onPress={props.store.back}
           />
           <UiText role="page" testID="settings-title">
-            设置
+            {t('settings.title')}
           </UiText>
         </View>
         <If when={props.store.settings.error() && !props.store.settings.failedKey()}>
@@ -51,13 +52,13 @@ export function Settings(props: { store: Store; updates?: Updates }) {
             <TabsList
               variant="line"
               size="md"
-              accessibilityLabel="设置分类"
+              accessibilityLabel={t('settings.categories')}
               style={{ gap: space('md'), height: 40 }}
             >
               <Each of={panels()} key={(item) => item.id}>
                 {(item) => (
                   <TabsTrigger value={item().id} testID={`settings-tab-${item().id}`}>
-                    {item().label}
+                    {t(item().labelKey)}
                   </TabsTrigger>
                 )}
               </Each>

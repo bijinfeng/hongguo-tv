@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Button, Checkbox } from 'nsh-longbridge';
 import {
   ChoiceList,
@@ -12,6 +13,7 @@ import {
 } from '@hongguo/ui';
 import { List, View } from 'nsh';
 import { LibrarySyncNotice } from '../LibrarySyncNotice';
+import { dramaTitle } from '../content-labels';
 import { PageFrame } from './PageFrame';
 import { businessCover } from '../business-row';
 import {
@@ -52,10 +54,10 @@ export function History(props: { store: Store }) {
       >
         <ChoiceList
           target="tv"
-          label="片库"
+          label={t('library.tabs.label')}
           testID="library-tabs"
           value={page.category()}
-          items={libraryTabs}
+          items={libraryTabs()}
           onChange={page.changeKind}
         />
         <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
@@ -66,9 +68,11 @@ export function History(props: { store: Store }) {
               testID="history-statistics"
               ref={page.statisticsRef}
               onPress={page.toggleStatistics}
-              accessibilityLabel={page.statisticsOpen() ? '收起统计' : '观看统计'}
+              accessibilityLabel={t(
+                page.statisticsOpen() ? 'history.stats.hideStats' : 'history.stats.title',
+              )}
             >
-              {page.statisticsOpen() ? '收起统计' : '观看统计'}
+              {t(page.statisticsOpen() ? 'history.stats.hideStats' : 'history.stats.title')}
             </Button>
             <Button
               class={tvFocusClass()}
@@ -77,15 +81,17 @@ export function History(props: { store: Store }) {
               ref={(ref) => page.register('manage', ref)}
               disabled={!page.enabled() || (!page.managing() && !page.entries().length)}
               onPress={() => void page.toggleManaging()}
-              accessibilityLabel={page.managing() ? '完成' : '管理'}
+              accessibilityLabel={t(
+                page.managing() ? 'library.action.done' : 'library.action.manage',
+              )}
             >
-              {page.managing() ? '完成' : '管理'}
+              {t(page.managing() ? 'library.action.done' : 'library.action.manage')}
             </Button>
           </View>
         </View>
       </View>
       <ProviderFilter
-        label="来源"
+        label={t('library.filter.label')}
         value={page.providerFilter()}
         items={page.providerOptions()}
         onChange={page.changeProvider}
@@ -111,7 +117,7 @@ export function History(props: { store: Store }) {
         <HistoryManageBar page={page} paddingHorizontal={space('sm')} />
       </If>
       <If when={page.otherBusy()}>
-        <Notice message="另一栏目仍有未完成的管理操作，请切换栏目确认。" />
+        <Notice message={t('library.otherBusy')} />
       </If>
       <If when={page.operationMessage() || page.localError()}>
         <HistoryOperation page={page}>
@@ -199,14 +205,14 @@ function TvHistoryRow(props: {
           checked={props.checked ?? false}
           disabled={props.disabled}
           onChange={(event) => props.page.select(props.page.identity(props.entry), event.checked)}
-          accessibilityLabel={props.entry.drama.title}
+          accessibilityLabel={dramaTitle(props.entry.drama.title)}
           ref={(ref) => row.selectRef.set(ref.node)}
         />
       </If>
       <View style={businessCover.poster}>
         <Cover
           src={props.entry.drama.cover_fallback || props.entry.drama.cover}
-          title={props.entry.drama.title}
+          title={dramaTitle(props.entry.drama.title)}
           class="w-full h-full"
         />
       </View>
@@ -220,9 +226,9 @@ function TvHistoryRow(props: {
         <If when={!props.page.sourceAvailable(props.entry)}>
           <ProviderNotice
             name={props.page.providerName(props.entry)}
-            message="来源已停用，记录仍保留。"
+            message={t('library.providerDisabledNotice')}
             retry={props.page.openSourceSettings}
-            retryLabel="内容源设置"
+            retryLabel={t('library.sourceSettings')}
             testID={historyItemTestID(props.entry, 'history-provider-settings')}
             retryTestID={historyItemTestID(props.entry, 'history-provider-settings-action')}
           />

@@ -9,20 +9,20 @@ pub(crate) const BODY_LIMIT: usize = 4 * 1024 * 1024;
 fn valid_session(value: &str) -> bool {
     value.len() <= 1024 && !value.chars().any(char::is_control)
 }
-const FILTERS: [(&str, &str); 8] = [
-    ("genre", "体裁"),
-    ("category_dim_theme", "主题"),
-    ("category_dim_role", "设定"),
-    ("category_dim_epoch", "背景"),
-    ("sort", "推荐"),
-    ("gender", "受众"),
-    ("online_time", "时间"),
-    ("creation_status", "状态"),
+const FILTERS: [&str; 8] = [
+    "genre",
+    "category_dim_theme",
+    "category_dim_role",
+    "category_dim_epoch",
+    "sort",
+    "gender",
+    "online_time",
+    "creation_status",
 ];
 
 fn valid_filter(kind: &str, value: &str) -> bool {
     if value.is_empty() {
-        return FILTERS.iter().any(|(key, _)| *key == kind);
+        return FILTERS.contains(&kind);
     }
     match kind {
         "genre" => matches!(value, "short_play" | "comic_series" | "ai_series"),
@@ -60,11 +60,11 @@ pub(crate) fn payload(query: &CategoryQuery) -> Result<Value, CatalogError> {
     };
     let mut selected: BTreeMap<String, Vec<String>> = FILTERS
         .iter()
-        .map(|(kind, _)| ((*kind).into(), Vec::new()))
+        .map(|kind| ((*kind).into(), Vec::new()))
         .collect();
     selected.insert("genre".into(), vec![genre.into()]);
     selected.insert("sort".into(), vec!["hot_score".into()]);
-    for ((kind, _), value) in FILTERS.iter().zip([
+    for (&kind, value) in FILTERS.iter().zip([
         params.genre.as_deref(),
         params.category_dim_theme.as_deref(),
         params.category_dim_role.as_deref(),
@@ -81,7 +81,7 @@ pub(crate) fn payload(query: &CategoryQuery) -> Result<Value, CatalogError> {
             return Err(CatalogError::InvalidInput);
         }
         selected.insert(
-            (*kind).into(),
+            kind.into(),
             if value.is_empty() {
                 vec![]
             } else {
@@ -129,9 +129,9 @@ fn filters(value: Option<&Value>) -> Result<Vec<CategoryFilterRow>, CatalogError
         let Some(kind) = row["type"].as_str() else {
             continue;
         };
-        let Some((_, name)) = FILTERS.iter().find(|(key, _)| *key == kind) else {
+        if !FILTERS.contains(&kind) {
             continue;
-        };
+        }
         let Some(items) = row["items"].as_array() else {
             return Err(CatalogError::InvalidData);
         };
@@ -160,24 +160,21 @@ fn filters(value: Option<&Value>) -> Result<Vec<CategoryFilterRow>, CatalogError
         if !options.is_empty() {
             result.push(CategoryFilterRow {
                 r#type: kind.into(),
-                label: (*name).into(),
+                label: String::new(),
                 options,
             });
         }
     }
     let status = CategoryFilterRow {
         r#type: "creation_status".into(),
-        label: "状态".into(),
-        options: [
-            ("creation_status_0", "已完结"),
-            ("creation_status_1", "连载中"),
-        ]
-        .into_iter()
-        .map(|(id, label)| CategoryFilterOption {
-            id: id.into(),
-            label: label.into(),
-        })
-        .collect(),
+        label: String::new(),
+        options: ["creation_status_0", "creation_status_1"]
+            .into_iter()
+            .map(|id| CategoryFilterOption {
+                id: id.into(),
+                label: String::new(),
+            })
+            .collect(),
     };
     if let Some(index) = result
         .iter()

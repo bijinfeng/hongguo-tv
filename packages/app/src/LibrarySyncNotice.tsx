@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Notice } from '@hongguo/ui';
 import { observeAccountLibraryState } from './account-library-observer';
 
@@ -15,17 +16,17 @@ export function LibrarySyncNotice(props: { store: Store; active: boolean; testID
       !!sync()?.pending);
   const message = () =>
     sync()?.state === 'error'
-      ? sync()?.error || '本机记录已保留，账号同步未完成。'
+      ? t('library.sync.failedNotice')
       : sync()?.pending
-        ? `账号有 ${sync()?.pending} 项待同步。`
-        : '账号正在同步。';
+        ? t('library.sync.pendingNotice', { count: sync()?.pending ?? 0 })
+        : t('library.sync.inProgress');
   return (
     <If when={visible()}>
       <Notice
         testID={props.testID}
         message={message()}
         error={sync()?.state === 'error'}
-        retryLabel="查看同步"
+        retryLabel={t('library.sync.view')}
         retry={() => {
           props.store.accountPage();
           props.store.restoreFocus();

@@ -1,27 +1,35 @@
 import type { Account, AccountCommand } from '@hongguo/core-client';
+import type { TranslationKey } from 'nsh/i18n';
+import { errorMessage } from './error-messages';
+import { text, type LocalizedText } from './i18n';
 
 /** The same regions and bounds as the core Passport protocol. */
-export const accountCountries = [
-  { value: '+86', label: '中国大陆 +86', min: 11, max: 11 },
-  { value: '+852', label: '中国香港 +852', min: 8, max: 8 },
-  { value: '+853', label: '中国澳门 +853', min: 8, max: 8 },
-  { value: '+886', label: '中国台湾 +886', min: 9, max: 10 },
-  { value: '+60', label: '马来西亚 +60', min: 9, max: 10 },
-  { value: '+65', label: '新加坡 +65', min: 8, max: 8 },
-  { value: '+62', label: '印度尼西亚 +62', min: 10, max: 13 },
-  { value: '+95', label: '缅甸 +95', min: 9, max: 10 },
-  { value: '+63', label: '菲律宾 +63', min: 7, max: 10 },
-  { value: '+84', label: '越南 +84', min: 9, max: 10 },
-  { value: '+855', label: '柬埔寨 +855', min: 8, max: 9 },
-  { value: '+81', label: '日本 +81', min: 9, max: 11 },
-  { value: '+82', label: '韩国 +82', min: 8, max: 11 },
-  { value: '+971', label: '阿拉伯联合酋长国 +971', min: 9, max: 9 },
+export const accountCountries: {
+  value: string;
+  labelKey: TranslationKey;
+  min: number;
+  max: number;
+}[] = [
+  { value: '+86', labelKey: 'account.country.chinaMainland', min: 11, max: 11 },
+  { value: '+852', labelKey: 'account.country.hongKong', min: 8, max: 8 },
+  { value: '+853', labelKey: 'account.country.macao', min: 8, max: 8 },
+  { value: '+886', labelKey: 'account.country.taiwan', min: 9, max: 10 },
+  { value: '+60', labelKey: 'account.country.malaysia', min: 9, max: 10 },
+  { value: '+65', labelKey: 'account.country.singapore', min: 8, max: 8 },
+  { value: '+62', labelKey: 'account.country.indonesia', min: 10, max: 13 },
+  { value: '+95', labelKey: 'account.country.myanmar', min: 9, max: 10 },
+  { value: '+63', labelKey: 'account.country.philippines', min: 7, max: 10 },
+  { value: '+84', labelKey: 'account.country.vietnam', min: 9, max: 10 },
+  { value: '+855', labelKey: 'account.country.cambodia', min: 8, max: 9 },
+  { value: '+81', labelKey: 'account.country.japan', min: 9, max: 11 },
+  { value: '+82', labelKey: 'account.country.southKorea', min: 8, max: 11 },
+  { value: '+971', labelKey: 'account.country.uae', min: 9, max: 9 },
 ];
 
 export interface AccountUiState {
   method: 'qr' | 'phone';
   busy: boolean;
-  error: string;
+  error: LocalizedText | undefined;
   /** Which field the error belongs to, so the dialog can attach it to that input. */
   errorField?: 'phone' | 'code';
   country: string;
@@ -46,7 +54,7 @@ export function createAccountState(options: AccountStateOptions) {
   let state: AccountUiState = {
     method: 'qr',
     busy: false,
-    error: '',
+    error: undefined,
     country: '+86',
     phone: '',
     code: '',
@@ -63,6 +71,7 @@ export function createAccountState(options: AccountStateOptions) {
   let cooldownUntil = 0;
   let cancelId: string | undefined;
   let cancelling: Promise<void> | undefined;
+  const cancelUnconfirmed = new Error('sign-in cancellation unconfirmed');
   const now = options.now ?? Date.now;
   const schedule = options.schedule ?? setTimeout;
   const clear = options.clear ?? clearTimeout;
@@ -103,13 +112,16 @@ export function createAccountState(options: AccountStateOptions) {
       .command({ action: 'cancel', id })
       .then((account) => {
         if (!account.logged_in && account.login?.id === id && !terminal.has(account.login.state))
-          throw new Error('登录取消结果尚未确认，请重试。');
+          throw cancelUnconfirmed;
         if (cancelId === id) cancelId = undefined;
       })
       .catch((cause) => {
         if (!disposed)
           update({
-            error: cause instanceof Error ? cause.message : '登录取消结果尚未确认，请重试。',
+            error:
+              cause === cancelUnconfirmed
+                ? text('account.error.cancelUnconfirmed')
+                : errorMessage(cause, 'errors.operation.accountAction'),
           });
         throw cause;
       })
@@ -135,9 +147,10 @@ export function createAccountState(options: AccountStateOptions) {
     if (!owns(owned)) return;
     attempt = account.logged_in ? undefined : account.login;
     if (attempt?.retry_after) cooldownUntil = now() + attempt.retry_after * 1000;
+    const backendError = account.error || attempt?.error;
     update({
       login: attempt,
-      error: account.error || attempt?.error || '',
+      error: backendError ? text('account.error.action') : undefined,
       expired: attempt?.state === 'expired',
     });
     if (tickTimer !== undefined) clear(tickTimer);
@@ -154,13 +167,13 @@ export function createAccountState(options: AccountStateOptions) {
     if (!owns(owned) || state.busy) return;
     controller = new AbortController();
     const abort = controller;
-    update({ busy: true, error: '', errorField: undefined });
+    update({ busy: true, error: undefined, errorField: undefined });
     try {
       const account = await options.command(command, abort.signal);
       if (owns(owned) && !abort.signal.aborted) accept(account, owned);
     } catch (cause) {
       if (owns(owned) && !abort.signal.aborted)
-        update({ error: cause instanceof Error ? cause.message : '账号操作未完成，请重试。' });
+        update({ error: errorMessage(cause, 'errors.operation.accountAction') });
     } finally {
       if (owns(owned)) {
         if (controller === abort) controller = undefined;
@@ -193,7 +206,7 @@ export function createAccountState(options: AccountStateOptions) {
       state.phone.length <= region.max &&
       state.country.length - 1 + state.phone.length <= 15 &&
       (state.country !== '+86' || /^1[3-9][0-9]{9}$/.test(state.phone));
-    if (!valid) update({ error: '请输入正确的手机号。', errorField: 'phone' });
+    if (!valid) update({ error: text('account.error.invalidPhone'), errorField: 'phone' });
     return valid;
   };
   const startPhone = (send_code: boolean) => {
@@ -210,30 +223,30 @@ export function createAccountState(options: AccountStateOptions) {
     setMethod(method: AccountUiState['method']) {
       if (method === state.method) return;
       void invalidate().catch(() => {});
-      update({ method, error: '', code: '' });
+      update({ method, error: undefined, code: '' });
     },
     setCountry(country: string) {
       if (!accountCountries.some((item) => item.value === country) || state.country === country)
         return;
       void invalidate().catch(() => {});
-      update({ country, code: '', error: '' });
+      update({ country, code: '', error: undefined });
     },
     setPhone(phone: string) {
       if (phone === state.phone) return;
       void invalidate().catch(() => {});
-      update({ phone, code: '', error: '' });
+      update({ phone, code: '', error: undefined });
     },
-    setCode: (code: string) => update({ code, error: '' }),
+    setCode: (code: string) => update({ code, error: undefined }),
     startQr: () => (state.busy ? Promise.resolve() : replace({ action: 'qr_start' })),
     sendCode: () => startPhone(true),
     useExistingCode: () => startPhone(false),
     submit() {
       if (!attempt || attempt.method !== 'phone' || terminal.has(attempt.state) || state.expired) {
-        update({ error: '先获取验证码，或选择使用 App 已有验证码。', errorField: 'code' });
+        update({ error: text('account.error.requestCode'), errorField: 'code' });
         return Promise.resolve();
       }
       if (!/^[0-9]{4,8}$/.test(state.code)) {
-        update({ error: '请输入正确的验证码。', errorField: 'code' });
+        update({ error: text('account.error.invalidCode'), errorField: 'code' });
         return Promise.resolve();
       }
       return execute({ action: 'phone_login', id: attempt.id, code: state.code });

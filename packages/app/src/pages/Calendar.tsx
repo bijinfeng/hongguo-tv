@@ -37,18 +37,26 @@ import {
   lifecycle,
   platform,
   keymap,
+  locale,
   windowSize,
   type JSX,
   type ListRef,
   type ScrollRef,
   type ViewRef,
 } from 'nsh';
-import { calendarItemId, calendarPublishLabel, type ReleaseCalendar } from '../calendar';
+import { t } from 'nsh/i18n';
+import {
+  calendarDateLabel,
+  calendarItemId,
+  calendarPublishLabel,
+  type ReleaseCalendar,
+} from '../calendar';
 import { BrowsePaginationTail, LoadMore } from '../LoadMore';
 import { browsePagination, scrollPagination } from '../browse-pagination';
 import { ReservationAction, ReservationNotice, type ReservationStore } from '../ReservationAction';
 import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
 import { collectionTargetVisible } from '../collection-visibility';
+import { dramaTitle } from '../content-labels';
 import { CalendarDays } from 'nsh-icon-lucide';
 
 import type { CalendarItem, Drama } from '@hongguo/core-client';
@@ -75,6 +83,17 @@ export interface CalendarLayout {
     scrollRef: (ref: ScrollRef) => void;
   }) => JSX.Element;
 }
+
+const chinaDate = (value: string) =>
+  new Date(`${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6)}T12:00:00+08:00`);
+const weekdayLabel = (value: string) =>
+  new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Shanghai', weekday: 'short' }).format(
+    chinaDate(value),
+  );
+const monthLabel = (value: string) =>
+  new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Shanghai', month: 'short' }).format(
+    chinaDate(value),
+  );
 
 /** Approved shared release browsing. The parent owns navigation and the controller lifetime. */
 export function Calendar(props: {
@@ -181,10 +200,10 @@ export function Calendar(props: {
   const items = () => calendar.data()?.items ?? [];
   const emptyMessage = () =>
     calendar.data()?.has_more
-      ? '本页暂无内容，可以继续浏览'
+      ? t('calendar.empty.page')
       : calendar.mode() === 'new'
-        ? '暂时没有新剧'
-        : '这天暂未安排上新';
+        ? t('calendar.empty.new')
+        : t('calendar.empty.day');
   /** Where the reader is, read once per settled gesture. A parent-viewport grid hands the gesture
    * to the page, so the page calls this; TV keeps its own scroll and calls it from there. */
   const capturePosition = () => {
@@ -438,18 +457,15 @@ export function Calendar(props: {
     );
   });
   const title = (item: CalendarItem) =>
-    item.entry.kind === 'released' ? item.entry.drama.title : item.entry.title;
+    item.entry.kind === 'released' ? dramaTitle(item.entry.drama.title) : item.entry.title;
   const cover = (item: CalendarItem) =>
     item.entry.kind === 'released'
       ? item.entry.drama.cover_fallback || item.entry.drama.cover
       : item.entry.cover_fallback || item.entry.cover;
   const intro = (item: CalendarItem) => (item.entry.kind === 'upcoming' ? item.entry.intro : '');
   const dayLabel = (value: string) => {
-    if (value === calendar.schema()?.current_date) return '今天';
-    const day = new Date(
-      `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6)}T00:00:00Z`,
-    ).getUTCDay();
-    return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][day];
+    if (value === calendar.schema()?.current_date) return t('calendar.day.today');
+    return weekdayLabel(value);
   };
   /** The rail shows day numbers only under the selected month's fixed label. */
   const sameMonth = (value: string) => {
@@ -457,16 +473,17 @@ export function Calendar(props: {
     return value.slice(0, 4) === selected.slice(0, 4) && value.slice(4, 6) === selected.slice(4, 6);
   };
   const effectiveYear = () => calendar.effectiveDate().slice(0, 4);
-  const effectiveMonthDay = () =>
-    `${Number(calendar.effectiveDate().slice(4, 6))}月${Number(calendar.effectiveDate().slice(6))}日`;
+  const effectiveMonthDay = () => calendarDateLabel(calendar.effectiveDate());
   const effectiveWeekday = () => dayLabel(calendar.effectiveDate());
   const caption = (item: CalendarItem) =>
     item.entry.kind === 'upcoming'
       ? desktop
-        ? `${calendarPublishLabel(item)}\n查看安排`
+        ? t('calendar.card.upcomingWithSchedule', { publish: calendarPublishLabel(item) })
         : calendarPublishLabel(item)
       : item.publish_text ||
-        (item.entry.drama.episode_count ? `${item.entry.drama.episode_count} 集` : '已上线');
+        (item.entry.drama.episode_count
+          ? t('calendar.card.episodes', { count: item.entry.drama.episode_count })
+          : t('calendar.card.released'));
   const body = () => (
     <>
       {/* TV drops the page heading: the header bar already lights 找剧, this page is reached from
@@ -481,14 +498,18 @@ export function Calendar(props: {
         style={desktop ? { gap: space('sm') } : undefined}
       >
         <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
-          <UiText role="page">{desktop ? '上新日历' : '上新'}</UiText>
+          <UiText role="page">{desktop ? t('nav.calendar') : t('nav.releases')}</UiText>
           {props.sourceFilter}
         </View>
         <If
           when={desktop}
           else={
             <View>
-              <CardControls label="上新日历视图" onNavigate={props.onNavigate} gap={space('sm')}>
+              <CardControls
+                label={t('calendar.mode.label')}
+                onNavigate={props.onNavigate}
+                gap={space('sm')}
+              >
                 <CardControl
                   enabled={() => true}
                   render={(control) => (
@@ -503,7 +524,7 @@ export function Calendar(props: {
                         calendar.setMode('calendar');
                         props.onSource(focusPrimary);
                       }}
-                      accessibilityLabel="上新日历"
+                      accessibilityLabel={t('nav.calendar')}
                       ref={(controlNode) => {
                         control.ref(controlNode);
                         ((ref) => {
@@ -519,7 +540,7 @@ export function Calendar(props: {
                         control.onBlur();
                       }}
                     >
-                      {'上新日历'}
+                      {t('nav.calendar')}
                     </Button>
                   )}
                 />
@@ -537,7 +558,7 @@ export function Calendar(props: {
                         calendar.setMode('new');
                         props.onSource(focusNew);
                       }}
-                      accessibilityLabel="新剧"
+                      accessibilityLabel={t('nav.newReleases')}
                       ref={(controlNode) => {
                         control.ref(controlNode);
                         ((ref) => {
@@ -552,7 +573,7 @@ export function Calendar(props: {
                         control.onBlur();
                       }}
                     >
-                      {'新剧'}
+                      {t('nav.newReleases')}
                     </Button>
                   )}
                 />
@@ -570,7 +591,7 @@ export function Calendar(props: {
               props.onSource(value === 'calendar' ? focusPrimary : focusNew);
             }}
           >
-            <TabsList accessibilityLabel="上新日历视图" size="sm">
+            <TabsList accessibilityLabel={t('calendar.mode.label')} size="sm">
               <TabsTrigger
                 value="calendar"
                 testID="calendar-mode-calendar"
@@ -580,7 +601,7 @@ export function Calendar(props: {
                 }}
                 onFocus={() => props.onSource(focusPrimary)}
               >
-                {'上新日历'}
+                {t('nav.calendar')}
               </TabsTrigger>
               <TabsTrigger
                 value="new"
@@ -590,7 +611,7 @@ export function Calendar(props: {
                 }}
                 onFocus={() => props.onSource(focusNew)}
               >
-                {'新剧'}
+                {t('nav.newReleases')}
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -608,14 +629,14 @@ export function Calendar(props: {
             <LabeledChoiceList
               compactLabel
               target={desktop ? undefined : 'tv'}
-              title="人群"
-              label="人群"
+              title={t('calendar.gender.label')}
+              label={t('calendar.gender.label')}
               testID="calendar-gender"
               value={calendar.gender()}
               items={[
-                { value: '0', title: '全部' },
-                { value: '1', title: '男生' },
-                { value: '2', title: '女生' },
+                { value: '0', title: t('calendar.gender.all') },
+                { value: '1', title: t('calendar.gender.male') },
+                { value: '2', title: t('calendar.gender.female') },
               ]}
               onNavigate={props.onNavigate}
               onSource={props.onSource}
@@ -641,7 +662,7 @@ export function Calendar(props: {
                 style={{ width: 64, flexShrink: 0, paddingHorizontal: space('xs') }}
               >
                 <UiText role="title" weight="strong" lines={1}>
-                  {`${Number(calendar.effectiveDate().slice(4, 6))}月`}
+                  {monthLabel(calendar.effectiveDate())}
                 </UiText>
                 <UiText role="meta" tone="muted" lines={1}>
                   {calendar.effectiveDate().slice(0, 4)}
@@ -690,7 +711,7 @@ export function Calendar(props: {
                 }}
               >
                 <CardControls
-                  label="上新日期"
+                  label={t('calendar.dates.label')}
                   onNavigate={props.onNavigate}
                   class="flex-nowrap w-full"
                   gap={space(desktop ? 'xxs' : 'sm')}
@@ -760,7 +781,11 @@ export function Calendar(props: {
       </If>
       <If when={desktop && calendar.mode() === 'calendar' && calendar.effectiveDate()}>
         <UiText role="section">
-          {`${effectiveYear()}年 · ${effectiveWeekday()} · ${effectiveMonthDay()}`}
+          {t('calendar.header.date', {
+            year: effectiveYear(),
+            weekday: effectiveWeekday(),
+            monthDay: effectiveMonthDay(),
+          })}
         </UiText>
       </If>
       <If when={announcement()}>
@@ -782,9 +807,9 @@ export function Calendar(props: {
                   onFocus={() => announcementFocused.set(true)}
                   onBlur={() => announcementFocused.set(false)}
                   onPress={dismissAnnouncement}
-                  accessibilityLabel="收起安排"
+                  accessibilityLabel={t('calendar.announcement.close')}
                 >
-                  {'收起安排'}
+                  {t('calendar.announcement.close')}
                 </Button>
               </View>
               <Scroll
@@ -808,7 +833,7 @@ export function Calendar(props: {
                 testID="focus-region-calendar-announcement-content"
                 focusable
                 role="region"
-                accessibilityLabel="上新安排"
+                accessibilityLabel={t('calendar.announcement.region')}
                 onFocus={() => announcementFocused.set(true)}
                 onBlur={() => announcementFocused.set(false)}
                 onLayout={({ bounds }) => {
@@ -881,8 +906,8 @@ export function Calendar(props: {
                         testID="calendar-announcement-intro"
                         text={intro(item())}
                         collapsedLines={props.layout.descriptionLines}
-                        expandLabel="展开公告"
-                        collapseLabel="收起公告"
+                        expandLabel={t('calendar.announcement.expand')}
+                        collapseLabel={t('calendar.announcement.collapse')}
                       />
                     </If>
                   </View>
@@ -897,14 +922,14 @@ export function Calendar(props: {
           when={!desktop}
           else={
             <PosterGridSkeleton
-              label="正在加载上新"
+              label={t('calendar.loading')}
               testID="calendar-pending"
               rowGap={props.layout.rowGap}
             />
           }
         >
           <SkeletonRegion
-            label="正在加载上新"
+            label={t('calendar.loading')}
             testID="calendar-pending"
             class="flex-col"
             style={{ gap: props.layout.rowGap }}
@@ -995,7 +1020,7 @@ export function Calendar(props: {
                 }
               >
                 <CardControls
-                  label="上新短剧"
+                  label={t('calendar.results.label')}
                   onNavigate={props.onNavigate}
                   class="w-full"
                   gap={props.layout.cardGap}

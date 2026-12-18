@@ -34,6 +34,7 @@ import {
   type ViewRef,
   type ViewProps,
 } from 'nsh';
+import { t } from 'nsh/i18n';
 
 import { controlMetrics, radius, space } from './foundation';
 import { motionTokens } from './motion';
@@ -767,7 +768,7 @@ export function CinemaStage(props: {
             <Image
               src={props.image!}
               onError={() => failed.set(true)}
-              accessibilityLabel={`${props.imageTitle}封面`}
+              accessibilityLabel={t('ui.player.stageCover', { title: props.imageTitle })}
               class="w-full h-full"
               style={{ objectFit: 'cover' }}
             />

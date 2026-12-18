@@ -64,7 +64,7 @@ pub struct Drama {
     pub provider_id: String,
     /// Exact series identifier.
     pub series_id: String,
-    /// Display title.
+    /// Display title; empty when the source supplied none (clients render a localized fallback).
     pub title: String,
     /// Original cover address.
     pub cover: String,

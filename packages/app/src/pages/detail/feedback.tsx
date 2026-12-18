@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { LibrarySyncNotice } from '../../LibrarySyncNotice';
 import { FollowNotice } from '../../FollowAction';
 import { ReservationAction, ReservationNotice } from '../../ReservationAction';
@@ -60,7 +61,7 @@ export function DetailBrowseFeedback(props: { page: DetailPageState }) {
         />
       </If>
       <If when={page.browse.drama() && page.resume()?.video_id && !page.saved()}>
-        <Notice message="原观看集已不可用，可选择其他已开放集数从头观看。" />
+        <Notice message={t('detail.resumeUnavailable')} />
       </If>
     </>
   );
@@ -73,7 +74,7 @@ export function DetailSeasonAvailability(props: { page: DetailPageState }) {
   return (
     <>
       <If when={page.seasons.availability() === 'upcoming'}>
-        <Notice message="该季尚未上线，没有可播放的选集。" />
+        <Notice message={t('season.upcoming.notice')} />
         <View class="self-start">
           <ReservationAction
             store={page.store}
@@ -93,7 +94,7 @@ export function DetailSeasonAvailability(props: { page: DetailPageState }) {
         />
       </If>
       <If when={page.seasons.availability() === 'unavailable'}>
-        <Notice message="这一季暂时无法观看。" />
+        <Notice message={t('season.unavailable.notice')} />
       </If>
     </>
   );
@@ -115,8 +116,8 @@ function EmptyEpisodes() {
         <EmptyMedia variant="icon">
           <Icon icon={Clapperboard} />
         </EmptyMedia>
-        <EmptyTitle>暂时没有可观看的选集</EmptyTitle>
-        <EmptyDescription>这一季还没上线，或者片源还没准备好。</EmptyDescription>
+        <EmptyTitle>{t('detail.episodes.emptyTitle')}</EmptyTitle>
+        <EmptyDescription>{t('detail.episodes.emptyDescription')}</EmptyDescription>
       </EmptyHeader>
     </Empty>
   );
@@ -129,7 +130,7 @@ export function DetailExtrasSection(props: { page: DetailPageState; layout?: 'de
     <>
       <If when={page.browse.loading() && !!page.episodes().length}>
         <Text testID="detail-extras-loading" class="text-base text-muted-foreground">
-          正在加载演员与相关作品…
+          {t('detail.extras.loading')}
         </Text>
       </If>
       <DetailExtras

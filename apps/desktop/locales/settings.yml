@@ -1,0 +1,489 @@
+_version: 2
+
+settings.title:
+  zh: "设置"
+  en: "Settings"
+
+settings.categories:
+  zh: "设置分类"
+  en: "Settings categories"
+
+settings.action.retrySave:
+  zh: "重试保存"
+  en: "Retry save"
+
+settings.panel.appearance:
+  zh: "外观"
+  en: "Appearance"
+
+settings.panel.playback:
+  zh: "播放"
+  en: "Playback"
+
+settings.panel.providers:
+  zh: "内容源"
+  en: "Sources"
+
+settings.panel.account:
+  zh: "账号"
+  en: "Account"
+
+settings.panel.localData:
+  zh: "本机数据"
+  en: "On-device data"
+
+settings.panel.diagnostics:
+  zh: "诊断数据"
+  en: "Diagnostics"
+
+settings.panel.about:
+  zh: "关于"
+  en: "About"
+
+settings.theme.system:
+  zh: "跟随系统"
+  en: "System"
+
+settings.theme.dark:
+  zh: "深色"
+  en: "Dark"
+
+settings.theme.light:
+  zh: "浅色"
+  en: "Light"
+
+settings.appearance.title:
+  zh: "外观"
+  en: "Appearance"
+
+settings.appearance.theme:
+  zh: "界面主题"
+  en: "Theme"
+
+settings.playback.title:
+  zh: "播放"
+  en: "Playback"
+
+settings.playback.autoplayNext:
+  zh: "自动播放下一集"
+  en: "Autoplay next episode"
+
+settings.playback.rememberPosition:
+  zh: "记住播放位置"
+  en: "Remember playback position"
+
+settings.playback.defaultRate:
+  zh: "默认倍速"
+  en: "Default speed"
+
+settings.playback.rateOption:
+  zh: "%{rate}×"
+  en: "%{rate}×"
+
+settings.playback.quietWatching:
+  zh: "安静观看"
+  en: "Focus mode"
+
+settings.playback.quietWatchingDescription:
+  zh: "播放时收起侧栏与顶栏，只保留画面和播放控件。"
+  en: "Hides the sidebar and top bar during playback, leaving only the video and controls."
+
+settings.diagnostics.title:
+  zh: "诊断数据"
+  en: "Diagnostics"
+
+settings.diagnostics.send:
+  zh: "发送诊断数据"
+  en: "Send diagnostic data"
+
+settings.diagnostics.sendDescription:
+  zh: "把失败类别、错误码和操作名发给开发者，帮助定位问题。不包含账号信息、观看内容或输入的文字。"
+  en: "Sends failure categories, error codes, and operation names to the developers to help diagnose issues. Doesn't include account information, viewing activity, or typed text."
+
+settings.updates.autoUpdate:
+  zh: "自动更新"
+  en: "Automatic updates"
+
+settings.updates.autoUpdateDescription:
+  zh: "新版本会自动下载并安装，需要重启时由你确认。"
+  en: "New versions download and install automatically; you confirm when a restart is needed."
+
+settings.updates.autoUpdateDescriptionTv:
+  zh: "新版本会自动下载并交给系统安装，系统授权或重启时由你确认。"
+  en: "New versions download and are handed to the system to install; you confirm system authorization or a restart."
+
+settings.updates.check:
+  zh: "检查更新"
+  en: "Check for updates"
+
+settings.about.title:
+  zh: "关于"
+  en: "About"
+
+settings.about.versionUnavailable:
+  zh: "版本信息不可用"
+  en: "Version information unavailable"
+
+settings.about.buildInfo:
+  zh: "应用构建信息"
+  en: "App build information"
+
+settings.about.build:
+  zh: "构建版本"
+  en: "Build"
+
+settings.about.licenses:
+  zh: "开源许可"
+  en: "Open-source licenses"
+
+settings.about.region:
+  zh: "关于内容"
+  en: "About content"
+
+settings.account.title:
+  zh: "账号"
+  en: "Account"
+
+settings.account.loading:
+  zh: "正在读取账号状态…"
+  en: "Loading account status…"
+
+settings.account.signedIn:
+  zh: "已登录"
+  en: "Signed in"
+
+settings.account.signedOut:
+  zh: "未登录"
+  en: "Not signed in"
+
+settings.account.view:
+  zh: "查看账号"
+  en: "View account"
+
+settings.localData.title:
+  zh: "本机数据"
+  en: "On-device data"
+
+settings.localData.reset:
+  zh: "恢复默认设置"
+  en: "Restore default settings"
+
+settings.localData.resetTitle:
+  zh: "恢复默认设置？"
+  en: "Restore default settings?"
+
+settings.localData.resetDescription:
+  zh: "恢复本机的外观和播放偏好，观看记录与账号数据会保留。"
+  en: "Restores appearance and playback preferences on this device. Watch history and account data are kept."
+
+settings.error.saveFailed:
+  zh: "设置未能保存，请重试"
+  en: "Couldn't save settings. Try again."
+
+settings.error.readFailedChange:
+  zh: "设置未能读取，本次改动未保存；请先重试读取。"
+  en: "Settings couldn't be read, so this change wasn't saved. Retry reading first."
+
+settings.error.unrecognized:
+  zh: "已保存的设置无法识别，正在使用默认设置"
+  en: "Saved settings couldn't be recognized. Using defaults."
+
+settings.error.readFailed:
+  zh: "设置未能读取，正在使用默认设置"
+  en: "Settings couldn't be read. Using defaults."
+
+settings.error.diagnosticsRefused:
+  zh: "诊断上报未能开启，请重试"
+  en: "Couldn't turn on diagnostic reporting. Try again."
+
+settings.error.diagnosticsFailed:
+  zh: "诊断上报未能开启，请检查设备状态后重试"
+  en: "Couldn't turn on diagnostic reporting. Check this device and try again."
+
+sources.add:
+  zh: "添加内容源"
+  en: "Add source"
+
+sources.loading:
+  zh: "正在读取内容源…"
+  en: "Loading sources…"
+
+sources.retryLoad:
+  zh: "重新读取内容源"
+  en: "Reload sources"
+
+sources.retryState:
+  zh: "重试"
+  en: "Retry"
+
+sources.empty:
+  zh: "暂无内容源。"
+  en: "No sources yet."
+
+sources.defaultName:
+  zh: "内容源"
+  en: "Source"
+
+sources.trust.builtin:
+  zh: "内置来源"
+  en: "Built-in source"
+
+sources.trust.verified:
+  zh: "签名已验证"
+  en: "Signature verified"
+
+sources.trust.unsigned:
+  zh: "未签名（仅调试）"
+  en: "Unsigned (debug only)"
+
+sources.trust.untrusted:
+  zh: "签名不可信"
+  en: "Untrusted signature"
+
+sources.trust.fingerprint:
+  zh: "%{trust} · 指纹 %{fingerprint}…"
+  en: "%{trust} · Fingerprint %{fingerprint}…"
+
+sources.capability.account:
+  zh: "账号"
+  en: "Account"
+
+sources.capability.browse:
+  zh: "浏览"
+  en: "Browse"
+
+sources.capability.calendar:
+  zh: "日历"
+  en: "Calendar"
+
+sources.capability.detail:
+  zh: "详情"
+  en: "Details"
+
+sources.capability.episodes:
+  zh: "选集"
+  en: "Episodes"
+
+sources.capability.playback:
+  zh: "播放"
+  en: "Playback"
+
+sources.capability.rankings:
+  zh: "榜单"
+  en: "Rankings"
+
+sources.capability.search:
+  zh: "搜索"
+  en: "Search"
+
+sources.capability.seasons:
+  zh: "多季"
+  en: "Seasons"
+
+sources.capability.share:
+  zh: "分享解析"
+  en: "Share links"
+
+sources.capability.suggestions:
+  zh: "建议"
+  en: "Suggestions"
+
+sources.permission.detail:
+  zh: "剧集详情"
+  en: "Drama details"
+
+sources.permission.playback:
+  zh: "播放候选"
+  en: "Playback candidates"
+
+sources.permission.suggestions:
+  zh: "搜索建议"
+  en: "Search suggestions"
+
+sources.permission.network:
+  zh: "网络：%{domain}"
+  en: "Network: %{domain}"
+
+sources.plugin.meta:
+  zh: "第三方插件 · %{publisher} · v%{version} · %{trust}"
+  en: "Third-party plugin · %{publisher} · v%{version} · %{trust}"
+
+sources.builtin.status:
+  zh: "内置来源 · 始终启用"
+  en: "Built-in source · Always enabled"
+
+sources.pendingConsent:
+  zh: "权限或签名已变化，请重新确认后启用。"
+  en: "Permissions or signatures changed. Review and enable again."
+
+sources.lastError:
+  zh: "最近错误（%{code}）"
+  en: "Last error (%{code})"
+
+sources.details.show:
+  zh: "权限、域名与签名"
+  en: "Permissions, domains & signature"
+
+sources.details.collapse:
+  zh: "收起权限信息"
+  en: "Hide permissions"
+
+sources.details.expandLabel:
+  zh: "展开%{name}的权限、域名与签名"
+  en: "Show permissions, domains, and signature for %{name}"
+
+sources.details.collapseLabel:
+  zh: "收起%{name}的权限、域名与签名"
+  en: "Hide permissions, domains, and signature for %{name}"
+
+sources.action.update:
+  zh: "更新"
+  en: "Update"
+
+sources.action.updateLabel:
+  zh: "更新%{name}"
+  en: "Update %{name}"
+
+sources.action.remove:
+  zh: "移除"
+  en: "Remove"
+
+sources.action.removeLabel:
+  zh: "移除%{name}"
+  en: "Remove %{name}"
+
+sources.action.cancel:
+  zh: "取消"
+  en: "Cancel"
+
+sources.detail.publisher:
+  zh: "发布者"
+  en: "Publisher"
+
+sources.detail.signature:
+  zh: "签名"
+  en: "Signature"
+
+sources.detail.domains:
+  zh: "网络域名"
+  en: "Network domains"
+
+sources.detail.domainsNone:
+  zh: "未声明"
+  en: "Not declared"
+
+sources.detail.permissions:
+  zh: "插件权限"
+  en: "Plugin permissions"
+
+sources.detail.permissionsNone:
+  zh: "仅本地安装记录"
+  en: "Local install record only"
+
+sources.detail.fingerprint:
+  zh: "签名密钥指纹"
+  en: "Signing key fingerprint"
+
+sources.install.updateTitle:
+  zh: "更新%{name}"
+  en: "Update %{name}"
+
+sources.install.manifestRequired:
+  zh: "请粘贴插件清单。"
+  en: "Paste the plugin manifest."
+
+sources.install.signatureRequired:
+  zh: "请粘贴签名。"
+  en: "Paste the signature."
+
+sources.install.manifestLabel:
+  zh: "插件清单（JSON）"
+  en: "Plugin manifest (JSON)"
+
+sources.install.manifestPlaceholder:
+  zh: "粘贴 JSON 文本"
+  en: "Paste JSON text"
+
+sources.install.signatureLabel:
+  zh: "签名"
+  en: "Signature"
+
+sources.install.signaturePlaceholder:
+  zh: "粘贴签名"
+  en: "Paste signature"
+
+sources.install.allowKeyChange:
+  zh: "允许更换签名密钥"
+  en: "Allow signing key change"
+
+sources.install.allowKeyChangeDescription:
+  zh: "仅在发布者确认轮换密钥时开启。"
+  en: "Turn this on only when the publisher confirms a key rotation."
+
+sources.install.cancelLabel:
+  zh: "取消添加内容源"
+  en: "Cancel adding source"
+
+sources.install.confirmUpdate:
+  zh: "更新内容源"
+  en: "Update source"
+
+sources.install.confirmInstall:
+  zh: "安装内容源"
+  en: "Install source"
+
+sources.notice.installed:
+  zh: "%{name}已安装，默认停用。"
+  en: "%{name} was installed and disabled by default."
+
+sources.notice.updated:
+  zh: "%{name}已更新。"
+  en: "%{name} was updated."
+
+sources.notice.updatedPending:
+  zh: "%{name}已更新，请确认后启用。"
+  en: "%{name} was updated. Review and enable it."
+
+sources.notice.disabled:
+  zh: "%{name}已停用，记录已保留。"
+  en: "%{name} is disabled; records are kept."
+
+sources.notice.enabled:
+  zh: "%{name}已启用。"
+  en: "%{name} is enabled."
+
+sources.notice.removed:
+  zh: "%{name}已移除，观看记录和收藏已保留。"
+  en: "%{name} was removed; watch history and favorites are kept."
+
+sources.enable.title:
+  zh: "启用%{name}？"
+  en: "Enable %{name}?"
+
+sources.enable.confirm:
+  zh: "启用内容源"
+  en: "Enable source"
+
+sources.enable.publisher:
+  zh: "发布者：%{publisher}"
+  en: "Publisher: %{publisher}"
+
+sources.enable.domains:
+  zh: "网络域名：%{domains}"
+  en: "Network domains: %{domains}"
+
+sources.enable.permissions:
+  zh: "权限：%{permissions}"
+  en: "Permissions: %{permissions}"
+
+sources.remove.title:
+  zh: "移除%{name}？"
+  en: "Remove %{name}?"
+
+sources.remove.description:
+  zh: "观看记录和收藏会保留。"
+  en: "Watch history and favorites are kept."
+
+sources.remove.confirm:
+  zh: "移除内容源"
+  en: "Remove source"

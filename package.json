@@ -20,6 +20,8 @@
     "verify:quick": "node tooling/src/cli.mjs verify:quick",
     "security": "node tooling/src/cli.mjs security",
     "codegen": "node tooling/src/codegen.mjs",
+    "i18n:sync": "node tooling/src/i18n.mjs sync",
+    "i18n:check": "node tooling/src/i18n.mjs check",
     "deps:check": "node tooling/src/nsh-deps.mjs",
     "package": "node tooling/src/cli.mjs package",
     "release": "node tooling/src/release.mjs",

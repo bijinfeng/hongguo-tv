@@ -35,7 +35,7 @@ pub struct NotificationItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pub episode: Option<u32>,
-    /// Short user-facing reason, derived locally from the real transition.
+    /// Legacy diagnostic text; clients derive display copy from kind and episode.
     pub message: String,
     /// Unix seconds when the event was observed.
     pub created_at: u64,

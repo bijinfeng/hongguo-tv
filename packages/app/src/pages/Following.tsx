@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import {
   Button,
@@ -162,7 +163,7 @@ export function FollowingSkeleton(props: {
 }) {
   return (
     <SkeletonRegion
-      label="正在读取追更"
+      label={t('following.loading')}
       testID="following-pending"
       class="flex-col"
       style={{ gap: space('sm'), paddingVertical: props.paddingVertical }}
@@ -192,9 +193,9 @@ export function FollowingEmpty(props: { page: FollowingPageState }) {
             <Icon icon={Bell} />
           </EmptyMedia>
           <EmptyTitle>
-            {props.page.follow.stale() ? '上次读取时没有追更' : '还没有追更的剧'}
+            {t(props.page.follow.stale() ? 'following.empty.stale' : 'following.empty.none')}
           </EmptyTitle>
-          <EmptyDescription>在详情页点「追更」，就能在这里查看更新。</EmptyDescription>
+          <EmptyDescription>{t('following.benefit')}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
           <Button
@@ -202,9 +203,9 @@ export function FollowingEmpty(props: { page: FollowingPageState }) {
             testID="following-empty-discover"
             ref={props.page.emptyRef}
             onPress={props.page.discover}
-            accessibilityLabel="去找剧"
+            accessibilityLabel={t('library.action.browse')}
           >
-            {'去找剧'}
+            {t('library.action.browse')}
           </Button>
         </EmptyContent>
       </Empty>

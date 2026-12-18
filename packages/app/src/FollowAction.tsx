@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Button } from 'nsh-longbridge';
 import { CinemaButton, CinemaRailButton, Notice, UiText, controlMetrics } from '@hongguo/ui';
@@ -113,7 +114,11 @@ export function FollowAction(
     follow.mutation()?.series_id === props.drama?.series_id &&
     follow.mutation()?.state === 'pending';
   const label = () =>
-    membership() === true ? '已追更' : signedIn() && ended() ? '已完结' : '追更';
+    membership() === true
+      ? t('following.action.following')
+      : signedIn() && ended()
+        ? t('following.action.ended')
+        : t('following.action.follow');
   const blocked = () =>
     !props.active ||
     !props.drama ||
@@ -169,20 +174,30 @@ export function AccountActionNotice(
   props: ActionNoticeProps & {
     store: Pick<Store, 'account' | 'noteFocusIntent'>;
     controller: ActionRecovery;
-    subject: '追更' | '预约';
+    subject: 'following' | 'reminders';
   },
 ) {
   const state = props.controller;
   const mutation = () => state.mutation();
   const unresolved = () => ['unknown', 'unconfirmed'].includes(mutation()?.state ?? '');
+  const following = () => props.subject === 'following';
   const message = () =>
     unresolved()
       ? mutation()?.state === 'unconfirmed'
-        ? `请求已提交，${props.subject}结果待确认。`
-        : `${props.subject}结果待确认，请先刷新状态。`
+        ? t(following() ? 'following.action.unconfirmed' : 'reminders.action.unconfirmed')
+        : t(following() ? 'following.action.unknown' : 'reminders.action.unknown')
       : state.error() ||
-        (!state.loading() && state.stale() ? `当前${props.subject}列表尚未刷新。` : '');
-  const retryLabel = () => `重试${mutation()?.enabled ? '' : '取消'}${props.subject}`;
+        (!state.loading() && state.stale()
+          ? t(following() ? 'following.action.stale' : 'reminders.action.stale')
+          : '');
+  const retryLabel = () =>
+    following()
+      ? mutation()?.enabled
+        ? t('following.action.retryFollow')
+        : t('following.action.retryUnfollow')
+      : mutation()?.enabled
+        ? t('reminders.action.retryRemind')
+        : t('reminders.action.retryCancel');
   const refresh = () => {
     if (props.active && mutation()?.state !== 'pending') {
       props.store.noteFocusIntent();
@@ -193,12 +208,17 @@ export function AccountActionNotice(
     <If when={props.store.account()?.logged_in}>
       <If when={props.showInitialLoading !== false && state.loading() && !state.snapshot()}>
         <UiText tone="muted" testID={`${props.testID}-loading`}>
-          {`正在读取${props.subject}状态…`}
+          {t(following() ? 'following.action.loading' : 'reminders.action.loading')}
         </UiText>
       </If>
       <If when={message()}>
         <View class="gap-3" testID={props.testID}>
-          <Notice error message={message()} retryLabel="刷新状态" retry={refresh} />
+          <Notice
+            error
+            message={message()}
+            retryLabel={t('library.action.refreshStatus')}
+            retry={refresh}
+          />
           <If when={unresolved()}>
             <View class="flex-row">
               <Button
@@ -228,7 +248,7 @@ export function FollowNotice(props: ActionNoticeProps & { store: Store }) {
     <AccountActionNotice
       store={props.store}
       controller={props.store.follow}
-      subject="追更"
+      subject="following"
       active={props.active}
       testID={props.testID}
       showInitialLoading={props.showInitialLoading}

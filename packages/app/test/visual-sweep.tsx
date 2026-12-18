@@ -1,6 +1,19 @@
-import { expect, open, test, type App, type SafeArea } from 'nsh/test';
+import {
+  expect,
+  test,
+  type AccessibilityNode,
+  type App,
+  type SafeArea,
+  type StubRequest,
+  type StubResponse,
+} from 'nsh/test';
+import { open } from './open';
 import { tvInsets } from '../src/shell/tv-layout';
+import { SETTINGS_STORAGE_KEY } from '../src/settings';
 import { layoutContains } from './layout-geometry';
+
+/** Browser visual sweeps assert Chinese labels; store the language so the Web host's locale cannot change them. */
+const chineseStorage = { [SETTINGS_STORAGE_KEY]: JSON.stringify({ language: 'zh' }) };
 
 type Screen = {
   name: string;
@@ -145,7 +158,7 @@ const screens: Screen[] = [
     open: async (app) => {
       await section(app, 'nav-home');
       await openFeaturedDetail(app);
-      await app.waitUntil(() => app.enabled('id:detail-start'));
+      await app.waitUntil(() => app.enabled('id:detail-start'), { timeout: 35_000 });
       await app.press('id:detail-start');
       await app.waitFor('id:player-controls-back', { timeout: 10_000 });
     },
@@ -156,7 +169,7 @@ const screens: Screen[] = [
     open: async (app) => {
       await section(app, 'nav-home');
       await openFeaturedDetail(app);
-      await app.waitUntil(() => app.enabled('id:detail-start'));
+      await app.waitUntil(() => app.enabled('id:detail-start'), { timeout: 35_000 });
       await app.press('id:detail-start');
       await app.waitFor('id:player-episode-panel', { timeout: 10_000 });
       await app.press('id:player-episode-panel');
@@ -215,7 +228,7 @@ export function registerDesktopVisualSweep(
       open: async (app) => {
         await section(app, 'nav-home');
         await openFeaturedDetail(app);
-        await app.waitUntil(() => app.enabled('id:detail-start'));
+        await app.waitUntil(() => app.enabled('id:detail-start'), { timeout: 35_000 });
         await app.press('id:detail-start');
       },
       ready: 'id:player-back',
@@ -240,6 +253,7 @@ export function registerDesktopVisualSweep(
         colorScheme,
         network: 'live',
         reducedMotion: width === 1180,
+        storage: chineseStorage,
       });
       const suffix = `${width}-${colorScheme}`;
       const capture = async (name: string) => {
@@ -350,6 +364,7 @@ export function registerVisualSweep(
       ...(android || !scheme ? {} : { colorScheme: scheme }),
       network: 'live' as const,
       safeArea: options.safeArea,
+      storage: chineseStorage,
     });
 
     for (const scheme of schemes) {
@@ -514,4 +529,309 @@ export function registerVisualSweep(
       }
     }
   }, 300_000);
+}
+
+const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
+
+const localizationProvider = {
+  provider_id: 'hongguo',
+  display_name: '红果',
+  protocol_version: 1,
+  enabled: true,
+  trust: 'builtin',
+  publisher: 'host',
+  version: '1.0.0',
+  capabilities: {
+    detail: true,
+    episodes: true,
+    playback_resolve: true,
+    search: true,
+    browse: true,
+    suggestions: true,
+    seasons: true,
+    rankings: true,
+    calendar: true,
+    account: true,
+    share_resolve: false,
+  },
+  routes: [{ route_id: 'hongguo.app', kind: 'app', priority: 1, enabled: true }],
+};
+
+/** Deterministic empty/error search responses; only these edges are stubbed. */
+function localizationEmptyNetwork(fail: () => boolean) {
+  return (request: StubRequest): StubResponse => {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/v1/providers') return ok({ providers: [localizationProvider] });
+    if (url.pathname === '/api/v1/providers/hongguo')
+      return ok({
+        provider: localizationProvider,
+        builtin: true,
+        installed: true,
+        pending_consent: false,
+        network_domains: [],
+        permissions: [],
+      });
+    if (url.pathname === '/api/v1/search')
+      return fail()
+        ? { status: 502, body: { ok: false, error: 'synthetic' } }
+        : ok({
+            provider_id: 'hongguo',
+            items: [],
+            has_more: false,
+            next_offset: 0,
+            source: 'app',
+          });
+    if (url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions')
+      return ok({ items: [] });
+    if (url.pathname === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
+    if (url.pathname === '/api/v1/library') return ok({ favorites: [], entries: [], owner_id: '' });
+    if (url.pathname === '/api/v1/account')
+      return ok({
+        logged_in: false,
+        sync: { state: 'local', pending: 0 },
+        qr_login_available: false,
+        owner_id: '',
+        owner_epoch: 'c'.repeat(32),
+      });
+    if (url.pathname === '/api/v1/category')
+      return ok({
+        items: [],
+        filters: [],
+        has_more: false,
+        session_id: 'localization-en',
+        next_offset: 0,
+      });
+    if (url.pathname === '/api/v1/notifications') return ok({ items: [], unread: 0 });
+    return ok({ items: [] });
+  };
+}
+
+/** The English layout probes: key screens, localized controls and readable edge states. */
+function localizationHelpers(app: App, rootId: string, product: string, artifacts: string) {
+  const has = (value: string) => app.texts().some((text) => text.includes(value));
+  const expectText = async (value: string, timeout = 12_000) => {
+    await app.waitUntil(() => has(value), { timeout });
+    expect(has(value)).toBe(true);
+  };
+  const nameOf = (id: string) => {
+    const node = app.accessibility(`id:${id}`);
+    return node?.label || node?.name || '';
+  };
+  const allNames = (selector?: string) => {
+    const walk = (node: AccessibilityNode | null): string[] =>
+      node ? [node.label ?? '', node.name, ...node.children.flatMap(walk)] : [];
+    return walk(app.accessibility(selector));
+  };
+  const fits = (id: string) => {
+    const outer = app.layout(`id:${rootId}`);
+    const control = app.layout(`id:${id}`);
+    expect(outer).not.toBeNull();
+    expect(control).not.toBeNull();
+    expect(control!.hidden).toBe(false);
+    expect(control!.clipped).toBe(false);
+    expect(layoutContains(outer!, control!)).toBe(true);
+  };
+  const capture = async (name: string) => {
+    await app.wait(400);
+    await app.screenshot(`${artifacts}/${product}-en-${name}.png`);
+  };
+  return { has, expectText, nameOf, allNames, fits, capture };
+}
+
+export function registerLocalizationSweep(
+  product: 'desktop' | 'tv',
+  entry: string,
+  artifacts: string,
+) {
+  const tv = product === 'tv';
+  const rootId = tv ? 'app-tv' : 'app-desktop';
+  const dimensions = { width: tv ? 960 : 1180, height: tv ? 540 : 780 };
+  // The Web host's system locale follows the browser; store the explicit choice so the
+  // English screenshots do not depend on it.
+  const englishStorage = {
+    [SETTINGS_STORAGE_KEY]: JSON.stringify({ language: 'en' }),
+  };
+
+  test(`English layout: ${product} key screens keep readable controls and focus`, async () => {
+    const app = await open(entry, {
+      ...dimensions,
+      colorScheme: 'light',
+      reducedMotion: true,
+      network: 'live',
+      locale: 'en-US',
+      storage: englishStorage,
+    });
+    const { expectText, nameOf, allNames, fits, capture } = localizationHelpers(
+      app,
+      rootId,
+      product,
+      artifacts,
+    );
+    try {
+      await app.waitFor('id:home-hero-detail', { timeout: 35_000 });
+      if (tv) {
+        await expectText('Featured');
+        await expectText('Browse');
+        await expectText('Rankings');
+        await expectText('Me');
+        expect(nameOf('nav-search')).toContain('Search dramas');
+        expect(nameOf('nav-settings')).toContain('Settings');
+        fits('tv-header');
+        fits('nav-home');
+        fits('nav-search');
+        fits('nav-settings');
+      } else {
+        for (const label of [
+          'Discover',
+          'Browse',
+          'Rankings',
+          'Release calendar',
+          'Watch history',
+          'Following',
+          'Notifications',
+        ])
+          await expectText(label);
+        expect(nameOf('nav-settings')).toContain('Settings');
+        expect(nameOf('nav-calendar')).toBe('Release calendar');
+        expect(nameOf('search-input')).toContain('Search dramas and actors');
+        fits('desktop-sidebar');
+        fits('search-field');
+        fits('nav-account');
+        fits('nav-calendar');
+        fits('nav-theme');
+      }
+      expect(nameOf('home-hero-detail')).toContain('View details');
+      fits('home-hero-detail');
+      fits('home-hero-watch');
+      await capture('home');
+
+      await app.press('id:nav-settings');
+      await app.waitFor('id:settings-page');
+      await app.waitFor('id:settings-language-row');
+      await expectText('Appearance');
+      await expectText('Theme');
+      await expectText('Language');
+      await expectText('System');
+      if (tv) {
+        await expectText('English');
+        await expectText('简体中文');
+        await expectText('Dark');
+        await expectText('Light');
+        fits('settings-back');
+        fits('settings-navigation');
+        fits('settings-content');
+        fits('settings-theme-row');
+        fits('settings-language-row');
+      } else {
+        await expectText('Settings');
+        fits('settings-back');
+        fits('settings-title');
+        fits('settings-tabs');
+        fits('settings-theme-row');
+        fits('settings-language-row');
+      }
+      await capture('settings');
+      if (!tv) {
+        await app.press('id:settings-language');
+        await app.waitUntil(
+          () =>
+            app.texts().some((text) => text.includes('English')) &&
+            app.texts().some((text) => text.includes('简体中文')),
+          { timeout: 5000 },
+        );
+        await app.keyboard.press('escape');
+        await app.waitFor('id:settings-language-row');
+      }
+      await app.press('id:settings-back');
+      await app.waitFor('id:settings-page', { state: 'gone' });
+      await app.waitFor('id:home-hero-detail', { timeout: 15_000 });
+
+      await app.press('id:home-hero-detail');
+      await app.waitFor('id:detail-scroll', { timeout: 35_000 });
+      await expectText('Episodes');
+      const startName = nameOf('detail-start');
+      expect(startName).toMatch(/Watch|Continue|Start/);
+      expect(startName).not.toMatch(/[\u4e00-\u9fff]/);
+      fits('detail-back');
+      fits('detail-start');
+      await capture('detail');
+
+      await app.press('id:detail-back');
+      await app.waitFor('id:home-hero-detail', { timeout: 10_000 });
+      await app.keyboard.press('enter');
+      await app.waitFor('id:detail-scroll', { timeout: 15_000 });
+      await app.waitUntil(() => app.enabled('id:detail-start'), { timeout: 35_000 });
+      await app.press('id:detail-start');
+      if (tv) {
+        await app.waitFor('id:player-controls-back', { timeout: 15_000 });
+        expect(allNames('id:player').some((name) => name.includes('Episodes'))).toBe(true);
+        expect(allNames('id:player').some((name) => name.includes('More'))).toBe(true);
+        expect(allNames('id:player').some((name) => name.includes('Playback progress'))).toBe(true);
+        fits('player-controls-back');
+        fits('player-episode-panel');
+        fits('player-more');
+        fits('player-timeline');
+      } else {
+        await app.waitFor('id:player-back', { timeout: 15_000 });
+        await app.hover('id:player-media-frame').catch(() => {});
+        await app.waitFor('id:player-quality', { timeout: 8_000 });
+        expect(nameOf('player-quality')).toContain('Quality');
+        expect(nameOf('player-rate')).toContain('Speed');
+        expect(nameOf('player-volume')).toContain('Adjust volume');
+        expect(allNames('id:player').some((name) => name === 'Play' || name === 'Pause')).toBe(
+          true,
+        );
+        fits('player-quality');
+        fits('player-rate');
+        fits('player-volume');
+      }
+      await capture('player');
+    } catch (error) {
+      await capture('failure').catch(() => {});
+      throw error;
+    } finally {
+      app.dispose();
+    }
+  }, 180_000);
+
+  test(`English layout: ${product} empty and error states stay readable`, async () => {
+    let fail = false;
+    const handler = localizationEmptyNetwork(() => fail);
+    const app = await open(entry, {
+      ...dimensions,
+      colorScheme: 'light',
+      reducedMotion: true,
+      locale: 'en-US',
+      storage: englishStorage,
+      network: { '*': handler, 'POST *': handler },
+    });
+    const { has, expectText, fits, capture } = localizationHelpers(app, rootId, product, artifacts);
+    try {
+      await app.waitFor('id:nav-search', { timeout: 10_000 });
+      await app.press('id:nav-search');
+      await app.waitFor('id:search-input', { timeout: 10_000 });
+      await app.waitFor('id:results', { timeout: 10_000 });
+      await app.type('id:search-input', 'zzzz');
+      await app.submit('id:search-input');
+      await app.waitFor('id:search-empty', { timeout: 12_000 });
+      await expectText('No matching dramas found', 10_000);
+      await expectText('Try a different keyword, or search part of a title.');
+      fits('search-input');
+      await capture('search-empty');
+      await app.clear('id:search-input');
+      fail = true;
+      await app.type('id:search-input', '重生');
+      await app.submit('id:search-input');
+      await app.waitUntil(() => has('Search failed'), { timeout: 12_000 });
+      expect(has('Search failed')).toBe(true);
+      expect(has('Retry')).toBe(true);
+      expect(has('synthetic')).toBe(false);
+      await capture('search-error');
+    } catch (error) {
+      await capture('empty-failure').catch(() => {});
+      throw error;
+    } finally {
+      app.dispose();
+    }
+  }, 90_000);
 }

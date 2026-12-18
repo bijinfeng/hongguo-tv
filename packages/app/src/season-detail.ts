@@ -7,6 +7,7 @@ import type {
   SeriesDetail,
 } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
+import { resolveText, type LocalizedText } from './i18n';
 import type { SeasonsController } from './seasons';
 import {
   HONGGUO_PROVIDER_ID,
@@ -181,7 +182,7 @@ function normalizeDetail(drama: Drama, selected: Drama): SeriesDetail | undefine
     related.push({
       provider_id: provider,
       series_id: item.series_id,
-      title: boundedText(item.title, 100) ?? '未命名短剧',
+      title: boundedText(item.title, 100) ?? '',
       intro: boundedText(item.intro, 1024) ?? '',
       cover: publicImage(item.cover),
       ...(publicImage(item.cover_fallback)
@@ -217,7 +218,10 @@ export function createSeasonDetail(
 ) {
   const cache = signal(new Map<string, SeriesDetail>());
   const pending = signal('');
-  const failure = signal({ key: '', message: '' });
+  const failure = signal<{ key: string; message: LocalizedText | undefined }>({
+    key: '',
+    message: undefined,
+  });
   let revision = 0;
   let disposed = false;
   let abort: AbortController | undefined;
@@ -274,7 +278,7 @@ export function createSeasonDetail(
       enabled() &&
       allowed();
     pending.set(context.key);
-    failure.set({ key: context.key, message: '' });
+    failure.set({ key: context.key, message: undefined });
     try {
       const result = await request<SeriesDetail>(
         `/api/v1/series/detail?series_id=${encodeURIComponent(chosen.series_id)}&content_type=${encodeURIComponent(chosen.content_type ?? '')}&provider_id=${encodeURIComponent(provider)}`,
@@ -297,7 +301,11 @@ export function createSeasonDetail(
         }),
       );
     } catch (error) {
-      if (owns()) failure.set({ key: context.key, message: errorMessage(error, '详情加载失败') });
+      if (owns())
+        failure.set({
+          key: context.key,
+          message: errorMessage(error, 'errors.operation.detailLoad'),
+        });
     } finally {
       if (owns()) {
         abort = undefined;
@@ -347,7 +355,7 @@ export function createSeasonDetail(
       }
       if ((watched.key !== next && !refining) || !visible || !readable) {
         cancel();
-        failure.set({ key: next, message: '' });
+        failure.set({ key: next, message: undefined });
       }
       watched = current;
       if (!visible || !readable || !selected() || cache().has(next)) return;
@@ -368,7 +376,7 @@ export function createSeasonDetail(
     drama,
     summary: () => drama() ?? selected(),
     loading: () => allowed() && pending() === key() && !!pending(),
-    error: () => (allowed() && failure().key === key() ? failure().message : ''),
+    error: () => resolveText(allowed() && failure().key === key() ? failure().message : undefined),
     retry() {
       if (!cache().has(key())) void read();
     },

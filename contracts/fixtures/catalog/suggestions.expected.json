@@ -5,7 +5,8 @@
       "kind": "short_play_name",
       "key": "90071992547409931234",
       "name": "合成剧名",
-      "meta": "剧情 · 合成热度 · 全42集",
+      "meta": "剧情 · 合成热度",
+      "episode_count": 42,
       "drama": {
         "provider_id": "hongguo",
         "series_id": "90071992547409931234",
@@ -21,7 +22,7 @@
       "kind": "short_play_name",
       "key": "90071992547409931235",
       "name": "合成第二季",
-      "meta": "全12集",
+      "episode_count": 12,
       "drama": {
         "provider_id": "hongguo",
         "series_id": "90071992547409931235",

@@ -9,6 +9,7 @@ import {
   type JSX,
   type ViewRef,
 } from 'nsh';
+import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import { CardControls, useCardControl } from './card-controls';
 
@@ -63,7 +64,7 @@ export function SearchPicker(props: {
           contentStyle={{ width: '100%' }}
         >
           <CardControls
-            label="搜索建议"
+            label={t('ui.search.suggestionsGroup')}
             onNavigate={props.onNavigate}
             vertical
             gap={space('xxs')}

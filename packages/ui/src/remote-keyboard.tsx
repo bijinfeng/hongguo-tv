@@ -1,6 +1,7 @@
 import { CardControl, CardControls } from './card-controls';
 import { Button } from 'nsh-longbridge';
 import { View } from 'nsh';
+import { t } from 'nsh/i18n';
 import { space, tvFocusClass } from './foundation';
 
 const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'];
@@ -25,7 +26,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
     <View testID={props.testID} class="flex-col" style={{ gap: space('xs') }}>
       <Each of={Array.from({ length: Math.ceil(keys.length / (props.columns ?? 6)) }, (_, i) => i)}>
         {(row) => (
-          <CardControls label={`遥控键盘第 ${row() + 1} 行`} gap={space('xxs')}>
+          <CardControls label={t('ui.keyboard.row', { row: row() + 1 })} gap={space('xxs')}>
             <Each of={Array.from({ length: props.columns ?? 6 }, (_, i) => i)}>
               {(slot) => (
                 <View class="flex-1 min-w-0">
@@ -65,7 +66,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
           </CardControls>
         )}
       </Each>
-      <CardControls label="遥控键盘操作" gap={space('xs')}>
+      <CardControls label={t('ui.keyboard.actions')} gap={space('xs')}>
         <CardControl
           enabled={() => !(props.disabled || !props.value)}
           render={(control) => (
@@ -77,7 +78,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
               variant="ghost"
               disabled={props.disabled || !props.value}
               onPress={props.onBackspace}
-              accessibilityLabel="删除一个字符"
+              accessibilityLabel={t('ui.keyboard.backspaceLabel')}
               ref={(controlNode) => {
                 control.ref(controlNode);
               }}
@@ -88,7 +89,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
                 control.onBlur();
               }}
             >
-              {'退格'}
+              {t('ui.keyboard.backspace')}
             </Button>
           )}
         />
@@ -103,7 +104,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
               variant="ghost"
               disabled={props.disabled || !props.value}
               onPress={props.onClear}
-              accessibilityLabel="清空输入"
+              accessibilityLabel={t('ui.keyboard.clearInput')}
               ref={(controlNode) => {
                 control.ref(controlNode);
               }}
@@ -114,7 +115,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
                 control.onBlur();
               }}
             >
-              {'清空'}
+              {t('ui.action.clear')}
             </Button>
           )}
         />
@@ -130,7 +131,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
                 class={tvFocusClass('action')}
                 disabled={props.disabled || !props.value.trim()}
                 onPress={() => props.onSubmit?.()}
-                accessibilityLabel="提交搜索"
+                accessibilityLabel={t('ui.keyboard.submit')}
                 ref={(controlNode) => {
                   control.ref(controlNode);
                 }}
@@ -141,7 +142,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
                   control.onBlur();
                 }}
               >
-                {'提交搜索'}
+                {t('ui.keyboard.submit')}
               </Button>
             )}
           />

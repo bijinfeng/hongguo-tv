@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import {
   type InputRef,
   Button,
@@ -17,7 +18,12 @@ import {
   useErrorToast,
 } from '@hongguo/ui';
 import { View, Text, signal, effect, cleanup, keymap, untracked, type ViewRef } from 'nsh';
-import { suggestionAction, suggestionIdentity, suggestionTestID } from './search-suggestions';
+import {
+  suggestionAction,
+  suggestionIdentity,
+  suggestionMeta,
+  suggestionTestID,
+} from './search-suggestions';
 import { Play, Search, User } from 'nsh-icon-lucide';
 
 import type { SearchSuggestion } from '@hongguo/core-client';
@@ -27,7 +33,7 @@ import type { Store } from './store';
 export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
   const suggestions = props.store.suggestions;
   const toastErrors = useErrorToast(() =>
-    suggestions.open() && suggestions.error() ? '建议未能加载' : undefined,
+    suggestions.open() && suggestions.error() ? t('search.suggestions.loadError') : undefined,
   );
   const focused = signal(false);
   const editing = signal(false);
@@ -204,7 +210,7 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
                 onPress={props.store.openSearch}
                 iconOnly
                 icon="search"
-                accessibilityLabel="打开搜索"
+                accessibilityLabel={t('shell.openSearch')}
               />
             </InputGroupAddon>
           </If>
@@ -241,9 +247,9 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
             testID="search-submit"
             class={tvFocusClass('action')}
             onPress={submit}
-            accessibilityLabel="搜索"
+            accessibilityLabel={t('search.submit')}
           >
-            搜索
+            {t('search.submit')}
           </Button>
         </If>
       </View>
@@ -271,14 +277,18 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
           onInput={focusInput}
         >
           <If when={suggestions.loading()}>
-            <Text class="px-3 py-2 text-sm text-muted-foreground">正在加载建议…</Text>
+            <Text class="px-3 py-2 text-sm text-muted-foreground">
+              {t('search.suggestions.loading')}
+            </Text>
           </If>
           <If when={suggestions.error()}>
             <If when={!toastErrors}>
-              <Text class="px-3 py-2 text-sm text-muted-foreground">建议未能加载</Text>
+              <Text class="px-3 py-2 text-sm text-muted-foreground">
+                {t('search.suggestions.loadError')}
+              </Text>
             </If>
             <SearchSuggestionRow
-              label="重试"
+              label={t('search.retry')}
               icon={Search}
               testID="suggestions-retry"
               rowRef={(ref) => rows.set('retry', ref)}
@@ -291,7 +301,9 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
             />
           </If>
           <If when={!suggestions.loading() && !suggestions.error() && !suggestions.items().length}>
-            <Text class="px-3 py-2 text-sm text-muted-foreground">暂无建议，可直接搜索</Text>
+            <Text class="px-3 py-2 text-sm text-muted-foreground">
+              {t('search.suggestions.empty')}
+            </Text>
           </If>
           <Each of={suggestions.items()} key={suggestionIdentity}>
             {(item) => {
@@ -300,7 +312,7 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
               return (
                 <SearchSuggestionRow
                   label={item().name}
-                  meta={item().meta}
+                  meta={suggestionMeta(item())}
                   icon={
                     suggestionAction(item()) === 'actor'
                       ? User

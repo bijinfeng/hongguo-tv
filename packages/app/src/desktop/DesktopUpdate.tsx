@@ -1,4 +1,5 @@
 import { effect, Scroll, signal, Text, token, View } from 'nsh';
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { ArrowUp, Check, RefreshCw } from 'nsh-icon-lucide';
 import {
@@ -43,36 +44,36 @@ const operationPhases: readonly UpdatePhase[] = [
   'installError',
 ];
 
-const dialogLeads: Partial<Record<UpdatePhase, string>> = {
-  available: '新版本已经找到，下载后会自动保存观看进度并准备安装。',
-  downloading: '新版本正在下载。收起后仍会在后台继续，可以照常使用应用。',
-  cancelling: '正在停止本次下载，当前应用不会受到影响。',
-  ready: '更新包已经下载并校验。准备安装后，需要重启时由你确认。',
-  saving: '更新包已下载完成，正在保存观看进度，无需操作。',
-  staging: '观看进度已保存，正在准备安装包，无需操作。',
-  staged: '更新已经准备好。立即重启即可完成更新；选择稍后，退出应用时也会自动安装。',
-  installing: '正在完成安装。应用重新打开后，这里会显示本版更新内容。',
-  permission: '需要在系统设置中允许安装应用，返回后会继续准备更新。',
-  manual: '当前环境不能自动安装，可以前往 GitHub 发布页下载完整安装包。',
-  interrupted: '之前准备的更新没有生效，当前仍是原版本。',
-  downloadError: '更新没有下载完成，检查网络后可以重新下载。',
-  saveError: '观看进度没有保存成功，已停止安装。重试前不会覆盖现有进度。',
-  installError: '更新包没有通过检查或未能准备安装，可以重新下载后再试。',
+const dialogLeads: Partial<Record<UpdatePhase, () => string>> = {
+  available: () => t('updates.lead.available'),
+  downloading: () => t('updates.lead.downloading'),
+  cancelling: () => t('updates.lead.cancelling'),
+  ready: () => t('updates.lead.ready'),
+  saving: () => t('updates.lead.saving'),
+  staging: () => t('updates.lead.staging'),
+  staged: () => t('updates.lead.staged'),
+  installing: () => t('updates.lead.installing'),
+  permission: () => t('updates.lead.permission'),
+  manual: () => t('updates.lead.manual'),
+  interrupted: () => t('updates.lead.interrupted'),
+  downloadError: () => t('updates.lead.downloadError'),
+  saveError: () => t('updates.lead.saveError'),
+  installError: () => t('updates.lead.installError'),
 };
 
 const title = (state: Updates) => {
   const phase = state.phase();
-  if (phase === 'available' && state.downloadCancelled()) return '已取消下载';
-  if (phase === 'ready') return '下载完成';
-  if (phase === 'staged') return '更新已就绪';
+  if (phase === 'available' && state.downloadCancelled())
+    return t('updates.title.cancelledDownload');
+  if (phase === 'ready') return t('updates.title.downloaded');
+  if (phase === 'staged') return t('updates.title.staged');
   return updateTitles[phase];
 };
 
 const lead = (state: Updates) => {
   const phase = state.phase();
-  if (phase === 'available' && state.downloadCancelled())
-    return '更新包没有下载完整。需要更新时可以重新下载，应用不会在后台继续。';
-  return dialogLeads[phase] ?? '';
+  if (phase === 'available' && state.downloadCancelled()) return t('updates.lead.cancelled');
+  return dialogLeads[phase]?.() ?? '';
 };
 
 const percent = (state: Updates) => {
@@ -85,41 +86,59 @@ const progressText = (state: Updates) => {
   const value = percent(state);
   return value === undefined
     ? formatDownloadBytes(state.received(), state.total())
-    : `已下载 ${value}%`;
+    : t('updates.progress.downloadedPercent', { percentage: value });
 };
 
 const stateChip = (state: Updates) => {
   const phase = state.phase();
-  if (phase === 'ready' || phase === 'saving' || phase === 'staging') return '准备中';
-  if (phase === 'staged') return '待重启';
-  if (phase === 'installing') return '正在安装';
-  if (phase === 'available' && state.downloadCancelled()) return '未下载';
+  if (phase === 'ready' || phase === 'saving' || phase === 'staging')
+    return t('updates.chip.preparing');
+  if (phase === 'staged') return t('updates.chip.restartPending');
+  if (phase === 'installing') return t('updates.chip.installing');
+  if (phase === 'available' && state.downloadCancelled()) return t('updates.chip.notDownloaded');
   return '';
 };
 
 function PreparingSteps(props: { phase: UpdatePhase }) {
-  const steps = () => [
-    { label: '下载并校验更新包', state: '已完成' },
-    {
-      label: '保存观看进度',
-      state: props.phase === 'ready' ? '随后' : props.phase === 'saving' ? '进行中' : '已完成',
-    },
-    {
-      label: '准备安装包',
-      state: props.phase === 'staging' ? '进行中' : '随后',
-    },
-  ];
+  const steps = () => {
+    const phase = props.phase;
+    return [
+      {
+        id: 'download',
+        label: () => t('updates.step.downloadVerify'),
+        state: () => t('updates.step.done'),
+        muted: false,
+      },
+      {
+        id: 'save',
+        label: () => t('updates.step.saveProgress'),
+        state: () =>
+          phase === 'ready'
+            ? t('updates.step.next')
+            : phase === 'saving'
+              ? t('updates.step.running')
+              : t('updates.step.done'),
+        muted: phase === 'ready',
+      },
+      {
+        id: 'prepare',
+        label: () => t('updates.step.preparePackage'),
+        state: () => (phase === 'staging' ? t('updates.step.running') : t('updates.step.next')),
+        muted: phase !== 'staging',
+      },
+    ];
+  };
   return (
     <View class="gap-2">
-      <UiText role="title">{'准备进度'}</UiText>
-      <Each of={steps()} key={(step) => step.label}>
+      <UiText role="title">{t('updates.steps.title')}</UiText>
+      <Each of={steps()} key={(step) => step.id}>
         {(step) => (
           <View class="flex-row items-center justify-between gap-4">
-            <UiText role="body" tone={step().state === '随后' ? 'muted' : 'default'}>
-              {step().label}
+            <UiText role="body" tone={step().muted ? 'muted' : 'default'}>
+              {step().label()}
             </UiText>
             <UiText role="meta" tone="muted">
-              {step().state}
+              {step().state()}
             </UiText>
           </View>
         )}
@@ -208,12 +227,12 @@ function UpdateIcon(props: { state: Updates; onPress: () => void }) {
 
 function entryLabel(state: Updates): string {
   const phase = state.phase();
-  if (phase === 'downloading' || phase === 'cancelling') return '打开下载中的更新';
-  if (phase === 'staged') return '打开重启提示';
-  if (['ready', 'saving', 'staging'].includes(phase)) return '查看更新准备状态';
+  if (phase === 'downloading' || phase === 'cancelling') return t('updates.entry.downloading');
+  if (phase === 'staged') return t('updates.entry.restartPrompt');
+  if (['ready', 'saving', 'staging'].includes(phase)) return t('updates.entry.preparation');
   if (phase === 'success' || (!!state.announcement() && !operationPhases.includes(phase)))
-    return '查看本版更新内容';
-  return '打开更新提示';
+    return t('updates.entry.releaseNotes');
+  return t('updates.entry.notice');
 }
 
 /** One circular sidebar entry and one modal surface for every desktop update state. */
@@ -248,21 +267,21 @@ export function DesktopUpdate(props: { updates: Updates }) {
     const phase = updates.phase();
     if (phase === 'staged') {
       return {
-        label: '立即重启',
+        label: t('updates.action.restartNow'),
         variant: 'primary' as const,
         run: () => void updates.restart(),
       };
     }
     if (phase === 'available' && updates.downloadCancelled()) {
       return {
-        label: '重新下载',
+        label: t('updates.action.downloadAgain'),
         variant: 'primary' as const,
         run: () => void updates.download(),
       };
     }
     if (phase === 'installError') {
       return {
-        label: '重新下载',
+        label: t('updates.action.downloadAgain'),
         variant: 'primary' as const,
         run: () => void updates.redownload(),
       };
@@ -273,7 +292,11 @@ export function DesktopUpdate(props: { updates: Updates }) {
   const notes = () => updates.update()?.notes ?? updates.announcement()?.notes;
   const busy = () => isUpdateBusy(updates.phase());
   const closeLabel = () =>
-    busy() ? '隐藏' : ['available', 'ready', 'staged'].includes(updates.phase()) ? '稍后' : '关闭';
+    busy()
+      ? t('updates.action.hide')
+      : ['available', 'ready', 'staged'].includes(updates.phase())
+        ? t('updates.action.later')
+        : t('updates.action.close');
   return (
     <View
       class="shrink-0"
@@ -287,7 +310,7 @@ export function DesktopUpdate(props: { updates: Updates }) {
       </If>
       <Dialog
         open={open()}
-        accessibilityLabel="应用更新"
+        accessibilityLabel={t('updates.dialog.label')}
         onOpenChange={(event) => {
           if (!event.open) close();
         }}
@@ -297,35 +320,43 @@ export function DesktopUpdate(props: { updates: Updates }) {
             <DialogHeader testID="desktop-update-announcement">
               <View class="min-w-0" style={{ gap: space('xxs') }}>
                 <DialogTitle>
-                  <Text>{'更新完成'}</Text>
+                  <Text>{t('updates.announcement.title')}</Text>
                 </DialogTitle>
                 <If when={!!announcedVersion()}>
                   <UiText role="meta" tone="muted">
-                    {`红果短剧 ${announcedVersion()} · 已安装`}
+                    {t('updates.announcement.version', { version: announcedVersion() })}
                   </UiText>
                 </If>
               </View>
             </DialogHeader>
             <Scroll class="flex-auto" contentClass="gap-4" fadingEdgeLength={scrollFade}>
               <UiText role="body" tone="muted">
-                {'新版本已经安装完成。以下是这次更新值得注意的变化。'}
+                {t('updates.announcement.body')}
               </UiText>
               <If when={!!notes()}>
                 <ReleaseNotes notes={notes()} />
               </If>
               <If when={!notes()}>
                 <UiText role="body" tone="muted">
-                  {'此版本未附更新说明。'}
+                  {t('updates.announcement.noNotes')}
                 </UiText>
               </If>
             </Scroll>
             <DialogFooter>
               <View class="flex-row justify-end" style={{ gap: space('sm') }}>
-                <Button variant="ghost" onPress={close} accessibilityLabel="稍后再看">
-                  {'稍后再看'}
+                <Button
+                  variant="ghost"
+                  onPress={close}
+                  accessibilityLabel={t('updates.action.reviewLater')}
+                >
+                  {t('updates.action.reviewLater')}
                 </Button>
-                <Button variant="default" onPress={close} accessibilityLabel="开始使用">
-                  {'开始使用'}
+                <Button
+                  variant="default"
+                  onPress={close}
+                  accessibilityLabel={t('updates.action.startUsing')}
+                >
+                  {t('updates.action.startUsing')}
                 </Button>
               </View>
             </DialogFooter>
@@ -337,7 +368,7 @@ export function DesktopUpdate(props: { updates: Updates }) {
                   <Text>{title(updates)}</Text>
                 </DialogTitle>
                 <UiText role="meta" tone="muted">
-                  {'红果短剧 · 自动更新'}
+                  {t('updates.dialog.brandSubtitle')}
                 </UiText>
               </View>
             </DialogHeader>
@@ -372,9 +403,9 @@ export function DesktopUpdate(props: { updates: Updates }) {
                         size="sm"
                         testID="desktop-update-cancel"
                         onPress={updates.cancel}
-                        accessibilityLabel="取消下载"
+                        accessibilityLabel={t('updates.action.cancelDownload')}
                       >
-                        {'取消下载'}
+                        {t('updates.action.cancelDownload')}
                       </Button>
                     </If>
                     <If
@@ -383,7 +414,7 @@ export function DesktopUpdate(props: { updates: Updates }) {
                       )}
                     >
                       <UiText role="numeric" tone="muted">
-                        {'已下载 100%'}
+                        {t('updates.progress.downloadedPercent', { percentage: 100 })}
                       </UiText>
                     </If>
                     <If when={!!stateChip(updates)}>

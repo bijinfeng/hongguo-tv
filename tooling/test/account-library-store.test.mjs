@@ -1,4 +1,17 @@
 import assert from 'node:assert/strict';
+import { i18nURL } from './i18n-mock.mjs';
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'nsh/i18n') return { url: i18nURL, shortCircuit: true };
+    if (
+      specifier.startsWith('./') &&
+      !specifier.endsWith('.ts') &&
+      context.parentURL?.includes('/packages/')
+    )
+      return next(`${specifier}.ts`, context);
+    return next(specifier, context);
+  },
+});
 import test from 'node:test';
 import { registerHooks } from 'node:module';
 
@@ -11,6 +24,11 @@ const reactivePort = port(`
     setItem: async (key, value) => { storedPreferences.set(key, value); },
   };
   export const setColorScheme = () => {};
+  export const locale = () => 'zh-CN';
+  export const localeSettings = () => ({
+    languages: ['zh-CN'], timeZone: 'UTC', hourCycle: 'h23', firstDayOfWeek: 1,
+    measurementSystem: 'metric', temperatureUnit: 'celsius',
+  });
   export const signal = (initial) => {
     let value = initial;
     return Object.assign(() => value, {

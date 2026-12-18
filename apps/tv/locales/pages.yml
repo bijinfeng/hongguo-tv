@@ -1,0 +1,761 @@
+_version: 2
+
+nav.discover:
+  zh: "发现"
+  en: "Discover"
+
+nav.featured:
+  zh: "精选"
+  en: "Featured"
+
+nav.browse:
+  zh: "找剧"
+  en: "Browse"
+
+nav.search:
+  zh: "搜索"
+  en: "Search"
+
+nav.rankings:
+  zh: "排行榜"
+  en: "Rankings"
+
+nav.rankingsTv:
+  zh: "榜单"
+  en: "Rankings"
+
+nav.calendar:
+  zh: "上新日历"
+  en: "Release calendar"
+
+nav.releases:
+  zh: "上新"
+  en: "Releases"
+
+nav.newReleases:
+  zh: "新剧"
+  en: "New releases"
+
+nav.history:
+  zh: "观看记录"
+  en: "Watch history"
+
+nav.following:
+  zh: "追更"
+  en: "Following"
+
+nav.reservations:
+  zh: "预约"
+  en: "Reminders"
+
+nav.notifications:
+  zh: "更新提醒"
+  en: "Notifications"
+
+nav.mine:
+  zh: "我的"
+  en: "Me"
+
+nav.favorites:
+  zh: "收藏"
+  en: "Favorites"
+
+nav.backTo:
+  zh: "返回%{destination}"
+  en: "Back to %{destination}"
+
+nav.route.detail:
+  zh: "详情"
+  en: "Details"
+
+nav.route.actor:
+  zh: "演员作品"
+  en: "Actor works"
+
+nav.route.player:
+  zh: "播放"
+  en: "Player"
+
+nav.route.account:
+  zh: "账号"
+  en: "Account"
+
+nav.route.settings:
+  zh: "设置"
+  en: "Settings"
+
+shell.mainNav:
+  zh: "主导航"
+  en: "Main navigation"
+
+shell.primaryNav:
+  zh: "主要导航"
+  en: "Primary navigation"
+
+shell.libraryGroup:
+  zh: "我的片单"
+  en: "My library"
+
+shell.quickSettings:
+  zh: "快捷设置"
+  en: "Quick settings"
+
+shell.switchToDark:
+  zh: "切换到深色"
+  en: "Switch to dark theme"
+
+shell.switchToLight:
+  zh: "切换到浅色"
+  en: "Switch to light theme"
+
+shell.openSearch:
+  zh: "打开搜索"
+  en: "Open search"
+
+shell.searchDramas:
+  zh: "搜索短剧"
+  en: "Search dramas"
+
+shell.settings:
+  zh: "设置"
+  en: "Settings"
+
+shell.tvExit.title:
+  zh: "退出红果？"
+  en: "Exit 红果?"
+
+shell.tvExit.description:
+  zh: "观看记录和设置会保留。"
+  en: "Watch history and settings will be kept."
+
+shell.tvExit.confirm:
+  zh: "退出应用"
+  en: "Exit app"
+
+shell.tvExit.saveFailed:
+  zh: "退出前未能保存数据，请重试"
+  en: "Couldn't save your data before exiting. Try again."
+
+home.hero.loading:
+  zh: "正在加载精选内容"
+  en: "Loading featured drama"
+
+home.hero.actions:
+  zh: "精选"
+  en: "Featured actions"
+
+home.hero.detail:
+  zh: "查看详情"
+  en: "View details"
+
+home.hero.today:
+  zh: "今日精选"
+  en: "Today's featured"
+
+home.hero.watchNow:
+  zh: "立即观看"
+  en: "Watch now"
+
+home.hero.continueEpisode:
+  zh: "继续第 %{episode} 集"
+  en: "Continue Episode %{episode}"
+
+home.hero.featuredFallback:
+  zh: "红果精选"
+  en: "红果 Featured"
+
+home.hero.episodes:
+  zh: "全 %{count} 集"
+  en: "Episodes: %{count}"
+
+home.hero.metaWithTags:
+  zh: "%{tags} · 全 %{count} 集"
+  en: "%{tags} · Episodes: %{count}"
+
+home.continue.title:
+  zh: "继续观看"
+  en: "Continue watching"
+
+home.continue.all:
+  zh: "全部记录"
+  en: "All watch history"
+
+home.continue.loading:
+  zh: "正在加载观看记录"
+  en: "Loading watch history"
+
+home.continue.failedTitle:
+  zh: "观看记录加载失败"
+  en: "Couldn't load watch history"
+
+home.continue.emptyTitle:
+  zh: "还没有观看记录"
+  en: "No watch history yet"
+
+home.continue.emptyBody:
+  zh: "挑一部剧，之后可以从这里接着看。"
+  en: "Pick a drama and pick up where you left off here."
+
+home.continue.discover:
+  zh: "去找剧"
+  en: "Browse dramas"
+
+home.continue.episode:
+  zh: "第 %{episode} 集"
+  en: "Episode %{episode}"
+
+home.continue.episodeRemaining:
+  zh: "第 %{episode} 集· 剩余 %{time}"
+  en: "Episode %{episode} · %{time} left"
+
+home.continue.remaining:
+  zh: "· 剩余 %{time}"
+  en: "· %{time} left"
+
+home.continue.sourceDisabled:
+  zh: "来源已停用，记录仍保留"
+  en: "Source disabled. Watch history is kept."
+
+home.continue.accessibility:
+  zh: "%{progress}，来源%{provider}"
+  en: "%{progress}, source %{provider}"
+
+home.continue.accessibilityUnavailable:
+  zh: "%{progress}，来源%{provider}，来源不可用"
+  en: "%{progress}, source %{provider}, source unavailable"
+
+home.continue.providerUnavailable:
+  zh: "%{provider}（来源不可用）"
+  en: "%{provider} (Source unavailable)"
+
+home.continue.progress:
+  zh: "已看进度"
+  en: "Watch progress"
+
+home.catalog.title:
+  zh: "短剧片库"
+  en: "Drama catalog"
+
+home.catalog.tvTitle:
+  zh: "今晚，想看什么"
+  en: "What to watch tonight"
+
+home.catalog.tvCollection:
+  zh: "精选短剧"
+  en: "Featured dramas"
+
+home.catalog.updating:
+  zh: "正在更新…"
+  en: "Updating…"
+
+home.catalog.count:
+  zh: "%{count} 部剧"
+  en: "Dramas: %{count}"
+
+home.catalog.emptyFiltered:
+  zh: "换一个题材，或重置筛选看看全部剧。"
+  en: "Try another theme, or reset the filters to see all dramas."
+
+home.catalog.emptyUpdating:
+  zh: "片库正在更新，稍后再来。"
+  en: "The drama catalog is updating. Check back later."
+
+home.catalog.episodes:
+  zh: "全 %{count} 集"
+  en: "Episodes: %{count}"
+
+home.catalog.failedTitle:
+  zh: "片库加载失败"
+  en: "Couldn't load the drama catalog"
+
+home.catalog.loading:
+  zh: "正在加载片库"
+  en: "Loading the drama catalog"
+
+home.catalog.emptyTitle:
+  zh: "暂时没有找到这部剧"
+  en: "No dramas found right now"
+
+home.catalog.reset:
+  zh: "重置筛选"
+  en: "Reset filters"
+
+home.catalog.sort:
+  zh: "排序方式"
+  en: "Sort by"
+
+browse.loading:
+  zh: "正在找剧"
+  en: "Finding dramas"
+
+browse.loadingProgress:
+  zh: "正在找剧…"
+  en: "Finding dramas…"
+
+browse.clearFilters:
+  zh: "清除筛选"
+  en: "Clear filters"
+
+browse.emptyPage:
+  zh: "本页暂无内容，可以继续浏览"
+  en: "No items on this page. Keep browsing."
+
+browse.emptyTitle:
+  zh: "没有找到相关短剧"
+  en: "No matching dramas"
+
+browse.emptyHint:
+  zh: "没有找到相关短剧，试试其他筛选。"
+  en: "No matching dramas. Try other filters."
+
+browse.staleError:
+  zh: "筛选未生效，仍是上一次的结果"
+  en: "Filters didn't apply. Showing previous results."
+
+browse.applying:
+  zh: "正在套用新筛选…"
+  en: "Applying new filters…"
+
+browse.collectionLabel:
+  zh: "分类短剧"
+  en: "Category dramas"
+
+browse.episodes:
+  zh: "%{count} 集"
+  en: "Episodes: %{count}"
+
+browse.loadMore.more:
+  zh: "加载更多"
+  en: "Load more"
+
+browse.loadMore.retry:
+  zh: "重试加载更多"
+  en: "Retry loading more"
+
+browse.loadMore.loading:
+  zh: "正在加载…"
+  en: "Loading…"
+
+search.loading:
+  zh: "正在加载…"
+  en: "Loading…"
+
+search.clearQuery:
+  zh: "清除搜索"
+  en: "Clear search"
+
+search.submit:
+  zh: "搜索"
+  en: "Search"
+
+search.retry:
+  zh: "重试"
+  en: "Retry"
+
+search.more:
+  zh: "查看更多结果"
+  en: "Load more results"
+
+search.moreSources:
+  zh: "查看更多来源结果"
+  en: "Load more source results"
+
+search.resultsLabel:
+  zh: "搜索结果"
+  en: "Search results"
+
+search.groupResultsLabel:
+  zh: "%{provider}搜索结果"
+  en: "Search results from %{provider}"
+
+search.resultAccessibility:
+  zh: "%{title}，来源%{provider}"
+  en: "%{title}, source %{provider}"
+
+search.episodes:
+  zh: "%{count} 集"
+  en: "Episodes: %{count}"
+
+search.caption.comic:
+  zh: "漫剧"
+  en: "Animated"
+
+search.caption.comicWithEpisodes:
+  zh: "漫剧 · %{count} 集"
+  en: "Animated · Episodes: %{count}"
+
+search.groupCount:
+  zh: "%{count} 部"
+  en: "Dramas: %{count}"
+
+search.groupLoading:
+  zh: "正在从%{provider}查找…"
+  en: "Searching %{provider}…"
+
+search.groupEmpty:
+  zh: "%{provider}没有找到相关短剧"
+  en: "No dramas found in %{provider}"
+
+search.unsupported:
+  zh: "该来源暂不支持搜索。"
+  en: "This source doesn't support search."
+
+search.groupFailed:
+  zh: "搜索失败"
+  en: "Search failed"
+
+search.sourceNoStatus:
+  zh: "该来源没有返回搜索状态。"
+  en: "This source didn't return a search status."
+
+search.retrySource:
+  zh: "重试该来源"
+  en: "Retry this source"
+
+search.allFailed:
+  zh: "所有内容源搜索失败"
+  en: "Search failed for all sources."
+
+search.emptyTitle:
+  zh: "没有找到相关的短剧"
+  en: "No matching dramas found"
+
+search.emptyDescription:
+  zh: "换个关键词试试，或者只搜剧名的一部分。"
+  en: "Try a different keyword, or search part of a title."
+
+search.source:
+  zh: "内容源"
+  en: "Source"
+
+search.allSources:
+  zh: "全部来源"
+  en: "All sources"
+
+search.suggestionsLabel:
+  zh: "搜索建议"
+  en: "Search suggestions"
+
+search.suggestions.episodeCount:
+  zh: "全%{count}集"
+  en: "Episodes: %{count}"
+
+search.suggestions.metaWithEpisodes:
+  zh: "%{meta} · %{episodes}"
+  en: "%{meta} · %{episodes}"
+
+search.suggestions.loading:
+  zh: "正在加载建议…"
+  en: "Loading suggestions…"
+
+search.suggestions.loadError:
+  zh: "建议未能加载"
+  en: "Couldn't load suggestions"
+
+search.suggestions.empty:
+  zh: "暂无建议，可直接搜索"
+  en: "No suggestions. Search directly."
+
+search.discovery.error:
+  zh: "热门内容未能加载"
+  en: "Couldn't load popular content"
+
+search.discovery.empty:
+  zh: "暂时没有推荐内容"
+  en: "No recommendations yet"
+
+search.discovery.story:
+  zh: "试试这些故事"
+  en: "Try these stories"
+
+search.discovery.title:
+  zh: "试试这些"
+  en: "Try these"
+
+search.discovery.titleMixed:
+  zh: "热门短剧与漫剧"
+  en: "Popular dramas and animated"
+
+search.discovery.titleComic:
+  zh: "热门漫剧"
+  en: "Popular animated"
+
+search.discovery.titleShort:
+  zh: "热门短剧"
+  en: "Popular dramas"
+
+search.stale:
+  zh: "这些还是上一次搜索的结果。"
+  en: "These are still the previous results."
+
+search.stale.loading:
+  zh: "这些还是上一次搜索的结果，新结果正在加载。"
+  en: "These are still the previous results. New results are loading."
+
+search.history.title:
+  zh: "最近搜索"
+  en: "Recent searches"
+
+search.history.clear:
+  zh: "清空搜索记录"
+  en: "Clear search history"
+
+search.history.clearTitle:
+  zh: "清空搜索记录？"
+  en: "Clear search history?"
+
+search.history.clearDescription:
+  zh: "只清空本机的最近搜索关键词；观看记录、收藏和各账号数据不受影响。"
+  en: "Clears recent search keywords on this device only. Watch history, favorites, and account data aren't affected."
+
+search.history.empty:
+  zh: "暂无搜索记录"
+  en: "No search history yet"
+
+search.history.retryClear:
+  zh: "重试清空"
+  en: "Retry clear"
+
+search.history.retrySave:
+  zh: "重试保存"
+  en: "Retry save"
+
+search.history.retryLoad:
+  zh: "重试加载"
+  en: "Retry load"
+
+search.history.operationClear:
+  zh: "搜索记录未清空"
+  en: "Search history wasn't cleared"
+
+search.history.operationSave:
+  zh: "搜索记录未保存"
+  en: "Search history wasn't saved"
+
+search.validation.controlChars:
+  zh: "请移除搜索内容中的控制字符。"
+  en: "Remove control characters from the search."
+
+search.validation.tooLong:
+  zh: "搜索内容过长，请缩短后重试。"
+  en: "That search is too long. Shorten it and try again."
+
+calendar.date.today:
+  zh: "今天 · %{date}"
+  en: "Today · %{date}"
+
+calendar.publish.tba:
+  zh: "上线时间待公布"
+  en: "Release time TBA"
+
+calendar.publish.releases:
+  zh: "%{time} 上线"
+  en: "Releases %{time}"
+
+calendar.error.invalidPage:
+  zh: "分页数据无效，请重新选择日期。"
+  en: "Invalid page data. Pick a date again."
+
+calendar.error.loadFailed:
+  zh: "上新内容加载失败，请重试。"
+  en: "Couldn't load releases. Try again."
+
+calendar.day.today:
+  zh: "今天"
+  en: "Today"
+
+calendar.header.date:
+  zh: "%{year}年 · %{weekday} · %{monthDay}"
+  en: "%{weekday} · %{monthDay}, %{year}"
+
+calendar.mode.label:
+  zh: "上新日历视图"
+  en: "Release calendar view"
+
+calendar.gender.label:
+  zh: "人群"
+  en: "Audience"
+
+calendar.gender.all:
+  zh: "全部"
+  en: "All"
+
+calendar.gender.male:
+  zh: "男生"
+  en: "Male"
+
+calendar.gender.female:
+  zh: "女生"
+  en: "Female"
+
+calendar.dates.label:
+  zh: "上新日期"
+  en: "Release dates"
+
+calendar.announcement.close:
+  zh: "收起安排"
+  en: "Hide schedule"
+
+calendar.announcement.region:
+  zh: "上新安排"
+  en: "Release schedule"
+
+calendar.announcement.expand:
+  zh: "展开公告"
+  en: "Show announcement"
+
+calendar.announcement.collapse:
+  zh: "收起公告"
+  en: "Hide announcement"
+
+calendar.loading:
+  zh: "正在加载上新"
+  en: "Loading releases"
+
+calendar.results.label:
+  zh: "上新短剧"
+  en: "New release dramas"
+
+calendar.empty.page:
+  zh: "本页暂无内容，可以继续浏览"
+  en: "No items on this page. Keep browsing."
+
+calendar.empty.new:
+  zh: "暂时没有新剧"
+  en: "No new releases yet"
+
+calendar.empty.day:
+  zh: "这天暂未安排上新"
+  en: "No releases scheduled for this day"
+
+calendar.card.upcomingWithSchedule:
+  zh: "%{publish}\n查看安排"
+  en: "%{publish}\nView schedule"
+
+calendar.card.episodes:
+  zh: "%{count} 集"
+  en: "Episodes: %{count}"
+
+calendar.card.released:
+  zh: "已上线"
+  en: "Released"
+
+rankings.title:
+  zh: "排行榜"
+  en: "Rankings"
+
+rankings.dimension.rank:
+  zh: "榜单"
+  en: "Rankings"
+
+rankings.dimension.subRank:
+  zh: "子榜"
+  en: "Sub-ranking"
+
+rankings.staleError:
+  zh: "榜单未切换，仍是上一次的结果"
+  en: "Ranking didn't switch. Showing previous results."
+
+rankings.switching:
+  zh: "正在切换榜单…"
+  en: "Switching ranking…"
+
+rankings.emptyTitle:
+  zh: "这个榜单暂时没有内容"
+  en: "No items in this ranking yet"
+
+rankings.emptyPage:
+  zh: "本页暂无内容，可以继续浏览。"
+  en: "No items on this page. Keep browsing."
+
+rankings.emptyDetail:
+  zh: "该榜单当前没有可展示的条目，换个榜单或稍后再看。"
+  en: "This ranking has no items to show. Switch rankings or check back later."
+
+rankings.switch:
+  zh: "换个榜单"
+  en: "Switch ranking"
+
+rankings.list.label:
+  zh: "榜单条目"
+  en: "Ranking entries"
+
+rankings.action.drama:
+  zh: "查看详情"
+  en: "View details"
+
+rankings.action.actor:
+  zh: "查看作品"
+  en: "View works"
+
+rankings.loading:
+  zh: "正在加载榜单"
+  en: "Loading rankings"
+
+rankings.filters.selectedCount:
+  zh: "已选 %{count} 项"
+  en: "Selected: %{count}"
+
+rankings.filters.collapsedHint:
+  zh: "已收起 %{count} 个筛选条件"
+  en: "Collapsed filters: %{count}"
+
+rankings.filters.showMoreHint:
+  zh: "显示其余筛选条件"
+  en: "Show the remaining filters"
+
+rankings.filters.collapse:
+  zh: "收起筛选"
+  en: "Hide filters"
+
+rankings.filters.expand:
+  zh: "展开筛选"
+  en: "Show filters"
+
+rankings.filters.loading:
+  zh: "正在加载筛选条件"
+  en: "Loading filters"
+
+rankings.error.invalidPage:
+  zh: "榜单分页数据无效，请重新选择榜单。"
+  en: "Invalid page data. Pick a ranking again."
+
+category.filter.all:
+  zh: "全部"
+  en: "All"
+
+category.genre.liveAction:
+  zh: "真人剧"
+  en: "Live action"
+
+category.genre.comic:
+  zh: "漫剧"
+  en: "Animated"
+
+category.sort.comprehensive:
+  zh: "综合"
+  en: "Overall"
+
+category.sort.latest:
+  zh: "最新"
+  en: "Newest"
+
+category.sort.hot:
+  zh: "热度"
+  en: "Popular"
+
+category.dimension.genre:
+  zh: "类型"
+  en: "Genre"
+
+category.dimension.theme:
+  zh: "题材"
+  en: "Theme"
+
+category.dimension.sort:
+  zh: "排序"
+  en: "Sort"
+
+category.error.invalidPage:
+  zh: "分类分页数据无效，请重新筛选。"
+  en: "Invalid page data. Change the filters again."

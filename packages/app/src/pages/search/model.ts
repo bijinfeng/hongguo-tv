@@ -1,4 +1,5 @@
 import { cleanup, computed, effect, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 
 import type { Store } from '../../store';
 import { dramaIdentity } from '../../content-identity';
@@ -54,10 +55,14 @@ export function createSearchPageModel(store: Store) {
   });
   const items = () => (store.query() ? (store.catalog()?.items ?? []) : discoveries());
   const discoveryTitle = () => {
-    if (!discoveries().length) return '试试这些';
+    if (!discoveries().length) return t('search.discovery.title');
     const short = discoveries().some((item) => discoveryFamily(dramaIdentity(item)) === 'short');
     const comic = discoveries().some((item) => discoveryFamily(dramaIdentity(item)) === 'comic');
-    return short && comic ? '热门短剧与漫剧' : comic ? '热门漫剧' : '热门短剧';
+    return short && comic
+      ? t('search.discovery.titleMixed')
+      : comic
+        ? t('search.discovery.titleComic')
+        : t('search.discovery.titleShort');
   };
   let more: ViewRef | undefined;
   const captures = new Map<string, () => void>();
@@ -100,9 +105,7 @@ export function createSearchPageModel(store: Store) {
     });
   const pending = () => !!store.query() && store.results.loading() && !store.resultsStale();
   const staleMessage = () =>
-    store.results.loading()
-      ? '这些还是上一次搜索的结果，新结果正在加载。'
-      : '这些还是上一次搜索的结果。';
+    store.results.loading() ? t('search.stale.loading') : t('search.stale');
 
   return {
     discoveries,

@@ -1,5 +1,6 @@
 import { Button } from 'nsh-longbridge';
 import { Text, View, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 import { useCardControl } from './card-controls';
 import { tvFocusClass, controlMetrics, space, type ControlSize } from './foundation';
 
@@ -58,7 +59,12 @@ export function DateChoice(props: DateChoiceProps) {
             props.buttonRef?.(ref);
           }}
           testID={props.testID}
-          accessibilityLabel={`${date().year}年${date().month}月${date().day}日 ${props.label}`}
+          accessibilityLabel={t('ui.dateChoice.fullLabel', {
+            year: date().year,
+            month: date().month,
+            day: date().day,
+            label: props.label,
+          })}
           selected={props.selected}
           onPress={props.onPress}
           onFocus={() => {
@@ -67,7 +73,14 @@ export function DateChoice(props: DateChoiceProps) {
           }}
           onBlur={() => member?.blur()}
         >
-          <If when={props.strip} else={`${date().month}月${date().day}日 ${props.label}`}>
+          <If
+            when={props.strip}
+            else={t('ui.dateChoice.compactLabel', {
+              month: date().month,
+              day: date().day,
+              label: props.label,
+            })}
+          >
             <View class="items-center" accessibilityElementsHidden>
               <Text
                 class={`text-xs leading-none ${props.selected ? 'text-primary-foreground' : 'text-muted-foreground'}`}

@@ -1,7 +1,9 @@
 import { registerLibraryFavoritesTests } from './library-favorites';
 import { registerFollowingTests } from './following';
 import { registerReservationTests } from './reservations';
-import { expect, open, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { setLocale } from 'nsh/i18n';
+import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { registerFocusedRemovalTests, registerSearchFocusTests } from './focused-removal';
 import { registerCategoryTests } from './category';
@@ -9,6 +11,7 @@ import { CoreError, libraryDrama } from '@hongguo/core-client';
 import { historyProgress, playbackTime } from '../src/format';
 import { playbackForeground } from '../src/playback';
 import { errorMessage } from '../src/error-messages';
+import { resolveText } from '../src/i18n';
 import { openHistory, openAccount } from './navigation';
 
 const drama = {
@@ -1530,6 +1533,7 @@ export function registerApplicationTests(
   shared(
     'playback time preserves minute/hour boundaries and distinguishes unknown from zero',
     () => {
+      setLocale('zh-CN');
       expect([0, 59, 60, 756.9, 3599, 3600, 3661].map(playbackTime)).toEqual([
         '00:00',
         '00:59',
@@ -1562,22 +1566,31 @@ export function registerApplicationTests(
   shared(
     'request copy uses error categories, keeps raw details for diagnostics and ignores cancellation',
     () => {
+      setLocale('zh-CN');
       const timeout = new CoreError('raw transport details', 'UPSTREAM_TIMEOUT', 504);
-      expect(errorMessage(timeout, '搜索失败')).toBe('搜索失败：内容服务连接超时，请重试');
+      expect(resolveText(errorMessage(timeout, 'errors.operation.search'))).toBe(
+        '搜索失败：内容服务连接超时，请重试',
+      );
       expect(timeout.message).toBe('raw transport details');
-      expect(errorMessage(new CoreError('raw', 'UNKNOWN', 401), '账号操作未完成')).toBe(
-        '账号操作未完成：登录状态已失效，请重新登录',
-      );
-      expect(errorMessage(new CoreError('raw', 'UNKNOWN', 429), '搜索失败')).toBe(
-        '搜索失败：请求过于频繁，请稍后再试',
-      );
-      expect(errorMessage(new CoreError('raw', 'UNKNOWN', 503), '详情加载失败')).toBe(
-        '详情加载失败：服务暂时不可用，请稍后重试',
-      );
-      expect(errorMessage(new Error('raw stack or server message'), '记录加载失败')).toBe(
-        '记录加载失败，请重试',
-      );
-      expect(errorMessage({ name: 'AbortError' }, '搜索失败')).toBe('');
+      expect(
+        resolveText(
+          errorMessage(new CoreError('raw', 'UNKNOWN', 401), 'errors.operation.accountAction'),
+        ),
+      ).toBe('账号操作未完成：登录状态已失效，请重新登录');
+      expect(
+        resolveText(errorMessage(new CoreError('raw', 'UNKNOWN', 429), 'errors.operation.search')),
+      ).toBe('搜索失败：请求过于频繁，请稍后再试');
+      expect(
+        resolveText(
+          errorMessage(new CoreError('raw', 'UNKNOWN', 503), 'errors.operation.detailLoad'),
+        ),
+      ).toBe('详情加载失败：服务暂时不可用，请稍后重试');
+      expect(
+        resolveText(
+          errorMessage(new Error('raw stack or server message'), 'errors.operation.recordLoad'),
+        ),
+      ).toBe('记录加载失败，请重试');
+      expect(resolveText(errorMessage({ name: 'AbortError' }, 'errors.operation.search'))).toBe('');
     },
   );
   if (target === 'desktop')

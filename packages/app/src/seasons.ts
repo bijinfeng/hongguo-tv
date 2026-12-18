@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { batch, cleanup, effect, lifecycle, signal, untracked } from 'nsh';
 import type {
   captureRequest,
@@ -8,6 +9,8 @@ import type {
   SeriesSeasonsResult,
 } from '@hongguo/core-client';
 import { errorMessage } from './error-messages';
+import { resolveText, text, type LocalizedText } from './i18n';
+import { dramaTitle } from './content-labels';
 import {
   HONGGUO_PROVIDER_ID,
   dramaIdentity,
@@ -53,6 +56,15 @@ const validSeason = (row: SeriesSeason, provider: string): boolean =>
     (Number.isInteger(row.season_index) && row.season_index > 0 && row.season_index <= 100000)) &&
   (row.label === undefined || typeof row.label === 'string') &&
   (row.subtitle === undefined || typeof row.subtitle === 'string');
+
+/** Upstream season labels stay as supplied; a missing label falls back to its known number. */
+export function seasonTitle(row: SeriesSeason): string {
+  const label = row.label?.trim();
+  if (label) return label;
+  return row.season_index
+    ? t('season.label', { season: row.season_index })
+    : dramaTitle(row.drama.title);
+}
 
 /** A locked/missing next episode is not proof that a complete season has ended. */
 export function isFinalEpisode(drama: Drama, episode: Episode): boolean {
@@ -105,10 +117,10 @@ export function createSeasons(
   const data = signal<SeriesSeasonsResult | undefined>(undefined);
   const selectedId = signal('');
   const loading = signal(false);
-  const error = signal('');
+  const errorState = signal<LocalizedText | undefined>(undefined);
   const nextLoading = signal(false);
-  const nextError = signal('');
-  const nextStatus = signal('');
+  const nextErrorState = signal<LocalizedText | undefined>(undefined);
+  const nextStatusState = signal<LocalizedText | undefined>(undefined);
   const nextResult = signal<SeasonStart | undefined>(undefined);
   let ownerProvider = HONGGUO_PROVIDER_ID;
   let ownerId = '';
@@ -134,8 +146,8 @@ export function createSeasons(
     nextAbort = undefined;
     intent = undefined;
     nextLoading.set(false);
-    nextError.set('');
-    nextStatus.set('');
+    nextErrorState.set(undefined);
+    nextStatusState.set(undefined);
     nextResult.set(undefined);
   };
   const read = async () => {
@@ -158,7 +170,7 @@ export function createSeasons(
       !controller.signal.aborted &&
       enabled();
     loading.set(true);
-    error.set('');
+    errorState.set(undefined);
     try {
       const result = await request<SeriesSeasonsResult>(
         `/api/v1/series/seasons?series_id=${encodeURIComponent(id)}&provider_id=${encodeURIComponent(provider)}`,
@@ -186,7 +198,7 @@ export function createSeasons(
         }
       });
     } catch (failure) {
-      if (owns()) error.set(errorMessage(failure, '系列加载失败'));
+      if (owns()) errorState.set(errorMessage(failure, 'errors.operation.seriesLoad'));
     } finally {
       if (owns()) {
         abort = undefined;
@@ -245,7 +257,7 @@ export function createSeasons(
         // A series outside any same-IP collection answers with a zero current season
         // and no successor; that is a finished run, not an invalid relation.
         if (relation?.current_season === 0 && relation.next == null) {
-          nextStatus.set('本季已播放完，暂无下一季。');
+          nextStatusState.set(text('season.next.finished'));
           return;
         }
         if (
@@ -275,11 +287,12 @@ export function createSeasons(
           catalog.items.some((row) => (row.season_index ?? 0) > adjacentIndex)
         )
           throw new Error('系列季列表不完整，请重试。');
-        nextStatus.set('本季已播放完，暂无下一季。');
+        nextStatusState.set(text('season.next.finished'));
         return;
       }
       if (candidate.upcoming || !candidate.playable) {
-        nextStatus.set(candidate.upcoming ? '本季已播放完，下一季待上线。' : '下一季暂不可观看。');
+        if (candidate.upcoming) nextStatusState.set(text('season.next.upcoming'));
+        else nextStatusState.set(text('season.next.unavailable'));
         return;
       }
       const detail = await request<Drama>(
@@ -312,7 +325,7 @@ export function createSeasons(
       nextResult.set(result);
       return result;
     } catch (failure) {
-      if (owns()) nextError.set(errorMessage(failure, '下一季加载失败'));
+      if (owns()) nextErrorState.set(errorMessage(failure, 'errors.operation.nextSeasonLoad'));
     } finally {
       if (owns()) {
         nextAbort = undefined;
@@ -336,15 +349,15 @@ export function createSeasons(
           origin.set(current);
           selectedId.set(ownerId);
           data.set(undefined);
-          error.set('');
+          errorState.set(undefined);
         });
       }
       if (!visible) cancelRead();
       else if (!canReadSeasons()) {
         cancelRead();
         data.set(undefined);
-        error.set('');
-      } else if (!data() && !loading() && !error()) void read();
+        errorState.set(undefined);
+      } else if (!data() && !loading() && !errorState()) void read();
       if (!canContinue) cancelNext();
     });
   });
@@ -380,10 +393,10 @@ export function createSeasons(
             : 'unavailable';
     },
     loading,
-    error,
+    error: () => resolveText(errorState()),
     nextLoading,
-    nextError,
-    nextStatus,
+    nextError: () => resolveText(nextErrorState()),
+    nextStatus: () => resolveText(nextStatusState()),
     nextResult,
     next,
     cancelNext,

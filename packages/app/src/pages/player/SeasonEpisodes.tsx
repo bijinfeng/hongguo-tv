@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Button } from 'nsh-longbridge';
 import {
@@ -14,13 +15,15 @@ import { Scroll, Text, View, effect, signal, untracked } from 'nsh';
 import { SeasonPicker } from '../../SeasonPicker';
 import { tvColumns } from '../../shell/tv-layout';
 import { PLAYER_EPISODES_PER_PAGE, playerEpisodeCellWidth, playerEpisodeColumns } from './layout';
+import { dramaTitle } from '../../content-labels';
 
 import type { Drama, Episode } from '@hongguo/core-client';
 
 import type { Store } from '../../store';
-import type { SeasonsController } from '../../seasons';
+import { seasonTitle, type SeasonsController } from '../../seasons';
 import type { createSeasonDetail } from '../../season-detail';
 import { dramaIdentity, providerId } from '../../content-identity';
+import { episodeAccessibilityLabel } from '../detail/episode-model';
 
 /** Compact season switcher for the player rail; the shared picker keeps the reading order. */
 function RailSeasons(props: {
@@ -54,15 +57,13 @@ function CinemaSeasons(props: {
   onBrowse: () => void;
 }) {
   const rows = () => props.seasons.items();
-  const title = (row: { label?: string; season_index?: number; drama: Drama }) =>
-    row.label ?? (row.season_index ? `第 ${row.season_index} 季` : row.drama.title);
   return (
     <If when={rows().length > 1} else={<CinemaSeasonLabel {...props} />}>
       <CinemaChips
-        label="当前季"
+        label={t('season.current')}
         testID="player-season"
         value={props.seasons.selectedId()}
-        items={rows().map((row) => ({ value: row.drama.series_id, title: title(row) }))}
+        items={rows().map((row) => ({ value: row.drama.series_id, title: seasonTitle(row) }))}
         onChange={(value) => {
           if (props.seasons.select(value)) props.onBrowse();
         }}
@@ -88,7 +89,7 @@ function CinemaSeasonLabel(props: {
             class="text-cinema-foreground"
             style={{ fontSize: textSize('meta'), lineHeight: textLineHeight('meta') }}
           >
-            {row().label?.trim() || row().drama.title}
+            {seasonTitle(row())}
           </Text>
         </View>
       )}
@@ -177,22 +178,21 @@ export function Episodes(props: {
                     episode().video_id === props.current?.video_id
                   }
                   onPress={() => props.onSelect(episode())}
-                  accessibilityLabel={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
+                  accessibilityLabel={episodeAccessibilityLabel(episode())}
                 >
                   <If when={episode().locked ? Lock : undefined}>
                     <Icon icon={episode().locked ? Lock : undefined!} />
                   </If>
-                  {(props.target === 'tv'
+                  {props.target === 'tv'
                     ? String(episode().index)
-                    : String(episode().index).padStart(2, '0')) ??
-                    `第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
+                    : String(episode().index).padStart(2, '0')}
                 </Button>
               }
             >
               <CinemaEpisodeButton
                 testID={`player-episode-${episode().video_id}`}
                 index={episode().index}
-                label={`第 ${episode().index} 集${episode().locked ? ' · 未开放' : ''}`}
+                label={episodeAccessibilityLabel(episode())}
                 locked={episode().locked}
                 desktop={desktop}
                 selected={
@@ -310,19 +310,23 @@ export function SeasonEpisodes(props: SeasonEpisodesProps) {
         <RailSeasons {...props} />
         <If when={!props.inPage}>
           <Text role="header" accessibilityLevel={2} class="text-lg font-semibold text-foreground">
-            {summary()?.title ?? props.drama.title}
+            {dramaTitle(summary()?.title ?? props.drama.title)}
           </Text>
         </If>
       </If>
       <If when={props.detail.loading()}>
-        <Notice message="正在加载选集…" />
+        <Notice message={t('episode.loading')} />
       </If>
       <If when={props.detail.error()}>
         <Notice error message={props.detail.error()} retry={props.detail.retry} />
       </If>
       <If when={!props.detail.loading() && !props.detail.error() && !props.detail.drama()}>
         <Notice
-          message={props.seasons.availability() === 'upcoming' ? '本季待上线' : '本季暂不可观看'}
+          message={
+            props.seasons.availability() === 'upcoming'
+              ? t('season.upcoming')
+              : t('season.unavailable')
+          }
         />
       </If>
       <If when={props.detail.drama()} else={<View />}>

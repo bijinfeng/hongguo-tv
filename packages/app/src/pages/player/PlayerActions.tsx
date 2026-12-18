@@ -1,3 +1,4 @@
+import { t } from 'nsh/i18n';
 import { View, lifecycle, token } from 'nsh';
 import { CinemaButton, CinemaRailButton, Notice, space } from '@hongguo/ui';
 import { createDetailFavorite } from '../../detail-favorite';
@@ -37,7 +38,7 @@ export function PlayerActions(props: {
     rail() ? (
       <CinemaRailButton
         testID="player-favorite"
-        label={favorite.selected() ? '已收藏' : '收藏'}
+        label={favorite.selected() ? t('detail.favorite.favorited') : t('detail.favorite.favorite')}
         icon={Star}
         selected={favorite.selected()}
         pending={favorite.pending()}
@@ -47,7 +48,7 @@ export function PlayerActions(props: {
     ) : (
       <CinemaButton
         testID="player-favorite"
-        label={favorite.selected() ? '已收藏' : '收藏'}
+        label={favorite.selected() ? t('detail.favorite.favorited') : t('detail.favorite.favorite')}
         icon={Bookmark}
         selected={favorite.selected()}
         pending={favorite.pending()}

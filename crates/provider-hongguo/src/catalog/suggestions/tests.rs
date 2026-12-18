@@ -92,7 +92,8 @@ fn suggestions_bound_scan_output_metadata_and_optional_summaries() {
             .remove(0)
     };
     let item = read(&row);
-    assert_eq!(item.meta.as_deref(), Some("一 · 二 · 三 · 全3集"));
+    assert_eq!(item.meta.as_deref(), Some("一 · 二 · 三"));
+    assert_eq!(item.episode_count, Some(3));
     let drama = item.drama.unwrap();
     assert_eq!(drama.title, "有效名称");
     assert_eq!(drama.episode_count, Some(3));
@@ -104,6 +105,7 @@ fn suggestions_bound_scan_output_metadata_and_optional_summaries() {
         let item = read(&row);
         assert!(item.drama.is_none());
         assert!(item.meta.is_none());
+        assert!(item.episode_count.is_none());
     }
     row["video_data"]["content_type"] = json!("1");
     for cover in [

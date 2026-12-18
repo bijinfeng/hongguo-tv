@@ -1,4 +1,5 @@
-import { expect, open, type App } from 'nsh/test';
+import { expect, type App } from 'nsh/test';
+import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { controlMetrics, space } from '@hongguo/ui/foundation';
 import { ACCOUNT_AVATAR_SIZE } from '../src/desktop/sidebar-metrics';

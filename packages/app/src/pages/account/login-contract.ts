@@ -1,3 +1,4 @@
+import { t, type TranslationKey } from 'nsh/i18n';
 import type { AccountUiState, createAccountState } from '../../account-state';
 
 /** Both login views consume the page's one attempt owner. */
@@ -14,27 +15,30 @@ export type LoginDialogProps = {
   returnFocus: () => void;
 };
 
-const loginStatus: Record<string, string> = {
-  pending: '请用红果短剧 App 扫码',
-  scanned: '已扫码，请在手机上确认',
-  processing: '正在确认登录',
-  code_sent: '验证码已发送',
-  uncertain: '发送状态未确认，请等待后重试',
-  mfa: '需要短信验证',
-  expired: '登录已过期，请重新开始',
-  cancelled: '登录已取消',
-  failed: '登录未完成，请重试',
+const loginStatus: Record<string, TranslationKey> = {
+  pending: 'account.login.status.pending',
+  scanned: 'account.login.status.scanned',
+  processing: 'account.login.status.processing',
+  code_sent: 'account.login.status.codeSent',
+  uncertain: 'account.login.status.uncertain',
+  mfa: 'account.login.status.mfa',
+  expired: 'account.login.status.expired',
+  cancelled: 'account.login.status.cancelled',
+  failed: 'account.login.status.failed',
+};
+
+const statusLabel = (state: string | undefined) => {
+  const key = state ? loginStatus[state] : undefined;
+  return key ? t(key) : '';
 };
 
 export function qrLoginStatus(view: AccountUiState) {
-  return view.expired
-    ? loginStatus.expired
-    : loginStatus[view.login?.state ?? ''] || '等待登录确认';
+  if (view.expired) return t('account.login.status.expired');
+  return statusLabel(view.login?.state) || t('account.login.waiting');
 }
 
 export function phoneLoginStatus(view: AccountUiState) {
-  if (view.expired) return loginStatus.expired;
-  return view.login?.state === 'pending'
-    ? '输入验证码后登录'
-    : loginStatus[view.login?.state ?? ''] || '';
+  if (view.expired) return t('account.login.status.expired');
+  if (view.login?.state === 'pending') return t('account.login.phonePending');
+  return statusLabel(view.login?.state);
 }

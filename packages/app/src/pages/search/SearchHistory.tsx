@@ -1,4 +1,5 @@
 import { Text, View, signal } from 'nsh';
+import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import {
   ConfirmDialog,
@@ -34,7 +35,7 @@ export function SearchHistory(props: { store: Store; target?: 'desktop' | 'tv' }
           }}
         >
           <View class="flex-row items-center justify-between">
-            <UiText role="section">最近搜索</UiText>
+            <UiText role="section">{t('search.history.title')}</UiText>
             <If when={props.store.recent.items().length}>
               <Button
                 testID="clear-recent-searches"
@@ -44,13 +45,13 @@ export function SearchHistory(props: { store: Store; target?: 'desktop' | 'tv' }
                 class={desktop() ? undefined : tvFocusClass('action')}
                 disabled={props.store.recent.saving()}
                 onPress={() => confirmClear.set(true)}
-                accessibilityLabel="清空搜索记录"
+                accessibilityLabel={t('search.history.clear')}
               >
-                {'清空搜索记录'}
+                {t('search.history.clear')}
               </Button>
             </If>
           </View>
-          <Controls label="最近搜索">
+          <Controls label={t('search.history.title')}>
             <Each of={props.store.recent.items()} key={(term) => term}>
               {(term) => (
                 <Button
@@ -74,14 +75,14 @@ export function SearchHistory(props: { store: Store; target?: 'desktop' | 'tv' }
             </Each>
           </Controls>
           <If when={props.store.recent.loading() && !props.store.recent.ready()}>
-            <Text class="text-base text-muted-foreground">正在加载…</Text>
+            <Text class="text-base text-muted-foreground">{t('search.loading')}</Text>
           </If>
           <If when={props.store.recent.ready() && !props.store.recent.items().length}>
             <Text
               class="text-muted-foreground"
               style={{ fontSize: textSize('meta'), lineHeight: textLineHeight('meta') }}
             >
-              暂无搜索记录
+              {t('search.history.empty')}
             </Text>
           </If>
         </View>
@@ -99,10 +100,10 @@ export function SearchHistory(props: { store: Store; target?: 'desktop' | 'tv' }
       <ConfirmDialog
         testID="clear-recent-confirm"
         open={confirmClear()}
-        title="清空搜索记录？"
-        description="只清空本机的最近搜索关键词；观看记录、收藏和各账号数据不受影响。"
+        title={t('search.history.clearTitle')}
+        description={t('search.history.clearDescription')}
         destructive
-        confirmLabel="清空搜索记录"
+        confirmLabel={t('search.history.clear')}
         pending={props.store.recent.clearing()}
         // Only a clear failure belongs in this dialog; a previous save error is not this action's.
         error={confirmClear() ? props.store.recent.clearError() : ''}

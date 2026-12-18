@@ -1,12 +1,28 @@
+import { t } from 'nsh/i18n';
 import { browsePagination } from '../../browse-pagination';
 
 import type { CategoryDimension } from '../../category';
 import type { Store } from '../../store';
 
 export const discoverDimensions: { key: CategoryDimension; label: string }[] = [
-  { key: 'genre', label: '类型' },
-  { key: 'category_dim_theme', label: '题材' },
-  { key: 'sort', label: '排序' },
+  {
+    key: 'genre',
+    get label() {
+      return t('category.dimension.genre');
+    },
+  },
+  {
+    key: 'category_dim_theme',
+    get label() {
+      return t('category.dimension.theme');
+    },
+  },
+  {
+    key: 'sort',
+    get label() {
+      return t('category.dimension.sort');
+    },
+  },
 ];
 
 /**
@@ -25,9 +41,8 @@ export function createDiscoverPageModel(store: Store) {
   const pending = () => category.loading() && !category.data();
   const empty = () => category.data() && !category.data()!.items.length && !category.loading();
   const emptyTitle = () =>
-    category.data()?.has_more ? '本页暂无内容，可以继续浏览' : '没有找到相关短剧';
-  const staleMessage = () =>
-    category.error() ? '筛选未生效，仍是上一次的结果' : '正在套用新筛选…';
+    category.data()?.has_more ? t('browse.emptyPage') : t('browse.emptyTitle');
+  const staleMessage = () => (category.error() ? t('browse.staleError') : t('browse.applying'));
 
   return {
     category,

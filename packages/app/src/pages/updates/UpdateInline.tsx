@@ -1,4 +1,5 @@
 import { cleanup, effect, token, View, windowSize, type ViewRef } from 'nsh';
+import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import { formatDownloadBytes, space, UiText, useErrorToast } from '@hongguo/ui';
 import {
@@ -22,8 +23,8 @@ function inlineStatus(state: Updates): string {
       total && total > 0 ? Math.min(100, Math.floor((received / total) * 100)) : undefined;
     const progress = formatDownloadBytes(received, total);
     return percentage === undefined
-      ? `正在下载 · ${progress}`
-      : `正在下载 ${percentage}% · ${progress}`;
+      ? t('updates.status.downloadingProgress', { progress })
+      : t('updates.status.downloadingPercent', { percentage, progress });
   }
   return updateStatusCopy(state);
 }
@@ -31,7 +32,7 @@ function inlineStatus(state: Updates): string {
 function inlineAction(state: Updates) {
   if (state.phase() === 'downloading' && state.canCancel) {
     return {
-      label: '取消下载',
+      label: t('updates.action.cancelDownload'),
       variant: 'quiet' as const,
       run: (current: Updates) => current.cancel(),
     };
@@ -136,9 +137,9 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
       >
         <If when={['downloading', 'cancelling'].includes(state.phase())}>
           <View class="gap-2">
-            <UiText role="title">下载完成后自动校验</UiText>
+            <UiText role="title">{t('updates.inline.downloadWillVerify')}</UiText>
             <UiText role="body" tone="muted">
-              可继续使用应用，安装前会自动保存观看进度。
+              {t('updates.inline.downloadBackgroundHint')}
             </UiText>
           </View>
         </If>
@@ -149,12 +150,12 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
         </If>
         <If when={state.phase() === 'staged'}>
           <UiText role="meta" tone="muted">
-            更新已校验；退出应用时安装，下次打开即为新版本。
+            {t('updates.inline.stagedHint')}
           </UiText>
         </If>
         <If when={state.phase() === 'interrupted'}>
           <UiText role="meta" tone="muted">
-            之前准备的更新未能安装，当前仍是原版本。
+            {t('updates.inline.interruptedHint')}
           </UiText>
         </If>
         <If when={state.phase() === 'installError' && state.update()}>
@@ -164,9 +165,9 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
               size="sm"
               testID="update-redownload"
               onPress={() => void state.redownload()}
-              accessibilityLabel="重新下载"
+              accessibilityLabel={t('updates.action.downloadAgain')}
             >
-              {'重新下载'}
+              {t('updates.action.downloadAgain')}
             </Button>
           </View>
         </If>
@@ -184,7 +185,7 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
             </If>
             <If when={['available', 'ready'].includes(state.phase()) && state.update()?.size}>
               <UiText role="meta" tone="muted">
-                {`安装包 ${updateSizeText(state.update()!.size!)}`}
+                {t('updates.inline.packageSize', { size: updateSizeText(state.update()!.size!) })}
               </UiText>
             </If>
           </View>
