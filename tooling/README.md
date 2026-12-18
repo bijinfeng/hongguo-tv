@@ -52,6 +52,9 @@ Product pages and the `ui:test` page suites read the real upstream through the R
 are read-only unless a suite explicitly exercises a writer; they cover failure, extreme, race and
 host-boundary cases, never stand in for a passing real flow.
 
+`apps/harness/native` anchors NSH acceptance hosts to the workspace Cargo lock. Generated UI
+projects reuse that assembly and `apps/harness/target`; the empty registry adds no business API.
+
 | Entry                                                                                         | What it serves                                                                                                                                                                                        |
 | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `browsing-fixture.mjs`, `calendar-fixture.mjs`, `rankings-fixture.mjs`, `seasons-fixture.mjs` | JSON/media fixtures for explicit boundary tests and host suites. `browsing-fixture.mjs` also owns actor/detail edge responses; `rankings-fixture.mjs` owns ranking host-suite detail recovery faults. |

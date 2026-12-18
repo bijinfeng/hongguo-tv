@@ -20,7 +20,7 @@ pnpm 提供统一入口，各语言工具保留自身职责。开发机和 CI �
 
 **NSH 上游判定。** 一个修复是否可用，只认“该修复的提交是目标 tag 的祖先”，并对 tag 源码树核对修复代码和测试；release notes、issue 状态和 PR 合并状态都不算。nsh 的 release notes 由 `main` 生成，发行 tag 却打在 `release/<minor>` 分支，两者可以长期分叉。用 `gh api repos/longbridge/nsh/compare/<fix-sha>...<tag>` 检查 `behind_by=0`，再核对 tag 源码。
 
-**NSH 依赖来源。** 首方 `nsh-*` 必须从 crates.io 解析到 `.nsh-version` 的同一版本；`nsh-icon`／`nsh-icon-lucide` 按独立版本发布，`nsh-longbridge` 固定到经审核的 Git 提交。`Cargo.lock` 与 `fuzz/Cargo.lock` 是实际来源证据，`pnpm deps:check` 拒绝重复的 NSH crate、Git patch 和版本混用；不得用根 `.cargo/config.toml` 把整个上游改回 Git。桌面原生 crate 的开发依赖显式锁定 `nsh-dev`，使 NSH 从应用锁文件初始化的原生测试宿主也使用同一版协议；该依赖不进入生产构建。升级时同步仓库清单、Cargo 依赖和锁文件，由常规 `cargo --locked` 门禁验证锁定结果。
+**NSH 依赖来源。** 首方 `nsh-*` 必须从 crates.io 解析到 `.nsh-version` 的同一版本；`nsh-icon`／`nsh-icon-lucide` 按独立版本发布，`nsh-longbridge` 固定到经审核的 Git 提交。`Cargo.lock` 与 `fuzz/Cargo.lock` 是实际来源证据，`pnpm deps:check` 拒绝重复的 NSH crate、Git patch 和版本混用；不得用根 `.cargo/config.toml` 把整个上游改回 Git。Desktop 与 Harness 原生 crate 的开发依赖显式锁定 `nsh-dev`，使 NSH 从应用锁文件初始化的测试宿主也使用同一版协议；该依赖不进入生产构建。生成的 UI 验收项目复用 Harness 原生装配及 `apps/harness/target` 编译缓存，不重新解析独立的共享宿主。升级时同步仓库清单、Cargo 依赖和锁文件，由常规 `cargo --locked` 门禁验证锁定结果。
 
 ## TypeScript、NSH 与 UI
 

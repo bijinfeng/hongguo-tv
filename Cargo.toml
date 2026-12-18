@@ -1,6 +1,7 @@
 [workspace]
 members = [
   "apps/desktop/native",
+  "apps/harness/native",
   "apps/tv/native",
   "crates/core",
   "crates/diagnostic",

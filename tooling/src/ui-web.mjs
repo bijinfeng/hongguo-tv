@@ -8,7 +8,10 @@ export async function uiWeb({ command, target, port, browser, filter }) {
   const selectedBrowser = browser
     ? { executable: resolve(root, browser), version: output(resolve(root, browser), ['--version']) }
     : undefined;
-  const environment = wasmEnvironment(rustEnvironment());
+  const environment = {
+    ...wasmEnvironment(rustEnvironment()),
+    CARGO_TARGET_DIR: resolve(root, 'apps/harness/target'),
+  };
   let core;
   let host;
   let closing = false;
@@ -69,6 +72,7 @@ export async function uiWeb({ command, target, port, browser, filter }) {
             id: `dev.hongguo.ui.${product}`,
             version: '0.0.0',
             build: 1,
+            rust: resolve(root, 'apps/harness', manifest.rust),
             dependencies: manifest.dependencies,
             theme: `../../../../packages/ui/theme${product === 'tv' ? '.tv' : ''}.json`,
             appearance: 'system',
