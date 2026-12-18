@@ -67,11 +67,24 @@ test('a Git patch or mixed NSH release fails the production guard', () => {
       ),
     /resolves 2 times/,
   );
+  assert.throws(
+    () =>
+      validateNshDependencies(
+        `${production}\n${packageBlock('nsh-dev', '0.10.1', registry)}`,
+        '0.10.0',
+      ),
+    /nsh-dev 0\.10\.1 does not match NSH 0\.10\.0/,
+  );
 });
 
 test('committed production lockfiles use the standard NSH dependency graph', async () => {
   for (const file of ['Cargo.lock', 'fuzz/Cargo.lock']) {
     const lockfile = await readFile(resolve(import.meta.dirname, '../..', file), 'utf8');
-    validateNshDependencies(lockfile, '0.10.0');
+    const packages = validateNshDependencies(lockfile, '0.10.0');
+    if (file === 'Cargo.lock')
+      assert.ok(
+        packages.some(({ name }) => name === 'nsh-dev'),
+        'the native test host needs nsh-dev pinned in its application lock seed',
+      );
   }
 });
