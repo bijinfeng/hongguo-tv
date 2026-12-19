@@ -1,9 +1,9 @@
 import { cleanup, effect, lifecycle, signal } from 'nsh';
-import { createAccountState, type AccountUiState } from '../../account-state';
+import { type AccountUiState, createAccountState } from '../../account-state';
 import { createAccountLibrary } from '../../AccountLibrary';
 import { errorMessage } from '../../error-messages';
 import { resolveText } from '../../i18n';
-import { createAccountContentActions, type AccountContentActions } from './content';
+import { type AccountContentActions, createAccountContentActions } from './content';
 import { createAccountIdentity } from './identity';
 
 import type { Store } from '../../store';
@@ -51,8 +51,8 @@ export function createAccountPageState(props: {
   });
   cleanup(() => flow.dispose());
   const failure = () =>
-    resolveText(view().error) ||
-    resolveText(
+    resolveText(view().error)
+    || resolveText(
       errorMessage(
         store.account.error() || store.account()?.error,
         'errors.operation.accountAction',

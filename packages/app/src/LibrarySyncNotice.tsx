@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Notice } from '@hongguo/ui';
+import { Notice } from '../../ui/src/index';
 import { observeAccountLibraryState } from './account-library-observer';
 
 import type { Store } from './store';
@@ -9,17 +9,17 @@ export function LibrarySyncNotice(props: { store: Store; active: boolean; testID
   observeAccountLibraryState(props.store, () => props.active);
   const sync = () => props.store.account()?.sync;
   const visible = () =>
-    props.store.account()?.logged_in &&
-    (sync()?.state === 'error' ||
-      sync()?.state === 'syncing' ||
-      sync()?.state === 'pending' ||
-      !!sync()?.pending);
+    props.store.account()?.logged_in
+    && (sync()?.state === 'error'
+      || sync()?.state === 'syncing'
+      || sync()?.state === 'pending'
+      || !!sync()?.pending);
   const message = () =>
     sync()?.state === 'error'
       ? t('library.sync.failedNotice')
       : sync()?.pending
-        ? t('library.sync.pendingNotice', { count: sync()?.pending ?? 0 })
-        : t('library.sync.inProgress');
+      ? t('library.sync.pendingNotice', { count: sync()?.pending ?? 0 })
+      : t('library.sync.inProgress');
   return (
     <If when={visible()}>
       <Notice

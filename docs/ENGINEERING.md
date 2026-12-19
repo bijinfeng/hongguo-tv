@@ -1,54 +1,56 @@
 # 工程工具链与交付规范
 
-本文维护长期工程要求，不复制版本号、完整命令和 CI 内部实现。实际值以版本文件、`package.json`、`tooling/` 和 `.github/workflows/` 为准；运行方法见[开发运行手册](./development.md)，当前结果见[功能台账](./feature-ledger.md)。
+本文维护长期工程要求，不复制版本号、完整命令和 CI 内部实现。实际值以版本文件、`tooling/tools.json`、`tooling/xtask` 和 `.github/workflows/` 为准；运行方法见[开发运行手册](./development.md)，当前结果见[功能台账](./feature-ledger.md)。
 
 ## 工具链与版本
 
-pnpm 提供统一入口，各语言工具保留自身职责。开发机和 CI 使用相同的版本文件、参数与报告格式。
+`cargo xtask` 提供统一入口，各语言工具保留自身职责。开发机和 CI 使用相同的版本文件、参数与报告格式。
 
-| 范围         | 版本／配置入口                                    | 约束                                                                  |
-| ------------ | ------------------------------------------------- | --------------------------------------------------------------------- |
-| Node／pnpm   | `.node-version`、`engines`                        | Node 只声明已验证范围；pnpm 使用最新稳定版；提交单一 `pnpm-lock.yaml` |
-| NSH          | `.nsh-version`                                    | CLI、runtime 与首方 Rust `nsh-*` 依赖同版本；使用 crates.io 标准依赖  |
-| Rust         | `rust-toolchain.toml`、`Cargo.toml`、`Cargo.lock` | 固定工具链与依赖；Edition 2024、resolver 3；应用锁文件提交            |
-| JS 工具      | 根 devDependencies + pnpm lock                    | Oxlint、Oxfmt、Lefthook、commitlint、生成器使用精确版本               |
-| 原生辅助工具 | `tooling/tools.json`                              | nextest、cargo-deny、llvm-cov、fuzz、扫描与发布工具锁定版本和摘要     |
-| 契约         | Rust DTO／路由 + 生成的 OpenAPI／TS types         | 生成器锁定版本；离线导出，不启动真实服务                              |
-| Android      | Gradle Wrapper、版本目录、SDK／NDK／JDK 清单      | 与选定 NSH 宿主兼容后锁定；不允许 `latest` 或动态 `+`                 |
+| 范围         | 版本／配置入口                                                 | 约束                                                                                                        |
+| ------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Node／pnpm   | `apps/site/.node-version`、`services/status/web/.node-version` | 仅隔离的站点与 status Web 测试使用；各自维护锁文件，不进入产品工作区                                        |
+| NSH          | `.nsh-version`                                                 | CLI、runtime 与首方 Rust `nsh-*` 依赖同版本；使用 crates.io 标准依赖                                        |
+| Rust         | `rust-toolchain.toml`、`Cargo.toml`、`Cargo.lock`              | 固定工具链与依赖；Edition 2024、resolver 3；应用锁文件提交                                                  |
+| 格式与 lint  | `dprint.json`、`clippy.toml`、`rustfmt.toml`                   | 官方 NSH／Cargo 工具优先；dprint 仅补足 NSH 尚未提供的非 Rust 格式化；Git hooks 由 `cargo xtask hooks` 管理 |
+| 原生辅助工具 | `tooling/tools.json`                                           | cargo-deny、llvm-cov、fuzz、扫描与发布工具锁定版本和摘要                                                    |
+| 契约         | Rust DTO／路由 + 生成的 OpenAPI／TS types                      | 生成器锁定版本；离线导出，不启动真实服务                                                                    |
+| Android      | Gradle Wrapper、版本目录、SDK／NDK／JDK 清单                   | 与选定 NSH 宿主兼容后锁定；不允许 `latest` 或动态 `+`                                                       |
 
-版本文件是工具链要求，不代表所有平台已验收。`setup` 只下载所选目标需要的工具并校验官方摘要；项目私有工具放 `.local/tools/`；Rust 由 rustup 管理。不替换用户默认编译器、不改 shell 配置、不自动接受 SDK 许可。`doctor` 按 `desktop/tv/ci` profile 报告缺失项、实际版本、目标 triple、SDK 路径和修复命令，支持 JSON 与非零退出码；缺失目标必须失败或明确未支持，不能跳过。
+版本文件是工具链要求，不代表所有平台已验收。`cargo xtask setup` 只准备所选目标；`cargo xtask tools install` 把固定版本辅助工具安装到用户工具目录并校验官方摘要；Rust 由 rustup 管理。不替换用户默认编译器、不改 shell 配置、不自动接受 SDK 许可。`doctor` 按 `desktop/tv/ci` profile 报告缺失项、实际版本、目标 triple、SDK 路径和修复命令，支持 JSON 与非零退出码；缺失目标必须失败或明确未支持，不能跳过。
+
+**官方工具优先。** 能用官方工具完成的能力 MUST 使用官方工具：TS/TSX 类型与未使用检查使用 `nsh check` 自带的 TypeScript 编译器，Rust 格式化、lint、测试和文档测试分别使用 `cargo fmt`、`cargo clippy`、`cargo test`，不引入 Oxlint、`cargo-nextest` 等重复运行器。只有官方工具链没有等价能力时才引入固定版本第三方工具：`dprint` 负责 NSH 尚无官方命令的 TS／JSON／TOML／Markdown 格式化，`cargo-deny`、`cargo-llvm-cov`、`cargo-fuzz` 与发布、安全扫描工具负责 Cargo／NSH 未内置的供应链、覆盖率、模糊测试和发布能力；版本、来源与摘要统一由 `tooling/tools.json` 管理。
 
 **NSH 上游判定。** 一个修复是否可用，只认“该修复的提交是目标 tag 的祖先”，并对 tag 源码树核对修复代码和测试；release notes、issue 状态和 PR 合并状态都不算。nsh 的 release notes 由 `main` 生成，发行 tag 却打在 `release/<minor>` 分支，两者可以长期分叉。用 `gh api repos/longbridge/nsh/compare/<fix-sha>...<tag>` 检查 `behind_by=0`，再核对 tag 源码。
 
-**NSH 依赖来源。** 首方 `nsh-*` 必须从 crates.io 解析到 `.nsh-version` 的同一版本；`nsh-icon`／`nsh-icon-lucide` 按独立版本发布，`nsh-longbridge` 固定到经审核的 Git 提交。`Cargo.lock` 与 `fuzz/Cargo.lock` 是实际来源证据，`pnpm deps:check` 拒绝重复的 NSH crate、Git patch 和版本混用；不得用根 `.cargo/config.toml` 把整个上游改回 Git。Desktop 与 Harness 原生 crate 的开发依赖显式锁定 `nsh-dev`，使 NSH 从应用锁文件初始化的测试宿主也使用同一版协议；该依赖不进入生产构建。生成的 UI 验收项目复用 Harness 原生装配及 `apps/harness/target` 编译缓存，不重新解析独立的共享宿主。升级时同步仓库清单、Cargo 依赖和锁文件，由常规 `cargo --locked` 门禁验证锁定结果。
+**NSH 依赖来源。** 首方 `nsh-*` 必须从 crates.io 解析到 `.nsh-version` 的同一版本；`nsh-icon`／`nsh-icon-lucide` 按独立版本发布，`nsh-longbridge` 固定到经审核的 Git 提交。`Cargo.lock` 与 `fuzz/Cargo.lock` 是实际来源证据，`cargo xtask deps check` 拒绝重复的 NSH crate、Git patch 和版本混用；不得用根 `.cargo/config.toml` 把整个上游改回 Git。Desktop 与 Harness 原生 crate 的开发依赖显式锁定 `nsh-dev`，使 NSH 从应用锁文件初始化的测试宿主也使用同一版协议；该依赖不进入生产构建。生成的 UI 验收项目复用 Harness 原生装配及 `apps/harness/target` 编译缓存，不重新解析独立的共享宿主。升级时同步仓库清单、Cargo 依赖和锁文件，由常规 `cargo --locked` 门禁验证锁定结果。
 
 ## TypeScript、NSH 与 UI
 
-| 职责           | 工具                       | 要求                                                               |
-| -------------- | -------------------------- | ------------------------------------------------------------------ |
-| JS/TS 静态规则 | Oxlint                     | 首方代码无新增警告；按运行环境 overrides                           |
-| 全仓格式       | Oxfmt                      | 只读检查与显式写入分离；格式化不改变运行语义                       |
-| NSH 类型与编译 | `nsh check`、`nsh build`   | 每个产品入口和验收宿主都用自身生成类型；两者同时必需，警告必须处理 |
-| 行为测试       | `nsh test`、`node --test`  | 各入口装配、模拟网络、状态／生命周期回归；工具链另有 Node 测试     |
-| 边界检查       | Oxlint 导入限制 + 结构断言 | 禁止 Node／原生模块进入错误环境与反向依赖                          |
+| 职责           | 工具                                            | 要求                                                               |
+| -------------- | ----------------------------------------------- | ------------------------------------------------------------------ |
+| JS/TS 静态规则 | `nsh check` + Rust boundaries／agent contract   | 官方 TypeScript 编译器负责类型与未使用检查；边界检查负责导入规则   |
+| 全仓格式       | dprint + rustfmt（`cargo xtask fmt`）           | 只读检查与显式写入分离；格式化不改变运行语义                       |
+| NSH 类型与编译 | `nsh check`、`nsh build`                        | 每个产品入口和验收宿主都用自身生成类型；两者同时必需，警告必须处理 |
+| 行为测试       | `nsh test`；`node --test` 仅限隔离的 status Web | 各入口装配、模拟网络、状态／生命周期回归                           |
+| 边界检查       | Rust boundaries／agent contract                 | 禁止 Node／原生模块进入错误环境、npm 别名与反向依赖                |
 
-NSH overrides 使用其实际 globals（含 `If/Each`），不启用 React hooks、React runtime 或 DOM 规则。Node 工程脚本使用标准 ESM `.mjs`。共享 TSX 包使用源码 exports，不先用普通 TS 编译器降级 JSX，以免丢失 NSH 响应式转换；类型检查在应用上下文执行。
+NSH overrides 使用其实际 globals（含 `If/Each`），不启用 React hooks、React runtime 或 DOM 规则。产品工程不再包含 Node 工程脚本；隔离的站点与 status Web 各自维护 Node 配置。共享 TSX 包通过相对路径导入源码，不先用普通 TS 编译器降级 JSX，以免丢失 NSH 响应式转换；类型检查在应用上下文执行。
 
-`@hongguo/app` 根出口指向 `src/index.tsx`，正式页面与业务只在 `src/`；`./testing/*` 仅供显式验收入口使用，状态夹具调用生产控制器，宿主测试加载生产页面；页面回归默认走真实 Rust API，边界用例显式注入受控响应，不维护第二套业务实现。测试出口存在或夹具通过，不代表真实接口、独立安装包或完整功能已验收。
+`packages/app` 的公开出口指向 `src/index.tsx`，正式页面与业务只在 `src/`；测试目录仅供显式验收入口使用，状态夹具调用生产控制器，宿主测试加载生产页面；页面回归默认走真实 Rust API，边界用例显式注入受控响应，不维护第二套业务实现。测试出口存在或夹具通过，不代表真实接口、独立安装包或完整功能已验收。
 
-**UI 边界。** 官方基础组件直接从 `nsh-longbridge` 导入，产品与测试代码不通过 `@hongguo/ui` 二次转出；`@hongguo/ui` 只拥有红果自己的业务组合、语义封装和设计辅助。该包 `src/index.tsx` 仅负责公开导出，内部模块直接导入所属模块，禁止循环回引入口。一个 package 共用 API／值／状态；端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，只维护红果自有语义与少量布局度量，官方组件 token 由 `nsh-longbridge` 派生），尺寸集中于 foundation 并从官方 seed 推导。组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
+**UI 边界。** 官方基础组件直接从 `nsh-longbridge` 导入，产品与测试代码不通过 `packages/ui` 二次转出官方组件；`packages/ui` 只拥有红果自己的业务组合、语义封装和设计辅助。该包 `src/index.tsx` 仅负责公开导出，内部模块直接导入所属模块，禁止循环回引入口。一个 package 共用 API／值／状态；端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，只维护红果自有语义与少量布局度量，官方组件 token 由 `nsh-longbridge` 派生），尺寸集中于 foundation 并从官方 seed 推导。组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
 
-UI 使用同一份生产 TSX：`pnpm ui:test` 为 headless 行为与布局门禁，`pnpm ui:preview` 为 Web 开发预览，`pnpm ui:capture` 按需生成 Web 截图。三者均启动真实 Rust API；页面回归读取真实上游数据，只有失败、极值、竞态等边界用例显式注入网络桩；`--target desktop|tv` 选择布局。`ui:test` 默认覆盖两端并使用独立 `.local/data/ui-test`，报告在 `artifacts/ui/headless/<target>/`；页面巡检每端只跑一个默认字号／外观代表场景，保留交互、加载、可达性与几何断言。`ui:capture` 使用独立 `.local/data/ui-capture`，显式生成视口×外观截图，产物在 `artifacts/ui/web/<target>/`；不重跑共享状态套件，不进入 CI 门禁。Web 仅用于开发与效果审阅，headless 不宣称像素渲染正确。每个 App 只有一个产品测试入口 `App.test.tsx`，保留独有装配与宿主契约，默认也跑 headless；共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载。真实窗口、Android 输入、IME 和媒体能力由显式宿主专项验收，不重复官方组件和图标的通用测试。
+UI 使用同一份生产 TSX：`cargo xtask ui test` 为 headless 行为与布局门禁，`cargo xtask ui preview` 为 Web 开发预览，`cargo xtask ui capture` 按需生成 Web 截图。三者均启动真实 Rust API；页面回归读取真实上游数据，只有失败、极值、竞态等边界用例显式注入网络桩；`--target desktop|tv` 选择布局。`ui test` 默认覆盖两端并使用独立 `.local/data/ui-test`，报告在 `artifacts/ui/headless/<target>/`；页面巡检每端只跑一个默认字号／外观代表场景，保留交互、加载、可达性与几何断言。`ui capture` 使用独立 `.local/data/ui-capture`，显式生成视口×外观截图，产物在 `artifacts/ui/web/<target>/`；不重跑共享状态套件，不进入 CI 门禁。Web 仅用于开发与效果审阅，headless 不宣称像素渲染正确。每个 App 只有一个产品测试入口 `App.test.tsx`，保留独有装配与宿主契约，默认也跑 headless；共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载。真实窗口、Android 输入、IME 和媒体能力由显式宿主专项验收，不重复官方组件和图标的通用测试。
 
-应用图标只用 Lucide 官方 SVG：调用方从 `nsh-icon-lucide` 导入常量，直接使用 `nsh-icon` 的 `<Icon icon={Search} />`；不保留 `packages/ui` 图标包装或名称表，业务页面和各端入口不复制图标路径。三端 `nsh.json` 声明官方包精确版本，来源和 checksum 由 `nsh.lock`／`Cargo.lock` 管理；新增依赖执行 `pnpm security`。不维护与产品并行的 HTML/CSS 实现，视觉真相是 `DESIGN.md` 与产品代码；浏览器只作为生产 NSH 的验收宿主。
+应用图标只用 Lucide 官方 SVG：调用方从 `nsh-icon-lucide` 导入常量，直接使用 `nsh-icon` 的 `<Icon icon={Search} />`；不保留 `packages/ui` 图标包装或名称表，业务页面和各端入口不复制图标路径。三端 `nsh.json` 声明官方包精确版本，来源和 checksum 由 `nsh.lock`／`Cargo.lock` 管理；新增 Rust 依赖执行 `cargo xtask security`。不维护与产品并行的 HTML/CSS 实现，视觉真相是 `DESIGN.md` 与产品代码；浏览器只作为生产 NSH 的验收宿主。
 
-**界面文案与 locale。** 唯一编辑源是 `packages/app/locales/*.yml`（`_version: 2`，`zh`/`en` 并排、key 全局唯一、参数 `%{name}` 两侧一致）；`pnpm i18n:sync` 生成并提交 `apps/desktop|tv|harness/locales/`，`pnpm i18n:check` 在 `verifyReadOnly`／`pnpm verify:quick` 中校验副本漂移、多余文件与个人目录完整度，禁止直接修改 app 副本。`nsh check` 依据各 app 的 `locales/` 生成 `translations.d.ts`，缺 key 或参数不匹配必须清零；`pnpm ui:test` 生成的验收项目也复制目录并声明 `timeZones: ["Asia/Shanghai"]`。TSX 只在渲染或计算期调用 `t()`；持久状态保存 `LocalizedText` 描述符（`packages/app/src/i18n.ts`），错误通过稳定 code 映射（`error-messages.ts`），缺失内容标题和演员名经 `content-labels.ts` 本地化。`tooling/test/hardcoded-chinese.test.mjs` 扫描 `packages/app/src` 与 `packages/ui/src` 的未翻译中文，仅豁免品牌、诊断日志、内部抛错与内容分类词；新增界面文案必须走目录。
+**界面文案与 locale。** 唯一编辑源是 `packages/app/locales/*.yml`（`_version: 2`，`zh`/`en` 并排、key 全局唯一、参数 `%{name}` 两侧一致）；`cargo xtask i18n sync` 生成并提交 `apps/desktop|tv|harness/locales/`，`cargo xtask i18n check` 在 `verify` 的只读阶段校验副本漂移、多余文件与个人目录完整度，并扫描 `packages/app/src`、`packages/ui/src` 的未翻译中文，禁止直接修改 app 副本。`nsh check` 依据各 app 的 `locales/` 生成 `translations.d.ts`，缺 key 或参数不匹配必须清零；`cargo xtask ui test` 生成的验收项目也复制目录、声明 `timeZones: ["Asia/Shanghai"]` 并复用 `apps/harness/native` 与 `apps/harness/target`。TSX 只在渲染或计算期调用 `t()`；持久状态保存 `LocalizedText` 描述符（`packages/app/src/i18n.ts`），错误通过稳定 code 映射（`error-messages.ts`），缺失内容标题和演员名经 `content-labels.ts` 本地化。扫描实现与回归在 `tooling/xtask/src/i18n.rs`（`cargo test -p xtask` 与 `cargo xtask i18n check`），仅豁免品牌、诊断日志、内部抛错与内容分类词；新增界面文案必须走目录。
 
 ### 桌面与 TV 测试成本与分层
 
 纯状态、组件受控值、布局几何与合成接口竞态由 `shared` headless 套件负责；两端产品入口不重复注册已有共享覆盖的用例。`native` 是产品入口的用例归属，不是渲染模式；未传 `nsh test --target` 时仍是 headless。模拟生命周期、音频事件、窗口状态和焦点恢复能在 headless 证明的部分只测一次，不能据此宣称真实系统行为已验收。
 
-与端型无关的状态／控制器由 `SharedCore` 在每轮 `ui:test` 中执行一次；单端运行也保留该套件。实际桌面与 TV 页面组合、导航和布局仍按端覆盖。共享注册函数由唯一入口拥有，禁止父套件和产品入口重复注册同一子套件。只有需要真实渲染、系统窗口、IME、设备输入或媒体的断言才进入相应高成本专项；同一行为不再在 headless、浏览器和设备逐层复跑，专项只补充该层独有证据。
+与端型无关的状态／控制器由 `SharedCore` 在每轮 `ui test` 中执行一次；单端运行也保留该套件。实际桌面与 TV 页面组合、导航和布局仍按端覆盖。共享注册函数由唯一入口拥有，禁止父套件和产品入口重复注册同一子套件。只有需要真实渲染、系统窗口、IME、设备输入或媒体的断言才进入相应高成本专项；同一行为不再在 headless、浏览器和设备逐层复跑，专项只补充该层独有证据。
 
 支持 `--profile` 的浏览、榜单、季选择与独立业务验收，常规 profile 为 `standard`：默认字号的深浅色。字号专项显式使用 `--profile large-text`；支持双倍字号的浏览与季选择专项使用 `--profile extra-large-text`；`--profile all` 才展开完整矩阵。独立播放与播放器专项默认只跑一次 `light`，保留时钟、续播与持久化检查；主题和字体变化由相关界面专项覆盖。日历保留一个原生大字代表场景。真实 Android 输入、IME、音频焦点和独立持久化的证据不能用 headless 替代。
 
@@ -58,7 +60,7 @@ UI 使用同一份生产 TSX：`pnpm ui:test` 为 headless 行为与布局门禁
 
 Rust 检查覆盖 core、HTTP 层、core-api、native bridge 及实际宿主成员，不用空 crate 通过检查来声称核心和原生工程完备。
 
-- 格式 `cargo fmt --all -- --check`；编译 `cargo check --locked`；Clippy `--all-targets -- -D warnings`；测试用 cargo-nextest，docs 测试单列；覆盖率用 cargo-llvm-cov；供应链用 cargo-deny；协议与媒体解析用 cargo-fuzz；unsafe／JNI／原生播放器引入后加目标化 Miri／sanitizer。
+- 格式 `cargo fmt --all -- --check`；编译 `cargo check --locked`；Clippy `--all-targets -- -D warnings`；测试用官方 `cargo test`（`--all-targets` 与 `--doc` 分列）；覆盖率用 cargo-llvm-cov；供应链用 cargo-deny；协议与媒体解析用 cargo-fuzz；unsafe／JNI／原生播放器引入后加目标化 Miri／sanitizer。
 - 根 `[workspace.lints]` 统一约束，成员显式继承。公共接口有文档；非 FFI 模块不随意使用 unsafe。生产代码的 panic／unwrap、锁持有时间、阻塞操作和 Drop 路径列入 review；FFI 对 panic、跨线程回调和销毁竞态必须有测试。
 - `--all-targets` 指当前 triple 下的库、二进制、测试和 examples，不代表所有平台；不一律加 `--all-features`，避免同时启用互斥平台特性。可移植 crate 与平台宿主分别检查，平台组合显式列入矩阵。
 - NSH mixed 原生类型需要编译并 describe crate 才能生成；bootstrap／CI 先跑原生描述，再跑 TSX 检查。生成 runner 的依赖解析必须核实锁定方式和一致性；未解决前不能开启正式 native release。
@@ -72,7 +74,7 @@ Rust 检查覆盖 core、HTTP 层、core-api、native bridge 及实际宿主成�
 - HTTP／native adapter：相同用例和错误码，取消／超时／销毁不因调用方式漂移。
 - core-api：会话隔离、慢客户端、限流、媒体流回压、服务关闭与恢复。
 
-nextest 的超时、隔离和平台配置提交到仓库；Tokio 测试覆盖任务取消与关闭顺序；适合的解析／序列化性质用 proptest，不可信协议和媒体解析用 cargo-fuzz；复杂共享状态确有需要时再加 Loom。不能用“没有数据竞争”替代进度覆盖、重复关闭、回调／销毁竞态和事务次序的集成场景。Miri／sanitizer 只覆盖适用模块，不是旧 `-race` 的一对一替代。
+Tokio 测试覆盖任务取消与关闭顺序；适合的解析／序列化性质用 proptest，不可信协议和媒体解析用 cargo-fuzz；复杂共享状态确有需要时再加 Loom。不能用“没有数据竞争”替代进度覆盖、重复关闭、回调／销毁竞态和事务次序的集成场景。Miri／sanitizer 只覆盖适用模块，不是旧 `-race` 的一对一替代。
 
 core-api 与媒体测试默认使用本地 fixture server，不连接真实上游、不使用真实账号、不产生账号副作用。真实内容验证单独执行并记录边界。Go 已退役；目标环境不安装 Go，setup、完整检查和两端打包在 PATH 不含 Go 的环境执行。
 
@@ -82,7 +84,7 @@ TV 工程包含真正可重复构建的原生宿主，而不止 `--target androi
 
 - 提交 Gradle Wrapper、精确 AGP／Kotlin 版本、依赖锁定与校验；JDK／SDK／build-tools／NDK／CMake 按实际需求列入目标清单。Kotlin／Android 代码启用 Android Lint 和对应静态检查／格式规则，新增原生代码时立即接入。
 - Rust Android target、NDK linker、JNI／NSH embedding 的工具版本和 ABI 显式指定；归档 Rust native library 与 Android 宿主产物的来源及校验值。
-- Android 主题资源由 `tooling/src/tv-host.mjs` 的 `writeTvThemeResources` 投影：逻辑尺寸写 dp，RGBA 转 Android ARGB，只输出宿主引用的颜色角色；不改主题 token，也不恢复带 `px` 的旧尺寸假设。
+- Android 主题资源由 `tooling/xtask/src/tv.rs` 的 `write_tv_theme_resources` 投影：逻辑尺寸写 dp，RGBA 转 Android ARGB，只输出宿主引用的颜色角色；不改主题 token，也不恢复带 `px` 的旧尺寸假设。
 - TV 验收使用 Android TV AVD：固定 API34 arm64 或本机可运行的 API36 x86_64 均可，记录实际 API／ABI，ABI 不作为门槛。物理电视的真实遥控、硬解、surface／音频焦点、厂商安装器与存储行为按平台限制记录，不阻塞 MVP。
 - Android API 26 是当前 NSH 范围下限；min／target SDK 与分发渠道分别管理，不能把最低运行版本当成 target SDK。armv7 只在可构建且通过真实 32 位运行环境验收后发布。
 
@@ -101,17 +103,17 @@ TV 必测场景：仅用方向／确认／返回完成搜索、详情、播放�
 
 `focus-entry-*` 表示内容的一次入口交接：最新可见区域的首个可操作子项取得初始焦点，保留仍被遮挡的来源；初次原生布局期间保持该身份，新按键／指针意图立即撤销；不缩窄全局候选，不形成模态焦点陷阱。阅读区域必须有可访问名称、启用、不可点击；长正文包含实际可滚动视口，短正文以公共 `testID="focus-region-*"` 加入无点击的阅读停靠点。TSX 同时声明 `focusable`，但当前 NSH 0.9 Android 仍未将其映射为原生 View 焦点；API30+ 要求精确 `role="region"`，API26–29 只接受显式标记。阅读区域取得焦点后，方向键先滚动，边缘再导航；确认键没有点击动作。标记改变时同步更新宿主、测试与页面引用。
 
-macOS 使用 Xcode CLT／SDK 与签名工具；Windows 使用匹配的 MSVC／SDK 与 Inno Setup `6.7.3`；Linux 固定 GTK 与系统库基线。宿主编译和安装包冒烟在本平台执行，交叉编译不能替代安装验证。
+macOS 使用 Xcode CLT／SDK 与签名工具；Windows 使用匹配的 MSVC／SDK 与 `tooling/tools.json` 固定的 Inno Setup `7.1.1`；Linux 固定 GTK 与系统库基线。宿主编译和安装包冒烟在本平台执行，交叉编译不能替代安装验证。
 
 ## 命令与 CI
 
-命令责任由 `package.json` 和 `tooling/` 定义；常用入口与参数见[开发运行手册](./development.md)。所有命令必须有稳定退出码、清晰阶段／目标日志，不能“没安装工具就跳过并返回通过”；调用系统命令时使用参数数组和明确 cwd。
+命令责任由 `tooling/xtask` 定义；常用入口与参数见[开发运行手册](./development.md)。所有命令必须有稳定退出码、清晰阶段／目标日志，不能“没安装工具就跳过并返回通过”；调用系统命令时使用参数数组和明确 cwd。
 
-`pnpm verify` 是完整门禁：doctor→格式→lint→check→build→test→站点 `check:site`／`test:site`／`build:site`；不默认要求其他操作系统的 SDK，CI 汇聚所有支持目标的结果才构成全产品门禁。`verify:quick` 只做本地预热，不跑 build、Rust／NSH 行为套件或 UI 回归，不能作为合并或发布证据。`security`、`package`、`release` 的边界以脚本为准。`coverage:ui` 只汇总入口 headless TSX 覆盖和 JUnit，workspace 模块不进入 LCOV，不是产品总覆盖率或宿主验收。
+`cargo xtask verify` 是产品完整门禁：doctor→格式→lint→契约／依赖／发布版本／workflow 检查→check→build→test；不默认要求其他操作系统的 SDK，CI 汇聚所有支持目标的结果才构成全产品门禁。`verify --quick` 只做本地预热，不跑 build 或行为套件，不能作为合并或发布证据；`verify --all` 额外显式覆盖隔离的 `apps/site` 与 status Web。`security`、`package`、`release` 的边界以 xtask 实现为准。`coverage ui` 只汇总入口 headless TSX 覆盖和 JUnit，workspace 模块不进入 LCOV，不是产品总覆盖率或宿主验收。
 
-`apps/site` 的 `dev:site`／`check:site`／`build:site`／`test:site` 与独立 `Site` CI 保持同一门禁；站点构建读取并校验发布清单，不在浏览器运行时抓取版本元数据，也不承载或链接内部状态页。`services/status` 使用 `cargo clippy/test -p hongguo-status`、`test:status-web` 和实际二进制／HTTP 验证；Askama 登录页、运维页、CSS、JavaScript 与 favicon 编译进二进制，会话 Cookie、公开探针与独立 Bearer MCP 分别验收。本地 fixture、构建通过或一次真实 canary 成功都不能替代 VPS 安装、外部 uptime、备份恢复与连续巡检。
+`apps/site` 在自身目录内使用 `pnpm fetch:releases`／`check`／`test`／`build`，与独立 `Site` CI 保持同一门禁；站点构建读取并校验发布清单，不在浏览器运行时抓取版本元数据，也不承载或链接内部状态页。`services/status` 使用 `cargo clippy/test -p hongguo-status`、`node --test services/status/web/test/*.test.mjs` 和实际二进制／HTTP 验证；Askama 登录页、运维页、CSS、JavaScript 与 favicon 编译进二进制，会话 Cookie、公开探针与独立 Bearer MCP 分别验收。本地 fixture、构建通过或一次真实 canary 成功都不能替代 VPS 安装、外部 uptime、备份恢复与连续巡检。
 
-CI 由 `.github/workflows/` 和 `tooling/src/ci-paths.mjs` 实现。原则：
+CI 由 `.github/workflows/` 和 `cargo xtask ci jobs`／`cargo xtask ci gate` 实现。原则：
 
 - 只有可证明无产品影响的路径（`docs/`、`design/`、`openspec/`、`upstream/`、根级声明文档）跳过产品构建；其他变更按范围触发，无法判定时回退完整矩阵。
 - `required` 同时校验两个方向：应跑的 job 必须成功，不适用 job 必须 skipped；实际跑了但 scope 判定不需要也算失败。
@@ -125,7 +127,7 @@ CI 由 `.github/workflows/` 和 `tooling/src/ci-paths.mjs` 实现。原则：
 
 功能验收以正式入口中的真实数据和实际使用流程为主。匿名内容使用当前真实服务；观看记录使用实际播放产生的本机持久数据；账号能力按明确授权使用真实账号。合成数据仅用于失败、极值、竞态等边界测试和回归，其通过不能作为功能验收、完成状态或 MVP 完成的依据。缺少真实数据、真实接口不可用或未完成真实流程时，保持“已实现待真实验收”，不得以 fixture 成功替代。
 
-记录分别列出真实流程、合成边界、工程门禁和平台限制，关联源码、入口、数据来源、时间、操作与结果。旧证据同样按此标准重新判断。真实接口返回成功只证明该次请求，不能替代用户操作后的可见结果与持久化结果；播放需观察真实媒体加载与进度增长，历史需由实际播放产生并核对重启后的持久结果。真实流程失败或受阻时保留失败证据；后续合成回归通过不改变该结论，重试恢复也须单列。`pnpm verify` 是工程门禁，通过不会把缺少真实流程证据的功能改为“已验收”。
+记录分别列出真实流程、合成边界、工程门禁和平台限制，关联源码、入口、数据来源、时间、操作与结果。旧证据同样按此标准重新判断。真实接口返回成功只证明该次请求，不能替代用户操作后的可见结果与持久化结果；播放需观察真实媒体加载与进度增长，历史需由实际播放产生并核对重启后的持久结果。真实流程失败或受阻时保留失败证据；后续合成回归通过不改变该结论，重试恢复也须单列。`cargo xtask verify` 是工程门禁，通过不会把缺少真实流程证据的功能改为“已验收”。
 
 ### 验收宿主矩阵
 
@@ -149,7 +151,7 @@ PR 使用 fuzz corpus 回归；定期运行限时 cargo-fuzz，nightly 与主 Ru
 
 日志包含 `build_id`、`instance_id`、`request_id` 和稳定错误码，在 TSX／Rust 原生与 HTTP 调用中传递请求关联信息。默认不记录令牌、二维码凭据、签名媒体 URL 或完整账号数据。服务提供健康／就绪状态和优雅停止；客户端错误给出可行动恢复路径。建立初始化、首帧、切集、长播内存、会话恢复与媒体吞吐基线后设置回退阈值；发布前执行长播、弱网／断网恢复、关窗／后台恢复及存储／网络任务失败，记录结果而非仅保存截图。
 
-依赖门禁按实际可达性、严重性与许可证政策处理；例外必须有责任人、原因和到期日。cargo-deny 负责 Rust，pnpm audit 负责 JS，Android 依赖进入统一 SBOM／扫描流程；不重复堆叠用途相同的工具。secret scan 使用锁定版本的 Gitleaks，覆盖提交差异及首次发布前的历史；发布生成 SPDX SBOM 与构建 provenance，并上传第三方 NOTICE。已知缺口（NSH 宿主锁、发布工作流实跑与完整 NOTICE）只在[功能台账](./feature-ledger.md)维护。
+依赖门禁按实际可达性、严重性与许可证政策处理；例外必须有责任人、原因和到期日。cargo-deny 负责 Rust；隔离站点的 JS 依赖由站点自己的锁文件维护，不进入产品供应链门禁；Android 依赖进入统一 SBOM／扫描流程；不重复堆叠用途相同的工具。secret scan 使用锁定版本的 Gitleaks，覆盖提交差异及首次发布前的历史；发布生成 SPDX SBOM 与构建 provenance，并上传第三方 NOTICE。已知缺口（NSH 宿主锁、发布工作流实跑与完整 NOTICE）只在[功能台账](./feature-ledger.md)维护。
 
 ## 文档与协作
 
@@ -157,7 +159,7 @@ PR 使用 fuzz corpus 回归；定期运行限时 cargo-fuzz，nightly 与主 Ru
 
 - 使用 Conventional Commits；PR 标题是 squash 后进入 `master` 的提交标题。一个 PR 只对应一个用户问题、缺陷或可独立验收的技术目标；重构、依赖升级、格式化和无关清理分开。
 - 优先使用 merge queue；受保护 `master` 由 required checks 决定，禁强推和删除。发布 tag 和正式产物锚定 squash 后进入 `master` 的确切 SHA。
-- hooks 不执行 `git add`、不隐式 `--fix`、不批量 stash/reset。AI Agent 同样保留无关 dirty 改动、只提交本任务文件，并报告是否推送；不绕过 hooks／CI，不把模型自查当成人工 review。
+- Git 钩子由 `cargo xtask hooks install|check|run` 管理：pre-commit 取代原先 lint-staged 自动格式化并重新暂存的做法，只读检查暂存内容，格式不符时直接失败并提示运行 `cargo xtask fmt`；commit-msg 校验 Conventional Commits，pre-push 运行 `cargo xtask verify`。hooks 不执行 `git add`、不隐式 `--fix`、不批量 stash/reset。AI Agent 同样保留无关 dirty 改动、只提交本任务文件，并报告是否推送；不绕过 hooks／CI，不把模型自查当成人工 review。
 - 交付源码在用户当前主项目工作区修改、验收和提交。临时目录只承载构建缓存或可再生验收产物；旧 worktree 的通过记录和构建缓存不能算交付证据。
 
 文档职责与阅读入口见[docs/README](./README.md)。契约、当前状态和验收分别维护；产品不复制 API／状态机／任务，变更技术方案归 OpenSpec，只有重要架构取舍写入 [ARCHITECTURE](./ARCHITECTURE.md#关键取舍)。现行文档只维护长期事实；每批开发只为受影响状态行和一份证据摘要改文档，内部重构或同条件重跑不改文档。历史、证据和清理边界按[docs/README 维护规则](./README.md#维护规则)执行。

@@ -1,6 +1,6 @@
 import { windowSize } from 'nsh';
-import { space } from '@hongguo/ui';
-import { contentGutter, desktopSidebarWidth, DESKTOP_CONTENT_MAX } from './ContentColumn';
+import { space } from '../../../ui/src/index';
+import { contentGutter, DESKTOP_CONTENT_MAX, desktopSidebarWidth } from './ContentColumn';
 
 /**
  * One poster grid geometry for every desktop content page: the home catalog, the browse results

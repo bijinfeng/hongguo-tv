@@ -8,7 +8,7 @@ Offline checks:
 
 ```sh
 cargo test --locked -p hongguo-provider-hongguo -p hongguo-http-api -p hongguo-native-bridge
-pnpm codegen:check
+cargo xtask codegen --check
 ```
 
 Explicit live check, counts only:

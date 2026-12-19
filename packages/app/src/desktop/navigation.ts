@@ -9,12 +9,13 @@ export const desktopNavigationPolicy = createTargetPolicy({
   suggestionsActive: (context) =>
     context.route()?.name === 'browse' && context.lifecycle() === 'active',
   decideBack(context) {
-    if (context.section() === 'search' && context.searchSource() === 'discover')
+    if (context.section() === 'search' && context.searchSource() === 'discover') {
       return {
         kind: 'navigate',
         destination: context.searchSource(),
         restore: context.searchReturn(),
       };
+    }
     return { kind: 'navigate', destination: 'home' };
   },
   sectionLabel: (name, libraryKind) =>

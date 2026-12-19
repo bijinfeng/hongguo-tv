@@ -1,5 +1,5 @@
 import type { ListRef, ViewRef } from 'nsh';
-import type { Drama } from '@hongguo/core-client';
+import type { Drama } from '../../../../core-client/src/index';
 
 /** Where the viewport starts among its rows, in list coordinates. */
 export type ScrollPosition = { index: number; offset: number };
@@ -91,16 +91,17 @@ export function createCollectionModel(options: CollectionModelOptions) {
     const layout = options.layout?.();
     void surface.measureScrollPosition().then((position) => {
       if (
-        !position ||
-        !live() ||
-        !owns() ||
-        surface !== list ||
-        revision !== scrollRevision ||
-        items !== options.items() ||
-        size !== rowSize() ||
-        layout !== options.layout?.()
-      )
+        !position
+        || !live()
+        || !owns()
+        || surface !== list
+        || revision !== scrollRevision
+        || items !== options.items()
+        || size !== rowSize()
+        || layout !== options.layout?.()
+      ) {
         return;
+      }
       const item = items[position.index * size];
       if (item) anchor = { id: identity(item), offset: position.offset };
     });
@@ -176,15 +177,16 @@ export function createCollectionModel(options: CollectionModelOptions) {
       }
       void options.measureTarget(ref, surface).then((result) => {
         if (
-          !validIntent(owned) ||
-          revision !== focusRevision ||
-          refs.get(id) !== ref ||
-          surface !== list ||
-          items !== options.items() ||
-          size !== rowSize() ||
-          layout !== options.layout?.()
-        )
+          !validIntent(owned)
+          || revision !== focusRevision
+          || refs.get(id) !== ref
+          || surface !== list
+          || items !== options.items()
+          || size !== rowSize()
+          || layout !== options.layout?.()
+        ) {
           return;
+        }
         if (result.visible) {
           intent = undefined;
           ref.focus();
@@ -192,13 +194,13 @@ export function createCollectionModel(options: CollectionModelOptions) {
           // Correct once. If still clipped, wait for a layout or a re-bound cell.
           owned.corrected = true;
           const { correction } = result;
-          if (correction)
+          if (correction) {
             surface.scrollToIndex({
               index: correction.index,
               viewOffset: -correction.offset,
               animated: false,
             });
-          else reveal();
+          } else reveal();
           focusSource();
         }
       });
@@ -244,10 +246,9 @@ export function createCollectionModel(options: CollectionModelOptions) {
       const items = options.items();
       const dataChanged = items !== previousItems;
       const reflowed = size !== previousSize || layout !== previousLayout;
-      const orderChanged =
-        dataChanged &&
-        anchor &&
-        previousItems?.some((item, index) => {
+      const orderChanged = dataChanged
+        && anchor
+        && previousItems?.some((item, index) => {
           const next = items[index];
           return !next || identity(item) !== identity(next);
         });

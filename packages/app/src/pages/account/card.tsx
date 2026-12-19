@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
-import { ConfirmDialog, Notice, UiText, space } from '@hongguo/ui';
-import { View, type JSX } from 'nsh';
+import { ConfirmDialog, Notice, space, UiText } from '../../../../ui/src/index';
+import { type JSX, View } from 'nsh';
 
 import type { AccountLibraryState } from '../../AccountLibrary';
 
@@ -11,10 +11,10 @@ export function AccountCard(props: { title: string; testID?: string; children?: 
   return (
     <View
       testID={props.testID}
-      class="rounded-xl bg-surface-subtle"
+      class='rounded-xl bg-surface-subtle'
       style={{ padding: space('md'), gap: space('sm') }}
     >
-      <UiText role="section">{props.title}</UiText>
+      <UiText role='section'>{props.title}</UiText>
       {props.children}
     </View>
   );
@@ -56,7 +56,7 @@ export function AccountImportDialog(props: { library: AccountLibraryState }) {
       cancelLabel={library.importing() ? t('library.action.close') : t('library.action.cancel')}
       pending={library.importing()}
       error={library.failure()}
-      testID="account-import"
+      testID='account-import'
       onOpenChange={({ open }) => {
         if (!open) library.closeImport();
       }}

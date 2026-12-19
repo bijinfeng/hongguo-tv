@@ -1,7 +1,7 @@
 import { Calendar as SharedCalendar } from '../pages/Calendar';
 import { View } from 'nsh';
 import { tvColumns } from '../shell/tv-layout';
-import { compactPosterWidth, ProviderFilter, space, tvSpace } from '@hongguo/ui';
+import { compactPosterWidth, ProviderFilter, space, tvSpace } from '../../../ui/src/index';
 
 import type { Store } from '../store';
 
@@ -26,8 +26,8 @@ export function Calendar(props: { store: Store }) {
         skeletonWidth: 120,
         frame: ({ body }) => (
           <View
-            testID="release-calendar"
-            class="flex-1"
+            testID='release-calendar'
+            class='flex-1'
             style={{
               gap: tvSpace('page'),
             }}
@@ -45,11 +45,11 @@ export function Calendar(props: { store: Store }) {
       onPrimary={(ref) => props.store.primaryRef('calendar', ref)}
       sourceFilter={
         <ProviderFilter
-          target="tv"
+          target='tv'
           value={props.store.calendar.provider()}
           items={props.store.pageProviderOptions('calendar')}
           onChange={(value) => props.store.setPageProvider('calendar', value)}
-          testID="calendar-provider"
+          testID='calendar-provider'
           onSource={props.store.rememberSource}
           onNavigate={props.store.noteFocusIntent}
         />

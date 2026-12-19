@@ -5,23 +5,23 @@ import {
   CinemaChips,
   CinemaEpisodeButton,
   EpisodeRange,
-  Notice,
   focusClass,
+  Notice,
   space,
   textLineHeight,
   textSize,
-} from '@hongguo/ui';
+} from '../../../../ui/src/index';
 import { Lock } from 'nsh-icon-lucide';
-import { Scroll, Text, View, effect, signal, untracked } from 'nsh';
+import { effect, Scroll, signal, Text, untracked, View } from 'nsh';
 import { SeasonPicker } from '../../SeasonPicker';
 import { tvColumns } from '../../shell/tv-layout';
 import { PLAYER_EPISODES_PER_PAGE, playerEpisodeCellWidth, playerEpisodeColumns } from './layout';
 import { dramaTitle } from '../../content-labels';
 
-import type { Drama, Episode } from '@hongguo/core-client';
+import type { Drama, Episode } from '../../../../core-client/src/index';
 
 import type { Store } from '../../store';
-import { seasonTitle, type SeasonsController } from '../../seasons';
+import { type SeasonsController, seasonTitle } from '../../seasons';
 import type { createSeasonDetail } from '../../season-detail';
 import { dramaIdentity, providerId } from '../../content-identity';
 import { episodeAccessibilityLabel } from '../detail/episode-model';
@@ -62,7 +62,7 @@ function CinemaSeasons(props: {
     <If when={rows().length > 1} else={<CinemaSeasonLabel {...props} />}>
       <CinemaChips
         label={t('season.current')}
-        testID="player-season"
+        testID='player-season'
         value={props.seasons.selectedId()}
         items={rows().map((row) => ({ value: row.drama.series_id, title: seasonTitle(row) }))}
         onChange={(value) => {
@@ -80,14 +80,14 @@ function CinemaSeasonLabel(props: {
   resume: Store['resume'];
 }) {
   const current = () =>
-    props.seasons.items().find((row) => row.drama.series_id === props.seasons.selectedId()) ??
-    props.seasons.items()[0];
+    props.seasons.items().find((row) => row.drama.series_id === props.seasons.selectedId())
+      ?? props.seasons.items()[0];
   return (
     <If when={current()}>
       {(row) => (
-        <View testID={`season-${row().drama.series_id}`} class="flex-row items-center">
+        <View testID={`season-${row().drama.series_id}`} class='flex-row items-center'>
           <Text
-            class="text-cinema-foreground"
+            class='text-cinema-foreground'
             style={{ fontSize: textSize('meta'), lineHeight: textLineHeight('meta') }}
           >
             {seasonTitle(row())}
@@ -117,8 +117,8 @@ export function Episodes(props: {
   const episodes = () => props.drama.episodes ?? [];
   const initial = episodes().findIndex(
     (episode) =>
-      providerId(episode) === providerId(props.current) &&
-      episode.video_id === props.current?.video_id,
+      providerId(episode) === providerId(props.current)
+      && episode.video_id === props.current?.video_id,
   );
   const segment = signal(Math.max(0, Math.floor(initial / size)));
   const page = () => Math.min(segment(), Math.max(0, Math.ceil(episodes().length / size) - 1));
@@ -143,7 +143,7 @@ export function Episodes(props: {
   });
   const grid = (
     <View
-      class="flex-row flex-wrap"
+      class='flex-row flex-wrap'
       onLayout={({ bounds }) => {
         if (bounds.size.width > 0) width.set(bounds.size.width);
       }}
@@ -152,33 +152,28 @@ export function Episodes(props: {
       <Each of={visible()} key={(episode) => `${providerId(episode)}:${episode.video_id}`}>
         {(episode) => (
           <View
-            style={
-              desktop
-                ? {
-                    width: props.compact
-                      ? playerEpisodeCellWidth()
-                      : Math.max(
-                          1,
-                          Math.floor((width() - (desktopColumns() - 1) * gap()) / desktopColumns()),
-                        ),
-                  }
-                : { width: `${100 / tvColumns('episodes', width())}%`, paddingRight: gap() }
-            }
+            style={desktop
+              ? {
+                width: props.compact
+                  ? playerEpisodeCellWidth()
+                  : Math.max(
+                    1,
+                    Math.floor((width() - (desktopColumns() - 1) * gap()) / desktopColumns()),
+                  ),
+              }
+              : { width: `${100 / tvColumns('episodes', width())}%`, paddingRight: gap() }}
           >
             <If
               when={props.cinema}
               else={
                 <Button
                   class={focusClass('chip')}
-                  variant="outline"
+                  variant='outline'
                   testID={`player-episode-${episode().video_id}`}
-                  size="lg"
-
+                  size='lg'
                   disabled={episode().locked}
-                  selected={
-                    providerId(episode()) === providerId(props.current) &&
-                    episode().video_id === props.current?.video_id
-                  }
+                  selected={providerId(episode()) === providerId(props.current)
+                    && episode().video_id === props.current?.video_id}
                   onPress={() => props.onSelect(episode())}
                   accessibilityLabel={episodeAccessibilityLabel(episode())}
                 >
@@ -197,10 +192,8 @@ export function Episodes(props: {
                 label={episodeAccessibilityLabel(episode())}
                 locked={episode().locked}
                 desktop={desktop}
-                selected={
-                  providerId(episode()) === providerId(props.current) &&
-                  episode().video_id === props.current?.video_id
-                }
+                selected={providerId(episode()) === providerId(props.current)
+                  && episode().video_id === props.current?.video_id}
                 onPress={() => props.onSelect(episode())}
               />
             </If>
@@ -211,13 +204,11 @@ export function Episodes(props: {
   );
   return (
     <View
-      class={
-        inPage
-          ? 'w-full items-start gap-4'
-          : props.cinema
-            ? 'flex-1 min-h-0 items-start gap-4'
-            : 'flex-1 gap-5'
-      }
+      class={inPage
+        ? 'w-full items-start gap-4'
+        : props.cinema
+        ? 'flex-1 min-h-0 items-start gap-4'
+        : 'flex-1 gap-5'}
     >
       <If when={!desktop || episodes().length > size}>
         <If
@@ -243,27 +234,29 @@ export function Episodes(props: {
           />
         </If>
       </If>
-      {inPage ? (
-        <View
-          testID="player-episode-grid"
-          class="w-full"
-          style={{ paddingHorizontal: space('xxs') }}
-        >
-          {grid}
-        </View>
-      ) : (
-        <Scroll
-          testID="player-episode-grid-scroll"
-          class={props.cinema ? 'flex-1 min-h-0 w-full' : 'flex-1'}
-          contentStyle={{
-            width: '100%',
-            paddingBottom: space('sm'),
-            paddingHorizontal: desktop ? space('xxs') : 0,
-          }}
-        >
-          {grid}
-        </Scroll>
-      )}
+      {inPage
+        ? (
+          <View
+            testID='player-episode-grid'
+            class='w-full'
+            style={{ paddingHorizontal: space('xxs') }}
+          >
+            {grid}
+          </View>
+        )
+        : (
+          <Scroll
+            testID='player-episode-grid-scroll'
+            class={props.cinema ? 'flex-1 min-h-0 w-full' : 'flex-1'}
+            contentStyle={{
+              width: '100%',
+              paddingBottom: space('sm'),
+              paddingHorizontal: desktop ? space('xxs') : 0,
+            }}
+          >
+            {grid}
+          </Scroll>
+        )}
     </View>
   );
 }
@@ -295,15 +288,13 @@ export function SeasonEpisodes(props: SeasonEpisodesProps) {
   return (
     <View
       testID={props.testID}
-      class={
-        props.compact
-          ? 'flex-1 min-w-0 gap-4'
-          : props.inPage
-            ? 'w-full items-start gap-4'
-            : props.cinema
-              ? 'flex-1 min-h-0 items-start gap-4'
-              : 'flex-1 gap-4'
-      }
+      class={props.compact
+        ? 'flex-1 min-w-0 gap-4'
+        : props.inPage
+        ? 'w-full items-start gap-4'
+        : props.cinema
+        ? 'flex-1 min-h-0 items-start gap-4'
+        : 'flex-1 gap-4'}
     >
       <If when={props.cinema && !props.compact}>
         <CinemaSeasons {...props} />
@@ -311,7 +302,7 @@ export function SeasonEpisodes(props: SeasonEpisodesProps) {
       <If when={!props.cinema}>
         <RailSeasons {...props} />
         <If when={!props.inPage}>
-          <Text role="header" accessibilityLevel={2} class="text-lg font-semibold text-foreground">
+          <Text role='header' accessibilityLevel={2} class='text-lg font-semibold text-foreground'>
             {dramaTitle(summary()?.title ?? props.drama.title)}
           </Text>
         </If>
@@ -324,21 +315,17 @@ export function SeasonEpisodes(props: SeasonEpisodesProps) {
       </If>
       <If when={!props.detail.loading() && !props.detail.error() && !props.detail.drama()}>
         <Notice
-          message={
-            props.seasons.availability() === 'upcoming'
-              ? t('season.upcoming')
-              : t('season.unavailable')
-          }
+          message={props.seasons.availability() === 'upcoming'
+            ? t('season.upcoming')
+            : t('season.unavailable')}
         />
       </If>
       <If when={props.detail.drama()} else={<View />}>
         <Episodes
           drama={props.detail.drama()!}
-          current={
-            dramaIdentity(props.detail.drama()!) === dramaIdentity(props.drama)
-              ? props.episode
-              : undefined
-          }
+          current={dramaIdentity(props.detail.drama()!) === dramaIdentity(props.drama)
+            ? props.episode
+            : undefined}
           target={props.target}
           stacked={props.stacked}
           compact={props.compact}

@@ -1,19 +1,19 @@
 import { Icon } from 'nsh-icon';
 import { Avatar } from 'nsh-longbridge';
 import { ChevronRight } from 'nsh-icon-lucide';
-import { Text, View, reduceMotion, type ViewRef } from 'nsh';
+import { reduceMotion, Text, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { CardRoot } from './card-controls';
 import { Cover, PosterCard } from './content';
 import { UiText } from './display';
 import {
-  controlMetrics,
-  space,
   border,
+  controlMetrics,
   focusClass,
-  focusTextClass,
   focusRingClass,
+  focusTextClass,
   radius,
+  space,
 } from './foundation';
 
 import { motionTokens } from './motion';
@@ -85,8 +85,9 @@ export function RankingCard(props: RankingCardProps) {
   const subtitleTone = () => (props.selected ? 'selected' : 'muted');
   const accessibleLabel = () => {
     const position = rank();
-    if (position === undefined)
+    if (position === undefined) {
       return t('ui.ranking.actionLabel', { title: props.title, action: props.actionLabel });
+    }
     return t('ui.ranking.actionLabelRanked', {
       rank: position,
       title: props.title,
@@ -94,11 +95,12 @@ export function RankingCard(props: RankingCardProps) {
     });
   };
   const accessibleDescription = () => {
-    if (props.subtitle && props.metadata)
+    if (props.subtitle && props.metadata) {
       return t('ui.ranking.description', {
         subtitle: props.subtitle,
         metadata: props.metadata,
       });
+    }
     return props.subtitle || props.metadata || undefined;
   };
   const posterCaption = () => {
@@ -109,7 +111,7 @@ export function RankingCard(props: RankingCardProps) {
       : t('ui.ranking.posterCaption', { rank: position });
   };
   const action = () => (
-    <View class="flex-row items-center shrink-0" style={{ gap: controlMetrics().gap }}>
+    <View class='flex-row items-center shrink-0' style={{ gap: controlMetrics().gap }}>
       <UiText
         role={card() ? 'meta' : 'body'}
         tone={props.selected ? 'selected' : card() ? 'muted' : 'default'}
@@ -118,7 +120,9 @@ export function RankingCard(props: RankingCardProps) {
       </UiText>
       <Icon
         icon={ChevronRight}
-        class={`${props.selected ? 'text-accent-foreground' : 'text-foreground'} ${focusTextClass()}`}
+        class={`${
+          props.selected ? 'text-accent-foreground' : 'text-foreground'
+        } ${focusTextClass()}`}
       />
     </View>
   );
@@ -134,7 +138,13 @@ export function RankingCard(props: RankingCardProps) {
           selected={props.selected}
           onFocus={props.onFocus}
           onPress={props.onPress}
-          class={`flex-row items-center border-b-border ${focusClass('row') || focusRingClass(4)} ${props.selected ? 'bg-surface-selected' : card() ? 'bg-surface-subtle hover:bg-surface-hover active:bg-surface-active' : 'bg-transparent hover:bg-surface-hover active:bg-surface-active'}`}
+          class={`flex-row items-center border-b-border ${focusClass('row') || focusRingClass(4)} ${
+            props.selected
+              ? 'bg-surface-selected'
+              : card()
+              ? 'bg-surface-subtle hover:bg-surface-hover active:bg-surface-active'
+              : 'bg-transparent hover:bg-surface-hover active:bg-surface-active'
+          }`}
           style={{
             minHeight: MIN_ROW_HEIGHT[props.density ?? 'regular'],
             paddingVertical: row().padding,
@@ -154,11 +164,17 @@ export function RankingCard(props: RankingCardProps) {
           <If when={rank() !== undefined}>
             <View
               accessibilityElementsHidden
-              class="shrink-0 items-center"
+              class='shrink-0 items-center'
               style={{ minWidth: row().lane }}
             >
               <Text
-                class={`tabular-nums ${props.selected ? 'text-accent-foreground' : (rank() ?? 0) <= 3 ? 'text-primary' : 'text-muted-foreground'} ${focusTextClass()}`}
+                class={`tabular-nums ${
+                  props.selected
+                    ? 'text-accent-foreground'
+                    : (rank() ?? 0) <= 3
+                    ? 'text-primary'
+                    : 'text-muted-foreground'
+                } ${focusTextClass()}`}
                 style={{
                   fontSize: textSize('section'),
                   lineHeight: textLineHeight('section'),
@@ -172,7 +188,7 @@ export function RankingCard(props: RankingCardProps) {
           <If when={card() && rank() === undefined && props.reserveRankLane}>
             <View accessibilityElementsHidden style={{ width: row().lane }} />
           </If>
-          <View accessibilityElementsHidden class="shrink-0" style={{ width: row().cover }}>
+          <View accessibilityElementsHidden class='shrink-0' style={{ width: row().cover }}>
             <If
               when={props.kind === 'actor'}
               else={
@@ -188,18 +204,18 @@ export function RankingCard(props: RankingCardProps) {
                     title={props.title}
                     height={row().height}
                     compactPlaceholder={card()}
-                    class="w-full"
+                    class='w-full'
                   />
                 </View>
               }
             >
               {/* The avatar stays in the poster lane so actor and drama rows share one copy spine. */}
-              <View class="items-center justify-center" style={{ height: row().height }}>
-                <Avatar src={props.cover} name={props.title} size="lg" accessibilityLabel="" />
+              <View class='items-center justify-center' style={{ height: row().height }}>
+                <Avatar src={props.cover} name={props.title} size='lg' accessibilityLabel='' />
               </View>
             </If>
           </View>
-          <View class="flex-1 min-w-0" style={{ gap: space(card() ? 'xxs' : 'xs') }}>
+          <View class='flex-1 min-w-0' style={{ gap: space(card() ? 'xxs' : 'xs') }}>
             <View
               style={{
                 display: 'flex',
@@ -211,7 +227,9 @@ export function RankingCard(props: RankingCardProps) {
               }}
             >
               <Text
-                class={`${props.selected ? 'text-accent-foreground' : 'text-foreground'} ${focusTextClass()}`}
+                class={`${
+                  props.selected ? 'text-accent-foreground' : 'text-foreground'
+                } ${focusTextClass()}`}
                 style={{
                   flexShrink: 1,
                   fontSize: textSize(card() ? 'content-title' : 'title'),
@@ -223,18 +241,18 @@ export function RankingCard(props: RankingCardProps) {
                 {props.title}
               </Text>
               <If when={props.metadata}>
-                <UiText role="meta" tone={subtitleTone()} lines={1}>
+                <UiText role='meta' tone={subtitleTone()} lines={1}>
                   {props.metadata}
                 </UiText>
               </If>
             </View>
             <If when={props.subtitle}>
-              <UiText role="meta" tone={subtitleTone()} lines={2}>
+              <UiText role='meta' tone={subtitleTone()} lines={2}>
                 {props.subtitle}
               </UiText>
             </If>
             <If when={inline()}>
-              <View class="flex-row items-center" style={{ paddingTop: space('xxs') }}>
+              <View class='flex-row items-center' style={{ paddingTop: space('xxs') }}>
                 {action()}
               </View>
             </If>
@@ -244,7 +262,7 @@ export function RankingCard(props: RankingCardProps) {
       }
     >
       <PosterCard
-        density="compact"
+        density='compact'
         title={props.title}
         cover={props.cover}
         width={props.width}

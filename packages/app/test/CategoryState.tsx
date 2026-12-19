@@ -1,9 +1,9 @@
-import { signal, Text, View, cleanup } from 'nsh';
+import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
 import { createCategory } from '../src/category';
 import { bindDiagnosticsConsent } from '../src/diagnostics';
 
-import type { CategoryResult } from '@hongguo/core-client';
+import type { CategoryResult } from '../../core-client/src/index';
 
 export const categoryRows = [
   {
@@ -58,7 +58,7 @@ export function CategoryStateFixture() {
           pending.set(id, {
             resolve,
             reject: () => reject(new Error('合成失败')),
-          }),
+          })
         ) as Promise<T>;
       },
       active,
@@ -73,22 +73,32 @@ export function CategoryStateFixture() {
       syncProvider = undefined;
     });
     return (
-      <View testID="category-owner">
+      <View testID='category-owner'>
         <Text>{`provider:${owned.provider()}`}</Text>
-        <Text class="line-clamp-2">{`ids:${
-          owned
-            .data()
-            ?.items.map((item) => item.series_id)
-            .join(',') ?? 'none'
-        }`}</Text>
-        <Text>{`choices:${owned
-          .choices('sort')
-          .map((item) => item.value || 'all')
-          .join(',')}`}</Text>
-        <Text>{`themes:${owned
-          .choices('category_dim_theme')
-          .map((item) => item.value || 'all')
-          .join(',')}`}</Text>
+        <Text class='line-clamp-2'>
+          {`ids:${
+            owned
+              .data()
+              ?.items.map((item) => item.series_id)
+              .join(',') ?? 'none'
+          }`}
+        </Text>
+        <Text>
+          {`choices:${
+            owned
+              .choices('sort')
+              .map((item) => item.value || 'all')
+              .join(',')
+          }`}
+        </Text>
+        <Text>
+          {`themes:${
+            owned
+              .choices('category_dim_theme')
+              .map((item) => item.value || 'all')
+              .join(',')
+          }`}
+        </Text>
         <Text>{`selection:${owned.key()}`}</Text>
         <Text>{`loading:${owned.loading()}`}</Text>
         <Text>{owned.error() ? 'category-error' : 'no-error'}</Text>
@@ -100,142 +110,137 @@ export function CategoryStateFixture() {
       items: empty
         ? []
         : (many ? Array.from({ length: 150 }, (_, i) => i + 1) : [1, 2, 2]).map((i) => ({
-            series_id: String(i),
-            title: `作品${i}`,
-            cover: '',
-            intro: '',
-          })),
+          series_id: String(i),
+          title: `作品${i}`,
+          cover: '',
+          intro: '',
+        })),
       has_more: true,
       next_offset: stalled ? 0 : id * 15,
       session_id: `session-${id}`,
       ...(id === 1
         ? { filters: categoryRows }
         : id === 3
-          ? {
-              filters: categoryRows.map((row) =>
-                row.type === 'category_dim_theme'
-                  ? { ...row, options: row.options.slice(0, 1) }
-                  : row,
-              ),
-            }
-          : {}),
+        ? {
+          filters: categoryRows.map((row) =>
+            row.type === 'category_dim_theme'
+              ? { ...row, options: row.options.slice(0, 1) }
+              : row
+          ),
+        }
+        : {}),
     };
     pending.get(id)?.resolve(response);
     pending.delete(id);
   };
   return (
-    <View class="flex-1 bg-background">
-      <View class="flex-row flex-wrap">
-        <Button variant="outline" onPress={() => active.set(true)} accessibilityLabel="激活分类">
+    <View class='flex-1 bg-background'>
+      <View class='flex-row flex-wrap'>
+        <Button variant='outline' onPress={() => active.set(true)} accessibilityLabel='激活分类'>
           {'激活分类'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => {
             provider.set('xifan');
             syncProvider?.();
           }}
-          accessibilityLabel="切换来源"
+          accessibilityLabel='切换来源'
         >
           {'切换来源'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => {
             provider.set('hongguo');
             syncProvider?.();
           }}
-          accessibilityLabel="切回来源"
+          accessibilityLabel='切回来源'
         >
           {'切回来源'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => diagnosticsConsent.set(!diagnosticsConsent())}
-          accessibilityLabel="发送诊断数据"
+          accessibilityLabel='发送诊断数据'
         >
           {'发送诊断数据'}
         </Button>
-        <Button variant="outline" onPress={() => active.set(false)} accessibilityLabel="隐藏分类">
+        <Button variant='outline' onPress={() => active.set(false)} accessibilityLabel='隐藏分类'>
           {'隐藏分类'}
         </Button>
-        <Button variant="outline" onPress={() => complete(1)} accessibilityLabel="完成首屏">
+        <Button variant='outline' onPress={() => complete(1)} accessibilityLabel='完成首屏'>
           {'完成首屏'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => complete(number, false, false, true)}
-          accessibilityLabel="完成大量首屏"
+          accessibilityLabel='完成大量首屏'
         >
           {'完成大量首屏'}
         </Button>
-        <Button variant="outline" onPress={() => complete(number)} accessibilityLabel="完成当前">
+        <Button variant='outline' onPress={() => complete(number)} accessibilityLabel='完成当前'>
           {'完成当前'}
         </Button>
-        <Button variant="outline" onPress={() => complete(2)} accessibilityLabel="完成旧续页">
+        <Button variant='outline' onPress={() => complete(2)} accessibilityLabel='完成旧续页'>
           {'完成旧续页'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => complete(number, true)}
-          accessibilityLabel="完成空页"
+          accessibilityLabel='完成空页'
         >
           {'完成空页'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => complete(number, true, true)}
-          accessibilityLabel="完成坏游标"
+          accessibilityLabel='完成坏游标'
         >
           {'完成坏游标'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => pending.get(number)?.reject()}
-          accessibilityLabel="失败当前"
+          accessibilityLabel='失败当前'
         >
           {'失败当前'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => {
             category?.loadMore();
             category?.loadMore();
           }}
-          accessibilityLabel="追加分类"
+          accessibilityLabel='追加分类'
         >
           {'追加分类'}
         </Button>
-        <Button variant="outline" onPress={() => category?.clear()} accessibilityLabel="清除筛选">
+        <Button variant='outline' onPress={() => category?.clear()} accessibilityLabel='清除筛选'>
           {'清除筛选'}
         </Button>
-        <Button variant="outline" onPress={() => category?.retry()} accessibilityLabel="重试分类">
+        <Button variant='outline' onPress={() => category?.retry()} accessibilityLabel='重试分类'>
           {'重试分类'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => category?.change('category_dim_theme', 'cate_165')}
-          accessibilityLabel="悬疑筛选"
+          accessibilityLabel='悬疑筛选'
         >
           {'悬疑筛选'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => category?.change('genre', 'comic_series')}
-          accessibilityLabel="漫剧筛选"
+          accessibilityLabel='漫剧筛选'
         >
           {'漫剧筛选'}
         </Button>
-        <Button variant="outline" onPress={() => shown.set(false)} accessibilityLabel="移除分类">
+        <Button variant='outline' onPress={() => shown.set(false)} accessibilityLabel='移除分类'>
           {'移除分类'}
         </Button>
       </View>
-      <Text class="line-clamp-3">{events().join('|')}</Text>
+      <Text class='line-clamp-3'>{events().join('|')}</Text>
       <If when={shown()}>
         <Owner />
       </If>

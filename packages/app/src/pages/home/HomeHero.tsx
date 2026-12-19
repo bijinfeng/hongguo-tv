@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 
-import type { Drama } from '@hongguo/core-client';
+import type { Drama } from '../../../../core-client/src/index';
 import type { SourceRestore } from '../../shared/page-contract';
 import type { Store } from '../../store';
 

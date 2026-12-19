@@ -8,7 +8,7 @@ import {
   ItemTitle,
   Switch,
 } from 'nsh-longbridge';
-import { Text, token, View, signal, fontScale, type JSX } from 'nsh';
+import { fontScale, type JSX, signal, Text, token, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { controlMetrics, focusClass, focusTextClass, space, tvFocusClass } from './foundation';
 import { UiText } from './display';
@@ -70,18 +70,18 @@ export function SettingsRow(props: SettingsRowProps) {
       testID={props.testID}
       variant={card() ? 'outline' : 'default'}
       size={panel ? 'sm' : 'md'}
-      style={
-        card()
-          ? undefined
-          : {
-              paddingHorizontal: 0,
-              borderRadius: 0,
-            }
-      }
+      style={card()
+        ? undefined
+        : {
+          paddingHorizontal: 0,
+          borderRadius: 0,
+        }}
       class={card() ? 'bg-card' : undefined}
     >
       <View
-        class={`flex-1 min-w-0 ${stacked() ? 'flex-col items-stretch' : 'flex-row items-center justify-between'}`}
+        class={`flex-1 min-w-0 ${
+          stacked() ? 'flex-col items-stretch' : 'flex-row items-center justify-between'
+        }`}
         style={{
           minHeight: controlMetrics().height,
           gap: space(panel && stacked() ? 'sm' : 'lg'),
@@ -92,7 +92,7 @@ export function SettingsRow(props: SettingsRowProps) {
             <Text style={label()}>{props.label}</Text>
           </ItemTitle>
           <If when={props.description}>
-            <ItemDescription class="line-clamp-none">
+            <ItemDescription class='line-clamp-none'>
               <Text style={hint()}>{props.description}</Text>
             </ItemDescription>
           </If>
@@ -102,7 +102,7 @@ export function SettingsRow(props: SettingsRowProps) {
           style={{ minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH }}
         >
           <If when={props.value}>
-            <UiText role={panel ? 'meta' : 'body'} tone="muted">
+            <UiText role={panel ? 'meta' : 'body'} tone='muted'>
               {props.value}
             </UiText>
           </If>
@@ -113,8 +113,8 @@ export function SettingsRow(props: SettingsRowProps) {
         <ItemFooter>
           <If when={!toastErrors}>
             <Text
-              role="alert"
-              class="flex-1"
+              role='alert'
+              class='flex-1'
               style={{
                 fontSize: textSize('meta'),
                 lineHeight: textLineHeight('meta'),
@@ -127,8 +127,8 @@ export function SettingsRow(props: SettingsRowProps) {
           </If>
           <If when={props.onRetry}>
             <Button
-              variant="ghost"
-              size="sm"
+              variant='ghost'
+              size='sm'
               class={focusClass('action')}
               testID={props.testID ? `${props.testID}-retry` : undefined}
               onPress={() => props.onRetry?.()}
@@ -199,11 +199,11 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
     );
   }
   return (
-    <View class="w-full" testID={props.rowTestID}>
+    <View class='w-full' testID={props.rowTestID}>
       <Button
-        variant="ghost"
+        variant='ghost'
         class={`w-full ${tvFocusClass('row')}`}
-        labelClass="w-full"
+        labelClass='w-full'
         style={{
           minHeight: controlMetrics().height,
           paddingHorizontal: 0,
@@ -211,14 +211,14 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
         }}
         testID={props.testID}
         disabled={props.disabled}
-        role="switch"
+        role='switch'
         accessibilityLabel={props.label}
         accessibilityHint={props.description}
         accessibilityState={{ checked: props.checked }}
         onPress={() => props.onChange(!props.checked)}
       >
-        <View class="w-full flex-row items-center justify-between" style={{ gap: space('lg') }}>
-          <View class="flex-1 min-w-0" style={{ gap: space(panel ? 'xxs' : 'xs') }}>
+        <View class='w-full flex-row items-center justify-between' style={{ gap: space('lg') }}>
+          <View class='flex-1 min-w-0' style={{ gap: space(panel ? 'xxs' : 'xs') }}>
             <Text class={`text-foreground ${focusTextClass()}`} style={labelStyle()}>
               {props.label}
             </Text>
@@ -229,7 +229,7 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
             </If>
           </View>
           <View
-            class="flex-row items-center"
+            class='flex-row items-center'
             style={{ gap: space('sm') }}
             accessibilityElementsHidden
           >
@@ -238,14 +238,14 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
         </View>
       </Button>
       <If when={props.error}>
-        <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
-          <Text role="alert" class="flex-1" style={errorStyle()}>
+        <View class='flex-row flex-wrap items-center' style={{ gap: space('sm') }}>
+          <Text role='alert' class='flex-1' style={errorStyle()}>
             {props.error}
           </Text>
           <If when={props.onRetry}>
             <Button
-              variant="ghost"
-              size="sm"
+              variant='ghost'
+              size='sm'
               class={tvFocusClass('action')}
               testID={props.rowTestID ? `${props.rowTestID}-retry` : undefined}
               onPress={() => props.onRetry?.()}

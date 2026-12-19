@@ -8,8 +8,7 @@ export function collectionTargetVisible(
 ) {
   const available = viewportHeight - inset * 2;
   if (height <= 0 || available <= 0) return false;
-  const visible =
-    Math.min(start + height, viewportStart + viewportHeight - inset) -
-    Math.max(start, viewportStart + inset);
+  const visible = Math.min(start + height, viewportStart + viewportHeight - inset)
+    - Math.max(start, viewportStart + inset);
   return visible >= Math.min(height, available) - 0.5;
 }

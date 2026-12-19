@@ -2,7 +2,7 @@ import { t } from 'nsh/i18n';
 import { Bell, BellRing, Bookmark, CalendarDays, Download, History } from 'nsh-icon-lucide';
 import { Scroll, View, type ViewRef } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { ActionRow, BackButton, Notice, UiText, space } from '@hongguo/ui';
+import { ActionRow, BackButton, Notice, space, UiText } from '../../../ui/src/index';
 import type { AccountLibraryState } from '../AccountLibrary';
 import {
   AccountCard,
@@ -13,10 +13,10 @@ import {
 import { createAccountPageState } from '../pages/account/page-state';
 import {
   AccountIdentityAction,
-  AccountIdentitySubject,
   type AccountIdentityActionProps,
+  AccountIdentitySubject,
 } from '../pages/account/identity';
-import { accountContentLabels, type AccountContentActions } from '../pages/account/content';
+import { type AccountContentActions, accountContentLabels } from '../pages/account/content';
 import { LoginDialog } from './account/LoginDialog';
 import { desktopContentFrame } from '../shell/ContentColumn';
 
@@ -26,14 +26,14 @@ import type { Store } from '../store';
 function AccountIdentity(props: AccountIdentityActionProps) {
   return (
     <View
-      testID="account-summary"
-      class="flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle"
+      testID='account-summary'
+      class='flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle'
       style={{ gap: space('md'), padding: space('lg') }}
     >
-      <View class="grow shrink min-w-0">
+      <View class='grow shrink min-w-0'>
         <AccountIdentitySubject identity={props.identity} />
       </View>
-      <View class="shrink-0">
+      <View class='shrink-0'>
         <AccountIdentityAction
           identity={props.identity}
           busy={props.busy}
@@ -51,25 +51,25 @@ function AccountIdentity(props: AccountIdentityActionProps) {
 function AccountContent(props: AccountContentActions) {
   let updatesRow: ViewRef | undefined;
   return (
-    <AccountCard title={t('account.content.title')} testID="account-content">
+    <AccountCard title={t('account.content.title')} testID='account-content'>
       <View style={{ gap: space('xxs') }}>
         <ActionRow
           label={t(accountContentLabels.following)}
           leadingIcon={Bell}
-          testID="account-following"
+          testID='account-following'
           onPress={props.onFollowing}
         />
         <ActionRow
           label={t(accountContentLabels.reservations)}
           leadingIcon={CalendarDays}
-          testID="account-reservations"
+          testID='account-reservations'
           onPress={props.onReservations}
         />
         <If when={props.onNotifications}>
           <ActionRow
             label={t(accountContentLabels.notifications)}
             leadingIcon={BellRing}
-            testID="account-notifications"
+            testID='account-notifications'
             onPress={props.onNotifications!}
           />
         </If>
@@ -77,7 +77,7 @@ function AccountContent(props: AccountContentActions) {
           <ActionRow
             label={t(accountContentLabels.updates)}
             leadingIcon={Download}
-            testID="account-updates"
+            testID='account-updates'
             buttonRef={(ref) => {
               updatesRow = ref;
             }}
@@ -97,13 +97,13 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
   const openImport = () =>
     library.openImport((source) => (source === 'import' ? importEntry : historyEntry)?.focus());
   return (
-    <View testID="account-library" class="shrink-0" style={{ gap: space('sm') }}>
+    <View testID='account-library' class='shrink-0' style={{ gap: space('sm') }}>
       <AccountCard title={library.title()}>
         <View style={{ gap: space('xxs') }}>
           <ActionRow
             label={t('history.title')}
             leadingIcon={History}
-            testID="account-history"
+            testID='account-history'
             buttonRef={(ref) => {
               historyEntry = ref;
             }}
@@ -112,26 +112,26 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
           <ActionRow
             label={t('favorites.title')}
             leadingIcon={Bookmark}
-            testID="account-favorites"
+            testID='account-favorites'
             onPress={() => library.openLibrary('favorites')}
           />
         </View>
         <If when={library.signedIn()}>
           <View style={{ gap: space('sm'), paddingTop: space('sm') }}>
             <View
-              class="flex-row flex-wrap items-center justify-between"
+              class='flex-row flex-wrap items-center justify-between'
               style={{ gap: space('sm') }}
             >
-              <View class="flex-1 min-w-0">
-                <UiText tone="muted" testID="account-sync-state">
+              <View class='flex-1 min-w-0'>
+                <UiText tone='muted' testID='account-sync-state'>
                   {library.syncLabel()}
                 </UiText>
               </View>
               <Button
-                variant="outline"
+                variant='outline'
                 loading={library.syncPending()}
                 disabled={library.syncDisabled()}
-                testID="account-sync"
+                testID='account-sync'
                 onPress={library.sync}
                 accessibilityLabel={library.syncActionLabel()}
               >
@@ -139,12 +139,12 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
               </Button>
             </View>
             <If when={library.available() > 0}>
-              <View class="self-start">
+              <View class='self-start'>
                 <Button
-                  variant="outline"
+                  variant='outline'
                   disabled={library.importDisabled()}
                   loading={library.importing()}
-                  testID="account-import-open"
+                  testID='account-import-open'
                   ref={(ref) => {
                     importEntry = ref;
                   }}
@@ -176,21 +176,21 @@ export function Account(props: {
   let loginEntry: ViewRef | undefined;
   let logoutEntry: ViewRef | undefined;
   return (
-    <View class="flex-1">
+    <View class='flex-1'>
       <Scroll
-        testID="account-scroll"
-        class="flex-1 min-h-0"
+        testID='account-scroll'
+        class='flex-1 min-h-0'
         contentStyle={{ flexDirection: 'column' }}
       >
         <View style={desktopContentFrame({ gap: space('lg') })}>
           <View style={{ gap: space('xs') }}>
             <BackButton
-              testID="account-back"
+              testID='account-back'
               label={props.store.backLabel()}
-              target="desktop"
+              target='desktop'
               onPress={props.store.back}
             />
-            <UiText role="page">{t('account.title')}</UiText>
+            <UiText role='page'>{t('account.title')}</UiText>
           </View>
           <AccountIdentity
             identity={page.identity}
@@ -204,11 +204,11 @@ export function Account(props: {
             onLogin={page.openLogin}
             onLogout={page.logout}
           />
-          <View class="flex-row flex-wrap items-start" style={{ gap: space('md') }}>
-            <View class="grow basis-64 min-w-0">
+          <View class='flex-row flex-wrap items-start' style={{ gap: space('md') }}>
+            <View class='grow basis-64 min-w-0'>
               <AccountLibrary library={page.library} />
             </View>
-            <View class="grow basis-64 min-w-0">
+            <View class='grow basis-64 min-w-0'>
               <AccountContent {...page.content} />
             </View>
           </View>
@@ -236,8 +236,7 @@ export function Account(props: {
           void page.refresh();
         }}
         returnFocus={() =>
-          page.restoreLoginSource((signedIn) => (signedIn ? logoutEntry : loginEntry)?.focus())
-        }
+          page.restoreLoginSource((signedIn) => (signedIn ? logoutEntry : loginEntry)?.focus())}
       />
     </View>
   );

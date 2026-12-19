@@ -3,27 +3,27 @@ import {
   AlertAction,
   AlertDescription,
   AlertTitle,
-  Progress as OfficialProgress,
-  Skeleton as OfficialSkeleton,
-  Spinner,
   Button,
+  type IconName,
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
   ItemMedia,
   ItemTitle,
-  type IconName,
+  Progress as OfficialProgress,
+  Skeleton as OfficialSkeleton,
+  Spinner,
 } from 'nsh-longbridge';
-import { Text, View, type JSX, type ViewProps } from 'nsh';
+import { type JSX, Text, View, type ViewProps } from 'nsh';
 import { t } from 'nsh/i18n';
 import {
   focusClass,
   focusTextClass,
+  type ProductTarget,
   space,
   UiTarget,
   weight,
-  type ProductTarget,
 } from './foundation';
 import { Icon } from 'nsh-icon';
 import { Check } from 'nsh-icon-lucide';
@@ -32,9 +32,9 @@ import { useErrorToast } from './error-toast';
 import {
   textLetterSpacing,
   textLineHeight,
+  type TextRole,
   textSize,
   textWeight,
-  type TextRole,
 } from './typography';
 
 const INLINE_IMAGE_MIN_HEIGHT = 180;
@@ -75,51 +75,52 @@ const textTone = (tone?: TextTone, role?: TextRole) =>
   tone === 'error'
     ? 'text-destructive'
     : tone === 'selected'
-      ? 'text-accent-foreground'
-      : tone === 'cinema'
-        ? 'text-cinema-foreground'
-        : tone === 'muted' || (!tone && role === 'meta')
-          ? 'text-muted-foreground'
-          : 'text-foreground';
+    ? 'text-accent-foreground'
+    : tone === 'cinema'
+    ? 'text-cinema-foreground'
+    : tone === 'muted' || (!tone && role === 'meta')
+    ? 'text-muted-foreground'
+    : 'text-foreground';
 
 /** Renders one shared text role, retaining system font scaling and native selection. */
 export function UiText(props: UiTextProps) {
   return (
-    <View selectable={props.selectable} class="min-w-0">
+    <View selectable={props.selectable} class='min-w-0'>
       <Text
         testID={props.testID}
-        role={
-          ['display', 'page', 'section', 'title'].includes(props.role ?? '') ? 'header' : undefined
-        }
+        role={['display', 'page', 'section', 'title'].includes(props.role ?? '')
+          ? 'header'
+          : undefined}
         accessibilityLevel={
           // Only `page` is a page heading by default; `display` is the featured title inside a
           // hero and sits one level below, so a page never exposes two level-1 headings. A draft
           // that marks another element h1 overrides the default explicitly (the TV home hero).
-          props.accessibilityLevel ??
-          (props.role === 'page'
-            ? 1
-            : props.role === 'display'
+          props.accessibilityLevel
+            ?? (props.role === 'page'
+              ? 1
+              : props.role === 'display'
               ? 2
               : props.role === 'section'
-                ? 2
-                : props.role === 'title'
-                  ? 3
-                  : undefined)
+              ? 2
+              : props.role === 'title'
+              ? 3
+              : undefined)
         }
         style={{
           fontSize: textSize(props.role),
           lineHeight: textLineHeight(props.role),
           letterSpacing: textLetterSpacing(props.role),
-          fontWeight:
-            props.weight === 'strong'
-              ? weight.strong()
-              : props.weight === 'regular'
-                ? weight.regular()
-                : textWeight(props.role),
+          fontWeight: props.weight === 'strong'
+            ? weight.strong()
+            : props.weight === 'regular'
+            ? weight.regular()
+            : textWeight(props.role),
           numberOfLines: props.lines ?? 0,
           textAlign: props.align ?? 'start',
         }}
-        class={`${props.role === 'numeric' ? 'tabular-nums' : ''} ${textTone(props.tone, props.role)} selection:bg-accent ${props.tone === 'error' ? '' : focusTextClass()}`}
+        class={`${props.role === 'numeric' ? 'tabular-nums' : ''} ${
+          textTone(props.tone, props.role)
+        } selection:bg-accent ${props.tone === 'error' ? '' : focusTextClass()}`}
       >
         {props.children}
       </Text>
@@ -149,7 +150,7 @@ export function InlineStatus(props: InlineStatusProps) {
     <Alert
       testID={props.testID}
       variant={props.status === 'error' ? 'destructive' : 'default'}
-      role="summary"
+      role='summary'
       icon={statusIcon(props.status)}
     >
       <AlertDescription
@@ -157,7 +158,7 @@ export function InlineStatus(props: InlineStatusProps) {
         style={loading() ? { gap: space('sm') } : undefined}
       >
         <If when={loading()}>
-          <Spinner size="md" />
+          <Spinner size='md' />
         </If>
         {props.message}
       </AlertDescription>
@@ -166,7 +167,7 @@ export function InlineStatus(props: InlineStatusProps) {
           <Button
             class={focusClass()}
             onPress={() => props.action?.onPress()}
-            variant="ghost"
+            variant='ghost'
             accessibilityLabel={props.action!.label}
           >
             {props.action!.label}
@@ -213,7 +214,7 @@ export function Notice(props: NoticeProps) {
       when={!toastErrors || !props.error}
       else={
         <If when={props.retry}>
-          <View testID={props.testID} class="items-start shrink-0">
+          <View testID={props.testID} class='items-start shrink-0'>
             {retry()}
           </View>
         </If>
@@ -222,7 +223,7 @@ export function Notice(props: NoticeProps) {
       <Alert
         testID={props.testID}
         variant={props.error ? 'destructive' : 'default'}
-        role="summary"
+        role='summary'
         icon={props.error ? 'triangle-alert' : undefined}
         iconClass={cinema() && props.error ? 'text-destructive' : undefined}
         class={`shrink-0 min-w-0${cinema() ? ' bg-cinema-control text-cinema-foreground' : ''}`}
@@ -319,11 +320,12 @@ export function MediaProgress(props: MediaProgressProps) {
   const max = () => props.max ?? props.duration ?? 100;
   const value = () => props.value ?? props.position;
   const unknown = () =>
-    props.indeterminate ??
-    (value() === undefined ||
-      !Number.isFinite(max()) ||
-      max() <= 0 ||
-      (props.position !== undefined && props.duration === undefined && props.value === undefined));
+    props.indeterminate
+      ?? (value() === undefined
+        || !Number.isFinite(max())
+        || max() <= 0
+        || (props.position !== undefined && props.duration === undefined
+          && props.value === undefined));
   const percentage = () =>
     !unknown() && Number.isFinite(value())
       ? Math.min(100, Math.max(0, (value()! / max()) * 100))
@@ -331,10 +333,10 @@ export function MediaProgress(props: MediaProgressProps) {
   return (
     <View testID={props.testID} style={{ gap: space('sm') }}>
       <If when={props.label}>
-        <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
+        <View class='flex-row flex-wrap items-center justify-between' style={{ gap: space('md') }}>
           <UiText>{props.label}</UiText>
           <If when={!unknown()}>
-            <UiText role="meta">{`${Math.round(percentage())}%`}</UiText>
+            <UiText role='meta'>{`${Math.round(percentage())}%`}</UiText>
           </If>
         </View>
       </If>
@@ -346,7 +348,7 @@ export function MediaProgress(props: MediaProgressProps) {
         indeterminate={unknown()}
       />
       <If when={props.detail}>
-        <UiText role="meta">{props.detail}</UiText>
+        <UiText role='meta'>{props.detail}</UiText>
       </If>
     </View>
   );
@@ -368,7 +370,7 @@ export function ResultRow(props: ResultRowProps) {
   return (
     <Item
       testID={props.testID}
-      size="md"
+      size='md'
       class={props.selected ? 'bg-surface-selected' : 'bg-card'}
     >
       <If when={props.leading}>
@@ -376,23 +378,23 @@ export function ResultRow(props: ResultRowProps) {
       </If>
       <ItemContent>
         <ItemTitle>
-          <UiText role="title" tone={props.selected ? 'selected' : 'default'}>
+          <UiText role='title' tone={props.selected ? 'selected' : 'default'}>
             {props.title}
           </UiText>
         </ItemTitle>
         <If when={props.description}>
-          <ItemDescription class="line-clamp-none">
-            <UiText role="meta" tone={props.selected ? 'selected' : 'muted'}>
+          <ItemDescription class='line-clamp-none'>
+            <UiText role='meta' tone={props.selected ? 'selected' : 'muted'}>
               {props.description}
             </UiText>
           </ItemDescription>
         </If>
       </ItemContent>
-      <ItemActions class="flex-wrap">
+      <ItemActions class='flex-wrap'>
         {props.children}
         <If when={props.action}>
           <Button
-            variant="outline"
+            variant='outline'
             class={focusClass()}
             onPress={() => props.action?.onPress()}
             accessibilityLabel={props.action!.label}

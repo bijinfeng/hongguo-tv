@@ -1,7 +1,7 @@
 import { t } from 'nsh/i18n';
-import { Notice } from '@hongguo/ui';
+import { Notice } from '../../../../ui/src/index';
 
-import type { Drama } from '@hongguo/core-client';
+import type { Drama } from '../../../../core-client/src/index';
 import type { SourceRestore } from '../../shared/page-contract';
 import type { Store } from '../../store';
 
@@ -58,7 +58,7 @@ export function CatalogFailure(props: { section: HomeCatalogSection }) {
       message={props.section.failure()}
       error
       retry={props.section.retry}
-      testID="home-catalog-retry"
+      testID='home-catalog-retry'
     />
   );
 }

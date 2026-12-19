@@ -1,16 +1,16 @@
 import { t } from 'nsh/i18n';
-import { Scroll, View, type JSX, type ViewRef } from 'nsh';
+import { type JSX, Scroll, View, type ViewRef } from 'nsh';
 import { Button } from 'nsh-longbridge';
 import {
   BackButton,
   CardControl,
   CardControls,
   Notice,
-  UiText,
   space,
-  tvSpace,
   tvFocusClass,
-} from '@hongguo/ui';
+  tvSpace,
+  UiText,
+} from '../../../ui/src/index';
 import type { AccountLibraryState } from '../AccountLibrary';
 import {
   AccountImportDialog,
@@ -20,10 +20,10 @@ import {
 import { createAccountPageState } from '../pages/account/page-state';
 import {
   AccountIdentityAction,
-  AccountIdentitySubject,
   type AccountIdentityActionProps,
+  AccountIdentitySubject,
 } from '../pages/account/identity';
-import { accountContentLabels, type AccountContentActions } from '../pages/account/content';
+import { type AccountContentActions, accountContentLabels } from '../pages/account/content';
 import { LoginDialog } from './account/LoginDialog';
 
 import type { Store } from '../store';
@@ -32,15 +32,15 @@ import type { Store } from '../store';
 function AccountIdentity(props: AccountIdentityActionProps & { actions?: JSX.Element }) {
   return (
     <View
-      testID="account-summary"
-      class="rounded-xl bg-surface-subtle"
+      testID='account-summary'
+      class='rounded-xl bg-surface-subtle'
       style={{ padding: space('lg'), gap: space('md') }}
     >
-      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
-        <View class="grow shrink min-w-0">
+      <View class='flex-row flex-wrap items-center justify-between' style={{ gap: space('md') }}>
+        <View class='grow shrink min-w-0'>
           <AccountIdentitySubject identity={props.identity} />
         </View>
-        <View class="shrink-0">
+        <View class='shrink-0'>
           <AccountIdentityAction
             class={tvFocusClass()}
             identity={props.identity}
@@ -72,7 +72,7 @@ function AccountRowButton(props: {
       enabled={() => !props.disabled}
       render={(control) => (
         <Button
-          variant="outline"
+          variant='outline'
           class={props.class}
           disabled={props.disabled}
           loading={props.loading}
@@ -97,24 +97,24 @@ function AccountRowButton(props: {
 function AccountContent(props: AccountContentActions) {
   let updatesEntry: ViewRef | undefined;
   return (
-    <CardControls label={t('account.content.title')} class="w-full">
+    <CardControls label={t('account.content.title')} class='w-full'>
       <AccountRowButton
         class={tvFocusClass('action')}
         label={t(accountContentLabels.following)}
-        testID="account-following"
+        testID='account-following'
         onPress={props.onFollowing}
       />
       <AccountRowButton
         class={tvFocusClass('action')}
         label={t(accountContentLabels.reservations)}
-        testID="account-reservations"
+        testID='account-reservations'
         onPress={props.onReservations}
       />
       <If when={props.onNotifications}>
         <AccountRowButton
           class={tvFocusClass('action')}
           label={t(accountContentLabels.notifications)}
-          testID="account-notifications"
+          testID='account-notifications'
           onPress={props.onNotifications!}
         />
       </If>
@@ -122,7 +122,7 @@ function AccountContent(props: AccountContentActions) {
         <AccountRowButton
           class={tvFocusClass('action')}
           label={t(accountContentLabels.updates)}
-          testID="account-updates"
+          testID='account-updates'
           buttonRef={(ref) => {
             updatesEntry = ref;
           }}
@@ -144,11 +144,11 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
   const openImport = () =>
     library.openImport((source) => (source === 'import' ? importEntry : historyEntry)?.focus());
   return (
-    <View testID="account-library" class="shrink-0" style={{ gap: space('sm') }}>
-      <View class="flex-row items-center justify-between">
-        <UiText role="title">{library.title()}</UiText>
+    <View testID='account-library' class='shrink-0' style={{ gap: space('sm') }}>
+      <View class='flex-row items-center justify-between'>
+        <UiText role='title'>{library.title()}</UiText>
         <If when={library.signedIn()}>
-          <UiText tone="muted" testID="account-sync-state">
+          <UiText tone='muted' testID='account-sync-state'>
             {library.syncLabel()}
           </UiText>
         </If>
@@ -156,7 +156,7 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
       <CardControls label={t('library.title.signedIn')}>
         <AccountRowButton
           label={t('history.title')}
-          testID="account-history"
+          testID='account-history'
           onPress={() => library.openLibrary('history')}
           buttonRef={(ref) => {
             historyEntry = ref;
@@ -164,7 +164,7 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
         />
         <AccountRowButton
           label={t('favorites.title')}
-          testID="account-favorites"
+          testID='account-favorites'
           onPress={() => library.openLibrary('favorites')}
         />
         <If when={library.signedIn()}>
@@ -172,7 +172,7 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
             label={library.syncActionLabel()}
             loading={library.syncPending()}
             disabled={library.syncDisabled()}
-            testID="account-sync"
+            testID='account-sync'
             onPress={library.sync}
           />
           <If when={library.available() > 0}>
@@ -180,7 +180,7 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
               label={library.importActionLabel()}
               disabled={library.importDisabled()}
               loading={library.importing()}
-              testID="account-import-open"
+              testID='account-import-open'
               onPress={openImport}
               buttonRef={(ref) => {
                 importEntry = ref;
@@ -207,17 +207,17 @@ export function Account(props: {
   let loginEntry: ViewRef | undefined;
   let logoutEntry: ViewRef | undefined;
   return (
-    <View class="flex-1">
+    <View class='flex-1'>
       <Scroll
-        testID="account-scroll"
-        class="flex-1 min-h-0"
+        testID='account-scroll'
+        class='flex-1 min-h-0'
         contentStyle={{ flexDirection: 'column' }}
       >
         <View style={{ paddingBottom: tvSpace('section'), gap: tvSpace('section') }}>
           <BackButton
-            testID="account-back"
+            testID='account-back'
             label={props.store.backLabel()}
-            target="tv"
+            target='tv'
             onPress={props.store.back}
           />
           <AccountIdentity
@@ -258,8 +258,7 @@ export function Account(props: {
           void page.refresh();
         }}
         returnFocus={() =>
-          page.restoreLoginSource((signedIn) => (signedIn ? logoutEntry : loginEntry)?.focus())
-        }
+          page.restoreLoginSource((signedIn) => (signedIn ? logoutEntry : loginEntry)?.focus())}
       />
     </View>
   );

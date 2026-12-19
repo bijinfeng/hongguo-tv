@@ -1,6 +1,6 @@
 import { fontScale, platform, safeArea, windowSize } from 'nsh';
-import { space } from '@hongguo/ui';
-import { tvGridColumns, type TvCollectionKind } from './tv-layout-metrics';
+import { space } from '../../../ui/src/index';
+import { type TvCollectionKind, tvGridColumns } from './tv-layout-metrics';
 
 /** Width is the laid-out region, never the television panel's pixel resolution. */
 export function tvColumns(

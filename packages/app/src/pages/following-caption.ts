@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import type { FollowItem } from '@hongguo/core-client';
+import type { FollowItem } from '../../../core-client/src/index';
 
 /**
  * These labels are remote observations, never local playback checkpoints or inferred schedules.
@@ -10,8 +10,8 @@ export function followCaption(item: FollowItem): string {
     item.series_status === 'ended'
       ? t('following.caption.ended')
       : item.series_status === 'ongoing'
-        ? t('following.caption.ongoing')
-        : '',
+      ? t('following.caption.ongoing')
+      : '',
     item.show_update_frequency,
     item.latest_watched_episode
       ? t('following.caption.latestWatched', { episode: item.latest_watched_episode })

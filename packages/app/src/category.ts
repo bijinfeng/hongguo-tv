@@ -1,10 +1,14 @@
 import { batch, cleanup, effect, lifecycle, signal } from 'nsh';
 import { t } from 'nsh/i18n';
-import type { captureRequest, CategoryResult, CategoryFilterRow } from '@hongguo/core-client';
+import type {
+  captureRequest,
+  CategoryFilterRow,
+  CategoryResult,
+} from '../../core-client/src/index';
 import { errorMessage } from './error-messages';
 import { reportFailure } from './diagnostics';
-import { resolveText, text, type LocalizedText } from './i18n';
-import { HONGGUO_PROVIDER_ID, dramaIdentity, providerId, validSeriesId } from './content-identity';
+import { type LocalizedText, resolveText, text } from './i18n';
+import { dramaIdentity, HONGGUO_PROVIDER_ID, providerId, validSeriesId } from './content-identity';
 
 type Selection = { genre: string; category_dim_theme: string; sort: string };
 export type CategoryChoice = { value: string; title: string };
@@ -76,31 +80,33 @@ export function createCategory(
   registerProviderSync(syncProvider);
   const choices = (dimension: CategoryDimension): CategoryChoice[] => {
     const options = rows().find((row) => row.type === dimension)?.options ?? [];
-    if (dimension === 'genre')
+    if (dimension === 'genre') {
       return [
         { value: '', title: t('category.filter.all') },
         ...options.flatMap((option) =>
           option.id === 'short_play'
             ? [{ value: option.id, title: t('category.genre.liveAction') }]
             : option.id === 'comic_series'
-              ? [{ value: option.id, title: t('category.genre.comic') }]
-              : [],
+            ? [{ value: option.id, title: t('category.genre.comic') }]
+            : []
         ),
       ];
-    if (dimension === 'sort')
+    }
+    if (dimension === 'sort') {
       return [
         { value: '', title: t('category.sort.comprehensive') },
         ...(['online_time', 'hot_score'] as const).flatMap((id) =>
           options.some((option) => option.id === id)
             ? [
-                {
-                  value: id,
-                  title: id === 'online_time' ? t('category.sort.latest') : t('category.sort.hot'),
-                },
-              ]
-            : [],
+              {
+                value: id,
+                title: id === 'online_time' ? t('category.sort.latest') : t('category.sort.hot'),
+              },
+            ]
+            : []
         ),
       ];
+    }
     return [
       { value: '', title: t('category.filter.all') },
       ...options.map((o) => ({ value: o.id, title: o.label })),
@@ -142,16 +148,17 @@ export function createCategory(
       const next = await request<CategoryResult>(`/api/v1/category?${params}`, controller.signal);
       if (!owns()) return;
       if (
-        !Array.isArray(next?.items) ||
-        (next.filters !== undefined && !Array.isArray(next.filters)) ||
-        typeof next.has_more !== 'boolean' ||
-        typeof next.session_id !== 'string' ||
-        !Number.isInteger(next.next_offset) ||
-        next.next_offset < 0 ||
-        next.next_offset > 100000 ||
-        (next.has_more && next.next_offset <= offset)
-      )
+        !Array.isArray(next?.items)
+        || (next.filters !== undefined && !Array.isArray(next.filters))
+        || typeof next.has_more !== 'boolean'
+        || typeof next.session_id !== 'string'
+        || !Number.isInteger(next.next_offset)
+        || next.next_offset < 0
+        || next.next_offset > 100000
+        || (next.has_more && next.next_offset <= offset)
+      ) {
         throw new Error('分类数据无效，请重试。');
+      }
       const normalized = next.items.map((item) => ({
         ...item,
         provider_id: item.provider_id ?? source,
@@ -160,8 +167,9 @@ export function createCategory(
         normalized.some(
           (item) => providerId(item) !== source || !validSeriesId(source, item.series_id),
         )
-      )
+      ) {
         throw new Error('分类来源与响应不一致，请重试。');
+      }
       const seen = new Set(prior?.items.map(dramaIdentity));
       const added = normalized.filter((item) => {
         const identity = dramaIdentity(item);
@@ -174,10 +182,10 @@ export function createCategory(
           const retained = more
             ? rows()
             : rows().flatMap((row) => {
-                const chosen = selection()[row.type as CategoryDimension];
-                const option = row.options.find((o) => o.id === chosen);
-                return option ? [{ ...row, options: [option] }] : [];
-              });
+              const chosen = selection()[row.type as CategoryDimension];
+              const option = row.options.find((o) => o.id === chosen);
+              return option ? [{ ...row, options: [option] }] : [];
+            });
           const merged = new Map(retained.map((row) => [row.type, row]));
           for (const row of next.filters ?? []) {
             const chosen = selection()[row.type as CategoryDimension];
@@ -225,8 +233,9 @@ export function createCategory(
   const select = (next: Selection) => {
     batch(() => {
       cancel();
-      if (next.genre !== selection().genre)
+      if (next.genre !== selection().genre) {
         rows.set(rows().filter((r) => r.type !== 'category_dim_theme'));
+      }
       selection.set(next);
       // Keep the previous page visible while the new query loads; `dataKey` marks it stale.
       selected.set('');
@@ -246,11 +255,12 @@ export function createCategory(
     choices,
     change(dimension: CategoryDimension, value: string) {
       if (
-        !dimensions.includes(dimension) ||
-        !choices(dimension).some((o) => o.value === value) ||
-        selection()[dimension] === value
-      )
+        !dimensions.includes(dimension)
+        || !choices(dimension).some((o) => o.value === value)
+        || selection()[dimension] === value
+      ) {
         return;
+      }
       select({
         ...selection(),
         [dimension]: value,

@@ -5,5 +5,5 @@ import {
 
 /** TV season composition keeps inline ranges and DPAD-sized episode cells. */
 export function SeasonEpisodes(props: SeasonEpisodesProps) {
-  return <SharedSeasonEpisodes {...props} target="tv" />;
+  return <SharedSeasonEpisodes {...props} target='tv' />;
 }

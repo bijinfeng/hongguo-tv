@@ -3,15 +3,15 @@ import {
   AccordionItem,
   AccordionPanel,
   AccordionTrigger,
-  AlertDialogCancel,
   AlertDialog,
+  AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
   AlertDialogDescription,
   AlertDialogFooter,
-  type OpenChangeReason,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Button,
+  type OpenChangeReason,
   Sheet,
   SheetContent,
   SheetFooter,
@@ -20,16 +20,16 @@ import {
 } from 'nsh-longbridge';
 import { RemoteFocusScope } from './remote-focus-scope';
 import { useErrorToast } from './error-toast';
-import { Scroll, Text, View, cleanup, effect, type JSX, type ViewRef } from 'nsh';
+import { cleanup, effect, type JSX, Scroll, Text, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Link as BaseLink, Toolbar as BaseToolbar, ToolbarGroup, ToolbarSeparator } from 'nsh/base';
 import {
   controlMetrics,
+  focusClass,
+  focusRingClass,
   scrollFade,
   space,
   weight,
-  focusRingClass,
-  focusClass,
 } from './foundation';
 
 /** A controlled popup's requested state; the caller commits it before a later opening. */
@@ -119,7 +119,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           <AlertDialogDescription>{props.description}</AlertDialogDescription>
         </AlertDialogHeader>
         <If when={!toastErrors && props.error}>
-          <Text role="alert" class="text-destructive">
+          <Text role='alert' class='text-destructive'>
             {props.error}
           </Text>
         </If>
@@ -196,24 +196,24 @@ export function SidePanel(props: SidePanelProps) {
     >
       {/* The official `Sheet` root draws nothing and forwards no host props, so the selector
           belongs on the panel the app can see. */}
-      <SheetContent testID={props.testID} side="right" showCloseButton={false}>
+      <SheetContent testID={props.testID} side='right' showCloseButton={false}>
         <RemoteFocusScope />
         <SheetHeader>
-          <View class="flex-row items-center justify-between" style={{ gap: space('md') }}>
-            <SheetTitle class="flex-1 min-w-0">{props.title}</SheetTitle>
+          <View class='flex-row items-center justify-between' style={{ gap: space('md') }}>
+            <SheetTitle class='flex-1 min-w-0'>{props.title}</SheetTitle>
             <Button
-              variant="ghost"
+              variant='ghost'
               testID={props.testID ? `${props.testID}-close` : undefined}
               class={focusClass('icon')}
               onPress={cancel}
               iconOnly={true}
               accessibilityLabel={t('ui.action.close')}
-              icon="x"
+              icon='x'
             ></Button>
           </View>
         </SheetHeader>
         <Scroll
-          class="flex-1 min-h-0"
+          class='flex-1 min-h-0'
           fadingEdgeLength={scrollFade}
           contentStyle={{ gap: space('md'), padding: space('md') }}
         >
@@ -246,7 +246,7 @@ export function ActionBar(props: ActionBarProps) {
       accessibilityLabel={props.label}
       disabled={props.disabled}
       testID={props.testID}
-      class="flex-row flex-wrap items-center"
+      class='flex-row flex-wrap items-center'
       style={{ gap: space('sm') }}
     >
       {props.children}
@@ -259,7 +259,7 @@ export function ActionBarGroup(props: { label: string; children?: JSX.Element })
   return (
     <ToolbarGroup
       accessibilityLabel={props.label}
-      class="flex-row items-center"
+      class='flex-row items-center'
       style={{ gap: space('xs') }}
     >
       {props.children}
@@ -269,7 +269,7 @@ export function ActionBarGroup(props: { label: string; children?: JSX.Element })
 
 /** A noninteractive line between meaningful action groups. */
 export function ActionBarSeparator() {
-  return <ToolbarSeparator class="w-px bg-border" style={{ height: space('lg') }} />;
+  return <ToolbarSeparator class='w-px bg-border' style={{ height: space('lg') }} />;
 }
 
 /** One independently controlled disclosure, using the same accordion semantics. */
@@ -296,7 +296,7 @@ export function Disclosure(props: DisclosureProps) {
       onChange={({ value }) => props.onOpenChange({ open: value.includes('section') })}
       testID={props.testID}
     >
-      <AccordionItem value="section" disabled={props.disabled}>
+      <AccordionItem value='section' disabled={props.disabled}>
         <AccordionTrigger
           class={focusClass('row')}
           accessibilityLabel={props.title}
@@ -329,7 +329,7 @@ export function Link(props: LinkProps) {
   return (
     <BaseLink
       href={props.href}
-      openWith="system"
+      openWith='system'
       disabled={props.disabled || !props.href}
       accessibilityLabel={props.label}
       onOpen={props.onOpen}
@@ -338,11 +338,9 @@ export function Link(props: LinkProps) {
       style={{ minHeight: controlMetrics().height, borderRadius: controlMetrics().radius }}
     >
       <Text
-        class={
-          props.disabled || !props.href
-            ? 'text-muted-foreground'
-            : 'text-foreground underline group-hover:text-accent-foreground group-focus/tv-focus:text-background'
-        }
+        class={props.disabled || !props.href
+          ? 'text-muted-foreground'
+          : 'text-foreground underline group-hover:text-accent-foreground group-focus/tv-focus:text-background'}
         style={{
           fontSize: controlMetrics().fontSize,
           lineHeight: controlMetrics().lineHeight,

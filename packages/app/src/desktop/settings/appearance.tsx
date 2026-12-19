@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Select } from 'nsh-longbridge';
-import { SettingsRow, SettingsSection } from '@hongguo/ui';
+import { SettingsRow, SettingsSection } from '../../../../ui/src/index';
 import { languageOptions, themeOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';
@@ -14,7 +14,7 @@ export function SettingsAppearance(props: { store: Store }) {
     <SettingsSection title={t('settings.appearance.title')}>
       <SettingsRow
         label={t('settings.appearance.theme')}
-        testID="settings-theme-row"
+        testID='settings-theme-row'
         error={settings.failedKey() === 'theme' ? settings.error() : undefined}
         onRetry={settings.retry}
         retryLabel={t('settings.action.retrySave')}
@@ -23,7 +23,7 @@ export function SettingsAppearance(props: { store: Store }) {
           value={settings.theme()}
           disabled={!settings.loaded()}
           onChange={(event) => settings.setTheme((event.value as ThemeMode) ?? 'system')}
-          testID="settings-theme"
+          testID='settings-theme'
           style={{ minWidth: 200 }}
           accessibilityLabel={t('settings.appearance.theme')}
           items={themeOptions.map((option) => ({
@@ -34,7 +34,7 @@ export function SettingsAppearance(props: { store: Store }) {
       </SettingsRow>
       <SettingsRow
         label={t('settings.language.label')}
-        testID="settings-language-row"
+        testID='settings-language-row'
         error={settings.failedKey() === 'language' ? settings.error() : undefined}
         onRetry={settings.retry}
         retryLabel={t('settings.action.retrySave')}
@@ -43,9 +43,8 @@ export function SettingsAppearance(props: { store: Store }) {
           value={settings.language()}
           disabled={!settings.loaded()}
           onChange={(event) =>
-            settings.setLanguage((event.value as LanguagePreference) ?? 'system')
-          }
-          testID="settings-language"
+            settings.setLanguage((event.value as LanguagePreference) ?? 'system')}
+          testID='settings-language'
           style={{ minWidth: 200 }}
           accessibilityLabel={t('settings.language.label')}
           items={languageOptions().map((option) => ({

@@ -118,8 +118,9 @@ export function registerSearchFocusTests(entry: string, mode: TestMode = 'all') 
           expect(app.value('id:search-input')).toBe('新查询x');
         }
         if (action === '刷新查询') await app.waitFor('id:drama-100');
-        if (action === '离开查询' || action === '移除查询')
+        if (action === '离开查询' || action === '移除查询') {
           expect(app.shows('id:search-more')).toBe(false);
+        }
         app.dispose();
       }
     },

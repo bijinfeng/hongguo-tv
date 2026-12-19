@@ -58,11 +58,11 @@ export function registerTitleBarHostTests(
   mode: TestMode = 'all',
 ) {
   const { native } = hostTests(mode);
-  for (const colorScheme of ['light', 'dark'] as const)
+  for (const colorScheme of ['light', 'dark'] as const) {
     for (const [width, height] of [
       [1180, 780],
       [1440, 1000],
-    ])
+    ]) {
       native(`title bar clears native window controls in ${colorScheme} at ${width}`, async () => {
         const app = await open(entry, {
           width,
@@ -75,11 +75,11 @@ export function registerTitleBarHostTests(
           const report = app.texts().find((text) => text.startsWith('titlebar-area:'));
           return report
             ? (JSON.parse(report.slice('titlebar-area:'.length)) as {
-                left: number;
-                right: number;
-                insetLeft: number;
-                insetRight: number;
-              })
+              left: number;
+              right: number;
+              insetLeft: number;
+              insetRight: number;
+            })
             : undefined;
         };
         try {
@@ -98,4 +98,6 @@ export function registerTitleBarHostTests(
           app.dispose();
         }
       });
+    }
+  }
 }

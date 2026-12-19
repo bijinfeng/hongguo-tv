@@ -17,12 +17,8 @@ import {
   scrollFade,
   space,
   UiText,
-} from '@hongguo/ui';
-import {
-  isUpdateBusy,
-  updatePrimaryAction,
-  updateTitles,
-} from '../updates-flow';
+} from '../../../ui/src/index';
+import { isUpdateBusy, updatePrimaryAction, updateTitles } from '../updates-flow';
 import { ReleaseNotes } from '../pages/updates/ReleaseNotes';
 
 import type { UpdatePhase, Updates } from '../updates';
@@ -63,8 +59,9 @@ const dialogLeads: Partial<Record<UpdatePhase, () => string>> = {
 
 const title = (state: Updates) => {
   const phase = state.phase();
-  if (phase === 'available' && state.downloadCancelled())
+  if (phase === 'available' && state.downloadCancelled()) {
     return t('updates.title.cancelledDownload');
+  }
   if (phase === 'ready') return t('updates.title.downloaded');
   if (phase === 'staged') return t('updates.title.staged');
   return updateTitles[phase];
@@ -91,8 +88,9 @@ const progressText = (state: Updates) => {
 
 const stateChip = (state: Updates) => {
   const phase = state.phase();
-  if (phase === 'ready' || phase === 'saving' || phase === 'staging')
+  if (phase === 'ready' || phase === 'saving' || phase === 'staging') {
     return t('updates.chip.preparing');
+  }
   if (phase === 'staged') return t('updates.chip.restartPending');
   if (phase === 'installing') return t('updates.chip.installing');
   if (phase === 'available' && state.downloadCancelled()) return t('updates.chip.notDownloaded');
@@ -116,8 +114,8 @@ function PreparingSteps(props: { phase: UpdatePhase }) {
           phase === 'ready'
             ? t('updates.step.next')
             : phase === 'saving'
-              ? t('updates.step.running')
-              : t('updates.step.done'),
+            ? t('updates.step.running')
+            : t('updates.step.done'),
         muted: phase === 'ready',
       },
       {
@@ -129,15 +127,15 @@ function PreparingSteps(props: { phase: UpdatePhase }) {
     ];
   };
   return (
-    <View class="gap-2">
-      <UiText role="title">{t('updates.steps.title')}</UiText>
+    <View class='gap-2'>
+      <UiText role='title'>{t('updates.steps.title')}</UiText>
       <Each of={steps()} key={(step) => step.id}>
         {(step) => (
-          <View class="flex-row items-center justify-between gap-4">
-            <UiText role="body" tone={step().muted ? 'muted' : 'default'}>
+          <View class='flex-row items-center justify-between gap-4'>
+            <UiText role='body' tone={step().muted ? 'muted' : 'default'}>
               {step().label()}
             </UiText>
-            <UiText role="meta" tone="muted">
+            <UiText role='meta' tone='muted'>
               {step().state()}
             </UiText>
           </View>
@@ -150,8 +148,9 @@ function PreparingSteps(props: { phase: UpdatePhase }) {
 function UpdateIcon(props: { state: Updates; onPress: () => void }) {
   const phase = () => props.state.phase();
   const done = () =>
-    ['ready', 'saving', 'staging'].includes(phase()) ||
-    (!operationPhases.includes(phase()) && (phase() === 'success' || !!props.state.announcement()));
+    ['ready', 'saving', 'staging'].includes(phase())
+    || (!operationPhases.includes(phase())
+      && (phase() === 'success' || !!props.state.announcement()));
   const attention = () =>
     ['interrupted', 'downloadError', 'saveError', 'installError'].includes(phase());
   const progress = () => {
@@ -170,13 +169,13 @@ function UpdateIcon(props: { state: Updates; onPress: () => void }) {
   };
   return (
     <View
-      class="shrink-0"
+      class='shrink-0'
       style={{ width: controlMetrics('sm').height, height: controlMetrics('sm').height }}
     >
       <If when={phase() === 'downloading' || phase() === 'cancelling'}>
         <View style={progress()} />
         <View
-          class="bg-sidebar"
+          class='bg-sidebar'
           style={{
             position: 'absolute',
             top: 2,
@@ -189,9 +188,9 @@ function UpdateIcon(props: { state: Updates; onPress: () => void }) {
         />
       </If>
       <Button
-        testID="desktop-update-entry"
-        variant="ghost"
-        size="sm"
+        testID='desktop-update-entry'
+        variant='ghost'
+        size='sm'
         style={{
           width: controlMetrics('sm').height,
           height: controlMetrics('sm').height,
@@ -209,7 +208,7 @@ function UpdateIcon(props: { state: Updates; onPress: () => void }) {
       </Button>
       <If when={phase() === 'staged'}>
         <View
-          class="bg-primary"
+          class='bg-primary'
           style={{
             position: 'absolute',
             top: 1,
@@ -230,8 +229,9 @@ function entryLabel(state: Updates): string {
   if (phase === 'downloading' || phase === 'cancelling') return t('updates.entry.downloading');
   if (phase === 'staged') return t('updates.entry.restartPrompt');
   if (['ready', 'saving', 'staging'].includes(phase)) return t('updates.entry.preparation');
-  if (phase === 'success' || (!!state.announcement() && !operationPhases.includes(phase)))
+  if (phase === 'success' || (!!state.announcement() && !operationPhases.includes(phase))) {
     return t('updates.entry.releaseNotes');
+  }
   return t('updates.entry.notice');
 }
 
@@ -254,8 +254,8 @@ export function DesktopUpdate(props: { updates: Updates }) {
     }
   });
   const announcementView = () =>
-    updates.phase() === 'success' ||
-    (!!updates.announcement() && !operationPhases.includes(updates.phase()));
+    updates.phase() === 'success'
+    || (!!updates.announcement() && !operationPhases.includes(updates.phase()));
   const visible = () => !!updates.announcement() || operationPhases.includes(updates.phase());
   const close = () => {
     const announcement = updates.announcement();
@@ -295,11 +295,11 @@ export function DesktopUpdate(props: { updates: Updates }) {
     busy()
       ? t('updates.action.hide')
       : ['available', 'ready', 'staged'].includes(updates.phase())
-        ? t('updates.action.later')
-        : t('updates.action.close');
+      ? t('updates.action.later')
+      : t('updates.action.close');
   return (
     <View
-      class="shrink-0"
+      class='shrink-0'
       style={{
         width: visible() ? controlMetrics('sm').height : 0,
         height: visible() ? controlMetrics('sm').height : 0,
@@ -317,42 +317,42 @@ export function DesktopUpdate(props: { updates: Updates }) {
       >
         <DialogContent showCloseButton={true}>
           <If when={announcementView()}>
-            <DialogHeader testID="desktop-update-announcement">
-              <View class="min-w-0" style={{ gap: space('xxs') }}>
+            <DialogHeader testID='desktop-update-announcement'>
+              <View class='min-w-0' style={{ gap: space('xxs') }}>
                 <DialogTitle>
                   <Text>{t('updates.announcement.title')}</Text>
                 </DialogTitle>
                 <If when={!!announcedVersion()}>
-                  <UiText role="meta" tone="muted">
+                  <UiText role='meta' tone='muted'>
                     {t('updates.announcement.version', { version: announcedVersion() })}
                   </UiText>
                 </If>
               </View>
             </DialogHeader>
-            <Scroll class="flex-auto" contentClass="gap-4" fadingEdgeLength={scrollFade}>
-              <UiText role="body" tone="muted">
+            <Scroll class='flex-auto' contentClass='gap-4' fadingEdgeLength={scrollFade}>
+              <UiText role='body' tone='muted'>
                 {t('updates.announcement.body')}
               </UiText>
               <If when={!!notes()}>
                 <ReleaseNotes notes={notes()} />
               </If>
               <If when={!notes()}>
-                <UiText role="body" tone="muted">
+                <UiText role='body' tone='muted'>
                   {t('updates.announcement.noNotes')}
                 </UiText>
               </If>
             </Scroll>
             <DialogFooter>
-              <View class="flex-row justify-end" style={{ gap: space('sm') }}>
+              <View class='flex-row justify-end' style={{ gap: space('sm') }}>
                 <Button
-                  variant="ghost"
+                  variant='ghost'
                   onPress={close}
                   accessibilityLabel={t('updates.action.reviewLater')}
                 >
                   {t('updates.action.reviewLater')}
                 </Button>
                 <Button
-                  variant="default"
+                  variant='default'
                   onPress={close}
                   accessibilityLabel={t('updates.action.startUsing')}
                 >
@@ -362,46 +362,46 @@ export function DesktopUpdate(props: { updates: Updates }) {
             </DialogFooter>
           </If>
           <If when={!announcementView()}>
-            <DialogHeader testID="desktop-update-dialog">
-              <View class="min-w-0" style={{ gap: space('xxs') }}>
+            <DialogHeader testID='desktop-update-dialog'>
+              <View class='min-w-0' style={{ gap: space('xxs') }}>
                 <DialogTitle>
                   <Text>{title(updates)}</Text>
                 </DialogTitle>
-                <UiText role="meta" tone="muted">
+                <UiText role='meta' tone='muted'>
                   {t('updates.dialog.brandSubtitle')}
                 </UiText>
               </View>
             </DialogHeader>
-            <Scroll class="flex-auto" contentClass="gap-4" fadingEdgeLength={scrollFade}>
-              <UiText role="body" tone="muted">
+            <Scroll class='flex-auto' contentClass='gap-4' fadingEdgeLength={scrollFade}>
+              <UiText role='body' tone='muted'>
                 {lead(updates)}
               </UiText>
               <If when={!!updates.update()}>
                 <View
-                  class="flex-row flex-wrap items-center justify-between gap-3 border-t border-b border-border"
+                  class='flex-row flex-wrap items-center justify-between gap-3 border-t border-b border-border'
                   style={{ paddingVertical: space('md') }}
                 >
-                  <View class="min-w-0">
-                    <UiText role="title">{updates.update()?.version}</UiText>
+                  <View class='min-w-0'>
+                    <UiText role='title'>{updates.update()?.version}</UiText>
                     <If when={updates.update()?.size}>
-                      <UiText role="meta" tone="muted">
+                      <UiText role='meta' tone='muted'>
                         {`${(updates.update()!.size! / 1048576).toFixed(1)} MB`}
                       </UiText>
                     </If>
                   </View>
-                  <View class="flex-row items-center" style={{ gap: space('md') }}>
+                  <View class='flex-row items-center' style={{ gap: space('md') }}>
                     <If
                       when={updates.phase() === 'downloading' || updates.phase() === 'cancelling'}
                     >
-                      <UiText role="numeric" tone="muted" testID="desktop-update-progress">
+                      <UiText role='numeric' tone='muted' testID='desktop-update-progress'>
                         {progressText(updates)}
                       </UiText>
                     </If>
                     <If when={updates.phase() === 'downloading' && updates.canCancel}>
                       <Button
-                        variant="ghost"
-                        size="sm"
-                        testID="desktop-update-cancel"
+                        variant='ghost'
+                        size='sm'
+                        testID='desktop-update-cancel'
                         onPress={updates.cancel}
                         accessibilityLabel={t('updates.action.cancelDownload')}
                       >
@@ -413,20 +413,20 @@ export function DesktopUpdate(props: { updates: Updates }) {
                         updates.phase(),
                       )}
                     >
-                      <UiText role="numeric" tone="muted">
+                      <UiText role='numeric' tone='muted'>
                         {t('updates.progress.downloadedPercent', { percentage: 100 })}
                       </UiText>
                     </If>
                     <If when={!!stateChip(updates)}>
                       <View
-                        class="border border-border bg-muted"
+                        class='border border-border bg-muted'
                         style={{
                           paddingHorizontal: space('sm'),
                           paddingVertical: space('xxs'),
                           borderRadius: radius('full'),
                         }}
                       >
-                        <UiText role="caption" tone="muted">
+                        <UiText role='caption' tone='muted'>
                           {stateChip(updates)}
                         </UiText>
                       </View>
@@ -435,16 +435,14 @@ export function DesktopUpdate(props: { updates: Updates }) {
                 </View>
               </If>
               <If
-                when={
-                  updates.phase() === 'ready' ||
-                  updates.phase() === 'saving' ||
-                  updates.phase() === 'staging'
-                }
+                when={updates.phase() === 'ready'
+                  || updates.phase() === 'saving'
+                  || updates.phase() === 'staging'}
               >
                 <PreparingSteps phase={updates.phase()} />
               </If>
               <If when={updates.error()}>
-                <UiText role="body" tone="error">
+                <UiText role='body' tone='error'>
                   {updates.error()}
                 </UiText>
               </If>
@@ -453,14 +451,14 @@ export function DesktopUpdate(props: { updates: Updates }) {
               </If>
             </Scroll>
             <DialogFooter>
-              <View class="flex-row justify-end" style={{ gap: space('sm') }}>
-                <Button variant="ghost" onPress={close} accessibilityLabel={closeLabel()}>
+              <View class='flex-row justify-end' style={{ gap: space('sm') }}>
+                <Button variant='ghost' onPress={close} accessibilityLabel={closeLabel()}>
                   {closeLabel()}
                 </Button>
                 <If when={!!primary()}>
                   <Button
                     variant={primary()?.variant === 'primary' ? 'default' : 'ghost'}
-                    testID="desktop-update-primary"
+                    testID='desktop-update-primary'
                     onPress={() => primary()?.run(updates)}
                     accessibilityLabel={primary()?.label}
                   >

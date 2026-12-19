@@ -1,4 +1,4 @@
-import { expect, test, type OpenOptions } from 'nsh/test';
+import { expect, type OpenOptions, test } from 'nsh/test';
 import { open } from './open';
 
 import type { ProductTarget } from '../src/foundation';

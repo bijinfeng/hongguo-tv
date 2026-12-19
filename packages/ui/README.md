@@ -1,10 +1,10 @@
-# @hongguo/ui
+# packages/ui
 
 官方基础组件直接从 `nsh-longbridge` 导入，本包不再二次导出，也不保留同名实现、适配器或旧属性。组件的属性、尺寸、样式、状态、焦点和动效均采用锁定版本的官方 API。版本与主题来源见 [DESIGN](../../DESIGN.md#来源与维护)。
 
 ```tsx
 import { Button, Input, Checkbox } from 'nsh-longbridge';
-import { Controls } from '@hongguo/ui';
+import { Controls } from './src';
 
 <Button loading={saving()} onPress={save}>保存</Button>
 <Input accessibilityLabel="手机号" value={phone()} onChange={({ value }) => phone.set(value)} />
@@ -12,23 +12,22 @@ import { Controls } from '@hongguo/ui';
 <Controls>红果自己的业务组合</Controls>
 ```
 
-Button 的文案是 children，等待用 `loading`，原生引用用 `ref`；Select 使用 `items: { value, title, disabled? }[]`。Tabs、Field、Dialog 等按官方子组件组合，不再接受旧的 `label/options/footer` 等二次 API。官方内置图标使用 `Button iconOnly icon="x"` 并提供可访问名称；完整 Lucide SVG 或头像放入普通 Button 的内容槽，不能用会隐藏 children 的 iconOnly。产品与测试代码都直接从官方入口导入基础控件；`@hongguo/ui` 只导出红果自己的业务组合和设计辅助。页面只提供布局和业务值，不覆盖基础控件的颜色、圆角、内距或行为。
+Button 的文案是 children，等待用 `loading`，原生引用用 `ref`；Select 使用 `items: { value, title, disabled? }[]`。Tabs、Field、Dialog 等按官方子组件组合，不再接受旧的 `label/options/footer` 等二次 API。官方内置图标使用 `Button iconOnly icon="x"` 并提供可访问名称；完整 Lucide SVG 或头像放入普通 Button 的内容槽，不能用会隐藏 children 的 iconOnly。产品与测试代码都直接从官方入口导入基础控件；`packages/ui` 只导出红果自己的业务组合和设计辅助。页面只提供布局和业务值，不覆盖基础控件的颜色、圆角、内距或行为。
 
 完整基础 API 以各入口生成的 `.nsh/types/nsh-longbridge.d.ts` 为准；[官方组件说明](https://github.com/longbridge/nsh-longbridge/tree/abffc0390a413a874eb58b302a2d22a7fa09b2ee/docs/components)是设计与行为依据。不要编辑 `.nsh/`。
 
 ## 本包保留什么
 
-| 业务／官方缺失能力                    | 代码 owner                                                                                                                                                        |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 中文内容字号、业务状态与错误／提示    | [UiText](./src/display.tsx)；Notice／InlineStatus 是官方 Alert 的业务组合                                                                                         |
-| 影视骨架、共享海报几何与状态组合      | [ContentSkeleton、MediaProgress](./src/display.tsx)，内部使用官方 Skeleton／Progress；`posterCoverHeight`／`compactPosterWidth` 供卡片、骨架和虚拟列表共用        |
-| 搜索建议与提交、TV 确认编辑／遥控键盘 | [SearchInput](./src/search-input.tsx)、[SearchField／RemoteTextEntry](./src/remote-text-entry.tsx)、[RemoteKeyboard](./src/remote-keyboard.tsx)                   |
-| TV 预览／应用／取消调整               | [RemoteSlider](./src/remote-slider.tsx)；普通滑杆直接用官方 Slider                                                                                                |
-| 目的地、来源和集合方向键              | [NavigationItem](./src/navigation-item.tsx)、[CardControls](./src/card-controls.tsx)、[SourceFocus](./src/source-focus.tsx)；后两者只管理业务焦点，不绘制基础控件 |
-
-| 异步确认、官方 Sheet 上的侧板、工具栏与折叠内容 | [overlay](./src/overlay.tsx)；确认使用官方 AlertDialog，侧板使用官方 Sheet，普通 Dialog／Popover／DropdownMenu／Tooltip／Toaster 直接使用官方组件 |
-| 设置、筛选、日期、选季与榜单 | 对应 SettingsRow／SettingsSection／FilterChoices／ChoiceList／DateChoice／SeasonChoice／RankingCard 源文件 |
-| 影视封面、继续观看、选集与影院布局 | [content](./src/content.tsx)、[player](./src/player.tsx)；内部动作和滑杆使用官方组件 |
+| 业务／官方缺失能力                              | 代码 owner                                                                                                                                                        |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 中文内容字号、业务状态与错误／提示              | [UiText](./src/display.tsx)；Notice／InlineStatus 是官方 Alert 的业务组合                                                                                         |
+| 影视骨架、共享海报几何与状态组合                | [ContentSkeleton、MediaProgress](./src/display.tsx)，内部使用官方 Skeleton／Progress；`posterCoverHeight`／`compactPosterWidth` 供卡片、骨架和虚拟列表共用        |
+| 搜索建议与提交、TV 确认编辑／遥控键盘           | [SearchInput](./src/search-input.tsx)、[SearchField／RemoteTextEntry](./src/remote-text-entry.tsx)、[RemoteKeyboard](./src/remote-keyboard.tsx)                   |
+| TV 预览／应用／取消调整                         | [RemoteSlider](./src/remote-slider.tsx)；普通滑杆直接用官方 Slider                                                                                                |
+| 目的地、来源和集合方向键                        | [NavigationItem](./src/navigation-item.tsx)、[CardControls](./src/card-controls.tsx)、[SourceFocus](./src/source-focus.tsx)；后两者只管理业务焦点，不绘制基础控件 |
+| 异步确认、官方 Sheet 上的侧板、工具栏与折叠内容 | [overlay](./src/overlay.tsx)；确认使用官方 AlertDialog，侧板使用官方 Sheet，普通 Dialog／Popover／DropdownMenu／Tooltip／Toaster 直接使用官方组件                 |
+| 设置、筛选、日期、选季与榜单                    | 对应 SettingsRow／SettingsSection／FilterChoices／ChoiceList／DateChoice／SeasonChoice／RankingCard 源文件                                                        |
+| 影视封面、继续观看、选集与影院布局              | [content](./src/content.tsx)、[player](./src/player.tsx)；内部动作和滑杆使用官方组件                                                                              |
 
 TV 采用「反色轻抬」。`AppRoot`／预览入口通过 `UiTarget` 提供产品作用域，共享控件使用 `focusClass(role)`，只用于 TV 的组合使用 `tvFocusClass(role)`；桌面采用官方默认。动作、图标、chip、键盘和播控反色并轻抬 1.04，整行反色不缩放；子内容用 `focusTextClass()` 同步前景。导航与有选中表面的选项不在文字前重复加勾选，也不保留空图标位；选择语义和功能图标保留。`SelectionMark` 仅用于海报独立角标。`PosterCard` 只描封面边缘并轻抬；输入保留错误边界，滑杆改变轨道／滑块。减少动效去掉缩放与过渡。页面不另画外环，原生 `TvRemote` 只绘制阅读停靠提示。二元设置使用 `SettingsToggleRow`：整行是 switch 焦点，右侧官方 Switch 只显示状态，确认键切换。业务预览的「遥控焦点」组合覆盖焦点、选择、禁用、只读、错误及弹层返回。
 
@@ -40,15 +39,11 @@ TV 采用「反色轻抬」。`AppRoot`／预览入口通过 `UiTarget` 提供�
 
 设置行与有独立操作的结果行使用官方 `Item` 系列承担表面、内容/动作布局和错误 footer；整行本身可点击的入口仍由 `Button` 或 `CardRoot` 承担，不把非交互的 `Item` 伪装成按钮。
 
-紧凑横卡可给 `ResultCard` 设置 `detailHint="chevron"`，只展示右侧方向图标；详情操作的可访问描述仍保留，其他调用默认展示原有提示文案。
-
 桌面导航的常驻选中表面由 `NavigationItem` 组合拥有：外层使用 `navigation-selected`，内部 Button 使用官方 `link` variant 的无填充状态。`ChoiceList` 的选中项同样由外层使用 `choice-selected` 承托，内部 Button 使用官方 `link` variant；未选中项继续使用官方 `ghost`。Button 仍提供尺寸、按压、焦点、禁用与可访问状态，不注入或改写它的颜色 token。
 
 这两种组合通过本地官方 `ThemeScope` 将 `link-hover-underline` 设为 0，避免选中项在 hover／按下时出现链接下划线。作用域不影响产品中的真实链接，也不改变选中表面和输入行为。
 
 ## 主题与验收
-
-TV 页面、区块和标题的纵向间距统一从 `tvSpace(role)` 读取；角色、数值和布局所有权见 [TV 纵向间距](../../docs/design/tv-redesign.md#纵向间距)。`space()` 继续提供基础刻度，桌面和官方控件内部尺寸沿用现有规则。
 
 `ProviderFilter` 只在有多个选项时提供官方 Select；单来源不渲染占位。来源身份不作为内容卡片或详情标题的胶囊，异常由 `ProviderNotice` 提供名称和恢复操作。显示规则与身份边界见 [DESIGN](../../DESIGN.md#overview)。
 
@@ -57,9 +52,9 @@ TV 页面、区块和标题的纵向间距统一从 `tvSpace(role)` 读取；角
 日常只保留两个 Web 入口：
 
 ```sh
-pnpm ui:preview                       # 页面和业务组合，可切换桌面／TV、浅深
-pnpm ui:test                          # 真实 Rust API 页面回归；边界状态才用显式网络桩
-pnpm ui:test --target tv              # 只验证 TV 布局；仍使用 Web 宿主
+cargo xtask ui preview                # 页面和业务组合，可切换桌面／TV、浅深
+cargo xtask ui test                   # 真实 Rust API 页面回归；边界状态才用显式网络桩
+cargo xtask ui test --target tv       # 只验证 TV 布局；仍使用 Web 宿主
 ```
 
 基础组件与图标通用行为交由官方库测试；本包负责业务值、来源身份、确认／取消及失败恢复。普通类型与编译检查使用根 `check`／`build`，许可证和依赖锁由正常依赖流程管理，不维护重复 SVG 资源链。截图及来源清单位于 `artifacts/ui/web/<target>/`，页面数据来自真实 Rust API；显式网络桩只覆盖边界，不能证明真实功能验收。

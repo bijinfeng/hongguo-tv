@@ -1,5 +1,5 @@
-import { View, windowSize, type JSX, type ViewProps } from 'nsh';
-import { space, tvSpace } from '@hongguo/ui';
+import { type JSX, View, type ViewProps, windowSize } from 'nsh';
+import { space, tvSpace } from '../../../ui/src/index';
 
 /** The navigation lane is shared by the shell and every content-width calculation. */
 export const desktopSidebarWidth = () => space('3xl') * 3 + space('xl');
@@ -45,7 +45,7 @@ export function DesktopContentColumn(props: ContentColumnProps) {
     <View
       testID={props.testID}
       onLayout={props.onLayout}
-      class="w-full"
+      class='w-full'
       style={{
         ...desktopContentFrame({
           top: props.top ?? space('lg'),
@@ -65,7 +65,7 @@ export function TvContentColumn(props: ContentColumnProps) {
     <View
       testID={props.testID}
       onLayout={props.onLayout}
-      class="w-full"
+      class='w-full'
       style={{ paddingBottom: props.bottom ?? tvSpace('section'), gap: tvSpace('section') }}
     >
       {props.children}

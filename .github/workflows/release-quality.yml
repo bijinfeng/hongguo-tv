@@ -1,6 +1,6 @@
 # Shared release-source quality gate. `release-publish` calls it before building and
 # `release-validation` calls it as its whole verification; both used to carry a copy of this
-# job (one inline, one as a separate `pnpm verify` workflow).
+# job (one inline, one as a separate verification workflow).
 name: Release quality
 
 on:
@@ -38,10 +38,6 @@ jobs:
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
       - name: Validate release identity
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -50,7 +46,7 @@ jobs:
           set -euo pipefail
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          version=$(cargo xtask release version --field version)
           # Validation is dispatched without a tag; publish always supplies one.
           if [[ -n "$RELEASE_TAG" ]]; then
             [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -62,7 +58,7 @@ jobs:
       #
       # A publish is normally dispatched right after the version merge, while CI for that merge
       # is still running. The old code checked once, found no completed run and fell back to a
-      # full `pnpm verify` (~85 minutes) that duplicated work CI was about to finish. Wait for
+      # full `cargo xtask verify` (~85 minutes) that duplicated work CI was about to finish. Wait for
       # the in-flight CI run instead. Only a SHA with no CI run at all (a manually selected or
       # older commit) uses the fallback verification; a completed CI that did not pass fails the
       # release, because re-verifying a tree CI rejected is not a second opinion.
@@ -127,20 +123,16 @@ jobs:
             echo "reuse=false" >> "$GITHUB_OUTPUT"
             echo "::notice::No CI run for $SOURCE_SHA; running full release verification"
           fi
-      # Only the fallback verification needs pnpm, the pinned NSH and the Rust quality tools.
+      # Only the fallback verification needs the pinned NSH and the Rust quality tools.
       # Installing them before the evidence query cost 7m38s on every publish that reused CI
       # (run 48969814938); the reuse path now pays only the checkout and the API query. The
-      # metadata record needs pnpm even when the source reuses CI, but never NSH or the tools.
-      - if: steps.ci-evidence.outputs.reuse != 'true' || inputs.record
-        uses: ./.github/actions/setup-pnpm
-      - if: steps.ci-evidence.outputs.reuse != 'true' || inputs.record
-        run: pnpm install --frozen-lockfile --ignore-scripts
+      # metadata record is Rust and needs no NSH or tools even when the source reuses CI.
       - if: steps.ci-evidence.outputs.reuse != 'true'
         uses: ./.github/actions/setup-nsh
       - if: steps.ci-evidence.outputs.reuse != 'true'
-        run: pnpm setup:runtime
+        run: cargo xtask prepare
       - if: steps.ci-evidence.outputs.reuse != 'true'
-        run: pnpm setup:tools
+        run: cargo xtask tools install
       - if: steps.ci-evidence.outputs.reuse != 'true'
         name: Install the Linux engine's GTK baseline for fallback verify
         run: |
@@ -149,9 +141,9 @@ jobs:
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
       - if: steps.ci-evidence.outputs.reuse != 'true'
         name: Prepare the workspace for fallback verification
-        run: pnpm setup:workspace
+        run: cargo xtask setup
       - if: steps.ci-evidence.outputs.reuse != 'true'
-        run: pnpm verify
+        run: cargo xtask verify
       # `release-validation` asks for this record; `release-publish` does not. It is written
       # after the evidence/fallback decision and before the upload, so it always describes the
       # exact checked-out source rather than a branch ref.
@@ -162,7 +154,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - if: inputs.record
         name: Write source validation metadata
-        run: pnpm release metadata --artifact product-version.json --target source-metadata --source-sha "${{ steps.source.outputs.sha }}" --out release-validation.json
+        run: cargo xtask release metadata --artifact product-version.json --target source-metadata --source-sha "${{ steps.source.outputs.sha }}" --out release-validation.json
       - if: inputs.record
         name: Upload validation record
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

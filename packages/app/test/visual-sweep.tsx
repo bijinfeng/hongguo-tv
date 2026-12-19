@@ -1,11 +1,11 @@
 import {
-  expect,
-  test,
   type AccessibilityNode,
   type App,
+  expect,
   type SafeArea,
   type StubRequest,
   type StubResponse,
+  test,
 } from 'nsh/test';
 import { open } from './open';
 import { tvInsets } from '../src/shell/tv-layout';
@@ -39,9 +39,9 @@ async function browse(app: App) {
     ].find((selector) => app.shows(selector));
     if (!surface && app.shows('id:nav-home')) break;
     const controls = surface === 'id:player' && app.shows('id:player-controls-back');
-    if (surface === 'id:settings-content' && app.shows('id:settings-back'))
+    if (surface === 'id:settings-content' && app.shows('id:settings-back')) {
       await app.press('id:settings-back');
-    else await app.back();
+    } else await app.back();
     // The first Back hides playback controls; the next leaves the picture.
     if (controls) await app.waitFor('id:player-controls-back', { state: 'gone' });
     else if (surface) await app.waitFor(surface, { state: 'gone' });
@@ -240,11 +240,11 @@ export function registerDesktopVisualSweep(
   const variants = variant
     ? [[variant.width, variant.height, variant.colorScheme] as const]
     : ([
-        [1180, 780, 'light'],
-        [1180, 780, 'dark'],
-        [1440, 1000, 'light'],
-        [1440, 1000, 'dark'],
-      ] as const);
+      [1180, 780, 'light'],
+      [1180, 780, 'dark'],
+      [1440, 1000, 'light'],
+      [1440, 1000, 'dark'],
+    ] as const);
   for (const [width, height, colorScheme] of variants) {
     test(`desktop page sweep ${width}×${height} ${colorScheme}`, async () => {
       const app = await open(entry, {
@@ -315,8 +315,9 @@ export function registerDesktopVisualSweep(
                 const before = app.layout(`id:${id}`)?.y;
                 await app.press(`id:settings-tab-${tab}`);
                 await app.keyboard.press('pagedown');
-                if (app.layout(`id:${id}`)?.y === before)
+                if (app.layout(`id:${id}`)?.y === before) {
                   await app.scroll('id:settings-content', 350);
+                }
                 await app.wait(80);
               }
               fits(id);
@@ -326,7 +327,7 @@ export function registerDesktopVisualSweep(
         }
       } catch (error) {
         await capture('failure').catch((captureError) =>
-          console.error('DESKTOP_FAILURE_CAPTURE', captureError),
+          console.error('DESKTOP_FAILURE_CAPTURE', captureError)
         );
         throw error;
       } finally {
@@ -356,8 +357,8 @@ export function registerVisualSweep(
   const schemes = options.scheme
     ? ([options.scheme] as const)
     : android
-      ? (['light'] as const)
-      : (['light', 'dark'] as const);
+    ? (['light'] as const)
+    : (['light', 'dark'] as const);
   test('visual sweep: every TV product screen in one app', async () => {
     // DESIGN.md: a TV surface is 960x540dp whether the panel is 1080p or 4K.
     const optionsForApp = (scheme: 'light' | 'dark' | undefined) => ({
@@ -440,16 +441,16 @@ export function registerVisualSweep(
             });
             const visible = (box: ReturnType<typeof read>) =>
               !!(
-                box.action &&
-                box.frame &&
-                box.lane &&
-                box.page &&
-                box.root &&
-                !Object.values(box).some((node) => node?.hidden) &&
-                layoutContains(box.root, box.page) &&
-                layoutContains(box.page, box.lane) &&
-                layoutContains(box.lane, box.frame) &&
-                layoutContains(box.frame, box.action)
+                box.action
+                && box.frame
+                && box.lane
+                && box.page
+                && box.root
+                && !Object.values(box).some((node) => node?.hidden)
+                && layoutContains(box.root, box.page)
+                && layoutContains(box.page, box.lane)
+                && layoutContains(box.lane, box.frame)
+                && layoutContains(box.frame, box.action)
               );
             let geometry = read();
             // Reach the tail through real scrolling; a footer outside the scroll extent fails.
@@ -463,8 +464,9 @@ export function registerVisualSweep(
             if (artifacts) await app.screenshot(`${artifacts}/tv-${screen.name}-${scheme}.png`);
             expect(visible(geometry)).toBe(true);
           }
-          if (artifacts && !screen.paging)
+          if (artifacts && !screen.paging) {
             await app.screenshot(`${artifacts}/tv-${screen.name}-${scheme}.png`);
+          }
           if (screen.name === 'history') {
             await app.press('id:history-statistics');
             await app.waitFor('id:watch-statistics-panel');
@@ -520,10 +522,11 @@ export function registerVisualSweep(
         }
         await section(app, 'nav-home');
       } catch (error) {
-        if (artifacts)
+        if (artifacts) {
           await app
             .screenshot(`${artifacts}/failure-${scheme}.png`)
             .catch((captureError) => console.error('TV_FAILURE_CAPTURE', captureError));
+        }
         throw error;
       } finally {
         app.dispose();
@@ -563,7 +566,7 @@ function localizationEmptyNetwork(fail: () => boolean) {
   return (request: StubRequest): StubResponse => {
     const url = new URL(request.url);
     if (url.pathname === '/api/v1/providers') return ok({ providers: [localizationProvider] });
-    if (url.pathname === '/api/v1/providers/hongguo')
+    if (url.pathname === '/api/v1/providers/hongguo') {
       return ok({
         provider: localizationProvider,
         builtin: true,
@@ -572,21 +575,26 @@ function localizationEmptyNetwork(fail: () => boolean) {
         network_domains: [],
         permissions: [],
       });
-    if (url.pathname === '/api/v1/search')
+    }
+    if (url.pathname === '/api/v1/search') {
       return fail()
         ? { status: 502, body: { ok: false, error: 'synthetic' } }
         : ok({
-            provider_id: 'hongguo',
-            items: [],
-            has_more: false,
-            next_offset: 0,
-            source: 'app',
-          });
-    if (url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions')
+          provider_id: 'hongguo',
+          items: [],
+          has_more: false,
+          next_offset: 0,
+          source: 'app',
+        });
+    }
+    if (
+      url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions'
+    ) {
       return ok({ items: [] });
+    }
     if (url.pathname === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
     if (url.pathname === '/api/v1/library') return ok({ favorites: [], entries: [], owner_id: '' });
-    if (url.pathname === '/api/v1/account')
+    if (url.pathname === '/api/v1/account') {
       return ok({
         logged_in: false,
         sync: { state: 'local', pending: 0 },
@@ -594,7 +602,8 @@ function localizationEmptyNetwork(fail: () => boolean) {
         owner_id: '',
         owner_epoch: 'c'.repeat(32),
       });
-    if (url.pathname === '/api/v1/category')
+    }
+    if (url.pathname === '/api/v1/category') {
       return ok({
         items: [],
         filters: [],
@@ -602,6 +611,7 @@ function localizationEmptyNetwork(fail: () => boolean) {
         session_id: 'localization-en',
         next_offset: 0,
       });
+    }
     if (url.pathname === '/api/v1/notifications') return ok({ items: [], unread: 0 });
     return ok({ items: [] });
   };
@@ -696,8 +706,9 @@ export function registerLocalizationSweep(
           'Watch history',
           'Following',
           'Notifications',
-        ])
+        ]) {
           await expectText(label);
+        }
         expect(nameOf('nav-settings')).toContain('Settings');
         expect(nameOf('nav-calendar')).toBe('Release calendar');
         expect(nameOf('search-input')).toContain('Search dramas and actors');
@@ -742,8 +753,8 @@ export function registerLocalizationSweep(
         await app.press('id:settings-language');
         await app.waitUntil(
           () =>
-            app.texts().some((text) => text.includes('English')) &&
-            app.texts().some((text) => text.includes('简体中文')),
+            app.texts().some((text) => text.includes('English'))
+            && app.texts().some((text) => text.includes('简体中文')),
           { timeout: 5000 },
         );
         await app.keyboard.press('escape');

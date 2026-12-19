@@ -2,33 +2,33 @@ import { host, mount } from 'nsh';
 import {
   CardControlsStateFixture,
   SourceControlsStateFixture,
-} from '@hongguo/app/testing/card-controls-state';
-import { CalendarStateFixture } from '@hongguo/app/testing/calendar-state';
-import { CalendarBackStateFixture } from '@hongguo/app/testing/calendar-back-state';
-import { CategoryStateFixture } from '@hongguo/app/testing/category-state';
-import { DetailExtrasStateFixture } from '@hongguo/app/testing/detail-extras-state';
-import { DiscoveryStateFixture } from '@hongguo/app/testing/discovery-state';
-import { FocusedRemovalStateFixture } from '@hongguo/app/testing/focused-removal-state';
-import { HistoryManagementStateFixture } from '@hongguo/app/testing/history-management-state';
-import { LibraryLifecycleFixture } from '@hongguo/app/testing/library-lifecycle';
-import { LibraryStateFixture } from '@hongguo/app/testing/library-state';
-import { NativeStartupFixture } from '@hongguo/app/testing/native-startup';
-import { NotificationsStateFixture } from '@hongguo/app/testing/notifications-state';
-import { RankingsStateFixture } from '@hongguo/app/testing/rankings-state';
-import { RecentSearchStateFixture } from '@hongguo/app/testing/recent-search-state';
-import { ReservationStateFixture } from '@hongguo/app/testing/reservations-state';
-import { SearchFocusStateFixture, SearchStateFixture } from '@hongguo/app/testing/search-state';
-import { SeasonDetailFixture } from '@hongguo/app/testing/season-detail-state';
-import { SeasonComponents } from '@hongguo/app/testing/season-picker-state';
-import { SeasonsStateFixture } from '@hongguo/app/testing/seasons-state';
+} from '../../packages/app/test/CardControlsState';
+import { CalendarStateFixture } from '../../packages/app/test/CalendarState';
+import { CalendarBackStateFixture } from '../../packages/app/test/CalendarBackState';
+import { CategoryStateFixture } from '../../packages/app/test/CategoryState';
+import { DetailExtrasStateFixture } from '../../packages/app/test/DetailExtrasState';
+import { DiscoveryStateFixture } from '../../packages/app/test/DiscoveryState';
+import { FocusedRemovalStateFixture } from '../../packages/app/test/FocusedRemovalState';
+import { HistoryManagementStateFixture } from '../../packages/app/test/HistoryManagementState';
+import { LibraryLifecycleFixture } from '../../packages/app/test/LibraryLifecycle';
+import { LibraryStateFixture } from '../../packages/app/test/LibraryState';
+import { NativeStartupFixture } from '../../packages/app/test/NativeStartup';
+import { NotificationsStateFixture } from '../../packages/app/test/NotificationsState';
+import { RankingsStateFixture } from '../../packages/app/test/RankingsState';
+import { RecentSearchStateFixture } from '../../packages/app/test/RecentSearchState';
+import { ReservationStateFixture } from '../../packages/app/test/ReservationState';
+import { SearchFocusStateFixture, SearchStateFixture } from '../../packages/app/test/SearchState';
+import { SeasonDetailFixture } from '../../packages/app/test/SeasonDetail';
+import { SeasonComponents } from '../../packages/app/test/SeasonPicker';
+import { SeasonsStateFixture } from '../../packages/app/test/SeasonsState';
 import {
   ReturnFocusStateFixture,
   SuggestionsStateFixture,
-} from '@hongguo/app/testing/suggestions-state';
-import { UpdatesStateFixture } from '@hongguo/app/testing/updates-state';
-import { CalendarChoices } from '@hongguo/ui/preview/date-choice';
-import { RankingRows } from '@hongguo/ui/preview/ranking-card';
-import { SeasonChoices } from '@hongguo/ui/preview/season-choice';
+} from '../../packages/app/test/SuggestionsState';
+import { UpdatesStateFixture } from '../../packages/app/test/UpdatesState';
+import { CalendarChoices } from '../../packages/ui/dev/CalendarChoices';
+import { RankingRows } from '../../packages/ui/dev/RankingRows';
+import { SeasonChoices } from '../../packages/ui/dev/SeasonChoices';
 import logoMark from './assets/hongguo-logo.png';
 
 /**

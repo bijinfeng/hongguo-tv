@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
-import { CardControl, CardControls, controlMetrics, space } from '@hongguo/ui';
+import { CardControl, CardControls, controlMetrics, space } from '../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { Moon, Sun } from 'nsh-icon-lucide';
 import { token, View } from 'nsh';
@@ -19,8 +19,8 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
   const settingsCurrent = () => props.store.nav.routes().at(-1)?.name === 'settings';
   return (
     <View
-      testID="desktop-sidebar"
-      class="bg-sidebar"
+      testID='desktop-sidebar'
+      class='bg-sidebar'
       style={{
         width: desktopSidebarWidth(),
         paddingHorizontal: space('md'),
@@ -29,14 +29,14 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
         gap: space('lg'),
       }}
     >
-      <View class="flex-1">
+      <View class='flex-1'>
         <DesktopNavigation store={props.store} />
       </View>
-      <View class="flex-row shrink-0 items-center justify-between" style={{ gap: space('xxs') }}>
-        <View class="shrink-0">
+      <View class='flex-row shrink-0 items-center justify-between' style={{ gap: space('xxs') }}>
+        <View class='shrink-0'>
           <AccountButton store={props.store} />
         </View>
-        <View class="flex-row shrink-0 items-center" style={{ gap: space('xs') }}>
+        <View class='flex-row shrink-0 items-center' style={{ gap: space('xs') }}>
           <If when={props.updates}>
             <DesktopUpdate updates={props.updates!} />
           </If>
@@ -49,21 +49,19 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
               enabled={() => true}
               render={(control) => (
                 <View
-                  style={
-                    settingsCurrent()
-                      ? {
-                          backgroundColor: token('navigation-selected'),
-                          borderRadius: controlMetrics('md').radius,
-                        }
-                      : undefined
-                  }
+                  style={settingsCurrent()
+                    ? {
+                      backgroundColor: token('navigation-selected'),
+                      borderRadius: controlMetrics('md').radius,
+                    }
+                    : undefined}
                 >
                   <Button
-                    testID="nav-settings"
+                    testID='nav-settings'
                     variant={settingsCurrent() ? 'link' : 'ghost'}
-                    size="sm"
+                    size='sm'
                     iconOnly
-                    icon="settings"
+                    icon='settings'
                     accessibilityLabel={t('shell.settings')}
                     tooltip={t('shell.settings')}
                     selected={settingsCurrent()}
@@ -85,9 +83,9 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
               enabled={() => true}
               render={(control) => (
                 <Button
-                  testID="nav-theme"
-                  variant="ghost"
-                  size="sm"
+                  testID='nav-theme'
+                  variant='ghost'
+                  size='sm'
                   // Longbridge iconOnly hides children, including the Sun and Moon glyphs.
                   style={{ width: controlMetrics('sm').height, paddingHorizontal: 0 }}
                   accessibilityLabel={themeLabel()}

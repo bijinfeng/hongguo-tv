@@ -1,5 +1,5 @@
 import { mount } from 'nsh';
-import { NativeApp } from '@hongguo/app/desktop';
+import { NativeApp } from '../../packages/app/src/desktop/index';
 import { NativeCore } from 'hongguo-desktop/native';
 import { desktopUpdates } from './updates';
 import runtime from './runtime.generated.json';

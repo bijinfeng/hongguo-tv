@@ -1,7 +1,7 @@
-import type { Account, AccountCommand } from '@hongguo/core-client';
+import type { Account, AccountCommand } from '../../core-client/src/index';
 import type { TranslationKey } from 'nsh/i18n';
 import { errorMessage } from './error-messages';
-import { text, type LocalizedText } from './i18n';
+import { type LocalizedText, text } from './i18n';
 
 /** The same regions and bounds as the core Passport protocol. */
 export const accountCountries: {
@@ -103,26 +103,28 @@ export function createAccountState(options: AccountStateOptions) {
       tickTimer = schedule(() => tick(owned), 1000);
     }
     // A failed cancel remains a barrier even after the local attempt has been removed.
-    if (previous && !terminal.has(previous.state) && !options.account()?.logged_in)
+    if (previous && !terminal.has(previous.state) && !options.account()?.logged_in) {
       cancelId = previous.id;
+    }
     if (cancelling) return cancelling;
     if (!cancelId) return Promise.resolve();
     const id = cancelId;
     const work = options
       .command({ action: 'cancel', id })
       .then((account) => {
-        if (!account.logged_in && account.login?.id === id && !terminal.has(account.login.state))
+        if (!account.logged_in && account.login?.id === id && !terminal.has(account.login.state)) {
           throw cancelUnconfirmed;
+        }
         if (cancelId === id) cancelId = undefined;
       })
       .catch((cause) => {
-        if (!disposed)
+        if (!disposed) {
           update({
-            error:
-              cause === cancelUnconfirmed
-                ? text('account.error.cancelUnconfirmed')
-                : errorMessage(cause, 'errors.operation.accountAction'),
+            error: cause === cancelUnconfirmed
+              ? text('account.error.cancelUnconfirmed')
+              : errorMessage(cause, 'errors.operation.accountAction'),
           });
+        }
         throw cause;
       })
       .finally(() => {
@@ -133,8 +135,8 @@ export function createAccountState(options: AccountStateOptions) {
   };
   const tick = (owned: number) => {
     if (!owns(owned)) return;
-    const expired =
-      attempt?.state === 'expired' || (!!attempt?.expires_at && now() >= attempt.expires_at);
+    const expired = attempt?.state === 'expired'
+      || (!!attempt?.expires_at && now() >= attempt.expires_at);
     update({ retryIn: Math.max(0, Math.ceil((cooldownUntil - now()) / 1000)), expired });
     if (expired) {
       void invalidate().catch(() => {});
@@ -172,8 +174,9 @@ export function createAccountState(options: AccountStateOptions) {
       const account = await options.command(command, abort.signal);
       if (owns(owned) && !abort.signal.aborted) accept(account, owned);
     } catch (cause) {
-      if (owns(owned) && !abort.signal.aborted)
+      if (owns(owned) && !abort.signal.aborted) {
         update({ error: errorMessage(cause, 'errors.operation.accountAction') });
+      }
     } finally {
       if (owns(owned)) {
         if (controller === abort) controller = undefined;
@@ -199,13 +202,12 @@ export function createAccountState(options: AccountStateOptions) {
   };
   const validPhone = () => {
     const region = accountCountries.find((country) => country.value === state.country);
-    const valid =
-      region &&
-      /^[0-9]+$/.test(state.phone) &&
-      state.phone.length >= region.min &&
-      state.phone.length <= region.max &&
-      state.country.length - 1 + state.phone.length <= 15 &&
-      (state.country !== '+86' || /^1[3-9][0-9]{9}$/.test(state.phone));
+    const valid = region
+      && /^[0-9]+$/.test(state.phone)
+      && state.phone.length >= region.min
+      && state.phone.length <= region.max
+      && state.country.length - 1 + state.phone.length <= 15
+      && (state.country !== '+86' || /^1[3-9][0-9]{9}$/.test(state.phone));
     if (!valid) update({ error: text('account.error.invalidPhone'), errorField: 'phone' });
     return valid;
   };
@@ -226,8 +228,9 @@ export function createAccountState(options: AccountStateOptions) {
       update({ method, error: undefined, code: '' });
     },
     setCountry(country: string) {
-      if (!accountCountries.some((item) => item.value === country) || state.country === country)
+      if (!accountCountries.some((item) => item.value === country) || state.country === country) {
         return;
+      }
       void invalidate().catch(() => {});
       update({ country, code: '', error: undefined });
     },

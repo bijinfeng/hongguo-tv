@@ -79,7 +79,7 @@ export type AccountCommandRequest = components['schemas']['AccountCommandRequest
 export type AccountCommandResult = components['schemas']['AccountCommandResult'];
 export type LoginMethod = components['schemas']['LoginMethod'];
 export type LoginState = components['schemas']['LoginState'];
-export type { paths, components } from './generated';
+export type { components, paths } from './generated';
 
 export type SeriesSeason = components['schemas']['SeriesSeason'];
 export type SeriesSeasonsResult = components['schemas']['SeriesSeasonsResult'];

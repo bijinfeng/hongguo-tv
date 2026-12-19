@@ -16,42 +16,42 @@ import {
 } from 'nsh-longbridge';
 import {
   ConfirmDialog,
+  focusClass,
   MediaProgress,
   Notice,
   SkeletonRegion,
   SourceFocus,
-  UiText,
   space,
-  focusClass,
-} from '@hongguo/ui';
+  UiText,
+} from '../../../ui/src/index';
 import { Card, CardContent, Checkbox } from 'nsh-longbridge';
 import {
-  View,
   cleanup,
   computed,
   effect,
+  type JSX,
   linkedSignal,
+  type Signal,
   signal,
   untracked,
-  type JSX,
-  type Signal,
+  View,
   type ViewProps,
   type ViewRef,
 } from 'nsh';
 import { Heart, History as HistoryIcon } from 'nsh-icon-lucide';
 import { historyProgress, playbackTime } from '../format';
 import { errorMessage } from '../error-messages';
-import { resolveText, text, type LocalizedText } from '../i18n';
+import { type LocalizedText, resolveText, text } from '../i18n';
 
-import type { FavoriteEntry, Library, LibraryKind } from '@hongguo/core-client';
+import type { FavoriteEntry, Library, LibraryKind } from '../../../core-client/src/index';
 import type { Store } from '../store';
 import {
   afterPersonalLayout,
+  type BusinessRowLayout,
   createPersonalList,
   createPersonalPageFocus,
   createPersonalRowFocus,
   personalAccountScope,
-  type BusinessRowLayout,
   type PersonalPageFocus,
   type PersonalRowRegister,
 } from '../business-row';
@@ -80,18 +80,20 @@ export const historyItemTestID = (entry: LibraryItem, prefix = 'history') => {
     : `${prefix}-${provider}-${entry.drama.series_id}`;
 };
 export const historyLabel = (entry: LibraryItem) => {
-  if ('favorite_at' in entry)
+  if ('favorite_at' in entry) {
     return t('history.label.favorite', { title: dramaTitle(entry.drama.title) });
+  }
   const title = dramaTitle(entry.drama.title);
   const episode = entry.episode ?? 0;
-  if (episode > 0)
+  if (episode > 0) {
     return entry.completed
       ? t('history.label.completedEpisode', { title, episode })
       : t('history.label.watchingEpisode', {
-          title,
-          episode,
-          time: playbackTime(entry.position),
-        });
+        title,
+        episode,
+        time: playbackTime(entry.position),
+      });
+  }
   return entry.completed
     ? t('history.label.completed', { title })
     : t('history.label.watching', { title, time: playbackTime(entry.position) });
@@ -121,13 +123,13 @@ export function LibraryStatus(props: {
     ) && props.store.library.state() === 'ready';
   return (
     <If when={props.store.library.loading() || props.store.library.error() || empty()}>
-      <View class="gap-3">
+      <View class='gap-3'>
         <If when={props.store.library.loading()}>
           {/* Record rows keep their own geometry: cover, title, one meta line. */}
           <SkeletonRegion
             label={t(favorites() ? 'library.loading.favorites' : 'library.loading.history')}
-            testID="library-pending"
-            class="flex-col"
+            testID='library-pending'
+            class='flex-col'
             style={{ gap: space('sm') }}
           >
             <Each of={[0, 1, 2]}>
@@ -138,7 +140,7 @@ export function LibraryStatus(props: {
                   style={props.frame.style}
                 >
                   <Skeleton style={props.cover} />
-                  <View class="flex-1" style={{ gap: space('xs') }}>
+                  <View class='flex-1' style={{ gap: space('xs') }}>
                     <Skeleton style={{ width: '40%', height: 16 }} />
                     <Skeleton style={{ width: '28%', height: 12 }} />
                   </View>
@@ -151,30 +153,30 @@ export function LibraryStatus(props: {
           <Notice error message={libraryError()} retry={props.store.library.refetch} />
         </If>
         <If when={empty()}>
-          <Empty testID="library-empty">
+          <Empty testID='library-empty'>
             <EmptyHeader>
-              <EmptyMedia variant="icon">
+              <EmptyMedia variant='icon'>
                 <Icon icon={favorites() ? Heart : HistoryIcon} />
               </EmptyMedia>
               <EmptyTitle>
                 {props.filtered
                   ? t('library.empty.filteredTitle')
                   : favorites()
-                    ? t('favorites.empty.title')
-                    : t('history.empty.title')}
+                  ? t('favorites.empty.title')
+                  : t('history.empty.title')}
               </EmptyTitle>
               <EmptyDescription>
                 {props.filtered
                   ? t('library.empty.filteredDescription')
                   : favorites()
-                    ? t('favorites.empty.description')
-                    : t('history.empty.description')}
+                  ? t('favorites.empty.description')
+                  : t('history.empty.description')}
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
               <Button
-                variant="outline"
-                testID="history-empty-discover"
+                variant='outline'
+                testID='history-empty-discover'
                 class={focusClass()}
                 ref={props.emptyRef}
                 onPress={() => {
@@ -284,9 +286,11 @@ export function WatchStatisticsPanel(props: {
   const hasPeriodData = () => days().some((day) => day.duration_ms > 0);
   const buckets = (key: 'content_types' | 'genres') => {
     const values = new Map<string, number>();
-    for (const day of days())
-      for (const bucket of day[key])
+    for (const day of days()) {
+      for (const bucket of day[key]) {
         values.set(bucket.key, (values.get(bucket.key) ?? 0) + bucket.duration_ms);
+      }
+    }
     return [...values.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   };
   const bars = () => {
@@ -294,7 +298,9 @@ export function WatchStatisticsPanel(props: {
     const values = new Map(days().map((day) => [day.day, day.duration_ms]));
     return Array.from({ length: 7 }, (_, index) => {
       const value = new Date(end - (6 - index) * 86_400_000);
-      const day = `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+      const day = `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${
+        String(value.getDate()).padStart(2, '0')
+      }`;
       return { day, value: values.get(day) ?? 0 };
     });
   };
@@ -323,18 +329,18 @@ export function WatchStatisticsPanel(props: {
   const resetError = () => (resetOpen() ? resolveText(localError()) : '');
   return (
     <If when={props.open}>
-      <Card testID="watch-statistics-panel">
+      <Card testID='watch-statistics-panel'>
         <CardContent>
           <View style={{ gap: props.gap }}>
             <View
-              class="flex-row flex-wrap items-center justify-between"
+              class='flex-row flex-wrap items-center justify-between'
               style={{ gap: space('sm') }}
             >
-              <UiText role="section">{t('history.stats.title')}</UiText>
-              <View class="flex-row" style={{ gap: space('xs') }}>
+              <UiText role='section'>{t('history.stats.title')}</UiText>
+              <View class='flex-row' style={{ gap: space('xs') }}>
                 <Button
-                  variant="outline"
-                  testID="watch-statistics-reset"
+                  variant='outline'
+                  testID='watch-statistics-reset'
                   class={focusClass()}
                   size={props.actionSize}
                   disabled={state().loading() || !snapshotForOwner()}
@@ -345,8 +351,8 @@ export function WatchStatisticsPanel(props: {
                   {t('history.stats.reset')}
                 </Button>
                 <Button
-                  variant="outline"
-                  testID="watch-statistics-close"
+                  variant='outline'
+                  testID='watch-statistics-close'
                   ref={props.closeRef}
                   class={focusClass()}
                   size={props.actionSize}
@@ -370,7 +376,7 @@ export function WatchStatisticsPanel(props: {
               <Tabs
                 value={period()}
                 onChange={(event) => period.set(event.value as StatisticsPeriod)}
-                testID="watch-statistics-period"
+                testID='watch-statistics-period'
               >
                 <TabsList accessibilityLabel={t('history.stats.period.label')}>
                   <Each
@@ -397,43 +403,41 @@ export function WatchStatisticsPanel(props: {
                 <Notice message={t('history.stats.periodEmpty')} />
               </If>
               <If when={hasPeriodData()}>
-                <View class="flex-row flex-wrap" style={{ gap: space('lg') }}>
-                  <View class="min-w-[160px]" style={{ gap: space('xxs') }}>
-                    <UiText role="meta" tone="muted">
+                <View class='flex-row flex-wrap' style={{ gap: space('lg') }}>
+                  <View class='min-w-[160px]' style={{ gap: space('xxs') }}>
+                    <UiText role='meta' tone='muted'>
                       {t('history.stats.totalLabel')}
                     </UiText>
-                    <UiText role="numeric">{statisticsDuration(total())}</UiText>
+                    <UiText role='numeric'>{statisticsDuration(total())}</UiText>
                   </View>
-                  <View class="min-w-[160px]" style={{ gap: space('xxs') }}>
-                    <UiText role="meta" tone="muted">
+                  <View class='min-w-[160px]' style={{ gap: space('xxs') }}>
+                    <UiText role='meta' tone='muted'>
                       {t('history.stats.sinceLabel')}
                     </UiText>
-                    <UiText role="numeric">{snapshotForOwner()?.since ?? '—'}</UiText>
+                    <UiText role='numeric'>{snapshotForOwner()?.since ?? '—'}</UiText>
                   </View>
                 </View>
                 <View style={{ gap: space('xs') }}>
-                  <UiText role="meta" tone="muted">
+                  <UiText role='meta' tone='muted'>
                     {t('history.stats.recent7')}
                   </UiText>
                   <View
-                    class="flex-row items-end"
+                    class='flex-row items-end'
                     style={{ height: props.chart.height, gap: space('xs') }}
                   >
                     <Each of={bars()} key={(bar) => bar.day}>
                       {(bar) => (
-                        <View class="flex-1 items-center" style={{ gap: space('xxs') }}>
+                        <View class='flex-1 items-center' style={{ gap: space('xxs') }}>
                           <View
-                            class="w-full rounded-(--radius) bg-foreground"
-
+                            class='w-full rounded-(--radius) bg-foreground'
                             style={{
                               // A zero day draws no bar: a forced 4px stub claims viewing that never
                               // happened. The bar is data, so it takes foreground, which clears 3:1 on
                               // the page surface in both themes without borrowing a control token.
                               maxWidth: props.chart.maxBarWidth,
-                              height:
-                                bar().value > 0
-                                  ? Math.max(4, (bar().value / maxBar()) * props.chart.barHeight)
-                                  : 0,
+                              height: bar().value > 0
+                                ? Math.max(4, (bar().value / maxBar()) * props.chart.barHeight)
+                                : 0,
                             }}
                             accessible
                             accessibilityLabel={t('history.stats.barLabel', {
@@ -441,7 +445,7 @@ export function WatchStatisticsPanel(props: {
                               duration: statisticsDuration(bar().value),
                             })}
                           />
-                          <UiText role="meta" tone="muted">
+                          <UiText role='meta' tone='muted'>
                             {bar().day.slice(5)}
                           </UiText>
                         </View>
@@ -449,14 +453,14 @@ export function WatchStatisticsPanel(props: {
                     </Each>
                   </View>
                 </View>
-                <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
-                  <View class="flex-1 min-w-[220px]" style={{ gap: space('xs') }}>
-                    <UiText role="meta" tone="muted">
+                <View class='flex-row flex-wrap' style={{ gap: space('md') }}>
+                  <View class='flex-1 min-w-[220px]' style={{ gap: space('xs') }}>
+                    <UiText role='meta' tone='muted'>
                       {t('history.stats.contentTypes')}
                     </UiText>
                     <Each of={buckets('content_types')} key={(entry) => entry[0]}>
                       {(entry) => (
-                        <Badge variant="secondary">
+                        <Badge variant='secondary'>
                           {t('history.stats.bucketLabel', {
                             label: statisticsContentTypeLabel(entry()[0]),
                             duration: statisticsDuration(entry()[1]),
@@ -465,13 +469,13 @@ export function WatchStatisticsPanel(props: {
                       )}
                     </Each>
                   </View>
-                  <View class="flex-1 min-w-[220px]" style={{ gap: space('xs') }}>
-                    <UiText role="meta" tone="muted">
+                  <View class='flex-1 min-w-[220px]' style={{ gap: space('xs') }}>
+                    <UiText role='meta' tone='muted'>
                       {t('history.stats.genres')}
                     </UiText>
                     <Each of={buckets('genres')} key={(entry) => entry[0]}>
                       {(entry) => (
-                        <Badge variant="secondary">
+                        <Badge variant='secondary'>
                           {t('history.stats.bucketLabel', {
                             label: entry()[0],
                             duration: statisticsDuration(entry()[1]),
@@ -487,7 +491,7 @@ export function WatchStatisticsPanel(props: {
         </CardContent>
       </Card>
       <ConfirmDialog
-        testID="watch-statistics-reset-confirm"
+        testID='watch-statistics-reset-confirm'
         open={resetOpen()}
         title={t('history.stats.resetConfirmTitle')}
         description={t('history.stats.resetConfirmDescription')}
@@ -578,10 +582,10 @@ export function createHistoryPageState(props: { store: Store }) {
   });
   const rows = createPersonalRowFocus(list.list);
   const enabled = () =>
-    focus.active() &&
-    !!props.store.library() &&
-    !!props.store.account() &&
-    (props.store.account()?.owner_id ?? '') === owner();
+    focus.active()
+    && !!props.store.library()
+    && !!props.store.account()
+    && (props.store.account()?.owner_id ?? '') === owner();
   const management = () =>
     favorites() ? props.store.favoritesManagement : props.store.historyManagement;
   const operation = () => {
@@ -632,32 +636,34 @@ export function createHistoryPageState(props: { store: Store }) {
         ? t('favorites.operation.confirmResult')
         : t('history.operation.confirmResult')
       : t('library.operation.retryRemaining', {
-          count: operation()?.remainingIds.length ?? 0,
-        });
+        count: operation()?.remainingIds.length ?? 0,
+      });
   const operationMessage = () => {
     const job = operation();
     if (!job || job.status === 'complete') return '';
-    if (job.status === 'pending')
+    if (job.status === 'pending') {
       return favorites()
         ? t('favorites.operation.pending', {
-            completed: job.completedIds.length,
-            total: job.ids.length,
-          })
+          completed: job.completedIds.length,
+          total: job.ids.length,
+        })
         : t('history.operation.pending', {
-            completed: job.completedIds.length,
-            total: job.ids.length,
-          });
-    if (job.status === 'unresolved')
+          completed: job.completedIds.length,
+          total: job.ids.length,
+        });
+    }
+    if (job.status === 'unresolved') {
       return favorites() ? t('favorites.operation.unresolved') : t('history.operation.unresolved');
+    }
     return favorites()
       ? t('favorites.operation.partial', {
-          completed: job.completedIds.length,
-          remaining: job.remainingIds.length,
-        })
+        completed: job.completedIds.length,
+        remaining: job.remainingIds.length,
+      })
       : t('history.operation.partial', {
-          completed: job.completedIds.length,
-          remaining: job.remainingIds.length,
-        });
+        completed: job.completedIds.length,
+        remaining: job.remainingIds.length,
+      });
   };
   const queueFocus = (
     key: string,
@@ -667,8 +673,9 @@ export function createHistoryPageState(props: { store: Store }) {
     if (!owns()) return;
     const id = rowKeyIdentity(key);
     const index = id ? list.indexOf(id) : -1;
-    if (index >= 0 && align === 'center')
+    if (index >= 0 && align === 'center') {
       list.list()?.scrollToIndex({ index, viewPosition: 0.5, animated: false });
+    }
     rows.queue(owns, () => (id ? { row: key, align } : { ref: refs.get(key), align }));
   };
   const register = (key: string, ref: ViewRef) => {
@@ -733,16 +740,15 @@ export function createHistoryPageState(props: { store: Store }) {
     const availableSource = sourceId
       ? list.indexOf(sourceId) >= 0 && rows.first(source.key)
       : refs.get(source.key);
-    const key =
-      operation()?.status === 'partial' || operation()?.status === 'unresolved'
-        ? 'retry'
-        : busy()
-          ? 'manage'
-          : availableSource
-            ? source.key
-            : entries().length
-              ? 'manage'
-              : 'empty';
+    const key = operation()?.status === 'partial' || operation()?.status === 'unresolved'
+      ? 'retry'
+      : busy()
+      ? 'manage'
+      : availableSource
+      ? source.key
+      : entries().length
+      ? 'manage'
+      : 'empty';
     queueFocus(key, source.owns);
   };
   const ask = (kind: Confirmation['kind'], ids: string[], title: LocalizedText, source: string) => {
@@ -770,16 +776,15 @@ export function createHistoryPageState(props: { store: Store }) {
     if (!retry && (!current || !available())) return;
     const job = operation();
     if (retry && (!job || !['partial', 'unresolved'].includes(job.status))) return;
-    const index =
-      current?.index ??
-      Math.max(
+    const index = current?.index
+      ?? Math.max(
         0,
         entries().findIndex((entry) =>
           job!.remainingTargets.some(
             (target) =>
-              target.providerId === (entry.drama.provider_id ?? 'hongguo') &&
-              target.seriesId === entry.drama.series_id,
-          ),
+              target.providerId === (entry.drama.provider_id ?? 'hongguo')
+              && target.seriesId === entry.drama.series_id,
+          )
         ),
       );
     submitting = true;
@@ -789,8 +794,8 @@ export function createHistoryPageState(props: { store: Store }) {
       const result = retry
         ? management().retry(job!.id)
         : current!.kind === 'clear'
-          ? management().clear()
-          : management().remove(current!.ids);
+        ? management().clear()
+        : management().remove(current!.ids);
       const id = management().operation()?.id;
       dialogJob.set(id);
       await result;
@@ -807,18 +812,20 @@ export function createHistoryPageState(props: { store: Store }) {
       if (stamp.live()) {
         // Give the native dialog a frame to release focus before scrolling to the survivor.
         cancelLayout();
-        cancelLayout = afterPersonalLayout(focus, () =>
-          queueFocus(survivor ? `detail:${libraryIdentity(survivor)}` : 'empty', stamp.live),
+        cancelLayout = afterPersonalLayout(
+          focus,
+          () => queueFocus(survivor ? `detail:${libraryIdentity(survivor)}` : 'empty', stamp.live),
         );
       }
     } catch (cause) {
-      if (stamp.inVisit())
+      if (stamp.inVisit()) {
         localErrorText.set(
           errorMessage(
             cause,
             favorites() ? 'errors.operation.favoriteSave' : 'errors.operation.deleteUnconfirmed',
           ),
         );
+      }
     } finally {
       submitting = false;
     }
@@ -956,8 +963,8 @@ export function createHistoryPageState(props: { store: Store }) {
     retry,
     confirm: () =>
       void run(
-        operation()?.id === dialogJob() &&
-          ['partial', 'unresolved'].includes(operation()?.status ?? ''),
+        operation()?.id === dialogJob()
+          && ['partial', 'unresolved'].includes(operation()?.status ?? ''),
       ),
     captureAnchor: list.remember,
     onLayout: rows.wake,
@@ -998,11 +1005,13 @@ export function createHistoryRow(props: {
   effect(() => {
     const series = id();
     const nodes = props.managing() ? { select: selectRef(), remove: removeRef() } : {};
-    for (const [kind, node] of Object.entries(nodes))
+    for (const [kind, node] of Object.entries(nodes)) {
       if (node) props.controlRef(`${kind}:${series}`, node);
+    }
     cleanup(() => {
-      for (const [kind, node] of Object.entries(nodes))
+      for (const [kind, node] of Object.entries(nodes)) {
         if (node) props.controlRef(`${kind}:${series}`, undefined, node);
+      }
     });
   });
   return { progress, detailRef, selectRef, removeRef, cardRef };
@@ -1017,7 +1026,7 @@ export function HistoryRowSummary(props: {
 }) {
   return (
     <>
-      <View class="min-w-0">
+      <View class='min-w-0'>
         <UiText
           testID={historyItemTestID(props.entry, 'history-title')}
           role={props.titleRole ?? 'content-title'}
@@ -1028,12 +1037,12 @@ export function HistoryRowSummary(props: {
       </View>
       <If when={props.progress()}>
         {/* The progress value is a measurement: numeric keeps the tabular figures. */}
-        <UiText role="numeric" tone="muted" lines={1}>
+        <UiText role='numeric' tone='muted' lines={1}>
           {historyProgress(props.progress())}
         </UiText>
       </If>
       <If when={(props.progress()?.duration ?? 0) > 0}>
-        <View class="max-w-[220px]">
+        <View class='max-w-[220px]'>
           <MediaProgress
             position={props.progress()?.position ?? 0}
             duration={props.progress()?.duration}
@@ -1064,7 +1073,7 @@ export function HistoryRowActions(props: {
       <Button
         testID={historyItemTestID(props.entry, 'history-open')}
         class={focusClass()}
-        variant="ghost"
+        variant='ghost'
         size={props.size}
         ref={(node) => props.detailRef.set?.(node)}
         onPress={props.open}
@@ -1075,18 +1084,16 @@ export function HistoryRowActions(props: {
         {t('library.action.viewDetails')}
       </Button>
       <Button
-        variant="outline"
+        variant='outline'
         size={props.size}
         testID={historyItemTestID(props.entry, 'history-remove')}
         class={focusClass()}
         disabled={props.disabled}
         ref={(node) => props.removeRef.set?.(node)}
         onPress={props.remove}
-        accessibilityLabel={
-          props.progress()
-            ? t('history.row.removeLabel', { title: dramaTitle(props.entry.drama.title) })
-            : t('favorites.row.unfavoriteLabel', { title: dramaTitle(props.entry.drama.title) })
-        }
+        accessibilityLabel={props.progress()
+          ? t('history.row.removeLabel', { title: dramaTitle(props.entry.drama.title) })
+          : t('favorites.row.unfavoriteLabel', { title: dramaTitle(props.entry.drama.title) })}
       >
         {props.progress() ? t('library.action.remove') : t('favorites.action.remove')}
       </Button>
@@ -1109,7 +1116,7 @@ export function HistoryManageBar(props: {
     page.favorites() ? t('favorites.clear.action') : t('history.clear.action');
   return (
     <View
-      class="flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle"
+      class='flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle'
       style={{
         gap: space('sm'),
         paddingHorizontal: props.paddingHorizontal,
@@ -1117,29 +1124,27 @@ export function HistoryManageBar(props: {
       }}
     >
       <Checkbox
-        testID="history-select-all"
+        testID='history-select-all'
         class={focusClass('row')}
-        checked={
-          !!page.availableIds().length && page.selectedIds().length === page.availableIds().length
-        }
-        indeterminate={
-          page.selectedIds().length > 0 && page.selectedIds().length < page.availableIds().length
-        }
+        checked={!!page.availableIds().length
+          && page.selectedIds().length === page.availableIds().length}
+        indeterminate={page.selectedIds().length > 0
+          && page.selectedIds().length < page.availableIds().length}
         disabled={!page.available() || !page.availableIds().length}
         onChange={(event) => page.selectAll(event.checked)}
         accessibilityLabel={t('library.action.selectAll')}
       >
         {t('library.action.selectAll')}
       </Checkbox>
-      <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
+      <View class='flex-row flex-wrap items-center' style={{ gap: space('xs') }}>
         <If when={!page.canClearAll()}>
-          <UiText role="meta" tone="muted">
+          <UiText role='meta' tone='muted'>
             {t(page.favorites() ? 'favorites.clear.blocked' : 'history.clear.blocked')}
           </UiText>
         </If>
         <Button
-          variant="outline"
-          testID="history-delete-selected"
+          variant='outline'
+          testID='history-delete-selected'
           class={focusClass()}
           size={props.size}
           disabled={!page.available() || !page.selectedIds().length}
@@ -1150,8 +1155,8 @@ export function HistoryManageBar(props: {
           {selectedLabel()}
         </Button>
         <Button
-          variant="outline"
-          testID="history-clear"
+          variant='outline'
+          testID='history-clear'
           class={focusClass()}
           size={props.size}
           disabled={!page.available() || !page.entries().length || !page.canClearAll()}
@@ -1173,20 +1178,21 @@ export function HistoryOperation(props: { page: HistoryPageState; children: JSX.
   const unresolved = () =>
     page.operation()?.status === 'partial' || page.operation()?.status === 'unresolved';
   return (
-    <View testID="history-operation" style={{ gap: space('sm') }}>
+    <View testID='history-operation' style={{ gap: space('sm') }}>
       {props.children}
       <If when={unresolved()}>
-        <View class="flex-row">
+        <View class='flex-row'>
           <SourceFocus
             // A retry which is now pending hands focus back to management, not a new account.
             onRemoved={() => {
-              if (retryScope?.() && page.enabled() && page.operation()?.status === 'pending')
+              if (retryScope?.() && page.enabled() && page.operation()?.status === 'pending') {
                 page.ref('manage')?.focus();
+              }
             }}
             render={(source) => (
               <Button
-                variant="outline"
-                testID="history-operation-retry"
+                variant='outline'
+                testID='history-operation-retry'
                 class={focusClass()}
                 disabled={!page.enabled()}
                 ref={(ref) => page.register('retry', ref)}
@@ -1222,48 +1228,40 @@ export function HistoryConfirmation(props: { page: HistoryPageState }) {
   const unresolved = () => job() && ['partial', 'unresolved'].includes(operation()?.status ?? '');
   return (
     <ConfirmDialog
-      testID="history-confirm"
+      testID='history-confirm'
       open={!!confirmation()}
       title={resolveText(confirmation()?.title) || t('history.confirm.defaultTitle')}
-      description={
-        page.favorites()
-          ? confirmation()?.kind === 'clear'
-            ? page.owner()
-              ? t('favorites.confirm.clearSyncedDescription')
-              : t('favorites.confirm.clearLocalDescription')
-            : page.owner()
-              ? t('favorites.confirm.removeSyncedDescription')
-              : t('favorites.confirm.removeLocalDescription')
-          : confirmation()?.kind === 'single'
-            ? t('history.confirm.removeSingleDescription')
-            : t('history.confirm.removeSelectedDescription', {
-                count: confirmation()?.ids.length ?? 0,
-              })
-      }
+      description={page.favorites()
+        ? confirmation()?.kind === 'clear'
+          ? page.owner()
+            ? t('favorites.confirm.clearSyncedDescription')
+            : t('favorites.confirm.clearLocalDescription')
+          : page.owner()
+          ? t('favorites.confirm.removeSyncedDescription')
+          : t('favorites.confirm.removeLocalDescription')
+        : confirmation()?.kind === 'single'
+        ? t('history.confirm.removeSingleDescription')
+        : t('history.confirm.removeSelectedDescription', {
+          count: confirmation()?.ids.length ?? 0,
+        })}
       destructive
       pending={job() && operation()?.status === 'pending'}
-      cancelLabel={
-        job() && operation()?.status === 'pending'
-          ? t('library.action.close')
-          : t('library.action.cancel')
-      }
-      confirmLabel={
-        unresolved()
-          ? page.retryLabel()
-          : confirmation()?.kind === 'clear'
-            ? page.favorites()
-              ? t('favorites.clear.action')
-              : t('history.clear.action')
-            : page.favorites()
-              ? t('favorites.action.remove')
-              : confirmation()?.kind === 'single'
-                ? t('history.confirm.removeRecord')
-                : t('history.confirm.deleteRecords')
-      }
-      error={
-        page.localError() ||
-        (job() && operation()?.status !== 'pending' ? operationError(operation()) : '')
-      }
+      cancelLabel={job() && operation()?.status === 'pending'
+        ? t('library.action.close')
+        : t('library.action.cancel')}
+      confirmLabel={unresolved()
+        ? page.retryLabel()
+        : confirmation()?.kind === 'clear'
+        ? page.favorites()
+          ? t('favorites.clear.action')
+          : t('history.clear.action')
+        : page.favorites()
+        ? t('favorites.action.remove')
+        : confirmation()?.kind === 'single'
+        ? t('history.confirm.removeRecord')
+        : t('history.confirm.deleteRecords')}
+      error={page.localError()
+        || (job() && operation()?.status !== 'pending' ? operationError(operation()) : '')}
       onOpenChange={(event) => {
         if (!event.open) page.close();
       }}

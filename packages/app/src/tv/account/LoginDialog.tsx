@@ -1,20 +1,20 @@
 import { t } from 'nsh/i18n';
-import { View, token, type ViewRef } from 'nsh';
+import { token, View, type ViewRef } from 'nsh';
 import { Button } from 'nsh-longbridge';
 import {
   ChoiceList,
   ContentArrival,
   LabeledChoiceList,
-  UiText,
   radius,
   space,
   tvFocusClass,
-} from '@hongguo/ui';
+  UiText,
+} from '../../../../ui/src/index';
 import { accountCountries } from '../../account-state';
 import {
+  type LoginDialogProps,
   phoneLoginStatus,
   qrLoginStatus,
-  type LoginDialogProps,
 } from '../../pages/account/login-contract';
 import {
   LoginCancel,
@@ -41,11 +41,11 @@ export function LoginDialog(props: LoginDialogProps) {
         else phoneRef?.focus();
       }}
     >
-      <View class="gap-4" style={{ alignSelf: 'center', width: '100%', maxWidth: 420 }}>
+      <View class='gap-4' style={{ alignSelf: 'center', width: '100%', maxWidth: 420 }}>
         <ChoiceList
-          target="tv"
+          target='tv'
           label={t('account.method.label')}
-          testID="account-method"
+          testID='account-method'
           value={props.view.method}
           items={[
             { value: 'qr', title: t('account.method.qr'), disabled: !props.qrAllowed },
@@ -54,7 +54,7 @@ export function LoginDialog(props: LoginDialogProps) {
           onChange={(value) => props.flow.setMethod(value === 'phone' ? 'phone' : 'qr')}
         />
         <If when={props.view.method === 'qr'}>
-          <View class="items-center gap-3">
+          <View class='items-center gap-3'>
             <LoginQrCode
               view={props.view}
               placeholder={
@@ -63,13 +63,13 @@ export function LoginDialog(props: LoginDialogProps) {
                 />
               }
             />
-            <View class="items-center" style={{ gap: space('sm') }}>
+            <View class='items-center' style={{ gap: space('sm') }}>
               <If when={login() || props.view.expired}>
-                <UiText tone="muted">{qrLoginStatus(props.view)}</UiText>
+                <UiText tone='muted'>{qrLoginStatus(props.view)}</UiText>
               </If>
-              <View class="items-center" style={{ gap: space('xs') }}>
+              <View class='items-center' style={{ gap: space('xs') }}>
                 <Button
-                  variant="default"
+                  variant='default'
                   class={tvFocusClass('primary')}
                   loading={props.view.busy}
                   disabled={props.blocked || !props.qrAllowed}
@@ -79,7 +79,7 @@ export function LoginDialog(props: LoginDialogProps) {
                   ref={(ref) => {
                     qrRef = ref;
                   }}
-                  testID="account-qr-start"
+                  testID='account-qr-start'
                   accessibilityLabel={qrActionLabel()}
                 >
                   {qrActionLabel()}
@@ -89,13 +89,13 @@ export function LoginDialog(props: LoginDialogProps) {
                 </If>
               </View>
               <If when={!props.qrAllowed}>
-                <UiText tone="muted">{t('account.qr.unavailable')}</UiText>
+                <UiText tone='muted'>{t('account.qr.unavailable')}</UiText>
               </If>
             </View>
           </View>
         </If>
         <If when={props.view.method === 'phone'}>
-          <View class="gap-4">
+          <View class='gap-4'>
             {/* Regions stay on the rows so a remote does not have to traverse an anchored menu. */}
             <LabeledChoiceList
               title={t('account.region.title')}
@@ -108,61 +108,61 @@ export function LoginDialog(props: LoginDialogProps) {
               onChange={(value) => {
                 if (!props.blocked) props.flow.setCountry(value);
               }}
-              testID="account-country"
+              testID='account-country'
             />
             <LoginPhoneFields
               view={props.view}
               flow={props.flow}
               blocked={props.blocked}
               phoneAllowed={props.phoneAllowed}
-              activation="confirm"
+              activation='confirm'
               phoneRef={(ref) => {
                 phoneRef = ref;
               }}
               buttonClass={tvFocusClass('action')}
             />
             <Button
-              variant="ghost"
+              variant='ghost'
               class={`self-start ${tvFocusClass('action')}`}
               disabled={props.blocked || !props.phoneAllowed}
               onPress={() => {
                 void props.flow.useExistingCode();
               }}
-              testID="account-existing-code"
+              testID='account-existing-code'
               accessibilityLabel={t('account.phone.existingCode')}
             >
               {t('account.phone.existingCode')}
             </Button>
             <If when={login()?.method === 'phone' || props.view.expired}>
-              <UiText tone="muted">{phoneLoginStatus(props.view)}</UiText>
+              <UiText tone='muted'>{phoneLoginStatus(props.view)}</UiText>
             </If>
             <If when={login()?.state !== 'mfa'}>
               <Button
-                variant="default"
+                variant='default'
                 class={tvFocusClass('primary')}
                 loading={props.view.busy}
                 disabled={props.blocked || !props.phoneAllowed || props.view.expired}
                 onPress={() => {
                   void props.flow.submit();
                 }}
-                testID="account-phone-login"
+                testID='account-phone-login'
                 accessibilityLabel={t('account.submit')}
               >
                 {t('account.submit')}
               </Button>
             </If>
             <If when={login()?.state === 'mfa'}>
-              <ContentArrival class="gap-4">
+              <ContentArrival class='gap-4'>
                 <LoginMfaDetails login={login()} />
                 <Button
-                  variant="default"
+                  variant='default'
                   class={tvFocusClass('primary')}
                   loading={props.view.busy}
                   disabled={props.blocked || props.view.expired}
                   onPress={() => {
                     void props.flow.verify();
                   }}
-                  testID="account-phone-verify"
+                  testID='account-phone-verify'
                   accessibilityLabel={t('account.mfa.verify')}
                 >
                   {t('account.mfa.verify')}
@@ -184,7 +184,7 @@ function QrPlaceholder(props: { state: string }) {
   return (
     <View
       accessibilityLabel={t('account.qr.areaLabel', { state: props.state })}
-      class="items-center justify-center"
+      class='items-center justify-center'
       style={{
         width: 150,
         height: 150,
@@ -195,7 +195,7 @@ function QrPlaceholder(props: { state: string }) {
         borderStyle: 'dashed',
       }}
     >
-      <UiText role="body" tone="muted">
+      <UiText role='body' tone='muted'>
         {props.state}
       </UiText>
     </View>

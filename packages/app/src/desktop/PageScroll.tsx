@@ -1,4 +1,4 @@
-import { Scroll, View, cleanup, effect, type JSX, type ScrollRef } from 'nsh';
+import { cleanup, effect, type JSX, Scroll, type ScrollRef, View } from 'nsh';
 import { contentInset } from '../shell/poster-grid';
 
 import type { scrollPagination } from '../browse-pagination';
@@ -58,7 +58,7 @@ export function PageScroll(props: {
         props.scrollRef?.(ref);
       }}
       testID={props.testID}
-      class="flex-1 min-h-0"
+      class='flex-1 min-h-0'
       onScroll={props.pagination?.onScroll}
       onLayout={({ bounds }) => {
         props.pagination?.onViewportLayout(bounds.size.height);

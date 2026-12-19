@@ -4,10 +4,28 @@
   "automerge": false,
   "packageRules": [
     { "matchManagers": ["cargo"], "groupName": "Rust dependencies" },
-    { "matchPackageNames": ["oxlint", "oxfmt"], "groupName": "Oxc toolchain" },
     {
-      "matchPackageNames": ["@commitlint/cli", "@commitlint/config-conventional"],
-      "groupName": "Git commit tooling"
+      "matchManagers": ["npm"],
+      "matchFileNames": ["apps/site/package.json"],
+      "groupName": "Site dependencies"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)tooling/tools\\.json$/"],
+      "matchStrings": [
+        "\"(?<depName>cargo-[a-z-]+)\": \\{\\s*\"version\": \"(?<currentValue>[^\"]+)\",[\\s\\S]*?\"source\": \"crates\\.io\""
+      ],
+      "datasourceTemplate": "crate"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)tooling/tools\\.json$/"],
+      "matchStrings": [
+        "\"(?<depName>[a-z0-9-]+)\": \\{\\s*\"version\": \"(?<currentValue>[^\"]+)\",[\\s\\S]*?\"source\": \"github:release/(?<packageName>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-releases"
     }
   ]
 }

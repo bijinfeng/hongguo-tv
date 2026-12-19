@@ -10,7 +10,7 @@ import type {
   ReservationItem,
   ReservationMutationRequest,
   ReservationSnapshot,
-} from '@hongguo/core-client';
+} from '../../core-client/src/index';
 
 // Synthetic boundaries around the formal App; never evidence of real account acceptance.
 const owner = '9007199254740993';
@@ -82,16 +82,19 @@ function fixture(
       });
       return ok({ account, library: { owner_id: owner, entries: [], favorites: [] } });
     }
-    if (url.pathname === '/api/v1/library')
+    if (url.pathname === '/api/v1/library') {
       return ok({ owner_id: account.owner_id, entries: [], favorites: [] });
-    if (url.pathname === '/api/v1/account/state')
+    }
+    if (url.pathname === '/api/v1/account/state') {
       return ok({ account, library: { owner_id: account.owner_id, entries: [], favorites: [] } });
-    if (url.pathname === '/api/v1/follow')
+    }
+    if (url.pathname === '/api/v1/follow') {
       return ok({ owner_id: owner, owner_epoch: epoch, items: [] });
+    }
     if (url.pathname === '/api/v1/reservations') {
       if (request.method !== 'POST') {
         reads++;
-        if (failRead)
+        if (failRead) {
           return {
             status: 503,
             body: {
@@ -100,6 +103,7 @@ function fixture(
               error: 'Synthetic reservation read unavailable',
             },
           };
+        }
         return ok(snapshot());
       }
       const input = JSON.parse(request.body || '{}') as ReservationMutationRequest;
@@ -113,23 +117,27 @@ function fixture(
             ? item.reservation_id === input.target.id
             : item.series_id === input.target.id;
         items = items.filter((item) => !matches(item));
-        if (input.enabled)
+        if (input.enabled) {
           items = [
             ...items,
             input.target.kind === 'item'
               ? upcoming(input.target.id)
               : { ...upcoming('991'), series_id: input.target.id },
           ];
+        }
       }
       return {
         ...ok({ ...input, acknowledged: true, confirmed: !unconfirmed, snapshot: snapshot() }),
         delay: mutationDelay,
       };
     }
-    if (url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions')
+    if (
+      url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions'
+    ) {
       return ok({ items: [] });
+    }
     if (url.pathname === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
-    if (url.pathname === '/api/v1/search')
+    if (url.pathname === '/api/v1/search') {
       return ok({
         provider_id: 'hongguo',
         items: [drama('123')],
@@ -137,7 +145,8 @@ function fixture(
         next_offset: 0,
         source: 'app',
       });
-    if (url.pathname === '/api/v1/lists/calendar')
+    }
+    if (url.pathname === '/api/v1/lists/calendar') {
       return ok({
         items: [
           {
@@ -162,7 +171,8 @@ function fixture(
           current_date: '20261116',
         },
       });
-    if (url.pathname === '/api/v1/series/seasons')
+    }
+    if (url.pathname === '/api/v1/series/seasons') {
       return ok({
         items: [
           { drama: drama('123'), playable: true, upcoming: false, first_video_id: '1231' },
@@ -181,6 +191,7 @@ function fixture(
           },
         ],
       });
+    }
     if (url.pathname === '/api/v1/series/detail') {
       const id = url.searchParams.get('series_id') || '123';
       return ok({
@@ -299,7 +310,7 @@ export function registerReservationTests(
       expect(goals(f)).toEqual([['item', '777', true]]);
     },
   );
-  for (const theme of ['light', 'dark'] as const)
+  for (const theme of ['light', 'dark'] as const) {
     shared(
       `reservation ${theme} groups retain real metadata and only online summaries open details`,
       async () => {
@@ -322,6 +333,7 @@ export function registerReservationTests(
         expect(viewingWrites(app)).toBe(false);
       },
     );
+  }
   shared(
     'missing metadata retains exact cancellation and absent item IDs never invent a cancellation target',
     async () => {
@@ -482,8 +494,9 @@ export function registerReservationTests(
     'virtualized online detail returns preserve the exact source without writing viewing progress',
     async () => {
       const f = fixture(true, [
-        ...Array.from({ length: 30 }, (_, index) =>
-          online(String(8000 + index), String(9000 + index)),
+        ...Array.from(
+          { length: 30 },
+          (_, index) => online(String(8000 + index), String(9000 + index)),
         ),
         online('400', '123'),
       ]);

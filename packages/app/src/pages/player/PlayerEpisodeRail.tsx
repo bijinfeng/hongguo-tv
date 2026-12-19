@@ -6,17 +6,17 @@ import {
   CinemaText,
   Cover,
   EpisodeRail,
-  UiText,
   posterCoverHeight,
   scrollFade,
   space,
-} from '@hongguo/ui';
+  UiText,
+} from '../../../../ui/src/index';
 import { X } from 'nsh-icon-lucide';
 import { SeasonEpisodes } from './SeasonEpisodes';
 import { playerEpisodeLabelWidth } from './layout';
 import { actorName, dramaTitle } from '../../content-labels';
 
-import type { Drama, Episode, SeriesDetail } from '@hongguo/core-client';
+import type { Drama, Episode, SeriesDetail } from '../../../../core-client/src/index';
 
 import type { Store } from '../../store';
 import type { createSeasonDetail } from '../../season-detail';
@@ -72,7 +72,7 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
       detail={props.detail}
       drama={props.drama}
       episode={props.episode}
-      target="desktop"
+      target='desktop'
       stacked={props.stacked}
       compact={props.compact}
       playingIdentity={props.playingIdentity}
@@ -82,17 +82,17 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
     />
   );
   const compact = () => (
-    <View class="flex-row items-center" style={{ gap: space('sm') }}>
+    <View class='flex-row items-center' style={{ gap: space('sm') }}>
       <View style={{ width: playerEpisodeLabelWidth() }}>
         <If
           when={cinema()}
           else={
-            <UiText role="title" accessibilityLevel={2} testID="player-episodes-title">
+            <UiText role='title' accessibilityLevel={2} testID='player-episodes-title'>
               {t('episode.episodes')}
             </UiText>
           }
         >
-          <CinemaText variant="title" headingLevel={2} testID="player-episodes-title">
+          <CinemaText variant='title' headingLevel={2} testID='player-episodes-title'>
             {t('episode.episodes')}
           </CinemaText>
         </If>
@@ -102,39 +102,39 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
   );
   const story = () => (
     <View style={{ gap: space('md') }}>
-      <View testID="player-episode-story" class="flex-row items-start" style={{ gap: space('md') }}>
-        <View class="shrink-0" style={{ width: space('3xl') * 2 }}>
+      <View testID='player-episode-story' class='flex-row items-start' style={{ gap: space('md') }}>
+        <View class='shrink-0' style={{ width: space('3xl') * 2 }}>
           <Cover
             src={cover()}
             title={title()}
             height={posterCoverHeight(space('3xl') * 2)}
-            variant="compact-poster"
+            variant='compact-poster'
           />
         </View>
-        <View class="flex-1 min-w-0" style={{ gap: space('xs') }}>
+        <View class='flex-1 min-w-0' style={{ gap: space('xs') }}>
           <If
             when={cinema()}
             else={
-              <UiText role="section" lines={2}>
+              <UiText role='section' lines={2}>
                 {title()}
               </UiText>
             }
           >
-            <CinemaText variant="stage" lines={2} headingLevel={2}>
+            <CinemaText variant='stage' lines={2} headingLevel={2}>
               {title()}
             </CinemaText>
           </If>
           <If when={tags().length > 0}>
-            <View class="flex-row flex-wrap" style={{ gap: space('xxs') }}>
+            <View class='flex-row flex-wrap' style={{ gap: space('xxs') }}>
               <Each of={tags()} key={(tag) => tag}>
-                {(tag) => <Badge variant="secondary">{tag()}</Badge>}
+                {(tag) => <Badge variant='secondary'>{tag()}</Badge>}
               </Each>
             </View>
           </If>
         </View>
         <If when={props.onClose}>
           <CinemaButton
-            testID="player-episode-rail-close"
+            testID='player-episode-rail-close'
             label={t('player.railClose')}
             icon={X}
             iconOnly
@@ -145,7 +145,7 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
         </If>
       </View>
       <If when={intro()}>
-        <UiText role="body" tone={cinema() ? 'cinema' : undefined} lines={3}>
+        <UiText role='body' tone={cinema() ? 'cinema' : undefined} lines={3}>
           {intro()}
         </UiText>
       </If>
@@ -154,32 +154,32 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
           <If
             when={cinema()}
             else={
-              <UiText role="meta" tone="muted">
+              <UiText role='meta' tone='muted'>
                 {t('detail.cast')}
               </UiText>
             }
           >
-            <CinemaText variant="time">{t('detail.cast')}</CinemaText>
+            <CinemaText variant='time'>{t('detail.cast')}</CinemaText>
           </If>
-          <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
+          <View class='flex-row flex-wrap' style={{ gap: space('md') }}>
             <Each of={actors()} key={(actor) => actor.actor_id ?? actor.name}>
               {(actor) => (
-                <View class="items-center" style={{ width: 56, gap: space('xxs') }}>
+                <View class='items-center' style={{ width: 56, gap: space('xxs') }}>
                   <Avatar
                     src={actor().avatar}
                     name={actorName(actor().name)}
-                    size="md"
-                    accessibilityLabel=""
+                    size='md'
+                    accessibilityLabel=''
                   />
                   <If
                     when={cinema()}
                     else={
-                      <UiText role="meta" tone="muted" lines={1}>
+                      <UiText role='meta' tone='muted' lines={1}>
                         {actorName(actor().name)}
                       </UiText>
                     }
                   >
-                    <CinemaText variant="time" lines={1}>
+                    <CinemaText variant='time' lines={1}>
                       {actorName(actor().name)}
                     </CinemaText>
                   </If>
@@ -195,28 +195,28 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
   const panel = () => (
     <View style={{ padding: space('md'), gap: space('lg') }}>
       <If when={!props.stacked}>{story()}</If>
-      <View class="flex-row items-center justify-between">
+      <View class='flex-row items-center justify-between'>
         <If
           when={cinema()}
           else={
-            <UiText role="title" accessibilityLevel={2} testID="player-episodes-title">
+            <UiText role='title' accessibilityLevel={2} testID='player-episodes-title'>
               {t('episode.episodes')}
             </UiText>
           }
         >
-          <CinemaText variant="title" headingLevel={2} testID="player-episodes-title">
+          <CinemaText variant='title' headingLevel={2} testID='player-episodes-title'>
             {t('episode.episodes')}
           </CinemaText>
         </If>
         <If
           when={cinema()}
           else={
-            <UiText role="meta" tone="muted">
+            <UiText role='meta' tone='muted'>
               {t('episode.total', { count: episodeCount() })}
             </UiText>
           }
         >
-          <CinemaText variant="time">{t('episode.total', { count: episodeCount() })}</CinemaText>
+          <CinemaText variant='time'>{t('episode.total', { count: episodeCount() })}</CinemaText>
         </If>
       </View>
       {episodes()}
@@ -231,15 +231,15 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
     >
       <If
         when={props.compact}
-        else={
-          props.height ? (
-            <Scroll class="flex-1 min-h-0" fadingEdgeLength={scrollFade}>
+        else={props.height
+          ? (
+            <Scroll class='flex-1 min-h-0' fadingEdgeLength={scrollFade}>
               {panel()}
             </Scroll>
-          ) : (
-            panel()
           )
-        }
+          : (
+            panel()
+          )}
       >
         {compact()}
       </If>

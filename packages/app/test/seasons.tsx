@@ -3,7 +3,7 @@ import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { isFinalEpisode } from '../src/seasons';
 
-import type { Drama } from '@hongguo/core-client';
+import type { Drama } from '../../core-client/src/index';
 
 const episodes = (id: string) => [
   { index: 1, video_id: `${id}1`, locked: false },
@@ -59,7 +59,7 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
       expect(app.texts().some((value) => value.includes('read1:'))).toBe(false);
       await app.press('激活系列');
       await app.waitUntil(() =>
-        app.texts().some((value) => value.includes('read1:/api/v1/series/seasons?series_id=100')),
+        app.texts().some((value) => value.includes('read1:/api/v1/series/seasons?series_id=100'))
       );
       await app.press('完成当前');
       await app.waitFor('text:ids:200,100,300,400');
@@ -85,7 +85,7 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
       await app.waitUntil(() => app.texts().some((value) => value.includes('read1:')));
       await app.press('切换来源');
       await app.waitUntil(() =>
-        app.texts().some((value) => value.includes('abort1') && value.includes('read2:')),
+        app.texts().some((value) => value.includes('abort1') && value.includes('read2:'))
       );
       await app.press('完成旧首屏');
       expect(app.shows('text:ids:200,100,300,400')).toBe(false);
@@ -219,7 +219,7 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
     await app.waitFor('text:ids:200,100,300,400');
     await app.press('解析下一季');
     await app.waitUntil(() =>
-      app.texts().some((value) => value.includes('read2:/api/v1/series/next-season')),
+      app.texts().some((value) => value.includes('read2:/api/v1/series/next-season'))
     );
     await app.press('零季关系');
     await app.waitFor('text:next-loading:false');
@@ -263,7 +263,7 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
       await app.waitUntil(() => app.texts().some((value) => value.includes('read2:')));
       await app.press('切换来源');
       await app.waitUntil(() =>
-        app.texts().some((value) => value.includes('abort2') && value.includes('read3:')),
+        app.texts().some((value) => value.includes('abort2') && value.includes('read3:'))
       );
       await app.press('完成旧关系');
       expect(app.shows('text:source:900')).toBe(true);
@@ -282,7 +282,7 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
       await app.waitFor('text:ids:200,100,300,400');
       await app.press('解析下一季');
       await app.waitUntil(() =>
-        app.texts().some((v) => v.includes('read2:/api/v1/series/detail?series_id=200')),
+        app.texts().some((v) => v.includes('read2:/api/v1/series/detail?series_id=200'))
       );
       expect(app.texts().some((v) => v.includes('/next-season?'))).toBe(false);
       await app.press('错误类型');
@@ -290,7 +290,7 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
       expect(app.shows('text:next:none:none')).toBe(true);
       await app.press('重试下一季');
       await app.waitUntil(() =>
-        app.texts().some((v) => v.includes('read3:/api/v1/series/detail?series_id=200')),
+        app.texts().some((v) => v.includes('read3:/api/v1/series/detail?series_id=200'))
       );
       await app.press('完成当前');
       await app.waitFor('text:next:200:2001');
@@ -320,7 +320,13 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
       } else {
         expect(app.shows('next-error')).toBe(false);
         await app.waitFor(
-          `text:next-status:${mode === 'upcoming' ? '本季已播放完，下一季待上线。' : mode === 'unavailable' ? '下一季暂不可观看。' : '本季已播放完，暂无下一季。'}`,
+          `text:next-status:${
+            mode === 'upcoming'
+              ? '本季已播放完，下一季待上线。'
+              : mode === 'unavailable'
+              ? '下一季暂不可观看。'
+              : '本季已播放完，暂无下一季。'
+          }`,
         );
       }
     });
@@ -372,7 +378,7 @@ export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = '
       await app.waitUntil(() => app.texts().some((v) => v.includes('read1:')));
       await app.press('切换来源类型');
       await app.waitUntil(() =>
-        app.texts().some((v) => v.includes('abort1') && v.includes('read2:')),
+        app.texts().some((v) => v.includes('abort1') && v.includes('read2:'))
       );
       await app.press('完成旧首屏');
       expect(app.shows('text:ids:200,100,300,400')).toBe(false);

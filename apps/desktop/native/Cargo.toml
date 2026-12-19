@@ -2,19 +2,19 @@
 name = "hongguo-desktop-native"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
-publish.workspace = true
 license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
 
 [lib]
 path = "src/lib.rs"
 
 [dependencies]
+hongguo-native-bridge.workspace = true
+nsh-core.workspace = true
 nsh-icon = "=0.2.3"
 nsh-icon-lucide = "=0.2.3"
 nsh-longbridge.workspace = true
-nsh-core.workspace = true
-hongguo-native-bridge.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

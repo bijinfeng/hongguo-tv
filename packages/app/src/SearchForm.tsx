@@ -1,10 +1,10 @@
 import { t } from 'nsh/i18n';
 import {
-  type InputRef,
   Button,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
+  type InputRef,
   Kbd,
 } from 'nsh-longbridge';
 import {
@@ -16,8 +16,8 @@ import {
   textSize,
   tvFocusClass,
   useErrorToast,
-} from '@hongguo/ui';
-import { View, Text, signal, effect, cleanup, keymap, untracked, type ViewRef } from 'nsh';
+} from '../../ui/src/index';
+import { cleanup, effect, keymap, signal, Text, untracked, View, type ViewRef } from 'nsh';
 import {
   suggestionAction,
   suggestionIdentity,
@@ -26,14 +26,14 @@ import {
 } from './search-suggestions';
 import { Play, Search, User } from 'nsh-icon-lucide';
 
-import type { SearchSuggestion } from '@hongguo/core-client';
+import type { SearchSuggestion } from '../../core-client/src/index';
 
 import type { Store } from './store';
 
 export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
   const suggestions = props.store.suggestions;
   const toastErrors = useErrorToast(() =>
-    suggestions.open() && suggestions.error() ? t('search.suggestions.loadError') : undefined,
+    suggestions.open() && suggestions.error() ? t('search.suggestions.loadError') : undefined
   );
   const focused = signal(false);
   const editing = signal(false);
@@ -174,15 +174,16 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
       if (!ownsFocus()) return;
       focusInput();
       frame = requestAnimationFrame(() => {
-        if (!disposed && ownsFocus() && props.store.draft() === raw && suggestions.open())
+        if (!disposed && ownsFocus() && props.store.draft() === raw && suggestions.open()) {
           rows.get(suggestionTestID(item))?.focus();
+        }
       });
     };
     const action = suggestionAction(item);
     if (action !== 'query') input?.blur();
-    if (action === 'actor')
+    if (action === 'actor') {
       props.store.openActor(item.actor_id!, item.name, restore, item.provider_id ?? 'hongguo');
-    else if (action === 'drama') props.store.open(item.drama!, restore);
+    } else if (action === 'drama') props.store.open(item.drama!, restore);
     else {
       dismiss();
       props.store.setSearchDraft(item.name);
@@ -190,7 +191,7 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
     }
   };
   return (
-    <View class="gap-2">
+    <View class='gap-2'>
       <View
         ref={(ref) => {
           anchor = ref;
@@ -198,18 +199,18 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
         onLayout={({ bounds }) => {
           if (bounds.size.width) width.set(bounds.size.width);
         }}
-        class="flex-row items-center min-w-0"
+        class='flex-row items-center min-w-0'
         style={{ gap: space('xs') }}
       >
-        <InputGroup testID="search-field" size="md" class="flex-1 min-w-0">
+        <InputGroup testID='search-field' size='md' class='flex-1 min-w-0'>
           <If when={(props.target ?? props.store.target) === 'desktop'}>
-            <InputGroupAddon align="inlineStart">
+            <InputGroupAddon align='inlineStart'>
               <InputGroupButton
-                testID="nav-search"
+                testID='nav-search'
                 ref={(ref) => props.store.primaryRef('search', ref)}
                 onPress={props.store.openSearch}
                 iconOnly
-                icon="search"
+                icon='search'
                 accessibilityLabel={t('shell.openSearch')}
               />
             </InputGroupAddon>
@@ -237,14 +238,14 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
           <If
             when={(props.target ?? props.store.target) === 'desktop' && !props.store.draft().trim()}
           >
-            <InputGroupAddon align="inlineEnd" accessibilityElementsHidden>
+            <InputGroupAddon align='inlineEnd' accessibilityElementsHidden>
               <Kbd>{keymap.label('mod+k')}</Kbd>
             </InputGroupAddon>
           </If>
         </InputGroup>
         <If when={(props.target ?? props.store.target) !== 'desktop'}>
           <Button
-            testID="search-submit"
+            testID='search-submit'
             class={tvFocusClass('action')}
             onPress={submit}
             accessibilityLabel={t('search.submit')}
@@ -255,9 +256,9 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
       </View>
       <If when={props.store.searchError()}>
         <Text
-          testID="search-validation"
-          role="alert"
-          class="text-destructive"
+          testID='search-validation'
+          role='alert'
+          class='text-destructive'
           style={{ fontSize: textSize('meta'), lineHeight: textLineHeight('meta') }}
         >
           {props.store.searchError()}
@@ -277,20 +278,20 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
           onInput={focusInput}
         >
           <If when={suggestions.loading()}>
-            <Text class="px-3 py-2 text-sm text-muted-foreground">
+            <Text class='px-3 py-2 text-sm text-muted-foreground'>
               {t('search.suggestions.loading')}
             </Text>
           </If>
           <If when={suggestions.error()}>
             <If when={!toastErrors}>
-              <Text class="px-3 py-2 text-sm text-muted-foreground">
+              <Text class='px-3 py-2 text-sm text-muted-foreground'>
                 {t('search.suggestions.loadError')}
               </Text>
             </If>
             <SearchSuggestionRow
               label={t('search.retry')}
               icon={Search}
-              testID="suggestions-retry"
+              testID='suggestions-retry'
               rowRef={(ref) => rows.set('retry', ref)}
               onFocus={() => ownFocus('suggestions-retry')}
               onBlur={() => blur('suggestions-retry')}
@@ -301,7 +302,7 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
             />
           </If>
           <If when={!suggestions.loading() && !suggestions.error() && !suggestions.items().length}>
-            <Text class="px-3 py-2 text-sm text-muted-foreground">
+            <Text class='px-3 py-2 text-sm text-muted-foreground'>
               {t('search.suggestions.empty')}
             </Text>
           </If>
@@ -313,13 +314,11 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
                 <SearchSuggestionRow
                   label={item().name}
                   meta={suggestionMeta(item())}
-                  icon={
-                    suggestionAction(item()) === 'actor'
-                      ? User
-                      : suggestionAction(item()) === 'drama'
-                        ? Play
-                        : Search
-                  }
+                  icon={suggestionAction(item()) === 'actor'
+                    ? User
+                    : suggestionAction(item()) === 'drama'
+                    ? Play
+                    : Search}
                   testID={row}
                   rowRef={(ref) => rows.set(row, ref)}
                   onFocus={() => ownFocus(row)}

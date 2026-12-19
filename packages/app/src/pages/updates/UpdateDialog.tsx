@@ -1,9 +1,9 @@
-import { RemoteFocusScope } from '@hongguo/ui';
-import { Text, announce, effect, View, type ViewRef } from 'nsh';
+import { RemoteFocusScope } from '../../../../ui/src/index';
+import { announce, effect, Text, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from 'nsh-longbridge';
 import { Button } from 'nsh-longbridge';
-import { DownloadProgress, UiText, focusClass, space } from '@hongguo/ui';
+import { DownloadProgress, focusClass, space, UiText } from '../../../../ui/src/index';
 import {
   isUpdateBusy,
   updateCandidateLine,
@@ -37,11 +37,9 @@ export function UpdateDialog(props: {
   return (
     <Dialog
       open={props.open}
-
       onOpenChange={(event) => {
         if (!event.open) props.onClose();
       }}
-
       accessibilityLabel={t('updates.dialog.label')}
       onOpen={() => {
         (() => {
@@ -52,23 +50,23 @@ export function UpdateDialog(props: {
     >
       <DialogContent showCloseButton={true} closeClass={focusClass('icon')}>
         <RemoteFocusScope />
-        <DialogHeader testID="update-dialog">
+        <DialogHeader testID='update-dialog'>
           <DialogTitle>
             <Text>{t('updates.dialog.label')}</Text>
           </DialogTitle>
         </DialogHeader>
-        <UiText role="meta" tone="muted">
+        <UiText role='meta' tone='muted'>
           {state.version()
             ? t('updates.dialog.currentVersion', { version: state.version() })
             : t('updates.dialog.readingVersion')}
         </UiText>
         <View>
-          <UiText testID="update-status" role="section">
+          <UiText testID='update-status' role='section'>
             {updateTitles[state.phase()]}
           </UiText>
         </View>
         <If when={state.phase() === 'available'}>
-          <UiText testID="update-candidate" role="body">
+          <UiText testID='update-candidate' role='body'>
             {updateCandidateLine(state.update())}
           </UiText>
         </If>
@@ -76,22 +74,22 @@ export function UpdateDialog(props: {
           <DownloadProgress received={state.received()} total={state.total()} />
         </If>
         <If when={state.error()}>
-          <UiText role="body" tone="error">
+          <UiText role='body' tone='error'>
             {state.error()}
           </UiText>
         </If>
         <If when={state.phase() === 'permission'}>
-          <UiText role="body" tone="muted">
+          <UiText role='body' tone='muted'>
             {t('updates.dialog.permissionHint')}
           </UiText>
         </If>
         <If when={state.phase() === 'staged'}>
-          <UiText role="body" tone="muted">
+          <UiText role='body' tone='muted'>
             {t('updates.dialog.stagedHint')}
           </UiText>
         </If>
         <If when={state.phase() === 'interrupted'}>
-          <UiText role="body" tone="muted">
+          <UiText role='body' tone='muted'>
             {t('updates.dialog.interruptedHint')}
           </UiText>
         </If>
@@ -100,12 +98,12 @@ export function UpdateDialog(props: {
         </If>
         <DialogFooter>
           {
-            <View class="flex-row flex-wrap justify-end" style={{ gap: space('sm') }}>
+            <View class='flex-row flex-wrap justify-end' style={{ gap: space('sm') }}>
               <If when={state.canCancel && state.phase() === 'downloading'}>
                 <Button
                   class={focusClass()}
-                  variant="ghost"
-                  testID="update-cancel-download"
+                  variant='ghost'
+                  testID='update-cancel-download'
                   ref={(ref) => {
                     secondary = ref;
                   }}
@@ -118,8 +116,8 @@ export function UpdateDialog(props: {
               <If when={state.phase() === 'installError' && state.update()}>
                 <Button
                   class={focusClass()}
-                  variant="ghost"
-                  testID="update-redownload"
+                  variant='ghost'
+                  testID='update-redownload'
                   ref={(ref) => {
                     secondary = ref;
                   }}
@@ -132,23 +130,22 @@ export function UpdateDialog(props: {
               <If when={state.phase() === 'available'}>
                 <Button
                   class={focusClass()}
-                  variant="ghost"
-                  testID="update-later"
+                  variant='ghost'
+                  testID='update-later'
                   onPress={props.onClose}
                   accessibilityLabel={t('updates.action.later')}
                 >
                   {t('updates.action.later')}
                 </Button>
               </If>
-              <View testID="focus-entry-update-primary">
+              <View testID='focus-entry-update-primary'>
                 <Button
                   class={focusClass('primary')}
-                  variant="default"
-                  testID="navigation-primary-update"
+                  variant='default'
+                  testID='navigation-primary-update'
                   ref={(ref) => {
                     primary = ref;
                   }}
-
                   disabled={busy()}
                   onPress={() => action()?.run(state)}
                   accessibilityLabel={label()}

@@ -31,7 +31,7 @@ const hongguoProvider = {
 /** Synthetic responses only exercise the production App/store; functional acceptance stays external. */
 function fixture(request: StubRequest): StubResponse {
   const url = new URL(request.url);
-  if (url.pathname === '/api/v1/providers/hongguo')
+  if (url.pathname === '/api/v1/providers/hongguo') {
     return ok({
       provider: hongguoProvider,
       builtin: true,
@@ -40,11 +40,12 @@ function fixture(request: StubRequest): StubResponse {
       network_domains: [],
       permissions: [],
     });
+  }
   if (url.pathname === '/api/v1/search/history') return ok({ items: [] });
   if (url.pathname === '/api/v1/search/suggestions') return ok({ items: [] });
   if (url.pathname === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
   if (url.pathname === '/api/v1/library') return ok({ favorites: [], entries: [], owner_id: '' });
-  if (url.pathname === '/api/v1/account')
+  if (url.pathname === '/api/v1/account') {
     return ok({
       logged_in: false,
       sync: { state: 'local', pending: 0 },
@@ -53,7 +54,8 @@ function fixture(request: StubRequest): StubResponse {
       qr_login_available: true,
       phone_login_available: true,
     });
-  if (url.pathname === '/api/v1/category')
+  }
+  if (url.pathname === '/api/v1/category') {
     return ok({
       items: [],
       filters: [],
@@ -61,7 +63,8 @@ function fixture(request: StubRequest): StubResponse {
       session_id: 'settings-fixture',
       next_offset: 0,
     });
-  if (url.pathname === '/api/v1/search')
+  }
+  if (url.pathname === '/api/v1/search') {
     return ok({
       provider_id: 'hongguo',
       items: [],
@@ -69,6 +72,7 @@ function fixture(request: StubRequest): StubResponse {
       next_offset: 0,
       source: 'app',
     });
+  }
   if (url.pathname === '/api/v1/notifications') return ok({ items: [], unread: 0 });
   return ok({ items: [] });
 }
@@ -112,7 +116,7 @@ export function registerSettingsTests(
     return app;
   };
 
-  if (target === 'desktop')
+  if (target === 'desktop') {
     shared(
       'desktop settings close with the app version and offer no dead auxiliary entries',
       async () => {
@@ -127,6 +131,7 @@ export function registerSettingsTests(
         expect(app.texts().some((text) => /打赏|应用推荐/.test(text))).toBe(false);
       },
     );
+  }
 
   shared('settings page lists only real preferences and persists a playback change', async () => {
     const app = await openSettings();
@@ -206,7 +211,7 @@ export function registerSettingsTests(
       const first = await openSettings();
       expect(first.shows('id:settings-language-row')).toBe(true);
       await first.waitUntil(() =>
-        first.enabled(target === 'tv' ? 'id:settings-language-en' : 'id:settings-language'),
+        first.enabled(target === 'tv' ? 'id:settings-language-en' : 'id:settings-language')
       );
       if (target === 'tv') {
         expect(first.shows('id:settings-language-system')).toBe(true);
@@ -224,15 +229,15 @@ export function registerSettingsTests(
       await first.waitUntil(() => stored(first)?.language === 'en');
       await first.waitUntil(
         () =>
-          first.texts().some((text) => text.includes('Language')) &&
-          first.texts().some((text) => text.includes('Appearance')),
+          first.texts().some((text) => text.includes('Language'))
+          && first.texts().some((text) => text.includes('Appearance')),
       );
 
       const second = await openSettings({ storage: first.storage() });
       await second.waitUntil(
         () =>
-          second.texts().some((text) => text.includes('Language')) &&
-          second.texts().some((text) => text.includes('Appearance')),
+          second.texts().some((text) => text.includes('Language'))
+          && second.texts().some((text) => text.includes('Appearance')),
       );
       expect(stored(second)?.language).toBe('en');
       await selectPanel(second, 'local-data');
@@ -250,7 +255,7 @@ export function registerSettingsTests(
   );
 
   // Quiet watching belongs to the desktop window player, so the TV player never lists the row.
-  if (target === 'desktop')
+  if (target === 'desktop') {
     shared(
       'settings: quiet watching defaults off and a saved choice survives remounting',
       async () => {
@@ -267,6 +272,7 @@ export function registerSettingsTests(
         await second.waitUntil(() => stored(second)?.quietWatching === false);
       },
     );
+  }
 
   shared(
     'settings: failed saves keep their row and retry the intended value until it survives reopening',
@@ -442,14 +448,16 @@ export function registerSettingsTests(
       });
       const network = (request: StubRequest): StubResponse => {
         const url = new URL(request.url);
-        if (url.pathname === '/api/v1/providers')
+        if (url.pathname === '/api/v1/providers') {
           return ok({
             providers: [hongguoProvider, ...(installed ? [{ ...pluginProvider, enabled }] : [])],
           });
-        if (url.pathname === '/api/v1/providers/xifan')
+        }
+        if (url.pathname === '/api/v1/providers/xifan') {
           return installed
             ? ok(pluginInfo())
             : { status: 404, body: { ok: false, error: 'content source is not installed' } };
+        }
         if (url.pathname === '/api/v1/providers/change' && request.method === 'POST') {
           const change = JSON.parse(request.body || '{}') as Record<string, unknown>;
           changes.push(change);
@@ -525,7 +533,7 @@ export function registerSettingsTests(
 
         await app.press('id:settings-provider-xifan-toggle');
         await app.waitUntil(() =>
-          app.texts().some((text) => text.includes('西饭短剧已停用，记录已保留')),
+          app.texts().some((text) => text.includes('西饭短剧已停用，记录已保留'))
         );
         expect(changes[2]).toMatchObject({ action: 'disable', provider_id: 'xifan' });
 
@@ -542,7 +550,7 @@ export function registerSettingsTests(
         await app.press('id:settings-provider-install-confirm');
         await app.waitFor('id:settings-provider-install', { state: 'gone' });
         await app.waitUntil(() =>
-          app.texts().some((text) => text.includes('已更新，请确认后启用')),
+          app.texts().some((text) => text.includes('已更新，请确认后启用'))
         );
         expect(changes[3]).toMatchObject({
           action: 'update',

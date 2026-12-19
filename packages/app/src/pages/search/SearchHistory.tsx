@@ -1,16 +1,16 @@
-import { Text, View, signal } from 'nsh';
+import { signal, Text, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import {
   ConfirmDialog,
   Controls,
   Notice,
-  UiText,
   space,
   textLineHeight,
   textSize,
   tvFocusClass,
-} from '@hongguo/ui';
+  UiText,
+} from '../../../../ui/src/index';
 
 import type { Store } from '../../store';
 
@@ -22,11 +22,9 @@ export function SearchHistory(props: { store: Store; target?: 'desktop' | 'tv' }
     <View style={{ gap: space('sm') }}>
       <If when={!props.store.query()}>
         <View
-          class={
-            desktop() && props.store.recent.items().length
-              ? 'rounded-xl bg-surface-subtle'
-              : undefined
-          }
+          class={desktop() && props.store.recent.items().length
+            ? 'rounded-xl bg-surface-subtle'
+            : undefined}
           style={{
             gap: space('sm'),
             ...(desktop() && props.store.recent.items().length
@@ -34,14 +32,13 @@ export function SearchHistory(props: { store: Store; target?: 'desktop' | 'tv' }
               : {}),
           }}
         >
-          <View class="flex-row items-center justify-between">
-            <UiText role="section">{t('search.history.title')}</UiText>
+          <View class='flex-row items-center justify-between'>
+            <UiText role='section'>{t('search.history.title')}</UiText>
             <If when={props.store.recent.items().length}>
               <Button
-                testID="clear-recent-searches"
-
-                variant="ghost"
-                size="sm"
+                testID='clear-recent-searches'
+                variant='ghost'
+                size='sm'
                 class={desktop() ? undefined : tvFocusClass('action')}
                 disabled={props.store.recent.saving()}
                 onPress={() => confirmClear.set(true)}
@@ -57,10 +54,8 @@ export function SearchHistory(props: { store: Store; target?: 'desktop' | 'tv' }
                 <Button
                   variant={desktop() ? 'secondary' : 'outline'}
                   class={desktop() ? undefined : tvFocusClass('chip')}
-
                   testID={`recent-search-${term()}`}
-                  size="sm"
-
+                  size='sm'
                   onPress={() => {
                     props.store.setSearchDraft(term());
                     props.store.submit();
@@ -75,11 +70,11 @@ export function SearchHistory(props: { store: Store; target?: 'desktop' | 'tv' }
             </Each>
           </Controls>
           <If when={props.store.recent.loading() && !props.store.recent.ready()}>
-            <Text class="text-base text-muted-foreground">{t('search.loading')}</Text>
+            <Text class='text-base text-muted-foreground'>{t('search.loading')}</Text>
           </If>
           <If when={props.store.recent.ready() && !props.store.recent.items().length}>
             <Text
-              class="text-muted-foreground"
+              class='text-muted-foreground'
               style={{ fontSize: textSize('meta'), lineHeight: textLineHeight('meta') }}
             >
               {t('search.history.empty')}
@@ -98,7 +93,7 @@ export function SearchHistory(props: { store: Store; target?: 'desktop' | 'tv' }
         />
       </If>
       <ConfirmDialog
-        testID="clear-recent-confirm"
+        testID='clear-recent-confirm'
         open={confirmClear()}
         title={t('search.history.clearTitle')}
         description={t('search.history.clearDescription')}

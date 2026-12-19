@@ -1,6 +1,6 @@
 import { CardControl, CardControls } from './card-controls';
 import { Button, ThemeScope } from 'nsh-longbridge';
-import { View, cleanup, effect, fontScale, token, type ViewRef } from 'nsh';
+import { cleanup, effect, fontScale, token, View, type ViewRef } from 'nsh';
 import { UiText } from './display';
 import { controlMetrics, space, tvFocusClass } from './foundation';
 import { textSize } from './typography';
@@ -73,11 +73,15 @@ export function ChoiceList(props: ChoiceListProps) {
             // slot, and a stale key would focus the wrong option.
             effect(() => {
               const value = item().value;
-              if (!ref) return;
+              if (!ref) {
+                return;
+              }
               refs.set(value, ref);
               props.onOptionRef?.(value, ref);
               cleanup(() => {
-                if (refs.get(value) === ref) refs.delete(value);
+                if (refs.get(value) === ref) {
+                  refs.delete(value);
+                }
               });
             });
             return (
@@ -89,22 +93,24 @@ export function ChoiceList(props: ChoiceListProps) {
                     return (
                       <View
                         class={props.orientation === 'vertical' ? 'w-full' : undefined}
-                        style={
-                          selected()
-                            ? {
-                                backgroundColor: token('choice-selected'),
-                                borderRadius: controlMetrics('sm').radius,
-                              }
-                            : undefined
-                        }
+                        style={selected()
+                          ? {
+                            backgroundColor: token('choice-selected'),
+                            borderRadius: controlMetrics('sm').radius,
+                          }
+                          : undefined}
                       >
                         <Button
-                          size="sm"
+                          size='sm'
                           variant={selected() ? 'link' : 'ghost'}
-                          testID={
-                            props.testID ? `${props.testID}-${item().value || 'all'}` : undefined
-                          }
-                          class={`${props.orientation === 'vertical' ? (props.target === 'tv' ? 'w-full justify-start' : 'w-full') : ''} ${props.target === 'tv' ? tvFocusClass('chip') : ''}`}
+                          testID={props.testID
+                            ? `${props.testID}-${item().value || 'all'}`
+                            : undefined}
+                          class={`${
+                            props.orientation === 'vertical'
+                              ? (props.target === 'tv' ? 'w-full justify-start' : 'w-full')
+                              : ''
+                          } ${props.target === 'tv' ? tvFocusClass('chip') : ''}`}
                           disabled={item()?.disabled}
                           selected={selected()}
                           onPress={() => {
@@ -159,19 +165,17 @@ export function LabeledChoiceList(
       style={{ gap: space(props.orientation === 'vertical' || props.compactLabel ? 'xs' : 'md') }}
     >
       <View
-        class="justify-center"
-        style={
-          props.orientation === 'vertical'
-            ? undefined
-            : {
-                width: props.compactLabel
-                  ? Math.ceil(textSize('meta') * 2 * fontScale()) + space('xs')
-                  : LABEL_GUTTER,
-                height: optionHeight() + RING_RESERVE * 2,
-              }
-        }
+        class='justify-center'
+        style={props.orientation === 'vertical'
+          ? undefined
+          : {
+            width: props.compactLabel
+              ? Math.ceil(textSize('meta') * 2 * fontScale()) + space('xs')
+              : LABEL_GUTTER,
+            height: optionHeight() + RING_RESERVE * 2,
+          }}
       >
-        <UiText role="meta" tone="muted" lines={1}>
+        <UiText role='meta' tone='muted' lines={1}>
           {props.title}
         </UiText>
       </View>

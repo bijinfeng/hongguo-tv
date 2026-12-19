@@ -11,10 +11,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from 'nsh-longbridge';
-import { focusClass, Notice } from '@hongguo/ui';
+import { focusClass, Notice } from '../../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';
-import { View, Text, lifecycle } from 'nsh';
+import { lifecycle, Text, View } from 'nsh';
 
 import type { DetailPageState } from './state';
 
@@ -24,17 +24,17 @@ export function DetailActionFeedback(props: { page: DetailPageState }) {
   const actionActive = () => page.active() && lifecycle() === 'active';
   return (
     <>
-      <FollowNotice store={page.store} active={actionActive()} testID="detail-follow-state" />
-      <LibrarySyncNotice store={page.store} active={page.active()} testID="detail-library-sync" />
+      <FollowNotice store={page.store} active={actionActive()} testID='detail-follow-state' />
+      <LibrarySyncNotice store={page.store} active={page.active()} testID='detail-library-sync' />
       <If when={page.favorite.message()}>
-        <View class="gap-3">
-          <Notice testID="detail-favorite-error" error message={page.favorite.message() ?? ''} />
+        <View class='gap-3'>
+          <Notice testID='detail-favorite-error' error message={page.favorite.message() ?? ''} />
           <If when={page.favorite.retryable()}>
-            <View class="flex-row">
+            <View class='flex-row'>
               <Button
                 class={focusClass()}
-                variant="outline"
-                testID="detail-favorite-retry"
+                variant='outline'
+                testID='detail-favorite-retry'
                 onPress={() => void page.favorite.retry()}
                 accessibilityLabel={page.favorite.retryLabel()}
               >
@@ -55,7 +55,7 @@ export function DetailBrowseFeedback(props: { page: DetailPageState }) {
     <>
       <If when={page.browse.error()}>
         <Notice
-          testID="detail-episodes-error"
+          testID='detail-episodes-error'
           error
           message={page.browse.error()}
           retry={page.browse.retry}
@@ -76,22 +76,20 @@ export function DetailSeasonAvailability(props: { page: DetailPageState }) {
     <>
       <If when={page.seasons.availability() === 'upcoming'}>
         <Notice message={t('season.upcoming.notice')} />
-        <View class="self-start">
+        <View class='self-start'>
           <ReservationAction
             store={page.store}
-            target={
-              page.seasons.selected()?.reservation_id
-                ? { kind: 'series', id: page.seasons.selected()!.reservation_id! }
-                : undefined
-            }
+            target={page.seasons.selected()?.reservation_id
+              ? { kind: 'series', id: page.seasons.selected()!.reservation_id! }
+              : undefined}
             active={actionActive()}
-            testID="detail-reservation"
+            testID='detail-reservation'
           />
         </View>
         <ReservationNotice
           store={page.store}
           active={actionActive()}
-          testID="detail-reservation-state"
+          testID='detail-reservation-state'
         />
       </If>
       <If when={page.seasons.availability() === 'unavailable'}>
@@ -112,9 +110,9 @@ export function DetailEmptyEpisodes(props: { page: DetailPageState }) {
 
 function EmptyEpisodes() {
   return (
-    <Empty testID="detail-empty-episodes">
+    <Empty testID='detail-empty-episodes'>
       <EmptyHeader>
-        <EmptyMedia variant="icon">
+        <EmptyMedia variant='icon'>
           <Icon icon={Clapperboard} />
         </EmptyMedia>
         <EmptyTitle>{t('detail.episodes.emptyTitle')}</EmptyTitle>
@@ -130,7 +128,7 @@ export function DetailExtrasSection(props: { page: DetailPageState; layout?: 'de
   return (
     <>
       <If when={page.browse.loading() && !!page.episodes().length}>
-        <Text testID="detail-extras-loading" class="text-base text-muted-foreground">
+        <Text testID='detail-extras-loading' class='text-base text-muted-foreground'>
           {t('detail.extras.loading')}
         </Text>
       </If>

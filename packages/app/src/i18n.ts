@@ -31,8 +31,8 @@ export function resolveText(value: LocalizedText | undefined): string {
   if (!value) return '';
   const params = value.params
     ? Object.fromEntries(
-        Object.entries(value.params).map(([name, param]) => [name, resolveParam(param)]),
-      )
+      Object.entries(value.params).map(([name, param]) => [name, resolveParam(param)]),
+    )
     : undefined;
   return t(value.key, params as never);
 }

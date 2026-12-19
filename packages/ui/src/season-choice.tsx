@@ -1,7 +1,7 @@
 import { Button } from 'nsh-longbridge';
 import { Text, View, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
-import { focusClass, type ControlSize } from './foundation';
+import { type ControlSize, focusClass } from './foundation';
 
 /** A caller-owned season choice; availability, playback and history stay outside UI. */
 export interface SeasonChoiceProps {
@@ -19,9 +19,9 @@ export interface SeasonChoiceProps {
 export function SeasonChoice(props: SeasonChoiceProps) {
   const member = useCardControl(() => true);
   return (
-    <View class="items-start gap-1">
+    <View class='items-start gap-1'>
       <Button
-        variant="outline"
+        variant='outline'
         size={props.size}
         ref={(ref) => {
           if (member) member.ref = ref;
@@ -44,7 +44,7 @@ export function SeasonChoice(props: SeasonChoiceProps) {
         <View accessibilityElementsHidden>
           <Text
             testID={props.testID ? `${props.testID}-status` : undefined}
-            class="text-xs text-muted-foreground"
+            class='text-xs text-muted-foreground'
           >
             {props.status}
           </Text>

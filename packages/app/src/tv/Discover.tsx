@@ -1,7 +1,7 @@
 import { Icon } from 'nsh-icon';
 import { t } from 'nsh/i18n';
 import { CalendarDays } from 'nsh-icon-lucide';
-import { Scroll, Text, View, fontScale, signal } from 'nsh';
+import { fontScale, Scroll, signal, Text, View } from 'nsh';
 import { Button, Skeleton } from 'nsh-longbridge';
 import {
   compactPosterWidth,
@@ -11,14 +11,14 @@ import {
   posterCoverHeight,
   ProviderFilter,
   SkeletonRegion,
-  UiText,
   space,
-  tvSpace,
   textLineHeight,
   textSize,
   tvFocusClass,
-} from '@hongguo/ui';
-import { DiscoverResults, createDiscoverPage } from '../pages/Discover';
+  tvSpace,
+  UiText,
+} from '../../../ui/src/index';
+import { createDiscoverPage, DiscoverResults } from '../pages/Discover';
 import { PosterPage } from './PosterPage';
 import { BrowsePaginationTail } from '../LoadMore';
 import { tvColumns } from '../shell/tv-layout';
@@ -32,7 +32,7 @@ function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscover
   const category = props.page.category;
   const filterGroup = (key: CategoryDimension, label: string) => (
     <LabeledChoiceList
-      target="tv"
+      target='tv'
       compactLabel
       title={label}
       label={label}
@@ -50,20 +50,19 @@ function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscover
   const topicVisibleRows = () => (fontScale() >= 1.75 ? 3 : fontScale() >= 1.25 ? 2 : 1);
   return (
     <View
-      testID="category-tv-filters"
-      class="flex-row items-start rounded-xl bg-surface-subtle"
+      testID='category-tv-filters'
+      class='flex-row items-start rounded-xl bg-surface-subtle'
       style={{ gap: space('sm'), paddingHorizontal: space('md'), paddingVertical: space('xs') }}
     >
-      <View class="flex-1 min-w-0">{filterGroup('genre', t('category.dimension.genre'))}</View>
-      <View class="flex-1 min-w-0">{filterGroup('sort', t('category.dimension.sort'))}</View>
-      <View class="flex-1 min-w-0">
+      <View class='flex-1 min-w-0'>{filterGroup('genre', t('category.dimension.genre'))}</View>
+      <View class='flex-1 min-w-0'>{filterGroup('sort', t('category.dimension.sort'))}</View>
+      <View class='flex-1 min-w-0'>
         <Scroll
-          testID="discover-theme-filters"
+          testID='discover-theme-filters'
           style={{
-            height:
-              controlMetrics('sm').height * topicVisibleRows() +
-              RING_RESERVE * 2 +
-              space('xs') * (topicVisibleRows() - 1),
+            height: controlMetrics('sm').height * topicVisibleRows()
+              + RING_RESERVE * 2
+              + space('xs') * (topicVisibleRows() - 1),
             flexGrow: 0,
           }}
           contentStyle={{ paddingHorizontal: RING_RESERVE }}
@@ -71,12 +70,12 @@ function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscover
           {filterGroup('category_dim_theme', t('category.dimension.theme'))}
         </Scroll>
       </View>
-      <View class="shrink-0" style={{ paddingTop: RING_RESERVE }}>
+      <View class='shrink-0' style={{ paddingTop: RING_RESERVE }}>
         <Button
-          testID="discover-calendar"
+          testID='discover-calendar'
           class={tvFocusClass()}
-          size="sm"
-          variant="outline"
+          size='sm'
+          variant='outline'
           onPress={() => props.store.navigate('calendar')}
           accessibilityLabel={t('nav.newReleases')}
         >
@@ -99,18 +98,18 @@ export function Discover(props: { store: Store }) {
   const header = () => (
     <View style={{ gap: space('md') }}>
       <ProviderFilter
-        target="tv"
+        target='tv'
         value={category.provider()}
         items={props.store.pageProviderOptions('discover')}
         onChange={(value) => props.store.setPageProvider('discover', value)}
-        testID="discover-provider"
+        testID='discover-provider'
         onSource={props.store.categorySource}
         onNavigate={props.store.noteFocusIntent}
       />
       <TvFilters store={props.store} page={page} />
       <If when={category.stale()}>
         <Text
-          class="text-muted-foreground"
+          class='text-muted-foreground'
           android={{ accessibilityLiveRegion: 'polite' }}
           style={{
             fontSize: textSize('meta'),
@@ -125,13 +124,13 @@ export function Discover(props: { store: Store }) {
         <View onLayout={({ bounds }) => tvGridWidth.set(bounds.size.width)}>
           <SkeletonRegion
             label={t('browse.loading')}
-            testID="category-pending"
-            class="flex-row"
+            testID='category-pending'
+            class='flex-row'
             style={{ gap: space('md'), paddingVertical: space('xs') }}
           >
             <Each of={Array.from({ length: tvCount() }, (_, index) => index)}>
               {() => (
-                <View accessibilityElementsHidden class="flex-1" style={{ gap: space('sm') }}>
+                <View accessibilityElementsHidden class='flex-1' style={{ gap: space('sm') }}>
                   <Skeleton
                     style={{ width: tvCardWidth(), height: posterCoverHeight(tvCardWidth()) }}
                   />
@@ -144,15 +143,15 @@ export function Discover(props: { store: Store }) {
         </View>
       </If>
       <If when={page.empty()}>
-        <View class="items-start gap-4">
-          <UiText role="body">
+        <View class='items-start gap-4'>
+          <UiText role='body'>
             {category.data()?.has_more ? page.emptyTitle() : t('browse.emptyHint')}
           </UiText>
           <If when={page.hasFilters()}>
             <Button
-              testID="category-clear"
+              testID='category-clear'
               class={tvFocusClass()}
-              variant="ghost"
+              variant='ghost'
               onPress={page.clearFilters}
               accessibilityLabel={t('browse.clearFilters')}
             >
@@ -169,7 +168,7 @@ export function Discover(props: { store: Store }) {
   const footer = () => (
     <BrowsePaginationTail
       paging={page.paging}
-      testID="category-more"
+      testID='category-more'
       tv
       focusGuard={props.store.focusGuard}
     />

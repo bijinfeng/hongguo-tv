@@ -1,7 +1,13 @@
-import { cleanup, effect, token, View, windowSize, type ViewRef } from 'nsh';
+import { cleanup, effect, token, View, type ViewRef, windowSize } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
-import { focusClass, formatDownloadBytes, space, UiText, useErrorToast } from '@hongguo/ui';
+import {
+  focusClass,
+  formatDownloadBytes,
+  space,
+  UiText,
+  useErrorToast,
+} from '../../../../ui/src/index';
 import {
   isUpdateBusy,
   updatePrimaryAction,
@@ -19,8 +25,9 @@ function inlineStatus(state: Updates): string {
   if (state.phase() === 'downloading') {
     const received = state.received();
     const total = state.total();
-    const percentage =
-      total && total > 0 ? Math.min(100, Math.floor((received / total) * 100)) : undefined;
+    const percentage = total && total > 0
+      ? Math.min(100, Math.floor((received / total) * 100))
+      : undefined;
     const progress = formatDownloadBytes(received, total);
     return percentage === undefined
       ? t('updates.status.downloadingProgress', { progress })
@@ -74,11 +81,11 @@ export function UpdateInlineActions(props: { updates: Updates; focusGuard?: () =
       <If when={!!inlineStatus(state)}>
         <View class={compact() ? 'w-full' : undefined}>
           <UiText
-            role="meta"
+            role='meta'
             tone={errorPhases.includes(state.phase()) ? 'error' : 'muted'}
             align={compact() ? 'start' : 'end'}
             lines={compact() ? 0 : 1}
-            testID="update-inline-status"
+            testID='update-inline-status'
           >
             {inlineStatus(state)}
           </UiText>
@@ -89,11 +96,9 @@ export function UpdateInlineActions(props: { updates: Updates; focusGuard?: () =
       >
         <View class={compact() ? 'w-full' : undefined}>
           <Button
-            testID={
-              state.phase() === 'downloading'
-                ? 'update-cancel-download'
-                : 'navigation-primary-update'
-            }
+            testID={state.phase() === 'downloading'
+              ? 'update-cancel-download'
+              : 'navigation-primary-update'}
             ref={(ref) => {
               primary = ref;
             }}
@@ -123,38 +128,38 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
   const state = props.updates;
   const toastErrors = useErrorToast(state.error);
   const visible = () =>
-    ['downloading', 'cancelling', 'staged', 'interrupted'].includes(state.phase()) ||
-    (!toastErrors && !!state.error()) ||
-    (state.phase() === 'installError' && !!state.update()) ||
-    !!state.update()?.notes ||
-    (['available', 'ready'].includes(state.phase()) && !!state.update()?.size);
+    ['downloading', 'cancelling', 'staged', 'interrupted'].includes(state.phase())
+    || (!toastErrors && !!state.error())
+    || (state.phase() === 'installError' && !!state.update())
+    || !!state.update()?.notes
+    || (['available', 'ready'].includes(state.phase()) && !!state.update()?.size);
   return (
     <If when={visible()}>
       <View
-        class="gap-4 border-b last:border-b-0"
+        class='gap-4 border-b last:border-b-0'
         style={{ paddingVertical: space('md'), borderBottomColor: token('divider-subtle') }}
-        testID="update-inline-facts"
+        testID='update-inline-facts'
       >
         <If when={['downloading', 'cancelling'].includes(state.phase())}>
-          <View class="gap-2">
-            <UiText role="title">{t('updates.inline.downloadWillVerify')}</UiText>
-            <UiText role="body" tone="muted">
+          <View class='gap-2'>
+            <UiText role='title'>{t('updates.inline.downloadWillVerify')}</UiText>
+            <UiText role='body' tone='muted'>
               {t('updates.inline.downloadBackgroundHint')}
             </UiText>
           </View>
         </If>
         <If when={!toastErrors && state.error()}>
-          <UiText role="body" tone="error">
+          <UiText role='body' tone='error'>
             {state.error()}
           </UiText>
         </If>
         <If when={state.phase() === 'staged'}>
-          <UiText role="meta" tone="muted">
+          <UiText role='meta' tone='muted'>
             {t('updates.inline.stagedHint')}
           </UiText>
         </If>
         <If when={state.phase() === 'interrupted'}>
-          <UiText role="meta" tone="muted">
+          <UiText role='meta' tone='muted'>
             {t('updates.inline.interruptedHint')}
           </UiText>
         </If>
@@ -162,9 +167,9 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
           <View>
             <Button
               class={focusClass()}
-              variant="ghost"
-              size="sm"
-              testID="update-redownload"
+              variant='ghost'
+              size='sm'
+              testID='update-redownload'
               onPress={() => void state.redownload()}
               accessibilityLabel={t('updates.action.downloadAgain')}
             >
@@ -173,19 +178,17 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
           </View>
         </If>
         <If
-          when={
-            state.update()?.notes ||
-            (['available', 'ready'].includes(state.phase()) && state.update()?.size)
-          }
+          when={state.update()?.notes
+            || (['available', 'ready'].includes(state.phase()) && state.update()?.size)}
         >
-          <View class="flex-row flex-wrap items-start justify-between gap-4">
+          <View class='flex-row flex-wrap items-start justify-between gap-4'>
             <If when={state.update()?.notes}>
-              <View class="flex-1 min-w-0 gap-2">
+              <View class='flex-1 min-w-0 gap-2'>
                 <ReleaseNotes notes={state.update()?.notes} />
               </View>
             </If>
             <If when={['available', 'ready'].includes(state.phase()) && state.update()?.size}>
-              <UiText role="meta" tone="muted">
+              <UiText role='meta' tone='muted'>
                 {t('updates.inline.packageSize', { size: updateSizeText(state.update()!.size!) })}
               </UiText>
             </If>

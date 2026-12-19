@@ -1,10 +1,10 @@
 import { cleanup, computed, linkedSignal, signal } from 'nsh';
 import { t } from 'nsh/i18n';
 import { errorMessage } from './error-messages';
-import { resolveText, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText } from './i18n';
 import { observeAccountLibraryState } from './account-library-observer';
 
-import type { GuestHistoryImportResult } from '@hongguo/core-client';
+import type { GuestHistoryImportResult } from '../../core-client/src/index';
 
 import type { Store } from './store';
 
@@ -64,8 +64,9 @@ export function createAccountLibrary(
     try {
       await store.accountCommand({ action: 'sync' });
     } catch (cause) {
-      if (!disposed && scope() === owned)
+      if (!disposed && scope() === owned) {
         failureText.set(errorMessage(cause, 'errors.operation.sync'));
+      }
     } finally {
       if (!disposed) busy.set(undefined);
     }
@@ -86,8 +87,9 @@ export function createAccountLibrary(
         confirmation.set(undefined);
       }
     } catch (cause) {
-      if (!disposed && scope() === owned)
+      if (!disposed && scope() === owned) {
         failureText.set(errorMessage(cause, 'errors.operation.mergeUnconfirmed'));
+      }
     } finally {
       if (!disposed) busy.set(undefined);
     }
@@ -96,8 +98,9 @@ export function createAccountLibrary(
   const returnImportFocus = () => {
     const source = returnSource;
     returnSource = undefined;
-    if (source && !disposed && active() && source.scope === scope() && source.owns())
+    if (source && !disposed && active() && source.scope === scope() && source.owns()) {
       source.restore(available() > 0 ? 'import' : 'history');
+    }
   };
   return {
     signedIn,
@@ -118,11 +121,12 @@ export function createAccountLibrary(
     resultMessage: () => {
       const imported = result();
       if (!imported) return '';
-      if (imported.remaining)
+      if (imported.remaining) {
         return t('library.import.resultRemaining', {
           imported: imported.imported,
           remaining: imported.remaining,
         });
+      }
       return imported.imported
         ? t('library.import.result', { imported: imported.imported })
         : t('library.import.resultNone');

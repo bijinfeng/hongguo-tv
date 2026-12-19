@@ -1,6 +1,6 @@
 import { cleanup, effect, signal, Text, untracked, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { configureTransport, type HistoryChange, type Library } from '@hongguo/core-client';
+import { configureTransport, type HistoryChange, type Library } from '../../core-client/src/index';
 import { createStore, type Store } from '../src/store';
 
 /** Retained diagnostics around real store owners; synthetic writes require explicit completion. */
@@ -40,16 +40,18 @@ export function LibraryLifecycleFixture() {
           const session = url.searchParams.get('session_id') ?? '';
           const operation = url.searchParams.get('operation_id') ?? '';
           const owned = sessions.get(session);
-          if (!owned || owned.owner !== owner)
+          if (!owned || owned.owner !== owner) {
             return Promise.reject(new Error('Unknown fixture session'));
+          }
           if (owned.receipts.has(operation)) return Promise.resolve(owned.receipts.get(operation));
           const change = JSON.parse(JSON.stringify(body)) as HistoryChange;
           if (
-            change.action !== 'progress' &&
-            change.action !== 'remove' &&
-            change.action !== 'clear'
-          )
+            change.action !== 'progress'
+            && change.action !== 'remove'
+            && change.action !== 'clear'
+          ) {
             return Promise.reject(new Error('Unexpected fixture history action'));
+          }
           record(
             `${owner}-write-${change.action === 'progress' ? change.position : change.action}`,
           );
@@ -57,7 +59,7 @@ export function LibraryLifecycleFixture() {
             pending.push({
               owner,
               complete() {
-                if (change.action === 'progress')
+                if (change.action === 'progress') {
                   persisted.set({
                     owner_id: '',
                     favorites: [],
@@ -73,17 +75,17 @@ export function LibraryLifecycleFixture() {
                       },
                     ],
                   });
-                else
+                } else {
                   persisted.set({
                     owner_id: '',
                     favorites: [],
-                    entries:
-                      change.action === 'clear'
-                        ? []
-                        : persisted().entries.filter(
-                            (entry) => entry.drama.series_id !== change.series_id,
-                          ),
+                    entries: change.action === 'clear'
+                      ? []
+                      : persisted().entries.filter(
+                        (entry) => entry.drama.series_id !== change.series_id,
+                      ),
                   });
+                }
                 const receipt = {
                   session_id: session,
                   operation_id: operation,
@@ -91,7 +93,9 @@ export function LibraryLifecycleFixture() {
                 };
                 owned.receipts.set(operation, receipt);
                 record(
-                  `${owner}-committed-${change.action === 'progress' ? change.position : change.action}`,
+                  `${owner}-committed-${
+                    change.action === 'progress' ? change.position : change.action
+                  }`,
                 );
                 resolve(receipt);
               },
@@ -133,8 +137,9 @@ export function LibraryLifecycleFixture() {
       ready = true;
       untracked(() => {
         if (id === 'old') oldReady.set(true);
-        if (id === 'new' && clearOnMount)
+        if (id === 'new' && clearOnMount) {
           void store.historyManagement.clear().then(() => record('new-cleared'));
+        }
       });
     });
     cleanup(() => record(`${id}-unmounted`));
@@ -143,36 +148,33 @@ export function LibraryLifecycleFixture() {
   transport('old');
   const count = (prefix: string) => events().filter((event) => event.startsWith(prefix)).length;
   return (
-    <View class="flex-1 bg-background gap-2 p-4">
-      <View class="flex-row flex-wrap gap-2">
+    <View class='flex-1 bg-background gap-2 p-4'>
+      <View class='flex-row flex-wrap gap-2'>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => {
             if (!oldStore) return;
             void save(oldStore, 20);
             mounted.set('');
           }}
-          accessibilityLabel="丢弃旧宿主"
+          accessibilityLabel='丢弃旧宿主'
         >
           {'丢弃旧宿主'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => {
             if (!oldStore) return;
             void save(oldStore, 1);
             close(oldStore);
             mounted.set('');
           }}
-          accessibilityLabel="排空旧宿主"
+          accessibilityLabel='排空旧宿主'
         >
           {'排空旧宿主'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => {
             if (!oldStore) return;
             void save(oldStore, 20);
@@ -182,14 +184,14 @@ export function LibraryLifecycleFixture() {
             transport('new');
             mounted.set('new');
           }}
-          accessibilityLabel="接管并清空"
+          accessibilityLabel='接管并清空'
         >
           {'接管并清空'}
         </Button>
-        <Button variant="outline" onPress={() => finish('old')} accessibilityLabel="完成旧写入">
+        <Button variant='outline' onPress={() => finish('old')} accessibilityLabel='完成旧写入'>
           {'完成旧写入'}
         </Button>
-        <Button variant="outline" onPress={() => finish('new')} accessibilityLabel="完成新写入">
+        <Button variant='outline' onPress={() => finish('new')} accessibilityLabel='完成新写入'>
           {'完成新写入'}
         </Button>
       </View>
@@ -199,8 +201,8 @@ export function LibraryLifecycleFixture() {
       <Text>{`new-sessions:${count('new-session')}`}</Text>
       <Text>{`persisted:${persisted().entries[0]?.position ?? 'none'}`}</Text>
       <Text>{events().join('|')}</Text>
-      <If when={mounted() === 'old'}>{() => <Owner id="old" />}</If>
-      <If when={mounted() === 'new'}>{() => <Owner id="new" />}</If>
+      <If when={mounted() === 'old'}>{() => <Owner id='old' />}</If>
+      <If when={mounted() === 'new'}>{() => <Owner id='new' />}</If>
     </View>
   );
 }

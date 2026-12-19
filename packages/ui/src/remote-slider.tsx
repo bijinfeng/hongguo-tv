@@ -1,14 +1,14 @@
 import { Slider as BaseSlider } from 'nsh-longbridge';
-import { Text, View, signal, effect, cleanup, keymap, token, type ViewRef } from 'nsh';
+import { cleanup, effect, keymap, signal, Text, token, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import {
   controlMetrics,
+  type ControlSize,
   focusClass,
   focusRingClass,
   space,
-  weight,
   UiTarget,
-  type ControlSize,
+  weight,
 } from './foundation';
 
 /** A controlled numeric preview with a separate completion event. */
@@ -79,13 +79,13 @@ export function RemoteSlider(props: RemoteSliderProps) {
     const enter = keymap.bind('enter', activate);
     const adjust = editing()
       ? keymap.bind(
-          {
-            left: () => preview(-1),
-            right: () => preview(1),
-            escape: cancel,
-          },
-          { repeat: true },
-        )
+        {
+          left: () => preview(-1),
+          right: () => preview(1),
+          escape: cancel,
+        },
+        { repeat: true },
+      )
       : undefined;
     cleanup(() => {
       enter();
@@ -96,7 +96,7 @@ export function RemoteSlider(props: RemoteSliderProps) {
     <View
       ref={(ref) => (adjustment = ref)}
       testID={props.testID ? `${props.testID}-adjust` : undefined}
-      role="adjustable"
+      role='adjustable'
       accessibilityLabel={props.label}
       accessibilityHint={editing() ? t('ui.slider.editHint') : t('ui.slider.idleHint')}
       accessibilityValue={{ min: props.min ?? 0, max: props.max, now: props.value }}
@@ -117,7 +117,9 @@ export function RemoteSlider(props: RemoteSliderProps) {
         focused.set(false);
         if (editing()) cancel();
       }}
-      class={`${focusClass('slider') || focusRingClass(4)} ${target() === 'tv' ? 'disabled:opacity-50' : ''}`}
+      class={`${focusClass('slider') || focusRingClass(4)} ${
+        target() === 'tv' ? 'disabled:opacity-50' : ''
+      }`}
       style={{ gap: space('xs') }}
     >
       <Text

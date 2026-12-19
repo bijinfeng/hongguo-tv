@@ -5,13 +5,13 @@ import { CalendarDays } from 'nsh-icon-lucide';
 import {
   AccountActionButton,
   AccountActionNotice,
-  actionVariant,
   type ActionNoticeProps,
   type ActionSurface,
+  actionVariant,
 } from './FollowAction';
 import { createPersonalPageFocus, personalAccountScope } from './business-row';
 import { sameReservationTarget } from './pages/reservation-labels';
-import type { ReservationTarget } from '@hongguo/core-client';
+import type { ReservationTarget } from '../../core-client/src/index';
 import type { Store } from './store';
 
 export { sameReservationTarget } from './pages/reservation-labels';
@@ -51,19 +51,19 @@ export function ReservationAction(
   // The controller's membership is unknown once its snapshot goes stale.
   const membership = () => (props.target ? reservations.membership(props.target) : undefined);
   const blocked = () =>
-    !reservations.snapshot() ||
-    reservations.loading() ||
-    reservations.stale() ||
-    reservations.busy();
+    !reservations.snapshot()
+    || reservations.loading()
+    || reservations.stale()
+    || reservations.busy();
   const pending = () =>
-    sameReservationTarget(reservations.mutation()?.target, props.target) &&
-    reservations.mutation()?.state === 'pending';
+    sameReservationTarget(reservations.mutation()?.target, props.target)
+    && reservations.mutation()?.state === 'pending';
   const label = () =>
     !props.target
       ? t('reminders.action.notOpen')
       : membership() === true
-        ? t('reminders.action.reminderSet')
-        : t('reminders.action.remindMe');
+      ? t('reminders.action.reminderSet')
+      : t('reminders.action.remindMe');
   effect(() => {
     const plan = returnFocus();
     if (!plan || plan === settledReturnFocus) return;
@@ -90,8 +90,9 @@ export function ReservationAction(
     if (!signedIn()) {
       let returnHandled = false;
       props.store.accountPage(() => {
-        if (returnHandled || !focus.active() || !sameReservationTarget(target, props.target))
+        if (returnHandled || !focus.active() || !sameReservationTarget(target, props.target)) {
           return;
+        }
         returnHandled = true;
         // Signing in may legitimately change owner. Only the account on the returned route can
         // claim this new plan; a later owner/season/lifecycle change invalidates it.
@@ -124,7 +125,7 @@ export function ReservationNotice(props: ActionNoticeProps & { store: Reservatio
     <AccountActionNotice
       store={props.store}
       controller={props.store.reservations}
-      subject="reminders"
+      subject='reminders'
       active={props.active}
       testID={props.testID}
       showInitialLoading={props.showInitialLoading}

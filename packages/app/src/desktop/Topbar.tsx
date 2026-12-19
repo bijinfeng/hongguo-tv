@@ -1,5 +1,5 @@
-import { Logo } from '@hongguo/ui';
-import { View, type ImageAsset } from 'nsh';
+import { Logo } from '../../../ui/src/index';
+import { type ImageAsset, View } from 'nsh';
 import { SearchForm } from '../SearchForm';
 import { desktopSidebarWidth } from '../shell/ContentColumn';
 import { titleBarContentInset } from './TitleBar';
@@ -19,12 +19,12 @@ export function Topbar(props: { store: Store; logoMark: ImageAsset }) {
       desktopSidebarWidth() - titleBarContentInset('left') + titleBarContentInset('right'),
     );
   return (
-    <View class="w-full flex-row items-center">
-      <View class="items-start" style={{ width: brandLaneWidth(), flexShrink: 0 }}>
-        <Logo mark={props.logoMark} size="compact" />
+    <View class='w-full flex-row items-center'>
+      <View class='items-start' style={{ width: brandLaneWidth(), flexShrink: 0 }}>
+        <Logo mark={props.logoMark} size='compact' />
       </View>
-      <View class="flex-1 min-w-0 flex-row justify-center">
-        <View class="w-full" style={{ maxWidth: 480 }}>
+      <View class='flex-1 min-w-0 flex-row justify-center'>
+        <View class='w-full' style={{ maxWidth: 480 }}>
           <SearchForm store={props.store} />
         </View>
       </View>

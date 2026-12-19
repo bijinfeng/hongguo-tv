@@ -1,7 +1,7 @@
 import { Input as OfficialInput, type InputRef } from 'nsh-longbridge';
 import { type InputHostProps } from 'nsh';
 import { t } from 'nsh/i18n';
-import { tvFocusClass, type ControlSize } from './foundation';
+import { type ControlSize, tvFocusClass } from './foundation';
 
 /** Shared application-search input; the caller supplies the current validation explanation. */
 export interface SearchInputProps {
@@ -23,7 +23,7 @@ export interface SearchInputProps {
 export function SearchInput(props: SearchInputProps) {
   return (
     <OfficialInput
-      testID="search-input"
+      testID='search-input'
       ref={(node) => props.inputRef?.(node)}
       value={props.value}
       onChange={({ value }) => props.onChange(value)}
@@ -34,7 +34,7 @@ export function SearchInput(props: SearchInputProps) {
       invalid={props.invalid}
       expanded={props.expanded}
       size={props.size}
-      role="combobox"
+      role='combobox'
       placeholder={t('ui.search.placeholder')}
       accessibilityLabel={t('ui.search.inputLabel')}
       accessibilityDescription={props.description}

@@ -1,9 +1,9 @@
 import { signal } from 'nsh';
 import { t } from 'nsh/i18n';
-import type { Drama } from '@hongguo/core-client';
+import type { Drama } from '../../core-client/src/index';
 import type { Store } from './store';
 import { errorMessage } from './error-messages';
-import { resolveText, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText } from './i18n';
 
 /** Both detail layouts use the selected series and the store's durable membership. */
 export function createDetailFavorite(
@@ -27,22 +27,22 @@ export function createDetailFavorite(
       summary()?.content_type,
     ]);
   const enabled = () =>
-    active() &&
-    !!summary() &&
-    summary()?.content_type !== '1003' &&
-    !!store.library() &&
-    !!store.account() &&
-    (store.account()?.owner_id ?? '') === (store.library()?.owner_id ?? '');
+    active()
+    && !!summary()
+    && summary()?.content_type !== '1003'
+    && !!store.library()
+    && !!store.account()
+    && (store.account()?.owner_id ?? '') === (store.library()?.owner_id ?? '');
   const ownedOperation = () => {
     const job = store.favoriteOperation();
-    return job?.ownerId === (store.library()?.owner_id ?? '') &&
-      job?.ownerEpoch === store.account()?.owner_epoch
+    return job?.ownerId === (store.library()?.owner_id ?? '')
+        && job?.ownerEpoch === store.account()?.owner_epoch
       ? job
       : undefined;
   };
   const operation = () =>
-    ownedOperation()?.seriesId === summary()?.series_id &&
-    (ownedOperation()?.providerId ?? 'hongguo') === (summary()?.provider_id ?? 'hongguo')
+    ownedOperation()?.seriesId === summary()?.series_id
+      && (ownedOperation()?.providerId ?? 'hongguo') === (summary()?.provider_id ?? 'hongguo')
       ? ownedOperation()
       : undefined;
   const recovery = () =>
@@ -56,19 +56,21 @@ export function createDetailFavorite(
     if (!enabled()) return;
     const drama = summary()!;
     const job = recovery();
-    if (retry ? !['failed', 'unresolved'].includes(job?.status ?? '') : unsettled() || failed())
+    if (retry ? !['failed', 'unresolved'].includes(job?.status ?? '') : unsettled() || failed()) {
       return;
+    }
     const owned = key();
     failure.set(undefined);
     try {
       if (retry) await store.retryFavorite(job!.id);
       else await store.setFavorite(drama, !store.isFavorite(drama));
     } catch (cause) {
-      if (active() && owned === key())
+      if (active() && owned === key()) {
         failure.set({
           key: owned,
           message: errorMessage(cause, 'errors.operation.favoriteSaveRetry'),
         });
+      }
     }
   };
   return {
@@ -80,20 +82,20 @@ export function createDetailFavorite(
       !operation() && recovery()?.status === 'unresolved'
         ? t('favorites.retry.confirmPrevious')
         : operation()?.status === 'unresolved'
-          ? t('favorites.retry.confirmCurrent')
-          : operation()?.value
-            ? t('favorites.retry.favorite')
-            : t('favorites.retry.unfavorite'),
+        ? t('favorites.retry.confirmCurrent')
+        : operation()?.value
+        ? t('favorites.retry.favorite')
+        : t('favorites.retry.unfavorite'),
     message: () => {
       const job = operation();
       const failedMessage = failed()
-        ? (job?.errorText ? resolveText(job.errorText) : job?.error) ||
-          t('favorites.result.unconfirmed')
+        ? (job?.errorText ? resolveText(job.errorText) : job?.error)
+          || t('favorites.result.unconfirmed')
         : '';
       return (
-        (failure()?.key === key() ? resolveText(failure()?.message) : '') ||
-        failedMessage ||
-        (!operation() && ownedOperation()?.status === 'unresolved'
+        (failure()?.key === key() ? resolveText(failure()?.message) : '')
+        || failedMessage
+        || (!operation() && ownedOperation()?.status === 'unresolved'
           ? t('favorites.previous.unconfirmed')
           : '')
       );

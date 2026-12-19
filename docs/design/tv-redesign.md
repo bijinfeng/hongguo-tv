@@ -119,9 +119,9 @@ TV 布局通过 `packages/ui` 的 `tvSpace(role)` 读取语义间距；它从现
 ## 验证
 
 ```sh
-pnpm ui:test --target tv
-pnpm ui:preview --target tv
-pnpm dev --target tv
+cargo xtask ui test --target tv
+cargo xtask ui preview --target tv
+cargo xtask dev --target tv
 ```
 
-`ui:test` 输出 960×540 的浅深页面截图；token 尺寸由 `packages/app/test/layout-contract.tsx` 在真实应用上断言。浏览器宿主不证明 Android 安装、物理遥控、原生可访问性、真实账号、解码或观看距离。当前通过范围与开放失败见[功能台账](../feature-ledger.md#tv-v4-组件化重设计)。
+`ui test` 输出 960×540 的浅深页面截图；token 尺寸由 `packages/app/test/layout-contract.tsx` 在真实应用上断言。浏览器宿主不证明 Android 安装、物理遥控、原生可访问性、真实账号、解码或观看距离。当前通过范围与开放失败见[功能台账](../feature-ledger.md#tv-v4-组件化重设计)。

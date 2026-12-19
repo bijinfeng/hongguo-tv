@@ -1,7 +1,13 @@
 import { Rankings as SharedRankings, type RankingsLayout } from '../pages/Rankings';
-import { View, fontScale } from 'nsh';
+import { fontScale, View } from 'nsh';
 import { rankingCardWidth, rankingColumns, rankingGutter } from '../pages/rankings/RankingsList';
-import { compactPosterWidth, posterCoverHeight, ProviderFilter, space, tvSpace } from '@hongguo/ui';
+import {
+  compactPosterWidth,
+  posterCoverHeight,
+  ProviderFilter,
+  space,
+  tvSpace,
+} from '../../../ui/src/index';
 
 import type { Store } from '../store';
 
@@ -38,18 +44,18 @@ export const tvRankingsLayout: RankingsLayout = {
   },
   frame: ({ toolbar, state, results, onHeight }) => (
     <View
-      testID="rankings-page"
+      testID='rankings-page'
       onLayout={({ bounds }) => onHeight(bounds.size.height)}
-      class="flex-1 min-h-0"
+      class='flex-1 min-h-0'
       style={{
         gap: tvSpace('page'),
       }}
     >
-      <View class="flex-1 min-h-0 flex-row" style={{ gap: space('md') }}>
-        <View class="min-h-0" style={{ width: fontScale() >= 1.75 ? 184 : 144, flexShrink: 0 }}>
+      <View class='flex-1 min-h-0 flex-row' style={{ gap: space('md') }}>
+        <View class='min-h-0' style={{ width: fontScale() >= 1.75 ? 184 : 144, flexShrink: 0 }}>
           {toolbar}
         </View>
-        <View class="flex-1 min-h-0" style={{ gap: tvSpace('heading') }}>
+        <View class='flex-1 min-h-0' style={{ gap: tvSpace('heading') }}>
           {state}
           {results}
         </View>
@@ -73,11 +79,11 @@ export function Rankings(props: { store: Store }) {
       onPrimary={(ref) => props.store.primaryRef('rankings', ref)}
       sourceFilter={
         <ProviderFilter
-          target="tv"
+          target='tv'
           value={props.store.rankings.provider()}
           items={props.store.pageProviderOptions('rankings')}
           onChange={(value) => props.store.setPageProvider('rankings', value)}
-          testID="rankings-provider"
+          testID='rankings-provider'
           onSource={props.store.rememberSource}
           onNavigate={props.store.noteFocusIntent}
         />

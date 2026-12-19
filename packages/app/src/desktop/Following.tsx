@@ -6,10 +6,10 @@ import {
   CardControls,
   ContentArrival,
   Cover,
-  UiText,
   radius,
   space,
-} from '@hongguo/ui';
+  UiText,
+} from '../../../ui/src/index';
 import { List, View } from 'nsh';
 import { ChevronRight, RefreshCw } from 'nsh-icon-lucide';
 import { FollowNotice } from '../FollowAction';
@@ -18,16 +18,16 @@ import { PageScroll } from './PageScroll';
 import { businessCover } from '../business-row';
 import { dramaTitle } from '../content-labels';
 import {
-  FollowingEmpty,
-  FollowingSkeleton,
   createFollowingPageState,
   followCaption,
-  followRowActions,
+  FollowingEmpty,
   type FollowingPageState,
   type FollowingRegister,
+  FollowingSkeleton,
+  followRowActions,
 } from '../pages/Following';
 
-import type { FollowItem } from '@hongguo/core-client';
+import type { FollowItem } from '../../../core-client/src/index';
 import type { Store } from '../store';
 
 const rowFrame = () => ({
@@ -41,15 +41,15 @@ const rowFrame = () => ({
 export function Following(props: { store: Store }) {
   const page = createFollowingPageState(props);
   return (
-    <PageScroll testID="following-page" top={24} gap={space('md')} onScrollSettled={page.capture}>
-      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
-        <UiText role="page">{t('following.title')}</UiText>
+    <PageScroll testID='following-page' top={24} gap={space('md')} onScrollSettled={page.capture}>
+      <View class='flex-row flex-wrap items-center justify-between' style={{ gap: space('md') }}>
+        <UiText role='page'>{t('following.title')}</UiText>
         {/* Refresh exists to re-read the follow list; signed out there is nothing to re-read, and a
             permanently disabled button next to the page's one real action only competes with it. */}
         <If when={page.signedIn()}>
           <Button
-            variant="outline"
-            testID="following-refresh"
+            variant='outline'
+            testID='following-refresh'
             loading={page.follow.loading()}
             disabled={!page.active() || page.mutationPending()}
             ref={page.refreshRef}
@@ -62,10 +62,10 @@ export function Following(props: { store: Store }) {
         </If>
       </View>
       <If when={!page.signedIn()}>
-        <View class="rounded-xl bg-surface-subtle">
+        <View class='rounded-xl bg-surface-subtle'>
           <SignedOut
-            testID="following-signed-out"
-            subject="following"
+            testID='following-signed-out'
+            subject='following'
             benefit={t('following.benefit')}
           />
         </View>
@@ -73,7 +73,7 @@ export function Following(props: { store: Store }) {
       <FollowNotice
         store={props.store}
         active={page.active()}
-        testID="following-state"
+        testID='following-state'
         showInitialLoading={false}
       />
       <If when={page.signedIn() && page.follow.loading() && !page.follow.snapshot()}>
@@ -87,15 +87,15 @@ export function Following(props: { store: Store }) {
         <FollowingEmpty page={page} />
       </If>
       <If when={page.signedIn() && page.follow.snapshot()}>
-        <ContentArrival class="flex-1">
+        <ContentArrival class='flex-1'>
           <List
             ref={page.list}
-            testID="following-list"
-            viewport="parent"
+            testID='following-list'
+            viewport='parent'
             each={page.items()}
             keyExtractor={(item) => item.series_id}
             estimatedItemSize={businessCover.card.height + 2 * space('sm')}
-            class="w-full"
+            class='w-full'
             contentStyle={{
               paddingVertical: space('xs'),
               paddingHorizontal: undefined,
@@ -130,15 +130,15 @@ function DesktopFollowRow(props: {
         <Cover
           src={props.item.drama?.cover_fallback || props.item.drama?.cover}
           title={title()}
-          class="w-full h-full"
+          class='w-full h-full'
           compactPlaceholder
         />
       </View>
-      <View class="flex-1 min-w-0 flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
-        <View class="min-w-0 grow shrink basis-48" style={{ gap: space('xxs') }}>
-          <UiText role="content-title">{title()}</UiText>
+      <View class='flex-1 min-w-0 flex-row flex-wrap items-center' style={{ gap: space('xs') }}>
+        <View class='min-w-0 grow shrink basis-48' style={{ gap: space('xxs') }}>
+          <UiText role='content-title'>{title()}</UiText>
           <If when={followCaption(props.item)}>
-            <UiText role="meta" tone="muted">
+            <UiText role='meta' tone='muted'>
               {followCaption(props.item)}
             </UiText>
           </If>
@@ -146,15 +146,15 @@ function DesktopFollowRow(props: {
         <CardControls
           label={t('following.row.actionsLabel', { title: title() })}
           onNavigate={props.page.noteFocusIntent}
-          class="flex-wrap max-w-full"
+          class='flex-wrap max-w-full'
         >
           <If when={props.item.drama}>
             <CardControl
               enabled={() => true}
               render={(control) => (
                 <Button
-                  variant="ghost"
-                  size="sm"
+                  variant='ghost'
+                  size='sm'
                   testID={`following-open-${props.item.series_id}`}
                   onPress={() => void props.page.openDetail(props.item)}
                   accessibilityLabel={t('library.action.viewDetailsLabel', { title: title() })}
@@ -179,8 +179,8 @@ function DesktopFollowRow(props: {
             enabled={() => !props.page.blocked()}
             render={(control) => (
               <Button
-                variant="outline"
-                size="sm"
+                variant='outline'
+                size='sm'
                 testID={`following-cancel-${props.item.series_id}`}
                 loading={props.page.pending(props.item.series_id)}
                 disabled={props.page.blocked()}

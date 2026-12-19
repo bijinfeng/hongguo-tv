@@ -1,10 +1,10 @@
-import { effect, platform, View, type ImageAsset } from 'nsh';
+import { effect, type ImageAsset, platform, View } from 'nsh';
 import { currentWindow, isAvailable } from 'nsh/desktop';
 import { Toaster } from 'nsh-longbridge';
-import { ErrorToasts, radius } from '@hongguo/ui';
+import { ErrorToasts, radius } from '../../../ui/src/index';
 import { Pages } from './Pages';
 import { Sidebar } from './Sidebar';
-import { TitleBar, TITLE_BAR_HEIGHT } from './TitleBar';
+import { TITLE_BAR_HEIGHT, TitleBar } from './TitleBar';
 import { Topbar } from './Topbar';
 
 import type { Store } from '../store';
@@ -15,8 +15,8 @@ import type { Updates } from '../updates';
 function WindowEdge() {
   return (
     <View
-      testID="window-edge"
-      class="border border-border"
+      testID='window-edge'
+      class='border border-border'
       style={{
         position: 'fixed',
         top: 0,
@@ -51,7 +51,7 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
     effect(() =>
       window.set({
         titleBar: { style: 'hidden', height: TITLE_BAR_HEIGHT, controls: 'app' },
-      }),
+      })
     );
   }
 
@@ -69,12 +69,12 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
             <Topbar store={props.store} logoMark={props.logoMark} />
           </TitleBar>
         </If>
-        <View class="flex-1 flex-row min-h-0">
+        <View class='flex-1 flex-row min-h-0'>
           <If when={!cinema()}>
             <Sidebar store={props.store} updates={props.updates} />
           </If>
           <View
-            testID="desktop-content"
+            testID='desktop-content'
             class={`flex-1 min-w-0 ${cinema() ? '' : 'overflow-hidden bg-background'}`}
             style={{ borderTopLeftRadius: cinema() ? undefined : radius('xl') }}
           >

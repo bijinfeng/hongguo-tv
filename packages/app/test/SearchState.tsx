@@ -1,6 +1,6 @@
 import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { configureTransport } from '@hongguo/core-client';
+import { configureTransport } from '../../core-client/src/index';
 import { createStore, type Store } from '../src/store';
 import { Search } from '../src/desktop/Search';
 import { SearchForm } from '../src/SearchForm';
@@ -30,13 +30,14 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
     mediaOrigin: 'http://127.0.0.1:18765',
     request(path, abort) {
       const url = new URL(path, 'http://127.0.0.1:18765');
-      if (url.pathname !== '/api/v1/search')
+      if (url.pathname !== '/api/v1/search') {
         return Promise.resolve({
           favorites: [],
           entries: [],
           logged_in: false,
           sync: { state: 'local', pending: 0 },
         });
+      }
       const term = url.searchParams.get('q');
       const cursor = url.searchParams.get('cursor');
       record(`request-${term}-${cursor ?? 'first'}`);
@@ -46,7 +47,7 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
         intro: '',
         cover: '',
       };
-      if (!cursor)
+      if (!cursor) {
         return Promise.resolve({
           items: [drama],
           source: 'app',
@@ -54,6 +55,7 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
           next_offset: 1,
           cursor: 'synthetic-next',
         });
+      }
       abort?.addEventListener('abort', () => record('cancelled'));
       return new Promise((resolve) => {
         finish = () =>
@@ -80,14 +82,14 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
       store = undefined;
     });
     return (
-      <View class="flex-1">
+      <View class='flex-1'>
         <If when={props.focus}>
           <SearchForm store={owned} />
           <If when={owned.activePage('search')}>
             <Search store={owned} />
           </If>
         </If>
-        <Text testID="search-state">
+        <Text testID='search-state'>
           {owned
             .catalog()
             ?.items.map((item) => item.series_id)
@@ -97,61 +99,54 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
     );
   }
   return (
-    <View class="flex-1 bg-background gap-3">
+    <View class='flex-1 bg-background gap-3'>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           store?.setSearchDraft('旧查询');
           store?.submit();
         }}
-        accessibilityLabel="搜索旧查询"
+        accessibilityLabel='搜索旧查询'
       >
         {'搜索旧查询'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           void store?.loadMore();
           void store?.loadMore();
         }}
-        accessibilityLabel="追加两次"
+        accessibilityLabel='追加两次'
       >
         {'追加两次'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() =>
           drive(() => {
             store?.setSearchDraft('新查询');
             store?.submit();
-          })
-        }
-        accessibilityLabel="搜索新查询"
+          })}
+        accessibilityLabel='搜索新查询'
       >
         {'搜索新查询'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => drive(() => store?.navigate('home'))}
-        accessibilityLabel="离开查询"
+        accessibilityLabel='离开查询'
       >
         {'离开查询'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => drive(() => store?.results.refetch())}
-        accessibilityLabel="刷新查询"
+        accessibilityLabel='刷新查询'
       >
         {'刷新查询'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() =>
           configureTransport({
             mediaOrigin: 'http://127.0.0.1:18766',
@@ -159,31 +154,28 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
               record('foreign');
               return {};
             },
-          })
-        }
-        accessibilityLabel="替换宿主"
+          })}
+        accessibilityLabel='替换宿主'
       >
         {'替换宿主'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() =>
           drive(() => {
             if (!props.focus) {
               finish?.();
               finish = undefined;
             }
-          })
-        }
-        accessibilityLabel="完成旧页"
+          })}
+        accessibilityLabel='完成旧页'
       >
         {'完成旧页'}
       </Button>
       <Button
-        variant="outline"
+        variant='outline'
         onPress={() => drive(() => shown.set(false))}
-        accessibilityLabel="移除查询"
+        accessibilityLabel='移除查询'
       >
         {'移除查询'}
       </Button>

@@ -1,10 +1,10 @@
 import { Icon } from 'nsh-icon';
 import { ChevronRight } from 'nsh-icon-lucide';
 import { Button } from 'nsh-longbridge';
-import { token, Text, View, type ViewRef } from 'nsh';
+import { Text, token, View, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
 
-import { controlMetrics, space, tvFocusClass, type ProductTarget } from './foundation';
+import { controlMetrics, type ProductTarget, space, tvFocusClass } from './foundation';
 
 /**
  * One destination or command drawn across the full row: the name on the leading edge, a
@@ -35,7 +35,7 @@ export function ActionRow(props: ActionRowProps) {
   return (
     <View class={props.divided ? 'border-t border-border' : undefined}>
       <Button
-        variant="ghost"
+        variant='ghost'
         ref={(ref) => {
           if (member) member.ref = ref;
           props.buttonRef?.(ref);
@@ -50,29 +50,27 @@ export function ActionRow(props: ActionRowProps) {
         }}
         onBlur={() => member?.blur()}
         onPress={props.onPress}
-        class={`group w-full ${props.leadingIcon ? 'justify-start' : ''} ${props.target === 'tv' ? tvFocusClass('row') : ''}`}
-        labelClass="flex-1 text-left"
+        class={`group w-full ${props.leadingIcon ? 'justify-start' : ''} ${
+          props.target === 'tv' ? tvFocusClass('row') : ''
+        }`}
+        labelClass='flex-1 text-left'
         labelStyle={{ numberOfLines: 1 }}
       >
         <If when={props.leadingIcon}>
           <Icon
             icon={props.leadingIcon!}
-            class={
-              props.target === 'tv'
-                ? 'text-muted-foreground group-focus/tv-focus:text-background'
-                : 'text-muted-foreground group-focus:text-foreground'
-            }
+            class={props.target === 'tv'
+              ? 'text-muted-foreground group-focus/tv-focus:text-background'
+              : 'text-muted-foreground group-focus:text-foreground'}
             size={token('icon-size-sm')}
           />
         </If>
         {props.label}
         <Icon
           icon={props.trailingIcon ?? ChevronRight}
-          class={
-            props.target === 'tv'
-              ? 'text-muted-foreground group-focus/tv-focus:text-background'
-              : 'text-muted-foreground group-focus:text-foreground'
-          }
+          class={props.target === 'tv'
+            ? 'text-muted-foreground group-focus/tv-focus:text-background'
+            : 'text-muted-foreground group-focus:text-foreground'}
           size={token('icon-size-sm')}
         />
       </Button>
@@ -83,7 +81,7 @@ export function ActionRow(props: ActionRowProps) {
             marginBottom: space('xs'),
           }}
         >
-          <Text class="text-sm text-muted-foreground">{props.description}</Text>
+          <Text class='text-sm text-muted-foreground'>{props.description}</Text>
         </View>
       </If>
     </View>

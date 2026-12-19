@@ -30,8 +30,8 @@ export function playbackForeground(
 
 export function isPlaybackCommand(value: unknown): value is PlaybackCommand {
   return (
-    typeof value === 'string' &&
-    [
+    typeof value === 'string'
+    && [
       'reveal',
       'preview-back',
       'preview-forward',
@@ -84,14 +84,16 @@ export function progressSession(
   };
   return {
     seed(time: number, total: number) {
-      if (completed || !Number.isFinite(time) || !Number.isFinite(total) || time < 0 || total < 0)
+      if (completed || !Number.isFinite(time) || !Number.isFinite(total) || time < 0 || total < 0) {
         return;
+      }
       position = time;
       duration = total;
     },
     update(time: number, total: number, playing: boolean) {
-      if (completed || !Number.isFinite(time) || !Number.isFinite(total) || time < 0 || total < 0)
+      if (completed || !Number.isFinite(time) || !Number.isFinite(total) || time < 0 || total < 0) {
         return;
+      }
       if (playing && time > position) played = true;
       position = time;
       duration = total;

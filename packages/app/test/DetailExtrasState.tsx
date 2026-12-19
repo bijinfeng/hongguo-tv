@@ -1,9 +1,9 @@
-import { Scroll, View, signal, type ScrollRef, type ViewRef } from 'nsh';
+import { Scroll, type ScrollRef, signal, View, type ViewRef } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { UiText, type ProductTarget } from '@hongguo/ui';
+import { type ProductTarget, UiText } from '../../ui/src/index';
 import { DetailExtras } from '../src/DetailExtras';
 
-import type { Drama, SeriesDetail } from '@hongguo/core-client';
+import type { Drama, SeriesDetail } from '../../core-client/src/index';
 
 import type { Store } from '../src/store';
 
@@ -73,98 +73,92 @@ export function DetailExtrasStateFixture(props: { target: ProductTarget }) {
   };
   return (
     <>
-      <View class="flex-1 bg-background p-8 gap-4">
-        <View class="flex-row flex-wrap gap-3">
+      <View class='flex-1 bg-background p-8 gap-4'>
+        <View class='flex-row flex-wrap gap-3'>
           <Button
-            variant="outline"
-            testID="extras-state-top"
-
+            variant='outline'
+            testID='extras-state-top'
             onPress={() => scroll?.scrollTo({ y: 0, animated: false })}
-            accessibilityLabel="回到顶部"
+            accessibilityLabel='回到顶部'
           >
             {'回到顶部'}
           </Button>
           <Each of={[9, 10, 11]}>
             {(size) => (
               <Button
-                variant="outline"
+                variant='outline'
                 testID={`extras-state-count-${size()}`}
-
                 onPress={() => count.set(size())}
                 accessibilityLabel={`${size()} 条作品`}
-              >{`${size()} 条作品`}</Button>
+              >
+                {`${size()} 条作品`}
+              </Button>
             )}
           </Each>
           <Button
-            variant="outline"
-            testID="extras-state-restore"
-
+            variant='outline'
+            testID='extras-state-restore'
             onPress={() => {
               alternate?.focus();
               origin?.();
             }}
-            accessibilityLabel="恢复来源"
+            accessibilityLabel='恢复来源'
           >
             {'恢复来源'}
           </Button>
           <Button
-            variant="outline"
-            testID="extras-state-interrupt"
-
+            variant='outline'
+            testID='extras-state-interrupt'
             onPress={() => {
               origin?.();
               ports.noteFocusIntent();
               alternate?.focus();
             }}
-            accessibilityLabel="恢复后产生新输入"
+            accessibilityLabel='恢复后产生新输入'
           >
             {'恢复后产生新输入'}
           </Button>
           <Button
-            variant="outline"
-            testID="extras-state-switch"
-
+            variant='outline'
+            testID='extras-state-switch'
             onPress={() => {
               collection.set(collection() === 'one' ? 'two' : 'one');
               alternate?.focus();
             }}
-            accessibilityLabel="切换集合"
+            accessibilityLabel='切换集合'
           >
             {'切换集合'}
           </Button>
           <Button
-            variant="outline"
-            testID="extras-state-unmount"
-
+            variant='outline'
+            testID='extras-state-unmount'
             onPress={() => {
               mounted.set(false);
               alternate?.focus();
             }}
-            accessibilityLabel="移除扩展"
+            accessibilityLabel='移除扩展'
           >
             {'移除扩展'}
           </Button>
           <Button
-            variant="outline"
-            testID="extras-state-active"
-
+            variant='outline'
+            testID='extras-state-active'
             onPress={() => {
               active.set(!active());
               alternate?.focus();
             }}
-            accessibilityLabel="切换活动许可"
+            accessibilityLabel='切换活动许可'
           >
             {'切换活动许可'}
           </Button>
           <Button
-            variant="outline"
-            testID="extras-state-alternate"
-
+            variant='outline'
+            testID='extras-state-alternate'
             ref={(ref) => {
               alternate = ref;
             }}
             onPress={() => alternatePresses.set(alternatePresses() + 1)}
-            accessibilityLabel="另一操作"
+            accessibilityLabel='另一操作'
           >
             {'另一操作'}
           </Button>
@@ -172,11 +166,11 @@ export function DetailExtrasStateFixture(props: { target: ProductTarget }) {
         <UiText>{`opened:${opened()} · opens:${opens()} · alternate:${alternatePresses()}`}</UiText>
         <UiText>{`active:${active()} · collection:${collection()} · mounted:${mounted()}`}</UiText>
         <Scroll
-          testID="extras-state-scroll"
+          testID='extras-state-scroll'
           ref={(ref) => {
             scroll = ref;
           }}
-          class="flex-1 min-h-0"
+          class='flex-1 min-h-0'
           contentStyle={{ padding: 8 }}
         >
           <If when={mounted()}>

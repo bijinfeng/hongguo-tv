@@ -1,4 +1,4 @@
-import { expect, type App } from 'nsh/test';
+import { type App, expect } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
@@ -232,7 +232,7 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
         const chosen = 'choice-31b';
         await app.press(`id:ranking-choice-${encodeURIComponent(finalGroup)}-${chosen}`);
         await app.waitUntil(() =>
-          app.texts().some((text) => text.includes(`rank_panel=${chosen}`)),
+          app.texts().some((text) => text.includes(`rank_panel=${chosen}`))
         );
         await app.press('id:ranking-drama:1');
         await app.waitFor('text:opened:drama:1');

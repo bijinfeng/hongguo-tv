@@ -1,4 +1,4 @@
-import { cleanup, signal, type ScrollEvent } from 'nsh';
+import { cleanup, type ScrollEvent, signal } from 'nsh';
 
 type Page = { items: readonly unknown[]; has_more: boolean; next_offset: number };
 type CursorSource = {
@@ -49,21 +49,23 @@ export function browsePagination(source: CursorSource, active: () => boolean) {
       for (let remaining = 2; owns() && remaining > 0 && !source.error(); remaining--) {
         const next = page();
         if (
-          !next?.has_more ||
-          next.items.length !== startingPage.items.length ||
-          next.next_offset <= startingPage.next_offset
-        )
+          !next?.has_more
+          || next.items.length !== startingPage.items.length
+          || next.next_offset <= startingPage.next_offset
+        ) {
           break;
+        }
         await source.loadMore();
       }
       const next = page();
       if (
-        owns() &&
-        !source.error() &&
-        next?.has_more &&
-        next.items.length === startingPage.items.length
-      )
+        owns()
+        && !source.error()
+        && next?.has_more
+        && next.items.length === startingPage.items.length
+      ) {
         manualCursor.set(next);
+      }
     } finally {
       clearTimeout(timer);
       waiting.set(false);
@@ -92,14 +94,15 @@ export function browsePagination(source: CursorSource, active: () => boolean) {
       const card = lastCard;
       return request(true).then(() => {
         if (
-          !card ||
-          !ownsFocus() ||
-          !active() ||
-          card.key !== source.key() ||
-          source.error() ||
-          needsAction()
-        )
+          !card
+          || !ownsFocus()
+          || !active()
+          || card.key !== source.key()
+          || source.error()
+          || needsAction()
+        ) {
           return;
+        }
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           if (ownsFocus() && active() && card.key === source.key()) card.restore();

@@ -1,4 +1,4 @@
-import { SettingsDivider, space } from '@hongguo/ui';
+import { SettingsDivider, space } from '../../../../ui/src/index';
 import { SettingsContent as SharedSettingsContent } from '../../pages/settings/content';
 import { SettingsAbout } from '../../pages/settings/about';
 import { SettingsAppearance } from './appearance';

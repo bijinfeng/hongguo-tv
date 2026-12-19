@@ -1,4 +1,4 @@
-import { expect, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, type StubRequest, type StubResponse, test } from 'nsh/test';
 import { open } from './open';
 
 /** Real decoder, synthetic footage, stubbed persistence. Never a live content acceptance test. */
@@ -31,8 +31,9 @@ export function registerPlayerMediaHost(
     });
     const fixture = (request: StubRequest): StubResponse => {
       const url = new URL(request.url);
-      if (url.pathname === '/api/v1/library' && request.method === 'GET')
+      if (url.pathname === '/api/v1/library' && request.method === 'GET') {
         return ok({ owner_id: '', favorites: [], entries: [] });
+      }
       if (url.pathname === '/api/v1/library/session' && request.method === 'POST') {
         if (url.search || request.body !== JSON.stringify({ owner_id: '' })) return rejected();
         librarySession++;
@@ -44,13 +45,14 @@ export function registerPlayerMediaHost(
         const session = librarySession.toString(16).padStart(32, '0');
         const id = url.searchParams.get('operation_id') ?? '';
         if (
-          !librarySession ||
-          url.searchParams.get('session_id') !== session ||
-          url.searchParams.getAll('session_id').length !== 1 ||
-          url.searchParams.getAll('operation_id').length !== 1 ||
-          [...url.searchParams.keys()].length !== 2
-        )
+          !librarySession
+          || url.searchParams.get('session_id') !== session
+          || url.searchParams.getAll('session_id').length !== 1
+          || url.searchParams.getAll('operation_id').length !== 1
+          || [...url.searchParams.keys()].length !== 2
+        ) {
           return rejected();
+        }
         const payload = request.body ?? '';
         const prior = receipts.get(id);
         if (prior) return prior.payload === payload ? prior.response : rejected();
@@ -62,13 +64,14 @@ export function registerPlayerMediaHost(
           return rejected();
         }
         if (
-          change?.action !== 'progress' ||
-          change.drama?.series_id !== drama.series_id ||
-          change.drama.episodes !== undefined ||
-          !['456', '457'].includes(change.video_id) ||
-          (change.owner_id ?? '') !== ''
-        )
+          change?.action !== 'progress'
+          || change.drama?.series_id !== drama.series_id
+          || change.drama.episodes !== undefined
+          || !['456', '457'].includes(change.video_id)
+          || (change.owner_id ?? '') !== ''
+        ) {
           return rejected();
+        }
         writes.push(change);
         nextLibraryOperation++;
         const response = ok({
@@ -80,21 +83,23 @@ export function registerPlayerMediaHost(
         return response;
       }
       if (url.pathname.startsWith('/api/v1/library')) return rejected();
-      if (url.pathname.endsWith('/account'))
+      if (url.pathname.endsWith('/account')) {
         return ok({
           logged_in: false,
           sync: { state: 'local', pending: 0 },
           qr_login_available: false,
         });
+      }
       if (url.pathname.endsWith('/search')) return ok({ items: [drama], has_more: false });
       if (url.pathname.endsWith('/series/detail')) return ok(drama);
       if (
-        url.pathname === '/api/v1/series/seasons' &&
-        request.method === 'GET' &&
-        url.search === '?series_id=123'
-      )
+        url.pathname === '/api/v1/series/seasons'
+        && request.method === 'GET'
+        && url.search === '?series_id=123'
+      ) {
         return ok({ items: [] });
-      if (url.pathname.endsWith('/play/info'))
+      }
+      if (url.pathname.endsWith('/play/info')) {
         return ok({
           path: '/minireel-proxy/media/' + (url.searchParams.get('quality') ? 'b' : 'a').repeat(64),
           vid: url.searchParams.get('vid'),
@@ -102,6 +107,7 @@ export function registerPlayerMediaHost(
           quality: '720P',
           qualities: ['720P', '480P'],
         });
+      }
       if (url.pathname.endsWith('/play/release')) return ok({ released: true });
       return { status: 404, body: { ok: false, error: 'Unknown media fixture route' } };
     };
@@ -194,8 +200,9 @@ export function registerPlayerMediaHost(
     try {
       await app.press('1.5×');
     } catch (error) {
-      if (!String(error).includes('has no native view') || !app.texts().includes('1.5×'))
+      if (!String(error).includes('has no native view') || !app.texts().includes('1.5×')) {
         throw error;
+      }
     }
     if (target === 'android') expect(app.texts().includes('1.5×')).toBe(true);
     else {

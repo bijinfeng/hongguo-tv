@@ -1,4 +1,4 @@
-import { Scroll, View, fontScale, signal } from 'nsh';
+import { fontScale, Scroll, signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import {
   BackButton,
@@ -8,9 +8,9 @@ import {
   scrollFade,
   space,
   tvSpace,
-} from '@hongguo/ui';
+} from '../../../ui/src/index';
 import { SettingsContent } from './settings/content';
-import { visibleSettingsPanels, type SettingsPanel } from '../pages/settings/content';
+import { type SettingsPanel, visibleSettingsPanels } from '../pages/settings/content';
 
 import type { Store } from '../store';
 import type { Updates } from '../updates';
@@ -21,11 +21,11 @@ export function Settings(props: { store: Store; updates?: Updates }) {
   const readingAbout = () => panel() === 'about';
   const panels = () => visibleSettingsPanels();
   return (
-    <View testID="settings-page" class="flex-1 min-h-0" style={{ gap: tvSpace('page') }}>
+    <View testID='settings-page' class='flex-1 min-h-0' style={{ gap: tvSpace('page') }}>
       <BackButton
-        testID="settings-back"
+        testID='settings-back'
         label={props.store.backLabel()}
-        target="tv"
+        target='tv'
         onPress={props.store.back}
       />
       <If when={props.store.settings.error() && !props.store.settings.failedKey()}>
@@ -33,13 +33,13 @@ export function Settings(props: { store: Store; updates?: Updates }) {
           error
           message={props.store.settings.error()}
           retry={props.store.settings.retry}
-          testID="settings-save-error"
+          testID='settings-save-error'
         />
       </If>
-      <View class="flex-1 min-h-0 flex-row" style={{ gap: space('lg') }}>
+      <View class='flex-1 min-h-0 flex-row' style={{ gap: space('lg') }}>
         <Scroll
-          testID="settings-navigation"
-          class="min-h-0 shrink-0 rounded-xl bg-surface-subtle"
+          testID='settings-navigation'
+          class='min-h-0 shrink-0 rounded-xl bg-surface-subtle'
           style={{ width: fontScale() >= 1.25 ? 208 : 176 }}
           contentStyle={{ padding: space('xs') }}
         >
@@ -55,10 +55,10 @@ export function Settings(props: { store: Store; updates?: Updates }) {
                   testID={`settings-panel-${item().id}`}
                   label={t(item().labelKey)}
                   icon={item().icon}
-                  presentation="rail"
-                  target="tv"
+                  presentation='rail'
+                  target='tv'
                   current={panel() === item().id}
-                  class="w-full"
+                  class='w-full'
                   onPress={() => panel.set(item().id)}
                 />
               )}
@@ -70,11 +70,11 @@ export function Settings(props: { store: Store; updates?: Updates }) {
           focusable={readingAbout()}
           role={readingAbout() ? 'region' : undefined}
           accessibilityLabel={readingAbout() ? t('settings.about.region') : undefined}
-          class="flex-1 min-h-0"
+          class='flex-1 min-h-0'
         >
           <Scroll
-            testID="settings-content"
-            class="flex-1 min-h-0"
+            testID='settings-content'
+            class='flex-1 min-h-0'
             fadingEdgeLength={scrollFade}
             contentStyle={{ padding: 6 }}
           >

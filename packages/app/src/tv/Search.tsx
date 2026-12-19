@@ -1,14 +1,21 @@
-import { Scroll, Text, View, fontScale, platform } from 'nsh';
+import { fontScale, platform, Scroll, Text, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
-import { BackButton, Notice, RemoteKeyboard, space, tvSpace, tvFocusClass } from '@hongguo/ui';
+import {
+  BackButton,
+  Notice,
+  RemoteKeyboard,
+  space,
+  tvFocusClass,
+  tvSpace,
+} from '../../../ui/src/index';
 import { SearchForm } from '../SearchForm';
 import { SearchHistory } from '../pages/search/SearchHistory';
 import {
-  SearchProviderPicker,
-  SearchResultColumn,
-  SearchResultCollection,
   createSearchPage,
+  SearchProviderPicker,
+  SearchResultCollection,
+  SearchResultColumn,
 } from '../pages/Search';
 import { PosterCollection } from './PosterCollection';
 
@@ -18,13 +25,12 @@ import type { Store } from '../store';
 function SearchKeyboard(props: { store: Store }) {
   return (
     <RemoteKeyboard
-      testID="search-keyboard"
+      testID='search-keyboard'
       columns={fontScale() >= 1.75 ? 5 : 6}
       value={props.store.draft()}
       onInput={(value) => props.store.setSearchDraft(value)}
       onBackspace={() =>
-        props.store.setSearchDraft(Array.from(props.store.draft()).slice(0, -1).join(''))
-      }
+        props.store.setSearchDraft(Array.from(props.store.draft()).slice(0, -1).join(''))}
       onClear={() => props.store.setSearchDraft('')}
     />
   );
@@ -37,40 +43,40 @@ export function Search(props: { store: Store }) {
     <SearchResultCollection
       store={props.store}
       page={page}
-      resultsTestID="results"
+      resultsTestID='results'
       moreInlineError={false}
       moreCentered={false}
       onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}
-      collection={(collection) => <PosterCollection {...collection} density="search" />}
+      collection={(collection) => <PosterCollection {...collection} density='search' />}
     />
   );
   return (
-    <View class="flex-1 min-h-0" style={{ gap: tvSpace('page') }}>
+    <View class='flex-1 min-h-0' style={{ gap: tvSpace('page') }}>
       <If when={props.store.searchFromCategory()}>
         <BackButton
-          testID="search-back"
+          testID='search-back'
           label={props.store.backLabel()}
-          target="tv"
+          target='tv'
           onPress={props.store.back}
         />
       </If>
-      <View class="flex-1 min-h-0 flex-row" style={{ gap: 24 }}>
+      <View class='flex-1 min-h-0 flex-row' style={{ gap: 24 }}>
         <View
-          class="min-h-0 rounded-xl bg-surface-subtle"
+          class='min-h-0 rounded-xl bg-surface-subtle'
           style={{
             width: fontScale() >= 1.25 ? 332 : 292,
             gap: tvSpace('heading'),
             padding: tvSpace('heading'),
           }}
         >
-          <SearchForm store={props.store} target="tv" />
-          <SearchProviderPicker store={props.store} target="tv" />
+          <SearchForm store={props.store} target='tv' />
+          <SearchProviderPicker store={props.store} target='tv' />
           <Scroll
-            class="flex-1 min-h-0"
-            testID="search-editor-scroll"
+            class='flex-1 min-h-0'
+            testID='search-editor-scroll'
             contentStyle={{ gap: tvSpace('section'), padding: space('xxs') }}
           >
-            <SearchHistory store={props.store} target="tv" />
+            <SearchHistory store={props.store} target='tv' />
             <SearchKeyboard store={props.store} />
           </Scroll>
         </View>
@@ -78,20 +84,20 @@ export function Search(props: { store: Store }) {
           store={props.store}
           page={page}
           collection={results}
-          groupCollection={(collection) => <PosterCollection {...collection} density="search" />}
-          class="flex-1 min-w-0 min-h-0"
+          groupCollection={(collection) => <PosterCollection {...collection} density='search' />}
+          class='flex-1 min-w-0 min-h-0'
           gap={tvSpace('heading')}
           heading={
             <View
-              class="flex-row flex-wrap items-center justify-between"
+              class='flex-row flex-wrap items-center justify-between'
               style={{ gap: space('xs') }}
             >
               <If when={props.store.query()}>
                 <Button
-                  testID="clear-query"
+                  testID='clear-query'
                   class={tvFocusClass()}
-                  variant="ghost"
-                  size="sm"
+                  variant='ghost'
+                  size='sm'
                   onPress={props.store.clearQuery}
                   accessibilityLabel={t('search.clearQuery')}
                 >
@@ -102,11 +108,11 @@ export function Search(props: { store: Store }) {
           }
           stale={<Notice message={page.staleMessage()} />}
           pending={
-            <Text class="text-base text-muted-foreground">{t('browse.loadingProgress')}</Text>
+            <Text class='text-base text-muted-foreground'>{t('browse.loadingProgress')}</Text>
           }
-          discoveryVariant="outline"
+          discoveryVariant='outline'
           discoveryTitle={() => t('search.discovery.story')}
-          resultsTestID="results"
+          resultsTestID='results'
           moreInlineError={false}
           moreCentered={false}
           onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}

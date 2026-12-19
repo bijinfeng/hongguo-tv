@@ -1,4 +1,4 @@
-import { View, cleanup, effect, signal, type JSX, type ScrollRef, type ViewRef } from 'nsh';
+import { cleanup, effect, type JSX, type ScrollRef, signal, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import {
   Button,
@@ -9,19 +9,26 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from 'nsh-longbridge';
-import { ContentArrival, Notice, UiText, controlMetrics, space, tvFocusClass } from '@hongguo/ui';
+import {
+  ContentArrival,
+  controlMetrics,
+  Notice,
+  space,
+  tvFocusClass,
+  UiText,
+} from '../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { BrowsePaginationTail } from '../LoadMore';
 import { browsePagination, scrollPagination } from '../browse-pagination';
-import { RankingsPending, RankingsList, type RankingsListLayout } from './rankings/RankingsList';
+import { RankingsList, type RankingsListLayout, RankingsPending } from './rankings/RankingsList';
 import {
   RankingsToolbar,
-  RankingsToolbarSkeleton,
   type RankingsToolbarLayout,
+  RankingsToolbarSkeleton,
 } from './rankings/RankingsToolbar';
 import { ListOrdered } from 'nsh-icon-lucide';
 
-import type { Drama } from '@hongguo/core-client';
+import type { Drama } from '../../../core-client/src/index';
 
 import type { RankingsController } from '../rankings';
 
@@ -126,10 +133,10 @@ function OfficialRankings(props: RankingsProps) {
       .slice(COLLAPSED_GROUPS)
       .filter(
         (group) =>
-          group.options.length > 1 &&
-          group.value !== undefined &&
-          group.value !== '' &&
-          group.value !== group.options.find((option) => option.selected)?.id,
+          group.options.length > 1
+          && group.value !== undefined
+          && group.value !== ''
+          && group.value !== group.options.find((option) => option.selected)?.id,
       ).length;
   };
   const selectedRank = () => {
@@ -227,8 +234,8 @@ function OfficialRankings(props: RankingsProps) {
           // A different ranking brings an unrelated group set, so it starts collapsed again;
           // choosing an option inside an open group leaves that group open.
           const root =
-            props.rankings.groups().find((candidate) => candidate.id === group)?.dimension ===
-            'rank';
+            props.rankings.groups().find((candidate) => candidate.id === group)?.dimension
+            === 'rank';
           if (root) filtersExpanded.set(false);
           props.rankings.change(group, value);
         }}
@@ -247,7 +254,7 @@ function OfficialRankings(props: RankingsProps) {
       {/* A kept board answers the previous selection; say so, but never by adding a row that
       shifts the list under the reader's focus. */}
       <If when={tv && props.rankings.stale()}>
-        <UiText role="meta" tone="muted">
+        <UiText role='meta' tone='muted'>
           {staleMessage()}
         </UiText>
       </If>
@@ -263,7 +270,7 @@ function OfficialRankings(props: RankingsProps) {
           else={
             <Empty>
               <EmptyHeader>
-                <EmptyMedia variant="icon">
+                <EmptyMedia variant='icon'>
                   <Icon icon={ListOrdered} />
                 </EmptyMedia>
                 <EmptyTitle>{t('rankings.emptyTitle')}</EmptyTitle>
@@ -273,8 +280,8 @@ function OfficialRankings(props: RankingsProps) {
               </EmptyHeader>
               <EmptyContent>
                 <Button
-                  variant="outline"
-                  testID="ranking-empty-switch"
+                  variant='outline'
+                  testID='ranking-empty-switch'
                   onPress={switchBoard}
                   accessibilityLabel={t('rankings.switch')}
                 >
@@ -285,19 +292,19 @@ function OfficialRankings(props: RankingsProps) {
           }
         >
           <View
-            class="items-start rounded-xl bg-surface-subtle"
+            class='items-start rounded-xl bg-surface-subtle'
             style={{ gap: space('sm'), padding: space('md') }}
           >
-            <UiText role="title">{t('rankings.emptyTitle')}</UiText>
-            <UiText role="meta" tone="muted" lines={2}>
+            <UiText role='title'>{t('rankings.emptyTitle')}</UiText>
+            <UiText role='meta' tone='muted' lines={2}>
               {props.rankings.data()?.has_more
                 ? t('rankings.emptyPage')
                 : t('rankings.emptyDetail')}
             </UiText>
             <Button
               class={tvFocusClass()}
-              variant="ghost"
-              testID="ranking-empty-switch"
+              variant='ghost'
+              testID='ranking-empty-switch'
               onPress={switchBoard}
               accessibilityLabel={t('rankings.switch')}
             >
@@ -333,19 +340,19 @@ function OfficialRankings(props: RankingsProps) {
   const tail = (
     <BrowsePaginationTail
       paging={paging}
-      testID="ranking-more"
+      testID='ranking-more'
       tv={tv}
       focusGuard={props.focusGuard}
     />
   );
   return props.layout.frame({
     title: (
-      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
-        <UiText role="page">{rankLabel()}</UiText>
-        <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
+      <View class='flex-row flex-wrap items-center justify-between' style={{ gap: space('xs') }}>
+        <UiText role='page'>{rankLabel()}</UiText>
+        <View class='flex-row flex-wrap items-center' style={{ gap: space('sm') }}>
           {props.sourceFilter}
           <If when={props.rankings.stale()}>
-            <UiText role="meta" tone="muted">
+            <UiText role='meta' tone='muted'>
               {staleMessage()}
             </UiText>
           </If>

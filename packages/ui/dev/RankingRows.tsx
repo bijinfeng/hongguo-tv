@@ -1,5 +1,5 @@
 import { Button } from 'nsh-longbridge';
-import { Scroll, View, batch, signal, type ViewRef } from 'nsh';
+import { batch, Scroll, signal, View, type ViewRef } from 'nsh';
 import { CardControls } from '../src/card-controls';
 import { UiText } from '../src/display';
 import { type ProductTarget } from '../src/foundation';
@@ -46,49 +46,44 @@ export function RankingRows(props: { target: ProductTarget }) {
   };
   return (
     <>
-      <View class="flex-1 bg-background p-8 gap-4">
-        <UiText role="section">榜单卡片业务组合验收</UiText>
-        <View class="flex-row flex-wrap gap-3">
+      <View class='flex-1 bg-background p-8 gap-4'>
+        <UiText role='section'>榜单卡片业务组合验收</UiText>
+        <View class='flex-row flex-wrap gap-3'>
           <Button
-            variant="outline"
-
-            testID="ranking-desktop"
+            variant='outline'
+            testID='ranking-desktop'
             onPress={() => target.set('desktop')}
-            accessibilityLabel="桌面"
+            accessibilityLabel='桌面'
           >
             {'桌面'}
           </Button>
           <Button
-            variant="outline"
-
-            testID="ranking-tv"
+            variant='outline'
+            testID='ranking-tv'
             onPress={() => target.set('tv')}
-            accessibilityLabel="TV"
+            accessibilityLabel='TV'
           >
             {'TV'}
           </Button>
           <Button
-            variant="outline"
-
-            testID="ranking-hold"
+            variant='outline'
+            testID='ranking-hold'
             onPress={() => accepted.set(false)}
-            accessibilityLabel="暂停接受选择"
+            accessibilityLabel='暂停接受选择'
           >
             {'暂停接受选择'}
           </Button>
           <Button
-            variant="outline"
-
-            testID="ranking-external"
+            variant='outline'
+            testID='ranking-external'
             onPress={() => selected.set('actor:42')}
-            accessibilityLabel="外部选择演员"
+            accessibilityLabel='外部选择演员'
           >
             {'外部选择演员'}
           </Button>
           <Button
-            variant="outline"
-
-            testID="ranking-reset"
+            variant='outline'
+            testID='ranking-reset'
             onPress={() => {
               batch(() => {
                 selected.set('drama:42');
@@ -98,17 +93,17 @@ export function RankingRows(props: { target: ProductTarget }) {
               });
               first?.focus();
             }}
-            accessibilityLabel="重置并聚焦首行"
+            accessibilityLabel='重置并聚焦首行'
           >
             {'重置并聚焦首行'}
           </Button>
         </View>
-        <UiText role="meta">{`target:${target()} · selected:${selected()}`}</UiText>
-        <UiText role="meta">{`requested:${requested()} · presses:${presses()}`}</UiText>
-        <UiText role="meta">{`focused:${focused()}`}</UiText>
-        <Scroll testID="ranking-scroll" class="flex-1">
-          <View class="p-2">
-            <CardControls label="榜单示例" vertical>
+        <UiText role='meta'>{`target:${target()} · selected:${selected()}`}</UiText>
+        <UiText role='meta'>{`requested:${requested()} · presses:${presses()}`}</UiText>
+        <UiText role='meta'>{`focused:${focused()}`}</UiText>
+        <Scroll testID='ranking-scroll' class='flex-1'>
+          <View class='p-2'>
+            <CardControls label='榜单示例' vertical>
               <Each of={rows}>
                 {(row) => (
                   <RankingCard

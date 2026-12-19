@@ -1,12 +1,12 @@
-import { batch, cleanup, effect, signal, Storage, setColorScheme, type Accessor } from 'nsh';
+import { type Accessor, batch, cleanup, effect, setColorScheme, signal, Storage } from 'nsh';
 import { bindDiagnosticsConsent } from './diagnostics';
 import {
   applyLanguage,
   LANGUAGE_PREFERENCES,
-  resolveText,
-  text,
   type LanguagePreference,
   type LocalizedText,
+  resolveText,
+  text,
 } from './i18n';
 
 /** Appearance follows the system by default; the two fixed schemes stay explicit choices. */
@@ -67,12 +67,11 @@ const readPreferences = (value: unknown): Preferences | undefined => {
     ? (input.defaultRate as PlaybackRate)
     : defaultPreferences.defaultRate;
   // Older builds stored this preference as autoCheckUpdates; keep a saved "off" choice.
-  const autoUpdate =
-    typeof input.autoUpdate === 'boolean'
-      ? input.autoUpdate
-      : typeof input.autoCheckUpdates === 'boolean'
-        ? input.autoCheckUpdates
-        : defaultPreferences.autoUpdate;
+  const autoUpdate = typeof input.autoUpdate === 'boolean'
+    ? input.autoUpdate
+    : typeof input.autoCheckUpdates === 'boolean'
+    ? input.autoCheckUpdates
+    : defaultPreferences.autoUpdate;
   return {
     theme,
     language,

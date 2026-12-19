@@ -1,9 +1,9 @@
-import { View, signal, type ViewRef } from 'nsh';
+import { signal, View, type ViewRef } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { UiText } from '@hongguo/ui';
+import { UiText } from '../../ui/src/index';
 import { PosterCollection } from '../src/tv/PosterCollection';
 
-import type { Drama } from '@hongguo/core-client';
+import type { Drama } from '../../core-client/src/index';
 
 /** Production collection with synthetic rows; only the fixture owns navigation and mutations. */
 export function CollectionStateFixture() {
@@ -31,55 +31,55 @@ export function CollectionStateFixture() {
     requestAnimationFrame(() => restore?.());
   };
   return (
-    <View class="flex-1 bg-background p-6 gap-4">
+    <View class='flex-1 bg-background p-6 gap-4'>
       <UiText>{`opened:${opened() || 'none'} · primary:${primaryPresses()}`}</UiText>
-      <View class="flex-row flex-wrap gap-2">
+      <View class='flex-row flex-wrap gap-2'>
         <Button
-          variant="outline"
-          testID="collection-primary"
+          variant='outline'
+          testID='collection-primary'
           ref={(ref) => {
             primary = ref;
           }}
           onPress={() => primaryPresses.set(primaryPresses() + 1)}
-          accessibilityLabel="集合入口"
+          accessibilityLabel='集合入口'
         >
           {'集合入口'}
         </Button>
-        <Button variant="outline" onPress={() => layout.set('grid')} accessibilityLabel="网格">
+        <Button variant='outline' onPress={() => layout.set('grid')} accessibilityLabel='网格'>
           {'网格'}
         </Button>
-        <Button variant="outline" onPress={() => layout.set('shelf')} accessibilityLabel="横向列表">
+        <Button variant='outline' onPress={() => layout.set('shelf')} accessibilityLabel='横向列表'>
           {'横向列表'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => collection.set('second')}
-          accessibilityLabel="切换集合"
+          accessibilityLabel='切换集合'
         >
           {'切换集合'}
         </Button>
-        <Button variant="outline" onPress={() => width.set(500)} accessibilityLabel="缩窄区域">
+        <Button variant='outline' onPress={() => width.set(500)} accessibilityLabel='缩窄区域'>
           {'缩窄区域'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => rows.set([...rows()].reverse())}
-          accessibilityLabel="重排"
+          accessibilityLabel='重排'
         >
           {'重排'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => rows.set(rows().filter((row) => row.series_id !== opened()))}
-          accessibilityLabel="删除当前作品"
+          accessibilityLabel='删除当前作品'
         >
           {'删除当前作品'}
         </Button>
-        <Button variant="outline" onPress={() => rows.set([])} accessibilityLabel="清空作品">
+        <Button variant='outline' onPress={() => rows.set([])} accessibilityLabel='清空作品'>
           {'清空作品'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() =>
             rows.update((all) => [
               ...all,
@@ -89,9 +89,8 @@ export function CollectionStateFixture() {
                 cover: '',
                 intro: '',
               })),
-            ])
-          }
-          accessibilityLabel="追加一页"
+            ])}
+          accessibilityLabel='追加一页'
         >
           {'追加一页'}
         </Button>
@@ -106,9 +105,9 @@ export function CollectionStateFixture() {
           active={!opened()}
           items={rows()}
           collection={`fixture:drama:${collection()}`}
-          testID="collection-list"
-          label="合成作品"
-          selected=""
+          testID='collection-list'
+          label='合成作品'
+          selected=''
           caption={() => undefined}
           onNavigate={navigate}
           focusGuard={() => {
@@ -123,18 +122,18 @@ export function CollectionStateFixture() {
         />
       </View>
       <If when={opened()}>
-        <Button variant="outline" onPress={back} accessibilityLabel="返回集合">
+        <Button variant='outline' onPress={back} accessibilityLabel='返回集合'>
           {'返回集合'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => {
             opened.set('');
             restore?.();
             navigate();
             primary?.focus();
           }}
-          accessibilityLabel="返回但选择入口"
+          accessibilityLabel='返回但选择入口'
         >
           {'返回但选择入口'}
         </Button>

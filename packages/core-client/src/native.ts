@@ -1,4 +1,4 @@
-import { CoreError, responseData, type CoreTransport } from './index';
+import { CoreError, type CoreTransport, responseData } from './index';
 
 /** A ready result stays owned by Rust until accepted, including across cancellation races. */
 export interface NativeCall {

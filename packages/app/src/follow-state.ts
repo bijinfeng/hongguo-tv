@@ -1,16 +1,16 @@
 import { batch, cleanup, effect, signal, untracked } from 'nsh';
 import {
-  CoreError,
-  readFollow,
-  setFollow,
   type Account,
+  type captureRequest,
+  CoreError,
   type FollowMutationRequest,
   type FollowQuery,
   type FollowSnapshot,
-  type captureRequest,
-} from '@hongguo/core-client';
+  readFollow,
+  setFollow,
+} from '../../core-client/src/index';
 import { errorMessage } from './error-messages';
-import { resolveText, text, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText, text } from './i18n';
 
 type Mutation = {
   series_id: string;
@@ -120,9 +120,8 @@ export function createFollowState(
     } catch (cause) {
       if (!owns()) return;
       // These responses reject the command explicitly; a subsequent GET must not turn it into success.
-      const definite =
-        cause instanceof CoreError &&
-        [
+      const definite = cause instanceof CoreError
+        && [
           'ACCOUNT_FOLLOW_REJECTED',
           'ACCOUNT_FOLLOW_LOGIN_REQUIRED',
           'ACCOUNT_OWNER_CHANGED',

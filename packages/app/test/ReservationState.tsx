@@ -1,16 +1,16 @@
-import { View, signal } from 'nsh';
+import { signal, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { UiText } from '@hongguo/ui';
+import { UiText } from '../../ui/src/index';
 import {
+  type Account,
   captureRequest,
   configureTransport,
-  type Account,
   type ReservationItem,
   type ReservationMutationRequest,
   type ReservationMutationResult,
   type ReservationQuery,
   type ReservationSnapshot,
-} from '@hongguo/core-client';
+} from '../../core-client/src/index';
 import { createReservationState } from '../src/reservation-state';
 
 const owner = '9007199254740993';
@@ -92,8 +92,8 @@ export function ReservationStateFixture() {
     });
   };
   return (
-    <View class="flex-1 bg-background p-6 gap-3">
-      <View class="flex-row flex-wrap" style={{ gap: 12 }}>
+    <View class='flex-1 bg-background p-6 gap-3'>
+      <View class='flex-row flex-wrap' style={{ gap: 12 }}>
         <UiText>{`reads:${reads()}`}</UiText>
         <UiText>{`writes:${writes().join(',')}`}</UiText>
         <UiText>{`loading:${state.loading()}`}</UiText>
@@ -103,95 +103,90 @@ export function ReservationStateFixture() {
         <UiText>{`series:${String(state.membership({ kind: 'series', id }))}`}</UiText>
         <UiText>{`mutation:${state.mutation()?.state ?? 'none'}`}</UiText>
       </View>
-      <View class="flex-row flex-wrap" style={{ gap: 12 }}>
-        <Button variant="outline" onPress={() => finishRead()} accessibilityLabel="完成最早读取">
+      <View class='flex-row flex-wrap' style={{ gap: 12 }}>
+        <Button variant='outline' onPress={() => finishRead()} accessibilityLabel='完成最早读取'>
           {'完成最早读取'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => finishRead(true)}
-          accessibilityLabel="完成最新读取"
+          accessibilityLabel='完成最新读取'
         >
           {'完成最新读取'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => void state.set({ kind: 'item', id }, false)}
-          accessibilityLabel="取消项目"
+          accessibilityLabel='取消项目'
         >
           {'取消项目'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => void state.set({ kind: 'series', id }, true)}
-          accessibilityLabel="预约季"
+          accessibilityLabel='预约季'
         >
           {'预约季'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => finishWrite(true)}
-          accessibilityLabel="完成确认写入"
+          accessibilityLabel='完成确认写入'
         >
           {'完成确认写入'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => finishWrite(false)}
-          accessibilityLabel="完成未确认写入"
+          accessibilityLabel='完成未确认写入'
         >
           {'完成未确认写入'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => pendingWrites.shift()?.reject(new Error('Synthetic lost reply'))}
-          accessibilityLabel="丢失响应"
+          accessibilityLabel='丢失响应'
         >
           {'丢失响应'}
         </Button>
-        <Button variant="outline" onPress={() => void state.refresh()} accessibilityLabel="刷新">
+        <Button variant='outline' onPress={() => void state.refresh()} accessibilityLabel='刷新'>
           {'刷新'}
         </Button>
-        <Button variant="outline" onPress={() => void state.retry()} accessibilityLabel="重试">
+        <Button variant='outline' onPress={() => void state.retry()} accessibilityLabel='重试'>
           {'重试'}
         </Button>
-        <Button variant="outline" onPress={() => active.set(false)} accessibilityLabel="后台">
+        <Button variant='outline' onPress={() => active.set(false)} accessibilityLabel='后台'>
           {'后台'}
         </Button>
-        <Button variant="outline" onPress={() => active.set(true)} accessibilityLabel="恢复">
+        <Button variant='outline' onPress={() => active.set(true)} accessibilityLabel='恢复'>
           {'恢复'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => current.set(account('b'))}
-          accessibilityLabel="切换账号代次"
+          accessibilityLabel='切换账号代次'
         >
           {'切换账号代次'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => {
             rows = [{ ...item, series_id: undefined }];
           }}
-          accessibilityLabel="缺少关联身份"
+          accessibilityLabel='缺少关联身份'
         >
           {'缺少关联身份'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => {
             rows = [{ ...item, online: true }];
           }}
-          accessibilityLabel="已上线"
+          accessibilityLabel='已上线'
         >
           {'已上线'}
         </Button>
-        <Button variant="outline" onPress={state.dispose} accessibilityLabel="销毁">
+        <Button variant='outline' onPress={state.dispose} accessibilityLabel='销毁'>
           {'销毁'}
         </Button>
       </View>

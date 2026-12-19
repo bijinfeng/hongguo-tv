@@ -1,9 +1,9 @@
-import { View, signal } from 'nsh';
+import { signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from 'nsh-longbridge';
-import { BackButton, Notice, SettingsSectionHeadings, UiText, space } from '@hongguo/ui';
+import { BackButton, Notice, SettingsSectionHeadings, space, UiText } from '../../../ui/src/index';
 import { SettingsContent } from './settings/content';
-import { visibleSettingsPanels, type SettingsPanel } from '../pages/settings/content';
+import { type SettingsPanel, visibleSettingsPanels } from '../pages/settings/content';
 import { PageScroll } from './PageScroll';
 
 import type { Store } from '../store';
@@ -14,21 +14,21 @@ export function Settings(props: { store: Store; updates?: Updates }) {
   const panel = signal<SettingsPanel>('appearance');
   const panels = () => visibleSettingsPanels();
   return (
-    <View testID="settings-page" class="flex-1 min-h-0">
+    <View testID='settings-page' class='flex-1 min-h-0'>
       <PageScroll
-        testID="settings-content"
+        testID='settings-content'
         top={space('lg')}
         bottom={space('2xl')}
         gap={space('md')}
       >
         <View style={{ gap: space('xs') }}>
           <BackButton
-            testID="settings-back"
+            testID='settings-back'
             label={props.store.backLabel()}
-            target="desktop"
+            target='desktop'
             onPress={props.store.back}
           />
-          <UiText role="page" testID="settings-title">
+          <UiText role='page' testID='settings-title'>
             {t('settings.title')}
           </UiText>
         </View>
@@ -37,21 +37,21 @@ export function Settings(props: { store: Store; updates?: Updates }) {
             error
             message={props.store.settings.error()}
             retry={props.store.settings.retry}
-            testID="settings-save-error"
+            testID='settings-save-error'
           />
         </If>
         <Tabs
           value={panel()}
           onChange={({ value }) => panel.set(value as SettingsPanel)}
-          testID="settings-tabs"
+          testID='settings-tabs'
         >
           <View
-            class="bg-background w-full border-b border-border"
+            class='bg-background w-full border-b border-border'
             style={{ position: 'sticky', top: 0, zIndex: 2 }}
           >
             <TabsList
-              variant="line"
-              size="md"
+              variant='line'
+              size='md'
               accessibilityLabel={t('settings.categories')}
               style={{ gap: space('md'), height: 40 }}
             >

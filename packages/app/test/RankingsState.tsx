@@ -1,12 +1,12 @@
-import { Text, View, cleanup, signal } from 'nsh';
+import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import type { ProductTarget } from '@hongguo/ui';
+import type { ProductTarget } from '../../ui/src/index';
 import { Rankings } from '../src/pages/Rankings';
 import { desktopRankingsLayout } from '../src/desktop/Rankings';
 import { tvRankingsLayout } from '../src/tv/Rankings';
-import { createRankings, rankingIdentity, type RankingDimension } from '../src/rankings';
+import { createRankings, type RankingDimension, rankingIdentity } from '../src/rankings';
 
-import type { RankItem, RankOption, RankResult } from '@hongguo/core-client';
+import type { RankItem, RankOption, RankResult } from '../../core-client/src/index';
 
 const option = (id: string, label: string, selected = false): RankOption => ({
   id,
@@ -97,7 +97,7 @@ export function RankingsStateFixture() {
         pending.set(id, {
           resolve,
           reject: () => reject(new Error('backend-secret-token /private/service/internal')),
-        }),
+        })
       ) as Promise<T>;
     }, active);
     rankings = owned;
@@ -105,17 +105,25 @@ export function RankingsStateFixture() {
       rankings = undefined;
     });
     return (
-      <View testID="rankings-owner">
-        <Text class="line-clamp-2">{`ids:${owned.data()?.items.map(rankingIdentity).join(',') ?? 'none'}`}</Text>
-        <Text class="line-clamp-2">{`stale:${owned.stale()}`}</Text>
-        <Text class="line-clamp-2">{`selection:${owned.key()}`}</Text>
-        <Text class="line-clamp-3">{`groups:${owned
-          .groups()
-          .map(
-            (group) =>
-              `${group.dimension}:${group.label}:${group.value ?? 'omitted'}:${group.options.map((item) => item.id).join(',')}`,
-          )
-          .join('|')}`}</Text>
+      <View testID='rankings-owner'>
+        <Text class='line-clamp-2'>
+          {`ids:${owned.data()?.items.map(rankingIdentity).join(',') ?? 'none'}`}
+        </Text>
+        <Text class='line-clamp-2'>{`stale:${owned.stale()}`}</Text>
+        <Text class='line-clamp-2'>{`selection:${owned.key()}`}</Text>
+        <Text class='line-clamp-3'>
+          {`groups:${
+            owned
+              .groups()
+              .map(
+                (group) =>
+                  `${group.dimension}:${group.label}:${group.value ?? 'omitted'}:${
+                    group.options.map((item) => item.id).join(',')
+                  }`,
+              )
+              .join('|')
+          }`}
+        </Text>
         <Text>{`loading:${owned.loading()}`}</Text>
         <Text>{owned.error() ? 'rankings-error' : 'no-error'}</Text>
         <Text>{owned.error()}</Text>
@@ -129,21 +137,19 @@ export function RankingsStateFixture() {
   ) => {
     const hasMore = mode !== 'terminal';
     const response: RankResult = {
-      items:
-        mode === 'empty' || mode === 'stalled'
-          ? []
-          : mode === 'many'
-            ? [...Array.from({ length: 150 }, (_, i) => drama(String(i + 1))), actor('150')]
-            : [drama('1'), actor('1'), drama('1'), actor('1')],
-      ranks:
-        id === 1
-          ? rankingOptions
-          : mode === 'hints'
-            ? rankingOptions
-                .slice()
-                .reverse()
-                .map((item) => ({ ...item, selected: item.id === 'actor-rank' }))
-            : [],
+      items: mode === 'empty' || mode === 'stalled'
+        ? []
+        : mode === 'many'
+        ? [...Array.from({ length: 150 }, (_, i) => drama(String(i + 1))), actor('150')]
+        : [drama('1'), actor('1'), drama('1'), actor('1')],
+      ranks: id === 1
+        ? rankingOptions
+        : mode === 'hints'
+        ? rankingOptions
+          .slice()
+          .reverse()
+          .map((item) => ({ ...item, selected: item.id === 'actor-rank' }))
+        : [],
       has_more: hasMore,
       next_offset: mode === 'stalled' || mode === 'terminal' ? 0 : id * 20,
       session_id: `session-${id}`,
@@ -158,238 +164,221 @@ export function RankingsStateFixture() {
     if (group) rankings?.change(group.id, value);
   };
   return (
-    <View class="flex-1 bg-background">
+    <View class='flex-1 bg-background'>
       <If when={!layout()}>
-        <View class="flex-row flex-wrap">
+        <View class='flex-row flex-wrap'>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => layout.set('desktop')}
-            accessibilityLabel="密集桌面榜单"
+            accessibilityLabel='密集桌面榜单'
           >
             {'密集桌面榜单'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
+            variant='outline'
+            size='sm'
             onPress={() => layout.set('tv')}
-            accessibilityLabel="密集电视榜单"
+            accessibilityLabel='密集电视榜单'
           >
             {'密集电视榜单'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
+            variant='outline'
+            size='sm'
             onPress={() => active.set(true)}
-            accessibilityLabel="激活榜单"
+            accessibilityLabel='激活榜单'
           >
             {'激活榜单'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
+            variant='outline'
+            size='sm'
             onPress={() => active.set(false)}
-            accessibilityLabel="隐藏榜单"
+            accessibilityLabel='隐藏榜单'
           >
             {'隐藏榜单'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
+            variant='outline'
+            size='sm'
             onPress={() => complete(1)}
-            accessibilityLabel="完成榜单首屏"
+            accessibilityLabel='完成榜单首屏'
           >
             {'完成榜单首屏'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
+            variant='outline'
+            size='sm'
             onPress={() => complete(number)}
-            accessibilityLabel="完成榜单当前"
+            accessibilityLabel='完成榜单当前'
           >
             {'完成榜单当前'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
+            variant='outline'
+            size='sm'
             onPress={() => complete(2)}
-            accessibilityLabel="完成旧榜单续页"
+            accessibilityLabel='完成旧榜单续页'
           >
             {'完成旧榜单续页'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => complete(number, 'empty')}
-            accessibilityLabel="完成榜单空页"
+            accessibilityLabel='完成榜单空页'
           >
             {'完成榜单空页'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => complete(number, 'stalled')}
-            accessibilityLabel="完成榜单坏游标"
+            accessibilityLabel='完成榜单坏游标'
           >
             {'完成榜单坏游标'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => complete(number, 'terminal')}
-            accessibilityLabel="完成榜单末页"
+            accessibilityLabel='完成榜单末页'
           >
             {'完成榜单末页'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => complete(number, 'many')}
-            accessibilityLabel="完成大量榜单"
+            accessibilityLabel='完成大量榜单'
           >
             {'完成大量榜单'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => complete(number, 'hints')}
-            accessibilityLabel="完成相反默认"
+            accessibilityLabel='完成相反默认'
           >
             {'完成相反默认'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => pending.get(number)?.reject()}
-            accessibilityLabel="失败榜单当前"
+            accessibilityLabel='失败榜单当前'
           >
             {'失败榜单当前'}
           </Button>
           <Button
-            variant="outline"
-
+            variant='outline'
             onPress={() => {
               rankings?.loadMore();
               rankings?.loadMore();
             }}
-            accessibilityLabel="追加榜单"
+            accessibilityLabel='追加榜单'
           >
             {'追加榜单'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
+            variant='outline'
+            size='sm'
             onPress={() => rankings?.retry()}
-            accessibilityLabel="重试榜单"
+            accessibilityLabel='重试榜单'
           >
             {'重试榜单'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => choose('rank_sub', 'sub & 2')}
-            accessibilityLabel="第二子榜"
+            accessibilityLabel='第二子榜'
           >
             {'第二子榜'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => choose('rank_sub', 'deep')}
-            accessibilityLabel="更深子榜"
+            accessibilityLabel='更深子榜'
           >
             {'更深子榜'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => choose('rank_sub', 'shared/B')}
-            accessibilityLabel="跨维度子榜"
+            accessibilityLabel='跨维度子榜'
           >
             {'跨维度子榜'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => choose('rank_panel', 'panel/7')}
-            accessibilityLabel="七天面板"
+            accessibilityLabel='七天面板'
           >
             {'七天面板'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => choose('rank_panel', 'inner/B')}
-            accessibilityLabel="内层面板"
+            accessibilityLabel='内层面板'
           >
             {'内层面板'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => choose('rank_panel', 'deep/C')}
-            accessibilityLabel="末层面板"
+            accessibilityLabel='末层面板'
           >
             {'末层面板'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => choose('rank_panel', '')}
-            accessibilityLabel="空值面板"
+            accessibilityLabel='空值面板'
           >
             {'空值面板'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
+            variant='outline'
+            size='sm'
             onPress={() => choose('rank', '')}
-            accessibilityLabel="选择空值榜"
+            accessibilityLabel='选择空值榜'
           >
             {'选择空值榜'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => choose('rank', 'actor-rank')}
-            accessibilityLabel="选择演员榜"
+            accessibilityLabel='选择演员榜'
           >
             {'选择演员榜'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-
+            variant='outline'
+            size='sm'
             onPress={() => rankings?.change('rank', 'made-up')}
-            accessibilityLabel="选择无效榜"
+            accessibilityLabel='选择无效榜'
           >
             {'选择无效榜'}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
+            variant='outline'
+            size='sm'
             onPress={() => shown.set(false)}
-            accessibilityLabel="移除榜单"
+            accessibilityLabel='移除榜单'
           >
             {'移除榜单'}
           </Button>
         </View>
-        <Text class="line-clamp-4">{events().join('|')}</Text>
+        <Text class='line-clamp-4'>{events().join('|')}</Text>
         <If when={shown()}>
           <Owner />
         </If>
@@ -402,8 +391,9 @@ export function RankingsStateFixture() {
 /** Dense valid selectors exercise the production viewport without a second page implementation. */
 function RankingsLayoutFixture(props: { target: ProductTarget }) {
   let child = option('sub-8', '子榜8', true);
-  for (let depth = 7; depth >= 1; depth--)
+  for (let depth = 7; depth >= 1; depth--) {
     child = { ...option(`sub-${depth}`, `子榜${depth}`, true), children: [child] };
+  }
   const menus = [
     {
       ...option('dense', '密集榜单', true),
@@ -413,10 +403,9 @@ function RankingsLayoutFixture(props: { target: ProductTarget }) {
         label: `具名筛选组${index}`,
         // The last group carries a real alternative as well as its default: a selector has no
         // change to report while the chosen value is the one already shown.
-        options:
-          index === 31
-            ? [option(`choice-${index}`, `筛选值${index}`, true), option('choice-31b', '筛选值31B')]
-            : [option(`choice-${index}`, `筛选值${index}`, true)],
+        options: index === 31
+          ? [option(`choice-${index}`, `筛选值${index}`, true), option('choice-31b', '筛选值31B')]
+          : [option(`choice-${index}`, `筛选值${index}`, true)],
       })),
     },
   ];
@@ -441,7 +430,7 @@ function RankingsLayoutFixture(props: { target: ProductTarget }) {
   );
   return (
     <>
-      <View class="flex-1 bg-background">
+      <View class='flex-1 bg-background'>
         <Rankings
           rankings={rankings}
           layout={props.target === 'tv' ? tvRankingsLayout : desktopRankingsLayout}
@@ -453,8 +442,8 @@ function RankingsLayoutFixture(props: { target: ProductTarget }) {
           focusGuard={() => () => true}
           onPrimary={() => {}}
         />
-        <Text class="line-clamp-1">{opened()}</Text>
-        <Text class="line-clamp-1">{queries()}</Text>
+        <Text class='line-clamp-1'>{opened()}</Text>
+        <Text class='line-clamp-1'>{queries()}</Text>
       </View>
     </>
   );

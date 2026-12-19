@@ -13,36 +13,36 @@ import {
   CardControl,
   CardControls,
   ContentArrival,
+  controlMetrics,
   Cover,
   DateChoice,
   ExpandableText,
   LabeledChoiceList,
   Notice,
+  PosterCard,
   posterCoverHeight,
   SkeletonRegion,
-  UiText,
-  PosterCard,
   space,
-  controlMetrics,
   tvFocusClass,
-} from '@hongguo/ui';
+  UiText,
+} from '../../../ui/src/index';
 import { Skeleton } from 'nsh-longbridge';
 import {
-  List,
-  Scroll,
-  View,
-  signal,
-  effect,
   cleanup,
-  lifecycle,
-  platform,
-  keymap,
-  locale,
-  windowSize,
+  effect,
   type JSX,
+  keymap,
+  lifecycle,
+  List,
   type ListRef,
+  locale,
+  platform,
+  Scroll,
   type ScrollRef,
+  signal,
+  View,
   type ViewRef,
+  windowSize,
 } from 'nsh';
 import { t } from 'nsh/i18n';
 import {
@@ -59,7 +59,7 @@ import { collectionTargetVisible } from '../collection-visibility';
 import { dramaTitle } from '../content-labels';
 import { CalendarDays } from 'nsh-icon-lucide';
 
-import type { CalendarItem, Drama } from '@hongguo/core-client';
+import type { CalendarItem, Drama } from '../../../core-client/src/index';
 
 /** Target-owned geometry and scroll frame around the shared release calendar body. */
 export interface CalendarLayout {
@@ -129,14 +129,15 @@ export function Calendar(props: {
     }
     const date = calendar.effectiveDate();
     if (
-      initialDateRevealed ||
-      !props.active ||
-      !dateContentHeight() ||
-      !dateContentWidth() ||
-      !dateViewportWidth() ||
-      !date
-    )
+      initialDateRevealed
+      || !props.active
+      || !dateContentHeight()
+      || !dateContentWidth()
+      || !dateViewportWidth()
+      || !date
+    ) {
       return;
+    }
     const frame = requestAnimationFrame(() => {
       const choice = dateRefs.get(date);
       if (!choice) return;
@@ -202,8 +203,8 @@ export function Calendar(props: {
     calendar.data()?.has_more
       ? t('calendar.empty.page')
       : calendar.mode() === 'new'
-        ? t('calendar.empty.new')
-        : t('calendar.empty.day');
+      ? t('calendar.empty.new')
+      : t('calendar.empty.day');
   /** Where the reader is, read once per settled gesture. A parent-viewport grid hands the gesture
    * to the page, so the page calls this; TV keeps its own scroll and calls it from there. */
   const capturePosition = () => {
@@ -216,14 +217,14 @@ export function Calendar(props: {
     const rowSize = columns();
     void list?.measureScrollPosition().then((position) => {
       if (
-        !disposed &&
-        props.active &&
-        owns() &&
-        revision === positionRevision &&
-        key === calendar.key() &&
-        rowSize === columns() &&
-        snapshot === calendar.data()?.items &&
-        position
+        !disposed
+        && props.active
+        && owns()
+        && revision === positionRevision
+        && key === calendar.key()
+        && rowSize === columns()
+        && snapshot === calendar.data()?.items
+        && position
       ) {
         const item = snapshot?.[position.index * rowSize];
         if (item) anchors.set(key, { id: calendarItemId(item), offset: position.offset });
@@ -285,9 +286,9 @@ export function Calendar(props: {
       void Promise.all([ref.measure(), list?.measure()]).then(([card, viewport]) => {
         if (cardIntent !== intent || disposed || !props.active || !intent.owns()) return;
         if (
-          !card ||
-          !viewport ||
-          !collectionTargetVisible(
+          !card
+          || !viewport
+          || !collectionTargetVisible(
             card.pagePosition.y,
             card.bounds.size.height,
             viewport.pagePosition.y,
@@ -338,33 +339,37 @@ export function Calendar(props: {
   // The paging tail is the list's own footer: desktop fills the page and retries there, TV keeps
   // its focus-driven action at the lane's edge.
   const moreSlot = () =>
-    desktop ? (
-      <BrowsePaginationTail paging={paging} testID="calendar-more" focusGuard={props.focusGuard} />
-    ) : (
-      <If when={calendar.data()?.has_more && !announcement()}>
-        <LoadMore
-          testID="calendar-more"
-          buttonClass={tvFocusClass()}
-          // The lane's bottom edge is the viewport; extra footer padding pushed the action's
-          // lower edge past it on Android. The list's own row gap supplies the separation.
-          buttonRef={(ref) => {
-            more = ref;
-          }}
-          onFocus={moreSource}
-          pending={calendar.loading()}
-          error={calendar.error()}
-          onLoadMore={append}
-          onRetry={retryMore}
-          onFocusedRemoval={
-            platform.os === 'macos'
-              ? () => {
-                  if (!calendar.data()?.has_more && !calendar.error()) focusPrimary();
-                }
-              : undefined
-          }
+    desktop
+      ? (
+        <BrowsePaginationTail
+          paging={paging}
+          testID='calendar-more'
+          focusGuard={props.focusGuard}
         />
-      </If>
-    );
+      )
+      : (
+        <If when={calendar.data()?.has_more && !announcement()}>
+          <LoadMore
+            testID='calendar-more'
+            buttonClass={tvFocusClass()}
+            // The lane's bottom edge is the viewport; extra footer padding pushed the action's
+            // lower edge past it on Android. The list's own row gap supplies the separation.
+            buttonRef={(ref) => {
+              more = ref;
+            }}
+            onFocus={moreSource}
+            pending={calendar.loading()}
+            error={calendar.error()}
+            onLoadMore={append}
+            onRetry={retryMore}
+            onFocusedRemoval={platform.os === 'macos'
+              ? () => {
+                if (!calendar.data()?.has_more && !calendar.error()) focusPrimary();
+              }
+              : undefined}
+          />
+        </If>
+      );
   effect(() => {
     const data = calendar.data();
     if (data === previousData) return;
@@ -480,8 +485,8 @@ export function Calendar(props: {
       ? desktop
         ? t('calendar.card.upcomingWithSchedule', { publish: calendarPublishLabel(item) })
         : calendarPublishLabel(item)
-      : item.publish_text ||
-        (item.entry.drama.episode_count
+      : item.publish_text
+        || (item.entry.drama.episode_count
           ? t('calendar.card.episodes', { count: item.entry.drama.episode_count })
           : t('calendar.card.released'));
   const body = () => (
@@ -490,15 +495,13 @@ export function Calendar(props: {
           it, and the mode control below names 上新日历 twice over. Desktop keeps the heading: the
           rail lights the destination and the column needs a name at its top. */}
       <View
-        class={
-          desktop
-            ? 'flex-row flex-wrap items-center justify-between'
-            : 'flex-row flex-wrap items-center justify-between gap-3'
-        }
+        class={desktop
+          ? 'flex-row flex-wrap items-center justify-between'
+          : 'flex-row flex-wrap items-center justify-between gap-3'}
         style={desktop ? { gap: space('sm') } : undefined}
       >
-        <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
-          <UiText role="page">{desktop ? t('nav.calendar') : t('nav.releases')}</UiText>
+        <View class='flex-row flex-wrap items-center' style={{ gap: space('sm') }}>
+          <UiText role='page'>{desktop ? t('nav.calendar') : t('nav.releases')}</UiText>
           {props.sourceFilter}
         </View>
         <If
@@ -514,9 +517,9 @@ export function Calendar(props: {
                   enabled={() => true}
                   render={(control) => (
                     <Button
-                      variant="outline"
+                      variant='outline'
                       class={tvFocusClass('chip')}
-                      testID="calendar-mode-calendar"
+                      testID='calendar-mode-calendar'
                       selected={calendar.mode() === 'calendar'}
                       onPress={() => {
                         props.onNavigate();
@@ -548,9 +551,9 @@ export function Calendar(props: {
                   enabled={() => true}
                   render={(control) => (
                     <Button
-                      variant="outline"
+                      variant='outline'
                       class={tvFocusClass('chip')}
-                      testID="calendar-mode-new"
+                      testID='calendar-mode-new'
                       selected={calendar.mode() === 'new'}
                       onPress={() => {
                         props.onNavigate();
@@ -583,7 +586,7 @@ export function Calendar(props: {
         >
           <Tabs
             value={calendar.mode()}
-            testID="calendar-mode"
+            testID='calendar-mode'
             onChange={({ value }) => {
               if (value !== 'calendar' && value !== 'new') return;
               props.onNavigate();
@@ -593,8 +596,8 @@ export function Calendar(props: {
           >
             <TabsList accessibilityLabel={t('calendar.mode.label')}>
               <TabsTrigger
-                value="calendar"
-                testID="calendar-mode-calendar"
+                value='calendar'
+                testID='calendar-mode-calendar'
                 ref={(ref) => {
                   primary = ref;
                   props.onPrimary?.(ref);
@@ -604,8 +607,8 @@ export function Calendar(props: {
                 {t('nav.calendar')}
               </TabsTrigger>
               <TabsTrigger
-                value="new"
-                testID="calendar-mode-new"
+                value='new'
+                testID='calendar-mode-new'
                 ref={(ref) => {
                   newMode = ref;
                 }}
@@ -623,7 +626,7 @@ export function Calendar(props: {
           /* Three options: every one belongs on the row, on both targets. A remote that opens a
              list for three values pays a modal scope and a reopen to change its mind. */
           <View
-            class="rounded-xl bg-surface-subtle"
+            class='rounded-xl bg-surface-subtle'
             style={{ paddingHorizontal: space('md'), paddingVertical: space('xxs') }}
           >
             <LabeledChoiceList
@@ -631,7 +634,7 @@ export function Calendar(props: {
               target={desktop ? undefined : 'tv'}
               title={t('calendar.gender.label')}
               label={t('calendar.gender.label')}
-              testID="calendar-gender"
+              testID='calendar-gender'
               value={calendar.gender()}
               items={[
                 { value: '0', title: t('calendar.gender.all') },
@@ -650,61 +653,53 @@ export function Calendar(props: {
       >
         <If when={calendar.schema()?.dates.length}>
           <View
-            class={
-              desktop
-                ? 'flex-row items-stretch rounded-xl bg-surface-subtle overflow-hidden'
-                : 'w-full'
-            }
+            class={desktop
+              ? 'flex-row items-stretch rounded-xl bg-surface-subtle overflow-hidden'
+              : 'w-full'}
           >
             <If when={desktop}>
               <View
-                class="justify-center border-r border-border"
+                class='justify-center border-r border-border'
                 style={{ width: 64, flexShrink: 0, paddingHorizontal: space('xs') }}
               >
-                <UiText role="title" weight="strong" lines={1}>
+                <UiText role='title' weight='strong' lines={1}>
                   {monthLabel(calendar.effectiveDate())}
                 </UiText>
-                <UiText role="meta" tone="muted" lines={1}>
+                <UiText role='meta' tone='muted' lines={1}>
                   {calendar.effectiveDate().slice(0, 4)}
                 </UiText>
               </View>
             </If>
             <Scroll
               horizontal
-              testID="calendar-dates"
+              testID='calendar-dates'
               class={desktop ? 'flex-1 min-w-0' : 'rounded-xl bg-surface-subtle'}
               scrollbar={desktop ? false : undefined}
               onLayout={({ bounds }) => dateViewportWidth.set(bounds.size.width)}
-              style={
-                desktop
-                  ? {
-                      height:
-                        Math.max(controlMetrics('lg').height, dateContentHeight()) +
-                        space('xxs') * 2,
-                      flexShrink: 0,
-                    }
-                  : {
-                      height:
-                        Math.max(controlMetrics('sm').height, dateContentHeight()) + space('md'),
-                      flexShrink: 0,
-                    }
-              }
-              contentStyle={
-                desktop
-                  ? {
-                      minWidth: '100%',
-                      paddingVertical: space('xxs'),
-                      paddingHorizontal: space('xxs'),
-                    }
-                  : {
-                      minWidth: '100%',
-                      paddingVertical: space('xs'),
-                      paddingHorizontal: space('xs'),
-                    }
-              }
+              style={desktop
+                ? {
+                  height: Math.max(controlMetrics('lg').height, dateContentHeight())
+                    + space('xxs') * 2,
+                  flexShrink: 0,
+                }
+                : {
+                  height: Math.max(controlMetrics('sm').height, dateContentHeight()) + space('md'),
+                  flexShrink: 0,
+                }}
+              contentStyle={desktop
+                ? {
+                  minWidth: '100%',
+                  paddingVertical: space('xxs'),
+                  paddingHorizontal: space('xxs'),
+                }
+                : {
+                  minWidth: '100%',
+                  paddingVertical: space('xs'),
+                  paddingHorizontal: space('xs'),
+                }}
             >
               <View
-                class="w-full"
+                class='w-full'
                 onLayout={({ bounds }) => {
                   dateContentHeight.set(bounds.size.height);
                   dateContentWidth.set(bounds.size.width);
@@ -713,7 +708,7 @@ export function Calendar(props: {
                 <CardControls
                   label={t('calendar.dates.label')}
                   onNavigate={props.onNavigate}
-                  class="flex-nowrap w-full"
+                  class='flex-nowrap w-full'
                   gap={space(desktop ? 'xxs' : 'sm')}
                 >
                   <Each
@@ -735,8 +730,9 @@ export function Calendar(props: {
                       const restoreDate = () => {
                         const id = value();
                         return () => {
-                          if (props.active && calendar.mode() === 'calendar')
+                          if (props.active && calendar.mode() === 'calendar') {
                             dateRefs.get(id)?.focus();
+                          }
                         };
                       };
                       return (
@@ -754,12 +750,13 @@ export function Calendar(props: {
                             dateRefs.set(value(), node);
                           }}
                           onFocus={() => {
-                            if (desktop)
+                            if (desktop) {
                               ref?.reveal({
                                 horizontal: 'nearest',
                                 vertical: 'nearest',
                                 animated: false,
                               });
+                            }
                             props.onSource(restoreDate());
                           }}
                           onPress={() => {
@@ -780,7 +777,7 @@ export function Calendar(props: {
         </If>
       </If>
       <If when={desktop && calendar.mode() === 'calendar' && calendar.effectiveDate()}>
-        <UiText role="section">
+        <UiText role='section'>
           {t('calendar.header.date', {
             year: effectiveYear(),
             weekday: effectiveWeekday(),
@@ -793,14 +790,14 @@ export function Calendar(props: {
           <View
             class={`rounded-xl bg-surface-subtle ${desktop ? '' : 'flex-1 min-h-0'}`}
             style={{ padding: space('md') }}
-            testID="focus-entry-calendar-announcement"
+            testID='focus-entry-calendar-announcement'
           >
             <ContentArrival class={desktop ? 'gap-2' : 'flex-1 gap-4'}>
-              <View class="items-end">
+              <View class='items-end'>
                 <Button
-                  testID="calendar-announcement-close"
+                  testID='calendar-announcement-close'
                   class={desktop ? undefined : tvFocusClass()}
-                  variant="ghost"
+                  variant='ghost'
                   ref={(ref) => {
                     closeAnnouncement = ref;
                   }}
@@ -820,19 +817,17 @@ export function Calendar(props: {
                 class={desktop ? undefined : 'flex-1'}
                 // The page Scroll leaves its descendants unbounded. Give the announcement's
                 // own keyboard-readable scroll region a viewport so its body can paint.
-                style={
-                  desktop
-                    ? {
-                        height: Math.min(
-                          Math.max(200, Math.min(360, windowSize().height * 0.38)),
-                          Math.max(coverSize().height, announcementContentHeight()),
-                        ),
-                      }
-                    : undefined
-                }
-                testID="focus-region-calendar-announcement-content"
+                style={desktop
+                  ? {
+                    height: Math.min(
+                      Math.max(200, Math.min(360, windowSize().height * 0.38)),
+                      Math.max(coverSize().height, announcementContentHeight()),
+                    ),
+                  }
+                  : undefined}
+                testID='focus-region-calendar-announcement-content'
                 focusable
-                role="region"
+                role='region'
                 accessibilityLabel={t('calendar.announcement.region')}
                 onFocus={() => announcementFocused.set(true)}
                 onBlur={() => announcementFocused.set(false)}
@@ -844,57 +839,53 @@ export function Calendar(props: {
                 }}
               >
                 <View
-                  class="flex-row items-start"
+                  class='flex-row items-start'
                   style={{
                     gap: space(desktop ? 'lg' : 'md'),
                     padding: desktop ? undefined : space('md'),
                   }}
-                  onLayout={
-                    desktop
-                      ? ({ bounds }) => announcementContentHeight.set(bounds.size.height)
-                      : undefined
-                  }
+                  onLayout={desktop
+                    ? ({ bounds }) => announcementContentHeight.set(bounds.size.height)
+                    : undefined}
                 >
-                  <View class="shrink-0" style={coverSize()}>
+                  <View class='shrink-0' style={coverSize()}>
                     <Cover
                       src={cover(item())}
                       title={title(item())}
-                      class="w-full h-full"
+                      class='w-full h-full'
                       compactPlaceholder={desktop}
                     />
                   </View>
                   <View
-                    class="flex-1 min-w-0"
+                    class='flex-1 min-w-0'
                     style={{
                       gap: space(desktop ? 'sm' : 'xs'),
                       maxWidth: desktop ? 560 : undefined,
                     }}
                   >
                     <UiText role={desktop ? 'section' : 'title'}>{title(item())}</UiText>
-                    <UiText role={desktop ? 'meta' : 'body'} tone="muted">
+                    <UiText role={desktop ? 'meta' : 'body'} tone='muted'>
                       {calendarPublishLabel(item())}
                     </UiText>
                     {/* The action stays above the prose: a long intro must not push 预约 off the
                         first screen. Prose is body copy, not a caption. */}
                     <If when={props.reservation}>
                       {(store) => (
-                        <View class="gap-3">
-                          <View class="self-start">
+                        <View class='gap-3'>
+                          <View class='self-start'>
                             <ReservationAction
                               store={store()}
-                              target={
-                                item().reservation_id
-                                  ? { kind: 'item', id: item().reservation_id! }
-                                  : undefined
-                              }
+                              target={item().reservation_id
+                                ? { kind: 'item', id: item().reservation_id! }
+                                : undefined}
                               active={props.active && lifecycle() === 'active'}
-                              testID="calendar-reservation"
+                              testID='calendar-reservation'
                             />
                           </View>
                           <ReservationNotice
                             store={store()}
                             active={props.active && lifecycle() === 'active'}
-                            testID="calendar-reservation-state"
+                            testID='calendar-reservation-state'
                           />
                         </View>
                       )}
@@ -903,7 +894,7 @@ export function Calendar(props: {
                       {/* Collapsed with an explicit trigger: the announcement can be long, and
                           docs/calendar-browsing.md requires the whole text to stay readable. */}
                       <ExpandableText
-                        testID="calendar-announcement-intro"
+                        testID='calendar-announcement-intro'
                         text={intro(item())}
                         collapsedLines={props.layout.descriptionLines}
                         expandLabel={t('calendar.announcement.expand')}
@@ -923,18 +914,18 @@ export function Calendar(props: {
           else={
             <PosterGridSkeleton
               label={t('calendar.loading')}
-              testID="calendar-pending"
+              testID='calendar-pending'
               rowGap={props.layout.rowGap}
             />
           }
         >
           <SkeletonRegion
             label={t('calendar.loading')}
-            testID="calendar-pending"
-            class="flex-col"
+            testID='calendar-pending'
+            class='flex-col'
             style={{ gap: props.layout.rowGap }}
           >
-            <View class="flex-row" style={{ gap: space('sm') }}>
+            <View class='flex-row' style={{ gap: space('sm') }}>
               <Each of={[0, 1, 2]}>
                 {() => <Skeleton style={{ width: props.layout.skeletonWidth, height: 84 }} />}
               </Each>
@@ -943,11 +934,11 @@ export function Calendar(props: {
               {() => (
                 <View
                   accessibilityElementsHidden
-                  class="flex-row items-center"
+                  class='flex-row items-center'
                   style={{ gap: space('lg'), paddingVertical: space('sm') }}
                 >
                   <Skeleton {...coverSize()} style={{ width: undefined, height: undefined }} />
-                  <View class="flex-1" style={{ gap: space('xs') }}>
+                  <View class='flex-1' style={{ gap: space('xs') }}>
                     <Skeleton style={{ width: '45%', height: 20 }} />
                     <Skeleton style={{ width: '30%', height: 14 }} />
                   </View>
@@ -961,7 +952,7 @@ export function Calendar(props: {
         <If when={desktop} else={<Notice message={emptyMessage()} />}>
           <Empty>
             <EmptyHeader>
-              <EmptyMedia variant="icon">
+              <EmptyMedia variant='icon'>
                 <Icon icon={CalendarDays} />
               </EmptyMedia>
               <EmptyTitle>{emptyMessage()}</EmptyTitle>
@@ -984,7 +975,7 @@ export function Calendar(props: {
             ref={(ref) => {
               list = ref;
             }}
-            testID="calendar-results"
+            testID='calendar-results'
             // Desktop lays the grid out at full length inside the page scroll, so the heading, the
             // date strip and the paging action travel with the cards. TV keeps the bounded lane
             // its remote walks.
@@ -1013,21 +1004,19 @@ export function Calendar(props: {
           >
             {(row) => (
               <View
-                style={
-                  desktop
-                    ? { paddingVertical: space('xs') }
-                    : { width: '100%', padding: space('xxs') }
-                }
+                style={desktop
+                  ? { paddingVertical: space('xs') }
+                  : { width: '100%', padding: space('xxs') }}
               >
                 <CardControls
                   label={t('calendar.results.label')}
                   onNavigate={props.onNavigate}
-                  class="w-full"
+                  class='w-full'
                   gap={props.layout.cardGap}
                 >
                   <Each of={Array.from({ length: columns() }, (_, index) => index)}>
                     {(slot) => (
-                      <View class="flex-1">
+                      <View class='flex-1'>
                         <If when={row().items[slot()]}>
                           {(item) => {
                             let ref: ViewRef | undefined;
@@ -1063,8 +1052,9 @@ export function Calendar(props: {
                                   if (cardIntent?.id === calendarItemId(item())) restoreCard();
                                 }}
                                 onFocus={() => {
-                                  if (cardIntent?.id === calendarItemId(item()))
+                                  if (cardIntent?.id === calendarItemId(item())) {
                                     cardIntent = undefined;
+                                  }
                                   props.onSource(source(calendarItemId(item())));
                                 }}
                                 onPress={() => {
@@ -1078,8 +1068,9 @@ export function Calendar(props: {
                                     const owns = props.focusGuard();
                                     cancelAnimationFrame(announcementFrame);
                                     announcementFrame = requestAnimationFrame(() => {
-                                      if (!disposed && props.active && owns() && announcement())
+                                      if (!disposed && props.active && owns() && announcement()) {
                                         closeAnnouncement?.focus();
+                                      }
                                     });
                                   }
                                 }}

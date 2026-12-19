@@ -1,5 +1,5 @@
-import { View, type JSX } from 'nsh';
-import { tvSpace } from '@hongguo/ui';
+import { type JSX, View } from 'nsh';
+import { tvSpace } from '../../../ui/src/index';
 
 /**
  * TV's bounded page frame. A remote moves focus between lanes rather than dragging a page, so a
@@ -21,7 +21,7 @@ export function PageFrame(props: {
   return (
     <View
       testID={props.testID}
-      class="flex-1"
+      class='flex-1'
       style={{
         paddingTop: props.top ?? 0,
         paddingBottom: props.bottom ?? 0,

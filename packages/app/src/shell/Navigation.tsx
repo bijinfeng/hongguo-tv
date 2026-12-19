@@ -9,7 +9,7 @@ import {
 } from 'nsh-icon-lucide';
 import { View } from 'nsh';
 import { t, type TranslationKey } from 'nsh/i18n';
-import { CardControls, NavigationItem, space } from '@hongguo/ui';
+import { CardControls, NavigationItem, space } from '../../../ui/src/index';
 
 import type { Section, Store } from '../store';
 
@@ -107,12 +107,12 @@ const tvRail: NavItem[] = [
     labelKey: 'nav.mine',
     testID: 'nav-mine',
     selected: (store) =>
-      store.nav.routes().at(-1)?.name === 'account' ||
-      store.activePage('mine') ||
-      store.activePage('history') ||
-      store.activePage('following') ||
-      store.activePage('reservations') ||
-      store.activePage('notifications'),
+      store.nav.routes().at(-1)?.name === 'account'
+      || store.activePage('mine')
+      || store.activePage('history')
+      || store.activePage('following')
+      || store.activePage('reservations')
+      || store.activePage('notifications'),
   },
 ];
 
@@ -139,7 +139,7 @@ function NavigationTree(props: { store: Store; spec: NavigationSpec }) {
       <Each of={props.spec.groups} key={(group) => group.items[0]?.name ?? group.label}>
         {(group) => (
           <View
-            role="group"
+            role='group'
             accessibilityLabel={group().label}
             class={props.spec.groupClass}
             style={{ gap: props.spec.groupGap }}
@@ -214,9 +214,7 @@ export function TvNavigation(props: { store: Store }) {
 
 /** Compatibility entry while Sidebar/TvHeader migrate to explicit target navigation. */
 export function Navigation(props: { store: Store; layout: 'desktop' | 'tv' }) {
-  return props.layout === 'tv' ? (
-    <TvNavigation store={props.store} />
-  ) : (
-    <DesktopNavigation store={props.store} />
-  );
+  return props.layout === 'tv'
+    ? <TvNavigation store={props.store} />
+    : <DesktopNavigation store={props.store} />;
 }

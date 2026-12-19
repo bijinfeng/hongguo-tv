@@ -1,6 +1,6 @@
 import { Button } from 'nsh-longbridge';
-import { CardControl, CardControls, CardRoot, FilterChoices, PosterCard } from '@hongguo/ui';
-import { signal, Text, View, keymap, type ViewRef } from 'nsh';
+import { CardControl, CardControls, CardRoot, FilterChoices, PosterCard } from '../../ui/src/index';
+import { keymap, signal, Text, View, type ViewRef } from 'nsh';
 
 /** Exercises the shared card group's public focus and disposal contract. */
 export function CardControlsStateFixture() {
@@ -11,12 +11,12 @@ export function CardControlsStateFixture() {
   let after: ViewRef | undefined;
   const record = (value: string) => events.update((all) => [...all, value]);
   return (
-    <View class="flex-1 bg-background gap-3 p-4">
-      <Button variant="outline" onPress={() => record('before')} accessibilityLabel="前一个控件">
+    <View class='flex-1 bg-background gap-3 p-4'>
+      <Button variant='outline' onPress={() => record('before')} accessibilityLabel='前一个控件'>
         {'前一个控件'}
       </Button>
       <If when={shown()}>
-        <CardControls label="测试卡片">
+        <CardControls label='测试卡片'>
           <Each of={ids()} key={(id) => id}>
             {(id) => (
               <PosterCard
@@ -30,39 +30,37 @@ export function CardControlsStateFixture() {
         </CardControls>
       </If>
       <Button
-        variant="outline"
+        variant='outline'
         ref={(ref) => (after = ref)}
-
         onPress={() => record('after')}
-        accessibilityLabel="后一个控件"
+        accessibilityLabel='后一个控件'
       >
         {'后一个控件'}
       </Button>
       <Button
-        variant="outline"
+        variant='outline'
         onPress={() => refs.get('2')?.focus()}
-        accessibilityLabel="聚焦第二张"
+        accessibilityLabel='聚焦第二张'
       >
         {'聚焦第二张'}
       </Button>
-      <Button variant="outline" onPress={() => ids.set(['1', '3'])} accessibilityLabel="移除第二张">
+      <Button variant='outline' onPress={() => ids.set(['1', '3'])} accessibilityLabel='移除第二张'>
         {'移除第二张'}
       </Button>
       <Button
-        variant="outline"
+        variant='outline'
         onPress={() => refs.get('3')?.focus()}
-        accessibilityLabel="聚焦第三张"
+        accessibilityLabel='聚焦第三张'
       >
         {'聚焦第三张'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           shown.set(false);
           after?.focus();
         }}
-        accessibilityLabel="移除卡片组"
+        accessibilityLabel='移除卡片组'
       >
         {'移除卡片组'}
       </Button>
@@ -85,16 +83,16 @@ export function SourceControlsStateFixture() {
   };
   keymap.bind('ctrl+d', disable);
   return (
-    <View class="flex-1 bg-background p-4 gap-4">
-      <CardControls label="来源命令">
+    <View class='flex-1 bg-background p-4 gap-4'>
+      <CardControls label='来源命令'>
         <CardControl
           enabled={() => true}
           render={(control) => (
             <Button
-              variant="outline"
-              testID="command-a"
+              variant='outline'
+              testID='command-a'
               onPress={() => event.set('a')}
-              accessibilityLabel="命令A"
+              accessibilityLabel='命令A'
               ref={(controlNode) => {
                 control.ref(controlNode);
               }}
@@ -109,17 +107,17 @@ export function SourceControlsStateFixture() {
             </Button>
           )}
         />
-        <CardRoot testID="passive-card" accessibilityLabel="只读说明">
+        <CardRoot testID='passive-card' accessibilityLabel='只读说明'>
           <Text>只读说明</Text>
         </CardRoot>
         <CardControl
           enabled={() => false}
           render={(control) => (
             <Button
-              variant="outline"
+              variant='outline'
               disabled
               onPress={() => event.set('b')}
-              accessibilityLabel="禁用命令B"
+              accessibilityLabel='禁用命令B'
               ref={(controlNode) => {
                 control.ref(controlNode);
               }}
@@ -138,12 +136,11 @@ export function SourceControlsStateFixture() {
           enabled={() => !disabled()}
           render={(control) => (
             <Button
-              variant="outline"
-              testID="command-c"
-
+              variant='outline'
+              testID='command-c'
               disabled={disabled()}
               onPress={() => event.set('c')}
-              accessibilityLabel="命令C"
+              accessibilityLabel='命令C'
               ref={(controlNode) => {
                 control.ref(controlNode);
                 ((ref) => {
@@ -162,18 +159,18 @@ export function SourceControlsStateFixture() {
           )}
         />
       </CardControls>
-      <Button variant="outline" onPress={() => last?.focus()} accessibilityLabel="聚焦命令C">
+      <Button variant='outline' onPress={() => last?.focus()} accessibilityLabel='聚焦命令C'>
         {'聚焦命令C'}
       </Button>
-      <Button variant="outline" onPress={disable} accessibilityLabel="禁用当前命令">
+      <Button variant='outline' onPress={disable} accessibilityLabel='禁用当前命令'>
         {'禁用当前命令'}
       </Button>
-      <Button variant="outline" onPress={() => disabled.set(false)} accessibilityLabel="启用命令C">
+      <Button variant='outline' onPress={() => disabled.set(false)} accessibilityLabel='启用命令C'>
         {'启用命令C'}
       </Button>
       <FilterChoices
-        label="题材"
-        testID="source-topic"
+        label='题材'
+        testID='source-topic'
         active
         value={value()}
         items={choices().map((id) => ({ value: id, title: `题材${id}` }))}
@@ -186,20 +183,20 @@ export function SourceControlsStateFixture() {
         }}
       />
       <Button
-        variant="outline"
+        variant='outline'
         onPress={() => choices.set(['c', 'a', 'b'])}
-        accessibilityLabel="重排题材"
+        accessibilityLabel='重排题材'
       >
         {'重排题材'}
       </Button>
       <Button
-        variant="outline"
+        variant='outline'
         onPress={() => choices.set(['b', 'a'])}
-        accessibilityLabel="收缩题材"
+        accessibilityLabel='收缩题材'
       >
         {'收缩题材'}
       </Button>
-      <Button variant="outline" onPress={() => restore?.()} accessibilityLabel="恢复题材来源">
+      <Button variant='outline' onPress={() => restore?.()} accessibilityLabel='恢复题材来源'>
         {'恢复题材来源'}
       </Button>
       <Text>{`event:${event()}`}</Text>

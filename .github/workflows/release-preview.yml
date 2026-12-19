@@ -41,28 +41,24 @@ jobs:
       - name: Build the native desktop preview
         env:
           HONGGUO_RUNTIME_MODE: native
-        run: pnpm package --target desktop
+        run: cargo xtask package --target desktop
       - name: Archive and describe preview
         env:
           PREVIEW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          version=$(cargo xtask release version --field version)
           mkdir -p "$RUNNER_TEMP/release-preview"
           archive="$RUNNER_TEMP/release-preview/hongguo-desktop-preview-${version}-macos-aarch64.tar.gz"
           tar -C apps/desktop/.nsh/out -czf "$archive" 红果.app
-          node tooling/src/update-manifest.mjs verify-archive --archive "$archive" --platform macos-aarch64
+          cargo xtask release verify-archive --archive "$archive" --platform macos-aarch64
           sha=$(git rev-parse HEAD)
-          node - "$archive" "$RUNNER_TEMP/release-preview/candidate.json" <<'NODE'
-          const fs = require('node:fs');
-          const [artifact, output] = process.argv.slice(2);
-          const url = process.env.PREVIEW_URL;
-          fs.writeFileSync(output, JSON.stringify({
-            channel: 'preview',
-            artifacts: [{ target: 'desktop-macos-aarch64', path: artifact, url, kind: 'preview' }],
-          }, null, 2));
-          NODE
-          pnpm release record \
+          cargo xtask release candidate \
+            --channel preview \
+            --url "$PREVIEW_URL" \
+            --artifact "desktop-macos-aarch64=preview=$archive" \
+            --out "$RUNNER_TEMP/release-preview/candidate.json"
+          cargo xtask release record \
             --input "$RUNNER_TEMP/release-preview/candidate.json" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$sha" \
@@ -90,39 +86,29 @@ jobs:
           ref: ${{ inputs.source_sha || github.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup-desktop
-      - name: Isolate the Windows preview installation
-        run: |
-          node --input-type=module - <<'NODE'
-          import { readFileSync, writeFileSync } from 'node:fs';
-          const file = 'apps/desktop/nsh.json';
-          const manifest = JSON.parse(readFileSync(file, 'utf8'));
-          manifest.id += '.preview';
-          manifest.name += '预览';
-          delete manifest.updater;
-          writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');
-          NODE
       - name: Build the native desktop preview
         env:
           HONGGUO_RUNTIME_MODE: native
-        run: pnpm package --target desktop
+        run: cargo xtask package --target desktop --preview
       - name: Archive the Windows preview
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $out = 'apps/desktop/.nsh/out'
           Get-ChildItem $out
-          $version = (Get-Content product-version.json -Raw | ConvertFrom-Json).version
-          $name = (Get-Content apps/desktop/nsh.json -Raw | ConvertFrom-Json).name
+          $version = cargo xtask release version --field version
           $dir = Join-Path $env:RUNNER_TEMP 'release-preview'
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           $archive = Join-Path $dir "hongguo-desktop-preview-$version-windows-x86_64.zip"
-          Copy-Item -LiteralPath (Join-Path $out "$name.zip") -Destination $archive
+          $zip = Get-ChildItem -LiteralPath $out -Filter '*.zip' | Select-Object -First 1
+          if (-not $zip) { throw "NSH did not write a Windows preview archive in $out" }
+          Copy-Item -LiteralPath $zip.FullName -Destination $archive
           # The updater stages one top-level directory holding this app; a preview that
           # cannot be staged would hide the problem until a release build.
-          node tooling/src/update-manifest.mjs verify-archive --archive $archive --platform windows-x86_64
+          cargo xtask release verify-archive --archive $archive --platform windows-x86_64 --preview
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $setup = Join-Path $dir "hongguo-desktop-preview-$version-windows-x86_64-setup.exe"
-          node tooling/src/windows-installer.mjs --out $out --destination $setup
+          cargo xtask release stage-installer --out $out --destination $setup --preview
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "PREVIEW_ARCHIVE=$archive" | Add-Content $env:GITHUB_ENV
           "PREVIEW_INSTALLER=$setup" | Add-Content $env:GITHUB_ENV
@@ -132,19 +118,13 @@ jobs:
         run: |
           set -euo pipefail
           sha=$(git rev-parse HEAD)
-          node - "$PREVIEW_ARCHIVE" "$PREVIEW_INSTALLER" "$RUNNER_TEMP/release-preview/candidate.json" <<'NODE'
-          const fs = require('node:fs');
-          const [artifact, installer, output] = process.argv.slice(2);
-          const url = process.env.PREVIEW_URL;
-          fs.writeFileSync(output, JSON.stringify({
-            channel: 'preview',
-            artifacts: [
-              { target: 'desktop-windows-x64', path: artifact, url, kind: 'preview' },
-              { target: 'desktop-windows-x64-installer', path: installer, url, kind: 'preview' },
-            ],
-          }, null, 2));
-          NODE
-          pnpm release record \
+          cargo xtask release candidate \
+            --channel preview \
+            --url "$PREVIEW_URL" \
+            --artifact "desktop-windows-x64=preview=$PREVIEW_ARCHIVE" \
+            --artifact "desktop-windows-x64-installer=preview=$PREVIEW_INSTALLER" \
+            --out "$RUNNER_TEMP/release-preview/candidate.json"
+          cargo xtask release record \
             --input "$RUNNER_TEMP/release-preview/candidate.json" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$sha" \
@@ -172,7 +152,7 @@ jobs:
       - name: Build the native desktop preview
         env:
           HONGGUO_RUNTIME_MODE: native
-        run: pnpm package --target desktop
+        run: cargo xtask package --target desktop
       - name: Archive and describe Linux preview
         env:
           PREVIEW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -180,7 +160,7 @@ jobs:
           set -euo pipefail
           out=apps/desktop/.nsh/out
           find "$out" -maxdepth 2
-          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          version=$(cargo xtask release version --field version)
           mkdir -p "$RUNNER_TEMP/release-preview"
           archive="$RUNNER_TEMP/release-preview/hongguo-desktop-preview-${version}-linux-x86_64.tar.gz"
           # nsh package writes the runner directory and its own archive; prefer the ready-made one.
@@ -192,7 +172,7 @@ jobs:
           fi
           # The updater stages one top-level directory holding this app; a preview that
           # cannot be staged would hide the problem until a release build.
-          node tooling/src/update-manifest.mjs verify-archive --archive "$archive" --platform linux-x86_64
+          cargo xtask release verify-archive --archive "$archive" --platform linux-x86_64
           # Record the produced bundle's dynamic-library dependencies as acceptance evidence;
           # the ENGINEERING desktop-linux row requires the fixed GTK baseline to be visible.
           deps="$RUNNER_TEMP/release-preview/linux-dynamic-deps.txt"
@@ -202,16 +182,12 @@ jobs:
           done
           test -s "$deps"
           sha=$(git rev-parse HEAD)
-          node - "$archive" "$RUNNER_TEMP/release-preview/candidate.json" <<'NODE'
-          const fs = require('node:fs');
-          const [artifact, output] = process.argv.slice(2);
-          const url = process.env.PREVIEW_URL;
-          fs.writeFileSync(output, JSON.stringify({
-            channel: 'preview',
-            artifacts: [{ target: 'desktop-linux-x64', path: artifact, url, kind: 'preview' }],
-          }, null, 2));
-          NODE
-          pnpm release record \
+          cargo xtask release candidate \
+            --channel preview \
+            --url "$PREVIEW_URL" \
+            --artifact "desktop-linux-x64=preview=$archive" \
+            --out "$RUNNER_TEMP/release-preview/candidate.json"
+          cargo xtask release record \
             --input "$RUNNER_TEMP/release-preview/candidate.json" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$sha" \
@@ -235,43 +211,33 @@ jobs:
         with:
           ref: ${{ inputs.source_sha || github.ref }}
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: ./.github/actions/setup-nsh
         with:
           components: android
       - uses: ./.github/actions/setup-tv
-      - run: pnpm setup:workspace
+      - run: cargo xtask prepare
       - name: Build the native TV preview
         env:
           HONGGUO_RUNTIME_MODE: native
           # Previews never report: their events would land in the same project as releases.
           TV_SENTRY_DSN: ''
-        run: pnpm package --target tv
+        run: cargo xtask package --target tv
       - name: Describe TV preview
         env:
           PREVIEW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          version=$(cargo xtask release version --field version)
           mkdir -p "$RUNNER_TEMP/release-preview"
           archive="$RUNNER_TEMP/release-preview/hongguo-tv-preview-${version}-android-arm64.apk"
           cp apps/tv/.nsh/out/红果.apk "$archive"
           sha=$(git rev-parse HEAD)
-          node - "$archive" "$RUNNER_TEMP/release-preview/candidate.json" <<'NODE'
-          const fs = require('node:fs');
-          const [artifact, output] = process.argv.slice(2);
-          const url = process.env.PREVIEW_URL;
-          fs.writeFileSync(output, JSON.stringify({
-            channel: 'preview',
-            artifacts: [{ target: 'tv-android-arm64', path: artifact, url, kind: 'preview' }],
-          }, null, 2));
-          NODE
-          pnpm release record \
+          cargo xtask release candidate \
+            --channel preview \
+            --url "$PREVIEW_URL" \
+            --artifact "tv-android-arm64=preview=$archive" \
+            --out "$RUNNER_TEMP/release-preview/candidate.json"
+          cargo xtask release record \
             --input "$RUNNER_TEMP/release-preview/candidate.json" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$sha" \

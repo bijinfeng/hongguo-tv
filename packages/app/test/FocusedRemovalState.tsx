@@ -1,6 +1,6 @@
-import { type InputRef, Button } from 'nsh-longbridge';
-import { SourceFocus, SearchInput } from '@hongguo/ui';
-import { signal, cleanup, View, Text, type ViewRef } from 'nsh';
+import { Button, type InputRef } from 'nsh-longbridge';
+import { SearchInput, SourceFocus } from '../../ui/src/index';
+import { cleanup, signal, Text, View, type ViewRef } from 'nsh';
 
 /** Isolated public control contract; never imported by production entries. */
 export function FocusedRemovalStateFixture() {
@@ -15,7 +15,7 @@ export function FocusedRemovalStateFixture() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   cleanup(() => clearTimeout(timer));
   return (
-    <View class="p-10 gap-6 bg-background flex-1">
+    <View class='p-10 gap-6 bg-background flex-1'>
       <SearchInput
         value={text()}
         onChange={text.set}
@@ -30,13 +30,11 @@ export function FocusedRemovalStateFixture() {
             (() => {
               handoffs.update((n) => n + 1);
               input?.focus();
-            })?.()
-          }
+            })?.()}
           render={(source) => (
             <Button
-              variant="outline"
-
-              testID="removable-action"
+              variant='outline'
+              testID='removable-action'
               disabled={disabled()}
               ref={(ref) => {
                 action = ref;
@@ -46,8 +44,7 @@ export function FocusedRemovalStateFixture() {
                 action?.focus();
                 timer = setTimeout(() => shown.set(false), 500);
               }}
-
-              accessibilityLabel="追加内容"
+              accessibilityLabel='追加内容'
               onFocus={() => {
                 source.onFocus();
               }}
@@ -61,27 +58,25 @@ export function FocusedRemovalStateFixture() {
         />
       </If>
       <Button
-        variant="outline"
+        variant='outline'
         onPress={() => following.update((n) => n + 1)}
-        accessibilityLabel="后一个操作"
+        accessibilityLabel='后一个操作'
       >
         {'后一个操作'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           shown.set(true);
         }}
-        accessibilityLabel="重新显示"
+        accessibilityLabel='重新显示'
       >
         {'重新显示'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => disabled.update((value) => !value)}
-        accessibilityLabel="切换禁用"
+        accessibilityLabel='切换禁用'
       >
         {'切换禁用'}
       </Button>

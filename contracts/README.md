@@ -1,6 +1,6 @@
 # 契约与行为参考
 
-`openapi.json` 由 `crates/http-api` 导出，描述已实现的 `/healthz`、`/api/v1/status`、`/api/v1/search` 、`/api/v1/series/detail` 和 `/api/v1/library` GET/POST。`packages/contracts/src/generated.ts` 由 openapi-typescript 生成，使用 `pnpm codegen` 更新，`pnpm codegen:check` 只读检查漂移。
+`openapi.json` 由 `crates/http-api` 导出，描述已实现的 `/healthz`、`/api/v1/status`、`/api/v1/search` 、`/api/v1/series/detail` 和 `/api/v1/library` GET/POST。`packages/contracts/src/generated.ts` 由 `cargo xtask codegen` 生成，`cargo xtask codegen --check` 只读检查漂移。
 
 `Drama`、`Episode`、`SearchResult`、`Entry`、`Library`、`HistoryChange` 从 Rust DTO 生成，`index.ts` 只导出类型别名；账号和播放仍保留手写兼容类型，对应 Rust 功能尚未开放。匿名目录行为样本、离线测试和显式官网 smoke 见 [fixtures/catalog/README.md](./fixtures/catalog/README.md)。
 

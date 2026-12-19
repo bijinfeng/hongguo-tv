@@ -1,14 +1,18 @@
 import { signal } from 'nsh';
-import type { Account, WatchStatisticsQuery, WatchStatisticsSnapshot } from '@hongguo/core-client';
+import type {
+  Account,
+  WatchStatisticsQuery,
+  WatchStatisticsSnapshot,
+} from '../../core-client/src/index';
 import {
   appendWatchStatistics,
   readWatchStatistics,
   resetWatchStatistics,
   type WatchStatisticsBatch,
-} from '@hongguo/core-client';
+} from '../../core-client/src/index';
 import type { WatchStatisticsBatch as CollectedBatch } from './watch-statistics';
 import { errorMessage } from './error-messages';
-import { resolveText, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText } from './i18n';
 
 /** The transport this state writes through; tests inject a fake to control response order. */
 export interface WatchStatisticsClient {
@@ -81,8 +85,9 @@ export function createWatchStatisticsState(
       snapshot.set(result);
       return result;
     } catch (cause) {
-      if (owned === revision && key(scope()) === currentKey)
+      if (owned === revision && key(scope()) === currentKey) {
         errorText.set(errorMessage(cause, 'errors.operation.load'));
+      }
       return undefined;
     } finally {
       if (active === request) active = undefined;
@@ -94,8 +99,9 @@ export function createWatchStatisticsState(
 
   const append = async (batch: CollectedBatch) => {
     const current = scope();
-    if (!current || !snapshot() || scopeKey !== key(current))
+    if (!current || !snapshot() || scopeKey !== key(current)) {
       throw new Error('观看统计范围已变化，请重新加载。');
+    }
     // Capture the scope and write order this batch belongs to. A response that lands after an
     // owner switch (including A→B→A, which mints a new epoch) or after a newer write must not
     // replace the snapshot it no longer describes.
@@ -133,8 +139,9 @@ export function createWatchStatisticsState(
       }
       return result;
     } catch (cause) {
-      if (owned === writes && key(scope()) === currentKey)
+      if (owned === writes && key(scope()) === currentKey) {
         errorText.set(errorMessage(cause, 'errors.operation.statsReset'));
+      }
       throw cause;
     } finally {
       endLoad();

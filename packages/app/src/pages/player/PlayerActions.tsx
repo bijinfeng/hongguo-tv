@@ -1,12 +1,12 @@
 import { t } from 'nsh/i18n';
-import { View, lifecycle, token } from 'nsh';
-import { CinemaButton, CinemaRailButton, Notice, space } from '@hongguo/ui';
+import { lifecycle, token, View } from 'nsh';
+import { CinemaButton, CinemaRailButton, Notice, space } from '../../../../ui/src/index';
 import { createDetailFavorite } from '../../detail-favorite';
 import { FollowAction, FollowNotice } from '../../FollowAction';
 import { ReservationAction, ReservationNotice } from '../../ReservationAction';
 import { Bookmark, Star } from 'nsh-icon-lucide';
 
-import type { Drama } from '@hongguo/core-client';
+import type { Drama } from '../../../../core-client/src/index';
 
 import type { Store } from '../../store';
 
@@ -35,46 +35,50 @@ export function PlayerActions(props: {
   const live = () => props.active() && lifecycle() === 'active';
   const rail = () => props.overlay === true;
   const favoriteButton = () =>
-    rail() ? (
-      <CinemaRailButton
-        testID="player-favorite"
-        label={favorite.selected() ? t('detail.favorite.favorited') : t('detail.favorite.favorite')}
-        icon={Star}
-        selected={favorite.selected()}
-        pending={favorite.pending()}
-        disabled={favorite.disabled()}
-        onPress={() => void favorite.press()}
-      />
-    ) : (
-      <CinemaButton
-        testID="player-favorite"
-        label={favorite.selected() ? t('detail.favorite.favorited') : t('detail.favorite.favorite')}
-        icon={Bookmark}
-        selected={favorite.selected()}
-        pending={favorite.pending()}
-        disabled={favorite.disabled()}
-        onPress={() => void favorite.press()}
-      />
-    );
+    rail()
+      ? (
+        <CinemaRailButton
+          testID='player-favorite'
+          label={favorite.selected()
+            ? t('detail.favorite.favorited')
+            : t('detail.favorite.favorite')}
+          icon={Star}
+          selected={favorite.selected()}
+          pending={favorite.pending()}
+          disabled={favorite.disabled()}
+          onPress={() => void favorite.press()}
+        />
+      )
+      : (
+        <CinemaButton
+          testID='player-favorite'
+          label={favorite.selected()
+            ? t('detail.favorite.favorited')
+            : t('detail.favorite.favorite')}
+          icon={Bookmark}
+          selected={favorite.selected()}
+          pending={favorite.pending()}
+          disabled={favorite.disabled()}
+          onPress={() => void favorite.press()}
+        />
+      );
   return (
     <View
-      testID="player-actions"
+      testID='player-actions'
       class={props.overlay ? 'items-end' : undefined}
       onPressDown={props.overlay ? props.onInteract : undefined}
       onMouseEnter={props.overlay ? props.onHoverStart : undefined}
       onMouseLeave={props.overlay ? props.onHoverEnd : undefined}
-      style={
-        props.overlay
-          ? {
-              position: 'absolute',
-              right: space('lg'),
-              bottom: space('3xl') * 2,
-              zIndex: 10,
-              maxWidth: 260,
-              gap: space('sm'),
-            }
-          : { gap: space('sm') }
-      }
+      style={props.overlay
+        ? {
+          position: 'absolute',
+          right: space('lg'),
+          bottom: space('3xl') * 2,
+          zIndex: 10,
+          maxWidth: 260,
+          gap: space('sm'),
+        }
+        : { gap: space('sm') }}
     >
       <If when={props.visible !== false}>
         <If when={rail()}>
@@ -87,7 +91,9 @@ export function PlayerActions(props: {
               bottom: -space('lg'),
               width: space('3xl') * 2,
               pointerEvents: 'none',
-              backgroundImage: `linear-gradient(to left, color-mix(in srgb, ${token('cinema')} 72%, transparent), transparent)`,
+              backgroundImage: `linear-gradient(to left, color-mix(in srgb, ${
+                token('cinema')
+              } 72%, transparent), transparent)`,
             }}
           />
         </If>
@@ -109,17 +115,17 @@ export function PlayerActions(props: {
             store={props.store}
             target={{ kind: 'series', id: props.drama.series_id }}
             active={live()}
-            testID="player-reservation"
+            testID='player-reservation'
           />
         </View>
       </If>
       <If when={favorite.message()}>
         <View style={{ gap: space('sm') }}>
-          <Notice testID="player-favorite-error" error message={favorite.message() ?? ''} />
+          <Notice testID='player-favorite-error' error message={favorite.message() ?? ''} />
           <If when={favorite.retryable()}>
-            <View class="flex-row">
+            <View class='flex-row'>
               <CinemaButton
-                testID="player-favorite-retry"
+                testID='player-favorite-retry'
                 label={favorite.retryLabel()}
                 onPress={() => void favorite.retry()}
               />
@@ -127,8 +133,8 @@ export function PlayerActions(props: {
           </If>
         </View>
       </If>
-      <FollowNotice store={props.store} active={live()} testID="player-follow-state" />
-      <ReservationNotice store={props.store} active={live()} testID="player-reservation-state" />
+      <FollowNotice store={props.store} active={live()} testID='player-follow-state' />
+      <ReservationNotice store={props.store} active={live()} testID='player-reservation-state' />
     </View>
   );
 }

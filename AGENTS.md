@@ -1,6 +1,6 @@
 # Working in this repository
 
-NSH TSX + Rust desktop/TV client in a pnpm/Cargo workspace. `packages/app` owns shared business and page state, `packages/ui` owns controls, theme and motion, `apps/*` are thin entries; persistent state belongs in Rust.
+NSH TSX + Rust desktop/TV client in a Cargo workspace. `packages/app` owns shared business and page state, `packages/ui` owns controls, theme and motion, `apps/*` are thin entries; persistent state belongs in Rust. Product engineering uses `cargo xtask` only; Node/pnpm are isolated to `apps/site` and `services/status/web`.
 
 Start from [README.md](README.md) and [docs/README.md](docs/README.md); load only the section the task needs.
 

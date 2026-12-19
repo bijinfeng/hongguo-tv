@@ -1,5 +1,5 @@
 import { t, type TranslationKey } from 'nsh/i18n';
-import type { ProductTarget } from '@hongguo/ui';
+import type { ProductTarget } from '../../ui/src/index';
 import { sectionLabels } from './sections';
 
 import type { Route, Section } from './store';
@@ -54,8 +54,9 @@ export type BackPreflightPlan =
 /** Preserve the existing calendar → player → stack ordering before target-specific root behavior. */
 export function resolveBackPreflight(preflight: BackPreflight): BackPreflightPlan {
   if (preflight.calendarBack()) return { kind: 'handled' };
-  if (preflight.playing() && preflight.playerBack)
+  if (preflight.playing() && preflight.playerBack) {
     return { kind: 'player', run: preflight.playerBack };
+  }
   if (preflight.navDepth() > 1) return { kind: 'pop' };
   return { kind: 'target' };
 }
@@ -115,26 +116,28 @@ export function createCompatibilityPolicy(target: ProductTarget): TargetPolicy {
     updatePresentation: tv ? 'dialog' : 'settings',
     suggestionsActive(context) {
       return (
-        context.route()?.name === 'browse' &&
-        (target === 'desktop' || context.section() === 'search') &&
-        context.lifecycle() === 'active'
+        context.route()?.name === 'browse'
+        && (target === 'desktop' || context.section() === 'search')
+        && context.lifecycle() === 'active'
       );
     },
     decideBack(context) {
       const section = context.section();
-      if (section === 'search' && (context.searchSource() === 'discover' || tv))
+      if (section === 'search' && (context.searchSource() === 'discover' || tv)) {
         return {
           kind: 'navigate',
           destination: context.searchSource(),
           restore: context.searchReturn(),
         };
+      }
       if (tv && section === 'calendar') return { kind: 'navigate', destination: 'discover' };
-      if (tv && personalSections.has(section))
+      if (tv && personalSections.has(section)) {
         return {
           kind: 'navigate',
           destination: 'mine',
           restore: context.personalReturn(),
         };
+      }
       if (tv && section === 'home') return { kind: 'confirm-exit' };
       return { kind: 'navigate', destination: 'home' };
     },

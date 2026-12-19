@@ -9,7 +9,7 @@ import {
   EmptyTitle,
 } from 'nsh-longbridge';
 import { Icon } from 'nsh-icon';
-import { focusClass, space } from '@hongguo/ui';
+import { focusClass, space } from '../../ui/src/index';
 import { Bell, BellRing, CalendarDays } from 'nsh-icon-lucide';
 import type { JSX, ViewRef } from 'nsh';
 import type { Store } from './store';
@@ -52,7 +52,7 @@ export function SignedOut(props: {
         class={props.layout === 'inline' ? 'items-start flex-1 min-w-0 max-w-none' : undefined}
       >
         <If when={props.layout !== 'inline'}>
-          <EmptyMedia variant="icon">
+          <EmptyMedia variant='icon'>
             <Icon icon={subject().icon} />
           </EmptyMedia>
         </If>
@@ -89,7 +89,7 @@ export function SignedOutLogin(props: {
   return (
     <Button
       class={focusClass()}
-      variant="outline"
+      variant='outline'
       size={props.size}
       testID={`${props.subject}-login`}
       ref={(ref) => {

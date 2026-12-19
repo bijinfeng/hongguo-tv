@@ -29,7 +29,7 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       expect(app.shows('text:ids:none')).toBe(true);
       await app.press('重试日历');
       await app.waitUntil(() =>
-        app.texts().some((text) => text.includes('read2:/api/v1/lists/calendar')),
+        app.texts().some((text) => text.includes('read2:/api/v1/lists/calendar'))
       );
       expect(app.texts().some((text) => text.includes('date='))).toBe(false);
       await app.press('完成当前');
@@ -44,7 +44,7 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       await app.waitFor('text:dates-valid');
       await app.press('激活日历');
       await app.waitUntil(() =>
-        app.texts().some((text) => text.includes('read1:/api/v1/lists/calendar')),
+        app.texts().some((text) => text.includes('read1:/api/v1/lists/calendar'))
       );
       expect(app.texts().some((text) => text.includes('subscribe_offset='))).toBe(false);
       await app.press('完成首屏');
@@ -56,8 +56,8 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
           .some((text) =>
             text.includes(
               'read2:/api/v1/lists/calendar?date=20261114&offset=45&session_id=fixture-session',
-            ),
-          ),
+            )
+          )
       );
       await app.press('完成阶段切换');
       await app.waitFor('text:cursor:24:23');
@@ -69,8 +69,8 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
           .some((text) =>
             text.includes(
               'read3:/api/v1/lists/calendar?date=20261114&subscribe_offset=23&offset=24&session_id=fixture-session',
-            ),
-          ),
+            )
+          )
       );
       await app.press('失败当前');
       await app.waitFor('text:calendar-error');
@@ -99,7 +99,7 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       await app.press('选择明天');
       await app.waitUntil(() => app.texts().some((text) => text.includes('abort2')));
       await app.waitUntil(() =>
-        app.texts().some((text) => text.includes('read3:/api/v1/lists/calendar?date=20261115')),
+        app.texts().some((text) => text.includes('read3:/api/v1/lists/calendar?date=20261115'))
       );
       await app.press('完成旧续页');
       expect(app.shows('text:ids:none')).toBe(true);
@@ -113,7 +113,7 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       await app.waitFor('text:selection:hongguo:calendar:20261115');
       await app.press('新剧模式');
       await app.waitUntil(() =>
-        app.texts().some((text) => text.includes('read4:/api/v1/lists/new?gender=2')),
+        app.texts().some((text) => text.includes('read4:/api/v1/lists/new?gender=2'))
       );
       await app.press('完成当前');
       await app.waitFor('text:ids:released-10');
@@ -125,7 +125,7 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       expect(app.texts().some((text) => text.includes('read5:'))).toBe(false);
       await app.press('选择男生');
       await app.waitUntil(() =>
-        app.texts().some((text) => text.includes('read5:/api/v1/lists/new?gender=1')),
+        app.texts().some((text) => text.includes('read5:/api/v1/lists/new?gender=1'))
       );
     },
   );
@@ -185,7 +185,7 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       await app.waitFor('text:effective:20261114');
       await app.press('追加日历');
       await app.waitUntil(() =>
-        app.texts().some((text) => text.includes('read2:/api/v1/lists/calendar?date=20261114&')),
+        app.texts().some((text) => text.includes('read2:/api/v1/lists/calendar?date=20261114&'))
       );
       await app.press('完成跨日页');
       await app.waitFor('text:cursor:60:-');
@@ -198,7 +198,7 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
       expect(app.texts().some((text) => text.includes('read3:'))).toBe(false);
       await app.press('追加日历');
       await app.waitUntil(() =>
-        app.texts().some((text) => text.includes('read3:/api/v1/lists/calendar?date=20261114&')),
+        app.texts().some((text) => text.includes('read3:/api/v1/lists/calendar?date=20261114&'))
       );
     },
   );

@@ -3,13 +3,13 @@ import { Avatar, Button } from 'nsh-longbridge';
 import {
   CardControl,
   CardControls,
-  Notice,
   controlMetrics,
+  Notice,
   space,
-  tvSpace,
   tvFocusClass,
+  tvSpace,
   UiText,
-} from '@hongguo/ui';
+} from '../../../ui/src/index';
 import {
   Bell,
   BellRing,
@@ -70,8 +70,8 @@ export function Mine(props: { store: Store }) {
   let accountEntry: ViewRef | undefined;
   return (
     <Scroll
-      testID="mine-scroll"
-      class="flex-1 min-h-0"
+      testID='mine-scroll'
+      class='flex-1 min-h-0'
       style={{ marginHorizontal: space('sm') * -1 }}
       onLayout={({ bounds }) => width.set(Math.max(0, bounds.size.width - space('sm') * 2))}
       contentStyle={{
@@ -80,50 +80,48 @@ export function Mine(props: { store: Store }) {
         gap: tvSpace('section'),
       }}
     >
-      <View testID="mine-overview" style={{ gap: tvSpace('page') }}>
-        <View class="w-full" style={{ gap: tvSpace('content') }}>
-          <View class="w-full rounded-xl bg-surface-subtle">
+      <View testID='mine-overview' style={{ gap: tvSpace('page') }}>
+        <View class='w-full' style={{ gap: tvSpace('content') }}>
+          <View class='w-full rounded-xl bg-surface-subtle'>
             <Button
-              testID="mine-account"
-              size="lg"
-              variant="ghost"
+              testID='mine-account'
+              size='lg'
+              variant='ghost'
               class={`w-full h-auto ${tvFocusClass('row')}`}
               disabled={identity.unready()}
               ref={(ref) => {
                 accountEntry = ref;
               }}
               onPress={() => props.store.accountPage(() => accountEntry?.focus())}
-              accessibilityLabel={
-                identity.signedIn()
-                  ? `${accountTitle()} · ${accountStatus()}`
-                  : accountStatus() || t('account.loading')
-              }
+              accessibilityLabel={identity.signedIn()
+                ? `${accountTitle()} · ${accountStatus()}`
+                : accountStatus() || t('account.loading')}
             >
               <View
-                testID="mine-identity"
-                class="w-full flex-row items-center"
+                testID='mine-identity'
+                class='w-full flex-row items-center'
                 style={{ paddingVertical: space('lg'), gap: space('md') }}
               >
                 <If
                   when={identity.signedIn()}
                   else={
-                    <Avatar size="lg" accessibilityLabel="" fallback={<Icon icon={UserRound} />} />
+                    <Avatar size='lg' accessibilityLabel='' fallback={<Icon icon={UserRound} />} />
                   }
                 >
                   <Avatar
-                    size="lg"
+                    size='lg'
                     name={identity.name()}
                     src={identity.avatar()}
-                    accessibilityLabel=""
+                    accessibilityLabel=''
                   />
                 </If>
-                <View class="min-w-0 flex-1">
-                  <UiText role="page" testID="mine-account-name" lines={2}>
+                <View class='min-w-0 flex-1'>
+                  <UiText role='page' testID='mine-account-name' lines={2}>
                     {accountTitle()}
                   </UiText>
                 </View>
-                <View class="shrink-0 flex-row items-center" style={{ gap: tvSpace('content') }}>
-                  <UiText role="body" testID="mine-account-action">
+                <View class='shrink-0 flex-row items-center' style={{ gap: tvSpace('content') }}>
+                  <UiText role='body' testID='mine-account-action'>
                     {accountStatus() || t('account.loading')}
                   </UiText>
                   <Icon icon={ChevronRight} />
@@ -137,7 +135,7 @@ export function Mine(props: { store: Store }) {
         </View>
         <CardControls
           label={t('library.title.signedIn')}
-          class="flex-wrap items-stretch"
+          class='flex-wrap items-stretch'
           onNavigate={props.store.noteFocusIntent}
           gap={space('md')}
         >
@@ -152,8 +150,8 @@ export function Mine(props: { store: Store }) {
                     render={(bindings) => (
                       <Button
                         testID={`mine-${destination().id}`}
-                        size="lg"
-                        variant="secondary"
+                        size='lg'
+                        variant='secondary'
                         class={`w-full h-full ${tvFocusClass('row')}`}
                         ref={(ref) => {
                           entry = ref;
@@ -162,16 +160,15 @@ export function Mine(props: { store: Store }) {
                         onFocus={bindings.onFocus}
                         onBlur={bindings.onBlur}
                         onPress={() =>
-                          openPersonalDestination(props.store, destination().id, restore)
-                        }
+                          openPersonalDestination(props.store, destination().id, restore)}
                         accessibilityLabel={t(destination().labelKey)}
                       >
                         <View
-                          class="items-center justify-center"
+                          class='items-center justify-center'
                           style={{ minHeight: space('3xl') + space('sm'), gap: tvSpace('content') }}
                         >
                           <Icon icon={destination().icon} size={controlMetrics('lg').iconSize} />
-                          <UiText role="body" align="center" weight="strong" lines={2}>
+                          <UiText role='body' align='center' weight='strong' lines={2}>
                             {t(destination().labelKey)}
                           </UiText>
                         </View>
@@ -185,7 +182,7 @@ export function Mine(props: { store: Store }) {
         </CardControls>
       </View>
       <ContinueSection
-        testID="mine-continue-section"
+        testID='mine-continue-section'
         store={props.store}
         showAll={false}
         columns={continueColumns}

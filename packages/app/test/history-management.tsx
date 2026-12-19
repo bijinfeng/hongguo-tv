@@ -1,8 +1,8 @@
-import { expect, test, type OpenOptions } from 'nsh/test';
+import { expect, type OpenOptions, test } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
-import type { ProductTarget } from '@hongguo/ui';
+import type { ProductTarget } from '../../ui/src/index';
 
 export function registerHistoryManagementTests(
   entry = './Preview.tsx',

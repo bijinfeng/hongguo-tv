@@ -4,15 +4,15 @@ import { Button } from 'nsh-longbridge';
 import {
   CinemaButton,
   CinemaRailButton,
-  Notice,
-  UiText,
   controlMetrics,
   focusClass,
-} from '@hongguo/ui';
+  Notice,
+  UiText,
+} from '../../ui/src/index';
 import { View, type ViewRef } from 'nsh';
 import { Bell } from 'nsh-icon-lucide';
 
-import type { Drama } from '@hongguo/core-client';
+import type { Drama } from '../../core-client/src/index';
 import type { Store } from './store';
 
 /** The same account action rendered on a page, in a cinema band, or on the overlay rail. */
@@ -82,11 +82,9 @@ export function AccountActionButton(props: {
         class={focusClass()}
         variant={emphasized() ? 'secondary' : 'outline'}
         size={emphasized() ? 'lg' : undefined}
-        style={
-          emphasized()
-            ? { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }
-            : undefined
-        }
+        style={emphasized()
+          ? { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }
+          : undefined}
         testID={props.testID}
         ref={(ref) => props.buttonRef?.(ref)}
         selected={props.selected}
@@ -119,19 +117,19 @@ export function FollowAction(
   const membership = () => (props.drama ? follow.membership(props.drama.series_id) : undefined);
   const ended = () => props.drama?.series_status === 'ended' && membership() !== true;
   const pending = () =>
-    follow.mutation()?.series_id === props.drama?.series_id &&
-    follow.mutation()?.state === 'pending';
+    follow.mutation()?.series_id === props.drama?.series_id
+    && follow.mutation()?.state === 'pending';
   const label = () =>
     membership() === true
       ? t('following.action.following')
       : signedIn() && ended()
-        ? t('following.action.ended')
-        : t('following.action.follow');
+      ? t('following.action.ended')
+      : t('following.action.follow');
   const blocked = () =>
-    !props.active ||
-    !props.drama ||
-    props.drama.content_type === '1003' ||
-    (signedIn() && (membership() === undefined || follow.stale() || follow.busy() || ended()));
+    !props.active
+    || !props.drama
+    || props.drama.content_type === '1003'
+    || (signedIn() && (membership() === undefined || follow.stale() || follow.busy() || ended()));
   const press = () => {
     if (blocked() || !props.drama) return;
     props.store.noteFocusIntent();
@@ -145,11 +143,11 @@ export function FollowAction(
   return (
     <AccountActionButton
       variant={actionVariant(props)}
-      pageAppearance={
-        props.pageAppearance ??
-        (props.variant === undefined && props.store.target === 'desktop' ? 'emphasized' : 'outline')
-      }
-      testID="detail-follow"
+      pageAppearance={props.pageAppearance
+        ?? (props.variant === undefined && props.store.target === 'desktop'
+          ? 'emphasized'
+          : 'outline')}
+      testID='detail-follow'
       label={label()}
       icon={Bell}
       selected={membership() === true}
@@ -194,8 +192,8 @@ export function AccountActionNotice(
       ? mutation()?.state === 'unconfirmed'
         ? t(following() ? 'following.action.unconfirmed' : 'reminders.action.unconfirmed')
         : t(following() ? 'following.action.unknown' : 'reminders.action.unknown')
-      : state.error() ||
-        (!state.loading() && state.stale()
+      : state.error()
+        || (!state.loading() && state.stale()
           ? t(following() ? 'following.action.stale' : 'reminders.action.stale')
           : '');
   const retryLabel = () =>
@@ -204,8 +202,8 @@ export function AccountActionNotice(
         ? t('following.action.retryFollow')
         : t('following.action.retryUnfollow')
       : mutation()?.enabled
-        ? t('reminders.action.retryRemind')
-        : t('reminders.action.retryCancel');
+      ? t('reminders.action.retryRemind')
+      : t('reminders.action.retryCancel');
   const refresh = () => {
     if (props.active && mutation()?.state !== 'pending') {
       props.store.noteFocusIntent();
@@ -215,12 +213,12 @@ export function AccountActionNotice(
   return (
     <If when={props.store.account()?.logged_in}>
       <If when={props.showInitialLoading !== false && state.loading() && !state.snapshot()}>
-        <UiText tone="muted" testID={`${props.testID}-loading`}>
+        <UiText tone='muted' testID={`${props.testID}-loading`}>
           {t(following() ? 'following.action.loading' : 'reminders.action.loading')}
         </UiText>
       </If>
       <If when={message()}>
-        <View class="gap-3" testID={props.testID}>
+        <View class='gap-3' testID={props.testID}>
           <Notice
             error
             message={message()}
@@ -228,10 +226,10 @@ export function AccountActionNotice(
             retry={refresh}
           />
           <If when={unresolved()}>
-            <View class="flex-row">
+            <View class='flex-row'>
               <Button
                 class={focusClass()}
-                variant="outline"
+                variant='outline'
                 testID={`${props.testID}-retry`}
                 disabled={!props.active || state.loading()}
                 onPress={() => {
@@ -257,7 +255,7 @@ export function FollowNotice(props: ActionNoticeProps & { store: Store }) {
     <AccountActionNotice
       store={props.store}
       controller={props.store.follow}
-      subject="following"
+      subject='following'
       active={props.active}
       testID={props.testID}
       showInitialLoading={props.showInitialLoading}

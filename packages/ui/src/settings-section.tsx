@@ -1,4 +1,4 @@
-import { View, context, token, type JSX } from 'nsh';
+import { context, type JSX, token, View } from 'nsh';
 import { ItemGroup, Separator } from 'nsh-longbridge';
 import { space, tvSpace, UiTarget } from './foundation';
 import { UiText } from './display';
@@ -41,7 +41,7 @@ export function SettingsSection(props: SettingsSectionProps) {
       style={{ gap: target() === 'tv' ? tvSpace('heading') : space('sm') }}
     >
       <If when={headings}>
-        <UiText role="section">{props.title}</UiText>
+        <UiText role='section'>{props.title}</UiText>
       </If>
       <ItemGroup
         class={panel ? 'rounded-xl' : undefined}

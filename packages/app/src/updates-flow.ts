@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import type { AppUpdate, Updates, UpdatePhase } from './updates';
+import type { AppUpdate, UpdatePhase, Updates } from './updates';
 
 const phaseTitles: Record<UpdatePhase, () => string> = {
   initializing: () => t('updates.phase.initializing'),
@@ -148,9 +148,9 @@ export function updateCandidateLine(update: AppUpdate | undefined): string {
   if (!update) return '';
   return update.size
     ? t('updates.candidate.withSize', {
-        version: update.version,
-        size: updateSizeText(update.size),
-      })
+      version: update.version,
+      size: updateSizeText(update.size),
+    })
     : t('updates.candidate.withoutSize', { version: update.version });
 }
 
@@ -231,10 +231,10 @@ export function updatePrimaryAction(
       return isUpdateBusy(phase)
         ? undefined
         : {
-            label: t('updates.action.checkForUpdates'),
-            variant: 'quiet',
-            run: (state) => void state.check(),
-          };
+          label: t('updates.action.checkForUpdates'),
+          variant: 'quiet',
+          run: (state) => void state.check(),
+        };
   }
 }
 

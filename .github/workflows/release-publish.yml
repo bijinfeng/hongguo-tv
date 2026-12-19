@@ -37,18 +37,15 @@ jobs:
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: rustup show active-toolchain
+      - name: Resolve the pinned deny version
+        run: echo "CARGO_DENY_VERSION=$(cargo xtask tools version cargo-deny)" >> "$GITHUB_ENV"
       # The same prebuilt binary CI uses; `cargo install` compiled cargo-deny from source on
       # every publish and kept the platform builds waiting behind `security`.
       - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
-          tool: cargo-deny@0.20.2
-      - run: pnpm security
+          tool: cargo-deny@${{ env.CARGO_DENY_VERSION }}
+      - run: cargo xtask security
 
   release-notes:
     name: Generate canonical release notes
@@ -82,13 +79,7 @@ jobs:
           config: .cliff.toml
           args: --no-exec --tag ${{ inputs.tag }} ${{ steps.range.outputs.commits }} --output ${{ runner.temp }}/release-notes/notes.md
       - name: Validate generated release notes
-        run: |
-          notes="$RUNNER_TEMP/release-notes/notes.md"
-          test -s "$notes"
-          test "$(wc -c < "$notes")" -le 16384
-          test "$(head -n 1 "$notes")" = "## 本版更新"
-          grep -q '^### ' "$notes"
-          grep -q '^- ' "$notes"
+        run: cargo xtask release notes --file "$RUNNER_TEMP/release-notes/notes.md"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-notes
@@ -107,14 +98,16 @@ jobs:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Resolve the pinned Gitleaks version
+        run: echo "GITLEAKS_VERSION=$(cargo xtask tools version gitleaks)" >> "$GITHUB_ENV"
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
           # The action's bundled 8.24.3 predates the `[[allowlists]]` schema used by
-          # `.gitleaks.toml`; it silently ignored the fixture allowlists and failed a
-          # full-history scan on deterministic test vectors. 8.30.1 understands the config.
-          GITLEAKS_VERSION: 8.30.1
+          # `.gitleaks.toml`; the pinned version from `tooling/tools.json` understands the
+          # config and scans the same deterministic test vectors the range scan did.
+          GITLEAKS_VERSION: ${{ env.GITLEAKS_VERSION }}
           GITLEAKS_ENABLE_COMMENTS: false
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
 
@@ -128,13 +121,15 @@ jobs:
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
+      - name: Resolve the pinned Syft version
+        run: echo "SYFT_VERSION=$(cargo xtask tools version syft)" >> "$GITHUB_ENV"
       - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: .
           format: spdx-json
           output-file: ${{ runner.temp }}/sbom.spdx.json
           artifact-name: sbom
-          syft-version: v1.57.2
+          syft-version: ${{ env.SYFT_VERSION }}
           upload-artifact: true
           upload-release-assets: false
 
@@ -175,9 +170,9 @@ jobs:
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          version=$(cargo xtask release version --field version)
           test "$RELEASE_TAG" = "v$version"
-          pnpm release check
+          cargo xtask release check
       - name: Select the Xcode the macOS SDK headers compile against
         if: runner.os == 'macOS'
         run: |
@@ -193,8 +188,8 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
-          pnpm package --target desktop
-          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          cargo xtask package --target desktop
+          version=$(cargo xtask release version --field version)
           release_dir="$RUNNER_TEMP/desktop-release"
           mkdir -p "$release_dir"
           out=apps/desktop/.nsh/out
@@ -207,12 +202,11 @@ jobs:
               # NSH writes <name>.zip beside the runner directory with the archivable
               # metadata (icon, entry); that is the archive the updater expects.
               archive="$release_dir/hongguo-desktop-${version}-windows-x86_64.zip"
-              name=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('apps/desktop/nsh.json')).name)")
-              zip="$out/$name.zip"
+              zip="$out/红果.zip"
               test -f "$zip"
               cp "$zip" "$archive"
               setup="$release_dir/hongguo-desktop-${version}-windows-x86_64-setup.exe"
-              node tooling/src/windows-installer.mjs --out "$out" --destination "$setup"
+              cargo xtask release stage-installer --out "$out" --destination "$setup"
               ;;
             linux-x86_64)
               archive="$release_dir/hongguo-desktop-${version}-linux-x86_64.tar.gz"
@@ -228,7 +222,7 @@ jobs:
           esac
           # The updater stages exactly one top-level directory holding this app's bundle;
           # a runner that renamed or flattened it fails here, before anything is signed.
-          node tooling/src/update-manifest.mjs verify-archive --archive "$archive" --platform "$PLATFORM"
+          cargo xtask release verify-archive --archive "$archive" --platform "$PLATFORM"
       - name: Upload desktop archive
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -248,12 +242,6 @@ jobs:
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: ./.github/actions/setup-nsh
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -275,10 +263,10 @@ jobs:
           key="$RUNNER_TEMP/desktop-update.secret"
           printf '%s' "$DESKTOP_UPDATE_MANIFEST_KEY" > "$key"
           chmod 600 "$key"
-          pnpm release check
+          cargo xtask release check
           # Records all three archives from the bytes each platform job built, then signs
           # one latest.json whose platform keys NSH looks up at runtime.
-          node tooling/src/update-manifest.mjs desktop \
+          cargo xtask release desktop \
             --dir "$RUNNER_TEMP/desktop-platforms" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$SOURCE_SHA" \
@@ -286,8 +274,7 @@ jobs:
             --notes "$RUNNER_TEMP/release-notes/notes.md"
       - name: Remove desktop signing material
         if: always()
-        run: |
-          node -e "require('node:fs').rmSync(process.env.RUNNER_TEMP + '/desktop-update.secret', { force: true })"
+        run: rm -f "$RUNNER_TEMP/desktop-update.secret"
       - name: Upload desktop release evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -307,21 +294,17 @@ jobs:
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: ./.github/actions/setup-nsh
         with:
           components: android
       - uses: ./.github/actions/setup-tv
+      - id: tv-env
+        run: cargo xtask tv env
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-notes
           path: ${{ runner.temp }}/release-notes
-      - run: pnpm setup:workspace
+      - run: cargo xtask prepare
       - name: Validate release identity
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -331,9 +314,9 @@ jobs:
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          version=$(cargo xtask release version --field version)
           test "$RELEASE_TAG" = "v$version"
-          pnpm release check
+          cargo xtask release check
       - name: Materialize signing materials
         env:
           TV_RELEASE_KEYSTORE_BASE64: ${{ secrets.TV_RELEASE_KEYSTORE_BASE64 }}
@@ -361,16 +344,17 @@ jobs:
           TV_RELEASE_KEY_PASSWORD: ${{ secrets.TV_RELEASE_KEY_PASSWORD }}
           # Empty when unset, which keeps diagnostics reporting off in the shipped APK.
           TV_SENTRY_DSN: ${{ secrets.TV_SENTRY_DSN }}
+          TV_BUILD_TOOLS: ${{ steps.tv-env.outputs.build_tools }}
         run: |
           set -euo pipefail
-          pnpm package --target tv
-          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
-          build=$(node -e "process.stdout.write(String(JSON.parse(require('fs').readFileSync('product-version.json')).build))")
+          cargo xtask package --target tv
+          version=$(cargo xtask release version --field version)
+          build=$(cargo xtask release version --field build)
           release_dir="$RUNNER_TEMP/tv-release"
           artifact="$release_dir/hongguo-tv-${version}-android-arm64.apk"
           mkdir -p "$release_dir"
           cp apps/tv/.nsh/out/红果.apk "$artifact"
-          build_tools="$ANDROID_HOME/build-tools/$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('tooling/tv-toolchain.json')).android.buildTools)")"
+          build_tools="$ANDROID_HOME/build-tools/$TV_BUILD_TOOLS"
           "$build_tools/apksigner" verify --verbose "$artifact"
           "$build_tools/aapt2" dump badging "$artifact" > "$RUNNER_TEMP/tv-badging.txt"
           "$build_tools/apksigner" verify --print-certs "$artifact" > "$RUNNER_TEMP/tv-certificates.txt"
@@ -379,27 +363,19 @@ jobs:
           test -n "$cert"
           release_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/hongguo-tv-${version}-android-arm64.apk"
           sha=$(git rev-parse HEAD)
-          node - "$artifact" "$release_dir/candidate.json" "$release_url" "$cert" <<'NODE'
-          const fs = require('node:fs');
-          const [artifact, output, url, certificate] = process.argv.slice(2);
-          fs.writeFileSync(output, JSON.stringify({
-            channel: 'stable',
-            artifacts: [{
-              target: 'tv-android-arm64',
-              path: artifact,
-              url,
-              kind: 'installer',
-              signingIdentity: `sha256:${certificate}`,
-            }],
-          }, null, 2));
-          NODE
-          pnpm release record \
+          cargo xtask release candidate \
+            --channel stable \
+            --url "$release_url" \
+            --signing-identity "sha256:$cert" \
+            --artifact "tv-android-arm64=installer=$artifact" \
+            --out "$release_dir/candidate.json"
+          cargo xtask release record \
             --input "$release_dir/candidate.json" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$sha" \
             --out "$release_dir/tv-release.json" \
             --checksums "$release_dir/tv-SHA256SUMS"
-          node tooling/src/update-manifest.mjs tv \
+          cargo xtask release tv \
             --dir "$release_dir" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$sha" \
@@ -409,13 +385,7 @@ jobs:
             --notes "$RUNNER_TEMP/release-notes/notes.md"
       - name: Remove TV signing materials
         if: always()
-        run: |
-          node - <<'NODE'
-          const fs = require('node:fs');
-          for (const name of ['tv-release.jks', 'tv-update.secret']) {
-            fs.rmSync(`${process.env.RUNNER_TEMP}/${name}`, { force: true });
-          }
-          NODE
+        run: rm -f "$RUNNER_TEMP/tv-release.jks" "$RUNNER_TEMP/tv-update.secret"
       - name: Upload TV release evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -458,7 +428,7 @@ jobs:
       - name: Package the status release bundle
         run: |
           set -euo pipefail
-          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          version=$(cargo xtask release version --field version)
           sha=$(git rev-parse HEAD)
           archive="$RUNNER_TEMP/status-release/hongguo-status-${version}-linux-x86_64.tar.gz"
           bundle="$RUNNER_TEMP/status-bundle"
@@ -508,10 +478,6 @@ jobs:
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: ${{ runner.temp }}/release
@@ -522,9 +488,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          version=$(cargo xtask release version --field version)
           test "$RELEASE_TAG" = "v$version"
-          node tooling/src/update-manifest.mjs verify \
+          cargo xtask release verify \
             --desktop-dir "$RUNNER_TEMP/release/desktop-release" \
             --tv-dir "$RUNNER_TEMP/release/tv-release" \
             --repository "$GITHUB_REPOSITORY" \
@@ -558,7 +524,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          version=$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('product-version.json')).version)")
+          version=$(cargo xtask release version --field version)
           desktop="$RUNNER_TEMP/release/desktop-release"
           tv="$RUNNER_TEMP/release/tv-release"
           status="$RUNNER_TEMP/release/status-release"
@@ -598,7 +564,7 @@ jobs:
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$readback"
           test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)" = \
             "$(cat "$notes")"
-          node tooling/src/update-manifest.mjs verify \
+          cargo xtask release verify \
             --desktop-dir "$readback" \
             --tv-dir "$readback" \
             --repository "$GITHUB_REPOSITORY" \
@@ -621,7 +587,7 @@ jobs:
               --output "$downloaded/$asset"
             cmp "$file" "$downloaded/$asset"
           done
-          node tooling/src/update-manifest.mjs verify \
+          cargo xtask release verify \
             --desktop-dir "$downloaded" \
             --tv-dir "$downloaded" \
             --repository "$GITHUB_REPOSITORY" \

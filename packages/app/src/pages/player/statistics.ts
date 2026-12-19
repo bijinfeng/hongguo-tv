@@ -2,7 +2,7 @@ import { effect } from 'nsh';
 import { progressSession } from '../../playback';
 import { createWatchStatisticsCollector } from '../../watch-statistics';
 
-import type { Drama, Episode } from '@hongguo/core-client';
+import type { Drama, Episode } from '../../../../core-client/src/index';
 import type { Store } from '../../store';
 
 /**

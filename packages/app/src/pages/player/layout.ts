@@ -1,5 +1,5 @@
 import { windowSize } from 'nsh';
-import { controlMetrics, space, textSize } from '@hongguo/ui';
+import { controlMetrics, space, textSize } from '../../../../ui/src/index';
 
 /** Use the content width, which excludes the sidebar when quiet watching is off. */
 export const playerGutter = (width: number) => space(width < 900 ? 'md' : 'xl');

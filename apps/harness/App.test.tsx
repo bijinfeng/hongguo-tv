@@ -1,7 +1,11 @@
-import { expect, test, type StubRequest, type StubResponse } from 'nsh/test';
-import { open } from '@hongguo/app/testing/open';
-import { registerCalendarHostTests } from '@hongguo/app/testing/calendar-host';
-import { registerLayoutContractTests, registerTargetShellTests } from '@hongguo/app/testing';
+import { expect, type StubRequest, type StubResponse, test } from 'nsh/test';
+import { open } from '../../packages/app/test/open';
+import { registerCalendarHostTests } from '../../packages/app/test/CalendarHost';
+import {
+  registerLayoutContractTests,
+  registerTargetShellTests,
+} from '../../packages/app/test/index';
+import { registerBusinessTests } from '../../packages/app/test/business';
 
 // The harness is the Web host's own entry. The shared product suites run once per product in
 // `apps/desktop` and `apps/tv`; only behavior that needs this host's fixtures stays here, in
@@ -72,16 +76,18 @@ function networkFor(value: unknown) {
     const url = new URL(request.url);
     const path = url.pathname;
     if (path === '/api/v1/library') return ok({ owner_id: '', entries: value, favorites: [] });
-    if (path === '/api/v1/account')
+    if (path === '/api/v1/account') {
       return ok({
         logged_in: false,
         sync: { state: 'local', pending: 0 },
         qr_login_available: true,
       });
-    if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions')
+    }
+    if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions') {
       return ok({ items: [] });
+    }
     if (path === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
-    if (path === '/api/v1/category')
+    if (path === '/api/v1/category') {
       return ok({
         items: [drama],
         filters: [
@@ -92,10 +98,11 @@ function networkFor(value: unknown) {
         session_id: 'unknown-fields',
         next_offset: 0,
       });
+    }
     if (path === '/api/v1/series/detail') return ok(drama);
     if (path === '/api/v1/series/seasons') return ok({ items: [] });
     // The player only mounts once a playable source is resolved; the media itself is never read.
-    if (path === '/api/v1/play/info')
+    if (path === '/api/v1/play/info') {
       return ok({
         path: '/minireel-proxy/media/' + 'a'.repeat(64),
         vid: url.searchParams.get('vid'),
@@ -103,6 +110,7 @@ function networkFor(value: unknown) {
         quality: '720P',
         qualities: ['720P'],
       });
+    }
     if (path === '/api/v1/play/release') return ok({ released: true });
     return ok({ items: [], has_more: false });
   };
@@ -159,3 +167,4 @@ registerCalendarHostTests('./App.tsx', undefined, 'headless', 'desktop');
 registerCalendarHostTests('./TvApp.tsx', undefined, 'headless', 'tv');
 registerLayoutContractTests('./TvApp.tsx');
 registerTargetShellTests('tv', './TvApp.tsx', 'shared');
+registerBusinessTests();

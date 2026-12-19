@@ -1,0 +1,1290 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, bail};
+use serde_json::{Value, json};
+
+use crate::cli::{Target, UiArgs, UiCaptureArgs, UiCommand, UiRunArgs, UiTarget, UiTestArgs};
+use crate::dev::{CoreApi, run_until_exit, start_core_api};
+use crate::process::{
+    SpawnOptions, env_set, executable, output, output_path, read_json, read_text, root, run_in,
+    rust_environment, spawn_in, wasm_environment, write_json, write_text,
+};
+
+const LOGO: &str = "hongguo-logo.png";
+const TV_PREVIEW_KEYS: &str = include_str!("../assets/tv-preview-keys.mjs");
+const DEFAULT_PREVIEW_PORT: u16 = 8798;
+
+#[derive(Clone, Debug)]
+struct SelectedBrowser {
+    executable: String,
+    version: String,
+}
+
+fn selected_browser(browser: Option<&Path>) -> Result<Option<SelectedBrowser>> {
+    let Some(browser) = browser else {
+        return Ok(None);
+    };
+    let path = if browser.is_absolute() {
+        browser.to_path_buf()
+    } else {
+        root().join(browser)
+    };
+    if !path.is_file() {
+        bail!("browser executable not found: {}", path.display());
+    }
+    let version = output_path(&path, &["--version"])?;
+    Ok(Some(SelectedBrowser {
+        executable: path.display().to_string(),
+        version,
+    }))
+}
+
+fn selected_products(command: &str, target: Option<UiTarget>) -> Result<Vec<Target>> {
+    let products = match target {
+        None if command == "preview" => vec![Target::Desktop],
+        None | Some(UiTarget::All) if command == "preview" => {
+            if target.is_some() {
+                bail!("Preview needs desktop|tv");
+            }
+            vec![Target::Desktop]
+        }
+        None | Some(UiTarget::All) => vec![Target::Desktop, Target::Tv],
+        Some(UiTarget::Desktop) => vec![Target::Desktop],
+        Some(UiTarget::Tv) => vec![Target::Tv],
+    };
+    Ok(products)
+}
+
+fn project_directory(command: &str, product: Target, port: u16) -> PathBuf {
+    let name = match command {
+        "preview" => format!("ui-{}-live-{port}", product.as_str()),
+        "capture" => format!("ui-{}-capture", product.as_str()),
+        _ => format!("ui-{}", product.as_str()),
+    };
+    root().join("apps/harness/.nsh").join(name)
+}
+
+fn artifacts_directory(command: &str, product: Target) -> PathBuf {
+    let family = if command == "capture" {
+        "web"
+    } else {
+        "headless"
+    };
+    root()
+        .join("artifacts/ui")
+        .join(family)
+        .join(product.as_str())
+}
+
+fn page_entry(origin: &str, product: Target) -> String {
+    let app_module = format!("../../../../packages/app/src/{}/index.ts", product.as_str());
+    let origin = serde_json::to_string(origin).expect("origin JSON string");
+    format!(
+        "import {{mount}} from 'nsh';\nimport {{App}} from '{app_module}';\nimport {{configureClient}} from '../../../../packages/core-client/src/index.ts';\nimport logo from './logo.png';\nconfigureClient({origin});\nmount(() => <App logoMark={{logo}} />);\n"
+    )
+}
+
+fn preview_entry(origin: &str, product: Target) -> String {
+    let origin = serde_json::to_string(origin).expect("origin JSON string");
+    let theme = if product == Target::Tv {
+        "tvTheme"
+    } else {
+        "desktopTheme"
+    };
+    format!(
+        r#"import {{mount, signal, View, colorScheme, setColorScheme, setTheme}} from 'nsh';
+import {{Button, Tabs, TabsList, TabsTrigger}} from 'nsh-longbridge';
+import {{BusinessGallery}} from '../../../../packages/ui/dev/BusinessGallery.tsx';
+import {{App}} from '../../../../packages/app/test/TargetApp.tsx';
+import {{configureClient}} from '../../../../packages/core-client/src/index.ts';
+import logo from './logo.png';
+import desktopTheme from './desktop-theme.json';
+import tvTheme from './tv-theme.json';
+configureClient({origin});
+setTheme({{cssVars: {theme}.cssVars}});
+const product = signal<'desktop'|'tv'>('{}');
+const surface = signal('pages');
+mount(() => <View class="flex-1 min-h-0 bg-background">
+  <View testID="preview-toolbar" class="flex-row flex-wrap items-center justify-between gap-4 px-4 py-2 border-b border-border">
+    <Tabs value={{surface()}} onChange={{({{value}}) => surface.set(value)}}>
+      <TabsList size="sm" accessibilityLabel="预览内容">
+        <TabsTrigger value="pages">页面</TabsTrigger>
+        <TabsTrigger value="business">业务组合</TabsTrigger>
+      </TabsList>
+    </Tabs>
+    <View class="flex-row items-center gap-3">
+      <Tabs value={{product()}} onChange={{({{value}}) => {{setTheme({{cssVars:(value==='tv'?tvTheme:desktopTheme).cssVars}});product.set(value as 'desktop'|'tv');}}}}>
+        <TabsList size="sm" role="radiogroup" accessibilityLabel="产品布局">
+          <TabsTrigger value="desktop">桌面</TabsTrigger>
+          <TabsTrigger value="tv">TV</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <Button size="sm" variant="outline" onPress={{() => setColorScheme(colorScheme()==='light'?'dark':'light')}}>{{colorScheme()==='light'?'深色':'浅色'}}</Button>
+    </View>
+  </View>
+  <Each of={{[product()]}} key={{(value) => value}}>{{(value) => <View class="flex-1 min-h-0">
+    <View class={{surface()==='pages'?'flex-1 min-h-0':'hidden'}}><App target={{value()}} logoMark={{logo}} /></View>
+    <View class={{surface()==='business'?'flex-1 min-h-0':'hidden'}}><BusinessGallery target={{value()}} /></View>
+  </View>}}</Each>
+</View>);
+"#,
+        product.as_str()
+    )
+}
+
+fn business_test_entry(product: Target) -> String {
+    format!(
+        r#"import {{registerDateChoiceTests,registerRemoteCompositionTests}} from '../../../../packages/ui/test/index.tsx';
+import {{registerFocusTests}} from '../../../../packages/ui/test/focus.tsx';
+import {{registerSeasonChoiceTests}} from '../../../../packages/ui/test/season-choice.tsx';
+import {{registerRankingCardTests}} from '../../../../packages/ui/test/ranking-card.tsx';
+registerDateChoiceTests('./Dates.tsx','{product}');
+registerSeasonChoiceTests('./Seasons.tsx','{product}');
+registerRankingCardTests('./Rankings.tsx','{product}');
+registerRemoteCompositionTests('./Remote.tsx',{{target:'{product}'}});
+registerFocusTests('./Focus.tsx','{product}');
+"#,
+        product = product.as_str()
+    )
+}
+
+/** Focused English layout assertions and legible empty/error states for both product targets. */
+fn localization_sweep_entry(product: Target, artifacts: Option<&Path>) -> String {
+    let artifacts = artifacts.map_or_else(
+        || "undefined".to_string(),
+        |artifacts| {
+            serde_json::to_string(&artifacts.display().to_string()).expect("artifacts JSON string")
+        },
+    );
+    format!(
+        "import {{ registerLocalizationSweep }} from '../../../../packages/app/test/visual-sweep.tsx';\nregisterLocalizationSweep('{product}', './App.tsx', {artifacts});\n",
+        product = product.as_str()
+    )
+}
+
+fn pages_test_entry(product: Target) -> String {
+    if product == Target::Tv {
+        "import { registerVisualSweep } from '../../../../packages/app/test/visual-sweep.tsx';\nregisterVisualSweep('./App.tsx', undefined, { scheme: 'light' });\n".to_string()
+    } else {
+        "import { registerDesktopVisualSweep } from '../../../../packages/app/test/visual-sweep.tsx';\nregisterDesktopVisualSweep('./App.tsx', undefined, { width: 1440, height: 1000, colorScheme: 'light' });\n".to_string()
+    }
+}
+
+fn sweep_test_entries(product: Target, artifacts: &Path) -> Vec<(String, String)> {
+    let artifacts =
+        serde_json::to_string(&artifacts.display().to_string()).expect("artifacts JSON string");
+    if product == Target::Tv {
+        return ["light", "dark"]
+            .into_iter()
+            .map(|scheme| {
+                (
+                    format!("Pages-{scheme}"),
+                    format!(
+                        "import {{ registerVisualSweep }} from '../../../../packages/app/test/visual-sweep.tsx';\nregisterVisualSweep('./App.tsx', {artifacts}, {{ scheme: '{scheme}' }});\n"
+                    ),
+                )
+            })
+            .collect();
+    }
+    [(1180, 780), (1440, 1000)]
+        .into_iter()
+        .flat_map(|(width, height)| {
+            let artifacts = artifacts.clone();
+            ["light", "dark"].into_iter().map(move |color_scheme| {
+                (
+                    format!("Pages-{width}-{color_scheme}"),
+                    format!(
+                        "import {{ registerDesktopVisualSweep }} from '../../../../packages/app/test/visual-sweep.tsx';\nregisterDesktopVisualSweep('./App.tsx', {artifacts}, {{ width: {width}, height: {height}, colorScheme: '{color_scheme}' }});\n"
+                    ),
+                )
+            })
+        })
+        .collect()
+}
+
+fn preview_test_entry(product: Target, artifacts: &Path) -> String {
+    let product_name = product.as_str();
+    let other = if product == Target::Tv {
+        "desktop"
+    } else {
+        "tv"
+    };
+    let light = serde_json::to_string(
+        &artifacts
+            .join("preview-business-light.png")
+            .display()
+            .to_string(),
+    )
+    .expect("screenshot JSON string");
+    let dark = serde_json::to_string(
+        &artifacts
+            .join("preview-business-dark.png")
+            .display()
+            .to_string(),
+    )
+    .expect("screenshot JSON string");
+    let page = serde_json::to_string(
+        &artifacts
+            .join("preview-page-dark.png")
+            .display()
+            .to_string(),
+    )
+    .expect("screenshot JSON string");
+    format!(
+        r#"import {{expect,open,test}} from 'nsh/test';
+test('preview switches product layout, business examples and appearance', async () => {{
+  const app=await open('./Preview.tsx',{{width:1440,height:1000,network:'live',reducedMotion:true}});
+  try {{
+    await app.waitFor('id:app-{product_name}');
+    await app.press('role:radio[{other_label}]');
+    await app.waitFor('id:app-{other}');
+    await app.press('role:tab[业务组合]');
+    await app.waitFor('id:business-gallery');
+    await app.press('role:button[日期]');
+    await app.waitFor('id:date-choice-inline');
+    // App settings restore the saved/system appearance after mounting.
+    if (app.shows('role:button[浅色]')) await app.press('role:button[浅色]');
+    await app.waitFor('role:button[深色]');
+    const lightBackground=app.viewStyle('id:business-gallery')?.backgroundColor;
+    expect(lightBackground).not.toBeUndefined();
+    await app.screenshot({light});
+    await app.press('role:button[深色]');
+    await app.waitFor('role:button[浅色]');
+    expect(app.shows('id:business-gallery')).toBe(true);
+    const background=app.viewStyle('id:business-gallery')?.backgroundColor;
+    expect(background).not.toBeUndefined();
+    expect(background).not.toBe(lightBackground);
+    await app.screenshot({dark});
+    await app.press('role:tab[页面]');
+    await app.waitFor('id:app-{other}');
+    await app.waitFor('role:button[浅色]');
+    expect(app.viewStyle('id:app-{other}')?.backgroundColor).toBe(background);
+    await app.screenshot({page});
+  }} finally {{app.dispose();}}
+}});
+"#,
+        other_label = if product == Target::Tv {
+            "桌面"
+        } else {
+            "TV"
+        },
+    )
+}
+
+fn shared_test_entries(product: Target, include_core: bool) -> Vec<(String, String)> {
+    let product_name = product.as_str();
+    let mut entries = vec![
+        (
+            "SharedApplication".to_string(),
+            format!(
+                "import {{ registerApplicationTests }} from '../../../../packages/app/test/index.tsx';\nregisterApplicationTests('{product_name}', './App.tsx', undefined, 'shared');\n"
+            ),
+        ),
+        (
+            "SharedBrowsing".to_string(),
+            if product == Target::Desktop {
+                r#"import {
+  registerAccountTests,
+  registerBrowsingTests,
+  registerSettingsTests,
+  registerTargetShellTests,
+  registerTitleBarTests,
+  registerTopbarTests,
+} from '../../../../packages/app/test/index.tsx';
+registerBrowsingTests('desktop', './App.tsx', './SuitePreview.tsx', 'shared');
+registerAccountTests('desktop', './App.tsx', { mode: 'shared' });
+registerSettingsTests('desktop', './App.tsx', 'shared');
+registerTargetShellTests('desktop', './App.tsx', 'shared');
+registerTitleBarTests('./SuitePreview.tsx', 'shared');
+registerTopbarTests('./App.tsx', 'shared');
+"#
+                .to_string()
+            } else {
+                r#"import {
+  registerAccountTests,
+  registerBrowsingTests,
+  registerSettingsTests,
+  registerTargetShellTests,
+} from '../../../../packages/app/test/index.tsx';
+registerBrowsingTests('tv', './App.tsx', './SuitePreview.tsx', 'shared');
+registerAccountTests('tv', './App.tsx', { mode: 'shared' });
+registerSettingsTests('tv', './App.tsx', 'shared');
+registerTargetShellTests('tv', './App.tsx', 'shared');
+"#
+                .to_string()
+            },
+        ),
+    ];
+    if include_core {
+        entries.push((
+            "SharedCore".to_string(),
+            r#"import {
+  registerCalendarBackTests,
+  registerCalendarTests,
+  registerDiagnosticsTests,
+  registerLibraryLifecycleTests,
+  registerLibraryTests,
+  registerNativeStartupTests,
+  registerNotificationsStateTests,
+  registerPlaybackTests,
+  registerRankingsTests,
+  registerUpdateTests,
+  registerWatchStatisticsTests,
+} from '../../../../packages/app/test/index.tsx';
+import { registerCategoryTests } from '../../../../packages/app/test/category.tsx';
+import { registerReservationStateTests } from '../../../../packages/app/test/reservations-state.tsx';
+import { registerSeasonDetailTests } from '../../../../packages/app/test/season-detail.tsx';
+import { registerSeasonsTests } from '../../../../packages/app/test/seasons.tsx';
+registerCalendarTests('./SuitePreview.tsx', 'shared');
+registerCalendarBackTests('./SuitePreview.tsx');
+registerRankingsTests('./SuitePreview.tsx', 'shared');
+registerNativeStartupTests('./SuitePreview.tsx');
+registerLibraryLifecycleTests('./SuitePreview.tsx');
+registerDiagnosticsTests();
+registerLibraryTests('./SuitePreview.tsx');
+registerPlaybackTests();
+registerWatchStatisticsTests();
+registerUpdateTests('./SuitePreview.tsx');
+registerSeasonsTests('./SuitePreview.tsx', 'shared');
+registerSeasonDetailTests('./SuitePreview.tsx', 'shared');
+registerNotificationsStateTests('./SuitePreview.tsx');
+registerReservationStateTests('./SuitePreview.tsx');
+registerCategoryTests('./SuitePreview.tsx', 'shared');
+"#
+            .to_string(),
+        ));
+    }
+    entries.push((
+        "SharedLocalization".to_string(),
+        format!(
+            "import {{ registerLocalizationTests }} from '../../../../packages/app/test/index.tsx';\nregisterLocalizationTests('{product_name}', './App.tsx', 'shared');\n"
+        ),
+    ));
+    if product == Target::Tv {
+        entries.push((
+            "SharedLayout".to_string(),
+            "import { registerLayoutContractTests } from '../../../../packages/app/test/index.tsx';\nregisterLayoutContractTests('./App.tsx', 'shared');\n".to_string(),
+        ));
+    }
+    entries.push((
+        "SharedSeasons".to_string(),
+        format!(
+            r#"import {{ registerSeasonPickerTests }} from '../../../../packages/app/test/season-picker.tsx';
+import {{ registerDetailExtrasStateTests }} from '../../../../packages/app/test/detail-extras-state.tsx';
+import {{ registerHistoryManagementTests }} from '../../../../packages/app/test/history-management.tsx';
+registerSeasonPickerTests('./SuitePreview.tsx', '{product_name}', 'shared');
+registerDetailExtrasStateTests('./SuitePreview.tsx', '{product_name}', 'shared');
+registerHistoryManagementTests('./SuitePreview.tsx', '{product_name}', undefined, 'shared');
+"#
+        ),
+    ));
+    entries
+}
+
+fn sample_entries(product: Target) -> Vec<(&'static str, String)> {
+    let product_name = product.as_str();
+    let samples = [
+        (
+            "Focus.tsx",
+            "FocusCompositions",
+            "../../../../packages/ui/dev/FocusCompositions.tsx",
+            true,
+        ),
+        (
+            "Dates.tsx",
+            "CalendarChoices",
+            "../../../../packages/ui/dev/CalendarChoices.tsx",
+            false,
+        ),
+        (
+            "Seasons.tsx",
+            "SeasonChoices",
+            "../../../../packages/ui/dev/SeasonChoices.tsx",
+            false,
+        ),
+        (
+            "Rankings.tsx",
+            "RankingRows",
+            "../../../../packages/ui/dev/RankingRows.tsx",
+            true,
+        ),
+        (
+            "Remote.tsx",
+            "RemoteCompositions",
+            "../../../../packages/ui/dev/RemoteCompositions.tsx",
+            true,
+        ),
+    ];
+    samples
+        .into_iter()
+        .map(|(file, component, module, targeted)| {
+            let target = if targeted {
+                format!(" target=\"{product_name}\"")
+            } else {
+                String::new()
+            };
+            (
+                file,
+                format!(
+                    "import {{mount}} from 'nsh';\nimport {{UiTarget}} from '../../../../packages/ui/src/index.tsx';\nimport {{{component}}} from '{module}';\nmount(() => <UiTarget.Provider value={{() => '{product_name}'}}><{component}{target} /></UiTarget.Provider>);\n"
+                ),
+            )
+        })
+        .collect()
+}
+
+fn copy_tree(from: &Path, to: &Path) -> Result<()> {
+    if to.exists() {
+        fs::remove_dir_all(to).with_context(|| format!("cannot clear {}", to.display()))?;
+    }
+    fs::create_dir_all(to).with_context(|| format!("cannot create {}", to.display()))?;
+    for entry in fs::read_dir(from).with_context(|| format!("cannot read {}", from.display()))? {
+        let entry = entry?;
+        let source = entry.path();
+        let destination = to.join(entry.file_name());
+        if source.is_dir() {
+            copy_tree(&source, &destination)?;
+        } else {
+            fs::copy(&source, &destination)
+                .with_context(|| format!("copy {}", source.display()))?;
+        }
+    }
+    Ok(())
+}
+
+fn harness_preview_source(source: &str) -> String {
+    source
+        .replace("from '../../packages/", "from '../../../../packages/")
+        .replace("from \"../../packages/", "from \"../../../../packages/")
+}
+
+fn prepare_project(
+    project: &Path,
+    api: &CoreApi,
+    product: Target,
+    preview_remote_keys: bool,
+    include_rust: bool,
+) -> Result<()> {
+    let origin = api.origin.as_str();
+    fs::create_dir_all(project).with_context(|| format!("cannot create {}", project.display()))?;
+    let manifest = read_json(&root().join("apps/harness/nsh.json"))?;
+    let dependencies = manifest
+        .get("dependencies")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let rust = if include_rust {
+        Some(
+            manifest
+                .get("rust")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow::anyhow!("apps/harness/nsh.json is missing rust"))?
+                .to_string(),
+        )
+    } else {
+        None
+    };
+    let mut config = serde_json::Map::new();
+    config.insert("name".to_string(), json!("红果 UI"));
+    config.insert(
+        "id".to_string(),
+        json!(format!("dev.hongguo.ui.{}", product.as_str())),
+    );
+    config.insert("version".to_string(), json!("0.0.0"));
+    config.insert("build".to_string(), json!(1));
+    if let Some(rust) = rust {
+        config.insert(
+            "rust".to_string(),
+            json!(root().join("apps/harness").join(rust)),
+        );
+    }
+    config.insert("dependencies".to_string(), dependencies);
+    config.insert(
+        "theme".to_string(),
+        json!(format!(
+            "../../../../packages/ui/theme{}.json",
+            if product == Target::Tv { ".tv" } else { "" }
+        )),
+    );
+    config.insert("appearance".to_string(), json!("system"));
+    config.insert("timeZones".to_string(), json!(["Asia/Shanghai"]));
+    config.insert(
+        "capabilities".to_string(),
+        json!({ "network": { "hosts": ["*"] } }),
+    );
+    if preview_remote_keys {
+        config.insert("web".to_string(), json!({ "host": "tv-preview-keys.mjs" }));
+    }
+    write_json(&project.join("nsh.json"), &Value::Object(config))?;
+    write_json(
+        &project.join("tsconfig.json"),
+        &json!({
+            "extends": "./.nsh/tsconfig.json",
+            "include": ["**/*.ts", "**/*.tsx"]
+        }),
+    )?;
+    fs::copy(
+        root().join("apps/harness/nsh.lock"),
+        project.join("nsh.lock"),
+    )
+    .context("copy harness nsh.lock")?;
+    fs::copy(
+        root().join("apps/harness/assets").join(LOGO),
+        project.join("logo.png"),
+    )
+    .context("copy harness logo")?;
+    // The generated project is its own app root; NSH reads `locales/` beside its nsh.json.
+    copy_tree(
+        &root().join("apps/harness/locales"),
+        &project.join("locales"),
+    )?;
+    for (layout, file) in [("desktop", "theme.json"), ("tv", "theme.tv.json")] {
+        fs::copy(
+            root().join("packages/ui").join(file),
+            project.join(format!("{layout}-theme.json")),
+        )
+        .with_context(|| format!("copy {layout} theme"))?;
+    }
+    write_text(&project.join("App.tsx"), &page_entry(origin, product))?;
+    if preview_remote_keys {
+        write_text(&project.join("tv-preview-keys.mjs"), TV_PREVIEW_KEYS)?;
+    }
+    write_text(
+        &project.join("Preview.tsx"),
+        &preview_entry(origin, product),
+    )?;
+    write_text(
+        &project.join("SuitePreview.tsx"),
+        &harness_preview_source(&read_text(
+            &root()
+                .join("apps")
+                .join(product.as_str())
+                .join("Preview.tsx"),
+        )?),
+    )?;
+    let assets = project.join("assets");
+    fs::create_dir_all(&assets)?;
+    fs::copy(
+        root()
+            .join("apps")
+            .join(product.as_str())
+            .join("assets")
+            .join(LOGO),
+        assets.join(LOGO),
+    )
+    .with_context(|| format!("copy {} logo", product.as_str()))?;
+    for (file, source) in sample_entries(product) {
+        write_text(&project.join(file), &source)?;
+    }
+    Ok(())
+}
+
+fn clear_test_files(project: &Path) -> Result<()> {
+    if !project.exists() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(project)? {
+        let path = entry?.path();
+        if path.is_file()
+            && path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.ends_with(".test.tsx"))
+        {
+            fs::remove_file(&path)?;
+        }
+    }
+    Ok(())
+}
+
+fn screenshots(directory: &Path) -> Result<Vec<String>> {
+    let mut names = fs::read_dir(directory)?
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.ends_with(".png"))
+        })
+        .filter_map(|entry| entry.file_name().to_str().map(str::to_string))
+        .collect::<Vec<_>>();
+    names.sort();
+    Ok(names)
+}
+
+fn harness_target_environment(environment: &mut Vec<(String, String)>) {
+    env_set(
+        environment,
+        "CARGO_TARGET_DIR",
+        root().join("apps/harness/target").display().to_string(),
+    );
+}
+
+fn headless_environment() -> Result<Vec<(String, String)>> {
+    let mut environment = rust_environment()?;
+    harness_target_environment(&mut environment);
+    Ok(environment)
+}
+
+fn web_environment() -> Result<Vec<(String, String)>> {
+    let mut environment = wasm_environment(&rust_environment()?)?;
+    harness_target_environment(&mut environment);
+    Ok(environment)
+}
+
+fn preview(args: UiRunArgs) -> Result<()> {
+    if args.browser.is_some() {
+        bail!("ui preview does not accept --browser; nsh run uses the system browser");
+    }
+    let products = selected_products("preview", args.target)?;
+    let product = products[0];
+    let port = args.port.unwrap_or(DEFAULT_PREVIEW_PORT);
+    if port == 0 {
+        bail!("--port must be 1-65535");
+    }
+    let origin = format!("http://127.0.0.1:{port}");
+    let data_dir = root().join(".local/data/rust");
+    let api = start_core_api(&origin, &data_dir, false)?;
+    let project = project_directory("preview", product, port);
+    let preview_remote_keys = product == Target::Tv;
+    if let Err(error) = prepare_project(&project, &api, product, preview_remote_keys, false) {
+        drop(api);
+        return Err(error);
+    }
+    println!(
+        "UI preview · {} · live Rust core · Web · http://127.0.0.1:{port}",
+        product.as_str()
+    );
+    let environment = web_environment()?;
+    let port_text = port.to_string();
+    let host = spawn_in(
+        executable("nsh"),
+        &[
+            "run",
+            "Preview.tsx",
+            "--target",
+            "web",
+            "--port",
+            &port_text,
+        ],
+        &project,
+        &environment,
+        SpawnOptions::inherit(true),
+    )?;
+    run_until_exit(host, Some(api), || Ok(()), "UI preview")
+}
+
+fn suite_args(
+    suite: &str,
+    web: bool,
+    browser: Option<&SelectedBrowser>,
+    filter: Option<&str>,
+    jobs: Option<usize>,
+) -> Vec<String> {
+    let mut args = vec!["test".to_string(), format!("{suite}.test.tsx")];
+    if web {
+        args.extend(["--target".to_string(), "web".to_string()]);
+        if let Some(browser) = browser {
+            args.extend(["--browser".to_string(), browser.executable.clone()]);
+        }
+    } else if let Some(jobs) = jobs {
+        args.extend(["--jobs".to_string(), jobs.to_string()]);
+    }
+    if let Some(filter) = filter {
+        args.extend(["--filter".to_string(), filter.to_string()]);
+    }
+    args
+}
+
+fn prepare_run_data(data_dir: &Path) -> Result<()> {
+    if data_dir.exists() {
+        fs::remove_dir_all(data_dir)
+            .with_context(|| format!("cannot clear {}", data_dir.display()))?;
+    }
+    fs::create_dir_all(data_dir).with_context(|| format!("cannot create {}", data_dir.display()))
+}
+
+fn tests(args: UiTestArgs) -> Result<()> {
+    if args.jobs == Some(0) {
+        bail!("--jobs must be at least 1");
+    }
+    let products = selected_products("test", args.target)?;
+    let data_dir = root().join(".local/data/ui-test");
+    prepare_run_data(&data_dir)?;
+    let origin = format!("http://127.0.0.1:{DEFAULT_PREVIEW_PORT}");
+    let mut api = start_core_api(&origin, &data_dir, true)?;
+    let environment = headless_environment()?;
+    let mut failures = Vec::new();
+    for product in &products {
+        let product = *product;
+        let project = project_directory("test", product, 0);
+        let artifacts = artifacts_directory("test", product);
+        if artifacts.exists() {
+            fs::remove_dir_all(&artifacts)?;
+        }
+        fs::create_dir_all(&artifacts)?;
+        prepare_project(&project, &api, product, false, true)?;
+        clear_test_files(&project)?;
+        let mut entries = vec![
+            ("Business".to_string(), business_test_entry(product)),
+            ("Pages".to_string(), pages_test_entry(product)),
+            (
+                "LocalizationEn".to_string(),
+                localization_sweep_entry(product, None),
+            ),
+        ];
+        entries.extend(shared_test_entries(product, product == products[0]));
+        for (suite, source) in &entries {
+            write_text(&project.join(format!("{suite}.test.tsx")), source)?;
+        }
+        let mut product_failures = Vec::new();
+        for (suite, _) in &entries {
+            if let Ok(Some(status)) = api.child.try_wait() {
+                bail!("Rust API stopped unexpectedly ({status})");
+            }
+            let values = suite_args(suite, false, None, args.filter.as_deref(), args.jobs);
+            let refs = values.iter().map(String::as_str).collect::<Vec<_>>();
+            if let Err(error) = run_in(executable("nsh"), &refs, &project, &environment) {
+                product_failures.push(format!("{}/{suite}: {error:#}", product.as_str()));
+            }
+        }
+        let command = format!(
+            "cargo xtask ui test --target {}{}",
+            product.as_str(),
+            args.filter
+                .as_deref()
+                .map(|filter| format!(
+                    " --filter {}",
+                    serde_json::to_string(filter).unwrap_or_default()
+                ))
+                .unwrap_or_default()
+        );
+        let manifest = json!({
+            "source": output("git", &["rev-parse", "HEAD"])?,
+            "dirty": !output("git", &["status", "--porcelain"])?.is_empty(),
+            "host": "headless",
+            "browser": Value::Null,
+            "product": product.as_str(),
+            "command": command,
+            "screenshots": screenshots(&artifacts)?,
+            "scope": "Production TSX against the real Rust API; explicit network stubs cover boundary states; no native IME, remote adapter or decoding acceptance.",
+            "failures": product_failures,
+        });
+        write_json(&artifacts.join("manifest.json"), &manifest)?;
+        failures.extend(product_failures);
+    }
+    api.close()?;
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        bail!("UI headless suites failed:\n{}", failures.join("\n"))
+    }
+}
+
+fn capture(args: UiCaptureArgs) -> Result<()> {
+    let products = selected_products("capture", args.target)?;
+    let browser = selected_browser(args.browser.as_deref())?;
+    let data_dir = root().join(".local/data/ui-capture");
+    prepare_run_data(&data_dir)?;
+    let origin = format!("http://127.0.0.1:{DEFAULT_PREVIEW_PORT}");
+    let mut api = start_core_api(&origin, &data_dir, true)?;
+    let environment = web_environment()?;
+    let mut failures = Vec::new();
+    for product in &products {
+        let product = *product;
+        let project = project_directory("capture", product, 0);
+        let artifacts = artifacts_directory("capture", product);
+        if artifacts.exists() {
+            fs::remove_dir_all(&artifacts)?;
+        }
+        fs::create_dir_all(&artifacts)?;
+        prepare_project(&project, &api, product, false, true)?;
+        clear_test_files(&project)?;
+        let mut entries = sweep_test_entries(product, &artifacts);
+        entries.push((
+            "LocalizationEn".to_string(),
+            localization_sweep_entry(product, Some(&artifacts)),
+        ));
+        entries.push((
+            "Preview".to_string(),
+            preview_test_entry(product, &artifacts),
+        ));
+        for (suite, source) in &entries {
+            write_text(&project.join(format!("{suite}.test.tsx")), source)?;
+        }
+        let mut product_failures = Vec::new();
+        for (suite, _) in &entries {
+            if let Ok(Some(status)) = api.child.try_wait() {
+                bail!("Rust API stopped unexpectedly ({status})");
+            }
+            let values = suite_args(suite, true, browser.as_ref(), args.filter.as_deref(), None);
+            let refs = values.iter().map(String::as_str).collect::<Vec<_>>();
+            if let Err(error) = run_in(executable("nsh"), &refs, &project, &environment) {
+                product_failures.push(format!("{}/{suite}: {error:#}", product.as_str()));
+            }
+        }
+        let command = format!(
+            "cargo xtask ui capture --target {}{}{}",
+            product.as_str(),
+            args.filter
+                .as_deref()
+                .map(|filter| format!(
+                    " --filter {}",
+                    serde_json::to_string(filter).unwrap_or_default()
+                ))
+                .unwrap_or_default(),
+            browser.as_ref().map_or_else(String::new, |browser| format!(
+                " --browser {}",
+                serde_json::to_string(&browser.executable).unwrap_or_default()
+            ))
+        );
+        let manifest = json!({
+            "source": output("git", &["rev-parse", "HEAD"])?,
+            "dirty": !output("git", &["status", "--porcelain"])?.is_empty(),
+            "host": "web",
+            "browser": browser.as_ref().map(|browser| json!({
+                "executable": browser.executable,
+                "version": browser.version,
+            })),
+            "product": product.as_str(),
+            "command": command,
+            "screenshots": screenshots(&artifacts)?,
+            "scope": "Explicit Web screenshots against the real Rust API; audio-visual review material, not a CI gate.",
+            "failures": product_failures,
+        });
+        write_json(&artifacts.join("manifest.json"), &manifest)?;
+        failures.extend(product_failures);
+    }
+    api.close()?;
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        bail!("UI capture failed:\n{}", failures.join("\n"))
+    }
+}
+
+pub fn run(args: UiArgs) -> Result<()> {
+    match args.command {
+        UiCommand::Preview(args) => preview(args),
+        UiCommand::Test(args) => tests(args),
+        UiCommand::Capture(args) => capture(args),
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct CoveragePlan {
+    target: Target,
+    app: PathBuf,
+    args: Vec<String>,
+    junit: PathBuf,
+    lcov: PathBuf,
+    report: PathBuf,
+}
+
+fn coverage_plan(target: Target, directory: &Path, base: &Path) -> CoveragePlan {
+    let app = base.join("apps").join(target.as_str());
+    let junit = directory.join(format!("{}.junit.xml", target.as_str()));
+    let lcov = app.join(".nsh/coverage/lcov.info");
+    let report = directory.join(format!("{}.lcov.info", target.as_str()));
+    CoveragePlan {
+        target,
+        app,
+        args: vec![
+            "test".to_string(),
+            "App.test.tsx".to_string(),
+            "--coverage".to_string(),
+            "--junit".to_string(),
+            junit.display().to_string(),
+        ],
+        junit,
+        lcov,
+        report,
+    }
+}
+
+fn missing_coverage_reports(plan: &CoveragePlan) -> Vec<String> {
+    let mut missing = Vec::new();
+    match fs::read_to_string(&plan.lcov) {
+        Ok(lcov) if lcov.lines().any(|line| line.starts_with("SF:")) => {}
+        Ok(_) => missing.push(format!("coverage records ({})", plan.lcov.display())),
+        Err(_) => missing.push(format!("coverage ({})", plan.lcov.display())),
+    }
+    match fs::read_to_string(&plan.junit) {
+        Ok(junit) if junit.contains("<testsuites") => {}
+        Ok(_) => missing.push(format!("JUnit records ({})", plan.junit.display())),
+        Err(_) => missing.push(format!("JUnit ({})", plan.junit.display())),
+    }
+    missing
+}
+
+pub fn coverage(target: Option<Target>) -> Result<()> {
+    let directory = root().join("coverage/ui");
+    if directory.exists() {
+        fs::remove_dir_all(&directory)?;
+    }
+    fs::create_dir_all(&directory)?;
+    let selected = target.map_or_else(|| Target::ALL.to_vec(), |target| vec![target]);
+    let environment = rust_environment()?;
+    let mut failures = Vec::new();
+    for target in selected {
+        let plan = coverage_plan(target, &directory, root());
+        if plan.lcov.exists() {
+            fs::remove_file(&plan.lcov)?;
+        }
+        let refs = plan.args.iter().map(String::as_str).collect::<Vec<_>>();
+        let run_failure = run_in(executable("nsh"), &refs, &plan.app, &environment).err();
+        let missing = missing_coverage_reports(&plan);
+        if !missing.is_empty() {
+            failures.push(format!(
+                "{}: NSH wrote no {}",
+                target.as_str(),
+                missing.join(" or ")
+            ));
+        } else {
+            match fs::copy(&plan.lcov, &plan.report) {
+                Ok(_) => println!(
+                    "{} {} reports: {} + {}",
+                    if run_failure.is_some() { "✗" } else { "✓" },
+                    target.as_str(),
+                    plan.report.display(),
+                    plan.junit.display()
+                ),
+                Err(error) => failures.push(format!(
+                    "{}: could not collect reports: {error}",
+                    target.as_str()
+                )),
+            }
+        }
+        if let Some(error) = run_failure {
+            failures.push(format!("{}: {error:#}", target.as_str()));
+        }
+    }
+    if failures.is_empty() {
+        println!("UI coverage and JUnit reports: {}", directory.display());
+        Ok(())
+    } else {
+        bail!("UI coverage failed:\n{}", failures.join("\n"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn targets_are_product_layouts_only() {
+        assert_eq!(
+            selected_products("preview", None).unwrap(),
+            vec![Target::Desktop]
+        );
+        assert_eq!(
+            selected_products("test", None).unwrap(),
+            vec![Target::Desktop, Target::Tv]
+        );
+        assert!(selected_products("preview", Some(UiTarget::All)).is_err());
+        assert_eq!(
+            selected_products("test", Some(UiTarget::Tv)).unwrap(),
+            vec![Target::Tv]
+        );
+    }
+
+    #[test]
+    fn generated_entries_use_relative_product_imports() {
+        let page = page_entry("http://127.0.0.1:1", Target::Desktop);
+        assert!(page.contains("../../../../packages/app/src/desktop/index.ts"));
+        assert!(page.contains("../../../../packages/core-client/src/index.ts"));
+        assert!(!page.contains("@hongguo/"));
+        let preview = preview_entry("http://127.0.0.1:1", Target::Tv);
+        assert!(preview.contains("../../../../packages/ui/dev/BusinessGallery.tsx"));
+        assert!(preview.contains("../../../../packages/app/test/TargetApp.tsx"));
+        assert!(preview.contains("signal<'desktop'|'tv'>('tv')"));
+        assert!(!preview.contains("@hongguo/"));
+        for (_, source) in shared_test_entries(Target::Desktop, true) {
+            assert!(!source.contains("@hongguo/"));
+        }
+        for (_, source) in shared_test_entries(Target::Tv, true) {
+            assert!(!source.contains("@hongguo/"));
+        }
+        let shared = shared_test_entries(Target::Desktop, true);
+        let localization = shared
+            .iter()
+            .find(|(name, _)| name == "SharedLocalization")
+            .expect("SharedLocalization entry");
+        assert!(
+            localization
+                .1
+                .contains("registerLocalizationTests('desktop', './App.tsx', 'shared')"),
+            "{}",
+            localization.1
+        );
+        let business = business_test_entry(Target::Tv);
+        assert!(business.contains("registerFocusTests('./Focus.tsx','tv')"));
+        assert!(!business.contains("@hongguo/"));
+        let sweep = localization_sweep_entry(Target::Desktop, Some(Path::new("/tmp/out")));
+        assert!(sweep.contains("registerLocalizationSweep('desktop', './App.tsx', \"/tmp/out\")"));
+        assert!(!sweep.contains("@hongguo/"));
+        let headless_sweep = localization_sweep_entry(Target::Desktop, None);
+        assert!(
+            headless_sweep.contains("registerLocalizationSweep('desktop', './App.tsx', undefined)")
+        );
+        for (_, source) in sweep_test_entries(Target::Tv, Path::new("/tmp/out")) {
+            assert!(source.contains("../../../../packages/app/test/visual-sweep.tsx"));
+        }
+    }
+
+    #[test]
+    fn headless_entries_keep_pages_without_capture_matrices() {
+        for product in [Target::Desktop, Target::Tv] {
+            assert!(business_test_entry(product).contains("registerDateChoiceTests"));
+            assert!(pages_test_entry(product).contains("undefined"));
+            let entries = shared_test_entries(product, true);
+            let names = entries
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .collect::<Vec<_>>();
+            assert!(names.contains(&"SharedCore"));
+            assert!(names.contains(&"SharedLocalization"));
+            if product == Target::Tv {
+                let layout = entries
+                    .iter()
+                    .find(|(name, _)| name == "SharedLayout")
+                    .expect("TV layout contract");
+                assert!(
+                    layout
+                        .1
+                        .contains("registerLayoutContractTests('./App.tsx', 'shared')")
+                );
+            } else {
+                assert!(!names.contains(&"SharedLayout"));
+            }
+        }
+        assert!(
+            !shared_test_entries(Target::Desktop, false)
+                .iter()
+                .any(|(name, _)| name == "SharedCore")
+        );
+        let tv = shared_test_entries(Target::Tv, true);
+        let sources = tv
+            .iter()
+            .map(|(_, source)| source.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        for name in [
+            "registerUpdateTests",
+            "registerCalendarBackTests",
+            "registerCalendarTests",
+            "registerCategoryTests",
+            "registerRankingsTests",
+            "registerLibraryLifecycleTests",
+            "registerNativeStartupTests",
+            "registerDiagnosticsTests",
+            "registerPlaybackTests",
+            "registerWatchStatisticsTests",
+            "registerLibraryTests",
+            "registerSeasonsTests",
+            "registerSeasonDetailTests",
+            "registerNotificationsStateTests",
+            "registerReservationStateTests",
+        ] {
+            assert_eq!(sources.matches(&format!("{name}(")).count(), 1, "{name}");
+        }
+        assert!(
+            shared_test_entries(Target::Desktop, true)
+                .iter()
+                .any(|(name, _)| name == "SharedCore")
+        );
+    }
+
+    #[test]
+    fn samples_mount_inside_the_product_target_scope() {
+        for product in [Target::Desktop, Target::Tv] {
+            let samples = sample_entries(product);
+            let names = samples.iter().map(|(name, _)| *name).collect::<Vec<_>>();
+            assert_eq!(names[0], "Focus.tsx");
+            assert!(names.contains(&"Dates.tsx"));
+            for (name, source) in samples {
+                assert!(
+                    source.contains(
+                        "import {UiTarget} from '../../../../packages/ui/src/index.tsx';"
+                    ),
+                    "{name}: {source}"
+                );
+                assert!(
+                    source.contains(&format!(
+                        "<UiTarget.Provider value={{() => '{}'}}>",
+                        product.as_str()
+                    )),
+                    "{name}: {source}"
+                );
+                assert!(!source.contains("@hongguo/"), "{name}: {source}");
+            }
+        }
+    }
+
+    #[test]
+    fn ui_environment_points_the_generated_host_at_the_harness_target() {
+        let mut environment = vec![("CARGO_TARGET_DIR".to_string(), "/tmp/old".to_string())];
+        harness_target_environment(&mut environment);
+        let target = crate::process::env_get(&environment, "CARGO_TARGET_DIR").unwrap();
+        assert_eq!(
+            target,
+            root().join("apps/harness/target").display().to_string()
+        );
+        assert_eq!(
+            environment
+                .iter()
+                .filter(|(key, _)| key == "CARGO_TARGET_DIR")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn suite_arguments_keep_browser_and_headless_modes_separate() {
+        let browser = SelectedBrowser {
+            executable: "/opt/chrome".to_string(),
+            version: "Chrome 1".to_string(),
+        };
+        let browser_args = suite_args("Pages-light", true, Some(&browser), Some("x"), Some(4));
+        assert_eq!(
+            browser_args,
+            vec![
+                "test",
+                "Pages-light.test.tsx",
+                "--target",
+                "web",
+                "--browser",
+                "/opt/chrome",
+                "--filter",
+                "x"
+            ]
+        );
+        let headless = suite_args("SharedBrowsing", false, Some(&browser), None, Some(4));
+        assert_eq!(
+            headless,
+            vec!["test", "SharedBrowsing.test.tsx", "--jobs", "4"]
+        );
+        let spaced = SelectedBrowser {
+            executable: "/path/Google Chrome for Testing".to_string(),
+            version: "Chrome 1".to_string(),
+        };
+        let spaced_args = suite_args("Pages-light", true, Some(&spaced), None, None);
+        assert!(
+            spaced_args.contains(&"/path/Google Chrome for Testing".to_string()),
+            "{spaced_args:?}"
+        );
+    }
+
+    #[test]
+    fn coverage_plan_matches_report_paths() {
+        let dir = tempdir().unwrap();
+        let plan = coverage_plan(Target::Desktop, &dir.path().join("coverage/ui"), dir.path());
+        assert_eq!(plan.junit, dir.path().join("coverage/ui/desktop.junit.xml"));
+        assert_eq!(
+            plan.lcov,
+            dir.path().join("apps/desktop/.nsh/coverage/lcov.info")
+        );
+        assert_eq!(
+            plan.report,
+            dir.path().join("coverage/ui/desktop.lcov.info")
+        );
+        assert_eq!(plan.args[0], "test");
+        assert!(plan.args.contains(&"--coverage".to_string()));
+    }
+
+    #[test]
+    fn coverage_requires_source_records_and_a_junit_report() {
+        let dir = tempdir().unwrap();
+        let base = dir.path();
+        let plan = coverage_plan(Target::Harness, &base.join("coverage/ui"), base);
+        fs::create_dir_all(plan.lcov.parent().unwrap()).unwrap();
+        fs::create_dir_all(plan.junit.parent().unwrap()).unwrap();
+        let missing = missing_coverage_reports(&plan);
+        assert_eq!(missing.len(), 2, "{missing:?}");
+        assert!(missing[0].contains("coverage ("), "{missing:?}");
+        assert!(missing[1].contains("JUnit ("), "{missing:?}");
+
+        fs::write(&plan.lcov, "TN:\nSF:harness.tsx\n").unwrap();
+        fs::write(&plan.junit, "<testsuites name=\"harness\"/>").unwrap();
+        assert!(missing_coverage_reports(&plan).is_empty());
+
+        fs::write(&plan.lcov, "TN:\n").unwrap();
+        let missing = missing_coverage_reports(&plan);
+        assert_eq!(missing.len(), 1, "{missing:?}");
+        assert!(missing[0].contains("coverage records"), "{missing:?}");
+
+        fs::write(&plan.lcov, "SF:harness.tsx\n").unwrap();
+        fs::write(&plan.junit, "").unwrap();
+        let missing = missing_coverage_reports(&plan);
+        assert_eq!(missing.len(), 1, "{missing:?}");
+        assert!(missing[0].contains("JUnit records"), "{missing:?}");
+    }
+
+    #[test]
+    fn sweep_entries_split_by_viewport_and_appearance() {
+        let desktop = sweep_test_entries(Target::Desktop, Path::new("/tmp/artifacts"));
+        let names = desktop
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            vec![
+                "Pages-1180-light",
+                "Pages-1180-dark",
+                "Pages-1440-light",
+                "Pages-1440-dark"
+            ]
+        );
+        for (name, source) in &desktop {
+            let mut parts = name.split('-');
+            assert_eq!(parts.next(), Some("Pages"));
+            let width = parts.next().unwrap();
+            let scheme = parts.next().unwrap();
+            assert!(source.contains("registerDesktopVisualSweep"), "{name}");
+            assert!(source.contains(&format!("width: {width}")), "{name}");
+            assert!(
+                source.contains(&format!("colorScheme: '{scheme}'")),
+                "{name}"
+            );
+            assert!(source.contains("\"/tmp/artifacts\""), "{name}");
+        }
+        let tv = sweep_test_entries(Target::Tv, Path::new("/tmp/artifacts"));
+        assert_eq!(
+            tv.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(),
+            vec!["Pages-light", "Pages-dark"]
+        );
+        for (name, source) in &tv {
+            let scheme = name.strip_prefix("Pages-").unwrap();
+            assert!(source.contains("registerVisualSweep"), "{name}");
+            assert!(source.contains(&format!("scheme: '{scheme}'")), "{name}");
+        }
+    }
+
+    #[test]
+    fn preview_entries_are_generated_for_the_requested_layout() {
+        let tv = preview_test_entry(Target::Tv, Path::new("/tmp/artifacts"));
+        assert!(tv.contains("id:app-tv"));
+        assert!(tv.contains("role:radio[桌面]"));
+        let page = serde_json::to_string(
+            &Path::new("/tmp/artifacts")
+                .join("preview-page-dark.png")
+                .display()
+                .to_string(),
+        )
+        .expect("screenshot path");
+        assert!(tv.contains(&page), "{tv}");
+        let desktop = preview_test_entry(Target::Desktop, Path::new("/tmp/artifacts"));
+        assert!(desktop.contains("id:app-desktop"));
+        assert!(desktop.contains("role:radio[TV]"));
+    }
+
+    #[test]
+    fn copied_suite_preview_keeps_package_paths_valid() {
+        let source = "import { TitleBar } from '../../packages/app/src/desktop/index';\nimport logo from './assets/logo.png';\n";
+        let rewritten = harness_preview_source(source);
+        assert!(rewritten.contains("from '../../../../packages/app/src/desktop/index'"));
+        assert!(rewritten.contains("from './assets/logo.png'"));
+    }
+}

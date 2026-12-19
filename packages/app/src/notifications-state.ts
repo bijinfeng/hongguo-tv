@@ -1,15 +1,15 @@
 import { batch, cleanup, effect, signal, untracked } from 'nsh';
 import {
+  type Account,
+  type captureRequest,
   CoreError,
   markNotificationRead,
-  readNotifications,
-  type Account,
   type NotificationMarkReadRequest,
   type NotificationSnapshot,
-  type captureRequest,
-} from '@hongguo/core-client';
+  readNotifications,
+} from '../../core-client/src/index';
 import { errorMessage } from './error-messages';
-import { resolveText, text, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText, text } from './i18n';
 
 type Mutation = {
   id?: string;
@@ -108,8 +108,8 @@ export function createNotificationsState(
     } catch (cause) {
       if (!owns()) return;
       if (
-        cause instanceof CoreError &&
-        [
+        cause instanceof CoreError
+        && [
           'ACCOUNT_NOTIFICATION_LOGIN_REQUIRED',
           'ACCOUNT_OWNER_CHANGED',
           'ACCOUNT_NOTIFICATION_INVALID_READ',

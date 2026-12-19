@@ -2,7 +2,7 @@ import { expect } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
-import type { ProductTarget } from '@hongguo/ui';
+import type { ProductTarget } from '../../ui/src/index';
 
 export function registerSeasonPickerTests(
   entry = './Preview.tsx',

@@ -1,6 +1,6 @@
 import { host, mount } from 'nsh';
 import { subscribeFocus } from './focus';
-import { NativeApp } from '@hongguo/app/tv';
+import { NativeApp } from '../../packages/app/src/tv/index';
 import { NativeCore } from 'hongguo-tv/native';
 import { tvUpdates } from './updates';
 import runtime from './runtime.generated.json';

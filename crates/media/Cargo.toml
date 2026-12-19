@@ -2,15 +2,15 @@
 name = "hongguo-media"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
-publish.workspace = true
 license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
 
 [dependencies]
-hongguo-core.workspace = true
-hongguo-provider-runtime.workspace = true
-hongguo-network.workspace = true
 aes.workspace = true
+hongguo-core.workspace = true
+hongguo-network.workspace = true
+hongguo-provider-runtime.workspace = true
 reqwest.workspace = true
 ring.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "sync", "time"] }

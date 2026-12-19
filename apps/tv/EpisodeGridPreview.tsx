@@ -1,3 +1,3 @@
 import { mount } from 'nsh';
-import { EpisodeGridFixture } from '@hongguo/app/testing/episode-grid';
+import { EpisodeGridFixture } from '../../packages/app/test/EpisodeGrid';
 mount(() => <EpisodeGridFixture />);

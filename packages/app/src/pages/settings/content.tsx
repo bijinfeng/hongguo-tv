@@ -1,7 +1,7 @@
 import { Database, Info, Monitor, Play, Server, ShieldCheck, UserRound } from 'nsh-icon-lucide';
-import { View, type JSX } from 'nsh';
+import { type JSX, View } from 'nsh';
 import { t, type TranslationKey } from 'nsh/i18n';
-import { SettingsPanels } from '@hongguo/ui';
+import { SettingsPanels } from '../../../../ui/src/index';
 import { diagnosticsAvailable } from '../../diagnostics';
 import { SettingsAccount } from './account';
 import { SettingsLocalData } from './local-data';

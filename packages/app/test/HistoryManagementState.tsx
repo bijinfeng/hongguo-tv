@@ -1,10 +1,10 @@
-import { Text, View, signal, type ViewRef } from 'nsh';
+import { signal, Text, View, type ViewRef } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import type { ProductTarget } from '@hongguo/ui';
+import type { ProductTarget } from '../../ui/src/index';
 import { History as DesktopHistory } from '../src/desktop/History';
 import { History as TvHistory } from '../src/tv/History';
 
-import type { Library, LibraryKind } from '@hongguo/core-client';
+import type { Library, LibraryKind } from '../../core-client/src/index';
 
 import type { HistoryOperation } from '../src/library-state';
 import type { Store } from '../src/store';
@@ -25,10 +25,9 @@ const initial: Library = {
   entries: Array.from({ length: 14 }, (_, index) => ({
     drama: {
       series_id: index === 0 ? first : index === 1 ? second : String(8000 + index),
-      title:
-        index === 1
-          ? '合成的很长很长的短剧名称，用来检查管理模式的完整复选框名称'
-          : `合成观看记录${index + 1}`,
+      title: index === 1
+        ? '合成的很长很长的短剧名称，用来检查管理模式的完整复选框名称'
+        : `合成观看记录${index + 1}`,
       cover: '',
       intro: '',
     },
@@ -138,18 +137,17 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
   const publish = (ids: readonly string[], category: LibraryKind = 'history') => {
     const current = snapshot();
     const removed = new Set(ids);
-    if (current)
+    if (current) {
       snapshot.set({
         ...current,
-        entries:
-          category === 'history'
-            ? current.entries.filter((entry) => !removed.has(identity(entry)))
-            : current.entries,
-        favorites:
-          category === 'favorites'
-            ? current.favorites.filter((entry) => !removed.has(identity(entry)))
-            : current.favorites,
+        entries: category === 'history'
+          ? current.entries.filter((entry) => !removed.has(identity(entry)))
+          : current.entries,
+        favorites: category === 'favorites'
+          ? current.favorites.filter((entry) => !removed.has(identity(entry)))
+          : current.favorites,
       });
+    }
   };
   const settle = async (current: HistoryOperation, category: LibraryKind, retry = false) => {
     await new Promise<void>((resolve) => setTimeout(resolve, mode() === 'slow' ? 500 : 30));
@@ -181,16 +179,18 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
       };
       (category === 'history' ? completedHistory : completedFavorites).set(complete);
       job.set(complete);
-      if (mode() === 'interrupt')
+      if (mode() === 'interrupt') {
         requestAnimationFrame(() => {
           intent++;
           alternate?.focus();
         });
+      }
     }
   };
   const start = (category: LibraryKind, kind: 'remove' | 'clear', ids: readonly string[]) => {
-    if (!snapshot() || snapshot()?.owner_id !== account().owner_id)
+    if (!snapshot() || snapshot()?.owner_id !== account().owner_id) {
       throw new Error('合成 owner 不可管理');
+    }
     const current = job();
     if (current && current.status !== 'complete') return Promise.resolve();
     const exact = items(category).filter((entry) => ids.includes(identity(entry)));
@@ -286,23 +286,23 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
   } as unknown as Store;
   return (
     <>
-      <View class="flex-1 bg-background gap-3 p-4">
-        <View class="flex-row flex-wrap gap-3">
+      <View class='flex-1 bg-background gap-3 p-4'>
+        <View class='flex-row flex-wrap gap-3'>
           <Each of={['success', 'partial', 'unresolved', 'slow', 'interrupt'] as const}>
             {(value) => (
               <Button
-                variant="outline"
+                variant='outline'
                 testID={`history-fixture-${value()}`}
-
                 onPress={() => mode.set(value())}
                 accessibilityLabel={`合成 ${value()}`}
-              >{`合成 ${value()}`}</Button>
+              >
+                {`合成 ${value()}`}
+              </Button>
             )}
           </Each>
           <Button
-            variant="outline"
-            testID="history-fixture-alternate"
-
+            variant='outline'
+            testID='history-fixture-alternate'
             ref={(ref) => {
               alternate = ref;
             }}
@@ -312,42 +312,38 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
               intent++;
               alternatePresses.set(alternatePresses() + 1);
             }}
-            accessibilityLabel="另一操作"
+            accessibilityLabel='另一操作'
           >
             {'另一操作'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-detail-flow"
-
+            variant='outline'
+            testID='history-fixture-detail-flow'
             onPress={() => detailFlow.set(true)}
-            accessibilityLabel="合成详情返回流程"
+            accessibilityLabel='合成详情返回流程'
           >
             {'合成详情返回流程'}
           </Button>
           <If when={detailFlow() && !active()}>
             <Button
-              variant="outline"
-              testID="history-fixture-detail-remove"
-
+              variant='outline'
+              testID='history-fixture-detail-remove'
               onPress={() => publish([`hongguo:${opened()}`], 'favorites')}
-              accessibilityLabel="合成详情取消当前收藏"
+              accessibilityLabel='合成详情取消当前收藏'
             >
               {'合成详情取消当前收藏'}
             </Button>
             <Button
-              variant="outline"
-              testID="history-fixture-detail-clear"
-
+              variant='outline'
+              testID='history-fixture-detail-clear'
               onPress={() => publish(items('favorites').map(identity), 'favorites')}
-              accessibilityLabel="合成详情清空收藏"
+              accessibilityLabel='合成详情清空收藏'
             >
               {'合成详情清空收藏'}
             </Button>
             <Button
-              variant="outline"
-              testID="history-fixture-detail-return"
-
+              variant='outline'
+              testID='history-fixture-detail-return'
               onPress={() => {
                 intent++;
                 active.set(true);
@@ -356,124 +352,117 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
                 requestAnimationFrame(() =>
                   requestAnimationFrame(() => {
                     if (owned === intent) detailSource?.();
-                  }),
+                  })
                 );
               }}
-              accessibilityLabel="返回片库"
+              accessibilityLabel='返回片库'
             >
               {'返回片库'}
             </Button>
           </If>
           <Button
-            variant="outline"
-            testID="history-fixture-native-focus"
-
+            variant='outline'
+            testID='history-fixture-native-focus'
             onPress={() => {
               // Isolate lifecycle ownership from focusGuard's separate newer-input boundary.
               // This synthetic system handoff deliberately does not increment input intent.
               alternate?.focus();
             }}
-            accessibilityLabel="合成原生焦点转移"
+            accessibilityLabel='合成原生焦点转移'
           >
             {'合成原生焦点转移'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-active"
-
+            variant='outline'
+            testID='history-fixture-active'
             onPress={() => {
               intent++;
               active.set(!active());
             }}
-            accessibilityLabel="切换页面"
+            accessibilityLabel='切换页面'
           >
             {'切换页面'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-signed-in"
-
+            variant='outline'
+            testID='history-fixture-signed-in'
             onPress={() => {
               const current = snapshot();
               account.set({ owner_id: '123', owner_epoch: 'b'.repeat(32) });
               if (current) snapshot.set({ ...current, owner_id: '123' });
             }}
-            accessibilityLabel="合成账号片库"
+            accessibilityLabel='合成账号片库'
           >
             {'合成账号片库'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-epoch"
-
+            variant='outline'
+            testID='history-fixture-epoch'
             onPress={() => {
               setTimeout(() => account.set({ ...account(), owner_epoch: 'c'.repeat(32) }), 500);
             }}
-            accessibilityLabel="合成同账号新会话"
+            accessibilityLabel='合成同账号新会话'
           >
             {'合成同账号新会话'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-owner"
-
+            variant='outline'
+            testID='history-fixture-owner'
             onPress={() => {
               const current = snapshot();
-              if (current)
+              if (current) {
                 snapshot.set({ ...current, owner_id: current.owner_id ? '' : 'foreign' });
+              }
             }}
-            accessibilityLabel="切换 owner"
+            accessibilityLabel='切换 owner'
           >
             {'切换 owner'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-unloaded"
-
+            variant='outline'
+            testID='history-fixture-unloaded'
             onPress={() => snapshot.set(undefined)}
-            accessibilityLabel="未加载"
+            accessibilityLabel='未加载'
           >
             {'未加载'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-drop-first"
-
+            variant='outline'
+            testID='history-fixture-drop-first'
             onPress={() => publish([`hongguo:${first}`])}
-            accessibilityLabel="合成快照移除首条"
+            accessibilityLabel='合成快照移除首条'
           >
             {'合成快照移除首条'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-restore-first"
-
+            variant='outline'
+            testID='history-fixture-restore-first'
             onPress={() => {
               const current = snapshot();
-              if (current && !current.entries.some((entry) => entry.drama.series_id === first))
+              if (current && !current.entries.some((entry) => entry.drama.series_id === first)) {
                 snapshot.set({ ...current, entries: [initial.entries[0], ...current.entries] });
+              }
             }}
-            accessibilityLabel="合成新观看恢复首条"
+            accessibilityLabel='合成新观看恢复首条'
           >
             {'合成新观看恢复首条'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-duplicate-first"
-
+            variant='outline'
+            testID='history-fixture-duplicate-first'
             onPress={() => {
               const current = snapshot();
-              if (current)
+              if (current) {
                 snapshot.set({ ...current, entries: [current.entries[0], ...current.entries] });
+              }
             }}
-            accessibilityLabel="合成重复首条"
+            accessibilityLabel='合成重复首条'
           >
             {'合成重复首条'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-providers"
-
+            variant='outline'
+            testID='history-fixture-providers'
             onPress={() => {
               unavailable.set(false);
               account.set({ owner_id: '', owner_epoch: 'a'.repeat(32) });
@@ -484,23 +473,21 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
               });
               libraryKind.set('history');
             }}
-            accessibilityLabel="合成多来源片库"
+            accessibilityLabel='合成多来源片库'
           >
             {'合成多来源片库'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-provider-disabled"
-
+            variant='outline'
+            testID='history-fixture-provider-disabled'
             onPress={() => unavailable.set(true)}
-            accessibilityLabel="停用西饭来源"
+            accessibilityLabel='停用西饭来源'
           >
             {'停用西饭来源'}
           </Button>
           <Button
-            variant="outline"
-            testID="history-fixture-initial"
-
+            variant='outline'
+            testID='history-fixture-initial'
             onPress={() => {
               unavailable.set(false);
               account.set({ owner_id: '', owner_epoch: 'a'.repeat(32) });
@@ -511,17 +498,21 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
               });
               libraryKind.set('history');
             }}
-            accessibilityLabel="恢复单来源片库"
+            accessibilityLabel='恢复单来源片库'
           >
             {'恢复单来源片库'}
           </Button>
         </View>
-        <Text>{`synthetic · mode:${mode()} · active:${active()} · count:${entries().length} · opened:${opened()}`}</Text>
-        <Text testID="history-fixture-provider-state">{`provider-unavailable:${unavailable()}`}</Text>
-        <Text testID="history-fixture-calls">{`calls:${calls().join('|')}`}</Text>
+        <Text>
+          {`synthetic · mode:${mode()} · active:${active()} · count:${entries().length} · opened:${opened()}`}
+        </Text>
+        <Text testID='history-fixture-provider-state'>
+          {`provider-unavailable:${unavailable()}`}
+        </Text>
+        <Text testID='history-fixture-calls'>{`calls:${calls().join('|')}`}</Text>
         <Text>{`alternate:${alternatePresses()}`}</Text>
         <Text>{`alternate-focused:${alternateFocused()}`}</Text>
-        <View class="flex-1" style={{ display: detailFlow() && !active() ? 'none' : 'flex' }}>
+        <View class='flex-1' style={{ display: detailFlow() && !active() ? 'none' : 'flex' }}>
           {/* The production composition of the selected target, as the product entry mounts it. */}
           <If when={props.target === 'tv'} else={<DesktopHistory store={ports} />}>
             <TvHistory store={ports} />

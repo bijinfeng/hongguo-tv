@@ -48,10 +48,11 @@ export function registerPlayerControlsHost(
         // The Android picker removes its row on touch-down, before the test's touch-up resolves.
         await app.press('1.5×').catch((error: unknown) => {
           if (
-            !String(error).includes('has no native view') ||
-            !app.texts().some((value) => value.endsWith(' · 速度 1.5'))
-          )
+            !String(error).includes('has no native view')
+            || !app.texts().some((value) => value.endsWith(' · 速度 1.5'))
+          ) {
             throw error;
+          }
         });
         expect(app.texts().some((value) => value.endsWith(' · 速度 1.5'))).toBe(true);
         await app.press('选集');

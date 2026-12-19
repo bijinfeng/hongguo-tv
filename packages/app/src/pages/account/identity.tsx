@@ -1,7 +1,7 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Avatar, Button } from 'nsh-longbridge';
-import { UiText, focusClass, space } from '@hongguo/ui';
+import { focusClass, space, UiText } from '../../../../ui/src/index';
 import { View, type ViewRef } from 'nsh';
 import { User } from 'nsh-icon-lucide';
 
@@ -31,24 +31,24 @@ export function AccountIdentitySubject(props: { identity: AccountIdentityState }
       : t('account.identity.signedOut');
   };
   return (
-    <View class="flex-row items-center min-w-0" style={{ gap: space('md') }}>
+    <View class='flex-row items-center min-w-0' style={{ gap: space('md') }}>
       {/* A guest has no identity to initialise, and "未" would read as a name; an outline says
           "nobody is signed in" without inventing a letter. */}
       <If
         when={identity.signedIn() || identity.unready()}
-        else={<Avatar size="lg" accessibilityLabel="" fallback={<Icon icon={User} />} />}
+        else={<Avatar size='lg' accessibilityLabel='' fallback={<Icon icon={User} />} />}
       >
         <Avatar
           src={identity.avatar()}
           name={identity.unready() ? '…' : (identity.name() ?? '')}
-          size="lg"
-          accessibilityLabel=""
+          size='lg'
+          accessibilityLabel=''
         />
       </If>
-      <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
+      <View class='flex-1 min-w-0' style={{ gap: space('xxs') }}>
         {/* The name is the card's value, not a heading: `section` made it outrank the real
             card titles beside it. */}
-        <UiText role="title" lines={1}>
+        <UiText role='title' lines={1}>
           {displayName()}
         </UiText>
       </View>
@@ -73,10 +73,10 @@ export function AccountIdentityAction(props: AccountIdentityActionProps & { clas
       else={
         <Button
           class={`${focusClass('primary')} ${props.class ?? ''}`}
-          variant="default"
+          variant='default'
           disabled={props.busy || props.identity.unready()}
           loading={props.busy}
-          testID="account-login-open"
+          testID='account-login-open'
           ref={props.loginRef}
           onPress={props.onLogin}
           accessibilityLabel={t('account.signInButton')}
@@ -87,10 +87,10 @@ export function AccountIdentityAction(props: AccountIdentityActionProps & { clas
     >
       <Button
         class={`${focusClass()} ${props.class ?? ''}`}
-        variant="outline"
+        variant='outline'
         disabled={props.busy || props.identity.unready()}
         loading={props.busy}
-        testID="account-logout"
+        testID='account-logout'
         ref={props.logoutRef}
         onPress={props.onLogout}
         accessibilityLabel={t('account.signOutButton')}

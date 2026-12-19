@@ -1,18 +1,18 @@
 import { t } from 'nsh/i18n';
 import { Skeleton } from 'nsh-longbridge';
-import { SkeletonRegion, space } from '@hongguo/ui';
-import { View, cleanup, effect, signal, type ViewProps, type ViewRef } from 'nsh';
+import { SkeletonRegion, space } from '../../../ui/src/index';
+import { cleanup, effect, signal, View, type ViewProps, type ViewRef } from 'nsh';
 
-import type { ReservationItem } from '@hongguo/core-client';
+import type { ReservationItem } from '../../../core-client/src/index';
 import type { Store } from '../store';
 import {
   afterPersonalLayout,
+  type BusinessRowLayout,
   createPersonalList,
   createPersonalPageFocus,
   createPersonalRowActions,
   createPersonalRowFocus,
   personalAccountScope,
-  type BusinessRowLayout,
   type PersonalRowRegister,
 } from '../business-row';
 import type { PersonalListSource } from './personal-list';
@@ -20,9 +20,9 @@ import {
   reservationItemDrama,
   reservationItemId,
   reservationItemTarget,
+  type ReservationMode,
   reservationModeLabel,
   sameReservationTarget,
-  type ReservationMode,
 } from './reservation-labels';
 
 export { reservationItemId, reservationPublishLabel } from './reservation-labels';
@@ -97,8 +97,9 @@ export function createReservationsPageState(props: { store: Store }) {
     if (!source?.stamp.live() || !source.ids.includes(id) || blocked()) return;
     try {
       await reservations.set(reservationItemTarget(item), false);
-      if (source.stamp.live() && !blocked() && list.indexOf(id) < 0)
+      if (source.stamp.live() && !blocked() && list.indexOf(id) < 0) {
         restoreSource(source, id, 'cancel');
+      }
     } catch {
       // The controller keeps the original uncertain target and its recovery state.
     }
@@ -145,8 +146,8 @@ export function createReservationsPageState(props: { store: Store }) {
     mutationPending: () => reservations.mutation()?.state === 'pending',
     /** This row's cancellation is in flight. */
     pending: (item: ReservationItem) =>
-      sameReservationTarget(reservations.mutation()?.target, reservationItemTarget(item)) &&
-      reservations.mutation()?.state === 'pending',
+      sameReservationTarget(reservations.mutation()?.target, reservationItemTarget(item))
+      && reservations.mutation()?.state === 'pending',
     register: rows.register,
     list: list.attach,
     modeRef: (value: ReservationMode, ref: ViewRef) => {
@@ -189,15 +190,15 @@ export function ReservationsSkeleton(props: {
   return (
     <SkeletonRegion
       label={t('reminders.loading')}
-      testID="reservations-pending"
-      class="flex-col"
+      testID='reservations-pending'
+      class='flex-col'
       style={{ gap: space('sm'), paddingVertical: props.paddingVertical }}
     >
       <Each of={[0, 1, 2]}>
         {() => (
           <View class={props.frame.class} style={props.frame.style} accessibilityElementsHidden>
             <Skeleton style={props.cover} />
-            <View class="flex-1" style={{ gap: space('xs') }}>
+            <View class='flex-1' style={{ gap: space('xs') }}>
               <Skeleton style={{ width: '40%', height: 16 }} />
               <Skeleton style={{ width: '26%', height: 12 }} />
             </View>

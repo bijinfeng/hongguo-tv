@@ -1,6 +1,6 @@
 import { expect, test } from 'nsh/test';
 import { open } from './open';
-import { controlMetrics, space } from '@hongguo/ui/foundation';
+import { controlMetrics, space } from '../../ui/src/foundation';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
 
 export function registerUpdateTests(entry = './Preview.tsx') {
@@ -139,7 +139,7 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.waitFor('text:phase:staged');
     await app.press('id:navigation-primary-update');
     await app.waitUntil(() =>
-      app.texts().some((value) => value.includes('更新仍会在退出应用后完成')),
+      app.texts().some((value) => value.includes('更新仍会在退出应用后完成'))
     );
     expect(app.shows('text:phase:staged')).toBe(true);
   });

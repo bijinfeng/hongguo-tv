@@ -139,8 +139,8 @@ cargo test -p hongguo-media
 cargo test -p hongguo-core
 cargo test -p hongguo-http-api
 cargo test -p hongguo-native-bridge
-pnpm ui:test --target desktop --filter "content sources install disabled"
-pnpm ui:test --target tv --filter "content sources install disabled"
+cargo xtask ui test --target desktop --filter "content sources install disabled"
+cargo xtask ui test --target tv --filter "content sources install disabled"
 openspec validate add-pluggable-content-providers --strict --no-interactive
 ```
 

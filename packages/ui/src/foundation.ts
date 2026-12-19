@@ -5,7 +5,7 @@ import { textWeight } from './typography';
 export type ProductTarget = 'desktop' | 'tv';
 
 export const UiTarget = context<() => ProductTarget>(() =>
-  platform.os === 'android' ? 'tv' : 'desktop',
+  platform.os === 'android' ? 'tv' : 'desktop'
 );
 
 /** The official size scale; pointer/touch density comes from NSH, not the product target. */
@@ -31,8 +31,8 @@ export const controlLineHeight = (fontSize: number) =>
   fontSize <= 18
     ? Math.max(fontSize, 2 * fontSize - 8)
     : fontSize <= 24
-      ? Math.round(fontSize / 3) * 4
-      : Math.round(fontSize * 1.2);
+    ? Math.round(fontSize / 3) * 4
+    : Math.round(fontSize * 1.2);
 
 /** Metrics for app-owned combinations; the official component remains the drawing owner. */
 export const controlMetrics = (
@@ -128,7 +128,8 @@ export type TvFocusRole =
 
 const TV_FOCUS_RESET = 'focus:outline-0 focus:ring-0 focus-visible:outline-0 focus-visible:ring-0';
 
-const TV_FOCUS_FILL = `group/tv-focus ${TV_FOCUS_RESET} focus:bg-foreground focus:text-background focus:border-foreground focus-visible:border-foreground active:opacity-85`;
+const TV_FOCUS_FILL =
+  `group/tv-focus ${TV_FOCUS_RESET} focus:bg-foreground focus:text-background focus:border-foreground focus-visible:border-foreground active:opacity-85`;
 
 const TV_FOCUS_CLASSES: Record<TvFocusRole, string> = {
   action: TV_FOCUS_FILL,
@@ -142,7 +143,8 @@ const TV_FOCUS_CLASSES: Record<TvFocusRole, string> = {
   player: TV_FOCUS_FILL,
   avatar: TV_FOCUS_FILL,
   slider: TV_FOCUS_RESET,
-  input: `${TV_FOCUS_RESET} focus:outline-2 focus:outline-foreground focus:outline-offset-0 focus:border-foreground focus-visible:outline-2 focus-visible:outline-foreground focus-visible:outline-offset-0 invalid:border-destructive invalid:focus:border-destructive invalid:focus:outline-destructive`,
+  input:
+    `${TV_FOCUS_RESET} focus:outline-2 focus:outline-foreground focus:outline-offset-0 focus:border-foreground focus-visible:outline-2 focus-visible:outline-foreground focus-visible:outline-offset-0 invalid:border-destructive invalid:focus:border-destructive invalid:focus:outline-destructive`,
 };
 
 /**
@@ -151,7 +153,11 @@ const TV_FOCUS_CLASSES: Record<TvFocusRole, string> = {
  * the Web TV preview uses the same classes so both hosts show one language.
  */
 export function tvFocusClass(role: TvFocusRole = 'action') {
-  return `${TV_FOCUS_CLASSES[role]} ${role === 'row' || role === 'input' || role === 'slider' || reduceMotion() ? '' : 'focus:scale-[1.04] transition-transform duration-100'}`;
+  return `${TV_FOCUS_CLASSES[role]} ${
+    role === 'row' || role === 'input' || role === 'slider' || reduceMotion()
+      ? ''
+      : 'focus:scale-[1.04] transition-transform duration-100'
+  }`;
 }
 
 export function focusClass(role: TvFocusRole = 'action') {

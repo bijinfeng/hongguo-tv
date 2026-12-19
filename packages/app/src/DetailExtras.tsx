@@ -3,27 +3,27 @@ import { Button } from 'nsh-longbridge';
 import {
   CardControl,
   CardControls,
+  focusClass,
   PosterCard,
-  UiText,
   posterCoverHeight,
   space,
-  focusClass,
-} from '@hongguo/ui';
+  UiText,
+} from '../../ui/src/index';
 import {
-  List,
-  View,
   cleanup,
   effect,
   lifecycle,
-  signal,
-  windowSize,
+  List,
   type ListRef,
+  signal,
+  View,
   type ViewRef,
+  windowSize,
 } from 'nsh';
 
-import type { Drama, SeriesActor, SeriesDetail } from '@hongguo/core-client';
+import type { Drama, SeriesActor, SeriesDetail } from '../../core-client/src/index';
 import type { Store } from './store';
-import { HONGGUO_PROVIDER_ID, dramaIdentity, validSeriesId } from './content-identity';
+import { dramaIdentity, HONGGUO_PROVIDER_ID, validSeriesId } from './content-identity';
 import { actorName, dramaTitle } from './content-labels';
 
 const dramaKey = (drama: Drama) => JSON.stringify([dramaIdentity(drama), drama.content_type ?? '']);
@@ -113,10 +113,9 @@ function ExtrasContent(props: DetailExtrasProps) {
         waiting = undefined;
         return;
       }
-      const exists =
-        intent.kind === 'actor'
-          ? actors().some((actor, index) => actorKey(actor, index) === intent.id)
-          : works().some((drama) => dramaKey(drama) === intent.id);
+      const exists = intent.kind === 'actor'
+        ? actors().some((actor, index) => actorKey(actor, index) === intent.id)
+        : works().some((drama) => dramaKey(drama) === intent.id);
       if (!exists) {
         waiting = undefined;
         return;
@@ -175,10 +174,10 @@ function ExtrasContent(props: DetailExtrasProps) {
     refs.clear();
   });
   return (
-    <View testID="detail-extras" class="w-full gap-8">
+    <View testID='detail-extras' class='w-full gap-8'>
       <If when={actors().length}>
-        <View testID="detail-actors" class="gap-4">
-          <UiText role="section">{t('detail.cast')}</UiText>
+        <View testID='detail-actors' class='gap-4'>
+          <UiText role='section'>{t('detail.cast')}</UiText>
           <CardControls
             label={t('detail.cast')}
             class={target === 'desktop' ? 'flex-wrap items-center' : 'flex-wrap p-2'}
@@ -207,17 +206,15 @@ function ExtrasContent(props: DetailExtrasProps) {
                     )}
                     else={
                       <View
-                        testID={
-                          target === 'tv'
-                            ? `focus-region-detail-actor-name-${item().index}`
-                            : undefined
-                        }
+                        testID={target === 'tv'
+                          ? `focus-region-detail-actor-name-${item().index}`
+                          : undefined}
                         focusable={target === 'tv'}
                         role={target === 'tv' ? 'region' : undefined}
-                        accessibilityLabel={
-                          target === 'tv' ? actorName(item().actor.name) : undefined
-                        }
-                        class="min-w-0"
+                        accessibilityLabel={target === 'tv'
+                          ? actorName(item().actor.name)
+                          : undefined}
+                        class='min-w-0'
                         style={{
                           maxWidth: '100%',
                           padding: target === 'tv' ? 4 : undefined,
@@ -239,7 +236,6 @@ function ExtrasContent(props: DetailExtrasProps) {
                           class={focusClass('row')}
                           variant={target === 'desktop' ? 'secondary' : 'outline'}
                           testID={`detail-actor-${item().actor.actor_id}`}
-
                           onPress={() => {
                             const actor = item().actor;
                             const actorProvider = actor.provider_id ?? HONGGUO_PROVIDER_ID;
@@ -287,23 +283,23 @@ function ExtrasContent(props: DetailExtrasProps) {
       </If>
       <If when={works().length}>
         <View
-          testID="detail-related-section"
-          class="w-full gap-4"
+          testID='detail-related-section'
+          class='w-full gap-4'
           onLayout={({ bounds }) => {
             if (bounds.size.width > 0) width.set(bounds.size.width);
           }}
         >
-          <UiText role="section">{t('detail.related')}</UiText>
+          <UiText role='section'>{t('detail.related')}</UiText>
           <List
-            testID="detail-related"
+            testID='detail-related'
             ref={(ref) => {
               related = ref;
             }}
-            viewport="parent"
+            viewport='parent'
             each={rows()}
             keyExtractor={(row) => row.key}
             estimatedItemSize={posterCoverHeight(cardWidth()) + (target === 'tv' ? 50 : 84)}
-            class="w-full"
+            class='w-full'
             contentStyle={{
               paddingVertical: inset(),
               paddingHorizontal: rowInset(),
@@ -316,10 +312,10 @@ function ExtrasContent(props: DetailExtrasProps) {
             {(row) => (
               // Recycle complete rows with stable column slots, as PosterCollection does.
               // A card must keep an explicit-width layout parent when a row is rebound.
-              <View class="w-full flex-row" style={{ columnGap: relatedGap() }}>
+              <View class='w-full flex-row' style={{ columnGap: relatedGap() }}>
                 <Each of={Array.from({ length: relatedColumns() }, (_, index) => index)}>
                   {(slot) => (
-                    <View class="shrink-0" style={{ width: cardWidth() }}>
+                    <View class='shrink-0' style={{ width: cardWidth() }}>
                       <If when={row().items[slot()]}>
                         {(drama) => {
                           let ref: ViewRef | undefined;
@@ -327,8 +323,11 @@ function ExtrasContent(props: DetailExtrasProps) {
                           cleanup(() => {
                             // Row slots are rebuilt before the column effect. Preserve only that
                             // layout migration; its original input guard still decides ownership.
-                            if (focusedRelated === focused && focused?.columns === relatedColumns())
+                            if (
+                              focusedRelated === focused && focused?.columns === relatedColumns()
+                            ) {
                               focusedRelated = undefined;
+                            }
                           });
                           effect(() => {
                             const item = drama();
@@ -342,7 +341,7 @@ function ExtrasContent(props: DetailExtrasProps) {
                           });
                           return (
                             <View
-                              class="w-full flex-1"
+                              class='w-full flex-1'
                               onLayout={() => {
                                 const item = drama();
                                 if (item && waiting?.id === dramaKey(item)) restore();
@@ -353,11 +352,9 @@ function ExtrasContent(props: DetailExtrasProps) {
                                 title={dramaTitle(drama().title)}
                                 cover={drama().cover_fallback || drama().cover}
                                 width={cardWidth()}
-                                caption={
-                                  drama().episode_count
-                                    ? t('episode.count', { count: drama().episode_count ?? 0 })
-                                    : undefined
-                                }
+                                caption={drama().episode_count
+                                  ? t('episode.count', { count: drama().episode_count ?? 0 })
+                                  : undefined}
                                 selected={selected() === dramaKey(drama())}
                                 buttonRef={(node) => {
                                   const item = drama();
@@ -369,9 +366,9 @@ function ExtrasContent(props: DetailExtrasProps) {
                                 onFocus={() => {
                                   const item = drama();
                                   if (
-                                    enabled() &&
-                                    item &&
-                                    validSeriesId(
+                                    enabled()
+                                    && item
+                                    && validSeriesId(
                                       item.provider_id ?? HONGGUO_PROVIDER_ID,
                                       item.series_id,
                                     )
@@ -394,10 +391,11 @@ function ExtrasContent(props: DetailExtrasProps) {
                                     // Native resize can blur a recycled node before windowSize updates.
                                     requestAnimationFrame(() => {
                                       if (
-                                        focusedRelated === blurred &&
-                                        blurred.columns === relatedColumns()
-                                      )
+                                        focusedRelated === blurred
+                                        && blurred.columns === relatedColumns()
+                                      ) {
                                         focusedRelated = undefined;
+                                      }
                                     });
                                   } else {
                                     focusedRelated = undefined;
@@ -406,18 +404,22 @@ function ExtrasContent(props: DetailExtrasProps) {
                                 onPress={() => {
                                   const item = drama();
                                   if (
-                                    !enabled() ||
-                                    !item ||
-                                    !validSeriesId(
+                                    !enabled()
+                                    || !item
+                                    || !validSeriesId(
                                       item.provider_id ?? HONGGUO_PROVIDER_ID,
                                       item.series_id,
                                     )
-                                  )
+                                  ) {
                                     return;
+                                  }
                                   selected.set(dramaKey(item));
                                   props.store.noteFocusIntent();
-                                  if (focusedRelated === focused && focused?.id === dramaKey(item))
+                                  if (
+                                    focusedRelated === focused && focused?.id === dramaKey(item)
+                                  ) {
                                     focused.owns = props.store.focusGuard();
+                                  }
                                   props.store.open(item, source('related', dramaKey(item)));
                                 }}
                               />

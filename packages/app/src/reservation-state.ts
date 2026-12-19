@@ -1,18 +1,18 @@
 import { batch, cleanup, effect, signal, untracked } from 'nsh';
 import {
-  CoreError,
-  reservationMembership,
-  type ReservationTarget,
-  readReservations,
-  setReservation,
   type Account,
+  type captureRequest,
+  CoreError,
+  readReservations,
+  reservationMembership,
   type ReservationMutationRequest,
   type ReservationQuery,
   type ReservationSnapshot,
-  type captureRequest,
-} from '@hongguo/core-client';
+  type ReservationTarget,
+  setReservation,
+} from '../../core-client/src/index';
 import { errorMessage } from './error-messages';
-import { resolveText, text, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText, text } from './i18n';
 
 type Mutation = {
   target: ReservationTarget;
@@ -122,9 +122,8 @@ export function createReservationState(
     } catch (cause) {
       if (!owns()) return;
       // These responses reject the command explicitly; a subsequent GET must not turn it into success.
-      const definite =
-        cause instanceof CoreError &&
-        [
+      const definite = cause instanceof CoreError
+        && [
           'ACCOUNT_RESERVATION_REJECTED',
           'ACCOUNT_RESERVATION_LOGIN_REQUIRED',
           'ACCOUNT_OWNER_CHANGED',

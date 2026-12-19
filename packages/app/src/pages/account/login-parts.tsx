@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Text, Image, View, type JSX, type ViewRef } from 'nsh';
+import { Image, type JSX, Text, View, type ViewRef } from 'nsh';
 import {
   Button,
   Dialog,
@@ -13,12 +13,12 @@ import {
 import {
   ContentArrival,
   ErrorToasts,
+  focusClass,
   Notice,
   RemoteFocusScope,
   RemoteTextEntry,
   UiText,
-  focusClass,
-} from '@hongguo/ui';
+} from '../../../../ui/src/index';
 import type { AccountUiState } from '../../account-state';
 import { resolveText } from '../../i18n';
 import type { LoginDialogProps } from './login-contract';
@@ -40,7 +40,7 @@ export function LoginDialogFrame(
     >
       <DialogContent showCloseButton={true} closeClass={focusClass('icon')}>
         <RemoteFocusScope />
-        <DialogHeader testID="account-login-dialog">
+        <DialogHeader testID='account-login-dialog'>
           <DialogTitle>
             <Text>{t('account.signInButton')}</Text>
           </DialogTitle>
@@ -94,15 +94,15 @@ export function LoginPhoneFields(
           activation={props.activation}
           label={t('account.phone.label')}
           value={props.view.phone}
-          keyboardType="phone-pad"
-          autoComplete="tel"
+          keyboardType='phone-pad'
+          autoComplete='tel'
           maxLength={13}
           disabled={props.blocked}
           invalid={!!phoneError()}
           description={phoneError()}
           onChange={({ value }) => props.flow.setPhone(value)}
           inputRef={(ref) => props.phoneRef?.(ref.node)}
-          testID="account-phone"
+          testID='account-phone'
         />
         <If when={phoneError()}>
           <FieldError>
@@ -114,14 +114,14 @@ export function LoginPhoneFields(
         <FieldLabel>
           <Text>{t('account.code.label')}</Text>
         </FieldLabel>
-        <View class="flex-row items-center gap-3">
-          <View class="flex-1 min-w-0">
+        <View class='flex-row items-center gap-3'>
+          <View class='flex-1 min-w-0'>
             <RemoteTextEntry
               activation={props.activation}
               label={t('account.code.label')}
               value={props.view.code}
-              keyboardType="number-pad"
-              autoComplete="one-time-code"
+              keyboardType='number-pad'
+              autoComplete='one-time-code'
               maxLength={8}
               disabled={props.blocked}
               invalid={!!codeError()}
@@ -130,17 +130,17 @@ export function LoginPhoneFields(
               onSubmit={() => {
                 void props.flow.submit();
               }}
-              testID="account-code"
+              testID='account-code'
             />
           </View>
           <Button
-            variant="outline"
+            variant='outline'
             class={`${focusClass()} ${props.buttonClass ?? ''}`}
             disabled={props.blocked || !props.phoneAllowed || props.view.retryIn > 0}
             onPress={() => {
               void props.flow.sendCode();
             }}
-            testID="account-send-code"
+            testID='account-send-code'
             accessibilityLabel={sendCodeLabel()}
           >
             {sendCodeLabel()}
@@ -180,7 +180,7 @@ export function LoginMfaDetails(props: { login: AccountUiState['login'] }) {
 export function LoginCancel(props: Pick<LoginDialogProps, 'flow'> & { class?: string }) {
   return (
     <Button
-      variant="ghost"
+      variant='ghost'
       class={`${focusClass()} ${props.class ?? ''}`}
       onPress={() => {
         void props.flow.cancel().catch(() => {});
@@ -201,7 +201,7 @@ export function LoginFeedback(props: Pick<LoginDialogProps, 'failure' | 'view' |
           error
           message={props.failure}
           retry={props.onRetry}
-          testID="account-login-feedback"
+          testID='account-login-feedback'
         />
       </ErrorToasts.Provider>
     </If>

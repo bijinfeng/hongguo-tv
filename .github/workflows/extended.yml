@@ -11,16 +11,10 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: ./.github/actions/setup-nsh
       - run: rustup show active-toolchain
-      - run: pnpm setup:runtime
-      - run: pnpm coverage:ui
+      - run: cargo xtask prepare
+      - run: cargo xtask coverage ui
       - name: Upload UI coverage
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -35,10 +29,18 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
+      - name: Resolve the pinned coverage and fuzz tool versions
+        run: |
+          set -euo pipefail
+          {
+            echo "CARGO_LLVM_COV_VERSION=$(cargo xtask tools version cargo-llvm-cov)"
+            echo "CARGO_FUZZ_VERSION=$(cargo xtask tools version cargo-fuzz)"
+            echo "FUZZ_NIGHTLY=$(cargo xtask tools version fuzz-nightly)"
+          } >> "$GITHUB_ENV"
       - run: rustup component add llvm-tools-preview
-      - run: cargo install --locked cargo-llvm-cov --version 0.9.1
+      - run: cargo install --locked cargo-llvm-cov --version "$CARGO_LLVM_COV_VERSION"
       - run: mkdir -p coverage
       - run: cargo llvm-cov --locked --workspace --all-targets --fail-under-lines 75 --lcov --output-path coverage/lcov.info
-      - run: rustup toolchain install nightly-2026-11-01 --profile minimal
-      - run: cargo install --locked cargo-fuzz --version 0.13.2
-      - run: cargo +nightly-2026-11-01 fuzz run byte_range -- -max_total_time=30
+      - run: rustup toolchain install "$FUZZ_NIGHTLY" --profile minimal
+      - run: cargo install --locked cargo-fuzz --version "$CARGO_FUZZ_VERSION"
+      - run: cargo "+$FUZZ_NIGHTLY" fuzz run byte_range -- -max_total_time=30

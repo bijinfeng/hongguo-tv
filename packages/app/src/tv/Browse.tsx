@@ -15,7 +15,7 @@ import type { Store } from '../store';
 /** TV browse composition adds the Mine root and keeps remote-visible sections mounted by page. */
 export function Browse(props: { store: Store }) {
   return (
-    <View testID={`browse-section-${props.store.section()}`} class="flex-1 min-h-0">
+    <View testID={`browse-section-${props.store.section()}`} class='flex-1 min-h-0'>
       <View
         class={props.store.section() === 'home' ? 'flex-1' : 'hidden'}
         accessibilityElementsHidden={props.store.section() !== 'home'}

@@ -1,7 +1,7 @@
 import { Icon } from 'nsh-icon';
 import {
-  Select as OfficialSelect,
   Button,
+  Select as OfficialSelect,
   Skeleton,
   Tabs,
   TabsList,
@@ -10,21 +10,21 @@ import {
 } from 'nsh-longbridge';
 import { ChevronRight, ImageOff } from 'nsh-icon-lucide';
 import {
-  Image,
   Canvas,
-  Text,
-  View,
-  signal,
-  linkedSignal,
   fontScale,
+  Image,
+  type JSX,
+  linkedSignal,
   platform,
   reduceMotion,
+  signal,
+  Text,
   token,
-  type JSX,
+  View,
   type ViewRef,
 } from 'nsh';
 import { t } from 'nsh/i18n';
-import { controlMetrics, radius, space, focusClass, focusRingClass, UiTarget } from './foundation';
+import { controlMetrics, focusClass, focusRingClass, radius, space, UiTarget } from './foundation';
 import { textLineHeight, textSize, textWeight } from './typography';
 
 import { CardRoot } from './card-controls';
@@ -77,12 +77,13 @@ export function Cover(props: CoverProps) {
       style={{
         pointerEvents: 'none',
         ...(props.height ? { height: props.height } : {}),
-        borderRadius:
-          props.variant === 'feature' || props.variant === 'inline'
-            ? 0
-            : radius(props.variant === 'compact-poster' ? 'lg' : 'xl'),
+        borderRadius: props.variant === 'feature' || props.variant === 'inline'
+          ? 0
+          : radius(props.variant === 'compact-poster' ? 'lg' : 'xl'),
       }}
-      class={`overflow-hidden ${props.variant === 'feature' ? 'bg-cinema-control' : 'bg-muted'} justify-center items-center ${props.class ?? ''}`}
+      class={`overflow-hidden ${
+        props.variant === 'feature' ? 'bg-cinema-control' : 'bg-muted'
+      } justify-center items-center ${props.class ?? ''}`}
     >
       <If
         when={props.src && !failed()}
@@ -91,7 +92,9 @@ export function Cover(props: CoverProps) {
             when={props.compactPlaceholder}
             else={
               <Text
-                class={`${props.variant === 'feature' ? 'text-cinema-muted' : 'text-muted-foreground'} text-center`}
+                class={`${
+                  props.variant === 'feature' ? 'text-cinema-muted' : 'text-muted-foreground'
+                } text-center`}
                 style={{
                   fontSize: textSize('meta'),
                   lineHeight: textLineHeight('meta'),
@@ -102,7 +105,7 @@ export function Cover(props: CoverProps) {
               </Text>
             }
           >
-            <Icon icon={ImageOff} class="text-muted-foreground" />
+            <Icon icon={ImageOff} class='text-muted-foreground' />
           </If>
         }
       >
@@ -110,14 +113,12 @@ export function Cover(props: CoverProps) {
           src={props.src}
           fadeDuration={reduceMotion() ? 0 : 100}
           onError={() => failed.set(true)}
-          style={
-            props.variant === 'feature'
-              ? { objectPosition: 'center 28%' }
-              : props.variant === 'inline'
-                ? { objectPosition: 'top' }
-                : { objectPosition: 'center 30%' }
-          }
-          class="w-full h-full object-cover"
+          style={props.variant === 'feature'
+            ? { objectPosition: 'center 28%' }
+            : props.variant === 'inline'
+            ? { objectPosition: 'top' }
+            : { objectPosition: 'center 30%' }}
+          class='w-full h-full object-cover'
         />
       </If>
     </View>
@@ -127,7 +128,7 @@ export function Cover(props: CoverProps) {
 /** A regular poster's cover and two text lines, without an interactive card. */
 export function PosterCardSkeleton(props: { width: number; testID?: string }) {
   return (
-    <View accessibilityElementsHidden class="flex-1 min-w-0" style={{ gap: space('sm') }}>
+    <View accessibilityElementsHidden class='flex-1 min-w-0' style={{ gap: space('sm') }}>
       <Skeleton
         testID={props.testID}
         style={{
@@ -196,39 +197,47 @@ export function PosterCard(props: {
           ? { width: props.width ?? compactPosterMaxWidth, maxWidth: '100%', borderWidth: 2 }
           : {}),
       }}
-      class={`group ${compact() ? 'border-transparent' : 'flex-1'} ${target() === 'tv' ? 'focus:outline-0 focus:ring-0 focus-visible:outline-0 focus-visible:ring-0' : focusRingClass(4)}`}
+      class={`group ${compact() ? 'border-transparent' : 'flex-1'} ${
+        target() === 'tv'
+          ? 'focus:outline-0 focus:ring-0 focus-visible:outline-0 focus-visible:ring-0'
+          : focusRingClass(4)
+      }`}
     >
       <View
         testID={`${props.testID}-focus-art`}
-        class={`relative w-full ${reduceMotion() ? '' : 'transition-transform duration-100'} ${target() === 'tv' && focused() ? `ring-2 ring-foreground ${reduceMotion() ? '' : 'scale-[1.04] origin-bottom'}` : ''}`}
+        class={`relative w-full ${reduceMotion() ? '' : 'transition-transform duration-100'} ${
+          target() === 'tv' && focused()
+            ? `ring-2 ring-foreground ${reduceMotion() ? '' : 'scale-[1.04] origin-bottom'}`
+            : ''
+        }`}
         style={{ borderRadius: radius(props.density === 'compact' ? 'lg' : 'xl') }}
       >
         <Cover
           src={props.cover}
           title={props.title}
           variant={props.density === 'compact' ? 'compact-poster' : 'poster'}
-          class="w-full group-hover:opacity-95 group-active:opacity-85"
+          class='w-full group-hover:opacity-95 group-active:opacity-85'
           height={
             // Compact cards keep the portrait ratio of their column. The viewport may cap
             // regular cards to account for their text and surrounding controls.
             posterCoverHeight(
               props.width ?? 180,
-              props.density !== 'compact' &&
-                props.availableHeight !== undefined &&
-                props.availableHeight > 0
-                ? (props.availableHeight || POSTER_FALLBACK_HEIGHT) -
-                    (textLineHeight('content-title') * 2 + textLineHeight('meta') * 2) *
-                      fontScale() -
-                    space('sm') -
-                    space('xxs') -
-                    12
+              props.density !== 'compact'
+                && props.availableHeight !== undefined
+                && props.availableHeight > 0
+                ? (props.availableHeight || POSTER_FALLBACK_HEIGHT)
+                  - (textLineHeight('content-title') * 2 + textLineHeight('meta') * 2)
+                    * fontScale()
+                  - space('sm')
+                  - space('xxs')
+                  - 12
                 : undefined,
             )
           }
         />
         <If when={target() === 'tv' && props.selected}>
-          <View class="absolute top-2 right-2 bg-foreground text-background rounded-full p-1">
-            <SelectionMark selected target="tv" />
+          <View class='absolute top-2 right-2 bg-foreground text-background rounded-full p-1'>
+            <SelectionMark selected target='tv' />
           </View>
         </If>
       </View>
@@ -241,7 +250,7 @@ export function PosterCard(props: {
             color: token('foreground'),
             ...(compact() ? { minHeight: textLineHeight('content-title') * 2 * fontScale() } : {}),
           }}
-          class="line-clamp-2"
+          class='line-clamp-2'
         >
           {props.title}
         </Text>
@@ -288,10 +297,10 @@ export function EpisodeRange(props: {
       end: Math.min((index + 1) * props.pageSize, props.count),
     });
   const ranges = () => Array.from({ length: Math.ceil(props.count / props.pageSize) }, (_, i) => i);
-  if (props.tabs)
+  if (props.tabs) {
     return (
-      <View class="flex-row items-center w-full" style={{ gap: space('sm') }}>
-        <View class="flex-1 min-w-0">
+      <View class='flex-row items-center w-full' style={{ gap: space('sm') }}>
+        <View class='flex-1 min-w-0'>
           <ThemeScope
             tokens={{
               'tabs-line-indicator-width': 0,
@@ -307,12 +316,12 @@ export function EpisodeRange(props: {
               }}
             >
               <TabsList
-                testID="episode-range-tabs"
-                variant="line"
-                size="md"
-                role="radiogroup"
+                testID='episode-range-tabs'
+                variant='line'
+                size='md'
+                role='radiogroup'
                 accessibilityLabel={t('ui.episodes.rangeGroup')}
-                class="w-full justify-start"
+                class='w-full justify-start'
                 style={{ gap: space('xl') }}
               >
                 <Each of={ranges()} key={(index) => String(index)}>
@@ -325,8 +334,9 @@ export function EpisodeRange(props: {
                       labelStyle={{
                         fontSize: textSize('body'),
                         lineHeight: textLineHeight('body'),
-                        fontWeight:
-                          props.value === index() ? textWeight('display') : textWeight('body'),
+                        fontWeight: props.value === index()
+                          ? textWeight('display')
+                          : textWeight('body'),
                       }}
                     >
                       {rangeTabLabel(index())}
@@ -338,10 +348,10 @@ export function EpisodeRange(props: {
           </ThemeScope>
         </View>
         <Button
-          testID="episode-range-next"
+          testID='episode-range-next'
           class={focusClass('icon')}
-          variant="ghost"
-          size="md"
+          variant='ghost'
+          size='md'
           iconOnly
           accessibilityLabel={t('ui.episodes.nextGroup')}
           onPress={() => props.onChange((props.value + 1) % ranges().length)}
@@ -350,12 +360,13 @@ export function EpisodeRange(props: {
         </Button>
       </View>
     );
-  if (props.inline)
+  }
+  if (props.inline) {
     return (
       <View
-        testID="episode-range-inline"
+        testID='episode-range-inline'
         accessibilityLabel={t('ui.episodes.rangeGroup')}
-        class="flex-row flex-wrap items-center"
+        class='flex-row flex-wrap items-center'
         style={{ gap: space('xs') }}
       >
         <Each of={ranges()} key={(index) => String(index)}>
@@ -365,9 +376,8 @@ export function EpisodeRange(props: {
               else={
                 <Button
                   class={focusClass('chip')}
-                  variant="outline"
+                  variant='outline'
                   testID={`episode-range-${index()}`}
-
                   selected={props.value === index()}
                   onPress={() => {
                     if (props.value !== index()) props.onChange(index());
@@ -382,7 +392,6 @@ export function EpisodeRange(props: {
                 testID={`episode-range-${index()}`}
                 label={rangeTitle(index())}
                 selected={props.value === index()}
-
                 onPress={() => {
                   if (props.value !== index()) props.onChange(index());
                 }}
@@ -392,9 +401,10 @@ export function EpisodeRange(props: {
         </Each>
       </View>
     );
+  }
   return (
     <OfficialSelect
-      testID="episode-range"
+      testID='episode-range'
       accessibilityLabel={t('ui.episodes.rangeGroup')}
       value={String(props.value)}
       items={ranges().map((i) => ({ value: String(i), title: rangeTitle(i) }))}
@@ -426,7 +436,17 @@ function CompactContinueSurface(props: {
   return (
     <View
       testID={props.testID}
-      class={`grow flex-row items-center bg-surface-subtle ${props.interactive ? `hover:bg-surface-hover active:bg-surface-active ${target() === 'desktop' ? 'focus-within:bg-surface-hover' : ''}` : ''} ${target() === 'desktop' && props.resumeFocused && platform.os !== 'android' ? 'outline-3 outline-foreground outline-offset-2' : ''}`}
+      class={`grow flex-row items-center bg-surface-subtle ${
+        props.interactive
+          ? `hover:bg-surface-hover active:bg-surface-active ${
+            target() === 'desktop' ? 'focus-within:bg-surface-hover' : ''
+          }`
+          : ''
+      } ${
+        target() === 'desktop' && props.resumeFocused && platform.os !== 'android'
+          ? 'outline-3 outline-foreground outline-offset-2'
+          : ''
+      }`}
       style={{ paddingRight: space('xs'), borderRadius: radius('xl') }}
     >
       {props.children}
@@ -437,12 +457,12 @@ function CompactContinueSurface(props: {
 export function ContinueCardSkeleton() {
   return (
     <CompactContinueSurface>
-      <View class="flex-1 min-w-0 flex-row items-center" style={compactContinueBody()}>
+      <View class='flex-1 min-w-0 flex-row items-center' style={compactContinueBody()}>
         <Skeleton
-          class="shrink-0"
+          class='shrink-0'
           style={{ width: CONTINUE_THUMBNAIL_WIDTH, height: CONTINUE_THUMBNAIL_HEIGHT }}
         />
-        <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
+        <View class='flex-1 min-w-0' style={{ gap: space('xxs') }}>
           <Skeleton
             style={{ width: '72%', height: textLineHeight('content-title') * fontScale() }}
           />
@@ -450,7 +470,7 @@ export function ContinueCardSkeleton() {
         </View>
       </View>
       <Skeleton
-        class="shrink-0"
+        class='shrink-0'
         style={{
           width: controlMetrics(CONTINUE_DETAIL_SIZE).height,
           height: controlMetrics(CONTINUE_DETAIL_SIZE).height,
@@ -486,21 +506,21 @@ export function ContinueCard(props: {
       else={
         <View
           accessibilityLabel={props.accessibilityLabel}
-          class="flex-row border border-border bg-card overflow-hidden"
+          class='flex-row border border-border bg-card overflow-hidden'
           style={{
             minHeight: CONTINUE_CARD_MIN_HEIGHT,
             borderRadius: controlMetrics().radius,
           }}
         >
-          <View style={{ width: CONTINUE_CARD_COVER_WIDTH }} class="shrink-0">
-            <Cover src={props.image} title={props.title} variant="inline" class="w-full h-full" />
+          <View style={{ width: CONTINUE_CARD_COVER_WIDTH }} class='shrink-0'>
+            <Cover src={props.image} title={props.title} variant='inline' class='w-full h-full' />
           </View>
           <View
-            class="flex-1 justify-center"
+            class='flex-1 justify-center'
             style={{ padding: CONTINUE_CARD_INSET, gap: space('xxs') }}
           >
             <Text
-              class="line-clamp-2"
+              class='line-clamp-2'
               style={{
                 fontSize: textSize('content-title'),
                 lineHeight: textLineHeight('content-title'),
@@ -511,7 +531,7 @@ export function ContinueCard(props: {
               {props.title}
             </Text>
             <Text
-              class="text-muted-foreground"
+              class='text-muted-foreground'
               style={{
                 fontSize: textSize('meta'),
                 lineHeight: textLineHeight('meta'),
@@ -525,15 +545,14 @@ export function ContinueCard(props: {
                 <MediaProgress position={props.position} duration={props.duration} />
               </If>
             </View>
-            <View class="items-start" style={{ paddingTop: space('sm') }}>
+            <View class='items-start' style={{ paddingTop: space('sm') }}>
               <Button
                 class={focusClass()}
-                variant="outline"
-
+                variant='outline'
                 onPress={props.onPress}
                 ref={(node) => props.buttonRef?.(node)}
                 accessibilityLabel={props.label}
-                icon="chevron-right"
+                icon='chevron-right'
               >
                 {props.label}
               </Button>
@@ -554,23 +573,25 @@ export function ContinueCard(props: {
           onFocus={() => resumeFocused.set(true)}
           onBlur={() => resumeFocused.set(false)}
           accessibilityLabel={props.accessibilityLabel}
-          class={`flex-1 min-w-0 self-stretch flex-row items-center bg-transparent ${focusClass('row') || 'focus-visible:outline-0'}`}
+          class={`flex-1 min-w-0 self-stretch flex-row items-center bg-transparent ${
+            focusClass('row') || 'focus-visible:outline-0'
+          }`}
           style={compactContinueBody()}
         >
-          <View class="shrink-0" style={{ width: CONTINUE_THUMBNAIL_WIDTH }}>
+          <View class='shrink-0' style={{ width: CONTINUE_THUMBNAIL_WIDTH }}>
             <Cover
               src={props.image}
               title={props.title}
-              variant="compact-poster"
+              variant='compact-poster'
               height={CONTINUE_THUMBNAIL_HEIGHT}
               compactPlaceholder
             />
           </View>
-          <View class="flex-1 min-w-0" style={{ gap: space('xxs') }}>
-            <UiText role="content-title" lines={2}>
+          <View class='flex-1 min-w-0' style={{ gap: space('xxs') }}>
+            <UiText role='content-title' lines={2}>
               {props.title}
             </UiText>
-            <UiText role="meta" lines={1}>
+            <UiText role='meta' lines={1}>
               {props.subtitle}
             </UiText>
             <If when={known()}>
@@ -581,14 +602,14 @@ export function ContinueCard(props: {
         <If when={props.onDetail}>
           <Button
             size={CONTINUE_DETAIL_SIZE}
-            variant="ghost"
+            variant='ghost'
             iconOnly
             class={`shrink-0 hover:bg-transparent ${focusClass('icon')}`}
             testID={props.testID ? `${props.testID}-detail` : undefined}
             onPress={() => props.onDetail?.()}
             ref={(ref) => props.detailButtonRef?.(ref)}
             accessibilityLabel={t('ui.continue.episodesAndDetails')}
-            icon="chevron-right"
+            icon='chevron-right'
           />
         </If>
       </CompactContinueSurface>
@@ -607,21 +628,21 @@ export function StoryFeature(props: {
 }) {
   return (
     <View
-      class="relative overflow-hidden bg-cinema"
+      class='relative overflow-hidden bg-cinema'
       style={{
         minHeight: props.detail ? DETAIL_CARD_MIN_HEIGHT : CARD_MIN_HEIGHT,
         borderRadius: radius('xl'),
       }}
     >
-      <View class="absolute right-0 top-0 bottom-0 w-[48%]">
+      <View class='absolute right-0 top-0 bottom-0 w-[48%]'>
         <Cover
           src={props.image}
           title={props.title}
-          variant="feature"
-          class="w-full h-full rounded-none"
+          variant='feature'
+          class='w-full h-full rounded-none'
         />
         <Canvas
-          class="absolute inset-0"
+          class='absolute inset-0'
           draw={(cx, size) => {
             const gradient = cx.createLinearGradient(0, 0, size.width * 0.7, 0);
             gradient.addColorStop(0, token('cinema'));
@@ -641,13 +662,13 @@ export function StoryFeature(props: {
             fontWeight: textWeight('page'),
             color: token('cinema-foreground'),
           }}
-          class="line-clamp-2"
+          class='line-clamp-2'
         >
           {props.title}
         </Text>
         <Text
           style={{ fontSize: textSize('title'), lineHeight: textLineHeight('title') }}
-          class="text-cinema-muted"
+          class='text-cinema-muted'
         >
           {props.meta}
         </Text>
@@ -657,16 +678,16 @@ export function StoryFeature(props: {
               fontSize: textSize('content-title'),
               lineHeight: textLineHeight('content-title'),
             }}
-            class="text-cinema-foreground line-clamp-2"
+            class='text-cinema-foreground line-clamp-2'
           >
             {props.description}
           </Text>
         </If>
-        <View class="items-start">{props.children}</View>
+        <View class='items-start'>{props.children}</View>
         <If when={props.footer}>
           <Text
             style={{ fontSize: textSize('title'), lineHeight: textLineHeight('title') }}
-            class="text-cinema-muted"
+            class='text-cinema-muted'
           >
             {props.footer}
           </Text>
@@ -687,8 +708,7 @@ export function ResultCard(props: {
 }) {
   const filled = () => props.surface === 'card';
   const background = () => (props.selected ? 'bg-surface-selected' : 'bg-surface-subtle');
-  const interaction = () =>
-    props.selected ? '' : 'hover:bg-surface-hover active:bg-surface-active';
+  const interaction = () => props.selected ? '' : 'hover:bg-surface-hover active:bg-surface-active';
   const detailTone = () => (props.selected ? 'selected' : 'muted');
   const rowStyle = () => ({
     paddingVertical: space(filled() ? 'sm' : 'md'),
@@ -701,7 +721,7 @@ export function ResultCard(props: {
       {props.children}
       <If when={props.onPress}>
         <View
-          class="flex-row items-center shrink-0"
+          class='flex-row items-center shrink-0'
           style={{ gap: space('xs') }}
           accessibilityElementsHidden
         >
@@ -741,7 +761,9 @@ export function ResultCard(props: {
         accessibilityDescription={t('ui.result.viewDetails')}
         onPress={() => props.onPress?.()}
         style={rowStyle()}
-        class={`flex-row items-center ${interaction()} ${filled() ? background() : 'border border-transparent border-b-border'} ${focusClass('row') || focusRingClass(4)}`}
+        class={`flex-row items-center ${interaction()} ${
+          filled() ? background() : 'border border-transparent border-b-border'
+        } ${focusClass('row') || focusRingClass(4)}`}
       >
         {body()}
       </CardRoot>

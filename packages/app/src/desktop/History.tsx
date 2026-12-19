@@ -5,31 +5,31 @@ import {
   Notice,
   ProviderFilter,
   ProviderNotice,
-  ResultCard,
-  UiText,
   radius,
+  ResultCard,
   space,
-} from '@hongguo/ui';
+  UiText,
+} from '../../../ui/src/index';
 import { List, View } from 'nsh';
 import { LibrarySyncNotice } from '../LibrarySyncNotice';
 import { dramaTitle } from '../content-labels';
 import { PageScroll } from './PageScroll';
 import { businessCover } from '../business-row';
 import {
-  HistoryConfirmation,
-  HistoryManageBar,
-  HistoryOperation,
-  HistoryRowActions,
-  HistoryRowSummary,
-  LibraryStatus,
-  WatchStatisticsPanel,
   createHistoryPageState,
   createHistoryRow,
-  historyLabel,
+  HistoryConfirmation,
   historyItemTestID,
-  libraryTabs,
+  historyLabel,
+  HistoryManageBar,
+  HistoryOperation,
   type HistoryPageState,
+  HistoryRowActions,
+  HistoryRowSummary,
   type LibraryItem,
+  LibraryStatus,
+  libraryTabs,
+  WatchStatisticsPanel,
 } from '../pages/History';
 
 import type { Store } from '../store';
@@ -42,19 +42,19 @@ export function History(props: { store: Store }) {
   const page = createHistoryPageState(props);
   return (
     <PageScroll
-      testID="history-page"
+      testID='history-page'
       top={24}
       gap={space('md')}
       onScrollSettled={page.captureAnchor}
     >
-      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('md') }}>
+      <View class='flex-row flex-wrap items-center justify-between' style={{ gap: space('md') }}>
         {/* The heading names the page, and the tab switches it: a fixed 观看记录 would mislabel the
             收藏 view, and would repeat the tab a second time. */}
-        <UiText role="page">{t(page.favorites() ? 'favorites.title' : 'history.title')}</UiText>
-        <View class="flex-row flex-wrap" style={{ gap: space('xs') }}>
+        <UiText role='page'>{t(page.favorites() ? 'favorites.title' : 'history.title')}</UiText>
+        <View class='flex-row flex-wrap' style={{ gap: space('xs') }}>
           <Button
-            variant="outline"
-            testID="history-statistics"
+            variant='outline'
+            testID='history-statistics'
             ref={page.statisticsRef}
             onPress={page.toggleStatistics}
             accessibilityLabel={t(
@@ -64,8 +64,8 @@ export function History(props: { store: Store }) {
             {t(page.statisticsOpen() ? 'history.stats.hideStats' : 'history.stats.title')}
           </Button>
           <Button
-            variant="outline"
-            testID="history-manage"
+            variant='outline'
+            testID='history-manage'
             ref={(ref) => page.register('manage', ref)}
             disabled={!page.enabled() || (!page.managing() && !page.entries().length)}
             onPress={() => void page.toggleManaging()}
@@ -80,7 +80,7 @@ export function History(props: { store: Store }) {
       <Tabs
         value={page.category()}
         onChange={({ value }) => page.changeKind(value)}
-        testID="library-tabs"
+        testID='library-tabs'
       >
         <TabsList accessibilityLabel={t('library.tabs.label')}>
           <Each of={libraryTabs()} key={(option) => option.value}>
@@ -99,24 +99,24 @@ export function History(props: { store: Store }) {
         onChange={page.changeProvider}
         onNavigate={props.store.noteFocusIntent}
         onSource={(restore) => props.store.rememberSource(restore)}
-        testID="history-provider"
+        testID='history-provider'
       />
       <WatchStatisticsPanel
         store={props.store}
         focus={page.focus}
         open={page.statisticsOpen()}
         onClose={page.closeStatistics}
-        actionSize="sm"
+        actionSize='sm'
         gap={space('md')}
         chart={{ height: 88, barHeight: 64, maxBarWidth: space('3xl') }}
       />
       <LibrarySyncNotice
         store={props.store}
         active={page.present()}
-        testID="history-library-sync"
+        testID='history-library-sync'
       />
       <If when={page.managing()}>
-        <HistoryManageBar page={page} size="sm" paddingHorizontal={space('md')} />
+        <HistoryManageBar page={page} size='sm' paddingHorizontal={space('md')} />
       </If>
       <If when={page.otherBusy()}>
         <Notice message={t('library.otherBusy')} />
@@ -148,12 +148,12 @@ export function History(props: { store: Store }) {
       <List
         ref={page.list}
         onLayout={page.onLayout}
-        testID="history-list"
-        viewport="parent"
+        testID='history-list'
+        viewport='parent'
         each={page.entries()}
         keyExtractor={(entry) => `${page.category()}:${page.identity(entry)}`}
         estimatedItemSize={116}
-        class="w-full"
+        class='w-full'
         contentStyle={{
           gap: space('sm'),
           paddingVertical: space('xs'),
@@ -195,12 +195,10 @@ function DesktopHistoryRow(props: {
       testID={historyItemTestID(props.entry)}
       label={historyLabel(props.entry)}
       selected={!!props.managing && !!props.checked}
-      surface="card"
-      onPress={
-        props.managing || !props.page.sourceAvailable(props.entry)
-          ? undefined
-          : () => void props.page.openDetail(props.entry)
-      }
+      surface='card'
+      onPress={props.managing || !props.page.sourceAvailable(props.entry)
+        ? undefined
+        : () => void props.page.openDetail(props.entry)}
     >
       <If when={props.managing}>
         <Checkbox
@@ -216,11 +214,11 @@ function DesktopHistoryRow(props: {
         <Cover
           src={props.entry.drama.cover_fallback || props.entry.drama.cover}
           title={dramaTitle(props.entry.drama.title)}
-          class="w-full h-full"
+          class='w-full h-full'
           compactPlaceholder
         />
       </View>
-      <View class="flex-1 min-w-0 justify-center" style={{ gap: space('xxs') }}>
+      <View class='flex-1 min-w-0 justify-center' style={{ gap: space('xxs') }}>
         <HistoryRowSummary entry={props.entry} progress={row.progress} />
         <If when={!props.page.sourceAvailable(props.entry)}>
           <ProviderNotice
@@ -237,7 +235,7 @@ function DesktopHistoryRow(props: {
         <HistoryRowActions
           entry={props.entry}
           progress={row.progress}
-          size="sm"
+          size='sm'
           disabled={props.disabled}
           open={() => void props.page.openDetail(props.entry)}
           remove={() => props.page.remove(props.entry)}

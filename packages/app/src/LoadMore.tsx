@@ -1,6 +1,13 @@
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
-import { SourceFocus, Notice, UiText, space, tvFocusClass, useErrorToast } from '@hongguo/ui';
+import {
+  Notice,
+  SourceFocus,
+  space,
+  tvFocusClass,
+  UiText,
+  useErrorToast,
+} from '../../ui/src/index';
 import { View, type ViewProps, type ViewRef } from 'nsh';
 import type { BrowsePagination } from './browse-pagination';
 
@@ -51,8 +58,8 @@ export function LoadMore(props: LoadMoreProps) {
         inline() && !props.centered
           ? 'flex-row items-center shrink-0'
           : props.centered
-            ? 'items-center shrink-0'
-            : 'items-end shrink-0'
+          ? 'items-center shrink-0'
+          : 'items-end shrink-0'
       }`}
       style={{ gap: space('sm'), paddingHorizontal: space('xs'), ...props.style }}
     >
@@ -67,20 +74,18 @@ export function LoadMore(props: LoadMoreProps) {
           <Button
             ref={(node) => props.buttonRef?.(node)}
             class={props.buttonClass}
-
             testID={props.testID}
             disabled={props.disabled}
-            variant="ghost"
-            size="sm"
-
+            variant='ghost'
+            size='sm'
             onPress={() => {
               if (props.pending || props.disabled) return;
               if (props.error) props.onRetry();
               else props.onLoadMore();
             }}
-            accessibilityLabel={
-              props.error ? t('browse.loadMore.retry') : (props.label ?? t('browse.loadMore.more'))
-            }
+            accessibilityLabel={props.error
+              ? t('browse.loadMore.retry')
+              : (props.label ?? t('browse.loadMore.more'))}
             onFocus={() => {
               source.onFocus();
               props.onFocus?.();
@@ -88,23 +93,23 @@ export function LoadMore(props: LoadMoreProps) {
             onBlur={() => {
               source.onBlur();
             }}
-            iconEnd="chevron-right"
+            iconEnd='chevron-right'
           >
-            {(props.pending ? t('browse.loadMore.loading') : undefined) ??
-              (props.error
+            {(props.pending ? t('browse.loadMore.loading') : undefined)
+              ?? (props.error
                 ? t('browse.loadMore.retry')
                 : (props.label ?? t('browse.loadMore.more')))}
           </Button>
         )}
       />
       <View
-        accessibilityLiveRegion="polite"
+        accessibilityLiveRegion='polite'
         accessibilityLabel={props.pending ? t('browse.loadMore.loading') : undefined}
-        class="absolute overflow-hidden"
+        class='absolute overflow-hidden'
         style={{ width: 1, height: 1 }}
       >
         <View accessibilityElementsHidden>
-          <UiText role="meta">{props.pending ? t('browse.loadMore.loading') : ''}</UiText>
+          <UiText role='meta'>{props.pending ? t('browse.loadMore.loading') : ''}</UiText>
         </View>
       </View>
     </View>
@@ -126,7 +131,7 @@ export function BrowsePaginationTail(props: {
   return (
     <If when={showAction() || props.paging.waiting()}>
       <View
-        class="justify-center"
+        class='justify-center'
         style={{
           width: props.horizontal ? 144 : '100%',
           height: props.horizontal ? '100%' : undefined,
@@ -137,8 +142,8 @@ export function BrowsePaginationTail(props: {
         <If
           when={showAction()}
           else={
-            <View class="items-center" accessibilityLiveRegion="polite">
-              <UiText role="meta">{t('browse.loadMore.loading')}</UiText>
+            <View class='items-center' accessibilityLiveRegion='polite'>
+              <UiText role='meta'>{t('browse.loadMore.loading')}</UiText>
             </View>
           }
         >

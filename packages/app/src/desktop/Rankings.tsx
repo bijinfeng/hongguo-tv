@@ -1,7 +1,7 @@
 import { Rankings as SharedRankings, type RankingsLayout } from '../pages/Rankings';
 import { PageScroll } from './PageScroll';
 import { RANKING_ROW_SAFE } from '../pages/rankings/layout';
-import { ProviderFilter, space } from '@hongguo/ui';
+import { ProviderFilter, space } from '../../../ui/src/index';
 
 import type { Store } from '../store';
 
@@ -37,7 +37,7 @@ export const desktopRankingsLayout: RankingsLayout = {
   },
   frame: ({ title, toolbar, state, results, capture, scroll, pageRef, onHeight }) => (
     <PageScroll
-      testID="rankings-page"
+      testID='rankings-page'
       top={space('lg')}
       bottom={space('2xl')}
       gap={space('sm')}
@@ -73,7 +73,7 @@ export function Rankings(props: { store: Store }) {
           value={props.store.rankings.provider()}
           items={props.store.pageProviderOptions('rankings')}
           onChange={(value) => props.store.setPageProvider('rankings', value)}
-          testID="rankings-provider"
+          testID='rankings-provider'
           onSource={props.store.rememberSource}
           onNavigate={props.store.noteFocusIntent}
         />

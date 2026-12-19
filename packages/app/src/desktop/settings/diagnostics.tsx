@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { SettingsSection, SettingsToggleRow } from '@hongguo/ui';
+import { SettingsSection, SettingsToggleRow } from '../../../../ui/src/index';
 import { diagnosticsAvailable } from '../../diagnostics';
 
 import type { Store } from '../../store';
@@ -16,8 +16,8 @@ export function SettingsDiagnostics(props: { store: Store }) {
         <SettingsToggleRow
           label={t('settings.diagnostics.send')}
           description={t('settings.diagnostics.sendDescription')}
-          rowTestID="settings-diagnostics-row"
-          testID="settings-diagnostics"
+          rowTestID='settings-diagnostics-row'
+          testID='settings-diagnostics'
           checked={settings.diagnosticsReporting()}
           disabled={!settings.loaded()}
           tv={false}

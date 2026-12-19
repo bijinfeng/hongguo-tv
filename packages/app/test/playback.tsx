@@ -1,13 +1,13 @@
 import { expect, test } from 'nsh/test';
 import {
-  CoreError,
   configureClient,
   configureTransport,
+  CoreError,
   mediaURL,
   play,
   request,
-} from '@hongguo/core-client';
-import { createNativeTransport, type NativeCall } from '@hongguo/core-client/native';
+} from '../../core-client/src/index';
+import { createNativeTransport, type NativeCall } from '../../core-client/src/native';
 import {
   isPlaybackCommand,
   playbackActivity,
@@ -175,10 +175,12 @@ export function registerPlaybackTests() {
       'next',
       'seek-back',
       'seek-forward',
-    ])
+    ]) {
       expect(isPlaybackCommand(command)).toBe(true);
-    for (const command of [null, undefined, 1, {}, { command: 'play' }, 'PLAY', '', 'open-url'])
+    }
+    for (const command of [null, undefined, 1, {}, { command: 'play' }, 'PLAY', '', 'open-url']) {
       expect(isPlaybackCommand(command)).toBe(false);
+    }
   });
   test('media paths retain same-origin boundaries and explicit legacy compatibility', () => {
     configureClient('http://127.0.0.1:8765');
@@ -223,7 +225,7 @@ export function registerPlaybackTests() {
   test('progress saves only played content and completion survives cleanup', () => {
     const writes: { position: number; completed: boolean }[] = [];
     const session = progressSession((position, _, completed) =>
-      writes.push({ position, completed }),
+      writes.push({ position, completed })
     );
     session.save();
     session.update(0, 60, true);

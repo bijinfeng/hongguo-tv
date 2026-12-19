@@ -1,6 +1,6 @@
 # Shared application
 
-生产入口分别导入 `@hongguo/app/desktop` 或 `@hongguo/app/tv` 的 `App`／`NativeApp`，不再传 `target`。根出口只提供中性类型与诊断 API，不重导出两端页面。`src/shared/AppRoot.tsx` 每次挂载创建一个 store 与更新控制器；`src/NativeApp.tsx` 负责 Core 生命周期，通过注入的 renderer 挂载目标 App，不反向导入目标端。两端 `Pages.tsx` 各自映射全部路由，`src/shell/Pages.tsx` 只保留导航栈、页面存活与可见性。
+生产入口分别导入 `packages/app/src/desktop` 或 `packages/app/src/tv` 的 `App`／`NativeApp`，不再传 `target`。根出口只提供中性类型与诊断 API，不重导出两端页面。`src/shared/AppRoot.tsx` 每次挂载创建一个 store 与更新控制器；`src/NativeApp.tsx` 负责 Core 生命周期，通过注入的 renderer 挂载目标 App，不反向导入目标端。两端 `Pages.tsx` 各自映射全部路由，`src/shell/Pages.tsx` 只保留导航栈、页面存活与可见性。
 
 导航与更新呈现由 `AppRoot` 注入的 `TargetPolicy` 决定：`src/navigation-policy.ts` 定义中性的 `BackContext`、`BackDecision`、`resolveBackPreflight` 与共享的兼容工厂，`desktop/navigation.ts`／`tv/navigation.ts` 各自导出生产策略。日历局部返回、播放器回退和 NavStack 弹栈仍由 store 先处理；策略读取 `searchSource`、`personalReturn`、`libraryKind` 等 getter，不在组件创建时快照。`createStore(target, subscribePlayerCommands?, subscribeFocus?, policy?)` 的前三个参数保持兼容，更新入口由 `updatePresentation` 决定就地弹窗或路由到设置；创建生产策略的代码只允许位于 `desktop/`／`tv/`，shared 只消费接口。
 
@@ -12,7 +12,7 @@
 
 海报页与集合按端拆分：`desktop/PosterPage.tsx`／`desktop/PosterCollection.tsx` 拥有页面滚动与网格，`tv/PosterPage.tsx`／`tv/PosterCollection.tsx` 拥有 bounded lane 与遥控光标；`pages/Search.tsx`／`pages/Discover.tsx` 只保留结果接线与共享模型，由目标页注入集合视图。日历与榜单的滚动框架、卡片或行几何也由两端注入，共享页面不再读取端型；旧 `shell/PageScroll.tsx` 已退役。
 
-固定目标的 Web 验收入口使用同一端型出口；只有需要运行时切换两端的测试夹具与交互预览使用 `@hongguo/app/testing/app`。生产依赖图不得到达该测试入口或另一端目录，`tooling/test/app-entries.test.mjs` 沿相对导入与 workspace exports 检查这一约束。
+固定目标的 Web 验收入口使用同一端型出口；只有需要运行时切换两端的测试夹具与交互预览使用 `packages/app/test/TargetApp`。生产依赖图不得到达该测试入口或另一端目录，`cargo xtask lint` 的边界检查沿相对导入检查这一约束。
 
 `src/store.ts` 持有三端共享页面状态；正式页面只调用 store，不建立自己的可写片库缓存。Rust 负责持久化、账号 scope 和云同步；本包不实现云协议或启动第二个 worker。
 

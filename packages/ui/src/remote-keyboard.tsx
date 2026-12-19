@@ -23,13 +23,13 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
     if (!props.disabled) props.onInput(`${props.value}${key}`);
   };
   return (
-    <View testID={props.testID} class="flex-col" style={{ gap: space('xs') }}>
+    <View testID={props.testID} class='flex-col' style={{ gap: space('xs') }}>
       <Each of={Array.from({ length: Math.ceil(keys.length / (props.columns ?? 6)) }, (_, i) => i)}>
         {(row) => (
           <CardControls label={t('ui.keyboard.row', { row: row() + 1 })} gap={space('xxs')}>
             <Each of={Array.from({ length: props.columns ?? 6 }, (_, i) => i)}>
               {(slot) => (
-                <View class="flex-1 min-w-0">
+                <View class='flex-1 min-w-0'>
                   <If when={keys[row() * (props.columns ?? 6) + slot()]}>
                     {(key) => (
                       <CardControl
@@ -37,10 +37,9 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
                         render={(control) => (
                           <Button
                             testID={props.testID ? `${props.testID}-${key()}` : undefined}
-
-                            size="md"
+                            size='md'
                             class={`w-full bg-surface-subtle ${tvFocusClass('key')}`}
-                            variant="ghost"
+                            variant='ghost'
                             disabled={props.disabled}
                             onPress={() => press(key())}
                             accessibilityLabel={key()}
@@ -72,10 +71,9 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
           render={(control) => (
             <Button
               testID={props.testID ? `${props.testID}-backspace` : undefined}
-
-              size="sm"
+              size='sm'
               class={`bg-surface-subtle ${tvFocusClass('key')}`}
-              variant="ghost"
+              variant='ghost'
               disabled={props.disabled || !props.value}
               onPress={props.onBackspace}
               accessibilityLabel={t('ui.keyboard.backspaceLabel')}
@@ -98,10 +96,9 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
           render={(control) => (
             <Button
               testID={props.testID ? `${props.testID}-clear` : undefined}
-
-              size="sm"
+              size='sm'
               class={`bg-surface-subtle ${tvFocusClass('key')}`}
-              variant="ghost"
+              variant='ghost'
               disabled={props.disabled || !props.value}
               onPress={props.onClear}
               accessibilityLabel={t('ui.keyboard.clearInput')}
@@ -125,9 +122,8 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
             render={(control) => (
               <Button
                 testID={props.testID ? `${props.testID}-submit` : undefined}
-
-                size="sm"
-                variant="default"
+                size='sm'
+                variant='default'
                 class={tvFocusClass('primary')}
                 disabled={props.disabled || !props.value.trim()}
                 onPress={() => props.onSubmit?.()}

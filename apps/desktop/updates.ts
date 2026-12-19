@@ -8,11 +8,11 @@ import {
 } from 'nsh/updater';
 import { DesktopUpdateReceipt } from 'hongguo-desktop/native';
 import {
+  type AppUpdate,
   mapShellReceipt,
   parseStoredAnnouncement,
-  type AppUpdate,
   type UpdateAdapter,
-} from '@hongguo/app';
+} from '../../packages/app/src/index';
 
 const release = 'https://github.com/bijinfeng/hongguo-tv/releases/latest';
 /** NSH retains the last checked target globally; only the root controller may call it. */

@@ -1,7 +1,7 @@
-import { expect, type App } from 'nsh/test';
+import { type App, expect } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
-import { controlMetrics, space, tvSpace } from '@hongguo/ui/foundation';
+import { controlMetrics, space, tvSpace } from '../../ui/src/foundation';
 import { ACCOUNT_AVATAR_SIZE } from '../src/desktop/sidebar-metrics';
 import { tvInsets } from '../src/shell/tv-layout';
 import { businessCover } from '../src/business-row';
@@ -31,14 +31,16 @@ const poster = {
 const fixture = (request: { url: string }) => {
   const path = new URL(request.url).pathname;
   if (path === '/api/v1/library') return ok({ favorites: [], entries: [], owner_id: '' });
-  if (path === '/api/v1/account')
+  if (path === '/api/v1/account') {
     return ok({ logged_in: false, sync: { state: 'local', pending: 0 }, qr_login_available: true });
-  if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions')
+  }
+  if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions') {
     return ok({ items: [] });
+  }
   if (path === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
   // The home catalog needs a real page shape, or it renders its failure state and the shelf
   // this contract measures never appears.
-  if (path === '/api/v1/category')
+  if (path === '/api/v1/category') {
     return ok({
       items: [poster],
       filters: [
@@ -49,6 +51,7 @@ const fixture = (request: { url: string }) => {
       session_id: 'layout-contract',
       next_offset: 0,
     });
+  }
   return ok({ items: [], has_more: false });
 };
 
@@ -102,7 +105,7 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
   ];
   const followFixture = (request: { url: string }, delay = 0) => {
     const path = new URL(request.url).pathname;
-    if (path === '/api/v1/account')
+    if (path === '/api/v1/account') {
       return ok({
         logged_in: true,
         owner_id: followOwner,
@@ -110,13 +113,16 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
         profile: { uid: followOwner, name: '版式合成账号' },
         sync: { state: 'idle', pending: 0 },
       });
-    if (path === '/api/v1/library')
+    }
+    if (path === '/api/v1/library') {
       return ok({ owner_id: followOwner, entries: [], favorites: [] });
-    if (path === '/api/v1/follow')
+    }
+    if (path === '/api/v1/follow') {
       return {
         ...ok({ owner_id: followOwner, owner_epoch: followEpoch, items: followRows }),
         delay,
       };
+    }
     if (path === '/api/v1/series/detail') return ok(poster);
     return fixture(request);
   };
@@ -269,12 +275,13 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
           clock: {},
           network: {
             '*': (request) => {
-              if (new URL(request.url).pathname === '/api/v1/library')
+              if (new URL(request.url).pathname === '/api/v1/library') {
                 return ok({
                   owner_id: '',
                   entries: mineEntries,
                   favorites: [{ drama: mineEntries[0]!.drama, favorite_at: 1 }],
                 });
+              }
               return fixture(request);
             },
           },
@@ -375,14 +382,15 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
         '*': (request) => {
           const path = new URL(request.url).pathname;
           if (path === '/api/v1/library') return mineLibrary;
-          if (path === '/api/v1/account')
+          if (path === '/api/v1/account') {
             return ok({
               logged_in: false,
               owner_id: '',
               owner_epoch: 'test-guest',
               sync: { state: 'local', pending: 0 },
             });
-          if (path === '/api/v1/watch-statistics')
+          }
+          if (path === '/api/v1/watch-statistics') {
             return ok({
               version: 1,
               since: '2026-12-01',
@@ -390,6 +398,7 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
               revision: 'a'.repeat(32),
               days: [],
             });
+          }
           return fixture(request);
         },
       },
@@ -452,13 +461,14 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
         clock: {},
         network: {
           '*': (request) => {
-            if (new URL(request.url).pathname === '/api/v1/account')
+            if (new URL(request.url).pathname === '/api/v1/account') {
               return ok({
                 logged_in: identity.loggedIn,
                 profile: { uid: 'mine-account', name: identity.name },
                 sync: { state: 'local', pending: 0 },
                 qr_login_available: true,
               });
+            }
             return fixture(request);
           },
         },
@@ -489,17 +499,19 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
       }
     });
   }
-  for (const profile of [
-    ...tvLayoutProfiles.map((profile) => ({ ...profile, locale: 'zh-CN' as const })),
-    { name: 'English', colorScheme: 'dark', ...screen, fontScale: 1, locale: 'en-US' },
-    {
-      name: 'compact English 16:9',
-      colorScheme: 'light',
-      ...compactScreen,
-      fontScale: 1,
-      locale: 'en-US',
-    },
-  ] as const) {
+  for (
+    const profile of [
+      ...tvLayoutProfiles.map((profile) => ({ ...profile, locale: 'zh-CN' as const })),
+      { name: 'English', colorScheme: 'dark', ...screen, fontScale: 1, locale: 'en-US' },
+      {
+        name: 'compact English 16:9',
+        colorScheme: 'light',
+        ...compactScreen,
+        fontScale: 1,
+        locale: 'en-US',
+      },
+    ] as const
+  ) {
     shared(`TV Mine keeps readable continuation cards in ${profile.name}`, async () => {
       const app = await open(entry, {
         height: profile.height,
@@ -721,12 +733,14 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
         expect(frame.x).toBe(header.x);
         expect(frame.w).toBe(header.w);
       }
-      for (const [destination, selector] of [
-        ['id:nav-discover', 'id:category-tv-filters'],
-        ['id:nav-rank', 'id:rankings-page'],
-        ['id:nav-mine', 'id:mine-overview'],
-        ['id:nav-settings', 'id:settings-page'],
-      ] as const) {
+      for (
+        const [destination, selector] of [
+          ['id:nav-discover', 'id:category-tv-filters'],
+          ['id:nav-rank', 'id:rankings-page'],
+          ['id:nav-mine', 'id:mine-overview'],
+          ['id:nav-settings', 'id:settings-page'],
+        ] as const
+      ) {
         await app.press(destination);
         await app.waitFor(selector);
         const frame = boxOf(app, selector)!;
@@ -819,8 +833,9 @@ export function registerDesktopLayoutContractTests(entry: string, mode: TestMode
     try {
       await app.press('id:nav-discover');
       await app.waitFor('id:category-pending');
-      const covers = Array.from({ length: 5 }, (_, index) =>
-        boxOf(app, `id:category-pending-0-${index}`),
+      const covers = Array.from(
+        { length: 5 },
+        (_, index) => boxOf(app, `id:category-pending-0-${index}`),
       );
       expect(covers.every(Boolean)).toBe(true);
       expect(boxOf(app, 'id:category-pending-0-5')).toBeNull();

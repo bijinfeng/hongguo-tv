@@ -1,4 +1,4 @@
-import { View, reduceMotion, type JSX } from 'nsh';
+import { type JSX, reduceMotion, View } from 'nsh';
 import { Toolbar } from 'nsh/base';
 import { space } from './foundation';
 import { entrance } from './motion';

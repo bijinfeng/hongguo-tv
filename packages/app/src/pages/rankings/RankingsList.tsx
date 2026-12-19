@@ -1,15 +1,21 @@
 import { t } from 'nsh/i18n';
 import { Skeleton } from 'nsh-longbridge';
-import { List, View, cleanup, effect, signal, type JSX, type ListRef, type ViewRef } from 'nsh';
+import { cleanup, effect, type JSX, List, type ListRef, signal, View, type ViewRef } from 'nsh';
 import { collectionTargetVisible } from '../../collection-visibility';
-import { CardControls, PosterCardSkeleton, RankingCard, SkeletonRegion, space } from '@hongguo/ui';
-import { rankingIdentity, rankingTestID, type RankingsController } from '../../rankings';
+import {
+  CardControls,
+  PosterCardSkeleton,
+  RankingCard,
+  SkeletonRegion,
+  space,
+} from '../../../../ui/src/index';
+import { rankingIdentity, type RankingsController, rankingTestID } from '../../rankings';
 import type { BrowsePagination } from '../../browse-pagination';
 import { RANKING_ROW_SAFE } from './layout';
 import { actorName, dramaTitle } from '../../content-labels';
 import { tvColumns } from '../../shell/tv-layout';
 
-import type { Drama, RankItem } from '@hongguo/core-client';
+import type { Drama, RankItem } from '../../../../core-client/src/index';
 
 /** TV rows pad the ring gutter on both sides, so the lane fits that much fewer columns. */
 export const rankingColumns = (width: number) => tvColumns('ranking', width - RANKING_ROW_SAFE * 2);
@@ -96,15 +102,16 @@ export function RankingsList(props: RankingsListProps) {
     const rowSize = columns();
     void list?.measureScrollPosition().then((position) => {
       if (
-        !owns() ||
-        current !== measurement ||
-        !focus() ||
-        key !== props.rankings.key() ||
-        rowSize !== columns() ||
-        snapshot !== props.rankings.data()?.items ||
-        !position
-      )
+        !owns()
+        || current !== measurement
+        || !focus()
+        || key !== props.rankings.key()
+        || rowSize !== columns()
+        || snapshot !== props.rankings.data()?.items
+        || !position
+      ) {
         return;
+      }
       const first = snapshot?.[position.index * rowSize];
       if (first) anchor = { id: rankingIdentity(first), offset: position.offset };
     });
@@ -116,13 +123,14 @@ export function RankingsList(props: RankingsListProps) {
     if (!owns() || !focus() || key !== props.rankings.key()) return;
     const rowSize = columns();
     const index = items().findIndex((item) => rankingIdentity(item) === (source ?? anchor?.id));
-    if (index >= 0)
+    if (index >= 0) {
       list?.scrollToIndex({
         index: Math.floor(index / rowSize),
         viewPosition: source ? 0.5 : 0,
         viewOffset: source ? 0 : -(anchor?.offset ?? 0),
         animated: false,
       });
+    }
   };
   const restoreCard = () => {
     cancelAnimationFrame(cardFrame);
@@ -146,18 +154,19 @@ export function RankingsList(props: RankingsListProps) {
       }
       void Promise.all([ref.measure(), list?.measure()]).then(([card, viewport]) => {
         if (
-          cardIntent !== intent ||
-          !owns() ||
-          !intent.owns() ||
-          intent.key !== props.rankings.key() ||
-          refs.get(intent.id) !== ref
-        )
+          cardIntent !== intent
+          || !owns()
+          || !intent.owns()
+          || intent.key !== props.rankings.key()
+          || refs.get(intent.id) !== ref
+        ) {
           return;
+        }
         const inset = RANKING_ROW_SAFE;
         if (
-          !card ||
-          !viewport ||
-          !collectionTargetVisible(
+          !card
+          || !viewport
+          || !collectionTargetVisible(
             card.pagePosition.y,
             card.bounds.size.height,
             viewport.pagePosition.y,
@@ -212,11 +221,12 @@ export function RankingsList(props: RankingsListProps) {
     const collection = props.rankings.key();
     return () => {
       if (
-        !owns() ||
-        props.rankings.key() !== collection ||
-        !items().some((candidate) => rankingIdentity(candidate) === id)
-      )
+        !owns()
+        || props.rankings.key() !== collection
+        || !items().some((candidate) => rankingIdentity(candidate) === id)
+      ) {
         return;
+      }
       cardIntent = {
         key: collection,
         id,
@@ -246,7 +256,7 @@ export function RankingsList(props: RankingsListProps) {
       ref={(ref) => {
         list = ref;
       }}
-      testID="ranking-results"
+      testID='ranking-results'
       class={parent() ? 'w-full' : 'flex-1'}
       viewport={parent() ? 'parent' : 'own'}
       // Desktop rows span the page column. The page scroll owns the gesture, so the list wraps
@@ -312,13 +322,11 @@ export function RankingsList(props: RankingsListProps) {
                           metadata={metadata(item())}
                           rank={rankFor(item(), index() * columns() + slot())}
                           reserveRankLane={ranked()}
-                          actionLabel={
-                            item().entry.kind === 'drama'
-                              ? t('rankings.action.drama')
-                              : t('rankings.action.actor')
-                          }
+                          actionLabel={item().entry.kind === 'drama'
+                            ? t('rankings.action.drama')
+                            : t('rankings.action.actor')}
                           actionPlacement={props.layout.actionPlacement}
-                          density="compact"
+                          density='compact'
                           surface={props.layout.surface}
                           testID={rankingTestID(item())}
                           selected={props.rankings.selected() === rankingIdentity(item())}
@@ -344,13 +352,14 @@ export function RankingsList(props: RankingsListProps) {
                             props.onSource(restore);
                             const entry = item().entry;
                             if (entry.kind === 'drama') props.onOpen(entry.drama, restore);
-                            else
+                            else {
                               props.onActor(
                                 entry.actor.id,
                                 entry.actor.name,
                                 restore,
                                 entry.actor.provider_id ?? 'hongguo',
                               );
+                            }
                           }}
                         />
                       );
@@ -372,17 +381,17 @@ export function RankingsPending(props: { layout: RankingsListLayout }) {
   const columns = () => props.layout.columns(width());
   const cardWidth = () => props.layout.columnWidth(width(), columns());
   const renderWidth = () => props.layout.cardWidth(cardWidth());
-  if (props.layout.pending === 'poster')
+  if (props.layout.pending === 'poster') {
     return (
-      <SkeletonRegion label={t('rankings.loading')} testID="ranking-pending" class="flex-1">
+      <SkeletonRegion label={t('rankings.loading')} testID='ranking-pending' class='flex-1'>
         <View
-          class="flex-row"
+          class='flex-row'
           style={{ gap: space('md'), padding: RANKING_ROW_SAFE }}
           onLayout={({ bounds }) => width.set(bounds.size.width)}
         >
           <Each of={Array.from({ length: width() > 0 ? columns() : 0 }, (_, index) => index)}>
             {(slot) => (
-              <View class="flex-1 min-w-0">
+              <View class='flex-1 min-w-0'>
                 <View style={{ width: renderWidth() }}>
                   <PosterCardSkeleton width={renderWidth()} testID={`ranking-pending-${slot()}`} />
                 </View>
@@ -392,9 +401,10 @@ export function RankingsPending(props: { layout: RankingsListLayout }) {
         </View>
       </SkeletonRegion>
     );
+  }
   const cover = { width: 70, height: 94 };
   return (
-    <SkeletonRegion label={t('rankings.loading')} testID="ranking-pending" class="flex-1">
+    <SkeletonRegion label={t('rankings.loading')} testID='ranking-pending' class='flex-1'>
       {/* Mirrors the loaded list: the rows carry the same gutter, and the surrounding view reaches
           past the column by it, so the rounded rows land on the filter band's edges. */}
       <View style={{ marginHorizontal: -RANKING_ROW_SAFE }}>
@@ -411,7 +421,7 @@ export function RankingsPending(props: { layout: RankingsListLayout }) {
                   flexDirection: 'row',
                   alignItems: 'center',
                 }}
-                class="rounded-xl bg-surface-subtle"
+                class='rounded-xl bg-surface-subtle'
               >
                 <Skeleton style={{ width: 36, height: space('lg') }} />
                 <Skeleton style={{ width: cover.width, height: cover.height }} />

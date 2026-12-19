@@ -3,7 +3,7 @@ import { expect, type StubRequest, type StubResponse } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
-import type { Account, Drama, Library, LibraryChange } from '@hongguo/core-client';
+import type { Account, Drama, Library, LibraryChange } from '../../core-client/src/index';
 
 // Production App/store with explicit synthetic receipts; not real account or cloud acceptance.
 const card = (series_id: string): Drama => ({
@@ -38,10 +38,11 @@ function fixture(lost = false) {
       return ok({ account, library });
     }
     if (path === '/api/v1/library') return ok(library);
-    if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions')
+    if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions') {
       return ok({ items: [] });
+    }
     if (path === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
-    if (path === '/api/v1/search')
+    if (path === '/api/v1/search') {
       return ok({
         provider_id: 'hongguo',
         items: [card('123')],
@@ -49,7 +50,8 @@ function fixture(lost = false) {
         next_offset: 0,
         source: 'app',
       });
-    if (path === '/api/v1/series/seasons')
+    }
+    if (path === '/api/v1/series/seasons') {
       return ok({
         items: ['123', '124'].map((id) => ({
           drama: card(id),
@@ -58,6 +60,7 @@ function fixture(lost = false) {
           first_video_id: `${id}1`,
         })),
       });
+    }
     if (path === '/api/v1/series/detail') {
       const id = url.searchParams.get('series_id') ?? '';
       return ok({

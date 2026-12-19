@@ -1,20 +1,20 @@
-import { locale, effect, signal, token, View, type ViewRef } from 'nsh';
+import { effect, locale, signal, token, View, type ViewRef } from 'nsh';
 import { t, type TranslationKey } from 'nsh/i18n';
 import { Button, type InputRef } from 'nsh-longbridge';
 import {
   ConfirmDialog,
+  focusClass,
   Notice,
   RemoteTextEntry,
   SettingsRow,
   SettingsSection,
   SettingsToggleRow,
   SidePanel,
-  UiText,
   space,
-  focusClass,
-} from '@hongguo/ui';
+  UiText,
+} from '../../../../ui/src/index';
 import { errorMessage } from '../../error-messages';
-import { resolveText, text, type LocalizedText } from '../../i18n';
+import { type LocalizedText, resolveText, text } from '../../i18n';
 
 import type { Store } from '../../store';
 import type {
@@ -22,7 +22,7 @@ import type {
   ProviderPluginChange,
   ProviderPluginInfo,
   ProviderTrust,
-} from '@hongguo/core-client';
+} from '../../../../core-client/src/index';
 
 const trustLabel: Record<ProviderTrust, TranslationKey> = {
   builtin: 'sources.trust.builtin',
@@ -71,10 +71,11 @@ const permissions = (value?: ProviderPluginInfo) =>
   (value?.permissions ?? []).map((permission) => {
     const label = permissionLabel[permission];
     if (label) return t(label);
-    if (permission.startsWith('network:'))
+    if (permission.startsWith('network:')) {
       return t('sources.permission.network', {
         domain: permission.slice('network:'.length),
       });
+    }
     return permission;
   });
 
@@ -115,9 +116,9 @@ export function SettingsProviders(props: { store: Store }) {
     props.store.providers().find((value) => value.provider_id === id);
   const info = (id: string) => props.store.providerInfo(id);
   const nameParam = (id: string): string | LocalizedText =>
-    provider(id)?.display_name ??
-    info(id)?.provider.display_name ??
-    (id || text('sources.defaultName'));
+    provider(id)?.display_name
+      ?? info(id)?.provider.display_name
+      ?? (id || text('sources.defaultName'));
   const displayName = (id: string) => {
     const value = nameParam(id);
     return typeof value === 'string' ? value : resolveText(value);
@@ -289,13 +290,13 @@ export function SettingsProviders(props: { store: Store }) {
   };
 
   return (
-    <SettingsSection title={t('settings.panel.providers')} testID="settings-providers">
-      <View class="flex-row justify-end" style={{ paddingVertical: space('md') }}>
+    <SettingsSection title={t('settings.panel.providers')} testID='settings-providers'>
+      <View class='flex-row justify-end' style={{ paddingVertical: space('md') }}>
         <Button
           class={focusClass('primary')}
-          variant="default"
-          size="sm"
-          testID="settings-provider-add"
+          variant='default'
+          size='sm'
+          testID='settings-provider-add'
           ref={(ref) => {
             addButton = ref;
           }}
@@ -308,7 +309,7 @@ export function SettingsProviders(props: { store: Store }) {
       </View>
 
       <If when={props.store.providerState() === 'loading' && !props.store.providers().length}>
-        <UiText role="meta" tone="muted">
+        <UiText role='meta' tone='muted'>
           {t('sources.loading')}
         </UiText>
       </If>
@@ -337,7 +338,7 @@ export function SettingsProviders(props: { store: Store }) {
           return (
             <View
               testID={`settings-provider-${id()}`}
-              class="border-t"
+              class='border-t'
               style={{
                 borderTopColor: token('divider-subtle'),
                 paddingBottom: space('sm'),
@@ -371,17 +372,17 @@ export function SettingsProviders(props: { store: Store }) {
                 />
               </If>
 
-              <View class="flex-row flex-wrap items-center" style={{ gap: space('xxs') }}>
+              <View class='flex-row flex-wrap items-center' style={{ gap: space('xxs') }}>
                 <Each of={capabilities(value().capabilities)} key={(label) => label}>
                   {(label) => (
                     <View
-                      class="rounded-full bg-muted"
+                      class='rounded-full bg-muted'
                       style={{
                         paddingHorizontal: space('sm'),
                         paddingVertical: space('xxs'),
                       }}
                     >
-                      <UiText role="meta">{label()}</UiText>
+                      <UiText role='meta'>{label()}</UiText>
                     </View>
                   )}
                 </Each>
@@ -400,21 +401,19 @@ export function SettingsProviders(props: { store: Store }) {
               </If>
 
               <If when={!builtin()}>
-                <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
+                <View class='flex-row flex-wrap items-center' style={{ gap: space('sm') }}>
                   <Button
                     class={focusClass()}
-                    variant="ghost"
-                    size="sm"
+                    variant='ghost'
+                    size='sm'
                     testID={`settings-provider-${id()}-details`}
                     ref={(ref) => {
                       detailButtons.set(id(), ref);
                     }}
                     onPress={() => expanded.set(expanded() === id() ? '' : id())}
-                    accessibilityLabel={
-                      expanded() === id()
-                        ? t('sources.details.collapseLabel', { name: value().display_name })
-                        : t('sources.details.expandLabel', { name: value().display_name })
-                    }
+                    accessibilityLabel={expanded() === id()
+                      ? t('sources.details.collapseLabel', { name: value().display_name })
+                      : t('sources.details.expandLabel', { name: value().display_name })}
                   >
                     {expanded() === id()
                       ? t('sources.details.collapse')
@@ -422,8 +421,8 @@ export function SettingsProviders(props: { store: Store }) {
                   </Button>
                   <Button
                     class={focusClass()}
-                    variant="ghost"
-                    size="sm"
+                    variant='ghost'
+                    size='sm'
                     testID={`settings-provider-${id()}-update`}
                     ref={(ref) => {
                       updateButtons.set(id(), ref);
@@ -438,8 +437,8 @@ export function SettingsProviders(props: { store: Store }) {
                   </Button>
                   <Button
                     class={focusClass()}
-                    variant="ghost"
-                    size="sm"
+                    variant='ghost'
+                    size='sm'
                     testID={`settings-provider-${id()}-remove`}
                     disabled={busy()}
                     onPress={() => {
@@ -459,52 +458,52 @@ export function SettingsProviders(props: { store: Store }) {
                 <If when={expanded() === id()}>
                   <View
                     testID={`settings-provider-${id()}-permissions`}
-                    class="border-t"
+                    class='border-t'
                     style={{
                       borderTopColor: token('divider-subtle'),
                       paddingTop: space('sm'),
                       gap: space('sm'),
                     }}
                   >
-                    <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
-                      <View class="flex-1" style={{ minWidth: 160, gap: space('xxs') }}>
-                        <UiText role="meta" tone="muted">
+                    <View class='flex-row flex-wrap' style={{ gap: space('md') }}>
+                      <View class='flex-1' style={{ minWidth: 160, gap: space('xxs') }}>
+                        <UiText role='meta' tone='muted'>
                           {t('sources.detail.publisher')}
                         </UiText>
-                        <UiText role="body">{value().publisher}</UiText>
+                        <UiText role='body'>{value().publisher}</UiText>
                       </View>
-                      <View class="flex-1" style={{ minWidth: 160, gap: space('xxs') }}>
-                        <UiText role="meta" tone="muted">
+                      <View class='flex-1' style={{ minWidth: 160, gap: space('xxs') }}>
+                        <UiText role='meta' tone='muted'>
                           {t('sources.detail.signature')}
                         </UiText>
-                        <UiText role="body">{trustDescription(current(), value().trust)}</UiText>
+                        <UiText role='body'>{trustDescription(current(), value().trust)}</UiText>
                       </View>
                     </View>
-                    <View class="flex-row flex-wrap" style={{ gap: space('md') }}>
-                      <View class="flex-1" style={{ minWidth: 160, gap: space('xxs') }}>
-                        <UiText role="meta" tone="muted">
+                    <View class='flex-row flex-wrap' style={{ gap: space('md') }}>
+                      <View class='flex-1' style={{ minWidth: 160, gap: space('xxs') }}>
+                        <UiText role='meta' tone='muted'>
                           {t('sources.detail.domains')}
                         </UiText>
-                        <UiText role="body">
-                          {joinList(current()?.network_domains ?? []) ||
-                            t('sources.detail.domainsNone')}
+                        <UiText role='body'>
+                          {joinList(current()?.network_domains ?? [])
+                            || t('sources.detail.domainsNone')}
                         </UiText>
                       </View>
-                      <View class="flex-1" style={{ minWidth: 160, gap: space('xxs') }}>
-                        <UiText role="meta" tone="muted">
+                      <View class='flex-1' style={{ minWidth: 160, gap: space('xxs') }}>
+                        <UiText role='meta' tone='muted'>
                           {t('sources.detail.permissions')}
                         </UiText>
-                        <UiText role="body">
+                        <UiText role='body'>
                           {joinList(permissions(current())) || t('sources.detail.permissionsNone')}
                         </UiText>
                       </View>
                     </View>
                     <If when={current()?.fingerprint}>
                       <View style={{ gap: space('xxs') }}>
-                        <UiText role="meta" tone="muted">
+                        <UiText role='meta' tone='muted'>
                           {t('sources.detail.fingerprint')}
                         </UiText>
-                        <UiText role="meta">{current()!.fingerprint!}</UiText>
+                        <UiText role='meta'>{current()!.fingerprint!}</UiText>
                       </View>
                     </If>
                   </View>
@@ -516,19 +515,17 @@ export function SettingsProviders(props: { store: Store }) {
       </Each>
 
       <If when={props.store.providerState() === 'ready' && props.store.providers().length === 0}>
-        <UiText role="meta" tone="muted">
+        <UiText role='meta' tone='muted'>
           {t('sources.empty')}
         </UiText>
       </If>
 
       <SidePanel
         open={installOpen()}
-        title={
-          installTarget()
-            ? t('sources.install.updateTitle', { name: displayName(installTarget()) })
-            : t('sources.add')
-        }
-        testID="settings-provider-install"
+        title={installTarget()
+          ? t('sources.install.updateTitle', { name: displayName(installTarget()) })
+          : t('sources.add')}
+        testID='settings-provider-install'
         onOpenChange={(event) => {
           if (!event.open) closeInstall();
         }}
@@ -538,10 +535,10 @@ export function SettingsProviders(props: { store: Store }) {
           source?.focus();
         }}
         footer={
-          <View class="flex-row justify-end" style={{ gap: space('sm') }}>
+          <View class='flex-row justify-end' style={{ gap: space('sm') }}>
             <Button
               class={focusClass()}
-              variant="ghost"
+              variant='ghost'
               onPress={closeInstall}
               accessibilityLabel={t('sources.install.cancelLabel')}
             >
@@ -551,13 +548,11 @@ export function SettingsProviders(props: { store: Store }) {
               class={focusClass('primary')}
               loading={submitting()}
               disabled={submitting()}
-              testID="settings-provider-install-confirm"
+              testID='settings-provider-install-confirm'
               onPress={() => void submitInstall()}
-              accessibilityLabel={
-                installTarget()
-                  ? t('sources.install.confirmUpdate')
-                  : t('sources.install.confirmInstall')
-              }
+              accessibilityLabel={installTarget()
+                ? t('sources.install.confirmUpdate')
+                : t('sources.install.confirmInstall')}
             >
               {installTarget()
                 ? t('sources.install.confirmUpdate')
@@ -575,7 +570,7 @@ export function SettingsProviders(props: { store: Store }) {
           disabled={submitting()}
           invalid={!!formError()}
           maxLength={512 * 1024}
-          testID="settings-provider-manifest"
+          testID='settings-provider-manifest'
           inputRef={(ref) => {
             manifestInput = ref;
           }}
@@ -589,7 +584,7 @@ export function SettingsProviders(props: { store: Store }) {
           disabled={submitting()}
           invalid={!!formError()}
           maxLength={2048}
-          testID="settings-provider-signature"
+          testID='settings-provider-signature'
         />
         <If when={!!installTarget()}>
           <SettingsToggleRow
@@ -598,8 +593,8 @@ export function SettingsProviders(props: { store: Store }) {
             checked={approveKeyChange()}
             disabled={submitting()}
             tv={tv()}
-            rowTestID="settings-provider-key-change-row"
-            testID="settings-provider-key-change"
+            rowTestID='settings-provider-key-change-row'
+            testID='settings-provider-key-change'
             onChange={(checked) => approveKeyChange.set(checked)}
           />
         </If>
@@ -610,7 +605,7 @@ export function SettingsProviders(props: { store: Store }) {
 
       <ConfirmDialog
         open={!!enableTarget()}
-        testID="settings-provider-enable-confirm"
+        testID='settings-provider-enable-confirm'
         title={t('sources.enable.title', { name: displayName(enableTarget()) })}
         description={enableDescription(enableTarget())}
         confirmLabel={t('sources.enable.confirm')}
@@ -631,7 +626,7 @@ export function SettingsProviders(props: { store: Store }) {
 
       <ConfirmDialog
         open={!!removeTarget()}
-        testID="settings-provider-remove-confirm"
+        testID='settings-provider-remove-confirm'
         title={t('sources.remove.title', { name: displayName(removeTarget()) })}
         description={t('sources.remove.description')}
         confirmLabel={t('sources.remove.confirm')}

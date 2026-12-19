@@ -1,10 +1,10 @@
-import { Scroll, View, signal } from 'nsh';
+import { Scroll, signal, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { UiTarget, UiText, focusClass, space, type ProductTarget } from '../src';
+import { focusClass, type ProductTarget, space, UiTarget, UiText } from '../src';
 import { CalendarChoices } from './CalendarChoices';
 import { RankingRows } from './RankingRows';
 import { SeasonChoices } from './SeasonChoices';
-import { GallerySearchRecipe, GalleryBusinessRecipes, GalleryCinemaRecipe } from './GalleryExtras';
+import { GalleryBusinessRecipes, GalleryCinemaRecipe, GallerySearchRecipe } from './GalleryExtras';
 import { RemoteCompositions } from './RemoteCompositions';
 import { FocusCompositions } from './FocusCompositions';
 
@@ -23,13 +23,13 @@ export function BusinessGallery(props: { target: ProductTarget }) {
   const group = signal('focus');
   return (
     <UiTarget.Provider value={() => props.target}>
-      <View class="flex-1 min-h-0 bg-background" testID="business-gallery">
-        <View class="flex-row flex-wrap gap-2 p-4">
+      <View class='flex-1 min-h-0 bg-background' testID='business-gallery'>
+        <View class='flex-row flex-wrap gap-2 p-4'>
           <Each of={groups} key={(item) => item.id}>
             {(item) => (
               <Button
                 class={focusClass('chip')}
-                variant="ghost"
+                variant='ghost'
                 selected={group() === item().id}
                 onPress={() => group.set(item().id)}
               >
@@ -42,8 +42,8 @@ export function BusinessGallery(props: { target: ProductTarget }) {
           <FocusCompositions target={props.target} />
         </If>
         <If when={group() === 'search'}>
-          <Scroll class="flex-1 min-h-0" contentStyle={{ padding: space('md') }}>
-            <View class="gap-6">
+          <Scroll class='flex-1 min-h-0' contentStyle={{ padding: space('md') }}>
+            <View class='gap-6'>
               <GallerySearchRecipe />
               <GalleryBusinessRecipes />
             </View>
@@ -59,8 +59,8 @@ export function BusinessGallery(props: { target: ProductTarget }) {
           <RankingRows target={props.target} />
         </If>
         <If when={group() === 'cinema'}>
-          <Scroll class="flex-1 min-h-0" contentStyle={{ padding: space('md') }}>
-            <UiText role="section">影院业务组合</UiText>
+          <Scroll class='flex-1 min-h-0' contentStyle={{ padding: space('md') }}>
+            <UiText role='section'>影院业务组合</UiText>
             <GalleryCinemaRecipe />
           </Scroll>
         </If>

@@ -1,12 +1,12 @@
 import { t } from 'nsh/i18n';
 import { View } from 'nsh';
 import { Avatar, Empty, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-longbridge';
-import { BackButton, ExpandableText, Notice, UiText, space } from '@hongguo/ui';
+import { BackButton, ExpandableText, Notice, space, UiText } from '../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';
 import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
 import { POSTER_PAGE_ROW_GAP, PosterPage } from './PosterPage';
-import { createActorPageState, type ActorPageProps } from '../pages/actor/state';
+import { type ActorPageProps, createActorPageState } from '../pages/actor/state';
 
 /** Desktop actor page: the page scroll owns profile, heading and the poster grid together. */
 export function Actor(props: ActorPageProps) {
@@ -15,30 +15,30 @@ export function Actor(props: ActorPageProps) {
     <View style={{ gap: space('sm') }}>
       <BackButton
         buttonRef={page.setBack}
-        testID="actor-back"
+        testID='actor-back'
         label={props.store.backLabel()}
-        target="desktop"
+        target='desktop'
         onPress={() => props.store.back()}
       />
-      <View testID="actor-profile" class="flex-row items-start" style={{ gap: space('md') }}>
-        <View class="shrink-0" style={{ paddingTop: space('xxs') }}>
+      <View testID='actor-profile' class='flex-row items-start' style={{ gap: space('md') }}>
+        <View class='shrink-0' style={{ paddingTop: space('xxs') }}>
           <Avatar
             src={page.data()?.actor.avatar}
             name={page.name()}
-            size="lg"
-            accessibilityLabel=""
+            size='lg'
+            accessibilityLabel=''
           />
         </View>
-        <View class="flex-1 min-w-0 gap-2" style={{ gap: space('xs'), maxWidth: 720 }}>
-          <UiText role="page" lines={2} testID="actor-name">
+        <View class='flex-1 min-w-0 gap-2' style={{ gap: space('xs'), maxWidth: 720 }}>
+          <UiText role='page' lines={2} testID='actor-name'>
             {page.name()}
           </UiText>
           <If when={page.data()?.actor.description}>
             {(description) => (
               <ExpandableText
-                testID="actor-bio"
+                testID='actor-bio'
                 text={description()}
-                tone="muted"
+                tone='muted'
                 collapsedLines={3}
               />
             )}
@@ -46,30 +46,30 @@ export function Actor(props: ActorPageProps) {
         </View>
       </View>
       <View style={{ marginTop: space('md') }}>
-        <UiText role="section" testID="actor-works-title">
+        <UiText role='section' testID='actor-works-title'>
           {t('actor.works')}
         </UiText>
       </View>
       <If when={page.loading()}>
         <PosterGridSkeleton
-          testID="actor-loading"
+          testID='actor-loading'
           label={t('actor.loadingLabel')}
           rowGap={POSTER_PAGE_ROW_GAP}
         />
       </If>
       <If when={page.error() && !page.loading()}>
         <Notice
-          testID="actor-load-error"
+          testID='actor-load-error'
           error
           message={t('actor.loadError')}
           retry={page.result.refetch}
         />
       </If>
       <If when={page.empty()}>
-        <View class="bg-surface-subtle rounded-xl">
-          <Empty testID="actor-empty">
+        <View class='bg-surface-subtle rounded-xl'>
+          <Empty testID='actor-empty'>
             <EmptyHeader>
-              <EmptyMedia variant="icon">
+              <EmptyMedia variant='icon'>
                 <Icon icon={Clapperboard} />
               </EmptyMedia>
               <EmptyTitle>{t('actor.empty')}</EmptyTitle>
@@ -83,8 +83,8 @@ export function Actor(props: ActorPageProps) {
     <PosterPage
       onEmptyFocus={page.focusBack}
       active={props.active}
-      testID="actor-results"
-      pageTestID="actor-works"
+      testID='actor-results'
+      pageTestID='actor-works'
       collection={`${props.providerId}:${props.actorId}`}
       label={t('actor.worksLabel')}
       items={page.data()?.items ?? []}
@@ -93,8 +93,7 @@ export function Actor(props: ActorPageProps) {
       focusGuard={page.focusGuard}
       frame={{ top: space('md'), gap: space('sm') }}
       caption={(drama) =>
-        drama.episode_count ? t('episode.count', { count: drama.episode_count ?? 0 }) : undefined
-      }
+        drama.episode_count ? t('episode.count', { count: drama.episode_count ?? 0 }) : undefined}
       onOpen={page.open}
       header={header}
     />

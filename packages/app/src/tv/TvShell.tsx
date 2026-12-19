@@ -1,11 +1,11 @@
-import { View, signal, cleanup, effect, type ImageAsset } from 'nsh';
+import { cleanup, effect, type ImageAsset, signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { BackHandler } from 'nsh/mobile';
-import { ConfirmDialog, SafeFrame, tvSpace } from '@hongguo/ui';
+import { ConfirmDialog, SafeFrame, tvSpace } from '../../../ui/src/index';
 import { UpdateDialog } from '../pages/updates/UpdateDialog';
 import { Pages } from './Pages';
 import { TvHeader } from './TvHeader';
-import { resolveText, text, type LocalizedText } from '../i18n';
+import { type LocalizedText, resolveText, text } from '../i18n';
 import { tvInsets } from '../shell/tv-layout';
 import { canPromptUpdate } from '../updates-flow';
 
@@ -25,10 +25,11 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
     props.store.promptUpdateDialog();
   });
   // The Web runtime does not expose native back listeners.
-  if (typeof BackHandler?.on === 'function')
+  if (typeof BackHandler?.on === 'function') {
     cleanup(BackHandler.on('press', () => props.store.handleCalendarBack()));
+  }
   return (
-    <View class="flex-1">
+    <View class='flex-1'>
       <SafeFrame insets={tvInsets()} edgeToEdge={edgeToEdge()} enabled={!props.store.playing()}>
         <If when={rootPage()}>
           <View
@@ -42,7 +43,7 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
             <TvHeader store={props.store} logoMark={props.logoMark} />
           </View>
         </If>
-        <View class="flex-1 min-h-0">
+        <View class='flex-1 min-h-0'>
           <Pages store={props.store} updates={props.updates} />
         </View>
       </SafeFrame>
@@ -51,7 +52,7 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
         title={t('shell.tvExit.title')}
         description={t('shell.tvExit.description')}
         confirmLabel={t('shell.tvExit.confirm')}
-        testID="tv-exit-confirm"
+        testID='tv-exit-confirm'
         pending={exiting()}
         error={resolveText(exitError())}
         onOpenChange={({ open }) => {

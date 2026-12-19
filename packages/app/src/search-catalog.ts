@@ -2,17 +2,17 @@ import { batch, cleanup, effect, signal } from 'nsh';
 import { t } from 'nsh/i18n';
 import {
   aggregateSearch,
-  continueAggregateSearch,
-  CoreError,
   type AggregateSearchGroup,
   type captureRequest,
+  continueAggregateSearch,
+  CoreError,
   type Drama,
   type ProviderDescriptor,
   type SearchResult,
-} from '@hongguo/core-client';
+} from '../../core-client/src/index';
 import { dramaIdentity, providerId } from './content-identity';
 import { errorMessage } from './error-messages';
-import { resolveText, text, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText, text } from './i18n';
 import { reportFailure } from './diagnostics';
 import type { ProviderRegistryState } from './provider-registry';
 
@@ -67,20 +67,21 @@ const validServerGroup = (
   expected: ProviderDescriptor,
 ): StoredSearchProviderGroup => {
   if (
-    !group ||
-    group.provider_id !== expected.provider_id ||
-    !Array.isArray(group.items) ||
-    typeof group.has_more !== 'boolean' ||
-    !['ok', 'unsupported', 'failed'].includes(group.state)
-  )
+    !group
+    || group.provider_id !== expected.provider_id
+    || !Array.isArray(group.items)
+    || typeof group.has_more !== 'boolean'
+    || !['ok', 'unsupported', 'failed'].includes(group.state)
+  ) {
     throw new CoreError('搜索来源数据无效，请重试。', 'SEARCH_GROUP_INVALID', 502);
+  }
   const state: SearchGroupState = group.state;
-  const cursor =
-    group.has_more && typeof group.next_cursor === 'string' && group.next_cursor
-      ? group.next_cursor
-      : undefined;
-  if (state === 'ok' && group.has_more && !cursor)
+  const cursor = group.has_more && typeof group.next_cursor === 'string' && group.next_cursor
+    ? group.next_cursor
+    : undefined;
+  if (state === 'ok' && group.has_more && !cursor) {
     throw new CoreError('搜索分页数据无效，请重试。', 'SEARCH_PAGE_INVALID', 502);
+  }
   return {
     providerId: group.provider_id,
     displayName: group.display_name?.trim() || expected.display_name,
@@ -143,9 +144,11 @@ export function createProviderSearch(options: {
   };
   const key = () => {
     const available = searchable();
-    return `${options.query()}\u0000${effectiveScope()}\u0000${available
-      .map((provider) => provider.provider_id)
-      .join(',')}`;
+    return `${options.query()}\u0000${effectiveScope()}\u0000${
+      available
+        .map((provider) => provider.provider_id)
+        .join(',')
+    }`;
   };
   const clearCursors = () => {
     initialAbort?.abort();
@@ -200,20 +203,26 @@ export function createProviderSearch(options: {
     continuation = false,
   ): SearchResult => {
     if (
-      !value ||
-      !Array.isArray(value.items) ||
-      typeof value.has_more !== 'boolean' ||
-      (value.has_more && (typeof value.cursor !== 'string' || !value.cursor))
-    )
+      !value
+      || !Array.isArray(value.items)
+      || typeof value.has_more !== 'boolean'
+      || (value.has_more && (typeof value.cursor !== 'string' || !value.cursor))
+    ) {
       throw new CoreError('搜索分页数据无效，请重试。', 'SEARCH_PAGE_INVALID', 502);
+    }
     const source = expected.provider_id === 'hongguo' ? 'app' : undefined;
-    if (source && value.source !== source)
+    if (source && value.source !== source) {
       throw new CoreError('搜索分页数据无效，请重试。', 'SEARCH_PAGE_INVALID', 502);
-    if (value.provider_id && value.provider_id !== expected.provider_id)
+    }
+    if (value.provider_id && value.provider_id !== expected.provider_id) {
       throw new CoreError('搜索来源与响应不一致，请重试。', 'SEARCH_PROVIDER_MISMATCH', 502);
+    }
     const offset = Number.isInteger(value.next_offset) ? value.next_offset : 0;
-    if (offset < 0 || offset > 100000 || (continuation && value.has_more && offset <= priorOffset))
+    if (
+      offset < 0 || offset > 100000 || (continuation && value.has_more && offset <= priorOffset)
+    ) {
       throw new CoreError('搜索分页数据无效，请重试。', 'SEARCH_PAGE_INVALID', 502);
+    }
     return {
       ...value,
       provider_id: expected.provider_id,
@@ -267,10 +276,9 @@ export function createProviderSearch(options: {
     initialAbort = controller;
     try {
       if (useAggregate) {
-        const selected =
-          effectiveScope() === 'all'
-            ? available
-            : available.filter((provider) => provider.provider_id === effectiveScope());
+        const selected = effectiveScope() === 'all'
+          ? available
+          : available.filter((provider) => provider.provider_id === effectiveScope());
         const result = await aggregateSearch(
           term,
           effectiveScope() === 'all' ? 'all' : selected.map((provider) => provider.provider_id),
@@ -278,14 +286,16 @@ export function createProviderSearch(options: {
         );
         if (owner !== generation || controller.signal.aborted || disposed) return;
         if (
-          !result ||
-          !Array.isArray(result.groups) ||
-          !['ok', 'partial', 'failed'].includes(result.state)
-        )
+          !result
+          || !Array.isArray(result.groups)
+          || !['ok', 'partial', 'failed'].includes(result.state)
+        ) {
           throw new CoreError('聚合搜索数据无效，请重试。', 'SEARCH_GROUP_INVALID', 502);
+        }
         const byProvider = new Map(result.groups.map((group) => [group.provider_id, group]));
-        if (byProvider.size !== result.groups.length)
+        if (byProvider.size !== result.groups.length) {
           throw new CoreError('聚合搜索数据无效，请重试。', 'SEARCH_GROUP_INVALID', 502);
+        }
         const normalized = selected.map((provider) => {
           const group = byProvider.get(provider.provider_id);
           return group ? validServerGroup(group, provider) : missingGroup(provider);
@@ -349,13 +359,14 @@ export function createProviderSearch(options: {
     const current = single();
     const group = singleGroup();
     if (
-      mode() !== 'legacy' ||
-      !current?.has_more ||
-      !group?.cursor ||
-      group.loadingMore ||
-      loading()
-    )
+      mode() !== 'legacy'
+      || !current?.has_more
+      || !group?.cursor
+      || group.loadingMore
+      || loading()
+    ) {
       return;
+    }
     const owner = generation;
     const requestKey = key();
     const controller = new AbortController();
@@ -372,8 +383,9 @@ export function createProviderSearch(options: {
         controller.signal,
         group.cursor,
       );
-      if (owner !== generation || controller.signal.aborted || disposed || requestKey !== key())
+      if (owner !== generation || controller.signal.aborted || disposed || requestKey !== key()) {
         return;
+      }
       const seen = new Set(current.items.map(dramaIdentity));
       const added = next.items.filter((item) => {
         const identity = dramaIdentity(item);
@@ -416,14 +428,15 @@ export function createProviderSearch(options: {
   const loadGroupPage = async (provider: string) => {
     const group = groups().find((value) => value.providerId === provider);
     if (
-      mode() !== 'aggregate' ||
-      !group ||
-      group.loading ||
-      group.loadingMore ||
-      !group.hasMore ||
-      !group.cursor
-    )
+      mode() !== 'aggregate'
+      || !group
+      || group.loading
+      || group.loadingMore
+      || !group.hasMore
+      || !group.cursor
+    ) {
       return;
+    }
     const owner = generation;
     const requestKey = key();
     const controller = new AbortController();
@@ -436,8 +449,9 @@ export function createProviderSearch(options: {
         group.cursor,
         controller.signal,
       );
-      if (owner !== generation || controller.signal.aborted || disposed || requestKey !== key())
+      if (owner !== generation || controller.signal.aborted || disposed || requestKey !== key()) {
         return;
+      }
       const descriptor = searchable().find((value) => value.provider_id === provider) ?? {
         provider_id: provider,
         display_name: group.displayName,
@@ -496,10 +510,12 @@ export function createProviderSearch(options: {
     }));
     try {
       const result = await aggregateSearch(options.query(), [provider], controller.signal);
-      if (owner !== generation || controller.signal.aborted || disposed || requestKey !== key())
+      if (owner !== generation || controller.signal.aborted || disposed || requestKey !== key()) {
         return;
-      if (!result || !Array.isArray(result.groups) || !result.groups.length)
+      }
+      if (!result || !Array.isArray(result.groups) || !result.groups.length) {
         throw new CoreError('搜索来源数据无效，请重试。', 'SEARCH_GROUP_INVALID', 502);
+      }
       updateGroup(provider, () => validServerGroup(result.groups[0], expected));
     } catch (failure) {
       if (owner === generation && !controller.signal.aborted && !disposed) {
@@ -527,8 +543,8 @@ export function createProviderSearch(options: {
   return {
     scope: () => effectiveScope(),
     setScope(value: string) {
-      const allowed =
-        value === 'all' || searchable().some((provider) => provider.provider_id === value);
+      const allowed = value === 'all'
+        || searchable().some((provider) => provider.provider_id === value);
       if (!allowed || effectiveScope() === value) return;
       scope.set(value);
     },
@@ -542,11 +558,11 @@ export function createProviderSearch(options: {
     allFailed: () => {
       const current = visibleGroups();
       return (
-        options.query() !== '' &&
-        mode() === 'aggregate' &&
-        !loading() &&
-        current.length > 0 &&
-        current.every((group) => group.state !== 'ok')
+        options.query() !== ''
+        && mode() === 'aggregate'
+        && !loading()
+        && current.length > 0
+        && current.every((group) => group.state !== 'ok')
       );
     },
     state: () => {
@@ -563,12 +579,12 @@ export function createProviderSearch(options: {
       const current = visibleGroups();
       return current.length
         ? {
-            provider_id: current[0]?.providerId,
-            items: current.flatMap((group) => group.items),
-            has_more: current.some((group) => group.hasMore),
-            next_offset: single()?.next_offset ?? 0,
-            ...(single()?.cursor ? { cursor: single()!.cursor } : {}),
-          }
+          provider_id: current[0]?.providerId,
+          items: current.flatMap((group) => group.items),
+          has_more: current.some((group) => group.hasMore),
+          next_offset: single()?.next_offset ?? 0,
+          ...(single()?.cursor ? { cursor: single()!.cursor } : {}),
+        }
         : undefined;
     },
     single: () => single(),

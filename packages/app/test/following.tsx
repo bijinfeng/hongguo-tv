@@ -11,7 +11,7 @@ import type {
   FollowItem,
   FollowMutationRequest,
   FollowSnapshot,
-} from '@hongguo/core-client';
+} from '../../core-client/src/index';
 
 // Synthetic service boundaries around the formal App; never real follow acceptance.
 const owner = '9007199254740993';
@@ -63,14 +63,16 @@ function fixture(
       });
       return ok({ account, library: { owner_id: owner, entries: [], favorites: [] } });
     }
-    if (url.pathname === '/api/v1/library')
+    if (url.pathname === '/api/v1/library') {
       return ok({ owner_id: account.owner_id, entries: [], favorites: [] });
-    if (url.pathname === '/api/v1/account/state')
+    }
+    if (url.pathname === '/api/v1/account/state') {
       return ok({ account, library: { owner_id: account.owner_id, entries: [], favorites: [] } });
+    }
     if (url.pathname === '/api/v1/follow') {
       if (request.method !== 'POST') {
         reads++;
-        if (failRead)
+        if (failRead) {
           return {
             status: 503,
             body: {
@@ -79,6 +81,7 @@ function fixture(
               error: 'Synthetic read unavailable',
             },
           };
+        }
         return { ...ok(snapshot()), delay: readDelay };
       }
       const input = JSON.parse(request.body || '{}') as FollowMutationRequest;
@@ -89,12 +92,12 @@ function fixture(
       if (!unconfirmed) {
         items = input.enabled
           ? [
-              ...items.filter((item) => item.series_id !== input.series_id),
-              {
-                series_id: input.series_id,
-                drama: drama(input.series_id, input.series_id === '124'),
-              },
-            ]
+            ...items.filter((item) => item.series_id !== input.series_id),
+            {
+              series_id: input.series_id,
+              drama: drama(input.series_id, input.series_id === '124'),
+            },
+          ]
           : items.filter((item) => item.series_id !== input.series_id);
       }
       return {
@@ -102,10 +105,13 @@ function fixture(
         delay: mutationDelay,
       };
     }
-    if (url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions')
+    if (
+      url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions'
+    ) {
       return ok({ items: [] });
+    }
     if (url.pathname === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
-    if (url.pathname === '/api/v1/search')
+    if (url.pathname === '/api/v1/search') {
       return ok({
         provider_id: 'hongguo',
         items: [drama('123')],
@@ -113,13 +119,15 @@ function fixture(
         next_offset: 0,
         source: 'app',
       });
-    if (url.pathname === '/api/v1/series/seasons')
+    }
+    if (url.pathname === '/api/v1/series/seasons') {
       return ok({
         items: [
           { drama: drama('123'), playable: true, upcoming: false, first_video_id: '1231' },
           { drama: drama('124', true), playable: true, upcoming: false, first_video_id: '1241' },
         ],
       });
+    }
     if (url.pathname === '/api/v1/series/detail') {
       const id = url.searchParams.get('series_id') || '123';
       return ok({
@@ -202,7 +210,7 @@ export function registerFollowingTests(
       ).toBe('已完结 · 每周三更新 · 上次看到第 4 集 · 已看到最新集');
     },
   );
-  if (target === 'tv')
+  if (target === 'tv') {
     shared(
       'follow entry focus lands on the first row action, not the refresh utility',
       async () => {
@@ -222,7 +230,8 @@ export function registerFollowingTests(
         app.dispose();
       },
     );
-  if (target === 'tv')
+  }
+  if (target === 'tv') {
     shared(
       'slow follow entry restores its enabled primary after loading without stealing newer navigation',
       async () => {
@@ -248,6 +257,7 @@ export function registerFollowingTests(
         }
       },
     );
+  }
   shared('first follow load shows the row skeleton instead of a blank page', async () => {
     // Between mount and the first snapshot the page used to render nothing at all. A waiting reader
     // needs the region it is about to get, in the geometry the rows will occupy.

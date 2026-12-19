@@ -1,15 +1,15 @@
 [package]
 name = "hongguo-fuzz"
 version = "0.0.0"
-publish = false
 edition = "2024"
+publish = false
 
 [package.metadata]
 cargo-fuzz = true
 
 [dependencies]
-libfuzzer-sys = "0.4"
 hongguo-core = { path = "../crates/core" }
+libfuzzer-sys = "0.4"
 
 [[bin]]
 name = "byte_range"

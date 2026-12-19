@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { SettingsToggleRow } from '@hongguo/ui';
+import { SettingsToggleRow } from '../../../../ui/src/index';
 import { UpdateInlineFacts } from '../../pages/updates/UpdateInline';
 
 import type { Store } from '../../store';
@@ -12,17 +12,15 @@ export function SettingsUpdates(props: { store: Store; updates: Updates }) {
       <SettingsToggleRow
         label={t('settings.updates.autoUpdate')}
         description={t('settings.updates.autoUpdateDescription')}
-        rowTestID="settings-auto-updates-row"
-        testID="settings-auto-updates"
+        rowTestID='settings-auto-updates-row'
+        testID='settings-auto-updates'
         checked={props.store.settings.autoUpdate()}
         disabled={!props.store.settings.loaded()}
         tv={false}
         onChange={(checked) => props.store.settings.setAutoUpdate(checked)}
-        error={
-          props.store.settings.failedKey() === 'autoUpdate'
-            ? props.store.settings.error()
-            : undefined
-        }
+        error={props.store.settings.failedKey() === 'autoUpdate'
+          ? props.store.settings.error()
+          : undefined}
         onRetry={props.store.settings.retry}
         retryLabel={t('settings.action.retrySave')}
       />

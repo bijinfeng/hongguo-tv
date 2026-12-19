@@ -4,7 +4,7 @@ import { createSeasonDetail, seasonEpisode } from '../../season-detail';
 import { createSeasons } from '../../seasons';
 import { createDetailFavorite } from '../../detail-favorite';
 
-import type { Drama, Episode } from '@hongguo/core-client';
+import type { Drama, Episode } from '../../../../core-client/src/index';
 import type { Store } from '../../store';
 import { dramaIdentity } from '../../content-identity';
 import { episodeMatches } from './episode-model';
@@ -31,7 +31,7 @@ export function createDetailPageState(props: DetailPageProps) {
     props.store.request,
     () => props.drama,
     active,
-    () => props.store.providerSupports(props.drama.provider_id, 'seasons'),
+    () => props.store.providerSupports(props.drama.provider_id, 'seasons') === true,
   );
   const browse = createSeasonDetail(props.store.request, seasons, active);
   const reservationOwner = {};
@@ -39,10 +39,10 @@ export function createDetailPageState(props: DetailPageProps) {
   effect(() => {
     props.store.reservationDetailActive(
       reservationOwner,
-      active() &&
-        lifecycle() === 'active' &&
-        seasons.availability() === 'upcoming' &&
-        !!seasons.selected()?.reservation_id,
+      active()
+        && lifecycle() === 'active'
+        && seasons.availability() === 'upcoming'
+        && !!seasons.selected()?.reservation_id,
     );
   });
   cleanup(() => props.store.reservationDetailActive(reservationOwner, false));
@@ -52,9 +52,9 @@ export function createDetailPageState(props: DetailPageProps) {
     props.store,
     () => {
       const summary = browse.summary();
-      return summary &&
-        dramaIdentity(summary) === dramaIdentity(seasons.selectedDrama() ?? props.drama) &&
-        summary.series_id === seasons.selectedId()
+      return summary
+          && dramaIdentity(summary) === dramaIdentity(seasons.selectedDrama() ?? props.drama)
+          && summary.series_id === seasons.selectedId()
         ? summary
         : undefined;
     },
@@ -68,8 +68,8 @@ export function createDetailPageState(props: DetailPageProps) {
   const saved = () =>
     episodes().find(
       (episode) =>
-        !episode.locked &&
-        episodeMatches(episode, {
+        !episode.locked
+        && episodeMatches(episode, {
           provider_id: resume()?.drama.provider_id,
           video_id: resume()?.video_id,
         }),
@@ -98,7 +98,7 @@ export function createDetailPageState(props: DetailPageProps) {
       episodeMatches(episode, {
         provider_id: resume()?.drama.provider_id,
         video_id: resume()?.video_id,
-      }),
+      })
     );
     if (!segmentChosen) segment.set(Math.max(0, Math.floor(index / pageSize)));
   });
@@ -107,14 +107,15 @@ export function createDetailPageState(props: DetailPageProps) {
     const drama = browse.drama();
     const member = seasonEpisode(drama, episode);
     if (
-      !active() ||
-      lifecycle() !== 'active' ||
-      !drama ||
-      drama.series_id !== seasons.selectedId() ||
-      dramaIdentity(drama) !== dramaIdentity(seasons.selectedDrama() ?? props.drama) ||
-      !member
-    )
+      !active()
+      || lifecycle() !== 'active'
+      || !drama
+      || drama.series_id !== seasons.selectedId()
+      || dramaIdentity(drama) !== dramaIdentity(seasons.selectedDrama() ?? props.drama)
+      || !member
+    ) {
       return;
+    }
     props.store.noteFocusIntent();
     props.store.play(drama, member, source);
   };
@@ -132,16 +133,16 @@ export function createDetailPageState(props: DetailPageProps) {
     seasons.availability() === 'upcoming'
       ? t('season.status.notReleased')
       : seasons.availability() === 'unavailable'
-        ? t('season.status.unavailable')
-        : !resume()?.video_id
-          ? t('episode.start.watch')
-          : saved()
-            ? resume()?.completed
-              ? t('episode.start.rewatch', { episode: saved()!.index })
-              : t('episode.start.continue', { episode: saved()!.index })
-            : startEpisode()
-              ? t('episode.start.from', { episode: startEpisode()!.index })
-              : t('episode.start.watch');
+      ? t('season.status.unavailable')
+      : !resume()?.video_id
+      ? t('episode.start.watch')
+      : saved()
+      ? resume()?.completed
+        ? t('episode.start.rewatch', { episode: saved()!.index })
+        : t('episode.start.continue', { episode: saved()!.index })
+      : startEpisode()
+      ? t('episode.start.from', { episode: startEpisode()!.index })
+      : t('episode.start.watch');
 
   const meta = () => {
     const count = episodes().length || current().episode_count;
@@ -150,10 +151,10 @@ export function createDetailPageState(props: DetailPageProps) {
       availability === 'upcoming'
         ? t('season.status.upcoming')
         : availability === 'unavailable'
-          ? t('season.status.unavailable')
-          : count
-            ? t('episode.count', { count })
-            : '',
+        ? t('season.status.unavailable')
+        : count
+        ? t('episode.count', { count })
+        : '',
       ...(current().tags ?? []),
     ]
       .filter(Boolean)
@@ -189,7 +190,7 @@ export function createDetailPageState(props: DetailPageProps) {
         episodeMatches(episode, {
           provider_id: resume()?.drama.provider_id,
           video_id: resume()?.video_id,
-        }),
+        })
       );
       if (index < 0) return;
       segment.set(Math.floor(index / pageSize));
