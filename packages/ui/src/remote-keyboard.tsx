@@ -1,6 +1,6 @@
 import { CardControl, CardControls } from './card-controls';
 import { Button } from 'nsh-longbridge';
-import { View } from 'nsh';
+import { View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { space, tvFocusClass } from './foundation';
 
@@ -15,6 +15,7 @@ export interface RemoteKeyboardProps {
   onBackspace: () => void;
   disabled?: boolean;
   testID?: string;
+  firstRef?: (ref: ViewRef) => void;
 }
 
 /** Controlled TV keyboard. It edits the caller's query and never owns search state. */
@@ -45,6 +46,7 @@ export function RemoteKeyboard(props: RemoteKeyboardProps) {
                             accessibilityLabel={key()}
                             ref={(controlNode) => {
                               control.ref(controlNode);
+                              if (row() === 0 && slot() === 0) props.firstRef?.(controlNode);
                             }}
                             onFocus={() => {
                               control.onFocus();

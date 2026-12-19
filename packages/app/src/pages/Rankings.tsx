@@ -251,13 +251,6 @@ function OfficialRankings(props: RankingsProps) {
       <If when={props.rankings.loading() && !props.rankings.data() && !props.rankings.error()}>
         <RankingsPending layout={props.layout.list} />
       </If>
-      {/* A kept board answers the previous selection; say so, but never by adding a row that
-      shifts the list under the reader's focus. */}
-      <If when={tv && props.rankings.stale()}>
-        <UiText role='meta' tone='muted'>
-          {staleMessage()}
-        </UiText>
-      </If>
       <If when={props.rankings.error() && !props.rankings.data()}>
         <Notice error message={props.rankings.error()} retry={props.rankings.retry} />
       </If>

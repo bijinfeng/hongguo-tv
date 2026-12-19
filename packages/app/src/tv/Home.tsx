@@ -345,7 +345,11 @@ export function ContinueSection(props: {
   columns?: (width: number) => number;
 }) {
   const width = signal(0);
-  const count = () => props.columns?.(width()) ?? tvColumns('continue', width());
+  const count = () =>
+    props.columns?.(width()) ?? Math.max(
+      1,
+      Math.min(2, Math.floor((width() + space('md')) / (320 * fontScale() + space('md')))),
+    );
   const rail = createContinueRail(props.store, count);
   return (
     <View

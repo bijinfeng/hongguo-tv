@@ -696,18 +696,17 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
         await app.waitFor('id:ranking-pending-0');
         const filters = boxOf(app, 'id:ranking-filters-pending')!;
         const posters = boxOf(app, 'id:ranking-pending')!;
-        expect(posters.x - (filters.x + filters.w)).toBeGreaterThanOrEqual(space('md'));
+        expect(posters.x - (filters.x + filters.w)).toBe(tvSpace('page'));
         let previousBottom = filters.y;
-        for (const [group, count] of [4, 2, 2].entries()) {
-          for (let option = 0; option < count; option++) {
-            const block = boxOf(app, `id:ranking-filter-pending-${group}-option-${option}`)!;
-            expect(block).not.toBeNull();
-            expect(block.x).toBeGreaterThanOrEqual(filters.x);
-            expect(block.x + block.w).toBeLessThanOrEqual(filters.x + filters.w);
-            expect(block.y).toBeGreaterThanOrEqual(previousBottom);
-            expect(block.h).toBe(36);
-            previousBottom = block.y + block.h;
-          }
+        for (const group of [0, 1, 2]) {
+          const block = boxOf(app, `id:ranking-filter-pending-${group}-value`)!;
+          expect(block).not.toBeNull();
+          expect(block.x).toBe(filters.x + tvSpace('heading'));
+          expect(block.x + block.w).toBe(filters.x + filters.w - tvSpace('heading'));
+          expect(block.y).toBeGreaterThanOrEqual(previousBottom);
+          expect(block.h).toBe(controlMetrics('md').height);
+          expect(block.y + block.h).toBeLessThanOrEqual(filters.y + filters.h);
+          previousBottom = block.y + block.h;
         }
         const cover = boxOf(app, 'id:ranking-pending-0')!;
         expect(cover.x).toBeGreaterThan(filters.x + filters.w);
@@ -717,6 +716,82 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
       }
     });
   }
+
+  shared('TV ranking selectors keep their values and result lane readable', async () => {
+    const option = (id: string, label: string, selected = false) => ({
+      id,
+      label,
+      selected,
+      children: [],
+      panels: [],
+    });
+    const ranks = [{
+      ...option('all', '全部', true),
+      children: [option('recommended', '推荐榜', true), option('hot', '热播榜')],
+      panels: [{
+        type: 'period',
+        label: '统计周期',
+        options: [
+          option('', '本周', true),
+          ...Array.from({ length: 23 }, (_, index) => option(`month-${index}`, `统计周期${index}`)),
+        ],
+      }],
+    }, option('comic', '漫剧')];
+    for (const profile of tvLayoutProfiles) {
+      const app = await open(entry, {
+        ...profile,
+        platform: 'macos',
+        reducedMotion: true,
+        clock: {},
+        network: {
+          '*': (request) =>
+            new URL(request.url).pathname === '/api/v1/lists/rank'
+              ? ok({
+                ranks,
+                items: [{ entry: { kind: 'drama', drama: poster } }],
+                has_more: false,
+                next_offset: 0,
+                session_id: 'ranking-layout',
+              })
+              : fixture(request),
+        },
+      });
+      try {
+        await app.waitFor('id:nav-rank');
+        await app.press('id:nav-rank');
+        await app.waitFor('id:ranking-drama:123');
+        const filters = boxOf(app, 'id:ranking-filters')!;
+        const results = boxOf(app, 'id:ranking-results')!;
+        expect(results.x - filters.x - filters.w).toBe(tvSpace('page'));
+        expect(results.y).toBe(filters.y);
+        expect(results.h).toBeGreaterThan(profile.height / 2);
+        let previousBottom = filters.y;
+        for (const group of ['rank', 'sub:["all"]', 'panel:["all"]:period:0']) {
+          const action = boxOf(app, `id:ranking-filter-${encodeURIComponent(group)}`)!;
+          expect(action.h).toBe(controlMetrics('md').height);
+          expect(action.y).toBeGreaterThan(previousBottom);
+          expect(action.x).toBe(filters.x + tvSpace('heading'));
+          expect(action.x + action.w).toBe(filters.x + filters.w - tvSpace('heading'));
+          expect(action.y + action.h).toBeLessThanOrEqual(filters.y + filters.h);
+          previousBottom = action.y + action.h;
+        }
+        expect(app.shows('role:header[推荐榜]')).toBe(true);
+        expect(app.shows('id:ranking-choice-rank-comic')).toBe(false);
+        const period = encodeURIComponent('panel:["all"]:period:0');
+        await app.press(`id:ranking-filter-${period}`);
+        await app.waitFor(`id:ranking-options-${period}`);
+        await app.wait(80);
+        await app.keyboard.press('end');
+        await app.wait(80);
+        const panel = boxOf(app, `id:ranking-options-${period}`)!;
+        const last = boxOf(app, `id:ranking-choice-${period}-month-22`)!;
+        expect(last.y).toBeGreaterThan(panel.y + tvSpace('heading'));
+        expect(last.y + last.h).toBeLessThanOrEqual(panel.y + panel.h - tvSpace('heading'));
+      } finally {
+        app.dispose();
+      }
+    }
+  });
 
   shared('TV header and root pages share the same horizontal frame', async () => {
     const app = await openShell(entry, 'dark');
@@ -751,6 +826,109 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
       app.dispose();
     }
   });
+
+  for (const profile of tvLayoutProfiles) {
+    shared(`TV discover filters leave a usable result lane in ${profile.name}`, async () => {
+      const app = await open(entry, {
+        ...profile,
+        platform: 'macos',
+        reducedMotion: true,
+        clock: {},
+        network: { '*': fixture },
+      });
+      try {
+        await app.waitFor('id:nav-discover');
+        await app.press('id:nav-discover');
+        await app.waitFor('id:filter-sort-online_time');
+        const filters = boxOf(app, 'id:category-tv-filters')!;
+        const genre = boxOf(app, 'id:filter-genre-all')!;
+        const sort = boxOf(app, 'id:filter-sort-all')!;
+        const theme = boxOf(app, 'id:discover-theme-trigger')!;
+        const calendar = boxOf(app, 'id:discover-calendar')!;
+        const results = boxOf(app, 'id:category-results')!;
+        expect(genre.x).toBe(sort.x);
+        expect(genre.h).toBe(controlMetrics('md').height);
+        expect(sort.h).toBe(genre.h);
+        expect(theme.h).toBe(genre.h);
+        expect(calendar.h).toBe(genre.h);
+        expect(calendar.y + calendar.h / 2).toBe(genre.y + genre.h / 2);
+        expect(theme.y + theme.h / 2).toBe(sort.y + sort.h / 2);
+        expect(sort.y - genre.y - genre.h).toBeGreaterThanOrEqual(tvSpace('control'));
+        expect(theme.x).toBe(calendar.x);
+        expect(theme.x + theme.w).toBeLessThanOrEqual(filters.x + filters.w);
+        expect(results.y - filters.y - filters.h).toBe(tvSpace('page'));
+        expect(results.h).toBeGreaterThan(profile.height / 3);
+      } finally {
+        app.dispose();
+      }
+    });
+  }
+
+  shared(
+    'TV discover theme chooser commits only on confirmation and restores its trigger',
+    async () => {
+      let selectedTheme = '';
+      const themes = Array.from({ length: 32 }, (_, index) => ({
+        id: `theme-${index}`,
+        label: `题材${index}`,
+      }));
+      const app = await open(entry, {
+        ...screen,
+        platform: 'macos',
+        reducedMotion: true,
+        clock: {},
+        network: {
+          '*': (request) => {
+            const url = new URL(request.url);
+            if (url.pathname !== '/api/v1/category') return fixture(request);
+            selectedTheme = url.searchParams.get('category_dim_theme') ?? '';
+            return ok({
+              items: [poster],
+              filters: [
+                { type: 'category_dim_theme', options: themes },
+                { type: 'sort', options: [{ id: 'online_time', label: '最新' }] },
+              ],
+              has_more: false,
+              session_id: 'discover-filters',
+              next_offset: 0,
+            });
+          },
+        },
+      });
+      try {
+        await app.waitFor('id:nav-discover');
+        await app.press('id:nav-discover');
+        await app.waitFor('id:filter-sort-online_time');
+        await app.press('id:discover-theme-trigger');
+        await app.waitFor('id:discover-theme-panel');
+        await app.wait(80);
+        await app.keyboard.press('end');
+        expect(selectedTheme).toBe('');
+        await app.keyboard.press('escape');
+        await app.wait(80);
+        expect(app.shows('id:discover-theme-panel')).toBe(false);
+        expect(selectedTheme).toBe('');
+        await app.keyboard.press('enter');
+        await app.waitFor('id:discover-theme-panel');
+        await app.wait(80);
+        await app.keyboard.press('end');
+        await app.keyboard.press('enter');
+        await app.waitFor('text:题材 · 题材31');
+        expect(selectedTheme).toBe('theme-31');
+        expect(app.shows('id:discover-theme-panel')).toBe(false);
+        await app.wait(80);
+        await app.keyboard.press('enter');
+        await app.waitFor('id:discover-theme-panel');
+        await app.wait(80);
+        await app.keyboard.press('enter');
+        await app.wait(80);
+        expect(app.shows('id:discover-theme-panel')).toBe(false);
+        expect(selectedTheme).toBe('theme-31');
+      } finally {
+        app.dispose();
+      }
+    },
+  );
 
   for (const colorScheme of ['dark', 'light'] as const) {
     shared(`TV shell keeps its token-owned geometry in ${colorScheme}`, async () => {
@@ -811,6 +989,31 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
       }
     });
   }
+
+  shared('TV search prioritizes the remote keyboard and keeps the editor compact', async () => {
+    const app = await open(entry, {
+      ...screen,
+      platform: 'macos',
+      reducedMotion: true,
+      clock: {},
+      network: { '*': fixture, 'POST *': () => ok({}) },
+    });
+    try {
+      await app.waitFor('id:nav-search');
+      await app.press('id:nav-search');
+      await app.waitFor('id:search-input');
+      await app.waitFor('id:search-keyboard-A');
+      const field = boxOf(app, 'id:search-field')!;
+      const keyboard = boxOf(app, 'id:search-keyboard')!;
+      expect(keyboard.y).toBeGreaterThanOrEqual(field.y + field.h + tvSpace('heading'));
+      expect(boxOf(app, 'id:search-keyboard-A')!.y).toBe(keyboard.y);
+      await app.keyboard.press('down');
+      await app.keyboard.press('enter');
+      expect(app.value('id:search-input')).toBe('A');
+    } finally {
+      app.dispose();
+    }
+  });
 }
 
 /** Desktop toolbar and navigation use official sizes, measured on the production composition. */

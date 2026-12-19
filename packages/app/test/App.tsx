@@ -2,15 +2,10 @@ import { registerLibraryFavoritesTests } from './library-favorites';
 import { registerFollowingTests } from './following';
 import { registerReservationTests } from './reservations';
 import { expect, type StubRequest, type StubResponse, test } from 'nsh/test';
-import { setLocale } from 'nsh/i18n';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { registerFocusedRemovalTests, registerSearchFocusTests } from './focused-removal';
-import { CoreError, libraryDrama } from '../../core-client/src/index';
-import { historyProgress, playbackTime } from '../src/format';
-import { playbackForeground } from '../src/playback';
-import { errorMessage } from '../src/error-messages';
-import { resolveText } from '../src/i18n';
+import { libraryDrama } from '../../core-client/src/index';
 import { openAccount, openHistory } from './navigation';
 
 const drama = {
@@ -1564,69 +1559,6 @@ export function registerApplicationTests(
   mode: TestMode = 'all',
 ) {
   const { native, shared } = hostTests(mode);
-  shared(
-    'playback time preserves minute/hour boundaries and distinguishes unknown from zero',
-    () => {
-      setLocale('zh-CN');
-      expect([0, 59, 60, 756.9, 3599, 3600, 3661].map(playbackTime)).toEqual([
-        '00:00',
-        '00:59',
-        '01:00',
-        '12:36',
-        '59:59',
-        '1:00:00',
-        '1:01:01',
-      ]);
-      expect([undefined, NaN, Infinity, -1].map(playbackTime)).toEqual([
-        '--:--',
-        '--:--',
-        '--:--',
-        '--:--',
-      ]);
-      expect(historyProgress({ episode: 0, position: 12 })).toBe('看到 00:12');
-      expect(historyProgress({ episode: 2, position: 12 })).toBe('第 2 集 · 看到 00:12');
-    },
-  );
-  shared('fullscreen lifecycle keeps playback while its window has focus', () => {
-    expect(playbackForeground('active', true, true)).toBe(true);
-    expect(playbackForeground('inactive', true, true)).toBe(true);
-    expect(playbackForeground('inactive', true, false)).toBe(false);
-    expect(playbackForeground('inactive', true, undefined)).toBe(false);
-    expect(playbackForeground('inactive', true, false, true)).toBe(true);
-    expect(playbackForeground('background', true, true)).toBe(false);
-    expect(playbackForeground('background', true, true, true)).toBe(true);
-    expect(playbackForeground('active', false, true)).toBe(false);
-  });
-  shared(
-    'request copy uses error categories, keeps raw details for diagnostics and ignores cancellation',
-    () => {
-      setLocale('zh-CN');
-      const timeout = new CoreError('raw transport details', 'UPSTREAM_TIMEOUT', 504);
-      expect(resolveText(errorMessage(timeout, 'errors.operation.search'))).toBe(
-        '搜索失败：内容服务连接超时，请重试',
-      );
-      expect(timeout.message).toBe('raw transport details');
-      expect(
-        resolveText(
-          errorMessage(new CoreError('raw', 'UNKNOWN', 401), 'errors.operation.accountAction'),
-        ),
-      ).toBe('账号操作未完成：登录状态已失效，请重新登录');
-      expect(
-        resolveText(errorMessage(new CoreError('raw', 'UNKNOWN', 429), 'errors.operation.search')),
-      ).toBe('搜索失败：请求过于频繁，请稍后再试');
-      expect(
-        resolveText(
-          errorMessage(new CoreError('raw', 'UNKNOWN', 503), 'errors.operation.detailLoad'),
-        ),
-      ).toBe('详情加载失败：服务暂时不可用，请稍后重试');
-      expect(
-        resolveText(
-          errorMessage(new Error('raw stack or server message'), 'errors.operation.recordLoad'),
-        ),
-      ).toBe('记录加载失败，请重试');
-      expect(resolveText(errorMessage({ name: 'AbortError' }, 'errors.operation.search'))).toBe('');
-    },
-  );
   if (target === 'desktop') {
     native(
       'public window fullscreen preserves playback and Escape restores its source',

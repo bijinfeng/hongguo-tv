@@ -1,15 +1,17 @@
 import { Icon } from 'nsh-icon';
 import { t } from 'nsh/i18n';
-import { CalendarDays } from 'nsh-icon-lucide';
-import { fontScale, Scroll, signal, Text, View } from 'nsh';
+import { CalendarDays, ChevronRight } from 'nsh-icon-lucide';
+import { signal, Text, View, type ViewRef } from 'nsh';
 import { Button, Skeleton } from 'nsh-longbridge';
 import {
+  ChoiceList,
   compactPosterWidth,
   controlMetrics,
   LabeledChoiceList,
   Notice,
   posterCoverHeight,
   ProviderFilter,
+  SidePanel,
   SkeletonRegion,
   space,
   textLineHeight,
@@ -26,10 +28,18 @@ import { tvColumns } from '../shell/tv-layout';
 import type { CategoryDimension } from '../category';
 import type { Store } from '../store';
 
-const RING_RESERVE = 6;
-
 function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscoverPage> }) {
   const category = props.page.category;
+  const themesOpen = signal(false);
+  const themeRefs = new Map<string, ViewRef>();
+  let themeTrigger: ViewRef | undefined;
+  const returnToTheme = () => {
+    if (props.store.activePage('discover')) themeTrigger?.focus();
+  };
+  const themeTitle = () =>
+    category.choices('category_dim_theme')
+      .find((item) => item.value === category.selection().category_dim_theme)?.title
+      ?? t('category.filter.all');
   const filterGroup = (key: CategoryDimension, label: string) => (
     <LabeledChoiceList
       target='tv'
@@ -47,47 +57,82 @@ function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscover
       }}
     />
   );
-  const topicVisibleRows = () => (fontScale() >= 1.75 ? 3 : fontScale() >= 1.25 ? 2 : 1);
   return (
     <View
       testID='category-tv-filters'
-      class='flex-row items-start rounded-xl bg-surface-subtle'
-      style={{ gap: space('sm'), paddingHorizontal: space('md'), paddingVertical: space('xs') }}
+      class='rounded-xl bg-surface-subtle'
+      style={{ gap: tvSpace('control'), padding: tvSpace('heading') }}
     >
-      <View class='flex-1 min-w-0'>{filterGroup('genre', t('category.dimension.genre'))}</View>
-      <View class='flex-1 min-w-0'>{filterGroup('sort', t('category.dimension.sort'))}</View>
-      <View class='flex-1 min-w-0'>
-        <Scroll
-          testID='discover-theme-filters'
-          style={{
-            height: controlMetrics('sm').height * topicVisibleRows()
-              + RING_RESERVE * 2
-              + space('xs') * (topicVisibleRows() - 1),
-            flexGrow: 0,
-          }}
-          contentStyle={{ paddingHorizontal: RING_RESERVE }}
-        >
-          {filterGroup('category_dim_theme', t('category.dimension.theme'))}
-        </Scroll>
-      </View>
-      <View class='shrink-0' style={{ paddingTop: RING_RESERVE }}>
+      <View class='flex-row items-center' style={{ gap: tvSpace('page') }}>
+        <View class='flex-1 min-w-0'>{filterGroup('genre', t('category.dimension.genre'))}</View>
         <Button
           testID='discover-calendar'
           class={tvFocusClass()}
-          size='sm'
+          style={{ width: '28%' }}
           variant='outline'
           onPress={() => props.store.navigate('calendar')}
           accessibilityLabel={t('nav.newReleases')}
         >
-          <Icon icon={CalendarDays} size={controlMetrics('sm').iconSize} />
+          <Icon icon={CalendarDays} size={controlMetrics('md').iconSize} />
           {t('nav.newReleases')}
         </Button>
+      </View>
+      <View class='flex-row items-center' style={{ gap: tvSpace('page') }}>
+        <View class='flex-1 min-w-0'>{filterGroup('sort', t('category.dimension.sort'))}</View>
+        <Button
+          testID='discover-theme-trigger'
+          class={`justify-between ${tvFocusClass()}`}
+          style={{ width: '28%' }}
+          variant='outline'
+          expanded={themesOpen()}
+          hasPopup
+          accessibilityLabel={`${t('category.dimension.theme')} · ${themeTitle()}`}
+          ref={(ref) => {
+            themeTrigger = ref;
+          }}
+          onFocus={() => props.store.categorySource(returnToTheme)}
+          onPress={() => {
+            props.store.noteFocusIntent();
+            themesOpen.set(true);
+          }}
+        >
+          <Text class='flex-1 min-w-0' style={{ numberOfLines: 1 }}>
+            {`${t('category.dimension.theme')} · ${themeTitle()}`}
+          </Text>
+          <Icon icon={ChevronRight} size={controlMetrics('md').iconSize} />
+        </Button>
+      </View>
+      <View class='absolute'>
+        <SidePanel
+          open={themesOpen()}
+          title={t('category.dimension.theme')}
+          testID='discover-theme-panel'
+          onOpenChange={({ open }) => themesOpen.set(open)}
+          initialFocus={() => themeRefs.get(category.selection().category_dim_theme)?.focus()}
+          returnFocus={returnToTheme}
+        >
+          <ChoiceList
+            target='tv'
+            label={t('category.dimension.theme')}
+            testID='filter-category_dim_theme'
+            value={category.selection().category_dim_theme}
+            items={category.choices('category_dim_theme')}
+            onOptionRef={(value, ref) => themeRefs.set(value, ref)}
+            onNavigate={props.store.noteFocusIntent}
+            onChange={(value) => {
+              props.store.noteFocusIntent();
+              category.change('category_dim_theme', value);
+              props.store.categorySource(returnToTheme);
+              themesOpen.set(false);
+            }}
+          />
+        </SidePanel>
       </View>
     </View>
   );
 }
 
-/** TV owns the three-column filters, live feedback and bounded shelf chrome. */
+/** TV owns remote-first filters, live feedback and bounded shelf chrome. */
 export function Discover(props: { store: Store }) {
   const page = createDiscoverPage(props.store);
   const category = page.category;

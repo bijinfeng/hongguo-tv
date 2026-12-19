@@ -1,10 +1,21 @@
 import { t } from 'nsh/i18n';
 import { Skeleton } from 'nsh-longbridge';
 import { Button } from 'nsh-longbridge';
-import { LabeledChoiceList, SkeletonRegion, space, UiText } from '../../../../ui/src/index';
-import { Scroll, View, type ViewRef } from 'nsh';
+import {
+  ChoiceList,
+  controlMetrics,
+  LabeledChoiceList,
+  SidePanel,
+  SkeletonRegion,
+  space,
+  textLineHeight,
+  tvFocusClass,
+  tvSpace,
+  UiText,
+} from '../../../../ui/src/index';
+import { Scroll, signal, Text, View, type ViewRef } from 'nsh';
 import { Icon } from 'nsh-icon';
-import { ChevronDown, ChevronUp } from 'nsh-icon-lucide';
+import { ChevronDown, ChevronRight, ChevronUp } from 'nsh-icon-lucide';
 
 import type { RankingChoices } from '../../rankings';
 
@@ -35,8 +46,7 @@ const dimensionLabel = (group: RankingChoices) =>
     ? t('rankings.dimension.subRank')
     : group.label;
 
-/** One filter row: the shared labelled option list, with this page's focus and reveal behaviour. */
-function RankingGroupSelector(props: {
+type RankingGroupSelectorProps = {
   group: RankingChoices;
   collection: string;
   layout: RankingsToolbarLayout;
@@ -46,7 +56,92 @@ function RankingGroupSelector(props: {
   onNavigate: () => void;
   onPrimary: (ref: ViewRef) => void;
   onMeasureRow: (height: number) => void;
-}) {
+};
+
+function TvRankingGroupSelector(props: RankingGroupSelectorProps) {
+  const open = signal(false);
+  const refs = new Map<string, ViewRef>();
+  let trigger: ViewRef | undefined;
+  let collection = props.collection;
+  const value = () => props.group.value ?? props.group.options[0]?.id ?? '';
+  const chosen = () => props.group.options.find((option) => option.id === value());
+  const source = () => {
+    const key = props.collection;
+    return () => {
+      if (props.active && key === props.collection) trigger?.focus();
+    };
+  };
+  return (
+    <View
+      onLayout={({ bounds }) => props.onMeasureRow(bounds.size.height)}
+      style={{ gap: tvSpace('content') }}
+    >
+      <UiText role='meta' tone='muted' lines={1}>{dimensionLabel(props.group)}</UiText>
+      <Button
+        testID={`ranking-filter-${encodeURIComponent(props.group.id)}`}
+        class={`w-full justify-between ${tvFocusClass()}`}
+        variant='outline'
+        expanded={open()}
+        hasPopup
+        disabled={!props.group.options.length}
+        accessibilityLabel={`${dimensionLabel(props.group)} · ${chosen()?.label ?? ''}`}
+        ref={(ref) => {
+          trigger = ref;
+          if (props.group.dimension === 'rank') props.onPrimary(ref);
+        }}
+        onFocus={() => {
+          trigger?.reveal({ vertical: 'nearest', animated: false });
+          props.onSource(source());
+        }}
+        onPress={() => {
+          props.onNavigate();
+          collection = props.collection;
+          open.set(true);
+        }}
+      >
+        <Text class='flex-1 min-w-0' style={{ numberOfLines: 1 }}>{chosen()?.label ?? ''}</Text>
+        <Icon icon={ChevronRight} size={controlMetrics('md').iconSize} />
+      </Button>
+      <View class='absolute'>
+        <SidePanel
+          open={open() && props.active && collection === props.collection}
+          title={dimensionLabel(props.group)}
+          testID={`ranking-options-${encodeURIComponent(props.group.id)}`}
+          onOpenChange={({ open: next }) => open.set(next)}
+          onClose={() => open.set(false)}
+          initialFocus={() => refs.get(value())?.focus()}
+          returnFocus={() => {
+            if (props.active && collection === props.collection) trigger?.focus();
+          }}
+        >
+          <ChoiceList
+            target='tv'
+            orientation='vertical'
+            label={dimensionLabel(props.group)}
+            testID={`ranking-choice-${encodeURIComponent(props.group.id)}`}
+            value={value()}
+            items={props.group.options.map((option) => ({ value: option.id, title: option.label }))}
+            onOptionRef={(id, ref) => refs.set(id, ref)}
+            onOptionFocus={(ref) => ref.reveal({ vertical: 'center', animated: false })}
+            onNavigate={props.onNavigate}
+            onChange={(next) => {
+              if (!props.active || collection !== props.collection) return;
+              props.onNavigate();
+              props.onChange(props.group.id, next);
+              collection = props.collection;
+              props.onSource(source());
+              open.set(false);
+            }}
+          />
+        </SidePanel>
+      </View>
+    </View>
+  );
+}
+
+/** One filter row: the shared labelled option list, with this page's focus and reveal behaviour. */
+function RankingGroupSelector(props: RankingGroupSelectorProps) {
+  if (props.layout.bounded) return <TvRankingGroupSelector {...props} />;
   const refs = new Map<string, ViewRef>();
   let row: ViewRef | undefined;
   const primaryFor = (group: RankingChoices) => {
@@ -150,17 +245,12 @@ export function RankingsToolbar(props: {
    * push its entries off the page.
    */
   const scrolled = () => props.height > 0;
-  /**
-   * TV pairs each name with its selector on one wrapping line; the chip rows are one column.
-   * The expanded block is the same bounded scroller on both, because the budget is what keeps
-   * the entries on screen when a ranking carries dozens of groups.
-   */
   if (props.layout.bounded) {
     return (
       <Scroll
         testID='ranking-filters'
         class='flex-1 min-h-0 rounded-xl bg-surface-subtle'
-        contentStyle={{ gap: space('sm'), padding: space('xs') }}
+        contentStyle={{ gap: tvSpace('heading'), padding: tvSpace('heading') }}
       >
         {rows()}
       </Scroll>
@@ -250,21 +340,18 @@ export function RankingsToolbarSkeleton(props: {
         testID='ranking-filters-pending'
         class='flex-1 min-h-0 rounded-xl bg-surface-subtle'
       >
-        <Scroll class='flex-1 min-h-0' contentStyle={{ gap: space('sm'), padding: space('xs') }}>
+        <Scroll
+          class='flex-1 min-h-0'
+          contentStyle={{ gap: tvSpace('heading'), padding: tvSpace('heading') }}
+        >
           <Each of={rows}>
             {(row) => (
               <View style={{ gap: space('xs') }}>
-                <Skeleton style={{ width: 72, height: 14 }} />
-                <View style={{ gap: space('xxs') }}>
-                  <Each of={widths[row()]}>
-                    {(_, index) => (
-                      <Skeleton
-                        testID={`ranking-filter-pending-${row()}-option-${index()}`}
-                        style={{ width: '100%', height: layout.skeleton.chipHeight }}
-                      />
-                    )}
-                  </Each>
-                </View>
+                <Skeleton style={{ width: 72, height: textLineHeight('meta') }} />
+                <Skeleton
+                  testID={`ranking-filter-pending-${row()}-value`}
+                  style={{ width: '100%', height: layout.skeleton.chipHeight }}
+                />
               </View>
             )}
           </Each>

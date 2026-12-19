@@ -30,7 +30,11 @@ import type { SearchSuggestion } from '../../core-client/src/index';
 
 import type { Store } from './store';
 
-export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
+export function SearchForm(props: {
+  store: Store;
+  target?: 'desktop' | 'tv';
+  onArrowDown?: () => void;
+}) {
   const suggestions = props.store.suggestions;
   const toastErrors = useErrorToast(() =>
     suggestions.open() && suggestions.error() ? t('search.suggestions.loadError') : undefined
@@ -113,6 +117,7 @@ export function SearchForm(props: { store: Store; target?: 'desktop' | 'tv' }) {
         }
         const first = suggestions.items()[0];
         if (suggestions.open() && first) rows.get(suggestionTestID(first))?.focus();
+        else props.onArrowDown?.();
       },
       { when: 'always' },
     );

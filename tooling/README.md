@@ -99,8 +99,10 @@ Examples: `cargo xtask tv emulator`, `cargo xtask tv browsing player`,
   modes select ownership, not the renderer. Keep simulated lifecycle, audio and focus cases
   in shared suites; explicit host suites add only observations that need the real platform.
 - `ui.rs` generates target-independent `SharedCore` once per invocation, including
-  single-target runs. Product-specific compositions still run for each selected layout.
-  Register nested suites through their owner only, without repeating them in app entries.
+  single-target runs. Pure package regressions in `packages/app/test/business` run once through
+  the harness entry instead of per-product shared suites. Product-specific compositions still
+  run for each selected layout. Register nested suites through their owner only, without
+  repeating them in app entries.
 - A test that can run as `*.test.tsx` belongs in `apps/*/App.test.tsx` or `ui test`, not in a new
   script.
 - A script that only writes a temporary entry and calls `nsh test` is a wrapper, not coverage;

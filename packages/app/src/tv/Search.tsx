@@ -1,4 +1,4 @@
-import { fontScale, platform, Scroll, Text, View } from 'nsh';
+import { fontScale, platform, Scroll, Text, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import {
@@ -22,7 +22,7 @@ import { PosterCollection } from './PosterCollection';
 import type { Store } from '../store';
 
 /** The remote editor shares the store draft; it does not own query or suggestion state. */
-function SearchKeyboard(props: { store: Store }) {
+function SearchKeyboard(props: { store: Store; firstRef?: (ref: ViewRef) => void }) {
   return (
     <RemoteKeyboard
       testID='search-keyboard'
@@ -32,6 +32,7 @@ function SearchKeyboard(props: { store: Store }) {
       onBackspace={() =>
         props.store.setSearchDraft(Array.from(props.store.draft()).slice(0, -1).join(''))}
       onClear={() => props.store.setSearchDraft('')}
+      firstRef={props.firstRef}
     />
   );
 }
@@ -39,6 +40,7 @@ function SearchKeyboard(props: { store: Store }) {
 /** TV owns the remote editor, its scroll lane and the independent result lane. */
 export function Search(props: { store: Store }) {
   const page = createSearchPage(props.store);
+  let keyboardFirst: ViewRef | undefined;
   const results = (
     <SearchResultCollection
       store={props.store}
@@ -69,15 +71,19 @@ export function Search(props: { store: Store }) {
             padding: tvSpace('heading'),
           }}
         >
-          <SearchForm store={props.store} target='tv' />
+          <SearchForm
+            store={props.store}
+            target='tv'
+            onArrowDown={() => keyboardFirst?.focus()}
+          />
           <SearchProviderPicker store={props.store} target='tv' />
           <Scroll
             class='flex-1 min-h-0'
             testID='search-editor-scroll'
             contentStyle={{ gap: tvSpace('section'), padding: space('xxs') }}
           >
+            <SearchKeyboard store={props.store} firstRef={(ref) => (keyboardFirst = ref)} />
             <SearchHistory store={props.store} target='tv' />
-            <SearchKeyboard store={props.store} />
           </Scroll>
         </View>
         <SearchResultColumn

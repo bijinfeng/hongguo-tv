@@ -1,31 +1,9 @@
 import { expect } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
-import { seasonEpisode } from '../src/season-detail';
 
 export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMode = 'all') {
   const { shared } = hostTests(mode);
-  shared(
-    'episode membership requires exact unique unlocked video and index within the verified owner',
-    () => {
-      const episode = { index: 1, video_id: '1001', locked: false };
-      const drama = { series_id: '100', title: '', cover: '', intro: '', episodes: [episode] };
-      expect(seasonEpisode(drama, { ...episode })).toEqual(episode);
-      expect(seasonEpisode(drama, { ...episode, index: 2 })).toBe(undefined);
-      expect(seasonEpisode(drama, { ...episode, video_id: '2001' })).toBe(undefined);
-      expect(seasonEpisode(drama, { ...episode, locked: true })).toBe(undefined);
-      expect(seasonEpisode({ ...drama, episodes: [{ ...episode, locked: true }] }, episode)).toBe(
-        undefined,
-      );
-      expect(seasonEpisode({ ...drama, episodes: [episode, episode] }, episode)).toBe(undefined);
-      expect(
-        seasonEpisode({ ...drama, episodes: [episode, { ...episode, video_id: '1002' }] }, episode),
-      ).toBe(undefined);
-      expect(seasonEpisode({ ...drama, series_id: '0' }, episode)).toBe(undefined);
-      expect(seasonEpisode(undefined, episode)).toBe(undefined);
-    },
-  );
-
   shared(
     'browsing caches only validated current details and never reads upcoming or unavailable selections',
     async () => {

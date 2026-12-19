@@ -1,15 +1,11 @@
 import { expect, type StubRequest, type StubResponse, test } from 'nsh/test';
 import { open } from '../../packages/app/test/open';
 import { registerCalendarHostTests } from '../../packages/app/test/CalendarHost';
-import {
-  registerLayoutContractTests,
-  registerTargetShellTests,
-} from '../../packages/app/test/index';
 import { registerBusinessTests } from '../../packages/app/test/business';
 
 // The harness is the Web host's own entry. The shared product suites run once per product in
-// `apps/desktop` and `apps/tv`; only behavior that needs this host's fixtures stays here, in
-// one file, so the runner opens one app at a time.
+// `apps/desktop` and `apps/tv`; this file keeps behavior that needs this host's fixtures and the
+// pure package regressions that need no product layout, so the runner opens one app at a time.
 
 test('controls keep disabled actions inert, readable covers and keyboard input', async () => {
   const app = await open('./UiPreview.tsx', {
@@ -165,6 +161,4 @@ test('tv player omits the total instead of printing a zero count', async () => {
 // already a test stub, so the same suite runs here with no fixture process.
 registerCalendarHostTests('./App.tsx', undefined, 'headless', 'desktop');
 registerCalendarHostTests('./TvApp.tsx', undefined, 'headless', 'tv');
-registerLayoutContractTests('./TvApp.tsx');
-registerTargetShellTests('tv', './TvApp.tsx', 'shared');
 registerBusinessTests();

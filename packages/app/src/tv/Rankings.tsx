@@ -5,7 +5,6 @@ import {
   compactPosterWidth,
   posterCoverHeight,
   ProviderFilter,
-  space,
   tvSpace,
 } from '../../../ui/src/index';
 
@@ -42,17 +41,18 @@ export const tvRankingsLayout: RankingsLayout = {
       showToggle: false,
     },
   },
-  frame: ({ toolbar, state, results, onHeight }) => (
+  frame: ({ title, toolbar, state, results, onHeight }) => (
     <View
       testID='rankings-page'
       onLayout={({ bounds }) => onHeight(bounds.size.height)}
       class='flex-1 min-h-0'
       style={{
-        gap: tvSpace('page'),
+        gap: tvSpace('heading'),
       }}
     >
-      <View class='flex-1 min-h-0 flex-row' style={{ gap: space('md') }}>
-        <View class='min-h-0' style={{ width: fontScale() >= 1.75 ? 184 : 144, flexShrink: 0 }}>
+      {title}
+      <View class='flex-1 min-h-0 flex-row' style={{ gap: tvSpace('page') }}>
+        <View class='min-h-0' style={{ width: fontScale() >= 1.25 ? 216 : 176, flexShrink: 0 }}>
           {toolbar}
         </View>
         <View class='flex-1 min-h-0' style={{ gap: tvSpace('heading') }}>

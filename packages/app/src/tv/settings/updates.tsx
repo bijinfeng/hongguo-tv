@@ -33,7 +33,7 @@ export function SettingsUpdates(props: { store: Store }) {
   );
 }
 
-/** The TV entry keeps the compact row; the dialog owns the whole flow. */
+/** The TV entry uses the default remote-sized control; the dialog owns the whole flow. */
 export function TvUpdateEntry(props: { store: Store }) {
   let entry: ViewRef | undefined;
   return (
@@ -44,7 +44,6 @@ export function TvUpdateEntry(props: { store: Store }) {
         entry = ref;
       }}
       variant='ghost'
-      size='sm'
       onPress={() => props.store.openUpdateDialog(() => entry?.focus())}
       accessibilityLabel={t('settings.updates.check')}
     >

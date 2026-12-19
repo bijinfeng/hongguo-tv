@@ -10,13 +10,31 @@ import {
 } from 'nsh-longbridge';
 import { fontScale, type JSX, signal, Text, token, View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { controlMetrics, focusClass, focusTextClass, space, tvFocusClass } from './foundation';
+import {
+  border,
+  controlMetrics,
+  focusClass,
+  focusTextClass,
+  space,
+  tvFocusClass,
+  UiTarget,
+} from './foundation';
 import { UiText } from './display';
 import { textLineHeight, textSize, textWeight } from './typography';
 import { SettingsPanels } from './settings-section';
 import { useErrorToast } from './error-toast';
 
 const SETTINGS_VALUE_MIN_WIDTH = 200;
+
+function settingsRowHeight() {
+  return UiTarget()() === 'tv'
+    ? controlMetrics('md', 'touch').height
+    : controlMetrics('md', 'pointer').height;
+}
+
+function settingsSurfaceHeight() {
+  return settingsRowHeight() + space('sm') * 2 + border * 2;
+}
 
 /**
  * One setting: the label and its explanation on the start side, the confirmed value or
@@ -43,6 +61,8 @@ export interface SettingsRowProps {
  */
 export function SettingsRow(props: SettingsRowProps) {
   const panel = SettingsPanels();
+  const tv = UiTarget()() === 'tv';
+  const rowHeight = settingsRowHeight;
   const toastErrors = useErrorToast(
     () => props.error,
     () => ({ title: props.label }),
@@ -62,6 +82,75 @@ export function SettingsRow(props: SettingsRowProps) {
     fontWeight: textWeight('meta'),
     color: token('muted-foreground'),
   });
+  const errorFooterContent = (
+    <>
+      <If when={!toastErrors}>
+        <Text
+          role='alert'
+          class='flex-1'
+          style={{
+            fontSize: textSize('meta'),
+            lineHeight: textLineHeight('meta'),
+            fontWeight: textWeight('meta'),
+            color: token('destructive'),
+          }}
+        >
+          {props.error}
+        </Text>
+      </If>
+      <If when={props.onRetry}>
+        <Button
+          variant='ghost'
+          size='sm'
+          class={focusClass('action')}
+          testID={props.testID ? `${props.testID}-retry` : undefined}
+          onPress={() => props.onRetry?.()}
+          accessibilityLabel={props.retryLabel ?? t('ui.action.retry')}
+        >
+          {props.retryLabel ?? t('ui.action.retry')}
+        </Button>
+      </If>
+    </>
+  );
+  const tvRow = (
+    <View
+      onLayout={({ bounds }) => {
+        if (bounds.size.width > 0) width.set(bounds.size.width);
+      }}
+      testID={props.testID}
+      class={card() ? 'rounded-md bg-card' : 'w-full'}
+      style={{ height: settingsSurfaceHeight(), paddingHorizontal: 0 }}
+    >
+      <View
+        class={`flex-1 min-w-0 items-center ${stacked() ? 'flex-col' : 'flex-row justify-between'}`}
+        style={{ gap: space(panel && stacked() ? 'sm' : 'lg') }}
+      >
+        <View class='flex-1 min-w-0'>
+          <Text style={label()}>{props.label}</Text>
+          <If when={props.description}>
+            <Text class='line-clamp-none' style={hint()}>{props.description}</Text>
+          </If>
+        </View>
+        <View
+          class={`flex-row flex-wrap justify-end ${stacked() ? 'w-full' : ''}`}
+          style={{ minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH }}
+        >
+          <If when={props.value}>
+            <UiText role={panel ? 'meta' : 'body'} tone='muted'>
+              {props.value}
+            </UiText>
+          </If>
+          {props.children}
+        </View>
+      </View>
+      <If when={props.error && (!toastErrors || props.onRetry)}>
+        <View class='flex-row flex-wrap items-center' style={{ gap: space('sm') }}>
+          {errorFooterContent}
+        </View>
+      </If>
+    </View>
+  );
+  if (tv) return tvRow;
   return (
     <Item
       onLayout={({ bounds }) => {
@@ -69,23 +158,14 @@ export function SettingsRow(props: SettingsRowProps) {
       }}
       testID={props.testID}
       variant={card() ? 'outline' : 'default'}
-      size={panel ? 'sm' : 'md'}
-      style={card()
-        ? undefined
-        : {
-          paddingHorizontal: 0,
-          borderRadius: 0,
-        }}
+      size='md'
       class={card() ? 'bg-card' : undefined}
     >
       <View
         class={`flex-1 min-w-0 ${
           stacked() ? 'flex-col items-stretch' : 'flex-row items-center justify-between'
         }`}
-        style={{
-          minHeight: controlMetrics().height,
-          gap: space(panel && stacked() ? 'sm' : 'lg'),
-        }}
+        style={{ minHeight: rowHeight(), gap: space(panel && stacked() ? 'sm' : 'lg') }}
       >
         <ItemContent>
           <ItemTitle>
@@ -205,9 +285,9 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
         class={`w-full ${tvFocusClass('row')}`}
         labelClass='w-full'
         style={{
-          minHeight: controlMetrics().height,
+          height: settingsSurfaceHeight(),
           paddingHorizontal: 0,
-          paddingVertical: space(panel ? 'sm' : 'md'),
+          paddingVertical: 0,
         }}
         testID={props.testID}
         disabled={props.disabled}

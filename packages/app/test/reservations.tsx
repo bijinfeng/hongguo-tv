@@ -2,7 +2,6 @@ import { openAccount } from './navigation';
 import { expect, type StubRequest, type StubResponse } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
-import { reservationItemId, reservationPublishLabel } from '../src/pages/reservation-labels';
 
 import type {
   Account,
@@ -254,23 +253,6 @@ export function registerReservationTests(
   const viewingWrites = (app: Awaited<ReturnType<typeof start>>) =>
     app.requests().some(({ method, url }) => method === 'POST' && url.includes('/library'));
 
-  shared(
-    'reservation labels preserve real fields and distinguish item identity from a playable series',
-    () => {
-      expect(reservationItemId(online('777', '888'))).toBe('item-777');
-      expect(reservationItemId({ ...online('777', '888'), reservation_id: undefined })).toBe(
-        'series-888',
-      );
-      expect(reservationPublishLabel({ ...upcoming('777'), publish_text: undefined })).toBe('');
-      expect(
-        reservationPublishLabel({
-          ...upcoming('777'),
-          publish_text: '预计春节上线',
-          publish_time: 1,
-        }),
-      ).toBe('预计春节上线');
-    },
-  );
   shared(
     'guest reservation page states why it is empty without account reads or writes',
     async () => {

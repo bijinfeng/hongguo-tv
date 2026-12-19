@@ -39,7 +39,7 @@
 
 自动化布局条件集中在 `packages/app/test/layout-contract.tsx`，模块复用同一组常规视口，字号边界使用独立命名的用例，便于单独筛选。修改公共布局或文字适配时运行专项；只改业务状态时运行相关模块回归。安全区统一作用于页头、正文、播控和播放面板，背景与视频可铺满画布。
 
-字号专项在 `apps/harness` 中运行 `nsh test App.test.tsx --filter 'TV text accessibility boundary'`。使用 macOS 原生宿主复核时加 `--target macos --foreground`，确保依赖前台生命周期的数据加载和焦点恢复实际执行；合成数据与 macOS 宿主结果不替代 Android TV 真机验收。
+字号专项运行 `cargo xtask ui test --target tv --filter 'TV text accessibility boundary'`（`SharedLayout` 套件，headless）。需要在真实 macOS 窗口观察时，可在生成的 Web/TV 验收项目中使用 `nsh test --target macos --foreground` 复核，确保依赖前台生命周期的数据加载和焦点恢复实际执行；合成数据与 macOS 宿主结果不替代 Android TV 真机验收。
 
 ## 焦点与遥控
 

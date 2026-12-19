@@ -1,57 +1,9 @@
 import { expect } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
-import { isFinalEpisode } from '../src/seasons';
-
-import type { Drama } from '../../core-client/src/index';
-
-const episodes = (id: string) => [
-  { index: 1, video_id: `${id}1`, locked: false },
-  { index: 2, video_id: `${id}2`, locked: false },
-];
-const drama = (id: string): Drama => ({
-  series_id: id,
-  title: `作品${id}`,
-  cover: '',
-  intro: '',
-  episode_count: 2,
-});
 
 export function registerSeasonsTests(entry = './Preview.tsx', mode: TestMode = 'all') {
   const { shared } = hostTests(mode);
-  shared(
-    'true final episode requires complete exact unlocked identities, not a missing next playable episode',
-    () => {
-      const full = { ...drama('100'), episodes: episodes('100') };
-      expect(isFinalEpisode(full, full.episodes[1])).toBe(true);
-      expect(isFinalEpisode(full, full.episodes[0])).toBe(false);
-      expect(isFinalEpisode({ ...full, episode_count: 3 }, full.episodes[1])).toBe(false);
-      expect(
-        isFinalEpisode(
-          {
-            ...full,
-            episodes: [...full.episodes, { index: 3, video_id: '1003', locked: true }],
-            episode_count: 3,
-          },
-          full.episodes[1],
-        ),
-      ).toBe(false);
-      expect(
-        isFinalEpisode(
-          { ...full, episodes: [full.episodes[1], full.episodes[1]] },
-          full.episodes[1],
-        ),
-      ).toBe(false);
-      expect(isFinalEpisode({ ...full, episode_count: undefined }, full.episodes[1])).toBe(false);
-      expect(isFinalEpisode(full, { ...full.episodes[1], video_id: '999' })).toBe(false);
-      expect(
-        isFinalEpisode(
-          { ...full, episodes: [full.episodes[0], { ...full.episodes[1], locked: true }] },
-          full.episodes[1],
-        ),
-      ).toBe(false);
-    },
-  );
   shared(
     'season selector preserves full order, exact selection and original source without media or reservation writes',
     async () => {
