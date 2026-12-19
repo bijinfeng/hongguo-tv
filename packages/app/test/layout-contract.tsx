@@ -989,6 +989,31 @@ export function registerLayoutContractTests(entry: string, mode: TestMode = 'all
       }
     });
   }
+
+  shared('TV search prioritizes the remote keyboard and keeps the editor compact', async () => {
+    const app = await open(entry, {
+      ...screen,
+      platform: 'macos',
+      reducedMotion: true,
+      clock: {},
+      network: { '*': fixture, 'POST *': () => ok({}) },
+    });
+    try {
+      await app.waitFor('id:nav-search');
+      await app.press('id:nav-search');
+      await app.waitFor('id:search-input');
+      await app.waitFor('id:search-keyboard-A');
+      const field = boxOf(app, 'id:search-field')!;
+      const keyboard = boxOf(app, 'id:search-keyboard')!;
+      expect(keyboard.y).toBeGreaterThanOrEqual(field.y + field.h + tvSpace('heading'));
+      expect(boxOf(app, 'id:search-keyboard-A')!.y).toBe(keyboard.y);
+      await app.keyboard.press('down');
+      await app.keyboard.press('enter');
+      expect(app.value('id:search-input')).toBe('A');
+    } finally {
+      app.dispose();
+    }
+  });
 }
 
 /** Desktop toolbar and navigation use official sizes, measured on the production composition. */
@@ -1067,31 +1092,6 @@ export function registerDesktopLayoutContractTests(entry: string, mode: TestMode
       expect(account.y + account.h / 2).toBe(theme!.y + theme!.h / 2);
       expect(theme!.y + theme!.h).toBe(780 - space('xs'));
       expect(app.count('role:button[我的账号]')).toBe(1);
-    } finally {
-      app.dispose();
-    }
-  });
-
-  shared('TV search prioritizes the remote keyboard and keeps the editor compact', async () => {
-    const app = await open(entry, {
-      ...screen,
-      platform: 'macos',
-      reducedMotion: true,
-      clock: {},
-      network: { '*': fixture, 'POST *': () => ok({}) },
-    });
-    try {
-      await app.waitFor('id:nav-search');
-      await app.press('id:nav-search');
-      await app.waitFor('id:search-input');
-      await app.waitFor('id:search-keyboard-A');
-      const field = boxOf(app, 'id:search-field')!;
-      const keyboard = boxOf(app, 'id:search-keyboard')!;
-      expect(keyboard.y).toBeGreaterThanOrEqual(field.y + field.h + tvSpace('section'));
-      expect(boxOf(app, 'id:search-keyboard-A')!.y).toBe(keyboard.y);
-      await app.keyboard.press('down');
-      await app.keyboard.press('enter');
-      expect(app.value('id:search-input')).toBe('A');
     } finally {
       app.dispose();
     }
