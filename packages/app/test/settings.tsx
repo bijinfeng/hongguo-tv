@@ -185,6 +185,18 @@ export function registerSettingsTests(
     app.dispose();
   });
 
+  shared('TV settings rows share one remote-sized row height', async () => {
+    if (target !== 'tv') return;
+    const app = await openSettings();
+    await selectPanel(app, 'playback');
+    await app.waitUntil(() => app.enabled('id:settings-autoplay'));
+    await app.waitFor('id:settings-rate-row');
+    const rows = ['settings-autoplay-row', 'settings-remember-row', 'settings-rate-row']
+      .map((id) => app.layout(`id:${id}`));
+    expect(rows.every(Boolean)).toBe(true);
+    expect(new Set(rows.map((row) => row!.height)).size).toBe(1);
+  });
+
   shared('settings: a stored theme and speed survive a new mount', async () => {
     const first = await openSettings();
     // TV lays both choices on the row itself as segments; desktops open the anchored select.

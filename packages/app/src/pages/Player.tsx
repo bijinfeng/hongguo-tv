@@ -666,6 +666,23 @@ export function Player(props: {
     ];
     return () => removers.forEach((remove) => remove());
   });
+  effect(() => {
+    if (
+      !tv
+      || !active()
+      || panel()
+      || more()
+      || menuOpen()
+      || layer() !== 'hidden'
+    ) {
+      return;
+    }
+    const removers = [
+      keymap.bind('up', openEpisodes, { when: 'notEditing' }),
+      keymap.bind('down', showControls, { when: 'notEditing' }),
+    ];
+    return () => removers.forEach((remove) => remove());
+  });
   cleanup(() => {
     disposed = true;
     leaving = true;
@@ -1039,7 +1056,7 @@ export function Player(props: {
                       {t('player.seekPreview', { time: timeLabel(preview() ?? position()) })}
                     </CinemaText>
                   </If>
-                  <View class='flex-row items-center' style={{ gap: 14 }}>
+                  <View class='flex-row items-center' style={{ gap: space('sm') }}>
                     <CinemaSlider
                       testID='player-timeline'
                       label={t('player.progress')}

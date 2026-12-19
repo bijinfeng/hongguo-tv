@@ -227,13 +227,39 @@ export function registerRankingsTests(entry = './Preview.tsx', mode: TestMode = 
         // The filter block is collapsed by default; the later panel groups appear once expanded.
         if (app.shows('id:ranking-filters-toggle')) await app.press('id:ranking-filters-toggle');
         const finalGroup = 'panel:["dense"]:group-31:31';
-        // Both hosts list every option as a chip: TV replaced its single-select popup with the
-        // same inline rows, so the next option is one press away on either target.
         const chosen = 'choice-31b';
-        await app.press(`id:ranking-choice-${encodeURIComponent(finalGroup)}-${chosen}`);
+        if (target === 'tv') {
+          await app.scroll('id:ranking-filters', 4000);
+          await app.press(`id:ranking-filter-${encodeURIComponent(finalGroup)}`);
+          await app.waitFor(`id:ranking-options-${encodeURIComponent(finalGroup)}`);
+          await app.wait(80);
+          await app.keyboard.press('down');
+          expect(app.texts().some((text) => text.includes(`rank_panel=${chosen}`))).toBe(false);
+          await app.keyboard.press('escape');
+          await app.wait(80);
+          await app.keyboard.press('enter');
+          await app.waitFor(`id:ranking-options-${encodeURIComponent(finalGroup)}`);
+        }
+        if (target === 'tv') {
+          await app.wait(80);
+          await app.keyboard.press('down');
+          await app.keyboard.press('enter');
+        } else {
+          await app.press(`id:ranking-choice-${encodeURIComponent(finalGroup)}-${chosen}`);
+        }
         await app.waitUntil(() =>
           app.texts().some((text) => text.includes(`rank_panel=${chosen}`))
         );
+        if (target === 'tv') {
+          await app.wait(80);
+          await app.keyboard.press('enter');
+          await app.waitFor(`id:ranking-options-${encodeURIComponent(finalGroup)}`);
+          await app.wait(80);
+          await app.keyboard.press('enter');
+          await app.wait(80);
+          expect(app.shows(`id:ranking-options-${encodeURIComponent(finalGroup)}`)).toBe(false);
+          expect(app.shows('text:筛选值31B')).toBe(true);
+        }
         await app.press('id:ranking-drama:1');
         await app.waitFor('text:opened:drama:1');
         // TV continuation is driven by native card focus and covered by RankingsAcceptance.

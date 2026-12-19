@@ -115,7 +115,7 @@ export function Detail(props: DetailPageProps) {
               <ExpandableText
                 testID='detail-intro'
                 text={current().intro || t('detail.synopsis.empty')}
-                collapsedLines={3}
+                collapsedLines={2}
               />
               <View class='flex-row flex-wrap items-center' style={{ gap: space('xs') }}>
                 <Button
@@ -200,7 +200,6 @@ function TvEpisodeGrid(props: {
         />
         <Button
           variant='ghost'
-          size='sm'
           class={tvFocusClass()}
           style={{ alignSelf: 'flex-start' }}
           disabled={!page.resume()}

@@ -683,7 +683,7 @@ export function Calendar(props: {
                   flexShrink: 0,
                 }
                 : {
-                  height: Math.max(controlMetrics('sm').height, dateContentHeight()) + space('md'),
+                  height: Math.max(controlMetrics().height, dateContentHeight()) + space('md'),
                   flexShrink: 0,
                 }}
               contentStyle={desktop
@@ -737,7 +737,7 @@ export function Calendar(props: {
                       };
                       return (
                         <DateChoice
-                          size={desktop ? 'lg' : 'sm'}
+                          size={desktop ? 'lg' : undefined}
                           target={desktop ? undefined : 'tv'}
                           strip={desktop}
                           stripDay={desktop && sameMonth(value())}

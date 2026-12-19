@@ -50,6 +50,7 @@ export interface ChoiceListProps {
  */
 export function ChoiceList(props: ChoiceListProps) {
   const refs = new Map<string, ViewRef>();
+  const size = () => props.target === 'tv' ? 'md' : 'sm';
   const source = (value: string) => props.restoreFor?.(value) ?? (() => refs.get(value)?.focus());
   return (
     <ThemeScope tokens={{ 'link-hover-underline': 0 }} style={{ paddingVertical: RING_RESERVE }}>
@@ -96,12 +97,12 @@ export function ChoiceList(props: ChoiceListProps) {
                         style={selected()
                           ? {
                             backgroundColor: token('choice-selected'),
-                            borderRadius: controlMetrics('sm').radius,
+                            borderRadius: controlMetrics(size()).radius,
                           }
                           : undefined}
                       >
                         <Button
-                          size='sm'
+                          size={size()}
                           variant={selected() ? 'link' : 'ghost'}
                           testID={props.testID
                             ? `${props.testID}-${item().value || 'all'}`
@@ -172,7 +173,7 @@ export function LabeledChoiceList(
             width: props.compactLabel
               ? Math.ceil(textSize('meta') * 2 * fontScale()) + space('xs')
               : LABEL_GUTTER,
-            height: optionHeight() + RING_RESERVE * 2,
+            height: controlMetrics(props.target === 'tv' ? 'md' : 'sm').height + RING_RESERVE * 2,
           }}
       >
         <UiText role='meta' tone='muted' lines={1}>
@@ -195,6 +196,3 @@ const LABEL_GUTTER = 72;
 
 /** Room for the option's focus outline: 2 units wide at a 4-unit offset. */
 const RING_RESERVE = 6;
-
-/** The option row's `sm` height; the name column matches it so its text shares that centre line. */
-const optionHeight = () => controlMetrics('sm').height;

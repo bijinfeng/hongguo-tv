@@ -34,7 +34,8 @@ const rowFrame = () => ({
 export function Following(props: { store: Store }) {
   const page = createFollowingPageState(props);
   const width = signal(0);
-  const columns = () => (width() >= 2 * 360 * fontScale() + tvSpace('heading') ? 2 : 1);
+  const columns = () =>
+    page.items().length > 1 && width() >= 2 * 360 * fontScale() + tvSpace('heading') ? 2 : 1;
   const claimEntry = () => {
     if (!page.active() || !page.signedIn()) return;
     const first = page.items()[0];

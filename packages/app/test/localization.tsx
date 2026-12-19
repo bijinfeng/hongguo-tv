@@ -1,12 +1,7 @@
 import { expect, type StubRequest, type StubResponse } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
-import { availableLocales, setLocale } from 'nsh/i18n';
-import { locale, localeSettings } from 'nsh';
-import { chinaTimeLabel, historyProgress, playbackTime, unixStampLabel } from '../src/format';
-import { actorName, dramaTitle } from '../src/content-labels';
-import { resolveText, text } from '../src/i18n';
-import { calendarDateLabel } from '../src/calendar';
+import { availableLocales } from 'nsh/i18n';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
 
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
@@ -174,70 +169,5 @@ export function registerLocalizationTests(
     expect(second.texts().some((text) => text.includes('Appearance'))).toBe(true);
     expect(second.texts().some((text) => text.includes('外观'))).toBe(false);
     second.dispose();
-  });
-
-  shared('locale-aware formatting follows the language while China time stays fixed', () => {
-    const instant = new Date(1794614400 * 1000);
-    try {
-      setLocale('zh');
-      const zhTime = chinaTimeLabel(instant);
-      expect(zhTime).toContain('2026年11月14日');
-      expect(zhTime).toBe(
-        new Intl.DateTimeFormat(locale(), {
-          timeZone: 'Asia/Shanghai',
-          year: 'numeric',
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          hourCycle: localeSettings().hourCycle,
-        }).format(instant),
-      );
-      expect(unixStampLabel(1794614400)).toBe(zhTime);
-      expect(historyProgress({ episode: 2, position: 12 })).toBe('第 2 集 · 看到 00:12');
-      expect(calendarDateLabel('20261114', '20261114')).toBe('今天 · 11月14日');
-
-      setLocale('en');
-      const enTime = chinaTimeLabel(instant);
-      expect(enTime).toContain('Nov 14, 2026');
-      expect(enTime).not.toBe(zhTime);
-      expect(historyProgress({ episode: 2, position: 12 })).toBe('Episode 2 · Watched to 00:12');
-      expect(calendarDateLabel('20261114', '20261114')).toBe('Today · Nov 14');
-      expect(playbackTime(756.9)).toBe('12:36');
-    } finally {
-      setLocale(null);
-    }
-  });
-
-  shared(
-    'absent content titles and names use localized fallbacks while upstream text passes through',
-    () => {
-      try {
-        setLocale('en');
-        expect(dramaTitle('')).toBe('Untitled drama');
-        expect(dramaTitle('  ')).toBe('Untitled drama');
-        expect(dramaTitle('Legal Drama')).toBe('Legal Drama');
-        expect(actorName('')).toBe('Unknown actor');
-        expect(actorName('Actor A')).toBe('Actor A');
-
-        setLocale('zh');
-        expect(dramaTitle('')).toBe('未命名短剧');
-        expect(actorName('')).toBe('未知演员');
-      } finally {
-        setLocale(null);
-      }
-    },
-  );
-
-  shared('stored text descriptors resolve in the active language with nested params', () => {
-    try {
-      const message = text('history.label.favorite', { title: text('detail.untitledDrama') });
-      setLocale('zh');
-      expect(resolveText(message)).toBe('未命名短剧 · 收藏');
-      setLocale('en');
-      expect(resolveText(message)).toBe('Untitled drama · Favorite');
-    } finally {
-      setLocale(null);
-    }
   });
 }

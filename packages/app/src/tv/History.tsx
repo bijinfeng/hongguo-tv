@@ -44,7 +44,8 @@ import type { Store } from '../store';
 export function History(props: { store: Store }) {
   const page = createHistoryPageState(props);
   const width = signal(0);
-  const columns = () => (width() >= 2 * 360 * fontScale() + tvSpace('heading') ? 2 : 1);
+  const columns = () =>
+    page.entries().length > 1 && width() >= 2 * 360 * fontScale() + tvSpace('heading') ? 2 : 1;
   let statisticsClose: ViewRef | undefined;
   return (
     <>

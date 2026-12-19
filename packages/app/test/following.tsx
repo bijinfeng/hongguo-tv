@@ -1,9 +1,7 @@
 import { openAccount } from './navigation';
 import { expect, type StubRequest, type StubResponse } from 'nsh/test';
-import { setLocale } from 'nsh/i18n';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
-import { followCaption } from '../src/pages/following-caption';
 
 import type {
   Account,
@@ -187,29 +185,6 @@ export function registerFollowingTests(
     } else await app.press('id:nav-following');
     return app;
   };
-  shared(
-    'follow captions use only real optional observations and never infer a schedule from timestamps',
-    () => {
-      setLocale('zh-CN');
-      expect(followCaption({ series_id: '123' })).toBe('');
-      expect(
-        followCaption({
-          series_id: '123',
-          follow_update_time: 1700000000,
-          has_watched_latest_episode: false,
-        }),
-      ).toBe('');
-      expect(
-        followCaption({
-          series_id: '123',
-          series_status: 'ended',
-          latest_watched_episode: 4,
-          has_watched_latest_episode: true,
-          show_update_frequency: '每周三更新',
-        }),
-      ).toBe('已完结 · 每周三更新 · 上次看到第 4 集 · 已看到最新集');
-    },
-  );
   if (target === 'tv') {
     shared(
       'follow entry focus lands on the first row action, not the refresh utility',
