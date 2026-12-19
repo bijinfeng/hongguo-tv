@@ -11,14 +11,15 @@ export function parseStoredAnnouncement(
   try {
     const value = JSON.parse(raw) as Partial<UpdateAnnouncement> | null;
     if (
-      !value ||
-      value.version !== installedVersion ||
-      typeof value.seen !== 'boolean' ||
-      (value.notes !== undefined &&
-        value.notes !== null &&
-        (typeof value.notes !== 'string' || value.notes.length > 16 * 1024))
-    )
+      !value
+      || value.version !== installedVersion
+      || typeof value.seen !== 'boolean'
+      || (value.notes !== undefined
+        && value.notes !== null
+        && (typeof value.notes !== 'string' || value.notes.length > 16 * 1024))
+    ) {
       return undefined;
+    }
     return {
       version: value.version,
       seen: value.seen,
@@ -55,19 +56,21 @@ export function mapAndroidInstallation(
   info: AndroidUpdateInfo,
   awaitingPermission: boolean,
 ): AndroidInstallation {
-  if (awaitingPermission)
+  if (awaitingPermission) {
     return info.permission
       ? { state: 'ready', awaitingPermission: false }
       : { state: 'permission', awaitingPermission: true };
+  }
   if (info.state === 'success') return { state: 'success', awaitingPermission: false };
   if (info.state === 'installing') return { state: 'installing', awaitingPermission: false };
   // Host probe messages are opaque diagnostic detail; the controller maps failures to catalog copy.
-  if (info.state === 'installError')
+  if (info.state === 'installError') {
     return {
       state: 'installError',
       awaitingPermission: false,
       message: info.message,
     };
+  }
   return info.permission
     ? { state: 'ready', awaitingPermission: false }
     : { state: 'permission', awaitingPermission: true };
@@ -89,16 +92,18 @@ export function snapshotCandidate(snapshot: AndroidUpdateSnapshot): AppUpdate | 
   const manifest = snapshot.manifest;
   const size = manifest?.platforms?.android?.size;
   if (
-    !manifest ||
-    typeof manifest.version !== 'string' ||
-    !manifest.version ||
-    typeof size !== 'number' ||
-    !Number.isSafeInteger(size) ||
-    size <= 0
-  )
+    !manifest
+    || typeof manifest.version !== 'string'
+    || !manifest.version
+    || typeof size !== 'number'
+    || !Number.isSafeInteger(size)
+    || size <= 0
+  ) {
     return undefined;
-  const notes =
-    typeof manifest.notes === 'string' && manifest.notes.trim() ? manifest.notes : undefined;
+  }
+  const notes = typeof manifest.notes === 'string' && manifest.notes.trim()
+    ? manifest.notes
+    : undefined;
   return { version: manifest.version, size, canInstall: true, ...(notes ? { notes } : {}) };
 }
 

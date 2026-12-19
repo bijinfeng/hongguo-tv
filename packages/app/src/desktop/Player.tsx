@@ -4,7 +4,7 @@ import { SeasonEpisodes } from './SeasonEpisodes';
 import { createPlayerWindow } from './player-window';
 import { desktopSidebarWidth } from '../shell/ContentColumn';
 
-import type { Drama, Episode } from '@hongguo/core-client';
+import type { Drama, Episode } from '../../../core-client/src/index';
 import type { PlayerViewLayout } from '../pages/player/layout';
 import type { Store } from '../store';
 

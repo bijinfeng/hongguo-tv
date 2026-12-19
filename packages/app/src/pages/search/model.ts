@@ -23,28 +23,28 @@ export function createSearchPageModel(store: Store) {
   });
   const discoveryFamily = (id: string) =>
     (store.discoveryData()?.boards ?? []).find((board) =>
-      board.items.some((item) => dramaIdentity(item) === id),
+      board.items.some((item) => dramaIdentity(item) === id)
     )?.id;
   const suggestions = computed(() => {
     const searchable = store
       .providers()
       .filter(
         (provider) =>
-          provider.enabled &&
-          provider.capabilities.search &&
-          provider.routes.some((route) => route.enabled),
+          provider.enabled
+          && provider.capabilities.search
+          && provider.routes.some((route) => route.enabled),
       );
-    const selected =
-      searchable.length <= 1
-        ? searchable[0]
-        : searchable.find((provider) => provider.provider_id === store.searchScope());
+    const selected = searchable.length <= 1
+      ? searchable[0]
+      : searchable.find((provider) => provider.provider_id === store.searchScope());
     // Query-free guesses come from the built-in discovery snapshot, not from every source.
     // Showing them under another source would misattribute them; "all" must stay neutral.
     if (
-      (searchable.length > 1 && store.searchScope() === 'all') ||
-      selected?.provider_id !== 'hongguo'
-    )
+      (searchable.length > 1 && store.searchScope() === 'all')
+      || selected?.provider_id !== 'hongguo'
+    ) {
       return [];
+    }
     const seen = new Set(store.recent.items());
     return (store.discoveryData()?.guesses ?? []).filter((item) => {
       const query = item.query || item.title;
@@ -61,8 +61,8 @@ export function createSearchPageModel(store: Store) {
     return short && comic
       ? t('search.discovery.titleMixed')
       : comic
-        ? t('search.discovery.titleComic')
-        : t('search.discovery.titleShort');
+      ? t('search.discovery.titleComic')
+      : t('search.discovery.titleShort');
   };
   let more: ViewRef | undefined;
   const captures = new Map<string, () => void>();
@@ -88,12 +88,13 @@ export function createSearchPageModel(store: Store) {
   // The page opens search, so a terminal page hands focus back to the field.
   const terminalFocus = () => {
     if (
-      store.activePage('search') &&
-      store.results.state() === 'ready' &&
-      store.catalog()?.has_more === false &&
-      !store.moreError()
-    )
+      store.activePage('search')
+      && store.results.state() === 'ready'
+      && store.catalog()?.has_more === false
+      && !store.moreError()
+    ) {
       store.focusSearchInput();
+    }
   };
   const append = () => {
     moreIntent = { query: store.query(), owns: store.focusGuard() };

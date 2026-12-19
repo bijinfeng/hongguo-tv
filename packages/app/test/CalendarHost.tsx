@@ -1,4 +1,4 @@
-import { expect, test, type App } from 'nsh/test';
+import { type App, expect, test } from 'nsh/test';
 import { open } from './open';
 import { calendarFixture } from './calendar-fixture';
 
@@ -11,15 +11,14 @@ export function registerCalendarHostTests(
   host: CalendarHostTarget,
   product: 'desktop' | 'tv' = host === 'android' ? 'tv' : 'desktop',
 ) {
-  const sizes =
-    host === 'android'
-      ? [undefined]
-      : product === 'tv'
-        ? [{ width: 1920, height: 1080 }]
-        : [
-            { width: 1180, height: 780 },
-            { width: 1440, height: 1000 },
-          ];
+  const sizes = host === 'android'
+    ? [undefined]
+    : product === 'tv'
+    ? [{ width: 1920, height: 1080 }]
+    : [
+      { width: 1180, height: 780 },
+      { width: 1440, height: 1000 },
+    ];
   const readCount = (source: ReturnType<typeof calendarFixture>, prefix: string) =>
     source.reads.filter((path) => path.startsWith(prefix)).length;
   const enterCalendar = async (app: App) => {
@@ -33,7 +32,7 @@ export function registerCalendarHostTests(
     expect(source.reads.some((path) => /\/play\/|\/lists\/rank/.test(path))).toBe(false);
     expect(source.reads.some((path) => /series_id=30[12]|series_id=311/.test(path))).toBe(false);
   };
-  for (const size of sizes)
+  for (const size of sizes) {
     for (const colorScheme of ['light', 'dark'] as const) {
       const suffix = `${product}-${size?.width ?? 'device'}-${colorScheme}`;
       const settings = (source: ReturnType<typeof calendarFixture>) => ({
@@ -169,53 +168,61 @@ export function registerCalendarHostTests(
           app.dispose();
         });
       }
-      test(`calendar ${host} ${suffix}: virtualized offscreen detail and cached date/mode scroll anchors`, async () => {
-        const source = calendarFixture({ longLists: true });
-        const app = await open(entry, settings(source));
-        await enterCalendar(app);
-        await app.scroll('id:calendar-results', product === 'tv' ? 5200 : 6000);
-        await app.wait(200);
-        const later = Array.from({ length: product === 'tv' ? 32 : 12 }, (_, i) =>
-          String((product === 'tv' ? 520 : 540) + i),
-        ).find((id) => app.shows(`id:calendar-released-${id}`));
-        expect(later !== undefined).toBe(true);
-        await capture(app, 'calendar-offscreen');
-        await app.press(`id:calendar-released-${later}`);
-        await app.waitFor(`id:episode-${later}1`);
-        await app.back();
-        await app.waitFor(`id:calendar-released-${later}`);
-        await app.wait(200);
-        await capture(app, 'calendar-offscreen-return');
-        await app.keyboard.press('enter');
-        await app.waitFor(`id:episode-${later}1`);
-        await app.back();
-        await app.waitFor(`id:calendar-released-${later}`);
-        await app.press('id:calendar-date-20261115');
-        await app.waitFor('id:calendar-upcoming-311');
-        await app.press('id:calendar-date-20261114');
-        await app.waitFor(`id:calendar-released-${later}`);
-        expect(
-          source.reads.filter((path) => path === '/api/v1/lists/calendar?date=20261115').length,
-        ).toBe(1);
-        expect(source.reads.filter((path) => path === '/api/v1/lists/calendar').length).toBe(1);
-        await app.press('id:calendar-mode-new');
-        await app.waitFor('id:calendar-released-700');
-        await app.scroll('id:calendar-results', product === 'tv' ? 5200 : 6000);
-        await app.wait(200);
-        const newLater = Array.from({ length: product === 'tv' ? 32 : 12 }, (_, i) =>
-          String((product === 'tv' ? 720 : 740) + i),
-        ).find((id) => app.shows(`id:calendar-released-${id}`));
-        expect(newLater !== undefined).toBe(true);
-        await app.press('id:calendar-mode-calendar');
-        await app.waitFor(`id:calendar-released-${later}`);
-        await app.press('id:calendar-mode-new');
-        await app.waitFor(`id:calendar-released-${newLater}`);
-        expect(source.reads.filter((path) => path === '/api/v1/lists/new?gender=2').length).toBe(1);
-        await capture(app, 'mode-scroll-cached');
-        readonly(source);
-        app.dispose();
-      }, 60000);
-      for (const newerIntent of [false, true])
+      test(
+        `calendar ${host} ${suffix}: virtualized offscreen detail and cached date/mode scroll anchors`,
+        async () => {
+          const source = calendarFixture({ longLists: true });
+          const app = await open(entry, settings(source));
+          await enterCalendar(app);
+          await app.scroll('id:calendar-results', product === 'tv' ? 5200 : 6000);
+          await app.wait(200);
+          const later = Array.from(
+            { length: product === 'tv' ? 32 : 12 },
+            (_, i) => String((product === 'tv' ? 520 : 540) + i),
+          ).find((id) => app.shows(`id:calendar-released-${id}`));
+          expect(later !== undefined).toBe(true);
+          await capture(app, 'calendar-offscreen');
+          await app.press(`id:calendar-released-${later}`);
+          await app.waitFor(`id:episode-${later}1`);
+          await app.back();
+          await app.waitFor(`id:calendar-released-${later}`);
+          await app.wait(200);
+          await capture(app, 'calendar-offscreen-return');
+          await app.keyboard.press('enter');
+          await app.waitFor(`id:episode-${later}1`);
+          await app.back();
+          await app.waitFor(`id:calendar-released-${later}`);
+          await app.press('id:calendar-date-20261115');
+          await app.waitFor('id:calendar-upcoming-311');
+          await app.press('id:calendar-date-20261114');
+          await app.waitFor(`id:calendar-released-${later}`);
+          expect(
+            source.reads.filter((path) => path === '/api/v1/lists/calendar?date=20261115').length,
+          ).toBe(1);
+          expect(source.reads.filter((path) => path === '/api/v1/lists/calendar').length).toBe(1);
+          await app.press('id:calendar-mode-new');
+          await app.waitFor('id:calendar-released-700');
+          await app.scroll('id:calendar-results', product === 'tv' ? 5200 : 6000);
+          await app.wait(200);
+          const newLater = Array.from(
+            { length: product === 'tv' ? 32 : 12 },
+            (_, i) => String((product === 'tv' ? 720 : 740) + i),
+          ).find((id) => app.shows(`id:calendar-released-${id}`));
+          expect(newLater !== undefined).toBe(true);
+          await app.press('id:calendar-mode-calendar');
+          await app.waitFor(`id:calendar-released-${later}`);
+          await app.press('id:calendar-mode-new');
+          await app.waitFor(`id:calendar-released-${newLater}`);
+          expect(source.reads.filter((path) => path === '/api/v1/lists/new?gender=2').length).toBe(
+            1,
+          );
+          await capture(app, 'mode-scroll-cached');
+          readonly(source);
+          app.dispose();
+        },
+        60000,
+      );
+      for (const newerIntent of [false, true]) {
         test(`calendar ${host} ${suffix}: exact retry and automatic empty advancement reach the terminal page${newerIntent ? ' without overriding a newer date' : ''}`, async () => {
           const source = calendarFixture({ terminalDelayMs: 1200 });
           const app = await open(entry, settings(source));
@@ -240,7 +247,7 @@ export function registerCalendarHostTests(
             // The retry's sparse answer advances through the independent cursors on the page's
             // own fill check, ending on the delayed terminal page.
             await app.waitUntil(() =>
-              source.reads.some((path) => path.includes('subscribe_offset=23&offset=24')),
+              source.reads.some((path) => path.includes('subscribe_offset=23&offset=24'))
             );
           }
           await app.waitUntil(() => source.terminalReads() === 1);
@@ -267,5 +274,7 @@ export function registerCalendarHostTests(
           readonly(source);
           app.dispose();
         });
+      }
     }
+  }
 }

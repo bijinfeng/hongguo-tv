@@ -1,3 +1,3 @@
 import { mount } from 'nsh';
-import { UpdatesStateFixture } from '@hongguo/app/testing/updates-state';
+import { UpdatesStateFixture } from '../../packages/app/test/UpdatesState';
 mount(() => <UpdatesStateFixture />);

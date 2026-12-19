@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Avatar, Button } from 'nsh-longbridge';
-import { controlMetrics, radius } from '@hongguo/ui';
+import { controlMetrics, radius } from '../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { User } from 'nsh-icon-lucide';
 import { token, View, type ViewRef } from 'nsh';
@@ -31,9 +31,9 @@ export function AccountButton(props: { store: Store }) {
       }}
     >
       <Button
-        testID="nav-account"
+        testID='nav-account'
         variant={current() ? 'link' : 'ghost'}
-        size="md"
+        size='md'
         style={{
           width: ACCOUNT_AVATAR_SIZE,
           height: ACCOUNT_AVATAR_SIZE,
@@ -53,9 +53,9 @@ export function AccountButton(props: { store: Store }) {
           src={signedIn() ? profile()?.avatar : undefined}
           name={name()}
           fallback={name() ? undefined : <Icon icon={User} size={controlMetrics('md').iconSize} />}
-          size="md"
+          size='md'
           style={{ width: ACCOUNT_AVATAR_SIZE, height: ACCOUNT_AVATAR_SIZE }}
-          accessibilityLabel=""
+          accessibilityLabel=''
         />
       </Button>
     </View>

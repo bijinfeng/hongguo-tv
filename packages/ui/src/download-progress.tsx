@@ -20,7 +20,7 @@ export function formatDownloadBytes(received: number, total?: number): string {
 /** Byte counts alone for rows that carry status and actions on the same line. */
 export function DownloadProgressText(props: DownloadProgressProps) {
   return (
-    <UiText role="numeric" tone="muted" testID={props.testID}>
+    <UiText role='numeric' tone='muted' testID={props.testID}>
       {formatDownloadBytes(props.received, props.total)}
     </UiText>
   );

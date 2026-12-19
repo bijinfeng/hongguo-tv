@@ -1,9 +1,9 @@
-import { CardControls, PosterCard } from '@hongguo/ui';
-import { View, cleanup, computed, effect, signal, type JSX, type ViewRef } from 'nsh';
+import { CardControls, PosterCard } from '../../../../ui/src/index';
+import { cleanup, computed, effect, type JSX, signal, View, type ViewRef } from 'nsh';
 import { createCollectionModel } from './model';
 import { dramaTitle } from '../../content-labels';
 
-import type { Drama } from '@hongguo/core-client';
+import type { Drama } from '../../../../core-client/src/index';
 import type { CollectionModel, CollectionModelOptions, CollectionRow } from './model';
 
 /** What a page tells its collection, whichever product view draws it. */
@@ -98,12 +98,12 @@ export function CollectionRow(props: {
     <CardControls
       onNavigate={props.page.onNavigate}
       label={props.page.label}
-      class="w-full"
+      class='w-full'
       gap={props.gap}
     >
       <Each of={Array.from({ length: props.state.rowSize() }, (_, slot) => slot)}>
         {(slot) => (
-          <View class="flex-1">
+          <View class='flex-1'>
             <If when={props.row().items[slot()]}>
               {(drama) => (
                 <CollectionCard

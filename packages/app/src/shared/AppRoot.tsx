@@ -1,5 +1,5 @@
-import { cleanup, effect, keymap, untracked, type ImageAsset, type JSX } from 'nsh';
-import { UiTarget, type ProductTarget } from '@hongguo/ui';
+import { cleanup, effect, type ImageAsset, type JSX, keymap, untracked } from 'nsh';
+import { type ProductTarget, UiTarget } from '../../../ui/src/index';
 import { createUpdates, type UpdateAdapter, type Updates } from '../updates';
 import { createStore, type FocusSource, type Store } from '../store';
 import type { TargetPolicy } from '../navigation-policy';
@@ -30,8 +30,8 @@ export function AppRoot(
   );
   const updates = props.updates
     ? createUpdates(props.updates, store.prepareUpdate, {
-        autoUpdate: () => store.settings.loaded() && store.settings.autoUpdate(),
-      })
+      autoUpdate: () => store.settings.loaded() && store.settings.autoUpdate(),
+    })
     : undefined;
   // The saved switch can arrive after the service probe; let the controller own phase decisions
   // so this effect depends only on the preference, not on every update phase it triggers.

@@ -1,7 +1,7 @@
 import { t } from 'nsh/i18n';
 import { cleanup, effect, signal, token, View } from 'nsh';
 import { Popover, Slider } from 'nsh-longbridge';
-import { CinemaButton, CinemaText, controlMetrics, radius, space } from '@hongguo/ui';
+import { CinemaButton, CinemaText, controlMetrics, radius, space } from '../../../../ui/src/index';
 import { Volume2, VolumeX } from 'nsh-icon-lucide';
 
 const VOLUME_POPUP_WIDTH = 52;
@@ -56,9 +56,9 @@ export function PlayerVolume(props: {
         if (reason === 'triggerPress') return;
         publish(next);
       }}
-      placement="top"
-      align="center"
-      class="w-auto border-0 bg-cinema-active p-0 shadow-lg"
+      placement='top'
+      align='center'
+      class='w-auto border-0 bg-cinema-active p-0 shadow-lg'
       style={{
         width: VOLUME_POPUP_WIDTH,
         height: VOLUME_POPUP_HEIGHT,
@@ -69,7 +69,7 @@ export function PlayerVolume(props: {
       }}
       trigger={
         <View
-          class="items-center justify-center"
+          class='items-center justify-center'
           onMouseEnter={show}
           onMouseLeave={scheduleClose}
           onFocusOut={scheduleClose}
@@ -79,7 +79,7 @@ export function PlayerVolume(props: {
           }}
         >
           <CinemaButton
-            testID="player-volume"
+            testID='player-volume'
             media
             iconOnly
             label={t('player.adjustVolume')}
@@ -91,7 +91,7 @@ export function PlayerVolume(props: {
       }
     >
       <View
-        testID="player-volume-popup"
+        testID='player-volume-popup'
         onMouseEnter={clearClose}
         onMouseLeave={scheduleClose}
         onFocusIn={clearClose}
@@ -115,12 +115,12 @@ export function PlayerVolume(props: {
             zIndex: 2,
           }}
         >
-          <CinemaText testID="player-volume-value" variant="preview">
+          <CinemaText testID='player-volume-value' variant='preview'>
             {Math.round(props.value * 100)}
           </CinemaText>
         </View>
         <View
-          class="items-center"
+          class='items-center'
           style={{
             position: 'absolute',
             bottom: space('md'),
@@ -129,18 +129,18 @@ export function PlayerVolume(props: {
           }}
         >
           <Slider
-            testID="player-volume-slider"
+            testID='player-volume-slider'
             accessibilityLabel={t('player.volume')}
             value={Math.round(props.value * 100)}
             min={0}
             max={100}
             step={5}
-            axis="vertical"
+            axis='vertical'
             disabled={props.disabled}
             onChange={({ value }) => {
               if (typeof value === 'number') props.onChange(value / 100);
             }}
-            class="w-full"
+            class='w-full'
             style={{ height: '100%', minHeight: 0 }}
             trackStyle={{
               width: 3,
@@ -151,7 +151,7 @@ export function PlayerVolume(props: {
               borderRadius: radius('full'),
               backgroundColor: token('brand'),
             }}
-            thumbClass="shadow-none"
+            thumbClass='shadow-none'
             thumbStyle={{
               width: 12,
               height: 12,

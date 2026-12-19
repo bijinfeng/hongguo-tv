@@ -1,4 +1,4 @@
-import { View, cleanup, type JSX, type ViewRef, type ViewProps } from 'nsh';
+import { cleanup, type JSX, View, type ViewProps, type ViewRef } from 'nsh';
 
 /** Standalone action only: Toolbar items keep BaseButton's roving registration. */
 export function FocusedRemovalRoot(props: {
@@ -57,13 +57,11 @@ export function FocusedRemovalRoot(props: {
       }}
       disabled={props.disabled}
       focusable={interactive()}
-      onPress={
-        props.onPress
-          ? () => {
-              if (interactive()) props.onPress?.();
-            }
-          : undefined
-      }
+      onPress={props.onPress
+        ? () => {
+          if (interactive()) props.onPress?.();
+        }
+        : undefined}
       onFocus={() => {
         focused = true;
         props.onFocus?.();

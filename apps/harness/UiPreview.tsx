@@ -1,4 +1,4 @@
 import { mount } from 'nsh';
-import { ControlPreview } from '@hongguo/app/preview';
+import { ControlPreview } from '../../packages/app/test/Preview';
 
-mount(() => <ControlPreview target="desktop" />);
+mount(() => <ControlPreview target='desktop' />);

@@ -1,6 +1,236 @@
 {
-  "cargo-nextest": "0.9.151",
-  "cargo-deny": "0.20.2",
-  "cargo-llvm-cov": "0.9.1",
-  "cargo-fuzz": "0.13.2"
+  "schemaVersion": 1,
+  "tools": {
+    "cargo-deny": {
+      "version": "0.20.2",
+      "kind": "cargo",
+      "package": "cargo-deny",
+      "source": "crates.io",
+      "platforms": [
+        "*"
+      ],
+      "checksum": "e528dfcbe739af7ce37a77d3d6df1b29dd6887b1c701d888820c0f16b864f737",
+      "requiredFor": [
+        "core",
+        "security"
+      ]
+    },
+    "cargo-llvm-cov": {
+      "version": "0.9.1",
+      "kind": "cargo",
+      "package": "cargo-llvm-cov",
+      "source": "crates.io",
+      "platforms": [
+        "*"
+      ],
+      "checksum": "5e00647cc92940c4dd82249c480fe08fd3809767e89f056bcec46d8a7962ea5b",
+      "requiredFor": [
+        "core"
+      ]
+    },
+    "cargo-fuzz": {
+      "version": "0.13.2",
+      "kind": "cargo",
+      "package": "cargo-fuzz",
+      "source": "crates.io",
+      "platforms": [
+        "*"
+      ],
+      "checksum": "5acfd01930e49823e58c30dd8012d3338a620377d7c7d4cc140ca4b2169400e2",
+      "requiredFor": [
+        "core"
+      ]
+    },
+    "fuzz-nightly": {
+      "version": "nightly-2026-11-01",
+      "kind": "rustup",
+      "source": "rustup",
+      "platforms": [
+        "*"
+      ],
+      "requiredFor": [
+        "core"
+      ]
+    },
+    "dprint": {
+      "version": "0.67.1",
+      "kind": "archive",
+      "source": "github:release/dprint/dprint",
+      "platforms": [
+        "x86_64-unknown-linux-gnu",
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "x86_64-pc-windows-msvc"
+      ],
+      "assets": {
+        "x86_64-unknown-linux-gnu": {
+          "url": "https://github.com/dprint/dprint/releases/download/0.67.1/dprint-x86_64-unknown-linux-gnu.zip",
+          "sha256": "86871d5d944a9bd8d8827226ccf9620aa02c8e8165f98c1e6199a301ebb6e44b",
+          "archive": "zip",
+          "binary": "dprint"
+        },
+        "aarch64-apple-darwin": {
+          "url": "https://github.com/dprint/dprint/releases/download/0.67.1/dprint-aarch64-apple-darwin.zip",
+          "sha256": "49ff75bcaf8060fe291b9b10cb96ccf1e1aacaaf91e3a6c532a37620b0ef3dba",
+          "archive": "zip",
+          "binary": "dprint"
+        },
+        "x86_64-apple-darwin": {
+          "url": "https://github.com/dprint/dprint/releases/download/0.67.1/dprint-x86_64-apple-darwin.zip",
+          "sha256": "21e7ff13f76fd3655713705a5dbfd188b9bc45f998a274093c4f38e774c7e1b7",
+          "archive": "zip",
+          "binary": "dprint"
+        },
+        "x86_64-pc-windows-msvc": {
+          "url": "https://github.com/dprint/dprint/releases/download/0.67.1/dprint-x86_64-pc-windows-msvc.zip",
+          "sha256": "4445c286bcd014c72f2798f0a2390063caa6fbb78f49d7e54fa74b8c6f296073",
+          "archive": "zip",
+          "binary": "dprint.exe"
+        }
+      },
+      "requiredFor": [
+        "core"
+      ]
+    },
+    "git-cliff": {
+      "version": "2.14.2",
+      "kind": "archive",
+      "source": "github:release/orhun/git-cliff",
+      "platforms": [
+        "x86_64-unknown-linux-gnu",
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "x86_64-pc-windows-msvc"
+      ],
+      "assets": {
+        "x86_64-unknown-linux-gnu": {
+          "url": "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "24f397c733add5390fdceee3a2088588ab0d5f944ce00d34cb7029b888cf2db4",
+          "archive": "tar.gz",
+          "binary": "git-cliff"
+        },
+        "aarch64-apple-darwin": {
+          "url": "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-aarch64-apple-darwin.tar.gz",
+          "sha256": "a0be97e237d440d34c5e508ec21d070b2c85cbb8be48a46a56f9a4e8bd247f05",
+          "archive": "tar.gz",
+          "binary": "git-cliff"
+        },
+        "x86_64-apple-darwin": {
+          "url": "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-apple-darwin.tar.gz",
+          "sha256": "4e647d2deb152aca1e987f225cf42b080b991dd98f3bce4027ef95446d982ac3",
+          "archive": "tar.gz",
+          "binary": "git-cliff"
+        },
+        "x86_64-pc-windows-msvc": {
+          "url": "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-pc-windows-msvc.zip",
+          "sha256": "6ece2112b3f4af462190ecbea4aeb1315fff6af415629b597f84319073c31131",
+          "archive": "zip",
+          "binary": "git-cliff.exe"
+        }
+      },
+      "requiredFor": [
+        "core",
+        "release"
+      ]
+    },
+    "gitleaks": {
+      "version": "8.30.1",
+      "kind": "archive",
+      "source": "github:release/gitleaks/gitleaks",
+      "platforms": [
+        "x86_64-unknown-linux-gnu",
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc"
+      ],
+      "assets": {
+        "x86_64-unknown-linux-gnu": {
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+          "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+          "archive": "tar.gz",
+          "binary": "gitleaks"
+        },
+        "aarch64-apple-darwin": {
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_arm64.tar.gz",
+          "sha256": "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+          "archive": "tar.gz",
+          "binary": "gitleaks"
+        },
+        "x86_64-pc-windows-msvc": {
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip",
+          "sha256": "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e",
+          "archive": "zip",
+          "binary": "gitleaks.exe"
+        }
+      },
+      "requiredFor": [
+        "security"
+      ]
+    },
+    "syft": {
+      "version": "v1.57.2",
+      "kind": "archive",
+      "source": "github:release/anchore/syft",
+      "platforms": [
+        "x86_64-unknown-linux-gnu",
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc"
+      ],
+      "assets": {
+        "x86_64-unknown-linux-gnu": {
+          "url": "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz",
+          "sha256": "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b",
+          "archive": "tar.gz",
+          "binary": "syft"
+        },
+        "aarch64-apple-darwin": {
+          "url": "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_darwin_arm64.tar.gz",
+          "sha256": "38afbcc03a9d9afac2d7572432fd2c435e051e03930582ea90f4710ffb515224",
+          "archive": "tar.gz",
+          "binary": "syft"
+        },
+        "x86_64-pc-windows-msvc": {
+          "url": "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_windows_amd64.zip",
+          "sha256": "0a10e03ffd124c304fd7e7491262dba2e5f68eb12378b106d7525146675b2e3a",
+          "archive": "zip",
+          "binary": "syft.exe"
+        }
+      },
+      "requiredFor": [
+        "release",
+        "security"
+      ]
+    },
+    "chrome-for-testing": {
+      "version": "148.0.7778.96",
+      "kind": "chrome",
+      "source": "google:chrome-for-testing",
+      "platforms": [
+        "x86_64-unknown-linux-gnu",
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc"
+      ],
+      "requiredFor": [
+        "ui"
+      ]
+    },
+    "inno-setup": {
+      "version": "7.1.1",
+      "kind": "inno",
+      "source": "github:release/jrsoftware/issrc",
+      "platforms": [
+        "x86_64-pc-windows-msvc"
+      ],
+      "assets": {
+        "x86_64-pc-windows-msvc": {
+          "url": "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe",
+          "sha256": "8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0",
+          "archive": "exe",
+          "binary": "ISCC.exe"
+        }
+      },
+      "requiredFor": [
+        "release"
+      ]
+    }
+  }
 }

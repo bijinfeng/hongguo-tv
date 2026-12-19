@@ -1,10 +1,10 @@
-import { Scroll, View, signal } from 'nsh';
+import { Scroll, signal, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { UiText } from '@hongguo/ui';
+import { UiText } from '../../ui/src/index';
 import { SeasonPicker } from '../src/SeasonPicker';
 import { createSeasons } from '../src/seasons';
 
-import type { Drama, SeriesSeason } from '@hongguo/core-client';
+import type { Drama, SeriesSeason } from '../../core-client/src/index';
 
 const drama = (id: string, title = `作品${id}`): Drama => ({
   series_id: id,
@@ -35,8 +35,9 @@ function PickerFacts() {
   const saved = signal<{ video_id?: string; completed?: boolean } | undefined>();
   const seasons = createSeasons(
     async <T,>(path: string, _abort?: AbortSignal, body?: unknown) => {
-      if (body !== undefined || !path.startsWith('/api/v1/series/seasons?series_id='))
+      if (body !== undefined || !path.startsWith('/api/v1/series/seasons?series_id=')) {
         throw new Error('Unexpected side effect');
+      }
       reads.set(reads() + 1);
       if (failure()) throw new Error('Synthetic catalog failure');
       return { items: rows } as T;
@@ -45,111 +46,107 @@ function PickerFacts() {
     active,
   );
   return (
-    <View class="flex-1 gap-4">
-      <View class="flex-row flex-wrap gap-3">
+    <View class='flex-1 gap-4'>
+      <View class='flex-row flex-wrap gap-3'>
         <Button
-          variant="outline"
-
-          testID="picker-inactive"
+          variant='outline'
+          testID='picker-inactive'
           onPress={() => active.set(false)}
-          accessibilityLabel="停用选择"
+          accessibilityLabel='停用选择'
         >
           {'停用选择'}
         </Button>
         <Button
-          variant="outline"
-
-          testID="picker-active"
+          variant='outline'
+          testID='picker-active'
           onPress={() => active.set(true)}
-          accessibilityLabel="启用选择"
+          accessibilityLabel='启用选择'
         >
           {'启用选择'}
         </Button>
         <Button
-          variant="outline"
-
-          testID="picker-fail"
+          variant='outline'
+          testID='picker-fail'
           onPress={() => {
             failure.set(true);
             source.set(drama('900'));
           }}
-          accessibilityLabel="失败新来源"
+          accessibilityLabel='失败新来源'
         >
           {'失败新来源'}
         </Button>
         <Button
-          variant="outline"
-
-          testID="picker-recover"
+          variant='outline'
+          testID='picker-recover'
           onPress={() => failure.set(false)}
-          accessibilityLabel="恢复服务"
+          accessibilityLabel='恢复服务'
         >
           {'恢复服务'}
         </Button>
         <Button
-          variant="outline"
-
-          testID="picker-playing-source"
+          variant='outline'
+          testID='picker-playing-source'
           onPress={() => playingId.set('100')}
-          accessibilityLabel="原季正在播放"
+          accessibilityLabel='原季正在播放'
         >
           {'原季正在播放'}
         </Button>
         <Button
-          variant="outline"
-
-          testID="picker-playing-second"
+          variant='outline'
+          testID='picker-playing-second'
           onPress={() => playingId.set('200')}
-          accessibilityLabel="第二季正在播放"
+          accessibilityLabel='第二季正在播放'
         >
           {'第二季正在播放'}
         </Button>
         <Button
-          variant="outline"
-
-          testID="picker-playing-none"
+          variant='outline'
+          testID='picker-playing-none'
           onPress={() => playingId.set(undefined)}
-          accessibilityLabel="清除播放状态"
+          accessibilityLabel='清除播放状态'
         >
           {'清除播放状态'}
         </Button>
         <Button
-          variant="outline"
-
-          testID="picker-resumable"
+          variant='outline'
+          testID='picker-resumable'
           onPress={() => saved.set({ video_id: '2001', completed: false })}
-          accessibilityLabel="第二季未看完"
+          accessibilityLabel='第二季未看完'
         >
           {'第二季未看完'}
         </Button>
         <Button
-          variant="outline"
-
-          testID="picker-completed"
+          variant='outline'
+          testID='picker-completed'
           onPress={() => saved.set({ video_id: '2001', completed: true })}
-          accessibilityLabel="第二季已看完"
+          accessibilityLabel='第二季已看完'
         >
           {'第二季已看完'}
         </Button>
         <Button
-          variant="outline"
-
-          testID="picker-no-video"
+          variant='outline'
+          testID='picker-no-video'
           onPress={() => saved.set({ completed: false })}
-          accessibilityLabel="第二季无有效进度"
+          accessibilityLabel='第二季无有效进度'
         >
           {'第二季无有效进度'}
         </Button>
       </View>
-      <UiText>{`picker:selected:${seasons.selectedId()} · availability:${seasons.availability()}`}</UiText>
+      <UiText>
+        {`picker:selected:${seasons.selectedId()} · availability:${seasons.availability()}`}
+      </UiText>
       <UiText>{`picker:changes:${changes().join(',') || 'none'} · reads:${reads()}`}</UiText>
       <UiText>{`picker:playing:${playingId() ?? 'none'}`}</UiText>
-      <UiText>{`picker:order:${seasons
-        .items()
-        .map((row) => row.drama.series_id)
-        .join(',')}`}</UiText>
-      <Scroll class="flex-1">
-        <View class="py-2">
+      <UiText>
+        {`picker:order:${
+          seasons
+            .items()
+            .map((row) => row.drama.series_id)
+            .join(',')
+        }`}
+      </UiText>
+      <Scroll class='flex-1'>
+        <View class='py-2'>
           <SeasonPicker
             seasons={seasons}
             playingIdentity={playingId() ? `hongguo:${playingId()}` : undefined}
@@ -166,7 +163,7 @@ function PickerFacts() {
 export function SeasonComponents() {
   return (
     <>
-      <View class="flex-1 bg-background p-8 gap-4">
+      <View class='flex-1 bg-background p-8 gap-4'>
         <PickerFacts />
       </View>
     </>

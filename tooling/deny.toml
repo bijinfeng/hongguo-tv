@@ -8,9 +8,9 @@ version = 2
 # cargo-deny >= 0.21.0. `unused-ignored-advisory = "deny"` turns an ignore that is no longer
 # needed (NSH migrated, or the crate left the graph) into a hard error instead of stale metadata.
 #
-# This file covers the root workspace only: `pnpm security` runs
-# `cargo deny --locked --config tooling/deny.toml check` from the repo root (tooling/src/cli.mjs;
-# cwd fixed in tooling/src/process.mjs). The NSH-generated host workspaces (apps/*/.nsh/rust,
+# This file covers the root workspace only: `cargo xtask security` runs
+# `cargo deny --locked --config tooling/deny.toml check` from the repo root (tooling/xtask/src/build.rs;
+# cwd fixed in tooling/xtask/src/process.rs). The NSH-generated host workspaces (apps/*/.nsh/rust,
 # gitignored) have their own lockfiles and are not checked here; do not add an ignore for a crate
 # that is absent from the root Cargo.lock, because `unused-ignored-advisory = "deny"` turns that
 # into an error. Host-scope status lives in docs/RELEASE.md.

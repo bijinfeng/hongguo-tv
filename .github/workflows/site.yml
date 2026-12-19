@@ -15,17 +15,11 @@ on:
     paths:
       - 'apps/site/**'
       - '.github/workflows/site.yml'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
   push:
     branches: [master]
     paths:
       - 'apps/site/**'
       - '.github/workflows/site.yml'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
   workflow_dispatch:
   schedule:
     # Daily refresh so a page that went stale between releases — including one whose release
@@ -53,29 +47,34 @@ jobs:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/site
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
       - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
         with:
-          node-version-file: .node-version
+          node-version-file: apps/site/.node-version
           package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install pnpm
+        run: npm install --global pnpm@12.28.0
+      - name: Install site dependencies
+        run: pnpm --dir "$GITHUB_WORKSPACE/apps/site" install --frozen-lockfile --ignore-scripts
       # Refresh `src/data/releases.json` from the signed manifests before anything reads it, so
       # the build, the tests and the shipped page all describe the same published release.
       - name: Validate the published release manifests
-        run: pnpm --filter @hongguo/site fetch:releases
-      - run: pnpm check:site
-      - run: pnpm test:site
+        run: pnpm fetch:releases
+      - run: pnpm check
+      - run: pnpm test
       - name: Build the static site
         env:
           # Project Pages by default; a custom domain or user site overrides these as repository
           # variables (openspec add-official-website, Open Questions: site/base).
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io', github.repository_owner) }}
           BASE_PATH: ${{ vars.BASE_PATH || format('/{0}/', github.event.repository.name) }}
-        run: pnpm build:site
+        run: pnpm build
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: apps/site/dist

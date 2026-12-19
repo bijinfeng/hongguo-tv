@@ -1,7 +1,7 @@
 import { t } from 'nsh/i18n';
 import { Skeleton } from 'nsh-longbridge';
 import { Button } from 'nsh-longbridge';
-import { LabeledChoiceList, SkeletonRegion, UiText, space } from '@hongguo/ui';
+import { LabeledChoiceList, SkeletonRegion, space, UiText } from '../../../../ui/src/index';
 import { Scroll, View, type ViewRef } from 'nsh';
 import { Icon } from 'nsh-icon';
 import { ChevronDown, ChevronUp } from 'nsh-icon-lucide';
@@ -32,8 +32,8 @@ const dimensionLabel = (group: RankingChoices) =>
   group.dimension === 'rank'
     ? t('rankings.dimension.rank')
     : group.dimension === 'rank_sub'
-      ? t('rankings.dimension.subRank')
-      : group.label;
+    ? t('rankings.dimension.subRank')
+    : group.label;
 
 /** One filter row: the shared labelled option list, with this page's focus and reveal behaviour. */
 function RankingGroupSelector(props: {
@@ -79,8 +79,9 @@ function RankingGroupSelector(props: {
         onNavigate={props.onNavigate}
         onOptionRef={(value, ref) => {
           refs.set(value, ref);
-          if (props.group.dimension === 'rank' && value === primaryFor(props.group))
+          if (props.group.dimension === 'rank' && value === primaryFor(props.group)) {
             props.onPrimary(ref);
+          }
         }}
         onOptionFocus={() => row?.reveal({ vertical: 'nearest', animated: false })}
         restoreFor={restoreFor}
@@ -154,23 +155,24 @@ export function RankingsToolbar(props: {
    * The expanded block is the same bounded scroller on both, because the budget is what keeps
    * the entries on screen when a ranking carries dozens of groups.
    */
-  if (props.layout.bounded)
+  if (props.layout.bounded) {
     return (
       <Scroll
-        testID="ranking-filters"
-        class="flex-1 min-h-0 rounded-xl bg-surface-subtle"
+        testID='ranking-filters'
+        class='flex-1 min-h-0 rounded-xl bg-surface-subtle'
         contentStyle={{ gap: space('sm'), padding: space('xs') }}
       >
         {rows()}
       </Scroll>
     );
+  }
   return (
-    <View class="rounded-xl bg-surface-subtle" style={{ flexShrink: 0 }}>
+    <View class='rounded-xl bg-surface-subtle' style={{ flexShrink: 0 }}>
       <If
         when={scrolled()}
         else={
           <View
-            testID="ranking-filters"
+            testID='ranking-filters'
             style={{ gap: props.gap, paddingHorizontal: space('md'), paddingVertical: space('xs') }}
           >
             {rows()}
@@ -178,7 +180,7 @@ export function RankingsToolbar(props: {
         }
       >
         <Scroll
-          testID="ranking-filters"
+          testID='ranking-filters'
           style={{ height: props.height, flexGrow: 0 }}
           contentStyle={{
             gap: props.gap,
@@ -191,35 +193,33 @@ export function RankingsToolbar(props: {
       </If>
       <If when={props.canExpand}>
         <View
-          class={`flex-row items-center ${collapsed() && props.hiddenChoices > 0 ? 'justify-between' : 'justify-end'}`}
+          class={`flex-row items-center ${
+            collapsed() && props.hiddenChoices > 0 ? 'justify-between' : 'justify-end'
+          }`}
           style={{ paddingHorizontal: space('md'), paddingBottom: space('xs') }}
         >
           <If when={collapsed() && props.hiddenChoices > 0}>
-            <UiText role="meta" tone="muted" lines={1}>
+            <UiText role='meta' tone='muted' lines={1}>
               {t('rankings.filters.selectedCount', { count: props.hiddenChoices })}
             </UiText>
           </If>
           <Button
-            testID="ranking-filters-toggle"
-            size="sm"
-            variant="outline"
-
+            testID='ranking-filters-toggle'
+            size='sm'
+            variant='outline'
             expanded={props.expanded}
             selected={props.expanded}
-            accessibilityHint={
-              props.hiddenChoices
-                ? t('rankings.filters.collapsedHint', { count: props.hiddenChoices })
-                : t('rankings.filters.showMoreHint')
-            }
-
+            accessibilityHint={props.hiddenChoices
+              ? t('rankings.filters.collapsedHint', { count: props.hiddenChoices })
+              : t('rankings.filters.showMoreHint')}
             onFocus={() => props.onSource(() => {})}
             onPress={() => {
               props.onNavigate();
               props.onExpandedChange(!props.expanded);
             }}
-            accessibilityLabel={
-              props.expanded ? t('rankings.filters.collapse') : t('rankings.filters.expand')
-            }
+            accessibilityLabel={props.expanded
+              ? t('rankings.filters.collapse')
+              : t('rankings.filters.expand')}
           >
             {props.expanded ? t('rankings.filters.collapse') : t('rankings.filters.expand')}
             <Icon icon={props.expanded ? ChevronUp : ChevronDown} />
@@ -243,14 +243,14 @@ export function RankingsToolbarSkeleton(props: {
     [72, 64],
     [72, 64],
   ];
-  if (layout.bounded)
+  if (layout.bounded) {
     return (
       <SkeletonRegion
         label={t('rankings.filters.loading')}
-        testID="ranking-filters-pending"
-        class="flex-1 min-h-0 rounded-xl bg-surface-subtle"
+        testID='ranking-filters-pending'
+        class='flex-1 min-h-0 rounded-xl bg-surface-subtle'
       >
-        <Scroll class="flex-1 min-h-0" contentStyle={{ gap: space('sm'), padding: space('xs') }}>
+        <Scroll class='flex-1 min-h-0' contentStyle={{ gap: space('sm'), padding: space('xs') }}>
           <Each of={rows}>
             {(row) => (
               <View style={{ gap: space('xs') }}>
@@ -271,11 +271,12 @@ export function RankingsToolbarSkeleton(props: {
         </Scroll>
       </SkeletonRegion>
     );
+  }
   return (
     <SkeletonRegion
       label={t('rankings.filters.loading')}
-      testID="ranking-filters-pending"
-      class="rounded-xl bg-surface-subtle"
+      testID='ranking-filters-pending'
+      class='rounded-xl bg-surface-subtle'
       style={{ flexShrink: 0 }}
     >
       <View
@@ -288,7 +289,7 @@ export function RankingsToolbarSkeleton(props: {
       >
         <Each of={rows}>
           {(row) => (
-            <View class="flex-row flex-wrap items-center gap-2" style={{ minHeight: rowHeight }}>
+            <View class='flex-row flex-wrap items-center gap-2' style={{ minHeight: rowHeight }}>
               <If when={layout.skeleton.showLabel}>
                 <Skeleton style={{ width: 72, height: 14 }} />
               </If>

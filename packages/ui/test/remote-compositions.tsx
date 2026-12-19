@@ -1,4 +1,4 @@
-import { expect, test, type OpenOptions } from 'nsh/test';
+import { expect, type OpenOptions, test } from 'nsh/test';
 import { open } from './open';
 
 import type { ProductTarget } from '../src/foundation';
@@ -26,7 +26,7 @@ export function registerRemoteCompositionTests(
     expect(app.value('id:remote-search')).toBe('春山');
     if (target === 'tv') await app.keyboard.press('escape');
     await app.waitUntil(() =>
-      app.texts().some((text) => text.includes('query:春山 · submitted:none · submits:0')),
+      app.texts().some((text) => text.includes('query:春山 · submitted:none · submits:0'))
     );
     await app.press('id:remote-search-clear');
     if (target === 'tv') await app.press('id:remote-search-activate');
@@ -40,7 +40,7 @@ export function registerRemoteCompositionTests(
     if (target === 'tv') await app.keyboard.press('escape');
     await app.press('id:remote-search-submit');
     await app.waitUntil(() =>
-      app.texts().some((text) => text.includes('query:春山 · submitted:春山 · submits:1')),
+      app.texts().some((text) => text.includes('query:春山 · submitted:春山 · submits:1'))
     );
     expect(app.shows('text:请输入搜索内容')).toBe(false);
     await app.press('id:remote-search-pending-toggle');
@@ -55,7 +55,7 @@ export function registerRemoteCompositionTests(
     await app.press('id:remote-search-pending-toggle');
     await app.press('id:remote-search-submit');
     await app.waitUntil(() =>
-      app.texts().some((text) => text.includes('query:夏 · submitted:夏 · submits:2')),
+      app.texts().some((text) => text.includes('query:夏 · submitted:夏 · submits:2'))
     );
     app.dispose();
   });

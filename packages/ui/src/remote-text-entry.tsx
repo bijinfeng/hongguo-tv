@@ -1,14 +1,14 @@
 import {
+  Button,
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
   Input as OfficialInput,
   type InputRef,
-  Button,
 } from 'nsh-longbridge';
 
-import { View, signal, effect, cleanup, keymap, type InputHostProps, type ViewRef } from 'nsh';
+import { cleanup, effect, type InputHostProps, keymap, signal, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { type ControlSize, focusClass, space } from './foundation';
 
@@ -83,7 +83,7 @@ function InputFrame(props: RemoteTextEntryProps) {
       when={!confirm() || editing()}
       else={
         <Button
-          variant="outline"
+          variant='outline'
           size={props.size}
           disabled={props.disabled}
           class={focusClass('action')}
@@ -151,8 +151,8 @@ export function SearchField(props: SearchFieldProps) {
     <View accessibilityState={{ busy: !!props.pending }}>
       <Field invalid={!!props.error}>
         <FieldLabel>{props.label}</FieldLabel>
-        <View class="flex-row items-start" style={{ gap: space('xs') }}>
-          <View class="flex-1 min-w-0">
+        <View class='flex-row items-start' style={{ gap: space('xs') }}>
+          <View class='flex-1 min-w-0'>
             <InputFrame
               {...props}
               invalid={!!props.error || props.invalid}
@@ -163,7 +163,7 @@ export function SearchField(props: SearchFieldProps) {
           </View>
           <If when={!!props.value && !props.readonly}>
             <Button
-              variant="ghost"
+              variant='ghost'
               size={props.size}
               disabled={props.disabled}
               testID={props.testID ? `${props.testID}-clear` : undefined}
@@ -171,7 +171,7 @@ export function SearchField(props: SearchFieldProps) {
               onPress={() => (props.onClear ? props.onClear() : props.onChange({ value: '' }))}
               iconOnly={true}
               accessibilityLabel={t('ui.search.clear')}
-              icon="x"
+              icon='x'
             ></Button>
           </If>
           <Button

@@ -1,4 +1,4 @@
 import { mount } from 'nsh';
-import { CategoryStateFixture } from '@hongguo/app/testing/category-state';
+import { CategoryStateFixture } from '../../packages/app/test/CategoryState';
 
 mount(CategoryStateFixture);

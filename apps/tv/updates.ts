@@ -1,17 +1,17 @@
 import { host, openUrl } from 'nsh';
-import { TvUpdates, type TvUpdater } from 'hongguo-tv/native';
+import { type TvUpdater, TvUpdates } from 'hongguo-tv/native';
 import {
+  type AndroidUpdateInfo,
+  type AndroidUpdateSnapshot,
+  type AppUpdate,
   hasUpdateSpace,
+  type InstallState,
   isUpdateCancelledOrClosed,
   mapAndroidInstallation,
   requiredUpdateBytes,
   snapshotCandidate,
-  type AndroidUpdateInfo,
-  type AndroidUpdateSnapshot,
-  type AppUpdate,
-  type InstallState,
   type UpdateAdapter,
-} from '@hongguo/app';
+} from '../../packages/app/src/index';
 export function tvUpdates(): UpdateAdapter {
   let native: TvUpdater | undefined;
   let closed = false;
@@ -48,8 +48,9 @@ export function tvUpdates(): UpdateAdapter {
     async download(progress) {
       downloadCancelled = false;
       const size = candidate()?.size;
-      if (size === undefined || !hasUpdateSpace((await info()).freeBytes, size))
+      if (size === undefined || !hasUpdateSpace((await info()).freeBytes, size)) {
         throw new Error('空间不足，请清理空间后重试');
+      }
       if (isUpdateCancelledOrClosed(closed, downloadCancelled)) throw new Error('下载已取消');
       await host.call('update.allocate', requiredUpdateBytes(size));
       if (isUpdateCancelledOrClosed(closed, downloadCancelled)) throw new Error('下载已取消');
@@ -92,8 +93,9 @@ export function tvUpdates(): UpdateAdapter {
       return result.state;
     },
     async openRelease() {
-      if (!(await openUrl('https://github.com/bijinfeng/hongguo-tv/releases/latest')).opened)
+      if (!(await openUrl('https://github.com/bijinfeng/hongguo-tv/releases/latest')).opened) {
         throw new Error('无法打开下载页面');
+      }
     },
     dispose() {
       closed = true;

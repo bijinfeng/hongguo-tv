@@ -68,7 +68,7 @@ export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMod
       await app.waitUntil(() => app.texts().some((value) => value.includes('read1:')));
       await app.press('浏览第二季');
       await app.waitUntil(() =>
-        app.texts().some((value) => value.includes('abort1') && value.includes('read2:')),
+        app.texts().some((value) => value.includes('abort1') && value.includes('read2:'))
       );
       await app.press('完成旧详情');
       expect(app.shows('text:detail:none:none')).toBe(true);
@@ -184,7 +184,7 @@ export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMod
       await app.press('原季元数据改为类型一');
       await app.waitFor('text:selected-type:1');
       await app.waitUntil(() =>
-        app.texts().some((value) => value.includes('abort1') && value.includes('read2:100:1')),
+        app.texts().some((value) => value.includes('abort1') && value.includes('read2:100:1'))
       );
       await app.press('完成旧类型一详情');
       expect(app.shows('text:detail:none:none')).toBe(true);
@@ -215,7 +215,7 @@ export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMod
         expect(app.texts().some((value) => /abort1|read2:/.test(value))).toBe(false);
         await app.press(action);
         await app.waitUntil(() =>
-          app.texts().some((value) => value.includes('abort1') && value.includes(`read2:${id}:1`)),
+          app.texts().some((value) => value.includes('abort1') && value.includes(`read2:${id}:1`))
         );
         await app.press('完成旧详情');
         expect(app.shows('text:detail:none:none')).toBe(true);
@@ -235,7 +235,7 @@ export function registerSeasonDetailTests(entry = './Preview.tsx', mode: TestMod
       await app.waitUntil(() => app.texts().some((value) => value.includes('read1:100:1')));
       await app.press('切换来源');
       await app.waitUntil(() =>
-        app.texts().some((value) => value.includes('abort1') && value.includes('read2:900:1')),
+        app.texts().some((value) => value.includes('abort1') && value.includes('read2:900:1'))
       );
       await app.press('完成旧详情');
       expect(app.shows('text:detail:none:none')).toBe(true);

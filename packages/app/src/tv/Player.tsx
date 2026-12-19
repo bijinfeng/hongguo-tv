@@ -2,7 +2,7 @@ import { Player as SharedPlayer } from '../pages/Player';
 import { PlayerEpisodeRail } from './PlayerEpisodeRail';
 import { SeasonEpisodes } from './SeasonEpisodes';
 
-import type { Drama, Episode } from '@hongguo/core-client';
+import type { Drama, Episode } from '../../../core-client/src/index';
 import type { PlayerViewLayout } from '../pages/player/layout';
 import type { Store } from '../store';
 

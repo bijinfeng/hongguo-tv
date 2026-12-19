@@ -1,14 +1,14 @@
 import { batch, cleanup, effect, lifecycle, locale, signal } from 'nsh';
 import { t } from 'nsh/i18n';
 import { unixStampLabel } from './format';
-import { resolveText, text, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText, text } from './i18n';
 import type {
-  captureRequest,
   CalendarItem,
   CalendarResult,
   CalendarSchema,
+  captureRequest,
   NewSeriesResult,
-} from '@hongguo/core-client';
+} from '../../core-client/src/index';
 import { HONGGUO_PROVIDER_ID, providerId, validNativeId, validSeriesId } from './content-identity';
 
 export type CalendarMode = 'calendar' | 'new';
@@ -51,25 +51,26 @@ const validOffset = (value: unknown): value is number =>
 function validItem(item: CalendarItem, provider: string): boolean {
   if (!item || !Array.isArray(item.tags)) return false;
   const entry = item.entry;
-  if (entry?.kind === 'released')
+  if (entry?.kind === 'released') {
     return (
-      !!entry.drama &&
-      providerId(entry.drama) === provider &&
-      validSeriesId(provider, entry.drama.series_id)
+      !!entry.drama
+      && providerId(entry.drama) === provider
+      && validSeriesId(provider, entry.drama.series_id)
     );
+  }
   return (
-    entry?.kind === 'upcoming' &&
-    validNativeId(provider, item.reservation_id) &&
-    typeof entry.title === 'string'
+    entry?.kind === 'upcoming'
+    && validNativeId(provider, item.reservation_id)
+    && typeof entry.title === 'string'
   );
 }
 function validSchema(value: CalendarSchema): boolean {
   return (
-    Array.isArray(value.dates) &&
-    value.dates.length <= 366 &&
-    value.dates.every(validCalendarDate) &&
-    validCalendarDate(value.current_date) &&
-    validCalendarDate(value.default_date)
+    Array.isArray(value.dates)
+    && value.dates.length <= 366
+    && value.dates.every(validCalendarDate)
+    && validCalendarDate(value.current_date)
+    && validCalendarDate(value.default_date)
   );
 }
 
@@ -174,7 +175,9 @@ export function createCalendar(
       params.set('offset', String(offset));
       params.set('session_id', prior.session_id);
     }
-    const path = `/api/v1/lists/${currentMode === 'calendar' ? 'calendar' : 'new'}${params.toString() ? `?${params}` : ''}`;
+    const path = `/api/v1/lists/${currentMode === 'calendar' ? 'calendar' : 'new'}${
+      params.toString() ? `?${params}` : ''
+    }`;
     batch(() => {
       loading.set(true);
       errorState.set(undefined);
@@ -197,30 +200,32 @@ export function createCalendar(
         };
       }
       if (!owns()) return;
-      if (currentMode === 'calendar' && !date() && !defaultDate() && !next.calendar)
+      if (currentMode === 'calendar' && !date() && !defaultDate() && !next.calendar) {
         throw new Error('上新日期未能确认，请重试。');
+      }
       if (
-        !Array.isArray(next?.items) ||
-        !next.items.every((item) => validItem(item, source)) ||
-        typeof next.has_more !== 'boolean' ||
-        typeof next.session_id !== 'string' ||
-        next.session_id.length > 1024 ||
-        Array.from(next.session_id).some((character) => {
+        !Array.isArray(next?.items)
+        || !next.items.every((item) => validItem(item, source))
+        || typeof next.has_more !== 'boolean'
+        || typeof next.session_id !== 'string'
+        || next.session_id.length > 1024
+        || Array.from(next.session_id).some((character) => {
           const code = character.charCodeAt(0);
           return code < 32 || code === 127;
-        }) ||
-        !validOffset(next.next_offset) ||
-        (next.next_subscribe_offset !== undefined && !validOffset(next.next_subscribe_offset)) ||
-        (next.calendar !== undefined && !validSchema(next.calendar))
-      )
+        })
+        || !validOffset(next.next_offset)
+        || (next.next_subscribe_offset !== undefined && !validOffset(next.next_subscribe_offset))
+        || (next.calendar !== undefined && !validSchema(next.calendar))
+      ) {
         throw new Error('上新数据无效，请重试。');
-      const nextSubscribe =
-        currentMode === 'calendar' ? (next.next_subscribe_offset ?? subscribe) : undefined;
-      const advances =
-        next.next_offset > offset ||
-        (currentMode === 'calendar' &&
-          nextSubscribe !== undefined &&
-          (subscribe === undefined || nextSubscribe > subscribe));
+      }
+      const nextSubscribe = currentMode === 'calendar'
+        ? (next.next_subscribe_offset ?? subscribe)
+        : undefined;
+      const advances = next.next_offset > offset
+        || (currentMode === 'calendar'
+          && nextSubscribe !== undefined
+          && (subscribe === undefined || nextSubscribe > subscribe));
       if (next.has_more && !advances) throw new Error('分页数据没有更新，请重试。');
       const seen = new Set(prior?.items.map(calendarItemId));
       const added = next.items.filter((item) => {
@@ -285,12 +290,16 @@ export function createCalendar(
     key,
     effectiveDate,
     setMode(value: CalendarMode) {
-      if ((value === 'calendar' || value === 'new') && value !== mode())
+      if ((value === 'calendar' || value === 'new') && value !== mode()) {
         change(() => mode.set(value));
+      }
     },
     setDate(value: string) {
-      if (validCalendarDate(value) && schema()?.dates.includes(value) && value !== effectiveDate())
+      if (
+        validCalendarDate(value) && schema()?.dates.includes(value) && value !== effectiveDate()
+      ) {
         change(() => date.set(value === defaultDate() ? '' : value));
+      }
     },
     setGender(value: string) {
       if (['0', '1', '2'].includes(value) && value !== gender()) change(() => gender.set(value));

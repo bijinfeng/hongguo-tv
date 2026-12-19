@@ -6,7 +6,7 @@ import {
   DescriptionList,
   DescriptionTerm,
 } from 'nsh-longbridge';
-import { SettingsRow, SettingsSection } from '@hongguo/ui';
+import { SettingsRow, SettingsSection } from '../../../../ui/src/index';
 
 import type { Updates } from '../../updates';
 
@@ -18,20 +18,18 @@ export function SettingsAbout(props: {
   children?: JSX.Element;
 }) {
   return (
-    <SettingsSection title={t('settings.about.title')} testID="settings-about">
+    <SettingsSection title={t('settings.about.title')} testID='settings-about'>
       <SettingsRow
         label={appInfo().name || '红果短剧'}
-        value={
-          props.versionText ||
-          props.updates?.version() ||
-          appInfo().version ||
-          t('settings.about.versionUnavailable')
-        }
+        value={props.versionText
+          || props.updates?.version()
+          || appInfo().version
+          || t('settings.about.versionUnavailable')}
       >
         {props.updateAction}
       </SettingsRow>
       {props.children}
-      <DescriptionList accessibilityLabel={t('settings.about.buildInfo')} class="py-3">
+      <DescriptionList accessibilityLabel={t('settings.about.buildInfo')} class='py-3'>
         <If when={appInfo().build !== null}>
           <DescriptionItem>
             <DescriptionTerm>{t('settings.about.build')}</DescriptionTerm>

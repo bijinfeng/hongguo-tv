@@ -1,6 +1,6 @@
 import { Video, type VideoHostProps, type VideoRef } from 'nsh';
-import { controlMetrics, space } from '@hongguo/ui';
-import type { play } from '@hongguo/core-client';
+import { controlMetrics, space } from '../../../../ui/src/index';
+import type { play } from '../../../../core-client/src/index';
 
 export type Media = Awaited<ReturnType<typeof play>>;
 export type Representation = { info: Media; revision: number };
@@ -59,7 +59,7 @@ export function MediaView(props: {
   const revision = props.representation.revision;
   return (
     <Video
-      testID="player-video"
+      testID='player-video'
       src={props.representation.info.url}
       ref={props.onRef}
       paused={props.paused}
@@ -67,7 +67,7 @@ export function MediaView(props: {
       rate={props.rate}
       controls={false}
       progressUpdateInterval={1000}
-      class="absolute inset-0"
+      class='absolute inset-0'
       style={{ objectFit: 'contain' }}
       onLoad={({ duration }) => {
         if (props.current(revision)) props.onLoad(duration);

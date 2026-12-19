@@ -1,6 +1,11 @@
 import { t } from 'nsh/i18n';
 import { Select, Switch } from 'nsh-longbridge';
-import { SettingsDivider, SettingsRow, SettingsSection, SettingsToggleRow } from '@hongguo/ui';
+import {
+  SettingsDivider,
+  SettingsRow,
+  SettingsSection,
+  SettingsToggleRow,
+} from '../../../../ui/src/index';
 import { playbackRateOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';
@@ -16,8 +21,8 @@ export function SettingsPlayback(props: { store: Store }) {
     <SettingsSection title={t('settings.playback.title')}>
       <SettingsToggleRow
         label={t('settings.playback.autoplayNext')}
-        rowTestID="settings-autoplay-row"
-        testID="settings-autoplay"
+        rowTestID='settings-autoplay-row'
+        testID='settings-autoplay'
         checked={settings.autoplayNext()}
         disabled={!settings.loaded()}
         tv={false}
@@ -26,11 +31,11 @@ export function SettingsPlayback(props: { store: Store }) {
         onRetry={settings.retry}
         retryLabel={t('settings.action.retrySave')}
       />
-      <SettingsDivider testID="settings-autoplay-divider" />
+      <SettingsDivider testID='settings-autoplay-divider' />
       <SettingsToggleRow
         label={t('settings.playback.rememberPosition')}
-        rowTestID="settings-remember-row"
-        testID="settings-remember"
+        rowTestID='settings-remember-row'
+        testID='settings-remember'
         checked={settings.rememberPosition()}
         disabled={!settings.loaded()}
         tv={false}
@@ -39,10 +44,10 @@ export function SettingsPlayback(props: { store: Store }) {
         onRetry={settings.retry}
         retryLabel={t('settings.action.retrySave')}
       />
-      <SettingsDivider testID="settings-remember-divider" />
+      <SettingsDivider testID='settings-remember-divider' />
       <SettingsRow
         label={t('settings.playback.defaultRate')}
-        testID="settings-rate-row"
+        testID='settings-rate-row'
         error={rowError('defaultRate')}
         onRetry={settings.retry}
         retryLabel={t('settings.action.retrySave')}
@@ -51,7 +56,7 @@ export function SettingsPlayback(props: { store: Store }) {
           value={settings.defaultRate()}
           disabled={!settings.loaded()}
           onChange={(event) => settings.setDefaultRate((event.value as PlaybackRate) ?? '1')}
-          testID="settings-rate"
+          testID='settings-rate'
           style={{ minWidth: 200 }}
           accessibilityLabel={t('settings.playback.defaultRate')}
           items={playbackRateOptions().map((option) => ({
@@ -60,11 +65,11 @@ export function SettingsPlayback(props: { store: Store }) {
           }))}
         />
       </SettingsRow>
-      <SettingsDivider testID="settings-rate-divider" />
+      <SettingsDivider testID='settings-rate-divider' />
       <SettingsRow
         label={t('settings.playback.quietWatching')}
         description={t('settings.playback.quietWatchingDescription')}
-        testID="settings-quiet-row"
+        testID='settings-quiet-row'
         error={rowError('quietWatching')}
         onRetry={settings.retry}
         retryLabel={t('settings.action.retrySave')}
@@ -73,7 +78,7 @@ export function SettingsPlayback(props: { store: Store }) {
           checked={settings.quietWatching()}
           disabled={!settings.loaded()}
           onChange={(event) => settings.setQuietWatching(event.checked)}
-          testID="settings-quiet"
+          testID='settings-quiet'
           accessibilityLabel={t('settings.playback.quietWatching')}
         ></Switch>
       </SettingsRow>

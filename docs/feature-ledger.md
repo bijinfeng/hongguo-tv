@@ -50,9 +50,9 @@ MVP 的 macOS 发行包使用 ad hoc 签名，不要求开发者账号、Develop
 
 2026-12-18 工作区 `9998b5e2f` 同步清理 TV／桌面常态来源标签：首页、续播、详情、记录和搜索结果不再重复标注来源；单来源隐藏筛选，多来源收敛为官方 Select，异常保留就地恢复入口。两端类型／构建和来源选择、取消、返回焦点回归通过；Web 生产页使用本机 Rust API 的真实精选、续播和详情数据，检查了两端首页浅深色及桌面详情返回。多来源同 ID 隔离与停用恢复由显式 fixture 覆盖，未新增原生设备或真实多来源账号验收。
 
-2026-12-18 工作区 `9998b5e2f` 上实施 TV「反色轻抬」：动作与选项反色并轻抬 1.04，整行反色不缩放，海报只描封面边缘，输入／滑杆保留各自语言，原生层只绘制阅读提示。顶部频道按实页反馈保留文字与当前项短下划线，移入焦点才显示底片，不使用勾选或常驻填色。Web 实页通过本机 Rust API 读取真实精选与续播数据，浅深色检查了按钮、续播富文本和海报焦点；UI 业务组合另覆盖选择、禁用、只读、错误及弹层返回。Android TV API34 AVD 使用生产入口与包内 Rust，`pnpm test:tv business settings` 在 light／dark／130% 字号以及对应无障碍模式各通过 16 项，共 96 项；包摘要、截图和辅助功能树位于 `artifacts/native-settings-tv/`。验收临时设置应用语言为 zh-CN，结束后恢复。两端 `check`／`build`、业务组合回归及定向 tooling 检查通过。未逐项验收物理电视遥控、完整播放器和所有真实账号状态；本轮结果不扩大这些验收范围。
+2026-12-18 工作区 `9998b5e2f` 上实施 TV「反色轻抬」：动作与选项反色并轻抬 1.04，整行反色不缩放，海报只描封面边缘，输入／滑杆保留各自语言，原生层只绘制阅读提示。顶部频道按实页反馈保留文字与当前项短下划线，移入焦点才显示底片，不使用勾选或常驻填色。Web 实页通过本机 Rust API 读取真实精选与续播数据，浅深色检查了按钮、续播富文本和海报焦点；UI 业务组合另覆盖选择、禁用、只读、错误及弹层返回。Android TV API34 AVD 使用生产入口与包内 Rust，`cargo xtask tv business settings` 在 light／dark／130% 字号以及对应无障碍模式各通过 16 项，共 96 项；包摘要、截图和辅助功能树位于 `artifacts/native-settings-tv/`。验收临时设置应用语言为 zh-CN，结束后恢复。两端 `check`／`build`、业务组合回归及定向 tooling 检查通过。未逐项验收物理电视遥控、完整播放器和所有真实账号状态；本轮结果不扩大这些验收范围。
 
-NSH 0.10.0 与 Longbridge `abffc03` 已接入。生产 NSH 依赖回到 crates.io，提交的锁文件由 `pnpm deps:check` 守卫；0.9 的临时 wasm32 Git pin、补丁配置和生成工具已删除。`SettingsRow` 采用官方 `Item` 部件，“关于”的只读构建信息采用 `DescriptionList`。独立 Web probe 在 0.10.0 上确认禁用 `Select` 与 AlertDialog 初始取消焦点通过；菜单关闭后选中的焦点恢复和 `DataTable` 在焦点交给 Button 后仍抢 Enter 均失败，继续作为上游阻塞。兼容性与验证边界见 [compatibility](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)。
+NSH 0.10.0 与 Longbridge `abffc03` 已接入。生产 NSH 依赖回到 crates.io，提交的锁文件由 `cargo xtask deps check` 守卫；0.9 的临时 wasm32 Git pin、补丁配置和生成工具已删除。`SettingsRow` 采用官方 `Item` 部件，“关于”的只读构建信息采用 `DescriptionList`。独立 Web probe 在 0.10.0 上确认禁用 `Select` 与 AlertDialog 初始取消焦点通过；菜单关闭后选中的焦点恢复和 `DataTable` 在焦点交给 Button 后仍抢 Enter 均失败，继续作为上游阻塞。兼容性与验证边界见 [compatibility](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md)。
 
 ### 桌面 native
 
@@ -88,7 +88,7 @@ SQLite 每日在线备份并保留 14 天，完整性检查与独立恢复演练
 
 ### 界面文案与语言
 
-2026-12-17 工作区（基 `e44769056`）接入 `nsh/i18n`，`packages/app/locales/` 维护 zh／en 目录并同步到三端；设置外观页可切换跟随系统／简体中文／English，默认跟随系统并持久化；日期／数字用 `Intl` 且内容时间固定 `Asia/Shanghai`；状态保存本地化描述符，错误按稳定 code 映射，Rust 保持语言中立；硬编码中文扫描与本地化回归已接入验证；资料内容与品牌名不翻译。真实宿主验收：macOS arm64 生产入口 `apps/desktop/App.tsx`（native Rust、真实上游）走通中英文切换、首页／搜索／详情及宿主存储重挂载后的语言恢复；Android TV API34 arm64 AVD 当前工作区 debug APK（原生 Rust、真实上游）走通中英文切换、强杀重启持久化、首页／搜索／详情、真实视频播放器中英文控件与恢复跟随系统；`pnpm ui:test` 英文布局回归覆盖 desktop／tv 设置、导航／顶栏、首页、详情、播放器控件与搜索空／错状态，英文侧栏标签改为省略号并保留完整名称／tooltip。未验：Desktop 自动化窗口非聚焦、播放启动未复走（既有 macOS 播放证据见桌面 native），TV 仅模拟器 debug 包且系统语言 en-US，物理电视／真实遥控／硬解／4K 未验。
+2026-12-17 工作区（基 `e44769056`）接入 `nsh/i18n`，`packages/app/locales/` 维护 zh／en 目录并同步到三端；设置外观页可切换跟随系统／简体中文／English，默认跟随系统并持久化；日期／数字用 `Intl` 且内容时间固定 `Asia/Shanghai`；状态保存本地化描述符，错误按稳定 code 映射，Rust 保持语言中立；硬编码中文扫描与本地化回归已接入验证；资料内容与品牌名不翻译。真实宿主验收：macOS arm64 生产入口 `apps/desktop/App.tsx`（native Rust、真实上游）走通中英文切换、首页／搜索／详情及宿主存储重挂载后的语言恢复；Android TV API34 arm64 AVD 当前工作区 debug APK（原生 Rust、真实上游）走通中英文切换、强杀重启持久化、首页／搜索／详情、真实视频播放器中英文控件与恢复跟随系统；`cargo xtask ui test` 英文布局回归覆盖 desktop／tv 设置、导航／顶栏、首页、详情、播放器控件与搜索空／错状态，英文侧栏标签改为省略号并保留完整名称／tooltip。未验：Desktop 自动化窗口非聚焦、播放启动未复走（既有 macOS 播放证据见桌面 native），TV 仅模拟器 debug 包且系统语言 en-US，物理电视／真实遥控／硬解／4K 未验。
 
 ## 不提供与待核对
 

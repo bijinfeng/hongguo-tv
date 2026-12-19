@@ -5,14 +5,14 @@ import {
   CardControl,
   CardControls,
   ContentArrival,
+  controlMetrics,
   Cover,
   Notice,
-  UiText,
-  controlMetrics,
   space,
   tvFocusClass,
-} from '@hongguo/ui';
-import { List, View, effect, fontScale } from 'nsh';
+  UiText,
+} from '../../../ui/src/index';
+import { effect, fontScale, List, View } from 'nsh';
 import { RefreshCw } from 'nsh-icon-lucide';
 import { ReservationNotice } from '../ReservationAction';
 import { SignedOut, SignedOutLogin } from '../SignedOut';
@@ -20,11 +20,11 @@ import { PageFrame } from './PageFrame';
 import { businessCover } from '../business-row';
 import { dramaTitle } from '../content-labels';
 import {
-  ReservationsSkeleton,
   createReservationsPageState,
   reservationRowActions,
   type ReservationsPageState,
   type ReservationsRegister,
+  ReservationsSkeleton,
 } from '../pages/Reservations';
 import {
   reservationItemDrama,
@@ -34,7 +34,7 @@ import {
   reservationPublishLabel,
 } from '../pages/reservation-labels';
 
-import type { ReservationItem } from '@hongguo/core-client';
+import type { ReservationItem } from '../../../core-client/src/index';
 import type { Store } from '../store';
 
 const rowFrame = () => ({
@@ -54,13 +54,13 @@ export function Reservations(props: { store: Store }) {
     if (primary) props.store.primaryRef('reservations', primary);
   });
   return (
-    <PageFrame testID="reservations-page">
-      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: space('xs') }}>
-        <UiText role="page">{t('reminders.title')}</UiText>
+    <PageFrame testID='reservations-page'>
+      <View class='flex-row flex-wrap items-center justify-between' style={{ gap: space('xs') }}>
+        <UiText role='page'>{t('reminders.title')}</UiText>
         <Button
-          variant="outline"
+          variant='outline'
           class={tvFocusClass('action')}
-          testID="reservations-refresh"
+          testID='reservations-refresh'
           loading={page.reservations.loading()}
           disabled={!page.signedIn() || !page.active() || page.mutationPending()}
           onPress={page.refresh}
@@ -82,7 +82,7 @@ export function Reservations(props: { store: Store }) {
                 enabled={() => true}
                 render={(control) => (
                   <Button
-                    variant="outline"
+                    variant='outline'
                     class={tvFocusClass('chip')}
                     selected={page.mode() === value()}
                     testID={`reservations-mode-${value()}`}
@@ -91,8 +91,9 @@ export function Reservations(props: { store: Store }) {
                     ref={(controlNode) => {
                       control.ref(controlNode);
                       page.modeRef(value(), controlNode);
-                      if (page.mode() === value())
+                      if (page.mode() === value()) {
                         props.store.primaryRef('reservations', controlNode);
+                      }
                     }}
                     onFocus={() => {
                       control.onFocus();
@@ -110,18 +111,18 @@ export function Reservations(props: { store: Store }) {
         </CardControls>
       </View>
       <If when={!page.signedIn()}>
-        <View class="rounded-xl bg-surface-subtle">
+        <View class='rounded-xl bg-surface-subtle'>
           <SignedOut
             action={
               <SignedOutLogin
                 store={props.store}
-                subject="reservations"
+                subject='reservations'
                 active={page.active()}
                 entryRef={(ref) => props.store.primaryRef('reservations', ref)}
               />
             }
-            testID="reservations-signed-out"
-            subject="reservations"
+            testID='reservations-signed-out'
+            subject='reservations'
             benefit={t('reminders.benefit')}
           />
         </View>
@@ -129,7 +130,7 @@ export function Reservations(props: { store: Store }) {
       <ReservationNotice
         store={props.store}
         active={page.active()}
-        testID="reservations-state"
+        testID='reservations-state'
         showInitialLoading
       />
       <If when={page.signedIn() && page.reservations.loading() && !page.reservations.snapshot()}>
@@ -137,11 +138,11 @@ export function Reservations(props: { store: Store }) {
       </If>
       <If when={page.signedIn() && page.reservations.snapshot() && !page.items().length}>
         <Notice message={page.emptyMessage()} />
-        <View class="self-start">
+        <View class='self-start'>
           <Button
-            variant="outline"
+            variant='outline'
             class={tvFocusClass('action')}
-            testID="reservations-empty-calendar"
+            testID='reservations-empty-calendar'
             onPress={page.openCalendar}
             accessibilityLabel={t('reminders.action.calendar')}
           >
@@ -150,15 +151,15 @@ export function Reservations(props: { store: Store }) {
         </View>
       </If>
       <If when={page.signedIn() && page.reservations.snapshot()}>
-        <ContentArrival class="flex-1">
+        <ContentArrival class='flex-1'>
           <List
             ref={page.list}
-            testID="reservations-list"
-            viewport="own"
+            testID='reservations-list'
+            viewport='own'
             each={page.items()}
             keyExtractor={reservationItemId}
             estimatedItemSize={120 * fontScale()}
-            class="flex-1"
+            class='flex-1'
             contentStyle={{
               paddingVertical: space('xs'),
               paddingHorizontal: space('xs'),
@@ -185,36 +186,36 @@ function TvReservationRow(props: {
 }) {
   const register = reservationRowActions(props);
   const title = () =>
-    props.item.title ||
-    (props.item.drama ? dramaTitle(props.item.drama.title) : t('library.contentUnavailable'));
+    props.item.title
+    || (props.item.drama ? dramaTitle(props.item.drama.title) : t('library.contentUnavailable'));
   return (
     <View
       class={rowFrame().class}
       style={rowFrame().style}
       testID={`reservations-row-${reservationItemId(props.item)}`}
     >
-      <View class="shrink-0" style={businessCover.poster}>
+      <View class='shrink-0' style={businessCover.poster}>
         <Cover
           src={props.item.cover_fallback || props.item.cover}
           title={title()}
-          class="w-full h-full"
+          class='w-full h-full'
         />
       </View>
-      <View class="flex-1 min-w-0" style={{ gap: space('xs') }}>
+      <View class='flex-1 min-w-0' style={{ gap: space('xs') }}>
         <View style={{ gap: space('xs') }}>
-          <UiText role="content-title">{title()}</UiText>
+          <UiText role='content-title'>{title()}</UiText>
           <If when={reservationPublishLabel(props.item)}>
-            <UiText role="body" tone="muted">
+            <UiText role='body' tone='muted'>
               {reservationPublishLabel(props.item)}
             </UiText>
           </If>
           <If when={props.item.tags.length}>
-            <UiText role="meta" tone="muted">
+            <UiText role='meta' tone='muted'>
               {props.item.tags.join(' · ')}
             </UiText>
           </If>
           <If when={props.item.intro}>
-            <UiText role="meta" lines={3}>
+            <UiText role='meta' lines={3}>
               {props.item.intro}
             </UiText>
           </If>
@@ -222,14 +223,14 @@ function TvReservationRow(props: {
         <CardControls
           label={t('reminders.row.actionsLabel', { title: title() })}
           onNavigate={props.page.noteFocusIntent}
-          class="flex-wrap"
+          class='flex-wrap'
         >
           <If when={reservationItemDrama(props.item)}>
             <CardControl
               enabled={() => true}
               render={(control) => (
                 <Button
-                  variant="outline"
+                  variant='outline'
                   class={tvFocusClass('action')}
                   testID={`reservations-open-${reservationItemId(props.item)}`}
                   onPress={() => void props.page.openDetail(props.item)}
@@ -257,7 +258,7 @@ function TvReservationRow(props: {
               enabled={() => !props.page.blocked()}
               render={(control) => (
                 <Button
-                  variant="outline"
+                  variant='outline'
                   class={tvFocusClass('action')}
                   testID={`reservations-cancel-${reservationItemId(props.item)}`}
                   loading={props.page.pending(props.item)}
@@ -284,7 +285,7 @@ function TvReservationRow(props: {
           </If>
         </CardControls>
         <If when={!props.item.reservation_id}>
-          <UiText role="meta" tone="muted">
+          <UiText role='meta' tone='muted'>
             {t('reminders.cannotCancel')}
           </UiText>
         </If>

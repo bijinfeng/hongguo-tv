@@ -22,10 +22,10 @@
 
 ## 验证证据
 
-- [ ] `pnpm verify`（批次／发布门禁）
-- [ ] 本地定向检查：`pnpm verify:quick --target <...>` + 相关行为测试（不替代完整门禁）
-- [ ] 涉及依赖时运行 `pnpm security`
-- [ ] 更新契约时运行 `pnpm codegen --check`
+- [ ] `cargo xtask verify`（批次／发布门禁）
+- [ ] 本地定向检查：`cargo xtask verify --quick --target <...>` + 相关行为测试（不替代完整门禁）
+- [ ] 涉及依赖时运行 `cargo xtask security`
+- [ ] 更新契约时运行 `cargo xtask codegen --check`
 - [ ] UI/TV 变化已完成真实宿主、键盘/遥控器验证并附截图或 artifact
 - [ ] 已检查加载、空态、错误、取消、返回和恢复路径
 

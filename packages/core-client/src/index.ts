@@ -9,37 +9,37 @@ import type {
   ProviderPluginChangeResult,
   ProviderPluginInfo,
   SearchResult,
-} from '@hongguo/contracts';
-export type * from '@hongguo/contracts';
+} from '../../contracts/src/index';
+export type * from '../../contracts/src/index';
 export { createLibraryWriter, LibraryWriteError, validLibrarySnapshot } from './library-writer';
 export type { LibraryWriteRequest, LibraryWriteResult } from './library-writer';
-export { readFollow, setFollow, validFollowSnapshot, validFollowMutationResult } from './follow';
+export { readFollow, setFollow, validFollowMutationResult, validFollowSnapshot } from './follow';
 export {
   readReservations,
-  setReservation,
   reservationMembership,
-  validReservationSnapshot,
+  setReservation,
   validReservationMutationResult,
+  validReservationSnapshot,
 } from './reservations';
 export {
-  readNotifications,
   markNotificationRead,
+  readNotifications,
   validNotificationSnapshot,
 } from './notifications';
 export {
-  readWatchStatistics,
   appendWatchStatistics,
+  readWatchStatistics,
   resetWatchStatistics,
   validWatchStatisticsBatch,
   validWatchStatisticsSnapshot,
 } from './watch-statistics';
 export type {
-  WatchStatisticsContentType,
-  WatchStatisticsSegment,
-  WatchStatisticsBatch,
-  WatchStatisticsSnapshot,
   WatchStatisticsAppendResult,
+  WatchStatisticsBatch,
+  WatchStatisticsContentType,
   WatchStatisticsQuery,
+  WatchStatisticsSegment,
+  WatchStatisticsSnapshot,
 } from './watch-statistics';
 export type {
   NotificationItem,
@@ -47,7 +47,7 @@ export type {
   NotificationMarkReadRequest,
   NotificationQuery,
   NotificationSnapshot,
-} from '@hongguo/contracts';
+} from '../../contracts/src/index';
 
 /** One host-owned transport; shared pages never import native modules. */
 export interface CoreTransport {
@@ -59,8 +59,9 @@ let transport: CoreTransport | undefined;
 
 function validOrigin(origin: string) {
   const url = new URL(origin);
-  if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin)
+  if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin) {
     throw new Error('Invalid core origin');
+  }
   return origin;
 }
 
@@ -100,15 +101,17 @@ export class CoreError extends Error {
 
 /** Decode the common native/HTTP envelope without losing machine-readable failures. */
 export function responseData(status: number, value: unknown): unknown {
-  if (!Number.isInteger(status) || status < 100 || status > 599)
+  if (!Number.isInteger(status) || status < 100 || status > 599) {
     throw new CoreError('核心响应无效，请重试', 'CORE_RESPONSE_INVALID', 502);
+  }
   const result = value as { ok?: boolean; error?: string; code?: string; data?: unknown } | null;
-  if (status < 200 || status >= 300 || result?.ok !== true)
+  if (status < 200 || status >= 300 || result?.ok !== true) {
     throw new CoreError(
       typeof result?.error === 'string' ? result.error : `服务返回 ${status}`,
       typeof result?.code === 'string' ? result.code : 'CORE_REQUEST_FAILED',
       status,
     );
+  }
   return result.data;
 }
 
@@ -149,7 +152,9 @@ export const aggregateSearch = (
 ) => {
   const selection = providerIds === 'all' ? 'all' : providerIds.join(',');
   return request<AggregateSearchResult>(
-    `/api/v1/search/aggregate?q=${encodeURIComponent(q)}&providers=${encodeURIComponent(selection)}`,
+    `/api/v1/search/aggregate?q=${encodeURIComponent(q)}&providers=${
+      encodeURIComponent(selection)
+    }`,
     abort,
   );
 };
@@ -160,12 +165,16 @@ export const continueAggregateSearch = (
   abort?: AbortSignal,
 ) =>
   request<AggregateSearchGroup>(
-    `/api/v1/search/aggregate/continue?q=${encodeURIComponent(q)}&provider_id=${encodeURIComponent(providerId)}&cursor=${encodeURIComponent(cursor)}`,
+    `/api/v1/search/aggregate/continue?q=${encodeURIComponent(q)}&provider_id=${
+      encodeURIComponent(providerId)
+    }&cursor=${encodeURIComponent(cursor)}`,
     abort,
   );
 export const detail = (drama: Drama, abort: AbortSignal) =>
   request<Drama>(
-    `/api/v1/series/detail?series_id=${drama.series_id}&content_type=${drama.content_type ?? ''}${drama.provider_id ? `&provider_id=${encodeURIComponent(drama.provider_id)}` : ''}`,
+    `/api/v1/series/detail?series_id=${drama.series_id}&content_type=${drama.content_type ?? ''}${
+      drama.provider_id ? `&provider_id=${encodeURIComponent(drama.provider_id)}` : ''
+    }`,
     abort,
   );
 /** Options for one episode representation; automatic quality preserves the existing default. */
@@ -181,13 +190,20 @@ export const play = async (
 ) => {
   const owner = currentTransport();
   const info = (await owner.request(
-    `/api/v1/play/info?series_id=${encodeURIComponent(drama.series_id)}&vid=${encodeURIComponent(episode.video_id)}&mode=range&codec_mode=${options.codecMode ?? 'default'}&content_type=${encodeURIComponent(drama.content_type ?? '')}&quality=${encodeURIComponent(options.quality ?? '')}${drama.provider_id ? `&provider_id=${encodeURIComponent(drama.provider_id)}` : ''}`,
+    `/api/v1/play/info?series_id=${encodeURIComponent(drama.series_id)}&vid=${
+      encodeURIComponent(episode.video_id)
+    }&mode=range&codec_mode=${options.codecMode ?? 'default'}&content_type=${
+      encodeURIComponent(drama.content_type ?? '')
+    }&quality=${encodeURIComponent(options.quality ?? '')}${
+      drama.provider_id ? `&provider_id=${encodeURIComponent(drama.provider_id)}` : ''
+    }`,
     abort,
   )) as PlayInfo;
   // A prepared handle always releases through the same transport that issued it.
   const release = async () => {
-    if (mediaPath.test(info?.path))
+    if (mediaPath.test(info?.path)) {
       await owner.request('/api/v1/play/release', undefined, { path: info.path });
+    }
   };
   try {
     const url = resolvedMediaURL(info.path, owner.mediaOrigin);
@@ -207,8 +223,9 @@ export function mediaURL(path: string) {
 }
 function resolvedMediaURL(path: string, origin: string) {
   // The 24-character .mp4 path is retained solely for the read-only legacy transport.
-  if (!/^\/minireel-proxy\/media\/(?:[a-f0-9]{64}(?:\.m3u8)?|[a-f0-9]{24}\.mp4)$/.test(path))
+  if (!/^\/minireel-proxy\/media\/(?:[a-f0-9]{64}(?:\.m3u8)?|[a-f0-9]{24}\.mp4)$/.test(path)) {
     throw new Error('播放地址不受支持');
+  }
   return validOrigin(origin) + path;
 }
 /** Idempotent release of a ready representation, including one that has already expired. */

@@ -1,6 +1,6 @@
 import type { JSX } from 'nsh';
 import { PageFrame } from './PageFrame';
-import { tvSpace } from '@hongguo/ui';
+import { tvSpace } from '../../../ui/src/index';
 import { PosterCollection } from './PosterCollection';
 
 import type { BrowsePagination } from '../browse-pagination';

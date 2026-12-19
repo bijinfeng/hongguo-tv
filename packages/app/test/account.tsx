@@ -1,4 +1,4 @@
-import { openHistory, openAccount } from './navigation';
+import { openAccount, openHistory } from './navigation';
 import { expect, type StubRequest, type StubResponse } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
@@ -9,7 +9,7 @@ import type {
   AccountCommandResult,
   AccountLogin,
   Library,
-} from '@hongguo/core-client';
+} from '../../core-client/src/index';
 
 // Synthetic service responses exercise the production App/store only; never functional acceptance.
 const guestEpoch = 'a'.repeat(32);
@@ -84,10 +84,11 @@ function accountFixture(
       expect(input.owner_epoch).toBe(state.account.owner_epoch);
       return command(input, state);
     }
-    if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions')
+    if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions') {
       return ok({ items: [] });
+    }
     if (path === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
-    if (path === '/api/v1/search')
+    if (path === '/api/v1/search') {
       return ok({
         provider_id: 'hongguo',
         items: [],
@@ -95,7 +96,8 @@ function accountFixture(
         next_offset: 0,
         source: 'app',
       });
-    if (path === '/api/v1/category')
+    }
+    if (path === '/api/v1/category') {
       return ok({
         items: [],
         filters: [],
@@ -103,6 +105,7 @@ function accountFixture(
         session_id: 'account-fixture',
         next_offset: 0,
       });
+    }
     return { status: 404, body: { ok: false, error: 'Unexpected synthetic account request' } };
   };
   return { state, commands, network, recoveries: () => recoveries };
@@ -302,11 +305,12 @@ export function registerAccountTests(
     const fixture = accountFixture(({ command }, state) => {
       if (command.action === 'qr_start') state.account = { ...guest(), login: qr() };
       else if (command.action === 'qr_poll') {
-        if (++polls === 2)
+        if (++polls === 2) {
           return {
             status: 503,
             body: { ok: false, code: 'UPSTREAM_UNAVAILABLE', error: '合成扫码轮询失败' },
           };
+        }
         state.account = { ...guest(), login: { ...qr(), state: 'scanned' } };
       } else if (command.action === 'cancel') state.account = guest();
       else return { status: 400, body: { ok: false, error: 'Unexpected account action' } };

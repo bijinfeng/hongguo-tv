@@ -10,20 +10,20 @@ import {
   EmptyTitle,
   Skeleton,
 } from 'nsh-longbridge';
-import { SkeletonRegion, focusClass, space } from '@hongguo/ui';
-import { View, cleanup, effect, type ViewProps, type ViewRef } from 'nsh';
+import { focusClass, SkeletonRegion, space } from '../../../ui/src/index';
+import { cleanup, effect, View, type ViewProps, type ViewRef } from 'nsh';
 import { Bell } from 'nsh-icon-lucide';
 
-import type { FollowItem } from '@hongguo/core-client';
+import type { FollowItem } from '../../../core-client/src/index';
 import type { Store } from '../store';
 import {
   afterPersonalLayout,
+  type BusinessRowLayout,
   createPersonalList,
   createPersonalPageFocus,
   createPersonalRowActions,
   createPersonalRowFocus,
   personalAccountScope,
-  type BusinessRowLayout,
   type PersonalRowRegister,
 } from '../business-row';
 import type { PersonalListSource } from './personal-list';
@@ -86,8 +86,9 @@ export function createFollowingPageState(props: { store: Store }) {
     if (!source?.stamp.live() || !source.ids.includes(item.series_id) || blocked()) return;
     try {
       await follow.set(item.series_id, false);
-      if (source.stamp.live() && !blocked() && list.indexOf(item.series_id) < 0)
+      if (source.stamp.live() && !blocked() && list.indexOf(item.series_id) < 0) {
         restoreSource(source, item.series_id, 'cancel');
+      }
     } catch {
       // The shared controller retains errors and the original uncertain target.
     }
@@ -166,7 +167,7 @@ export function FollowingSkeleton(props: {
   return (
     <SkeletonRegion
       label={t('following.loading')}
-      testID="following-pending"
+      testID='following-pending'
       class={props.columns && props.columns > 1 ? 'flex-row flex-wrap' : 'flex-col'}
       style={{ gap: props.gap ?? space('sm'), paddingVertical: props.paddingVertical }}
     >
@@ -174,7 +175,7 @@ export function FollowingSkeleton(props: {
         {() => (
           <View class={props.frame.class} style={props.frame.style} accessibilityElementsHidden>
             <Skeleton style={props.cover} />
-            <View class="flex-1" style={{ gap: space('xs') }}>
+            <View class='flex-1' style={{ gap: space('xs') }}>
               <Skeleton style={{ width: '40%', height: 16 }} />
               <Skeleton style={{ width: '26%', height: 12 }} />
             </View>
@@ -192,9 +193,9 @@ export function FollowingEmpty(props: {
   actionSize?: 'lg';
 }) {
   return (
-    <View class="rounded-xl bg-surface-subtle">
+    <View class='rounded-xl bg-surface-subtle'>
       <Empty
-        testID="following-empty"
+        testID='following-empty'
         class={props.layout === 'inline' ? 'flex-row flex-wrap justify-between' : undefined}
         style={props.layout === 'inline' ? { padding: space('lg'), gap: space('md') } : undefined}
       >
@@ -202,7 +203,7 @@ export function FollowingEmpty(props: {
           class={props.layout === 'inline' ? 'items-start flex-1 min-w-0 max-w-none' : undefined}
         >
           <If when={props.layout !== 'inline'}>
-            <EmptyMedia variant="icon">
+            <EmptyMedia variant='icon'>
               <Icon icon={Bell} />
             </EmptyMedia>
           </If>
@@ -215,9 +216,9 @@ export function FollowingEmpty(props: {
         </EmptyHeader>
         <EmptyContent class={props.layout === 'inline' ? 'w-auto shrink-0' : undefined}>
           <Button
-            variant="outline"
+            variant='outline'
             size={props.actionSize}
-            testID="following-empty-discover"
+            testID='following-empty-discover'
             class={focusClass()}
             ref={props.page.emptyRef}
             onPress={props.page.discover}

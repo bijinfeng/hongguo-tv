@@ -1,0 +1,212 @@
+import { locale } from 'nsh';
+import { setLocale } from 'nsh/i18n';
+import { expect, test } from 'nsh/test';
+import type { LanguagePreference } from '../../src/i18n';
+import { createSettings, SETTINGS_STORAGE_KEY, type ThemeMode } from '../../src/settings';
+import { settle, withLocale } from './support';
+
+export function registerSettingsStateTests() {
+  test('settings expose read accessors while named actions still persist and apply appearance', async () => {
+    const writes: { key: string; value: Record<string, unknown> }[] = [];
+    const appearances: ThemeMode[] = [];
+    const locales: LanguagePreference[] = [];
+    const state = createSettings({
+      storage: {
+        getItem: async () => null,
+        setItem: async (key, value) => {
+          writes.push({ key, value: JSON.parse(value) });
+        },
+      },
+      applyColorScheme: (scheme) => appearances.push(scheme),
+      applyLocale: (value) => locales.push(value),
+    });
+    await settle();
+    for (
+      const name of [
+        'theme',
+        'language',
+        'autoplayNext',
+        'defaultRate',
+        'loaded',
+        'error',
+        'failedKey',
+      ] as const
+    ) {
+      expect(typeof state[name]).toBe('function');
+      expect((state[name] as unknown as { set?: unknown }).set).toBeUndefined();
+      expect((state[name] as unknown as { update?: unknown }).update).toBeUndefined();
+    }
+    expect(state.language()).toBe('system');
+    expect(state.error()).toBe('');
+    expect(locales).toEqual(['system']);
+    state.setTheme('dark');
+    state.setDefaultRate('1.5');
+    await state.flush();
+    expect(state.theme()).toBe('dark');
+    expect(state.defaultRate()).toBe('1.5');
+    expect(writes.at(-1)?.key).toBe(SETTINGS_STORAGE_KEY);
+    expect(writes.at(-1)?.value.defaultRate).toBe('1.5');
+    expect(writes.at(-1)?.value.language).toBe('system');
+    expect(appearances).toEqual(['system', 'dark']);
+  });
+
+  test('unavailable device storage reports failure instead of pretending to persist in memory', () =>
+    withLocale('zh', async () => {
+      const calls: string[] = [];
+      const appearances: ThemeMode[] = [];
+      const locales: LanguagePreference[] = [];
+      const state = createSettings({
+        storage: {
+          getItem: async () => {
+            calls.push('read');
+            throw new Error('storage unavailable');
+          },
+          setItem: async () => {
+            calls.push('write');
+            throw new Error('storage unavailable');
+          },
+        },
+        applyColorScheme: (scheme) => {
+          calls.push(scheme);
+          appearances.push(scheme);
+        },
+        applyLocale: (value) => locales.push(value),
+      });
+      await settle();
+      expect(state.loaded()).toBe(true);
+      expect(state.error()).toBe('设置未能读取，正在使用默认设置');
+      state.setAutoplayNext(false);
+      await state.flush();
+      expect(state.error()).toBe('设置未能读取，本次改动未保存；请先重试读取。');
+      expect(calls).toEqual(['read', 'system']);
+      expect(locales).toEqual(['system']);
+    }));
+
+  test('language defaults to system and applies locale on load', async () => {
+    const locales: LanguagePreference[] = [];
+    const appearances: ThemeMode[] = [];
+    const state = createSettings({
+      storage: {
+        getItem: async () => null,
+        setItem: async () => undefined,
+      },
+      applyColorScheme: (scheme) => appearances.push(scheme),
+      applyLocale: (value) => locales.push(value),
+    });
+    await settle();
+    expect(state.language()).toBe('system');
+    expect(locales).toEqual(['system']);
+    expect(appearances).toEqual(['system']);
+    expect(state.isDefault()).toBe(true);
+  });
+
+  test('a language choice persists and applies locale when changed', async () => {
+    const locales: LanguagePreference[] = [];
+    const writes: { key: string; value: Record<string, unknown> }[] = [];
+    const state = createSettings({
+      storage: {
+        getItem: async () => null,
+        setItem: async (key, value) => {
+          writes.push({ key, value: JSON.parse(value) });
+        },
+      },
+      applyLocale: (value) => locales.push(value),
+    });
+    await settle();
+    state.setLanguage('en');
+    await state.flush();
+    expect(state.language()).toBe('en');
+    expect(writes.at(-1)?.key).toBe(SETTINGS_STORAGE_KEY);
+    expect(writes.at(-1)?.value.language).toBe('en');
+    expect(locales).toEqual(['system', 'en']);
+    expect(state.isDefault()).toBe(false);
+  });
+
+  test('a stored language loads and applies on startup', async () => {
+    const locales: LanguagePreference[] = [];
+    const state = createSettings({
+      storage: {
+        getItem: async () => JSON.stringify({ language: 'zh' }),
+        setItem: async () => undefined,
+      },
+      applyLocale: (value) => locales.push(value),
+    });
+    await settle();
+    expect(state.language()).toBe('zh');
+    expect(locales).toEqual(['zh']);
+  });
+
+  test('an unknown or missing stored language falls back to system and keeps other preferences', async () => {
+    const unknownLocales: LanguagePreference[] = [];
+    const unknown = createSettings({
+      storage: {
+        getItem: async () => JSON.stringify({ theme: 'light', language: 'fr', defaultRate: '1.5' }),
+        setItem: async () => undefined,
+      },
+      applyLocale: (value) => unknownLocales.push(value),
+    });
+    await settle();
+    expect(unknown.language()).toBe('system');
+    expect(unknown.theme()).toBe('light');
+    expect(unknown.defaultRate()).toBe('1.5');
+    expect(unknownLocales).toEqual(['system']);
+
+    const missingLocales: LanguagePreference[] = [];
+    const missing = createSettings({
+      storage: {
+        getItem: async () => JSON.stringify({ autoplayNext: false }),
+        setItem: async () => undefined,
+      },
+      applyLocale: (value) => missingLocales.push(value),
+    });
+    await settle();
+    expect(missing.language()).toBe('system');
+    expect(missing.autoplayNext()).toBe(false);
+    expect(missingLocales).toEqual(['system']);
+  });
+
+  test('reset restores the system language and applies locale', async () => {
+    const locales: LanguagePreference[] = [];
+    const writes: { key: string; value: Record<string, unknown> }[] = [];
+    const state = createSettings({
+      storage: {
+        getItem: async () => JSON.stringify({ language: 'en', theme: 'dark' }),
+        setItem: async (key, value) => {
+          writes.push({ key, value: JSON.parse(value) });
+        },
+      },
+      applyLocale: (value) => locales.push(value),
+    });
+    await settle();
+    expect(state.language()).toBe('en');
+    state.reset();
+    await state.flush();
+    expect(state.language()).toBe('system');
+    expect(state.theme()).toBe('system');
+    expect(writes.at(-1)?.value.language).toBe('system');
+    expect(locales).toEqual(['en', 'system']);
+    expect(state.isDefault()).toBe(true);
+  });
+
+  test('the default locale adapter applies explicit language choices through setLocale', async () => {
+    const initial = locale();
+    try {
+      const state = createSettings({
+        storage: {
+          getItem: async () => null,
+          setItem: async () => undefined,
+        },
+      });
+      await settle();
+      expect(locale()).toBe(initial);
+      state.setLanguage('en');
+      await state.flush();
+      expect(locale()).toBe('en');
+      state.setLanguage('zh');
+      await state.flush();
+      expect(locale()).toBe('zh');
+    } finally {
+      setLocale(initial);
+    }
+  });
+}

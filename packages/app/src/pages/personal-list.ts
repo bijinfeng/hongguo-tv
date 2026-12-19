@@ -127,9 +127,9 @@ const laidOut = (measured: Measured) =>
 /** Laid out with a size and crossing the viewport's vertical span. */
 export function overlapsViewport(measured: Measured, viewport: Measured) {
   return (
-    laidOut(measured) &&
-    measured.pagePosition.y < viewport.pagePosition.y + viewport.bounds.size.height &&
-    measured.pagePosition.y + measured.bounds.size.height > viewport.pagePosition.y
+    laidOut(measured)
+    && measured.pagePosition.y < viewport.pagePosition.y + viewport.bounds.size.height
+    && measured.pagePosition.y + measured.bounds.size.height > viewport.pagePosition.y
   );
 }
 
@@ -138,9 +138,9 @@ export function fitsViewport(measured: Measured, viewport: Measured) {
   const top = viewport.pagePosition.y;
   const bottom = top + viewport.bounds.size.height;
   return (
-    laidOut(measured) &&
-    measured.pagePosition.y >= top + 4 &&
-    measured.pagePosition.y + measured.bounds.size.height <= bottom - 4
+    laidOut(measured)
+    && measured.pagePosition.y >= top + 4
+    && measured.pagePosition.y + measured.bounds.size.height <= bottom - 4
   );
 }
 

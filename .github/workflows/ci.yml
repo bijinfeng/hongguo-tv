@@ -47,15 +47,12 @@ jobs:
           # The range below needs the merge base, so the shallow default is not enough.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
+      - run: rustup show active-toolchain
       - id: select
         env:
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: node tooling/src/cli.mjs ci:jobs
+        run: cargo xtask ci jobs
   rust:
     needs: [scope, checks]
     if: needs.scope.outputs.rust == 'true'
@@ -74,10 +71,6 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      # Prebuilt binaries: compiling nextest from source cost 174-329s per platform.
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-nextest@0.9.151
       - run: rustup show active-toolchain
       - run: cargo fmt --all -- --check
       # The Ubuntu generation is owned by `workspace` and `ui`; these two rows only need their
@@ -87,16 +80,19 @@ jobs:
         with:
           shared-key: ${{ format('v2-{0}', matrix.os) }}
           save-if: ${{ github.ref == 'refs/heads/master' }}
+      - name: Install the pinned formatter
+        run: cargo xtask tools install --tool dprint
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: cargo nextest run --locked --workspace
+      - run: cargo test --locked --workspace --all-targets
       - run: cargo test --locked --workspace --doc
   # The fast gates, alone on a shared runner and ahead of everything that compiles. Before
   # this split they were the first five steps of `workspace`, so a formatting slip still waited
-  # for a Rust toolchain, a 20-30s cache restore and a pnpm install before anything looked at
-  # it, and the twelve jobs below started at the same moment regardless. Everything expensive
+  # for a Rust toolchain, a 20-30s cache restore and a dependency install before anything looked
+  # at it, and the twelve jobs below started at the same moment regardless. Everything expensive
   # now `needs: checks`, so a problem that costs seconds is reported in seconds and the runners
-  # that would have queued behind it are never started. Nothing here needs nsh or cargo: the
-  # bounds and the contract check read files, which is what keeps this job at about 40s.
+  # that would have queued behind it are never started. Only the pinned dprint binary is
+  # installed here; TSX type and source checks run through official `nsh check` elsewhere, and
+  # the contract checks themselves are Rust and read files.
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -104,29 +100,24 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      # `pnpm test:tooling` is not file-only: `update-manifest.test.mjs` and the archive tests
-      # run `nsh update-manifest` against fixtures, and without this they fail with
-      # `spawnSync nsh ENOENT` before any Rust work has started (run 45745109311). The
-      # official action caches the install, so this gate still lands ahead of the compiling jobs.
-      - uses: ./.github/actions/setup-nsh
-      - run: pnpm fmt:check
-      - run: pnpm lint
-      - run: pnpm codegen --check
-      - run: pnpm deps:check
-      - run: pnpm release check
-      - run: pnpm test:status-web
+      - run: rustup show active-toolchain
+      - name: Install the pinned formatter
+        run: cargo xtask tools install --tool dprint
+      - run: cargo xtask fmt --check
+      - run: cargo xtask lint
+      - run: cargo xtask codegen --check
+      - run: cargo xtask deps check
+      - run: cargo xtask i18n check
+      - run: cargo xtask release check
+      - run: cargo xtask workflows --check
       - name: Validate squash title
         if: ${{ github.event_name == 'pull_request' }}
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint
-      - run: pnpm test:tooling
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/commit-msg.txt"
+          cargo xtask hooks run commit-msg "$RUNNER_TEMP/commit-msg.txt"
   workspace:
     needs: [scope, checks]
     if: needs.scope.outputs.rust == 'true'
@@ -136,22 +127,13 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: ./.github/actions/setup-nsh
-      # `rust` now covers macOS/Windows only; the Ubuntu nextest/doc pass lives here beside
+      # `rust` now covers macOS/Windows only; the Ubuntu cargo test/doc pass lives here beside
       # clippy, so the workspace tests are compiled once instead of in two jobs.
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-nextest@0.9.151
       - run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # v2: this cache now also holds the two app crates' `nsh check` output. `pnpm check`
+          # v2: this cache now also holds the two app crates' `nsh check` output. `cargo xtask check`
           # spent 627s on a cold runner — 7m53s and 8m57s of `nsh` compiling `apps/*/target` —
           # while clippy alone finished in 63s from the same cache. `cache-directories` is what
           # keeps them: the action prunes its workspace `target/` to packages of the root
@@ -162,12 +144,14 @@ jobs:
             ${{ github.workspace }}/apps/desktop/target
             ${{ github.workspace }}/apps/tv/target
           save-if: ${{ github.ref == 'refs/heads/master' }}
-      - run: pnpm doctor:workspace
-      - run: pnpm check
-      - run: pnpm build
+      - name: Install the pinned formatter
+        run: cargo xtask tools install --tool dprint
+      - run: cargo xtask doctor
+      - run: cargo xtask check
+      - run: cargo xtask build
       # The Ubuntu half of the Rust matrix. `rust` only runs macOS/Windows now, and these two
       # commands reuse the clippy/test artifacts in the same cache.
-      - run: cargo nextest run --locked --workspace
+      - run: cargo test --locked --workspace --all-targets
       - run: cargo test --locked --workspace --doc
       # The cache entry above saves `apps/*/target`; a check that builds somewhere else would
       # make every run cold while all of this still passed. `web` has no Rust crate, so only the
@@ -220,12 +204,6 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: ./.github/actions/setup-nsh
       - name: Restore the Linux engine's GTK baseline packages
         if: runner.os == 'Linux'
@@ -306,7 +284,7 @@ jobs:
       - run: rustup show active-toolchain
       # `App.tsx` imports the gitignored `runtime.generated.json`; without it every test fails
       # to build. `nsh check`/`build` write it, but this job runs `nsh test` directly.
-      - run: pnpm setup:runtime
+      - run: cargo xtask prepare
       # Windows and Linux stop after check/build: they prove the target still compiles on that
       # host, and the Web UI suite owns cross-platform page behavior. macOS runs the full native
       # behavior suite. Windows has no other compile gate (workspace runs on Ubuntu only), so it
@@ -376,12 +354,6 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: ./.github/actions/setup-nsh
       # The registry/bin cache is the same generation as `desktop (macos-15)`; the app target
       # comes from the source-keyed rolling entry that job owns. This job only restores it: the
@@ -400,8 +372,8 @@ jobs:
       # cache stay reusable.
       - run: rm -f apps/desktop/target/debug/nsh-app-*-macos-host*
       - run: rustup show active-toolchain
-      - run: pnpm setup:runtime
-      - run: node tooling/src/host-suite.mjs titlebar
+      - run: cargo xtask prepare
+      - run: cargo xtask host titlebar
   android:
     needs: [scope, checks]
     if: needs.scope.outputs.android == 'true'
@@ -414,21 +386,20 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: ./.github/actions/setup-nsh
         with:
           components: android
       - uses: ./.github/actions/setup-tv
+      - id: tv-env
+        run: cargo xtask tv env
       - run: rustup show active-toolchain
       - name: Package the production TV entry
-        run: pnpm package --target tv
+        run: cargo xtask package --target tv
       - name: Build and lint the Android host with strict dependency verification
         working-directory: apps/tv/android
+        env:
+          TV_BUILD_TOOLS: ${{ steps.tv-env.outputs.build_tools }}
+          TV_APK_NAME: ${{ steps.tv-env.outputs.apk_name }}
         run: |
           set -euo pipefail
           export JAVA_HOME="$TV_JAVA_HOME"
@@ -436,12 +407,10 @@ jobs:
             :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
           test -s app/build/outputs/apk/debug/app-debug.apk
           test -s app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          build_tools="$(node --input-type=module -e "import fs from 'node:fs'; console.log(JSON.parse(fs.readFileSync('../../../tooling/tv-toolchain.json', 'utf8')).android.buildTools)")"
-          apk_name="$(node --input-type=module -e "import fs from 'node:fs'; console.log(JSON.parse(fs.readFileSync('../nsh.json', 'utf8')).name + '.apk')")"
-          test -s "$GITHUB_WORKSPACE/apps/tv/.nsh/out/$apk_name"
-          "$ANDROID_HOME/build-tools/$build_tools/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+          test -s "$GITHUB_WORKSPACE/apps/tv/.nsh/out/$TV_APK_NAME"
+          "$ANDROID_HOME/build-tools/$TV_BUILD_TOOLS/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
   # Product behavior and layout contracts use the headless engine. Web captures are a local
-  # development tool (`pnpm ui:capture`), not a product gate.
+  # development tool (`cargo xtask ui capture`), not a product gate.
   ui:
     needs: [scope, checks]
     if: needs.scope.outputs.ui == 'true'
@@ -451,12 +420,6 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: ./.github/actions/setup-nsh
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -477,7 +440,7 @@ jobs:
             ${{ github.workspace }}/apps/tv/target
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: rustup show active-toolchain
-      - run: pnpm setup:runtime
+      - run: cargo xtask prepare
       # A UI-only change skips `workspace` and `entry`; the native bundles still have to compile.
       # When `workspace` does run it already proves this row, so the step is skipped instead of
       # compiling the same two apps twice.
@@ -489,7 +452,7 @@ jobs:
             (cd "apps/$target" && nsh check && nsh build)
           done
       - name: Headless UI suites
-        run: pnpm ui:test --target all
+        run: cargo xtask ui test --target all
       - name: Harness native test
         run: (cd apps/harness && nsh test)
   security:
@@ -501,16 +464,13 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: rustup show active-toolchain
+      - name: Resolve the pinned deny version
+        run: echo "CARGO_DENY_VERSION=$(cargo xtask tools version cargo-deny)" >> "$GITHUB_ENV"
       - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
-          tool: cargo-deny@0.20.2
-      - run: pnpm security
+          tool: cargo-deny@${{ env.CARGO_DENY_VERSION }}
+      - run: cargo xtask security
   secrets:
     name: Scan the commit range and history for credentials
     runs-on: ubuntu-24.04
@@ -522,24 +482,45 @@ jobs:
           # scheduled/dispatched run checks the whole history before a first release.
           fetch-depth: 0
           persist-credentials: false
+      - name: Resolve the pinned Gitleaks version
+        run: echo "GITLEAKS_VERSION=$(cargo xtask tools version gitleaks)" >> "$GITHUB_ENV"
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
-          # The action's bundled 8.24.3 predates the `[[allowlists]]` schema used by
-          # `.gitleaks.toml`; it silently ignored the fixture allowlists. 8.30.1 understands
-          # the config, and the full-history scan sees the same deterministic test vectors the
+          # The action's bundled binary predates the `[[allowlists]]` schema used by
+          # `.gitleaks.toml`; the pinned version from `tooling/tools.json` understands the
+          # config, and the full-history scan sees the same deterministic test vectors the
           # range scan did.
-          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_VERSION: ${{ env.GITLEAKS_VERSION }}
           # Read-only workflow permissions: no PR comments or SARIF uploads, but the job still
           # fails and its summary lists findings.
           GITLEAKS_ENABLE_COMMENTS: false
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+  status-web:
+    name: Status Web UI tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version-file: services/status/web/.node-version
+          package-manager-cache: false
+      - run: |
+          set -euo pipefail
+          test "$(tr -d '[:space:]' < services/status/web/.node-version)" = "$(node --version | sed 's/^v//')"
+          node --test services/status/web/test/*.test.mjs
   required:
     if: ${{ always() }}
-    needs: [scope, checks, rust, workspace, entry, titlebar, android, security, secrets, ui]
+    needs: [scope, checks, rust, workspace, entry, titlebar, android, security, secrets, ui, status-web]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
       - name: Require every gate that had work to do
         env:
           # Named per job: `needs.*.result` flattens to an unlabelled array, which cannot say
@@ -554,55 +535,6 @@ jobs:
           SECURITY_RESULT: ${{ needs.security.result }}
           SECRETS_RESULT: ${{ needs.secrets.result }}
           UI_RESULT: ${{ needs.ui.result }}
+          STATUS_WEB_RESULT: ${{ needs.status-web.result }}
           SELECTION: ${{ toJSON(needs.scope.outputs) }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          results = {
-              name: os.environ[f'{name.upper()}_RESULT']
-              for name in ('scope', 'checks', 'rust', 'workspace', 'entry', 'titlebar', 'android', 'security', 'secrets', 'ui')
-          }
-          selection = json.loads(os.environ['SELECTION'] or '{}')
-          # `scope` decides what runs, so a failed or missing decision invalidates the run.
-          assert results['scope'] == 'success', 'the path scope could not be decided'
-          # The fast checks always run once scope succeeds. Workspace and dependency security
-          # follow their own conservative scope outputs; a target-only UI change does not start
-          # either global gate.
-          assert results['checks'] == 'success', f"checks did not pass: {results['checks']}"
-          workspace_needed = selection.get('rust') == 'true'
-          security_needed = selection.get('security') == 'true'
-          ui_needed = selection.get('ui') == 'true'
-          assert results['workspace'] == ('success' if workspace_needed else 'skipped'), (
-              f"workspace ran as {results['workspace']} while needed={workspace_needed}"
-          )
-          assert results['security'] == ('success' if security_needed else 'skipped'), (
-              f"security ran as {results['security']} while needed={security_needed}"
-          )
-          # The secret scan has no path scope: a credential can land in any file.
-          assert results['secrets'] == 'success', f"secrets did not pass: {results['secrets']}"
-          assert results['ui'] == ('success' if ui_needed else 'skipped'), (
-              f"ui ran as {results['ui']} while needed={ui_needed}"
-          )
-          # A skipped job is acceptable only where `scope` proved the change cannot reach it;
-          # claiming something was needed but it did not run is a workflow mistake.
-          needed = selection.get('rust') == 'true'
-          assert results['rust'] == ('success' if needed else 'skipped'), (
-              f"rust ran as {results['rust']} while needed={needed}"
-          )
-          matrix = json.loads(selection.get('entry') or '{"include": []}')
-          target_needed = bool(matrix['include'])
-          assert results['entry'] == ('success' if target_needed else 'skipped'), (
-              f"entry ran as {results['entry']} while targets_needed={target_needed}"
-          )
-          # The native title bar acceptance runs on macOS whenever the desktop target is in
-          # scope, independently of the portable entry matrix.
-          titlebar_needed = selection.get('desktop') == 'true'
-          assert results['titlebar'] == ('success' if titlebar_needed else 'skipped'), (
-              f"titlebar ran as {results['titlebar']} while desktop_needed={titlebar_needed}"
-          )
-          android_needed = selection.get('android') == 'true'
-          assert results['android'] == ('success' if android_needed else 'skipped'), (
-              f"android ran as {results['android']} while needed={android_needed}"
-          )
-          print('every applicable gate passed', selection)
-          PY
+        run: cargo xtask ci gate

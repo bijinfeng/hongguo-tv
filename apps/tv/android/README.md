@@ -1,19 +1,19 @@
 # TV emulator gate
 
-This is a thin host using the official NSH 0.7.2 embedding classes and the app's
+This is a thin host using the official NSH 0.10.0 embedding classes and the app's
 mixed `libnsh.so`. It owns the TV manifest, remote input and lifecycle. Business
 screens stay in `packages/app`; styled controls and tokens stay in `packages/ui`.
 
 ```sh
-pnpm package --target tv
-pnpm test:tv browsing
-pnpm test:tv browsing player
-HONGGUO_RUNTIME_MODE=t0 pnpm package --target tv
-pnpm test:tv emulator
+cargo xtask package --target tv
+cargo xtask tv browsing
+cargo xtask tv browsing player
+HONGGUO_RUNTIME_MODE=t0 cargo xtask package --target tv
+cargo xtask tv emulator
 ```
 
 The default package uses the production entry and bundled Rust core with real
-services. `HONGGUO_CORE_ORIGIN=… pnpm package --target tv` builds the explicit external-API
+services. `HONGGUO_CORE_ORIGIN=… cargo xtask package --target tv` builds the explicit external-API
 preview. The **T0 technical probe** requires `HONGGUO_RUNTIME_MODE=t0`; it bundles
 original synthetic H.264/AAC media and the Rust bridge probe, with no API server,
 network, Node process or adb reverse rule at runtime. These modes have separate
@@ -58,7 +58,7 @@ the exact APK hash go to ignored `artifacts/tv-emulator/`. It restores night mod
 
 After installing the normal app and its instrumentation APK, `adb shell am instrument -w -e suite header dev.hongguo.tv.test/dev.hongguo.tv.T0Acceptance` checks the six header actions using full native view bounds. It reports the actual font scale and rejects controls outside the viewport or overlapping one another; cropped accessibility bounds alone cannot establish this. The command uses the current emulator settings and does not change them.
 
-`pnpm test:tv business settings` packages and verifies the current native app, then independently runs the settings and accessibility-entry journeys in light, dark and 130% text profiles. Results go to `artifacts/native-settings-tv/`; playback or real-detail failures do not prevent this command from running. The default command continues to run the playback and restart journeys.
+`cargo xtask tv business settings` packages and verifies the current native app, then independently runs the settings and accessibility-entry journeys in light, dark and 130% text profiles. Results go to `artifacts/native-settings-tv/`; playback or real-detail failures do not prevent this command from running. The default command continues to run the playback and restart journeys.
 
 The same installed native app also supports `adb shell am instrument -w -e suite native-business -e phase settings dev.hongguo.tv.test/dev.hongguo.tv.T0Acceptance`. Its 16 checks traverse the settings categories, read local information, scroll the read-only about region, verify that confirm is inert there, restore the header source and preserve the home reading position. Use `-e phase settings-accessibility` to activate the settings tool through public accessibility focus/click actions before running the same checks; this separately covers source removal before the native page-depth change is observed. Neither mode is a full TalkBack speech test. It uses current text and appearance settings; it does not change saved application preferences.
 
@@ -74,7 +74,7 @@ and checks their bounds against the actual viewport. Traversal has a page limit 
 no-progress deadline, so larger text can take more pages without extending business-state
 assertion deadlines. Failure dumps include native bounds, scroll offsets and scrollability.
 
-`pnpm test:tv browsing` and `pnpm test:tv browsing player` install external-API preview APKs with explicit
+`cargo xtask tv browsing` and `cargo xtask tv browsing player` install external-API preview APKs with explicit
 loopback fixtures and temporary adb reverse rules, then restore appearance, font
 scale, runtime configuration and their reverse rule. They are separate from the
 independent T0 gate. The player fixture serves original 12-second test patterns;

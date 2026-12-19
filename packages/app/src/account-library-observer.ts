@@ -21,12 +21,12 @@ export function observeAccountLibraryState(store: Store, active: () => boolean) 
     if (!next) return;
     const owned = generation;
     const owns = () =>
-      !disposed &&
-      owned === generation &&
-      active() &&
-      lifecycle() === 'active' &&
-      store.account()?.logged_in === true &&
-      scope() === next;
+      !disposed
+      && owned === generation
+      && active()
+      && lifecycle() === 'active'
+      && store.account()?.logged_in === true
+      && scope() === next;
     const refresh = async () => {
       try {
         await store.refreshAccountLibraryState(owns);

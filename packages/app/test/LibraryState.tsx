@@ -1,6 +1,6 @@
-import { Text, View, signal } from 'nsh';
+import { signal, Text, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { configureTransport, type HistoryChange, type Library } from '@hongguo/core-client';
+import { configureTransport, type HistoryChange, type Library } from '../../core-client/src/index';
 import { createStore } from '../src/store';
 
 /** Deferred synthetic responses deliberately ignore abort to test publication ownership. */
@@ -33,7 +33,7 @@ export function LibraryStateFixture() {
         log('replay');
         return Promise.resolve(receipts.get(path));
       }
-      if (path !== '/api/v1/library' && !operation)
+      if (path !== '/api/v1/library' && !operation) {
         return Promise.resolve({
           items: [],
           favorites: [],
@@ -41,6 +41,7 @@ export function LibraryStateFixture() {
           logged_in: false,
           sync: { state: 'local', pending: 0 },
         });
+      }
       if (!body) {
         const snapshot = persisted;
         const number = ++readCount;
@@ -54,15 +55,16 @@ export function LibraryStateFixture() {
         });
       }
       const change = body as HistoryChange;
-      if (change.action !== 'progress' && change.action !== 'remove' && change.action !== 'clear')
+      if (change.action !== 'progress' && change.action !== 'remove' && change.action !== 'clear') {
         return Promise.reject(new Error('Unexpected fixture history action'));
+      }
       changes.update((items) => [
         ...items,
         change.action === 'progress'
           ? `progress-${change.drama.series_id}-${change.position}`
           : change.action === 'remove'
-            ? `remove-${change.series_id}`
-            : 'clear',
+          ? `remove-${change.series_id}`
+          : 'clear',
       ]);
       log(`write-${++writeCount}-${++inFlight}`);
       return new Promise((resolve, reject) => {
@@ -83,7 +85,7 @@ export function LibraryStateFixture() {
             else resolve(receipt);
             return;
           }
-          if (change.action === 'progress')
+          if (change.action === 'progress') {
             persisted = {
               owner_id: '',
               favorites: [],
@@ -94,15 +96,15 @@ export function LibraryStateFixture() {
                 ),
               ],
             };
-          else
+          } else {
             persisted = {
               owner_id: '',
               favorites: [],
-              entries:
-                change.action === 'clear'
-                  ? []
-                  : persisted.entries.filter((entry) => entry.drama.series_id !== change.series_id),
+              entries: change.action === 'clear'
+                ? []
+                : persisted.entries.filter((entry) => entry.drama.series_id !== change.series_id),
             };
+          }
           const receipt = {
             session_id: sessionId,
             operation_id: new URL(path, 'http://fixture').searchParams.get('operation_id'),
@@ -124,8 +126,8 @@ export function LibraryStateFixture() {
     current?.(fail);
   };
   return (
-    <View class="flex-row gap-3">
-      <View class="flex-1">
+    <View class='flex-row gap-3'>
+      <View class='flex-1'>
         <Text>{events().join('|')}</Text>
         <Text>{`read-count:${events().filter((event) => event.startsWith('read-')).length}`}</Text>
         <Text>{`write-count:${changes().length}`}</Text>
@@ -138,69 +140,73 @@ export function LibraryStateFixture() {
         <Text>{`error:${!!store.library.error()}`}</Text>
         <Text>{store.warning() || 'no-warning'}</Text>
         <Text>{`completion:${completion()}`}</Text>
-        <Text>{`ids:${store
-          .entries()
-          .map((entry) => entry.drama.series_id)
-          .join(',')}`}</Text>
+        <Text>
+          {`ids:${
+            store
+              .entries()
+              .map((entry) => entry.drama.series_id)
+              .join(',')
+          }`}
+        </Text>
         <Text>{`operation:${store.historyManagement.operation()?.status ?? 'none'}`}</Text>
         <Text>{`scope:${store.historyManagement.operation()?.ids.join(',') ?? ''}`}</Text>
-        <Text>{`removed:${store.historyManagement.operation()?.completedIds.join(',') ?? ''}`}</Text>
-        <Text>{`remaining:${store.historyManagement.operation()?.remainingIds.join(',') ?? ''}`}</Text>
+        <Text>
+          {`removed:${store.historyManagement.operation()?.completedIds.join(',') ?? ''}`}
+        </Text>
+        <Text>
+          {`remaining:${store.historyManagement.operation()?.remainingIds.join(',') ?? ''}`}
+        </Text>
       </View>
-      <View class="flex-1 flex-row flex-wrap gap-2">
+      <View class='flex-1 flex-row flex-wrap gap-2'>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => reads.shift()?.finish()}
-          accessibilityLabel="完成读取"
+          accessibilityLabel='完成读取'
         >
           {'完成读取'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => reads.shift()?.finish('other')}
-          accessibilityLabel="其他所有者"
+          accessibilityLabel='其他所有者'
         >
           {'其他所有者'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => reads.shift()?.fail()}
-          accessibilityLabel="读取失败"
+          accessibilityLabel='读取失败'
         >
           {'读取失败'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => void store.library.refetch()}
-          accessibilityLabel="重新读取"
+          accessibilityLabel='重新读取'
         >
           {'重新读取'}
         </Button>
-        <Button variant="outline" onPress={() => void save(20)} accessibilityLabel="保存20">
+        <Button variant='outline' onPress={() => void save(20)} accessibilityLabel='保存20'>
           {'保存20'}
         </Button>
-        <Button variant="outline" onPress={() => void save(40)} accessibilityLabel="保存40">
+        <Button variant='outline' onPress={() => void save(40)} accessibilityLabel='保存40'>
           {'保存40'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() =>
             void store.save(
               { ...drama, series_id: '124' },
               { index: 1, video_id: '457', locked: false },
               30,
               100,
-            )
-          }
-          accessibilityLabel="保存其他剧"
+            )}
+          accessibilityLabel='保存其他剧'
         >
           {'保存其他剧'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => {
             persisted = {
               owner_id: '',
@@ -216,89 +222,78 @@ export function LibraryStateFixture() {
             };
             void store.library.refetch();
           }}
-          accessibilityLabel="四条记录"
+          accessibilityLabel='四条记录'
         >
           {'四条记录'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() =>
             void Promise.resolve()
               .then(() => store.historyManagement.remove(['123']))
-              .catch(() => completion.set('failed'))
-          }
-          accessibilityLabel="删除123"
+              .catch(() => completion.set('failed'))}
+          accessibilityLabel='删除123'
         >
           {'删除123'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() =>
-            void store.historyManagement.remove(['126', '125', '123', '124', '123', 'unknown'])
-          }
-          accessibilityLabel="删除四条"
+            void store.historyManagement.remove(['126', '125', '123', '124', '123', 'unknown'])}
+          accessibilityLabel='删除四条'
         >
           {'删除四条'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => void store.historyManagement.clear()}
-          accessibilityLabel="清空记录"
+          accessibilityLabel='清空记录'
         >
           {'清空记录'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() =>
-            void store.historyManagement.retry(store.historyManagement.operation()?.id ?? 0)
-          }
-          accessibilityLabel="重试删除"
+            void store.historyManagement.retry(store.historyManagement.operation()?.id ?? 0)}
+          accessibilityLabel='重试删除'
         >
           {'重试删除'}
         </Button>
-        <Button variant="outline" onPress={() => settleWrite()} accessibilityLabel="完成写入">
+        <Button variant='outline' onPress={() => settleWrite()} accessibilityLabel='完成写入'>
           {'完成写入'}
         </Button>
-        <Button variant="outline" onPress={() => settleWrite(true)} accessibilityLabel="写入失败">
+        <Button variant='outline' onPress={() => settleWrite(true)} accessibilityLabel='写入失败'>
           {'写入失败'}
         </Button>
         <Button
-          variant="outline"
+          variant='outline'
           onPress={() => settleWrite('lost')}
-          accessibilityLabel="提交后丢响应"
+          accessibilityLabel='提交后丢响应'
         >
           {'提交后丢响应'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => settleWrite('lost-failure')}
-          accessibilityLabel="失败回执丢失"
+          accessibilityLabel='失败回执丢失'
         >
           {'失败回执丢失'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() =>
             void store.prepareUpdate().then(
               () => completion.set('prepared'),
               () => completion.set('failed'),
-            )
-          }
-          accessibilityLabel="准备更新"
+            )}
+          accessibilityLabel='准备更新'
         >
           {'准备更新'}
         </Button>
         <Button
-          variant="outline"
-
+          variant='outline'
           onPress={() => void store.shutdown().then(() => completion.set('drained'))}
-          accessibilityLabel="排空保存"
+          accessibilityLabel='排空保存'
         >
           {'排空保存'}
         </Button>

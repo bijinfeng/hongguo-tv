@@ -3,19 +3,19 @@ import { Icon } from 'nsh-icon';
 import { Button } from 'nsh-longbridge';
 import {
   BackButton,
+  compactPosterMaxWidth,
+  controlMetrics,
   Cover,
   EpisodeRange,
   ExpandableText,
-  compactPosterMaxWidth,
   posterCoverHeight,
-  UiText,
-  controlMetrics,
   space,
-  tvSpace,
   tvFocusClass,
-} from '@hongguo/ui';
+  tvSpace,
+  UiText,
+} from '../../../ui/src/index';
 import { Lock, Play } from 'nsh-icon-lucide';
-import { Scroll, Text, View, cleanup, effect, lifecycle, type ViewRef } from 'nsh';
+import { cleanup, effect, lifecycle, Scroll, Text, View, type ViewRef } from 'nsh';
 import { FollowAction } from '../FollowAction';
 import { dramaTitle } from '../content-labels';
 import { SeasonPicker } from '../SeasonPicker';
@@ -50,13 +50,14 @@ export function Detail(props: DetailPageProps) {
   cleanup(() => cancelAnimationFrame(focusFrame));
   effect(() => {
     if (
-      primaryFocused ||
-      !page.active() ||
-      lifecycle() !== 'active' ||
-      !page.current() ||
-      !page.startEpisode()
-    )
+      primaryFocused
+      || !page.active()
+      || lifecycle() !== 'active'
+      || !page.current()
+      || !page.startEpisode()
+    ) {
       return;
+    }
     primaryFocused = true;
     cancelAnimationFrame(focusFrame);
     focusFrame = requestAnimationFrame(() => {
@@ -72,8 +73,8 @@ export function Detail(props: DetailPageProps) {
 
   return (
     <Scroll
-      testID="detail-scroll"
-      class="flex-1"
+      testID='detail-scroll'
+      class='flex-1'
       contentStyle={{
         paddingBottom: tvSpace('section'),
         paddingTop: space('xxs'),
@@ -82,17 +83,17 @@ export function Detail(props: DetailPageProps) {
         alignItems: 'stretch',
       }}
     >
-      <View class="w-full" style={{ gap: tvSpace('section') }}>
+      <View class='w-full' style={{ gap: tvSpace('section') }}>
         <View style={{ gap: tvSpace('page') }}>
           <BackButton
-            testID="detail-back"
+            testID='detail-back'
             label={page.store.backLabel()}
-            target="tv"
+            target='tv'
             onPress={() => page.store.back()}
           />
           <View
-            testID="detail-story"
-            class="flex-row items-start rounded-xl bg-surface-subtle"
+            testID='detail-story'
+            class='flex-row items-start rounded-xl bg-surface-subtle'
             style={{ gap: space('lg'), padding: tvSpace('page') }}
           >
             <View
@@ -103,25 +104,25 @@ export function Detail(props: DetailPageProps) {
                 src={current().cover_fallback || current().cover}
                 title={dramaTitle(current().title)}
                 height={Math.round(posterCoverHeight(compactPosterMaxWidth))}
-                variant="compact-poster"
+                variant='compact-poster'
               />
             </View>
-            <View class="flex-1 min-w-0" style={{ gap: tvSpace('heading') }}>
-              <UiText role="display" lines={2}>
+            <View class='flex-1 min-w-0' style={{ gap: tvSpace('heading') }}>
+              <UiText role='display' lines={2}>
                 {dramaTitle(current().title)}
               </UiText>
-              <UiText role="meta">{page.meta()}</UiText>
+              <UiText role='meta'>{page.meta()}</UiText>
               <ExpandableText
-                testID="detail-intro"
+                testID='detail-intro'
                 text={current().intro || t('detail.synopsis.empty')}
                 collapsedLines={3}
               />
-              <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
+              <View class='flex-row flex-wrap items-center' style={{ gap: space('xs') }}>
                 <Button
-                  variant="default"
+                  variant='default'
                   class={tvFocusClass('primary')}
-                  testID="detail-start"
-                  size="lg"
+                  testID='detail-start'
+                  size='lg'
                   disabled={!page.startEpisode()}
                   ref={(ref) => {
                     startRef = ref;
@@ -135,17 +136,15 @@ export function Detail(props: DetailPageProps) {
                   <Icon icon={Play} size={controlMetrics('lg').iconSize} />
                   {page.startLabel()}
                 </Button>
-                <DetailFavoriteButton favorite={page.favorite} appearance="tv" />
+                <DetailFavoriteButton favorite={page.favorite} appearance='tv' />
                 <If when={page.store.providerSupports(page.current().provider_id, 'account')}>
                   <FollowAction
                     store={page.store}
-                    drama={
-                      page.browse.summary() &&
-                      dramaIdentity(page.browse.summary()!) ===
-                        dramaIdentity(page.seasons.selectedDrama() ?? page.drama())
-                        ? page.browse.summary()
-                        : undefined
-                    }
+                    drama={page.browse.summary()
+                        && dramaIdentity(page.browse.summary()!)
+                          === dramaIdentity(page.seasons.selectedDrama() ?? page.drama())
+                      ? page.browse.summary()
+                      : undefined}
                     active={page.active() && lifecycle() === 'active'}
                   />
                 </If>
@@ -155,16 +154,16 @@ export function Detail(props: DetailPageProps) {
         </View>
         <DetailActionFeedback page={page} />
         <If when={page.browse.loading() && !page.episodes().length}>
-          <Text testID="detail-episodes-loading" class="text-base text-muted-foreground">
+          <Text testID='detail-episodes-loading' class='text-base text-muted-foreground'>
             {t('detail.episodes.loading')}
           </Text>
         </If>
         <DetailBrowseFeedback page={page} />
-        <View testID="detail-episodes" style={{ gap: tvSpace('heading') }}>
-          <UiText role="section">{t('episode.episodes')}</UiText>
+        <View testID='detail-episodes' style={{ gap: tvSpace('heading') }}>
+          <UiText role='section'>{t('episode.episodes')}</UiText>
           <SeasonPicker
             seasons={page.seasons}
-            target="tv"
+            target='tv'
             resume={page.store.resume}
             onChange={page.onSeasonChange}
           />
@@ -174,7 +173,7 @@ export function Detail(props: DetailPageProps) {
           </If>
         </View>
         <DetailEmptyEpisodes page={page} />
-        <DetailExtrasSection page={page} layout="tv" />
+        <DetailExtrasSection page={page} layout='tv' />
       </View>
     </Scroll>
   );
@@ -189,7 +188,7 @@ function TvEpisodeGrid(props: {
   return (
     <>
       <View
-        class="flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle"
+        class='flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle'
         style={{ gap: space('sm'), padding: space('xs') }}
       >
         <EpisodeRange
@@ -200,8 +199,8 @@ function TvEpisodeGrid(props: {
           onChange={page.setSegment}
         />
         <Button
-          variant="ghost"
-          size="sm"
+          variant='ghost'
+          size='sm'
           class={tvFocusClass()}
           style={{ alignSelf: 'flex-start' }}
           disabled={!page.resume()}
@@ -211,7 +210,7 @@ function TvEpisodeGrid(props: {
           {t('episode.locateCurrent')}
         </Button>
       </View>
-      <View class="flex-row flex-wrap" style={{ rowGap: space('sm') }}>
+      <View class='flex-row flex-wrap' style={{ rowGap: space('sm') }}>
         <Each
           of={visibleEpisodes(page.episodes(), page.segment(), page.pageSize)}
           key={episodeIdentity}
@@ -238,7 +237,7 @@ function TvEpisodeGrid(props: {
                     ref = node;
                   }}
                   testID={`episode-${episode().video_id}`}
-                  size="lg"
+                  size='lg'
                   disabled={episode().locked}
                   selected={current()}
                   onPress={() => props.onSelect(episode(), ref)}

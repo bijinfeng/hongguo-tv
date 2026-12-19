@@ -1,12 +1,12 @@
 import { cleanup, effect, locale, signal } from 'nsh';
 import { t } from 'nsh/i18n';
 import {
+  type captureRequest,
   type SearchSuggestion,
   type SearchSuggestions,
-  type captureRequest,
-} from '@hongguo/core-client';
+} from '../../core-client/src/index';
 import { suggestionInput } from './search-input';
-import { resolveText, text, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText, text } from './i18n';
 import { HONGGUO_PROVIDER_ID, validActorId, validSeriesId } from './content-identity';
 import { reportFailure } from './diagnostics';
 
@@ -14,11 +14,11 @@ const itemProvider = (item: SearchSuggestion) => item.provider_id ?? HONGGUO_PRO
 export const suggestionAction = (item: SearchSuggestion) =>
   item.kind === 'short_play_actor' && validActorId(itemProvider(item), item.actor_id)
     ? 'actor'
-    : item.kind === 'short_play_name' &&
-        item.drama &&
-        validSeriesId(itemProvider(item), item.drama.series_id)
-      ? 'drama'
-      : 'query';
+    : item.kind === 'short_play_name'
+        && item.drama
+        && validSeriesId(itemProvider(item), item.drama.series_id)
+    ? 'drama'
+    : 'query';
 export const suggestionIdentity = (item: SearchSuggestion) => {
   const action = suggestionAction(item);
   return `${itemProvider(item)}:${action}:${
@@ -28,8 +28,11 @@ export const suggestionIdentity = (item: SearchSuggestion) => {
 /** Hongguo keeps the established handle; another source qualifies the same native value. */
 export const suggestionTestID = (item: SearchSuggestion) => {
   const action = suggestionAction(item);
-  const native =
-    action === 'actor' ? item.actor_id : action === 'drama' ? item.drama!.series_id : item.name;
+  const native = action === 'actor'
+    ? item.actor_id
+    : action === 'drama'
+    ? item.drama!.series_id
+    : item.name;
   const value = `suggestion-${action}:${native}`;
   return itemProvider(item) === HONGGUO_PROVIDER_ID
     ? value
@@ -100,17 +103,19 @@ export function createSearchSuggestions(
       const controller = new AbortController();
       abort = controller;
       const owns = () =>
-        !disposed &&
-        owned === generation &&
-        !controller.signal.aborted &&
-        raw === draft() &&
-        providerId === provider() &&
-        eligible();
+        !disposed
+        && owned === generation
+        && !controller.signal.aborted
+        && raw === draft()
+        && providerId === provider()
+        && eligible();
       loading.set(true);
       errorState.set(undefined);
       try {
         const result = await request<SearchSuggestions>(
-          `/api/v1/search/suggestions?q=${encodeURIComponent(query)}${providerId ? `&provider_id=${encodeURIComponent(providerId)}` : ''}`,
+          `/api/v1/search/suggestions?q=${encodeURIComponent(query)}${
+            providerId ? `&provider_id=${encodeURIComponent(providerId)}` : ''
+          }`,
           controller.signal,
         );
         if (!owns()) return;

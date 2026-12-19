@@ -11,14 +11,14 @@ export function registerCategoryTests(entry = './Preview.tsx', mode: TestMode = 
       expect(app.texts().some((t) => t.includes('read1'))).toBe(false);
       await app.press('激活分类');
       await app.waitUntil(() =>
-        app.texts().some((t) => t.includes('genre=&category_dim_theme=&sort=&selectors=1')),
+        app.texts().some((t) => t.includes('genre=&category_dim_theme=&sort=&selectors=1'))
       );
       await app.press('完成首屏');
       await app.waitFor('text:ids:1,2');
       expect(app.shows('text:choices:all,online_time,hot_score')).toBe(true);
       await app.press('追加分类');
       await app.waitUntil(() =>
-        app.texts().some((t) => t.includes('offset=15&session_id=session-1&shown=1%2C2')),
+        app.texts().some((t) => t.includes('offset=15&session_id=session-1&shown=1%2C2'))
       );
       await app.press('悬疑筛选');
       await app.waitUntil(() => app.texts().some((t) => t.includes('abort2')));
@@ -30,7 +30,7 @@ export function registerCategoryTests(entry = './Preview.tsx', mode: TestMode = 
       expect(app.shows('text:themes:all,cate_165')).toBe(true);
       await app.press('追加分类');
       await app.waitUntil(() =>
-        app.texts().some((t) => t.includes('offset=45&session_id=session-3')),
+        app.texts().some((t) => t.includes('offset=45&session_id=session-3'))
       );
       await app.press('失败当前');
       await app.waitFor('category-error');
@@ -44,7 +44,7 @@ export function registerCategoryTests(entry = './Preview.tsx', mode: TestMode = 
       await app.waitUntil(() =>
         app
           .texts()
-          .some((t) => t.includes('genre=comic_series&category_dim_theme=&sort=&selectors=1')),
+          .some((t) => t.includes('genre=comic_series&category_dim_theme=&sort=&selectors=1'))
       );
       expect(app.shows('text:themes:all')).toBe(true);
       await app.press('清除筛选');
@@ -53,8 +53,8 @@ export function registerCategoryTests(entry = './Preview.tsx', mode: TestMode = 
         app
           .texts()
           .some((t) =>
-            t.includes('read7:/api/v1/category?genre=&category_dim_theme=&sort=&selectors=1'),
-          ),
+            t.includes('read7:/api/v1/category?genre=&category_dim_theme=&sort=&selectors=1')
+          )
       );
     },
   );
@@ -94,7 +94,7 @@ export function registerCategoryTests(entry = './Preview.tsx', mode: TestMode = 
       await app.press('切换来源');
       await app.waitFor('text:provider:xifan');
       await app.waitUntil(() =>
-        app.texts().some((text) => text.includes('read3:') && text.includes('provider_id=xifan')),
+        app.texts().some((text) => text.includes('read3:') && text.includes('provider_id=xifan'))
       );
       await app.press('完成空页');
       await app.waitFor('text:ids:');

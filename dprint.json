@@ -1,0 +1,77 @@
+{
+  "typescript": {
+    "lineWidth": 100,
+    "quoteStyle": "preferSingle",
+    "indentWidth": 2,
+    "useBraces": "whenNotSingleLine",
+    "module.sortImportDeclarations": "maintain",
+    "module.sortExportDeclarations": "maintain"
+  },
+  "json": {
+    "lineWidth": 100,
+    "indentWidth": 2
+  },
+  "toml": {
+    "indentWidth": 2
+  },
+  "markdown": {
+    "lineWidth": 100,
+    "textWrap": "maintain"
+  },
+  "includes": [
+    "apps/desktop/**/*.{ts,tsx,json}",
+    "apps/tv/**/*.{ts,tsx,json}",
+    "apps/harness/**/*.{ts,tsx,json}",
+    "packages/**/*.{ts,tsx,json,md}",
+    "tooling/xtask/**/*.{json,toml,md}",
+    "tooling/*.json",
+    "tooling/*.md",
+    "tooling/README.md",
+    "contracts/**/*.md",
+    "crates/**/*.md",
+    "services/status/**/*.md",
+    "docs/**/*.md",
+    ".github/pull_request_template.md",
+    ".vscode/*.json",
+    "README.md",
+    "AGENTS.md",
+    "DESIGN.md",
+    "THIRD_PARTY_NOTICES.md",
+    "renovate.json",
+    "tsconfig.json",
+    "product-version.json",
+    "Cargo.toml",
+    "rust-toolchain.toml",
+    "rustfmt.toml",
+    "clippy.toml",
+    "apps/tv/android/README.md"
+  ],
+  "excludes": [
+    ".agents/**",
+    ".claude/**",
+    ".local/**",
+    "artifacts/**",
+    "coverage/**",
+    "**/.nsh/**",
+    "**/target/**",
+    "**/runtime.generated.json",
+    "skills-lock.json",
+    "pnpm-lock.yaml",
+    "packages/contracts/src/generated.ts",
+    "contracts/openapi.json",
+    "openspec/**",
+    ".codex/**",
+    ".github/skills/**",
+    ".impeccable/**",
+    "services/status/web/test/**",
+    "contracts/fixtures/catalog/detail.input.html",
+    "contracts/fixtures/catalog/actor-works.input.html",
+    "contracts/fixtures/catalog/series-detail.input.html"
+  ],
+  "plugins": [
+    "https://plugins.dprint.dev/typescript-0.104.2.wasm",
+    "https://plugins.dprint.dev/json-0.28.3.wasm",
+    "https://plugins.dprint.dev/toml-0.11.3.wasm",
+    "https://plugins.dprint.dev/markdown-0.31.1.wasm"
+  ]
+}

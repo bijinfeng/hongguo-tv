@@ -5,14 +5,14 @@ import type {
   Episode,
   SeriesActor,
   SeriesDetail,
-} from '@hongguo/core-client';
+} from '../../core-client/src/index';
 import { errorMessage } from './error-messages';
-import { resolveText, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText } from './i18n';
 import type { SeasonsController } from './seasons';
 import {
-  HONGGUO_PROVIDER_ID,
   dramaIdentity,
   dramaIdentityMaybe,
+  HONGGUO_PROVIDER_ID,
   providerId as sourceProviderId,
   validActorId,
   validEpisodeId,
@@ -22,13 +22,13 @@ import {
 const identity = (drama: Drama | undefined) =>
   drama ? JSON.stringify([dramaIdentity(drama), drama.content_type ?? '']) : '';
 const validEpisode = (episode: Episode | undefined, provider: string): episode is Episode =>
-  !!episode &&
-  (episode.provider_id ?? HONGGUO_PROVIDER_ID) === provider &&
-  validEpisodeId(provider, episode.video_id) &&
-  Number.isInteger(episode.index) &&
-  episode.index > 0 &&
-  episode.index <= 10000 &&
-  typeof episode.locked === 'boolean';
+  !!episode
+  && (episode.provider_id ?? HONGGUO_PROVIDER_ID) === provider
+  && validEpisodeId(provider, episode.video_id)
+  && Number.isInteger(episode.index)
+  && episode.index > 0
+  && episode.index <= 10000
+  && typeof episode.locked === 'boolean';
 
 /** Membership has no implicit season identity: callers supply the verified selected drama. */
 export function seasonEpisode(
@@ -37,26 +37,27 @@ export function seasonEpisode(
 ): Episode | undefined {
   const provider = sourceProviderId(drama);
   if (
-    !drama ||
-    !validSeriesId(provider, drama.series_id) ||
-    !validEpisode(episode, provider) ||
-    episode.locked
-  )
+    !drama
+    || !validSeriesId(provider, drama.series_id)
+    || !validEpisode(episode, provider)
+    || episode.locked
+  ) {
     return;
+  }
   const episodes = drama.episodes;
   if (!Array.isArray(episodes) || episodes.length > 10000) return;
   const matches = episodes.filter(
     (item) =>
-      validEpisode(item, provider) &&
-      !item.locked &&
-      (item.video_id === episode.video_id || item.index === episode.index),
+      validEpisode(item, provider)
+      && !item.locked
+      && (item.video_id === episode.video_id || item.index === episode.index),
   );
   const match = matches[0];
-  return matches.length === 1 &&
-    validEpisode(match, provider) &&
-    !match.locked &&
-    match.video_id === episode.video_id &&
-    match.index === episode.index
+  return matches.length === 1
+      && validEpisode(match, provider)
+      && !match.locked
+      && match.video_id === episode.video_id
+      && match.index === episode.index
     ? match
     : undefined;
 }
@@ -64,34 +65,36 @@ export function seasonEpisode(
 function validDetail(drama: Drama | undefined, selected: Drama): drama is Drama {
   const provider = sourceProviderId(selected);
   if (
-    !drama ||
-    sourceProviderId(drama) !== provider ||
-    !validSeriesId(provider, drama.series_id) ||
-    drama.content_type === '1003' ||
-    drama.series_id !== selected.series_id ||
-    (selected.content_type !== undefined &&
-      drama.content_type !== undefined &&
-      drama.content_type !== selected.content_type) ||
-    typeof drama.title !== 'string' ||
-    typeof drama.cover !== 'string' ||
-    typeof drama.intro !== 'string' ||
-    !Array.isArray(drama.episodes) ||
-    drama.episodes.length > 10000 ||
-    (drama.episode_count !== undefined &&
-      (!Number.isInteger(drama.episode_count) ||
-        drama.episode_count < 0 ||
-        drama.episode_count > 10000))
-  )
+    !drama
+    || sourceProviderId(drama) !== provider
+    || !validSeriesId(provider, drama.series_id)
+    || drama.content_type === '1003'
+    || drama.series_id !== selected.series_id
+    || (selected.content_type !== undefined
+      && drama.content_type !== undefined
+      && drama.content_type !== selected.content_type)
+    || typeof drama.title !== 'string'
+    || typeof drama.cover !== 'string'
+    || typeof drama.intro !== 'string'
+    || !Array.isArray(drama.episodes)
+    || drama.episodes.length > 10000
+    || (drama.episode_count !== undefined
+      && (!Number.isInteger(drama.episode_count)
+        || drama.episode_count < 0
+        || drama.episode_count > 10000))
+  ) {
     return false;
+  }
   const videos = new Set<string>();
   const indexes = new Set<number>();
   for (const episode of drama.episodes) {
     if (
-      !validEpisode(episode, provider) ||
-      videos.has(episode.video_id) ||
-      indexes.has(episode.index)
-    )
+      !validEpisode(episode, provider)
+      || videos.has(episode.video_id)
+      || indexes.has(episode.index)
+    ) {
       return false;
+    }
     videos.add(episode.video_id);
     indexes.add(episode.index);
   }
@@ -103,14 +106,15 @@ const extrasLimit = 2048;
 const encoder = new TextEncoder();
 function boundedText(value: unknown, limit: number): string | undefined {
   if (
-    typeof value !== 'string' ||
-    encoder.encode(value).length > limit * 4 ||
-    [...value].some((character) => {
+    typeof value !== 'string'
+    || encoder.encode(value).length > limit * 4
+    || [...value].some((character) => {
       const code = character.charCodeAt(0);
       return code < 32 || (code >= 127 && code <= 159);
     })
-  )
+  ) {
     return;
+  }
   const text = value.trim();
   return text && [...text].length <= limit ? text : undefined;
 }
@@ -118,11 +122,11 @@ function publicImage(value: unknown): string {
   if (typeof value !== 'string' || !value || encoder.encode(value).length > 2048) return '';
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' &&
-      !url.username &&
-      !url.password &&
-      !url.port &&
-      ['.byteimg.com', '.fqnovelpic.com'].some((host) => url.hostname.endsWith(host))
+    return url.protocol === 'https:'
+        && !url.username
+        && !url.password
+        && !url.port
+        && ['.byteimg.com', '.fqnovelpic.com'].some((host) => url.hostname.endsWith(host))
       ? value
       : '';
   } catch {
@@ -139,12 +143,13 @@ function normalizeDetail(drama: Drama, selected: Drama): SeriesDetail | undefine
   if (!validDetail(drama, selected)) return;
   const detail = drama as Partial<SeriesDetail>;
   if (
-    (detail.actors !== undefined &&
-      (!Array.isArray(detail.actors) || detail.actors.length > extrasLimit)) ||
-    (detail.related !== undefined &&
-      (!Array.isArray(detail.related) || detail.related.length > extrasLimit))
-  )
+    (detail.actors !== undefined
+      && (!Array.isArray(detail.actors) || detail.actors.length > extrasLimit))
+    || (detail.related !== undefined
+      && (!Array.isArray(detail.related) || detail.related.length > extrasLimit))
+  ) {
     return;
+  }
   const actors: SeriesActor[] = [];
   const actorKeys = new Set<string>();
   const provider = sourceProviderId(selected);
@@ -169,14 +174,15 @@ function normalizeDetail(drama: Drama, selected: Drama): SeriesDetail | undefine
   const relatedIds = new Set<string>();
   for (const item of detail.related ?? []) {
     if (
-      !item ||
-      (item.provider_id ?? HONGGUO_PROVIDER_ID) !== provider ||
-      !validSeriesId(provider, item.series_id) ||
-      dramaIdentity(item) === dramaIdentity(drama) ||
-      relatedIds.has(dramaIdentity(item)) ||
-      (item.content_type !== undefined && !['1', '7', '1004'].includes(item.content_type))
-    )
+      !item
+      || (item.provider_id ?? HONGGUO_PROVIDER_ID) !== provider
+      || !validSeriesId(provider, item.series_id)
+      || dramaIdentity(item) === dramaIdentity(drama)
+      || relatedIds.has(dramaIdentity(item))
+      || (item.content_type !== undefined && !['1', '7', '1004'].includes(item.content_type))
+    ) {
       continue;
+    }
     if (typeof item.episode_count === 'number' && item.episode_count > 10000) return;
     relatedIds.add(dramaIdentity(item));
     related.push({
@@ -189,21 +195,21 @@ function normalizeDetail(drama: Drama, selected: Drama): SeriesDetail | undefine
         ? { cover_fallback: publicImage(item.cover_fallback) }
         : {}),
       ...(item.content_type !== undefined ? { content_type: item.content_type } : {}),
-      ...(Number.isInteger(item.episode_count) &&
-      item.episode_count! > 0 &&
-      item.episode_count! <= 10000
+      ...(Number.isInteger(item.episode_count)
+          && item.episode_count! > 0
+          && item.episode_count! <= 10000
         ? { episode_count: item.episode_count }
         : {}),
       ...(Array.isArray(item.tags)
         ? {
-            tags: item.tags
-              .slice(0, 16)
-              .flatMap((tag) => {
-                const text = boundedText(tag, 24);
-                return text ? [text] : [];
-              })
-              .slice(0, 3),
-          }
+          tags: item.tags
+            .slice(0, 16)
+            .flatMap((tag) => {
+              const text = boundedText(tag, 24);
+              return text ? [text] : [];
+            })
+            .slice(0, 3),
+        }
         : {}),
     });
   }
@@ -233,19 +239,20 @@ export function createSeasonDetail(
     const chosen = selected();
     const origin = seasons.source();
     if (
-      chosen &&
-      origin &&
-      dramaIdentity(chosen) === dramaIdentity(origin) &&
-      validDetail(origin, chosen)
-    )
+      chosen
+      && origin
+      && dramaIdentity(chosen) === dramaIdentity(origin)
+      && validDetail(origin, chosen)
+    ) {
       return { ...chosen, ...origin, content_type: origin.content_type ?? chosen.content_type };
+    }
     return chosen && validDetail(chosen, chosen) ? chosen : undefined;
   };
   const allowed = () =>
-    seasons.availability() === 'playable' ||
-    (seasons.availability() === 'unknown' &&
-      dramaIdentityMaybe(selected()) !== '' &&
-      dramaIdentityMaybe(selected()) === dramaIdentityMaybe(seasons.source()));
+    seasons.availability() === 'playable'
+    || (seasons.availability() === 'unknown'
+      && dramaIdentityMaybe(selected()) !== ''
+      && dramaIdentityMaybe(selected()) === dramaIdentityMaybe(seasons.source()));
   const enabled = () => !disposed && active() && lifecycle() !== 'background';
   const cancel = () => {
     revision++;
@@ -258,30 +265,33 @@ export function createSeasonDetail(
     const chosen = selected();
     const provider = sourceProviderId(chosen);
     if (
-      !chosen ||
-      !validSeriesId(provider, chosen.series_id) ||
-      !enabled() ||
-      !allowed() ||
-      pending()
-    )
+      !chosen
+      || !validSeriesId(provider, chosen.series_id)
+      || !enabled()
+      || !allowed()
+      || pending()
+    ) {
       return;
+    }
     const owner = ++revision;
     const context = { key: key() };
     reading = context;
     const controller = new AbortController();
     abort = controller;
     const owns = () =>
-      owner === revision &&
-      reading === context &&
-      !controller.signal.aborted &&
-      context.key === key() &&
-      enabled() &&
-      allowed();
+      owner === revision
+      && reading === context
+      && !controller.signal.aborted
+      && context.key === key()
+      && enabled()
+      && allowed();
     pending.set(context.key);
     failure.set({ key: context.key, message: undefined });
     try {
       const result = await request<SeriesDetail>(
-        `/api/v1/series/detail?series_id=${encodeURIComponent(chosen.series_id)}&content_type=${encodeURIComponent(chosen.content_type ?? '')}&provider_id=${encodeURIComponent(provider)}`,
+        `/api/v1/series/detail?series_id=${encodeURIComponent(chosen.series_id)}&content_type=${
+          encodeURIComponent(chosen.content_type ?? '')
+        }&provider_id=${encodeURIComponent(provider)}`,
         controller.signal,
       );
       const current = selected();
@@ -301,11 +311,12 @@ export function createSeasonDetail(
         }),
       );
     } catch (error) {
-      if (owns())
+      if (owns()) {
         failure.set({
           key: context.key,
           message: errorMessage(error, 'errors.operation.detailLoad'),
         });
+      }
     } finally {
       if (owns()) {
         abort = undefined;
@@ -327,26 +338,26 @@ export function createSeasonDetail(
     const visible = enabled();
     const readable = allowed();
     untracked(() => {
-      const refining =
-        visible &&
-        readable &&
-        chosen &&
-        watched.source === current.source &&
-        watched.id === current.id &&
-        watched.type === undefined &&
-        !!current.type &&
-        current.type !== '1003';
+      const refining = visible
+        && readable
+        && chosen
+        && watched.source === current.source
+        && watched.id === current.id
+        && watched.type === undefined
+        && !!current.type
+        && current.type !== '1003';
       if (refining) {
         // Season metadata can fill a search summary's type without changing its upstream detail.
         const previous = cache().get(watched.key);
         const detail = previous && normalizeDetail(previous, chosen);
-        if (detail)
+        if (detail) {
           cache.set(
             new Map(cache()).set(next, {
               ...detail,
               content_type: detail.content_type ?? chosen.content_type,
             }),
           );
+        }
         if (reading?.key === watched.key) {
           reading.key = next;
           pending.set(next);
@@ -359,8 +370,9 @@ export function createSeasonDetail(
       }
       watched = current;
       if (!visible || !readable || !selected() || cache().has(next)) return;
-      const complete =
-        provided && completeExtras(provided) ? normalizeDetail(provided, provided) : undefined;
+      const complete = provided && completeExtras(provided)
+        ? normalizeDetail(provided, provided)
+        : undefined;
       if (complete) cache.set(new Map(cache()).set(next, complete));
       else if (!pending() && !failure().message) void read();
     });

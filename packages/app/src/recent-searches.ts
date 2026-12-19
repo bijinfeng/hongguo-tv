@@ -1,8 +1,12 @@
 import { t } from 'nsh/i18n';
-import { signal, effect, cleanup } from 'nsh';
-import { captureRequest, type SearchHistory, type SearchHistoryChange } from '@hongguo/core-client';
+import { cleanup, effect, signal } from 'nsh';
+import {
+  captureRequest,
+  type SearchHistory,
+  type SearchHistoryChange,
+} from '../../core-client/src/index';
 import { errorMessage } from './error-messages';
-import { resolveText, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText } from './i18n';
 import { reportFailure } from './diagnostics';
 
 /** One mounted installation's keyword reads and ordered committed writes. */
@@ -106,8 +110,8 @@ export function createRecentSearches(
       failed()?.action === 'clear'
         ? t('search.history.retryClear')
         : failed()
-          ? t('search.history.retrySave')
-          : t('search.history.retryLoad'),
+        ? t('search.history.retrySave')
+        : t('search.history.retryLoad'),
     retry: () => (failed() ? change(failed()!) : load()),
     drain: () => writes,
   };

@@ -1,13 +1,13 @@
 import { t } from 'nsh/i18n';
 import { computed } from 'nsh';
-import { Notice } from '@hongguo/ui';
+import { Notice } from '../../../../ui/src/index';
 import { errorMessage } from '../../error-messages';
 import { playbackTime } from '../../format';
 import { resolveText } from '../../i18n';
 import { dramaTitle } from '../../content-labels';
 import { historyLabel } from '../History';
 
-import type { Library } from '@hongguo/core-client';
+import type { Library } from '../../../../core-client/src/index';
 import type { SourceRestore } from '../../shared/page-contract';
 import type { Store } from '../../store';
 
@@ -125,7 +125,7 @@ export function ContinueFailure(props: { rail: ContinueRail }) {
       message={props.rail.failure()}
       error
       retry={props.rail.retry}
-      testID="home-continue-retry"
+      testID='home-continue-retry'
     />
   );
 }

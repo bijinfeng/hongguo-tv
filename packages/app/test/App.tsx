@@ -1,17 +1,17 @@
 import { registerLibraryFavoritesTests } from './library-favorites';
 import { registerFollowingTests } from './following';
 import { registerReservationTests } from './reservations';
-import { expect, test, type StubRequest, type StubResponse } from 'nsh/test';
+import { expect, type StubRequest, type StubResponse, test } from 'nsh/test';
 import { setLocale } from 'nsh/i18n';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { registerFocusedRemovalTests, registerSearchFocusTests } from './focused-removal';
-import { CoreError, libraryDrama } from '@hongguo/core-client';
+import { CoreError, libraryDrama } from '../../core-client/src/index';
 import { historyProgress, playbackTime } from '../src/format';
 import { playbackForeground } from '../src/playback';
 import { errorMessage } from '../src/error-messages';
 import { resolveText } from '../src/i18n';
-import { openHistory, openAccount } from './navigation';
+import { openAccount, openHistory } from './navigation';
 
 const drama = {
   series_id: '123',
@@ -27,13 +27,13 @@ const drama = {
 };
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
 const libraryWrite = (request: StubRequest) =>
-  request.method === 'POST' &&
-  ['/api/v1/library', '/api/v1/library/session', '/api/v1/library/operation'].includes(
+  request.method === 'POST'
+  && ['/api/v1/library', '/api/v1/library/session', '/api/v1/library/operation'].includes(
     new URL(request.url).pathname,
   );
 function fixture(request: StubRequest): StubResponse {
   const url = new URL(request.url);
-  if (url.pathname === '/api/v1/providers')
+  if (url.pathname === '/api/v1/providers') {
     return ok({
       providers: [
         {
@@ -61,13 +61,15 @@ function fixture(request: StubRequest): StubResponse {
         },
       ],
     });
+  }
   if (url.pathname === '/api/v1/search/history') return ok({ items: [] });
   if (url.pathname === '/api/v1/search/suggestions') return ok({ items: [] });
   if (url.pathname === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
   if (url.pathname === '/api/v1/library') return ok({ favorites: [], entries: [], owner_id: '' });
-  if (url.pathname === '/api/v1/account')
+  if (url.pathname === '/api/v1/account') {
     return ok({ logged_in: false, sync: { state: 'local', pending: 0 }, qr_login_available: true });
-  if (url.pathname === '/api/v1/search')
+  }
+  if (url.pathname === '/api/v1/search') {
     return ok({
       provider_id: 'hongguo',
       items: [drama],
@@ -75,7 +77,8 @@ function fixture(request: StubRequest): StubResponse {
       next_offset: 0,
       source: 'app',
     });
-  if (url.pathname === '/api/v1/category')
+  }
+  if (url.pathname === '/api/v1/category') {
     return ok({
       items: [drama],
       filters: [
@@ -86,22 +89,24 @@ function fixture(request: StubRequest): StubResponse {
       session_id: 'fixture',
       next_offset: 0,
     });
+  }
   if (url.pathname === '/api/v1/series/detail') return ok(drama);
   if (
-    url.pathname === '/api/v1/series/seasons' &&
-    request.method === 'GET' &&
-    [...url.searchParams.keys()].every((key) => ['series_id', 'provider_id'].includes(key)) &&
-    (url.searchParams.get('provider_id') ?? 'hongguo') === 'hongguo' &&
-    [
+    url.pathname === '/api/v1/series/seasons'
+    && request.method === 'GET'
+    && [...url.searchParams.keys()].every((key) => ['series_id', 'provider_id'].includes(key))
+    && (url.searchParams.get('provider_id') ?? 'hongguo') === 'hongguo'
+    && [
       '123',
       '124',
       '125',
       ...Array.from({ length: 120 }, (_, i) => String(10000 + i)),
       ...Array.from({ length: 60 }, (_, i) => String(20000 + i)),
     ].includes(url.searchParams.get('series_id') ?? '')
-  )
+  ) {
     return ok({ items: [] });
-  if (url.pathname === '/api/v1/play/info')
+  }
+  if (url.pathname === '/api/v1/play/info') {
     return ok({
       path: '/minireel-proxy/media/' + 'a'.repeat(64),
       vid: url.searchParams.get('vid'),
@@ -109,6 +114,7 @@ function fixture(request: StubRequest): StubResponse {
       quality: '720P',
       qualities: ['720P'],
     });
+  }
   if (url.pathname === '/api/v1/play/release') return ok({ released: true });
   return { status: 404, body: { ok: false, error: 'Unknown fixture' } };
 }
@@ -146,7 +152,7 @@ export function registerBrowsingTests(
       const poster = { ...drama, series_id: '125', title: '推荐故事' };
       const network = (request: StubRequest) => {
         const url = new URL(request.url);
-        if (url.pathname === '/api/v1/library')
+        if (url.pathname === '/api/v1/library') {
           return ok({
             owner_id: '',
             favorites: [],
@@ -160,7 +166,8 @@ export function registerBrowsingTests(
               },
             ],
           });
-        if (url.pathname === '/api/v1/category')
+        }
+        if (url.pathname === '/api/v1/category') {
           return ok({
             items: [hero, poster],
             filters: [],
@@ -168,12 +175,14 @@ export function registerBrowsingTests(
             session_id: 'fixture',
             next_offset: 0,
           });
-        if (url.pathname === '/api/v1/series/detail')
+        }
+        if (url.pathname === '/api/v1/series/detail') {
           return ok(
             [drama, hero, poster].find(
               (item) => item.series_id === url.searchParams.get('series_id'),
             ) ?? drama,
           );
+        }
         return fixture(request);
       };
       const app = await open(entry, {
@@ -203,9 +212,9 @@ export function registerBrowsingTests(
             .texts()
             .some(
               (text) =>
-                text === title ||
-                text.startsWith(`${title} · 第`) ||
-                text.startsWith(`红果 · ${title} · 第`),
+                text === title
+                || text.startsWith(`${title} · 第`)
+                || text.startsWith(`红果 · ${title} · 第`),
             ),
         ).toBe(true);
         expect(app.shows('id:player-video')).toBe(autoplay);
@@ -218,7 +227,7 @@ export function registerBrowsingTests(
     'Escape cancels history confirmation before page navigation and preserves its source',
     async () => {
       const network = (request: StubRequest) => {
-        if (new URL(request.url).pathname === '/api/v1/library')
+        if (new URL(request.url).pathname === '/api/v1/library') {
           return ok({
             owner_id: '',
             favorites: [],
@@ -232,6 +241,7 @@ export function registerBrowsingTests(
               },
             ],
           });
+        }
         return fixture(request);
       };
       const app = await open(entry, {
@@ -271,7 +281,9 @@ export function registerBrowsingTests(
 
   shared('watch statistics reset and close return focus to their triggers', async () => {
     const today = new Date();
-    const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${
+      String(today.getDate()).padStart(2, '0')
+    }`;
     const revision = 'a'.repeat(32);
     const empty = () => ({
       version: 1,
@@ -282,7 +294,7 @@ export function registerBrowsingTests(
     });
     const stats = (request: StubRequest): StubResponse => {
       const url = new URL(request.url);
-      if (url.pathname === '/api/v1/account')
+      if (url.pathname === '/api/v1/account') {
         return ok({
           logged_in: false,
           owner_id: '',
@@ -290,23 +302,25 @@ export function registerBrowsingTests(
           sync: { state: 'local', pending: 0 },
           qr_login_available: true,
         });
-      if (url.pathname === '/api/v1/watch-statistics')
+      }
+      if (url.pathname === '/api/v1/watch-statistics') {
         return request.method === 'DELETE'
           ? ok(empty())
           : ok({
-              version: 1,
-              since: day,
-              reset_at_ms: 1,
-              revision,
-              days: [
-                {
-                  day,
-                  duration_ms: 60_000,
-                  content_types: [{ key: 'real', duration_ms: 60_000 }],
-                  genres: [],
-                },
-              ],
-            });
+            version: 1,
+            since: day,
+            reset_at_ms: 1,
+            revision,
+            days: [
+              {
+                day,
+                duration_ms: 60_000,
+                content_types: [{ key: 'real', duration_ms: 60_000 }],
+                genres: [],
+              },
+            ],
+          });
+      }
       return fixture(request);
     };
     const app = await open(entry, {
@@ -333,7 +347,7 @@ export function registerBrowsingTests(
     await app.waitFor('id:watch-statistics-reset-confirm');
     await app.press('id:watch-statistics-reset-confirm-confirm');
     await app.waitUntil(() =>
-      app.texts().some((text) => text.includes('这个周期还没有观看统计。')),
+      app.texts().some((text) => text.includes('这个周期还没有观看统计。'))
     );
     await app.press('id:watch-statistics-close');
     await app.keyboard.press('enter');
@@ -399,7 +413,7 @@ export function registerBrowsingTests(
         const url = new URL(request.url);
         if (request.method === 'POST') writes.push(request.body || '');
         if (url.pathname === '/api/v1/search') searchQueries.push(url.searchParams.get('q') || '');
-        if (url.pathname === '/api/v1/search/suggestions')
+        if (url.pathname === '/api/v1/search/suggestions') {
           return ok({
             items: [
               {
@@ -415,6 +429,7 @@ export function registerBrowsingTests(
               { kind: 'common_query', key: 'third', name: '普通词' },
             ],
           });
+        }
         if (url.pathname === '/api/v1/actors/works') {
           expect(url.searchParams.get('actor_id')).toBe('9007199254740993');
           return ok({
@@ -422,8 +437,11 @@ export function registerBrowsingTests(
             items: [drama, { ...drama, series_id: '124', title: '第二部作品' }],
           });
         }
-        if (url.pathname === '/api/v1/series/detail' && url.searchParams.get('series_id') === '124')
+        if (
+          url.pathname === '/api/v1/series/detail' && url.searchParams.get('series_id') === '124'
+        ) {
           return ok({ ...drama, series_id: '124', title: '第二部作品' });
+        }
         return fixture(request);
       };
       const app = await open(entry, {
@@ -549,8 +567,9 @@ export function registerBrowsingTests(
         }
         if (url.pathname === '/api/v1/actors/works') {
           actorReads++;
-          if (actorReads === 1)
+          if (actorReads === 1) {
             return { status: 503, body: { ok: false, error: '合成作品失败' }, delay: 200 };
+          }
           return {
             ...ok({ actor: { id: '42', name: '演员乙' }, items: [] }),
             delay: actorReads === 3 ? 500 : 50,
@@ -754,8 +773,9 @@ export function registerBrowsingTests(
         if (url.pathname === '/api/v1/search/discovery') {
           expect(url.search).toBe('');
           expect(request.method).toBe('GET');
-          if (++attempt === 1)
+          if (++attempt === 1) {
             return { status: 503, body: { ok: false, error: '合成发现失败' }, delay: 80 };
+          }
           return {
             ...ok({
               guesses: [
@@ -784,7 +804,7 @@ export function registerBrowsingTests(
           }
           return ok({ items: keywords });
         }
-        if (url.pathname === '/api/v1/search')
+        if (url.pathname === '/api/v1/search') {
           return ok({
             provider_id: 'hongguo',
             items: [{ ...drama, content_type: '1004' }],
@@ -792,6 +812,7 @@ export function registerBrowsingTests(
             next_offset: 0,
             source: 'app',
           });
+        }
         return fixture(request);
       };
       const app = await open(entry, {
@@ -923,19 +944,22 @@ export function registerBrowsingTests(
           if (request.method === 'POST') {
             const action = JSON.parse(request.body || '{}');
             if (action.action === 'clear') {
-              if (++clearAttempts === 1)
+              if (++clearAttempts === 1) {
                 return { status: 503, body: { ok: false, error: '合成清空失败' } };
+              }
               keywords = [];
-            } else
+            } else {
               keywords = [action.query, ...keywords.filter((s) => s !== action.query)].slice(0, 10);
+            }
           }
           return ok({ items: keywords });
         }
-        if (url.pathname === '/api/v1/search/discovery')
+        if (url.pathname === '/api/v1/search/discovery') {
           return ok({
             guesses: [{ series_id: '', title: '古装', query: '古装', cover: '', intro: '' }],
             boards: [],
           });
+        }
         return fixture(request);
       };
       const app = await open(entry, {
@@ -982,11 +1006,12 @@ export function registerBrowsingTests(
         if (request.method === 'POST') keywords = [];
         return ok({ items: keywords });
       }
-      if (url.pathname === '/api/v1/search/discovery')
+      if (url.pathname === '/api/v1/search/discovery') {
         return ok({
           guesses: [{ series_id: '', title: '古装', query: '古装', cover: '', intro: '' }],
           boards: [{ id: 'short', items: [drama] }],
         });
+      }
       return fixture(request);
     };
     const app = await open(entry, {
@@ -1017,7 +1042,7 @@ export function registerBrowsingTests(
           '*': (request) => {
             const url = new URL(request.url);
             if (url.pathname === '/api/v1/search') {
-              if (!url.searchParams.has('cursor'))
+              if (!url.searchParams.has('cursor')) {
                 return ok({
                   provider_id: 'hongguo',
                   items: [drama],
@@ -1026,6 +1051,7 @@ export function registerBrowsingTests(
                   source: 'app',
                   cursor: 'synthetic-first',
                 });
+              }
               pages++;
               expect(url.searchParams.get('cursor')).toBe('synthetic-first');
               expect(url.searchParams.get('source')).toBe('app');
@@ -1039,8 +1065,9 @@ export function registerBrowsingTests(
                 source: 'app',
               });
             }
-            if (url.pathname === '/api/v1/series/detail')
+            if (url.pathname === '/api/v1/series/detail') {
               return ok(url.searchParams.get('series_id') === '124' ? second : drama);
+            }
             return fixture(request);
           },
         },
@@ -1191,7 +1218,7 @@ export function registerBrowsingTests(
         network: {
           'POST *': fixture,
           '*': (request) => {
-            if (request.url.includes('/search?'))
+            if (request.url.includes('/search?')) {
               return ok({
                 provider_id: 'hongguo',
                 items,
@@ -1199,12 +1226,14 @@ export function registerBrowsingTests(
                 next_offset: 0,
                 source: 'app',
               });
-            if (request.url.includes('/series/detail'))
+            }
+            if (request.url.includes('/series/detail')) {
               return ok(
                 items.find(
                   (item) => item.series_id === new URL(request.url).searchParams.get('series_id'),
                 ),
               );
+            }
             return fixture(request);
           },
         },
@@ -1253,19 +1282,21 @@ export function registerBrowsingTests(
         network: {
           'POST *': fixture,
           '*': (request) => {
-            if (request.url.endsWith('/library'))
+            if (request.url.endsWith('/library')) {
               return ok({
                 entries: entries.map((entry) => ({ ...entry, drama: libraryDrama(entry.drama) })),
                 favorites: [],
                 owner_id: '',
               });
-            if (request.url.includes('/series/detail'))
+            }
+            if (request.url.includes('/series/detail')) {
               return ok(
                 entries.find(
                   (entry) =>
                     entry.drama.series_id === new URL(request.url).searchParams.get('series_id'),
                 )?.drama,
               );
+            }
             return fixture(request);
           },
         },
@@ -1297,7 +1328,7 @@ export function registerBrowsingTests(
         network: {
           'POST *': fixture,
           '*': (request) => {
-            if (request.url.endsWith('/library'))
+            if (request.url.endsWith('/library')) {
               return ok({
                 owner_id: '',
                 favorites: [],
@@ -1319,6 +1350,7 @@ export function registerBrowsingTests(
                   },
                 ],
               });
+            }
             return fixture(request);
           },
         },
@@ -1361,24 +1393,26 @@ export function registerBrowsingTests(
       network: {
         'POST *': fixture,
         '*': (request) => {
-          if (request.url.includes('/search?') && failSearch)
+          if (request.url.includes('/search?') && failSearch) {
             return { status: 502, body: { ok: false, error: '目录离线' } };
-          if (request.url.endsWith('/library'))
+          }
+          if (request.url.endsWith('/library')) {
             return failLibrary
               ? { status: 502, body: { ok: false, error: '记录离线' } }
               : ok({
-                  owner_id: '',
-                  favorites: [],
-                  entries: [
-                    {
-                      drama: libraryDrama(drama),
-                      episode: 2,
-                      video_id: '457',
-                      position: 15,
-                      last_played_at: 123,
-                    },
-                  ],
-                });
+                owner_id: '',
+                favorites: [],
+                entries: [
+                  {
+                    drama: libraryDrama(drama),
+                    episode: 2,
+                    video_id: '457',
+                    position: 15,
+                    last_played_at: 123,
+                  },
+                ],
+              });
+          }
           return fixture(request);
         },
       },
@@ -1430,7 +1464,7 @@ export function registerBrowsingTests(
         network: {
           'POST *': fixture,
           '*': (request) => {
-            if (request.url.endsWith('/library'))
+            if (request.url.endsWith('/library')) {
               return ok({
                 favorites: [],
                 entries: [
@@ -1443,9 +1477,11 @@ export function registerBrowsingTests(
                   },
                 ],
               });
+            }
             if (request.url.includes('/series/detail')) return ok(full);
-            if (request.url.includes('/play/info'))
+            if (request.url.includes('/play/info')) {
               return { status: 501, body: { ok: false, error: 'CORE_NOT_IMPLEMENTED' } };
+            }
             return fixture(request);
           },
         },
@@ -1591,7 +1627,7 @@ export function registerApplicationTests(
       expect(resolveText(errorMessage({ name: 'AbortError' }, 'errors.operation.search'))).toBe('');
     },
   );
-  if (target === 'desktop')
+  if (target === 'desktop') {
     native(
       'public window fullscreen preserves playback and Escape restores its source',
       async () => {
@@ -1623,7 +1659,8 @@ export function registerApplicationTests(
         expect(app.count('id:player-video')).toBe(0);
       },
     );
-  if (target === 'tv')
+  }
+  if (target === 'tv') {
     native('host commands discard browse events and covered player input', async () => {
       const app = await open(entry, {
         width: 960,
@@ -1653,13 +1690,14 @@ export function registerApplicationTests(
       await app.host.send('player-command', 'next');
       expect(app.shows('开始观看')).toBe(true);
     });
+  }
   native(
     'season status does not claim playback during failed preparation, retry or unloaded media',
     async () => {
       let preparations = 0;
       const network = (request: StubRequest): StubResponse => {
         const path = new URL(request.url).pathname;
-        if (path === '/api/v1/series/seasons')
+        if (path === '/api/v1/series/seasons') {
           return ok({
             items: [
               {
@@ -1672,14 +1710,15 @@ export function registerApplicationTests(
               },
             ],
           });
+        }
         if (path === '/api/v1/play/info') {
           preparations++;
           return preparations === 1
             ? {
-                status: 501,
-                body: { ok: false, code: 'CORE_NOT_IMPLEMENTED', error: 'Synthetic failure' },
-                delay: 1500,
-              }
+              status: 501,
+              body: { ok: false, code: 'CORE_NOT_IMPLEMENTED', error: 'Synthetic failure' },
+              delay: 1500,
+            }
             : { ...fixture(request), delay: 1500 };
         }
         return fixture(request);
@@ -1818,7 +1857,7 @@ export function registerApplicationTests(
                 first = false;
                 return { status: 502, body: { ok: false, error: '暂时不可用' } };
               }
-              if (request.url.includes('q=slow'))
+              if (request.url.includes('q=slow')) {
                 return {
                   ...ok({
                     provider_id: 'hongguo',
@@ -1829,6 +1868,7 @@ export function registerApplicationTests(
                   }),
                   delay: 400,
                 };
+              }
             }
             return fixture(request);
           },
@@ -1863,7 +1903,7 @@ export function registerApplicationTests(
       network: {
         'POST *': fixture,
         '*': (request) => {
-          if (request.url.endsWith('/library'))
+          if (request.url.endsWith('/library')) {
             return ok({
               favorites: [],
               entries: [
@@ -1876,12 +1916,14 @@ export function registerApplicationTests(
                 },
               ],
             });
-          if (request.url.endsWith('/account'))
+          }
+          if (request.url.endsWith('/account')) {
             return ok({
               logged_in: true,
               sync: { state: 'local', pending: 0 },
               profile: { name: '测试账号' },
             });
+          }
           return fixture(request);
         },
       },

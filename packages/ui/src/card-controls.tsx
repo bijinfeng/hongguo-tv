@@ -2,14 +2,14 @@ import { Button as BaseButton } from 'nsh/base';
 import { FocusedRemovalRoot } from './focused-removal-root';
 import { space } from './foundation';
 import {
-  View,
   batch,
   cleanup,
   context,
   effect,
+  type JSX,
   keymap,
   signal,
-  type JSX,
+  View,
   type ViewProps,
   type ViewRef,
 } from 'nsh';
@@ -74,14 +74,13 @@ export function CardControls(props: {
       props.onPreviousFromFirst();
       return;
     }
-    const next =
-      available[
-        step === 'first'
-          ? 0
-          : step === 'last'
-            ? available.length - 1
-            : (index + (step === 'next' ? 1 : -1) + available.length) % available.length
-      ];
+    const next = available[
+      step === 'first'
+        ? 0
+        : step === 'last'
+        ? available.length - 1
+        : (index + (step === 'next' ? 1 : -1) + available.length) % available.length
+    ];
     batch(() => current.set(next));
     next.ref?.focus();
   };
@@ -139,7 +138,7 @@ export function CardControls(props: {
   return (
     <Group.Provider value={group}>
       <View
-        role="toolbar"
+        role='toolbar'
         accessibilityLabel={props.label}
         style={{ gap: props.gap ?? space('sm') }}
         class={`${props.vertical ? 'flex-col' : 'flex-row'} ${props.class ?? ''}`}
@@ -173,15 +172,14 @@ export function CardRoot(props: {
   const interactive = () => (props.focusable ?? !!props.onPress) && !props.disabled;
   const member = useCardControl(interactive);
   if (!member) {
-    const Root =
-      props.current !== undefined ||
-      props.onFocus ||
-      props.onBlur ||
-      props.expanded !== undefined ||
-      props.accessibilityDescription ||
-      !props.onPress
-        ? FocusedRemovalRoot
-        : BaseButton;
+    const Root = props.current !== undefined
+        || props.onFocus
+        || props.onBlur
+        || props.expanded !== undefined
+        || props.accessibilityDescription
+        || !props.onPress
+      ? FocusedRemovalRoot
+      : BaseButton;
     return (
       <Root
         ref={(ref) => {
@@ -210,13 +208,11 @@ export function CardRoot(props: {
         focusable={interactive()}
         onFocus={props.onFocus}
         onBlur={props.onBlur}
-        onPress={
-          props.onPress
-            ? () => {
-                if (interactive()) props.onPress?.();
-              }
-            : undefined
-        }
+        onPress={props.onPress
+          ? () => {
+            if (interactive()) props.onPress?.();
+          }
+          : undefined}
         style={props.style}
         class={props.class}
       >
@@ -263,15 +259,13 @@ export function CardRoot(props: {
         member.blur();
         props.onBlur?.();
       }}
-      onPress={
-        props.onPress
-          ? () => {
-              if (!interactive()) return;
-              member.activate();
-              props.onPress?.();
-            }
-          : undefined
-      }
+      onPress={props.onPress
+        ? () => {
+          if (!interactive()) return;
+          member.activate();
+          props.onPress?.();
+        }
+        : undefined}
       style={props.style}
       class={props.class}
     >

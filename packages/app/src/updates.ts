@@ -1,7 +1,7 @@
 import { cleanup, effect, signal, untracked } from 'nsh';
 import type { TranslationKey } from 'nsh/i18n';
 import { errorMessage } from './error-messages';
-import { resolveText, text, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText, text } from './i18n';
 
 export interface AppUpdate {
   version: string;
@@ -114,8 +114,9 @@ export function createUpdates(
   };
   const polling = () => {
     clearTimeout(poll);
-    if (closed || !adapter.installationState || !['installing', 'permission'].includes(phase()))
+    if (closed || !adapter.installationState || !['installing', 'permission'].includes(phase())) {
       return;
+    }
     poll = setTimeout(async () => {
       try {
         const state = await adapter.installationState!();
@@ -131,9 +132,9 @@ export function createUpdates(
   const check = async () => {
     // A staged update is already promised; checking over it would offer a second candidate.
     if (
-      closed ||
-      busy ||
-      ![
+      closed
+      || busy
+      || ![
         'idle',
         'latest',
         'success',
@@ -142,8 +143,9 @@ export function createUpdates(
         'downloadError',
         'interrupted',
       ].includes(phase())
-    )
+    ) {
       return;
+    }
     if (!initialized) {
       await initialize();
       if (closed || !initialized) return;
@@ -297,14 +299,14 @@ export function createUpdates(
         initial.installing
           ? 'installing'
           : initial.ready
-            ? 'ready'
-            : initial.installed
-              ? 'success'
-              : initial.interrupted
-                ? 'interrupted'
-                : initial.supported
-                  ? 'idle'
-                  : 'manual',
+          ? 'ready'
+          : initial.installed
+          ? 'success'
+          : initial.interrupted
+          ? 'interrupted'
+          : initial.supported
+          ? 'idle'
+          : 'manual',
       );
       polling();
     } catch (reason) {

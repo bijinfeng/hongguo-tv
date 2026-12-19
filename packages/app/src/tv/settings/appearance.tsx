@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { ToggleGroup, ToggleGroupItem } from 'nsh-longbridge';
-import { SettingsRow, SettingsSection, tvFocusClass } from '@hongguo/ui';
+import { SettingsRow, SettingsSection, tvFocusClass } from '../../../../ui/src/index';
 import { languageOptions, themeOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';
@@ -14,7 +14,7 @@ export function SettingsAppearance(props: { store: Store }) {
     <SettingsSection title={t('settings.appearance.title')}>
       <SettingsRow
         label={t('settings.appearance.theme')}
-        testID="settings-theme-row"
+        testID='settings-theme-row'
         error={settings.failedKey() === 'theme' ? settings.error() : undefined}
         onRetry={settings.retry}
         retryLabel={t('settings.action.retrySave')}
@@ -26,7 +26,7 @@ export function SettingsAppearance(props: { store: Store }) {
           }}
           accessibilityLabel={t('settings.appearance.theme')}
           disabled={!settings.loaded()}
-          testID="settings-theme"
+          testID='settings-theme'
         >
           <Each of={themeOptions} key={(option) => option.value}>
             {(option) => (
@@ -44,7 +44,7 @@ export function SettingsAppearance(props: { store: Store }) {
       </SettingsRow>
       <SettingsRow
         label={t('settings.language.label')}
-        testID="settings-language-row"
+        testID='settings-language-row'
         error={settings.failedKey() === 'language' ? settings.error() : undefined}
         onRetry={settings.retry}
         retryLabel={t('settings.action.retrySave')}
@@ -56,7 +56,7 @@ export function SettingsAppearance(props: { store: Store }) {
           }}
           accessibilityLabel={t('settings.language.label')}
           disabled={!settings.loaded()}
-          testID="settings-language"
+          testID='settings-language'
         >
           <Each of={languageOptions()} key={(option) => option.value}>
             {(option) => (

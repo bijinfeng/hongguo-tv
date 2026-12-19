@@ -1,12 +1,12 @@
 import { batch, cleanup, effect, lifecycle, signal } from 'nsh';
 import { t } from 'nsh/i18n';
-import type { captureRequest, RankItem, RankOption, RankResult } from '@hongguo/core-client';
+import type { captureRequest, RankItem, RankOption, RankResult } from '../../core-client/src/index';
 import { errorMessage } from './error-messages';
-import { resolveText, text, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText, text } from './i18n';
 import {
-  HONGGUO_PROVIDER_ID,
   actorIdentity,
   dramaIdentity,
+  HONGGUO_PROVIDER_ID,
   providerId,
   validActorId,
   validSeriesId,
@@ -63,10 +63,11 @@ function branch(options: RankOption[], explicit?: string, includePanels = false)
       if (nested.length) return [option, ...nested];
       // A nested panel keeps this ancestor selected without treating its choices as children.
       if (
-        includePanels &&
-        option.panels.some((panel) => branch(panel.options, explicit, true).length)
-      )
+        includePanels
+        && option.panels.some((panel) => branch(panel.options, explicit, true).length)
+      ) {
         return [option];
+      }
     }
     return [];
   }
@@ -138,18 +139,18 @@ export function createRankings(
   const groups = (): RankingChoices[] => {
     const values = selection();
     const root = ranks().find((option) =>
-      values.rank === undefined ? option.selected : option.id === values.rank,
+      values.rank === undefined ? option.selected : option.id === values.rank
     );
     const result: RankingChoices[] = ranks().length
       ? [
-          {
-            id: 'rank',
-            dimension: 'rank',
-            label: t('rankings.dimension.rank'),
-            options: ranks(),
-            value: root?.id,
-          },
-        ]
+        {
+          id: 'rank',
+          dimension: 'rank',
+          label: t('rankings.dimension.rank'),
+          options: ranks(),
+          value: root?.id,
+        },
+      ]
       : [];
     if (!root) return result;
     const path = branch(root.children, values.rank_sub);
@@ -157,7 +158,7 @@ export function createRankings(
     for (let index = 0; index < parents.length; index++) {
       const parent = parents[index];
       const source = JSON.stringify(parents.slice(0, index + 1).map((option) => option.id));
-      if (parent.children.length)
+      if (parent.children.length) {
         result.push({
           id: `sub:${source}`,
           dimension: 'rank_sub',
@@ -165,6 +166,7 @@ export function createRankings(
           options: parent.children,
           value: path[index]?.id,
         });
+      }
       const panels = (owner: RankOption, ownerSource: string) => {
         for (const [panelIndex, panel] of owner.panels.entries()) {
           const panelSource = `${ownerSource}:${panel.type}:${panelIndex}`;
@@ -178,8 +180,10 @@ export function createRankings(
           });
           for (let depth = 0; depth < selectedPath.length; depth++) {
             const option = selectedPath[depth];
-            const optionSource = `${panelSource}:${JSON.stringify(selectedPath.slice(0, depth + 1).map((item) => item.id))}`;
-            if (option.children.length)
+            const optionSource = `${panelSource}:${
+              JSON.stringify(selectedPath.slice(0, depth + 1).map((item) => item.id))
+            }`;
+            if (option.children.length) {
               result.push({
                 id: `panel:${optionSource}`,
                 dimension: 'rank_panel',
@@ -187,6 +191,7 @@ export function createRankings(
                 options: option.children,
                 value: selectedPath[depth + 1]?.id,
               });
+            }
             panels(option, optionSource);
           }
         }
@@ -214,14 +219,15 @@ export function createRankings(
     const params = new URLSearchParams();
     const source = providerState();
     if (source !== HONGGUO_PROVIDER_ID) params.set('provider_id', source);
-    for (const [dimension, value] of Object.entries(selection()))
+    for (const [dimension, value] of Object.entries(selection())) {
       if (value !== undefined) params.set(dimension, value);
+    }
     if (prior) {
       // The first page may omit the server's default selectors, but the upstream continuation
       // rejects a cursor without the effective root and sub ranking. Send the selected defaults
       // only on continuations, so the first request still carries no invented selection.
       const root = ranks().find((option) =>
-        selection().rank === undefined ? option.selected : option.id === selection().rank,
+        selection().rank === undefined ? option.selected : option.id === selection().rank
       );
       if (selection().rank === undefined && root) params.set('rank', root.id);
       if (selection().rank_sub === undefined && root) {
@@ -231,7 +237,7 @@ export function createRankings(
       params.set('offset', String(offset));
       params.set('session_id', prior.session_id);
       const ids = prior.items.map((item) =>
-        item.entry.kind === 'drama' ? item.entry.drama.series_id : item.entry.actor.id,
+        item.entry.kind === 'drama' ? item.entry.drama.series_id : item.entry.actor.id
       );
       params.set('shown', [...new Set(ids.slice().reverse())].slice(0, 128).reverse().join(','));
     }
@@ -246,16 +252,17 @@ export function createRankings(
       );
       if (!owns()) return;
       if (
-        !Array.isArray(next?.items) ||
-        !Array.isArray(next.ranks) ||
-        typeof next.has_more !== 'boolean' ||
-        typeof next.session_id !== 'string' ||
-        !Number.isInteger(next.next_offset) ||
-        next.next_offset < 0 ||
-        next.next_offset > 100000 ||
-        (next.has_more && next.next_offset <= offset)
-      )
+        !Array.isArray(next?.items)
+        || !Array.isArray(next.ranks)
+        || typeof next.has_more !== 'boolean'
+        || typeof next.session_id !== 'string'
+        || !Number.isInteger(next.next_offset)
+        || next.next_offset < 0
+        || next.next_offset > 100000
+        || (next.has_more && next.next_offset <= offset)
+      ) {
         throw new Error('榜单数据无效，请重试。');
+      }
       const normalized = next.items.map((item) => normalizeItem(item, source));
       if (normalized.some((item) => !item)) throw new Error('榜单来源与响应不一致，请重试。');
       const seen = new Set(prior?.items.map(rankingIdentity));
@@ -307,10 +314,11 @@ export function createRankings(
     change(groupId: string, value: string) {
       const group = groups().find((candidate) => candidate.id === groupId);
       if (
-        !group?.options.some((option) => option.id === value) ||
-        selection()[group.dimension] === value
-      )
+        !group?.options.some((option) => option.id === value)
+        || selection()[group.dimension] === value
+      ) {
         return;
+      }
       const next = { ...selection(), [group.dimension]: value };
       if (group.dimension !== 'rank') {
         const root = groups().find((candidate) => candidate.dimension === 'rank')?.value;

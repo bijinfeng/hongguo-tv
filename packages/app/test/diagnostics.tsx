@@ -1,8 +1,8 @@
 import { expect, test } from 'nsh/test';
 import {
+  type DiagnosticCategory,
   diagnosticEvent,
   sanitizeDiagnosticText,
-  type DiagnosticCategory,
 } from '../src/diagnostics';
 
 /**

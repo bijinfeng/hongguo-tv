@@ -1,104 +1,113 @@
 # Tooling
 
-`tooling/src` contains the Node entry points and shared helpers behind `pnpm` commands. Product
-behavior belongs in `*.test.tsx`; a Node entry is justified only for build/release work, real
-I/O that a test stub cannot provide (images, sockets, media), or device/host orchestration.
+`tooling/xtask` is the single engineering entry point for the product workspace; run it as
+`cargo xtask <command>`. It is written in Rust so product engineering no longer depends on
+Node or pnpm. Node and pnpm are isolated to `apps/site` and the status Web UI test.
 
-New manual entries must be listed here. `tooling/test/tooling-inventory.test.mjs` fails when a
-`tooling/src/*.mjs` file is missing from this page, when this page names a file that no longer
-exists, or when a `package.json` script points at a missing entry.
+Official toolchains come first: `nsh check`/`build`/`test` own TSX diagnostics and behavior tests,
+`cargo fmt`/`clippy`/`test` own Rust, and no Oxlint or `cargo-nextest` is installed. `dprint` remains
+only because NSH 0.10.0 has no official formatting command; its version and digest are pinned in
+`tooling/tools.json` alongside the other tools Cargo and NSH do not provide.
+
+Product behavior belongs in `*.test.tsx`; add a script only for build or release work, real I/O
+that a test stub cannot provide (images, sockets, media), or device and host orchestration.
 
 ## Everyday commands
 
-| Command                                                                                        | Entry                             | What it does                                                                                                                                                                                               |
-| ---------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm setup:workspace`, `doctor`, `check`, `build`, `test`, `fmt`, `lint`, `verify`, `package` | `cli.mjs`                         | Dispatches workspace setup, Rust/NSH checks, builds, tests, formatting, release gates and packaging.                                                                                                       |
-| `pnpm dev`, `pnpm dev:api`                                                                     | `dev.mjs`                         | Starts the real bundled Rust core or the loopback Rust API and owns its child processes.                                                                                                                   |
-| `pnpm ui:test`, `pnpm ui:preview`, `pnpm ui:capture`                                           | `ui-components.mjs`, `ui-web.mjs` | Runs behavior and layout gates entirely headless. Web is only for development previews and explicit captures; captures do not rerun shared behavior suites or gate CI. Test and capture data are isolated. |
-| `pnpm coverage:ui`                                                                             | `ui-coverage.mjs`                 | Runs each app entry with coverage and JUnit output and requires both reports.                                                                                                                              |
-| `pnpm codegen`                                                                                 | `codegen.mjs`                     | Generates the OpenAPI contract and typed core client from the Rust API source.                                                                                                                             |
-| `pnpm fuzz`                                                                                    | `cli.mjs`                         | Runs the core fuzz targets.                                                                                                                                                                                |
+| Command                                                                   | What it does                                                                              |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `cargo xtask setup`, `doctor`, `prepare`                                  | Prepare targets, report missing or mismatched tools, or only write runtime configuration. |
+| `cargo xtask tools install`, `tools version <name>`, `tools path <name>`  | Install, read or locate a pinned tool from `tooling/tools.json`.                          |
+| `cargo xtask fmt [--check]`, `lint`                                       | dprint + rustfmt, package boundaries and agent contract checks; `nsh check` covers TSX.   |
+| `cargo xtask check`, `build`, `test`                                      | Clippy, NSH check/build and the Rust/TSX suites.                                          |
+| `cargo xtask test --rust`                                                 | Run only the Rust workspace suites.                                                       |
+| `cargo xtask verify [--quick]`, `verify --all`                            | Repository quality gate; `--all` adds the isolated site and status Web suites.            |
+| `cargo xtask security`                                                    | Runs `cargo deny --locked --config tooling/deny.toml check`.                              |
+| `cargo xtask coverage ui`, `coverage rust`                                | Collect UI or Rust coverage and JUnit reports.                                            |
+| `cargo xtask codegen [--check]`                                           | Regenerate or verify the OpenAPI and TypeScript contract files.                           |
+| `cargo xtask deps check`                                                  | Validate the Cargo and NSH lockfiles.                                                     |
+| `cargo xtask i18n sync`, `i18n check`                                     | Sync the canonical locale catalogs or verify parity, app copies and untranslated copy.    |
+| `cargo xtask fuzz`                                                        | Run a bounded fuzz smoke test.                                                            |
+| `cargo xtask ci jobs`, `ci gate`                                          | Compute CI scope outputs or evaluate the required job against them.                       |
+| `cargo xtask hooks install`, `hooks check`, `hooks run`                   | Manage and run the read-only Git hooks (`pre-commit`, `commit-msg`, `pre-push`).          |
+| `cargo xtask workflows --check`                                           | Validate workflow permissions, action pins, node-free product jobs and version drift.     |
+| `cargo xtask dev --target desktop`, `dev --target tv`                     | Start the real bundled Rust core or the TV host in development mode.                      |
+| `cargo xtask api`                                                         | Start the loopback Rust API.                                                              |
+| `cargo xtask ui preview`, `ui test`, `ui capture`                         | Web UI preview, headless page suites, or explicit Web captures against the real Rust API. |
+| `cargo xtask package --target desktop`, `package --target tv [--preview]` | Package a desktop or TV release; Windows previews use the isolated preview identity.      |
 
-`i18n.mjs` syncs the canonical `packages/app/locales/` catalogs to each app's `locales/` directory and checks catalog drift plus zh/en key and placeholder parity.
+## xtask modules
 
-## Repository gates
-
-| Entry                | What it does                                                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `agent-contract.mjs` | Checks docs links, app manifests, single-test-entry rules, forbidden dependencies and tracked generated paths. |
-| `boundaries.mjs`     | Enforce package/target import boundaries and the path-to-target ownership table.                               |
-| `ci-paths.mjs`       | Decides which CI jobs a changed path can reach.                                                                |
-| `zip.mjs`            | Reads ZIP archives with Node's zlib so UTF-8 entry names never depend on the host's console code page.         |
-| `nsh-deps.mjs`       | Checks committed Cargo lockfiles for one crates.io NSH release and no duplicate or Git-patched NSH crates.     |
-| `lefthook.mjs`       | Runs Lefthook without its implicit stash and dispatches the whole-tree `hooks:check` gate.                     |
-| `process.mjs`        | Shared process spawning, cancellable acceptance commands, and the Web/WASM toolchain environment.              |
+| Module                                                       | Responsibility                                                                                     |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `cli.rs`, `main.rs`                                          | clap command surface shared by every subcommand.                                                   |
+| `process.rs`                                                 | Process spawning, cancellation, environment and tool-directory resolution.                         |
+| `tools.rs`, `doctor.rs`                                      | Pinned tool manifest, installation, version checks and `doctor` reports.                           |
+| `format.rs`, `lint.rs`, `boundaries.rs`, `agent_contract.rs` | Formatting, import boundaries and repository contract checks; `nsh check` owns TSX diagnostics.    |
+| `design_tokens.rs`                                           | Theme token and product surface rules.                                                             |
+| `deps.rs`, `codegen.rs`                                      | Cargo/NSH lockfile policy and OpenAPI/TypeScript contract generation.                              |
+| `i18n.rs`                                                    | Locale catalog parsing, sync/check across apps and the hardcoded Chinese scan.                     |
+| `build.rs`                                                   | `check`, `build`, `test`, `coverage`, `verify`, `security` orchestration.                          |
+| `ci.rs`, `workflows.rs`                                      | CI path classification, required gate evaluation and workflow invariants.                          |
+| `hooks.rs`                                                   | Managed Git hooks; validation is read-only and never rewrites the index or worktree.               |
+| `dev.rs`, `ui.rs`, `hosts.rs`, `fixtures.rs`                 | Development hosts, Web UI suites, host suites and boundary fixtures.                               |
+| `live.rs`, `live/`                                           | Real anonymous upstream discovery/history hosts and the Rust browser wrapper.                      |
+| `tv.rs`, `tv/`                                               | Android TV environment, emulator, host and device acceptance suites.                               |
+| `release.rs`                                                 | Version sync, metadata, release records, update manifests, archive/installer checks and packaging. |
 
 ## Release and updates
 
-| Entry                    | What it does                                                                                                                                                                                                           |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `release.mjs`            | Release metadata, tag checks, artifact records and publication verification.                                                                                                                                           |
-| `release-notes.mjs`      | Reads and bounds the single git-cliff Markdown artifact shared by the GitHub Release body and signed updater manifests.                                                                                                |
-| `update-manifest.mjs`    | Build and verify update manifests and the desktop archive shape the updater stages, unpacking ZIPs with `zip.mjs`.                                                                                                     |
-| `windows-installer.mjs`  | Recompiles NSH's Inno Setup script with `tooling/inno/languages.iss` (English + 简体中文) into the release installer and verifies its identity: `node tooling/src/windows-installer.mjs --out DIR --destination FILE`. |
-| `host-suite.mjs updates` | Runs the real macOS updater flows on a native host.                                                                                                                                                                    |
-| `tv-updates.mjs`         | Runs the TV APK update/install flows on the pinned emulator and restores device state.                                                                                                                                 |
-| `tv-host.mjs`            | Resolve the TV host environment, enforce strict Gradle verification, select one ready AVD, and run the packaged APK emulator gate.                                                                                     |
-| `tv-preview-keys.mjs`    | Web-host key mapping for the TV preview.                                                                                                                                                                               |
+| Command                                                                                        | What it does                                                                                         |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `cargo xtask release check`, `release sync`, `release version`                                 | Validate or synchronize `product-version.json` with every app manifest; print a release field.       |
+| `cargo xtask release metadata`, `release record`, `release candidate`, `release verify-record` | Build and verify release records, checksums and candidate descriptors.                               |
+| `cargo xtask release notes --file <path>`                                                      | Validate the single git-cliff Markdown artifact (size and user-facing structure).                    |
+| `cargo xtask release desktop`, `release tv`, `release verify`                                  | Build signed update manifests and verify desktop/TV release assets.                                  |
+| `cargo xtask release verify-archive`, `release stage-installer`                                | Check the staged desktop archive shape and recompile the Windows installer with localized languages. |
 
 ## Fixtures
 
-Product pages and the `ui:test` page suites read the real upstream through the Rust API. Fixtures
-are read-only unless a suite explicitly exercises a writer; they cover failure, extreme, race and
-host-boundary cases, never stand in for a passing real flow.
+Product pages and the `ui test` suites read the real upstream through the Rust API. Fixtures are
+read-only unless a suite explicitly exercises a writer; they cover failure, extreme, race and
+host-boundary cases, never stand in for a passing real flow. The fixture server and browsing,
+calendar, rankings, seasons and player fixtures live in `tooling/xtask/src/fixtures/`.
 
 `apps/harness/native` anchors NSH acceptance hosts to the workspace Cargo lock. Generated UI
-test projects reuse that assembly and `apps/harness/target`; the empty registry adds no business
-API. Live previews use the pure TSX Web host and connect to the loopback Rust API separately.
-
-| Entry                                                                                         | What it serves                                                                                                                                                                                        |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `browsing-fixture.mjs`, `calendar-fixture.mjs`, `rankings-fixture.mjs`, `seasons-fixture.mjs` | JSON/media fixtures for explicit boundary tests and host suites. `browsing-fixture.mjs` also owns actor/detail edge responses; `rankings-fixture.mjs` owns ranking host-suite detail recovery faults. |
-| `player-fixture.mjs`                                                                          | Original media bytes and explicit playback stubs for decoder/input acceptance.                                                                                                                        |
-| `fixture-server.mjs`                                                                          | Loopback server lifecycle and the shared cover images.                                                                                                                                                |
+projects reuse that assembly and `apps/harness/target`; the empty registry adds no business API.
 
 ## Host and device acceptance
 
 These commands need a real platform host or device. They are not replaced by headless tests;
 they record the platform-specific evidence that headless cannot.
 
-| Command / entry                                                             | What it proves                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm test:tv <suite>`                                                      | Runs one TV host suite without running the others. Suites are `emulator`, `browsing` (optional `player`/`suggestions`/`category`), `calendar` (optional `all`/`live`/`focus`), `startup` (optional `host`/`remote`), `business` (optional `playback`/`settings`), `retry`, and `updates`. The dispatcher is `tv-host.mjs`; the suites are `tv-browsing.mjs`, `calendar-tv-host.mjs`, `native-startup-host.mjs`, `tv-native-business.mjs`, and `tv-updates.mjs`. |
-| `calendar-tv-remote.mjs`, `rankings-tv-remote.mjs`, `seasons-tv-remote.mjs` | Run the isolated production Java adapter against catalog fixtures on the TV host.                                                                                                                                                                                                                                                                                                                                                                               |
-| `host-suite.mjs titlebar`                                                   | Runs the native title-bar suite on a real macOS window at the recorded sizes/appearances.                                                                                                                                                                                                                                                                                                                                                                       |
-| `host-suite.mjs smoke`                                                      | Opens the real desktop entry on macOS; refuses to run without an explicit host-private-data acknowledgement.                                                                                                                                                                                                                                                                                                                                                    |
-| `live-discovery-host.mjs`, `live-history-host.mjs`                          | Real anonymous upstream reads/persistence through the production Rust API. Never substituted with fixtures.                                                                                                                                                                                                                                                                                                                                                     |
-| `live-browser-wrapper.mjs`, `dev.mjs`                                       | Browser origin setup for live Web runs; `dev.mjs` also owns best-effort cleanup of every owned host process.                                                                                                                                                                                                                                                                                                                                                    |
-| `host-suite.mjs rankings/detail-extras/seasons/player/controls/media`       | Rankings, detail extras, seasons, player shell/controls and generated-media decoder suites on their real Web/macOS/TV hosts.                                                                                                                                                                                                                                                                                                                                    |
+| Command                                                                                | What it proves                                                                                      |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `cargo xtask tv env`                                                                   | Print the pinned JDK, Gradle JDK, Android SDK/NDK, Rust targets and app/APK names.                  |
+| `cargo xtask tv emulator`                                                              | Run the packaged APK emulator acceptance gate on one ready Android TV AVD.                          |
+| `cargo xtask tv browsing`, `calendar`, `startup`, `business`, `updates`                | Run one TV host suite; `calendar-remote`, `rankings` and `seasons` cover the isolated Java adapter. |
+| `cargo xtask host titlebar`, `smoke`                                                   | Native macOS title-bar suite and real desktop entry smoke.                                          |
+| `cargo xtask host live-discovery`, `live-history`                                      | Real anonymous upstream reads/persistence through the production Rust API (macos or web).           |
+| `cargo xtask host rankings`, `detail-extras`, `seasons`, `player`, `controls`, `media` | Rankings, detail extras, seasons, player shell/controls and generated-media decoder suites.         |
 
-Examples: `pnpm test:tv emulator`, `pnpm test:tv browsing player`, `pnpm test:tv calendar focus`,
-`pnpm test:tv startup remote`, `pnpm test:tv business settings`.
-
-## Shared host scaffolding and historical entries
-
-`host-suite.mjs` is the shared runner and the dispatch point for fixture-backed page/player host
-suites. Its subcommand selects the suite; the host and flags follow as before.
+Examples: `cargo xtask tv emulator`, `cargo xtask tv browsing player`,
+`cargo xtask tv calendar focus`, `cargo xtask tv startup remote`,
+`cargo xtask tv business settings`.
 
 ## Rule of thumb
 
 - `nsh test` is headless unless `--target` selects a host. The `shared`/`native` declaration
   modes select ownership, not the renderer. Keep simulated lifecycle, audio and focus cases
   in shared suites; explicit host suites add only observations that need the real platform.
-- `ui-web.mjs` generates target-independent `SharedCore` once per invocation, including
+- `ui.rs` generates target-independent `SharedCore` once per invocation, including
   single-target runs. Product-specific compositions still run for each selected layout.
   Register nested suites through their owner only, without repeating them in app entries.
-- A test that can run as `*.test.tsx` belongs in `apps/*/App.test.tsx` or `ui:test`, not in a new
-  Node wrapper.
-- A Node script that only writes a temporary entry and calls `nsh test` is a wrapper, not
-  coverage; register the suite instead.
-- Keep a Node entry only when it owns a process, device, real network/media fixture, or
-  screenshots that `nsh test` cannot produce by itself.
+- A test that can run as `*.test.tsx` belongs in `apps/*/App.test.tsx` or `ui test`, not in a new
+  script.
+- A script that only writes a temporary entry and calls `nsh test` is a wrapper, not coverage;
+  register the suite instead.
+- Keep a script only when it owns a process, device, real network/media fixture, or screenshots
+  that `nsh test` cannot produce by itself.
 - Page and visual suites start the real Rust API and read the real upstream. Use `network` stubs
-  only for failure, extreme, race or other states real upstream cannot produce reliably; use a live
-  server when the test needs real image decoding, sockets, byte ranges, timing or a platform host.
+  only for failure, extreme, race or other states real upstream cannot produce reliably; use a
+  live server when the test needs real image decoding, sockets, byte ranges, timing or a platform
+  host.

@@ -2,13 +2,13 @@ import {
   cleanup,
   effect,
   lifecycle,
+  type ListRef,
   signal,
   untracked,
-  type ListRef,
   type ViewProps,
   type ViewRef,
 } from 'nsh';
-import type { Account } from '@hongguo/core-client';
+import type { Account } from '../../core-client/src/index';
 import {
   createPersonalFocusGuard,
   createRowRefs,
@@ -17,9 +17,9 @@ import {
   measureAnchor,
   nearestRow,
   overlapsViewport,
-  scrollToAnchor,
   type PersonalAnchor,
   type PersonalListSource,
+  scrollToAnchor,
 } from './pages/personal-list';
 
 /** The cover boxes used by the list rows and their matching skeletons. */
@@ -220,8 +220,9 @@ export function createPersonalRowFocus(list: () => ListRef | undefined) {
         // A header/empty control may not be mounted yet.
         if (!target.ref) return;
         pending = undefined;
-        if (target.align)
+        if (target.align) {
           target.ref.reveal({ vertical: target.align, horizontal: 'nearest', animated: false });
+        }
         target.ref.focus();
         return;
       }
@@ -234,12 +235,13 @@ export function createPersonalRowFocus(list: () => ListRef | undefined) {
       if (!ref || pending !== plan || list() !== listRef || !plan.owns()) return;
       const current = plan.target();
       if (
-        !current ||
-        !('row' in current) ||
-        current.row !== target.row ||
-        !rows.get(target.row)?.has(ref)
-      )
+        !current
+        || !('row' in current)
+        || current.row !== target.row
+        || !rows.get(target.row)?.has(ref)
+      ) {
         return;
+      }
       pending = undefined;
       ref.reveal({ vertical: target.align, horizontal: 'nearest', animated: false });
       ref.focus();

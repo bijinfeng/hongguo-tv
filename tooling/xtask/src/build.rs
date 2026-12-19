@@ -1,0 +1,476 @@
+use std::fs;
+use std::path::Path;
+use std::thread;
+use std::time::Instant;
+
+use anyhow::{Result, anyhow, bail};
+
+use crate::cli::{
+    CodegenArgs, CoverageArgs, CoverageSuite, FormatArgs, Target, TargetArgs, TestArgs, VerifyArgs,
+};
+use crate::process::{
+    executable, find_on_path, nsh_spec, prepare_nsh, read_text, root, run_cargo, run_in,
+    rust_environment,
+};
+
+fn run_task(name: &str, task: impl FnOnce() -> Result<()>) -> (String, Result<()>, f64) {
+    let started = Instant::now();
+    let result = task();
+    (name.to_string(), result, started.elapsed().as_secs_f64())
+}
+
+type ParallelTask = Box<dyn Fn() -> Result<()> + Send + Sync>;
+
+fn parallel_tasks(tasks: Vec<(&'static str, ParallelTask)>) -> Result<()> {
+    let results = thread::scope(|scope| {
+        let handles = tasks
+            .into_iter()
+            .map(|(name, task)| scope.spawn(move || run_task(name, &task)))
+            .collect::<Vec<_>>();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().expect("parallel task panicked"))
+            .collect::<Vec<_>>()
+    });
+    for (name, result, seconds) in &results {
+        println!(
+            "{} {name} {seconds:.1}s",
+            if result.is_ok() { "ok" } else { "FAILED" }
+        );
+    }
+    let failures = results
+        .iter()
+        .filter_map(|(name, result, _)| {
+            result
+                .as_ref()
+                .err()
+                .map(|error| format!("{name}: {error:#}"))
+        })
+        .collect::<Vec<_>>();
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        bail!("failed tasks:\n{}", failures.join("\n"))
+    }
+}
+
+pub fn check(args: TargetArgs) -> Result<()> {
+    run_cargo(&[
+        "clippy",
+        "--locked",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings",
+    ])?;
+    let selected = args.selected();
+    for target in &selected {
+        prepare_nsh(*target)?;
+    }
+    let jobs = selected
+        .iter()
+        .map(|target| nsh_spec("check", *target, &[], &[]))
+        .collect::<Result<Vec<_>>>()?;
+    crate::process::parallel(&jobs, true)
+}
+
+pub fn build(args: TargetArgs) -> Result<()> {
+    run_cargo(&["build", "--locked", "--workspace"])?;
+    let selected = args.selected();
+    for target in &selected {
+        prepare_nsh(*target)?;
+    }
+    let jobs = selected
+        .iter()
+        .map(|target| nsh_spec("build", *target, &[], &[]))
+        .collect::<Result<Vec<_>>>()?;
+    crate::process::parallel(&jobs, true)
+}
+
+fn rust_test_args(all_packages: bool, excluded: &[&str]) -> Vec<String> {
+    let mut args = vec![
+        "test".to_string(),
+        "--locked".to_string(),
+        "--workspace".to_string(),
+        "--all-targets".to_string(),
+    ];
+    if !all_packages {
+        for package in excluded {
+            args.push("--exclude".to_string());
+            args.push((*package).to_string());
+        }
+    }
+    args
+}
+
+fn run_rust_suites(all_packages: bool, excluded: &[&str]) -> Result<()> {
+    let args = rust_test_args(all_packages, excluded);
+    let refs = args.iter().map(String::as_str).collect::<Vec<_>>();
+    run_cargo(&refs)?;
+    run_cargo(&["test", "--locked", "--workspace", "--doc"])
+}
+
+fn nsh_test_args(args: &TestArgs, junit: Option<&Path>) -> Vec<String> {
+    let mut values = Vec::new();
+    if args.coverage {
+        values.push("--coverage".to_string());
+    }
+    if let Some(path) = junit {
+        values.push("--junit".to_string());
+        values.push(path.display().to_string());
+    }
+    if let Some(filter) = &args.filter {
+        values.push("--filter".to_string());
+        values.push(filter.clone());
+    }
+    if let Some(jobs) = args.jobs {
+        values.push("--jobs".to_string());
+        values.push(jobs.to_string());
+    }
+    if args.release {
+        values.push("--release".to_string());
+    }
+    values
+}
+
+fn run_nsh_tests(args: &TestArgs, selected: &[Target]) -> Result<()> {
+    if let Some(junit) = &args.junit {
+        if selected.len() != 1 {
+            bail!("--junit requires exactly one --target");
+        }
+        if let Some(parent) = junit.parent() {
+            fs::create_dir_all(parent)?;
+        }
+    }
+    for target in selected {
+        prepare_nsh(*target)?;
+    }
+    let mut jobs = Vec::new();
+    for target in selected {
+        let junit = if selected.len() == 1 {
+            args.junit.as_deref()
+        } else {
+            None
+        };
+        let values = nsh_test_args(args, junit);
+        let refs = values.iter().map(String::as_str).collect::<Vec<_>>();
+        jobs.push(nsh_spec("test", *target, &refs, &[])?);
+    }
+    crate::process::parallel(&jobs, true)
+}
+
+pub fn test(args: TestArgs) -> Result<()> {
+    let selected = args
+        .target
+        .map_or_else(|| Target::ALL.to_vec(), |target| vec![target]);
+    if args.rust {
+        if args.junit.is_some() || args.coverage || args.filter.is_some() || args.jobs.is_some() {
+            bail!("--rust cannot be combined with TSX test options");
+        }
+        return run_rust_suites(true, &[]);
+    }
+
+    let mut excluded = Vec::new();
+    for target in &selected {
+        match target {
+            Target::Desktop => excluded.push("hongguo-desktop-native"),
+            Target::Tv => excluded.push("hongguo-tv-native"),
+            Target::Harness => {}
+        }
+    }
+    run_rust_suites(false, &excluded)?;
+    run_nsh_tests(&args, &selected)
+}
+
+pub fn coverage(args: CoverageArgs) -> Result<()> {
+    match args.suite {
+        CoverageSuite::Ui => crate::ui::coverage(args.target),
+        CoverageSuite::Rust => {
+            fs::create_dir_all(root().join("coverage"))?;
+            run_cargo(&[
+                "llvm-cov",
+                "--locked",
+                "--workspace",
+                "--all-targets",
+                "--fail-under-lines",
+                "75",
+                "--lcov",
+                "--output-path",
+                "coverage/lcov.info",
+            ])
+        }
+    }
+}
+
+fn verify_read_only() -> Result<()> {
+    parallel_tasks(vec![
+        (
+            "format",
+            Box::new(|| crate::format::run(FormatArgs { check: true })),
+        ),
+        ("lint", Box::new(crate::lint::run)),
+        (
+            "codegen",
+            Box::new(|| crate::codegen::run(CodegenArgs { check: true })),
+        ),
+        ("deps", Box::new(|| crate::deps::check_all(root()))),
+        ("i18n", Box::new(|| crate::i18n::check(root()))),
+        ("release", Box::new(crate::release::check_version)),
+        (
+            "workflows",
+            Box::new(|| crate::workflows::check(crate::process::root())),
+        ),
+        (
+            "xtask tests",
+            Box::new(|| run_cargo(&["test", "--locked", "-p", "xtask"])),
+        ),
+    ])
+}
+
+fn require_node() -> Result<()> {
+    if find_on_path("node").is_none() {
+        bail!("Node is required only for the isolated site and status Web checks");
+    }
+    Ok(())
+}
+
+fn run_site_script(script: &str) -> Result<()> {
+    let pnpm =
+        find_on_path("pnpm").ok_or_else(|| anyhow!("pnpm is required for the isolated site"))?;
+    run_in(
+        pnpm,
+        &[script],
+        &root().join("apps/site"),
+        &rust_environment()?,
+    )
+}
+
+fn verify_isolated_node_suites() -> Result<()> {
+    require_node()?;
+    let pnpm =
+        find_on_path("pnpm").ok_or_else(|| anyhow!("pnpm is required for the isolated site"))?;
+    run_in(
+        pnpm,
+        &["install", "--frozen-lockfile", "--ignore-scripts"],
+        &root().join("apps/site"),
+        &rust_environment()?,
+    )?;
+    run_site_script("fetch:releases")?;
+    run_site_script("check")?;
+    run_site_script("test")?;
+    run_site_script("build")?;
+
+    let node = executable("node");
+    let test_dir = root().join("services/status/web/test");
+    let mut tests = fs::read_dir(&test_dir)?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().and_then(|value| value.to_str()) == Some("mjs"))
+        .collect::<Vec<_>>();
+    tests.sort();
+    if tests.is_empty() {
+        bail!("no status Web tests found in {}", test_dir.display());
+    }
+    let mut args = vec!["--test".to_string()];
+    args.extend(tests.iter().map(|path| path.display().to_string()));
+    let refs = args.iter().map(String::as_str).collect::<Vec<_>>();
+    run_in(&node, &refs, root(), &rust_environment()?)
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum VerifyStage {
+    Doctor,
+    ReadOnly,
+    Check,
+    Build,
+    Test,
+    IsolatedNodeSuites,
+}
+
+fn verify_stages(args: &VerifyArgs) -> Result<Vec<VerifyStage>> {
+    if args.quick && args.all {
+        bail!("--quick and --all are mutually exclusive");
+    }
+    let mut stages = vec![VerifyStage::Doctor, VerifyStage::ReadOnly];
+    if args.quick {
+        if args.target.is_some() {
+            stages.push(VerifyStage::Check);
+        }
+        return Ok(stages);
+    }
+    stages.push(VerifyStage::Check);
+    stages.push(VerifyStage::Build);
+    stages.push(VerifyStage::Test);
+    if args.all {
+        stages.push(VerifyStage::IsolatedNodeSuites);
+    }
+    Ok(stages)
+}
+
+pub fn verify(args: VerifyArgs) -> Result<()> {
+    for stage in verify_stages(&args)? {
+        match stage {
+            VerifyStage::Doctor => crate::doctor::run(crate::cli::DoctorArgs {
+                target: args.target,
+                all: false,
+                json: false,
+            })?,
+            VerifyStage::ReadOnly => verify_read_only()?,
+            VerifyStage::Check => check(TargetArgs {
+                target: args.target,
+            })?,
+            VerifyStage::Build => build(TargetArgs {
+                target: args.target,
+            })?,
+            VerifyStage::Test => test(TestArgs {
+                rust: false,
+                target: args.target,
+                junit: None,
+                coverage: false,
+                filter: None,
+                jobs: None,
+                release: false,
+            })?,
+            VerifyStage::IsolatedNodeSuites => verify_isolated_node_suites()?,
+        }
+    }
+    Ok(())
+}
+
+pub fn security() -> Result<()> {
+    run_cargo(&["deny", "--locked", "--config", "tooling/deny.toml", "check"])
+}
+
+pub fn codegen(args: CodegenArgs) -> Result<()> {
+    crate::codegen::run(args)
+}
+
+pub fn fuzz() -> Result<()> {
+    let text = read_text(&root().join("fuzz/rust-toolchain.toml"))?;
+    let parsed: toml::Value = toml::from_str(&text)?;
+    let channel = parsed
+        .get("toolchain")
+        .and_then(|value| value.get("channel"))
+        .and_then(toml::Value::as_str)
+        .ok_or_else(|| anyhow!("fuzz/rust-toolchain.toml is missing toolchain.channel"))?;
+    let environment = rust_environment()?;
+    run_in(
+        executable("cargo"),
+        &[
+            format!("+{channel}"),
+            "fuzz".to_string(),
+            "run".to_string(),
+            "byte_range".to_string(),
+            "--".to_string(),
+            "-max_total_time=30".to_string(),
+        ],
+        root(),
+        &environment,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nsh_test_args_are_stable_and_explicit() {
+        let args = TestArgs {
+            rust: false,
+            target: Some(Target::Desktop),
+            junit: None,
+            coverage: true,
+            filter: Some("calendar".to_string()),
+            jobs: Some(2),
+            release: true,
+        };
+        assert_eq!(
+            nsh_test_args(&args, Some(Path::new("out.xml"))),
+            vec![
+                "--coverage",
+                "--junit",
+                "out.xml",
+                "--filter",
+                "calendar",
+                "--jobs",
+                "2",
+                "--release"
+            ]
+        );
+    }
+
+    #[test]
+    fn workspace_tests_exclude_selected_native_crates() {
+        let all = rust_test_args(true, &[]);
+        assert_eq!(
+            all.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["test", "--locked", "--workspace", "--all-targets"]
+        );
+        let args = rust_test_args(false, &["hongguo-desktop-native", "hongguo-tv-native"]);
+        assert_eq!(
+            args.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec![
+                "test",
+                "--locked",
+                "--workspace",
+                "--all-targets",
+                "--exclude",
+                "hongguo-desktop-native",
+                "--exclude",
+                "hongguo-tv-native"
+            ]
+        );
+    }
+
+    #[test]
+    fn product_verify_never_schedules_the_isolated_node_suites() {
+        let product = VerifyArgs {
+            quick: false,
+            all: false,
+            target: None,
+        };
+        assert_eq!(
+            verify_stages(&product).expect("product plan"),
+            vec![
+                VerifyStage::Doctor,
+                VerifyStage::ReadOnly,
+                VerifyStage::Check,
+                VerifyStage::Build,
+                VerifyStage::Test,
+            ]
+        );
+
+        let all = VerifyArgs {
+            quick: false,
+            all: true,
+            target: None,
+        };
+        assert_eq!(
+            verify_stages(&all).expect("full plan").last(),
+            Some(&VerifyStage::IsolatedNodeSuites)
+        );
+
+        let quick = VerifyArgs {
+            quick: true,
+            all: false,
+            target: Some(Target::Desktop),
+        };
+        assert_eq!(
+            verify_stages(&quick).expect("quick plan"),
+            vec![
+                VerifyStage::Doctor,
+                VerifyStage::ReadOnly,
+                VerifyStage::Check,
+            ]
+        );
+        assert!(
+            verify_stages(&VerifyArgs {
+                quick: true,
+                all: true,
+                target: None,
+            })
+            .is_err()
+        );
+    }
+}

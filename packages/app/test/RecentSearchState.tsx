@@ -1,6 +1,6 @@
 import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { configureTransport, type SearchHistoryChange } from '@hongguo/core-client';
+import { configureTransport, type SearchHistoryChange } from '../../core-client/src/index';
 import { createStore, type Store } from '../src/store';
 
 /** Deliberately ignores cancellation to exercise mounted keyword ownership. */
@@ -32,16 +32,16 @@ export function RecentSearchStateFixture() {
               reject(new Error('合成关键词写入失败'));
               return;
             }
-            items =
-              action.action === 'clear'
-                ? []
-                : [action.query, ...items.filter((s) => s !== action.query)].slice(0, 10);
+            items = action.action === 'clear'
+              ? []
+              : [action.query, ...items.filter((s) => s !== action.query)].slice(0, 10);
             resolve({ items: items.slice() });
           };
         });
       }
-      if (path.startsWith('/api/v1/search?'))
+      if (path.startsWith('/api/v1/search?')) {
         return Promise.resolve({ items: [], has_more: false });
+      }
       return Promise.resolve({
         favorites: [],
         entries: [],
@@ -57,7 +57,7 @@ export function RecentSearchStateFixture() {
       store = undefined;
     });
     return (
-      <View testID="recent-owner">
+      <View testID='recent-owner'>
         <Text>{`items:${owned.recent.items().join(',')}`}</Text>
         <Text>{`pending:${owned.recent.saving()}`}</Text>
         <Text>{owned.recent.error() || 'no-error'}</Text>
@@ -65,95 +65,87 @@ export function RecentSearchStateFixture() {
     );
   }
   return (
-    <View class="flex-1 bg-background gap-2">
+    <View class='flex-1 bg-background gap-2'>
       <Button
-        variant="outline"
+        variant='outline'
         onPress={() => store?.navigate('search')}
-        accessibilityLabel="进入发现"
+        accessibilityLabel='进入发现'
       >
         {'进入发现'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           store?.setSearchDraft('查询一');
           store?.submit();
         }}
-        accessibilityLabel="查询一"
+        accessibilityLabel='查询一'
       >
         {'查询一'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           store?.setSearchDraft('查询二');
           store?.submit();
         }}
-        accessibilityLabel="查询二"
+        accessibilityLabel='查询二'
       >
         {'查询二'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           void store?.recent.clear();
         }}
-        accessibilityLabel="清空关键词"
+        accessibilityLabel='清空关键词'
       >
         {'清空关键词'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           void store?.recent.retry();
         }}
-        accessibilityLabel="重试关键词"
+        accessibilityLabel='重试关键词'
       >
         {'重试关键词'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           const done = finishRead;
           finishRead = undefined;
           done?.();
         }}
-        accessibilityLabel="完成读取"
+        accessibilityLabel='完成读取'
       >
         {'完成读取'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           const done = finishWrite;
           finishWrite = undefined;
           done?.();
         }}
-        accessibilityLabel="完成写入"
+        accessibilityLabel='完成写入'
       >
         {'完成写入'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           const done = finishWrite;
           finishWrite = undefined;
           done?.(true);
         }}
-        accessibilityLabel="失败写入"
+        accessibilityLabel='失败写入'
       >
         {'失败写入'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() =>
           configureTransport({
             mediaOrigin: 'http://127.0.0.1:18766',
@@ -161,23 +153,21 @@ export function RecentSearchStateFixture() {
               record('foreign');
               return {};
             },
-          })
-        }
-        accessibilityLabel="替换关键词宿主"
+          })}
+        accessibilityLabel='替换关键词宿主'
       >
         {'替换关键词宿主'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           void store?.shutdown().then(() => record('drained'));
         }}
-        accessibilityLabel="排空关键词"
+        accessibilityLabel='排空关键词'
       >
         {'排空关键词'}
       </Button>
-      <Button variant="outline" onPress={() => shown.set(false)} accessibilityLabel="移除关键词">
+      <Button variant='outline' onPress={() => shown.set(false)} accessibilityLabel='移除关键词'>
         {'移除关键词'}
       </Button>
       <Text>{events().join('|') || 'none'}</Text>

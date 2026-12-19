@@ -1,0 +1,8 @@
+# Astro's svgo still pins css-what 7; 8.1.0 carries the parser-advisory fix.
+overrides:
+  css-what: 8.1.0
+permissions:
+  '@solidjs/web':
+    skills: false
+  solid-js:
+    skills: false

@@ -1,4 +1,4 @@
-import { Image, Text, token, View, type ImageAsset } from 'nsh';
+import { Image, type ImageAsset, Text, token, View } from 'nsh';
 import { space } from './foundation';
 import { textWeight } from './typography';
 
@@ -13,7 +13,7 @@ export function Logo(props: { mark: ImageAsset; class?: string; size?: 'default'
   const compact = () => props.size === 'compact';
   return (
     <View
-      accessibilityLabel="红果短剧"
+      accessibilityLabel='红果短剧'
       class={`flex-row items-center ${props.class ?? ''}`}
       style={{ gap: space('xs') }}
     >

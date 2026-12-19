@@ -4,11 +4,11 @@ import { TextView } from 'nsh/base';
 export function ReleaseNotes(props: { notes?: string | null }) {
   return (
     <TextView
-      testID="release-notes"
+      testID='release-notes'
       markdown={props.notes ?? ''}
       selectable
-      links="open"
-      class="gap-2 text-base leading-6 text-muted-foreground"
+      links='open'
+      class='gap-2 text-base leading-6 text-muted-foreground'
       classes={{
         heading: 'text-foreground',
         heading2: 'text-lg',

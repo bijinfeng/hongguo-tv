@@ -1,9 +1,9 @@
 import { SourceFocus } from './source-focus';
 import { Button } from 'nsh-longbridge';
 
-import { Text, View, cleanup, effect, signal, token, type ViewRef } from 'nsh';
+import { cleanup, effect, signal, Text, token, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
-import { controlMetrics, radius, space, focusClass, focusRingClass } from './foundation';
+import { controlMetrics, focusClass, focusRingClass, radius, space } from './foundation';
 import { UiText } from './display';
 import { textLineHeight, textSize, textWeight } from './typography';
 
@@ -37,7 +37,7 @@ export function ExpandableText(props: ExpandableTextProps) {
     props.onExpandedChange?.({ expanded: next });
   };
   return (
-    <View testID={props.testID} class="relative items-start" style={{ gap: space('xs') }}>
+    <View testID={props.testID} class='relative items-start' style={{ gap: space('xs') }}>
       <Text
         accessibilityElementsHidden
         onTextLayout={({ lines: measured }) => overflowing.set(measured.length > lines())}
@@ -53,14 +53,14 @@ export function ExpandableText(props: ExpandableTextProps) {
       >
         {props.text}
       </Text>
-      <View selectable class="self-stretch">
+      <View selectable class='self-stretch'>
         <Text
           style={{
             ...font(),
             numberOfLines: isExpanded() ? 0 : lines(),
             selectionColor: token('accent'),
           }}
-          class="self-stretch"
+          class='self-stretch'
         >
           {props.text}
         </Text>
@@ -71,13 +71,11 @@ export function ExpandableText(props: ExpandableTextProps) {
           expandable
           expanded={isExpanded()}
           onPress={toggle}
-          variant="ghost"
+          variant='ghost'
           testID={props.testID ? `${props.testID}-toggle` : undefined}
-          accessibilityLabel={
-            isExpanded()
-              ? (props.collapseLabel ?? t('ui.synopsis.collapse'))
-              : (props.expandLabel ?? t('ui.synopsis.expand'))
-          }
+          accessibilityLabel={isExpanded()
+            ? (props.collapseLabel ?? t('ui.synopsis.collapse'))
+            : (props.expandLabel ?? t('ui.synopsis.expand'))}
         >
           {isExpanded()
             ? (props.collapseLabel ?? t('ui.synopsis.collapse'))
@@ -150,7 +148,7 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
     <View testID={props.testID} style={{ gap: space('md') }}>
       <View
         ref={(ref) => (groupRef = ref)}
-        role="group"
+        role='group'
         accessibilityLabel={props.label}
         focusable={!props.values.length && !props.emptyAction}
         style={{ gap: space('sm'), minHeight: controlMetrics().height, borderRadius: radius('xl') }}
@@ -163,15 +161,13 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
               render={(source) => (
                 <Button
                   class={focusClass('chip')}
-                  variant="outline"
-
+                  variant='outline'
                   onPress={() => {
                     const id = value().id;
                     focusedIndex = props.values.findIndex((entry) => entry.id === id);
                     props.onRemove({ id });
                     focusAfterRemoval(id);
                   }}
-
                   ref={(ref) => refs.set(value().id, ref)}
                   testID={props.testID ? `${props.testID}-${value().id}` : undefined}
                   accessibilityLabel={t('ui.filter.removeChip', { label: value().label })}
@@ -188,7 +184,7 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
                       if (props.values.some((entry) => entry.id === value().id)) focusEpoch += 1;
                     })?.();
                   }}
-                  icon="x"
+                  icon='x'
                 >
                   {value().label ?? t('ui.filter.removeChip', { label: value().label })}
                 </Button>
@@ -200,11 +196,11 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
           <UiText>{props.emptyLabel ?? t('ui.filter.empty')}</UiText>
         </If>
       </View>
-      <View class="flex-row flex-wrap items-center" style={{ gap: space('md') }}>
+      <View class='flex-row flex-wrap items-center' style={{ gap: space('md') }}>
         <If when={props.onClear}>
           <Button
             class={focusClass()}
-            variant="ghost"
+            variant='ghost'
             disabled={!props.values.length}
             onBlur={() => {
               clearing = false;
@@ -221,7 +217,7 @@ export function RemovableChipGroup(props: RemovableChipGroupProps) {
         <If when={props.emptyAction}>
           <Button
             class={focusClass()}
-            variant="ghost"
+            variant='ghost'
             ref={(ref) => (emptyRef = ref)}
             onFocus={() => {
               focusEpoch += 1;

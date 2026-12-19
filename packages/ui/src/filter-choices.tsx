@@ -41,7 +41,6 @@ export function FilterChoices(props: {
         itemClass={focusClass('row')}
         testID={props.testID}
         value={props.value}
-
         onChange={({ value }) => {
           if (value !== null) {
             props.onNavigate?.();
@@ -62,8 +61,7 @@ export function FilterChoices(props: {
         ref={(ref) =>
           ((ref) => {
             trigger = ref;
-          })(ref.node)
-        }
+          })(ref.node)}
       />
     </If>
   );

@@ -1,6 +1,6 @@
 import { expect, test } from 'nsh/test';
 import { open } from './open';
-import { libraryDrama, type Drama } from '@hongguo/core-client';
+import { type Drama, libraryDrama } from '../../core-client/src/index';
 
 export function registerLibraryTests(preview = './Preview.tsx') {
   test('library ignores a late pre-save read and all consumers share the commit', async () => {

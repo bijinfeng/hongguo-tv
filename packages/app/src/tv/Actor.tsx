@@ -8,11 +8,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from 'nsh-longbridge';
-import { BackButton, ExpandableText, Notice, UiText, space } from '@hongguo/ui';
+import { BackButton, ExpandableText, Notice, space, UiText } from '../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';
 import { PosterPage } from './PosterPage';
-import { createActorPageState, type ActorPageProps } from '../pages/actor/state';
+import { type ActorPageProps, createActorPageState } from '../pages/actor/state';
 
 /** TV actor page: profile chrome stays above the remote-owned poster lane. */
 export function Actor(props: ActorPageProps) {
@@ -21,59 +21,59 @@ export function Actor(props: ActorPageProps) {
     <View style={{ gap: space('sm') }}>
       <BackButton
         buttonRef={page.setBack}
-        testID="actor-back"
+        testID='actor-back'
         label={props.store.backLabel()}
-        target="tv"
+        target='tv'
         onPress={() => props.store.back()}
       />
       <View
-        testID="actor-profile"
-        class="flex-row items-start rounded-xl bg-surface-subtle"
+        testID='actor-profile'
+        class='flex-row items-start rounded-xl bg-surface-subtle'
         style={{ gap: space('md'), padding: space('md') }}
       >
-        <View class="shrink-0" style={{ paddingTop: space('xxs') }}>
+        <View class='shrink-0' style={{ paddingTop: space('xxs') }}>
           <Avatar
             src={page.data()?.actor.avatar}
             name={page.name()}
-            size="lg"
-            accessibilityLabel=""
+            size='lg'
+            accessibilityLabel=''
           />
         </View>
-        <View class="flex-1 min-w-0 gap-2">
-          <UiText role="page" lines={2} testID="actor-name">
+        <View class='flex-1 min-w-0 gap-2'>
+          <UiText role='page' lines={2} testID='actor-name'>
             {page.name()}
           </UiText>
           <If when={page.data()?.actor.description}>
             {(description) => (
               <ExpandableText
-                testID="actor-bio"
+                testID='actor-bio'
                 text={description()}
-                tone="muted"
+                tone='muted'
                 collapsedLines={3}
               />
             )}
           </If>
         </View>
       </View>
-      <UiText role="section" testID="actor-works-title">
+      <UiText role='section' testID='actor-works-title'>
         {t('actor.works')}
       </UiText>
       <If when={page.loading()}>
-        <Notice testID="actor-loading" message={t('actor.loading')} />
+        <Notice testID='actor-loading' message={t('actor.loading')} />
       </If>
       <If when={page.error()}>
         <Notice
-          testID="actor-load-error"
+          testID='actor-load-error'
           error
           message={t('actor.loadError')}
           retry={page.result.refetch}
         />
       </If>
       <If when={page.empty()}>
-        <View class="bg-surface-subtle rounded-xl">
-          <Empty testID="actor-empty">
+        <View class='bg-surface-subtle rounded-xl'>
+          <Empty testID='actor-empty'>
             <EmptyHeader>
-              <EmptyMedia variant="icon">
+              <EmptyMedia variant='icon'>
                 <Icon icon={Clapperboard} />
               </EmptyMedia>
               <EmptyTitle>{t('actor.emptyTitle')}</EmptyTitle>
@@ -88,8 +88,8 @@ export function Actor(props: ActorPageProps) {
     <PosterPage
       onEmptyFocus={page.focusBack}
       active={props.active}
-      testID="actor-results"
-      pageTestID="actor-works"
+      testID='actor-results'
+      pageTestID='actor-works'
       collection={`${props.providerId}:${props.actorId}`}
       label={t('actor.worksLabel')}
       items={page.data()?.items ?? []}
@@ -98,8 +98,7 @@ export function Actor(props: ActorPageProps) {
       focusGuard={page.focusGuard}
       tvFrame={{ top: space('xxs'), gap: space('md') }}
       caption={(drama) =>
-        drama.episode_count ? t('episode.count', { count: drama.episode_count ?? 0 }) : undefined
-      }
+        drama.episode_count ? t('episode.count', { count: drama.episode_count ?? 0 }) : undefined}
       onOpen={page.open}
       header={header}
     />

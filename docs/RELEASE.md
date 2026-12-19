@@ -1,6 +1,6 @@
 # 发行、更新与依赖
 
-本页维护稳定发行通道、客户端更新、元数据、安全门禁和依赖边界。当前安装／升级结果与开放缺口见[功能台账](./feature-ledger.md)；命令参数和工作流细节以 `package.json`、`tooling/` 与 `.github/workflows/` 为准。
+本页维护稳定发行通道、客户端更新、元数据、安全门禁和依赖边界。当前安装／升级结果与开放缺口见[功能台账](./feature-ledger.md)；命令参数和工作流细节以 `tooling/xtask`、`tooling/tools.json` 与 `.github/workflows/` 为准。
 
 ## 发行通道
 
@@ -20,12 +20,12 @@
 
 ## Windows 安装器
 
-Windows 安装器由 `nsh package --target windows` 生成的 Inno Setup 脚本编译，使用与应用相同的 `id`、`name`、`version`；CI 的编译器版本与下载摘要固定在[共享桌面构建环境](../.github/actions/setup-desktop/action.yml)。安装按当前用户写入 `%LOCALAPPDATA%\Programs\<name>`，不需要管理员权限，并建立开始菜单和系统卸载入口。
+Windows 安装器由 `nsh package --target windows` 生成的 Inno Setup 脚本编译，使用与应用相同的 `id`、`name`、`version`；CI 的编译器版本与下载摘要固定在 [tooling/tools.json](../tooling/tools.json)，由 `cargo xtask tools install --tool inno-setup` 安装。安装按当前用户写入 `%LOCALAPPDATA%\Programs\<name>`，不需要管理员权限，并建立开始菜单和系统卸载入口。
 
 - 安装器语言固定为英文和简体中文：NSH 只生成单语脚本，发布时改用 Inno Setup 7 的 `ISCC /J tooling/inno/languages.iss` 重新编译同一脚本，语言包来自 Inno 7 自带的官方 `ChineseSimplified.isl`。`ShowLanguageDialog=auto` 只在系统语言无法匹配时询问，中文 Windows 直接显示中文。Inno 7.1.0 起才随包提供该翻译，6.x 仍会整页英文；2026-12-15 已在中文 Windows 上截图核对向导文案，并用 `/LANG=chinesesimplified` 静默安装验证。
-- `pnpm package --target desktop` 在 Windows 上先检查 Inno Setup，再构建应用；构建后检查 `<name>-setup.exe` 和 `.iss` 中的应用身份与版本。缺少工具或产物直接失败。
+- `cargo xtask package --target desktop` 在 Windows 上先检查 Inno Setup，再构建应用；构建后检查 `<name>-setup.exe` 和 `.iss` 中的应用身份与版本。缺少工具或产物直接失败。
 - 发布资产使用 `hongguo-desktop-<version>-windows-x86_64-setup.exe`；`.zip` 仍是 NSH updater 的更新载荷，安装器不进入 `latest.json` 的平台表。
-- Windows 预览构建使用 `dev.hongguo.desktop.preview` 和“红果预览”，与正式版分开安装和存储数据，并移除正式更新源；预览 ZIP、安装器均列入预览记录与校验和。
+- Windows 预览构建使用 `cargo xtask package --target desktop --preview`，以 `dev.hongguo.desktop.preview` 和“红果预览”身份构建，与正式版分开安装和存储数据；预览 ZIP、安装器均列入预览记录与校验和。预览不修改已跟踪的 `apps/desktop/nsh.json`。
 - 官网下载页从 `desktop-release.json` 读取安装器；旧版本没有该资产时仍展示便携 ZIP，不伪造链接。
 - 安装器在接入 Windows 代码签名证书前是未签名的，SmartScreen 可能提示未知发布者。2026-12-14 已在 Windows x64 用正式 `0.1.11` 安装器通过静默安装、启动、正常退出和卸载，应用数据保留；2026-12-15 已手动验证 SmartScreen 放行、应用内更新和 N-1 升级。
 
@@ -41,14 +41,14 @@ TV 使用 `crates/updater` 与 Android PackageInstaller。
 ## 发行元数据
 
 ```sh
-pnpm release check
-pnpm release sync
-pnpm release metadata --artifact <路径> --target <平台> --source-sha <SHA>
-pnpm release record
-pnpm release verify-record --record <文件> --artifact-dir <目录> --repository <owner/repo> --source-sha <SHA>
+cargo xtask release check
+cargo xtask release sync
+cargo xtask release metadata --artifact <路径> --target <平台> --source-sha <SHA>
+cargo xtask release record --input <candidate.json> --repository <owner/repo> --source-sha <SHA>
+cargo xtask release verify-record --record <文件> --artifact-dir <目录> --repository <owner/repo> --source-sha <SHA>
 ```
 
-发行记录至少包含产品版本、源码 SHA、NSH／Rust／Node／pnpm、target／ABI／SDK、协议版本、构建 job、摘要和验收范围。清单签名、平台代码签名与供应链 provenance 分别验证，互不替代。Release 资产使用原始字节；日志、产物和映射公开前必须去敏。调试符号和 source map 按版本归档，不得包含凭据、私人路径或测试数据。
+发行记录至少包含产品版本、源码 SHA、NSH／Rust／xtask 工具版本、target／ABI／SDK、协议版本、构建 job、摘要和验收范围。清单签名、平台代码签名与供应链 provenance 分别验证，互不替代。Release 资产使用原始字节；日志、产物和映射公开前必须去敏。调试符号和 source map 按版本归档，不得包含凭据、私人路径或测试数据。
 
 ## 更新说明
 
@@ -66,15 +66,15 @@ Release-Note: 保存失败后不再覆盖已观看的进度
 
 发布流水线按以下顺序执行：受保护 tag → 复用或执行完整质量与兼容门禁 → 各平台原生构建 → 安装与升级冒烟 → 平台签名（MVP macOS 为 ad hoc） → 验签与最终产物冒烟 → SBOM／来源证明 → 草稿发布与验收 → 受保护环境发布。桌面／TV 完整产物链接匹配的 Rust 核心；用户不需要 Node、Rust 编译器、NSH CLI 或本地开发服务。签名与发布只在受保护环境使用短期凭据／受控密钥，开发与 PR 不自动部署或发布。
 
-macOS MVP 使用 NSH ad hoc 签名，不要求 Apple Developer 账号、Developer ID、公证或 stapling；`pnpm package --target desktop` 在 macOS 调用 `nsh package --target macos --sign -`，确保应用有签名并生成更新归档。首次启动由用户在系统设置中手动放行。ad hoc 包的安装、启动、应用内更新与 N-1 → N 仍须在 macOS 真机验收；Developer ID／公证只作为后续增强，不阻塞 MVP，也不得写成已通过。NSH 更新清单签名、平台代码签名与供应链 provenance 分别验证，互不替代。
+macOS MVP 使用 NSH ad hoc 签名，不要求 Apple Developer 账号、Developer ID、公证或 stapling；`cargo xtask package --target desktop` 在 macOS 调用 `nsh package --target macos --sign -`，确保应用有签名并生成更新归档。首次启动由用户在系统设置中手动放行。ad hoc 包的安装、启动、应用内更新与 N-1 → N 仍须在 macOS 真机验收；Developer ID／公证只作为后续增强，不阻塞 MVP，也不得写成已通过。NSH 更新清单签名、平台代码签名与供应链 provenance 分别验证，互不替代。
 
 ## 安全门禁
 
-`pnpm security` 由根 `cargo deny` 和 `pnpm audit --audit-level moderate` 组成。例外按精确版本写入 [`tooling/deny.toml`](../tooling/deny.toml)，不扩大全局 `allow`；当前 chrono unmaintained 例外到期前需随 NSH 上游迁移处理。2026-12-11 复跑退出 0：Rust `advisories／bans／licenses／sources` 均 ok，JS audit 无已知漏洞。该检查只覆盖根 `Cargo.lock` 与 JS 锁，不覆盖 `apps/*/.nsh/rust/Cargo.lock` 或最终安装包；不能从根图无漏洞推断发行二进制已移除某依赖。
+`cargo xtask security` 运行根 `cargo deny --locked --config tooling/deny.toml check`。例外按精确版本写入 [`tooling/deny.toml`](../tooling/deny.toml)，不扩大全局 `allow`；当前 chrono unmaintained 例外到期前需随 NSH 上游迁移处理。该检查只覆盖根 `Cargo.lock`，不覆盖 `apps/*/.nsh/rust/Cargo.lock`、隔离站点的 JS 依赖或最终安装包；不能从根图无漏洞推断发行二进制已移除某依赖。隔离的 `apps/site` 依赖由其自己的锁文件维护。
 
-目录 HTTP 使用固定 `reqwest`／`rustls`，关闭默认 feature，使用 rustls-no-provider 与 ring；独立进程需显式安装 CryptoProvider，网络 client 构造失败不能发布 ready。游客历史使用固定 `rusqlite`／`libsqlite3-sys`，关闭默认 feature，只启用 bundled，不要求系统 SQLite。版本决定和例外以 `Cargo.toml`、`Cargo.lock`、`pnpm-workspace.yaml` 与 `tooling/deny.toml` 为准，本页不复制完整依赖表。
+目录 HTTP 使用固定 `reqwest`／`rustls`，关闭默认 feature，使用 rustls-no-provider 与 ring；独立进程需显式安装 CryptoProvider，网络 client 构造失败不能发布 ready。游客历史使用固定 `rusqlite`／`libsqlite3-sys`，关闭默认 feature，只启用 bundled，不要求系统 SQLite。版本决定和例外以 `Cargo.toml`、`Cargo.lock`、`tooling/tools.json` 与 `tooling/deny.toml` 为准，本页不复制完整依赖表。
 
-供应链门禁已接入 CI 与发布工作流：Gitleaks 扫描提交范围及完整历史；发布用锁定 `syft v1.57.2` 生成 SPDX SBOM，用 `actions/attest-build-provenance` 为桌面归档、TV APK 与 status 归档生成构建证明，并上传 `sbom.spdx.json` 与 `THIRD_PARTY_NOTICES.md`。仓库根已跟踪 MIT `LICENSE`。仍未完成：发布工作流尚未在 GitHub Actions 实跑；完整第三方 NOTICE 仍需核对；NSH 生成宿主锁未接入同一策略；Android `verification-metadata.xml` 只提供校验和锁定，尚未汇入 SBOM 或统一扫描。剩余缺口在功能台账维护。
+供应链门禁已接入 CI 与发布工作流：Gitleaks 扫描提交范围及完整历史；发布用 `tooling/tools.json` 锁定的 Syft 生成 SPDX SBOM，用 `actions/attest-build-provenance` 为桌面归档、TV APK 与 status 归档生成构建证明，并上传 `sbom.spdx.json` 与 `THIRD_PARTY_NOTICES.md`。仓库根已跟踪 MIT `LICENSE`。仍未完成：发布工作流尚未在 GitHub Actions 实跑；完整第三方 NOTICE 仍需核对；NSH 生成宿主锁未接入同一策略；Android `verification-metadata.xml` 只提供校验和锁定，尚未汇入 SBOM 或统一扫描。剩余缺口在功能台账维护。
 
 ## 当前边界
 

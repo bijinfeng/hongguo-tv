@@ -89,20 +89,22 @@ export function registerTargetShellTests(
         const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
         const network = (request: StubRequest): StubResponse => {
           const path = new URL(request.url).pathname;
-          if (path === '/api/v1/account')
+          if (path === '/api/v1/account') {
             return ok({
               logged_in: false,
               sync: { state: 'local', pending: 0 },
               qr_login_available: true,
             });
+          }
           if (path === '/api/v1/library') return ok({ favorites: [], entries: [], owner_id: '' });
           if (path === '/api/v1/search/history') return ok({ items: [] });
           if (path === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
-          if (path === '/api/v1/search/suggestions')
+          if (path === '/api/v1/search/suggestions') {
             return ok({
               items: [{ kind: 'short_play_name', key: '123', name: drama.title, drama }],
             });
-          if (path === '/api/v1/search')
+          }
+          if (path === '/api/v1/search') {
             return ok({
               provider_id: 'hongguo',
               items: [drama],
@@ -110,9 +112,11 @@ export function registerTargetShellTests(
               next_offset: 0,
               source: 'app',
             });
+          }
           if (path === '/api/v1/series/seasons') return ok({ items: [] });
-          if (path === '/api/v1/actors/works')
+          if (path === '/api/v1/actors/works') {
             return ok({ actor: { id: '42', name: '演员乙' }, items: [] });
+          }
           return ok({ items: [], has_more: false });
         };
         const app = await open(entry, {

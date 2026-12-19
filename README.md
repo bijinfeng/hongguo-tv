@@ -17,7 +17,10 @@
 <p align="center">
   <a href="https://github.com/bijinfeng/hongguo-tv/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/bijinfeng/hongguo-tv?display_name=tag&sort=semver"></a>
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/bijinfeng/hongguo-tv"></a>
-  <img alt="支持平台" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android%20TV-2f81f7">
+  <img
+    alt="支持平台"
+    src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android%20TV-2f81f7"
+  >
 </p>
 
 ## 红果是什么
@@ -70,30 +73,29 @@ macOS 使用 ad hoc 签名，Windows 安装包暂未接入代码签名，因此�
 <details>
 <summary>本地开发与构建</summary>
 
-项目使用 pnpm／Cargo 工作区。`apps/*` 是薄入口，`packages/app` 负责共享业务与页面状态，`packages/ui` 负责控件、主题和动效，Rust 核心与持久状态位于 `crates/`。
+项目使用 Cargo／NSH 工作区，产品工程统一由 `cargo xtask` 驱动。`apps/*` 是薄入口，`packages/app` 负责共享业务与页面状态，`packages/ui` 负责控件、主题和动效，Rust 核心与持久状态位于 `crates/`。Node／pnpm 只保留在隔离的 `apps/site` 与 `services/status/web` 测试中。
 
-先安装 Rust／rustup、Node／pnpm 和[官方 NSH CLI](https://nsh.dev/zh-CN/docs/getting-started/)。Node 版本为 `>=24.2 <27`；pnpm 不锁版本；NSH 与 Rust 分别由 `.nsh-version`、`rust-toolchain.toml` 管理。
+先安装 Rust／rustup 和[官方 NSH CLI](https://nsh.dev/zh-CN/docs/getting-started/)。NSH 与 Rust 分别由 `.nsh-version`、`rust-toolchain.toml` 管理，固定版本的辅助工具见 `tooling/tools.json`。
 
 ```sh
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm setup:workspace
-pnpm setup:tools
-pnpm hooks:install
-pnpm doctor:workspace
+cargo xtask setup
+cargo xtask tools install
+cargo xtask hooks install
+cargo xtask doctor
 ```
 
 ```sh
-pnpm ui:preview                 # Web UI，连接真实 Rust API
-pnpm ui:test                    # 两端页面回归
-pnpm ui:capture --target tv     # 按需生成 Web 截图，供效果审阅
-pnpm dev --target desktop       # 桌面宿主
-pnpm dev --target tv            # Android TV 宿主
-pnpm dev:api                    # 宿主验收用的 loopback Rust API
-pnpm check --target desktop
-pnpm build --target desktop
-pnpm verify:quick --target desktop
-pnpm verify
-pnpm security
+cargo xtask ui preview                  # Web UI，连接真实 Rust API
+cargo xtask ui test                     # 两端页面回归
+cargo xtask ui capture --target tv      # 按需生成 Web 截图，供效果审阅
+cargo xtask dev --target desktop        # 桌面宿主
+cargo xtask dev --target tv             # Android TV 宿主
+cargo xtask api                         # 宿主验收用的 loopback Rust API
+cargo xtask check --target desktop
+cargo xtask build --target desktop
+cargo xtask verify --quick --target desktop
+cargo xtask verify
+cargo xtask security
 ```
 
 安装细节、运行模式、定向验证和诊断见[开发运行手册](./docs/development.md)，完整工程约束见[ENGINEERING](./docs/ENGINEERING.md)。工具缺失必须失败；NSH 改动同时 check 和 build。

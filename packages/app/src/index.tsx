@@ -2,7 +2,7 @@
 export type { AppProps } from './shared/AppRoot';
 export type { BackContext, BackDecision, TargetPolicy } from './navigation-policy';
 export type { NativeAppProps } from './NativeApp';
-export type { UpdateAdapter, AppUpdate, InstallState, UpdateAnnouncement } from './updates';
+export type { AppUpdate, InstallState, UpdateAdapter, UpdateAnnouncement } from './updates';
 export {
   hasUpdateSpace,
   isUpdateCancelledOrClosed,
@@ -19,11 +19,11 @@ export type {
   ShellReceipt,
 } from './updates-host';
 export {
-  reportFailure,
-  reportDiagnostic,
   diagnosticEvent,
-  sanitizeDiagnosticText,
   diagnosticsAvailable,
   diagnosticsConsent,
+  reportDiagnostic,
+  reportFailure,
+  sanitizeDiagnosticText,
 } from './diagnostics';
 export type { DiagnosticCategory, DiagnosticEvent } from './diagnostics';

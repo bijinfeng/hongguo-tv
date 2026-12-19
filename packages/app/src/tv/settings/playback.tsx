@@ -6,7 +6,7 @@ import {
   SettingsSection,
   SettingsToggleRow,
   tvFocusClass,
-} from '@hongguo/ui';
+} from '../../../../ui/src/index';
 import { playbackRateOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';
@@ -22,8 +22,8 @@ export function SettingsPlayback(props: { store: Store }) {
     <SettingsSection title={t('settings.playback.title')}>
       <SettingsToggleRow
         label={t('settings.playback.autoplayNext')}
-        rowTestID="settings-autoplay-row"
-        testID="settings-autoplay"
+        rowTestID='settings-autoplay-row'
+        testID='settings-autoplay'
         checked={settings.autoplayNext()}
         disabled={!settings.loaded()}
         tv
@@ -32,11 +32,11 @@ export function SettingsPlayback(props: { store: Store }) {
         onRetry={settings.retry}
         retryLabel={t('settings.action.retrySave')}
       />
-      <SettingsDivider testID="settings-autoplay-divider" />
+      <SettingsDivider testID='settings-autoplay-divider' />
       <SettingsToggleRow
         label={t('settings.playback.rememberPosition')}
-        rowTestID="settings-remember-row"
-        testID="settings-remember"
+        rowTestID='settings-remember-row'
+        testID='settings-remember'
         checked={settings.rememberPosition()}
         disabled={!settings.loaded()}
         tv
@@ -45,10 +45,10 @@ export function SettingsPlayback(props: { store: Store }) {
         onRetry={settings.retry}
         retryLabel={t('settings.action.retrySave')}
       />
-      <SettingsDivider testID="settings-remember-divider" />
+      <SettingsDivider testID='settings-remember-divider' />
       <SettingsRow
         label={t('settings.playback.defaultRate')}
-        testID="settings-rate-row"
+        testID='settings-rate-row'
         error={rowError('defaultRate')}
         onRetry={settings.retry}
         retryLabel={t('settings.action.retrySave')}
@@ -60,7 +60,7 @@ export function SettingsPlayback(props: { store: Store }) {
           }}
           accessibilityLabel={t('settings.playback.defaultRate')}
           disabled={!settings.loaded()}
-          testID="settings-rate"
+          testID='settings-rate'
         >
           <Each of={playbackRateOptions()} key={(option) => option.value}>
             {(option) => (

@@ -1,9 +1,9 @@
-import { View, token, platform, effect, type JSX } from 'nsh';
+import { effect, type JSX, platform, token, View } from 'nsh';
 import { TitleBar as NativeTitleBar } from 'nsh/base';
 import { Icon } from 'nsh-icon';
 import { Minus, Square, X } from 'nsh-icon-lucide';
 import { currentWindow, isAvailable, titleBar } from 'nsh/desktop';
-import { controlMetrics, space } from '@hongguo/ui';
+import { controlMetrics, space } from '../../../ui/src/index';
 import { contentGutter } from '../shell/ContentColumn';
 import { TITLE_BAR_HEIGHT } from './title-bar-metrics';
 
@@ -51,8 +51,9 @@ const windowControlsWidth = () =>
  * Topbar uses this to line the search column up with the page below instead of the whole window.
  */
 export function titleBarContentInset(side: 'left' | 'right'): number {
-  if (useCustomWindowControls)
+  if (useCustomWindowControls) {
     return side === 'left' ? controlGap() : windowControlsWidth() + controlGap();
+  }
   if (!isAvailable) return contentGutter();
   return controlInset(side);
 }
@@ -67,7 +68,7 @@ function WindowButton(props: { control: 'minimize' | 'maximize' | 'close'; icon:
   return (
     <View
       desktop={{ windowDrag: false, windowControl: props.control }}
-      class="items-center justify-center"
+      class='items-center justify-center'
       style={{ width: metrics.height, height: metrics.height, borderRadius: metrics.radius }}
       hoverStyle={{ backgroundColor: accent() }}
       activeStyle={{ backgroundColor: accent() }}
@@ -75,7 +76,7 @@ function WindowButton(props: { control: 'minimize' | 'maximize' | 'close'; icon:
       <Icon
         icon={props.icon}
         size={metrics.iconSize}
-        class="text-sidebar-foreground"
+        class='text-sidebar-foreground'
         style={{ pointerEvents: 'none' }}
       />
     </View>
@@ -87,13 +88,13 @@ function WindowButton(props: { control: 'minimize' | 'maximize' | 'close'; icon:
 function WindowControls() {
   return (
     <View
-      testID="window-controls"
-      class="flex-row items-center"
+      testID='window-controls'
+      class='flex-row items-center'
       style={{ gap: windowControlsGap(), paddingHorizontal: windowControlsPadding() }}
     >
-      <WindowButton control="minimize" icon={Minus} />
-      <WindowButton control="maximize" icon={Square} />
-      <WindowButton control="close" icon={X} />
+      <WindowButton control='minimize' icon={Minus} />
+      <WindowButton control='maximize' icon={Square} />
+      <WindowButton control='close' icon={X} />
     </View>
   );
 }
@@ -116,7 +117,7 @@ export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean })
           height: TITLE_BAR_HEIGHT,
           controlsOffset: { x: 16, y: 17 },
         },
-      }),
+      })
     );
   }
 
@@ -127,7 +128,7 @@ export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean })
     return (
       <View
         desktop={{ windowDrag: true }}
-        class="w-full flex-row items-center"
+        class='w-full flex-row items-center'
         style={{
           height: TITLE_BAR_HEIGHT,
           backgroundColor: props.collapsed ? undefined : token('sidebar'),
@@ -151,7 +152,7 @@ export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean })
   if (!isAvailable) {
     return (
       <View
-        class="w-full flex-row items-center gap-3"
+        class='w-full flex-row items-center gap-3'
         style={{
           minHeight: TITLE_BAR_HEIGHT,
           height: TITLE_BAR_HEIGHT,
@@ -174,7 +175,7 @@ export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean })
 
   return (
     <NativeTitleBar
-      class="w-full flex-row items-center gap-3"
+      class='w-full flex-row items-center gap-3'
       style={{
         height: TITLE_BAR_HEIGHT,
         // The bar is part of the rail's chrome, not the page: same surface, no divider. A line

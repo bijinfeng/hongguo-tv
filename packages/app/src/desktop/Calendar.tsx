@@ -1,7 +1,7 @@
 import { Calendar as SharedCalendar } from '../pages/Calendar';
 import { PageScroll } from './PageScroll';
 import { posterGap, posterGrid } from '../shell/poster-grid';
-import { ProviderFilter, space } from '@hongguo/ui';
+import { ProviderFilter, space } from '../../../ui/src/index';
 
 import type { Store } from '../store';
 
@@ -24,7 +24,7 @@ export function Calendar(props: { store: Store }) {
         skeletonWidth: 180,
         frame: ({ body, capture, scroll, scrollRef }) => (
           <PageScroll
-            testID="release-calendar"
+            testID='release-calendar'
             top={space('lg')}
             gap={space('md')}
             onScrollSettled={capture}
@@ -47,7 +47,7 @@ export function Calendar(props: { store: Store }) {
           value={props.store.calendar.provider()}
           items={props.store.pageProviderOptions('calendar')}
           onChange={(value) => props.store.setPageProvider('calendar', value)}
-          testID="calendar-provider"
+          testID='calendar-provider'
           onSource={props.store.rememberSource}
           onNavigate={props.store.noteFocusIntent}
         />

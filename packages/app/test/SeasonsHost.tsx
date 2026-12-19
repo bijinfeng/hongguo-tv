@@ -1,4 +1,4 @@
-import { expect, test, type App } from 'nsh/test';
+import { type App, expect, test } from 'nsh/test';
 import { open } from './open';
 
 export type SeasonsHostSuite =
@@ -36,10 +36,10 @@ const readonly = (app: App) => {
       .requests()
       .every(
         (request) =>
-          request.method === 'GET' ||
-          (request.method === 'POST' &&
-            new URL(request.url).pathname === '/api/v1/search/history' &&
-            request.body === JSON.stringify({ action: 'add', query: '春山' })),
+          request.method === 'GET'
+          || (request.method === 'POST'
+            && new URL(request.url).pathname === '/api/v1/search/history'
+            && request.body === JSON.stringify({ action: 'add', query: '春山' })),
       ),
   ).toBe(true);
 };
@@ -116,20 +116,22 @@ export function registerSeasonsHostTests(
               : reads(app, '/api/v1/series/next-season', '101').length === 1,
           { timeout: 20000 },
         );
-        if (suite === 'auto-next' || suite === 'pause-next')
+        if (suite === 'auto-next' || suite === 'pause-next') {
           expect(reads(app, '/api/v1/series/next-season').length).toBe(0);
+        }
         await app.waitUntil(() =>
           progress(app).some((request) => {
             const change = JSON.parse(request.body ?? '{}');
             return change.video_id === '1002' && change.completed === true;
-          }),
+          })
         );
       };
       try {
-        if (host === 'macos')
+        if (host === 'macos') {
           await app.waitUntil(() => app.window('main').state()?.focused === true, {
             timeout: 60000,
           });
+        }
         await app.press('id:nav-search');
         await app.type('id:search-input', '春山');
         await app.submit('id:search-input');

@@ -9,17 +9,16 @@ export function registerPlayerHost(
   artifacts: string,
   target: 'web' | 'macos' | 'android',
 ) {
-  const quietModes =
-    target === 'android'
-      ? [
-          { name: 'tv', reducedMotion: false },
-          { name: 'tv', reducedMotion: true },
-        ]
-      : [
-          { name: 'default', reducedMotion: false },
-          { name: 'explicit-off', quietWatching: false, reducedMotion: true },
-          { name: 'explicit-on', quietWatching: true, reducedMotion: false },
-        ];
+  const quietModes = target === 'android'
+    ? [
+      { name: 'tv', reducedMotion: false },
+      { name: 'tv', reducedMotion: true },
+    ]
+    : [
+      { name: 'default', reducedMotion: false },
+      { name: 'explicit-off', quietWatching: false, reducedMotion: true },
+      { name: 'explicit-on', quietWatching: true, reducedMotion: false },
+    ];
   for (const quietMode of quietModes) {
     const { reducedMotion } = quietMode;
     test(`player layout, segments and recovery (${quietMode.name}, reduced motion: ${reducedMotion})`, async () => {
@@ -44,45 +43,51 @@ export function registerPlayerHost(
         colorScheme: 'light',
         ...(target !== 'android' && 'quietWatching' in quietMode
           ? {
-              storage: {
-                [SETTINGS_STORAGE_KEY]: JSON.stringify({
-                  quietWatching: quietMode.quietWatching,
-                }),
-              },
-            }
+            storage: {
+              [SETTINGS_STORAGE_KEY]: JSON.stringify({
+                quietWatching: quietMode.quietWatching,
+              }),
+            },
+          }
           : {}),
         network: {
           '*': (request) => {
             const url = new URL(request.url);
             const ok = (data: unknown) => ({ body: { ok: true, data } });
-            if (url.pathname.endsWith('/library'))
+            if (url.pathname.endsWith('/library')) {
               return ok({ owner_id: '', favorites: [], entries: [] });
-            if (url.pathname.endsWith('/account'))
+            }
+            if (url.pathname.endsWith('/account')) {
               return ok({
                 logged_in: false,
                 sync: { state: 'local', pending: 0 },
                 qr_login_available: false,
               });
+            }
             if (url.pathname.endsWith('/search')) return ok({ items: [drama], has_more: false });
             if (url.pathname.endsWith('/series/detail')) return ok(drama);
             if (
-              url.pathname === '/api/v1/series/seasons' &&
-              request.method === 'GET' &&
-              url.search === '?series_id=123'
-            )
+              url.pathname === '/api/v1/series/seasons'
+              && request.method === 'GET'
+              && url.search === '?series_id=123'
+            ) {
               return ok({ items: [] });
-            if (url.pathname.endsWith('/play/info'))
+            }
+            if (url.pathname.endsWith('/play/info')) {
               return { status: 503, body: { ok: false, error: '测试媒体未提供，请重试' } };
+            }
             return { status: 404, body: { ok: false, error: 'Unknown fixture' } };
           },
         },
       });
-      if (target !== 'android')
+      if (target !== 'android') {
         await app.setViewport(reducedMotion ? 600 : 1440, reducedMotion ? 720 : 1000);
-      if (target === 'macos')
+      }
+      if (target === 'macos') {
         await app.waitUntil(() => app.window('main').state()?.focused === true, {
           timeout: 10000,
         });
+      }
       if (target === 'android') await app.press('id:nav-search');
       await app.type('id:search-input', '长夜');
       await app.submit('id:search-input');
@@ -117,8 +122,9 @@ export function registerPlayerHost(
         expect(app.shows('id:desktop-sidebar')).toBe(!quietMode.quietWatching);
         // The cinema bar keeps its drag strip only where a window has controls to keep; a browser
         // has neither, so the page starts at the top instead of under a blank band.
-        if (target === 'web')
+        if (target === 'web') {
           expect(heading.y).toBe(quietMode.quietWatching ? 0 : TITLE_BAR_HEIGHT);
+        }
       }
       const lightPlayer = app.viewStyle('id:player')?.backgroundColor;
       expect(lightPlayer).toBeTruthy();
@@ -209,8 +215,9 @@ export function registerPlayerHost(
       await app.press('id:episode-range-1');
       await app.waitFor('id:player-episode-1058');
       expect(app.enabled('第 60 集 · 未开放')).toBe(false);
-      if (target !== 'android' && !reducedMotion)
+      if (target !== 'android' && !reducedMotion) {
         expect(app.layout('id:player-episode-1059')?.clipped).toBe(false);
+      }
       await app.screenshot(`${artifacts}/episodes-dark-${suffix}.png`);
       await app.press('id:player-episode-1058');
       await app.waitFor('长夜之后 · 第 59 集');
@@ -245,10 +252,11 @@ export function registerPlayerHost(
           .requests()
           .some(
             (request) =>
-              request.method === 'POST' &&
-              ['/api/v1/library', '/api/v1/library/session', '/api/v1/library/operation'].includes(
-                new URL(request.url).pathname,
-              ),
+              request.method === 'POST'
+              && ['/api/v1/library', '/api/v1/library/session', '/api/v1/library/operation']
+                .includes(
+                  new URL(request.url).pathname,
+                ),
           ),
       ).toBe(false);
     });

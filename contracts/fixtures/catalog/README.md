@@ -17,7 +17,7 @@
 
 联想每次最多10条、扫描前128行、响应256KiB；当前词trim后最多100 Unicode字符，空词不联网。名称／剧名最多100字符；元信息最多3个24字符分类、80字符上游热度文字及正集数，不生成热度。演员ID独立且不代表演员作品页已经实现；keyword即使像系列ID也不能推断为剧集。无本地输入词缓存／持久化；HTTP/native生成契约不等于输入联想界面已验收。
 
-执行：`cargo test --locked -p hongguo-provider-hongguo --test catalog_contracts`；联想专项为 `cargo nextest run --locked -p hongguo-provider-hongguo suggestion`。测试直接消费 input 与 expected，不运行 Go，不访问网络。网络边界另由 loopback server 测试覆盖；官网检查单独运行，不能用本样本证明实时接口可用。
+执行：`cargo test --locked -p hongguo-provider-hongguo --test catalog_contracts`；联想专项为 `cargo test --locked -p hongguo-provider-hongguo suggestion`。测试直接消费 input 与 expected，不运行 Go，不访问网络。网络边界另由 loopback server 测试覆盖；官网检查单独运行，不能用本样本证明实时接口可用。
 
 匿名官网 smoke（显式联网，不使用账号）：
 
@@ -32,6 +32,6 @@ cargo run --locked -p hongguo-provider-hongguo --example suggestions_probe -- --
 
 演员作品：`hongguo_client.go::ActorWorks` 与 `TestActorWorksParsesNestedVideoList`／`TestActorWorksRejectsMismatchedActor` 为固定协议参考。`actor-works.input.html`／`actor-works.expected.json` 使用合成演员、剧目与图片；布局内的误导列表不能替代 `character_(id)/page`。数字ID保持精确；actor_id／actor_id_str／person_id 中每个已给出的值均须与请求一致，空列表成功，缺失／非数组列表失败。响应12MiB、原始列表2048行，超限整页失败；去重与不支持内容过滤不宣称官网所有未来作品都已穷尽。名称100字符、描述1024字符、标签最多3×24字符，异常可选字段省略；不返回选集详情或账号字段。
 
-专项离线验证：`cargo nextest run --locked -p hongguo-provider-hongguo actor`。HTTP/native入口为 `/api/v1/actors/works?actor_id=...`，只有 actor_id；未知／重复参数、非空GET body、native body与普通POST均拒绝。Axum自动HEAD与全局OPTIONS保留框架语义。生成契约不代表演员作品界面已接通。
+专项离线验证：`cargo test --locked -p hongguo-provider-hongguo actor`。HTTP/native入口为 `/api/v1/actors/works?actor_id=...`，只有 actor_id；未知／重复参数、非空GET body、native body与普通POST均拒绝。Axum自动HEAD与全局OPTIONS保留框架语义。生成契约不代表演员作品界面已接通。
 
 显式匿名演员页探针：`cargo run --locked -p hongguo-provider-hongguo --example actor_works_probe -- --anonymous-live <public-actor-id>`。只输出作品／字段存在性等计数，不记录姓名、简介、URL、身份或作品原文；失败明确退出。此结果仅说明当时该公开演员页的匿名读取，不替代UI或其他演员页面验收。

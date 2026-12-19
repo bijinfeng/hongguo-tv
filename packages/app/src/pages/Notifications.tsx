@@ -9,20 +9,20 @@ import {
   EmptyTitle,
   Skeleton,
 } from 'nsh-longbridge';
-import { Notice, SkeletonRegion, space } from '@hongguo/ui';
-import { View, effect, type ViewProps, type ViewRef } from 'nsh';
+import { Notice, SkeletonRegion, space } from '../../../ui/src/index';
+import { effect, View, type ViewProps, type ViewRef } from 'nsh';
 import { BellRing } from 'nsh-icon-lucide';
 import { dramaTitle } from '../content-labels';
 
-import type { Account, NotificationItem } from '@hongguo/core-client';
+import type { Account, NotificationItem } from '../../../core-client/src/index';
 import type { Store } from '../store';
 import {
+  type BusinessRowLayout,
   createPersonalList,
   createPersonalPageFocus,
   createPersonalRowActions,
   createPersonalRowFocus,
   personalAccountScope,
-  type BusinessRowLayout,
   type PersonalRowRegister,
 } from '../business-row';
 import type { PersonalListSource } from './personal-list';
@@ -122,8 +122,9 @@ export function createNotificationsPageState(props: {
     if (!source?.stamp.live() || !source.ids.includes(item.id) || notifications.busy()) return;
     await notifications.markRead(item.id);
     // The controller may finish without publishing (cancelled read, lost reply, or owner change).
-    if (source.stamp.live() && !notifications.stale() && items()[list.indexOf(item.id)]?.read)
+    if (source.stamp.live() && !notifications.stale() && items()[list.indexOf(item.id)]?.read) {
       restoreAction(item.id, source);
+    }
   };
   const markAll = () => {
     if (!focus.active()) return;
@@ -183,15 +184,15 @@ export function NotificationsSkeleton(props: {
   return (
     <SkeletonRegion
       label={t('notifications.loading')}
-      testID="notifications-pending"
-      class="flex-col"
+      testID='notifications-pending'
+      class='flex-col'
       style={{ gap: space('sm'), paddingVertical: props.paddingVertical }}
     >
       <Each of={[0, 1, 2]}>
         {() => (
           <View class={props.frame.class} style={props.frame.style} accessibilityElementsHidden>
             <Skeleton style={props.cover} />
-            <View class="flex-1" style={{ gap: space('xs') }}>
+            <View class='flex-1' style={{ gap: space('xs') }}>
               <Skeleton style={{ width: '45%', height: 16 }} />
               <Skeleton style={{ width: '30%', height: 12 }} />
             </View>
@@ -206,7 +207,7 @@ export function NotificationsSkeleton(props: {
 export function NotificationsFailure(props: { page: NotificationsPageState }) {
   return (
     <Notice
-      testID="notifications-error"
+      testID='notifications-error'
       error
       message={props.page.notifications.error()}
       retry={props.page.retry}
@@ -222,10 +223,10 @@ export function NotificationsStale(props: { page: NotificationsPageState }) {
 /** Signed in with nothing to report. `description` is each layout's own sentence. */
 export function NotificationsEmpty(props: { description: string }) {
   return (
-    <View class="rounded-xl bg-surface-subtle">
-      <Empty testID="notifications-empty">
+    <View class='rounded-xl bg-surface-subtle'>
+      <Empty testID='notifications-empty'>
         <EmptyHeader>
-          <EmptyMedia variant="icon">
+          <EmptyMedia variant='icon'>
             <Icon icon={BellRing} />
           </EmptyMedia>
           <EmptyTitle>{t('notifications.empty.title')}</EmptyTitle>
@@ -242,9 +243,9 @@ export function NotificationsMarkAll(props: { page: NotificationsPageState; clas
   return (
     <If when={page.signedIn() && page.items().some((item) => !item.read)}>
       <Button
-        variant="ghost"
+        variant='ghost'
         class={props.class}
-        testID="notifications-mark-all"
+        testID='notifications-mark-all'
         loading={page.notifications.mutation()?.all === true}
         disabled={page.notifications.busy() || !page.active()}
         onPress={page.markAll}

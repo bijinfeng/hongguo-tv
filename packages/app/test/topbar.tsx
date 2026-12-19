@@ -11,10 +11,12 @@ const ok = (data: unknown) => ({ body: { ok: true, data } });
 const fixture = (request: { url: string }) => {
   const path = new URL(request.url).pathname;
   if (path === '/api/v1/library') return ok({ favorites: [], entries: [], owner_id: '' });
-  if (path === '/api/v1/account')
+  if (path === '/api/v1/account') {
     return ok({ logged_in: false, sync: { state: 'local', pending: 0 }, qr_login_available: true });
-  if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions')
+  }
+  if (path === '/api/v1/search/history' || path === '/api/v1/search/suggestions') {
     return ok({ items: [] });
+  }
   if (path === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
   return ok({ items: [], has_more: false });
 };
@@ -37,19 +39,22 @@ export function registerTopbarTests(entry = './App.tsx', mode: TestMode = 'all')
     const shortcut = texts.indexOf('⌘K');
     expect(shortcut).toBeGreaterThan(0);
     expect(texts.slice(0, shortcut)).toContain('红果短剧');
-    for (const label of Object.values(sectionLabels))
+    for (const label of Object.values(sectionLabels)) {
       expect(texts.slice(0, shortcut)).not.toContain(label);
+    }
     expect(app.shows('id:window-edge')).toBe(false);
     app.dispose();
   });
 
   shared('the title bar search stays centered over the page content', async () => {
-    for (const [platform, width, height] of [
-      ['web', 1180, 780],
-      ['web', 1440, 1000],
-      ['macos', 1180, 780],
-      ['macos', 1440, 1000],
-    ] as const) {
+    for (
+      const [platform, width, height] of [
+        ['web', 1180, 780],
+        ['web', 1440, 1000],
+        ['macos', 1180, 780],
+        ['macos', 1440, 1000],
+      ] as const
+    ) {
       const app = await open(entry, {
         width,
         height,
@@ -118,8 +123,9 @@ export function registerTopbarTests(entry = './App.tsx', mode: TestMode = 'all')
       'topRight',
       'bottomLeft',
       'bottomRight',
-    ])
+    ]) {
       expect(app.shows(`id:window-resize-${edge}`)).toBe(false);
+    }
     app.dispose();
   });
 }

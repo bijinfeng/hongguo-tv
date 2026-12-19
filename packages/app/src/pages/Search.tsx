@@ -1,4 +1,4 @@
-import { Text, View, cleanup, effect, type JSX, type ViewRef } from 'nsh';
+import { cleanup, effect, type JSX, Text, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import {
@@ -9,7 +9,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from 'nsh-longbridge';
-import { Controls, Notice, ProviderFilter, ProviderNotice, UiText, space } from '@hongguo/ui';
+import {
+  Controls,
+  Notice,
+  ProviderFilter,
+  ProviderNotice,
+  space,
+  UiText,
+} from '../../../ui/src/index';
 import { SearchX } from 'nsh-icon-lucide';
 import { LoadMore } from '../LoadMore';
 import { errorMessage } from '../error-messages';
@@ -38,7 +45,7 @@ export function SearchDiscovery(props: {
   return (
     <>
       <If when={props.page.suggestions().length || props.page.discoveries().length}>
-        <UiText role="section">{props.title()}</UiText>
+        <UiText role='section'>{props.title()}</UiText>
       </If>
       <If when={props.page.suggestions().length}>
         <Controls label={t('search.suggestionsLabel')}>
@@ -50,15 +57,15 @@ export function SearchDiscovery(props: {
                   variant={props.variant}
                   class={props.class}
                   testID={`discovery-query-${query()}`}
-                  size="sm"
+                  size='sm'
                   onPress={() => {
                     props.store.setSearchDraft(query());
                     props.store.submit();
                   }}
                   accessibilityLabel={query()}
                 >
-                  {Array.from(query()).slice(0, 18).join('') +
-                    (Array.from(query()).length > 18 ? '…' : '')}
+                  {Array.from(query()).slice(0, 18).join('')
+                    + (Array.from(query()).length > 18 ? '…' : '')}
                 </Button>
               );
             }}
@@ -66,19 +73,17 @@ export function SearchDiscovery(props: {
         </Controls>
       </If>
       <If when={props.store.discovery.loading() && !props.store.discoveryData()}>
-        <Text class="text-base text-muted-foreground">{t('search.loading')}</Text>
+        <Text class='text-base text-muted-foreground'>{t('search.loading')}</Text>
       </If>
       <If when={props.store.discovery.error()}>
         <Notice error message={t('search.discovery.error')} retry={props.store.discovery.refetch} />
       </If>
       <If
-        when={
-          props.store.discovery.state() === 'ready' &&
-          !props.page.discoveries().length &&
-          !props.page.suggestions().length
-        }
+        when={props.store.discovery.state() === 'ready'
+          && !props.page.discoveries().length
+          && !props.page.suggestions().length}
       >
-        <Text class="text-muted-foreground">{t('search.discovery.empty')}</Text>
+        <Text class='text-muted-foreground'>{t('search.discovery.empty')}</Text>
       </If>
     </>
   );
@@ -91,7 +96,7 @@ export function SearchProviderPicker(props: { store: Store; target?: 'desktop' |
       <ProviderFilter
         label={t('search.source')}
         target={props.target === 'tv' ? 'tv' : undefined}
-        testID="search-provider"
+        testID='search-provider'
         value={props.store.searchScope()}
         items={props.store.searchProviderOptions()}
         onChange={props.store.setSearchScope}
@@ -160,13 +165,12 @@ export function SearchResultColumn(props: {
         else={
           <>
             <If
-              when={
-                props.store.query() && props.store.results.state() === 'ready' && !items().length
-              }
+              when={props.store.query() && props.store.results.state() === 'ready'
+                && !items().length}
             >
-              <Empty testID="search-empty">
+              <Empty testID='search-empty'>
                 <EmptyHeader>
-                  <EmptyMedia variant="icon">
+                  <EmptyMedia variant='icon'>
                     <Icon icon={SearchX} />
                   </EmptyMedia>
                   <EmptyTitle>{t('search.emptyTitle')}</EmptyTitle>
@@ -274,12 +278,10 @@ function SearchGroupCollection(props: {
       itemTestIDPrefix={`drama-${props.group().providerId}`}
       identity={dramaIdentity}
       accessibilityLabel={(drama) =>
-        t('search.resultAccessibility', { title: dramaTitle(drama.title), provider: name() })
-      }
+        t('search.resultAccessibility', { title: dramaTitle(drama.title), provider: name() })}
       selected={props.store.searchSelection()}
       caption={(drama) =>
-        drama.episode_count ? t('search.episodes', { count: drama.episode_count }) : undefined
-      }
+        drama.episode_count ? t('search.episodes', { count: drama.episode_count }) : undefined}
       onOpen={(drama, restore) => {
         props.store.selectSearchResult(drama);
         props.store.open(drama, restore);
@@ -310,7 +312,7 @@ function SearchGroupedResults(props: {
   onFocusedRemoval?: () => void;
 }) {
   return (
-    <View class="w-full" style={{ gap: space('lg') }}>
+    <View class='w-full' style={{ gap: space('lg') }}>
       <Each of={props.store.searchGroups()} key={(group) => group.providerId}>
         {(current) => {
           const group = () => current();
@@ -319,11 +321,11 @@ function SearchGroupedResults(props: {
           return (
             <View
               testID={`search-source-${group().providerId}`}
-              class="w-full"
+              class='w-full'
               style={{ gap: space('sm') }}
             >
               <If when={group().loading}>
-                <Text class="text-base text-muted-foreground">
+                <Text class='text-base text-muted-foreground'>
                   {t('search.groupLoading', { provider: group().displayName })}
                 </Text>
               </If>
@@ -331,22 +333,18 @@ function SearchGroupedResults(props: {
                 <ProviderNotice
                   error={group().state === 'failed'}
                   name={group().displayName}
-                  message={
-                    group().state === 'unsupported'
-                      ? t('search.unsupported')
-                      : group().error || t('search.groupFailed')
-                  }
-                  retry={
-                    group().state === 'failed' && group().retryable
-                      ? () => props.store.retrySearchGroup(group().providerId)
-                      : undefined
-                  }
+                  message={group().state === 'unsupported'
+                    ? t('search.unsupported')
+                    : group().error || t('search.groupFailed')}
+                  retry={group().state === 'failed' && group().retryable
+                    ? () => props.store.retrySearchGroup(group().providerId)
+                    : undefined}
                   retryLabel={t('search.retrySource')}
                   testID={`search-source-error-${group().providerId}`}
                 />
               </If>
               <If when={!group().loading && empty()}>
-                <Text class="text-muted-foreground">
+                <Text class='text-muted-foreground'>
                   {t('search.groupEmpty', { provider: group().displayName })}
                 </Text>
               </If>
@@ -398,8 +396,8 @@ export function SearchResultCollection(props: {
       selected={props.store.searchSelection()}
       identity={dramaIdentity}
       caption={(drama) => {
-        const comic =
-          !props.store.query() && props.page.discoveryFamily(dramaIdentity(drama)) === 'comic';
+        const comic = !props.store.query()
+          && props.page.discoveryFamily(dramaIdentity(drama)) === 'comic';
         const count = drama.episode_count ?? 0;
         if (comic && count) return t('search.caption.comicWithEpisodes', { count });
         if (comic) return t('search.caption.comic');
@@ -411,15 +409,14 @@ export function SearchResultCollection(props: {
       }}
       footer={() => (
         <If
-          when={
-            props.store.query() && props.store.catalog()?.has_more && !props.store.resultsStale()
-          }
+          when={props.store.query() && props.store.catalog()?.has_more
+            && !props.store.resultsStale()}
         >
           <LoadMore
             inlineError={props.moreInlineError}
             centered={props.moreCentered}
             label={props.moreLabel}
-            testID="search-more"
+            testID='search-more'
             buttonRef={props.page.setMoreRef}
             onFocus={props.page.rememberMore}
             pending={props.store.loadingMore()}

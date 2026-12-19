@@ -1,8 +1,8 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Button } from 'nsh-longbridge';
-import { Cover, UiText, focusClass, space, tvSpace } from '@hongguo/ui';
-import { List, View, effect, fontScale, signal } from 'nsh';
+import { Cover, focusClass, space, tvSpace, UiText } from '../../../ui/src/index';
+import { effect, fontScale, List, signal, View } from 'nsh';
 import { RefreshCw } from 'nsh-icon-lucide';
 import { FollowNotice } from '../FollowAction';
 import { SignedOut, SignedOutLogin } from '../SignedOut';
@@ -10,16 +10,16 @@ import { PageFrame } from './PageFrame';
 import { businessCover } from '../business-row';
 import { dramaTitle } from '../content-labels';
 import {
-  FollowingEmpty,
-  FollowingSkeleton,
   createFollowingPageState,
   followCaption,
-  followRowActions,
+  FollowingEmpty,
   type FollowingPageState,
   type FollowingRegister,
+  FollowingSkeleton,
+  followRowActions,
 } from '../pages/Following';
 
-import type { FollowItem } from '@hongguo/core-client';
+import type { FollowItem } from '../../../core-client/src/index';
 import type { Store } from '../store';
 
 const rowFrame = () => ({
@@ -65,21 +65,21 @@ export function Following(props: { store: Store }) {
     props.store.primaryReady('following');
   });
   return (
-    <PageFrame testID="following-page">
+    <PageFrame testID='following-page'>
       <View
-        testID="following-toolbar"
-        class="flex-row flex-wrap items-center justify-between"
+        testID='following-toolbar'
+        class='flex-row flex-wrap items-center justify-between'
         style={{ gap: tvSpace('control') }}
       >
-        <UiText role="page">{t('following.title')}</UiText>
+        <UiText role='page'>{t('following.title')}</UiText>
         {/* Refresh exists to re-read the follow list; signed out there is nothing to re-read, and a
             permanently disabled button next to the page's one real action only competes with it. */}
         <If when={page.signedIn()}>
           <Button
             class={focusClass()}
-            variant="outline"
-            size="lg"
-            testID="following-refresh"
+            variant='outline'
+            size='lg'
+            testID='following-refresh'
             loading={page.follow.loading()}
             disabled={!page.active() || page.mutationPending()}
             ref={(ref) => {
@@ -95,20 +95,20 @@ export function Following(props: { store: Store }) {
         </If>
       </View>
       <If when={!page.signedIn()}>
-        <View class="rounded-xl bg-surface-subtle">
+        <View class='rounded-xl bg-surface-subtle'>
           <SignedOut
             action={
               <SignedOutLogin
                 store={props.store}
-                subject="following"
-                size="lg"
+                subject='following'
+                size='lg'
                 active={page.active()}
                 entryRef={(ref) => props.store.primaryRef('following', ref)}
               />
             }
-            testID="following-signed-out"
-            subject="following"
-            layout="inline"
+            testID='following-signed-out'
+            subject='following'
+            layout='inline'
             benefit={t('following.benefit')}
           />
         </View>
@@ -116,42 +116,40 @@ export function Following(props: { store: Store }) {
       <FollowNotice
         store={props.store}
         active={page.active()}
-        testID="following-state"
+        testID='following-state'
         showInitialLoading={false}
       />
       <If when={page.signedIn()}>
         <List
           ref={page.list}
-          testID="following-list"
-          viewport="own"
+          testID='following-list'
+          viewport='own'
           each={page.items()}
           numColumns={columns()}
-          header={
-            page.follow.loading() && !page.follow.snapshot()
-              ? () => (
-                  <FollowingSkeleton
-                    frame={{
-                      ...rowFrame(),
-                      style: {
-                        ...rowFrame().style,
-                        width: Math.max(
-                          1,
-                          (width() - (columns() - 1) * tvSpace('heading')) / columns(),
-                        ),
-                      },
-                    }}
-                    cover={businessCover.tvPoster}
-                    columns={columns()}
-                    gap={tvSpace('heading')}
-                  />
-                )
-              : page.follow.snapshot() && !page.items().length
-                ? () => <FollowingEmpty page={page} layout="inline" actionSize="lg" />
-                : undefined
-          }
+          header={page.follow.loading() && !page.follow.snapshot()
+            ? () => (
+              <FollowingSkeleton
+                frame={{
+                  ...rowFrame(),
+                  style: {
+                    ...rowFrame().style,
+                    width: Math.max(
+                      1,
+                      (width() - (columns() - 1) * tvSpace('heading')) / columns(),
+                    ),
+                  },
+                }}
+                cover={businessCover.tvPoster}
+                columns={columns()}
+                gap={tvSpace('heading')}
+              />
+            )
+            : page.follow.snapshot() && !page.items().length
+            ? () => <FollowingEmpty page={page} layout='inline' actionSize='lg' />
+            : undefined}
           keyExtractor={(item) => item.series_id}
           estimatedItemSize={128 * fontScale()}
-          class="flex-1 min-h-0"
+          class='flex-1 min-h-0'
           contentStyle={{
             paddingBottom: tvSpace('page'),
             columnGap: tvSpace('heading'),
@@ -192,33 +190,33 @@ function TvFollowRow(props: {
       <If when={props.item.drama}>
         <View
           testID={`following-cover-${props.item.series_id}`}
-          class="shrink-0"
+          class='shrink-0'
           style={businessCover.tvPoster}
         >
           <Cover
             src={props.item.drama?.cover_fallback || props.item.drama?.cover}
             title={title()}
-            class="w-full h-full"
+            class='w-full h-full'
           />
         </View>
       </If>
-      <View class="flex-1 min-w-0" style={{ gap: space('xs') }}>
+      <View class='flex-1 min-w-0' style={{ gap: space('xs') }}>
         <View style={{ gap: space('xs') }}>
-          <UiText role="title" lines={2} testID={`following-title-${props.item.series_id}`}>
+          <UiText role='title' lines={2} testID={`following-title-${props.item.series_id}`}>
             {title()}
           </UiText>
           <If when={followCaption(props.item)}>
-            <UiText role="body" tone="muted" lines={3}>
+            <UiText role='body' tone='muted' lines={3}>
               {followCaption(props.item)}
             </UiText>
           </If>
         </View>
       </View>
-      <View class="shrink-0" style={{ gap: tvSpace('content') }}>
+      <View class='shrink-0' style={{ gap: tvSpace('content') }}>
         <If when={props.item.drama}>
           <Button
             class={focusClass()}
-            variant="ghost"
+            variant='ghost'
             testID={`following-open-${props.item.series_id}`}
             onPress={() => void props.page.openDetail(props.item)}
             accessibilityLabel={t('library.action.viewDetailsLabel', { title: title() })}
@@ -231,7 +229,7 @@ function TvFollowRow(props: {
         </If>
         <Button
           class={focusClass()}
-          variant="outline"
+          variant='outline'
           testID={`following-cancel-${props.item.series_id}`}
           loading={props.page.pending(props.item.series_id)}
           disabled={props.page.blocked()}

@@ -1,4 +1,4 @@
-import type { Drama, Episode, ProviderDescriptor } from '@hongguo/core-client';
+import type { Drama, Episode, ProviderDescriptor } from '../../core-client/src/index';
 
 export const HONGGUO_PROVIDER_ID = 'hongguo';
 
@@ -35,8 +35,9 @@ export function splitContentIdentity(identity: string): {
   nativeId: string;
 } {
   const separator = identity.indexOf(':');
-  if (separator < 1 || separator === identity.length - 1)
+  if (separator < 1 || separator === identity.length - 1) {
     return { providerId: HONGGUO_PROVIDER_ID, nativeId: identity };
+  }
   return {
     providerId: identity.slice(0, separator),
     nativeId: identity.slice(separator + 1),

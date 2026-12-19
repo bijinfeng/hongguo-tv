@@ -1,12 +1,17 @@
-import { List, View, fontScale, signal } from 'nsh';
-import { compactPosterWidth, posterCoverHeight, space, textLineHeight } from '@hongguo/ui';
+import { fontScale, List, signal, View } from 'nsh';
+import {
+  compactPosterWidth,
+  posterCoverHeight,
+  space,
+  textLineHeight,
+} from '../../../ui/src/index';
 import { tvColumns } from '../shell/tv-layout';
 import { measureLaneTarget } from '../pages/collection/lane-target';
 import {
+  type CollectionProps,
   CollectionRow,
   CollectionViewport,
   createCollectionState,
-  type CollectionProps,
 } from '../pages/collection/state';
 
 import type { BrowsePagination } from '../browse-pagination';
@@ -46,20 +51,20 @@ function Lane(props: TvPosterCollectionProps) {
   const rowSize = () => (shelf() ? 1 : columns());
   const axis = () => (shelf() ? 'x' : 'y');
   const shelfHeight = () =>
-    posterCoverHeight(compactPosterWidth(cardWidth())) +
-    (textLineHeight('content-title') * 2 + textLineHeight('meta') * 2) * fontScale() +
-    space('sm') +
-    space('xxs') +
-    32;
+    posterCoverHeight(compactPosterWidth(cardWidth()))
+    + (textLineHeight('content-title') * 2 + textLineHeight('meta') * 2) * fontScale()
+    + space('sm')
+    + space('xxs')
+    + 32;
   const state = createCollectionState(
     props,
     page()
       ? { rowSize }
       : {
-          rowSize,
-          layout: axis,
-          measureTarget: (card, list) => measureLaneTarget(card, list, axis()),
-        },
+        rowSize,
+        layout: axis,
+        measureTarget: (card, list) => measureLaneTarget(card, list, axis()),
+      },
   );
   // The lane only reports proximity. The page's cursor still decides whether to append.
   const onCardFocus = (remaining: number, restore: () => void) =>
@@ -94,11 +99,9 @@ function Lane(props: TvPosterCollectionProps) {
     >
       {(row) => (
         <View
-          style={
-            shelf()
-              ? { width: cardWidth(), paddingVertical: space('xs') }
-              : { width: '100%', paddingVertical: space('xs') }
-          }
+          style={shelf()
+            ? { width: cardWidth(), paddingVertical: space('xs') }
+            : { width: '100%', paddingVertical: space('xs') }}
         >
           <CollectionRow
             page={props}

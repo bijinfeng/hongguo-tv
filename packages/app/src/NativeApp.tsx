@@ -1,11 +1,11 @@
-import { cleanup, resource, View, type JSX } from 'nsh';
+import { cleanup, type JSX, resource, View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { configureClient, configureTransport, CoreError } from '@hongguo/core-client';
-import { createNativeTransport, type NativeSession } from '@hongguo/core-client/native';
+import { configureClient, configureTransport, CoreError } from '../../core-client/src/index';
+import { createNativeTransport, type NativeSession } from '../../core-client/src/native';
 import { Toaster } from 'nsh-longbridge';
-import { ErrorToasts, Notice, type ProductTarget } from '@hongguo/ui';
+import { ErrorToasts, Notice, type ProductTarget } from '../../ui/src/index';
 import { errorMessage } from './error-messages';
-import { resolveText, text, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText, text } from './i18n';
 import type { AppProps } from './shared/AppRoot';
 
 export type NativeAppProps = Omit<AppProps, 'onReady' | 'onShutdown'> & {
@@ -26,13 +26,15 @@ function initializationError(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
   try {
     const reply = JSON.parse(message) as { body?: { code?: string; error?: string } };
-    if (typeof reply.body?.code === 'string' && typeof reply.body.error === 'string')
+    if (typeof reply.body?.code === 'string' && typeof reply.body.error === 'string') {
       return new CoreError(reply.body.error, reply.body.code, 500);
+    }
   } catch {
     // Native initialization can also fail before a core envelope exists.
   }
-  if (message.startsWith('NATIVE_DATA_UNAVAILABLE:'))
+  if (message.startsWith('NATIVE_DATA_UNAVAILABLE:')) {
     return new CoreError('应用数据目录不可用，请重新打开应用', 'NATIVE_DATA_UNAVAILABLE', 500);
+  }
   return new CoreError('应用启动失败，请重试', 'NATIVE_INITIALIZATION_FAILED', 500);
 }
 
@@ -66,8 +68,9 @@ export function NativeApp(
       }
       return true;
     }
-    if (props.runtime.mode !== 'native' || props.runtime.coreOrigin !== undefined)
+    if (props.runtime.mode !== 'native' || props.runtime.coreOrigin !== undefined) {
       throw configurationError();
+    }
     let session: NativeSession | undefined;
     try {
       session = await props.openCore();
@@ -100,10 +103,10 @@ export function NativeApp(
         else={
           <ErrorToasts.Provider value={props.target === 'desktop'}>
             <View
-              testID="native-startup"
-              class="flex-1 items-center justify-center bg-background p-10"
+              testID='native-startup'
+              class='flex-1 items-center justify-center bg-background p-10'
             >
-              <View class="w-full max-w-2xl">
+              <View class='w-full max-w-2xl'>
                 <Notice
                   message={startupMessage()}
                   error={!ready.loading() && !!ready.error()}
@@ -129,8 +132,8 @@ export function NativeApp(
             },
             onShutdown: owner
               ? (drained) => {
-                  void drained.finally(() => owner.close());
-                }
+                void drained.finally(() => owner.close());
+              }
               : undefined,
           });
         }}

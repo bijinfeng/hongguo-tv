@@ -2,7 +2,7 @@ import { expect, type OpenOptions } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 
-import type { ProductTarget } from '@hongguo/ui';
+import type { ProductTarget } from '../../ui/src/index';
 
 /** Real DetailExtras source callbacks; no copied component or business adapters. */
 export function registerDetailExtrasStateTests(

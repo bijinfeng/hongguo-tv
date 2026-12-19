@@ -4,16 +4,16 @@ import { Button } from 'nsh-longbridge';
 import {
   BackButton,
   ContentSkeleton,
+  controlMetrics,
   Cover,
   EpisodeRange,
   ExpandableText,
   posterCoverHeight,
-  UiText,
-  controlMetrics,
   space,
-} from '@hongguo/ui';
+  UiText,
+} from '../../../ui/src/index';
 import { Lock, Play } from 'nsh-icon-lucide';
-import { Scroll, View, lifecycle, type ViewRef } from 'nsh';
+import { lifecycle, Scroll, View, type ViewRef } from 'nsh';
 import { FollowAction } from '../FollowAction';
 import { dramaTitle } from '../content-labels';
 import { SeasonPicker } from '../SeasonPicker';
@@ -52,49 +52,49 @@ export function Detail(props: DetailPageProps) {
 
   return (
     <Scroll
-      testID="detail-scroll"
-      class="flex-1"
+      testID='detail-scroll'
+      class='flex-1'
       contentStyle={desktopContentFrame({ top: space('md') })}
     >
-      <View class="w-full" style={{ gap: space('xl') }}>
+      <View class='w-full' style={{ gap: space('xl') }}>
         <View style={{ gap: space('sm') }}>
           <BackButton
-            testID="detail-back"
+            testID='detail-back'
             label={page.store.backLabel()}
-            target="desktop"
+            target='desktop'
             onPress={() => page.store.back()}
           />
           <View
-            testID="detail-story"
-            class="flex-row items-start rounded-xl bg-surface-subtle"
+            testID='detail-story'
+            class='flex-row items-start rounded-xl bg-surface-subtle'
             style={{ gap: storyInset(), padding: storyInset() }}
           >
-            <View class="shrink-0" style={{ width: coverWidth() }}>
+            <View class='shrink-0' style={{ width: coverWidth() }}>
               <Cover
                 src={current().cover_fallback || current().cover}
                 title={dramaTitle(current().title)}
                 height={Math.round(posterCoverHeight(coverWidth()))}
               />
             </View>
-            <View class="flex-1 min-w-0 self-center" style={{ maxWidth: 720, gap: space('sm') }}>
-              <UiText role="page">{dramaTitle(current().title)}</UiText>
+            <View class='flex-1 min-w-0 self-center' style={{ maxWidth: 720, gap: space('sm') }}>
+              <UiText role='page'>{dramaTitle(current().title)}</UiText>
               <If when={page.meta()}>
-                <UiText role="meta">{page.meta()}</UiText>
+                <UiText role='meta'>{page.meta()}</UiText>
               </If>
               <ExpandableText
-                testID="detail-intro"
+                testID='detail-intro'
                 text={current().intro || t('detail.synopsis.empty')}
                 collapsedLines={4}
               />
               <View
-                class="flex-row flex-wrap items-center"
+                class='flex-row flex-wrap items-center'
                 style={{ gap: space('xs'), paddingTop: space('xs') }}
               >
                 <Button
-                  variant="default"
-                  size="lg"
+                  variant='default'
+                  size='lg'
                   style={{ paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }}
-                  testID="detail-start"
+                  testID='detail-start'
                   ref={(ref) => {
                     startRef = ref;
                   }}
@@ -108,17 +108,15 @@ export function Detail(props: DetailPageProps) {
                   <Icon icon={Play} size={controlMetrics('lg').iconSize} />
                   {page.startLabel()}
                 </Button>
-                <DetailFavoriteButton favorite={page.favorite} appearance="desktop" />
+                <DetailFavoriteButton favorite={page.favorite} appearance='desktop' />
                 <If when={page.store.providerSupports(page.current().provider_id, 'account')}>
                   <FollowAction
                     store={page.store}
-                    drama={
-                      page.browse.summary() &&
-                      dramaIdentity(page.browse.summary()!) ===
-                        dramaIdentity(page.seasons.selectedDrama() ?? page.drama())
-                        ? page.browse.summary()
-                        : undefined
-                    }
+                    drama={page.browse.summary()
+                        && dramaIdentity(page.browse.summary()!)
+                          === dramaIdentity(page.seasons.selectedDrama() ?? page.drama())
+                      ? page.browse.summary()
+                      : undefined}
                     active={page.active() && lifecycle() === 'active'}
                   />
                 </If>
@@ -129,16 +127,16 @@ export function Detail(props: DetailPageProps) {
         <DetailActionFeedback page={page} />
         <If when={page.browse.loading() && !page.episodes().length}>
           <ContentSkeleton
-            testID="detail-episodes-loading"
+            testID='detail-episodes-loading'
             label={t('detail.episodes.loadingLabel')}
           />
         </If>
         <DetailBrowseFeedback page={page} />
-        <View testID="detail-episodes" style={{ gap: space('sm') }}>
-          <UiText role="section">{t('episode.episodes')}</UiText>
+        <View testID='detail-episodes' style={{ gap: space('sm') }}>
+          <UiText role='section'>{t('episode.episodes')}</UiText>
           <SeasonPicker
             seasons={page.seasons}
-            target="desktop"
+            target='desktop'
             resume={page.store.resume}
             onChange={page.onSeasonChange}
           />
@@ -148,7 +146,7 @@ export function Detail(props: DetailPageProps) {
           </If>
         </View>
         <DetailEmptyEpisodes page={page} />
-        <DetailExtrasSection page={page} layout="desktop" />
+        <DetailExtrasSection page={page} layout='desktop' />
       </View>
     </Scroll>
   );
@@ -171,7 +169,7 @@ function DesktopEpisodeGrid(props: {
     Math.floor((contentGridWidth() - (columns() - 1) * episodeGap()) / columns());
   return (
     <>
-      <View class="flex-row flex-wrap items-center" style={{ gap: space('sm') }}>
+      <View class='flex-row flex-wrap items-center' style={{ gap: space('sm') }}>
         <EpisodeRange
           value={page.segment()}
           count={page.episodes().length}
@@ -179,8 +177,8 @@ function DesktopEpisodeGrid(props: {
           onChange={page.setSegment}
         />
         <Button
-          variant="ghost"
-          size="sm"
+          variant='ghost'
+          size='sm'
           disabled={!page.resume()}
           onPress={page.locateSegment}
           accessibilityLabel={t('episode.locateCurrent')}
@@ -188,7 +186,7 @@ function DesktopEpisodeGrid(props: {
           {t('episode.locateCurrent')}
         </Button>
       </View>
-      <View class="flex-row flex-wrap" style={{ gap: episodeGap() }}>
+      <View class='flex-row flex-wrap' style={{ gap: episodeGap() }}>
         <Each
           of={visibleEpisodes(page.episodes(), page.segment(), page.pageSize)}
           key={episodeIdentity}
@@ -198,19 +196,17 @@ function DesktopEpisodeGrid(props: {
             return (
               <View style={{ width: episodeWidth(), flexShrink: 0 }}>
                 <Button
-                  variant={
-                    episodeMatches(episode(), {
+                  variant={episodeMatches(episode(), {
                       provider_id: page.resume()?.drama.provider_id,
                       video_id: page.resume()?.video_id,
                     })
-                      ? 'default'
-                      : 'secondary'
-                  }
+                    ? 'default'
+                    : 'secondary'}
                   ref={(node) => {
                     ref = node;
                   }}
                   testID={`episode-${episode().video_id}`}
-                  size="lg"
+                  size='lg'
                   disabled={episode().locked}
                   selected={episodeMatches(episode(), {
                     provider_id: page.resume()?.drama.provider_id,

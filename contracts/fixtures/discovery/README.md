@@ -6,7 +6,7 @@ Offline checks:
 
 ```sh
 cargo test --locked -p hongguo-provider-hongguo -p hongguo-http-api -p hongguo-native-bridge
-pnpm codegen:check
+cargo xtask codegen --check
 ```
 
 Explicit real-service probe (not run by tests, prints counts only):

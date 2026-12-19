@@ -1,11 +1,11 @@
-import { cleanup, effect, host, signal, Text, untracked, View, type ImageAsset } from 'nsh';
+import { cleanup, effect, host, type ImageAsset, signal, Text, untracked, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { configureTransport } from '@hongguo/core-client';
+import { configureTransport } from '../../core-client/src/index';
 import { createStore } from '../src/store';
 import { progressSession } from '../src/playback';
 import { NativeApp } from './TargetApp';
 
-import type { NativeSession } from '@hongguo/core-client/native';
+import type { NativeSession } from '../../core-client/src/native';
 
 /** Synthetic lifecycle fixture, never a product entry or installed-business acceptance. */
 export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
@@ -25,10 +25,9 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
         result: async () =>
           JSON.stringify({
             status: path === '/api/v1/account' ? 501 : 200,
-            body:
-              path === '/api/v1/account'
-                ? { ok: false, code: 'CORE_NOT_IMPLEMENTED', error: '此功能尚未开放' }
-                : { ok: true, data: { favorites: [], entries: [], owner_id: '' } },
+            body: path === '/api/v1/account'
+              ? { ok: false, code: 'CORE_NOT_IMPLEMENTED', error: '此功能尚未开放' }
+              : { ok: true, data: { favorites: [], entries: [], owner_id: '' } },
           }),
         accept() {},
         cancel() {},
@@ -41,13 +40,14 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
   const openCore = async () => {
     attempts += 1;
     record('opened');
-    if (scenario === 'failure' && attempts === 1)
+    if (scenario === 'failure' && attempts === 1) {
       throw new Error(
         JSON.stringify({
           status: 500,
           body: { code: 'LIBRARY_STORAGE_UNAVAILABLE', error: '观看记录暂时无法读取，请重试' },
         }),
       );
+    }
     if (scenario === 'late') {
       pending.set(true);
       return new Promise<NativeSession>((resolve) => {
@@ -57,37 +57,34 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
     return session();
   };
   return (
-    <View class="flex-1 bg-background">
+    <View class='flex-1 bg-background'>
       <If when={host.params.presentation !== true}>
-        <View class="flex-row gap-3 p-4">
-          <Button variant="outline" onPress={() => shown.set(false)} accessibilityLabel="移除应用">
+        <View class='flex-row gap-3 p-4'>
+          <Button variant='outline' onPress={() => shown.set(false)} accessibilityLabel='移除应用'>
             {'移除应用'}
           </Button>
           <Button
-            variant="outline"
-
+            variant='outline'
             disabled={!pending()}
             onPress={() => {
               finish?.();
               pending.set(false);
             }}
-            accessibilityLabel="完成启动"
+            accessibilityLabel='完成启动'
           >
             {'完成启动'}
           </Button>
         </View>
-        <Text testID="native-events">{events().join('|') || 'none'}</Text>
+        <Text testID='native-events'>{events().join('|') || 'none'}</Text>
       </If>
       <If when={shown()}>
         {() => (
           <NativeApp
             target={host.params.target === 'tv' ? 'tv' : 'desktop'}
             logoMark={props.logoMark}
-            runtime={
-              scenario === 'http-preview'
-                ? { mode: 'http-preview', coreOrigin: 'http://127.0.0.1:18997' }
-                : { mode: scenario === 'invalid' ? 'unknown' : 'native' }
-            }
+            runtime={scenario === 'http-preview'
+              ? { mode: 'http-preview', coreOrigin: 'http://127.0.0.1:18997' }
+              : { mode: scenario === 'invalid' ? 'unknown' : 'native' }}
             openCore={openCore}
           />
         )}
@@ -105,9 +102,10 @@ function StoreDrainFixture() {
   configureTransport({
     mediaOrigin: 'http://127.0.0.1:18765',
     request(path, _signal, body) {
-      if (path === '/api/v1/library/session')
+      if (path === '/api/v1/library/session') {
         return Promise.resolve({ session_id: 'a'.repeat(32) });
-      if (!body)
+      }
+      if (!body) {
         return Promise.resolve({
           favorites: [],
           entries: [],
@@ -115,6 +113,7 @@ function StoreDrainFixture() {
           logged_in: false,
           sync: { state: 'local', pending: 0 },
         });
+      }
       const position = (body as { position: number }).position;
       record(`writing-${position}`);
       return new Promise((resolve) => {
@@ -153,10 +152,9 @@ function StoreDrainFixture() {
     return <Text>正在观看</Text>;
   }
   return (
-    <View class="flex-1 bg-background">
+    <View class='flex-1 bg-background'>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           configureTransport({
             mediaOrigin: 'http://127.0.0.1:18766',
@@ -167,19 +165,18 @@ function StoreDrainFixture() {
           });
           shown.set(false);
         }}
-        accessibilityLabel="移除应用"
+        accessibilityLabel='移除应用'
       >
         {'移除应用'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           const next = finish;
           finish = undefined;
           next?.();
         }}
-        accessibilityLabel="完成写入"
+        accessibilityLabel='完成写入'
       >
         {'完成写入'}
       </Button>

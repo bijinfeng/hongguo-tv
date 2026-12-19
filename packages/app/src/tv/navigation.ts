@@ -13,20 +13,22 @@ export const tvNavigationPolicy = createTargetPolicy({
   target: 'tv',
   updatePresentation: 'dialog',
   suggestionsActive: (context) =>
-    context.route()?.name === 'browse' &&
-    context.section() === 'search' &&
-    context.lifecycle() === 'active',
+    context.route()?.name === 'browse'
+    && context.section() === 'search'
+    && context.lifecycle() === 'active',
   decideBack(context) {
     const section = context.section();
-    if (section === 'search')
+    if (section === 'search') {
       return {
         kind: 'navigate',
         destination: context.searchSource(),
         restore: context.searchReturn(),
       };
+    }
     if (section === 'calendar') return { kind: 'navigate', destination: 'discover' };
-    if (personalSections.has(section))
+    if (personalSections.has(section)) {
       return { kind: 'navigate', destination: 'mine', restore: context.personalReturn() };
+    }
     if (section === 'home') return { kind: 'confirm-exit' };
     return { kind: 'navigate', destination: 'home' };
   },

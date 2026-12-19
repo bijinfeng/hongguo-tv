@@ -7,9 +7,9 @@ import type {
   ProviderPluginChange,
   ProviderPluginChangeResult,
   ProviderPluginInfo,
-} from '@hongguo/core-client';
+} from '../../core-client/src/index';
 import { errorMessage } from './error-messages';
-import { resolveText, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText } from './i18n';
 
 export type ProviderRegistryState = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -48,16 +48,17 @@ export function createProviderRegistry(
       const seen = new Set<string>();
       const valid = list.providers.filter((provider) => {
         if (
-          !provider ||
-          typeof provider.provider_id !== 'string' ||
-          !provider.provider_id ||
-          typeof provider.display_name !== 'string' ||
-          !provider.display_name ||
-          typeof provider.enabled !== 'boolean' ||
-          typeof provider.capabilities !== 'object' ||
-          seen.has(provider.provider_id)
-        )
+          !provider
+          || typeof provider.provider_id !== 'string'
+          || !provider.provider_id
+          || typeof provider.display_name !== 'string'
+          || !provider.display_name
+          || typeof provider.enabled !== 'boolean'
+          || typeof provider.capabilities !== 'object'
+          || seen.has(provider.provider_id)
+        ) {
           return false;
+        }
         seen.add(provider.provider_id);
         return true;
       });
@@ -98,8 +99,9 @@ export function createProviderRegistry(
         controller.signal,
       );
       if (controller.signal.aborted || disposed) return;
-      if (!info?.provider || info.provider.provider_id !== providerId)
+      if (!info?.provider || info.provider.provider_id !== providerId) {
         throw new Error('来源详情数据无效');
+      }
       details.update((current) => ({ ...current, [providerId]: info }));
       return info;
     } catch (failure) {
@@ -122,10 +124,12 @@ export function createProviderRegistry(
         controller.signal,
         next,
       );
-      if (owner !== actionRevision || controller.signal.aborted || disposed)
+      if (owner !== actionRevision || controller.signal.aborted || disposed) {
         throw new Error('操作已取消');
-      if (result?.provider_id !== next.provider_id && !result?.provider)
+      }
+      if (result?.provider_id !== next.provider_id && !result?.provider) {
         throw new Error('内容源操作数据无效');
+      }
       if (result.provider) {
         details.update((current) => ({
           ...current,

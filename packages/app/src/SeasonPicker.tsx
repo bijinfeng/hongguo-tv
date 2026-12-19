@@ -1,16 +1,16 @@
 import { t } from 'nsh/i18n';
-import { Scroll, View, fontScale, reduceMotion, signal, type ViewRef } from 'nsh';
+import { fontScale, reduceMotion, Scroll, signal, View, type ViewRef } from 'nsh';
 import {
   CardControls,
-  Notice,
-  SeasonChoice,
   controlMetrics,
-  space,
+  Notice,
   type ProductTarget,
-} from '@hongguo/ui';
+  SeasonChoice,
+  space,
+} from '../../ui/src/index';
 
-import { seasonTitle, type SeasonsController } from './seasons';
-import type { Drama, SeriesSeason } from '@hongguo/core-client';
+import { type SeasonsController, seasonTitle } from './seasons';
+import type { Drama, SeriesSeason } from '../../core-client/src/index';
 import { dramaIdentity } from './content-identity';
 import { dramaTitle } from './content-labels';
 
@@ -49,8 +49,8 @@ export function SeasonPicker(props: SeasonPickerProps) {
     row.upcoming
       ? t('season.status.upcoming')
       : !row.playable
-        ? t('season.status.unavailable')
-        : (playbackStatus(row.drama) ?? t('season.status.watchable'));
+      ? t('season.status.unavailable')
+      : (playbackStatus(row.drama) ?? t('season.status.watchable'));
   const missingSource = () => {
     const source = props.seasons.source();
     return source && !props.seasons.items().some((row) => row.drama.series_id === source.series_id)
@@ -61,11 +61,11 @@ export function SeasonPicker(props: SeasonPickerProps) {
     ref?.reveal({ horizontal: 'nearest', vertical: 'nearest', animated: !reduceMotion() });
   return (
     <If when={props.seasons.supported() && (props.seasons.items().length || props.seasons.error())}>
-      <View class="gap-3" testID="season-picker">
+      <View class='gap-3' testID='season-picker'>
         <If when={props.seasons.items().length}>
           <Scroll
             horizontal
-            testID="season-scroll"
+            testID='season-scroll'
             style={{
               height: Math.max(
                 controlMetrics(size()).height * fontScale() + inset() * 2,
@@ -79,13 +79,13 @@ export function SeasonPicker(props: SeasonPickerProps) {
             contentStyle={{ padding: inset() }}
           >
             <View onLayout={({ bounds }) => contentHeight.set(bounds.size.height)}>
-              <CardControls label={t('season.picker')} class="gap-3 flex-nowrap items-start">
+              <CardControls label={t('season.picker')} class='gap-3 flex-nowrap items-start'>
                 <If when={missingSource()}>
                   {(source) => {
                     let ref: ViewRef | undefined;
                     return (
                       <SeasonChoice
-                        testID="season-source"
+                        testID='season-source'
                         size={size()}
                         title={dramaTitle(source().title)}
                         status={playbackStatus(source())}
@@ -100,8 +100,7 @@ export function SeasonPicker(props: SeasonPickerProps) {
                 <Each
                   of={props.seasons.items()}
                   key={(item) =>
-                    JSON.stringify([item.drama.series_id, item.drama.content_type ?? ''])
-                  }
+                    JSON.stringify([item.drama.series_id, item.drama.content_type ?? ''])}
                 >
                   {(item) => {
                     let ref: ViewRef | undefined;

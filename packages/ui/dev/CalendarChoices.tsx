@@ -1,5 +1,5 @@
 import { Button } from 'nsh-longbridge';
-import { Text, View, signal, type ViewRef } from 'nsh';
+import { signal, Text, View, type ViewRef } from 'nsh';
 import { CardControls } from '../src/card-controls';
 import { DateChoice } from '../src/date-choice';
 
@@ -18,9 +18,9 @@ export function CalendarChoices() {
   };
   return (
     <>
-      <View class="flex-1 bg-background p-8 gap-6">
-        <Text class="text-xl text-foreground">日期选择业务组合验收</Text>
-        <CardControls label="示例日期" class="items-start">
+      <View class='flex-1 bg-background p-8 gap-6'>
+        <Text class='text-xl text-foreground'>日期选择业务组合验收</Text>
+        <CardControls label='示例日期' class='items-start'>
           <Each of={['20240228', '20240229', '20240301']}>
             {(value) => (
               <DateChoice
@@ -38,18 +38,18 @@ export function CalendarChoices() {
           </Each>
         </CardControls>
         <DateChoice
-          value="20240301"
-          label="周五"
+          value='20240301'
+          label='周五'
           selected={selected() === '20240301'}
-          testID="date-choice-inline"
+          testID='date-choice-inline'
           onPress={() => choose('20240301')}
         />
-        <View class="flex-row items-start" style={{ height: 108 }}>
+        <View class='flex-row items-start' style={{ height: 108 }}>
           <DateChoice
-            value="20000229"
-            label="周二"
+            value='20000229'
+            label='周二'
             selected={selected() === '20000229'}
-            testID="date-choice-century-leap"
+            testID='date-choice-century-leap'
             onPress={() => choose('20000229')}
           />
           <Each
@@ -67,7 +67,7 @@ export function CalendarChoices() {
             {(value) => (
               <DateChoice
                 value={value()}
-                label="无效日期"
+                label='无效日期'
                 selected={false}
                 testID={`date-choice-invalid-${value()}`}
                 onPress={() => choose(value())}
@@ -75,29 +75,26 @@ export function CalendarChoices() {
             )}
           </Each>
         </View>
-        <View class="flex-row gap-3">
+        <View class='flex-row gap-3'>
           <Button
-            variant="outline"
-
-            testID="date-choice-hold"
+            variant='outline'
+            testID='date-choice-hold'
             onPress={() => accepted.set(false)}
-            accessibilityLabel="暂停接受选择"
+            accessibilityLabel='暂停接受选择'
           >
             {'暂停接受选择'}
           </Button>
           <Button
-            variant="outline"
-
-            testID="date-choice-external"
+            variant='outline'
+            testID='date-choice-external'
             onPress={() => selected.set('20240229')}
-            accessibilityLabel="外部选择闰日"
+            accessibilityLabel='外部选择闰日'
           >
             {'外部选择闰日'}
           </Button>
           <Button
-            variant="outline"
-
-            testID="date-choice-reset"
+            variant='outline'
+            testID='date-choice-reset'
             onPress={() => {
               selected.set('20240228');
               requested.set('none');
@@ -105,14 +102,16 @@ export function CalendarChoices() {
               accepted.set(true);
               first?.focus();
             }}
-            accessibilityLabel="重置并聚焦日期"
+            accessibilityLabel='重置并聚焦日期'
           >
             {'重置并聚焦日期'}
           </Button>
         </View>
-        <Text class="text-base text-foreground">{`selected:${selected()}`}</Text>
-        <Text class="text-base text-foreground">{`requested:${requested()} · presses:${presses()}`}</Text>
-        <Text class="text-base text-foreground">{`focused:${focused()}`}</Text>
+        <Text class='text-base text-foreground'>{`selected:${selected()}`}</Text>
+        <Text class='text-base text-foreground'>
+          {`requested:${requested()} · presses:${presses()}`}
+        </Text>
+        <Text class='text-base text-foreground'>{`focused:${focused()}`}</Text>
       </View>
     </>
   );

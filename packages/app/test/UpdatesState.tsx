@@ -1,11 +1,11 @@
-import { Text, View, cleanup, effect, host, signal, untracked } from 'nsh';
+import { cleanup, effect, host, signal, Text, untracked, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
-import { configureTransport, type HistoryChange } from '@hongguo/core-client';
+import { configureTransport, type HistoryChange } from '../../core-client/src/index';
 import { AppRoot } from '../src/shared/AppRoot';
 import { createStore, type Store } from '../src/store';
 import {
-  createUpdates,
   type AppUpdate,
+  createUpdates,
   type InstallState,
   type UpdateAdapter,
   type Updates,
@@ -71,8 +71,9 @@ function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params
       log('download');
       if (params.presentation) {
         receive(32 * 1048576, example.size);
-        if (params.downloadError)
+        if (params.downloadError) {
           return Promise.reject(new Error('更新下载中断，请检查网络后重试'));
+        }
         return new Promise<void>((resolve) => setTimeout(resolve, 2000));
       }
       progress = receive;
@@ -82,13 +83,12 @@ function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params
         rejectDownload = () => reject(new Error('下载已取消'));
       });
     },
-    cancel:
-      params.presentation && !params.tv
-        ? undefined
-        : () => {
-            log('cancel');
-            if (!params.cancelResolves) rejectDownload();
-          },
+    cancel: params.presentation && !params.tv
+      ? undefined
+      : () => {
+        log('cancel');
+        if (!params.cancelResolves) rejectDownload();
+      },
     async install(): Promise<InstallState> {
       log('install');
       if (params.installFailure) throw new Error('更新包验证失败，请重新下载');
@@ -99,12 +99,12 @@ function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params
     },
     ...(desktop
       ? {
-          async restart(): Promise<InstallState> {
-            log('restart');
-            if (params.restartFailure) throw new Error('立即重启失败，更新仍会在退出应用后完成');
-            return 'installing';
-          },
-        }
+        async restart(): Promise<InstallState> {
+          log('restart');
+          if (params.restartFailure) throw new Error('立即重启失败，更新仍会在退出应用后完成');
+          return 'installing';
+        },
+      }
       : {}),
     async installationState(): Promise<InstallState> {
       if (desktop) return installed ? 'success' : 'installing';
@@ -186,96 +186,88 @@ export function UpdatesStateFixture() {
   }
   return (
     <>
-      <View class="flex-1 bg-background">
+      <View class='flex-1 bg-background'>
         <If when={!host.params.presentation}>
-          <Text testID="state">{`phase:${updates.phase()}`}</Text>
+          <Text testID='state'>{`phase:${updates.phase()}`}</Text>
           <Text>{`bytes:${updates.received()}`}</Text>
           <Text>{fixture.events().join(',')}</Text>
-          <View class="flex-row flex-wrap gap-2">
+          <View class='flex-row flex-wrap gap-2'>
             <Button
-              variant="outline"
-
+              variant='outline'
               onPress={() => fixture.controls.completeCheck()}
-              accessibilityLabel="完成检查"
+              accessibilityLabel='完成检查'
             >
               {'完成检查'}
             </Button>
             <Button
-              variant="outline"
-
+              variant='outline'
               onPress={() => fixture.controls.manualUpdate()}
-              accessibilityLabel="手动更新"
+              accessibilityLabel='手动更新'
             >
               {'手动更新'}
             </Button>
             <Button
-              variant="outline"
+              variant='outline'
               onPress={() => fixture.controls.rejectCheck()}
-              accessibilityLabel="检查失败"
+              accessibilityLabel='检查失败'
             >
               {'检查失败'}
             </Button>
             <Button
-              variant="outline"
-
+              variant='outline'
               onPress={() => {
                 void updates.check();
               }}
-              accessibilityLabel="重复检查"
+              accessibilityLabel='重复检查'
             >
               {'重复检查'}
             </Button>
             <Button
-              variant="outline"
+              variant='outline'
               onPress={() => fixture.controls.completeDownload()}
-              accessibilityLabel="完成下载"
+              accessibilityLabel='完成下载'
             >
               {'完成下载'}
             </Button>
             <Button
-              variant="outline"
-
+              variant='outline'
               onPress={() => fixture.controls.lateProgress()}
-              accessibilityLabel="迟到进度"
+              accessibilityLabel='迟到进度'
             >
               {'迟到进度'}
             </Button>
             <Button
-              variant="outline"
+              variant='outline'
               onPress={() => fixture.controls.progress()}
-              accessibilityLabel="下载进度"
+              accessibilityLabel='下载进度'
             >
               {'下载进度'}
             </Button>
             <Button
-              variant="outline"
-
+              variant='outline'
               onPress={() => fixture.controls.allowSave()}
-              accessibilityLabel="允许保存"
+              accessibilityLabel='允许保存'
             >
               {'允许保存'}
             </Button>
             <Button
-              variant="outline"
-
+              variant='outline'
               onPress={() => fixture.controls.grantPermission()}
-              accessibilityLabel="授权完成"
+              accessibilityLabel='授权完成'
             >
               {'授权完成'}
             </Button>
             <Button
-              variant="outline"
-
+              variant='outline'
               onPress={() => fixture.controls.matchVersion()}
-              accessibilityLabel="实际版本匹配"
+              accessibilityLabel='实际版本匹配'
             >
               {'实际版本匹配'}
             </Button>
             <Button
-              variant="outline"
-
+              variant='outline'
               onPress={() => visible.update((value) => !value)}
-              accessibilityLabel="切换页面"
+              accessibilityLabel='切换页面'
             >
               {'切换页面'}
             </Button>
@@ -285,8 +277,8 @@ export function UpdatesStateFixture() {
         <If
           when={host.params.tv === true}
           else={
-            <View class="flex-1 items-start p-10">
-              <View class="gap-6" style={{ maxWidth: 800 }}>
+            <View class='flex-1 items-start p-10'>
+              <View class='gap-6' style={{ maxWidth: 800 }}>
                 <SettingsAbout
                   updates={updates}
                   updateAction={<UpdateInlineActions updates={updates} />}
@@ -335,14 +327,14 @@ function UpdatesAppContent(props: {
 }) {
   cleanup(props.store.registerPlayerCheckpoint(() => props.fixture.log('save')));
   return (
-    <View class="flex-1 flex-row bg-background">
+    <View class='flex-1 flex-row bg-background'>
       <If when={host.params.sidebar === true}>
         <Sidebar store={props.store} updates={props.updates} />
       </If>
-      <View class="flex-1 gap-3 p-6">
-        <Text testID="state">{`phase:${props.updates.phase()}`}</Text>
-        <Text testID="events">{props.fixture.events().join(',')}</Text>
-        <Text testID="auto-update">{`auto:${props.store.settings.autoUpdate()}`}</Text>
+      <View class='flex-1 gap-3 p-6'>
+        <Text testID='state'>{`phase:${props.updates.phase()}`}</Text>
+        <Text testID='events'>{props.fixture.events().join(',')}</Text>
+        <Text testID='auto-update'>{`auto:${props.store.settings.autoUpdate()}`}</Text>
         <If
           when={props.tv}
           else={<DesktopSettingsUpdates store={props.store} updates={props.updates} />}
@@ -350,32 +342,32 @@ function UpdatesAppContent(props: {
           {() => <TvSettingsUpdates store={props.store} />}
         </If>
         <UpdateInlineActions updates={props.updates} />
-        <View class="flex-row flex-wrap gap-2">
+        <View class='flex-row flex-wrap gap-2'>
           <Button
-            variant="outline"
+            variant='outline'
             onPress={() => props.fixture.controls.completeCheck()}
-            accessibilityLabel="完成检查"
+            accessibilityLabel='完成检查'
           >
             {'完成检查'}
           </Button>
           <Button
-            variant="outline"
+            variant='outline'
             onPress={() => props.fixture.controls.completeDownload()}
-            accessibilityLabel="完成下载"
+            accessibilityLabel='完成下载'
           >
             {'完成下载'}
           </Button>
           <Button
-            variant="outline"
+            variant='outline'
             onPress={() => props.fixture.controls.grantPermission()}
-            accessibilityLabel="授权完成"
+            accessibilityLabel='授权完成'
           >
             {'授权完成'}
           </Button>
           <Button
-            variant="outline"
+            variant='outline'
             onPress={() => props.fixture.controls.matchVersion()}
-            accessibilityLabel="实际版本匹配"
+            accessibilityLabel='实际版本匹配'
           >
             {'实际版本匹配'}
           </Button>
@@ -422,45 +414,41 @@ function SaveFixture() {
       <Text>{events().join(',')}</Text>
       <Text>{store.warning()}</Text>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           void store.save(drama, { index: 1, video_id: '1', locked: false }, 10, 100);
         }}
-        accessibilityLabel="保存第一集"
+        accessibilityLabel='保存第一集'
       >
         {'保存第一集'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           void store.save(drama, { index: 2, video_id: '2', locked: false }, 20, 100);
         }}
-        accessibilityLabel="保存第二集"
+        accessibilityLabel='保存第二集'
       >
         {'保存第二集'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           fail = false;
         }}
-        accessibilityLabel="恢复写入"
+        accessibilityLabel='恢复写入'
       >
         {'恢复写入'}
       </Button>
       <Button
-        variant="outline"
-
+        variant='outline'
         onPress={() => {
           void store.prepareUpdate().then(
             () => result.set('prepared'),
             () => result.set('failed'),
           );
         }}
-        accessibilityLabel="准备更新"
+        accessibilityLabel='准备更新'
       >
         {'准备更新'}
       </Button>

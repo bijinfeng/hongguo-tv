@@ -1,4 +1,4 @@
-import { expect, test, type OpenOptions } from 'nsh/test';
+import { expect, type OpenOptions, test } from 'nsh/test';
 import { open } from './open';
 
 import type { ProductTarget } from '../src/foundation';
@@ -57,8 +57,9 @@ export function registerDateChoiceTests(
       '20240001',
       '20240100',
       '2024-02-29',
-    ])
+    ]) {
       expect(app.shows(`id:date-choice-invalid-${value}`)).toBe(false);
+    }
     await app.press('id:date-choice-century-leap');
     await app.waitFor('text:selected:20000229');
     await app.waitFor('text:requested:20000229 · presses:1');

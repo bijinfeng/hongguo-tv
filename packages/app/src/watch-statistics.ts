@@ -82,15 +82,17 @@ const contentType = (value: WatchContentType | undefined): WatchContentType =>
 export function watchContentType(value: string | undefined): WatchContentType {
   const normalized = value?.trim().toLowerCase() ?? '';
   if (normalized.includes('ai') || normalized === '3') return 'ai';
-  if (normalized.includes('comic') || normalized.includes('漫') || normalized === '1004')
+  if (normalized.includes('comic') || normalized.includes('漫') || normalized === '1004') {
     return 'comic';
+  }
   if (
-    normalized === '1' ||
-    normalized.includes('real') ||
-    normalized.includes('真人') ||
-    normalized.includes('short_play')
-  )
+    normalized === '1'
+    || normalized.includes('real')
+    || normalized.includes('真人')
+    || normalized.includes('short_play')
+  ) {
     return 'real';
+  }
   return 'unknown';
 }
 
@@ -123,13 +125,12 @@ function addSplit(
   let remaining = durationMs;
   while (cursor < endAt && remaining > 0) {
     const boundary = Math.min(endAt, nextLocalMidnight(cursor));
-    const portion =
-      boundary >= endAt
-        ? remaining
-        : Math.min(
-            remaining,
-            Math.max(1, Math.round(((boundary - cursor) / totalElapsed) * durationMs)),
-          );
+    const portion = boundary >= endAt
+      ? remaining
+      : Math.min(
+        remaining,
+        Math.max(1, Math.round(((boundary - cursor) / totalElapsed) * durationMs)),
+      );
     const key = `${day(cursor)}\u0000${type}\u0000${genre ?? ''}`;
     const current = rows.get(key);
     rows.set(key, {
@@ -156,14 +157,14 @@ function addSplit(
 function validScope(scope: WatchStatisticsScope | undefined): scope is WatchStatisticsScope {
   if (!scope) return false;
   return (
-    typeof scope.ownerId === 'string' &&
-    typeof scope.ownerEpoch === 'string' &&
-    typeof scope.revision === 'string' &&
-    scope.ownerId.length <= 128 &&
-    scope.ownerEpoch.length > 0 &&
-    scope.ownerEpoch.length <= 128 &&
-    scope.revision.length > 0 &&
-    scope.revision.length <= 128
+    typeof scope.ownerId === 'string'
+    && typeof scope.ownerEpoch === 'string'
+    && typeof scope.revision === 'string'
+    && scope.ownerId.length <= 128
+    && scope.ownerEpoch.length > 0
+    && scope.ownerEpoch.length <= 128
+    && scope.revision.length > 0
+    && scope.revision.length <= 128
   );
 }
 
@@ -264,26 +265,25 @@ export function createWatchStatisticsCollector(options: WatchStatisticsCollector
   const observe = (sample: WatchPlaybackSample) => {
     if (disposed) return false;
     const scope = options.scope();
-    const eligible =
-      validScope(scope) &&
-      sample.active &&
-      sample.ready &&
-      !sample.paused &&
-      !sample.buffering &&
-      !sample.ended &&
-      !sample.seeking &&
-      Number.isFinite(sample.at) &&
-      Number.isFinite(sample.position) &&
-      sample.position >= 0;
+    const eligible = validScope(scope)
+      && sample.active
+      && sample.ready
+      && !sample.paused
+      && !sample.buffering
+      && !sample.ended
+      && !sample.seeking
+      && Number.isFinite(sample.at)
+      && Number.isFinite(sample.position)
+      && sample.position >= 0;
     if (!eligible) {
       resetAnchor();
       return false;
     }
     if (
-      !anchor ||
-      anchor.scope.ownerId !== scope.ownerId ||
-      anchor.scope.ownerEpoch !== scope.ownerEpoch ||
-      anchor.scope.revision !== scope.revision
+      !anchor
+      || anchor.scope.ownerId !== scope.ownerId
+      || anchor.scope.ownerEpoch !== scope.ownerEpoch
+      || anchor.scope.revision !== scope.revision
     ) {
       anchor = { at: sample.at, position: sample.position, scope };
       return false;
@@ -300,9 +300,9 @@ export function createWatchStatisticsCollector(options: WatchStatisticsCollector
     const genre = validGenre(sample.genre);
     if (!pendingScope) pendingScope = scope;
     if (
-      pendingScope.ownerId !== scope.ownerId ||
-      pendingScope.ownerEpoch !== scope.ownerEpoch ||
-      pendingScope.revision !== scope.revision
+      pendingScope.ownerId !== scope.ownerId
+      || pendingScope.ownerEpoch !== scope.ownerEpoch
+      || pendingScope.revision !== scope.revision
     ) {
       // The previous scope must be flushed explicitly before a new scope can add rows.
       void flush(true);

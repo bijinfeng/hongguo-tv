@@ -7,16 +7,11 @@ runs:
   steps:
     - id: toolchain
       shell: bash
-      run: |
-        node --input-type=module - <<'NODE'
-        import fs from 'node:fs';
-        const tools = JSON.parse(fs.readFileSync('tooling/tv-toolchain.json'));
-        fs.appendFileSync(process.env.GITHUB_OUTPUT, `jdk=${tools.jdk.version}\nplatform=${tools.android.platform}\nbuild_tools=${tools.android.buildTools}\nndk=${tools.android.ndk}\ntargets=${tools.rustTargets.join(' ')}\n`);
-        NODE
+      run: cargo xtask tv env
     - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
       with:
         distribution: temurin
-        java-version: '17'
+        java-version: ${{ steps.toolchain.outputs.gradle_jdk }}
     - shell: bash
       run: echo "TV_JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
     - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5

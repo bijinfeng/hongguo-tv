@@ -1,6 +1,6 @@
 import { expect, test } from 'nsh/test';
 import { signal } from 'nsh';
-import type { Account, WatchStatisticsSnapshot } from '@hongguo/core-client';
+import type { Account, WatchStatisticsSnapshot } from '../../core-client/src/index';
 import {
   createWatchStatisticsCollector,
   type WatchStatisticsBatch,
@@ -188,10 +188,11 @@ export function registerWatchStatisticsTests() {
     const state = createWatchStatisticsState(() => account(), {
       read: () => {
         reads++;
-        if (reads === 1)
+        if (reads === 1) {
           return new Promise<WatchStatisticsSnapshot>((resolve) => {
             release = resolve;
           });
+        }
         return Promise.resolve(newer);
       },
       append: async () => ({ snapshot: old }),

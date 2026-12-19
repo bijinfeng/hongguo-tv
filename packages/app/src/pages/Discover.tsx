@@ -33,7 +33,7 @@ export function DiscoverResults(props: {
     <Page
       onEmptyFocus={props.store.focusPrimary}
       active={props.store.activePage('discover')}
-      testID="category-results"
+      testID='category-results'
       collection={category.key()}
       label={t('browse.collectionLabel')}
       items={category.data()?.items ?? []}
@@ -42,8 +42,7 @@ export function DiscoverResults(props: {
       onSource={props.store.categorySource}
       focusGuard={props.store.focusGuard}
       caption={(drama) =>
-        drama.episode_count ? t('browse.episodes', { count: drama.episode_count }) : undefined
-      }
+        drama.episode_count ? t('browse.episodes', { count: drama.episode_count }) : undefined}
       onOpen={(drama, restore) => {
         category.selected.set(drama.series_id);
         props.store.open(drama, restore);

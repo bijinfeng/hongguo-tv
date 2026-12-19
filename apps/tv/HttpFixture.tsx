@@ -1,7 +1,7 @@
 import { host, mount } from 'nsh';
 import { subscribeFocus } from './focus';
-import { App } from '@hongguo/app/tv';
-import { configureClient } from '@hongguo/core-client';
+import { App } from '../../packages/app/src/tv/index';
+import { configureClient } from '../../packages/core-client/src/index';
 import logoMark from './assets/hongguo-logo.png';
 
 // Explicit headless HTTP fixture; product packaging always uses App.tsx.

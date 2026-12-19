@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
-import { SettingsToggleRow, focusClass } from '@hongguo/ui';
+import { focusClass, SettingsToggleRow } from '../../../../ui/src/index';
 import { updateStatusCopy } from '../../updates-flow';
 
 import type { ViewRef } from 'nsh';
@@ -18,15 +18,15 @@ export function SettingsUpdates(props: { store: Store }) {
     <SettingsToggleRow
       label={t('settings.updates.autoUpdate')}
       description={t('settings.updates.autoUpdateDescriptionTv')}
-      rowTestID="settings-auto-updates-row"
-      testID="settings-auto-updates"
+      rowTestID='settings-auto-updates-row'
+      testID='settings-auto-updates'
       checked={props.store.settings.autoUpdate()}
       disabled={!props.store.settings.loaded()}
       tv
       onChange={(checked) => props.store.settings.setAutoUpdate(checked)}
-      error={
-        props.store.settings.failedKey() === 'autoUpdate' ? props.store.settings.error() : undefined
-      }
+      error={props.store.settings.failedKey() === 'autoUpdate'
+        ? props.store.settings.error()
+        : undefined}
       onRetry={props.store.settings.retry}
       retryLabel={t('settings.action.retrySave')}
     />
@@ -39,13 +39,12 @@ export function TvUpdateEntry(props: { store: Store }) {
   return (
     <Button
       class={focusClass()}
-      testID="settings-check-updates"
+      testID='settings-check-updates'
       ref={(ref) => {
         entry = ref;
       }}
-
-      variant="ghost"
-      size="sm"
+      variant='ghost'
+      size='sm'
       onPress={() => props.store.openUpdateDialog(() => entry?.focus())}
       accessibilityLabel={t('settings.updates.check')}
     >

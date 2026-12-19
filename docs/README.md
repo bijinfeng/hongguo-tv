@@ -15,7 +15,7 @@
 | 发行、更新与供应链     | [RELEASE](./RELEASE.md)、发布工作流与 `tooling/`                                              |
 | 需求演进               | [OpenSpec 主规范](../openspec/specs)、[活跃变更](../openspec/changes)                         |
 
-代码、脚本和生成物优先于文档复述：版本读版本文件，命令读 `package.json` 与 `tooling/`，字段和状态机读源码及 OpenSpec。
+代码、脚本和生成物优先于文档复述：版本读版本文件与 `tooling/tools.json`，命令读 `tooling/xtask`，字段和状态机读源码及 OpenSpec。
 
 ## 维护规则
 

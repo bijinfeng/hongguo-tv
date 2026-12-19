@@ -21,8 +21,9 @@ export async function measureLaneTarget(
   const size = target.bounds.size[dimension];
   const viewportStart = viewport.pagePosition[axis];
   const viewportSize = viewport.bounds.size[dimension];
-  if (collectionTargetVisible(start, size, viewportStart, viewportSize, 6))
+  if (collectionTargetVisible(start, size, viewportStart, viewportSize, 6)) {
     return { visible: true };
+  }
   if (!position) return { visible: false };
   // Center the card, not its row: another slot may make that row taller than the card.
   return {

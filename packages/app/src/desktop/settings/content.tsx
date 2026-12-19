@@ -1,4 +1,4 @@
-import { SettingsDivider, space } from '@hongguo/ui';
+import { SettingsDivider, space } from '../../../../ui/src/index';
 import { SettingsContent as SharedSettingsContent } from '../../pages/settings/content';
 import { SettingsAbout } from '../../pages/settings/about';
 import { UpdateInlineActions } from '../../pages/updates/UpdateInline';
@@ -19,11 +19,9 @@ const desktopSections: SettingsSectionRenderers = {
   about: (props: SettingsSectionProps) => (
     <SettingsAbout
       updates={props.updates}
-      updateAction={
-        props.updates ? (
-          <UpdateInlineActions updates={props.updates} focusGuard={props.store.focusGuard} />
-        ) : undefined
-      }
+      updateAction={props.updates
+        ? <UpdateInlineActions updates={props.updates} focusGuard={props.store.focusGuard} />
+        : undefined}
     >
       <If when={!!props.updates}>
         <SettingsDivider />

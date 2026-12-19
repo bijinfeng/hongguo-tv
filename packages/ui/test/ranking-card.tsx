@@ -1,4 +1,4 @@
-import { expect, test, type OpenOptions } from 'nsh/test';
+import { expect, type OpenOptions, test } from 'nsh/test';
 import { open } from './open';
 
 import type { ProductTarget } from '../src/foundation';
@@ -77,8 +77,9 @@ export function registerRankingCardTests(
     ];
     for (const [key, title, action] of unranked) {
       // Keep the contract reachable when the host only reports visible scroll contents.
-      for (let attempt = 0; !app.shows(`label:${title}，${action}`) && attempt < 8; attempt++)
+      for (let attempt = 0; !app.shows(`label:${title}，${action}`) && attempt < 8; attempt++) {
         await app.scroll('id:ranking-scroll', 200);
+      }
       expect(app.count(`id:ranking-row-${key}`)).toBe(1);
       expect(app.count(`role:button[${title}，${action}]`)).toBe(1);
       expect(app.shows(`label:${title}，${action}`)).toBe(true);

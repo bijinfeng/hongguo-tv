@@ -1,7 +1,6 @@
-import { text, type LocalizedText } from './i18n';
+import { type LocalizedText, text } from './i18n';
 
 // Ordinary queries reject the same C0/C1 controls as the Rust boundary.
-// oxlint-disable-next-line no-control-regex
 const controls = /[\u0000-\u001f\u007f-\u009f]/;
 
 /** Match Rust's Unicode whitespace without silently stripping non-whitespace BOMs. */
@@ -15,8 +14,9 @@ export function validateSearchInput(value: string): {
   if (controls.test(value)) return { query: '', error: text('search.validation.controlChars') };
   const query = trimSearchInput(value.replace(/\p{White_Space}+/gu, ' '));
   if (!query) return { query: '', error: undefined };
-  if ([...query].length > 80 || query.length > 100)
+  if ([...query].length > 80 || query.length > 100) {
     return { query: '', error: text('search.validation.tooLong') };
+  }
   return { query, error: undefined };
 }
 

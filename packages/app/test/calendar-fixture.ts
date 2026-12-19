@@ -1,5 +1,5 @@
 import type { StubRequest, StubResponse } from 'nsh/test';
-import type { CalendarItem, Drama } from '@hongguo/core-client';
+import type { CalendarItem, Drama } from '../../core-client/src/index';
 
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
 const bad = (error: string, status = 400): StubResponse => ({ status, body: { ok: false, error } });
@@ -25,18 +25,17 @@ export function calendarFixture(
   let terminalReads = 0;
   let failedMore = false;
   const knownDrama = (id: string) =>
-    ['101', '102', '111', '201', '202', '211'].includes(id) ||
-    (options.longLists === true && /^[567](?:[0-4]\d|5[01])$/.test(id));
+    ['101', '102', '111', '201', '202', '211'].includes(id)
+    || (options.longLists === true && /^[567](?:[0-4]\d|5[01])$/.test(id));
   const summary = (id: string): Drama => ({
     series_id: id,
-    title:
-      id === '101'
-        ? '春山不负'
-        : id === '111'
-          ? '明日春山'
-          : id === '201'
-            ? '重返 1998'
-            : `日历故事 ${id}`,
+    title: id === '101'
+      ? '春山不负'
+      : id === '111'
+      ? '明日春山'
+      : id === '201'
+      ? '重返 1998'
+      : `日历故事 ${id}`,
     cover: options.coverOrigin ? `${options.coverOrigin}/calendar-cover/${Number(id) % 4}` : '',
     intro: '用于验收的合成故事，不连接真实预约或账号。',
     episode_count: 2,
@@ -52,8 +51,8 @@ export function calendarFixture(
       title: options.longAnnouncement
         ? '重返故乡之后与春山重逢的漫长故事'.repeat(4)
         : id === '301'
-          ? '明日预告'
-          : `待上线 ${id}`,
+        ? '明日预告'
+        : `待上线 ${id}`,
       cover: options.coverOrigin ? `${options.coverOrigin}/calendar-cover/2` : '',
       intro: options.longAnnouncement
         ? '春山与故乡的故事，等待下一次相逢。'.repeat(200)
@@ -81,7 +80,7 @@ export function calendarFixture(
     }
     reads.push(path);
     if (request.body) return bad('GET request bodies are not accepted');
-    if (url.pathname === '/api/v1/providers')
+    if (url.pathname === '/api/v1/providers') {
       return ok({
         providers: [
           {
@@ -109,18 +108,23 @@ export function calendarFixture(
           },
         ],
       });
+    }
     if (url.pathname === '/api/v1/library') return ok({ owner_id: '', favorites: [], entries: [] });
-    if (url.pathname === '/api/v1/account')
+    if (url.pathname === '/api/v1/account') {
       return ok({
         logged_in: false,
         sync: { state: 'local', pending: 0 },
         qr_login_available: false,
       });
-    if (url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions')
+    }
+    if (
+      url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions'
+    ) {
       return ok({ items: [] });
+    }
     if (url.pathname === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
     // The home page's catalog band loads alongside the calendar view; it is read-only here.
-    if (url.pathname === '/api/v1/category')
+    if (url.pathname === '/api/v1/category') {
       return ok({
         items: [summary('101')],
         filters: [],
@@ -128,7 +132,8 @@ export function calendarFixture(
         session_id: 'calendar-home-catalog',
         next_offset: 0,
       });
-    if (url.pathname === '/api/v1/lists/recommend')
+    }
+    if (url.pathname === '/api/v1/lists/recommend') {
       return ok({
         channel: url.searchParams.get('channel'),
         items: [summary('101')],
@@ -138,15 +143,16 @@ export function calendarFixture(
         feed_plan: '456',
         session_id: 'home-fixture',
       });
+    }
     if (url.pathname === '/api/v1/series/seasons') {
       const seriesIds = url.searchParams.getAll('series_id');
       const providerIds = url.searchParams.getAll('provider_id');
       if (
-        [...url.searchParams.entries()].length !== seriesIds.length + providerIds.length ||
-        seriesIds.length !== 1 ||
-        !knownDrama(seriesIds[0]) ||
-        providerIds.length > 1 ||
-        providerIds.some((providerId) => providerId !== 'hongguo')
+        [...url.searchParams.entries()].length !== seriesIds.length + providerIds.length
+        || seriesIds.length !== 1
+        || !knownDrama(seriesIds[0])
+        || providerIds.length > 1
+        || providerIds.some((providerId) => providerId !== 'hongguo')
       ) {
         unknown.push(path);
         return bad('Unexpected seasonless calendar drama identity or parameters');
@@ -166,32 +172,34 @@ export function calendarFixture(
       if (!schema.dates.includes(date)) return bad('Unexpected calendar date');
       const offset = url.searchParams.get('offset');
       if (offset === null) {
-        if (url.searchParams.has('subscribe_offset') || url.searchParams.has('session_id'))
+        if (url.searchParams.has('subscribe_offset') || url.searchParams.has('session_id')) {
           return bad('First calendar page must omit continuation');
+        }
         return ok({
-          items:
-            options.emptyTomorrow && date === '20261115'
-              ? []
-              : options.longLists
-                ? [
-                    ...(date === '20261114'
-                      ? [released('101'), upcoming('301')]
-                      : [released('111'), upcoming('311')]),
-                    ...Array.from({ length: 52 }, (_, i) =>
-                      released(String((date === '20261114' ? 500 : 600) + i)),
-                    ),
-                  ]
-                : date === '20261114'
-                  ? [released('101'), upcoming('301')]
-                  : [released('111'), upcoming('311')],
+          items: options.emptyTomorrow && date === '20261115'
+            ? []
+            : options.longLists
+            ? [
+              ...(date === '20261114'
+                ? [released('101'), upcoming('301')]
+                : [released('111'), upcoming('311')]),
+              ...Array.from(
+                { length: 52 },
+                (_, i) => released(String((date === '20261114' ? 500 : 600) + i)),
+              ),
+            ]
+            : date === '20261114'
+            ? [released('101'), upcoming('301')]
+            : [released('111'), upcoming('311')],
           has_more: date === '20261114',
           next_offset: 45,
           session_id: date === '20261114' ? 'calendar-14' : 'calendar-15',
           calendar: schema,
         });
       }
-      if (date !== '20261114' || url.searchParams.get('session_id') !== 'calendar-14')
+      if (date !== '20261114' || url.searchParams.get('session_id') !== 'calendar-14') {
         return bad('Unexpected calendar continuation owner');
+      }
       if (offset === '45' && !url.searchParams.has('subscribe_offset')) {
         if (!failedMore) {
           failedMore = true;
@@ -206,7 +214,7 @@ export function calendarFixture(
           calendar: schema,
         });
       }
-      if (offset === '24' && url.searchParams.get('subscribe_offset') === '23')
+      if (offset === '24' && url.searchParams.get('subscribe_offset') === '23') {
         return ok({
           items: [],
           has_more: true,
@@ -215,6 +223,7 @@ export function calendarFixture(
           session_id: 'calendar-14',
           calendar: schema,
         });
+      }
       if (offset === '60' && url.searchParams.get('subscribe_offset') === '23') {
         terminalReads += 1;
         return { ...terminal(), delay: options.terminalDelayMs ?? 0 };
@@ -225,7 +234,7 @@ export function calendarFixture(
       const gender = url.searchParams.get('gender');
       if (!['0', '1', '2'].includes(gender ?? '')) return bad('Unexpected new-series audience');
       const offset = url.searchParams.get('offset');
-      if (offset === null)
+      if (offset === null) {
         return ok({
           items: options.longLists
             ? Array.from({ length: 52 }, (_, i) => summary(String(700 + i)))
@@ -234,13 +243,15 @@ export function calendarFixture(
           next_offset: 12,
           session_id: `new-${gender}`,
         });
-      if (offset === '12' && url.searchParams.get('session_id') === `new-${gender}`)
+      }
+      if (offset === '12' && url.searchParams.get('session_id') === `new-${gender}`) {
         return ok({
           items: [summary('202')],
           has_more: false,
           next_offset: 24,
           session_id: `new-${gender}`,
         });
+      }
       return bad('Unexpected new-series continuation');
     }
     unknown.push(path);

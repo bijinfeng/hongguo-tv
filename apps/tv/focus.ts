@@ -1,5 +1,5 @@
 import { host } from 'nsh';
-import { subscribeFocusEvents, type FocusEventListen } from '@hongguo/app/tv';
+import { type FocusEventListen, subscribeFocusEvents } from '../../packages/app/src/tv/index';
 
 /** Public Android focus IDs, forwarded without UI or business decisions. */
 export function subscribeFocus(receive: (id: string | undefined) => void) {

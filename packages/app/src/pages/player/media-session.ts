@@ -1,9 +1,9 @@
-import { CoreError } from '@hongguo/core-client';
+import { CoreError } from '../../../../core-client/src/index';
 import { playbackLease } from '../../playback';
 import { errorMessage } from '../../error-messages';
-import { text, type LocalizedText } from '../../i18n';
+import { type LocalizedText, text } from '../../i18n';
 import { reportFailure } from '../../diagnostics';
-import { prepareErrorCodes, type Media, type Representation } from './media';
+import { type Media, prepareErrorCodes, type Representation } from './media';
 
 /** The writable media signals the lease owns; the page only reads them. */
 export interface MediaLeaseSink {
@@ -44,12 +44,12 @@ export function createMediaLease(sink: MediaLeaseSink) {
       const failure = reason instanceof CoreError ? reason : undefined;
       const status = failure?.status;
       console.warn('播放准备失败', {
-        status:
-          status !== undefined && Number.isInteger(status) && status >= 100 && status <= 599
-            ? status
-            : undefined,
-        code:
-          failure && prepareErrorCodes.has(failure.code) ? failure.code : 'PLAYBACK_UNKNOWN_ERROR',
+        status: status !== undefined && Number.isInteger(status) && status >= 100 && status <= 599
+          ? status
+          : undefined,
+        code: failure && prepareErrorCodes.has(failure.code)
+          ? failure.code
+          : 'PLAYBACK_UNKNOWN_ERROR',
       });
       reportFailure('playback', '准备播放', reason);
       sink.preparing.set(false);
@@ -64,7 +64,7 @@ export function createMediaLease(sink: MediaLeaseSink) {
       void info
         .release()
         .catch(() =>
-          console.warn('Playback resource release failed; core idle expiry remains active'),
+          console.warn('Playback resource release failed; core idle expiry remains active')
         );
     },
   });

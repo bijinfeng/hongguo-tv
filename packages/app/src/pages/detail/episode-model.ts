@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import type { Episode } from '@hongguo/core-client';
+import type { Episode } from '../../../../core-client/src/index';
 import { providerId } from '../../content-identity';
 
 /** Detail keeps the same bounded range size on both targets. */
@@ -13,9 +13,9 @@ export const episodeMatches = (
   episode: Episode,
   candidate?: { provider_id?: string; video_id?: string },
 ) =>
-  !!candidate?.video_id &&
-  providerId(episode) === (candidate.provider_id ?? 'hongguo') &&
-  episode.video_id === candidate.video_id;
+  !!candidate?.video_id
+  && providerId(episode) === (candidate.provider_id ?? 'hongguo')
+  && episode.video_id === candidate.video_id;
 
 export function episodePageCount(count: number, pageSize = DETAIL_EPISODES_PER_PAGE) {
   return Math.max(1, Math.ceil(count / pageSize));

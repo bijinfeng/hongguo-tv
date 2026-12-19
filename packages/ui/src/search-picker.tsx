@@ -1,12 +1,12 @@
 import { Icon } from 'nsh-icon';
 import {
+  createMotion,
+  type JSX,
   Overlay,
+  reduceMotion,
   Scroll,
   Text,
   View,
-  createMotion,
-  reduceMotion,
-  type JSX,
   type ViewRef,
 } from 'nsh';
 import { t } from 'nsh/i18n';
@@ -39,15 +39,15 @@ export function SearchPicker(props: {
   return (
     <Overlay
       anchor={props.anchor}
-      placement="bottom"
-      align="start"
+      placement='bottom'
+      align='start'
       offset={8}
       margin={12}
       onPressOutside={props.onDismiss}
       onCancel={props.onCancel}
     >
       <View
-        testID="search-suggestions"
+        testID='search-suggestions'
         style={{
           ...motion.style,
           width: props.width,
@@ -56,11 +56,11 @@ export function SearchPicker(props: {
           borderRadius: radius('xl'),
           borderWidth: border,
         }}
-        class="border-border bg-card"
+        class='border-border bg-card'
       >
         <Scroll
-          testID="focus-surface-search-suggestions"
-          class="shrink"
+          testID='focus-surface-search-suggestions'
+          class='shrink'
           contentStyle={{ width: '100%' }}
         >
           <CardControls
@@ -90,7 +90,7 @@ export function SearchSuggestionRow(props: {
   const member = useCardControl(() => true);
   return (
     <Button
-      variant="ghost"
+      variant='ghost'
       ref={(ref) => {
         if (member) member.ref = ref;
         props.rowRef(ref);
@@ -110,8 +110,8 @@ export function SearchSuggestionRow(props: {
       class={`w-full ${focusClass('row')}`}
     >
       <Icon icon={props.icon} size={controlMetrics().iconSize} />
-      <View class="flex-1 min-w-0 flex-row items-center" style={{ gap: space('xs') }}>
-        <Text class="flex-1" style={{ numberOfLines: 1 }}>
+      <View class='flex-1 min-w-0 flex-row items-center' style={{ gap: space('xs') }}>
+        <Text class='flex-1' style={{ numberOfLines: 1 }}>
           {props.label}
         </Text>
         <If when={props.meta}>

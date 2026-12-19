@@ -1,27 +1,27 @@
 import { t } from 'nsh/i18n';
 import {
-  Scroll,
-  View,
-  signal,
   cleanup,
-  effect,
-  lifecycle,
-  keymap,
-  untracked,
   colorScheme,
-  token,
-  windowSize,
-  type VideoRef,
-  type ViewRef,
+  effect,
   type JSX,
+  keymap,
+  lifecycle,
+  Scroll,
+  signal,
+  token,
+  untracked,
+  type VideoRef,
+  View,
+  type ViewRef,
+  windowSize,
 } from 'nsh';
 import type { PlayerWindow } from '../shared/player-window';
 import { Icon } from 'nsh-icon';
-import { play, type Drama, type Episode } from '@hongguo/core-client';
+import { type Drama, type Episode, play } from '../../../core-client/src/index';
 import { type Store } from '../store';
 import { playbackActivity } from '../playback';
 import { dramaIdentity, episodeIdentity as contentEpisodeIdentity } from '../content-identity';
-import { resolveText, text, type LocalizedText } from '../i18n';
+import { type LocalizedText, resolveText, text } from '../i18n';
 import { createPlayerStatistics } from './player/statistics';
 import { actorName, dramaTitle } from '../content-labels';
 import { createMediaLease } from './player/media-session';
@@ -33,25 +33,25 @@ import { createSeasonDetail, seasonEpisode } from '../season-detail';
 import { ThemeScope } from 'nsh-longbridge';
 import {
   BackButton,
-  Notice,
+  cinemaBackdropFilter,
   CinemaButton,
   CinemaChips,
-  CinemaSlider,
-  CinemaMenu,
   CinemaControls,
-  CinemaText,
+  CinemaMenu,
+  CinemaSettingRow,
+  CinemaSlider,
   CinemaStage,
   CinemaStageAction,
-  CinemaSettingRow,
-  EpisodePanel,
-  UiText,
-  cinemaBackdropFilter,
-  useErrorToast,
+  CinemaText,
   controlMetrics,
+  EpisodePanel,
+  Notice,
   radius,
   safeFrameInsets,
   space,
-} from '@hongguo/ui';
+  UiText,
+  useErrorToast,
+} from '../../../ui/src/index';
 import { SeasonEpisodes, type SeasonEpisodesProps } from './player/SeasonEpisodes';
 import { PlayerActions } from './player/PlayerActions';
 import { PlayerEpisodeRail, type PlayerEpisodeRailProps } from './player/PlayerEpisodeRail';
@@ -62,10 +62,10 @@ import {
   playerEpisodeLabelWidth,
   playerGutter,
   playerRailWidth,
+  type PlayerViewLayout,
   stackedPictureHeight,
   stackedPlayer,
   theatrePictureHeight,
-  type PlayerViewLayout,
 } from './player/layout';
 import {
   ChevronLeft,
@@ -81,11 +81,11 @@ import {
   X,
 } from 'nsh-icon-lucide';
 import {
-  MediaView,
   failureMarkSide,
+  MediaView,
   overlayMeasure,
-  videoErrorCodes,
   type Representation,
+  videoErrorCodes,
 } from './player/media';
 
 type TvLayer = 'hidden' | 'controls' | 'seek-preview' | 'episode-panel';
@@ -139,7 +139,7 @@ export function Player(props: {
     props.store.request,
     () => props.drama,
     active,
-    () => props.store.providerSupports(props.drama.provider_id, 'seasons'),
+    () => props.store.providerSupports(props.drama.provider_id, 'seasons') === true,
   );
   const seasonDetail = createSeasonDetail(props.store.request, seasons, active);
   let disposed = false;
@@ -204,8 +204,8 @@ export function Player(props: {
     fullScreen()
       ? fullScreenPictureHeight()
       : stacked()
-        ? stackedPictureHeight(contentWidth())
-        : theatrePictureHeight();
+      ? stackedPictureHeight(contentWidth())
+      : theatrePictureHeight();
   let video: VideoRef | undefined;
   let playRef: ViewRef | undefined;
   let panelRef: ViewRef | undefined;
@@ -249,12 +249,14 @@ export function Player(props: {
   /** Real cast when the detail supplied it; otherwise the service's own genre tags. */
   const stageBadges = () => {
     const detail = seasonDetail.drama();
-    const actors =
-      detail && 'actors' in detail && Array.isArray(detail.actors) ? detail.actors : [];
-    if (actors.length > 0)
+    const actors = detail && 'actors' in detail && Array.isArray(detail.actors)
+      ? detail.actors
+      : [];
+    if (actors.length > 0) {
       return actors
         .slice(0, 3)
         .map((actor) => t('player.actorBadge', { name: actorName(actor.name) }));
+    }
     return (props.drama.tags ?? []).slice(0, 3);
   };
   const { session, statistics, statisticsSampleTime } = createPlayerStatistics(
@@ -317,8 +319,9 @@ export function Player(props: {
     if (!episode) return;
     cancelSuccessor();
     if (
-      dramaIdentity(drama) === dramaIdentity(props.drama) &&
-      contentEpisodeIdentity(drama, episode) === contentEpisodeIdentity(props.drama, props.episode)
+      dramaIdentity(drama) === dramaIdentity(props.drama)
+      && contentEpisodeIdentity(drama, episode)
+        === contentEpisodeIdentity(props.drama, props.episode)
     ) {
       closePanel();
       return;
@@ -331,11 +334,12 @@ export function Player(props: {
   const selectEpisode = (drama: Drama, episode: Episode) => {
     cancelSuccessor();
     if (
-      !seasonDetail.drama() ||
-      dramaIdentity(seasonDetail.drama()!) !== dramaIdentity(drama) ||
-      seasons.selectedId() !== drama.series_id
-    )
+      !seasonDetail.drama()
+      || dramaIdentity(seasonDetail.drama()!) !== dramaIdentity(drama)
+      || seasons.selectedId() !== drama.series_id
+    ) {
       return;
+    }
     startEpisode(drama, episode);
   };
   const nextEpisode = () => {
@@ -345,30 +349,33 @@ export function Player(props: {
   };
   const nextSeason = async (retry = false) => {
     if (
-      disposed ||
-      !active() ||
-      lifecycle() !== 'active' ||
-      error() ||
-      !completed() ||
-      !isFinalEpisode(props.drama, props.episode)
-    )
+      disposed
+      || !active()
+      || lifecycle() !== 'active'
+      || error()
+      || !completed()
+      || !isFinalEpisode(props.drama, props.episode)
+    ) {
       return;
+    }
     const revision = ++successorRevision;
     const drama = props.drama;
     const episode = props.episode;
     const result = await (retry ? seasons.retryNext() : seasons.next(drama, episode));
     if (
-      !result ||
-      disposed ||
-      revision !== successorRevision ||
-      !active() ||
-      lifecycle() !== 'active' ||
-      error() ||
-      !completed() ||
-      dramaIdentity(props.drama) !== dramaIdentity(drama) ||
-      contentEpisodeIdentity(props.drama, props.episode) !== contentEpisodeIdentity(drama, episode)
-    )
+      !result
+      || disposed
+      || revision !== successorRevision
+      || !active()
+      || lifecycle() !== 'active'
+      || error()
+      || !completed()
+      || dramaIdentity(props.drama) !== dramaIdentity(drama)
+      || contentEpisodeIdentity(props.drama, props.episode)
+        !== contentEpisodeIdentity(drama, episode)
+    ) {
       return;
+    }
     startEpisode(result.drama, result.episode);
   };
   const toggle = () => {
@@ -577,20 +584,21 @@ export function Player(props: {
   });
   effect(() => {
     if (
-      !active() ||
-      layer() !== 'controls' ||
-      paused() ||
-      !enabled() ||
-      buffering() ||
-      panel() ||
-      more() ||
-      menuOpen() ||
-      preview() !== undefined ||
-      keyboardEngaged() ||
-      controlsHovered() ||
-      completed()
-    )
+      !active()
+      || layer() !== 'controls'
+      || paused()
+      || !enabled()
+      || buffering()
+      || panel()
+      || more()
+      || menuOpen()
+      || preview() !== undefined
+      || keyboardEngaged()
+      || controlsHovered()
+      || completed()
+    ) {
       return;
+    }
     interaction();
     const timer = setTimeout(() => hideControls(tv), props.layout.hideDelay);
     return () => clearTimeout(timer);
@@ -642,14 +650,15 @@ export function Player(props: {
   });
   effect(() => {
     if (
-      !props.layout.previewKeys ||
-      !active() ||
-      panel() ||
-      more() ||
-      menuOpen() ||
-      (layer() !== 'hidden' && layer() !== 'seek-preview')
-    )
+      !props.layout.previewKeys
+      || !active()
+      || panel()
+      || more()
+      || menuOpen()
+      || (layer() !== 'hidden' && layer() !== 'seek-preview')
+    ) {
       return;
+    }
     const removers = [
       keymap.bind('left', () => previewSeek(-10), { when: 'notEditing', repeat: true }),
       keymap.bind('right', () => previewSeek(10), { when: 'notEditing', repeat: true }),
@@ -689,15 +698,15 @@ export function Player(props: {
   );
 
   return (
-    <ThemeScope appearance={colorScheme()} testID="player" class="flex-1 bg-background">
+    <ThemeScope appearance={colorScheme()} testID='player' class='flex-1 bg-background'>
       <If when={props.layout.transport && !fullScreen()}>
         <View
-          testID="player-heading"
-          class="flex-row items-center shrink-0"
+          testID='player-heading'
+          class='flex-row items-center shrink-0'
           style={{ paddingHorizontal: gutter(), paddingVertical: space('sm'), gap: space('sm') }}
         >
           <CinemaButton
-            testID="player-back"
+            testID='player-back'
             icon={ChevronLeft}
             iconOnly
             transport
@@ -706,7 +715,7 @@ export function Player(props: {
             onPress={leave}
           />
           <View
-            class="flex-1 min-w-0"
+            class='flex-1 min-w-0'
             style={{ gap: space('xxs') }}
             accessible
             accessibilityLabel={t('player.heading', {
@@ -715,15 +724,15 @@ export function Player(props: {
               episode: props.episode.index,
             })}
           >
-            <CinemaText testID="player-heading-meta" appearance="page" variant="time" lines={1}>
+            <CinemaText testID='player-heading-meta' appearance='page' variant='time' lines={1}>
               {playbackMeta()}
             </CinemaText>
           </View>
         </View>
       </If>
       <Scroll
-        testID="player-media-scroll"
-        class="flex-1 min-h-0 min-w-0"
+        testID='player-media-scroll'
+        class='flex-1 min-h-0 min-w-0'
         contentStyle={{
           width: '100%',
           flexGrow: 1,
@@ -741,8 +750,8 @@ export function Player(props: {
             style={tv ? { height: '100%' } : undefined}
           >
             <View
-              testID="player-media-frame"
-              class="relative bg-cinema overflow-hidden"
+              testID='player-media-frame'
+              class='relative bg-cinema overflow-hidden'
               onMouseMove={tv ? undefined : revealControls}
               style={{
                 height: tv ? '100%' : undefined,
@@ -757,7 +766,7 @@ export function Player(props: {
                 posterVisible={!loaded()}
                 height={tv ? windowSize().height : stageHeight()}
               >
-                <View class="absolute inset-0">
+                <View class='absolute inset-0'>
                   <Each of={media() ? [media()!] : []} key={(value) => value.revision}>
                     {(value) => (
                       <MediaView
@@ -778,19 +787,17 @@ export function Player(props: {
                           const resume = props.store.settings.rememberPosition()
                             ? props.store.resume(props.drama)
                             : undefined;
-                          const saved =
-                            dramaIdentity(resume?.drama ?? props.drama) ===
-                              dramaIdentity(props.drama) &&
-                            resume?.video_id === props.episode.video_id &&
-                            !resume.completed
-                              ? (resume.position ?? 0)
-                              : 0;
-                          const start =
-                            restorePosition > 0 && total > 0
-                              ? Math.min(restorePosition, total)
-                              : saved > 0 && total > 3 && saved < total - 3
-                                ? saved
-                                : 0;
+                          const saved = dramaIdentity(resume?.drama ?? props.drama)
+                                === dramaIdentity(props.drama)
+                              && resume?.video_id === props.episode.video_id
+                              && !resume.completed
+                            ? (resume.position ?? 0)
+                            : 0;
+                          const start = restorePosition > 0 && total > 0
+                            ? Math.min(restorePosition, total)
+                            : saved > 0 && total > 3 && saved < total - 3
+                            ? saved
+                            : 0;
                           session.seed(start, total);
                           position.set(start);
                           seekingTo = start > 0 ? start : undefined;
@@ -799,11 +806,12 @@ export function Player(props: {
                             // Apply restoration after the host's initial source and pause props settle.
                             requestAnimationFrame(() => {
                               if (
-                                owner !== undefined &&
-                                lease.current(owner) &&
-                                seekingTo !== undefined
-                              )
+                                owner !== undefined
+                                && lease.current(owner)
+                                && seekingTo !== undefined
+                              ) {
                                 video?.seek(seekingTo);
+                              }
                             });
                           }
                           restorePosition = 0;
@@ -811,8 +819,9 @@ export function Player(props: {
                         onProgress={(time, total) => {
                           if (completed() || error() || !loaded() || !active()) return;
                           if (seekingTo !== undefined) {
-                            if (Math.abs(time - seekingTo) > Math.max(1, Number(rate()) + 0.5))
+                            if (Math.abs(time - seekingTo) > Math.max(1, Number(rate()) + 0.5)) {
                               return;
+                            }
                             seekingTo = undefined;
                             statistics.reset();
                             session.seed(time, total);
@@ -843,10 +852,9 @@ export function Player(props: {
                           buffering.set(value);
                         }}
                         onError={(failure, revision) => {
-                          const code =
-                            failure.code && videoErrorCodes.has(failure.code)
-                              ? failure.code
-                              : 'VIDEO_UNKNOWN_ERROR';
+                          const code = failure.code && videoErrorCodes.has(failure.code)
+                            ? failure.code
+                            : 'VIDEO_UNKNOWN_ERROR';
                           if (retryTimer !== undefined) return;
                           cancelSuccessor();
                           statistics.reset();
@@ -876,14 +884,15 @@ export function Player(props: {
                         }}
                         onEnd={() => {
                           if (
-                            completed() ||
-                            error() ||
-                            !loaded() ||
-                            !active() ||
-                            paused() ||
-                            lifecycle() !== 'active'
-                          )
+                            completed()
+                            || error()
+                            || !loaded()
+                            || !active()
+                            || paused()
+                            || lifecycle() !== 'active'
+                          ) {
                             return;
+                          }
                           session.end();
                           statistics.reset();
                           void statistics.flush(true);
@@ -892,98 +901,94 @@ export function Player(props: {
                           layer.set('controls');
                           const auto = props.store.settings.autoplayNext();
                           if (auto && next()) nextEpisode();
-                          else if (auto && isFinalEpisode(props.drama, props.episode))
+                          else if (auto && isFinalEpisode(props.drama, props.episode)) {
                             void nextSeason();
+                          }
                         }}
                       />
                     )}
                   </Each>
                   <CinemaStageAction
-                    label={
-                      tv
-                        ? layer() === 'seek-preview'
-                          ? t('player.stageAction.confirmSeek')
-                          : t('player.stageAction.showControls')
-                        : paused()
-                          ? t('player.stageAction.play')
-                          : t('player.stageAction.pause')
-                    }
-                    showPlay={
-                      props.layout.showPlay && paused() && !buffering() && !completed() && !error()
-                    }
+                    label={tv
+                      ? layer() === 'seek-preview'
+                        ? t('player.stageAction.confirmSeek')
+                        : t('player.stageAction.showControls')
+                      : paused()
+                      ? t('player.stageAction.play')
+                      : t('player.stageAction.pause')}
+                    showPlay={props.layout.showPlay && paused() && !buffering() && !completed()
+                      && !error()}
                     disabled={tv ? layer() !== 'hidden' && layer() !== 'seek-preview' : !enabled()}
                     buttonRef={(ref) => {
                       stageRef = ref;
                     }}
-                    onPress={
-                      tv
-                        ? layer() === 'seek-preview'
-                          ? confirmPreview
-                          : showControls
-                        : () => {
-                            revealControls();
-                            toggle();
-                          }
-                    }
+                    onPress={tv
+                      ? layer() === 'seek-preview'
+                        ? confirmPreview
+                        : showControls
+                      : () => {
+                        revealControls();
+                        toggle();
+                      }}
                   />
                   <If when={preparing() || buffering() || error() || completed()}>
                     <View
-                      class="absolute inset-0 items-center justify-center bg-cinema/70 p-6"
+                      class='absolute inset-0 items-center justify-center bg-cinema/70 p-6'
                       style={{ backdropFilter: cinemaBackdropFilter }}
                     >
                       <View
-                        class="items-center w-full"
+                        class='items-center w-full'
                         style={{ gap: space('lg'), maxWidth: overlayMeasure }}
                       >
                         <If when={error()}>
                           <View
                             accessibilityElementsHidden
-                            class="items-center justify-center rounded-full bg-destructive/15 shrink-0"
+                            class='items-center justify-center rounded-full bg-destructive/15 shrink-0'
                             style={{ width: failureMarkSide(), height: failureMarkSide() }}
                           >
                             <Icon
                               icon={CircleAlert}
-                              class="text-destructive"
+                              class='text-destructive'
                               size={controlMetrics('lg').iconSize}
                             />
                           </View>
-                          <View class="items-center w-full" style={{ gap: space('xs') }}>
-                            <CinemaText variant="title" align="center">
+                          <View class='items-center w-full' style={{ gap: space('xs') }}>
+                            <CinemaText variant='title' align='center'>
                               {t('player.errorTitle')}
                             </CinemaText>
-                            <CinemaText align="center">
+                            <CinemaText align='center'>
                               {t('player.source', {
                                 provider: props.store.providerName(props.drama.provider_id),
                               })}
                             </CinemaText>
                             <If when={!toastErrors}>
-                              <CinemaText align="center">{error()}</CinemaText>
+                              <CinemaText align='center'>{error()}</CinemaText>
                             </If>
                           </View>
                           <CinemaButton label={t('player.retry')} onPress={refresh} />
                         </If>
                         <If when={!error()}>
-                          <CinemaText variant="title" align="center">
+                          <CinemaText variant='title' align='center'>
                             {completed()
                               ? t('player.ended')
                               : preparing()
-                                ? t('player.preparing')
-                                : t('player.buffering')}
+                              ? t('player.preparing')
+                              : t('player.buffering')}
                           </CinemaText>
                         </If>
                         <If when={completed() && !next()}>
                           <If when={seasons.nextLoading()}>
-                            <CinemaText align="center">{t('player.loadingNextSeason')}</CinemaText>
+                            <CinemaText align='center'>{t('player.loadingNextSeason')}</CinemaText>
                           </If>
                           <If when={seasons.nextStatus()}>
-                            <CinemaText align="center">{seasons.nextStatus()}</CinemaText>
+                            <CinemaText align='center'>{seasons.nextStatus()}</CinemaText>
                           </If>
                           <If when={seasons.nextError()}>
                             <If when={!toastErrors}>
-                              <CinemaText align="center">{seasons.nextError()}</CinemaText>
+                              <CinemaText align='center'>{seasons.nextError()}</CinemaText>
                             </If>
                             <CinemaButton
-                              testID="player-next-season-retry"
+                              testID='player-next-season-retry'
                               label={t('player.nextSeasonRetry')}
                               onPress={() => void nextSeason(true)}
                             />
@@ -1008,16 +1013,16 @@ export function Player(props: {
                 />
               </If>
               <If when={tv}>
-                <CinemaControls visible={layer() !== 'hidden'} variant="top-overlay">
-                  <View class="flex-row items-center" style={{ gap: space('sm') }}>
+                <CinemaControls visible={layer() !== 'hidden'} variant='top-overlay'>
+                  <View class='flex-row items-center' style={{ gap: space('sm') }}>
                     <BackButton
-                      testID="player-controls-back"
-                      tone="cinema"
+                      testID='player-controls-back'
+                      tone='cinema'
                       label={props.store.backLabel()}
                       onPress={leave}
                     />
-                    <View class="min-w-0 flex-1">
-                      <CinemaText variant="title" lines={1}>
+                    <View class='min-w-0 flex-1'>
+                      <CinemaText variant='title' lines={1}>
                         {t('player.heading', {
                           provider: props.store.providerName(props.drama.provider_id),
                           title: dramaTitle(props.drama.title),
@@ -1028,15 +1033,15 @@ export function Player(props: {
                     <CinemaText>{episodeTotal()}</CinemaText>
                   </View>
                 </CinemaControls>
-                <CinemaControls visible={layer() !== 'hidden'} variant="overlay">
+                <CinemaControls visible={layer() !== 'hidden'} variant='overlay'>
                   <If when={layer() === 'seek-preview'}>
-                    <CinemaText variant="preview">
+                    <CinemaText variant='preview'>
                       {t('player.seekPreview', { time: timeLabel(preview() ?? position()) })}
                     </CinemaText>
                   </If>
-                  <View class="flex-row items-center" style={{ gap: 14 }}>
+                  <View class='flex-row items-center' style={{ gap: 14 }}>
                     <CinemaSlider
-                      testID="player-timeline"
+                      testID='player-timeline'
                       label={t('player.progress')}
                       tv
                       value={preview() ?? position()}
@@ -1054,8 +1059,8 @@ export function Player(props: {
                       {timeLabel(duration() > 0 ? duration() : undefined)}
                     </CinemaText>
                   </View>
-                  <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
-                    <View class="flex-row flex-wrap items-center" style={{ gap: space('xs') }}>
+                  <View class='flex-row flex-wrap items-center' style={{ gap: space('xs') }}>
+                    <View class='flex-row flex-wrap items-center' style={{ gap: space('xs') }}>
                       <TvControlButton
                         label={playPauseLabel()}
                         icon={paused() || !enabled() ? Play : Pause}
@@ -1085,11 +1090,11 @@ export function Player(props: {
                       />
                     </View>
                     <View
-                      class="flex-row items-center"
+                      class='flex-row items-center'
                       style={{ gap: space('xs'), marginLeft: 'auto' }}
                     >
                       <TvControlButton
-                        testID="player-episode-panel"
+                        testID='player-episode-panel'
                         label={t('episode.episodes')}
                         icon={List}
                         buttonRef={(ref) => {
@@ -1101,7 +1106,7 @@ export function Player(props: {
                         }}
                       />
                       <TvControlButton
-                        testID="player-more"
+                        testID='player-more'
                         label={t('player.more')}
                         icon={Settings}
                         buttonRef={(ref) => {
@@ -1116,7 +1121,7 @@ export function Player(props: {
               <If when={props.layout.transport}>
                 <CinemaControls
                   visible={layer() !== 'hidden'}
-                  variant="media"
+                  variant='media'
                   onMouseEnter={holdControls}
                   onMouseLeave={releaseControls}
                 >
@@ -1131,15 +1136,15 @@ export function Player(props: {
                       }}
                     >
                       <CinemaText
-                        testID="player-stage-title"
-                        variant="stage-info"
+                        testID='player-stage-title'
+                        variant='stage-info'
                         headingLevel={2}
                         lines={1}
                       >
                         {dramaTitle(props.drama.title)}
                       </CinemaText>
                       <If when={stageBadges().length > 0}>
-                        <View class="flex-row flex-wrap" style={{ gap: 6 }}>
+                        <View class='flex-row flex-wrap' style={{ gap: 6 }}>
                           <Each of={stageBadges()} key={(badge) => badge}>
                             {(badge) => (
                               <View
@@ -1150,7 +1155,7 @@ export function Player(props: {
                                   backgroundColor: token('cinema-active'),
                                 }}
                               >
-                                <CinemaText variant="tag" lines={1}>
+                                <CinemaText variant='tag' lines={1}>
                                   {badge()}
                                 </CinemaText>
                               </View>
@@ -1159,13 +1164,13 @@ export function Player(props: {
                         </View>
                       </If>
                       <CinemaButton
-                        testID="player-stage-episodes"
+                        testID='player-stage-episodes'
                         label={t('episode.episodes')}
                         displayLabel={t('player.episodesDisplay', { count: episodeCount() })}
                         endIcon={ChevronRight}
                         quiet
                         labelStyle={{ color: token('cinema-foreground') }}
-                        iconClass="text-cinema-foreground"
+                        iconClass='text-cinema-foreground'
                         style={{
                           width: '100%',
                           height: controlMetrics('lg').height,
@@ -1180,14 +1185,14 @@ export function Player(props: {
                       />
                     </View>
                     <View
-                      class="flex-row"
+                      class='flex-row'
                       style={{
                         paddingLeft: Math.max(space('lg'), safeFrameInsets().left),
                         paddingRight: Math.max(space('lg'), safeFrameInsets().right),
                       }}
                     >
                       <CinemaSlider
-                        testID="player-timeline"
+                        testID='player-timeline'
                         label={t('player.progress')}
                         media
                         value={preview() ?? position()}
@@ -1202,7 +1207,7 @@ export function Player(props: {
                       />
                     </View>
                     <View
-                      class="flex-row items-center"
+                      class='flex-row items-center'
                       style={{
                         paddingLeft: Math.max(space('lg'), safeFrameInsets().left),
                         paddingRight: Math.max(space('lg'), safeFrameInsets().right),
@@ -1231,14 +1236,14 @@ export function Player(props: {
                         onPress={nextEpisode}
                       />
                       <View style={{ paddingLeft: space('sm') }}>
-                        <CinemaText variant="preview">
+                        <CinemaText variant='preview'>
                           {timeLabel(preview() ?? position())}/
                           {timeLabel(duration() > 0 ? duration() : undefined)}
                         </CinemaText>
                       </View>
-                      <View class="flex-1" />
+                      <View class='flex-1' />
                       <CinemaMenu
-                        testID="player-quality"
+                        testID='player-quality'
                         label={t('player.quality')}
                         value={quality()}
                         displayValue={quality() || media()?.info.quality || t('player.qualityAuto')}
@@ -1254,7 +1259,7 @@ export function Player(props: {
                         onOpenChange={menuOpen.set}
                       />
                       <CinemaMenu
-                        testID="player-rate"
+                        testID='player-rate'
                         label={t('player.speed')}
                         value={rate()}
                         displayValue={t('player.speedShort')}
@@ -1275,7 +1280,7 @@ export function Player(props: {
                       <If when={!!window}>
                         {/* A browser has no host window mode, so the control is absent there. */}
                         <CinemaButton
-                          testID="player-fullscreen"
+                          testID='player-fullscreen'
                           media
                           iconOnly
                           label={fullScreen() ? t('player.exitFullscreen') : t('player.fullscreen')}
@@ -1315,16 +1320,16 @@ export function Player(props: {
         cinema={panelCinema()}
         label={t('episode.episodes')}
       >
-        <View class="flex-row items-center justify-between">
+        <View class='flex-row items-center justify-between'>
           <If
             when={panelCinema()}
             else={
-              <UiText role="title" accessibilityLevel={2} testID="player-episodes-panel-title">
+              <UiText role='title' accessibilityLevel={2} testID='player-episodes-panel-title'>
                 {t('episode.episodes')}
               </UiText>
             }
           >
-            <CinemaText variant="title" headingLevel={2} testID="player-episodes-panel-title">
+            <CinemaText variant='title' headingLevel={2} testID='player-episodes-panel-title'>
               {t('episode.episodes')}
             </CinemaText>
           </If>
@@ -1359,16 +1364,16 @@ export function Player(props: {
         cinema={panelCinema()}
         label={t('player.playbackSettings')}
       >
-        <View class="flex-row items-center justify-between">
+        <View class='flex-row items-center justify-between'>
           <If
             when={panelCinema()}
             else={
-              <UiText role="title" accessibilityLevel={2} testID="player-settings-panel-title">
+              <UiText role='title' accessibilityLevel={2} testID='player-settings-panel-title'>
                 {t('player.playbackSettings')}
               </UiText>
             }
           >
-            <CinemaText variant="title" headingLevel={2} testID="player-settings-panel-title">
+            <CinemaText variant='title' headingLevel={2} testID='player-settings-panel-title'>
               {t('player.playbackSettings')}
             </CinemaText>
           </If>
@@ -1379,7 +1384,7 @@ export function Player(props: {
             onPress={closeMore}
           />
         </View>
-        <View testID="focus-entry-playback-settings" style={{ gap: space('lg') }}>
+        <View testID='focus-entry-playback-settings' style={{ gap: space('lg') }}>
           <CinemaSettingRow label={t('player.speedShort')} cinema={panelCinema()}>
             {/* Five rates, all on the row: the panel is already an overlay, so a popup here would be
                 a second overlay a remote has to enter, walk and leave. 清晰度 no longer closes the
@@ -1402,8 +1407,7 @@ export function Player(props: {
               ]}
               disabled={!enabled()}
               itemTestID={(value, selected) =>
-                selected ? `focus-entry-quality-${value || 'auto'}` : undefined
-              }
+                selected ? `focus-entry-quality-${value || 'auto'}` : undefined}
               onChange={(value) => {
                 quality.set(value);
                 // The replacement media rebuilds the chips; the selected chip's focus-entry

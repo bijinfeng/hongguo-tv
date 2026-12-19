@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Avatar, Button } from 'nsh-longbridge';
-import { SettingsSection, UiText, focusClass, space } from '@hongguo/ui';
+import { focusClass, SettingsSection, space, UiText } from '../../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { UserRound } from 'nsh-icon-lucide';
 import { View, type ViewRef } from 'nsh';
@@ -18,40 +18,40 @@ export function SettingsAccount(props: { store: Store }) {
     unready()
       ? t('settings.account.loading')
       : signedIn()
-        ? name() || t('settings.account.signedIn')
-        : t('settings.account.signedOut');
+      ? name() || t('settings.account.signedIn')
+      : t('settings.account.signedOut');
   return (
     <SettingsSection title={t('settings.account.title')}>
       <View
-        testID="settings-account-row"
-        class="flex-row items-center justify-between"
+        testID='settings-account-row'
+        class='flex-row items-center justify-between'
         style={{ gap: space('md'), paddingVertical: space('md') }}
       >
-        <View class="flex-row items-center min-w-0" style={{ gap: space('sm') }}>
+        <View class='flex-row items-center min-w-0' style={{ gap: space('sm') }}>
           <Avatar
             src={props.store.account()?.profile?.avatar ?? undefined}
             name={signedIn() && !unready() ? name() : undefined}
-            size="lg"
-            accessibilityLabel=""
+            size='lg'
+            accessibilityLabel=''
             fallback={<Icon icon={UserRound} />}
           />
-          <View class="flex-1 min-w-0">
-            <UiText role="title" lines={1}>
+          <View class='flex-1 min-w-0'>
+            <UiText role='title' lines={1}>
               {displayName()}
             </UiText>
           </View>
         </View>
         <Button
           class={focusClass()}
-          variant="ghost"
-          size="sm"
+          variant='ghost'
+          size='sm'
           ref={(ref) => {
             accountRef = ref;
           }}
           onPress={() => props.store.accountPage(() => accountRef?.focus())}
-          testID="settings-account"
+          testID='settings-account'
           accessibilityLabel={t('settings.account.view')}
-          icon="user"
+          icon='user'
         >
           {t('settings.account.view')}
         </Button>

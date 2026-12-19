@@ -3,11 +3,11 @@ import { Text, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { useCardControl } from './card-controls';
 import {
-  tvFocusClass,
-  focusTextClass,
   controlMetrics,
-  space,
   type ControlSize,
+  focusTextClass,
+  space,
+  tvFocusClass,
 } from './foundation';
 
 function dateParts(value: string) {
@@ -17,8 +17,9 @@ function dateParts(value: string) {
   const day = Number(value.slice(6));
   const leap = year % 400 === 0 || (year % 4 === 0 && year % 100 !== 0);
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  if (year > 0 && month > 0 && month <= 12 && day > 0 && day <= days[month - 1])
+  if (year > 0 && month > 0 && month <= 12 && day > 0 && day <= days[month - 1]) {
     return { year, month, day };
+  }
 }
 
 /** A product date with its release label; selection stays with the caller. */
@@ -47,19 +48,17 @@ export function DateChoice(props: DateChoiceProps) {
           variant={props.strip ? (props.selected ? 'default' : 'ghost') : 'outline'}
           size={props.size}
           class={props.target === 'tv' ? tvFocusClass('chip') : undefined}
-          style={
-            props.strip
-              ? {
-                  width: space('3xl') + space('xs'),
-                  minWidth: space('3xl') + space('xs'),
-                  maxWidth: space('3xl') + space('xs'),
-                  flexBasis: space('3xl') + space('xs'),
-                  flexGrow: 0,
-                  flexShrink: 0,
-                  height: controlMetrics('lg').height + space('xxs') * 2,
-                }
-              : undefined
-          }
+          style={props.strip
+            ? {
+              width: space('3xl') + space('xs'),
+              minWidth: space('3xl') + space('xs'),
+              maxWidth: space('3xl') + space('xs'),
+              flexBasis: space('3xl') + space('xs'),
+              flexGrow: 0,
+              flexShrink: 0,
+              height: controlMetrics('lg').height + space('xxs') * 2,
+            }
+            : undefined}
           ref={(ref) => {
             if (member) member.ref = ref;
             props.buttonRef?.(ref);
@@ -87,14 +86,18 @@ export function DateChoice(props: DateChoiceProps) {
               label: props.label,
             })}
           >
-            <View class="items-center" accessibilityElementsHidden>
+            <View class='items-center' accessibilityElementsHidden>
               <Text
-                class={`text-xs leading-none ${props.selected ? 'text-primary-foreground' : 'text-muted-foreground'} ${focusTextClass()}`}
+                class={`text-xs leading-none ${
+                  props.selected ? 'text-primary-foreground' : 'text-muted-foreground'
+                } ${focusTextClass()}`}
               >
                 {props.label}
               </Text>
               <Text
-                class={`text-base leading-none font-semibold ${props.selected ? 'text-primary-foreground' : 'text-foreground'} ${focusTextClass()}`}
+                class={`text-base leading-none font-semibold ${
+                  props.selected ? 'text-primary-foreground' : 'text-foreground'
+                } ${focusTextClass()}`}
               >
                 {props.stripDay ? String(date().day) : `${date().month}/${date().day}`}
               </Text>

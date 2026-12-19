@@ -1,5 +1,5 @@
 import type { TranslationKey } from 'nsh/i18n';
-import { text, type LocalizedText } from './i18n';
+import { type LocalizedText, text } from './i18n';
 
 /** Stable service codes to the recovery sentence they show. Original errors stay in diagnostics. */
 const reasons: Record<string, TranslationKey> = {
@@ -37,27 +37,32 @@ export function errorMessage(error: unknown, operation: TranslationKey): Localiz
   const failure = error as { code?: unknown; status?: unknown; name?: unknown };
   if (failure.name === 'AbortError' || failure.code === 'ABORT_ERR') return undefined;
   const reason = typeof failure.code === 'string' ? reasons[failure.code] : undefined;
-  if (reason)
+  if (reason) {
     return text('errors.withReason', { operation: text(operation), reason: text(reason) });
-  if (failure.status === 401)
+  }
+  if (failure.status === 401) {
     return text('errors.withReason', {
       operation: text(operation),
       reason: text('errors.status.unauthorized'),
     });
-  if (failure.status === 403)
+  }
+  if (failure.status === 403) {
     return text('errors.withReason', {
       operation: text(operation),
       reason: text('errors.status.forbidden'),
     });
-  if (failure.status === 429)
+  }
+  if (failure.status === 429) {
     return text('errors.withReason', {
       operation: text(operation),
       reason: text('errors.status.rateLimited'),
     });
-  if (typeof failure.status === 'number' && failure.status >= 500)
+  }
+  if (typeof failure.status === 'number' && failure.status >= 500) {
     return text('errors.withReason', {
       operation: text(operation),
       reason: text('errors.status.unavailable'),
     });
+  }
   return text('errors.retry', { operation: text(operation) });
 }

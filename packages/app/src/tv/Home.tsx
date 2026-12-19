@@ -1,7 +1,7 @@
 import { Icon } from 'nsh-icon';
 import { t } from 'nsh/i18n';
 import { ArrowUpRight, Play, Search } from 'nsh-icon-lucide';
-import { Scroll, Text, View, fontScale, signal, token, windowSize, type ViewRef } from 'nsh';
+import { fontScale, Scroll, signal, Text, token, View, type ViewRef, windowSize } from 'nsh';
 import { Button, Card, CardContent, Skeleton } from 'nsh-longbridge';
 import { dramaTitle } from '../content-labels';
 import {
@@ -9,38 +9,38 @@ import {
   CardControls,
   ContinueCard,
   ContinueCardSkeleton,
+  controlMetrics,
   Cover,
   posterCoverHeight,
   ProviderFilter,
-  SkeletonRegion,
-  UiText,
-  controlMetrics,
   radius,
   safeFrameInsets,
+  SkeletonRegion,
   space,
-  tvSpace,
   textLineHeight,
   textSize,
   textWeight,
   tvFocusClass,
-} from '@hongguo/ui';
+  tvSpace,
+  UiText,
+} from '../../../ui/src/index';
 import { BrowsePaginationTail } from '../LoadMore';
 import { browsePagination } from '../browse-pagination';
 // TV's own scrolling lane; the shared collection supplies identity, anchors and focus recovery.
 import { PosterCollection } from './PosterCollection';
 import { createHomeHero, type HomeHero as HomeHeroState } from '../pages/home/HomeHero';
 import {
-  ContinueFailure,
-  createContinueRail,
   type ContinueEntry,
+  ContinueFailure,
   type ContinueRail,
   type ContinueRailSource,
+  createContinueRail,
 } from '../pages/home/ContinueSection';
 import {
   CatalogFailure,
   createHomeCatalogSection,
-  homePosterTestIDPrefix,
   type HomeCatalogSection,
+  homePosterTestIDPrefix,
 } from '../pages/home/CatalogSection';
 import { TvContentColumn } from '../shell/ContentColumn';
 import { tvColumns, tvInsets } from '../shell/tv-layout';
@@ -73,8 +73,8 @@ function HeroSkeleton() {
   return (
     <SkeletonRegion
       label={t('home.hero.loading')}
-      testID="home-hero-pending"
-      class="bg-surface-subtle"
+      testID='home-hero-pending'
+      class='bg-surface-subtle'
       style={{
         borderRadius: radius('xl'),
         ...tvHeroStyle(),
@@ -83,18 +83,18 @@ function HeroSkeleton() {
         justifyContent: 'center',
       }}
     >
-      <View class="justify-center" style={{ flex: 1, minWidth: 0 }}>
+      <View class='justify-center' style={{ flex: 1, minWidth: 0 }}>
         <View style={{ gap: space('sm') }}>
           <Skeleton style={{ width: '62%', height: textLineHeight('display') * fontScale() }} />
           <Skeleton style={{ width: 108, height: textLineHeight('meta') * fontScale() }} />
-          <View class="flex-row" style={{ gap: space('sm') }}>
+          <View class='flex-row' style={{ gap: space('sm') }}>
             <Skeleton style={{ width: 132, height: controlMetrics('lg').height }} />
             <Skeleton style={{ width: 104, height: controlMetrics('lg').height }} />
           </View>
         </View>
       </View>
       <If when={showTvCover()}>
-        <Skeleton class="shrink-0" style={{ width: tvCoverWidth, height: tvCoverHeight }} />
+        <Skeleton class='shrink-0' style={{ width: tvCoverWidth, height: tvCoverHeight }} />
       </If>
     </SkeletonRegion>
   );
@@ -116,8 +116,8 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
     >
       {(drama) => (
         <View
-          testID="home-hero"
-          class="bg-surface-subtle"
+          testID='home-hero'
+          class='bg-surface-subtle'
           style={{
             borderRadius: radius('xl'),
             position: 'relative',
@@ -126,13 +126,13 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
             ...tvHeroStyle(),
           }}
         >
-          <View class="min-w-0 justify-center" style={{ flex: 1, position: 'relative', zIndex: 1 }}>
+          <View class='min-w-0 justify-center' style={{ flex: 1, position: 'relative', zIndex: 1 }}>
             <View
-              class="flex-row items-center"
+              class='flex-row items-center'
               style={{ gap: space('xxs'), marginBottom: space('xxs') }}
             >
               <View
-                class="rounded-full"
+                class='rounded-full'
                 style={{ width: 6, height: 6, backgroundColor: token('brand') }}
               />
               <Text
@@ -148,18 +148,18 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
             </View>
             <View style={{ marginBottom: space('xs') }}>
               {/* The TV draft marks this title h1. */}
-              <UiText role="display" lines={2} accessibilityLevel={1}>
+              <UiText role='display' lines={2} accessibilityLevel={1}>
                 {dramaTitle(drama().title)}
               </UiText>
             </View>
             <If when={hero.meta()}>
               <View style={{ marginBottom: space('xs') }}>
-                <UiText role="meta">{hero.meta()}</UiText>
+                <UiText role='meta'>{hero.meta()}</UiText>
               </View>
             </If>
             <If when={drama().intro}>
               <View style={{ marginBottom: space('sm') }}>
-                <UiText role="body" tone="muted" lines={1}>
+                <UiText role='body' tone='muted' lines={1}>
                   {drama().intro}
                 </UiText>
               </View>
@@ -169,16 +169,16 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
               label={t('home.hero.actions')}
               onNavigate={props.onNavigate}
               gap={space('sm')}
-              class="flex-wrap"
+              class='flex-wrap'
             >
               <CardControl
                 enabled={() => true}
                 render={(control) => (
                   <Button
-                    variant="default"
-                    size="lg"
+                    variant='default'
+                    size='lg'
                     class={tvFocusClass('primary')}
-                    testID="home-hero-watch"
+                    testID='home-hero-watch'
                     onPress={() => hero.watch(drama(), () => watchRef?.focus())}
                     accessibilityLabel={hero.watchLabel()}
                     ref={(controlNode) => {
@@ -201,10 +201,10 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
                 enabled={() => true}
                 render={(control) => (
                   <Button
-                    variant="ghost"
-                    size="lg"
+                    variant='ghost'
+                    size='lg'
                     class={tvFocusClass()}
-                    testID="home-hero-detail"
+                    testID='home-hero-detail'
                     onPress={() => hero.open(drama(), () => detailRef?.focus())}
                     accessibilityLabel={t('home.hero.detail')}
                     ref={(controlNode) => {
@@ -226,12 +226,12 @@ function HomeHero(props: { hero: HomeHeroState; onNavigate: () => void }) {
             </CardControls>
           </View>
           <If when={showTvCover()}>
-            <View accessibilityElementsHidden class="shrink-0" style={{ width: tvCoverWidth }}>
+            <View accessibilityElementsHidden class='shrink-0' style={{ width: tvCoverWidth }}>
               <Cover
                 src={hero.cover(drama())}
                 title={dramaTitle(drama().title)}
                 height={tvCoverHeight}
-                variant="compact-poster"
+                variant='compact-poster'
               />
             </View>
           </If>
@@ -249,7 +249,7 @@ function ContinueTile(props: { entry: ContinueEntry; width: number }) {
   return (
     <View style={{ width: props.width }}>
       <ContinueCard
-        density="compact"
+        density='compact'
         testID={entry.testID()}
         title={entry.title()}
         image={entry.cover()}
@@ -259,8 +259,7 @@ function ContinueTile(props: { entry: ContinueEntry; width: number }) {
         label={t('home.continue.title')}
         accessibilityLabel={entry.accessibilityLabel()}
         onPress={() =>
-          entry.available() ? entry.resume(() => resumeRef?.focus()) : entry.sourceSettings()
-        }
+          entry.available() ? entry.resume(() => resumeRef?.focus()) : entry.sourceSettings()}
         onDetail={() => entry.detail(() => detailRef?.focus())}
         buttonRef={(ref) => {
           resumeRef = ref;
@@ -277,27 +276,27 @@ function ContinueEmpty(props: { rail: ContinueRail }) {
   return (
     <Card>
       <CardContent>
-        <View class="flex-row items-center" style={{ gap: space('md') }}>
+        <View class='flex-row items-center' style={{ gap: space('md') }}>
           <View
-            class="shrink-0 items-center justify-center rounded-full bg-surface-strong"
+            class='shrink-0 items-center justify-center rounded-full bg-surface-strong'
             style={{ width: 32, height: 32 }}
           >
-            <Icon icon={Search} class="text-foreground" />
+            <Icon icon={Search} class='text-foreground' />
           </View>
-          <View class="min-w-0 flex-1" style={{ gap: space('xxs') }}>
-            <UiText role="title">{t('home.continue.emptyTitle')}</UiText>
-            <UiText role="body" tone="muted" lines={2}>
+          <View class='min-w-0 flex-1' style={{ gap: space('xxs') }}>
+            <UiText role='title'>{t('home.continue.emptyTitle')}</UiText>
+            <UiText role='body' tone='muted' lines={2}>
               {t('home.continue.emptyBody')}
             </UiText>
           </View>
           <Button
             class={tvFocusClass('primary')}
-            variant="default"
-            size="md"
-            testID="home-continue-discover"
+            variant='default'
+            size='md'
+            testID='home-continue-discover'
             onPress={props.rail.discover}
             accessibilityLabel={t('home.continue.discover')}
-            icon="search"
+            icon='search'
           >
             {t('home.continue.discover')}
           </Button>
@@ -313,8 +312,8 @@ function ContinueSkeleton(props: { width: number; count: number }) {
   return (
     <SkeletonRegion
       label={t('home.continue.loading')}
-      testID="home-continue-pending"
-      class="flex-row"
+      testID='home-continue-pending'
+      class='flex-row'
       style={{ gap: space('md') }}
     >
       <Each
@@ -356,25 +355,25 @@ export function ContinueSection(props: {
       }}
     >
       <View
-        class="flex-row flex-wrap items-center justify-between"
+        class='flex-row flex-wrap items-center justify-between'
         style={{ marginBottom: tvSpace('heading') }}
       >
-        <UiText role="section">{t('home.continue.title')}</UiText>
+        <UiText role='section'>{t('home.continue.title')}</UiText>
         <If when={props.showAll !== false}>
           <Button
             class={tvFocusClass()}
-            variant="ghost"
-            size="sm"
+            variant='ghost'
+            size='sm'
             onPress={rail.showAll}
             accessibilityLabel={t('home.continue.all')}
-            iconEnd="chevron-right"
+            iconEnd='chevron-right'
           >
             {t('home.continue.all')}
           </Button>
         </If>
       </View>
       <If when={rail.status() === 'ready'}>
-        <View class="flex-row items-stretch" style={{ gap: space('md') }}>
+        <View class='flex-row items-stretch' style={{ gap: space('md') }}>
           <Each of={rail.entries()} key={(entry) => entry.drama.series_id}>
             {(entry) => {
               const tile = rail.tile(entry);
@@ -403,8 +402,8 @@ function PosterSkeleton() {
   return (
     <SkeletonRegion
       label={t('home.catalog.loading')}
-      testID="home-catalog-pending"
-      class="flex-row flex-wrap"
+      testID='home-catalog-pending'
+      class='flex-row flex-wrap'
       style={{ gap: space('md') }}
     >
       <Each
@@ -416,12 +415,12 @@ function PosterSkeleton() {
             <Skeleton style={{ width: width(), height: posterCoverHeight(width()) }} />
             <View style={{ gap: space('xxs') }}>
               <View
-                class="justify-center"
+                class='justify-center'
                 style={{ height: textLineHeight('content-title') * fontScale() }}
               >
                 <Skeleton style={{ width: '72%', height: 9 }} />
               </View>
-              <View class="justify-center" style={{ height: textLineHeight('meta') * fontScale() }}>
+              <View class='justify-center' style={{ height: textLineHeight('meta') * fontScale() }}>
                 <Skeleton style={{ width: '42%', height: 8 }} />
               </View>
             </View>
@@ -435,15 +434,15 @@ function PosterSkeleton() {
 /** The settled empty page: no data, no failure. */
 function CatalogEmpty(props: { section: HomeCatalogSection }) {
   return (
-    <View class="items-start" style={{ gap: space('sm'), paddingVertical: space('sm') }}>
-      <UiText role="title">{t('home.catalog.emptyTitle')}</UiText>
-      <UiText role="meta" lines={2}>
+    <View class='items-start' style={{ gap: space('sm'), paddingVertical: space('sm') }}>
+      <UiText role='title'>{t('home.catalog.emptyTitle')}</UiText>
+      <UiText role='meta' lines={2}>
         {props.section.emptyMessage()}
       </UiText>
       <Button
         class={tvFocusClass()}
-        variant="ghost"
-        testID="home-catalog-reset"
+        variant='ghost'
+        testID='home-catalog-reset'
         onPress={props.section.reset}
         accessibilityLabel={t('home.catalog.reset')}
       >
@@ -455,22 +454,24 @@ function CatalogEmpty(props: { section: HomeCatalogSection }) {
 
 /** “今晚，想看什么”: a vertical grid of loaded recommendations inside the page scroll. */
 function CatalogSection(
-  props: { section: HomeCatalogSection; paging: BrowsePagination } & Pick<
-    CollectionProps,
-    'active' | 'onEmptyFocus' | 'onNavigate' | 'focusGuard' | 'onSource' | 'onCapture'
-  >,
+  props:
+    & { section: HomeCatalogSection; paging: BrowsePagination }
+    & Pick<
+      CollectionProps,
+      'active' | 'onEmptyFocus' | 'onNavigate' | 'focusGuard' | 'onSource' | 'onCapture'
+    >,
 ) {
   const section = props.section;
   return (
-    <View testID="home-catalog-section">
+    <View testID='home-catalog-section'>
       <View
-        testID="home-catalog-heading"
-        class="flex-row items-baseline"
+        testID='home-catalog-heading'
+        class='flex-row items-baseline'
         style={{ gap: space('sm'), marginBottom: tvSpace('heading') }}
       >
-        <UiText role="section">{t('home.catalog.tvTitle')}</UiText>
+        <UiText role='section'>{t('home.catalog.tvTitle')}</UiText>
         <If when={section.countLabel()}>
-          <UiText role="meta">{section.countLabel()}</UiText>
+          <UiText role='meta'>{section.countLabel()}</UiText>
         </If>
       </View>
       <If when={section.blank()}>
@@ -485,23 +486,23 @@ function CatalogSection(
       <If when={section.hasPosters()}>
         <PosterCollection
           onEmptyFocus={props.onEmptyFocus}
-          layout="page"
+          layout='page'
           pagination={props.paging}
           footer={() => (
             <BrowsePaginationTail
               paging={props.paging}
-              testID="home-catalog-more"
+              testID='home-catalog-more'
               tv
               focusGuard={props.focusGuard}
             />
           )}
           active={props.active}
-          testID="home-catalog-shelf"
+          testID='home-catalog-shelf'
           itemTestIDPrefix={homePosterTestIDPrefix}
           items={section.items()}
           collection={section.collection()}
           label={t('home.catalog.tvCollection')}
-          selected=""
+          selected=''
           caption={section.caption}
           onNavigate={props.onNavigate}
           focusGuard={props.focusGuard}
@@ -513,7 +514,7 @@ function CatalogSection(
       <If when={section.empty()}>
         <BrowsePaginationTail
           paging={props.paging}
-          testID="home-catalog-more"
+          testID='home-catalog-more'
           tv
           focusGuard={props.focusGuard}
         />
@@ -534,8 +535,8 @@ export function Home(props: { store: Store }) {
   let captureCatalog: (() => void) | undefined;
   return (
     <Scroll
-      testID="home-scroll"
-      class="flex-1 min-h-0"
+      testID='home-scroll'
+      class='flex-1 min-h-0'
       onScrollEnd={() => captureCatalog?.()}
       scrollbar={{
         mode: 'always',
@@ -551,13 +552,13 @@ export function Home(props: { store: Store }) {
         paddingBottom: safeFrameInsets().bottom,
       }}
     >
-      <TvContentColumn testID="home-content">
+      <TvContentColumn testID='home-content'>
         <ProviderFilter
-          target="tv"
+          target='tv'
           value={store.homeCatalog.provider()}
           items={store.pageProviderOptions('home')}
           onChange={(value) => store.setPageProvider('home', value)}
-          testID="home-provider"
+          testID='home-provider'
           onSource={store.rememberSource}
           onNavigate={store.noteFocusIntent}
         />

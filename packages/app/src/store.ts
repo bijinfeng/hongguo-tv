@@ -1,22 +1,22 @@
 import type { InputRef } from 'nsh-longbridge';
 import { batch, cleanup, effect, lifecycle, resource, signal, type ViewRef } from 'nsh';
-import type { ProductTarget } from '@hongguo/ui';
+import type { ProductTarget } from '../../ui/src/index';
 import { createNavStack } from 'nsh/base';
 import {
-  libraryDrama,
-  CoreError,
-  captureRequest,
   type Account,
   type AccountCommand,
   type AccountCommandResult,
-  type GuestHistoryImportResult,
+  captureRequest,
+  CoreError,
   type Drama,
   type Episode,
+  type GuestHistoryImportResult,
   type HistoryChange,
+  libraryDrama,
   type ProviderCapabilities,
   type ProviderPluginChange,
   type SearchDiscovery,
-} from '@hongguo/core-client';
+} from '../../core-client/src/index';
 import { createRecentSearches } from './recent-searches';
 import { createLibraryState } from './library-state';
 import { createFollowState } from './follow-state';
@@ -29,16 +29,16 @@ import { dramaIdentity } from './content-identity';
 import { createSettings } from './settings';
 import { setDiagnosticsConsent } from './diagnostics';
 import { validateSearchInput } from './search-input';
-import { resolveText, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText } from './i18n';
 import { createCategory } from './category';
 import { createCalendar } from './calendar';
 import { createRankings } from './rankings';
 import { isPlaybackCommand, type PlaybackCommand, type PlaybackCommandSource } from './playback';
 import { createWatchStatisticsState } from './watch-statistics-state';
 import {
+  type BackContext,
   createCompatibilityPolicy,
   resolveBackPreflight,
-  type BackContext,
   type TargetPolicy,
 } from './navigation-policy';
 
@@ -96,7 +96,7 @@ export function createStore(
   let focusIntent = 0;
   let pendingPrimary: { name: Section; intent: number; epoch?: string } | undefined;
   const hostFocus = signal('');
-  if (subscribeFocus)
+  if (subscribeFocus) {
     cleanup(
       subscribeFocus((id) => {
         // A focus intent announces a move (key or touch) before the host picks its target; the
@@ -106,18 +106,20 @@ export function createStore(
         else hostFocus.set(id);
       }),
     );
+  }
   let searchInput: InputRef | undefined;
   let playerCheckpoint: (() => void) | undefined;
   let playerBack: (() => void) | undefined;
   let calendarBack: (() => boolean) | undefined;
   let playerCommand: ((command: PlaybackCommand) => void) | undefined;
   // Listen for the app lifetime so a command on a browse page cannot queue for a future player.
-  if (subscribePlayerCommands)
+  if (subscribePlayerCommands) {
     cleanup(
       subscribePlayerCommands((command) => {
         if (playing() && isPlaybackCommand(command)) playerCommand?.(command);
       }),
     );
+  }
   cleanup(() => cancelAnimationFrame(frame));
   const searchSelection = signal('');
   const providerSyncs: (() => void)[] = [];
@@ -128,14 +130,14 @@ export function createStore(
   const providerRegistry = createProviderRegistry(
     request,
     () =>
-      lifecycle() !== 'background' &&
-      (activePage('search') ||
-        activePage('home') ||
-        activePage('discover') ||
-        activePage('calendar') ||
-        activePage('rankings') ||
-        activePage('history') ||
-        nav.routes().at(-1)?.name === 'settings'),
+      lifecycle() !== 'background'
+      && (activePage('search')
+        || activePage('home')
+        || activePage('discover')
+        || activePage('calendar')
+        || activePage('rankings')
+        || activePage('history')
+        || nav.routes().at(-1)?.name === 'settings'),
     syncPageProviders,
   );
   const pageProviderSelection = signal<Partial<Record<PageProviderKey, string>>>({});
@@ -205,10 +207,11 @@ export function createStore(
       for (const page of Object.keys(next) as PageProviderKey[]) {
         const selected = next[page];
         if (
-          selected &&
-          !pageProviderChoices(page).some((provider) => provider.provider_id === selected)
-        )
+          selected
+          && !pageProviderChoices(page).some((provider) => provider.provider_id === selected)
+        ) {
           delete next[page];
+        }
       }
       return next;
     });
@@ -251,8 +254,8 @@ export function createStore(
     request,
     account,
     () =>
-      lifecycle() === 'active' &&
-      (activePage('following') || nav.routes().at(-1)?.name === 'detail'),
+      lifecycle() === 'active'
+      && (activePage('following') || nav.routes().at(-1)?.name === 'detail'),
   );
   const reservationDetailActive = signal(false);
   const reservationDetails = new Set<object>();
@@ -260,10 +263,10 @@ export function createStore(
     request,
     account,
     () =>
-      lifecycle() === 'active' &&
-      (activePage('reservations') ||
-        activePage('calendar') ||
-        (nav.routes().at(-1)?.name === 'detail' && reservationDetailActive())),
+      lifecycle() === 'active'
+      && (activePage('reservations')
+        || activePage('calendar')
+        || (nav.routes().at(-1)?.name === 'detail' && reservationDetailActive())),
   );
   const notifications = createNotificationsState(
     request,
@@ -283,29 +286,32 @@ export function createStore(
     };
     const admittedRevision = accountRevision;
     // Cancellation must reach the core while a login command is still awaiting its response.
-    if (command.action === 'cancel')
+    if (command.action === 'cancel') {
       return request<AccountCommandResult>('/api/v1/account/command', undefined, {
         ...scope,
         command,
       })
         .catch(async (cause) => {
           if (
-            !(cause instanceof CoreError) ||
-            !['ACCOUNT_OWNER_CHANGED', 'ACCOUNT_ATTEMPT_EXPIRED'].includes(cause.code)
-          )
+            !(cause instanceof CoreError)
+            || !['ACCOUNT_OWNER_CHANGED', 'ACCOUNT_ATTEMPT_EXPIRED'].includes(cause.code)
+          ) {
             throw cause;
+          }
           // Completion may have won cancellation; observe it instead of claiming rollback.
           return request<AccountCommandResult>('/api/v1/account/state');
         })
         .then((result) => {
           if (
-            admittedRevision === accountRevision &&
-            result.account.owner_epoch === scope.owner_epoch &&
-            result.account.owner_id === (library()?.owner_id ?? '')
-          )
+            admittedRevision === accountRevision
+            && result.account.owner_epoch === scope.owner_epoch
+            && result.account.owner_id === (library()?.owner_id ?? '')
+          ) {
             publishAccount(result.account);
+          }
           return result;
         });
+    }
     const run = async () => {
       if (abort?.aborted) throw cancelledAccountCommand();
       let result: AccountCommandResult | undefined;
@@ -313,12 +319,13 @@ export function createStore(
         await history.transitionOwner(
           async () => {
             result = await request<AccountCommandResult>('/api/v1/account/state');
-            if (result.account.owner_id !== (result.library.owner_id ?? ''))
+            if (result.account.owner_id !== (result.library.owner_id ?? '')) {
               throw new CoreError(
                 '账号与观看记录不一致，请重新读取。',
                 'ACCOUNT_OWNER_CHANGED',
                 409,
               );
+            }
             return result.library;
           },
           () => publishAccount(result!.account),
@@ -342,15 +349,15 @@ export function createStore(
             failure = cause;
             result = await request<AccountCommandResult>('/api/v1/account/state');
           }
-          if (result.account.owner_id !== (result.library.owner_id ?? ''))
+          if (result.account.owner_id !== (result.library.owner_id ?? '')) {
             throw new CoreError('账号与观看记录不一致，请重新读取。', 'ACCOUNT_OWNER_CHANGED', 409);
+          }
           return result.library;
         },
         () => publishAccount(result!.account),
       );
-      const uncertainDelivery =
-        !(failure instanceof CoreError) ||
-        ['CORE_CANCELLED', 'CORE_RESPONSE_INVALID'].includes(failure.code);
+      const uncertainDelivery = !(failure instanceof CoreError)
+        || ['CORE_CANCELLED', 'CORE_RESPONSE_INVALID'].includes(failure.code);
       if (failure && (!allowReconciled || !uncertainDelivery)) throw failure;
       // The state endpoint never supplies a command receipt or reconstructed import counts.
       return failure ? { account: result!.account, library: result!.library } : result!;
@@ -374,13 +381,14 @@ export function createStore(
         if (!shouldRun()) throw cancelledAccountCommand();
         result = await request<AccountCommandResult>('/api/v1/account/state', abort);
         if (
-          result.account.owner_id !== (result.library.owner_id ?? '') ||
-          (!recovering &&
-            scope &&
-            (result.account.owner_id !== scope.owner_id ||
-              result.account.owner_epoch !== scope.owner_epoch))
-        )
+          result.account.owner_id !== (result.library.owner_id ?? '')
+          || (!recovering
+            && scope
+            && (result.account.owner_id !== scope.owner_id
+              || result.account.owner_epoch !== scope.owner_epoch))
+        ) {
           throw new CoreError('账号与观看记录不一致，请重新读取。', 'ACCOUNT_OWNER_CHANGED', 409);
+        }
         return result.library;
       };
       const publish = () => publishAccount(result.account);
@@ -426,13 +434,14 @@ export function createStore(
         route: () => nav.routes().at(-1),
         section,
         lifecycle: () => lifecycle(),
-      }) &&
-      (providerRegistry.searchable().length <= 1 || search.scope() !== 'all'),
+      })
+      && (providerRegistry.searchable().length <= 1 || search.scope() !== 'all'),
     () => {
       const available = providerRegistry.searchable();
       if (!available.length) return undefined;
-      if (available.length === 1)
+      if (available.length === 1) {
         return available[0].provider_id === 'hongguo' ? undefined : available[0].provider_id;
+      }
       return search.scope() === 'all' ? undefined : search.scope();
     },
   );
@@ -597,10 +606,9 @@ export function createStore(
     openSearch() {
       if (section() !== 'search') {
         searchSource = section();
-        searchReturn =
-          section() === 'discover' && categorySource?.key === category.key()
-            ? categorySource.restore
-            : undefined;
+        searchReturn = section() === 'discover' && categorySource?.key === category.key()
+          ? categorySource.restore
+          : undefined;
       }
       navigate('search');
       searchInput?.focus();
@@ -627,9 +635,9 @@ export function createStore(
       if (providerRegistry.state() !== 'ready') return true;
       const provider = providerRegistry.descriptor(providerId ?? 'hongguo');
       return (
-        !!provider?.enabled &&
-        provider.capabilities.detail &&
-        provider.routes.some((route) => route.enabled)
+        !!provider?.enabled
+        && provider.capabilities.detail
+        && provider.routes.some((route) => route.enabled)
       );
     },
     providerSupports(providerId: string | undefined, capability: keyof ProviderCapabilities) {
@@ -649,10 +657,11 @@ export function createStore(
       }));
     },
     setPageProvider(page: PageProviderKey, providerId: string) {
-      if (!pageProviderChoices(page).some((provider) => provider.provider_id === providerId))
+      if (!pageProviderChoices(page).some((provider) => provider.provider_id === providerId)) {
         return;
+      }
       pageProviderSelection.update((current) =>
-        current[page] === providerId ? current : { ...current, [page]: providerId },
+        current[page] === providerId ? current : { ...current, [page]: providerId }
       );
       syncPageProviders();
     },
@@ -688,12 +697,13 @@ export function createStore(
       if (!plan || plan.name !== name) return;
       pendingPrimary = undefined;
       if (
-        plan.intent === focusIntent &&
-        plan.epoch === account()?.owner_epoch &&
-        activePage(name) &&
-        lifecycle() === 'active'
-      )
+        plan.intent === focusIntent
+        && plan.epoch === account()?.owner_epoch
+        && activePage(name)
+        && lifecycle() === 'active'
+      ) {
         primary.get(name)?.focus();
+      }
     },
     noteFocusIntent() {
       focusIntent++;
@@ -776,8 +786,8 @@ export function createStore(
     favorites: () =>
       (library()?.favorites ?? []).slice().sort((a, b) => b.favorite_at - a.favorite_at),
     isFavorite: (drama: Drama) =>
-      library()?.favorites.some((entry) => dramaIdentity(entry.drama) === dramaIdentity(drama)) ??
-      false,
+      library()?.favorites.some((entry) => dramaIdentity(entry.drama) === dramaIdentity(drama))
+        ?? false,
     setFavorite(drama: Drama, value: boolean) {
       return history.favorite({
         action: 'favorite',
@@ -801,10 +811,9 @@ export function createStore(
       batch(() => {
         if (section() !== 'search') {
           searchSource = section();
-          searchReturn =
-            section() === 'discover' && categorySource?.key === category.key()
-              ? categorySource.restore
-              : undefined;
+          searchReturn = section() === 'discover' && categorySource?.key === category.key()
+            ? categorySource.restore
+            : undefined;
         }
         navigate('search');
         searchSelection.set('');

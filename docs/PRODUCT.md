@@ -79,7 +79,7 @@ macOS MVP 发行包使用 ad hoc 签名，不要求 Apple Developer 账号、Dev
 
 ### 技术与行为约束
 
-- 产品采用 NSH TSX + Rust、pnpm／Cargo 工作区；不引入 React、Vite 或依赖 DOM 的 UI 库。Go 不进入目标产品的业务、正常开发和发行依赖。
+- 产品采用 NSH TSX + Rust、Cargo 工作区，由 `cargo xtask` 驱动工程；不引入 React、Vite 或依赖 DOM 的 UI 库。Go 不进入目标产品的业务、正常开发和发行依赖。
 - 共享业务归 `packages/app`，控件、主题和动效归 `packages/ui`，各端保持薄入口；目标中持久状态归 Rust，页面状态归 TSX。
 - 两端保持业务含义与记录规则一致，保留必要宿主差异。Android 不自动等于 TV，不能只按操作系统名称决定输入方式。
 - 真正开始播放后才记录观看进度；分页、切集、返回、后台恢复和过期请求取消必须保留明确行为。加载、播放错误和同步失败不能互相伪装。

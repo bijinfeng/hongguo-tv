@@ -1,7 +1,7 @@
 import { signal, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
-import { ConfirmDialog, SettingsRow, SettingsSection, focusClass } from '@hongguo/ui';
+import { ConfirmDialog, focusClass, SettingsRow, SettingsSection } from '../../../../ui/src/index';
 
 import type { Store } from '../../store';
 
@@ -14,13 +14,12 @@ export function SettingsLocalData(props: { store: Store }) {
   let source: ViewRef | undefined;
   return (
     <SettingsSection title={t('settings.localData.title')}>
-      <SettingsRow label={t('settings.localData.reset')} testID="settings-local-data-row">
+      <SettingsRow label={t('settings.localData.reset')} testID='settings-local-data-row'>
         <Button
           class={focusClass()}
-          variant="ghost"
-          size="sm"
-
-          testID="settings-reset"
+          variant='ghost'
+          size='sm'
+          testID='settings-reset'
           ref={(ref) => {
             source = ref;
           }}
@@ -36,7 +35,7 @@ export function SettingsLocalData(props: { store: Store }) {
       </SettingsRow>
       <ConfirmDialog
         open={confirm()}
-        testID="settings-reset-confirm"
+        testID='settings-reset-confirm'
         title={t('settings.localData.resetTitle')}
         description={t('settings.localData.resetDescription')}
         confirmLabel={t('settings.localData.reset')}

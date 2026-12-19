@@ -1,4 +1,4 @@
-import { captureRequest, type ActorWorksResult } from '@hongguo/core-client';
+import { type ActorWorksResult, captureRequest } from '../../../../core-client/src/index';
 import { lifecycle, resource, signal, type ViewRef } from 'nsh';
 
 import { actorName } from '../../content-labels';
@@ -25,9 +25,11 @@ export function createActorPageState(props: ActorPageProps) {
   const result = resource(
     () =>
       props.active && lifecycle() === 'active' ? `${props.providerId}:${props.actorId}` : undefined,
-    (id, { signal }) =>
+    (_id, { signal }) =>
       request<ActorWorksResult>(
-        `/api/v1/actors/works?actor_id=${encodeURIComponent(props.actorId)}&provider_id=${encodeURIComponent(props.providerId)}`,
+        `/api/v1/actors/works?actor_id=${encodeURIComponent(props.actorId)}&provider_id=${
+          encodeURIComponent(props.providerId)
+        }`,
         signal,
       ),
   );

@@ -1,4 +1,8 @@
 //! Validate the actual binary, readiness contract, loopback transport and termination.
+//! Integration tests spawn the built binary directly and own its lifecycle.
+
+#![allow(clippy::disallowed_methods)]
+
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::TcpStream,

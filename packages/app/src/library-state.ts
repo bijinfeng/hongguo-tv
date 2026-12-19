@@ -1,17 +1,17 @@
-import { batch, cleanup, effect, signal, untracked, type ResourceState } from 'nsh';
+import { batch, cleanup, effect, type ResourceState, signal, untracked } from 'nsh';
 import {
+  type Account,
+  type captureRequest,
   CoreError,
   createLibraryWriter,
-  LibraryWriteError,
-  type captureRequest,
-  validLibrarySnapshot,
-  type Account,
+  type Library,
   type LibraryChange,
   type LibraryKind,
-  type Library,
-} from '@hongguo/core-client';
+  LibraryWriteError,
+  validLibrarySnapshot,
+} from '../../core-client/src/index';
 import { errorMessage } from './error-messages';
-import { resolveText, type LocalizedText } from './i18n';
+import { type LocalizedText, resolveText } from './i18n';
 import { reportFailure } from './diagnostics';
 import { HONGGUO_PROVIDER_ID, splitContentIdentity } from './content-identity';
 
@@ -125,10 +125,12 @@ export function createLibraryState(
   let pendingDispatch: { change: LibraryChange; scope: OwnerScope; sequence: number } | undefined;
   const owner = () => {
     const current = data();
-    if (!current)
+    if (!current) {
       throw new CoreError('观看记录尚未读取成功，请先重试加载。', 'LIBRARY_NOT_READY', 409);
-    if (!validOwner(current.owner_id ?? ''))
+    }
+    if (!validOwner(current.owner_id ?? '')) {
       throw new CoreError('记录所属账号已变化，请重新加载。', 'LIBRARY_OWNER_CHANGED', 409);
+    }
     return current.owner_id ?? '';
   };
   const captureScope = (ownerId = owner()): OwnerScope => ({
@@ -139,12 +141,13 @@ export function createLibraryState(
   const checkScope = (scope: OwnerScope) => {
     const current = accountScope?.();
     if (
-      scope.epoch !== epoch ||
-      owner() !== scope.ownerId ||
-      (scope.ownerEpoch !== undefined && current?.owner_epoch !== scope.ownerEpoch) ||
-      (current && (current.owner_id ?? '') !== scope.ownerId)
-    )
+      scope.epoch !== epoch
+      || owner() !== scope.ownerId
+      || (scope.ownerEpoch !== undefined && current?.owner_epoch !== scope.ownerEpoch)
+      || (current && (current.owner_id ?? '') !== scope.ownerId)
+    ) {
       throw new CoreError('记录所属账号已变化，请重新加载。', 'LIBRARY_OWNER_CHANGED', 409);
+    }
   };
   const cancelRead = () => {
     abort?.abort();
@@ -178,15 +181,15 @@ export function createLibraryState(
     const controller = new AbortController();
     abort = controller;
     const owns = () =>
-      !disposed &&
-      active &&
-      shouldRun() &&
-      currentOwner === lifetime &&
-      !controller.signal.aborted &&
-      owned === revision &&
-      ownedEpoch === epoch &&
-      (coreEpoch === undefined || coreEpoch === accountScope?.()?.owner_epoch) &&
-      expectedOwner === (data() ? (data()!.owner_id ?? '') : undefined);
+      !disposed
+      && active
+      && shouldRun()
+      && currentOwner === lifetime
+      && !controller.signal.aborted
+      && owned === revision
+      && ownedEpoch === epoch
+      && (coreEpoch === undefined || coreEpoch === accountScope?.()?.owner_epoch)
+      && expectedOwner === (data() ? (data()!.owner_id ?? '') : undefined);
     batch(() => {
       loading.set(true);
       state.set(data() ? 'refreshing' : 'pending');
@@ -202,18 +205,20 @@ export function createLibraryState(
       readDispatched = true;
       const next = await fetch(controller.signal);
       if (
-        !validLibrarySnapshot(next) ||
-        !validOwner(next.owner_id ?? '') ||
-        (expectedOwner !== undefined && (next.owner_id ?? '') !== (expectedOwner ?? ''))
-      )
+        !validLibrarySnapshot(next)
+        || !validOwner(next.owner_id ?? '')
+        || (expectedOwner !== undefined && (next.owner_id ?? '') !== (expectedOwner ?? ''))
+      ) {
         throw new CoreError('记录所属账号已变化，请重新加载。', 'LIBRARY_OWNER_CHANGED', 409);
-      if (owns())
+      }
+      if (owns()) {
         batch(() => {
           data.set(next);
           error.set(undefined);
           state.set('ready');
           onPublish?.();
         });
+      }
     } catch (cause) {
       if (owns()) {
         batch(() => {
@@ -232,17 +237,20 @@ export function createLibraryState(
     }
   };
   const admit = (change: LibraryChange) => {
-    if (disposed || sealed || currentOwner !== lifetime)
+    if (disposed || sealed || currentOwner !== lifetime) {
       throw new CoreError('观看记录已关闭。', 'LIBRARY_DISPOSED', 410);
-    if (ownerBlocked)
+    }
+    if (ownerBlocked) {
       throw new CoreError(
         '正在确认账号状态，暂不能写入观看记录。',
         'LIBRARY_OWNER_TRANSITION',
         409,
       );
+    }
     const expectedOwner = owner();
-    if ((change.owner_id ?? '') !== expectedOwner)
+    if ((change.owner_id ?? '') !== expectedOwner) {
       throw new CoreError('记录所属账号已变化，请重新加载。', 'LIBRARY_OWNER_CHANGED', 409);
+    }
     revision++;
     if (abort && readDispatched) refreshNeeded = true;
     cancelRead();
@@ -252,14 +260,16 @@ export function createLibraryState(
   };
   const publish = (next: Library, scope: OwnerScope) => {
     checkScope(scope);
-    if (!validLibrarySnapshot(next) || (next.owner_id ?? '') !== scope.ownerId)
+    if (!validLibrarySnapshot(next) || (next.owner_id ?? '') !== scope.ownerId) {
       throw new CoreError('记录所属账号已变化，请重新加载。', 'LIBRARY_OWNER_CHANGED', 409);
-    if (!disposed && currentOwner === lifetime)
+    }
+    if (!disposed && currentOwner === lifetime) {
       batch(() => {
         data.set(next);
         error.set(undefined);
         state.set('ready');
       });
+    }
   };
   const send = async (change: LibraryChange, scope: OwnerScope, mutation: number) => {
     // Queue admission is not permission to write to a later library owner.
@@ -272,8 +282,9 @@ export function createLibraryState(
       pendingDispatch = undefined;
       publish(result.library, scope);
     } catch (cause) {
-      if (cause instanceof LibraryWriteError && cause.status === 'failed')
+      if (cause instanceof LibraryWriteError && cause.status === 'failed') {
         pendingDispatch = undefined;
+      }
       throw cause;
     }
   };
@@ -297,8 +308,8 @@ export function createLibraryState(
       targetOf(change.drama.provider_id ?? HONGGUO_PROVIDER_ID, change.drama.series_id),
     );
   const superseded = (checkpoint: Checkpoint) =>
-    checkpoint.sequence <=
-    Math.max(
+    checkpoint.sequence
+    <= Math.max(
       removedThrough.get(keyFor(checkpoint.change)) ?? 0,
       clearedThrough.get(
         `${checkpoint.change.owner_id ?? ''}:${
@@ -311,14 +322,14 @@ export function createLibraryState(
     const providerId = change.drama.provider_id ?? HONGGUO_PROVIDER_ID;
     const seriesId = change.drama.series_id;
     return (
-      job?.category === 'history' &&
-      job.status === 'unresolved' &&
-      job.ownerId === (change.owner_id ?? '') &&
-      (job.kind === 'clear'
+      job?.category === 'history'
+      && job.status === 'unresolved'
+      && job.ownerId === (change.owner_id ?? '')
+      && (job.kind === 'clear'
         ? job.remainingTargets.some((target) => target.providerId === providerId)
         : job.remainingTargets.some(
-            (target) => target.providerId === providerId && target.seriesId === seriesId,
-          ))
+          (target) => target.providerId === providerId && target.seriesId === seriesId,
+        ))
     );
   };
   const unresolved = () =>
@@ -336,30 +347,33 @@ export function createLibraryState(
       if (!result) throw unresolved();
       pendingDispatch = undefined;
       publish(result.library, pending.scope);
-      if (pending.change.action === 'favorite' && favoriteOperation()?.id === pending.sequence)
+      if (pending.change.action === 'favorite' && favoriteOperation()?.id === pending.sequence) {
         favoriteOperation.set({
           ...favoriteOperation()!,
           status: 'complete',
           error: '',
           errorText: undefined,
         });
+      }
       if (pending.change.action === 'progress') {
         const key = keyFor(pending.change);
-        if ((failedProgress.get(key)?.sequence ?? 0) <= pending.sequence)
+        if ((failedProgress.get(key)?.sequence ?? 0) <= pending.sequence) {
           failedProgress.delete(key);
+        }
         clearWarning();
       }
       return pending;
     } catch (cause) {
       if (cause instanceof LibraryWriteError && cause.status === 'failed') {
         pendingDispatch = undefined;
-        if (pending.change.action === 'favorite' && favoriteOperation()?.id === pending.sequence)
+        if (pending.change.action === 'favorite' && favoriteOperation()?.id === pending.sequence) {
           favoriteOperation.set({
             ...favoriteOperation()!,
             status: 'failed',
             error: '',
             errorText: errorMessage(cause, 'errors.operation.favoriteSave'),
           });
+        }
       }
       throw cause;
     }
@@ -372,8 +386,9 @@ export function createLibraryState(
   ) => {
     if (removed) removedThrough.set(keyForTarget(job.ownerId, removed), mutation);
     if (cleared) clearedThrough.set(`${job.ownerId}:${cleared}`, mutation);
-    for (const [key, checkpoint] of failedProgress)
+    for (const [key, checkpoint] of failedProgress) {
       if (superseded(checkpoint)) failedProgress.delete(key);
+    }
     clearWarning();
   };
   const runOperation = async (job: ManagedOperation, retry = false, mutation = job.id) => {
@@ -407,8 +422,9 @@ export function createLibraryState(
           recovered = await reconcile();
         } catch (cause) {
           // An earlier progress failure is terminal; the confirmed removal can now follow it.
-          if (!earlier || !(cause instanceof LibraryWriteError) || cause.status !== 'failed')
+          if (!earlier || !(cause instanceof LibraryWriteError) || cause.status !== 'failed') {
             throw cause;
+          }
         }
       } else if (pendingDispatch) {
         throw unresolved();
@@ -420,16 +436,21 @@ export function createLibraryState(
             : undefined;
         if (recoveredProvider && !completedProviders.includes(recoveredProvider)) {
           completedProviders.push(recoveredProvider);
-          for (let index = remainingTargets.length - 1; index >= 0; index--)
-            if (remainingTargets[index]!.providerId === recoveredProvider)
+          for (let index = remainingTargets.length - 1; index >= 0; index--) {
+            if (remainingTargets[index]!.providerId === recoveredProvider) {
               completedTargets.push(...remainingTargets.splice(index, 1));
-          if (job.category === 'history')
+            }
+          }
+          if (job.category === 'history') {
             supersede(job, recovered!.sequence, undefined, recoveredProvider);
+          }
           recovered = undefined;
         }
-        for (let index = remainingProviders.length - 1; index >= 0; index--)
-          if (completedProviders.includes(remainingProviders[index]!))
+        for (let index = remainingProviders.length - 1; index >= 0; index--) {
+          if (completedProviders.includes(remainingProviders[index]!)) {
             remainingProviders.splice(index, 1);
+          }
+        }
         while (remainingProviders.length) {
           const providerId = remainingProviders[0]!;
           await send(
@@ -445,20 +466,21 @@ export function createLibraryState(
           if (job.category === 'history') supersede(job, mutation, undefined, providerId);
           completedProviders.push(providerId);
           remainingProviders.shift();
-          for (let index = remainingTargets.length - 1; index >= 0; index--)
-            if (remainingTargets[index]!.providerId === providerId)
+          for (let index = remainingTargets.length - 1; index >= 0; index--) {
+            if (remainingTargets[index]!.providerId === providerId) {
               completedTargets.push(...remainingTargets.splice(index, 1));
+            }
+          }
           publishProgress();
         }
       } else {
         while (remainingTargets.length) {
           const target = remainingTargets[0]!;
-          const recoveredRemoval =
-            recovered?.change.action === 'remove' &&
-            recovered.change.kind === job.category &&
-            recovered.change.series_id === target.seriesId &&
-            (recovered.change.provider_id ?? HONGGUO_PROVIDER_ID) === target.providerId;
-          if (!recoveredRemoval)
+          const recoveredRemoval = recovered?.change.action === 'remove'
+            && recovered.change.kind === job.category
+            && recovered.change.series_id === target.seriesId
+            && (recovered.change.provider_id ?? HONGGUO_PROVIDER_ID) === target.providerId;
+          if (!recoveredRemoval) {
             await send(
               {
                 action: 'remove',
@@ -470,8 +492,10 @@ export function createLibraryState(
               job.scope,
               mutation,
             );
-          if (job.category === 'history')
+          }
+          if (job.category === 'history') {
             supersede(job, recoveredRemoval ? recovered!.sequence : mutation, target);
+          }
           recovered = undefined;
           completedTargets.push(remainingTargets.shift()!);
           publishProgress();
@@ -481,7 +505,7 @@ export function createLibraryState(
     } catch (cause) {
       // Until the original dispatch is known terminal, neither GET nor another write proves rollback.
       const current = operation();
-      if (current?.id === job.id)
+      if (current?.id === job.id) {
         operation.set({
           ...current,
           ids: uniqueTargets([...completedTargets, ...remainingTargets]).map(
@@ -497,6 +521,7 @@ export function createLibraryState(
           error: '',
           errorText: errorMessage(cause, 'errors.operation.deleteUnconfirmed'),
         });
+      }
     }
   };
   const startOperation = (
@@ -511,15 +536,15 @@ export function createLibraryState(
     const available = uniqueTargets(
       category === 'history'
         ? data()!
-            .entries.filter((entry) => entry.last_played_at)
-            .slice()
-            .sort((a, b) => b.last_played_at! - a.last_played_at!)
-            .map((entry) =>
-              targetOf(entry.drama.provider_id ?? HONGGUO_PROVIDER_ID, entry.drama.series_id),
-            )
+          .entries.filter((entry) => entry.last_played_at)
+          .slice()
+          .sort((a, b) => b.last_played_at! - a.last_played_at!)
+          .map((entry) =>
+            targetOf(entry.drama.provider_id ?? HONGGUO_PROVIDER_ID, entry.drama.series_id)
+          )
         : data()!.favorites.map((entry) =>
-            targetOf(entry.drama.provider_id ?? HONGGUO_PROVIDER_ID, entry.drama.series_id),
-          ),
+          targetOf(entry.drama.provider_id ?? HONGGUO_PROVIDER_ID, entry.drama.series_id)
+        ),
     );
     const targets = available.filter(
       (target) => kind === 'clear' || wanted.has(identityOf(target)),
@@ -550,12 +575,13 @@ export function createLibraryState(
   const retryOperation = (category: LibraryKind, id: number) => {
     const current = operation();
     if (
-      !current ||
-      current.category !== category ||
-      current.id !== id ||
-      !['partial', 'unresolved'].includes(current.status)
-    )
+      !current
+      || current.category !== category
+      || current.id !== id
+      || !['partial', 'unresolved'].includes(current.status)
+    ) {
       return Promise.resolve();
+    }
     checkScope(current.scope);
     const scope = admit({ action: 'clear', kind: category, owner_id: current.ownerId });
     const job = {
@@ -582,38 +608,42 @@ export function createLibraryState(
         try {
           recovered = await reconcile();
         } catch (cause) {
-          if (original || !(cause instanceof LibraryWriteError) || cause.status !== 'failed')
+          if (original || !(cause instanceof LibraryWriteError) || cause.status !== 'failed') {
             throw cause;
+          }
         }
       }
       if (recovered?.sequence !== job.id) await send(intent.change, intent.scope, job.id);
-      if (favoriteOperation()?.id === job.id)
+      if (favoriteOperation()?.id === job.id) {
         favoriteOperation.set({
           ...job,
           status: 'complete',
           error: '',
           errorText: undefined,
         });
+      }
     } catch (cause) {
-      if (favoriteOperation()?.id === job.id)
+      if (favoriteOperation()?.id === job.id) {
         favoriteOperation.set({
           ...job,
           status: pendingDispatch ? 'unresolved' : 'failed',
           error: '',
           errorText: errorMessage(cause, 'errors.operation.favoriteSave'),
         });
+      }
     }
   };
   const retryFavorite = (id: number, recovery = false): Promise<void> => {
     const current = favoriteOperation();
     const intent = favoriteIntent;
     if (
-      !current ||
-      current.id !== id ||
-      !intent ||
-      !['failed', 'unresolved'].includes(current.status)
-    )
+      !current
+      || current.id !== id
+      || !intent
+      || !['failed', 'unresolved'].includes(current.status)
+    ) {
       return Promise.resolve();
+    }
     checkScope(intent.scope);
     if (recovery) {
       revision++;
@@ -663,10 +693,12 @@ export function createLibraryState(
     },
     /** Seal admission synchronously; a failed owner command stays sealed until authoritative recovery. */
     async transitionOwner(work: () => Promise<Library>, publishAccount?: () => void) {
-      if (disposed || sealed || currentOwner !== lifetime)
+      if (disposed || sealed || currentOwner !== lifetime) {
         throw new CoreError('观看记录已关闭。', 'LIBRARY_DISPOSED', 410);
-      if (transitionRunning)
+      }
+      if (transitionRunning) {
         throw new CoreError('账号切换尚未完成。', 'LIBRARY_OWNER_TRANSITION', 409);
+      }
       const wasBlocked = ownerBlocked;
       ownerBlocked = true;
       transitionRunning = true;
@@ -679,12 +711,13 @@ export function createLibraryState(
         api.assertSaved();
         dispatched = true;
         const next = await work();
-        if (!validLibrarySnapshot(next) || !validOwner(next.owner_id ?? ''))
+        if (!validLibrarySnapshot(next) || !validOwner(next.owner_id ?? '')) {
           throw new CoreError(
             '账号记录响应无效，请重新确认账号状态。',
             'LIBRARY_OWNER_CHANGED',
             409,
           );
+        }
         if (!mayDispatch()) throw new CoreError('观看记录已关闭。', 'LIBRARY_DISPOSED', 410);
         writer.reset();
         epoch++;
@@ -733,10 +766,11 @@ export function createLibraryState(
     favorite(input: Extract<LibraryChange, { action: 'favorite' }>) {
       const current = favoriteOperation();
       if (
-        (current && ['pending', 'unresolved'].includes(current.status)) ||
-        operation()?.status === 'unresolved'
-      )
+        (current && ['pending', 'unresolved'].includes(current.status))
+        || operation()?.status === 'unresolved'
+      ) {
         throw unresolved();
+      }
       const change = JSON.parse(JSON.stringify(input)) as typeof input;
       const scope = admit(change);
       const job: FavoriteOperation = {
@@ -769,8 +803,9 @@ export function createLibraryState(
       const failed = (cause: unknown) => {
         if (superseded(checkpoint)) return;
         const existing = failedProgress.get(key);
-        if (!existing || existing.sequence < checkpoint.sequence)
+        if (!existing || existing.sequence < checkpoint.sequence) {
           failedProgress.set(key, checkpoint);
+        }
         console.warn('观看进度写入失败', cause);
         reportFailure('storage', '保存观看进度', cause);
         warningText.set(errorMessage(cause, 'errors.operation.progressSave'));
@@ -790,8 +825,9 @@ export function createLibraryState(
         try {
           if (blocked(change)) throw unresolved();
           await send(change, scope, checkpoint.sequence);
-          if ((failedProgress.get(key)?.sequence ?? 0) <= checkpoint.sequence)
+          if ((failedProgress.get(key)?.sequence ?? 0) <= checkpoint.sequence) {
             failedProgress.delete(key);
+          }
           clearWarning();
         } catch (cause) {
           failed(cause);
@@ -799,10 +835,11 @@ export function createLibraryState(
       });
     },
     retryFailed(): Promise<void> {
-      if (disposed || sealed || currentOwner !== lifetime)
+      if (disposed || sealed || currentOwner !== lifetime) {
         throw new CoreError('观看记录已关闭。', 'LIBRARY_DISPOSED', 410);
+      }
       const favorite = favoriteOperation();
-      if (favorite && ['failed', 'unresolved'].includes(favorite.status))
+      if (favorite && ['failed', 'unresolved'].includes(favorite.status)) {
         return retryFavorite(favorite.id, true).then(() => {
           if (favoriteOperation()?.status !== 'complete') {
             if (pendingDispatch) throw unresolved();
@@ -810,6 +847,7 @@ export function createLibraryState(
           }
           return api.retryFailed();
         });
+      }
       const pending = Array.from(failedProgress);
       if (!pending.length) return Promise.resolve();
       revision++;
@@ -828,8 +866,9 @@ export function createLibraryState(
           const { change } = checkpoint;
           if (blocked(change)) throw unresolved();
           const expectedOwner = owner();
-          if ((change.owner_id ?? '') !== expectedOwner)
+          if ((change.owner_id ?? '') !== expectedOwner) {
             throw new CoreError('记录所属账号已变化，请重新加载。', 'LIBRARY_OWNER_CHANGED', 409);
+          }
           await send(change, checkpoint.scope ?? captureScope(expectedOwner), checkpoint.sequence);
           if (failedProgress.get(key) === checkpoint) failedProgress.delete(key);
         }
@@ -838,10 +877,12 @@ export function createLibraryState(
     },
     assertSaved() {
       if (pendingDispatch || operation()?.status === 'unresolved') throw unresolved();
-      if (favoriteOperation()?.status === 'failed')
+      if (favoriteOperation()?.status === 'failed') {
         throw new CoreError('收藏仍未保存，请重试。', 'LIBRARY_FAVORITE_UNSAVED', 409);
-      if (failedProgress.size)
+      }
+      if (failedProgress.size) {
         throw new CoreError('观看进度仍未保存，请重试。', 'LIBRARY_PROGRESS_UNSAVED', 409);
+      }
     },
     async drain() {
       // Include new work admitted while waiting; callers must never drain from inside a job.

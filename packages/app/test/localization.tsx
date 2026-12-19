@@ -1,7 +1,7 @@
 import { expect, type StubRequest, type StubResponse } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
-import { setLocale, availableLocales } from 'nsh/i18n';
+import { availableLocales, setLocale } from 'nsh/i18n';
 import { locale, localeSettings } from 'nsh';
 import { chinaTimeLabel, historyProgress, playbackTime, unixStampLabel } from '../src/format';
 import { actorName, dramaTitle } from '../src/content-labels';
@@ -38,7 +38,7 @@ const hongguoProvider = {
 /** Minimal deterministic responses; copy assertions belong to the catalogs and this suite. */
 function fixture(request: StubRequest): StubResponse {
   const url = new URL(request.url);
-  if (url.pathname === '/api/v1/providers/hongguo')
+  if (url.pathname === '/api/v1/providers/hongguo') {
     return ok({
       provider: hongguoProvider,
       builtin: true,
@@ -47,11 +47,12 @@ function fixture(request: StubRequest): StubResponse {
       network_domains: [],
       permissions: [],
     });
+  }
   if (url.pathname === '/api/v1/search/history') return ok({ items: [] });
   if (url.pathname === '/api/v1/search/suggestions') return ok({ items: [] });
   if (url.pathname === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });
   if (url.pathname === '/api/v1/library') return ok({ favorites: [], entries: [], owner_id: '' });
-  if (url.pathname === '/api/v1/account')
+  if (url.pathname === '/api/v1/account') {
     return ok({
       logged_in: false,
       sync: { state: 'local', pending: 0 },
@@ -60,9 +61,11 @@ function fixture(request: StubRequest): StubResponse {
       qr_login_available: true,
       phone_login_available: true,
     });
-  if (url.pathname === '/api/v1/category')
+  }
+  if (url.pathname === '/api/v1/category') {
     return ok({ items: [], filters: [], has_more: false, session_id: 'loc', next_offset: 0 });
-  if (url.pathname === '/api/v1/search')
+  }
+  if (url.pathname === '/api/v1/search') {
     return ok({
       provider_id: 'hongguo',
       items: [],
@@ -70,6 +73,7 @@ function fixture(request: StubRequest): StubResponse {
       next_offset: 0,
       source: 'app',
     });
+  }
   if (url.pathname === '/api/v1/notifications') return ok({ items: [], unread: 0 });
   return ok({ items: [] });
 }
@@ -150,7 +154,7 @@ export function registerLocalizationTests(
     await showSettings(first);
     expect(first.texts().some((text) => text.includes('外观'))).toBe(true);
     await first.waitUntil(() =>
-      first.enabled(target === 'tv' ? 'id:settings-language-en' : 'id:settings-language'),
+      first.enabled(target === 'tv' ? 'id:settings-language-en' : 'id:settings-language')
     );
     if (target === 'tv') await first.press('id:settings-language-en');
     else {
@@ -159,8 +163,8 @@ export function registerLocalizationTests(
     }
     await first.waitUntil(
       () =>
-        first.texts().some((text) => text.includes('Appearance')) &&
-        first.texts().some((text) => text.includes('Language')),
+        first.texts().some((text) => text.includes('Appearance'))
+        && first.texts().some((text) => text.includes('Language')),
     );
     const saved = first.storage();
     first.dispose();

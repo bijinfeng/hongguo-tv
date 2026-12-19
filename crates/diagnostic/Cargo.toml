@@ -2,15 +2,15 @@
 name = "hongguo-diagnostic"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
-publish.workspace = true
 license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
 
 [dependencies]
 hongguo-core.workspace = true
-hongguo-provider-runtime.workspace = true
 hongguo-media.workspace = true
 hongguo-provider-hongguo.workspace = true
+hongguo-provider-runtime.workspace = true
 serde.workspace = true
 
 [lints]

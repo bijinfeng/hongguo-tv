@@ -2,22 +2,22 @@
 name = "hongguo-tv-native"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
-publish = false
 license.workspace = true
+publish = false
+rust-version.workspace = true
 
 [lib]
 path = "src/lib.rs"
 
 [dependencies]
+hongguo-native-bridge.workspace = true
+hongguo-updater.workspace = true
+nsh-base.workspace = true
+nsh-core.workspace = true
 nsh-icon = "=0.2.3"
 nsh-icon-lucide = "=0.2.3"
 nsh-longbridge.workspace = true
-hongguo-updater.workspace = true
 serde_json.workspace = true
-nsh-base.workspace = true
-nsh-core.workspace = true
-hongguo-native-bridge.workspace = true
 
 [lints]
 workspace = true
