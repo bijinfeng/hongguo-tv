@@ -100,6 +100,11 @@ async fn browser_preflight_has_exact_origin_and_native_needs_none() {
         "http://127.0.0.1:8790"
     );
     assert_eq!(response.headers()["vary"], "Origin");
+    assert!(
+        response.headers()["access-control-allow-methods"]
+            .to_str()
+            .is_ok_and(|methods| methods.split(", ").any(|method| method == "DELETE"))
+    );
     assert_eq!(
         request("/healthz", "GET", &[], "").await.status(),
         StatusCode::OK

@@ -220,13 +220,11 @@ export function PosterCard(props: {
           variant={props.density === 'compact' ? 'compact-poster' : 'poster'}
           class='w-full group-hover:opacity-95 group-active:opacity-85'
           height={
-            // Compact cards keep the portrait ratio of their column. The viewport may cap
-            // regular cards to account for their text and surrounding controls.
+            // The viewport caps the cover to fit its text and surrounding controls; compact
+            // cards keep their portrait ratio whenever the cap leaves it intact.
             posterCoverHeight(
               props.width ?? 180,
-              props.density !== 'compact'
-                && props.availableHeight !== undefined
-                && props.availableHeight > 0
+              props.availableHeight !== undefined && props.availableHeight > 0
                 ? (props.availableHeight || POSTER_FALLBACK_HEIGHT)
                   - (textLineHeight('content-title') * 2 + textLineHeight('meta') * 2)
                     * fontScale()

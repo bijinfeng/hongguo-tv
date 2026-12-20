@@ -121,9 +121,14 @@ export function registerDetailExtrasHostTests(
               expect(reads(app, '/api/v1/series/detail', id).length > 0).toBe(true);
             }
             expect(
-              reads(app, '/api/v1/actors/works').every(
-                (request) => new URL(request.url).search === '?actor_id=9007199254740993',
-              ),
+              reads(app, '/api/v1/actors/works').every((request) => {
+                const url = new URL(request.url);
+                const keys = [...url.searchParams.keys()].sort();
+                return url.searchParams.get('actor_id') === '9007199254740993'
+                  && (keys.length === 1
+                    || (keys.length === 2 && keys[0] === 'actor_id' && keys[1] === 'provider_id'))
+                  && (url.searchParams.get('provider_id') ?? 'hongguo') === 'hongguo';
+              }),
             ).toBe(true);
           } finally {
             app.dispose();

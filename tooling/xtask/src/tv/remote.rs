@@ -268,7 +268,7 @@ pub fn prepare_isolated_project(spec: RemoteProjectSpec<'_>, layout: &RemoteLayo
         quoted_path(Path::new(&layout.app_id)),
         quoted_path(Path::new(spec.label)),
         quoted_path(Path::new(spec.test_runner)),
-        quoted_path(Path::new(certificate)),
+        quoted_path(Path::new(&format!("\"{certificate}\""))),
         layout.abi,
         quoted_path(&layout.app.join("AndroidManifest.xml")),
         quoted_path(&production_host.join("app/src/main/java")),
@@ -348,6 +348,7 @@ pub fn prepare_tsx_project(
         &root().join("apps/tv/assets").join(LOGO),
         &layout.tsx.join(LOGO),
     )?;
+    copy_dir(&root().join("apps/tv/locales"), &layout.tsx.join("locales"))?;
     write_json(
         &layout.tsx.join("tsconfig.json"),
         &json!({
@@ -429,6 +430,15 @@ pub fn build_and_install(
             .as_ref(),
     ])?;
     state.host_installed = true;
+    emulator.device_run(&[
+        "shell",
+        "cmd",
+        "locale",
+        "set-app-locales",
+        &layout.app_id,
+        "--locales",
+        "zh-CN",
+    ])?;
     emulator.device_run(&[
         "install",
         layout

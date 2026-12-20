@@ -201,7 +201,7 @@ async fn boundary(State(policy): State<DevPolicy>, req: Request, next: Next) -> 
             .insert(header::VARY, HeaderValue::from_static("Origin"));
         response.headers_mut().insert(
             header::ACCESS_CONTROL_ALLOW_METHODS,
-            HeaderValue::from_static("GET, HEAD, POST, OPTIONS"),
+            HeaderValue::from_static("GET, HEAD, POST, DELETE, OPTIONS"),
         );
         response.headers_mut().insert(
             header::ACCESS_CONTROL_ALLOW_HEADERS,

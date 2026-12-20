@@ -31,7 +31,8 @@
 ## 6. 批次整体验收
 
 - [x] 6.1 运行完整 `pnpm verify`、原型行为回归和 OpenSpec strict 校验；三端必须 check 与 build，保留原有测试；若 DTO／依赖实际变化，先修订范围并运行 codegen/codegen --check 或 security。分别记录现有安全阻塞与本次回归，不降低门禁。
-- [ ] 6.2 在实际 harness／macOS 宿主观察浅深、正式桌面尺寸、字体缩放和减少动态效果；在 TV 模拟器观察真实业务视图的尺度、滚动、输入、焦点和返回。窄窗不属于产品形态，不进行窄窗设计或验收。逐项核对定稿与 DESIGN 完成清单；本批不自动操作原生 Chrome／全屏；TV 以固定 API34 模拟器为验收宿主，物理电视、硬解和其他 OS 按平台限制记录。
+- [x] 6.2 在实际 harness／macOS 宿主观察浅深、正式桌面尺寸、字体缩放和减少动态效果；在 TV 模拟器观察真实业务视图的尺度、滚动、输入、焦点和返回。窄窗不属于产品形态，不进行窄窗设计或验收。逐项核对定稿与 DESIGN 完成清单；本批不自动操作原生 Chrome／全屏；TV 以固定 API34 模拟器为验收宿主，物理电视、硬解和其他 OS 按平台限制记录。
+  - 2026-12-20 工作区（基线 `a2cc77cde`）：Web harness 真实 API 截图 `cargo xtask ui capture --target all` 全部通过，`artifacts/ui/web/desktop`（69 张，1180×780／1440×1000 × light/dark，1180 使用 reduced motion）与 `artifacts/ui/web/tv`（57 张，960×540 light/dark reduced motion），同时 English 布局与 Preview 回归通过；TV 模拟器 `cargo xtask tv browsing --profile all` 在 API34 arm64 AVD `hongguo-tv-api34-arm64` 上 light/dark/large-text/extra-large-text 四档各 76 项通过（`artifacts/browsing/tv/`，覆盖尺度、滚动、DPAD／IME 输入、焦点、分层返回；临时设置应用语言 zh-CN 后已恢复）。逐项复核 DESIGN 与定稿要点并查看 Web/TV 关键浅深及大字截图，未发现布局、层级或焦点回归。限制：macOS 原生可见窗口因锁屏未运行，桌面系统字体缩放未单独切换；TV 为 fixture 宿主验收，不代表真实上游、物理电视硬解或 TalkBack。
 - [x] 6.3 在功能台账追加实际命令、源码状态、截图／日志位置、通过／失败／未运行，更新功能台账和 A 批交接；检查新文件不含生成目录、演示业务数据或凭据，确认无不相关改动、无自动提交／推送，并明确 B 批 Rust 真实播放为下一项。
 
 ## Workflow follow-up
