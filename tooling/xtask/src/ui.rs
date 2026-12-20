@@ -278,7 +278,13 @@ fn shared_test_entries(product: Target, include_core: bool) -> Vec<(String, Stri
         (
             "SharedApplication".to_string(),
             format!(
-                "import {{ registerApplicationTests }} from '../../../../packages/app/test/index.tsx';\nregisterApplicationTests('{product_name}', './App.tsx', undefined, 'shared');\n"
+                r#"import {{ registerApplicationTests }} from '../../../../packages/app/test/index.tsx';
+import {{ registerCalendarHostTests }} from '../../../../packages/app/test/CalendarHost.tsx';
+import {{ registerUnknownFieldsTests }} from '../../../../packages/app/test/unknown-fields.tsx';
+registerApplicationTests('{product_name}', './App.tsx', undefined, 'shared');
+registerCalendarHostTests('./App.tsx', undefined, 'headless', '{product_name}');
+registerUnknownFieldsTests('{product_name}', './App.tsx', 'shared');
+"#
             ),
         ),
         (
@@ -307,10 +313,12 @@ registerTopbarTests('./App.tsx', 'shared');
   registerSettingsTests,
   registerTargetShellTests,
 } from '../../../../packages/app/test/index.tsx';
+import { registerTvCollectionTests } from '../../../../packages/app/test/tv-collections.tsx';
 registerBrowsingTests('tv', './App.tsx', './SuitePreview.tsx', 'shared');
 registerAccountTests('tv', './App.tsx', { mode: 'shared' });
 registerSettingsTests('tv', './App.tsx', 'shared');
 registerTargetShellTests('tv', './App.tsx', 'shared');
+registerTvCollectionTests('./SuitePreview.tsx', 'shared');
 "#
                 .to_string()
             },
@@ -332,7 +340,9 @@ registerTargetShellTests('tv', './App.tsx', 'shared');
   registerUpdateTests,
   registerWatchStatisticsTests,
 } from '../../../../packages/app/test/index.tsx';
+import { registerBusinessTests } from '../../../../packages/app/test/business/index.ts';
 import { registerCategoryTests } from '../../../../packages/app/test/category.tsx';
+import { registerControlPreviewTests } from '../../../../packages/app/test/control-previews.tsx';
 import { registerReservationStateTests } from '../../../../packages/app/test/reservations-state.tsx';
 import { registerSeasonDetailTests } from '../../../../packages/app/test/season-detail.tsx';
 import { registerSeasonsTests } from '../../../../packages/app/test/seasons.tsx';
@@ -351,6 +361,8 @@ registerSeasonDetailTests('./SuitePreview.tsx', 'shared');
 registerNotificationsStateTests('./SuitePreview.tsx');
 registerReservationStateTests('./SuitePreview.tsx');
 registerCategoryTests('./SuitePreview.tsx', 'shared');
+registerBusinessTests();
+registerControlPreviewTests('./SuitePreview.tsx', 'shared');
 "#
             .to_string(),
         ));
@@ -1018,6 +1030,57 @@ mod tests {
             "{}",
             localization.1
         );
+        for product in [Target::Desktop, Target::Tv] {
+            let entries = shared_test_entries(product, true);
+            let application = entries
+                .iter()
+                .find(|(name, _)| name == "SharedApplication")
+                .expect("SharedApplication entry")
+                .1
+                .clone();
+            assert!(
+                application.contains(&format!(
+                    "registerCalendarHostTests('./App.tsx', undefined, 'headless', '{}')",
+                    product.as_str()
+                )),
+                "{application}"
+            );
+            assert!(
+                application.contains(&format!(
+                    "registerUnknownFieldsTests('{}', './App.tsx', 'shared')",
+                    product.as_str()
+                )),
+                "{application}"
+            );
+            let core = entries
+                .iter()
+                .find(|(name, _)| name == "SharedCore")
+                .expect("SharedCore entry")
+                .1
+                .clone();
+            assert!(core.contains("registerBusinessTests();"), "{core}");
+            assert!(
+                core.contains("registerControlPreviewTests('./SuitePreview.tsx', 'shared');"),
+                "{core}"
+            );
+            let browsing = entries
+                .iter()
+                .find(|(name, _)| name == "SharedBrowsing")
+                .expect("SharedBrowsing entry")
+                .1
+                .clone();
+            if product == Target::Tv {
+                assert!(
+                    browsing.contains("registerTvCollectionTests('./SuitePreview.tsx', 'shared');"),
+                    "{browsing}"
+                );
+            } else {
+                assert!(
+                    !browsing.contains("registerTvCollectionTests"),
+                    "{browsing}"
+                );
+            }
+        }
         let business = business_test_entry(Target::Tv);
         assert!(business.contains("registerFocusTests('./Focus.tsx','tv')"));
         assert!(!business.contains("@hongguo/"));
@@ -1086,6 +1149,11 @@ mod tests {
             "registerSeasonDetailTests",
             "registerNotificationsStateTests",
             "registerReservationStateTests",
+            "registerCalendarHostTests",
+            "registerUnknownFieldsTests",
+            "registerBusinessTests",
+            "registerControlPreviewTests",
+            "registerTvCollectionTests",
         ] {
             assert_eq!(sources.matches(&format!("{name}(")).count(), 1, "{name}");
         }

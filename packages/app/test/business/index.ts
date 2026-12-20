@@ -24,7 +24,7 @@ import { registerSettingsStateTests } from './settings-state.test';
 import { registerTvLayoutTests } from './tv-layout.test';
 import { registerUpdatesHostTests } from './updates-host.test';
 
-/** Pure package regressions; the harness imports this once, outside app test discovery. */
+/** Pure package regressions; generated `SharedCore` imports this once per `ui test` invocation. */
 export function registerBusinessTests() {
   registerApplicationPureTests();
   registerLocalizationPureTests();

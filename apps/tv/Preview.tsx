@@ -6,14 +6,17 @@ import {
 import { CalendarStateFixture } from '../../packages/app/test/CalendarState';
 import { CalendarBackStateFixture } from '../../packages/app/test/CalendarBackState';
 import { CategoryStateFixture } from '../../packages/app/test/CategoryState';
+import { CollectionStateFixture } from '../../packages/app/test/CollectionState';
 import { DetailExtrasStateFixture } from '../../packages/app/test/DetailExtrasState';
 import { DiscoveryStateFixture } from '../../packages/app/test/DiscoveryState';
+import { EpisodeGridFixture } from '../../packages/app/test/EpisodeGrid';
 import { FocusedRemovalStateFixture } from '../../packages/app/test/FocusedRemovalState';
 import { HistoryManagementStateFixture } from '../../packages/app/test/HistoryManagementState';
 import { LibraryLifecycleFixture } from '../../packages/app/test/LibraryLifecycle';
 import { LibraryStateFixture } from '../../packages/app/test/LibraryState';
 import { NativeStartupFixture } from '../../packages/app/test/NativeStartup';
 import { NotificationsStateFixture } from '../../packages/app/test/NotificationsState';
+import { ControlPreview, PlayerControlPreview } from '../../packages/app/test/Preview';
 import { RankingsStateFixture } from '../../packages/app/test/RankingsState';
 import { RecentSearchStateFixture } from '../../packages/app/test/RecentSearchState';
 import { ReservationStateFixture } from '../../packages/app/test/ReservationState';
@@ -96,6 +99,14 @@ mount(() => {
       return <FocusedRemovalStateFixture />;
     case 'search-focus':
       return <SearchFocusStateFixture />;
+    case 'controls':
+      return <ControlPreview />;
+    case 'player-controls':
+      return <PlayerControlPreview target={target} />;
+    case 'episode-grid':
+      return <EpisodeGridFixture />;
+    case 'poster-collection':
+      return <CollectionStateFixture />;
     default:
       throw new Error(`Unknown preview: ${preview}`);
   }

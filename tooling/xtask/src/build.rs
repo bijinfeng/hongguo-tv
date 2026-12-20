@@ -6,7 +6,8 @@ use std::time::Instant;
 use anyhow::{Result, anyhow, bail};
 
 use crate::cli::{
-    CodegenArgs, CoverageArgs, CoverageSuite, FormatArgs, Target, TargetArgs, TestArgs, VerifyArgs,
+    CodegenArgs, CoverageArgs, CoverageSuite, FormatArgs, Target, TargetArgs, TestArgs, UiArgs,
+    UiCommand, UiTarget, UiTestArgs, VerifyArgs,
 };
 use crate::process::{
     executable, find_on_path, nsh_spec, prepare_nsh, read_text, root, run_cargo, run_in,
@@ -285,6 +286,7 @@ enum VerifyStage {
     Check,
     Build,
     Test,
+    UiTest,
     IsolatedNodeSuites,
 }
 
@@ -302,6 +304,9 @@ fn verify_stages(args: &VerifyArgs) -> Result<Vec<VerifyStage>> {
     stages.push(VerifyStage::Check);
     stages.push(VerifyStage::Build);
     stages.push(VerifyStage::Test);
+    if args.target != Some(Target::Harness) {
+        stages.push(VerifyStage::UiTest);
+    }
     if args.all {
         stages.push(VerifyStage::IsolatedNodeSuites);
     }
@@ -332,6 +337,23 @@ pub fn verify(args: VerifyArgs) -> Result<()> {
                 jobs: None,
                 release: false,
             })?,
+            VerifyStage::UiTest => {
+                let target = match args.target {
+                    None => None,
+                    Some(Target::Desktop) => Some(UiTarget::Desktop),
+                    Some(Target::Tv) => Some(UiTarget::Tv),
+                    Some(Target::Harness) => {
+                        unreachable!("harness verify skips the product UI suites")
+                    }
+                };
+                crate::ui::run(UiArgs {
+                    command: UiCommand::Test(UiTestArgs {
+                        target,
+                        filter: None,
+                        jobs: None,
+                    }),
+                })?;
+            }
             VerifyStage::IsolatedNodeSuites => verify_isolated_node_suites()?,
         }
     }
@@ -432,6 +454,22 @@ mod tests {
         };
         assert_eq!(
             verify_stages(&product).expect("product plan"),
+            vec![
+                VerifyStage::Doctor,
+                VerifyStage::ReadOnly,
+                VerifyStage::Check,
+                VerifyStage::Build,
+                VerifyStage::Test,
+                VerifyStage::UiTest,
+            ]
+        );
+        assert_eq!(
+            verify_stages(&VerifyArgs {
+                quick: false,
+                all: false,
+                target: Some(Target::Harness),
+            })
+            .expect("harness plan"),
             vec![
                 VerifyStage::Doctor,
                 VerifyStage::ReadOnly,

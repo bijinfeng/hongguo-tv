@@ -50,7 +50,7 @@ UI 使用同一份生产 TSX：`cargo xtask ui test` 为 headless 行为与布�
 
 纯状态、组件受控值、布局几何与合成接口竞态由 `shared` headless 套件负责；两端产品入口不重复注册已有共享覆盖的用例。`native` 是产品入口的用例归属，不是渲染模式；未传 `nsh test --target` 时仍是 headless。模拟生命周期、音频事件、窗口状态和焦点恢复能在 headless 证明的部分只测一次，不能据此宣称真实系统行为已验收。
 
-与端型无关的状态／控制器由 `SharedCore` 在每轮 `ui test` 中执行一次；单端运行也保留该套件。纯包业务、校验与格式化回归由 `packages/app/test/business` 经 `apps/harness/App.test.tsx` 每轮执行一次，不放入按端共享套件。实际桌面与 TV 页面组合、导航和布局仍按端覆盖。共享注册函数由唯一入口拥有，禁止父套件和产品入口重复注册同一子套件。只有需要真实渲染、系统窗口、IME、设备输入或媒体的断言才进入相应高成本专项；同一行为不再在 headless、浏览器和设备逐层复跑，专项只补充该层独有证据。
+与端型无关的状态／控制器、纯包业务、校验与格式化回归以及控件预览由 `SharedCore` 在每轮 `ui test` 中执行一次；单端运行也保留该套件。实际桌面与 TV 页面组合、导航和布局仍按端覆盖；真实入口的未知字段与日历页验收随各端 `SharedApplication` 执行，TV 集合夹具随 TV `SharedBrowsing` 执行。`apps/harness/App.test.tsx` 只保留验收宿主入口冒烟，不再重复注册产品共享套件。共享注册函数由唯一入口拥有，禁止父套件和产品入口重复注册同一子套件。只有需要真实渲染、系统窗口、IME、设备输入或媒体的断言才进入相应高成本专项；同一行为不再在 headless、浏览器和设备逐层复跑，专项只补充该层独有证据。
 
 支持 `--profile` 的浏览、榜单、季选择与独立业务验收，常规 profile 为 `standard`：默认字号的深浅色。字号专项显式使用 `--profile large-text`；支持双倍字号的浏览与季选择专项使用 `--profile extra-large-text`；`--profile all` 才展开完整矩阵。独立播放与播放器专项默认只跑一次 `light`，保留时钟、续播与持久化检查；主题和字体变化由相关界面专项覆盖。日历保留一个原生大字代表场景。真实 Android 输入、IME、音频焦点和独立持久化的证据不能用 headless 替代。
 
@@ -109,7 +109,7 @@ macOS 使用 Xcode CLT／SDK 与签名工具；Windows 使用匹配的 MSVC／SD
 
 命令责任由 `tooling/xtask` 定义；常用入口与参数见[开发运行手册](./development.md)。所有命令必须有稳定退出码、清晰阶段／目标日志，不能“没安装工具就跳过并返回通过”；调用系统命令时使用参数数组和明确 cwd。
 
-`cargo xtask verify` 是产品完整门禁：doctor→格式→lint→契约／依赖／发布版本／workflow 检查→check→build→test；不默认要求其他操作系统的 SDK，CI 汇聚所有支持目标的结果才构成全产品门禁。`verify --quick` 只做本地预热，不跑 build 或行为套件，不能作为合并或发布证据；`verify --all` 额外显式覆盖隔离的 `apps/site` 与 status Web。`security`、`package`、`release` 的边界以 xtask 实现为准。`coverage ui` 只汇总入口 headless TSX 覆盖和 JUnit，workspace 模块不进入 LCOV，不是产品总覆盖率或宿主验收。
+`cargo xtask verify` 是产品完整门禁：doctor→格式→lint→契约／依赖／发布版本／workflow 检查→check→build→test→ui test（`--target harness` 只覆盖 harness 入口）；不默认要求其他操作系统的 SDK，CI 汇聚所有支持目标的结果才构成全产品门禁。`verify --quick` 只做本地预热，不跑 build 或行为套件，不能作为合并或发布证据；`verify --all` 额外显式覆盖隔离的 `apps/site` 与 status Web。`security`、`package`、`release` 的边界以 xtask 实现为准。`coverage ui` 只汇总入口 headless TSX 覆盖和 JUnit，workspace 模块不进入 LCOV，不是产品总覆盖率或宿主验收。
 
 `apps/site` 在自身目录内使用 `pnpm fetch:releases`／`check`／`test`／`build`，与独立 `Site` CI 保持同一门禁；站点构建读取并校验发布清单，不在浏览器运行时抓取版本元数据，也不承载或链接内部状态页。`services/status` 使用 `cargo clippy/test -p hongguo-status`、`node --test services/status/web/test/*.test.mjs` 和实际二进制／HTTP 验证；Askama 登录页、运维页、CSS、JavaScript 与 favicon 编译进二进制，会话 Cookie、公开探针与独立 Bearer MCP 分别验收。本地 fixture、构建通过或一次真实 canary 成功都不能替代 VPS 安装、外部 uptime、备份恢复与连续巡检。
 

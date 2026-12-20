@@ -14,27 +14,27 @@ that a test stub cannot provide (images, sockets, media), or device and host orc
 
 ## Everyday commands
 
-| Command                                                                   | What it does                                                                              |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `cargo xtask setup`, `doctor`, `prepare`                                  | Prepare targets, report missing or mismatched tools, or only write runtime configuration. |
-| `cargo xtask tools install`, `tools version <name>`, `tools path <name>`  | Install, read or locate a pinned tool from `tooling/tools.json`.                          |
-| `cargo xtask fmt [--check]`, `lint`                                       | dprint + rustfmt, package boundaries and agent contract checks; `nsh check` covers TSX.   |
-| `cargo xtask check`, `build`, `test`                                      | Clippy, NSH check/build and the Rust/TSX suites.                                          |
-| `cargo xtask test --rust`                                                 | Run only the Rust workspace suites.                                                       |
-| `cargo xtask verify [--quick]`, `verify --all`                            | Repository quality gate; `--all` adds the isolated site and status Web suites.            |
-| `cargo xtask security`                                                    | Runs `cargo deny --locked --config tooling/deny.toml check`.                              |
-| `cargo xtask coverage ui`, `coverage rust`                                | Collect UI or Rust coverage and JUnit reports.                                            |
-| `cargo xtask codegen [--check]`                                           | Regenerate or verify the OpenAPI and TypeScript contract files.                           |
-| `cargo xtask deps check`                                                  | Validate the Cargo and NSH lockfiles.                                                     |
-| `cargo xtask i18n sync`, `i18n check`                                     | Sync the canonical locale catalogs or verify parity, app copies and untranslated copy.    |
-| `cargo xtask fuzz`                                                        | Run a bounded fuzz smoke test.                                                            |
-| `cargo xtask ci jobs`, `ci gate`                                          | Compute CI scope outputs or evaluate the required job against them.                       |
-| `cargo xtask hooks install`, `hooks check`, `hooks run`                   | Manage and run the read-only Git hooks (`pre-commit`, `commit-msg`, `pre-push`).          |
-| `cargo xtask workflows --check`                                           | Validate workflow permissions, action pins, node-free product jobs and version drift.     |
-| `cargo xtask dev --target desktop`, `dev --target tv`                     | Start the real bundled Rust core or the TV host in development mode.                      |
-| `cargo xtask api`                                                         | Start the loopback Rust API.                                                              |
-| `cargo xtask ui preview`, `ui test`, `ui capture`                         | Web UI preview, headless page suites, or explicit Web captures against the real Rust API. |
-| `cargo xtask package --target desktop`, `package --target tv [--preview]` | Package a desktop or TV release; Windows previews use the isolated preview identity.      |
+| Command                                                                   | What it does                                                                                                |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `cargo xtask setup`, `doctor`, `prepare`                                  | Prepare targets, report missing or mismatched tools, or only write runtime configuration.                   |
+| `cargo xtask tools install`, `tools version <name>`, `tools path <name>`  | Install, read or locate a pinned tool from `tooling/tools.json`.                                            |
+| `cargo xtask fmt [--check]`, `lint`                                       | dprint + rustfmt, package boundaries and agent contract checks; `nsh check` covers TSX.                     |
+| `cargo xtask check`, `build`, `test`                                      | Clippy, NSH check/build and the Rust/TSX suites.                                                            |
+| `cargo xtask test --rust`                                                 | Run only the Rust workspace suites.                                                                         |
+| `cargo xtask verify [--quick]`, `verify --all`                            | Repository quality gate; includes headless UI suites; `--all` adds the isolated site and status Web suites. |
+| `cargo xtask security`                                                    | Runs `cargo deny --locked --config tooling/deny.toml check`.                                                |
+| `cargo xtask coverage ui`, `coverage rust`                                | Collect UI or Rust coverage and JUnit reports.                                                              |
+| `cargo xtask codegen [--check]`                                           | Regenerate or verify the OpenAPI and TypeScript contract files.                                             |
+| `cargo xtask deps check`                                                  | Validate the Cargo and NSH lockfiles.                                                                       |
+| `cargo xtask i18n sync`, `i18n check`                                     | Sync the canonical locale catalogs or verify parity, app copies and untranslated copy.                      |
+| `cargo xtask fuzz`                                                        | Run a bounded fuzz smoke test.                                                                              |
+| `cargo xtask ci jobs`, `ci gate`                                          | Compute CI scope outputs or evaluate the required job against them.                                         |
+| `cargo xtask hooks install`, `hooks check`, `hooks run`                   | Manage and run the read-only Git hooks (`pre-commit`, `commit-msg`, `pre-push`).                            |
+| `cargo xtask workflows --check`                                           | Validate workflow permissions, action pins, node-free product jobs and version drift.                       |
+| `cargo xtask dev --target desktop`, `dev --target tv`                     | Start the real bundled Rust core or the TV host in development mode.                                        |
+| `cargo xtask api`                                                         | Start the loopback Rust API.                                                                                |
+| `cargo xtask ui preview`, `ui test`, `ui capture`                         | Web UI preview, headless page suites, or explicit Web captures against the real Rust API.                   |
+| `cargo xtask package --target desktop`, `package --target tv [--preview]` | Package a desktop or TV release; Windows previews use the isolated preview identity.                        |
 
 ## xtask modules
 
@@ -99,10 +99,10 @@ Examples: `cargo xtask tv emulator`, `cargo xtask tv browsing player`,
   modes select ownership, not the renderer. Keep simulated lifecycle, audio and focus cases
   in shared suites; explicit host suites add only observations that need the real platform.
 - `ui.rs` generates target-independent `SharedCore` once per invocation, including
-  single-target runs. Pure package regressions in `packages/app/test/business` run once through
-  the harness entry instead of per-product shared suites. Product-specific compositions still
-  run for each selected layout. Register nested suites through their owner only, without
-  repeating them in app entries.
+  single-target runs. Pure package regressions in `packages/app/test/business` run once inside
+  `SharedCore` instead of per-product shared suites; `apps/harness/App.test.tsx` keeps only the
+  acceptance host entry smoke. Product-specific compositions still run for each selected layout.
+  Register nested suites through their owner only, without repeating them in app entries.
 - A test that can run as `*.test.tsx` belongs in `apps/*/App.test.tsx` or `ui test`, not in a new
   script.
 - A script that only writes a temporary entry and calls `nsh test` is a wrapper, not coverage;
