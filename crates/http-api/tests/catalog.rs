@@ -281,6 +281,10 @@ async fn plugin_lifecycle_and_sanitized_failures_are_exposed_over_http() {
         None,
     );
     let manifest = plugin_manifest();
+    let mut future: Value = serde_json::from_str(&manifest).unwrap();
+    future["plugin"]["host_protocol_min"] = json!(2);
+    future["plugin"]["host_protocol_max"] = json!(2);
+    let future = future.to_string();
 
     for (body, status, code) in [
         (
@@ -297,6 +301,11 @@ async fn plugin_lifecycle_and_sanitized_failures_are_exposed_over_http() {
             plugin_change("install", Some(&manifest), Some("not-a-signature"), false),
             StatusCode::CONFLICT,
             "PROVIDER_PLUGIN_SIGNATURE_INVALID",
+        ),
+        (
+            plugin_change("install", Some(&future), Some(""), false),
+            StatusCode::BAD_REQUEST,
+            "PROVIDER_PROTOCOL_UNSUPPORTED",
         ),
     ] {
         let (actual, result) = post_json(app.clone(), "/api/v1/providers/change", body).await;

@@ -18,5 +18,6 @@ pub fn default_status() -> CoreStatus {
         api_version: "v1".into(),
         version: env!("CARGO_PKG_VERSION").into(),
         capabilities: default_capabilities(),
+        providers: Vec::new(),
     }
 }

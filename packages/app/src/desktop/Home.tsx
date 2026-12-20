@@ -612,6 +612,7 @@ export function Home(props: { store: Store }) {
             items={store.pageProviderOptions('home')}
             onChange={(value) => store.setPageProvider('home', value)}
             testID='home-provider'
+            showSingle
             onSource={store.rememberSource}
             onNavigate={store.noteFocusIntent}
           />

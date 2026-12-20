@@ -48,6 +48,7 @@ export function Calendar(props: { store: Store }) {
           items={props.store.pageProviderOptions('calendar')}
           onChange={(value) => props.store.setPageProvider('calendar', value)}
           testID='calendar-provider'
+          showSingle
           onSource={props.store.rememberSource}
           onNavigate={props.store.noteFocusIntent}
         />

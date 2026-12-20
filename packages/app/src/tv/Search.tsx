@@ -13,9 +13,9 @@ import { SearchForm } from '../SearchForm';
 import { SearchHistory } from '../pages/search/SearchHistory';
 import {
   createSearchPage,
-  SearchProviderPicker,
   SearchResultCollection,
   SearchResultColumn,
+  SearchSourceTabs,
 } from '../pages/Search';
 import { PosterCollection } from './PosterCollection';
 
@@ -76,7 +76,6 @@ export function Search(props: { store: Store }) {
             target='tv'
             onArrowDown={() => keyboardFirst?.focus()}
           />
-          <SearchProviderPicker store={props.store} target='tv' />
           <Scroll
             class='flex-1 min-h-0'
             testID='search-editor-scroll'
@@ -90,7 +89,6 @@ export function Search(props: { store: Store }) {
           store={props.store}
           page={page}
           collection={results}
-          groupCollection={(collection) => <PosterCollection {...collection} density='search' />}
           class='flex-1 min-w-0 min-h-0'
           gap={tvSpace('heading')}
           heading={
@@ -98,6 +96,7 @@ export function Search(props: { store: Store }) {
               class='flex-row flex-wrap items-center justify-between'
               style={{ gap: space('xs') }}
             >
+              <SearchSourceTabs store={props.store} target='tv' />
               <If when={props.store.query()}>
                 <Button
                   testID='clear-query'
@@ -118,10 +117,6 @@ export function Search(props: { store: Store }) {
           }
           discoveryVariant='outline'
           discoveryTitle={() => t('search.discovery.story')}
-          resultsTestID='results'
-          moreInlineError={false}
-          moreCentered={false}
-          onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}
         />
       </View>
     </View>

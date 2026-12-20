@@ -12,10 +12,12 @@ members = [
   "crates/network",
   "crates/playback-host",
   "crates/plugin-author",
+  "crates/provider-hema",
   "crates/provider-hongguo",
   "crates/provider-host",
   "crates/provider-plugin",
   "crates/provider-runtime",
+  "crates/provider-xifan",
   "crates/radar",
   "crates/updater",
   "crates/watch-statistics",
@@ -53,10 +55,12 @@ hongguo-native-bridge = { path = "crates/native-bridge", version = "=0.1.0" }
 hongguo-network = { path = "crates/network", version = "=0.1.0" }
 hongguo-playback-host = { path = "crates/playback-host", version = "=0.1.0" }
 hongguo-plugin-author = { path = "crates/plugin-author", version = "=0.1.0" }
+hongguo-provider-hema = { path = "crates/provider-hema", version = "=0.1.0" }
 hongguo-provider-hongguo = { path = "crates/provider-hongguo", version = "=0.1.0" }
 hongguo-provider-host = { path = "crates/provider-host", version = "=0.1.0" }
 hongguo-provider-plugin = { path = "crates/provider-plugin", version = "=0.1.0" }
 hongguo-provider-runtime = { path = "crates/provider-runtime", version = "=0.1.0" }
+hongguo-provider-xifan = { path = "crates/provider-xifan", version = "=0.1.0" }
 hongguo-radar = { path = "crates/radar", version = "=0.1.0" }
 hongguo-updater = { path = "crates/updater", version = "=0.1.0" }
 hongguo-watch-statistics = { path = "crates/watch-statistics", version = "=0.1.0" }

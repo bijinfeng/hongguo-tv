@@ -428,6 +428,44 @@ fn bundled_provider_cannot_be_shadowed_by_an_external_plugin() {
 }
 
 #[test]
+fn availability_reports_actual_enabled_providers_and_routes() {
+    let service = ProviderService::with_registrations(vec![
+        ProviderRegistration::new(
+            descriptor("alpha", "Alpha"),
+            Arc::new(ScriptedBackend::default()) as Arc<dyn CatalogBackend>,
+        )
+        .with_playback(Arc::new(ScriptedPlayback)),
+    ])
+    .unwrap();
+    assert!(service.search_available().unwrap());
+    assert!(service.detail_available().unwrap());
+    assert!(service.playback_available().unwrap());
+
+    service.set_enabled("alpha", false).unwrap();
+    assert!(!service.search_available().unwrap());
+    assert!(!service.detail_available().unwrap());
+    assert!(!service.playback_available().unwrap());
+
+    let capabilities_only = ProviderDescriptor {
+        capabilities: ProviderCapabilities {
+            detail: true,
+            episodes: true,
+            playback_resolve: true,
+            ..Default::default()
+        },
+        ..descriptor("beta", "Beta")
+    };
+    let service = ProviderService::with_providers(vec![(
+        capabilities_only,
+        Arc::new(ScriptedBackend::default()),
+    )])
+    .unwrap();
+    assert!(!service.search_available().unwrap());
+    assert!(service.detail_available().unwrap());
+    assert!(!service.playback_available().unwrap());
+}
+
+#[test]
 fn provider_package_declares_default_identity_and_legacy_search_policy() {
     let backend = LegacyBackend::default();
     let mut descriptor = descriptor("vendor", "Vendor");
@@ -636,6 +674,45 @@ fn identical_native_ids_remain_distinct_across_provider_groups() {
         result.groups[0].items[0].provider_id,
         result.groups[1].items[0].provider_id
     );
+}
+
+#[test]
+fn one_failed_provider_group_stays_partial_and_keeps_other_groups() {
+    let (service, _) = build_service(vec![
+        (
+            "alpha",
+            "Alpha",
+            ScriptedBackend::with_pages(vec![Ok(page("alpha", "one", true, Some("route-1")))]),
+        ),
+        (
+            "beta",
+            "Beta",
+            ScriptedBackend::with_pages(vec![Err(CatalogError::Transport)]),
+        ),
+    ]);
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let result = runtime
+        .block_on(service.aggregate_search("term", ProviderSelection::All))
+        .unwrap();
+    assert_eq!(result.state, AggregateSearchState::Partial);
+    let alpha = result
+        .groups
+        .iter()
+        .find(|group| group.provider_id == "alpha")
+        .unwrap();
+    assert_eq!(alpha.state, ProviderGroupState::Ok);
+    assert!(alpha.next_cursor.is_some());
+    let beta = result
+        .groups
+        .iter()
+        .find(|group| group.provider_id == "beta")
+        .unwrap();
+    assert_eq!(beta.state, ProviderGroupState::Failed);
+    assert_eq!(
+        beta.error.as_ref().unwrap().code,
+        ProviderError::Transport.code()
+    );
+    assert!(beta.error.as_ref().unwrap().retryable);
 }
 
 #[test]

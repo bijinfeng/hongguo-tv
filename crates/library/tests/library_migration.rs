@@ -401,3 +401,64 @@ async fn v4_upgrade_qualifies_legacy_rows_and_preserves_same_native_id_across_pr
         1
     );
 }
+
+#[tokio::test]
+async fn v4_scoped_clear_and_reopen_preserve_unknown_provider_rows() {
+    let temp = Temp::new();
+    fixture_v4(&temp, "", 1);
+    let store = LibraryStore::open(temp.db()).await.unwrap();
+    let retired = Drama {
+        provider_id: "retired".into(),
+        series_id: "900".into(),
+        title: "未知来源记录".into(),
+        ..Drama::default()
+    };
+    store
+        .apply(HistoryChange::Progress(Box::new(Progress {
+            owner_id: Some(String::new()),
+            drama: retired.clone(),
+            episode: 1,
+            video_id: "episode-1".into(),
+            position: 5.0,
+            duration: 60.0,
+            completed: false,
+        })))
+        .await
+        .unwrap();
+    store
+        .apply(HistoryChange::Favorite {
+            owner_id: Some(String::new()),
+            drama: retired,
+            value: true,
+        })
+        .await
+        .unwrap();
+    store
+        .apply(HistoryChange::Clear {
+            owner_id: Some(String::new()),
+            kind: LibraryKind::History,
+            provider_id: "hongguo".into(),
+        })
+        .await
+        .unwrap();
+    let saved = store
+        .apply(HistoryChange::Clear {
+            owner_id: Some(String::new()),
+            kind: LibraryKind::Favorites,
+            provider_id: "hongguo".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(saved.entries.len(), 1);
+    assert_eq!(saved.entries[0].drama.provider_id, "retired");
+    assert_eq!(saved.favorites.len(), 1);
+    assert_eq!(saved.favorites[0].drama.provider_id, "retired");
+    assert_eq!(version(&Connection::open(temp.db()).unwrap()), 5);
+    let backups = temp.backups();
+    assert_eq!(backups.len(), 1);
+    assert_eq!(version(&Connection::open(&backups[0]).unwrap()), 4);
+    drop(store);
+    let reopened = LibraryStore::open(temp.db()).await.unwrap();
+    assert_eq!(reopened.snapshot().await.unwrap(), saved);
+    assert_eq!(temp.backups().len(), 1);
+}

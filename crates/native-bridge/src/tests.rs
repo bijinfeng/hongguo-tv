@@ -1826,6 +1826,10 @@ async fn business_calls_share_catalog_contracts_and_durable_guest_history() {
     let status = fixture.call("/api/v1/status", None).await;
     assert_eq!(status.body["data"]["capabilities"]["history"], true);
     assert_eq!(status.body["data"]["capabilities"]["playback"], true);
+    assert_eq!(
+        status.body["data"]["providers"][0]["provider_id"],
+        "hongguo"
+    );
     let saved=fixture.call("/api/v1/library",Some(r#"{"action":"progress","drama":{"series_id":"11","title":"合成短剧","cover":"","intro":"","episodes":[]},"episode":1,"video_id":"22","position":12.5,"duration":30}"#)).await;
     assert_eq!(saved.status, 200);
     assert_eq!(saved.body["data"]["entries"][0]["position"], 12.5);

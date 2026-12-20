@@ -68,6 +68,34 @@ final class NativeBusinessAcceptance {
         for (int i = 0; i < node.getChildCount(); i++) { AccessibilityNodeInfo found = firstResult(node.getChild(i)); if (found != null) return found; }
         return null;
     }
+    private AccessibilityNodeInfo findPrefix(AccessibilityNodeInfo node, String prefix) {
+        if (node == null || !node.isVisibleToUser()) return null;
+        String id = node.getViewIdResourceName();
+        if (id != null && id.startsWith(prefix) && node.isClickable()) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo found = findPrefix(node.getChild(i), prefix);
+            if (found != null) return found;
+        }
+        return null;
+    }
+    private boolean containsText(AccessibilityNodeInfo node, String text) {
+        if (node == null || !node.isVisibleToUser()) return false;
+        CharSequence value = node.getText();
+        CharSequence label = node.getContentDescription();
+        if ((value != null && value.toString().contains(text))
+                || (label != null && label.toString().contains(text))) return true;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            if (containsText(node.getChild(i), text)) return true;
+        }
+        return false;
+    }
+    private String resultTitle(AccessibilityNodeInfo node) {
+        String label = node == null || node.getContentDescription() == null
+                ? "" : node.getContentDescription().toString();
+        int marker = label.indexOf("，来源");
+        if (marker < 0) marker = label.indexOf(", source ");
+        return marker >= 0 ? label.substring(0, marker) : label;
+    }
     private AccessibilityNodeInfo focusedContinuation(AccessibilityNodeInfo node) {
         if (node == null || !node.isVisibleToUser()) return null;
         String id = node.getViewIdResourceName();
@@ -200,7 +228,7 @@ final class NativeBusinessAcceptance {
     private File stateFile() { return new File(runner.getTargetContext().getExternalFilesDir(null), "native-state-" + appearance + ".json"); }
     private void awaitClock(String title, int episode, int minimum) throws Exception {
         long until = SystemClock.uptimeMillis() + 60000;
-        while (!(position() >= minimum && (enabled("播放") || enabled("暂停")) && has(title + " · 第 " + episode + " 集"))) {
+        while (!(position() >= minimum && (enabled("播放") || enabled("暂停")) && containsText(root(), title + " · 第 " + episode + " 集"))) {
             // Playback can hide its controls before a slow real-media preparation completes.
             if (enabled("显示播放控制")) confirm();
             if (has("播放遇到问题") && enabled("重试")) {
@@ -215,9 +243,9 @@ final class NativeBusinessAcceptance {
         }
     }
     private void awaitAdvance(int minimum) {
-        long until = SystemClock.uptimeMillis() + 8000;
+        long until = SystemClock.uptimeMillis() + 20000;
         while (position() < minimum) {
-            if (SystemClock.uptimeMillis() > until) throw new AssertionError("decoder did not advance within eight seconds");
+            if (SystemClock.uptimeMillis() > until) throw new AssertionError("decoder did not advance within twenty seconds");
             SystemClock.sleep(150);
         }
     }
@@ -281,12 +309,14 @@ final class NativeBusinessAcceptance {
         check("native input commits Chinese query", () -> { EditText edit = input(activity.getWindow().getDecorView()); return edit != null && "重生".contentEquals(edit.getText()); });
         clickId("search-submit");
         check("native core returns real catalog results", () -> firstResult(root()) != null);
+        AccessibilityNodeInfo result = firstResult(root());
+        String title = resultTitle(result);
+        String resultLabel = result.getContentDescription().toString();
         capture("search");
-        String title = firstResult(root()).getContentDescription().toString();
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         key(KeyEvent.KEYCODE_DPAD_DOWN);
-        for (int i = 0; i < 8 && !focused(title); i++) key(KeyEvent.KEYCODE_DPAD_LEFT);
-        check("remote focuses first real result", () -> focused(title));
+        for (int i = 0; i < 8 && !focused(resultLabel); i++) key(KeyEvent.KEYCODE_DPAD_LEFT);
+        check("remote focuses first real result", () -> focused(resultLabel));
         confirm();
         check("real detail exposes its watch action", () -> {
             AccessibilityNodeInfo action = findId(root(), "detail-start");
@@ -297,7 +327,7 @@ final class NativeBusinessAcceptance {
         for (int i = 0; i < 40 && !enabled("第 1 集"); i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
         click("第 1 集");
         awaitClock(title, 1, 1); key(KeyEvent.KEYCODE_MEDIA_PAUSE);
-        check("actual first episode media clock advances", () -> has(title + " · 第 1 集") && position() >= 1 && has("播放"));
+        check("actual first episode media clock advances", () -> containsText(root(), title + " · 第 1 集") && position() >= 1 && has("播放"));
         int paused = position(); SystemClock.sleep(1500);
         verify("pause holds actual clock", position() == paused);
         int firstSeek = seekFromStart();
@@ -307,13 +337,13 @@ final class NativeBusinessAcceptance {
         int beforeHome = position();
         key(KeyEvent.KEYCODE_MEDIA_PLAY); key(KeyEvent.KEYCODE_HOME); SystemClock.sleep(3000);
         runner.getTargetContext().startActivity(launch);
-        check("foreground prepares one paused media owner", () -> enabled("播放") && has(title + " · 第 1 集"));
+        check("foreground prepares one paused media owner", () -> enabled("播放") && containsText(root(), title + " · 第 1 集"));
         verify("background stops the actual clock", position() >= beforeHome && position() <= beforeHome + 2);
         key(KeyEvent.KEYCODE_MEDIA_PLAY); awaitAdvance(beforeHome + 2); key(KeyEvent.KEYCODE_MEDIA_PAUSE);
         verify("decoder resumes after foreground", position() >= beforeHome + 2);
         key(KeyEvent.KEYCODE_MEDIA_NEXT);
         awaitClock(title, 2, 2); key(KeyEvent.KEYCODE_MEDIA_PAUSE);
-        check("media next loads and decodes real second episode", () -> has(title + " · 第 2 集") && position() >= 2 && has("播放"));
+        check("media next loads and decodes real second episode", () -> containsText(root(), title + " · 第 2 集") && position() >= 2 && has("播放"));
         int sought = seekFromStart();
         key(KeyEvent.KEYCODE_MEDIA_PLAY); awaitAdvance(sought + 2); key(KeyEvent.KEYCODE_MEDIA_PAUSE);
         verify("seek changes actual second-episode decoding", sought >= 20 && position() >= sought + 2);
@@ -321,7 +351,7 @@ final class NativeBusinessAcceptance {
         int saved = position();
         leavePlayer(); capture("return");
         key(KeyEvent.KEYCODE_BACK);
-        check("return restores real source focus", () -> focused(title));
+        check("return restores real source focus", () -> focused(resultLabel));
         click("我的");
         click("观看记录");
         String savedTime = String.format(java.util.Locale.ROOT, "%02d:%02d", saved / 60, saved % 60);
@@ -350,6 +380,212 @@ final class NativeBusinessAcceptance {
         key(KeyEvent.KEYCODE_MEDIA_PLAY); awaitAdvance(before + 2); key(KeyEvent.KEYCODE_MEDIA_PAUSE);
         verify("resumed real media continues advancing", position() >= before + 2);
         capture("paused"); leavePlayer();
+    }
+    private void enterProviderSearch() throws Exception {
+        openSearchInput();
+        runner.runOnMainSync(() -> {
+            EditText edit = input(activity.getWindow().getDecorView());
+            InputConnection connection = edit.onCreateInputConnection(new EditorInfo());
+            connection.setSelection(0, edit.getText().length()); connection.commitText("重生", 1); connection.finishComposingText();
+            ((android.view.inputmethod.InputMethodManager) activity.getSystemService(Activity.INPUT_METHOD_SERVICE))
+                    .hideSoftInputFromWindow(edit.getWindowToken(), 0);
+        });
+        SystemClock.sleep(500);
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check("native input commits provider query", () -> {
+            EditText edit = input(activity.getWindow().getDecorView());
+            return edit != null && "重生".contentEquals(edit.getText());
+        });
+        clickId("search-submit");
+    }
+    private int playProviderEpisode(String provider, String title) throws Exception {
+        for (int i = 0; i < 40 && !enabled("第 1 集"); i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check(provider + " detail exposes real episode one", () -> enabled("第 1 集"));
+        click("第 1 集");
+        awaitClock(title, 1, 1);
+        key(KeyEvent.KEYCODE_MEDIA_PAUSE);
+        check(provider + " first episode media clock advances",
+                () -> containsText(root(), title + " · 第 1 集") && position() >= 1 && has("播放"));
+        int paused = position(); SystemClock.sleep(1500);
+        verify(provider + " pause holds actual clock", position() == paused);
+        int firstSeek = seekFromStart();
+        key(KeyEvent.KEYCODE_MEDIA_PLAY); awaitAdvance(firstSeek + 2); key(KeyEvent.KEYCODE_MEDIA_PAUSE);
+        verify(provider + " real media resumes after seek", position() >= firstSeek + 2);
+        int saved = position();
+        capture(provider + "-paused");
+        key(KeyEvent.KEYCODE_BACK); key(KeyEvent.KEYCODE_BACK);
+        check(provider + " layered Back returns to detail", () -> has("继续第 1 集"));
+        return saved;
+    }
+    private boolean focusedId(String id) {
+        AccessibilityNodeInfo node = findId(root(), id);
+        while (node != null) {
+            if (node.isFocused()) return true;
+            node = node.getParent();
+        }
+        return false;
+    }
+    private boolean anyProviderTabFocused() {
+        for (String provider : new String[] {"all", "hongguo", "xifan", "hema"}) {
+            if (focusedId("search-provider-" + provider)) return true;
+        }
+        return false;
+    }
+    private void selectProviderTab(String provider) {
+        String[] order = {"all", "hongguo", "xifan", "hema"};
+        if (!focusedId("search-provider-" + provider)) {
+            if (!anyProviderTabFocused()) {
+                key(KeyEvent.KEYCODE_DPAD_RIGHT);
+                for (int i = 0; i < 6 && !anyProviderTabFocused(); i++) key(KeyEvent.KEYCODE_DPAD_UP);
+            }
+            for (int step = 0; step < 8 && !focusedId("search-provider-" + provider); step++) {
+                int current = -1;
+                int target = -1;
+                for (int i = 0; i < order.length; i++) {
+                    if (focusedId("search-provider-" + order[i])) current = i;
+                    if (order[i].equals(provider)) target = i;
+                }
+                if (current < 0 || target < 0) throw new AssertionError("remote source tab navigation");
+                key(current < target ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT);
+            }
+        }
+        if (!focusedId("search-provider-" + provider)) throw new AssertionError("focus source tab " + provider);
+        confirm();
+    }
+    private void providers() throws Exception {
+        enterProviderSearch();
+        check("native aggregate search returns all three real sources", () -> firstResult(root()) != null
+                && findPrefix(root(), "drama-hongguo-") != null
+                && findPrefix(root(), "drama-xifan-") != null
+                && findPrefix(root(), "drama-hema-") != null);
+        SystemClock.sleep(1200);
+        capture("all");
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check("remote reaches the source tab row", () -> focusedId("search-provider-all"));
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check("remote focuses xifan source tab", () -> focusedId("search-provider-xifan"));
+        confirm();
+        check("xifan source tab filters to one grid", () -> {
+            AccessibilityNodeInfo card = findPrefix(root(), "drama-xifan-");
+            return card != null && findPrefix(root(), "drama-hongguo-") == null
+                    && findPrefix(root(), "drama-hema-") == null;
+        });
+        capture("xifan-tab");
+        AccessibilityNodeInfo xifanCard = findPrefix(root(), "drama-xifan-");
+        String xifanTitle = resultTitle(xifanCard);
+        String xifanLabel = xifanCard.getContentDescription().toString();
+        confirmId(xifanCard.getViewIdResourceName());
+        check("xifan detail opens from its real search card", () -> findId(root(), "detail-scroll") != null
+                && containsText(root(), xifanTitle));
+        capture("xifan-detail");
+        int xifanSaved = playProviderEpisode("xifan", xifanTitle);
+        key(KeyEvent.KEYCODE_BACK);
+        check("xifan search restores its source card focus", () -> focused(xifanLabel));
+
+        selectProviderTab("hema");
+        check("hema source tab filters to one grid", () -> {
+            AccessibilityNodeInfo card = findPrefix(root(), "drama-hema-");
+            return card != null && findPrefix(root(), "drama-hongguo-") == null
+                    && findPrefix(root(), "drama-xifan-") == null;
+        });
+        capture("hema-tab");
+        AccessibilityNodeInfo hemaCard = findPrefix(root(), "drama-hema-");
+        String hemaTitle = resultTitle(hemaCard);
+        String hemaLabel = hemaCard.getContentDescription().toString();
+        confirmId(hemaCard.getViewIdResourceName());
+        check("hema detail opens from its real search card", () -> findId(root(), "detail-scroll") != null
+                && containsText(root(), hemaTitle));
+        capture("hema-detail");
+        int hemaSaved = playProviderEpisode("hema", hemaTitle);
+        key(KeyEvent.KEYCODE_BACK);
+        check("hema search restores its source card focus", () -> focused(hemaLabel));
+
+        click("我的");
+        click("观看记录");
+        check("history keeps xifan and hema records separate", () -> findPrefix(root(), "history-xifan-") != null
+                && findPrefix(root(), "history-hema-") != null);
+        check("history preserves both provider titles", () -> containsText(root(), xifanTitle)
+                && containsText(root(), hemaTitle));
+        capture("history");
+        JSONObject state = new JSONObject();
+        state.put("xifanTitle", xifanTitle); state.put("xifanLabel", xifanLabel); state.put("xifanPosition", xifanSaved);
+        state.put("hemaTitle", hemaTitle); state.put("hemaLabel", hemaLabel); state.put("hemaPosition", hemaSaved);
+        Files.write(new File(runner.getTargetContext().getExternalFilesDir(null),
+                "native-state-providers-" + appearance + ".json").toPath(),
+                state.toString(2).getBytes(StandardCharsets.UTF_8));
+        SystemClock.sleep(1200);
+        capture("history-settled");
+    }
+    private void resumeProvider(String provider, String title, String label, int saved) throws Exception {
+        click("我的");
+        click("观看记录");
+        check(provider + " history row survives restart", () -> findPrefix(root(), "history-" + provider + "-") != null);
+        AccessibilityNodeInfo row = findPrefix(root(), "history-" + provider + "-");
+        confirmId(row.getViewIdResourceName());
+        check(provider + " restart detail keeps episode one", () -> findId(root(), "detail-scroll") != null
+                && has("继续第 1 集"));
+        capture(provider + "-resume-detail");
+        click("继续第 1 集");
+        awaitClock(title, 1, 0);
+        verify(provider + " restart loads media before measuring seek", enabled("暂停"));
+        long started = SystemClock.uptimeMillis();
+        awaitAdvance(saved + 2); key(KeyEvent.KEYCODE_MEDIA_PAUSE);
+        verify(provider + " restart decoder seeks committed position", saved >= 20
+                && SystemClock.uptimeMillis() - started < 10000 && has("播放")
+                && position() >= saved + 2 && position() <= saved + 12);
+        int before = position();
+        key(KeyEvent.KEYCODE_MEDIA_PLAY); awaitAdvance(before + 2); key(KeyEvent.KEYCODE_MEDIA_PAUSE);
+        verify(provider + " resumed real media continues advancing", position() >= before + 2);
+        capture(provider + "-resume-paused");
+        key(KeyEvent.KEYCODE_BACK); key(KeyEvent.KEYCODE_BACK);
+        check(provider + " resumed episode keeps detail", () -> has("继续第 1 集") && findId(root(), "detail-scroll") != null);
+        key(KeyEvent.KEYCODE_BACK);
+        check(provider + " detail Back reaches its history row", () -> findId(root(), "history-page") != null);
+    }
+    private void providersResume() throws Exception {
+        JSONObject state = new JSONObject(new String(Files.readAllBytes(new File(
+                runner.getTargetContext().getExternalFilesDir(null),
+                "native-state-providers-" + appearance + ".json").toPath()), StandardCharsets.UTF_8));
+        resumeProvider("xifan", state.getString("xifanTitle"), state.getString("xifanLabel"),
+                state.getInt("xifanPosition"));
+        resumeProvider("hema", state.getString("hemaTitle"), state.getString("hemaLabel"),
+                state.getInt("hemaPosition"));
+        click("我的"); click("观看记录");
+        check("provider history keeps both identities after restart", () -> findPrefix(root(), "history-xifan-") != null
+                && findPrefix(root(), "history-hema-") != null);
+        capture("history");
+    }
+    private void providerSettings() throws Exception {
+        int homeOffset = scrollY("home-scroll");
+        if ("provider-settings-accessibility".equals(phase)) clickId("nav-settings");
+        else confirmId("nav-settings");
+        check("native settings content opens", () -> has("界面主题"));
+        confirmId("settings-panel-providers");
+        check("built-in content sources are listed", () -> findId(root(), "settings-provider-" + "hong" + "guo" + "-row") != null
+                && findId(root(), "settings-provider-xifan-row") != null
+                && has("西饭"));
+        key(KeyEvent.KEYCODE_DPAD_RIGHT);
+        check("remote enters source settings content", () -> focused("添加内容源"));
+        capture("providers-top");
+        confirm();
+        check("source add dialog opens from remote", () -> findId(root(), "settings-provider-install") != null
+                && containsText(root(), "插件清单（JSON）"));
+        capture("add-dialog");
+        key(KeyEvent.KEYCODE_BACK);
+        check("closing source dialog returns to the provider panel", () -> findId(root(), "settings-providers") != null
+                && focused("添加内容源"));
+        for (int i = 0; i < 8 && findId(root(), "settings-provider-hema-row") == null; i++) {
+            key(KeyEvent.KEYCODE_DPAD_DOWN);
+        }
+        check("remote scroll reveals remaining built-in sources", () -> findId(root(), "settings-provider-hema-row") != null
+                && containsText(root(), "河马"));
+        capture("providers");
+        key(KeyEvent.KEYCODE_BACK);
+        check("settings Back restores its header source", () -> focused("设置") && has("精选"));
+        int returnedOffset = scrollY("home-scroll");
+        verify("source settings handoff preserves home position (" + homeOffset + " -> " + returnedOffset + ")",
+                returnedOffset == homeOffset);
     }
     private void settings() throws Exception {
         int homeOffset = scrollY("home-scroll");
@@ -565,7 +801,9 @@ final class NativeBusinessAcceptance {
         try {
             if (!"watch".equals(phase) && !"resume".equals(phase) && !"settings".equals(phase)
                     && !"settings-accessibility".equals(phase) && !"account".equals(phase) && !"ime".equals(phase)
-                    && !"home-source".equals(phase)) throw new IllegalArgumentException("phase watch|resume|settings|settings-accessibility|account|ime|home-source required");
+                    && !"home-source".equals(phase) && !"providers".equals(phase)
+                    && !"providers-resume".equals(phase) && !"provider-settings".equals(phase)
+                    && !"provider-settings-accessibility".equals(phase)) throw new IllegalArgumentException("phase watch|resume|settings|settings-accessibility|account|ime|home-source|providers|providers-resume|provider-settings|provider-settings-accessibility required");
             Intent launch = runner.getTargetContext().getPackageManager().getLeanbackLaunchIntentForPackage(runner.getTargetContext().getPackageName());
             if (launch == null) throw new AssertionError("missing TV launcher");
             activity = runner.startActivitySync(new Intent(launch).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
@@ -575,6 +813,9 @@ final class NativeBusinessAcceptance {
             else if ("account".equals(phase)) account();
             else if ("ime".equals(phase)) ime();
             else if ("home-source".equals(phase)) homeSources();
+            else if ("providers".equals(phase)) providers();
+            else if ("providers-resume".equals(phase)) providersResume();
+            else if ("provider-settings".equals(phase) || "provider-settings-accessibility".equals(phase)) providerSettings();
             else settings();
             result.putString("stream", "TV native business " + phase + ": " + checks + " checks passed\n");
             runner.finish(Activity.RESULT_OK, result);

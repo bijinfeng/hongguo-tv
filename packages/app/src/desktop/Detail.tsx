@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { Button } from 'nsh-longbridge';
+import { Badge, Button } from 'nsh-longbridge';
 import {
   BackButton,
   ContentSkeleton,
@@ -78,8 +78,17 @@ export function Detail(props: DetailPageProps) {
             </View>
             <View class='flex-1 min-w-0 self-center' style={{ maxWidth: 720, gap: space('sm') }}>
               <UiText role='page'>{dramaTitle(current().title)}</UiText>
-              <If when={page.meta()}>
-                <UiText role='meta'>{page.meta()}</UiText>
+              <If when={page.meta() || page.providerBadge()}>
+                <View class='flex-row flex-wrap items-center' style={{ gap: space('xs') }}>
+                  <If when={page.meta()}>
+                    <UiText role='meta'>{page.meta()}</UiText>
+                  </If>
+                  <If when={page.providerBadge()}>
+                    <Badge variant='secondary' testID='detail-provider-badge'>
+                      {page.providerBadge()}
+                    </Badge>
+                  </If>
+                </View>
               </If>
               <ExpandableText
                 testID='detail-intro'

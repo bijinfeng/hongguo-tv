@@ -126,7 +126,11 @@ function publicImage(value: unknown): string {
         && !url.username
         && !url.password
         && !url.port
-        && ['.byteimg.com', '.fqnovelpic.com'].some((host) => url.hostname.endsWith(host))
+        && (
+          ['.byteimg.com', '.fqnovelpic.com'].some((host) => url.hostname.endsWith(host))
+          || ['img-cdn.youlishipin.com', 'xifan.heytapimage.com', 'seoali.zqkanshu.com']
+            .includes(url.hostname)
+        )
       ? value
       : '';
   } catch {

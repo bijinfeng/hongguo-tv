@@ -42,6 +42,16 @@ const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const decimalId = (value: unknown) =>
   typeof value === 'string' && /^[0-9]{1,32}$/.test(value) && /[1-9]/.test(value);
+const validProviderId = (value: unknown) =>
+  typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
+const validNativeId = (provider: string, value: unknown) =>
+  provider === 'hongguo'
+    ? decimalId(value)
+    : typeof value === 'string'
+      && value.length > 0
+      && value.trim() === value
+      && [...value].length <= 256
+      && ![...value].some((character) => /\p{Cc}/u.test(character));
 const optionalNumber = (value: unknown, maximum = Infinity, integer = false) =>
   value === undefined
   || (typeof value === 'number'
@@ -52,9 +62,11 @@ const optionalNumber = (value: unknown, maximum = Infinity, integer = false) =>
 
 /** History and favorites publish the same compact card, never episode payloads. */
 function validDrama(value: unknown) {
+  if (!record(value)) return false;
+  const provider = value.provider_id === undefined ? 'hongguo' : value.provider_id;
   return (
-    record(value)
-    && decimalId(value.series_id)
+    validProviderId(provider)
+    && validNativeId(provider as string, value.series_id)
     && typeof value.title === 'string'
     && typeof value.cover === 'string'
     && typeof value.intro === 'string'
@@ -74,7 +86,10 @@ export function validLibrarySnapshot(value: unknown): value is Library {
     && (value.owner_id === undefined || value.owner_id === '' || decimalId(value.owner_id))
     && Array.isArray(value.entries)
     && value.entries.every((entry: unknown) => {
-      if (!record(entry) || !validDrama(entry.drama)) return false;
+      if (!record(entry) || !record(entry.drama) || !validDrama(entry.drama)) return false;
+      const provider = entry.drama.provider_id === undefined
+        ? 'hongguo'
+        : entry.drama.provider_id as string;
       return (
         optionalNumber(entry.duration, 86400)
         && optionalNumber(entry.position, 86400)
@@ -85,7 +100,7 @@ export function validLibrarySnapshot(value: unknown): value is Library {
             // Cloud history may not have a playable episode yet; Progress writes remain one-based.
             && entry.episode >= 0
             && entry.episode <= 10000))
-        && (entry.video_id === undefined || decimalId(entry.video_id))
+        && (entry.video_id === undefined || validNativeId(provider, entry.video_id))
         && (entry.completed === undefined || typeof entry.completed === 'boolean')
       );
     })

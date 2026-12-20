@@ -119,7 +119,11 @@ export function SettingsRow(props: SettingsRowProps) {
       }}
       testID={props.testID}
       class={card() ? 'rounded-md bg-card' : 'w-full'}
-      style={{ height: settingsSurfaceHeight(), paddingHorizontal: 0 }}
+      style={{
+        minHeight: settingsSurfaceHeight(),
+        height: stacked() ? undefined : settingsSurfaceHeight(),
+        paddingHorizontal: 0,
+      }}
     >
       <View
         class={`flex-1 min-w-0 items-center ${stacked() ? 'flex-col' : 'flex-row justify-between'}`}

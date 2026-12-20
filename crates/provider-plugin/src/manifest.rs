@@ -87,6 +87,11 @@ impl PluginManifestExt for PluginManifest {
     }
 
     fn validate(&self) -> Result<(), ProviderError> {
+        if !(self.plugin.host_protocol_min..=self.plugin.host_protocol_max)
+            .contains(&PROVIDER_PROTOCOL_VERSION)
+        {
+            return Err(ProviderError::IncompatibleProtocol);
+        }
         if !matches!(self.manifest_version, 1 | 2)
             || !valid_provider_id(&self.provider.provider_id)
             || RESERVED_BUILTIN_PROVIDER_IDS.contains(&self.provider.provider_id.as_str())
@@ -96,8 +101,6 @@ impl PluginManifestExt for PluginManifest {
             || self.plugin.version.chars().count() > 64
             || self.plugin.publisher.trim().is_empty()
             || self.plugin.publisher.chars().count() > 120
-            || !(self.plugin.host_protocol_min..=self.plugin.host_protocol_max)
-                .contains(&PROVIDER_PROTOCOL_VERSION)
             || self.plugin.public_key.len() > 128
             || self.permissions.network_domains.len() > MAX_DOMAINS
             || self.routes.is_empty()
@@ -141,6 +144,9 @@ impl PluginManifestExt for PluginManifest {
                     }
                     if let Some(detail) = &operations.detail {
                         validate_template(&detail.request, &domains)?;
+                        if detail.episodes.is_none() {
+                            return Err(ProviderError::PluginInvalid);
+                        }
                     }
                     if let Some(playback) = &operations.playback {
                         validate_template(&playback.request, &domains)?;
@@ -303,10 +309,16 @@ fn validate_template(
     if url.scheme() != "https"
         || !url.username().is_empty()
         || url.password().is_some()
+        || url.host_str().is_none()
+        || url.port_or_known_default().is_none()
         || url.fragment().is_some()
         || !host_allowed(url.host_str(), domains)
     {
         return Err(ProviderError::PluginInvalid);
+    }
+    validate_template_placeholders(&template.url, true)?;
+    if let Some(body) = &template.body {
+        validate_template_placeholders(body, false)?;
     }
     for (name, value) in &template.headers {
         if !matches!(
@@ -322,6 +334,37 @@ fn validate_template(
         && template.body.is_none()
     {
         return Err(ProviderError::PluginInvalid);
+    }
+    Ok(())
+}
+
+fn validate_template_placeholders(template: &str, url: bool) -> Result<(), ProviderError> {
+    let allowed = ["query", "cursor", "series_id", "video_id", "provider_id"];
+    let chars: Vec<char> = template.chars().collect();
+    let mut index = 0;
+    while index < chars.len() {
+        let current = chars[index];
+        if current == '{' {
+            let mut end = index + 1;
+            while end < chars.len() && (chars[end].is_ascii_alphanumeric() || chars[end] == '_') {
+                end += 1;
+            }
+            let placeholder = end > index + 1 && end < chars.len() && chars[end] == '}';
+            if placeholder {
+                let name: String = chars[index + 1..end].iter().collect();
+                if !allowed.contains(&name.as_str()) {
+                    return Err(ProviderError::PluginInvalid);
+                }
+                index = end + 1;
+                continue;
+            }
+            if url {
+                return Err(ProviderError::PluginInvalid);
+            }
+        } else if current == '}' && url {
+            return Err(ProviderError::PluginInvalid);
+        }
+        index += 1;
     }
     Ok(())
 }
@@ -384,4 +427,181 @@ fn hex(bytes: &[u8]) -> String {
         value.push(DIGITS[(byte & 0x0f) as usize] as char);
     }
     value
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hongguo_core::providers::ProviderCapabilities;
+    use hongguo_core::providers::plugin::{
+        DeclarativeMapping, DeclarativeOperations, DeclarativeSearch, HttpMethod, HttpTemplate,
+        PluginFormat, PluginIdentity, PluginPermissions, PluginProvider, PluginRoute,
+    };
+    use std::collections::BTreeMap;
+
+    fn remote_manifest() -> PluginManifest {
+        PluginManifest {
+            manifest_version: 1,
+            provider: PluginProvider {
+                provider_id: "sample".into(),
+                display_name: "Sample".into(),
+                capabilities: ProviderCapabilities {
+                    search: true,
+                    detail: true,
+                    episodes: true,
+                    ..Default::default()
+                },
+            },
+            plugin: PluginIdentity {
+                version: "1".into(),
+                publisher: "Example".into(),
+                public_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".into(),
+                host_protocol_min: 1,
+                host_protocol_max: 1,
+            },
+            permissions: PluginPermissions {
+                network_domains: vec!["api.example.com".into()],
+            },
+            routes: vec![PluginRoute::Remote {
+                route_id: "sample.remote".into(),
+                priority: 0,
+                base_url: "https://api.example.com/v1/".into(),
+            }],
+        }
+    }
+
+    fn declared_search(url: &str, with_detail: bool) -> PluginRoute {
+        let mapping = DeclarativeMapping {
+            format: PluginFormat::Json,
+            items: "/data".into(),
+            series_id: "id".into(),
+            title: "title".into(),
+            cover: None,
+            intro: None,
+            episode_count: None,
+            content_type: None,
+        };
+        PluginRoute::Declarative {
+            route_id: "sample.web".into(),
+            priority: 0,
+            operations: Box::new(DeclarativeOperations {
+                search: Some(DeclarativeSearch {
+                    request: HttpTemplate {
+                        method: HttpMethod::Get,
+                        url: url.into(),
+                        headers: BTreeMap::new(),
+                        body: None,
+                    },
+                    response: mapping.clone(),
+                    has_more: None,
+                    next_cursor: None,
+                }),
+                detail: with_detail.then(|| hongguo_core::providers::plugin::DeclarativeDetail {
+                    request: HttpTemplate {
+                        method: HttpMethod::Get,
+                        url: "https://api.example.com/detail/{series_id}".into(),
+                        headers: BTreeMap::new(),
+                        body: None,
+                    },
+                    response: mapping,
+                    episodes: Some(hongguo_core::providers::plugin::DeclarativeEpisode {
+                        items: "/episodes".into(),
+                        video_id: "id".into(),
+                        title: None,
+                        index: None,
+                        locked: None,
+                    }),
+                }),
+                playback: None,
+            }),
+        }
+    }
+
+    #[test]
+    fn incompatible_host_protocol_is_reported_as_incompatible() {
+        let mut manifest = remote_manifest();
+        manifest.plugin.host_protocol_min = 2;
+        manifest.plugin.host_protocol_max = 3;
+        assert_eq!(
+            manifest.validate(),
+            Err(ProviderError::IncompatibleProtocol)
+        );
+    }
+
+    #[test]
+    fn declarative_templates_reject_unknown_placeholders_and_non_https_hosts() {
+        for url in [
+            "https://api.example.com/search?q={query}",
+            "https://api.example.com/search?q={secret}",
+            "http://api.example.com/search?q={query}",
+            "https://evil.example.com/search?q={query}",
+            "https://api.example.com/search?q={query}#fragment",
+        ] {
+            let mut manifest = remote_manifest();
+            manifest.routes = vec![declared_search(url, true)];
+            let expected = if url == "https://api.example.com/search?q={query}" {
+                Ok(())
+            } else {
+                Err(ProviderError::PluginInvalid)
+            };
+            assert_eq!(manifest.validate(), expected, "{url}");
+        }
+    }
+
+    #[test]
+    fn post_json_body_template_accepts_literal_braces_and_placeholders() {
+        let mut manifest = remote_manifest();
+        let mapping = DeclarativeMapping {
+            format: PluginFormat::Json,
+            items: "/data".into(),
+            series_id: "id".into(),
+            title: "title".into(),
+            cover: None,
+            intro: None,
+            episode_count: None,
+            content_type: None,
+        };
+        let PluginRoute::Declarative { operations, .. } =
+            &mut declared_search("https://api.example.com/search", true)
+        else {
+            unreachable!()
+        };
+        let request = &mut operations.search.as_mut().unwrap().request;
+        request.method = HttpMethod::Post;
+        request.url = "https://api.example.com/search".into();
+        request.body = Some(r#"{"q":"{query}","cursor":"{cursor}"}"#.into());
+        operations.detail.as_mut().unwrap().response = mapping;
+        manifest.routes = vec![PluginRoute::Declarative {
+            route_id: "sample.web".into(),
+            priority: 0,
+            operations: operations.clone(),
+        }];
+        manifest.validate().unwrap();
+
+        let PluginRoute::Declarative { operations, .. } = &mut manifest.routes[0] else {
+            unreachable!()
+        };
+        operations.search.as_mut().unwrap().request.body = Some(r#"{"q":"{secret}"}"#.into());
+        assert_eq!(manifest.validate(), Err(ProviderError::PluginInvalid));
+    }
+
+    #[test]
+    fn reserved_builtin_id_and_missing_capability_route_are_rejected() {
+        let mut duplicate = remote_manifest();
+        duplicate.provider.provider_id = "hongguo".into();
+        duplicate.routes[0] = PluginRoute::Remote {
+            route_id: "hongguo.remote".into(),
+            priority: 0,
+            base_url: "https://api.example.com/v1/".into(),
+        };
+        assert_eq!(duplicate.validate(), Err(ProviderError::PluginInvalid));
+
+        let mut missing = remote_manifest();
+        missing.routes = vec![declared_search(
+            "https://api.example.com/search?q={query}",
+            false,
+        )];
+        missing.provider.capabilities.detail = true;
+        assert_eq!(missing.validate(), Err(ProviderError::PluginInvalid));
+    }
 }

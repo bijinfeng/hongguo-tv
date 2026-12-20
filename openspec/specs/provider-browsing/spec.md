@@ -1,18 +1,17 @@
-# Spec Delta
+# provider-browsing Specification
 
 ## Purpose
-
 Make Provider choice, provenance and partial availability understandable and operable across desktop and TV without presenting one platform's internal routes as separate content sources.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Visible Provider provenance
 
-Cross-provider surfaces SHALL show the Provider display name on search results, discovery items, details, history and favorites. Routes of the same Provider SHALL NOT appear as separate sources. Accessible names SHALL include the Provider when duplicate titles could otherwise be confused, and native IDs or route names MUST NOT be used as ordinary user labels.
+Cross-provider surfaces SHALL show the Provider display name on mixed-Provider search results, discovery items, details, history and favorites. The active source tab identifies a single-Provider search result without repeating a badge on every card. Routes of the same Provider SHALL NOT appear as separate sources. Accessible names SHALL include the Provider when duplicate titles could otherwise be confused, and native IDs or route names MUST NOT be used as ordinary user labels.
 
 #### Scenario: Duplicate titles across providers
 - **WHEN** aggregate search shows similarly titled dramas from two Providers
-- **THEN** each card or group exposes its Provider so the viewer can distinguish them
+- **THEN** each card in the shared all-sources grid exposes its Provider so the viewer can distinguish them
 
 #### Scenario: Same Provider on web and App routes
 - **WHEN** one platform is reachable through both web and App routes
@@ -20,35 +19,43 @@ Cross-provider surfaces SHALL show the Provider display name on search results, 
 
 ### Requirement: Search source selection
 
-Search SHALL offer an `all` choice plus every enabled search-capable Provider. With more than one available Provider, `all` SHALL be the initial aggregate choice. Changing the source choice SHALL cancel superseded reads, retain the submitted term and reset stale results, and the choice SHALL remain stable for the mounted application session.
+Search SHALL offer an `all` tab plus a tab for each enabled search-capable Provider, defaulting to `all` when more than one exists. Source tabs SHALL switch the visible slice of the current aggregate result without refetching, retain the submitted term and stay stable for the mounted session. New multi-source queries SHALL read all enabled search-capable Providers through one aggregate request.
 
 #### Scenario: Switch from all to one provider
-- **WHEN** the viewer selects one Provider while an aggregate search is pending
-- **THEN** the old aggregate response cannot publish and the submitted term is searched only in that Provider
+- **WHEN** the viewer selects one Provider after an aggregate search resolved
+- **THEN** the same term and aggregate answer stay loaded, only that Provider's results are shown in the shared grid, and no extra search request is sent
+
+#### Scenario: Switch source while aggregate search is pending
+- **WHEN** the viewer selects one Provider while the initial aggregate search is still pending
+- **THEN** the selected tab stays active and, when the response resolves, only that Provider's slice is shown
 
 #### Scenario: Selected provider becomes disabled
 - **WHEN** the selected Provider is disabled or removed
 - **THEN** search falls back to an available choice with a visible notice and never shows that Provider's cached results as current
 
-### Requirement: Grouped results and independent continuation
+### Requirement: Single-grid results and scoped continuation
 
-Aggregate search SHALL group results by Provider in a deterministic order. Each group SHALL show its Provider label, ordered items, own continuation state and its own load-more action. Duplicate removal SHALL occur only inside a group; loading more in one group MUST NOT replace, reorder or block another group.
+Aggregate search SHALL render one result grid in deterministic Provider order. The `all` view SHALL interleave each Provider's ordered items and show Provider labels on cards; a single-Provider tab SHALL show only that Provider and hide card labels. Deduplication SHALL stay within a Provider. One load-more action SHALL continue every included ready Provider in `all`, or only the selected Provider, without replacing, reordering or blocking peers.
 
-#### Scenario: Load more in one group
-- **WHEN** the viewer continues Provider B while Provider A already has results
-- **THEN** A's items, cursor and focus source remain intact and only B appends
+#### Scenario: Load more in all sources
+- **WHEN** the viewer continues the shared grid while Providers A and B both have more results
+- **THEN** A and B each request their own unchanged cursor, append only inside their own group, and appear interleaved in the same grid
 
-#### Scenario: Same native ID in two groups
+#### Scenario: Load more in one selected source
+- **WHEN** the viewer selects Provider B and requests more results
+- **THEN** only B's cursor is requested and A's loaded items remain intact for when the viewer switches back
+
+#### Scenario: Same native ID across providers
 - **WHEN** two Providers return the same native ID string
-- **THEN** both remain visible as distinct Provider-qualified items
+- **THEN** both remain visible as distinct Provider-qualified cards in the all-sources grid and in their own source tabs
 
 ### Requirement: Partial failure and recovery
 
-When one Provider fails, its successful peers SHALL remain usable. A failure SHALL be shown inline with the Provider name, a human-readable reason and a retry that requests only that Provider and its unchanged cursor. When every Provider fails, the page SHALL show an aggregate failure with per-Provider statuses rather than a normal empty state.
+When one Provider fails, its successful peers SHALL remain usable in the shared grid. A failure SHALL be shown inline above the grid with the Provider name, a human-readable reason and a retry that requests only that Provider and its unchanged cursor. When every Provider in the current scope fails, the page SHALL show an aggregate failure with per-Provider statuses rather than a normal empty state.
 
-#### Scenario: One group fails
-- **WHEN** Provider A succeeds and Provider B fails
-- **THEN** A remains browsable while B shows its own failure and retry
+#### Scenario: One source fails
+- **WHEN** Provider A succeeds and Provider B fails in the all-sources view
+- **THEN** A's cards remain in the shared grid while B shows its own failure and retry above it
 
 #### Scenario: Retry a failed group
 - **WHEN** the viewer retries Provider B after a failed page
@@ -103,7 +110,7 @@ Provider reads SHALL expose independent loading, empty, partial, failure and una
 - **THEN** it is ignored and the current selection, results and focus remain unchanged
 
 #### Scenario: TV focus with large text
-- **WHEN** the TV layout uses supported increased text size and the user navigates source, group and load-more controls by remote
+- **WHEN** the TV layout uses supported increased text size and the user navigates source tabs and the load-more control by remote
 - **THEN** every control remains reachable and its focus remains visible without overlap
 
 ### Requirement: No implicit cross-provider merge

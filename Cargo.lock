@@ -1345,8 +1345,10 @@ dependencies = [
  "hongguo-library",
  "hongguo-media",
  "hongguo-playback-host",
+ "hongguo-provider-hema",
  "hongguo-provider-hongguo",
  "hongguo-provider-host",
+ "hongguo-provider-xifan",
  "hongguo-radar",
  "serde_json",
  "tokio",
@@ -1447,9 +1449,11 @@ dependencies = [
  "hongguo-library",
  "hongguo-media",
  "hongguo-playback-host",
+ "hongguo-provider-hema",
  "hongguo-provider-hongguo",
  "hongguo-provider-host",
  "hongguo-provider-runtime",
+ "hongguo-provider-xifan",
  "hongguo-radar",
  "hongguo-watch-statistics",
  "nsh-core",
@@ -1497,6 +1501,20 @@ dependencies = [
  "hongguo-provider-runtime",
  "ring",
  "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "hongguo-provider-hema"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "hongguo-core",
+ "hongguo-network",
+ "hongguo-provider-runtime",
+ "reqwest",
  "serde_json",
  "tokio",
 ]
@@ -1567,6 +1585,20 @@ dependencies = [
  "futures-util",
  "hongguo-core",
  "serde",
+]
+
+[[package]]
+name = "hongguo-provider-xifan"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "hongguo-core",
+ "hongguo-network",
+ "hongguo-provider-runtime",
+ "reqwest",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

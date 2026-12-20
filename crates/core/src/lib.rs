@@ -8,6 +8,7 @@ pub mod library;
 pub mod playback;
 pub mod providers;
 
+use providers::ProviderDescriptor;
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -33,4 +34,7 @@ pub struct CoreStatus {
     pub version: String,
     /// Available product functions.
     pub capabilities: Capabilities,
+    /// Provider facts from the attached registry; empty before one is assembled.
+    #[serde(default)]
+    pub providers: Vec<ProviderDescriptor>,
 }

@@ -37,6 +37,8 @@ async fn status_is_honest_about_capabilities() {
     assert_eq!(value["data"]["api_version"], "v1");
     assert_eq!(value["data"]["capabilities"]["playback"], false);
     assert_eq!(value["data"]["capabilities"]["search"], true);
+    assert_eq!(value["data"]["providers"][0]["provider_id"], "hongguo");
+    assert_eq!(value["data"]["providers"][0]["enabled"], true);
     let response = request("/api/v1/play/info", "GET", &[], "").await;
     assert_eq!(response.status(), StatusCode::NOT_IMPLEMENTED);
     let value: serde_json::Value =

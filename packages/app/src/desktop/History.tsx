@@ -193,7 +193,12 @@ function DesktopHistoryRow(props: {
     <ResultCard
       buttonRef={row.cardRef}
       testID={historyItemTestID(props.entry)}
-      label={historyLabel(props.entry)}
+      label={historyLabel(
+        props.entry,
+        props.page.providerOptions().length > 1
+          ? props.page.providerName(props.entry)
+          : undefined,
+      )}
       selected={!!props.managing && !!props.checked}
       surface='card'
       onPress={props.managing || !props.page.sourceAvailable(props.entry)
@@ -219,7 +224,13 @@ function DesktopHistoryRow(props: {
         />
       </View>
       <View class='flex-1 min-w-0 justify-center' style={{ gap: space('xxs') }}>
-        <HistoryRowSummary entry={props.entry} progress={row.progress} />
+        <HistoryRowSummary
+          entry={props.entry}
+          progress={row.progress}
+          provider={props.page.providerOptions().length > 1
+            ? props.page.providerName(props.entry)
+            : undefined}
+        />
         <If when={!props.page.sourceAvailable(props.entry)}>
           <ProviderNotice
             name={props.page.providerName(props.entry)}

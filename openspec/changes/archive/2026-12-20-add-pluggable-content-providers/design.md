@@ -247,8 +247,8 @@ SQLite 从 v4 升到 v5，迁移在一个 `IMMEDIATE` 事务内完成，先做�
 
 Provider 能力必须嵌入现有信息架构，不新增一级导航，也不把已经存在的页面流程改写成另一套交互：
 
-- 桌面搜索：查询仍由现有标题栏搜索框提交；来源选择放在搜索页标题下方的现有筛选样式条中。结果继续使用同一内容列的 `PosterCard` 网格，按 Provider 分段，不增加页面内第二个搜索框。
-- TV 搜索：沿用“左侧编辑区 + 右侧结果车道”；来源选择进入左侧编辑区，位于搜索框、最近搜索和遥控键盘之间。右侧仍只负责结果、状态和续页。
+- 桌面搜索：查询仍由现有标题栏搜索框提交；来源页签放在搜索页标题下方，使用现有分段 tabs 样式。结果使用同一内容列的单个 `PosterCard` 网格；`全部` 时来源交错并在卡片上显示小来源标，单来源时隐藏来源标。
+- TV 搜索：沿用“左侧编辑区 + 右侧结果车道”；来源页签放在右侧结果区顶部，与“清除搜索”同一行；左侧保留搜索框、遥控键盘和最近搜索。右侧只显示一个结果网格、来源状态与一个加载更多动作。
 - 观看记录/收藏：沿用现有桌面 tabs + 整行可点击的 `ResultCard`，以及 TV 顶部片库栏 + 列表；来源过滤放在 tabs/操作栏之后。来源 badge 是记录信息，不新增“继续观看”主按钮；不可用记录才提供到内容源设置的恢复动作。
 - 内容源：作为现有设置的“内容源”面板进入，桌面沿用设置 tabs，TV 沿用左侧设置 rail；不增加侧栏或 TV 顶栏的一级“内容源”入口。
 - 插件确认与安装：复用现有 `ConfirmDialog` 的遮罩、焦点恢复和确认语义。安装完成后 Provider 保持停用，用户在设置行中显式启用；不在安装按钮上同时完成“安装 + 启用”。
@@ -259,29 +259,28 @@ Provider 能力必须嵌入现有信息架构，不新增一级导航，也不�
 在 `packages/app` 增加 Provider 作用域状态，不让各页面复制：
 
 - `providers()`：从 `GET /api/v1/providers` 读取的启用 Provider 与能力。
-- `searchScope: 'all' | provider_id`；每个搜索组独立 `items/cursor/loading/error/generation`。
+- `searchScope: 'all' | provider_id`；每个来源仍独立保存 `items/cursor/loading/error/generation`。多来源聚合请求一次返回全部来源，切换页签只切换可见投影，不重复请求；`全部` 时按来源顺序交错为一个网格，底部一个加载更多并发推进所有仍有下一页的来源，单来源页签只推进该来源。
 - `pageScope: Map<section, provider_id>` 与每 Provider 的页面快照（选择器、已加载页、滚动锚点、焦点来源）。
 - 所有异步操作带 generation/AbortController；query、Provider 或页面选择变化时取消旧组，迟到响应不得发布。
 
 在 `packages/ui` 增加有限共享原语：
 
-- `ProviderBadge`：文字 + 可选语义，不用颜色单独传达来源。
-- `ProviderChoice`/`ProviderFilter`：复用 `ChoiceList`/`ChoiceGroup` 和 TV focus 规则。
-- `ProviderGroupHeader`：显示来源名、状态、可选重试。
-- `ProviderStatus`/`ProviderNotice`：加载、部分失败、不可用、未启用。
+- `ProviderBadge`：在 `全部` 混合网格的卡片上显示来源文字，单来源页签不重复显示；不用颜色单独传达来源。
+- `ProviderTabs`：桌面复用官方 `Tabs`/`TabsList`/`TabsTrigger` 分段样式；TV 用同一标签语义的官方 `Button` 下划线样式页签（`tvFocusClass`），因为官方 `Tabs` 的内部 roving 焦点在 Android TV D-pad 下不可达；只有一个搜索来源时不显示。
+- `ProviderStatus`/`ProviderNotice`：在网格上方就地显示来源加载、部分失败、不可用、未启用与按来源重试；不为每个来源保留独立列表或独立加载更多。
 - 设置中的 `PluginRow`/`PluginPermissions`：复用 `SettingsRow`、`SettingsSection`、`ConfirmDialog`。
 
 不新增单独主题或布局系统；颜色、间距、字号、焦点环和 motion 都取现有 token。
 
 #### 搜索
 
-- 搜索页在输入区附近显示来源选择：`全部` + 所有启用且支持 search 的 Provider；只有一个 Provider 时不显示多余选择器，只显示来源标签。
-- `全部` 时使用聚合搜索接口，按 Provider 分组；单 Provider 时可沿用现有平铺网格。
-- 组头显示来源名、结果状态和“加载更多”；每组独立 cursor、loading、error、focus。某组失败不替换其他组，内联提示带“重试此来源”。
-- 结果卡显示 Provider badge；同名剧不合并。组内去重仍按 native ID。
-- 从详情返回时恢复原组、锚点和焦点；如果该组已因新搜索失效，则不恢复旧结果。
+- 搜索页显示来源页签：`全部` + 所有启用且支持 search 的 Provider；只有一个搜索来源时不显示页签。
+- 多来源查询使用聚合搜索接口一次取回全部来源；`全部` 只渲染一个结果网格，按来源顺序交错各来源结果并在卡片上显示来源标；选择单一来源后同一网格只显示该来源并隐藏来源标；切换页签复用结果、不重复请求。
+- 底部只有一个“加载更多”：`全部` 时并发推进所有仍有下一页的来源，单一来源时只推进该来源。每个来源仍独立保存 cursor、loading、error 和 focus；某来源失败不替换其他来源结果，网格上方按来源名内联提示并只重试该来源。
+- 同名剧不合并；去重只在同一来源内按 native ID 进行，跨来源相同 native ID 仍是不同卡片。
+- 从详情返回时恢复当前来源页签、锚点和焦点；新查询失效时不恢复旧结果。
 - 搜索建议：`全部` 模式不把单一平台建议冒充全平台建议；选中具体 Provider 时才请求其 suggestions。最近搜索仍全局可用。
-- 空状态区分“这个关键词在所有已选来源没有结果”和“部分来源失败/不可用”；不能用普通空状态掩盖失败。
+- 空状态区分“这个关键词在当前范围没有结果”和“部分/全部来源失败或不可用”；不能用普通空状态掩盖失败。
 
 #### 发现、分类、榜单、日历
 
@@ -309,10 +308,10 @@ Provider 能力必须嵌入现有信息架构，不新增一级导航，也不�
 
 #### 焦点、无障碍与动效
 
-- 来源选择、组头、结果卡、加载更多、重试、设置行和确认框都使用语义控件；Provider 名称进入 accessible name/description，不能只靠颜色。
-- 异步追加完成不抢焦点；如果当前焦点控件消失，回到最近的稳定来源控件或组头。TV 左右/确认/返回按现有 CardControls/RemoteFocusScope 规则处理。
+- 来源页签、结果卡、加载更多、重试、设置行和确认框都使用语义控件；混合网格来源标文字、卡片 accessible name 与错误提示包含 Provider 名称，不能只靠颜色。
+- 异步追加完成不抢焦点；如果当前焦点控件消失，回到来源页签或加载更多等稳定控件。TV 左右/确认/返回按现有 CardControls/RemoteFocusScope 规则处理。
 - 支持系统字号放大、浅深色和 reduced motion；Provider badge 与错误提示在 200% TV 字号下仍可读，不新增高频动画。
-- 首屏聚合加载显示一个整体加载状态并列出正在读取的来源，不堆叠多个大型 skeleton；组级续页显示自己的 loading。
+- 首屏聚合加载显示一个整体加载状态，不堆叠多个大型 skeleton；来源重试和续页在网格上方/底部显示紧凑状态，不新增多份列表骨架。
 
 ### 9. 契约、HTTP/native 与生成
 

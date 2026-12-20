@@ -2,10 +2,10 @@
 use axum::{
     Router,
     body::{Body, to_bytes},
-    extract::{Request, State},
+    extract::{Json, Request, State},
     http::{StatusCode, header},
     response::Response,
-    routing::get,
+    routing::{get, post},
 };
 use futures_util::stream;
 use hongguo_core::{
@@ -39,7 +39,7 @@ use std::{
     collections::BTreeMap,
     path::PathBuf,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
@@ -697,6 +697,227 @@ async fn declarative_plugin_mp4_and_range_flow_through_http_without_exposing_ups
         to_bytes(response.into_body(), 1024).await.unwrap(),
         media_bytes()[11..=42]
     );
+
+    service.close();
+    source.abort();
+    let _ = source.await;
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn remote_playback_plugin_fetches_episodes_and_proxies_media_over_http() {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "hongguo-remote-plugin-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    let bytes = media_bytes();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}/", listener.local_addr().unwrap());
+    let captured = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let recorder = captured.clone();
+    let upstream = Router::new()
+        .route(
+            "/v1/",
+            post(move |Json(body): Json<Value>| {
+                let recorder = recorder.clone();
+                async move {
+                    recorder.lock().unwrap().push(body.clone());
+                    let reply = match body["operation"].as_str().unwrap_or("") {
+                        "search" => json!({
+                            "ok": true,
+                            "data": {
+                                "items": [{
+                                    "provider_id": "xifan",
+                                    "series_id": "s-42",
+                                    "title": "远程短剧",
+                                    "cover": "",
+                                    "intro": ""
+                                }],
+                                "has_more": false,
+                                "next_cursor": null
+                            }
+                        }),
+                        "detail" => json!({
+                            "ok": true,
+                            "data": {
+                                "provider_id": "xifan",
+                                "series_id": "s-42",
+                                "title": "远程短剧",
+                                "cover": "",
+                                "intro": ""
+                            }
+                        }),
+                        "episodes" => json!({
+                            "ok": true,
+                            "data": {
+                                "items": [{
+                                    "index": 1,
+                                    "provider_id": "xifan",
+                                    "video_id": "v-1",
+                                    "locked": false
+                                }]
+                            }
+                        }),
+                        "playback_resolve" => json!({
+                            "ok": true,
+                            "data": {
+                                "provider_id": "xifan",
+                                "series_id": "s-42",
+                                "video_id": "v-1",
+                                "candidates": [{
+                                    "kind": "mp4",
+                                    "url": "https://media.example.invalid/media?signed=secret",
+                                    "quality": "720P",
+                                    "codec": "hevc"
+                                }]
+                            }
+                        }),
+                        _ => json!({
+                            "ok": false,
+                            "error": {"code": "invalid_request", "retryable": false}
+                        }),
+                    };
+                    Json(reply)
+                }
+            }),
+        )
+        .route("/media", get(serve_fixture_media))
+        .with_state(FixtureMedia(Arc::new(bytes)));
+    let source = tokio::spawn(async move {
+        axum::serve(listener, upstream).await.unwrap();
+    });
+    let manifest = PluginManifest {
+        manifest_version: 1,
+        provider: PluginProvider {
+            provider_id: "xifan".into(),
+            display_name: "Xifan".into(),
+            capabilities: ProviderCapabilities {
+                search: true,
+                detail: true,
+                episodes: true,
+                playback_resolve: true,
+                ..Default::default()
+            },
+        },
+        plugin: PluginIdentity {
+            version: "1".into(),
+            publisher: "Fixture".into(),
+            public_key: "fixture".into(),
+            host_protocol_min: 1,
+            host_protocol_max: 1,
+        },
+        permissions: PluginPermissions {
+            network_domains: vec!["127.0.0.1".into(), "media.example.invalid".into()],
+        },
+        routes: vec![PluginRoute::Remote {
+            route_id: "xifan.remote".into(),
+            priority: 0,
+            base_url: format!("{origin}v1/"),
+        }],
+    };
+    let loaded = LoadedPlugin {
+        manifest: manifest.clone(),
+        fingerprint: "fixture".into(),
+        trust: ProviderTrust::Unsigned,
+        enabled: true,
+        approved_permissions: Some("fixture".into()),
+    };
+    let plugin = Arc::new(PluginBackend::build(&loaded, true).unwrap());
+    let catalog: Arc<dyn CatalogBackend> = plugin.clone();
+    let playback: Arc<dyn PlaybackBackend> = plugin;
+    let providers = ProviderService::with_registrations(vec![
+        ProviderRegistration::new(manifest.descriptor(true, ProviderTrust::Unsigned), catalog)
+            .with_playback(playback),
+    ])
+    .unwrap();
+    let service = PlaybackService::new(
+        providers.clone(),
+        MediaStore::for_loopback_tests(&dir, &origin).unwrap(),
+    );
+    let app = router_with_provider_service(
+        DevPolicy::new(8080, None),
+        CatalogClient::new().unwrap(),
+        providers,
+        None,
+        Some(service.clone()),
+        None,
+        None,
+    );
+    let request = |method: &str, path: String, range: Option<&str>| {
+        let mut builder = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("host", "127.0.0.1:8080");
+        if let Some(range) = range {
+            builder = builder.header("range", range);
+        }
+        app.clone().oneshot(builder.body(Body::empty()).unwrap())
+    };
+
+    let response = request(
+        "GET",
+        "/api/v1/search/aggregate?q=test&providers=xifan".into(),
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let value = json_body(response).await;
+    assert_eq!(value["data"]["groups"][0]["state"], "ok");
+    assert_eq!(value["data"]["groups"][0]["items"][0]["series_id"], "s-42");
+
+    let response = request(
+        "GET",
+        "/api/v1/series/detail?provider_id=xifan&series_id=s-42".into(),
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let value = json_body(response).await;
+    assert_eq!(value["data"]["episodes"][0]["video_id"], "v-1");
+
+    let response = request(
+        "GET",
+        "/api/v1/play/info?provider_id=xifan&series_id=s-42&vid=v-1&mode=range".into(),
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let value = json_body(response).await;
+    assert_eq!(value["data"]["provider_id"], "xifan");
+    assert_eq!(value["data"]["quality"], "720P");
+    assert!(!value.to_string().contains("secret"));
+    let path = value["data"]["path"].as_str().unwrap().to_owned();
+    let response = request("GET", path, Some("bytes=11-42")).await.unwrap();
+    assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(
+        to_bytes(response.into_body(), 1024).await.unwrap(),
+        media_bytes()[11..=42]
+    );
+
+    let requests = captured.lock().unwrap().clone();
+    let operations: Vec<&str> = requests
+        .iter()
+        .filter_map(|value| value["operation"].as_str())
+        .collect();
+    assert_eq!(
+        operations,
+        vec!["search", "detail", "episodes", "playback_resolve"]
+    );
+    for request in &requests {
+        assert_eq!(request["protocol_version"], 1);
+        assert_eq!(request["provider_id"], "xifan");
+        assert!(request.get("history").is_none());
+        assert!(request.get("account").is_none());
+    }
+    assert_eq!(requests[0]["payload"]["query"], "test");
+    assert_eq!(requests[1]["payload"]["series_id"], "s-42");
+    assert_eq!(requests[2]["payload"]["series_id"], "s-42");
+    assert_eq!(requests[3]["payload"]["video_id"], "v-1");
 
     service.close();
     source.abort();
