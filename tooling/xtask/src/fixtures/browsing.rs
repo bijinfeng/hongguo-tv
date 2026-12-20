@@ -330,6 +330,17 @@ fn handle_detail_extras(
         return reply_error("Detail browsing must not prepare or read media", 409);
     }
     let exact = |entries: &[(&str, Option<&str>)]| incoming.exact_query(entries);
+    let exact_provider = |entries: &[(&str, Option<&str>)]| {
+        let provider = incoming.get("provider_id");
+        if provider.is_some_and(|value| value != "hongguo") {
+            return false;
+        }
+        let mut expected = entries.to_vec();
+        if provider.is_some() {
+            expected.push(("provider_id", Some("hongguo")));
+        }
+        incoming.exact_query(&expected)
+    };
 
     if incoming.path == "/api/v1/library" && exact(&[]) {
         let summary = detail_summary(origin, "123");
@@ -369,7 +380,9 @@ fn handle_detail_extras(
         }))
     } else if incoming.path == "/api/v1/series/detail" {
         let id = incoming.get("series_id").unwrap_or("");
-        if known_detail_id(id) && exact(&[("series_id", Some(id)), ("content_type", Some(""))]) {
+        if known_detail_id(id)
+            && exact_provider(&[("series_id", Some(id)), ("content_type", Some(""))])
+        {
             Reply::ok(detail_value(origin, id))
         } else {
             reject_unknown(
@@ -381,7 +394,7 @@ fn handle_detail_extras(
         }
     } else if incoming.path == "/api/v1/series/seasons" {
         let id = incoming.get("series_id").unwrap_or("");
-        if known_detail_id(id) && exact(&[("series_id", Some(id))]) {
+        if known_detail_id(id) && exact_provider(&[("series_id", Some(id))]) {
             let items = if id == "123" || id == "124" {
                 ["123", "124"]
                     .iter()
@@ -410,7 +423,7 @@ fn handle_detail_extras(
             .0
         }
     } else if incoming.path == "/api/v1/actors/works"
-        && exact(&[("actor_id", Some("9007199254740993"))])
+        && exact_provider(&[("actor_id", Some("9007199254740993"))])
     {
         Reply::ok(json!({
             "actor": {
@@ -1045,10 +1058,20 @@ pub fn verify_detail_extras_requests(
             bail!("Actor works must be read");
         }
     }
-    if actors
-        .iter()
-        .any(|request| !request.url.ends_with("?actor_id=9007199254740993"))
-    {
+    if actors.iter().any(|request| {
+        let Some(query) = request.url.split_once('?').map(|(_, query)| query) else {
+            return true;
+        };
+        let entries = form_urlencoded::parse(query.as_bytes()).collect::<Vec<_>>();
+        !entries
+            .iter()
+            .any(|(key, value)| key == "actor_id" && value == "9007199254740993")
+            || entries.iter().any(|(key, value)| {
+                (key == "actor_id" && value != "9007199254740993")
+                    || (key == "provider_id" && value != "hongguo")
+                    || (key != "actor_id" && key != "provider_id")
+            })
+    }) {
         bail!("Actor identity must stay an exact decimal string");
     }
     if details.iter().any(|request| {
@@ -1056,10 +1079,14 @@ pub fn verify_detail_extras_requests(
             return true;
         };
         let entries = form_urlencoded::parse(query.as_bytes()).collect::<Vec<_>>();
-        entries.len() != 2
+        !(entries.len() == 2 || entries.len() == 3)
             || !entries
                 .iter()
                 .any(|(key, value)| key == "content_type" && value.is_empty())
+            || entries.iter().any(|(key, value)| {
+                (key == "provider_id" && value != "hongguo")
+                    || !["series_id", "content_type", "provider_id"].contains(&key.as_ref())
+            })
     }) {
         bail!("Detail requests must preserve the empty content type");
     }

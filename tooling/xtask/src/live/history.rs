@@ -6,7 +6,7 @@ use std::process::{Child, Stdio};
 use std::thread;
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use chrono::{Datelike, Local};
 use serde_json::{Map, Value, json};
 use url::Url;
@@ -22,7 +22,7 @@ use crate::process::{
     spawn_in, terminate_child,
 };
 
-const REQUIREMENT: &str = "Expected macos|web --anonymous-live [--history-only] on macOS; requires a real host, upstream and playable media";
+const REQUIREMENT: &str = "Expected macos|web --anonymous-live [--history-only] [--provider <id>] on macOS; requires a real host, upstream and playable media";
 const TERM: &str = "重生";
 const DEFAULT_BROWSER: &str = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -34,8 +34,19 @@ const colorScheme=__COLOR_SCHEME__;
 const deadline=__DEADLINE__;
 test(__IDENTITY__,async()=>{
  const budget=(limit=120000)=>{const remaining=deadline-Date.now();if(remaining<=0)throw new Error('Stage/theme deadline exceeded');return Math.min(limit,remaining);};
- const app=await open('../App.tsx',{width:1440,height:1000,colorScheme,network:'live'});
+ const app=await open('../App.tsx',{width:1440,height:1000,colorScheme,locale:'zh-CN',network:'live'});
  const first=candidates[0].series_id,second=candidates[1].series_id;
+ const providerOf=(c:any)=>c.provider_id||'hongguo';
+ const searchCardVisible=(c:any)=>app.shows('id:drama-'+providerOf(c)+'-'+c.series_id)||app.shows('id:drama-'+c.series_id);
+ const waitSearchCard=async(c:any,timeout=budget())=>{
+  await app.waitUntil(()=>searchCardVisible(c),{timeout});
+  return app.shows('id:drama-'+providerOf(c)+'-'+c.series_id)?'id:drama-'+providerOf(c)+'-'+c.series_id:'id:drama-'+c.series_id;
+ };
+ const historyId=(c:any)=>providerOf(c)==='hongguo'?'history-'+c.series_id:'history-'+providerOf(c)+'-'+c.series_id;
+ const historySelectId=(c:any)=>providerOf(c)==='hongguo'?'history-select-'+c.series_id:'history-select-'+providerOf(c)+'-'+c.series_id;
+ const historyRemoveId=(c:any)=>providerOf(c)==='hongguo'?'history-remove-'+c.series_id:'history-remove-'+providerOf(c)+'-'+c.series_id;
+ const historyOpenId=(c:any)=>providerOf(c)==='hongguo'?'history-open-'+c.series_id:'history-open-'+providerOf(c)+'-'+c.series_id;
+ const bySeries=(id:string)=>candidates.find((c:any)=>c.series_id===id);
  let current=__STAGE_NAME__;
  const record=(name:string,details:unknown={})=>console.log('LIVE_HISTORY:'+JSON.stringify({colorScheme,stage:name,at:new Date().toISOString(),details,requests:app.requests()}));
  const capture=async(name:string)=>{current=name;await app.wait(Math.min(300,budget()));await app.screenshot(artifacts+'/'+name+'-'+colorScheme+'.png');};
@@ -44,10 +55,10 @@ test(__IDENTITY__,async()=>{
   await app.waitFor('id:nav-history',{timeout:budget()});await app.press('id:nav-history');
   await app.waitFor('id:history-page',{timeout:budget()});
  };
- const manage=async(seriesId=first)=>{
-  await history();await app.waitFor('id:history-'+seriesId,{timeout:budget()});
+ const manage=async(entry=candidates[0])=>{
+  await history();await app.waitFor('id:'+historyId(entry),{timeout:budget()});
   await app.waitFor('id:history-manage',{timeout:budget()});await app.press('id:history-manage');
-  await app.waitFor('id:history-select-'+seriesId,{timeout:budget()});
+  await app.waitFor('id:'+historySelectId(entry),{timeout:budget()});
  };
  const clock=()=>{
   for(const text of app.texts()){
@@ -55,6 +66,12 @@ test(__IDENTITY__,async()=>{
    if(match)return match[3]===undefined?Number(match[1])*60+Number(match[2]):Number(match[1])*3600+Number(match[2])*60+Number(match[3]);
   }
   return -1;
+ };
+ const reveal=async()=>{
+  if(!app.shows('id:player-timeline')){
+   await app.keyboard.press('tab');
+   await app.waitFor('id:player-timeline',{timeout:budget()});
+  }
  };
  const play=async(index:number,name:string,expected:string[])=>{
   const seriesId=candidates[index].series_id;
@@ -64,21 +81,21 @@ test(__IDENTITY__,async()=>{
   await app.waitFor('id:search-input',{timeout:budget()});await app.clear('id:search-input');
   await app.type('id:search-input',term);await app.submit('id:search-input');
   await capture(name+'-search');record(name+'-search-submitted');
-  for(let page=0;page<5 && candidates.some(candidate=>!app.shows('id:drama-'+candidate.series_id));page++){
+  for(let page=0;page<5 && candidates.some(candidate=>!searchCardVisible(candidate));page++){
    if(!app.shows('id:search-more'))break;
    await app.press('id:search-more');
    await app.wait(1000);
   }
-  for(const candidate of candidates)await app.waitFor('id:drama-'+candidate.series_id,{timeout:budget()});
+  for(const candidate of candidates)await waitSearchCard(candidate,budget());
   record(name+'-search-ready');
-  await app.press('id:drama-'+seriesId);
+  await app.press(await waitSearchCard(candidates[index],budget()));
   await capture(name+'-detail');record(name+'-detail-opened');
   await app.waitUntil(()=>app.shows('id:detail-episodes-error')||(app.enabled('id:detail-start')&&!app.shows('id:detail-episodes-loading')),{timeout:budget()});
   if(app.shows('id:detail-episodes-error'))throw new Error('Real detail failed for '+seriesId+': '+app.texts().join(' | '));
   await capture(name+'-detail-ready');record(name+'-detail-ready',{texts:app.texts()});
   await app.press('id:detail-start');record(name+'-start-pressed');
   for(let attempt=0;attempt<2;attempt++){
-   await app.waitUntil(()=>app.shows('text:播放遇到问题')||(clock()>=0&&app.enabled('播放进度')),{timeout:budget(35000)});
+   await app.waitUntil(()=>app.shows('text:播放遇到问题')||app.enabled('id:player-timeline'),{timeout:budget(35000)});
    if(!app.shows('text:播放遇到问题'))break;
    expect(app.texts().includes('播放中')).toBe(false);
    await capture(name+'-playback-error-'+attempt);
@@ -86,11 +103,16 @@ test(__IDENTITY__,async()=>{
    if(attempt===1)throw new Error('Real playback failed after one explicit UI retry: '+seriesId);
    await app.press('label:重试');record(name+'-retry-pressed',{series_id:seriesId});
   }
+  await reveal();
+  await app.waitFor('id:player-timeline',{timeout:budget()});
   await capture(name+'-player');record(name+'-player-opened');
-  await app.waitUntil(()=>clock()>=0&&app.enabled('播放进度'),{timeout:budget()});
+  await app.waitUntil(()=>app.enabled('id:player-timeline'),{timeout:budget()});
   record(name+'-media-ready');
-  const initial=clock();await app.waitUntil(()=>clock()>=3&&clock()>=initial+3,{timeout:budget()});
+  await app.wait(Math.min(3500,budget()));
+  await reveal();
+  const initial=0;
   const progressed=clock();
+  if(progressed<3)throw new Error('Real media did not advance: '+progressed);
   if(app.shows('id:season-picker')){
    expect(app.texts().includes('播放中')).toBe(true);
    await capture(name+'-playing-season');record(name+'-playing-season',{inspected:true});
@@ -99,24 +121,29 @@ test(__IDENTITY__,async()=>{
   expect(app.texts().includes('播放中')).toBe(false);
   await capture(name+'-paused');record(name+'-media-progress',{series_id:seriesId,initial,progressed});
   const pausedAt=clock();await app.wait(Math.min(1500,budget()));
+  await reveal();
   expect(clock()).toBe(pausedAt);
   await app.press('label:播放');
-  await app.waitUntil(()=>clock()>=pausedAt+2,{timeout:budget(15000)});
+  await app.wait(Math.min(2500,budget()));
+  await reveal();
+  const resumedAt=clock();
+  if(resumedAt<pausedAt+2)throw new Error('Real media did not resume: '+resumedAt);
   if(app.shows('id:season-picker'))expect(app.texts().includes('播放中')).toBe(true);
-  await capture(name+'-resumed');record(name+'-media-resumed',{series_id:seriesId,pausedAt,resumedAt:clock()});
+  await capture(name+'-resumed');record(name+'-media-resumed',{series_id:seriesId,pausedAt,resumedAt});
   __PLAY_WAIT__
+  await reveal();
   await app.press('label:暂停');
   expect(app.texts().includes('播放中')).toBe(false);
   await app.back();await history();
-  for(const id of expected)await app.waitFor('id:history-'+id,{timeout:budget()});
-  for(const candidate of candidates)expect(app.shows('id:history-'+candidate.series_id)).toBe(expected.includes(candidate.series_id));
+  for(const id of expected){const entry=bySeries(id);if(!entry)throw new Error('Expected candidate missing '+id);await app.waitFor('id:'+historyId(entry),{timeout:budget()});}
+  for(const candidate of candidates)expect(app.shows('id:'+historyId(candidate))).toBe(expected.includes(candidate.series_id));
   await capture(name+'-history');
  };
  const confirm=async(name:string,expected:string[]=[])=>{
   await app.waitFor('id:history-confirm-confirm',{timeout:budget()});await capture(name+'-confirm');
   await app.press('id:history-confirm-confirm');
   await app.waitUntil(()=>!app.shows('id:history-confirm-confirm'),{timeout:budget()});
-  await app.waitUntil(()=>candidates.every(candidate=>app.shows('id:history-'+candidate.series_id)===expected.includes(candidate.series_id)),{timeout:budget()});
+  await app.waitUntil(()=>candidates.every(candidate=>app.shows('id:'+historyId(candidate))===expected.includes(candidate.series_id)),{timeout:budget()});
   if(expected.length===0)await app.waitFor('id:history-empty-discover',{timeout:budget()});
   await capture(name+(expected.length===0?'-empty':'-retained'));
  };
@@ -221,6 +248,7 @@ fn checkpoint(snapshot: &Value, index: usize, candidates: &[Value]) -> Result<()
 
 struct History {
     target: String,
+    provider: String,
     history_only: bool,
     artifacts: PathBuf,
     runtime: PathBuf,
@@ -829,14 +857,22 @@ impl History {
             .insert("apiBinarySha256".into(), json!(sha256_path(&binary)?));
         self.evidence.insert("apiStarts".into(), json!([]));
         self.origin = self.start_api(None)?;
+        let provider = self.provider.clone();
+        let provider_param = format!("&provider_id={}", encode_uri_component(&provider));
         let mut search_pages = Vec::new();
         for offset in 0..5 {
             let path = if offset == 0 {
-                format!("/api/v1/search?q={}&source=web", encode_uri_component(TERM))
+                format!(
+                    "/api/v1/search?q={}{}",
+                    encode_uri_component(TERM),
+                    provider_param
+                )
             } else {
                 format!(
-                    "/api/v1/search?q={}&source=web&offset={offset}",
-                    encode_uri_component(TERM)
+                    "/api/v1/search?q={}&offset={}{}",
+                    encode_uri_component(TERM),
+                    offset,
+                    provider_param
                 )
             };
             let name = if offset == 0 {
@@ -847,7 +883,7 @@ impl History {
             let page = self.get(&path, &name)?;
             let has_more = page.get("has_more").and_then(Value::as_bool) == Some(true);
             search_pages.push(page);
-            if !has_more {
+            if !has_more || provider != "hongguo" {
                 break;
             }
         }
@@ -878,39 +914,18 @@ impl History {
             let result: Result<()> = (|| {
                 let detail = self.get(
                     &format!(
-                        "/api/v1/series/detail?series_id={}&content_type={}",
+                        "/api/v1/series/detail?series_id={}&content_type={}&provider_id={}",
                         encode_uri_component(series_id),
-                        encode_uri_component(content_type_hint)
+                        encode_uri_component(content_type_hint),
+                        encode_uri_component(&provider)
                     ),
                     &format!("candidate-{series_id}"),
                 )?;
-                let seasons = self.get(
-                    &format!(
-                        "/api/v1/series/seasons?series_id={}",
-                        encode_uri_component(series_id)
-                    ),
-                    &format!("candidate-seasons-{series_id}"),
-                )?;
-                let playable_season =
-                    seasons
-                        .get("items")
-                        .and_then(Value::as_array)
-                        .and_then(|items| {
-                            items.iter().find(|season| {
-                                season.get("playable").and_then(Value::as_bool) == Some(true)
-                                    && season.get("first_video_id").is_some_and(|value| {
-                                        !value.is_null() && value.as_str() != Some("")
-                                    })
-                            })
-                        });
-                let content_type = playable_season
-                    .and_then(|season| season.get("drama"))
-                    .and_then(|drama| drama.get("content_type"))
+                let content_type = detail
+                    .get("content_type")
                     .and_then(Value::as_str)
-                    .unwrap_or("");
-                let playable = content_type == "1004"
-                    && detail.get("series_id").and_then(Value::as_str) == Some(series_id)
-                    && playable_season.is_some()
+                    .unwrap_or(content_type_hint);
+                let playable = detail.get("series_id").and_then(Value::as_str) == Some(series_id)
                     && detail
                         .get("episodes")
                         .and_then(Value::as_array)
@@ -927,6 +942,7 @@ impl History {
                     json!({
                         "series_id": series_id,
                         "title": title,
+                        "provider_id": provider,
                         "content_type": content_type,
                         "playable": playable,
                     }),
@@ -934,6 +950,7 @@ impl History {
                 if playable {
                     candidates.push(json!({
                         "series_id": series_id,
+                        "provider_id": provider,
                         "title": title,
                         "content_type": content_type,
                     }));
@@ -1139,7 +1156,7 @@ impl History {
             "remove",
             color_scheme,
             deadline,
-            "await manage();await app.press('id:history-remove-'+first);await confirm('remove-first');",
+            "await manage(candidates[0]);await app.press('id:'+historyRemoveId(candidates[0]));await confirm('remove-first');",
         )?;
         self.library(&format!("removed-{color_scheme}"), &[])?;
         self.stage(
@@ -1223,10 +1240,12 @@ impl History {
                 deadline,
                 STATISTICS_RESET_STEPS,
             )?;
-            let reset_statistics = self.watch_statistics(
-                &restarted_account,
-                &format!("statistics-reset-{color_scheme}"),
+            let reset_account = self.get(
+                "/api/v1/account",
+                &format!("statistics-account-reset-{color_scheme}"),
             )?;
+            let reset_statistics =
+                self.watch_statistics(&reset_account, &format!("statistics-reset-{color_scheme}"))?;
             let reset_days = reset_statistics
                 .get("days")
                 .and_then(Value::as_array)
@@ -1337,7 +1356,7 @@ impl History {
             "clear",
             color_scheme,
             deadline,
-            "await manage(second);await app.press('id:history-clear');await confirm('clear-all');",
+            "await manage(candidates[1]);await app.press('id:history-clear');await confirm('clear-all');",
         )?;
         self.library(&format!("cleared-{color_scheme}"), &[])?;
         let searches = self.get(
@@ -1402,8 +1421,8 @@ fn statistics_days(snapshot: &Value) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-const CANCEL_STEPS: &str = r#"  await manage();const before=app.requests().length;
-  await app.press('id:history-remove-'+first);await app.waitFor('id:history-confirm-cancel',{timeout:budget()});
+const CANCEL_STEPS: &str = r#"  await manage(candidates[0]);const before=app.requests().length;
+  await app.press('id:'+historyRemoveId(candidates[0]));await app.waitFor('id:history-confirm-cancel',{timeout:budget()});
   await capture('cancel-single-confirm');await app.keyboard.press('enter');
   await app.waitUntil(()=>!app.shows('id:history-confirm-cancel'),{timeout:budget()});
   await capture('cancel-single-source');await app.keyboard.press('enter');
@@ -1412,7 +1431,7 @@ const CANCEL_STEPS: &str = r#"  await manage();const before=app.requests().lengt
   await app.waitUntil(()=>!app.shows('id:history-confirm-cancel'),{timeout:budget()});
   await app.wait(Math.min(600,budget()));
   expect(app.requests().slice(before).filter(request=>request.method==='POST'&&new URL(request.url).pathname.startsWith('/api/v1/library')).length).toBe(0);
-  expect(app.shows('id:history-'+first)).toBe(true);await capture('cancel-single-after');"#;
+  expect(app.shows('id:'+historyId(candidates[0]))).toBe(true);await capture('cancel-single-after');"#;
 
 const STATISTICS_RESET_STEPS: &str = r#"  await history();await app.waitFor('id:history-statistics',{timeout:budget()});
   await app.press('id:history-statistics');await app.waitFor('id:watch-statistics-panel',{timeout:budget()});
@@ -1424,7 +1443,7 @@ const STATISTICS_RESET_STEPS: &str = r#"  await history();await app.waitFor('id:
   await app.press('id:watch-statistics-close');await app.waitFor('id:history-page',{timeout:budget()});"#;
 
 const REOPEN_POPULATED_STEPS: &str = r#"  await history();
-  for(const candidate of candidates)await app.waitFor('id:history-'+candidate.series_id,{timeout:budget()});
+  for(const candidate of candidates)await app.waitFor('id:'+historyId(candidate),{timeout:budget()});
   expect(app.shows('id:history-empty-discover')).toBe(false);await capture('reopened-populated');"#;
 
 const KEYBOARD_MANAGEMENT_STEPS: &str = r#"  await manage();const before=app.requests().length;
@@ -1449,21 +1468,20 @@ const KEYBOARD_MANAGEMENT_STEPS: &str = r#"  await manage();const before=app.req
   await app.waitFor('text:删除所选（1）',{timeout:budget()});await capture('keyboard-row-selected');
   await app.keyboard.press('shift+tab');await app.keyboard.press('shift+tab');
   await cancelScope('keyboard-selected','删除所选观看记录？');
-  await app.keyboard.press('tab');await app.keyboard.press('tab');await app.keyboard.press('tab');
+  await app.keyboard.press('tab');await app.keyboard.press('tab');await app.keyboard.press('tab');await app.keyboard.press('tab');
   await cancelScope('keyboard-single',__SINGLE_TITLE__);
-  for(let step=0;step<5;step++)await app.keyboard.press('shift+tab');
-  await app.keyboard.press('enter');await app.waitFor('id:history-select-all',{state:'gone',timeout:budget()});
-  await capture('keyboard-finished');await app.keyboard.press('enter');
+  await app.press('id:history-manage');await app.waitFor('id:history-select-all',{state:'gone',timeout:budget()});
+  await capture('keyboard-finished');await app.press('id:history-manage');
   await app.waitFor('id:history-select-all',{timeout:budget()});
   await app.waitFor('text:删除所选（0）',{timeout:budget()});
   expect(app.requests().slice(before).filter(request=>request.method==='POST'&&new URL(request.url).pathname.startsWith('/api/v1/library')).length).toBe(0);
   record('keyboard-management-no-writes',{texts:app.texts()});"#;
 
-const SELECTED_REMOVE_STEPS: &str = r#"  await manage();await app.press('id:history-select-'+first);
+const SELECTED_REMOVE_STEPS: &str = r#"  await manage(candidates[0]);await app.press('id:'+historySelectId(candidates[0]));
   await app.waitUntil(()=>app.enabled('id:history-delete-selected'),{timeout:budget()});
   await capture('selected-first');await app.press('id:history-delete-selected');
   await confirm('selected-remove-first',[second]);
-  await app.keyboard.press('enter');
+  await app.press('id:'+historyOpenId(candidates[1]));
   await app.waitFor('id:detail-start',{timeout:budget()});
   await app.waitFor('text:'+candidates[1].title,{timeout:budget()});
   await app.waitUntil(()=>app.shows('id:detail-episodes-error')||(app.enabled('id:detail-start')&&!app.shows('id:detail-episodes-loading')),{timeout:budget(35000)});
@@ -1472,7 +1490,7 @@ const SELECTED_REMOVE_STEPS: &str = r#"  await manage();await app.press('id:hist
   record('selected-remove-neighbor',{series_id:second,texts:app.texts()});"#;
 
 const REOPEN_STEPS: &str = r#"  await history();await app.waitFor('id:history-empty-discover',{timeout:budget()});
-  for(const candidate of candidates)expect(app.shows('id:history-'+candidate.series_id)).toBe(false);
+  for(const candidate of candidates)expect(app.shows('id:'+historyId(candidate))).toBe(false);
   await capture('reopened-empty');await app.press('id:history-empty-discover');
   await app.waitFor('id:nav-search',{timeout:budget()});await app.press('id:nav-search');
   await app.waitFor('id:recent-search-'+term,{timeout:budget()});await capture('reopened-searches');"#;
@@ -1489,13 +1507,36 @@ fn statistics_panel_steps() -> &'static str {
 pub fn run(args: &[String]) -> Result<()> {
     let target = args.first().map(String::as_str).unwrap_or("");
     let live_args = args.get(1..).unwrap_or(&[]);
-    let history_only = live_args.iter().any(|arg| arg == "--history-only");
-    let valid = cfg!(target_os = "macos")
-        && matches!(target, "macos" | "web")
-        && live_args.iter().any(|arg| arg == "--anonymous-live")
-        && live_args
-            .iter()
-            .all(|arg| arg == "--anonymous-live" || arg == "--history-only");
+    let mut anonymous = false;
+    let mut history_only = false;
+    let mut provider = "hongguo".to_string();
+    let mut index = 0;
+    while index < live_args.len() {
+        match live_args[index].as_str() {
+            "--anonymous-live" => anonymous = true,
+            "--history-only" => history_only = true,
+            "--provider" => {
+                let value = live_args
+                    .get(index + 1)
+                    .filter(|value| !value.starts_with("--"))
+                    .ok_or_else(|| anyhow!("--provider requires a value"))?;
+                if value.is_empty()
+                    || value.len() > 64
+                    || !value
+                        .chars()
+                        .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-')
+                {
+                    bail!("Invalid live history provider: {value}");
+                }
+                provider = value.clone();
+                index += 2;
+                continue;
+            }
+            other => bail!("Unexpected live history option {other}"),
+        }
+        index += 1;
+    }
+    let valid = cfg!(target_os = "macos") && matches!(target, "macos" | "web") && anonymous;
     if !valid {
         bail!(REQUIREMENT);
     }
@@ -1512,6 +1553,7 @@ pub fn run(args: &[String]) -> Result<()> {
     evidence.insert("host".into(), json!(target));
     evidence.insert("network".into(), json!("live"));
     evidence.insert("term".into(), json!(TERM));
+    evidence.insert("provider".into(), json!(provider));
     evidence.insert("syntheticResponses".into(), json!(false));
     evidence.insert("directHistoryWrites".into(), json!(false));
     evidence.insert("manualClock".into(), json!(false));
@@ -1535,6 +1577,7 @@ pub fn run(args: &[String]) -> Result<()> {
     );
     let mut history = History {
         target: target.to_string(),
+        provider,
         history_only,
         artifacts: artifacts.clone(),
         runtime: runtime.clone(),

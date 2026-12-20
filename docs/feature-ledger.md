@@ -8,30 +8,30 @@ MVP 的 macOS 发行包使用 ad hoc 签名，不要求开发者账号、Develop
 
 ## 状态总览
 
-| 功能／页面                                             | 状态                 | 当前证据与边界                                                                  |
-| ------------------------------------------------------ | -------------------- | ------------------------------------------------------------------------------- |
-| TV v4 组件化重设计                                     | 已实现待完整真实验收 | [TV v4](#tv-v4-组件化重设计)                                                    |
-| 基础组件／表面／浮层／字体／图标／加载占位             | 部分验收             | [基础组件还原](#基础组件还原)                                                   |
-| 首页／续播                                             | 部分验收             | macOS 真实浏览与播放；正常退出重启续播已验，强杀未验                            |
-| 搜索（联想／热搜／历史／分页）                         | 已实现待真实验收     | catalog fixtures、HTTP/native、macOS／TV 部分真实搜索                           |
-| 分类／筛选                                             | 已实现待真实验收     | category-state、SourceControls、宿主 fixture                                    |
-| 排行榜（红果榜）                                       | 已实现待真实验收     | rankings fixtures、macOS 真实浏览                                               |
-| 新剧／上新日历                                         | 部分验收             | calendar fixtures、macOS／TV 真实日历与返回                                     |
-| 详情／选集／演员／相关                                 | 已实现待真实验收     | 2026-12-09 macOS 真实详情／返回；演员与相关另有 fixture／TV 适配证据            |
-| 系列／季／自动下一季                                   | 已实现待真实验收     | seasons 状态／缓存／控件与 core 测试                                            |
-| 播放／切集／进度／后台                                 | 部分验收             | macOS 30 分钟跨集与同步后强杀续播通过；pending 可能回退检查点                   |
-| 倍速／音量／清晰度／全屏／偏好                         | 部分验收             | PlayerMediaHost、宿主暂停／seek／质量证据；全屏与 720P 切换已在真机通过         |
-| 历史／续播／管理／清空／统计                           | 部分验收             | core library 测试、真实 Chromium 部分流程；Desktop native／当前 TV 包未整体验收 |
-| 收藏／追更／更新提醒／预约                             | 部分验收             | app／core 测试与部分真实账号流程；完整云同步与冲突未验                          |
-| 账号（扫码／手机／验证／恢复／退出／切号／同步／合并） | 部分验收             | macOS／TV 真实登录、收藏、同步局部观察；手机验证与显式合并未验                  |
-| 设置／诊断／更新／版本／许可                           | 部分验收             | settings 页面与宿主证据；macOS ad hoc 更新主路径通过，失败回退未验              |
-| TV 输入／原生 bridge／独立安装                         | 部分验收             | AVD 官方 release 首装/升级通过；物理遥控、硬解、未知来源未验                    |
-| Status Agent MCP                                       | 已验收               | [Status Agent MCP](#status-agent-mcp)                                           |
-| VPS 状态运维页                                         | 已验收               | [官网与状态服务](#官网与状态服务)                                               |
-| 官网／下载                                             | 部分验收             | [官网与状态服务](#官网与状态服务)                                               |
-| 界面文案与语言（zh／en）                               | 已验收               | [界面文案与语言](#界面文案与语言)                                               |
-| 发行／隔离                                             | 部分验收             | [平台、发行与安全](#平台发行与安全)                                             |
-| 内容源与第三方插件                                     | 已实现待真实验收     | [内容源与第三方插件](#内容源与第三方插件)                                       |
+| 功能／页面                                             | 状态                 | 当前证据与边界                                                          |
+| ------------------------------------------------------ | -------------------- | ----------------------------------------------------------------------- |
+| TV v4 组件化重设计                                     | 已实现待完整真实验收 | [TV v4](#tv-v4-组件化重设计)                                            |
+| 基础组件／表面／浮层／字体／图标／加载占位             | 部分验收             | [基础组件还原](#基础组件还原)                                           |
+| 首页／续播                                             | 部分验收             | macOS 真实浏览与播放；正常退出重启续播已验，强杀未验                    |
+| 搜索（联想／热搜／历史／分页）                         | 已实现待真实验收     | catalog fixtures、HTTP/native、macOS／TV 部分真实搜索                   |
+| 分类／筛选                                             | 已实现待真实验收     | category-state、SourceControls、宿主 fixture                            |
+| 排行榜（红果榜）                                       | 已实现待真实验收     | rankings fixtures、macOS 真实浏览                                       |
+| 新剧／上新日历                                         | 部分验收             | calendar fixtures、macOS／TV 真实日历与返回                             |
+| 详情／选集／演员／相关                                 | 部分验收             | [详情、演员与相关](#详情演员与相关)                                     |
+| 系列／季／自动下一季                                   | 已实现待真实验收     | seasons 状态／缓存／控件与 core 测试                                    |
+| 播放／切集／进度／后台                                 | 部分验收             | macOS 30 分钟跨集与同步后强杀续播通过；pending 可能回退检查点           |
+| 倍速／音量／清晰度／全屏／偏好                         | 部分验收             | PlayerMediaHost、宿主暂停／seek／质量证据；全屏与 720P 切换已在真机通过 |
+| 历史／续播／管理／清空／统计                           | 部分验收             | [历史、续播与观看统计](#历史续播与观看统计)                             |
+| 收藏／追更／更新提醒／预约                             | 部分验收             | app／core 测试与部分真实账号流程；完整云同步与冲突未验                  |
+| 账号（扫码／手机／验证／恢复／退出／切号／同步／合并） | 部分验收             | macOS／TV 真实登录、收藏、同步局部观察；手机验证与显式合并未验          |
+| 设置／诊断／更新／版本／许可                           | 部分验收             | settings 页面与宿主证据；macOS ad hoc 更新主路径通过，失败回退未验      |
+| TV 输入／原生 bridge／独立安装                         | 部分验收             | AVD 官方 release 首装/升级通过；物理遥控、硬解、未知来源未验            |
+| Status Agent MCP                                       | 已验收               | [Status Agent MCP](#status-agent-mcp)                                   |
+| VPS 状态运维页                                         | 已验收               | [官网与状态服务](#官网与状态服务)                                       |
+| 官网／下载                                             | 部分验收             | [官网与状态服务](#官网与状态服务)                                       |
+| 界面文案与语言（zh／en）                               | 已验收               | [界面文案与语言](#界面文案与语言)                                       |
+| 发行／隔离                                             | 部分验收             | [平台、发行与安全](#平台发行与安全)                                     |
+| 内容源与第三方插件                                     | 已实现待真实验收     | [内容源与第三方插件](#内容源与第三方插件)                               |
 
 ## 当前边界
 
@@ -51,6 +51,12 @@ MVP 的 macOS 发行包使用 ad hoc 签名，不要求开发者账号、Develop
 
 2026-12-18 `aa2f3d4`，Android TV API36 x86_64 AVD `hongguo-tv-api36-x86_64`（1920×1080／320 dpi，即 960×540 dp，软件 GPU）：生产 TSX 配合显式 HTTP／媒体 fixture，浏览在 light／dark／130%／200% 四档各 `76/76`，播放四档各 `32/32`；覆盖 DPAD、IME composition、模态与返回焦点、200% 文本布局、播放、暂停、seek、设置和选集。独立 T0 安装包门禁通过 light／dark 各 `13/13`、bridge `1/1`。产物在 `artifacts/browsing/tv/`、`artifacts/playback/tv-apk/` 与 `artifacts/tv-emulator/`，宿主、命令、APK 摘要和边界见 [兼容性记录](../openspec/changes/adopt-nsh-longbridge-design-system/compatibility.md#android-tv-0100-宿主验收2026-12-18)。这是真实 Android 宿主与解码器的 fixture 验收，不代表真实上游、物理电视硬解或 TalkBack；macOS 0.10 真实数据桌面流程仍阻塞 5.3。
 
+2026-12-20 工作区（基线 `a2cc77cde`）：Web harness 真实 API `cargo xtask ui capture --target all` 通过，桌面 1180／1440 × light/dark（1180 reduced motion）与 TV 960×540 light/dark（reduced motion）共 69＋57 张截图，English 布局与 Preview 回归通过；API34 arm64 AVD `cargo xtask tv browsing --profile all` 四档各 76 项通过，临时应用语言 zh-CN 已恢复（`artifacts/browsing/tv/`）。macOS 原生可见宿主因锁屏未运行；物理电视、TalkBack 与真实上游未验。
+
+### 详情、演员与相关
+
+2026-12-20 工作区（基线 `a2cc77cde`）：Web harness 真实匿名流程 `cargo xtask host live-discovery web --anonymous-live` 通过（`artifacts/live-discovery/2026-12-20T09-58-06-551Z`，light/dark 走通聚合搜索→日历真实条目→详情→演员→演员作品→分层返回，无业务写操作且搜索记录持久化）；当前真实上游该条目不返回相关作品或第二可播季。Web 夹具矩阵 `cargo xtask host detail-extras web` 4/4 通过（`artifacts/detail-extras-ui/web/2026-12-20T09-48-07-464Z`，1180/1440 × light/dark，演员与相关分层返回、后段条目、空/长数据、季切换与只读演员）；TV 适配器 `cargo xtask tv rankings run --suite detail-extras --profile all` 通过（`artifacts/rankings-ui/android-real-adapter/2026-12-20T10-08-58-695Z`，API34 arm64 AVD `hongguo-tv-api34-arm64`，light/dark/large-text 分别 53/53/54 项，恢复清理无错误）。修复了 fixture 的 `provider_id` 兼容、隔离 TV 工程 locale 复制与中文应用 locale、证书 BuildConfig 引号，以及 1.3 字号下演员作品卡超出可视区（紧凑海报卡也受视口高度约束）。限制：macOS 原生可见宿主因锁屏未运行；物理电视、TalkBack 与真实多季/相关上游数据未验。
+
 ### 基础组件还原
 
 2026-12-18 工作区 `9998b5e2f` 同步清理 TV／桌面常态来源标签：首页、续播、详情、记录和搜索结果不再重复标注来源；单来源隐藏筛选，多来源收敛为官方 Select，异常保留就地恢复入口。两端类型／构建和来源选择、取消、返回焦点回归通过；Web 生产页使用本机 Rust API 的真实精选、续播和详情数据，检查了两端首页浅深色及桌面详情返回。多来源同 ID 隔离与停用恢复由显式 fixture 覆盖，未新增原生设备或真实多来源账号验收。
@@ -68,6 +74,10 @@ NSH 0.10.0 与 Longbridge `abffc03` 已接入。生产 NSH 依赖回到 crates.i
 2026-12-17，NSH 0.10.0 的 target linux 临时探针在 Ubuntu GNOME Wayland、`GDK_BACKEND=x11`／XWayland 的 GTK 宿主打开生产入口 `apps/desktop/App.tsx`（仅网络由 shell fixture 替代），1/1 通过。窗口 visible／focused／normal，`bounds` 与 `contentBounds` 均为 1180×780；内容表面只有一套应用按钮（`{x:1044,y:8,width:136,height:32}`），无 `window-edge` 或八条 `window-resize-*`；截图 `artifacts/nsh-0.10.0-linux/chrome.png`。这确认了真实 GTK 窗口、生产入口与应用按钮共存；截图未独立证明 CSD 阴影／圆角和窗口外缩放边命中，也未执行真实鼠标缩放，Linux 安装／更新仍未验。
 
 2026-12-13 `5e7190d7d`，官方 macOS ad hoc `0.1.11`／build 12 装入本机，设置关于页版本正确。解锁后在已登录账号下，真实首页、继续观看、排行榜、上新日历、详情／选集、演员页与搜索联想加载通过；搜索提交仍被上游 HTTP 444 拒绝，桌面错误态只显示“重试”而未显示错误说明。双击标题栏可缩放窗口，红绿灯正常显示。经明确授权后，《重生之涅槃蔷薇》完成首帧、暂停、seek、下一集与自动切集；第一次强杀重启时详情提示“账号有 1 项待同步”，从 `00:10` 而非本地 `00:53` 恢复，同步完成后的第二次强杀从第 3 集 `01:08` 恢复并在首页显示第 3 集剩余 `01:01`；最小化后检查点停在第 3 集 `01:43` 超过 2 分钟，恢复窗口后继续播放并自动切到第 4 集。30 分钟长播通过（第 4→26 集，约 30 分 11 秒，无失败）。自动切集会替换播放器路由，整页滑动来自页面栈过渡；工作区已让播放器页不走该过渡、其他页面动画保留，新构建包实机自动切到第 27 集后布局稳定；`pnpm check`、`pnpm lint` 与 `pnpm ui:test`（85 项，40 通过／0 失败）通过。
+
+### 历史、续播与观看统计
+
+2026-12-20 工作区（基线 `a2cc77cde`）：正式 Web harness 入口经真实 Rust API 与真实 Hema 上游播放 `cargo xtask host live-history web --anonymous-live --provider hema` 通过（`artifacts/live-history/2026-12-20T11-29-04-354Z`，light/dark 两轮：首播累计 `36,896/36,899ms`，两次播放 `78,780/78,785ms`，API 重启后统计与历史保持一致，重置统计后 `0` 且两条历史条目保留；真实播放、暂停／续播、重启续播、单条移除、所选删除、清空、取消、重开与键盘管理焦点均通过，无播放失败或清理错误）。修复了 Web 开发 API CORS 未允许 `DELETE`、真实浏览器小数时间戳产生非整数统计批次（`watch-statistics.ts` 与回归测试），以及 1.3 字号下演员作品卡超出视口。限制：Desktop native 与 Android TV 真实播放统计／历史管理未在本轮观察（macOS 锁屏；TV 仅 fixture 浏览验收），物理电视、TalkBack 与长列表真实数据未验。
 
 ### 游客历史与账号
 

@@ -295,7 +295,10 @@ export function createWatchStatisticsCollector(options: WatchStatisticsCollector
     if (!(elapsed > 0 && elapsed <= MAX_SAMPLE_GAP_MS && advance > 0)) return false;
     const plausible = advance * 1000 <= elapsed * rate + 1_000;
     if (!plausible) return false;
-    const durationMs = Math.max(1, Math.min(elapsed, Math.round((advance * 1000) / rate)));
+    const durationMs = Math.max(
+      1,
+      Math.round(Math.min(elapsed, Math.round((advance * 1000) / rate))),
+    );
     const type = contentType(sample.type);
     const genre = validGenre(sample.genre);
     if (!pendingScope) pendingScope = scope;

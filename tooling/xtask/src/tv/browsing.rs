@@ -215,6 +215,15 @@ pub fn run(args: &[String]) -> Result<()> {
             .join("apps/tv/.nsh/out")
             .join(format!("{app_name}.apk"));
         emulator.device_run(&["install", "-r", apk.to_string_lossy().as_ref()])?;
+        emulator.device_run(&[
+            "shell",
+            "cmd",
+            "locale",
+            "set-app-locales",
+            &app_id,
+            "--locales",
+            "zh-CN",
+        ])?;
         let test_apk = root().join(
             "apps/tv/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk",
         );
@@ -347,6 +356,10 @@ pub fn run(args: &[String]) -> Result<()> {
     let restore = super::font_scale_restore_args(&original_scale);
     let restore_refs = restore.iter().map(String::as_str).collect::<Vec<_>>();
     if let Err(error) = emulator.device_run(&restore_refs) {
+        errors.push(error.to_string());
+    }
+    if let Err(error) = emulator.device_run(&["shell", "cmd", "locale", "set-app-locales", &app_id])
+    {
         errors.push(error.to_string());
     }
     if let Err(error) = fs::write(&runtime_path, &previous_runtime) {

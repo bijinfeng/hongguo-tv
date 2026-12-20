@@ -60,6 +60,23 @@ export function registerWatchStatisticsTests() {
     ]);
   });
 
+  test('collector keeps fractional host timestamps in integer millisecond batches', async () => {
+    const batches: WatchStatisticsBatch[] = [];
+    const collector = createWatchStatisticsCollector({
+      scope: () => ({ ownerId: '', ownerEpoch: 'guest-epoch', revision: 'revision-1' }),
+      id: () => 'batch-fraction',
+      send: async (batch) => batches.push(batch),
+      day: () => '2026-11-16',
+    });
+    collector.observe(sample(100.4, 0));
+    collector.observe(sample(1100.2, 1, { type: 'real' }));
+    collector.observe(sample(2100.6, 2, { type: 'real' }));
+    await collector.flush(true);
+    expect(batches.length).toBe(1);
+    expect(batches[0].items[0].durationMs).toBe(2000);
+    expect(Number.isInteger(batches[0].items[0].durationMs)).toBe(true);
+  });
+
   test('collector fences owner changes and never attributes old pending rows to the new scope', async () => {
     let current: WatchStatisticsScope = {
       ownerId: 'a',
