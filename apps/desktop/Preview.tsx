@@ -16,6 +16,7 @@ import { LibraryLifecycleFixture } from '../../packages/app/test/LibraryLifecycl
 import { LibraryStateFixture } from '../../packages/app/test/LibraryState';
 import { NativeStartupFixture } from '../../packages/app/test/NativeStartup';
 import { NotificationsStateFixture } from '../../packages/app/test/NotificationsState';
+import { ControlPreview, PlayerControlPreview } from '../../packages/app/test/Preview';
 import { RankingsStateFixture } from '../../packages/app/test/RankingsState';
 import { RecentSearchStateFixture } from '../../packages/app/test/RecentSearchState';
 import { ReservationStateFixture } from '../../packages/app/test/ReservationState';
@@ -124,6 +125,10 @@ mount(() => {
       return <FocusedRemovalStateFixture />;
     case 'search-focus':
       return <SearchFocusStateFixture />;
+    case 'controls':
+      return <ControlPreview />;
+    case 'player-controls':
+      return <PlayerControlPreview target={target} />;
     default:
       throw new Error(`Unknown preview: ${preview}`);
   }

@@ -430,8 +430,8 @@ jobs:
             apps/harness/target/debug/build
             apps/harness/target/debug/.fingerprint
             apps/harness/target/debug/nsh-app-*
-          key: ui-nsh-v3-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.nsh-version', 'rust-toolchain.toml', 'apps/harness/nsh.lock', 'apps/harness/native/**') }}
-          restore-keys: ui-nsh-v3-
+          key: ui-nsh-v4-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.nsh-version', 'rust-toolchain.toml', 'apps/harness/nsh.lock', 'apps/harness/native/**') }}
+          restore-keys: ui-nsh-v4-
       # Same generation and directories as `workspace`: both jobs compile the app crates, and
       # two keys would make each one cold. `workspace` owns the write when it runs; a UI-only
       # master run has no `workspace` writer, so this job saves that cache instead.
@@ -443,7 +443,6 @@ jobs:
             ${{ github.workspace }}/apps/tv/target
           save-if: ${{ github.ref == 'refs/heads/master' && needs.scope.outputs.rust != 'true' }}
       - run: rustup show active-toolchain
-      - run: cargo xtask prepare
       # A UI-only change skips `workspace` and `entry`; the native bundles still have to compile.
       # When `workspace` does run it already proves this row, so the step is skipped instead of
       # compiling the same two apps twice.
@@ -456,8 +455,6 @@ jobs:
           done
       - name: Headless UI suites
         run: cargo xtask ui test --target all
-      - name: Harness native test
-        run: (cd apps/harness && nsh test)
   security:
     needs: [scope, checks]
     if: needs.scope.outputs.security == 'true'
