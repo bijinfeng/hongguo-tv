@@ -1,0 +1,38 @@
+{
+  "manifest_version": 1,
+  "provider": {
+    "provider_id": "remote-sample",
+    "display_name": "远程示例短剧",
+    "capabilities": {
+      "detail": true,
+      "episodes": true,
+      "playback_resolve": true,
+      "search": true,
+      "browse": false,
+      "suggestions": false,
+      "seasons": false,
+      "rankings": false,
+      "calendar": false,
+      "account": false,
+      "share_resolve": false
+    }
+  },
+  "plugin": {
+    "version": "1.0.0",
+    "publisher": "Example Publisher",
+    "public_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "host_protocol_min": 1,
+    "host_protocol_max": 1
+  },
+  "permissions": {
+    "network_domains": ["api.example.com", "media.example.com"]
+  },
+  "routes": [
+    {
+      "kind": "remote",
+      "route_id": "remote-sample.remote",
+      "priority": 10,
+      "base_url": "https://api.example.com/v1/"
+    }
+  ]
+}

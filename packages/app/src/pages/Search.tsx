@@ -1,4 +1,4 @@
-import { cleanup, effect, type JSX, Text, View, type ViewRef } from 'nsh';
+import { type JSX, Text, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import {
@@ -8,13 +8,16 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  Tabs,
+  TabsList,
+  TabsTrigger,
 } from 'nsh-longbridge';
 import {
   Controls,
   Notice,
-  ProviderFilter,
   ProviderNotice,
   space,
+  tvFocusClass,
   UiText,
 } from '../../../ui/src/index';
 import { SearchX } from 'nsh-icon-lucide';
@@ -25,8 +28,7 @@ import { type Store } from '../store';
 import { createSearchPageModel, type SearchPageModel } from './search/model';
 import { dramaTitle } from '../content-labels';
 import type { CollectionProps } from './collection/state';
-import type { SearchProviderGroup } from '../search-catalog';
-import { dramaIdentity } from '../content-identity';
+import { dramaIdentity, providerId } from '../content-identity';
 
 export { createSearchPageModel } from './search/model';
 export type { SearchPageModel } from './search/model';
@@ -89,20 +91,121 @@ export function SearchDiscovery(props: {
   );
 }
 
-/** The source scope extends the existing search controls; it is absent for a single source. */
-export function SearchProviderPicker(props: { store: Store; target?: 'desktop' | 'tv' }) {
+/** Source tabs replace the old dropdown: single grid per scope, absent for a single source. */
+export function SearchSourceTabs(props: { store: Store; target: 'desktop' | 'tv' }) {
+  const options = () => props.store.searchProviderOptions();
   return (
-    <If when={props.store.searchProviderOptions().length > 2}>
-      <ProviderFilter
-        label={t('search.source')}
-        target={props.target === 'tv' ? 'tv' : undefined}
-        testID='search-provider'
-        value={props.store.searchScope()}
-        items={props.store.searchProviderOptions()}
-        onChange={props.store.setSearchScope}
-        onNavigate={props.store.noteFocusIntent}
-        onSource={(restore) => props.store.rememberSource(restore)}
-      />
+    <If when={options().length > 2}>
+      <If
+        when={props.target === 'tv'}
+        else={
+          <Tabs
+            value={props.store.searchScope()}
+            onChange={({ value }) => props.store.setSearchScope(value)}
+            testID='search-provider'
+          >
+            <TabsList
+              variant='default'
+              size='sm'
+              accessibilityLabel={t('search.source')}
+            >
+              <Each of={options()} key={(item) => item.value}>
+                {(item) => (
+                  <TabsTrigger
+                    value={item().value}
+                    testID={`search-provider-${item().value}`}
+                  >
+                    {item().title}
+                  </TabsTrigger>
+                )}
+              </Each>
+            </TabsList>
+          </Tabs>
+        }
+      >
+        {/*
+          Official Tabs keeps keyboard focus inside an internal roving list; Android TV D-pad
+          navigation only visits Buttons, so the TV lane uses the same Button focus language.
+        */}
+        <View
+          testID='search-provider'
+          role='tablist'
+          accessibilityLabel={t('search.source')}
+          class='flex-row items-center'
+          style={{ gap: space('xl') }}
+        >
+          <Each of={options()} key={(item) => item.value}>
+            {(item) => {
+              const selected = () => props.store.searchScope() === item().value;
+              return (
+                <Button
+                  variant='ghost'
+                  size='md'
+                  role='tab'
+                  testID={`search-provider-${item().value}`}
+                  accessibilityLabel={item().title}
+                  accessibilityState={{ selected: selected() }}
+                  labelClass={selected() ? 'text-foreground' : 'text-muted-foreground'}
+                  class={`relative ${tvFocusClass('chip')}`}
+                  onPress={() => props.store.setSearchScope(item().value)}
+                >
+                  {item().title}
+                  <If when={selected()}>
+                    <View
+                      class='absolute bg-foreground group-focus/tv-focus:opacity-0'
+                      style={{ left: space('sm'), right: space('sm'), bottom: 0, height: 2 }}
+                    />
+                  </If>
+                </Button>
+              );
+            }}
+          </Each>
+        </View>
+      </If>
+    </If>
+  );
+}
+
+/** Compact per-source status above the one grid; failed sources stay independently recoverable. */
+function SearchGroupStatuses(props: { store: Store }) {
+  const groups = () => props.store.searchGroups();
+  return (
+    <If
+      when={groups().some((group) =>
+        group.loading || group.state === 'failed' || group.state === 'unsupported'
+      )}
+    >
+      <View class='w-full' style={{ gap: space('sm') }}>
+        <Each of={groups()} key={(group) => group.providerId}>
+          {(current) => {
+            const group = () => current();
+            const failed = () => group().state === 'failed' || group().state === 'unsupported';
+            return (
+              <>
+                <If when={group().loading}>
+                  <Text class='text-base text-muted-foreground'>
+                    {t('search.groupLoading', { provider: group().displayName })}
+                  </Text>
+                </If>
+                <If when={!group().loading && failed()}>
+                  <ProviderNotice
+                    error={group().state === 'failed'}
+                    name={group().displayName}
+                    message={group().state === 'unsupported'
+                      ? t('search.unsupported')
+                      : group().error || t('search.groupFailed')}
+                    retry={group().state === 'failed' && group().retryable
+                      ? () => props.store.retrySearchGroup(group().providerId)
+                      : undefined}
+                    retryLabel={t('search.retrySource')}
+                    testID={`search-source-error-${group().providerId}`}
+                  />
+                </If>
+              </>
+            );
+          }}
+        </Each>
+      </View>
     </If>
   );
 }
@@ -118,7 +221,6 @@ export function SearchResultColumn(props: {
   page: SearchPageModel;
   /** A static element so updates inside the collection never remount its viewport. */
   collection: JSX.Element;
-  groupCollection: (props: SearchResultCollectionProps) => JSX.Element;
   class?: string;
   gap: number;
   heading?: JSX.Element;
@@ -128,11 +230,6 @@ export function SearchResultColumn(props: {
   discoveryVariant: 'secondary' | 'outline';
   discoveryTitle: () => string;
   discoveryClass?: string;
-  resultsTestID: string;
-  moreLabel?: string;
-  moreInlineError: boolean;
-  moreCentered: boolean;
-  onFocusedRemoval?: () => void;
 }) {
   const items = () => props.page.items();
   const resultsFailure = () =>
@@ -148,8 +245,11 @@ export function SearchResultColumn(props: {
       <If when={props.store.query() && resultsFailure()}>
         <Notice error message={resultsFailure()} retry={props.store.results.refetch} />
       </If>
-      <If when={props.store.allSearchProvidersFailed()}>
+      <If when={props.store.allSearchProvidersFailed() && props.store.searchScope() === 'all'}>
         <Notice error message={t('search.allFailed')} retry={props.store.results.refetch} />
+      </If>
+      <If when={!!props.store.searchScopeNotice()}>
+        <Notice message={props.store.searchScopeNotice()} testID='search-provider-notice' />
       </If>
       <If when={!props.store.query()}>
         <SearchDiscovery
@@ -160,211 +260,25 @@ export function SearchResultColumn(props: {
           title={props.discoveryTitle}
         />
       </If>
-      <If
-        when={props.store.query() && props.store.searchGrouped()}
-        else={
-          <>
-            <If
-              when={props.store.query() && props.store.results.state() === 'ready'
-                && !items().length}
-            >
-              <Empty testID='search-empty'>
-                <EmptyHeader>
-                  <EmptyMedia variant='icon'>
-                    <Icon icon={SearchX} />
-                  </EmptyMedia>
-                  <EmptyTitle>{t('search.emptyTitle')}</EmptyTitle>
-                  <EmptyDescription>{t('search.emptyDescription')}</EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            </If>
-            {props.collection}
-          </>
-        }
-      >
-        <SearchGroupedResults
-          store={props.store}
-          page={props.page}
-          collection={props.groupCollection}
-          resultsTestID={props.resultsTestID}
-          moreInlineError={props.moreInlineError}
-          moreCentered={props.moreCentered}
-          onFocusedRemoval={props.onFocusedRemoval}
-        />
+      <If when={props.store.query()}>
+        <SearchGroupStatuses store={props.store} />
       </If>
-    </View>
-  );
-}
-
-function SearchGroupFooter(props: {
-  store: Store;
-  group: () => SearchProviderGroup;
-  moreLabel?: string;
-  moreInlineError: boolean;
-  moreCentered: boolean;
-  onFocusedRemoval?: () => void;
-  testID: string;
-}) {
-  let button: ViewRef | undefined;
-  let intent = false;
-  let frame = 0;
-  effect(() => {
-    if (props.group().loadingMore) return;
-    if (!intent) return;
-    intent = false;
-    cancelAnimationFrame(frame);
-    const owns = props.store.focusGuard();
-    frame = requestAnimationFrame(() => {
-      if (!owns() || !props.store.activePage('search')) return;
-      if (props.group().hasMore || props.group().moreError) button?.focus();
-      else props.store.focusSearchInput();
-    });
-  });
-  cleanup(() => cancelAnimationFrame(frame));
-  const provider = () => props.group().providerId;
-  const append = () => {
-    intent = true;
-    void props.store.loadSearchGroup(provider());
-  };
-  const retry = () => {
-    intent = true;
-    props.store.retrySearchGroup(provider());
-  };
-  return (
-    <If when={props.group().hasMore || !!props.group().moreError}>
-      <LoadMore
-        inlineError={props.moreInlineError}
-        centered={props.moreCentered}
-        label={props.moreLabel ?? t('search.moreSources')}
-        testID={props.testID}
-        buttonRef={(ref) => {
-          button = ref;
-        }}
-        onFocus={() => props.store.rememberSource(() => button?.focus())}
-        pending={props.group().loadingMore}
-        error={props.group().moreError}
-        onLoadMore={append}
-        onRetry={retry}
-        onFocusedRemoval={props.onFocusedRemoval}
-      />
-    </If>
-  );
-}
-
-function SearchGroupCollection(props: {
-  store: Store;
-  page: SearchPageModel;
-  group: () => SearchProviderGroup;
-  collection: (props: SearchResultCollectionProps) => JSX.Element;
-  resultsTestID: string;
-  moreLabel?: string;
-  moreInlineError: boolean;
-  moreCentered: boolean;
-  onFocusedRemoval?: () => void;
-}) {
-  const Collection = props.collection;
-  const name = () => props.group().displayName;
-  return (
-    <Collection
-      onEmptyFocus={props.store.focusSearchInput}
-      onNavigate={props.store.noteFocusIntent}
-      focusGuard={props.store.focusGuard}
-      active={props.store.activePage('search')}
-      testID={`${props.resultsTestID}-${props.group().providerId}`}
-      onCapture={(capture) => props.page.setProviderCapture(props.group().providerId, capture)}
-      collection={`${props.store.query()}|${props.store.searchScope()}|${props.group().providerId}`}
-      items={props.group().items}
-      label={t('search.groupResultsLabel', { provider: name() })}
-      itemTestIDPrefix={`drama-${props.group().providerId}`}
-      identity={dramaIdentity}
-      accessibilityLabel={(drama) =>
-        t('search.resultAccessibility', { title: dramaTitle(drama.title), provider: name() })}
-      selected={props.store.searchSelection()}
-      caption={(drama) =>
-        drama.episode_count ? t('search.episodes', { count: drama.episode_count }) : undefined}
-      onOpen={(drama, restore) => {
-        props.store.selectSearchResult(drama);
-        props.store.open(drama, restore);
-      }}
-      footer={() => (
-        <SearchGroupFooter
-          store={props.store}
-          group={props.group}
-          moreLabel={props.moreLabel}
-          moreInlineError={props.moreInlineError}
-          moreCentered={props.moreCentered}
-          onFocusedRemoval={props.onFocusedRemoval}
-          testID={`${props.resultsTestID}-more-${props.group().providerId}`}
-        />
-      )}
-    />
-  );
-}
-
-function SearchGroupedResults(props: {
-  store: Store;
-  page: SearchPageModel;
-  collection: (props: SearchResultCollectionProps) => JSX.Element;
-  resultsTestID: string;
-  moreLabel?: string;
-  moreInlineError: boolean;
-  moreCentered: boolean;
-  onFocusedRemoval?: () => void;
-}) {
-  return (
-    <View class='w-full' style={{ gap: space('lg') }}>
-      <Each of={props.store.searchGroups()} key={(group) => group.providerId}>
-        {(current) => {
-          const group = () => current();
-          const failed = () => group().state === 'failed' || group().state === 'unsupported';
-          const empty = () => group().state === 'ok' && group().items.length === 0;
-          return (
-            <View
-              testID={`search-source-${group().providerId}`}
-              class='w-full'
-              style={{ gap: space('sm') }}
-            >
-              <If when={group().loading}>
-                <Text class='text-base text-muted-foreground'>
-                  {t('search.groupLoading', { provider: group().displayName })}
-                </Text>
-              </If>
-              <If when={!group().loading && failed()}>
-                <ProviderNotice
-                  error={group().state === 'failed'}
-                  name={group().displayName}
-                  message={group().state === 'unsupported'
-                    ? t('search.unsupported')
-                    : group().error || t('search.groupFailed')}
-                  retry={group().state === 'failed' && group().retryable
-                    ? () => props.store.retrySearchGroup(group().providerId)
-                    : undefined}
-                  retryLabel={t('search.retrySource')}
-                  testID={`search-source-error-${group().providerId}`}
-                />
-              </If>
-              <If when={!group().loading && empty()}>
-                <Text class='text-muted-foreground'>
-                  {t('search.groupEmpty', { provider: group().displayName })}
-                </Text>
-              </If>
-              <If when={group().items.length > 0}>
-                <SearchGroupCollection
-                  store={props.store}
-                  page={props.page}
-                  group={group}
-                  collection={props.collection}
-                  resultsTestID={props.resultsTestID}
-                  moreLabel={props.moreLabel}
-                  moreInlineError={props.moreInlineError}
-                  moreCentered={props.moreCentered}
-                  onFocusedRemoval={props.onFocusedRemoval}
-                />
-              </If>
-            </View>
-          );
-        }}
-      </Each>
+      <If
+        when={props.store.query() && props.store.results.state() === 'ready'
+          && !items().length && !props.store.allSearchProvidersFailed()
+          && !props.store.results.error()}
+      >
+        <Empty testID='search-empty'>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <Icon icon={SearchX} />
+            </EmptyMedia>
+            <EmptyTitle>{t('search.emptyTitle')}</EmptyTitle>
+            <EmptyDescription>{t('search.emptyDescription')}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </If>
+      {props.collection}
     </View>
   );
 }
@@ -382,6 +296,14 @@ export function SearchResultCollection(props: {
   collection: (props: SearchResultCollectionProps) => JSX.Element;
 }) {
   const Collection = props.collection;
+  const grouped = () => props.store.searchGrouped();
+  const scope = () => props.store.searchScope();
+  const label = () =>
+    props.store.query()
+      ? scope() === 'all'
+        ? t('search.resultsLabel')
+        : t('search.groupResultsLabel', { provider: props.store.providerName(scope()) })
+      : props.page.discoveryTitle();
   return (
     <Collection
       onEmptyFocus={props.store.focusSearchInput}
@@ -390,11 +312,26 @@ export function SearchResultCollection(props: {
       active={props.store.activePage('search')}
       testID={props.resultsTestID}
       onCapture={props.page.setCaptureGrid}
-      collection={`${props.store.query() || 'discovery'}|${props.store.searchScope()}|single`}
+      collection={`${props.store.query() || 'discovery'}|${props.store.searchScope()}`}
       items={props.page.items()}
-      label={props.store.query() ? t('search.resultsLabel') : props.page.discoveryTitle()}
+      label={label()}
+      itemTestID={(drama) =>
+        grouped()
+          ? `drama-${providerId(drama)}-${drama.series_id}`
+          : `drama-${drama.series_id}`}
+      badge={(drama) =>
+        grouped() && (scope() === 'all' || providerId(drama) !== scope())
+          ? props.store.providerName(drama.provider_id)
+          : undefined}
       selected={props.store.searchSelection()}
       identity={dramaIdentity}
+      accessibilityLabel={grouped()
+        ? (drama) =>
+          t('search.resultAccessibility', {
+            title: dramaTitle(drama.title),
+            provider: props.store.providerName(drama.provider_id),
+          })
+        : undefined}
       caption={(drama) => {
         const comic = !props.store.query()
           && props.page.discoveryFamily(dramaIdentity(drama)) === 'comic';

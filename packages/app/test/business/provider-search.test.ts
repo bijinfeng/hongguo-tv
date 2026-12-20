@@ -294,6 +294,158 @@ export function registerProviderSearchTests() {
     ).toEqual(['42']);
   });
 
+  test('disabling the selected source resets scope and reports the fallback', async () => {
+    useTransport();
+    calls.length = 0;
+    aggregateHandler = async () =>
+      aggregate([
+        group('hongguo', { items: [drama('hongguo', '1')] }),
+        group('xifan', { items: [drama('xifan', '2')] }),
+      ]);
+    const { value } = search();
+    await settle();
+    value.setScope('xifan');
+    await settle();
+    expect(value.scope()).toBe('xifan');
+    value.setScopeReset('西饭');
+    await settle();
+    expect(value.scope()).toBe('all');
+    expect(value.scopeNotice()).toContain('西饭');
+    value.setScope('xifan');
+    expect(value.scopeNotice()).toBe('');
+  });
+
+  test('source tabs scope one interleaved grid without refetching and one action continues all included sources', async () => {
+    useTransport();
+    calls.length = 0;
+    aggregateHandler = async () =>
+      aggregate([
+        group('hongguo', {
+          items: [drama('hongguo', '1'), drama('hongguo', '2')],
+          hasMore: true,
+          cursor: 'hongguo--next',
+        }),
+        group('xifan', {
+          items: [drama('xifan', '1'), drama('xifan', '3')],
+          hasMore: true,
+          cursor: 'x-next',
+        }),
+      ]);
+    continuationHandler = async (_query, provider) =>
+      group(provider, {
+        items: [drama(provider, provider === 'hongguo' ? '4' : '5')],
+        hasMore: false,
+      });
+    const { value } = search();
+    await settle();
+    expect(
+      value.catalog()?.items.map((item) => `${item.provider_id}:${item.series_id}`),
+    ).toEqual(['hongguo:1', 'xifan:1', 'hongguo:2', 'xifan:3']);
+    expect(calls).toEqual([{ kind: 'aggregate', query: 'alpha', providers: 'all' }]);
+
+    value.setScope('xifan');
+    await settle();
+    expect(value.scope()).toBe('xifan');
+    expect(value.groups().map((item) => item.providerId)).toEqual(['xifan']);
+    expect(
+      value.catalog()?.items.map((item) => `${item.provider_id}:${item.series_id}`),
+    ).toEqual(['xifan:1', 'xifan:3']);
+    expect(calls.length).toBe(1);
+
+    value.setScope('all');
+    await settle();
+    expect(calls.length).toBe(1);
+    await value.loadMore();
+    await settle();
+    expect(calls.filter((call) => call.kind === 'continuation')).toEqual([
+      { kind: 'continuation', query: 'alpha', provider: 'hongguo', cursor: 'hongguo--next' },
+      { kind: 'continuation', query: 'alpha', provider: 'xifan', cursor: 'x-next' },
+    ]);
+    expect(
+      value.catalog()?.items.map((item) => `${item.provider_id}:${item.series_id}`),
+    ).toEqual(['hongguo:1', 'xifan:1', 'hongguo:2', 'xifan:3', 'hongguo:4', 'xifan:5']);
+    expect(value.catalog()?.has_more).toBe(false);
+  });
+
+  test('a selected source advances only its own continuation', async () => {
+    useTransport();
+    calls.length = 0;
+    aggregateHandler = async () =>
+      aggregate([
+        group('hongguo', {
+          items: [drama('hongguo', '1')],
+          hasMore: true,
+          cursor: 'hongguo--next',
+        }),
+        group('xifan', {
+          items: [drama('xifan', '2')],
+          hasMore: true,
+          cursor: 'x-next',
+        }),
+      ]);
+    continuationHandler = async (_query, provider) =>
+      group(provider, {
+        items: [drama(provider, provider === 'hongguo' ? '3' : '4')],
+        hasMore: false,
+      });
+    const { value } = search();
+    await settle();
+    value.setScope('xifan');
+    await settle();
+    await value.loadMore();
+    await settle();
+    expect(calls.filter((call) => call.kind === 'continuation')).toEqual([
+      { kind: 'continuation', query: 'alpha', provider: 'xifan', cursor: 'x-next' },
+    ]);
+    expect(
+      value.catalog()?.items.map((item) => `${item.provider_id}:${item.series_id}`),
+    ).toEqual(['xifan:2', 'xifan:4']);
+  });
+
+  test('aggregate paging failure names the failed source and retries only that continuation', () =>
+    withLocale('zh', async () => {
+      useTransport();
+      calls.length = 0;
+      aggregateHandler = async () =>
+        aggregate([
+          group('hongguo', {
+            items: [drama('hongguo', '1')],
+            hasMore: true,
+            cursor: 'h-next',
+          }),
+          group('xifan', {
+            items: [drama('xifan', '2')],
+            hasMore: true,
+            cursor: 'x-next',
+          }),
+        ]);
+      continuationHandler = async (_query, provider) => {
+        if (provider === 'xifan') throw new Error('synthetic source failure');
+        return group(provider, { items: [drama(provider, '3')], hasMore: false });
+      };
+      const { value } = search();
+      await settle();
+      await value.loadMore();
+      await settle();
+      expect(
+        value.catalog()?.items.map((item) => `${item.provider_id}:${item.series_id}`),
+      ).toEqual(['hongguo:1', 'xifan:2', 'hongguo:3']);
+      expect(value.moreError()).toContain('xifan');
+
+      calls.length = 0;
+      continuationHandler = async (_query, provider) =>
+        group(provider, { items: [drama(provider, '4')], hasMore: false });
+      await value.loadMore();
+      await settle();
+      expect(calls).toEqual([
+        { kind: 'continuation', query: 'alpha', provider: 'xifan', cursor: 'x-next' },
+      ]);
+      expect(value.moreError()).toBe('');
+      expect(
+        value.catalog()?.items.map((item) => `${item.provider_id}:${item.series_id}`),
+      ).toEqual(['hongguo:1', 'xifan:2', 'hongguo:3', 'xifan:4']);
+    }));
+
   test('one searchable source keeps the legacy flat request and its compatibility fields', async () => {
     useTransport();
     calls.length = 0;

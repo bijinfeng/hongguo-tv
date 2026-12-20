@@ -1298,7 +1298,10 @@ mod tests {
                 "*.byteacctimg.com",
                 "*.byteimg.com",
                 "*.fqnovelpic.com",
-                "127.0.0.1"
+                "127.0.0.1",
+                "img-cdn.youlishipin.com",
+                "seoali.zqkanshu.com",
+                "xifan.heytapimage.com"
             ]
         );
         assert_eq!(

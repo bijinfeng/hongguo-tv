@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { Button } from 'nsh-longbridge';
+import { Badge, Button } from 'nsh-longbridge';
 import {
   BackButton,
   compactPosterMaxWidth,
@@ -111,7 +111,14 @@ export function Detail(props: DetailPageProps) {
               <UiText role='display' lines={2}>
                 {dramaTitle(current().title)}
               </UiText>
-              <UiText role='meta'>{page.meta()}</UiText>
+              <View class='flex-row flex-wrap items-center' style={{ gap: space('xs') }}>
+                <UiText role='meta'>{page.meta()}</UiText>
+                <If when={page.providerBadge()}>
+                  <Badge variant='secondary' testID='detail-provider-badge'>
+                    {page.providerBadge()}
+                  </Badge>
+                </If>
+              </View>
               <ExpandableText
                 testID='detail-intro'
                 text={current().intro || t('detail.synopsis.empty')}

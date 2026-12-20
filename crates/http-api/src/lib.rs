@@ -115,8 +115,13 @@ fn failure(status: StatusCode, code: &str, message: &str) -> Response {
 async fn status(State(state): State<ApiState>) -> Json<StatusResponse> {
     let mut result = StatusResponse::default();
     result.data.capabilities.history = state.library.is_some();
-    result.data.capabilities.playback = state.playback.is_some();
+    result.data.capabilities.search = state.providers.search_available().unwrap_or(false);
+    result.data.capabilities.playback =
+        state.playback.is_some() && state.providers.playback_available().unwrap_or(false);
     result.data.capabilities.account = state.account.is_some();
+    if let Ok(list) = state.providers.list() {
+        result.data.providers = list.providers;
+    }
     Json(result)
 }
 #[utoipa::path(get, path = "/healthz", responses((status = 200, description = "Process is ready")))]

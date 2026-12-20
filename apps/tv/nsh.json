@@ -11,7 +11,15 @@
   "timeZones": ["Asia/Shanghai"],
   "capabilities": {
     "network": {
-      "hosts": ["127.0.0.1", "*.byteimg.com", "*.byteacctimg.com", "*.fqnovelpic.com"]
+      "hosts": [
+        "127.0.0.1",
+        "*.byteimg.com",
+        "*.byteacctimg.com",
+        "*.fqnovelpic.com",
+        "img-cdn.youlishipin.com",
+        "xifan.heytapimage.com",
+        "seoali.zqkanshu.com"
+      ]
     },
     "openUrl": {
       "schemes": ["https"]

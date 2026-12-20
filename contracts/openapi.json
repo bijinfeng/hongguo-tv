@@ -4690,6 +4690,13 @@
             "$ref": "#/components/schemas/Capabilities",
             "description": "Available product functions."
           },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderDescriptor"
+            },
+            "description": "Provider facts from the attached registry; empty before one is assembled."
+          },
           "version": {
             "type": "string",
             "description": "Build version."

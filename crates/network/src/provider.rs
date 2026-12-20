@@ -309,13 +309,23 @@ fn safe_address(ip: IpAddr, allow_loopback: bool) -> bool {
     }
     match ip {
         IpAddr::V4(ip) => safe_v4(ip),
-        IpAddr::V6(ip) => safe_v6(ip),
+        IpAddr::V6(ip) => {
+            if let Some(mapped) = ip.to_ipv4_mapped() {
+                if mapped.is_loopback() {
+                    return allow_loopback;
+                }
+                return safe_v4(mapped);
+            }
+            safe_v6(ip)
+        }
     }
 }
 
 fn safe_v4(ip: Ipv4Addr) -> bool {
     let [a, b, c, _] = ip.octets();
     !(a == 0
+        || a == 10
+        || a == 127
         || a >= 224
         || (a == 100 && (64..=127).contains(&b))
         || (a == 169 && b == 254)
@@ -458,6 +468,93 @@ mod tests {
         assert_eq!(reply.status, 200);
         assert_eq!(reply.body, b"{}");
         server.await.unwrap();
+    }
+
+    #[test]
+    fn header_allowlist_rejects_credentials_and_control_characters() {
+        for (name, value) in [
+            ("cookie", "session=secret"),
+            ("authorization", "Bearer secret"),
+            ("host", "evil.example"),
+            ("x-forwarded-for", "127.0.0.1"),
+            ("accept", "text/plain\r\nX-Injected: 1"),
+        ] {
+            assert_eq!(
+                request_headers(&[(name.into(), value.into())]).unwrap_err(),
+                ProviderError::NetworkDenied,
+                "{name}"
+            );
+        }
+        let headers = request_headers(&[
+            ("accept".into(), "application/json".into()),
+            ("content-type".into(), "application/json".into()),
+            ("user-agent".into(), "hongguo-plugin/1".into()),
+        ])
+        .unwrap();
+        assert_eq!(headers.len(), 3);
+    }
+
+    #[test]
+    fn private_and_mapped_addresses_are_rejected() {
+        for value in [
+            "0.0.0.0",
+            "10.0.0.1",
+            "100.64.0.1",
+            "127.0.0.1",
+            "169.254.169.254",
+            "172.16.0.1",
+            "192.0.2.1",
+            "192.168.1.1",
+            "198.18.0.1",
+            "224.0.0.1",
+            "255.255.255.255",
+        ] {
+            let ip = value.parse::<IpAddr>().unwrap();
+            assert!(!safe_address(ip, false), "{value}");
+        }
+        for value in ["::", "fd00::1", "fe80::1", "ff02::1", "::ffff:10.0.0.1"] {
+            let ip = value.parse::<IpAddr>().unwrap();
+            assert!(!safe_address(ip, false), "{value}");
+            assert!(!safe_address(ip, true), "{value}");
+        }
+        for value in ["::1", "127.0.0.1", "::ffff:127.0.0.1"] {
+            let ip = value.parse::<IpAddr>().unwrap();
+            assert!(!safe_address(ip, false), "{value}");
+            assert!(safe_address(ip, true), "{value}");
+        }
+        assert!(safe_address("8.8.8.8".parse().unwrap(), false));
+    }
+
+    #[tokio::test]
+    async fn cross_origin_redirect_and_deadline_are_rejected() {
+        let redirect = b"HTTP/1.1 302 Found\r\nLocation: https://evil.example/escape\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let (url, server) = serve(redirect).await;
+        let guard = NetworkGuard::new(["127.0.0.1".into()], true).unwrap();
+        assert_eq!(
+            guard.execute(request(url, 1024)).await.unwrap_err(),
+            ProviderError::NetworkDenied
+        );
+        server.await.unwrap();
+
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let task = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0_u8; 4096];
+            let _ = socket.read(&mut request).await;
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            let _ = socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+                .await;
+        });
+        let mut slow = request(format!("http://{address}/"), 1024);
+        slow.timeout = Duration::from_millis(80);
+        assert_eq!(
+            guard.execute(slow).await.unwrap_err(),
+            ProviderError::Timeout
+        );
+        task.abort();
+        let _ = task.await;
     }
 
     #[tokio::test]

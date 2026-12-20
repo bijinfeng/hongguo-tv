@@ -856,6 +856,7 @@ export function registerBrowsingTests(
     });
     await app.press('id:nav-search');
     await app.waitFor('暂时没有推荐内容');
+    expect(app.shows('id:search-provider-all')).toBe(false);
     expect(app.shows('id:drama-123')).toBe(false);
     await app.type('id:search-input', '手动查询');
     await app.submit('id:search-input');
@@ -1870,4 +1871,245 @@ export function registerApplicationTests(
     await app.press('继续第 2 集');
     await app.waitFor('红果 · 重生之后 · 第 2 集');
   });
+
+  shared(
+    'source tabs keep multi-provider search in one grid with scoped paging',
+    async () => {
+      const hongguo = 'hongguo';
+      const searchDrama = (provider: string, series: string, title: string) => ({
+        provider_id: provider,
+        series_id: series,
+        title,
+        cover: '',
+        intro: '',
+        episode_count: 4,
+      });
+      const provider = (providerId: string, displayName: string) => ({
+        provider_id: providerId,
+        display_name: displayName,
+        protocol_version: 1,
+        enabled: true,
+        trust: 'builtin',
+        publisher: 'host',
+        version: '1.0.0',
+        capabilities: {
+          detail: true,
+          episodes: true,
+          playback_resolve: true,
+          search: true,
+          browse: false,
+          suggestions: false,
+          seasons: false,
+          rankings: false,
+          calendar: false,
+          account: false,
+          share_resolve: false,
+        },
+        routes: [{ route_id: `${providerId}.web`, kind: 'web', priority: 1, enabled: true }],
+      });
+      let aggregate = 0;
+      const continuations: string[] = [];
+      const multi = (request: StubRequest): StubResponse => {
+        const url = new URL(request.url);
+        if (url.pathname === '/api/v1/providers') {
+          return ok({ providers: [provider(hongguo, '红果'), provider('xifan', '西饭')] });
+        }
+        if (url.pathname === '/api/v1/search/aggregate') {
+          aggregate++;
+          return ok({
+            state: 'ok',
+            groups: [
+              {
+                provider_id: hongguo,
+                display_name: '红果',
+                route_id: 'hongguo.web',
+                items: [searchDrama(hongguo, '7', '红果同名')],
+                has_more: true,
+                next_cursor: 'h-next',
+                state: 'ok',
+              },
+              {
+                provider_id: 'xifan',
+                display_name: '西饭',
+                route_id: 'xifan.web',
+                items: [searchDrama('xifan', '7', '西饭同名')],
+                has_more: true,
+                next_cursor: 'x-next',
+                state: 'ok',
+              },
+            ],
+          });
+        }
+        if (url.pathname === '/api/v1/search/aggregate/continue') {
+          const providerId = url.searchParams.get('provider_id') ?? '';
+          const cursor = url.searchParams.get('cursor') ?? '';
+          continuations.push(`${providerId}:${cursor}`);
+          return ok({
+            provider_id: providerId,
+            display_name: providerId === hongguo ? '红果' : '西饭',
+            route_id: `${providerId}.web`,
+            items: [
+              searchDrama(
+                providerId,
+                providerId === hongguo ? '8' : '9',
+                providerId === hongguo ? '红果下一页' : '西饭下一页',
+              ),
+            ],
+            has_more: false,
+            state: 'ok',
+          });
+        }
+        return fixture(request);
+      };
+
+      const app = await open(entry, {
+        width: target === 'tv' ? 960 : 1180,
+        height: target === 'tv' ? 540 : 780,
+        reducedMotion: true,
+        network: { '*': multi, 'POST *': multi },
+      });
+      await app.press('id:nav-search');
+      await app.waitFor('id:search-provider-all', { timeout: 20_000 });
+      await app.waitFor('id:search-provider-hongguo');
+      await app.waitFor('id:search-provider-xifan');
+      expect(app.shows('id:search-provider-trigger')).toBe(false);
+      await app.type('id:search-input', '同名');
+      if (target === 'tv') await app.press('id:search-submit');
+      else await app.submit('id:search-input');
+      await app.waitFor(`id:drama-${hongguo}-7`);
+      await app.waitFor('id:drama-xifan-7');
+      await app.waitFor(target === 'tv' ? 'id:results' : 'id:results-grid');
+      expect(app.count('id:search-more')).toBe(1);
+      expect(app.shows(`id:drama-${hongguo}-7-source-badge`)).toBe(true);
+      expect(app.shows('id:drama-xifan-7-source-badge')).toBe(true);
+      const card = app.layout('id:drama-xifan-7');
+      expect(card).not.toBeNull();
+      expect(card!.width).toBeGreaterThan(0);
+      expect(card!.height).toBeGreaterThan(0);
+
+      await app.press('id:search-provider-xifan');
+      await app.waitFor(`id:drama-${hongguo}-7`, { state: 'gone' });
+      expect(app.shows('id:drama-xifan-7')).toBe(true);
+      expect(app.shows('id:drama-xifan-7-source-badge')).toBe(false);
+      expect(aggregate).toBe(1);
+
+      await app.press('id:search-provider-all');
+      await app.waitFor(`id:drama-${hongguo}-7`);
+      await app.press('id:search-more');
+      await app.waitFor(`id:drama-${hongguo}-8`);
+      await app.waitFor('id:drama-xifan-9');
+      await app.waitFor('id:search-more', { state: 'gone' });
+      expect(continuations.sort()).toEqual(['hongguo:h-next', 'xifan:x-next']);
+      app.dispose();
+    },
+  );
+
+  shared(
+    'partial source failure stays inline above the grid and retries only that source',
+    async () => {
+      const hongguo = 'hongguo';
+      const searchDrama = (provider: string, series: string, title: string) => ({
+        provider_id: provider,
+        series_id: series,
+        title,
+        cover: '',
+        intro: '',
+        episode_count: 4,
+      });
+      const provider = (providerId: string, displayName: string) => ({
+        provider_id: providerId,
+        display_name: displayName,
+        protocol_version: 1,
+        enabled: true,
+        trust: 'builtin',
+        publisher: 'host',
+        version: '1.0.0',
+        capabilities: {
+          detail: true,
+          episodes: true,
+          playback_resolve: true,
+          search: true,
+          browse: false,
+          suggestions: false,
+          seasons: false,
+          rankings: false,
+          calendar: false,
+          account: false,
+          share_resolve: false,
+        },
+        routes: [{ route_id: `${providerId}.web`, kind: 'web', priority: 1, enabled: true }],
+      });
+      const requests: string[] = [];
+      const multi = (request: StubRequest): StubResponse => {
+        const url = new URL(request.url);
+        if (url.pathname === '/api/v1/providers') {
+          return ok({ providers: [provider(hongguo, '红果'), provider('xifan', '西饭')] });
+        }
+        if (url.pathname === '/api/v1/search/aggregate') {
+          const selection = url.searchParams.get('providers') ?? 'all';
+          requests.push(selection);
+          if (selection === 'xifan') {
+            return ok({
+              state: 'ok',
+              groups: [
+                {
+                  provider_id: 'xifan',
+                  display_name: '西饭',
+                  route_id: 'xifan.web',
+                  items: [searchDrama('xifan', '9', '西饭恢复')],
+                  has_more: false,
+                  state: 'ok',
+                },
+              ],
+            });
+          }
+          return ok({
+            state: 'partial',
+            groups: [
+              {
+                provider_id: hongguo,
+                display_name: '红果',
+                route_id: 'hongguo.web',
+                items: [searchDrama(hongguo, '7', '红果可见')],
+                has_more: false,
+                state: 'ok',
+              },
+              {
+                provider_id: 'xifan',
+                display_name: '西饭',
+                route_id: 'xifan.web',
+                items: [],
+                has_more: false,
+                state: 'failed',
+                error: { code: 'UPSTREAM_TIMEOUT', message: '西饭超时', retryable: true },
+              },
+            ],
+          });
+        }
+        return fixture(request);
+      };
+
+      const app = await open(entry, {
+        width: target === 'tv' ? 960 : 1180,
+        height: target === 'tv' ? 540 : 780,
+        reducedMotion: true,
+        network: { '*': multi, 'POST *': multi },
+      });
+      await app.press('id:nav-search');
+      await app.waitFor('id:search-provider-all', { timeout: 20_000 });
+      await app.type('id:search-input', '同名');
+      if (target === 'tv') await app.press('id:search-submit');
+      else await app.submit('id:search-input');
+      await app.waitFor(`id:drama-${hongguo}-7`);
+      await app.waitFor('id:search-source-error-xifan');
+      expect(app.shows('id:drama-xifan-9')).toBe(false);
+      await app.waitFor('text:西饭：搜索失败');
+      await app.press('text:重试该来源');
+      await app.waitFor('id:drama-xifan-9');
+      await app.waitFor('id:search-source-error-xifan', { state: 'gone' });
+      expect(requests).toEqual(['all', 'xifan']);
+      expect(app.shows(`id:drama-${hongguo}-7`)).toBe(true);
+      app.dispose();
+    },
+  );
 }

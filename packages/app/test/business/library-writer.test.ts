@@ -432,6 +432,52 @@ export function registerLibraryWriterTests() {
     }
   });
 
+  test('provider-qualified snapshots accept opaque IDs and reject malformed provider identities', () => {
+    const drama = {
+      provider_id: 'xifan',
+      series_id: 'xifan:shanhai:3749590668411404',
+      title: 'Provider card',
+      cover: '',
+      intro: '',
+    };
+    const entry = {
+      drama,
+      episode: 1,
+      video_id: 'xifan:shanhai:3749590668411404:86733',
+      position: 12,
+      duration: 147,
+      last_played_at: 1000,
+      completed: false,
+    };
+    expect(validLibrarySnapshot({ ...empty, entries: [entry] })).toBe(true);
+    expect(
+      validLibrarySnapshot({ ...empty, favorites: [{ drama, favorite_at: 1000 }] }),
+    ).toBe(true);
+    for (const patch of [
+      { provider_id: '', series_id: 'xifan:1' },
+      { provider_id: 'Bad Provider', series_id: 'xifan:1' },
+      { provider_id: 'xifan', series_id: '' },
+      { provider_id: 'xifan', series_id: ' xifan:1' },
+      { provider_id: 'xifan', series_id: 'xifan:\n1' },
+      { provider_id: 'xifan', series_id: `xifan:${'a'.repeat(251)}` },
+    ]) {
+      expect(
+        validLibrarySnapshot({
+          ...empty,
+          entries: [{ ...entry, drama: { ...drama, ...patch } }],
+        }),
+      ).toBe(false);
+    }
+    for (const video_id of ['', ' xifan:1', 'xifan:\n1', `xifan:${'a'.repeat(251)}`]) {
+      expect(
+        validLibrarySnapshot({
+          ...empty,
+          entries: [{ ...entry, video_id }],
+        }),
+      ).toBe(false);
+    }
+  });
+
   test('synthetic committed snapshots keep favorites independent of history at safe timestamp bounds', async () => {
     for (const favorite_at of [1, 1731600000000, Number.MAX_SAFE_INTEGER]) {
       const library = {

@@ -175,6 +175,10 @@ export function createDetailPageState(props: DetailPageProps) {
     startEpisode,
     startLabel,
     meta,
+    providerBadge: () => {
+      const enabled = props.store.providers().filter((provider) => provider.enabled).length;
+      return enabled > 1 ? props.store.providerName(current().provider_id) : undefined;
+    },
     segment,
     pageSize,
     onSeasonChange() {

@@ -5,8 +5,11 @@ use hongguo_core::{
     playback::MediaKind,
     providers::plugin::{
         DeclarativeDetail, DeclarativeEpisode, DeclarativeMapping, DeclarativePlayback,
-        DeclarativePlaybackMapping, DeclarativeSearch, HttpMethod, HttpTemplate, PluginFormat,
-        PluginManifest, PluginPlaybackCandidate, PluginPlaybackReply, PluginRoute,
+        DeclarativePlaybackMapping, DeclarativeSearch, HttpMethod, HttpTemplate,
+        PLUGIN_REMOTE_PROTOCOL_VERSION, PluginDetailPayload, PluginEpisodesPayload,
+        PluginEpisodesReply, PluginFormat, PluginManifest, PluginPlaybackCandidate,
+        PluginPlaybackPayload, PluginPlaybackReply, PluginRemoteEnvelope, PluginRemoteOperation,
+        PluginRemoteRequest, PluginRoute, PluginSearchPage, PluginSearchPayload,
     },
 };
 use hongguo_network::{NetworkGuard, NetworkMethod, NetworkRequest};
@@ -20,7 +23,7 @@ use hongguo_provider_runtime::{
 };
 use reqwest::Url;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::{future::Future, pin::Pin, time::Duration};
 
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -284,15 +287,9 @@ fn route_priority(route: &PluginRoute) -> u16 {
 }
 
 fn retry_route(error: &CatalogError) -> bool {
-    !matches!(
+    matches!(
         error,
-        CatalogError::InvalidInput
-            | CatalogError::UnsupportedSource
-            | CatalogError::UnsupportedContent
-            | CatalogError::NetworkDenied
-            | CatalogError::VerificationRequired
-            | CatalogError::TooLarge
-            | CatalogError::Configuration
+        CatalogError::Timeout | CatalogError::Transport | CatalogError::UpstreamStatus(_)
     )
 }
 
@@ -302,19 +299,13 @@ async fn remote_search(
     term: &str,
     cursor: Option<&str>,
 ) -> Result<ProviderSearchPage, CatalogError> {
-    #[derive(Deserialize)]
-    struct SearchPage {
-        items: Vec<Drama>,
-        has_more: bool,
-        next_cursor: Option<String>,
-    }
-    let reply: RemoteEnvelope<SearchPage> = remote_call(
+    let reply: PluginRemoteEnvelope<PluginSearchPage> = remote_call(
         route,
-        json!({
-            "operation": "search",
-            "query": term,
-            "cursor": cursor,
-        }),
+        PluginRemoteOperation::Search,
+        &PluginSearchPayload {
+            query: term.into(),
+            cursor: cursor.map(str::to_owned),
+        },
         SEARCH_LIMIT,
     )
     .await?;
@@ -328,23 +319,56 @@ async fn remote_search(
     })
 }
 
+#[derive(Deserialize)]
+struct RemoteSeriesDetail {
+    #[serde(flatten)]
+    drama: Drama,
+    #[serde(default)]
+    actors: Vec<hongguo_core::catalog::SeriesActor>,
+    #[serde(default)]
+    related: Vec<Drama>,
+}
+
+impl From<RemoteSeriesDetail> for SeriesDetail {
+    fn from(value: RemoteSeriesDetail) -> Self {
+        Self {
+            drama: value.drama,
+            actors: value.actors,
+            related: value.related,
+        }
+    }
+}
+
 async fn remote_detail(
     route: &RemoteRoute,
     provider_id: &str,
     series_id: &str,
     content_type: Option<&str>,
 ) -> Result<SeriesDetail, CatalogError> {
-    let reply: RemoteEnvelope<SeriesDetail> = remote_call(
+    let reply: PluginRemoteEnvelope<RemoteSeriesDetail> = remote_call(
         route,
-        json!({
-            "operation": "detail",
-            "series_id": series_id,
-            "content_type": content_type,
-        }),
+        PluginRemoteOperation::Detail,
+        &PluginDetailPayload {
+            series_id: series_id.into(),
+            content_type: content_type.map(str::to_owned),
+        },
         DETAIL_LIMIT,
     )
     .await?;
-    let detail = reply.data.ok_or(CatalogError::InvalidData)?;
+    let mut detail: SeriesDetail = reply.data.ok_or(CatalogError::InvalidData)?.into();
+    if detail.drama.episodes.is_none() {
+        let episodes: PluginRemoteEnvelope<PluginEpisodesReply> = remote_call(
+            route,
+            PluginRemoteOperation::Episodes,
+            &PluginEpisodesPayload {
+                series_id: series_id.into(),
+            },
+            DETAIL_LIMIT,
+        )
+        .await?;
+        let episodes = episodes.data.ok_or(CatalogError::InvalidData)?;
+        detail.drama.episodes = Some(episodes.items);
+    }
     validate_detail(provider_id, series_id, &detail)?;
     Ok(detail)
 }
@@ -354,16 +378,15 @@ async fn remote_playback(
     provider_id: &str,
     request: &PlaybackRequest,
 ) -> Result<(String, Vec<PluginPlaybackCandidate>), PlaybackError> {
-    let reply: RemoteEnvelope<PluginPlaybackReply> = remote_playback_call(
+    let reply: PluginRemoteEnvelope<PluginPlaybackReply> = remote_playback_call(
         route,
-        json!({
-            "operation": "playback_resolve",
-            "series_id": request.series_id(),
-            "video_id": request.vid(),
-            "content_type": request.content_type(),
-            "quality": request.quality(),
-            "codec_mode": request.codec(),
-        }),
+        &PluginPlaybackPayload {
+            series_id: request.series_id().into(),
+            video_id: request.vid().into(),
+            content_type: request.content_type().into(),
+            quality: request.quality().into(),
+            codec_mode: request.codec(),
+        },
         PLAYBACK_LIMIT,
     )
     .await?;
@@ -659,16 +682,17 @@ fn plugin_codec(value: Option<&str>) -> Option<String> {
     }
 }
 
-async fn remote_playback_call<T: for<'de> Deserialize<'de>>(
+async fn remote_playback_call<P: serde::Serialize>(
     route: &RemoteRoute,
-    payload: Value,
+    payload: &P,
     limit: usize,
-) -> Result<RemoteEnvelope<T>, PlaybackError> {
-    let body = serde_json::to_vec(&json!({
-        "protocol_version": 1,
-        "provider_id": route.provider_id,
-        "payload": payload,
-    }))
+) -> Result<PluginRemoteEnvelope<PluginPlaybackReply>, PlaybackError> {
+    let body = serde_json::to_vec(&PluginRemoteRequest {
+        protocol_version: PLUGIN_REMOTE_PROTOCOL_VERSION,
+        provider_id: route.provider_id.clone(),
+        operation: PluginRemoteOperation::PlaybackResolve,
+        payload,
+    })
     .map_err(|_| PlaybackError::Configuration)?;
     let response = route
         .guard
@@ -686,7 +710,7 @@ async fn remote_playback_call<T: for<'de> Deserialize<'de>>(
         .await
         .map_err(network_playback_error)?;
     playback_status_error(response.status)?;
-    let envelope: RemoteEnvelope<T> =
+    let envelope: PluginRemoteEnvelope<PluginPlaybackReply> =
         serde_json::from_slice(&response.body).map_err(|_| PlaybackError::InvalidModel)?;
     if envelope.ok {
         return Ok(envelope);
@@ -706,7 +730,9 @@ fn playback_status_error(status: u16) -> Result<(), PlaybackError> {
     }
 }
 
-fn remote_playback_error(error: &RemoteError) -> PlaybackError {
+fn remote_playback_error(
+    error: &hongguo_core::providers::plugin::PluginRemoteError,
+) -> PlaybackError {
     match error.code.as_str() {
         "invalid_request" => PlaybackError::InvalidInput,
         "unsupported" => PlaybackError::UnsupportedContent,
@@ -733,31 +759,18 @@ fn network_playback_error(error: ProviderError) -> PlaybackError {
     }
 }
 
-#[derive(Deserialize)]
-struct RemoteEnvelope<T> {
-    ok: bool,
-    data: Option<T>,
-    error: Option<RemoteError>,
-}
-
-#[derive(Deserialize)]
-struct RemoteError {
-    #[serde(default)]
-    code: String,
-    #[serde(default)]
-    retryable: bool,
-}
-
-async fn remote_call<T: for<'de> Deserialize<'de>>(
+async fn remote_call<P: serde::Serialize, T: for<'de> Deserialize<'de>>(
     route: &RemoteRoute,
-    body: Value,
+    operation: PluginRemoteOperation,
+    payload: &P,
     limit: usize,
-) -> Result<RemoteEnvelope<T>, CatalogError> {
-    let body = serde_json::to_vec(&json!({
-        "protocol_version": 1,
-        "provider_id": route.provider_id,
-        "payload": body,
-    }))
+) -> Result<PluginRemoteEnvelope<T>, CatalogError> {
+    let body = serde_json::to_vec(&PluginRemoteRequest {
+        protocol_version: PLUGIN_REMOTE_PROTOCOL_VERSION,
+        provider_id: route.provider_id.clone(),
+        operation,
+        payload,
+    })
     .map_err(|_| CatalogError::Configuration)?;
     let response = route
         .guard
@@ -775,7 +788,7 @@ async fn remote_call<T: for<'de> Deserialize<'de>>(
         .await
         .map_err(network_catalog_error)?;
     status_error(response.status)?;
-    let envelope: RemoteEnvelope<T> =
+    let envelope: PluginRemoteEnvelope<T> =
         serde_json::from_slice(&response.body).map_err(|_| CatalogError::InvalidData)?;
     if envelope.ok {
         return Ok(envelope);
@@ -784,7 +797,7 @@ async fn remote_call<T: for<'de> Deserialize<'de>>(
     Err(remote_error(&error))
 }
 
-fn remote_error(error: &RemoteError) -> CatalogError {
+fn remote_error(error: &hongguo_core::providers::plugin::PluginRemoteError) -> CatalogError {
     match error.code.as_str() {
         "invalid_request" => CatalogError::InvalidInput,
         "unsupported" => CatalogError::UnsupportedContent,
@@ -956,21 +969,53 @@ fn render(
     if template.len() > 64 * 1024 {
         return Err(CatalogError::InvalidInput);
     }
-    let mut output = template.to_owned();
-    for (name, value) in variables {
-        let marker = format!("{{{name}}}");
-        let replacement = match mode {
-            RenderMode::Url => percent_encode(value),
-            RenderMode::Json => {
-                let encoded =
-                    serde_json::to_string(value).map_err(|_| CatalogError::Configuration)?;
-                encoded[1..encoded.len() - 1].to_owned()
+    let chars: Vec<char> = template.chars().collect();
+    let mut output = String::with_capacity(template.len());
+    let mut index = 0;
+    while index < chars.len() {
+        let current = chars[index];
+        if current == '{' {
+            let mut end = index + 1;
+            while end < chars.len() && (chars[end].is_ascii_alphanumeric() || chars[end] == '_') {
+                end += 1;
             }
-        };
-        output = output.replace(&marker, &replacement);
-    }
-    if output.contains('{') || output.contains('}') {
-        return Err(CatalogError::InvalidInput);
+            let placeholder = end > index + 1 && end < chars.len() && chars[end] == '}';
+            if placeholder {
+                let name: String = chars[index + 1..end].iter().collect();
+                let value = variables
+                    .iter()
+                    .find(|(candidate, _)| *candidate == name)
+                    .map(|(_, value)| *value)
+                    .ok_or(CatalogError::InvalidInput)?;
+                let replacement = match mode {
+                    RenderMode::Url => percent_encode(value),
+                    RenderMode::Json => {
+                        let encoded = serde_json::to_string(value)
+                            .map_err(|_| CatalogError::Configuration)?;
+                        encoded[1..encoded.len() - 1].to_owned()
+                    }
+                };
+                output.push_str(&replacement);
+                index = end + 1;
+                continue;
+            }
+            if matches!(mode, RenderMode::Url) {
+                return Err(CatalogError::InvalidInput);
+            }
+            output.push(current);
+            index += 1;
+            continue;
+        }
+        if current == '}' {
+            if matches!(mode, RenderMode::Url) {
+                return Err(CatalogError::InvalidInput);
+            }
+            output.push(current);
+            index += 1;
+            continue;
+        }
+        output.push(current);
+        index += 1;
     }
     Ok(output)
 }
@@ -1386,6 +1431,139 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn declarative_post_json_body_keeps_literal_braces_and_escapes_values() {
+        let search = r#"{"data":{"items":[{"id":"s-1","title":"A"}]}}"#;
+        let (base, server) = server(vec![search]).await;
+        let mapping = DeclarativeMapping {
+            format: PluginFormat::Json,
+            items: "/data/items".into(),
+            series_id: "id".into(),
+            title: "title".into(),
+            cover: None,
+            intro: None,
+            episode_count: None,
+            content_type: None,
+        };
+        let route = PluginRoute::Declarative {
+            route_id: "xifan.post".into(),
+            priority: 0,
+            operations: Box::new(DeclarativeOperations {
+                search: Some(DeclarativeSearch {
+                    request: HttpTemplate {
+                        method: HttpMethod::Post,
+                        url: format!("{base}/search?q={{query}}"),
+                        headers: BTreeMap::from([(
+                            "content-type".into(),
+                            "application/json".into(),
+                        )]),
+                        body: Some(r#"{"q":"{query}","cursor":"{cursor}"}"#.into()),
+                    },
+                    response: mapping.clone(),
+                    has_more: None,
+                    next_cursor: None,
+                }),
+                detail: Some(DeclarativeDetail {
+                    request: HttpTemplate {
+                        method: HttpMethod::Get,
+                        url: format!("{base}/detail?id={{series_id}}"),
+                        headers: BTreeMap::new(),
+                        body: None,
+                    },
+                    response: mapping,
+                    episodes: Some(DeclarativeEpisode {
+                        items: "/episodes".into(),
+                        video_id: "id".into(),
+                        title: None,
+                        index: None,
+                        locked: None,
+                    }),
+                }),
+                playback: None,
+            }),
+        };
+        let manifest = manifest(route);
+        let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
+        backend.search_page("a\"b", Some("c-1")).await.unwrap();
+        let requests = server.await.unwrap();
+        assert!(requests[0].starts_with("POST /api/search?q=a%22b"));
+        assert!(requests[0].contains("{\"q\":\"a\\\"b\",\"cursor\":\"c-1\"}"));
+    }
+
+    #[tokio::test]
+    async fn declarative_xml_maps_nested_elements_and_attributes() {
+        let xml = r#"<rss><list><item id="s-1"><title>A &amp; B</title></item></list></rss>"#;
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let task = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buffer = [0_u8; 8192];
+            let _ = socket.read(&mut buffer).await;
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{xml}",
+                xml.len()
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+        let manifest = manifest(PluginRoute::Declarative {
+            route_id: "xifan.xml".into(),
+            priority: 0,
+            operations: Box::new(DeclarativeOperations {
+                search: Some(DeclarativeSearch {
+                    request: HttpTemplate {
+                        method: HttpMethod::Get,
+                        url: format!("http://{address}/search?q={{query}}"),
+                        headers: BTreeMap::new(),
+                        body: None,
+                    },
+                    response: DeclarativeMapping {
+                        format: PluginFormat::Xml,
+                        items: "/list/item".into(),
+                        series_id: "@id".into(),
+                        title: "title".into(),
+                        cover: None,
+                        intro: None,
+                        episode_count: None,
+                        content_type: None,
+                    },
+                    has_more: None,
+                    next_cursor: None,
+                }),
+                detail: Some(DeclarativeDetail {
+                    request: HttpTemplate {
+                        method: HttpMethod::Get,
+                        url: format!("http://{address}/detail?q={{series_id}}"),
+                        headers: BTreeMap::new(),
+                        body: None,
+                    },
+                    response: DeclarativeMapping {
+                        format: PluginFormat::Xml,
+                        items: "/list/item".into(),
+                        series_id: "@id".into(),
+                        title: "title".into(),
+                        cover: None,
+                        intro: None,
+                        episode_count: None,
+                        content_type: None,
+                    },
+                    episodes: Some(DeclarativeEpisode {
+                        items: "/list/item".into(),
+                        video_id: "@id".into(),
+                        title: None,
+                        index: None,
+                        locked: None,
+                    }),
+                }),
+                playback: None,
+            }),
+        });
+        let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
+        let page = backend.search_page("A", None).await.unwrap();
+        assert_eq!(page.items[0].series_id, "s-1");
+        assert_eq!(page.items[0].title, "A & B");
+        task.await.unwrap();
+    }
+
+    #[tokio::test]
     async fn remote_protocol_requires_exact_identity_and_maps_errors() {
         let reply = r#"{"ok":true,"data":{"items":[{"provider_id":"xifan","series_id":"s-1","title":"A","cover":"","intro":""}],"has_more":false,"next_cursor":null}}"#;
         let (base, server) = server(vec![reply]).await;
@@ -1400,6 +1578,95 @@ mod tests {
         let requests = server.await.unwrap();
         assert!(requests[0].contains("\"operation\":\"search\""));
         assert!(requests[0].contains("\"payload\""));
+        let lower = requests[0].to_ascii_lowercase();
+        for forbidden in ["cookie", "authorization", "history", "token", "password"] {
+            assert!(
+                !lower.contains(forbidden),
+                "remote request leaked {forbidden}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn remote_detail_fetches_episodes_when_detail_omits_them_and_sends_bounded_envelope() {
+        let detail = r#"{"ok":true,"data":{"provider_id":"xifan","series_id":"s-1","title":"A","cover":"","intro":"","actors":[],"related":[]}}"#;
+        let episodes = r#"{"ok":true,"data":{"items":[{"index":1,"provider_id":"xifan","video_id":"v-1","locked":false},{"index":2,"provider_id":"xifan","video_id":"v-2","locked":true}]}}"#;
+        let (base, server) = server(vec![detail, episodes]).await;
+        let manifest = manifest(PluginRoute::Remote {
+            route_id: "xifan.remote".into(),
+            priority: 0,
+            base_url: format!("{base}/"),
+        });
+        let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
+        let detail = backend.detail_page("s-1", None).await.unwrap();
+        let items = detail.drama.episodes.expect("episodes fetched");
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[1].video_id, "v-2");
+        assert!(items[1].locked);
+        let requests = server.await.unwrap();
+        assert!(requests[0].contains("\"protocol_version\":1"));
+        assert!(requests[0].contains("\"provider_id\":\"xifan\""));
+        assert!(requests[0].contains("\"operation\":\"detail\""));
+        assert!(requests[0].contains("\"series_id\":\"s-1\""));
+        assert!(!requests[0].contains("history"));
+        assert!(requests[1].contains("\"operation\":\"episodes\""));
+        assert!(requests[1].contains("\"series_id\":\"s-1\""));
+    }
+
+    #[tokio::test]
+    async fn malformed_primary_route_does_not_fall_back_to_a_second_route() {
+        let bad = r#"{"ok":true,"data":{"items":[{"provider_id":"other","series_id":"s-1","title":"A","cover":"","intro":""}],"has_more":false,"next_cursor":null}}"#;
+        let (base, server) = server(vec![bad]).await;
+        let manifest = PluginManifest {
+            routes: vec![
+                PluginRoute::Remote {
+                    route_id: "xifan.primary".into(),
+                    priority: 0,
+                    base_url: format!("{base}/"),
+                },
+                PluginRoute::Remote {
+                    route_id: "xifan.secondary".into(),
+                    priority: 1,
+                    base_url: format!("{base}/"),
+                },
+            ],
+            permissions: PluginPermissions {
+                network_domains: vec!["127.0.0.1".into()],
+            },
+            ..manifest(PluginRoute::Remote {
+                route_id: "xifan.remote".into(),
+                priority: 0,
+                base_url: format!("{base}/"),
+            })
+        };
+        let backend = PluginBackend::from_manifest(&manifest, true).unwrap();
+        assert_eq!(
+            backend.search_page("A", None).await.unwrap_err(),
+            CatalogError::InvalidData
+        );
+        let requests = server.await.unwrap();
+        assert_eq!(
+            requests.len(),
+            1,
+            "malformed response must stop route fallback"
+        );
+    }
+
+    #[tokio::test]
+    async fn template_rejects_unknown_placeholders_and_stray_braces() {
+        for template in ["{unknown}", "literal } brace", "{series_id"] {
+            let rendered = render(template, &[("series_id", "s-1")], RenderMode::Url);
+            assert_eq!(rendered, Err(CatalogError::InvalidInput), "{template}");
+        }
+        assert_eq!(
+            render(
+                "https://api.example.com/s?q={query}&id={series_id}",
+                &[("query", "a&b"), ("series_id", "s-1")],
+                RenderMode::Url,
+            )
+            .unwrap(),
+            "https://api.example.com/s?q=a%26b&id=s-1"
+        );
     }
 
     #[tokio::test]
@@ -1584,7 +1851,13 @@ mod tests {
                 detail: Some(DeclarativeDetail {
                     request,
                     response: mapping,
-                    episodes: None,
+                    episodes: Some(DeclarativeEpisode {
+                        items: "/episodes".into(),
+                        video_id: "id".into(),
+                        title: None,
+                        index: None,
+                        locked: None,
+                    }),
                 }),
                 playback: None,
             }),

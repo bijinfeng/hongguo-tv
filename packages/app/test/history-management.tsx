@@ -264,9 +264,14 @@ export function registerHistoryManagementTests(
       expect(app.shows('id:history-9007199254740992')).toBe(true);
       expect(app.shows('id:history-xifan-9007199254740992')).toBe(true);
       expect(app.shows('id:history-xifan-xf-other')).toBe(true);
+      expect(app.shows('id:history-provider-badge-9007199254740992')).toBe(true);
+      expect(app.shows('id:history-provider-badge-xifan-9007199254740992')).toBe(true);
+      expect(app.shows('id:history-provider-badge-xifan-xf-other')).toBe(true);
+      expect(app.texts()).toContain('红果');
+      expect(app.texts()).toContain('西饭');
 
       await app.press('id:history-provider-trigger');
-      await app.press('text:西饭');
+      await app.press('text:西饭 >> nth=2');
       await app.waitFor('id:history-9007199254740992', { state: 'gone' });
       expect(app.shows('id:history-xifan-9007199254740992')).toBe(true);
       expect(app.shows('id:history-xifan-xf-other')).toBe(true);
@@ -276,7 +281,7 @@ export function registerHistoryManagementTests(
       expect(app.enabled('id:history-clear')).toBe(false);
       expect(app.texts()).toContain('切换全部来源后可清空本机记录');
       await app.press('id:history-provider-trigger');
-      await app.press('text:全部来源');
+      await app.press('text:全部来源 >> nth=0');
       await app.waitFor('id:history-9007199254740992');
       expect(app.enabled('id:history-clear')).toBe(true);
       expect(app.texts()).toContain('清空本机记录');

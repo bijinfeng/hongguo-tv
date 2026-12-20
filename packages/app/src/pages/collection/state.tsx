@@ -15,6 +15,10 @@ export type CollectionProps = {
   label: string;
   selected: string;
   itemTestIDPrefix?: string;
+  /** Exact card test ID when one collection mixes providers with overlapping native IDs. */
+  itemTestID?: (drama: Drama) => string;
+  /** Optional short source label drawn on the cover. */
+  badge?: (drama: Drama) => string | undefined;
   onNavigate: () => void;
   focusGuard: () => () => boolean;
   caption: (drama: Drama) => string | undefined;
@@ -144,7 +148,9 @@ function CollectionCard(props: {
     <PosterCard
       density={props.geometry().density}
       buttonRef={node.set}
-      testID={`${props.page.itemTestIDPrefix ?? 'drama'}-${id()}`}
+      testID={props.page.itemTestID?.(props.drama())
+        ?? `${props.page.itemTestIDPrefix ?? 'drama'}-${id()}`}
+      badge={props.page.badge?.(props.drama())}
       width={props.geometry().width}
       availableHeight={props.geometry().availableHeight}
       title={dramaTitle(props.drama().title)}

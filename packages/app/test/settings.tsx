@@ -101,6 +101,7 @@ export function registerSettingsTests(
       storage?: Record<string, string>;
       modules?: OpenOptions['modules'];
       network?: OpenOptions['network'];
+      fontScale?: OpenOptions['fontScale'];
     } = {},
   ) => {
     const app = await open(entry, {
@@ -411,6 +412,147 @@ export function registerSettingsTests(
     await app.keyboard.press('enter');
     await app.waitFor('id:settings-page');
     app.dispose();
+  });
+
+  shared('settings: invalid plugin signatures surface localized recovery copy', async () => {
+    const network = (request: StubRequest): StubResponse => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/v1/providers') {
+        return ok({ providers: [hongguoProvider] });
+      }
+      if (url.pathname === '/api/v1/providers/hongguo') {
+        return ok({
+          provider: hongguoProvider,
+          builtin: true,
+          installed: true,
+          pending_consent: false,
+          network_domains: [],
+          permissions: [],
+        });
+      }
+      if (url.pathname === '/api/v1/providers/change' && request.method === 'POST') {
+        return {
+          status: 409,
+          body: {
+            ok: false,
+            code: 'PROVIDER_PLUGIN_SIGNATURE_INVALID',
+            error: 'synthetic signature failure',
+          },
+        };
+      }
+      return fixture(request);
+    };
+    const app = await openSettings({ network: { '*': network, 'POST *': network } });
+    try {
+      await selectPanel(app, 'providers');
+      await app.waitFor('id:settings-provider-hongguo');
+      await app.press('id:settings-provider-add');
+      await app.waitFor('id:settings-provider-install');
+      for (const [id, value] of [
+        ['manifest', '{"provider":{"provider_id":"xifan"}}'],
+        ['signature', 'bad-signature'],
+      ]) {
+        if (target === 'tv') await app.press(`id:settings-provider-${id}-activate`);
+        await app.type(`id:settings-provider-${id}`, value);
+        if (target === 'tv') await app.keyboard.press('escape');
+      }
+      await app.press('id:settings-provider-install-confirm');
+      await app.waitUntil(() =>
+        app.texts().some((text) => text.includes('插件签名无效或签名密钥已变化'))
+      );
+      expect(app.shows('id:settings-provider-install')).toBe(true);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  shared('settings: provider last error stays local with retry', async () => {
+    let infoCalls = 0;
+    const xifan = {
+      ...hongguoProvider,
+      provider_id: 'xifan',
+      display_name: '西饭短剧',
+      trust: 'verified',
+      publisher: 'Example Studio',
+      version: '1.4.2',
+      capabilities: {
+        ...hongguoProvider.capabilities,
+        browse: false,
+        suggestions: false,
+        seasons: false,
+        rankings: false,
+        calendar: false,
+        account: false,
+      },
+      routes: [{ route_id: 'xifan.remote', kind: 'remote', priority: 1, enabled: true }],
+    };
+    const network = (request: StubRequest): StubResponse => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/v1/providers') {
+        return ok({ providers: [hongguoProvider, xifan] });
+      }
+      if (url.pathname === '/api/v1/providers/xifan') {
+        infoCalls++;
+        return ok({
+          provider: xifan,
+          builtin: false,
+          installed: true,
+          pending_consent: false,
+          fingerprint: 'f'.repeat(64),
+          network_domains: ['api.example.com'],
+          permissions: ['network:api.example.com', 'capability:search'],
+          last_error: {
+            code: 'PROVIDER_NETWORK_DENIED',
+            message: 'sanitized failure',
+            retryable: true,
+          },
+        });
+      }
+      return fixture(request);
+    };
+    const app = await openSettings({ network: { '*': network, 'POST *': network } });
+    try {
+      await selectPanel(app, 'providers');
+      await app.waitFor('id:settings-provider-xifan');
+      await app.waitUntil(() =>
+        app.texts().some((text) => text.includes('最近错误（PROVIDER_NETWORK_DENIED）'))
+      );
+      expect(app.texts().some((text) => text.includes('sanitized failure'))).toBe(false);
+      const before = infoCalls;
+      await app.press('重试');
+      await app.waitUntil(() => infoCalls > before);
+      expect(app.enabled('id:settings-provider-add')).toBe(true);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  shared('TV provider settings remain reachable at 200% text', async () => {
+    if (target !== 'tv') return;
+    const network = (request: StubRequest): StubResponse => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/v1/providers') return ok({ providers: [hongguoProvider] });
+      return fixture(request);
+    };
+    const app = await openSettings({
+      fontScale: 2,
+      network: { '*': network, 'POST *': network },
+    });
+    try {
+      await selectPanel(app, 'providers');
+      await app.waitFor('id:settings-provider-hongguo');
+      const viewport = app.layout('id:settings-content');
+      const add = app.layout('id:settings-provider-add');
+      expect(viewport).toBeTruthy();
+      expect(app.enabled('id:settings-provider-add')).toBe(true);
+      expect(add).toBeTruthy();
+      expect(add!.width).toBeGreaterThan(0);
+      expect(add!.height).toBeGreaterThan(0);
+      expect(add!.x).toBeGreaterThanOrEqual(viewport!.x);
+      expect(add!.x + add!.width).toBeLessThanOrEqual(viewport!.x + viewport!.width);
+    } finally {
+      app.dispose();
+    }
   });
 
   shared(

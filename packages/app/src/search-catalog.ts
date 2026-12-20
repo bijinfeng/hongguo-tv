@@ -116,6 +116,7 @@ export function createProviderSearch(options: {
   registryState: () => ProviderRegistryState;
 }) {
   const scope = signal('all');
+  const scopeNotice = signal<LocalizedText | undefined>(undefined);
   const mode = signal<SearchMode>('legacy');
   const groups = signal<StoredSearchProviderGroup[]>([]);
   const single = signal<SearchResult | undefined>(undefined);
@@ -144,7 +145,11 @@ export function createProviderSearch(options: {
   };
   const key = () => {
     const available = searchable();
-    return `${options.query()}\u0000${effectiveScope()}\u0000${
+    if (available.length <= 1) {
+      return `${options.query()}\u0000legacy\u0000${available[0]?.provider_id ?? ''}`;
+    }
+    // Source tabs only switch the visible slice of one aggregate answer; scope is not a query key.
+    return `${options.query()}\u0000aggregate\u0000${
       available
         .map((provider) => provider.provider_id)
         .join(',')
@@ -185,11 +190,29 @@ export function createProviderSearch(options: {
       ...(moreError !== undefined ? { moreError: resolveText(moreError) } : {}),
     };
   };
-  const visibleGroups = (): SearchProviderGroup[] => {
+  const allVisibleGroups = (): SearchProviderGroup[] => {
     const q = options.query();
     if (!q) return [];
     if (globalError() && committedKey() !== key()) return [];
     return groups().map(resolveGroup);
+  };
+  const visibleGroups = (): SearchProviderGroup[] => {
+    const selected = effectiveScope();
+    const all = allVisibleGroups();
+    return selected === 'all' ? all : all.filter((group) => group.providerId === selected);
+  };
+  const resultItems = (): Drama[] => {
+    if (!options.query()) return [];
+    const current = visibleGroups();
+    const rows = current.reduce((max, group) => Math.max(max, group.items.length), 0);
+    const items: Drama[] = [];
+    for (let index = 0; index < rows; index += 1) {
+      for (const group of current) {
+        const drama = group.items[index];
+        if (drama) items.push(drama);
+      }
+    }
+    return items;
   };
   const singleGroup = () =>
     visibleGroups().find((group) => group.providerId === singleProvider().provider_id);
@@ -276,14 +299,8 @@ export function createProviderSearch(options: {
     initialAbort = controller;
     try {
       if (useAggregate) {
-        const selected = effectiveScope() === 'all'
-          ? available
-          : available.filter((provider) => provider.provider_id === effectiveScope());
-        const result = await aggregateSearch(
-          term,
-          effectiveScope() === 'all' ? 'all' : selected.map((provider) => provider.provider_id),
-          controller.signal,
-        );
+        const selected = available;
+        const result = await aggregateSearch(term, 'all', controller.signal);
         if (owner !== generation || controller.signal.aborted || disposed) return;
         if (
           !result
@@ -533,7 +550,7 @@ export function createProviderSearch(options: {
   };
 
   const providerOptions = () => [
-    { value: 'all', title: t('search.allSources') },
+    { value: 'all', title: t('search.allSourcesShort') },
     ...searchable().map((provider) => ({
       value: provider.provider_id,
       title: provider.display_name,
@@ -546,13 +563,18 @@ export function createProviderSearch(options: {
       const allowed = value === 'all'
         || searchable().some((provider) => provider.provider_id === value);
       if (!allowed || effectiveScope() === value) return;
+      scopeNotice.set(undefined);
       scope.set(value);
     },
+    scopeNotice: () => resolveText(scopeNotice()),
     providerOptions,
     mode: () => mode(),
     grouped: () => mode() === 'aggregate',
     groups: visibleGroups,
-    setScopeReset() {
+    setScopeReset(providerName?: string) {
+      if (providerName) {
+        scopeNotice.set(text('search.sourceFallback', { provider: providerName }));
+      }
       scope.set('all');
     },
     allFailed: () => {
@@ -580,7 +602,7 @@ export function createProviderSearch(options: {
       return current.length
         ? {
           provider_id: current[0]?.providerId,
-          items: current.flatMap((group) => group.items),
+          items: resultItems(),
           has_more: current.some((group) => group.hasMore),
           next_offset: single()?.next_offset ?? 0,
           ...(single()?.cursor ? { cursor: single()!.cursor } : {}),
@@ -588,12 +610,26 @@ export function createProviderSearch(options: {
         : undefined;
     },
     single: () => single(),
-    loadMore: () =>
-      mode() === 'aggregate'
-        ? loadGroupPage(visibleGroups()[0]?.providerId ?? '')
-        : loadSingleMore(),
-    loadingMore: () => singleGroup()?.loadingMore ?? false,
-    moreError: () => singleGroup()?.moreError ?? '',
+    loadMore: () => {
+      if (mode() !== 'aggregate') return loadSingleMore();
+      const pending = visibleGroups()
+        .filter((group) => group.hasMore && !!group.cursor && !group.loadingMore)
+        .map((group) => loadGroupPage(group.providerId));
+      return Promise.all(pending).then(() => undefined);
+    },
+    loadingMore: () => visibleGroups().some((group) => group.loadingMore),
+    moreError: () => {
+      if (mode() === 'legacy') return singleGroup()?.moreError ?? '';
+      const failed = visibleGroups().filter((group) => !!group.moreError);
+      return failed
+        .map((group) =>
+          t('search.sourceErrorLine', {
+            provider: group.displayName,
+            message: group.moreError ?? '',
+          })
+        )
+        .join(' ');
+    },
     loadGroupPage,
     retryGroup(provider: string) {
       const group = groups().find((value) => value.providerId === provider);

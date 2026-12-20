@@ -5,10 +5,12 @@ use hongguo_http_api::{DevPolicy, media_router};
 use hongguo_library::LibraryStore;
 use hongguo_media::MediaStore;
 use hongguo_playback_host::PlaybackService;
+use hongguo_provider_hema::registration as hema_registration;
 use hongguo_provider_hongguo::{
     AccountService, CatalogClient, registration as hongguo_registration,
 };
 use hongguo_provider_host::ProviderService;
+use hongguo_provider_xifan::registration as xifan_registration;
 use hongguo_radar::RadarService;
 use nsh_core::prelude::*;
 use request::{
@@ -157,7 +159,9 @@ impl Session {
             .map_err(account_error)?;
         let catalog = CatalogClient::new().map_err(catalog_error)?;
         let registration = hongguo_registration(catalog.clone()).map_err(provider_error)?;
-        let providers = ProviderService::with_plugins(vec![registration], dir, false)
+        let xifan = xifan_registration().map_err(provider_error)?;
+        let hema = hema_registration().map_err(provider_error)?;
+        let providers = ProviderService::with_plugins(vec![registration, xifan, hema], dir, false)
             .map_err(provider_error)?;
         let media = MediaStore::new(dir).map_err(playback_error)?;
         let playback = PlaybackService::new(providers.clone(), media);

@@ -79,24 +79,27 @@ export const historyItemTestID = (entry: LibraryItem, prefix = 'history') => {
     ? `${prefix}-${entry.drama.series_id}`
     : `${prefix}-${provider}-${entry.drama.series_id}`;
 };
-export const historyLabel = (entry: LibraryItem) => {
-  if ('favorite_at' in entry) {
-    return t('history.label.favorite', { title: dramaTitle(entry.drama.title) });
-  }
-  const title = dramaTitle(entry.drama.title);
-  const episode = entry.episode ?? 0;
-  if (episode > 0) {
+export const historyLabel = (entry: LibraryItem, provider?: string) => {
+  const body = (() => {
+    if ('favorite_at' in entry) {
+      return t('history.label.favorite', { title: dramaTitle(entry.drama.title) });
+    }
+    const title = dramaTitle(entry.drama.title);
+    const episode = entry.episode ?? 0;
+    if (episode > 0) {
+      return entry.completed
+        ? t('history.label.completedEpisode', { title, episode })
+        : t('history.label.watchingEpisode', {
+          title,
+          episode,
+          time: playbackTime(entry.position),
+        });
+    }
     return entry.completed
-      ? t('history.label.completedEpisode', { title, episode })
-      : t('history.label.watchingEpisode', {
-        title,
-        episode,
-        time: playbackTime(entry.position),
-      });
-  }
-  return entry.completed
-    ? t('history.label.completed', { title })
-    : t('history.label.watching', { title, time: playbackTime(entry.position) });
+      ? t('history.label.completed', { title })
+      : t('history.label.watching', { title, time: playbackTime(entry.position) });
+  })();
+  return provider ? `${provider} · ${body}` : body;
 };
 
 /** The two groups the page splits a reader's library into. */
@@ -1021,6 +1024,7 @@ export function createHistoryRow(props: {
 export function HistoryRowSummary(props: {
   entry: LibraryItem;
   progress: () => Entry | undefined;
+  provider?: string;
   titleRole?: 'content-title' | 'title';
   titleLines?: number;
 }) {
@@ -1035,11 +1039,23 @@ export function HistoryRowSummary(props: {
           {dramaTitle(props.entry.drama.title)}
         </UiText>
       </View>
-      <If when={props.progress()}>
-        {/* The progress value is a measurement: numeric keeps the tabular figures. */}
-        <UiText role='numeric' tone='muted' lines={1}>
-          {historyProgress(props.progress())}
-        </UiText>
+      <If when={props.provider || props.progress()}>
+        <View class='flex-row flex-wrap items-center' style={{ gap: space('xs') }}>
+          <If when={props.provider}>
+            <Badge
+              variant='secondary'
+              testID={historyItemTestID(props.entry, 'history-provider-badge')}
+            >
+              {props.provider}
+            </Badge>
+          </If>
+          <If when={props.progress()}>
+            {/* The progress value is a measurement: numeric keeps the tabular figures. */}
+            <UiText role='numeric' tone='muted' lines={1}>
+              {historyProgress(props.progress())}
+            </UiText>
+          </If>
+        </View>
       </If>
       <If when={(props.progress()?.duration ?? 0) > 0}>
         <View class='max-w-[220px]'>

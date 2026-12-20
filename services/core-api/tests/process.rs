@@ -85,6 +85,29 @@ fn binary_serves_real_loopback_requests_and_exits() {
         .strip_prefix("http://")
         .unwrap();
     assert!(address.starts_with("127.0.0.1:"));
+    {
+        let mut socket = TcpStream::connect(address).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        write!(
+            socket,
+            "GET /api/v1/providers HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
+        )
+        .unwrap();
+        let mut response = String::new();
+        socket.read_to_string(&mut response).unwrap();
+        assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+        let body = response.split_once("\r\n\r\n").unwrap().1;
+        let providers: serde_json::Value = serde_json::from_str(body).unwrap();
+        let ids = providers["data"]["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|provider| provider["provider_id"].as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, ["hongguo", "xifan", "hema"]);
+    }
     for (path, expected) in [
         ("/healthz", "200 OK"),
         ("/api/v1/status", "200 OK"),

@@ -700,6 +700,9 @@ impl Request {
                 status.capabilities.playback =
                     services.providers.playback_available().unwrap_or(false);
                 status.capabilities.account = services.account.is_some();
+                if let Ok(list) = services.providers.list() {
+                    status.providers = list.providers;
+                }
                 Ok(Reply::success(status))
             }
             Self::Discovery(provider_id) => services
@@ -994,6 +997,7 @@ pub(crate) fn provider_id(
 pub(crate) fn provider_error(error: ProviderError) -> Reply {
     let status = match error {
         ProviderError::InvalidInput
+        | ProviderError::IncompatibleProtocol
         | ProviderError::UnsupportedProvider
         | ProviderError::DisabledProvider
         | ProviderError::UnsupportedCapability

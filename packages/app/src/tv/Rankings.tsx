@@ -84,6 +84,7 @@ export function Rankings(props: { store: Store }) {
           items={props.store.pageProviderOptions('rankings')}
           onChange={(value) => props.store.setPageProvider('rankings', value)}
           testID='rankings-provider'
+          showSingle
           onSource={props.store.rememberSource}
           onNavigate={props.store.noteFocusIntent}
         />

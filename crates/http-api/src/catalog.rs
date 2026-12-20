@@ -511,6 +511,7 @@ fn provider(service: &ProviderService, value: Option<&str>) -> Result<String, Pr
 fn provider_failure(error: ProviderError) -> Response {
     let status = match error {
         ProviderError::InvalidInput
+        | ProviderError::IncompatibleProtocol
         | ProviderError::UnsupportedProvider
         | ProviderError::DisabledProvider
         | ProviderError::UnsupportedCapability

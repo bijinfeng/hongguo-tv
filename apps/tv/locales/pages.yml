@@ -432,6 +432,18 @@ search.allSources:
   zh: "全部来源"
   en: "All sources"
 
+search.allSourcesShort:
+  zh: "全部"
+  en: "All"
+
+search.sourceErrorLine:
+  zh: "%{provider}：%{message}"
+  en: "%{provider}: %{message}"
+
+search.sourceFallback:
+  zh: "%{provider}已停用，已切回全部来源。"
+  en: "%{provider} was disabled. Switched back to all sources."
+
 search.suggestionsLabel:
   zh: "搜索建议"
   en: "Search suggestions"

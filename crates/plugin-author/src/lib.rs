@@ -318,6 +318,16 @@ mod tests {
     }
 
     #[test]
+    fn remote_sample_manifest_passes_host_validation_unsigned() {
+        let sample = include_str!("../tests/fixtures/remote-v1.json");
+        let checked = check_manifest_bytes(sample.as_bytes(), None, true).unwrap();
+        assert_eq!(checked.provider_id, "remote-sample");
+        assert_eq!(checked.manifest_version, 1);
+        assert_eq!(checked.trust, "unsigned");
+        assert_eq!(checked.routes, 1);
+    }
+
+    #[test]
     fn sample_manifest_requires_signature_outside_unsigned_development_mode() {
         assert_eq!(
             check_manifest_bytes(SAMPLE.as_bytes(), None, false),

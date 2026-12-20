@@ -148,6 +148,7 @@ export function Discover(props: { store: Store }) {
         items={props.store.pageProviderOptions('discover')}
         onChange={(value) => props.store.setPageProvider('discover', value)}
         testID='discover-provider'
+        showSingle
         onSource={props.store.categorySource}
         onNavigate={props.store.noteFocusIntent}
       />

@@ -6,9 +6,9 @@ import { posterGap } from '../shell/poster-grid';
 import { SearchHistory } from '../pages/search/SearchHistory';
 import {
   createSearchPage,
-  SearchProviderPicker,
   SearchResultCollection,
   SearchResultColumn,
+  SearchSourceTabs,
 } from '../pages/Search';
 import { Button } from 'nsh-longbridge';
 import { BackButton, space, UiText } from '../../../ui/src/index';
@@ -24,7 +24,6 @@ export function Search(props: { store: Store }) {
       store={props.store}
       page={page}
       resultsTestID='results-grid'
-      moreLabel={t('search.more')}
       moreInlineError
       moreCentered
       onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}
@@ -51,7 +50,6 @@ export function Search(props: { store: Store }) {
           store={props.store}
           page={page}
           collection={results}
-          groupCollection={(collection) => <PosterCollection {...collection} />}
           class='flex-1 min-w-0'
           gap={space('md')}
           heading={
@@ -73,7 +71,7 @@ export function Search(props: { store: Store }) {
                   </Button>
                 </If>
               </View>
-              <SearchProviderPicker store={props.store} target='desktop' />
+              <SearchSourceTabs store={props.store} target='desktop' />
             </View>
           }
           history={<SearchHistory store={props.store} target='desktop' />}
@@ -98,11 +96,6 @@ export function Search(props: { store: Store }) {
           }
           discoveryVariant='secondary'
           discoveryTitle={page.discoveryTitle}
-          resultsTestID='results-grid'
-          moreLabel={t('search.more')}
-          moreInlineError
-          moreCentered
-          onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}
         />
       </View>
     </PageScroll>

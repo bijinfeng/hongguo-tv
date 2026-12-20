@@ -904,6 +904,8 @@ export interface components {
             api_version: string;
             /** Available product functions. */
             capabilities: components["schemas"]["Capabilities"];
+            /** Provider facts from the attached registry; empty before one is assembled. */
+            providers?: components["schemas"]["ProviderDescriptor"][];
             /** Build version. */
             version: string;
         };

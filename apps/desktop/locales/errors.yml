@@ -100,6 +100,62 @@ errors.code.ACCOUNT_RESERVATION_RESPONSE_INVALID:
   zh: "预约响应无法确认，请刷新状态"
   en: "The reminder response couldn't be confirmed. Refresh to check."
 
+errors.code.PROVIDER_REQUEST_INVALID:
+  zh: "内容源请求无效"
+  en: "The source request is invalid."
+
+errors.code.PROVIDER_DESCRIPTOR_INVALID:
+  zh: "内容源描述无效"
+  en: "The source descriptor is invalid."
+
+errors.code.PROVIDER_PROTOCOL_UNSUPPORTED:
+  zh: "内容源协议版本不兼容"
+  en: "The source plugin requires an unsupported protocol version."
+
+errors.code.PROVIDER_DUPLICATE:
+  zh: "内容源或线路重复"
+  en: "The source or route is already registered."
+
+errors.code.PROVIDER_PLUGIN_INVALID:
+  zh: "插件清单或权限无效"
+  en: "The plugin manifest or permissions are invalid."
+
+errors.code.PROVIDER_PLUGIN_SIGNATURE_INVALID:
+  zh: "插件签名无效或签名密钥已变化"
+  en: "The plugin signature is invalid or its signing key changed."
+
+errors.code.PROVIDER_PERMISSION_REQUIRED:
+  zh: "请先确认插件权限"
+  en: "Review and approve the plugin permissions first."
+
+errors.code.PROVIDER_NETWORK_DENIED:
+  zh: "内容源网络请求超出允许范围"
+  en: "The source request left its allowed network boundary."
+
+errors.code.PROVIDER_UNSUPPORTED:
+  zh: "此内容源不可用"
+  en: "This source isn't available."
+
+errors.code.PROVIDER_DISABLED:
+  zh: "此内容源已停用"
+  en: "This source is disabled."
+
+errors.code.PROVIDER_CAPABILITY_UNSUPPORTED:
+  zh: "此内容源不提供这项能力"
+  en: "This source doesn't support that capability."
+
+errors.code.PROVIDER_INVALID_DATA:
+  zh: "内容源返回的数据无效"
+  en: "The source returned invalid data."
+
+errors.code.PROVIDER_UNAVAILABLE:
+  zh: "内容源暂时无法连接"
+  en: "The source is temporarily unavailable."
+
+errors.code.PROVIDER_TIMEOUT:
+  zh: "内容源响应超时"
+  en: "The source timed out."
+
 errors.status.unauthorized:
   zh: "登录状态已失效，请重新登录"
   en: "Your session has expired. Sign in again."
@@ -129,24 +185,24 @@ errors.operation.sourceLoad:
   en: "Couldn't load sources"
 
 errors.operation.sourceEnable:
-  zh: "内容源未能启用。"
+  zh: "内容源未能启用"
   en: "Couldn't enable the source"
 
 errors.operation.sourceRemove:
-  zh: "内容源未能移除。"
+  zh: "内容源未能移除"
   en: "Couldn't remove the source"
 
 errors.operation.sourceDetails:
-  zh: "内容源详情未能加载，暂时不能启用。"
-  en: "Couldn't load source details, so it can't be enabled yet."
+  zh: "内容源详情未能加载，暂时不能启用"
+  en: "Couldn't load source details, so it can't be enabled yet"
 
 errors.operation.sourceUpdate:
-  zh: "内容源更新失败，请检查插件清单和签名。"
-  en: "Couldn't update the source. Check the plugin manifest and signature."
+  zh: "内容源更新失败，请检查插件清单和签名"
+  en: "Couldn't update the source. Check the plugin manifest and signature"
 
 errors.operation.sourceInstall:
-  zh: "内容源安装失败，请检查插件清单和签名。"
-  en: "Couldn't install the source. Check the plugin manifest and signature."
+  zh: "内容源安装失败，请检查插件清单和签名"
+  en: "Couldn't install the source. Check the plugin manifest and signature"
 
 errors.operation.deleteUnconfirmed:
   zh: "删除结果未确认"

@@ -164,6 +164,8 @@ export function PosterCard(props: {
   captionLines?: 1 | 2;
   /** Names the same title unambiguously when another source offers it too. */
   accessibilityLabel?: string;
+  /** Small source label on the cover when one grid mixes providers. */
+  badge?: string;
   onPress: () => void;
   onFocus?: () => void;
   onBlur?: () => void;
@@ -235,6 +237,31 @@ export function PosterCard(props: {
             )
           }
         />
+        <If when={props.badge}>
+          <View
+            testID={`${props.testID}-source-badge`}
+            class='absolute'
+            style={{
+              top: space('xs'),
+              left: space('xs'),
+              backgroundColor: token('cinema-control'),
+              borderRadius: radius('sm'),
+              paddingHorizontal: space('xs'),
+              paddingVertical: 2,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: textSize('caption'),
+                lineHeight: textLineHeight('caption'),
+                fontWeight: textWeight('caption'),
+                color: token('cinema-foreground'),
+              }}
+            >
+              {props.badge}
+            </Text>
+          </View>
+        </If>
         <If when={target() === 'tv' && props.selected}>
           <View class='absolute top-2 right-2 bg-foreground text-background rounded-full p-1'>
             <SelectionMark selected target='tv' />

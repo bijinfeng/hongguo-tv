@@ -200,8 +200,19 @@ export function createStore(
     registryState: providerRegistry.state,
   });
   const changeProvider = async (change: ProviderPluginChange) => {
+    const selectedBefore = search.scope();
+    const targeted = change.provider_id;
+    const previousName = targeted
+      ? providerRegistry.descriptor(targeted)?.display_name ?? targeted
+      : undefined;
     const result = await providerRegistry.change(change);
-    if (!result.provider?.provider.enabled) search.setScopeReset();
+    if (
+      selectedBefore !== 'all'
+      && selectedBefore === result.provider_id
+      && !result.provider?.provider.enabled
+    ) {
+      search.setScopeReset(result.provider?.provider.display_name ?? previousName);
+    }
     pageProviderSelection.update((current) => {
       const next = { ...current };
       for (const page of Object.keys(next) as PageProviderKey[]) {
@@ -426,6 +437,17 @@ export function createStore(
   );
   const discoveryData = () => discovery();
   const recent = createRecentSearches(request, () => activePage('search') && !query());
+  const suggestionProvider = () => {
+    const available = providerRegistry.searchable();
+    if (!available.length) return undefined;
+    const selected = available.length === 1
+      ? available[0]
+      : search.scope() === 'all'
+      ? undefined
+      : available.find((provider) => provider.provider_id === search.scope());
+    if (!selected?.capabilities.suggestions) return undefined;
+    return selected.provider_id === 'hongguo' ? undefined : selected.provider_id;
+  };
   const suggestions = createSearchSuggestions(
     request,
     draft,
@@ -435,15 +457,16 @@ export function createStore(
         section,
         lifecycle: () => lifecycle(),
       })
-      && (providerRegistry.searchable().length <= 1 || search.scope() !== 'all'),
-    () => {
-      const available = providerRegistry.searchable();
-      if (!available.length) return undefined;
-      if (available.length === 1) {
-        return available[0].provider_id === 'hongguo' ? undefined : available[0].provider_id;
-      }
-      return search.scope() === 'all' ? undefined : search.scope();
-    },
+      && (providerRegistry.searchable().length <= 1 || search.scope() !== 'all')
+      && (() => {
+        const available = providerRegistry.searchable();
+        if (!available.length) return false;
+        const selected = available.length === 1
+          ? available[0]
+          : available.find((provider) => provider.provider_id === search.scope());
+        return !!selected?.capabilities.suggestions;
+      })(),
+    suggestionProvider,
   );
   const searchFailure = signal<{ raw: string; message: LocalizedText | undefined } | undefined>(
     undefined,
@@ -645,6 +668,7 @@ export function createStore(
       return providerRegistry.supports(providerId ?? 'hongguo', capability);
     },
     searchScope: search.scope,
+    searchScopeNotice: search.scopeNotice,
     setSearchScope: search.setScope,
     searchProviderOptions: search.providerOptions,
     searchGrouped: search.grouped,
