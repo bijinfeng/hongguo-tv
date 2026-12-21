@@ -4,7 +4,7 @@ import { CinemaButton, CinemaRailButton, Notice, space } from '../../../../ui/sr
 import { createDetailFavorite } from '../../detail-favorite';
 import { FollowAction, FollowNotice } from '../../FollowAction';
 import { ReservationAction, ReservationNotice } from '../../ReservationAction';
-import { Bookmark, Star } from 'nsh-icon-lucide';
+import { actionIcons } from '../../action-icons';
 
 import type { Drama } from '../../../../core-client/src/index';
 
@@ -42,7 +42,8 @@ export function PlayerActions(props: {
           label={favorite.selected()
             ? t('detail.favorite.favorited')
             : t('detail.favorite.favorite')}
-          icon={Star}
+          icon={actionIcons.favoriteStar.idle}
+          selectedIcon={actionIcons.favoriteStar.selected}
           selected={favorite.selected()}
           pending={favorite.pending()}
           disabled={favorite.disabled()}
@@ -55,7 +56,8 @@ export function PlayerActions(props: {
           label={favorite.selected()
             ? t('detail.favorite.favorited')
             : t('detail.favorite.favorite')}
-          icon={Bookmark}
+          icon={actionIcons.favoriteBookmark.idle}
+          selectedIcon={actionIcons.favoriteBookmark.selected}
           selected={favorite.selected()}
           pending={favorite.pending()}
           disabled={favorite.disabled()}

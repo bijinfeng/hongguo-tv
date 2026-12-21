@@ -19,7 +19,6 @@ export function Pages(props: { store: Store; updates?: Updates }) {
         return (
           <Detail
             drama={route.drama}
-            autoplay={route.autoplay}
             store={props.store}
             active={active()}
           />

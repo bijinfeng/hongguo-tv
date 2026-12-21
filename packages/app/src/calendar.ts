@@ -1,4 +1,4 @@
-import { batch, cleanup, effect, lifecycle, locale, signal } from 'nsh';
+import { batch, cleanup, effect, lifecycle, locale, signal, untracked } from 'nsh';
 import { t } from 'nsh/i18n';
 import { unixStampLabel } from './format';
 import { type LocalizedText, resolveText, text } from './i18n';
@@ -260,11 +260,15 @@ export function createCalendar(
     }
   };
   effect(() => {
-    if (!enabled()) {
-      cancel();
+    const on = enabled();
+    if (!on) {
+      untracked(cancel);
       return;
     }
-    if (!data() && !loading() && !errorState()) void read();
+    const loaded = data() !== undefined;
+    const busy = loading();
+    const failed = errorState() !== undefined;
+    if (!loaded && !busy && !failed) untracked(() => void read());
   });
   cleanup(() => {
     disposed = true;

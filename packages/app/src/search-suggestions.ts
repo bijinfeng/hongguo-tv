@@ -1,4 +1,4 @@
-import { cleanup, effect, locale, signal } from 'nsh';
+import { cleanup, effect, locale, signal, untracked } from 'nsh';
 import { t } from 'nsh/i18n';
 import {
   type captureRequest,
@@ -85,64 +85,66 @@ export function createSearchSuggestions(
     const enabled = engaged();
     const marked = composing();
     void refresh();
-    cancel();
-    if (cached?.query !== query || cached.provider !== providerId) {
-      cached = undefined;
-      data.set(undefined);
-      errorState.set(undefined);
-    }
-    if (!available) engaged.set(false);
-    if (!available || !enabled || marked || !query) return;
-    if (cached) {
-      data.set(cached.data);
-      return;
-    }
-    const owned = generation;
-    timer = setTimeout(async () => {
-      timer = undefined;
-      const controller = new AbortController();
-      abort = controller;
-      const owns = () =>
-        !disposed
-        && owned === generation
-        && !controller.signal.aborted
-        && raw === draft()
-        && providerId === provider()
-        && eligible();
-      loading.set(true);
-      errorState.set(undefined);
-      try {
-        const result = await request<SearchSuggestions>(
-          `/api/v1/search/suggestions?q=${encodeURIComponent(query)}${
-            providerId ? `&provider_id=${encodeURIComponent(providerId)}` : ''
-          }`,
-          controller.signal,
-        );
-        if (!owns()) return;
-        const seen = new Set<string>();
-        const current = {
-          items: result.items.filter((item) => {
-            const identity = suggestionIdentity(item);
-            if (seen.has(identity)) return false;
-            seen.add(identity);
-            return true;
-          }),
-        };
-        cached = { query, ...(providerId ? { provider: providerId } : {}), data: current };
-        data.set(current);
-      } catch (cause) {
-        if (owns()) {
-          console.warn('建议加载失败', cause);
-          reportFailure('catalog', '加载搜索建议', cause);
-          errorState.set(text('search.suggestions.loadError'));
-        }
-      } finally {
-        if (owns()) {
-          loading.set(false);
-          abort = undefined;
-        }
+    untracked(() => {
+      cancel();
+      if (cached?.query !== query || cached.provider !== providerId) {
+        cached = undefined;
+        data.set(undefined);
+        errorState.set(undefined);
       }
-    }, 240);
+      if (!available) engaged.set(false);
+      if (!available || !enabled || marked || !query) return;
+      if (cached) {
+        data.set(cached.data);
+        return;
+      }
+      const owned = generation;
+      timer = setTimeout(async () => {
+        timer = undefined;
+        const controller = new AbortController();
+        abort = controller;
+        const owns = () =>
+          !disposed
+          && owned === generation
+          && !controller.signal.aborted
+          && raw === draft()
+          && providerId === provider()
+          && eligible();
+        loading.set(true);
+        errorState.set(undefined);
+        try {
+          const result = await request<SearchSuggestions>(
+            `/api/v1/search/suggestions?q=${encodeURIComponent(query)}${
+              providerId ? `&provider_id=${encodeURIComponent(providerId)}` : ''
+            }`,
+            controller.signal,
+          );
+          if (!owns()) return;
+          const seen = new Set<string>();
+          const current = {
+            items: result.items.filter((item) => {
+              const identity = suggestionIdentity(item);
+              if (seen.has(identity)) return false;
+              seen.add(identity);
+              return true;
+            }),
+          };
+          cached = { query, ...(providerId ? { provider: providerId } : {}), data: current };
+          data.set(current);
+        } catch (cause) {
+          if (owns()) {
+            console.warn('建议加载失败', cause);
+            reportFailure('catalog', '加载搜索建议', cause);
+            errorState.set(text('search.suggestions.loadError'));
+          }
+        } finally {
+          if (owns()) {
+            loading.set(false);
+            abort = undefined;
+          }
+        }
+      }, 240);
+    });
   });
   cleanup(() => {
     disposed = true;

@@ -195,7 +195,7 @@ function TvEpisodeGrid(props: {
   return (
     <>
       <View
-        class='flex-row flex-wrap items-center justify-between rounded-xl bg-surface-subtle'
+        class='flex-row flex-wrap items-center rounded-xl bg-surface-subtle'
         style={{ gap: space('sm'), padding: space('xs') }}
       >
         <EpisodeRange
@@ -205,16 +205,6 @@ function TvEpisodeGrid(props: {
           inline
           onChange={page.setSegment}
         />
-        <Button
-          variant='ghost'
-          class={tvFocusClass()}
-          style={{ alignSelf: 'flex-start' }}
-          disabled={!page.resume()}
-          onPress={page.locateSegment}
-          accessibilityLabel={t('episode.locateCurrent')}
-        >
-          {t('episode.locateCurrent')}
-        </Button>
       </View>
       <View class='flex-row flex-wrap' style={{ rowGap: space('sm') }}>
         <Each

@@ -10,10 +10,10 @@ import {
   UiText,
 } from '../../ui/src/index';
 import { View, type ViewRef } from 'nsh';
-import { Bell } from 'nsh-icon-lucide';
 
 import type { Drama } from '../../core-client/src/index';
 import type { Store } from './store';
+import { actionIcons } from './action-icons';
 
 /** The same account action rendered on a page, in a cinema band, or on the overlay rail. */
 export type ActionVariant = 'page' | 'cinema' | 'rail';
@@ -39,6 +39,7 @@ export function AccountActionButton(props: {
   testID: string;
   label: string;
   icon: string;
+  selectedIcon?: string;
   selected: boolean;
   pending: boolean;
   disabled: boolean;
@@ -57,6 +58,7 @@ export function AccountActionButton(props: {
               testID={props.testID}
               label={props.label}
               icon={props.icon}
+              selectedIcon={props.selectedIcon}
               buttonRef={props.buttonRef}
               selected={props.selected}
               pending={props.pending}
@@ -69,6 +71,7 @@ export function AccountActionButton(props: {
             testID={props.testID}
             label={props.label}
             icon={props.icon}
+            selectedIcon={props.selectedIcon}
             buttonRef={props.buttonRef}
             selected={props.selected}
             pending={props.pending}
@@ -93,7 +96,10 @@ export function AccountActionButton(props: {
         onPress={props.onPress}
         accessibilityLabel={props.label}
       >
-        <Icon icon={props.icon} size={controlMetrics(emphasized() ? 'lg' : 'md').iconSize} />
+        <Icon
+          icon={props.selected && props.selectedIcon ? props.selectedIcon : props.icon}
+          size={controlMetrics(emphasized() ? 'lg' : 'md').iconSize}
+        />
         {props.label}
       </Button>
     </If>
@@ -149,7 +155,8 @@ export function FollowAction(
           : 'outline')}
       testID='detail-follow'
       label={label()}
-      icon={Bell}
+      icon={actionIcons.follow.idle}
+      selectedIcon={actionIcons.follow.selected}
       selected={membership() === true}
       pending={pending()}
       buttonRef={props.buttonRef}

@@ -185,15 +185,6 @@ function DesktopEpisodeGrid(props: {
           pageSize={page.pageSize}
           onChange={page.setSegment}
         />
-        <Button
-          variant='ghost'
-          size='sm'
-          disabled={!page.resume()}
-          onPress={page.locateSegment}
-          accessibilityLabel={t('episode.locateCurrent')}
-        >
-          {t('episode.locateCurrent')}
-        </Button>
       </View>
       <View class='flex-row flex-wrap' style={{ gap: episodeGap() }}>
         <Each

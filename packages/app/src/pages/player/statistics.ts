@@ -1,4 +1,4 @@
-import { effect } from 'nsh';
+import { effect, untracked } from 'nsh';
 import { progressSession } from '../../playback';
 import { createWatchStatisticsCollector } from '../../watch-statistics';
 
@@ -41,11 +41,13 @@ export function createPlayerStatistics(store: Store, drama: Drama, episode: Epis
   effect(() => {
     const account = store.account();
     const current = account ? `${account.owner_id ?? ''}\u0000${account.owner_epoch}` : '';
-    if (current !== statisticsScopeKey) {
-      statisticsScopeKey = current;
-      statistics.setScope();
-    }
-    if (account) void store.watchStatistics.ensure();
+    untracked(() => {
+      if (current !== statisticsScopeKey) {
+        statisticsScopeKey = current;
+        statistics.setScope();
+      }
+      if (account) void store.watchStatistics.ensure();
+    });
   });
   return { session, statistics, statisticsSampleTime };
 }

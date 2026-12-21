@@ -132,7 +132,7 @@ export function registerBrowsingTests(
   registerLibraryFavoritesTests(target, entry, mode);
   registerFollowingTests(target, entry, mode);
   registerReservationTests(target, entry, mode);
-  for (const [source, autoplay, title] of [
+  for (const [source, direct, title] of [
     ['id:home-hero-detail', false, '精选故事'],
     ['id:home-hero-watch', true, '精选故事'],
     ['id:home-continue-123', true, drama.title],
@@ -155,6 +155,7 @@ export function registerBrowsingTests(
               {
                 drama: libraryDrama(drama),
                 episode: 2,
+                video_id: '457',
                 position: 3,
                 duration: 60,
                 last_played_at: 1,
@@ -191,17 +192,22 @@ export function registerBrowsingTests(
       try {
         await app.waitFor(source);
         await app.press(source);
-        if (autoplay) {
+        if (direct) {
           await app.waitFor('id:player-video');
           await app.keyboard.press('escape');
           if (target === 'tv') await app.keyboard.press('escape');
+          await app.waitFor(source);
+        } else {
+          await app.waitFor('id:detail-scroll');
+          await app.press('id:detail-back');
+          await app.waitFor(source);
         }
-        await app.waitFor('id:detail-scroll');
-        await app.press('id:detail-back');
-        await app.waitFor(source);
         await app.wait(100);
         await app.keyboard.press('enter');
-        await app.waitFor(autoplay ? 'id:player-video' : 'id:detail-scroll');
+        await app.waitFor(direct ? 'id:player-video' : 'id:detail-scroll');
+        if (direct && source === 'id:home-continue-123') {
+          await app.waitFor('红果 · 重生之后 · 第 2 集');
+        }
         expect(
           app
             .texts()
@@ -212,12 +218,51 @@ export function registerBrowsingTests(
                 || text.startsWith(`红果 · ${title} · 第`),
             ),
         ).toBe(true);
-        expect(app.shows('id:player-video')).toBe(autoplay);
+        expect(app.shows('id:player-video')).toBe(direct);
       } finally {
         app.dispose();
       }
     });
   }
+
+  shared('home continue falls back to detail when the saved episode is unavailable', async () => {
+    const app = await open(entry, {
+      width: target === 'tv' ? 1920 : 1440,
+      height: target === 'tv' ? 1080 : 1000,
+      platform: 'macos',
+      reducedMotion: true,
+      network: {
+        'POST *': fixture,
+        '*': (request) => {
+          if (request.url.endsWith('/library')) {
+            return ok({
+              owner_id: '',
+              favorites: [],
+              entries: [
+                {
+                  drama: libraryDrama(drama),
+                  episode: 2,
+                  video_id: '9999',
+                  position: 15,
+                  last_played_at: 1,
+                },
+              ],
+            });
+          }
+          return fixture(request);
+        },
+      },
+    });
+    try {
+      await app.waitFor('id:home-continue-123');
+      await app.press('id:home-continue-123');
+      await app.waitFor('id:detail-scroll');
+      await app.waitFor('原观看集已不可用，可选择其他已开放集数从头观看。');
+      expect(app.shows('id:player-video')).toBe(false);
+    } finally {
+      app.dispose();
+    }
+  });
   native(
     'Escape cancels history confirmation before page navigation and preserves its source',
     async () => {

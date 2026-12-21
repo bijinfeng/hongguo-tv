@@ -1,4 +1,4 @@
-import { batch, cleanup, effect, lifecycle, signal } from 'nsh';
+import { batch, cleanup, effect, lifecycle, signal, untracked } from 'nsh';
 import { t } from 'nsh/i18n';
 import type { captureRequest, RankItem, RankOption, RankResult } from '../../core-client/src/index';
 import { errorMessage } from './error-messages';
@@ -287,13 +287,17 @@ export function createRankings(
     }
   };
   effect(() => {
-    if (!enabled()) {
-      cancel();
+    const on = enabled();
+    if (!on) {
+      untracked(cancel);
       return;
     }
     // A changed selection re-reads while the previous board stays visible; `dataKey` marks it.
     const behind = data() !== undefined && dataKey() !== key();
-    if ((!data() || behind) && !loading() && !errorState()) void read();
+    const loaded = data() !== undefined;
+    const busy = loading();
+    const failed = errorState() !== undefined;
+    if ((!loaded || behind) && !busy && !failed) untracked(() => void read());
   });
   cleanup(() => {
     disposed = true;

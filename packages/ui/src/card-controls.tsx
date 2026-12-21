@@ -9,6 +9,7 @@ import {
   type JSX,
   keymap,
   signal,
+  untracked,
   View,
   type ViewProps,
   type ViewRef,
@@ -23,12 +24,23 @@ interface CardMember {
   blur: () => void;
 }
 interface Group {
-  register: (enabled: () => boolean) => CardMember;
+  create: (enabled: () => boolean) => CardMember;
+  add: (member: CardMember) => void;
+  remove: (member: CardMember) => void;
 }
 const Group = context<Group | undefined>(undefined);
 
 /** Register an official control in the product's remote group without wrapping its native root. */
-export const useCardControl = (enabled: () => boolean) => Group()?.register(enabled);
+export const useCardControl = (enabled: () => boolean) => {
+  const group = Group();
+  if (!group) return undefined;
+  const member = group.create(enabled);
+  effect(() => {
+    group.add(member);
+    cleanup(() => group.remove(member));
+  });
+  return member;
+};
 
 /** Directional membership for a business group; leaves the control's view unchanged. */
 export function CardControl(props: {
@@ -102,14 +114,17 @@ export function CardControls(props: {
     if (prior?.enabled()) return;
     const next = members.find((member) => member.enabled());
     const hadFocus = prior !== undefined && focused() === prior;
-    batch(() => {
-      current.set(next);
-      if (hadFocus) focused.set(undefined);
+    if (next === prior && !hadFocus) return;
+    untracked(() => {
+      batch(() => {
+        if (next !== prior) current.set(next);
+        if (hadFocus) focused.set(undefined);
+      });
     });
     if (hadFocus) next?.ref?.focus();
   });
   const group: Group = {
-    register(enabled) {
+    create(enabled) {
       const member: CardMember = {
         enabled,
         stop: () => enabled() && current() === member,
@@ -124,15 +139,21 @@ export function CardControls(props: {
           if (focused() === member) focused.set(undefined);
         },
       };
+      return member;
+    },
+    add(member) {
       members.push(member);
-      if (!current() && enabled()) current.set(member);
-      cleanup(() => {
-        const index = members.indexOf(member);
-        if (index >= 0) members.splice(index, 1);
+      untracked(() => {
+        if (!current() && member.enabled()) current.set(member);
+      });
+    },
+    remove(member) {
+      const index = members.indexOf(member);
+      if (index >= 0) members.splice(index, 1);
+      untracked(() => {
         if (current() === member) current.set(members.find((candidate) => candidate.enabled()));
         if (focused() === member) focused.set(undefined);
       });
-      return member;
     },
   };
   return (

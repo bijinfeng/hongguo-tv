@@ -1,8 +1,8 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { Bookmark } from 'nsh-icon-lucide';
 import { Button } from 'nsh-longbridge';
 import { CinemaButton, controlMetrics, focusClass } from '../../../../ui/src/index';
+import { actionIcons } from '../../action-icons';
 
 import type { createDetailFavorite } from '../../detail-favorite';
 
@@ -34,7 +34,12 @@ export function DetailFavoriteButton(props: {
           onPress={() => void props.favorite.press()}
           accessibilityLabel={label()}
         >
-          <Icon icon={Bookmark} size={controlMetrics(desktop() ? 'lg' : 'md').iconSize} />
+          <Icon
+            icon={props.favorite.selected()
+              ? actionIcons.favoriteBookmark.selected
+              : actionIcons.favoriteBookmark.idle}
+            size={controlMetrics(desktop() ? 'lg' : 'md').iconSize}
+          />
           {label()}
         </Button>
       }
@@ -42,7 +47,8 @@ export function DetailFavoriteButton(props: {
       <CinemaButton
         testID='detail-favorite'
         label={label()}
-        icon={Bookmark}
+        icon={actionIcons.favoriteBookmark.idle}
+        selectedIcon={actionIcons.favoriteBookmark.selected}
         selected={props.favorite.selected()}
         pending={props.favorite.pending()}
         disabled={props.favorite.disabled()}

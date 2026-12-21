@@ -38,6 +38,7 @@ export type PlayerEpisodeRailProps = {
   stacked: boolean;
   compact: boolean;
   cinema?: boolean;
+  joined?: 'left' | 'top';
   playingIdentity?: string;
   resume: Store['resume'];
   onBrowse: () => void;
@@ -219,6 +220,7 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
       height={props.height}
       inline={props.compact}
       cinema={props.cinema}
+      joined={props.joined}
     >
       <If
         when={props.compact}

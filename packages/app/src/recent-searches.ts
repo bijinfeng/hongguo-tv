@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { cleanup, effect, signal } from 'nsh';
+import { cleanup, effect, signal, untracked } from 'nsh';
 import {
   captureRequest,
   type SearchHistory,
@@ -89,8 +89,11 @@ export function createRecentSearches(
     return writes;
   };
   effect(() => {
-    if (active()) void load();
-    else cancelRead();
+    const on = active();
+    untracked(() => {
+      if (on) void load();
+      else cancelRead();
+    });
   });
   cleanup(() => {
     disposed = true;

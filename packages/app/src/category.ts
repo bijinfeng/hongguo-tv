@@ -1,4 +1,4 @@
-import { batch, cleanup, effect, lifecycle, signal } from 'nsh';
+import { batch, cleanup, effect, lifecycle, signal, untracked } from 'nsh';
 import { t } from 'nsh/i18n';
 import type {
   captureRequest,
@@ -218,13 +218,17 @@ export function createCategory(
     }
   };
   effect(() => {
-    if (!enabled()) {
-      cancel();
+    const on = enabled();
+    if (!on) {
+      untracked(cancel);
       return;
     }
     // A first page, or a changed selection whose previous page stays visible until the new one lands.
     const behind = data() !== undefined && dataKey() !== key();
-    if ((!data() || behind) && !loading() && !errorState()) void read();
+    const loaded = data() !== undefined;
+    const busy = loading();
+    const failed = errorState() !== undefined;
+    if ((!loaded || behind) && !busy && !failed) untracked(() => void read());
   });
   cleanup(() => {
     disposed = true;

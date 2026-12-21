@@ -1,4 +1,4 @@
-import { cleanup, effect, lifecycle, signal } from 'nsh';
+import { cleanup, effect, lifecycle, signal, untracked } from 'nsh';
 import { type AccountUiState, createAccountState } from '../../account-state';
 import { createAccountLibrary } from '../../AccountLibrary';
 import { errorMessage } from '../../error-messages';
@@ -41,13 +41,16 @@ export function createAccountPageState(props: {
   effect(() => {
     const active = pageActive();
     const signedIn = identity.signedIn();
-    if (active && openLogin) {
-      openLogin = false;
-      if (!signedIn) dialogOpen.set(true);
-    }
-    if (!active || signedIn) dialogOpen.set(false);
-    // Authenticated page actions stay active; only an open dialog owns a guest attempt.
-    flow.setActive(active && (signedIn || dialogOpen()));
+    const dialog = dialogOpen();
+    untracked(() => {
+      if (active && openLogin) {
+        openLogin = false;
+        if (!signedIn) dialogOpen.set(true);
+      }
+      if (!active || signedIn) dialogOpen.set(false);
+      // Authenticated page actions stay active; only an open dialog owns a guest attempt.
+      flow.setActive(active && (signedIn || dialog));
+    });
   });
   cleanup(() => flow.dispose());
   const failure = () =>

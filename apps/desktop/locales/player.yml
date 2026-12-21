@@ -168,10 +168,6 @@ episode.episodes:
   zh: "选集"
   en: "Episodes"
 
-episode.locateCurrent:
-  zh: "定位当前集"
-  en: "Locate current episode"
-
 episode.loading:
   zh: "正在加载选集…"
   en: "Loading episodes…"

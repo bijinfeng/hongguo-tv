@@ -6,7 +6,7 @@ Node or pnpm. Node and pnpm are isolated to `apps/site` and the status Web UI te
 
 Official toolchains come first: `nsh check`/`build`/`test` own TSX diagnostics and behavior tests,
 `cargo fmt`/`clippy`/`test` own Rust, and no Oxlint or `cargo-nextest` is installed. `dprint` remains
-only because NSH 0.10.0 has no official formatting command; its version and digest are pinned in
+only because NSH has no official formatting command; its version and digest are pinned in
 `tooling/tools.json` alongside the other tools Cargo and NSH do not provide.
 
 Product behavior belongs in `*.test.tsx`; add a script only for build or release work, real I/O

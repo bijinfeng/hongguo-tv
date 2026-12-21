@@ -24,7 +24,7 @@
 
 ### Requirement: Single NSH toolchain and version gate
 
-每个应用入口 SHALL 在 `nsh.json` 中声明兼容的 NSH 版本范围（当前 `>=0.10, <0.11`），并提交 `nsh.lock`；CLI、runtime 与核心首方 `nsh-*` crate（`nsh-base`/`nsh-core`/`nsh-engine` 等）SHALL 由 `.nsh-version`（当前 0.10.0）固定到同一版本；`nsh-icon`/`nsh-icon-lucide` 独立版本（当前 `=0.2.3`），`nsh-longbridge` 固定审核提交。安装的 `nsh` 不满足版本范围，或锁文件出现重复、混用、未经审核的 NSH 依赖来源时 MUST 失败。
+每个应用入口 SHALL 在 `nsh.json` 中声明兼容的 NSH 版本范围（当前 `>=0.10, <0.11`），并提交 `nsh.lock`；CLI、runtime 与核心首方 `nsh-*` crate（`nsh-base`/`nsh-core`/`nsh-engine` 等）SHALL 由 `.nsh-version`（当前 0.10.1）固定到同一版本；`nsh-icon`/`nsh-icon-lucide` 独立版本（当前 `=0.2.3`），`nsh-longbridge` 固定审核提交。安装的 `nsh` 不满足版本范围，或锁文件出现重复、混用、未经审核的 NSH 依赖来源时 MUST 失败。
 
 #### Scenario: Version gate rejects mismatch
 - **WHEN** 已安装的 `nsh` 不满足应用 `nsh.json` 的 `nsh` 范围
