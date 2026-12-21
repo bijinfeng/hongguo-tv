@@ -982,7 +982,11 @@ export function Player(props: {
                               <CinemaText align='center'>{error()}</CinemaText>
                             </If>
                           </View>
-                          <CinemaButton label={t('player.retry')} onPress={refresh} />
+                          <CinemaButton
+                            testID='player-retry'
+                            label={t('player.retry')}
+                            onPress={refresh}
+                          />
                         </If>
                         <If when={!error()}>
                           <CinemaText variant='title' align='center'>
@@ -1139,10 +1143,16 @@ export function Player(props: {
                 <CinemaControls
                   visible={layer() !== 'hidden'}
                   variant='media'
+                  passThrough={!!error()}
                   onMouseEnter={holdControls}
                   onMouseLeave={releaseControls}
                 >
-                  <View style={{ width: '100%' }}>
+                  <View
+                    style={{
+                      width: '100%',
+                      ...(error() ? { pointerEvents: 'box-none' as const } : {}),
+                    }}
+                  >
                     <View
                       style={{
                         paddingLeft: Math.max(space('lg'), safeFrameInsets().left),
@@ -1150,6 +1160,7 @@ export function Player(props: {
                         paddingTop: space('md'),
                         gap: space('sm'),
                         maxWidth: Math.max(288, Math.min(368, contentWidth() - space('3xl') * 2)),
+                        ...(error() ? { pointerEvents: 'box-none' as const } : {}),
                       }}
                     >
                       <CinemaText

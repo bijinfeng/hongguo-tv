@@ -19,16 +19,50 @@ export function registerNotificationsClientTests() {
     created_at: 1700000000,
     read,
   });
-  const snapshot = (items = [item()]) => ({
+  const snapshot = (items: unknown[] = [item()]) => ({
     ...scope,
     items,
-    unread_count: items.filter((row) => !row.read).length,
+    unread_count: items.filter((row) => !(row as { read: boolean }).read).length,
     stale: false,
   });
 
   test('notification snapshots stay exact-scope and unread-count consistent', () => {
     expect(validNotificationSnapshot(snapshot(), scope)).toBe(true);
     expect(validNotificationSnapshot(snapshot([item(true)]), scope)).toBe(true);
+    expect(
+      validNotificationSnapshot(
+        snapshot([
+          {
+            ...item(),
+            drama: {
+              provider_id: 'hongguo',
+              series_id: '123',
+              title: '真实追更剧',
+              cover: '',
+              intro: '',
+            },
+          },
+        ]),
+        scope,
+      ),
+    ).toBe(true);
+    expect(
+      validNotificationSnapshot(
+        snapshot([
+          {
+            ...item(),
+            drama: {
+              provider_id: 1,
+              series_id: '123',
+              title: '真实追更剧',
+              cover: '',
+              intro: '',
+            },
+          } as never,
+        ]),
+        scope,
+      ),
+    ).toBe(false);
     expect(validNotificationSnapshot(snapshot(), { ...scope, owner_epoch: '' })).toBe(false);
     expect(
       validNotificationSnapshot({ ...snapshot(), items: [{ ...item(), id: '' }] }, scope),

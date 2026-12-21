@@ -20,6 +20,9 @@
 
 - [x] 4.1 完成功能／UI 源码交叉审查并修复确定问题，统一 check、build、codegen --check、严格规格验证和冻结后完整 verify；保留真实验收缺口。
 - [ ] 4.2 正式入口使用本机保留账号与真实数据观察预约列表、日历及季入口、返回和失败恢复，保留去敏证据。
-- [ ] 4.3 取得适用云写授权后，用明确真实目标验证预约、正常重开、取消与完整读回；不自动退出或复制凭据。
+  - 2026-12-21 进展：真实保留账号预约列表为空；日历 `20261225` 返回 24 条真实待上线条目并成功打开真实条目 `7703411163647724568`（丑小鸭与万人迷第六季），完成预约添加／取消与列表读回（证据 `artifacts/real-account/`，已去敏）。仍缺季入口、失败恢复及 Desktop native／Android TV 宿主观察；4.2 保持未勾选。
+- [x] 4.3 取得适用云写授权后，用明确真实目标验证预约、正常重开、取消与完整读回；不自动退出或复制凭据。
+  - 2026-12-21：用户授权账号验证后，以真实目标条目 `7703411163647724568`（丑小鸭与万人迷第六季）经 Web harness 正式入口验证：`calendar-reservation` 预约→`已预约`，sync idle；重启 core-api 后预约列表仍含该条目（upcoming_total=1）；`reservations-cancel-item-7703411163647724568` 取消后行消失，读回 reservations=0；最终重启复核原空状态已恢复。证据 `artifacts/real-account/manifest.json`、`calendar-reservation-{before,added}.png`、`reservations-{after-restart,cancelled-empty}.png`（身份已去敏），未复制凭据、未自动退出。
 - [ ] 4.4 在真实宿主检查浅／深色、尺寸／字号、焦点／按键与动效，分别记录 harness、桌面和 TV 的适用结果与限制。
+  - 2026-12-21 进展：Web harness 正式入口（隔离 ui capture 项目，显式合成已登录账号／预约快照）完成桌面 1180／1440 × light/dark 与 TV 960×540 light/dark／200% 字号矩阵，覆盖预约待上线／已上线长列表（各 24 条）、返回与焦点测试（`artifacts/account-library-ui/web/{desktop,tv}/reservations-*.png`，manifest 记录来源与边界）；修复 TV 预约封面占位在 200% 字号下竖排换行（`compactPlaceholder`）。焦点／按键／pending／失败／unknown 状态由 `reservations.tsx`／`calendar.tsx` headless 回归覆盖。仍未观察 Desktop native（macOS 锁屏）与 Android TV 已登录宿主（AVD 无登录会话，云写未授权），4.4 保持未勾选。
 - [x] 4.5 更新功能台账／历史证据并只提交本批拥有文件；核验 hooks 和工作区，不推送。

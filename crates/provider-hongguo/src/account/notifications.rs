@@ -743,7 +743,7 @@ mod tests {
         let seen = calls.clone();
         let fixture = Fixture::new(move |request| {
             let round = seen.fetch_add(1, Ordering::SeqCst) / 3;
-            if request.query.get("tab_type").map(String::as_str) != Some("14") {
+            if request.query.get("action_channel").map(String::as_str) != Some("9") {
                 let group_online =
                     request.query.get("is_online").map(String::as_str) == Some("true");
                 if group_online != (round > 0) {
@@ -828,7 +828,7 @@ mod tests {
         let seen = calls.clone();
         let fixture = Fixture::new(move |request| {
             let call = seen.fetch_add(1, Ordering::SeqCst);
-            if request.query.get("tab_type").map(String::as_str) == Some("14") {
+            if request.query.get("action_channel").map(String::as_str) == Some("9") {
                 let changed = call >= 3;
                 let episode = if changed { 2 } else { 1 };
                 let update = if changed { 20 } else { 10 };

@@ -166,7 +166,6 @@ export function createReservationState(
       if (!nextVisible && visible) {
         cancelRead();
         invalidateWrite();
-        if (snapshot()) stale.set(true);
         const intent = mutation();
         if (intent?.state === 'pending') {
           mutation.set({ ...intent, state: 'unknown' });

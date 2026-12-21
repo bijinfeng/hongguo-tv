@@ -249,6 +249,7 @@ fn checkpoint(snapshot: &Value, index: usize, candidates: &[Value]) -> Result<()
 struct History {
     target: String,
     provider: String,
+    playback_only: bool,
     history_only: bool,
     artifacts: PathBuf,
     runtime: PathBuf,
@@ -925,18 +926,24 @@ impl History {
                     .get("content_type")
                     .and_then(Value::as_str)
                     .unwrap_or(content_type_hint);
-                let playable = detail.get("series_id").and_then(Value::as_str) == Some(series_id)
-                    && detail
-                        .get("episodes")
-                        .and_then(Value::as_array)
-                        .is_some_and(|episodes| {
-                            episodes.iter().any(|episode| {
+                let unlocked_episodes: Vec<String> = detail
+                    .get("episodes")
+                    .and_then(Value::as_array)
+                    .map(|episodes| {
+                        episodes
+                            .iter()
+                            .filter(|episode| {
                                 episode.get("locked").and_then(Value::as_bool) != Some(true)
-                                    && episode.get("video_id").is_some_and(|video| {
-                                        !video.is_null() && video.as_str() != Some("")
-                                    })
                             })
-                        });
+                            .filter_map(|episode| episode.get("video_id").and_then(Value::as_str))
+                            .filter(|video_id| !video_id.is_empty())
+                            .take(2)
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let playable = detail.get("series_id").and_then(Value::as_str) == Some(series_id)
+                    && !unlocked_episodes.is_empty();
                 self.push_evidence(
                     "candidateChecks",
                     json!({
@@ -953,6 +960,7 @@ impl History {
                         "provider_id": provider,
                         "title": title,
                         "content_type": content_type,
+                        "episodes": unlocked_episodes,
                     }));
                 }
                 Ok(())
@@ -1011,6 +1019,15 @@ impl History {
         );
         self.evidence.insert("generatedStages".into(), json!([]));
         self.evidence.insert("themes".into(), json!([]));
+        if self.playback_only {
+            let deadline = now_millis() + 300_000;
+            self.theme_deadline = Some(deadline);
+            self.run_playback_journey(&candidates, deadline)?;
+            self.theme_deadline = None;
+            self.evidence.insert("journeyCompleted".into(), json!(true));
+            self.evidence.insert("passed".into(), json!(true));
+            return Ok(());
+        }
         for color_scheme in ["light", "dark"] {
             self.run_theme(color_scheme, &candidates)?;
         }
@@ -1085,6 +1102,89 @@ impl History {
             bail!("Journey completed with recorded playback failures; no uninterrupted acceptance");
         }
         self.evidence.insert("passed".into(), json!(true));
+        Ok(())
+    }
+
+    fn run_playback_journey(&mut self, candidates: &[Value], deadline: u64) -> Result<()> {
+        let candidate = candidates
+            .first()
+            .ok_or_else(|| anyhow!("No real playback candidate"))?;
+        let series_id = candidate
+            .get("series_id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| anyhow!("Real playback candidate has no series_id"))?;
+        let episode2 = candidate
+            .get("episodes")
+            .and_then(Value::as_array)
+            .and_then(|episodes| episodes.get(1))
+            .and_then(Value::as_str)
+            .ok_or_else(|| anyhow!("Real playback candidate lacks a second unlocked episode"))?;
+        self.stage("playback", "light", deadline, PLAYBACK_STEPS)?;
+        let checkpoint = self.library("playback-checkpoint", &[series_id])?;
+        let entry = checkpoint
+            .get("entries")
+            .and_then(Value::as_array)
+            .and_then(|entries| {
+                entries.iter().find(|entry| {
+                    entry.pointer("/drama/series_id").and_then(Value::as_str) == Some(series_id)
+                })
+            })
+            .ok_or_else(|| anyhow!("Real playback did not persist history"))?;
+        let position = entry.get("position").and_then(Value::as_f64).unwrap_or(0.0);
+        let video_id = entry.get("video_id").and_then(Value::as_str).unwrap_or("");
+        if position < 3.0 {
+            bail!("Real playback checkpoint was not persisted: {position}");
+        }
+        if video_id != episode2 {
+            bail!("Real episode switch checkpoint differs: {video_id} vs {episode2}");
+        }
+        self.evidence.insert(
+            "playbackCheckpoint".into(),
+            json!({"position": position, "video_id": video_id}),
+        );
+        self.stop_api()?;
+        self.origin = self.start_api(None)?;
+        runtime_config(Target::Harness, Some(&self.origin), None, root())?;
+        let restarted = self.library("playback-restarted", &[series_id])?;
+        if restarted != checkpoint {
+            bail!("Rust API restart changed real playback history");
+        }
+        let minimum = (position - 1.0).max(0.0).floor() as i64;
+        let steps = PLAYBACK_RESUME_STEPS.replace("__MIN__", &minimum.to_string());
+        self.stage("playback-resume", "light", deadline, &steps)?;
+        let resumed = self.library("playback-resumed-history", &[series_id])?;
+        let resumed_entry = resumed
+            .get("entries")
+            .and_then(Value::as_array)
+            .and_then(|entries| {
+                entries.iter().find(|entry| {
+                    entry.pointer("/drama/series_id").and_then(Value::as_str) == Some(series_id)
+                })
+            })
+            .ok_or_else(|| anyhow!("Real playback resume did not persist history"))?;
+        let resumed_position = resumed_entry
+            .get("position")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
+        let resumed_video = resumed_entry
+            .get("video_id")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if resumed_video != episode2 || resumed_position < position - 1.0 {
+            bail!(
+                "Real playback resume did not advance from checkpoint: {resumed_video}@{resumed_position} vs {episode2}@{position}"
+            );
+        }
+        self.evidence.insert(
+            "playbackResume".into(),
+            json!({
+                "savedPosition": position,
+                "resumedPosition": resumed_position,
+                "video_id": resumed_video,
+            }),
+        );
+        self.evidence
+            .insert("apiRestartVerified".into(), json!(true));
         Ok(())
     }
 
@@ -1504,7 +1604,73 @@ fn statistics_panel_steps() -> &'static str {
   await app.press('id:watch-statistics-close');await app.waitFor('id:history-page',{timeout:budget()});"#
 }
 
+const PLAYBACK_STEPS: &str = r#"  await app.waitFor('id:nav-discover',{timeout:budget()});await app.press('id:nav-discover');
+  await app.waitFor('id:search-input',{timeout:budget()});await app.clear('id:search-input');
+  await app.type('id:search-input',term);await app.submit('id:search-input');
+  const candidate=candidates[0];
+  await app.press(await waitSearchCard(candidate,budget()));
+  await app.waitUntil(()=>app.shows('id:detail-episodes-error')||(app.enabled('id:detail-start')&&!app.shows('id:detail-episodes-loading')),{timeout:budget()});
+  if(app.shows('id:detail-episodes-error'))throw new Error('Real detail failed for '+candidate.series_id);
+  await capture('playback-detail');
+  await app.press('id:detail-start');
+  for(let attempt=0;attempt<2;attempt++){
+   await app.waitUntil(()=>app.shows('text:播放遇到问题')||app.shows('id:player-video'),{timeout:budget(35000)});
+   if(!app.shows('text:播放遇到问题'))break;
+   if(attempt===1)throw new Error('Real playback failed for '+candidate.series_id);
+   await app.press('label:重试');
+  }
+  await app.waitFor('id:player-video',{timeout:budget()});
+  await app.wait(Math.min(3500,budget()));
+  await capture('playback-first-frame');
+  await app.keyboard.press('right');
+  await app.wait(Math.min(1200,budget()));
+  await app.keyboard.press('space');
+  await app.waitFor('label:播放',{timeout:budget()});
+  const afterSeek=clock();
+  if(afterSeek<10)throw new Error('Real seek did not advance playback: '+afterSeek);
+  await capture('playback-seek-paused');
+  record('playback-seek',{series_id:candidate.series_id,afterSeek});
+  const second=candidate.episodes[1];
+  await app.press('id:player-episode-'+second);
+  await app.waitUntil(()=>app.texts().some(text=>text.includes('第 2 集')),{timeout:budget(35000)});
+  await app.wait(Math.min(5000,budget()));
+  await app.keyboard.press('space');
+  await app.waitFor('label:播放',{timeout:budget()});
+  const switched=clock();
+  if(switched<0)throw new Error('Real episode switch did not expose playback position');
+  await capture('playback-switched-paused');
+  record('playback-switch',{series_id:candidate.series_id,episode:2,video_id:second,position:switched});
+  await app.back();
+  await app.waitFor('id:detail-start',{timeout:budget()});
+  await capture('playback-return-detail');"#;
+
+const PLAYBACK_RESUME_STEPS: &str = r#"  await app.press('id:nav-history');await app.waitFor('id:history-page',{timeout:budget()});
+  const candidate=candidates[0];
+  await app.waitFor('id:'+historyId(candidate),{timeout:budget()});
+  await app.press('id:'+historyId(candidate));
+  await app.waitFor('id:detail-start',{timeout:budget()});
+  await app.press('id:detail-start');
+  await app.waitUntil(()=>app.shows('text:播放遇到问题')||app.shows('id:player-video'),{timeout:budget(35000)});
+  if(app.shows('text:播放遇到问题'))throw new Error('Real resume playback failed for '+candidate.series_id);
+  await app.waitFor('id:player-video',{timeout:budget()});
+  await app.wait(Math.min(2500,budget()));
+  await app.keyboard.press('space');
+  await app.waitFor('label:播放',{timeout:budget()});
+  const resumed=clock();
+  if(resumed<__MIN__)throw new Error('Real playback did not resume from checkpoint: '+resumed);
+  await capture('playback-resumed');
+  record('playback-resumed',{series_id:candidate.series_id,resumed});
+  await app.back();"#;
+
 pub fn run(args: &[String]) -> Result<()> {
+    run_internal(args, false)
+}
+
+pub fn run_playback(args: &[String]) -> Result<()> {
+    run_internal(args, true)
+}
+
+fn run_internal(args: &[String], playback_only: bool) -> Result<()> {
     let target = args.first().map(String::as_str).unwrap_or("");
     let live_args = args.get(1..).unwrap_or(&[]);
     let mut anonymous = false;
@@ -1514,7 +1680,7 @@ pub fn run(args: &[String]) -> Result<()> {
     while index < live_args.len() {
         match live_args[index].as_str() {
             "--anonymous-live" => anonymous = true,
-            "--history-only" => history_only = true,
+            "--history-only" if !playback_only => history_only = true,
             "--provider" => {
                 let value = live_args
                     .get(index + 1)
@@ -1558,6 +1724,7 @@ pub fn run(args: &[String]) -> Result<()> {
     evidence.insert("directHistoryWrites".into(), json!(false));
     evidence.insert("manualClock".into(), json!(false));
     evidence.insert("historyOnly".into(), json!(history_only));
+    evidence.insert("playbackOnly".into(), json!(playback_only));
     evidence.insert("apiReads".into(), json!([]));
     evidence.insert("watchStatistics".into(), json!([]));
     evidence.insert("playbackFailures".into(), json!([]));
@@ -1578,6 +1745,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let mut history = History {
         target: target.to_string(),
         provider,
+        playback_only,
         history_only,
         artifacts: artifacts.clone(),
         runtime: runtime.clone(),

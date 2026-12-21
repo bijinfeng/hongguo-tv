@@ -198,6 +198,7 @@ function TvReservationRow(props: {
         <Cover
           src={props.item.cover_fallback || props.item.cover}
           title={title()}
+          compactPlaceholder
           class='w-full h-full'
         />
       </View>

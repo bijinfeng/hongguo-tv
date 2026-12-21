@@ -8,6 +8,8 @@ import type {
 } from '../../contracts/src/index';
 import { CoreError, type CoreTransport } from './index';
 
+const validProviderId = (value: unknown) =>
+  typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const only = (value: Record<string, unknown>, keys: readonly string[]) =>
@@ -83,6 +85,7 @@ function validItem(value: unknown): value is ReservationItem {
     && value.series_id !== undefined
     && record(drama)
     && only(drama, [
+      'provider_id',
       'series_id',
       'title',
       'cover',
@@ -94,6 +97,7 @@ function validItem(value: unknown): value is ReservationItem {
       'tags',
     ])
     && drama.series_id === value.series_id
+    && (drama.provider_id === undefined || validProviderId(drama.provider_id))
     && typeof drama.title === 'string'
     && typeof drama.cover === 'string'
     && typeof drama.intro === 'string'

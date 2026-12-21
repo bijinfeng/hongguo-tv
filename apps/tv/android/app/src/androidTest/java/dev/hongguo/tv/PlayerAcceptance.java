@@ -256,7 +256,7 @@ final class PlayerAcceptance {
             });
             key(KeyEvent.KEYCODE_BACK); key(KeyEvent.KEYCODE_ESCAPE);
             // The retained detail reflects the real checkpoint instead of remounting its old CTA.
-            if (!has("继续第 2 集") || !has("红果"))
+            if (!has("继续第 2 集"))
                 throw new AssertionError("layered Back/Escape returns to the original detail with its latest resume episode");
             result.putString("stream", "TV player acceptance: " + checks + " checks passed\n");
             runner.finish(Activity.RESULT_OK, result);

@@ -14,6 +14,8 @@ const only = (value: Record<string, unknown>, keys: readonly string[]) =>
 const decimalId = (value: unknown) => typeof value === 'string' && /^[1-9][0-9]{0,31}$/.test(value);
 const sameScope = (value: Record<string, unknown>, scope: NotificationQuery) =>
   value.owner_id === scope.owner_id && value.owner_epoch === scope.owner_epoch;
+const validProviderId = (value: unknown) =>
+  typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const short = (value: unknown, max: number) =>
   typeof value === 'string'
   && [...value].length <= max
@@ -34,6 +36,7 @@ function validDrama(value: unknown): boolean {
   if (!record(value)) return false;
   return (
     only(value, [
+      'provider_id',
       'series_id',
       'title',
       'cover',
@@ -45,6 +48,7 @@ function validDrama(value: unknown): boolean {
       'tags',
     ])
     && decimalId(value.series_id)
+    && (value.provider_id === undefined || validProviderId(value.provider_id))
     && short(value.title, 200)
     && typeof value.cover === 'string'
     && short(value.intro, 1024)

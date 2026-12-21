@@ -89,11 +89,11 @@ export function PlayerActions(props: {
               top: -space('lg'),
               right: -space('lg'),
               bottom: -space('lg'),
-              width: space('3xl') * 2,
+              width: space('3xl') * 3,
               pointerEvents: 'none',
               backgroundImage: `linear-gradient(to left, color-mix(in srgb, ${
                 token('cinema')
-              } 72%, transparent), transparent)`,
+              } 86%, transparent), transparent)`,
             }}
           />
         </If>

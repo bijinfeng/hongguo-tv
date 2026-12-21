@@ -275,6 +275,7 @@ function TvHistoryRow(props: {
         <Cover
           src={props.entry.drama.cover_fallback || props.entry.drama.cover}
           title={dramaTitle(props.entry.drama.title)}
+          compactPlaceholder
           class='w-full h-full'
         />
       </View>

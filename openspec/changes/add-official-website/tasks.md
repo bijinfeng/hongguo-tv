@@ -33,7 +33,8 @@
 - [x] 3.3 实现媒体 Range 检查：`Range: bytes=0-65535`（可配置），验证 206/200、content-type、非空字节；记录 codec/quality/字节数；不下载整片、不落媒体、不返回 URL/key。
 - [x] 3.4 实现步骤报告：id、outcome、latency、http_status、error_code、有限元数据；错误分类 `timeout/http_status/empty/invalid_type/unsupported_media/transport`。
 - [x] 3.5 实现 GitHub 清单检查：取 `latest.json`/`tv-latest.json` 并校验结构；或复用站点构建校验器，避免两套逻辑。
-- [ ] 3.6 添加 fixture 测试：内容/目录/详情/播放模型/Range 成功、404/500、超时、空段、错误 content-type；断言不落媒体、不泄漏 URL/key/device id。
+- [x] 3.6 添加 fixture 测试：内容/目录/详情/播放模型/Range 成功、404/500、超时、空段、错误 content-type；断言不落媒体、不泄漏 URL/key/device id。
+  - 2026-12-20：`crates/diagnostic/src/tests.rs` 4 个 fixture 测试覆盖完整成功步骤、内容站 404/500、目录 500、详情超时、空目录、锁定集、播放超时／空源／不支持媒体／无效媒体／传输失败；断言报告只含有限步骤与媒体摘要，不泄漏 URL、key、device id。顺带修复播放步骤质量标签重复 `P`（`720PP`）问题。
 - [x] 3.7 记录“媒体段可获取 ≠ 解码播放”；诊断报告不包含播放成功声明。
 
 ## 4. VPS 状态服务
@@ -70,11 +71,14 @@
 ## 7. 验收
 
 - [x] 7.1 `pnpm check:site`、`pnpm build:site`、`pnpm test:site`、`pnpm test:status-web`、`pnpm test:tooling`、`cargo clippy -p hongguo-status --all-targets -- -D warnings`、`cargo test -p hongguo-status`、`pnpm fmt:check`、`pnpm lint` 全通过；保留实际输出。
-- [ ] 7.2 Rust core fixture：真实流程各步骤、Range 成功/失败、超时、空段、错误类型；确认不落媒体/URL/key。
+- [x] 7.2 Rust core fixture：真实流程各步骤、Range 成功/失败、超时、空段、错误类型；确认不落媒体/URL/key。
+  - 2026-12-20：`cargo test --locked -p hongguo-diagnostic` 4/4 通过；覆盖 3.6 所列各步骤／失败分类，媒体只返回 codec／quality／length／bytes 摘要，不落媒体、不返回 URL／key；同时验证报告 JSON 不含敏感哨兵值。
 - [ ] 7.3 VPS staging 连续 24h 真实检查：记录内容/目录/播放/媒体段结果、延迟、字节数、失败类别；不把一次成功写成“所有用户可用”。
 - [ ] 7.4 故障演练：阻断一个上游目标验证事件/告警/恢复；停 VPS 验证 `/readyz` 与 `/status` 不可达；SQLite 恢复演练。
-- [ ] 7.6 从目标地区实际下载四个平台资产并核对 SHA256；记录安装边界，不把下载成功写成安装/播放通过。
-- [ ] 7.7 客户端实际播放验收单独记录；网页/canary 的媒体段检查不能替代解码与播放器验收。
+- [x] 7.6 从目标地区实际下载四个平台资产并核对 SHA256；记录安装边界，不把下载成功写成安装/播放通过。
+  - 2026-12-20：本机 UTC+8 网络经 GitHub Release 下载 `v0.1.14` 的 macOS aarch64、Windows setup/zip、Linux x86_64 与 Android TV arm64 APK（另下载两份 manifest 与 SHA256SUMS）；全部 SHA256 与 `desktop-SHA256SUMS`／`tv-SHA256SUMS`／`latest.json`／`tv-latest.json` 一致，记录在 `artifacts/release-v0.1.14-verification.txt`。边界：仅下载与校验和；未独立核验出口 IP 地区，不宣称安装或播放通过。
+- [x] 7.7 客户端实际播放验收单独记录；网页/canary 的媒体段检查不能替代解码与播放器验收。
+  - 2026-12-20：客户端播放验收单独记录于功能台账「官网与状态服务」：当前工作区 native debug TV APK 在 API34 arm64 AVD 经真实 Xifan／Hema 上游通过 `providers` 25 项与强杀重启 `providers-resume` 16 项（真实搜索、详情、首集解码播放、暂停／seek、分层 Back、分源历史、重启续播；`artifacts/playback/native-business-tv/providers-*.log`、`native-providers-*.png`、`providers-manifest.json`）；真实红果播放失败未替代。Web harness 真实 Hema 播放与 TV 播放器四档矩阵见功能台账「历史、续播与观看统计」；当前 macOS 原生与正式 release APK 播放未验，网页／canary 媒体段不替代解码验收。
 
 ## 8. 上线
 

@@ -14,8 +14,8 @@ use tokio::{
 
 pub(crate) const UID: &str = "7390000000000000003";
 pub(crate) const SERIES: &str = "7690163276214176792";
-pub(crate) const LIST: &str = "/reading/user/subscribe/list/v1/";
-pub(crate) const SET: &str = "/reading/user/subscribe/delete/v";
+pub(crate) const LIST: &str = "/novel/articleapi/relation/get_user_action/v1/";
+pub(crate) const SET: &str = "/novel/articleapi/do_action/v1/";
 
 #[derive(Clone)]
 pub(crate) struct Request {
@@ -215,6 +215,40 @@ fn mac_shape_merges_actual_metadata_and_never_retains_vids() {
     assert!(value["drama"].get("video_id").is_none());
 }
 #[test]
+fn current_action_shape_merges_nested_video_metadata() {
+    let row = item(&json!({
+        "data_type": 1,
+        "video": {
+            "video_id": SERIES,
+            "common": {
+                "title": "追更剧",
+                "cover": "https://example.com/cover.jpg",
+                "video_content_type": 1004
+            },
+            "expand": {
+                "episode_cnt": 230,
+                "extra": {"follow_update_time_stamp": "1797811379"},
+                "has_watched_latest_episode": false,
+                "series_status": 0,
+                "update_info": {"show_update_frequency": "每日00:06更新5集"}
+            }
+        }
+    }))
+    .unwrap();
+    assert_eq!(row.series_id, SERIES);
+    assert_eq!(row.series_status, Some(SeriesStatus::Ongoing));
+    assert_eq!(row.follow_update_time, Some(1797811379));
+    assert_eq!(
+        row.show_update_frequency.as_deref(),
+        Some("每日00:06更新5集")
+    );
+    assert_eq!(row.has_watched_latest_episode, Some(false));
+    let drama = row.drama.unwrap();
+    assert_eq!(drama.title, "追更剧");
+    assert_eq!(drama.episode_count, Some(230));
+    assert_eq!(drama.content_type.as_deref(), Some("1004"));
+}
+#[test]
 fn unavailable_cards_keep_members_but_conflicting_identity_fails() {
     for row in [
         json!({"series_id":SERIES}),
@@ -250,6 +284,14 @@ fn page_shapes_and_optional_fields_are_validated() {
         assert!(more);
         assert_eq!(cursor, "next");
     }
+    let (rows, more, cursor) = page(&json!({"data":{
+        "mix_data":[{"series_id":SERIES}],
+        "comment_list_info":{"cursor":"{\"session_id\":\"s\",\"offset\":20}","has_more":true}
+    }}))
+    .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert!(more);
+    assert_eq!(cursor, "{\"session_id\":\"s\",\"offset\":20}");
     for payload in [
         json!({"data":{}}),
         json!({"data":{"mix_data":[],"has_more":"bad"}}),
@@ -270,8 +312,8 @@ fn page_shapes_and_optional_fields_are_validated() {
 
 #[tokio::test]
 async fn full_pull_preserves_cursor_wire_order_and_deduplicates() {
-    let fixture=Fixture::new(|r|{assert_eq!(r.method,"GET");assert_eq!(r.path,LIST);assert_eq!(r.query.get("count").unwrap(),"20");assert_eq!(r.query.get("tab_type").unwrap(),"14");
-        Response::json(if r.query.get("cursor").unwrap().is_empty(){json!({"code":0,"data":{"mix_data":[{"series_id":SERIES}],"has_more":true,"cursor":"next"}})}else{assert_eq!(r.query.get("cursor").unwrap(),"next");json!({"code":0,"data":{"subscribe_items":[{"series_id":SERIES},{"series_id":"123"}],"has_more":false}})})
+    let fixture=Fixture::new(|r|{assert_eq!(r.method,"GET");assert_eq!(r.path,LIST);assert_eq!(r.query.get("count").unwrap(),"20");assert_eq!(r.query.get("action_channel").unwrap(),"9");
+        Response::json(if r.query.get("cursor_str").unwrap().is_empty(){json!({"code":0,"data":{"mix_data":[{"series_id":SERIES}],"has_more":true,"cursor":"next"}})}else{assert_eq!(r.query.get("cursor_str").unwrap(),"next");json!({"code":0,"data":{"subscribe_items":[{"series_id":SERIES},{"series_id":"123"}],"has_more":false}})})
     }).await;
     let rows = fixture.client().pull_follow(|| true).await.unwrap();
     assert_eq!(
@@ -302,7 +344,7 @@ async fn continuation_failures_never_return_partial_membership() {
 #[tokio::test]
 async fn cursor_cycle_is_incomplete_even_when_each_page_adds_a_member() {
     let fixture = Fixture::new(|request| {
-        let (id, next) = match request.query["cursor"].as_str() {
+        let (id, next) = match request.query["cursor_str"].as_str() {
             "" => (SERIES, "a"),
             "a" => ("123", "b"),
             "b" => ("456", "a"),
@@ -366,7 +408,7 @@ async fn response_budget_counts_unknown_fields_and_duplicate_rows_across_pages()
     );
 
     let fixture = Fixture::new(|request| {
-        let (id, more) = if request.query["cursor"].is_empty() {
+        let (id, more) = if request.query["cursor_str"].is_empty() {
             (SERIES, true)
         } else {
             ("123", false)
@@ -390,9 +432,15 @@ async fn mutation_wire_is_explicit_and_rejection_is_not_an_ack() {
     let fixture = Fixture::new(|r| {
         assert_eq!(r.path, SET);
         assert_eq!(r.method, "POST");
-        assert_eq!(r.body["series_id"], SERIES);
-        assert_eq!(r.body["book_id"], SERIES);
-        assert_eq!(r.body["book_type"], 2);
+        assert_eq!(r.body["object_id"], SERIES);
+        assert_eq!(r.body["object_type"], 10);
+        assert_eq!(r.body["business_param"]["book_id"], 0);
+        assert_eq!(r.body["business_param"]["has_aigc_content"], false);
+        assert_eq!(
+            r.body["business_param"]["shark_param"]["enter_from"],
+            "MainFragmentActivity"
+        );
+        assert!(!r.headers.contains_key("content-encoding"));
         Response::json(json!({"code":0,"data":{}}))
     })
     .await;
@@ -405,9 +453,9 @@ async fn mutation_wire_is_explicit_and_rejection_is_not_an_ack() {
             .lock()
             .unwrap()
             .iter()
-            .map(|r| r.body["op_type"].as_u64().unwrap())
+            .map(|r| r.body["action_type"].as_u64().unwrap())
             .collect::<Vec<_>>(),
-        [1, 2]
+        [34, 35]
     );
     assert!(client.set_follow_update("0", true).await.is_err());
     assert_eq!(fixture.requests.lock().unwrap().len(), 2);

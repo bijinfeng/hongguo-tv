@@ -923,12 +923,14 @@ pub fn run(args: PassthroughSuite) -> Result<()> {
         "titlebar" => titlebar(args.args),
         "updates" => updates(args.args),
         "smoke" => smoke(args.args),
-        "live-discovery" | "live-history" => crate::live::run(&PassthroughSuite {
-            suite: args.suite,
-            args: args.args,
-        }),
+        "live-discovery" | "live-history" | "live-playback" => {
+            crate::live::run(&PassthroughSuite {
+                suite: args.suite,
+                args: args.args,
+            })
+        }
         other => bail!(
-            "Expected host suite rankings|detail-extras|seasons|player|controls|media|titlebar|updates|smoke|live-discovery|live-history, got {other}"
+            "Expected host suite rankings|detail-extras|seasons|player|controls|media|titlebar|updates|smoke|live-discovery|live-history|live-playback, got {other}"
         ),
     }
 }

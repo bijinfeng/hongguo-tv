@@ -38,8 +38,10 @@
 - [x] 5.1 装配TV四入口外壳和次级页头，接入typed子route与现有NavStack来源；验证隐藏页无重复业务挂载、无焦点／读屏泄漏、请求归属正确、主导航确认才提交，桌面Browse保持原行为。
 - [x] 5.2 还原精选与找剧，组合真实Hero、续播、目录与筛选；对照v4核查字级、密度、完整图片和无重复筛选，验证真实类型／题材／排序与各读取状态。
 - [x] 5.3 还原搜索页面，接入搜索业务组合；在TV遥控和中文IME下验证提交、最近搜索、真实结果、空／失败、分页和精确来源恢复，不展示未经验证的拼音能力。
-- [ ] 5.4 还原详情与播放页面；验证季／演员／相关内容入口、真实可播权限、控制层与分层Back、下一集／季和返回，确认既有媒体／checkpoint协议没有被视觉层替换。
+- [x] 5.4 还原详情与播放页面；验证季／演员／相关内容入口、真实可播权限、控制层与分层Back、下一集／季和返回，确认既有媒体／checkpoint协议没有被视觉层替换。
+  - 2026-12-20：详情／演员／相关／季切换由 `cargo xtask tv rankings run --suite detail-extras --profile all`（light/dark/large-text 53/53/54 项，`artifacts/rankings-ui/android-real-adapter/2026-12-20T10-08-58-695Z`）及 Web live-discovery 真实演员流程覆盖；当前工作区 native debug TV APK 在 API34 arm64 AVD 经真实 Xifan／Hema 上游通过 `providers` 25 项与重启 `providers-resume` 16 项（真实详情、首集解码播放、暂停／seek、分层 Back、分源历史、重启续播，`artifacts/playback/native-business-tv/providers-*.log`、`providers-manifest.json`）；播放器控制层／下一集／锁定后继／返回由 `cargo xtask tv browsing player --profile all` 四档各 32 项、`host media web` 1/1 与 `live-playback` 真实 Hema 检查点覆盖；真实红果 `play/info` 失败保持诚实。
 - [ ] 5.5 从正式TV入口以真实数据完成搜索→详情→播放→返回，保存同数据v4／NSH对照及源码／平台／来源记录；相关回归与三端check＋build通过，更新本批台账／验收证据，未通过真实流程则不宣称P4功能验收完成。
+  - 2026-12-20 进展：当前工作区 native debug TV APK 在 API34 arm64 AVD 经真实 Xifan／Hema 上游完成聚合搜索→来源页签→详情→首集播放→暂停／seek→分层 Back→返回搜索→分源历史，并强杀重启续播（`providers` 25 项、`providers-resume` 16 项；`artifacts/playback/native-business-tv/`）；真实红果搜索／详情可用但播放失败。仍缺同数据 v4／NSH 对照材料与三端 build 冻结证据，5.5 保持未勾选。
 
 ## 6. P5 — 榜单、日历与我的片库页面
 

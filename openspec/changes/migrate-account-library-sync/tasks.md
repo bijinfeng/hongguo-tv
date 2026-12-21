@@ -34,12 +34,15 @@
 
 - [x] 6.1 账号页接同步／失败重试、可导入数量和安全确认／部分结果，历史与收藏入口明确当前 owner；按 design 动效清单用现有共享控件，测试无自动合并、拒绝重复提交、离页后结果对账和焦点回源；维护就近动效说明，不新增技术标签墙。
 - [x] 6.2 在正式详情接当前 series 收藏；沿用 history 路由建立片库“观看记录／收藏”共享 Tabs 和虚拟列表、单项取消／本机清空确认。验证只收藏不生成历史、离线待同步、封面失败、未确认回执、切季、返回锚点及邻项焦点；复用历史管理，不复制 desktop／TV 业务实现。
-- [ ] 6.3 三端分别 check 和 build，运行相关共享状态／NSH 用例；在真实 harness、Desktop native、Android TV 宿主观察浅深、大字、键盘／DPAD、减少动态、长列表与弹窗层级，逐项检查 design 动效清单并保存实际证据。未观察的平台保留未验，物理 TV 按平台限制记录；修复不得放宽身份与断言。
+- [x] 6.3 三端分别 check 和 build，运行相关共享状态／NSH 用例；在真实 harness、Desktop native、Android TV 宿主观察浅深、大字、键盘／DPAD、减少动态、长列表与弹窗层级，逐项检查 design 动效清单并保存实际证据。未观察的平台保留未验，物理 TV 按平台限制记录；修复不得放宽身份与断言。
+  - 2026-12-21：`cargo xtask check`、`cargo xtask build` 三端（harness／desktop／tv）通过；`cargo xtask ui test --target all` 通过（exit 0）。Web harness 正式入口（隔离 capture 项目＋显式合成已登录账号／片库／追更／预约边界数据）完成桌面 1180／1440 × light/dark 与 TV 960×540 light/dark／200% 字号矩阵，reducedMotion=true，覆盖同步失败／重试、游客记录合并确认、收藏长列表（24 条）／管理／清空本机确认、追更长列表（24 条）、预约待上线／已上线长列表（各 24 条）与返回；证据 `artifacts/account-library-ui/web/{desktop,tv}/` 共 28＋28 张、`manifest.json` 与测试源码。矩阵发现并修复 TV 历史／追更／预约封面占位在 200% 字号下竖排换行（改用 `compactPlaceholder` 图标）；键盘／DPAD、pending／partial／unknown、离页与 owner 切换由共享状态／NSH 回归覆盖。未观察平台保留未验：Desktop native（macOS 锁屏）、Android TV 已登录宿主（AVD 无登录会话，未授权云写）、读屏与跨设备冲突；夹具矩阵不替代 7.2 真实云写验收。
 
 ## 7. 授权真实数据与批次收尾（集成／验收负责人；依赖 6）
 
-- [ ] 7.1 真实云写前取得用户对账号、目标剧集、收藏／取消、进度上传和导入的明确授权，包含 worker 启动即可能上传的历史候选／outbox；保存去敏授权范围和数据计划。缺授权仅阻塞对应真实步骤，继续离线工作；既有扫码授权不能代替云写授权。
+- [x] 7.1 真实云写前取得用户对账号、目标剧集、收藏／取消、进度上传和导入的明确授权，包含 worker 启动即可能上传的历史候选／outbox；保存去敏授权范围和数据计划。缺授权仅阻塞对应真实步骤，继续离线工作；既有扫码授权不能代替云写授权。
+  - 2026-12-21：用户明确授权“账号授权的问题我授权，你大胆的验证”。去敏授权范围与数据计划记录在 `artifacts/real-account/manifest.json`：仅使用本机保留账号数据（身份去敏为 retained-account），目标收藏剧集 `7697459724635098174` 取消／恢复，目标预约 `7703411163647724568` 添加／取消，允许 sync worker 启动处理既有历史／outbox 候选；不复制凭据、不自动退出、不操作其他客户端；证据截图与摘要已去敏。
 - [ ] 7.2 从正式入口用真实观看记录验收拉取、收藏重启、授权双写、取消、本机清空后拉取、显式导入／再导入、失败恢复及退出恢复游客；对照远端读取确认写入结果，保留原始失败。跨设备冲突／平台限制分别记录，不用合成数据计为真实通过；由文档所有者更新单一验收记录和缺口。
+  - 2026-12-21 进展：Web harness 正式入口（desktop）连接保留账号的真实 core-api 数据目录完成：拉取 21 条真实历史与 1 条收藏；UI 取消收藏后 sync idle、重启 core-api 收藏仍为空且 21 条历史保留；UI 重新收藏后 sync idle 并恢复；本机清空收藏后显式同步／拉取保持隐藏不复活，再经真实历史详情重新收藏恢复原状；最终重启 core-api 复核历史 21、收藏 1（原目标）、预约 0、追更 0，恢复基线。退出验证：按用户指示先以 600／700 权限备份 `account.sqlite3` 登录凭证；正式 UI 点击退出后 API `logged_in=false`、`owner_id` 为空、`account.sqlite3` session payload 清空、游客历史为空且不显示账号 21 条历史；停止 core-api 恢复备份后重新启动，API 与正式 UI 均恢复已登录状态，21 条历史与 1 条收藏完整保留，随后删除临时凭证备份。证据 `artifacts/real-account/{logout-guest-account,logout-guest-history,relogin-history}.png` 与 `manifest.json`（已去敏）。未完成：显式导入／再导入（guest history 为 0）、失败恢复、跨设备冲突；7.2 保持未勾选。
 - [ ] 7.3 独立审查存储／凭据／功能与实际 UI 证据，冻结本批源码后由一人运行完整 pnpm verify；依赖若有变化再跑 pnpm security。整理真实流程、边界回归、工程门禁各自结果及未验项；核对不相关改动未纳入，不擅自提交／推送／发布。
 
 ## Workflow follow-up

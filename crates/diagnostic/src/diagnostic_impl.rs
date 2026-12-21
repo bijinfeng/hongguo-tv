@@ -4,7 +4,7 @@
 // claim that a fetched media range proves decoding or playback success.
 
 use crate::{
-    catalog::{CatalogClient, CatalogError, FeedParams, FeedQuery},
+    catalog::{CatalogClient, CatalogError, Drama, FeedParams, FeedQuery, FeedResult},
     media::MediaStore,
     playback::{PlaybackClient, PlaybackError, PlaybackRequest, PlaybackSource},
 };
@@ -115,13 +115,63 @@ impl std::fmt::Display for DiagnosticError {
 
 impl std::error::Error for DiagnosticError {}
 
+/// The bounded production operations used by one diagnostic run.
+///
+/// The trait keeps the report mapping testable with deterministic fixtures without replacing the
+/// production clients used by `run`.
+trait DiagnosticSource {
+    async fn discovery(&self) -> Result<(), CatalogError>;
+    async fn feed(&self) -> Result<FeedResult, CatalogError>;
+    async fn detail(&self, series_id: &str) -> Result<Drama, CatalogError>;
+    async fn probe_media(
+        &self,
+        series_id: &str,
+        video_id: &str,
+    ) -> Result<MediaProbe, PlaybackError>;
+}
+
+impl DiagnosticSource for DiagnosticClients {
+    async fn discovery(&self) -> Result<(), CatalogError> {
+        self.catalog.search_discovery().await.map(|_| ())
+    }
+
+    async fn feed(&self) -> Result<FeedResult, CatalogError> {
+        let query = FeedQuery::new(FeedParams::default())?;
+        self.catalog.feed(&query).await
+    }
+
+    async fn detail(&self, series_id: &str) -> Result<Drama, CatalogError> {
+        self.catalog.detail(series_id, None).await
+    }
+
+    async fn probe_media(
+        &self,
+        series_id: &str,
+        video_id: &str,
+    ) -> Result<MediaProbe, PlaybackError> {
+        let request = PlaybackRequest::with_provider(
+            hongguo_provider_hongguo::PROVIDER_ID,
+            series_id,
+            video_id,
+            "1004",
+            "",
+            "default",
+        )?;
+        resolve_media(self, &request).await
+    }
+}
+
 /// Run the complete read-only diagnostic against the production clients.
 pub async fn run(clients: &DiagnosticClients) -> DiagnosticReport {
+    run_source(clients).await
+}
+
+async fn run_source<S: DiagnosticSource>(clients: &S) -> DiagnosticReport {
     let mut steps = Vec::with_capacity(5);
 
     let started = Instant::now();
-    match clients.catalog.search_discovery().await {
-        Ok(_) => steps.push(ok_step(
+    match clients.discovery().await {
+        Ok(()) => steps.push(ok_step(
             "content-site",
             elapsed(started),
             Some("页面解析通过".into()),
@@ -132,15 +182,8 @@ pub async fn run(clients: &DiagnosticClients) -> DiagnosticReport {
         }
     }
 
-    let query = match FeedQuery::new(FeedParams::default()) {
-        Ok(query) => query,
-        Err(error) => {
-            steps.push(catalog_error("catalog-feed", 0, error));
-            return finish(steps, None);
-        }
-    };
     let started = Instant::now();
-    let feed = match clients.catalog.feed(&query).await {
+    let feed = match clients.feed().await {
         Ok(feed) => feed,
         Err(error) => {
             steps.push(catalog_error("catalog-feed", elapsed(started), error));
@@ -165,7 +208,7 @@ pub async fn run(clients: &DiagnosticClients) -> DiagnosticReport {
     };
 
     let started = Instant::now();
-    let drama = match clients.catalog.detail(&series_id, None).await {
+    let drama = match clients.detail(&series_id).await {
         Ok(drama) => drama,
         Err(error) => {
             steps.push(catalog_error("catalog-detail", elapsed(started), error));
@@ -196,37 +239,15 @@ pub async fn run(clients: &DiagnosticClients) -> DiagnosticReport {
         steps.push(skipped("media", "no unlocked episode"));
         return finish(steps, None);
     };
-    let request = match PlaybackRequest::with_provider(
-        hongguo_provider_hongguo::PROVIDER_ID,
-        &series_id,
-        &video_id,
-        "1004",
-        "",
-        "default",
-    ) {
-        Ok(request) => request,
-        Err(error) => {
-            steps.push(DiagnosticStep {
-                id: "playback",
-                outcome: StepOutcome::Failed,
-                latency_ms: 0,
-                http_status: None,
-                error_code: Some(error.code()),
-                detail: Some("上游选集 ID 格式不受播放请求支持".into()),
-            });
-            steps.push(skipped("media", "invalid playback request"));
-            return finish(steps, None);
-        }
-    };
 
     let started = Instant::now();
-    match resolve_media(clients, &request).await {
+    match clients.probe_media(&series_id, &video_id).await {
         Ok(media) => {
             let latency = elapsed(started);
             steps.push(ok_step(
                 "playback",
                 latency,
-                Some(format!("{}P · {}", media.quality, media.codec)),
+                Some(format!("{} · {}", media.quality, media.codec)),
             ));
             steps.push(ok_step(
                 "media",

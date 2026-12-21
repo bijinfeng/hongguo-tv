@@ -197,6 +197,7 @@ function TvFollowRow(props: {
           <Cover
             src={props.item.drama?.cover_fallback || props.item.drama?.cover}
             title={title()}
+            compactPlaceholder
             class='w-full h-full'
           />
         </View>

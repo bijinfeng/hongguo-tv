@@ -292,7 +292,7 @@ async fn admitted_mutation_survives_caller_loss_and_orders_follow_reads_and_othe
     let fixture = wire::Fixture::new(move |r| {
         let mut response = wire::Response::json(if r.path == SET {
             json!({"code":0})
-        } else if r.query.get("tab_type").is_some_and(|v| v == "14") {
+        } else if r.query.get("action_channel").is_some_and(|v| v == "9") {
             wire::membership(false)
         } else {
             list(r, vec![json!({"item_id":ITEM})])
