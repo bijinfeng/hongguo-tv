@@ -1,8 +1,8 @@
 {
   "nsh": {
-    "version": "0.10.0",
-    "commit": "138a434",
-    "embeddingSha256": "d9d15c5fa2893718b47f308d44467ffa748c3b20a48a2e730219576ea9372db8",
+    "version": "0.10.1",
+    "commit": "b799cb0",
+    "embeddingSha256": "0ca6a19943dd2a2bbde5deb31962554875a0c6e41e157e8a350dc4931d68b888",
     "runtime": "android/release"
   },
   "jdk": {

@@ -115,7 +115,10 @@ export function SettingsRow(props: SettingsRowProps) {
   const tvRow = (
     <View
       onLayout={({ bounds }) => {
-        if (bounds.size.width > 0) width.set(bounds.size.width);
+        if (bounds.size.width > 0) {
+          const next = bounds.size.width;
+          queueMicrotask(() => width.set(next));
+        }
       }}
       testID={props.testID}
       class={card() ? 'rounded-md bg-card' : 'w-full'}
@@ -158,7 +161,10 @@ export function SettingsRow(props: SettingsRowProps) {
   return (
     <Item
       onLayout={({ bounds }) => {
-        if (bounds.size.width > 0) width.set(bounds.size.width);
+        if (bounds.size.width > 0) {
+          const next = bounds.size.width;
+          queueMicrotask(() => width.set(next));
+        }
       }}
       testID={props.testID}
       variant={card() ? 'outline' : 'default'}

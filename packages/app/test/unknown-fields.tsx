@@ -117,7 +117,7 @@ export function registerUnknownFieldsTests(
         network: routes([resumeEntry]),
       });
       await app.waitFor('id:home-continue-123');
-      // Resuming from the rail autoplays through the detail route into the player.
+      // Resuming from the rail resolves the playable episode and opens the player directly.
       await app.press('id:home-continue-123');
       await app.waitFor('id:player-controls-back');
       expect(app.shows('id:player-controls-back')).toBe(true);

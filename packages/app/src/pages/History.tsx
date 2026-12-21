@@ -267,15 +267,18 @@ export function WatchStatisticsPanel(props: {
   let previousScope = props.focus.scope();
   effect(() => {
     const scope = props.focus.scope();
-    if (scope !== previousScope) {
-      previousScope = scope;
-      readyScope.set(undefined);
-      returnFocus = undefined;
-      resetOpen.set(false);
-      resetBusy.set(false);
-      localError.set(undefined);
-    }
-    if (props.open) untracked(() => load(false));
+    const open = props.open;
+    untracked(() => {
+      if (scope !== previousScope) {
+        previousScope = scope;
+        readyScope.set(undefined);
+        returnFocus = undefined;
+        resetOpen.set(false);
+        resetBusy.set(false);
+        localError.set(undefined);
+      }
+      if (open) load(false);
+    });
   });
   const days = () => {
     const snapshot = snapshotForOwner();

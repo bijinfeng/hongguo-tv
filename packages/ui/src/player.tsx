@@ -36,6 +36,7 @@ import {
   Text,
   type TextStyle,
   token,
+  untracked,
   View,
   type ViewProps,
   type ViewRef,
@@ -56,6 +57,8 @@ const EPISODE_SETTING_LABEL_WIDTH = 80;
 export function CinemaButton(props: {
   label: string;
   icon?: string;
+  /** The glyph shown while selected; an app's selected state changes the icon, not just its fill. */
+  selectedIcon?: string;
   iconOnly?: boolean;
   /** Transparent resting fill for dismissive actions such as closing the player. */
   quiet?: boolean;
@@ -113,7 +116,7 @@ export function CinemaButton(props: {
     >
       <If when={props.icon && !props.dropdown}>
         <Icon
-          icon={props.icon!}
+          icon={props.selected && props.selectedIcon ? props.selectedIcon : props.icon!}
           class={`${props.iconClass ?? ''} ${focusTextClass()}`}
           size={props.media
             ? controlMetrics('lg').iconSize
@@ -141,6 +144,8 @@ export function CinemaButton(props: {
 export function CinemaRailButton(props: {
   label: string;
   icon: string;
+  /** The glyph shown while selected; an app's selected state changes the icon, not just its fill. */
+  selectedIcon?: string;
   selected?: boolean;
   disabled?: boolean;
   pending?: boolean;
@@ -171,9 +176,9 @@ export function CinemaRailButton(props: {
       }}
     >
       <Icon
-        icon={props.icon}
+        icon={props.selected && props.selectedIcon ? props.selectedIcon : props.icon}
         size={controlMetrics('lg').iconSize + space('xxs')}
-        class={props.selected ? 'text-cinema-foreground fill-current' : 'text-cinema-foreground'}
+        class='text-cinema-foreground'
       />
       <Text
         style={{
@@ -421,12 +426,14 @@ export function CinemaControls(props: {
   effect(() => {
     const visible = props.visible !== false;
     const current = ++revision;
-    if (visible) shown.set(true);
-    void motion.opacity
-      .timing(visible ? 1 : 0, { duration: reduceMotion() ? 0 : motionTokens.base })
-      .then(() => {
-        if (!visible && current === revision) shown.set(false);
-      });
+    untracked(() => {
+      if (visible) shown.set(true);
+      void motion.opacity
+        .timing(visible ? 1 : 0, { duration: reduceMotion() ? 0 : motionTokens.base })
+        .then(() => {
+          if (!visible && current === revision) shown.set(false);
+        });
+    });
   });
   return (
     <CinemaEnabled.Provider value={() => props.visible !== false}>
@@ -708,6 +715,8 @@ export function EpisodeRail(props: {
   height?: number;
   inline?: boolean;
   cinema?: boolean;
+  /** Shared edge when the rail is joined to the picture inside one surface. */
+  joined?: 'left' | 'top';
 }) {
   const cinema = () => props.cinema !== false;
   return (
@@ -715,13 +724,33 @@ export function EpisodeRail(props: {
       testID='player-episode-rail'
       class={props.inline
         ? 'shrink-0'
-        : `shrink-0 overflow-hidden ${
-          cinema() ? 'bg-cinema-control' : 'bg-card border border-border'
+        : `shrink-0 overflow-hidden ${cinema() ? 'bg-cinema-control' : 'bg-card'} ${
+          props.joined === 'left'
+            ? 'border-l'
+            : props.joined === 'top'
+            ? 'border-t'
+            : !cinema()
+            ? 'border border-border'
+            : ''
         }`}
       style={{
         width: props.width,
         ...(props.height ? { height: props.height } : {}),
-        borderRadius: props.inline ? 0 : radius('xl'),
+        ...(props.inline
+          ? { borderRadius: 0 }
+          : props.joined === 'left'
+          ? {
+            borderLeftColor: cinema() ? token('cinema-active') : token('border'),
+            borderTopRightRadius: radius('xl'),
+            borderBottomRightRadius: radius('xl'),
+          }
+          : props.joined === 'top'
+          ? {
+            borderTopColor: cinema() ? token('cinema-active') : token('border'),
+            borderBottomLeftRadius: radius('xl'),
+            borderBottomRightRadius: radius('xl'),
+          }
+          : { borderRadius: radius('xl') }),
       }}
     >
       {props.children}
@@ -742,6 +771,8 @@ export function CinemaStage(props: {
   posterVisible?: boolean;
   /** Height of the picture area; the stage owns no aspect of its own. */
   height: number;
+  /** Outer corners that follow the surrounding frame; joined edges stay square. */
+  corners?: 'all' | 'left' | 'top' | 'none';
   children?: JSX.Element;
 }) {
   const failed = linkedSignal(() => {
@@ -752,7 +783,16 @@ export function CinemaStage(props: {
   return (
     <View
       class='relative overflow-hidden bg-cinema justify-center items-center'
-      style={{ height: props.height, borderRadius: radius('xl') }}
+      style={{
+        height: props.height,
+        ...(props.corners === 'none'
+          ? { borderRadius: 0 }
+          : props.corners === 'left'
+          ? { borderTopLeftRadius: radius('xl'), borderBottomLeftRadius: radius('xl') }
+          : props.corners === 'top'
+          ? { borderTopLeftRadius: radius('xl'), borderTopRightRadius: radius('xl') }
+          : { borderRadius: radius('xl') }),
+      }}
     >
       <If when={showImage()}>
         <View

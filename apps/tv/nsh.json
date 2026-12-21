@@ -2,13 +2,15 @@
   "name": "红果",
   "id": "dev.hongguo.tv",
   "icon": "../../packages/ui/assets/brand/app-icon.png",
-  "version": "0.1.14",
-  "build": 15,
+  "version": "0.1.15",
+  "build": 16,
   "nsh": ">=0.10, <0.11",
   "rust": "native",
   "theme": "../../packages/ui/theme.tv.json",
   "appearance": "system",
-  "timeZones": ["Asia/Shanghai"],
+  "timeZones": [
+    "Asia/Shanghai"
+  ],
   "capabilities": {
     "network": {
       "hosts": [
@@ -22,7 +24,9 @@
       ]
     },
     "openUrl": {
-      "schemes": ["https"]
+      "schemes": [
+        "https"
+      ]
     },
     "host": [
       "update.info",

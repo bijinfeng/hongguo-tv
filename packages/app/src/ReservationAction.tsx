@@ -1,6 +1,5 @@
 import { cleanup, effect, signal, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
-import { CalendarDays } from 'nsh-icon-lucide';
 
 import {
   AccountActionButton,
@@ -11,6 +10,7 @@ import {
 } from './FollowAction';
 import { createPersonalPageFocus, personalAccountScope } from './business-row';
 import { sameReservationTarget } from './pages/reservation-labels';
+import { actionIcons } from './action-icons';
 import type { ReservationTarget } from '../../core-client/src/index';
 import type { Store } from './store';
 
@@ -110,7 +110,8 @@ export function ReservationAction(
       variant={actionVariant(props)}
       testID={props.testID}
       label={label()}
-      icon={CalendarDays}
+      icon={actionIcons.reservation.idle}
+      selectedIcon={actionIcons.reservation.selected}
       selected={membership() === true}
       pending={pending()}
       buttonRef={setActionRef}

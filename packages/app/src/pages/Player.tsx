@@ -33,6 +33,7 @@ import { createSeasonDetail, seasonEpisode } from '../season-detail';
 import { ThemeScope } from 'nsh-longbridge';
 import {
   BackButton,
+  border,
   cinemaBackdropFilter,
   CinemaButton,
   CinemaChips,
@@ -199,6 +200,21 @@ export function Player(props: {
     );
   };
   const stacked = () => stackedPlayer(playerWidth()) || compactEpisodes();
+  const joinedRail = () =>
+    props.layout.transport && !fullScreen() && !compactEpisodes() && (stacked() || railOpen());
+  const mediaCorners = (): 'all' | 'left' | 'top' | 'none' => {
+    if (tv || fullScreen()) return 'none';
+    if (!joinedRail()) return 'all';
+    return stacked() ? 'top' : 'left';
+  };
+  const mediaCornerRadius = () => {
+    const corners = mediaCorners();
+    if (corners === 'none') return { borderRadius: 0 };
+    if (corners === 'all') return { borderRadius: radius('xl') };
+    return corners === 'top'
+      ? { borderTopLeftRadius: radius('xl'), borderTopRightRadius: radius('xl') }
+      : { borderTopLeftRadius: radius('xl'), borderBottomLeftRadius: radius('xl') };
+  };
   /** The portrait picture reads from window height in the theatre; full screen owns the window. */
   const stageHeight = () =>
     fullScreen()
@@ -701,13 +717,16 @@ export function Player(props: {
       detail={seasonDetail}
       drama={props.drama}
       episode={props.episode}
-      width={stacked() ? contentWidth() : playerRailWidth()}
+      width={stacked()
+        ? contentWidth() - (joinedRail() && !dark() ? border * 2 : 0)
+        : playerRailWidth()}
       height={!compact && !stacked() ? stageHeight() : undefined}
       stacked={stacked()}
       compact={compact}
       playingIdentity={playingIdentity()}
       resume={props.store.resume}
       cinema={dark()}
+      joined={joinedRail() ? (stacked() ? 'top' : 'left') : undefined}
       onBrowse={cancelSuccessor}
       onSelect={selectEpisode}
       onClose={compact || stacked() ? undefined : closeRail}
@@ -759,8 +778,21 @@ export function Player(props: {
         }}
       >
         <View
-          class={tv || fullScreen() ? 'w-full' : stacked() ? 'flex-col' : 'flex-row items-start'}
-          style={tv ? { height: '100%' } : { gap: space('lg') }}
+          testID='player-theatre'
+          class={tv || fullScreen()
+            ? 'w-full'
+            : joinedRail()
+            ? `${stacked() ? 'flex-col' : 'flex-row'} overflow-hidden ${
+              dark() ? 'bg-cinema-control' : 'border border-border bg-card'
+            }`
+            : stacked()
+            ? 'flex-col'
+            : 'flex-row items-start'}
+          style={{
+            ...(tv ? { height: '100%' } : {}),
+            ...(joinedRail() ? { borderRadius: radius('xl') } : {}),
+            gap: tv || fullScreen() || joinedRail() ? 0 : space('lg'),
+          }}
         >
           <View
             class={tv || fullScreen() || stacked() ? 'w-full min-w-0' : 'flex-1 min-w-0'}
@@ -772,7 +804,7 @@ export function Player(props: {
               onMouseMove={tv ? undefined : revealControls}
               style={{
                 height: tv ? '100%' : undefined,
-                borderRadius: tv || fullScreen() ? 0 : radius('xl'),
+                ...mediaCornerRadius(),
               }}
             >
               <CinemaStage
@@ -782,6 +814,7 @@ export function Player(props: {
                 imageTitle={dramaTitle(props.drama.title)}
                 posterVisible={!loaded()}
                 height={tv ? windowSize().height : stageHeight()}
+                corners={mediaCorners()}
               >
                 <View class='absolute inset-0'>
                   <Each of={media() ? [media()!] : []} key={(value) => value.revision}>
@@ -951,7 +984,12 @@ export function Player(props: {
                   <If when={preparing() || buffering() || error() || completed()}>
                     <View
                       class='absolute inset-0 items-center justify-center bg-cinema/70 p-6'
-                      style={{ backdropFilter: cinemaBackdropFilter }}
+                      // Own the frame's radius here: on Web a backdrop-filter layer escapes the
+                      // parent's rounded clip and would show square corners over the picture.
+                      style={{
+                        backdropFilter: cinemaBackdropFilter,
+                        ...mediaCornerRadius(),
+                      }}
                     >
                       <View
                         class='items-center w-full'
@@ -1324,9 +1362,9 @@ export function Player(props: {
                 </CinemaControls>
               </If>
             </View>
-            <If when={props.layout.transport && !fullScreen() && stacked()}>
+            <If when={props.layout.transport && !fullScreen() && compactEpisodes()}>
               <View style={{ paddingTop: space('md') }}>
-                <If when={compactEpisodes()}>{desktopEpisodes(true)}</If>
+                {desktopEpisodes(true)}
               </View>
             </If>
             <If when={props.store.warning()}>

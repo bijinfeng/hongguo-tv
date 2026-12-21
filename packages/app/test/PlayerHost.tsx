@@ -161,10 +161,10 @@ export function registerPlayerHost(
         if (reducedMotion) {
           expect(Math.abs(frame.x - rail.x)).toBeLessThan(2);
           expect(Math.abs(frame.width - rail.width)).toBeLessThan(2);
-          expect(rail.y).toBeGreaterThan(frame.y + frame.height);
+          expect(Math.abs(rail.y - (frame.y + frame.height))).toBeLessThan(1);
         } else {
           expect(Math.abs(frame.y - rail.y)).toBeLessThan(2);
-          expect(rail.x).toBeGreaterThan(frame.x + frame.width);
+          expect(Math.abs(rail.x - (frame.x + frame.width))).toBeLessThan(1);
           expect(Math.abs(rail.height - frame.height)).toBeLessThan(2);
           expect(rail.clipped).toBe(false);
           expect(app.shows('id:player-episode-story')).toBe(true);

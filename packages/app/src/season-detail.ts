@@ -143,7 +143,7 @@ const completeExtras = (drama: Drama): drama is SeriesDetail => {
 };
 
 /** Old detail endpoint fixtures omitted both arrays; endpoint completion still means they were read. */
-function normalizeDetail(drama: Drama, selected: Drama): SeriesDetail | undefined {
+export function normalizeDetail(drama: Drama, selected: Drama): SeriesDetail | undefined {
   if (!validDetail(drama, selected)) return;
   const detail = drama as Partial<SeriesDetail>;
   if (
@@ -218,6 +218,33 @@ function normalizeDetail(drama: Drama, selected: Drama): SeriesDetail | undefine
     });
   }
   return { ...drama, actors, related };
+}
+
+/** The one normalized merge used by the detail page and direct playback resolution. */
+export function mergeSeriesDetail(current: Drama, detail: SeriesDetail): SeriesDetail {
+  return {
+    ...current,
+    ...detail,
+    content_type: detail.content_type ?? current.content_type,
+    title: detail.title || current.title,
+    cover: detail.cover || current.cover,
+    cover_fallback: detail.cover_fallback || current.cover_fallback,
+    intro: detail.intro || current.intro,
+    tags: detail.tags ?? current.tags,
+  };
+}
+
+export function seriesDetailUrl(drama: Drama): string | undefined {
+  const provider = sourceProviderId(drama);
+  if (
+    !validSeriesId(provider, drama.series_id)
+    || drama.content_type === '1003'
+  ) {
+    return;
+  }
+  return `/api/v1/series/detail?series_id=${encodeURIComponent(drama.series_id)}&content_type=${
+    encodeURIComponent(drama.content_type ?? '')
+  }&provider_id=${encodeURIComponent(provider)}`;
 }
 
 /** Read-only browsing details; media, history and playback identity belong to the page. */
@@ -302,18 +329,7 @@ export function createSeasonDetail(
       if (!owns() || !current) return;
       const detail = normalizeDetail(result, current);
       if (!detail) throw new Error('Season detail identity mismatch');
-      cache.set(
-        new Map(cache()).set(context.key, {
-          ...current,
-          ...detail,
-          content_type: detail.content_type ?? current.content_type,
-          title: detail.title || current.title,
-          cover: detail.cover || current.cover,
-          cover_fallback: detail.cover_fallback || current.cover_fallback,
-          intro: detail.intro || current.intro,
-          tags: detail.tags ?? current.tags,
-        }),
-      );
+      cache.set(new Map(cache()).set(context.key, mergeSeriesDetail(current, detail)));
     } catch (error) {
       if (owns()) {
         failure.set({

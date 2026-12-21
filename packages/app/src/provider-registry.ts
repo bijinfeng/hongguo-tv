@@ -1,4 +1,4 @@
-import { cleanup, effect, signal } from 'nsh';
+import { cleanup, effect, signal, untracked } from 'nsh';
 import type {
   captureRequest,
   ProviderCapabilities,
@@ -78,9 +78,11 @@ export function createProviderRegistry(
 
   effect(() => {
     if (!active()) return;
-    if (started) return;
-    started = true;
-    void read();
+    untracked(() => {
+      if (started) return;
+      started = true;
+      void read();
+    });
   });
   cleanup(() => {
     disposed = true;

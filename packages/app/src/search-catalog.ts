@@ -1,4 +1,4 @@
-import { batch, cleanup, effect, signal } from 'nsh';
+import { batch, cleanup, effect, signal, untracked } from 'nsh';
 import { t } from 'nsh/i18n';
 import {
   aggregateSearch,
@@ -351,21 +351,24 @@ export function createProviderSearch(options: {
     // Search waits for the host's source snapshot so the first query does not fire once for a
     // guessed default and again after the real Provider list arrives.
     const registryState = options.registryState();
-    if (!term) {
-      cancel();
-      loadedKey.set('');
-      committedKey.set('');
-      groups.set([]);
-      single.set(undefined);
-      globalError.set(undefined);
-      return;
-    }
-    if (registryState === 'idle' || registryState === 'loading') {
-      loading.set(true);
-      return;
-    }
-    if (loadedKey() === keyNow) return;
-    void start(term);
+    const alreadyLoaded = loadedKey() === keyNow;
+    untracked(() => {
+      if (!term) {
+        cancel();
+        loadedKey.set('');
+        committedKey.set('');
+        groups.set([]);
+        single.set(undefined);
+        globalError.set(undefined);
+        return;
+      }
+      if (registryState === 'idle' || registryState === 'loading') {
+        loading.set(true);
+        return;
+      }
+      if (alreadyLoaded) return;
+      void start(term);
+    });
   });
   cleanup(() => {
     disposed = true;

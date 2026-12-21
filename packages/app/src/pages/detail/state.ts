@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { cleanup, effect, lifecycle, signal, type ViewRef } from 'nsh';
+import { cleanup, effect, lifecycle, signal, untracked, type ViewRef } from 'nsh';
 import { createSeasonDetail, seasonEpisode } from '../../season-detail';
 import { createSeasons } from '../../seasons';
 import { createDetailFavorite } from '../../detail-favorite';
@@ -14,8 +14,6 @@ export type DetailPageProps = {
   drama: Drama;
   store: Store;
   active?: boolean;
-  /** The caller asked for playback; the page starts the first playable episode once. */
-  autoplay?: boolean;
 };
 
 /** The shared detail state consumed by the Desktop and TV views. */
@@ -37,13 +35,11 @@ export function createDetailPageState(props: DetailPageProps) {
   const reservationOwner = {};
 
   effect(() => {
-    props.store.reservationDetailActive(
-      reservationOwner,
-      active()
-        && lifecycle() === 'active'
-        && seasons.availability() === 'upcoming'
-        && !!seasons.selected()?.reservation_id,
-    );
+    const detailActive = active()
+      && lifecycle() === 'active'
+      && seasons.availability() === 'upcoming'
+      && !!seasons.selected()?.reservation_id;
+    untracked(() => props.store.reservationDetailActive(reservationOwner, detailActive));
   });
   cleanup(() => props.store.reservationDetailActive(reservationOwner, false));
 
@@ -61,7 +57,7 @@ export function createDetailPageState(props: DetailPageProps) {
     () => active() && lifecycle() === 'active',
   );
 
-  const segment = signal(0);
+  const chosenSegment = signal<{ key: string; value: number } | undefined>(undefined);
   const pageSize = 24;
   const resume = () => props.store.resume(current());
   const episodes = () => browse.drama()?.episodes ?? [];
@@ -76,32 +72,27 @@ export function createDetailPageState(props: DetailPageProps) {
     );
   const startEpisode = () => saved() ?? episodes().find((episode) => !episode.locked);
 
-  // A season change owns the browse segment. A user-selected range must survive later detail
-  // metadata updates, while a fresh season follows its saved episode once.
-  let initialized = '';
-  let selected = '';
-  let segmentChosen = false;
-  effect(() => {
-    const key = JSON.stringify([
+  // A user-selected range survives later detail metadata updates, while a fresh season follows
+  // its saved episode. Deriving this avoids synchronizing signals from an effect.
+  const segmentKey = () =>
+    JSON.stringify([
       dramaIdentity(current()),
       seasons.selectedId(),
       current().content_type ?? '',
     ]);
-    if (selected !== key) {
-      selected = key;
-      initialized = '';
-      if (!segmentChosen) segment.set(0);
-    }
-    if (!browse.drama() || initialized === key) return;
-    initialized = key;
+  const savedSegment = () => {
     const index = episodes().findIndex((episode) =>
       episodeMatches(episode, {
         provider_id: resume()?.drama.provider_id,
         video_id: resume()?.video_id,
       })
     );
-    if (!segmentChosen) segment.set(Math.max(0, Math.floor(index / pageSize)));
-  });
+    return Math.max(0, Math.floor(index / pageSize));
+  };
+  const segment = () => {
+    const chosen = chosenSegment();
+    return chosen?.key === segmentKey() ? chosen.value : savedSegment();
+  };
 
   const play = (episode: Episode, source?: ViewRef) => {
     const drama = browse.drama();
@@ -119,15 +110,6 @@ export function createDetailPageState(props: DetailPageProps) {
     props.store.noteFocusIntent();
     props.store.play(drama, member, source);
   };
-
-  let autoplayed = false;
-  effect(() => {
-    if (!props.autoplay || autoplayed || !active() || lifecycle() !== 'active') return;
-    const episode = startEpisode();
-    if (!episode) return;
-    autoplayed = true;
-    play(episode);
-  });
 
   const startLabel = () =>
     seasons.availability() === 'upcoming'
@@ -182,22 +164,11 @@ export function createDetailPageState(props: DetailPageProps) {
     segment,
     pageSize,
     onSeasonChange() {
-      segmentChosen = false;
+      chosenSegment.set(undefined);
       props.store.noteFocusIntent();
     },
     setSegment(value: number) {
-      segmentChosen = true;
-      segment.set(value);
-    },
-    locateSegment() {
-      const index = episodes().findIndex((episode) =>
-        episodeMatches(episode, {
-          provider_id: resume()?.drama.provider_id,
-          video_id: resume()?.video_id,
-        })
-      );
-      if (index < 0) return;
-      segment.set(Math.floor(index / pageSize));
+      chosenSegment.set({ key: segmentKey(), value });
     },
     play,
   };

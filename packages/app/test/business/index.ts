@@ -1,3 +1,4 @@
+import { registerActionIconTests } from './action-icons.test';
 import { registerAccountLibraryStoreTests } from './account-library-store.test';
 import { registerApplicationPureTests } from './application.test';
 import { registerAccountStateTests } from './account-state.test';
@@ -26,6 +27,7 @@ import { registerUpdatesHostTests } from './updates-host.test';
 
 /** Pure package regressions; generated `SharedCore` imports this once per `ui test` invocation. */
 export function registerBusinessTests() {
+  registerActionIconTests();
   registerApplicationPureTests();
   registerLocalizationPureTests();
   registerDomainLabelTests();

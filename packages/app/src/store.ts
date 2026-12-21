@@ -1,5 +1,5 @@
 import type { InputRef } from 'nsh-longbridge';
-import { batch, cleanup, effect, lifecycle, resource, signal, type ViewRef } from 'nsh';
+import { batch, cleanup, effect, lifecycle, resource, signal, untracked, type ViewRef } from 'nsh';
 import type { ProductTarget } from '../../ui/src/index';
 import { createNavStack } from 'nsh/base';
 import {
@@ -35,6 +35,7 @@ import { createCalendar } from './calendar';
 import { createRankings } from './rankings';
 import { isPlaybackCommand, type PlaybackCommand, type PlaybackCommandSource } from './playback';
 import { createWatchStatisticsState } from './watch-statistics-state';
+import { resolveResumeTarget } from './resume-target';
 import {
   type BackContext,
   createCompatibilityPolicy,
@@ -59,7 +60,7 @@ export type Section =
 export type PageProviderKey = 'home' | 'discover' | 'calendar' | 'rankings';
 export type Route =
   | { name: 'browse' }
-  | { name: 'detail'; drama: Drama; autoplay?: boolean }
+  | { name: 'detail'; drama: Drama }
   | { name: 'actor'; providerId: string; actorId: string; title: string }
   | { name: 'player'; drama: Drama; episode: Episode }
   | { name: 'account'; openLogin?: boolean }
@@ -84,6 +85,14 @@ export function createStore(
     nav.routes().at(-1)?.name === 'browse' && section() === name;
   const playing = () => nav.routes().at(-1)?.name === 'player';
   const sources = new Map<number, () => void>();
+  let watchRevision = 0;
+  let watchAbort: AbortController | undefined;
+  const cancelWatch = () => {
+    watchRevision++;
+    watchAbort?.abort();
+    watchAbort = undefined;
+  };
+  cleanup(cancelWatch);
   // Root personal pages share a route depth; detail-card sources must not replace Mine's origin.
   let personalReturn: (() => void) | undefined;
   /** The TV update dialog is app-root state: it can open over any page, including from home. */
@@ -241,7 +250,10 @@ export function createStore(
   let latestAccount: Account | undefined;
   const history = createLibraryState(request, () => latestAccount);
   const library = history.library;
-  effect(() => history.setActive(lifecycle() === 'active'));
+  effect(() => {
+    const on = lifecycle() === 'active';
+    untracked(() => history.setActive(on));
+  });
   let accountRevision = 0;
   const account = resource(async ({ signal }) => {
     const revision = accountRevision;
@@ -418,7 +430,12 @@ export function createStore(
       .filter((entry) => entry.last_played_at)
       .slice()
       .sort((a, b) => b.last_played_at! - a.last_played_at!);
+  const resumeEntry = (drama: Drama) =>
+    library()?.entries.find(
+      (entry) => dramaIdentity(entry.drama) === dramaIdentity(drama),
+    );
   const navigate = (next: Section, returnToMine?: () => void) => {
+    cancelWatch();
     personalReturn =
       target === 'tv' && ['history', 'following', 'reservations', 'notifications'].includes(next)
         ? returnToMine
@@ -512,7 +529,8 @@ export function createStore(
     reservationDetailActive(owner: object, value: boolean) {
       if (value) reservationDetails.add(owner);
       else reservationDetails.delete(owner);
-      reservationDetailActive.set(reservationDetails.size > 0);
+      const active = reservationDetails.size > 0;
+      untracked(() => reservationDetailActive.set(active));
     },
     retryFavorite: history.retryFavorite,
     hostFocus: () => hostFocus(),
@@ -538,6 +556,7 @@ export function createStore(
     navigate,
     handleCalendarBack,
     back() {
+      cancelWatch();
       const preflight = resolveBackPreflight({
         calendarBack: handleCalendarBack,
         playing,
@@ -741,6 +760,7 @@ export function createStore(
       sources.set(nav.routes().length, restore);
     },
     play(drama: Drama, episode: Episode, origin?: ViewRef) {
+      cancelWatch();
       if (origin) sources.set(nav.routes().length, () => origin.focus());
       nav.push({ name: 'player', drama, episode });
     },
@@ -848,26 +868,56 @@ export function createStore(
       return true;
     },
     open(drama: Drama, origin?: () => void) {
+      cancelWatch();
       suggestions.dismiss();
       if (origin) sources.set(nav.routes().length, origin);
       nav.push({ name: 'detail', drama });
     },
-    /** Opens the detail page and starts playback once its episodes arrive. */
-    watch(drama: Drama, origin?: () => void) {
+    /** Resolves what to play and opens the player directly, falling back to detail for recovery. */
+    async watch(drama: Drama, origin?: () => void) {
+      cancelWatch();
       suggestions.dismiss();
       if (origin) sources.set(nav.routes().length, origin);
-      nav.push({ name: 'detail', drama, autoplay: true });
+      const revision = watchRevision;
+      const depth = nav.routes().length;
+      const route = nav.routes().at(-1);
+      const controller = new AbortController();
+      watchAbort = controller;
+      let target;
+      try {
+        target = await resolveResumeTarget(
+          request,
+          drama,
+          resumeEntry(drama),
+          controller.signal,
+        );
+      } catch (failure) {
+        if (controller.signal.aborted || revision !== watchRevision) return;
+        target = { kind: 'detail' } as const;
+      } finally {
+        if (watchAbort === controller) watchAbort = undefined;
+      }
+      if (
+        revision !== watchRevision
+        || controller.signal.aborted
+        || nav.routes().length !== depth
+        || nav.routes().at(-1) !== route
+      ) {
+        return;
+      }
+      if (target.kind === 'player') {
+        nav.push({ name: 'player', drama: target.drama, episode: target.episode });
+      } else {
+        nav.push({ name: 'detail', drama });
+      }
     },
     openActor(actorId: string, title: string, origin?: () => void, providerId = 'hongguo') {
+      cancelWatch();
       suggestions.dismiss();
       if (origin) sources.set(nav.routes().length, origin);
       nav.push({ name: 'actor', providerId, actorId, title });
     },
-    resume(drama: Drama) {
-      return library()?.entries.find(
-        (entry) => dramaIdentity(entry.drama) === dramaIdentity(drama),
-      );
-    },
+    resume: resumeEntry,
     save(drama: Drama, episode: Episode, position: number, duration: number, completed = false) {
       const owner = library()?.owner_id ?? '';
       const change: HistoryChange = {

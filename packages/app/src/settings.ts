@@ -1,4 +1,13 @@
-import { type Accessor, batch, cleanup, effect, setColorScheme, signal, Storage } from 'nsh';
+import {
+  type Accessor,
+  batch,
+  cleanup,
+  effect,
+  setColorScheme,
+  signal,
+  Storage,
+  untracked,
+} from 'nsh';
 import { bindDiagnosticsConsent } from './diagnostics';
 import {
   applyLanguage,
@@ -269,7 +278,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     revision++;
   });
   effect(() => {
-    void load();
+    untracked(() => void load());
   });
   // Report sites live in feature modules far from here; they read this one signal.
   bindDiagnosticsConsent(() => diagnosticsReporting());

@@ -11,6 +11,15 @@ export const dramaIdentityMaybe = (drama?: Drama) => (drama ? dramaIdentity(dram
 export const episodeIdentity = (drama: Drama, episode: Episode) =>
   `${dramaIdentity(drama)}:${episode.video_id}`;
 
+/** A saved or selected episode matches only within the same Provider namespace. */
+export const episodeMatches = (
+  episode: Episode,
+  candidate?: { provider_id?: string; video_id?: string },
+) =>
+  !!candidate?.video_id
+  && providerId(episode) === (candidate.provider_id ?? 'hongguo')
+  && episode.video_id === candidate.video_id;
+
 export const actorIdentity = (provider: string, actorId: string) => `${provider}:${actorId}`;
 
 export function validNativeId(provider: string, value: unknown): value is string {
