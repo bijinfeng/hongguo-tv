@@ -40,6 +40,7 @@ export function registerFollowClientTests() {
           show_update_frequency: '每周更新',
           follow_update_time: 0,
           drama: {
+            provider_id: 'hongguo',
             series_id: series,
             title: '真实可选字段',
             cover: '',
@@ -101,6 +102,26 @@ export function registerFollowClientTests() {
       { series_id: series, show_update_frequency: 'x\nsecret' },
       { series_id: series, drama: null },
       { series_id: series, drama: { series_id: '456', title: '', cover: '', intro: '' } },
+      {
+        series_id: series,
+        drama: {
+          provider_id: 1,
+          series_id: series,
+          title: '',
+          cover: '',
+          intro: '',
+        },
+      },
+      {
+        series_id: series,
+        drama: {
+          provider_id: 'Bad Provider',
+          series_id: series,
+          title: '',
+          cover: '',
+          intro: '',
+        },
+      },
       {
         series_id: series,
         drama: { series_id: series, title: '', cover: '', intro: '', episodes: [] },

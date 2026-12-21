@@ -1377,6 +1377,8 @@ dependencies = [
  "hongguo-provider-hongguo",
  "hongguo-provider-runtime",
  "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

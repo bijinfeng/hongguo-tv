@@ -150,7 +150,6 @@ export function createNotificationsState(
       if (!nextVisible && visible) {
         cancelRead();
         invalidateWrite();
-        if (snapshot()) stale.set(true);
         const pending = mutation();
         if (pending?.state === 'pending') {
           mutation.set({ ...pending, state: 'unknown' });

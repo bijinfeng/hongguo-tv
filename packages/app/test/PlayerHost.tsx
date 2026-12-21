@@ -1,4 +1,4 @@
-import { expect, test } from 'nsh/test';
+import { expect, type StubRequest, type StubResponse, test } from 'nsh/test';
 import { open } from './open';
 import { TITLE_BAR_HEIGHT } from '../src/desktop/title-bar-metrics';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
@@ -35,6 +35,89 @@ export function registerPlayerHost(
         cover: '',
         episodes,
       };
+      const fixture = (request: StubRequest): StubResponse => {
+        const url = new URL(request.url);
+        const ok = (data: unknown) => ({ body: { ok: true, data } });
+        if (url.pathname.endsWith('/library')) {
+          return ok({ owner_id: '', favorites: [], entries: [] });
+        }
+        if (url.pathname.endsWith('/account')) {
+          return ok({
+            logged_in: false,
+            sync: { state: 'local', pending: 0 },
+            qr_login_available: false,
+          });
+        }
+        if (
+          url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions'
+        ) {
+          return ok({ items: [] });
+        }
+        if (url.pathname === '/api/v1/search/discovery') {
+          return ok({ guesses: [], boards: [] });
+        }
+        if (url.pathname === '/api/v1/search') {
+          return ok({
+            provider_id: 'hongguo',
+            items: [drama],
+            has_more: false,
+            next_offset: 0,
+            source: 'app',
+          });
+        }
+        if (url.pathname === '/api/v1/category') {
+          return ok({
+            items: [],
+            filters: [],
+            has_more: false,
+            session_id: 'fixture',
+            next_offset: 0,
+          });
+        }
+        if (url.pathname.endsWith('/series/detail')) return ok(drama);
+        if (url.pathname === '/api/v1/providers') {
+          return ok({
+            providers: [{
+              provider_id: 'hongguo',
+              display_name: '红果',
+              protocol_version: 1,
+              enabled: true,
+              trust: 'builtin',
+              publisher: 'host',
+              version: '1.0.0',
+              capabilities: {
+                detail: true,
+                episodes: true,
+                playback_resolve: true,
+                search: true,
+                browse: true,
+                suggestions: true,
+                seasons: true,
+                rankings: true,
+                calendar: true,
+                account: true,
+                share_resolve: false,
+              },
+              routes: [{ route_id: 'hongguo.app', kind: 'app', priority: 1, enabled: true }],
+            }],
+          });
+        }
+        if (
+          url.pathname === '/api/v1/series/seasons'
+          && request.method === 'GET'
+          && url.searchParams.get('series_id') === '123'
+          && (url.searchParams.get('provider_id') ?? 'hongguo') === 'hongguo'
+          && [...url.searchParams.keys()].every((key) =>
+            key === 'series_id' || key === 'provider_id'
+          )
+        ) {
+          return ok({ items: [] });
+        }
+        if (url.pathname.endsWith('/play/info')) {
+          return { status: 503, body: { ok: false, error: '测试媒体未提供，请重试' } };
+        }
+        return { status: 404, body: { ok: false, error: 'Unknown fixture' } };
+      };
       const app = await open(entry, {
         ...(target === 'android'
           ? {}
@@ -50,35 +133,7 @@ export function registerPlayerHost(
             },
           }
           : {}),
-        network: {
-          '*': (request) => {
-            const url = new URL(request.url);
-            const ok = (data: unknown) => ({ body: { ok: true, data } });
-            if (url.pathname.endsWith('/library')) {
-              return ok({ owner_id: '', favorites: [], entries: [] });
-            }
-            if (url.pathname.endsWith('/account')) {
-              return ok({
-                logged_in: false,
-                sync: { state: 'local', pending: 0 },
-                qr_login_available: false,
-              });
-            }
-            if (url.pathname.endsWith('/search')) return ok({ items: [drama], has_more: false });
-            if (url.pathname.endsWith('/series/detail')) return ok(drama);
-            if (
-              url.pathname === '/api/v1/series/seasons'
-              && request.method === 'GET'
-              && url.search === '?series_id=123'
-            ) {
-              return ok({ items: [] });
-            }
-            if (url.pathname.endsWith('/play/info')) {
-              return { status: 503, body: { ok: false, error: '测试媒体未提供，请重试' } };
-            }
-            return { status: 404, body: { ok: false, error: 'Unknown fixture' } };
-          },
-        },
+        network: { '*': fixture, 'POST *': fixture },
       });
       if (target !== 'android') {
         await app.setViewport(reducedMotion ? 600 : 1440, reducedMotion ? 720 : 1000);
@@ -198,11 +253,14 @@ export function registerPlayerHost(
         await app.screenshot(`${artifacts}/episode-panel-light-${suffix}.png`);
         await app.setColorScheme('dark');
         await app.press('label:关闭选集');
+        await app.waitFor('label:关闭选集', { state: 'gone' });
       }
       expect(app.enabled('播放进度')).toBe(false);
-      await app.press('重试');
+      await app.press('id:player-retry');
+      await app.waitUntil(
+        () => app.requests().filter((request) => request.url.includes('/play/info')).length === 2,
+      );
       await app.waitFor('重试');
-      expect(app.requests().filter((request) => request.url.includes('/play/info')).length).toBe(2);
       if (target === 'android') await app.press('选集');
       if (target !== 'android' && reducedMotion) await app.scroll('id:player-media-scroll', 620);
       await app.waitFor('id:player-episode-1000');
@@ -220,7 +278,7 @@ export function registerPlayerHost(
       }
       await app.screenshot(`${artifacts}/episodes-dark-${suffix}.png`);
       await app.press('id:player-episode-1058');
-      await app.waitFor('长夜之后 · 第 59 集');
+      await app.waitFor('红果 · 长夜之后 · 第 59 集');
       await app.waitFor('重试');
       expect(app.enabled('下一集')).toBe(false);
       if (target === 'macos' && !reducedMotion) {

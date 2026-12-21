@@ -226,6 +226,20 @@ export function registerFollowStateTests() {
     f.state.dispose();
   });
 
+  test('leaving a settled page keeps the snapshot current until reentry refresh begins', async () => {
+    const f = fixture(() => snapshot(['456']));
+    await settle();
+    expect(f.state.membership('456')).toBe(true);
+    f.active.set(false);
+    expect(f.state.stale()).toBe(false);
+    f.active.set(true);
+    await settle();
+    expect(f.state.membership('456')).toBe(true);
+    expect(f.state.stale()).toBe(false);
+    expect(f.calls.filter(({ body }) => body).length).toBe(0);
+    f.state.dispose();
+  });
+
   test('A to B to A epoch rotation clears private data and fences late mutation responses', async () => {
     const write = deferred<unknown>();
     const f = fixture((_path, _abort, body) => (body ? write.promise : undefined));

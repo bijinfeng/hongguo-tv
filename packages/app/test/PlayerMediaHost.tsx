@@ -90,12 +90,57 @@ export function registerPlayerMediaHost(
           qr_login_available: false,
         });
       }
-      if (url.pathname.endsWith('/search')) return ok({ items: [drama], has_more: false });
+      if (
+        url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions'
+      ) {
+        return ok({ items: [] });
+      }
+      if (url.pathname === '/api/v1/search/discovery') {
+        return ok({ guesses: [], boards: [] });
+      }
+      if (url.pathname === '/api/v1/search') {
+        return ok({
+          provider_id: 'hongguo',
+          items: [drama],
+          has_more: false,
+          next_offset: 0,
+          source: 'app',
+        });
+      }
       if (url.pathname.endsWith('/series/detail')) return ok(drama);
+      if (url.pathname === '/api/v1/providers') {
+        return ok({
+          providers: [{
+            provider_id: 'hongguo',
+            display_name: '红果',
+            protocol_version: 1,
+            enabled: true,
+            trust: 'builtin',
+            publisher: 'host',
+            version: '1.0.0',
+            capabilities: {
+              detail: true,
+              episodes: true,
+              playback_resolve: true,
+              search: true,
+              browse: true,
+              suggestions: true,
+              seasons: true,
+              rankings: true,
+              calendar: true,
+              account: true,
+              share_resolve: false,
+            },
+            routes: [{ route_id: 'hongguo.app', kind: 'app', priority: 1, enabled: true }],
+          }],
+        });
+      }
       if (
         url.pathname === '/api/v1/series/seasons'
         && request.method === 'GET'
-        && url.search === '?series_id=123'
+        && url.searchParams.get('series_id') === '123'
+        && (url.searchParams.get('provider_id') ?? 'hongguo') === 'hongguo'
+        && [...url.searchParams.keys()].every((key) => key === 'series_id' || key === 'provider_id')
       ) {
         return ok({ items: [] });
       }
@@ -250,7 +295,7 @@ export function registerPlayerMediaHost(
     expect(app.enabled('播放进度')).toBe(true);
     expect(/^\d{2}:\d{2}\/00:12$/.test(displayedTime())).toBe(true);
     await app.press('下一集');
-    await app.waitFor('自制媒体验收 · 第 2 集');
+    await app.waitFor('红果 · 自制媒体验收 · 第 2 集');
     await app.waitUntil(() => app.enabled('播放进度'), { timeout: 15000 });
     expect(app.enabled('下一集')).toBe(false);
     await app.waitUntil(() => writes.some((write) => write.video_id === '457' && write.completed), {

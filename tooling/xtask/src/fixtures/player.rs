@@ -68,6 +68,34 @@ fn drama() -> Value {
     })
 }
 
+fn provider_payload() -> Value {
+    json!({
+        "providers": [{
+            "provider_id": "hongguo",
+            "display_name": "红果",
+            "protocol_version": 1,
+            "enabled": true,
+            "trust": "builtin",
+            "publisher": "host",
+            "version": "1.0.0",
+            "capabilities": {
+                "detail": true,
+                "episodes": true,
+                "playback_resolve": true,
+                "search": true,
+                "browse": true,
+                "suggestions": true,
+                "seasons": true,
+                "rankings": true,
+                "calendar": true,
+                "account": true,
+                "share_resolve": false
+            },
+            "routes": [{ "route_id": "hongguo.app", "kind": "app", "priority": 1, "enabled": true }]
+        }]
+    })
+}
+
 fn library_snapshot(state: &StateData) -> Value {
     json!({
         "owner_id": "",
@@ -237,6 +265,12 @@ fn handle_request(player: &PlayerState, incoming: Incoming) -> (Reply, bool) {
         reply_ok(json!({ "items": [] }))
     } else if path == "/api/v1/search/discovery" {
         reply_ok(json!({ "guesses": [], "boards": [] }))
+    } else if path == "/api/v1/providers" {
+        if !incoming.query.is_empty() || method != Method::GET {
+            reply_error("Providers reject inputs", 400)
+        } else {
+            reply_ok(provider_payload())
+        }
     } else if path == "/api/v1/account" {
         reply_ok(json!({
             "logged_in": false,
@@ -255,7 +289,14 @@ fn handle_request(player: &PlayerState, incoming: Incoming) -> (Reply, bool) {
         reply_ok(drama())
     } else if path == "/api/v1/series/seasons"
         && method == Method::GET
-        && incoming.exact_query(&[("series_id", Some("123"))])
+        && incoming.get("series_id") == Some("123")
+        && incoming.all("series_id").len() == 1
+        && incoming.all("provider_id").len() <= 1
+        && incoming
+            .all("provider_id")
+            .iter()
+            .all(|provider| *provider == "hongguo")
+        && incoming.query.len() == 1 + incoming.all("provider_id").len()
     {
         reply_ok(json!({ "items": [] }))
     } else if path == "/api/v1/play/info" {
@@ -327,6 +368,14 @@ mod tests {
         assert_eq!(
             json("/api/v1/series/seasons?series_id=123"),
             json!({ "ok": true, "data": { "items": [] } })
+        );
+        assert_eq!(
+            json("/api/v1/series/seasons?series_id=123&provider_id=hongguo"),
+            json!({ "ok": true, "data": { "items": [] } })
+        );
+        assert_eq!(
+            json("/api/v1/providers")["data"]["providers"][0]["provider_id"],
+            "hongguo"
         );
         let search = json("/api/v1/search?q=自制媒体&source=app");
         let search = &search["data"];

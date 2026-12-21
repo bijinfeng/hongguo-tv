@@ -4,7 +4,7 @@
 
 见 proposal。当前 `AccountService` 已拥有活动账号、owner／epoch、私有会话与同步生命周期；`account/passport/cloud.rs` 已有固定 endpoint、签名、有界响应、账号凭据校验和安全错误。`packages/app/src/store.ts` 的账号状态、导航／焦点意图与 Detail／Account 可直接扩展，但还没有 follow 状态或页面。
 
-本批固定来源是固定外部提交 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`（`aston314/hongguo-tv`）。本地 `follow.go`、`notifications.go`、`lists.go`、`library.go`、`ui/app.js`、`ui/index.html` 的 blob 匹配该提交。`docs/reference-product-inventory.md` 引用的较新版本不替代本批 wire；不运行或修改已退役的 Go 参考。
+本批最初固定来源是固定外部提交 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`（`aston314/hongguo-tv`）。本地 `follow.go`、`notifications.go`、`lists.go`、`library.go`、`ui/app.js`、`ui/index.html` 的 blob 匹配该提交。2026-12-21 真实账号验收发现该提交的订阅 wire 在当前上游已静默失效（返回 `code=0` 但列表成员不变化），实现改用当前 App 的 `relation/get_user_action` 与 `do_action` 协议，并已用真实 ongoing 剧集完成添加／读回／重启／取消验证；旧响应形状保留 parser 兼容。`docs/reference-product-inventory.md` 引用的较新版本不替代本批已真实验证的 wire；不运行或修改已退役的 Go 参考。
 
 ## Goals / Non-Goals
 
@@ -18,10 +18,10 @@
 
 | 操作       | 精确行为                                                                                                                                   | 固定源码                                    |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| 列表       | GET `/reading/user/subscribe/list/v1/`；`tab_type=14,count=20,cursor`                                                                      | `follow.go:13–55`                           |
-| 列表形状   | `mix_data` 优先，兼容 `follow_update_list/subscribe_items`；cursor／next_cursor 及 follow_list_info／comment_list_info 的真实 continuation | `follow.go:27–45`                           |
-| 卡片       | 可有 video_data；合并 common、expand、expand.extra、expand.update_info；外层 video_id 可为 series ID                                       | `follow.go:58–109`                          |
-| 添加／取消 | POST `/reading/user/subscribe/delete/v`，JSON `{series_id,book_id:series_id,book_type:2,op_type:1或2}`；身份均为字符串                     | `follow.go:112–126`、`follow_test.go:53–76` |
+| 列表       | GET `/novel/articleapi/relation/get_user_action/v1/`；`action_channel=9,count=20,cursor_str`                                                 | 当前 App 协议（2026-12-21 真实账号验证）    |
+| 列表形状   | `data.mix_data[].video`；continuation 在 `comment_list_info` 的 cursor／has_more；兼容旧 `video_data`／直接行及 `mix_data` 优先 | 真实响应 + 既有 fixture                     |
+| 卡片       | 合并 common、expand、expand.extra、expand.update_info；外层 video_id 可为 series ID；保留 provider_id 卡片字段                               | 真实响应 + `follow.rs` parser               |
+| 添加／取消 | POST `/novel/articleapi/do_action/v1/`，明文 JSON `{action_type:34或35, object_type:10, object_id:series_id, business_param:{book_id:0,has_aigc_content:false,modify_count:0,shark_param:{enter_from,page_list,previous_page}}}` | 当前 App 协议（2026-12-21 真实账号验证）    |
 | 登录／切号 | GET／POST 均校验当前账号及 generation                                                                                                      | `main.go:342–393`                           |
 | 完结约束   | 实际 series_status 0＝ongoing、1＝ended；已完结不能新增，已追更仍可取消                                                                    | `ui/app.js:3613–3624,3740–3755`             |
 

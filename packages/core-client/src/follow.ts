@@ -11,6 +11,8 @@ const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const decimalId = (value: unknown) =>
   typeof value === 'string' && /^[0-9]{1,32}$/.test(value) && /[1-9]/.test(value);
+const validProviderId = (value: unknown) =>
+  typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const only = (value: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(value).every((key) => keys.includes(key));
 const optionalInteger = (value: unknown, maximum: number) =>
@@ -60,6 +62,7 @@ function validItem(value: unknown): value is FollowItem {
   return (
     record(drama)
     && only(drama, [
+      'provider_id',
       'series_id',
       'title',
       'cover',
@@ -71,6 +74,7 @@ function validItem(value: unknown): value is FollowItem {
       'tags',
     ])
     && drama.series_id === value.series_id
+    && (drama.provider_id === undefined || validProviderId(drama.provider_id))
     && typeof drama.title === 'string'
     && typeof drama.cover === 'string'
     && typeof drama.intro === 'string'

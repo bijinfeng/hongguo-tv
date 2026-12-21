@@ -24,7 +24,8 @@ pub fn run(args: &crate::cli::PassthroughSuite) -> Result<()> {
     match args.suite.as_str() {
         "live-discovery" => discovery::run(&args.args),
         "live-history" => history::run(&args.args),
-        other => bail!("Expected live-discovery|live-history, got {other}"),
+        "live-playback" => history::run_playback(&args.args),
+        other => bail!("Expected live-discovery|live-history|live-playback, got {other}"),
     }
 }
 

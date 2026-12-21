@@ -36,7 +36,7 @@
 
 `follow_snapshot` 与 `set_follow` 使用当前账号的 `owner_id`／`owner_epoch`，不依赖同步 worker，也不读写历史、收藏 outbox 或离线队列。游客与过期 scope 在网络派发前拒绝；同一服务内追更读写串行，已接纳变更完成前，后续读取不能越过它。切号、退出及宿主停止会取消旧 scope 的后续派发和结果发布；关闭排空已接纳任务，取消不代表远端回滚。
 
-协议仅对齐固定外部提交 `de9712bf358dcbdf8a188e26cba711e3e5354e8a`（`aston314/hongguo-tv`），不使用另一份产品盘点的参考提交替代 wire 来源。列表使用固定 `tab_type=14`、`count=20` 和原样 cursor，最多100页、2000个唯一成员、8 MiB响应聚合、60秒整轮；聚合按每页完整响应的序列化字节累计，包含重复成员和未知字段。单页最多128行，传输沿用既有响应体上限与单次25秒截止。游标缺失、停滞、循环、继续页没有新成员、后页失败或超预算均拒绝整份结果，不发布部分成员表、不把未翻到的剧视为未追更。
+协议对齐当前 App 实际接口（2026-12-21 真实账号验证；固定提交 `de9712bf358dcbdf8a188e26cba711e3e5354e8a` 中的 `/reading/user/subscribe/*` 在当前上游返回 `code=0` 但不会改变成员，已不再作为有效 wire）：列表 `GET /novel/articleapi/relation/get_user_action/v1/`，固定 `action_channel=9`、`count=20` 和原样 `cursor_str`，解析 `data.mix_data[].video` 及 `data.comment_list_info` continuation（保留旧 `video_data`／直接行形状兼容）；变更 `POST /novel/articleapi/do_action/v1/`，发送明文 JSON `{action_type:34|35, object_type:10, object_id:series_id, business_param:{book_id:0, has_aigc_content:false, modify_count:0, shark_param:{enter_from,page_list,previous_page}}}`。最多100页、2000个唯一成员、8 MiB响应聚合、60秒整轮；聚合按每页完整响应的序列化字节累计，包含重复成员和未知字段。单页最多128行，传输沿用既有响应体上限与单次25秒截止。游标缺失、停滞、循环、继续页没有新成员、后页失败或超预算均拒绝整份结果，不发布部分成员表、不把未翻到的剧视为未追更。
 
 成员身份保留十进制 series ID；卡片缺失或不支持播放时仍保留成员。完结状态只取真实 `series_status`，更新文案、远端已看集和时间字段缺失就省略，不由集数、本机历史或当前时间推算。`set_follow` 发送显式添加／取消目标，不执行 toggle；收到合法 ACK 后重新完整读取，只有观察与目标一致才返回 `confirmed=true`。ACK 后读取失败或不一致保留未确认结果；失响应返回安全的未知结果，恢复先读列表，绝不自动重发 POST。较旧追更请求的刷新凭据不会覆盖同 epoch 已更新的凭据。
 

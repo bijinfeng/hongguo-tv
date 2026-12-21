@@ -87,7 +87,7 @@ export function CinemaButton(props: {
   const enabled = CinemaEnabled();
   return (
     <Button
-      variant={props.quiet ? 'ghost' : 'secondary'}
+      variant={props.quiet ? 'ghost' : props.selected ? 'default' : 'secondary'}
       selected={props.selected}
       loading={props.pending}
       disabled={props.disabled || !enabled()}
@@ -403,6 +403,8 @@ export function CinemaControls(props: {
   children?: JSX.Element;
   visible?: boolean;
   variant?: 'band' | 'overlay' | 'top-overlay' | 'media';
+  /** Let clicks in empty overlay space reach the stage or error card behind it. */
+  passThrough?: boolean;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }) {
@@ -430,7 +432,11 @@ export function CinemaControls(props: {
     <CinemaEnabled.Provider value={() => props.visible !== false}>
       <View
         testID={top() ? 'cinema-controls-top' : 'cinema-controls'}
-        style={{ opacity: motion.opacity, zIndex: overlay() ? 5 : undefined }}
+        style={{
+          opacity: motion.opacity,
+          zIndex: overlay() ? 5 : undefined,
+          ...(props.passThrough ? { pointerEvents: 'box-none' as const } : {}),
+        }}
         accessibilityElementsHidden={props.visible === false}
         disabled={props.visible === false}
         onMouseEnter={props.onMouseEnter}
@@ -443,10 +449,14 @@ export function CinemaControls(props: {
           ? 'bg-cinema-control'
           : 'bg-cinema'}
       >
-        <ThemeScope appearance='dark'>
+        <ThemeScope
+          appearance='dark'
+          style={props.passThrough ? { pointerEvents: 'box-none' } : undefined}
+        >
           <If when={overlay()}>
             <Canvas
               class='absolute inset-0'
+              style={props.passThrough ? { pointerEvents: 'none' } : undefined}
               draw={(cx, size) => {
                 const gradient = cx.createLinearGradient(
                   0,
@@ -476,6 +486,7 @@ export function CinemaControls(props: {
               paddingLeft: media() ? 0 : Math.max(space('md'), safeFrameInsets().left),
               paddingRight: media() ? 0 : Math.max(space('md'), safeFrameInsets().right),
               gap: media() ? 0 : space('xs'),
+              ...(props.passThrough ? { pointerEvents: 'box-none' as const } : {}),
             }}
           >
             {props.children}
@@ -642,7 +653,9 @@ export function CinemaEpisodeButton(props: {
     <Button
       disabled={props.disabled || props.locked || !enabled()}
       selected={props.selected}
-      variant={props.desktop ? (props.selected ? 'default' : 'secondary') : 'outline'}
+      variant={props.desktop
+        ? (props.selected ? 'default' : 'secondary')
+        : (props.selected ? 'default' : 'outline')}
       class={props.desktop ? undefined : focusClass('chip')}
       testID={props.testID}
       onPress={props.onPress}
@@ -651,7 +664,7 @@ export function CinemaEpisodeButton(props: {
       <If when={props.locked}>
         <Icon icon={Lock} />
       </If>
-      {String(props.index)}
+      {props.desktop ? String(props.index).padStart(2, '0') : String(props.index)}
     </Button>
   );
 }

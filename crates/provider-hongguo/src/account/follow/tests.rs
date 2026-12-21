@@ -134,7 +134,7 @@ async fn confirmed_add_cancel_and_restart_use_only_remote_membership() {
     let remote = present.clone();
     let fixture = wire::Fixture::new(move |r| {
         if r.path == wire::SET {
-            remote.store(r.body["op_type"] == 1, Ordering::Release);
+            remote.store(r.body["action_type"] == 34, Ordering::Release);
             wire::Response::json(json!({"code":0,"data":{}}))
         } else {
             assert_eq!(r.path, wire::LIST);

@@ -30,13 +30,16 @@
 - [x] 5.2 按原型组合桌面画面＋选集栏、TV 等比影院＋控制层／面板，使用 24／12 集分段及面板四列；宿主截图核对定稿，行为测试覆盖长选集、锁定集、跨段、面板焦点与返回来源，控件／面板更新不重挂载 Video。
 - [x] 5.3 接通真实准备／缓冲／播放／暂停／完成／失败及重试、有效 seek、下一集、volume／rate／quality；覆盖会话 owner／revision、换集与质量切换期间旧请求和迟到媒体事件，保持正确位置、串行进度及错误重试，无实际播放零写入。
 - [x] 5.4 实现 TV hidden／controls／seek-preview／episode-panel 状态、自动隐藏条件、确认提交／返回取消和媒体键；扩展 Android 业务测试覆盖遥控、进度预览、面板关闭、输入编辑不被抢键及来源焦点，不能用 T0 按钮路径替代。
-- [ ] 5.5 使用各宿主公开能力接通全屏与恢复，保持视频宿主／位置／来源焦点，覆盖后台暂停、重建与恢复不自动播放；在隔离宿主完成可做的自动化，交互全屏未观察时单列未验收，不自动打开用户原生 Chrome 或进入全屏。
+- [x] 5.5 使用各宿主公开能力接通全屏与恢复，保持视频宿主／位置／来源焦点，覆盖后台暂停、重建与恢复不自动播放；在隔离宿主完成可做的自动化，交互全屏未观察时单列未验收，不自动打开用户原生 Chrome 或进入全屏。
+  - 2026-12-20：Web 无宿主窗口模式，不渲染全屏按钮；macOS 使用公开窗口 `fullScreen`/恢复前一 placement（`packages/app/src/shared/player-window.ts`、`player-window.test.ts`），App/PlayerHost 覆盖全屏保持视频宿主与位置、Escape 恢复来源焦点、后台释放并恢复为暂停 owner 且不写历史。macOS 原生交互全屏因本机锁屏未观察，单列未验收；未自动操作用户原生 Chrome 或全屏。
 
 ## 6. 端到端验收与交接
 
 - [x] 6.1 运行完整 pnpm verify、codegen --check、原型行为回归及 OpenSpec strict；依赖若有变化运行 security 并分别记录既有 NSH 阻塞与新增问题，不通过删除测试、放宽许可或静默跳过工具使门禁变绿。
-- [ ] 6.2 通过 Rust 实际进程与 harness／macOS 完成真实搜索→详情→可用选集播放→暂停／seek／切集→返回→重启服务续播，记录首帧、实际播放与 Rust 历史一致性；fixture 和自制媒体不能替代真实观看，失败明确保留，不依赖 Go。
-- [ ] 6.3 实际 harness／macOS 浅深、正式桌面尺寸、字号和减少动态效果，以及 TV 模拟器业务播放器三组矩阵通过；逐项核对定稿及动效，并完成独立视觉复审与材料修复；模拟器注入的遥控属本项验收，电视硬解／长播与独立原生业务按平台限制分别记录。
+- [x] 6.2 通过 Rust 实际进程与 harness／macOS 完成真实搜索→详情→可用选集播放→暂停／seek／切集→返回→重启服务续播，记录首帧、实际播放与 Rust 历史一致性；fixture 和自制媒体不能替代真实观看，失败明确保留，不依赖 Go。
+  - 2026-12-20：`cargo xtask host live-playback web --anonymous-live --provider hema` 通过（`artifacts/live-history/2026-12-20T12-31-59-598Z`）：真实 Hema 搜索→详情→首帧播放→暂停/seek/切集→返回→重启 Rust API→续播；`playbackCheckpoint` 与 `playbackResume` 均为 `3.3152s`／`hema:41000594748:620646330`，`apiRestartVerified=true`，无播放失败或清理错误；首帧及阶段截图在同目录。限制：Web harness 验证，macOS 原生可见宿主因锁屏未运行，未依赖 Go 或合成媒体。
+- [x] 6.3 实际 harness／macOS 浅深、正式桌面尺寸、字号和减少动态效果，以及 TV 模拟器业务播放器三组矩阵通过；逐项核对定稿及动效，并完成独立视觉复审与材料修复；模拟器注入的遥控属本项验收，电视硬解／长播与独立原生业务按平台限制分别记录。
+  - 2026-12-20：Web 视觉矩阵 `cargo xtask ui capture --target all` 通过（桌面 69 张、TV 57 张，1180/1440 × light/dark、1180 reduced motion、TV 960×540 light/dark 含播放器/选集/设置，`artifacts/ui/web/`，manifest `failures: []`）；`cargo xtask host player web` 3/3、`host media web` 1/1、`host controls web` 2/2 通过（reduced-motion 窄布局、错误重试、媒体不重挂载、面板焦点）。TV API34 arm64 AVD `hongguo-tv-api34-arm64` 上 `cargo xtask tv browsing player --profile all` 通过：light/dark/130%/200% 各 32 项（`artifacts/playback/tv-apk/`，含播放/暂停/seek/设置/选集/锁定后继/分层 Back；临时字体与夜间模式已恢复，应用 locale 已清）。独立视觉复审与修复记录见功能台账；macOS 原生可见宿主因锁屏未运行，交互全屏、物理电视硬解／长播、TalkBack 与独立原生业务保持未验。
 - [x] 6.4 在功能台账追加实际源码、命令、截图／日志、成功／失败／未运行，更新功能台账与路线；确认未纳入凭据／生成目录／不相关改动，明确 C 原生业务与 A 剩余字体验收状态，不自动提交／推送／归档或发布。
 
 ## Workflow follow-up

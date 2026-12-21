@@ -80,14 +80,14 @@ projects reuse that assembly and `apps/harness/target`; the empty registry adds 
 These commands need a real platform host or device. They are not replaced by headless tests;
 they record the platform-specific evidence that headless cannot.
 
-| Command                                                                                | What it proves                                                                                      |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `cargo xtask tv env`                                                                   | Print the pinned JDK, Gradle JDK, Android SDK/NDK, Rust targets and app/APK names.                  |
-| `cargo xtask tv emulator`                                                              | Run the packaged APK emulator acceptance gate on one ready Android TV AVD.                          |
-| `cargo xtask tv browsing`, `calendar`, `startup`, `business`, `updates`                | Run one TV host suite; `calendar-remote`, `rankings` and `seasons` cover the isolated Java adapter. |
-| `cargo xtask host titlebar`, `smoke`                                                   | Native macOS title-bar suite and real desktop entry smoke.                                          |
-| `cargo xtask host live-discovery`, `live-history`                                      | Real anonymous upstream reads/persistence through the production Rust API (macos or web).           |
-| `cargo xtask host rankings`, `detail-extras`, `seasons`, `player`, `controls`, `media` | Rankings, detail extras, seasons, player shell/controls and generated-media decoder suites.         |
+| Command                                                                                | What it proves                                                                                                        |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `cargo xtask tv env`                                                                   | Print the pinned JDK, Gradle JDK, Android SDK/NDK, Rust targets and app/APK names.                                    |
+| `cargo xtask tv emulator`                                                              | Run the packaged APK emulator acceptance gate on one ready Android TV AVD.                                            |
+| `cargo xtask tv browsing`, `calendar`, `startup`, `business`, `updates`                | Run one TV host suite; `calendar-remote`, `rankings` and `seasons` cover the isolated Java adapter.                   |
+| `cargo xtask host titlebar`, `smoke`                                                   | Native macOS title-bar suite and real desktop entry smoke.                                                            |
+| `cargo xtask host live-discovery`, `live-history`, `live-playback`                     | Real anonymous upstream reads/persistence and playback restart/resume through the production Rust API (macos or web). |
+| `cargo xtask host rankings`, `detail-extras`, `seasons`, `player`, `controls`, `media` | Rankings, detail extras, seasons, player shell/controls and generated-media decoder suites.                           |
 
 Examples: `cargo xtask tv emulator`, `cargo xtask tv browsing player`,
 `cargo xtask tv calendar focus`, `cargo xtask tv startup remote`,

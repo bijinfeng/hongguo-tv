@@ -1,10 +1,11 @@
 //! Synthetic protocol and disposable loopback regressions; never real-account acceptance.
 use super::*;
-use crate::account::passport::follow_fixture::{Fixture, LIST, Response};
+use crate::account::passport::follow_fixture::{Fixture, Response};
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
 };
+const LIST: &str = "/reading/user/subscribe/list/v1/";
 const ITEM: &str = "7692049770637954110";
 const SERIES: &str = "7690163276214176792";
 const SET: &str = "/reading/bookapi/search/uncover_subscribe/v";

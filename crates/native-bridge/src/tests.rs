@@ -30,47 +30,56 @@ async fn follow_transport_upstream(
 ) -> Response {
     let path = request.uri().path();
     match (request.method(), path) {
-        (&Method::GET, "/reading/user/subscribe/list/v1/") => {
+        (&Method::GET, "/novel/articleapi/relation/get_user_action/v1/") => {
             let url =
                 reqwest::Url::parse(&format!("http://fixture.invalid{}", request.uri())).unwrap();
             assert_eq!(
                 url.query_pairs()
-                    .find(|(key, _)| key == "tab_type")
+                    .find(|(key, _)| key == "action_channel")
                     .unwrap()
                     .1,
-                "14"
+                "9"
             );
             assert_eq!(
                 url.query_pairs().find(|(key, _)| key == "count").unwrap().1,
                 "20"
+            );
+            assert!(
+                url.query_pairs()
+                    .find(|(key, _)| key == "cursor_str")
+                    .is_some()
             );
             let present = state.followed.load(Ordering::Acquire)
                 && !state.force_unconfirmed.load(Ordering::Acquire);
             axum::Json(json!({
                 "code": 0,
                 "data": {
+                    "comment_list_info": {"cursor": "", "has_more": false},
                     "mix_data": if present {
-                        vec![json!({"series_id":"7690163276214176792","title":"合成追更剧","series_status":0})]
+                        vec![json!({"video": {
+                            "video_id": "7690163276214176792",
+                            "common": {"title": "合成追更剧", "video_content_type": 1004},
+                            "expand": {"episode_cnt": 12, "series_status": 0}
+                        }})]
                     } else {
                         Vec::new()
-                    },
-                    "has_more": false
+                    }
                 }
             }))
             .into_response()
         }
-        (&Method::POST, "/reading/user/subscribe/delete/v") => {
+        (&Method::POST, "/novel/articleapi/do_action/v1/") => {
             let body = axum::body::to_bytes(request.into_body(), 32768)
                 .await
                 .unwrap();
             let value: Value = serde_json::from_slice(&body).unwrap();
-            assert_eq!(value["book_type"], 2);
-            assert_eq!(value["series_id"], "7690163276214176792");
-            assert_eq!(value["book_id"], "7690163276214176792");
-            assert!(value["op_type"] == 1 || value["op_type"] == 2);
+            assert_eq!(value["object_type"], 10);
+            assert_eq!(value["object_id"], "7690163276214176792");
+            assert_eq!(value["business_param"]["book_id"], 0);
+            assert!(value["action_type"] == 34 || value["action_type"] == 35);
             state
                 .followed
-                .store(value["op_type"] == 1, Ordering::Release);
+                .store(value["action_type"] == 34, Ordering::Release);
             axum::Json(json!({"code": 0, "data": {}})).into_response()
         }
         _ => StatusCode::NOT_FOUND.into_response(),

@@ -112,18 +112,9 @@ export function PlayerEpisodeRail(props: PlayerEpisodeRailProps) {
           />
         </View>
         <View class='flex-1 min-w-0' style={{ gap: space('xs') }}>
-          <If
-            when={cinema()}
-            else={
-              <UiText role='section' lines={2}>
-                {title()}
-              </UiText>
-            }
-          >
-            <CinemaText variant='stage' lines={2} headingLevel={2}>
-              {title()}
-            </CinemaText>
-          </If>
+          <UiText role='section' tone={cinema() ? 'cinema' : undefined} lines={2}>
+            {title()}
+          </UiText>
           <If when={tags().length > 0}>
             <View class='flex-row flex-wrap' style={{ gap: space('xxs') }}>
               <Each of={tags()} key={(tag) => tag}>

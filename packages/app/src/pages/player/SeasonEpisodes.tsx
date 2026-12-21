@@ -7,6 +7,7 @@ import {
   EpisodeRange,
   focusClass,
   Notice,
+  scrollFade,
   space,
   textLineHeight,
   textSize,
@@ -55,6 +56,7 @@ function CinemaSeasons(props: {
   seasons: SeasonsController;
   playingIdentity?: string;
   resume: Store['resume'];
+  fallbackTitle?: string;
   onBrowse: () => void;
 }) {
   const rows = () => props.seasons.items();
@@ -78,22 +80,24 @@ function CinemaSeasonLabel(props: {
   seasons: SeasonsController;
   playingIdentity?: string;
   resume: Store['resume'];
+  fallbackTitle?: string;
 }) {
   const current = () =>
     props.seasons.items().find((row) => row.drama.series_id === props.seasons.selectedId())
       ?? props.seasons.items()[0];
   return (
-    <If when={current()}>
-      {(row) => (
-        <View testID={`season-${row().drama.series_id}`} class='flex-row items-center'>
-          <Text
-            class='text-cinema-foreground'
-            style={{ fontSize: textSize('meta'), lineHeight: textLineHeight('meta') }}
-          >
-            {seasonTitle(row())}
-          </Text>
-        </View>
-      )}
+    <If when={current() || props.fallbackTitle}>
+      <View
+        testID={current() ? `season-${current()!.drama.series_id}` : undefined}
+        class='flex-row items-center'
+      >
+        <Text
+          class='text-cinema-foreground'
+          style={{ fontSize: textSize('meta'), lineHeight: textLineHeight('meta') }}
+        >
+          {current() ? seasonTitle(current()!) : props.fallbackTitle}
+        </Text>
+      </View>
     </If>
   );
 }
@@ -168,7 +172,10 @@ export function Episodes(props: {
               else={
                 <Button
                   class={focusClass('chip')}
-                  variant='outline'
+                  variant={providerId(episode()) === providerId(props.current)
+                      && episode().video_id === props.current?.video_id
+                    ? 'default'
+                    : 'outline'}
                   testID={`player-episode-${episode().video_id}`}
                   size='lg'
                   disabled={episode().locked}
@@ -248,6 +255,7 @@ export function Episodes(props: {
           <Scroll
             testID='player-episode-grid-scroll'
             class={props.cinema ? 'flex-1 min-h-0 w-full' : 'flex-1'}
+            fadingEdgeLength={scrollFade}
             contentStyle={{
               width: '100%',
               paddingBottom: space('sm'),
@@ -297,7 +305,12 @@ export function SeasonEpisodes(props: SeasonEpisodesProps) {
         : 'flex-1 gap-4'}
     >
       <If when={props.cinema && !props.compact}>
-        <CinemaSeasons {...props} />
+        <CinemaSeasons
+          {...props}
+          fallbackTitle={props.inPage
+            ? undefined
+            : dramaTitle(summary()?.title ?? props.drama.title)}
+        />
       </If>
       <If when={!props.cinema}>
         <RailSeasons {...props} />

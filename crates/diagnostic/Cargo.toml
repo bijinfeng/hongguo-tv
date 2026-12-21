@@ -13,5 +13,9 @@ hongguo-provider-hongguo.workspace = true
 hongguo-provider-runtime.workspace = true
 serde.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
+tokio.workspace = true
+
 [lints]
 workspace = true

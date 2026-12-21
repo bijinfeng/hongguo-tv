@@ -69,6 +69,7 @@ export function registerReservationsClientTests() {
           online: true,
           series_id: seriesId,
           drama: {
+            provider_id: 'hongguo',
             series_id: seriesId,
             title: '已上线',
             cover: '',

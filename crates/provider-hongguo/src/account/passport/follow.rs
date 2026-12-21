@@ -90,7 +90,10 @@ fn optional_label(row: &Value, keys: &[&str]) -> Result<Option<String>, CloudErr
 }
 
 fn item(raw: &Value) -> Result<FollowItem, CloudError> {
-    let raw = raw.get("video_data").unwrap_or(raw);
+    let raw = raw
+        .get("video")
+        .or_else(|| raw.get("video_data"))
+        .unwrap_or(raw);
     let outer = raw.as_object().ok_or_else(invalid)?;
     let mut merged = match outer.get("common") {
         Some(common) => common.as_object().ok_or_else(invalid)?.clone(),
@@ -249,9 +252,9 @@ impl PassportClient {
                 .cloud_request(
                     Endpoint::FollowList,
                     BTreeMap::from([
-                        ("cursor".into(), cursor.clone()),
+                        ("action_channel".into(), "9".into()),
                         ("count".into(), "20".into()),
-                        ("tab_type".into(), "14".into()),
+                        ("cursor_str".into(), cursor.clone()),
                     ]),
                     None,
                 )
@@ -296,9 +299,26 @@ impl PassportClient {
         if !valid_id(series_id) {
             return Err(PassportError::InvalidInput.into());
         }
-        self.cloud_request(Endpoint::SetFollow, BTreeMap::new(), Some(json!({
-            "series_id":series_id,"book_id":series_id,"book_type":2,"op_type":if enabled {1} else {2},
-        }))).await?;
+        self.cloud_request(
+            Endpoint::SetFollow,
+            BTreeMap::new(),
+            Some(json!({
+                "action_type": if enabled {34} else {35},
+                "business_param": {
+                    "book_id": 0,
+                    "has_aigc_content": false,
+                    "modify_count": 0,
+                    "shark_param": {
+                        "enter_from": "MainFragmentActivity",
+                        "page_list": "MainFragmentActivity",
+                        "previous_page": "",
+                    },
+                },
+                "object_id": series_id,
+                "object_type": 10,
+            })),
+        )
+        .await?;
         Ok(())
     }
 }

@@ -185,3 +185,10 @@ NSH 0.8.0 能编译当前锁定的 Longbridge，**不能据此认定弹层焦点
 2026-12-09 当前源码复验：完整 `pnpm verify` 通过，业务确认弹窗的默认取消焦点回归通过（`onOpen` 焦点回落）。官方裸组件 probe 仍按上述结果失败；业务通过不等于上游默认行为已修复。以下 0.8.0 业务基线只作历史。
 
 NSH 0.8.0 的业务 headless 分端基线：harness 184/185、desktop 268/269、TV 197 过／1 失败／2 既有跳过，失败均是同一导入确认默认取消焦点。组件板显式分端：desktop 与 harness 各 16/20、TV 17/21；四个失败是三个焦点要求加 Select 禁用后提交。原先的定时器夹具会在慢宿主打开 Select 前就禁用；现改为官方 `onOpen` 后禁用，并把遥控滑条禁用回滚拆为独立用例，避免其被 Select 失败遮蔽。其余定向门禁与宿主限制统一见 [功能台账](../../../docs/feature-ledger.md#基础组件还原)，不将依赖接入基线的全量通过记录用于当前源码。
+
+
+## macOS 原生真实数据桌面流程（2026-12-21）
+
+源码 `2d3c73e60` 加工作区改动，macOS arm64、NSH 0.10.0，原生 `macos-host`（`nsh test --target macos --foreground`，窗口 active）。正式桌面入口 `apps/harness/.nsh/RealAccountEntry.tsx` 连接本机保留账号真实 `core-api`（`--data-dir`），通过 `nsh test --target macos --foreground .nsh/MacNativeFlow.test.tsx` 验证：首页／发现真实数据；搜索「战神」→真实结果→详情 `7706867340310236222`→返回后查询与结果卡片恢复；排行榜真实列表；上新日历真实数据；账号摘要与四类入口、21 条历史与 1 条收藏、设置页；关闭并重开原生应用后登录态、21 条历史与收藏仍可读。证据：`artifacts/real-account/macos-flow-{home,detail,rankings,calendar,history,settings}.png`（已脱敏）与 `artifacts/real-account/MacNativeFlow.test.tsx`。失败／重试由 `cargo xtask ui test --filter "failed search can retry"`（SharedApplication 通过）及既有回归覆盖；真实账号流未注入上游失败。
+
+本轮真实流程发现并修复：离开日历／追更／详情后进入其他页面时，reservation／follow／notification controller 在离页即标 stale，导致首帧误报“当前预约／追更列表尚未刷新”；已移除三处离页即时 stale 标记，重新进入仍刷新，失败仍保留 stale。清理后原生重跑因前台窗口被其他应用占用（`window.state().focused=false`，生命周期非 active）未再次获得 active，原生通过记录对应清理前源码；共享 UI 回归验证清理后的 stale 行为。未覆盖：Android TV 原生宿主、物理电视、读屏、真实播放、macOS 后台／失焦。
