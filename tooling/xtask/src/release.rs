@@ -1093,17 +1093,17 @@ fn desktop_archives(version: &str) -> Vec<DesktopArchive> {
     .map(|(target, platform, extension)| DesktopArchive {
         target,
         platform,
-        name: format!("{{hongguo-}}desktop-{version}-{platform}.{extension}"),
+        name: format!("hongguo-desktop-{version}-{platform}.{extension}"),
     })
     .collect()
 }
 
 fn windows_installer_name(version: &str) -> String {
-    format!("{{hongguo-}}desktop-{version}-windows-x86_64{WINDOWS_INSTALLER_SUFFIX}")
+    format!("hongguo-desktop-{version}-windows-x86_64{WINDOWS_INSTALLER_SUFFIX}")
 }
 
 fn tv_apk_name(version: &str) -> String {
-    format!("{{hongguo-}}tv-{version}-android-arm64.apk")
+    format!("hongguo-tv-{version}-android-arm64.apk")
 }
 
 fn installer_asset<'a>(
@@ -1929,6 +1929,37 @@ mod tests {
         assert!(read_product_version(&version).is_err());
         write_text(&version, r#"{"version":"1.2.3","build":0}"#).unwrap();
         assert!(read_product_version(&version).is_err());
+    }
+
+    #[test]
+    fn release_artifact_names_match_workflow_convention() {
+        let archives = desktop_archives("1.2.3");
+        assert_eq!(
+            archives
+                .iter()
+                .map(|archive| archive.name.as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                "hongguo-desktop-1.2.3-macos-aarch64.tar.gz",
+                "hongguo-desktop-1.2.3-windows-x86_64.zip",
+                "hongguo-desktop-1.2.3-linux-x86_64.tar.gz",
+            ]
+        );
+        assert_eq!(
+            windows_installer_name("1.2.3"),
+            "hongguo-desktop-1.2.3-windows-x86_64-setup.exe"
+        );
+        assert_eq!(tv_apk_name("1.2.3"), "hongguo-tv-1.2.3-android-arm64.apk");
+        for name in archives
+            .iter()
+            .map(|archive| archive.name.clone())
+            .chain([windows_installer_name("1.2.3"), tv_apk_name("1.2.3")])
+        {
+            assert!(
+                !name.contains(['{', '}']),
+                "unexpected literal braces in {name}"
+            );
+        }
     }
 
     #[test]
