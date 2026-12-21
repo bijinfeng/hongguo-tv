@@ -356,13 +356,16 @@ fn validate_https_url(value: &str) -> Result<String> {
     Ok(parsed.to_string())
 }
 
-fn resolve_input_path(path: &str) -> PathBuf {
-    let candidate = PathBuf::from(path);
-    if candidate.is_absolute() {
-        candidate
+fn resolve_workspace_path(path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        path.to_path_buf()
     } else {
-        root().join(candidate)
+        root().join(path)
     }
+}
+
+fn resolve_input_path(path: &str) -> PathBuf {
+    resolve_workspace_path(Path::new(path))
 }
 
 pub fn create_artifact_metadata(
@@ -830,7 +833,8 @@ pub fn verify_desktop_archive(archive: &Path, platform: &str, policy_id: &str) -
 }
 
 pub fn find_windows_installer(out_dir: &Path) -> Result<(PathBuf, PathBuf)> {
-    let mut installers = fs::read_dir(out_dir)
+    let out_dir = resolve_workspace_path(out_dir);
+    let mut installers = fs::read_dir(&out_dir)
         .with_context(|| format!("cannot read {}", out_dir.display()))?
         .filter_map(Result::ok)
         .filter(|entry| {
@@ -869,6 +873,33 @@ pub fn find_windows_installer(out_dir: &Path) -> Result<(PathBuf, PathBuf)> {
     let stem = &name[..name.len() - WINDOWS_INSTALLER_SUFFIX.len()];
     let script = out_dir.join(format!("{stem}.iss"));
     Ok((setup, script))
+}
+
+fn windows_installer_compiler_args(
+    destination: &Path,
+    fragment: &Path,
+    script: &Path,
+    compiler_args: &[String],
+) -> Result<Vec<String>> {
+    let destination_parent = destination
+        .parent()
+        .ok_or_else(|| anyhow!("destination has no parent: {}", destination.display()))?;
+    let destination_name = destination
+        .file_name()
+        .and_then(|value| value.to_str())
+        .ok_or_else(|| anyhow!("destination has no filename"))?;
+    let destination_stem = destination_name
+        .strip_suffix(".exe")
+        .unwrap_or(destination_name);
+    let mut args = compiler_args.to_vec();
+    args.extend([
+        "/Q".to_string(),
+        format!("/J{}", fragment.display()),
+        format!("/O{}", destination_parent.display()),
+        format!("/F{destination_stem}"),
+        script.display().to_string(),
+    ]);
+    Ok(args)
 }
 
 pub fn verify_windows_installer(
@@ -986,7 +1017,9 @@ pub fn stage_windows_installer(
     compiler: Option<&Path>,
     compiler_args: &[String],
 ) -> Result<u64> {
-    let (setup, script) = find_windows_installer(out_dir)?;
+    let out_dir = resolve_workspace_path(out_dir);
+    let destination = resolve_workspace_path(destination);
+    let (setup, script) = find_windows_installer(&out_dir)?;
     verify_windows_installer(&setup, Some(&script), Some(app_id), Some(version))?;
     let fragment = root().join("tooling/inno/languages.iss");
     let text = read_text(&fragment)?;
@@ -1004,26 +1037,12 @@ pub fn stage_windows_installer(
         Some(path) => path.to_path_buf(),
         None => require_inno_setup(&env::vars().collect::<Vec<_>>())?,
     };
-    let destination_name = destination
-        .file_name()
-        .and_then(|value| value.to_str())
-        .ok_or_else(|| anyhow!("destination has no filename"))?;
-    let destination_stem = destination_name
-        .strip_suffix(".exe")
-        .unwrap_or(destination_name);
-    let mut args = compiler_args.to_vec();
-    args.extend([
-        "/Q".to_string(),
-        format!("/J{}", fragment.display()),
-        format!("/O{}", destination_parent.display()),
-        format!("/F{destination_stem}"),
-        script.display().to_string(),
-    ]);
+    let args = windows_installer_compiler_args(&destination, &fragment, &script, compiler_args)?;
     let cwd = script
         .parent()
         .ok_or_else(|| anyhow!("script has no parent: {}", script.display()))?;
     run_in(&compiler, &args, cwd, &[])?;
-    verify_windows_installer(destination, None, None, None)
+    verify_windows_installer(&destination, None, None, None)
 }
 
 fn release_policy() -> Result<ReleasePolicy> {
@@ -1753,7 +1772,8 @@ fn run_verify_archive(args: VerifyArchiveArgs) -> Result<()> {
 fn run_stage_installer(args: StageInstallerArgs) -> Result<()> {
     let entry_path = args
         .entry
-        .clone()
+        .as_deref()
+        .map(resolve_workspace_path)
         .unwrap_or_else(|| root().join("apps/desktop/nsh.json"));
     let entry = read_json(&entry_path)?;
     let manifest_id = entry
@@ -1783,11 +1803,12 @@ fn run_stage_installer(args: StageInstallerArgs) -> Result<()> {
         args.compiler.as_deref(),
         &compiler_args,
     )?;
+    let destination = resolve_workspace_path(&args.destination);
     println!(
         "{}",
         serde_json::to_string_pretty(&json!({
             "ok": true,
-            "destination": args.destination,
+            "destination": destination,
             "size": size,
         }))?
     );
@@ -2294,6 +2315,38 @@ mod tests {
             verify_windows_installer(&setup, Some(&script), Some("other.app"), Some("1.2.3"))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn windows_installer_paths_resolve_against_the_workspace() {
+        let target = root().join("target");
+        fs::create_dir_all(&target).unwrap();
+        let directory = tempfile::tempdir_in(&target).unwrap();
+        let out = directory.path().join("out");
+        fs::create_dir_all(&out).unwrap();
+        write_text(
+            &out.join("红果.iss"),
+            "AppId=dev.hongguo.desktop\nAppVersion=1.2.3\nOutputBaseFilename=红果-setup\n",
+        )
+        .unwrap();
+        write_text(&out.join("红果-setup.exe"), "installer\n").unwrap();
+
+        let relative_out = out.strip_prefix(root()).unwrap();
+        let (setup, script) = find_windows_installer(relative_out).unwrap();
+        assert!(setup.is_absolute());
+        assert!(script.is_absolute());
+        assert_eq!(setup, out.join("红果-setup.exe"));
+        assert_eq!(script, out.join("红果.iss"));
+
+        let destination = resolve_workspace_path(Path::new("target/stage-check/红果-setup.exe"));
+        let fragment = root().join("tooling/inno/languages.iss");
+        let args = windows_installer_compiler_args(&destination, &fragment, &script, &[]).unwrap();
+        assert_eq!(script.parent(), Some(out.as_path()));
+        assert_eq!(args.last().map(String::as_str), script.to_str());
+        assert!(Path::new(args.last().unwrap()).is_absolute());
+        let output = args.iter().find(|arg| arg.starts_with("/O")).unwrap();
+        assert_eq!(Path::new(&output[2..]), destination.parent().unwrap());
+        assert!(Path::new(&output[2..]).is_absolute());
     }
 
     #[test]
