@@ -157,7 +157,7 @@ PR 使用 fuzz corpus 回归；定期运行限时 cargo-fuzz，nightly 与主 Ru
 
 目标采用短期功能分支与 PR 合并；当前分支／提交状态以 Git 为准。是否提交、推送、合并或发布遵守用户授权，不从流程建议推导授权。
 
-- 使用 Conventional Commits；PR 标题是 squash 后进入 `master` 的提交标题。一个 PR 只对应一个用户问题、缺陷或可独立验收的技术目标；重构、依赖升级、格式化和无关清理分开。
+- 使用 Conventional Commits；PR 标题是 squash 后进入 `master` 的提交标题。面向用户的 `feat`／`fix`／`perf` 提交用中文 `Release-Note:` trailer 写更新文案（见[更新说明](./RELEASE.md#更新说明)）。一个 PR 只对应一个用户问题、缺陷或可独立验收的技术目标；重构、依赖升级、格式化和无关清理分开。
 - 优先使用 merge queue；受保护 `master` 由 required checks 决定，禁强推和删除。发布 tag 和正式产物锚定 squash 后进入 `master` 的确切 SHA。
 - Git 钩子由 `cargo xtask hooks install|check|run` 管理：pre-commit 取代原先 lint-staged 自动格式化并重新暂存的做法，只读检查暂存内容，格式不符时直接失败并提示运行 `cargo xtask fmt`；commit-msg 校验 Conventional Commits，pre-push 运行 `cargo xtask verify`。hooks 不执行 `git add`、不隐式 `--fix`、不批量 stash/reset。AI Agent 同样保留无关 dirty 改动、只提交本任务文件，并报告是否推送；不绕过 hooks／CI，不把模型自查当成人工 review。
 - 交付源码在用户当前主项目工作区修改、验收和提交。临时目录只承载构建缓存或可再生验收产物；旧 worktree 的通过记录和构建缓存不能算交付证据。
