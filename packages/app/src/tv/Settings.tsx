@@ -18,7 +18,6 @@ import type { Updates } from '../updates';
 /** TV settings page: a bounded category rail beside its own content scroller. */
 export function Settings(props: { store: Store; updates?: Updates }) {
   const panel = signal<SettingsPanel>('appearance');
-  const readingAbout = () => panel() === 'about';
   const panels = () => visibleSettingsPanels();
   return (
     <View testID='settings-page' class='flex-1 min-h-0' style={{ gap: tvSpace('page') }}>
@@ -65,13 +64,7 @@ export function Settings(props: { store: Store; updates?: Updates }) {
             </Each>
           </CardControls>
         </Scroll>
-        <View
-          testID={readingAbout() ? 'focus-region-settings-about' : undefined}
-          focusable={readingAbout()}
-          role={readingAbout() ? 'region' : undefined}
-          accessibilityLabel={readingAbout() ? t('settings.about.region') : undefined}
-          class='flex-1 min-h-0'
-        >
+        <View class='flex-1 min-h-0'>
           <Scroll
             testID='settings-content'
             class='flex-1 min-h-0'

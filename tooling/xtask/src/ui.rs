@@ -522,7 +522,10 @@ fn prepare_project(
     config.insert("timeZones".to_string(), json!(["Asia/Shanghai"]));
     config.insert(
         "capabilities".to_string(),
-        json!({ "network": { "hosts": ["*"] } }),
+        json!({
+            "network": { "hosts": ["*"] },
+            "openUrl": { "schemes": ["https"] }
+        }),
     );
     if preview_remote_keys {
         config.insert("web".to_string(), json!({ "host": "tv-preview-keys.mjs" }));

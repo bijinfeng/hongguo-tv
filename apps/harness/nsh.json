@@ -22,6 +22,11 @@
         "xifan.heytapimage.com",
         "seoali.zqkanshu.com"
       ]
+    },
+    "openUrl": {
+      "schemes": [
+        "https"
+      ]
     }
   },
   "window": {

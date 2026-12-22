@@ -10,8 +10,9 @@ import { Topbar } from './Topbar';
 import type { Store } from '../store';
 import type { Updates } from '../updates';
 
-/** The browser host has no window frame, so its view supplies the one-point edge. It takes no
- * pointer events, leaving page content and scrolling untouched. */
+/** Linux's GTK client-side frame does not show a shadow on every desktop, and the Web host has no
+ * window frame at all, so both draw the one-point edge. It takes no pointer events, leaving page
+ * content and scrolling untouched. */
 function WindowEdge() {
   return (
     <View
@@ -29,6 +30,9 @@ function WindowEdge() {
   );
 }
 
+/** macOS and Windows keep the system frame and shadow; the other hosts draw their own boundary. */
+const appDrawsEdge = platform.os === 'linux' || platform.os === 'web';
+
 /**
  * Desktop and web outer frame: the window's title bar across the top, then the fixed rail beside
  * the scrolled content column. The rail and the content both start at the bar's edge, so the window
@@ -44,9 +48,10 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
   /** Only a real window has controls and a drag region, so only it keeps the collapsed strip. */
   const bar = () => !fullScreen() && !(cinema() && !isAvailable);
 
-  // GTK owns the frame, shadow, rounded corners and resize borders. Its buttons cannot match the
-  // shared title bar, so only the buttons belong to the app: keep the normal frame while asking
-  // NSH not to overlay its own controls. Set before the first frame paints.
+  // GTK owns the frame, rounded corners and resize borders, though its CSD shadow is not visible
+  // on every desktop. Its buttons cannot match the shared title bar, so only the buttons belong to
+  // the app: keep the normal frame while asking NSH not to overlay its own controls. Set before the
+  // first frame paints.
   if (platform.os === 'linux' && window) {
     effect(() =>
       window.set({
@@ -81,8 +86,9 @@ export function DesktopShell(props: { store: Store; logoMark: ImageAsset; update
             <Pages store={props.store} updates={props.updates} />
           </View>
         </View>
-        {/* The Web host has no frame. Full screen owns the whole display. */}
-        <If when={platform.os === 'web' && !fullScreen()}>
+        {/* Linux's GTK frame shadow is not visible on every desktop and the Web host has no frame.
+            Full screen owns the whole display. */}
+        <If when={appDrawsEdge && !fullScreen()}>
           <WindowEdge />
         </If>
       </View>

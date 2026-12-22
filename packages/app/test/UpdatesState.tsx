@@ -1,4 +1,4 @@
-import { cleanup, effect, host, signal, Text, untracked, View } from 'nsh';
+import { cleanup, effect, host, Scroll, signal, Text, untracked, View } from 'nsh';
 import { Button } from 'nsh-longbridge';
 import { configureTransport, type HistoryChange } from '../../core-client/src/index';
 import { AppRoot } from '../src/shared/AppRoot';
@@ -38,6 +38,13 @@ function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params
     notes:
       '## 本版更新\n\n### 播放体验\n\n- 修复播放恢复与选集体验。\n\n### 安装与更新\n\n- 提升下载稳定性。\n',
   };
+  if (params.longNotes === true) {
+    const extra = Array.from(
+      { length: 10 },
+      (_, index) => `### 补充说明 ${index + 1}\n\n- 修复问题并提升稳定性。\n`,
+    ).join('\n');
+    example.notes = `${example.notes}\n${extra}`;
+  }
   let check = 0;
   let initialized = false;
   const adapter: UpdateAdapter = {
@@ -277,8 +284,12 @@ export function UpdatesStateFixture() {
         <If
           when={host.params.tv === true}
           else={
-            <View class='flex-1 items-start p-10'>
-              <View class='gap-6' style={{ maxWidth: 800 }}>
+            <Scroll
+              testID='updates-settings-scroll'
+              class='flex-1 min-h-0'
+              contentStyle={{ padding: 40, alignItems: 'flex-start', gap: 24 }}
+            >
+              <View class='w-full gap-6' style={{ maxWidth: 800 }}>
                 <SettingsAbout
                   updates={updates}
                   updateAction={<UpdateInlineActions updates={updates} />}
@@ -286,7 +297,7 @@ export function UpdatesStateFixture() {
                   <UpdateInlineFacts updates={updates} />
                 </SettingsAbout>
               </View>
-            </View>
+            </Scroll>
           }
         >
           {() => (

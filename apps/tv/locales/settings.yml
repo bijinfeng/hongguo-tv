@@ -124,21 +124,29 @@ settings.about.versionUnavailable:
   zh: "版本信息不可用"
   en: "Version information unavailable"
 
-settings.about.buildInfo:
-  zh: "应用构建信息"
-  en: "App build information"
-
-settings.about.build:
-  zh: "构建版本"
-  en: "Build"
-
 settings.about.licenses:
   zh: "开源许可"
   en: "Open-source licenses"
 
-settings.about.region:
-  zh: "关于内容"
-  en: "About content"
+settings.about.website:
+  zh: "官网"
+  en: "Website"
+
+settings.about.community:
+  zh: "社区"
+  en: "Community"
+
+settings.about.feedback:
+  zh: "反馈问题"
+  en: "Feedback"
+
+settings.about.openLabel:
+  zh: "打开%{name}"
+  en: "Open %{name}"
+
+settings.about.openFailed:
+  zh: "未能打开链接，请稍后重试"
+  en: "Couldn't open the link. Try again."
 
 settings.account.title:
   zh: "账号"
