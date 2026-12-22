@@ -121,7 +121,7 @@ export function SettingsRow(props: SettingsRowProps) {
         }
       }}
       testID={props.testID}
-      class={card() ? 'rounded-md bg-card' : 'w-full'}
+      class={card() ? 'rounded-none bg-card' : 'w-full rounded-none'}
       style={{
         minHeight: settingsSurfaceHeight(),
         height: stacked() ? undefined : settingsSurfaceHeight(),
@@ -172,7 +172,7 @@ export function SettingsRow(props: SettingsRowProps) {
       testID={props.testID}
       variant={card() ? 'outline' : 'default'}
       size='md'
-      class={card() ? 'bg-card' : undefined}
+      class={`rounded-none ${card() ? 'bg-card' : ''}`}
     >
       <View
         class={`flex-1 min-w-0 ${

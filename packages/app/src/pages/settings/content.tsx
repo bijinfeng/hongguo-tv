@@ -9,6 +9,7 @@ import { SettingsProviders } from './providers';
 
 import type { Store } from '../../store';
 import type { Updates } from '../../updates';
+import type { LoginDialogProps } from '../account/login-contract';
 import { PLAYBACK_RATES, type PlaybackRate, type ThemeMode } from '../../settings';
 import type { LanguagePreference } from '../../i18n';
 
@@ -74,6 +75,8 @@ export type SettingsContentProps = SettingsSectionProps & {
   panel: SettingsPanel;
   sections: SettingsSectionRenderers;
   sectionGap: number;
+  openLogin?: boolean;
+  loginDialog: (props: LoginDialogProps) => JSX.Element;
 };
 
 /** Shared settings state/content contract; target modules choose only presentation variants. */
@@ -91,7 +94,13 @@ export function SettingsContent(props: SettingsContentProps) {
           <SettingsProviders store={props.store} />
         </If>
         <If when={props.panel === 'account'}>
-          <SettingsAccount store={props.store} />
+          <SettingsAccount
+            store={props.store}
+            updates={props.updates}
+            openLogin={props.openLogin}
+            active={() => props.panel === 'account'}
+            loginDialog={props.loginDialog}
+          />
         </If>
         <If when={props.panel === 'local-data'}>
           <SettingsLocalData store={props.store} />

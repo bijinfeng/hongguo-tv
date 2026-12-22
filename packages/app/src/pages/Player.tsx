@@ -621,8 +621,9 @@ export function Player(props: {
   });
   effect(() => {
     if (!active() || panel() || more() || menuOpen()) return;
+    const shortcuts = props.store.settings.playbackShortcuts();
     const removers = [
-      keymap.bind('tab', engageControls, {
+      keymap.bind(shortcuts.reveal, engageControls, {
         when: 'notEditing',
         passThrough: true,
       }),
@@ -631,7 +632,7 @@ export function Player(props: {
     if (!keyboardEngaged()) {
       removers.push(
         keymap.bind(
-          'space',
+          shortcuts.toggle,
           () => {
             revealControls();
             toggle();
@@ -643,7 +644,7 @@ export function Player(props: {
     if (props.layout.arrowSeek && !keyboardEngaged()) {
       removers.push(
         keymap.bind(
-          'left',
+          shortcuts.seekBack,
           () => {
             revealControls();
             seek(position() - 10);
@@ -653,7 +654,7 @@ export function Player(props: {
       );
       removers.push(
         keymap.bind(
-          'right',
+          shortcuts.seekForward,
           () => {
             revealControls();
             seek(position() + 10);

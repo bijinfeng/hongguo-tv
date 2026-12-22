@@ -620,6 +620,7 @@ mod tests {
                 base.join("apps").join(target).join("updates.ts"),
                 app_source.join(target).join("navigation.ts"),
                 app_source.join("pages/account/page-state.ts"),
+                app_source.join("pages/settings/account.tsx"),
                 app_source.join("account-state.ts"),
                 app_source.join("settings.ts"),
             ] {
@@ -633,7 +634,6 @@ mod tests {
                 "Detail",
                 "Actor",
                 "Player",
-                "Account",
                 "Settings",
                 "account/LoginDialog",
                 "settings/content",

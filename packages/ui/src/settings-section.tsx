@@ -15,7 +15,12 @@ export function SettingsDivider(props: { testID?: string }) {
   return (
     <Separator
       testID={props.testID}
-      style={panel ? { backgroundColor: token('divider-subtle') } : undefined}
+      style={panel
+        ? {
+          backgroundColor: token('divider-subtle'),
+          marginHorizontal: space('md'),
+        }
+        : undefined}
     />
   );
 }
@@ -48,7 +53,7 @@ export function SettingsSection(props: SettingsSectionProps) {
         style={{
           backgroundColor: panel ? token('surface-subtle') : undefined,
           gap: divided() ? space('none') : space('xs'),
-          paddingHorizontal: panel ? space('md') : undefined,
+          paddingHorizontal: panel ? 0 : undefined,
           paddingVertical: panel ? space('xxs') : undefined,
         }}
       >

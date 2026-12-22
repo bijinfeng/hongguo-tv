@@ -23,7 +23,34 @@ export type ThemeMode = 'system' | 'dark' | 'light';
 /** Speeds the player already offers; a stored value stays one of them. */
 export type PlaybackRate = '0.75' | '1' | '1.25' | '1.5' | '2';
 
+export type PlaybackShortcutAction = 'toggle' | 'seekBack' | 'seekForward' | 'reveal';
+export type PlaybackShortcutKey = 'space' | 'left' | 'right' | 'tab' | 'up' | 'down';
+
+export type PlaybackShortcuts = Record<PlaybackShortcutAction, PlaybackShortcutKey>;
+
 export const PLAYBACK_RATES: PlaybackRate[] = ['0.75', '1', '1.25', '1.5', '2'];
+
+export const defaultPlaybackShortcuts: PlaybackShortcuts = {
+  toggle: 'space',
+  seekBack: 'left',
+  seekForward: 'right',
+  reveal: 'tab',
+};
+
+const PLAYBACK_SHORTCUT_ACTIONS: PlaybackShortcutAction[] = [
+  'toggle',
+  'seekBack',
+  'seekForward',
+  'reveal',
+];
+const PLAYBACK_SHORTCUT_KEYS: PlaybackShortcutKey[] = [
+  'space',
+  'left',
+  'right',
+  'tab',
+  'up',
+  'down',
+];
 
 export interface Preferences {
   theme: ThemeMode;
@@ -32,6 +59,7 @@ export interface Preferences {
   rememberPosition: boolean;
   defaultRate: PlaybackRate;
   quietWatching: boolean;
+  playbackShortcuts: PlaybackShortcuts;
   autoUpdate: boolean;
   /** Off until the user turns it on; nothing leaves the device before that. */
   diagnosticsReporting: boolean;
@@ -45,6 +73,7 @@ export const defaultPreferences: Preferences = {
   rememberPosition: true,
   defaultRate: '1',
   quietWatching: false,
+  playbackShortcuts: defaultPlaybackShortcuts,
   autoUpdate: true,
   diagnosticsReporting: false,
 };
@@ -75,6 +104,17 @@ const readPreferences = (value: unknown): Preferences | undefined => {
   const defaultRate = PLAYBACK_RATES.includes(input.defaultRate as PlaybackRate)
     ? (input.defaultRate as PlaybackRate)
     : defaultPreferences.defaultRate;
+  const shortcutInput = input.playbackShortcuts;
+  const playbackShortcuts =
+    shortcutInput && typeof shortcutInput === 'object' && !Array.isArray(shortcutInput)
+      ? PLAYBACK_SHORTCUT_ACTIONS.reduce((result, action) => {
+        const value = (shortcutInput as Record<string, unknown>)[action];
+        result[action] = PLAYBACK_SHORTCUT_KEYS.includes(value as PlaybackShortcutKey)
+          ? value as PlaybackShortcutKey
+          : defaultPlaybackShortcuts[action];
+        return result;
+      }, {} as PlaybackShortcuts)
+      : defaultPlaybackShortcuts;
   // Older builds stored this preference as autoCheckUpdates; keep a saved "off" choice.
   const autoUpdate = typeof input.autoUpdate === 'boolean'
     ? input.autoUpdate
@@ -88,6 +128,7 @@ const readPreferences = (value: unknown): Preferences | undefined => {
     rememberPosition: pick('rememberPosition'),
     defaultRate,
     quietWatching: pick('quietWatching'),
+    playbackShortcuts,
     autoUpdate,
     diagnosticsReporting: pick('diagnosticsReporting'),
   };
@@ -119,6 +160,7 @@ export interface Settings {
   readonly rememberPosition: Accessor<boolean>;
   readonly defaultRate: Accessor<PlaybackRate>;
   readonly quietWatching: Accessor<boolean>;
+  readonly playbackShortcuts: Accessor<PlaybackShortcuts>;
   readonly autoUpdate: Accessor<boolean>;
   readonly diagnosticsReporting: Accessor<boolean>;
   /** True once stored values (or their absence) were read; writes wait for it. */
@@ -133,6 +175,8 @@ export interface Settings {
   setRememberPosition(value: boolean): void;
   setDefaultRate(value: PlaybackRate): void;
   setQuietWatching(value: boolean): void;
+  setPlaybackShortcut(action: PlaybackShortcutAction, key: PlaybackShortcutKey): void;
+  resetPlaybackShortcuts(): void;
   setAutoUpdate(value: boolean): void;
   /**
    * Turns diagnostics reporting on or off, asking the host first: a host that refuses leaves
@@ -163,6 +207,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const rememberPosition = signal(defaultPreferences.rememberPosition);
   const defaultRate = signal<PlaybackRate>(defaultPreferences.defaultRate);
   const quietWatching = signal(defaultPreferences.quietWatching);
+  const playbackShortcuts = signal<PlaybackShortcuts>({ ...defaultPlaybackShortcuts });
   const autoUpdate = signal(defaultPreferences.autoUpdate);
   const diagnosticsReporting = signal(defaultPreferences.diagnosticsReporting);
   const loaded = signal(false);
@@ -182,6 +227,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     rememberPosition: rememberPosition(),
     defaultRate: defaultRate(),
     quietWatching: quietWatching(),
+    playbackShortcuts: playbackShortcuts(),
     autoUpdate: autoUpdate(),
     diagnosticsReporting: diagnosticsReporting(),
   });
@@ -192,6 +238,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     rememberPosition.set(values.rememberPosition);
     defaultRate.set(values.defaultRate);
     quietWatching.set(values.quietWatching);
+    playbackShortcuts.set({ ...values.playbackShortcuts });
     autoUpdate.set(values.autoUpdate);
     diagnosticsReporting.set(values.diagnosticsReporting);
   };
@@ -289,6 +336,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     rememberPosition: () => rememberPosition(),
     defaultRate: () => defaultRate(),
     quietWatching: () => quietWatching(),
+    playbackShortcuts: () => playbackShortcuts(),
     autoUpdate: () => autoUpdate(),
     diagnosticsReporting: () => diagnosticsReporting(),
     loaded: () => loaded(),
@@ -311,6 +359,28 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     },
     setQuietWatching(value) {
       change('quietWatching', value);
+    },
+    setPlaybackShortcut(action, key) {
+      const current = playbackShortcuts();
+      if (current[action] === key) return;
+      if (
+        PLAYBACK_SHORTCUT_ACTIONS.some((candidate) =>
+          candidate !== action && current[candidate] === key
+        )
+      ) {
+        return;
+      }
+      change('playbackShortcuts', { ...current, [action]: key });
+    },
+    resetPlaybackShortcuts() {
+      if (
+        PLAYBACK_SHORTCUT_ACTIONS.every((action) =>
+          playbackShortcuts()[action] === defaultPlaybackShortcuts[action]
+        )
+      ) {
+        return;
+      }
+      change('playbackShortcuts', { ...defaultPlaybackShortcuts });
     },
     setAutoUpdate(value) {
       change('autoUpdate', value);
@@ -336,9 +406,14 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     },
     isDefault() {
       const values = current();
-      return (Object.keys(defaultPreferences) as (keyof Preferences)[]).every(
-        (key) => values[key] === defaultPreferences[key],
-      );
+      return (Object.keys(defaultPreferences) as (keyof Preferences)[]).every((key) => {
+        if (key === 'playbackShortcuts') {
+          return PLAYBACK_SHORTCUT_ACTIONS.every(
+            (action) => values.playbackShortcuts[action] === defaultPlaybackShortcuts[action],
+          );
+        }
+        return values[key] === defaultPreferences[key];
+      });
     },
     reset() {
       apply(defaultPreferences);
