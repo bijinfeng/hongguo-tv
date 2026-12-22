@@ -1,4 +1,7 @@
 # The GitHub Release body and signed updater manifests share this Markdown verbatim.
+# Entries are user-facing Simplified Chinese copy authored in `Release-Note:` trailers:
+# a developer commit subject must never leak into them. Commits without a trailer are
+# skipped, and groups left with no authored entry are omitted.
 [git]
 conventional_commits = true
 filter_unconventional = true
@@ -23,11 +26,15 @@ protect_breaking_commits = false
 header = "## 本版更新\n"
 body = """
 {%- for entry in commits | commit_groups(groups=commit_parsers_groups) %}
-### {{ entry.group }}
-
+{% set_global printed = false -%}
 {% for commit in entry.commits -%}
 {% set authored = commit.footers | filter(attribute="token", value="Release-Note") | first -%}
-- {{ authored.value | default(value=commit.message) | split(pat="\n") | first | trim }}
+{% if authored -%}
+{% if not printed %}### {{ entry.group }}
+
+{% set_global printed = true %}{% endif -%}
+- {{ authored.value | split(pat="\n") | first | trim }}
+{% endif -%}
 {% endfor -%}
 {% endfor %}
 """

@@ -52,7 +52,7 @@ cargo xtask release verify-record --record <文件> --artifact-dir <目录> --re
 
 ## 更新说明
 
-发布工作流使用官方 `git-cliff-action`，从上一版本 tag 到本次源码 SHA 的 Conventional Commits 直接生成更新说明。`.cliff.toml` 按产品区域归类并跳过 `chore`、`docs`、`ci`、`test`、`refactor` 等内部提交。进入分组的 `feat`、`fix` 或 `perf` 提交可用 `Release-Note:` trailer 改写面向用户的文本，例如：
+发布工作流使用官方 `git-cliff-action`，从上一版本 tag 到本次源码 SHA 的 Conventional Commits 生成更新说明。`.cliff.toml` 按产品区域归类并跳过 `chore`、`docs`、`ci`、`test`、`refactor` 等内部提交。更新说明是面向用户的简体中文文案：条目只取自提交的 `Release-Note:` trailer，生成器不回退到提交标题，因此开发者写的英文标题不会进入说明；没有 trailer 的提交被跳过，没有条目的分组不输出。面向用户的 `feat`、`fix`、`perf` 提交必须写中文 trailer，例如：
 
 ```text
 fix(history): preserve saved playback progress
@@ -61,7 +61,7 @@ Release-Note: 保存失败后不再覆盖已观看的进度
 ```
 
 - `notes.md` 是唯一生成产物，不再维护平行的 JSON 或第二套渲染器。同一份 Markdown 同时写入签名更新清单和 GitHub Release 正文，桌面端使用 NSH 内置 `TextView` 展示。
-- 发布前校验说明非空、包含用户可见分组与条目且不超过 16 KiB；桌面签名清单与 TV 签名清单必须逐字包含同一份 Markdown。
+- 发布前校验说明非空、包含用户可见分组与条目、每条都是中文且不超过 16 KiB；桌面签名清单与 TV 签名清单必须逐字包含同一份 Markdown。
 - 发布后回读 GitHub Release 正文，必须与发布前生成的 `notes.md` 一致；回读的桌面与 TV 签名清单也必须绑定这份说明。
 
 发布流水线按以下顺序执行：受保护 tag → 复用或执行完整质量与兼容门禁 → 各平台原生构建 → 安装与升级冒烟 → 平台签名（MVP macOS 为 ad hoc） → 验签与最终产物冒烟 → SBOM／来源证明 → 草稿发布与验收 → 受保护环境发布。桌面／TV 完整产物链接匹配的 Rust 核心；用户不需要 Node、Rust 编译器、NSH CLI 或本地开发服务。签名与发布只在受保护环境使用短期凭据／受控密钥，开发与 PR 不自动部署或发布。

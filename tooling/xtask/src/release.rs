@@ -598,6 +598,17 @@ pub fn verify_release_record(
     Ok(parsed)
 }
 
+/// Release notes are user-facing Simplified Chinese copy. A Latin-only entry means a raw
+/// developer commit subject leaked into the notes instead of an authored `Release-Note:`.
+fn is_user_facing_chinese(value: &str) -> bool {
+    value.chars().any(|character| {
+        matches!(
+            character,
+            '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{f900}'..='\u{faff}'
+        )
+    })
+}
+
 pub fn read_release_notes(path: &Path) -> Result<String> {
     let markdown = read_text(path)?;
     if markdown.len() > MAX_RELEASE_NOTES_BYTES {
@@ -613,6 +624,13 @@ pub fn read_release_notes(path: &Path) -> Result<String> {
     });
     if !markdown.starts_with("## 本版更新\n") || !has_group || !has_item {
         bail!("Release notes must contain a generated user-facing group");
+    }
+    if let Some(item) = markdown
+        .lines()
+        .filter_map(|line| line.strip_prefix("- "))
+        .find(|item| !is_user_facing_chinese(item))
+    {
+        bail!("Release notes must be written in Chinese: {item}");
     }
     Ok(markdown)
 }
@@ -2053,6 +2071,18 @@ mod tests {
         let file = directory.path().join("notes.md");
         write_text(&file, "## 本版更新\n\n### 安装与更新\n\n- 修复更新流程。\n").unwrap();
         assert!(read_release_notes(&file).is_ok());
+        // A Latin-only entry means a raw commit subject leaked in place of authored Chinese.
+        write_text(
+            &file,
+            "## 本版更新\n\n### 安装与更新\n\n- 修复更新流程。\n- restore published artifact names\n",
+        )
+        .unwrap();
+        let error = read_release_notes(&file).unwrap_err().to_string();
+        assert!(error.contains("Chinese"), "{error}");
+        assert!(
+            error.contains("restore published artifact names"),
+            "{error}"
+        );
         write_text(&file, "# altered\n").unwrap();
         assert!(read_release_notes(&file).is_err());
         write_text(
