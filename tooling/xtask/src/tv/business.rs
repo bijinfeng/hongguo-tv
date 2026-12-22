@@ -189,7 +189,7 @@ fn instrument(
         ])?;
     }
     let count = if settings {
-        16
+        17
     } else if phase == "watch" {
         18
     } else {

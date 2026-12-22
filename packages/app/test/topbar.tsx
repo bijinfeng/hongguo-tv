@@ -103,29 +103,40 @@ export function registerTopbarTests(entry = './App.tsx', mode: TestMode = 'all')
     app.dispose();
   });
 
-  shared('Linux keeps its system frame and supplies no app resize targets', async () => {
-    const app = await open(entry, {
-      width: 1180,
-      height: 780,
-      platform: 'linux',
-      reducedMotion: true,
-      network: { '*': fixture, 'POST *': () => ok({}) },
-    });
-    await app.waitFor('id:search-input', { timeout: 20_000 });
-    expect(app.shows('id:window-controls')).toBe(true);
-    expect(app.shows('id:window-edge')).toBe(false);
-    for (const edge of [
-      'top',
-      'bottom',
-      'left',
-      'right',
-      'topLeft',
-      'topRight',
-      'bottomLeft',
-      'bottomRight',
-    ]) {
-      expect(app.shows(`id:window-resize-${edge}`)).toBe(false);
-    }
-    app.dispose();
-  });
+  shared(
+    'Linux keeps its system frame, draws the app window edge and supplies no resize targets',
+    async () => {
+      const app = await open(entry, {
+        width: 1180,
+        height: 780,
+        platform: 'linux',
+        reducedMotion: true,
+        network: { '*': fixture, 'POST *': () => ok({}) },
+      });
+      await app.waitFor('id:search-input', { timeout: 20_000 });
+      expect(app.shows('id:window-controls')).toBe(true);
+      expect(app.shows('id:window-edge')).toBe(true);
+      expect(app.layout('id:window-edge')).toEqual({
+        x: 0,
+        y: 0,
+        width: 1180,
+        height: 780,
+        hidden: false,
+        clipped: false,
+      });
+      for (const edge of [
+        'top',
+        'bottom',
+        'left',
+        'right',
+        'topLeft',
+        'topRight',
+        'bottomLeft',
+        'bottomRight',
+      ]) {
+        expect(app.shows(`id:window-resize-${edge}`)).toBe(false);
+      }
+      app.dispose();
+    },
+  );
 }

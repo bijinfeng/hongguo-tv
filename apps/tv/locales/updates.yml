@@ -400,10 +400,6 @@ updates.entry.preparation:
   zh: "查看更新准备状态"
   en: "View update preparation status"
 
-updates.entry.releaseNotes:
-  zh: "查看本版更新内容"
-  en: "View release notes"
-
 updates.entry.notice:
   zh: "打开更新提示"
   en: "Open update notice"

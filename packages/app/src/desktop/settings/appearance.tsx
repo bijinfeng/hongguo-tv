@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Select } from 'nsh-longbridge';
-import { SettingsRow, SettingsSection } from '../../../../ui/src/index';
+import { SettingsDivider, SettingsRow, SettingsSection } from '../../../../ui/src/index';
 import { languageOptions, themeOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';
@@ -32,6 +32,7 @@ export function SettingsAppearance(props: { store: Store }) {
           }))}
         />
       </SettingsRow>
+      <SettingsDivider testID='settings-theme-divider' />
       <SettingsRow
         label={t('settings.language.label')}
         testID='settings-language-row'

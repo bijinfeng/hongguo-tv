@@ -79,6 +79,10 @@ const percent = (state: Updates) => {
   return Math.min(100, Math.max(0, Math.floor((state.received() / total) * 100)));
 };
 
+// The release notes scroll inside a bounded body so a long changelog never
+// stretches the dialog to the full window height; a short window still wins.
+const dialogBodyClass = 'flex-auto max-h-[400px]';
+
 const progressText = (state: Updates) => {
   const value = percent(state);
   return value === undefined
@@ -147,10 +151,7 @@ function PreparingSteps(props: { phase: UpdatePhase }) {
 
 function UpdateIcon(props: { state: Updates; onPress: () => void }) {
   const phase = () => props.state.phase();
-  const done = () =>
-    ['ready', 'saving', 'staging'].includes(phase())
-    || (!operationPhases.includes(phase())
-      && (phase() === 'success' || !!props.state.announcement()));
+  const done = () => ['ready', 'saving', 'staging'].includes(phase());
   const attention = () =>
     ['interrupted', 'downloadError', 'saveError', 'installError'].includes(phase());
   const progress = () => {
@@ -229,9 +230,6 @@ function entryLabel(state: Updates): string {
   if (phase === 'downloading' || phase === 'cancelling') return t('updates.entry.downloading');
   if (phase === 'staged') return t('updates.entry.restartPrompt');
   if (['ready', 'saving', 'staging'].includes(phase)) return t('updates.entry.preparation');
-  if (phase === 'success' || (!!state.announcement() && !operationPhases.includes(phase))) {
-    return t('updates.entry.releaseNotes');
-  }
   return t('updates.entry.notice');
 }
 
@@ -256,7 +254,9 @@ export function DesktopUpdate(props: { updates: Updates }) {
   const announcementView = () =>
     updates.phase() === 'success'
     || (!!updates.announcement() && !operationPhases.includes(updates.phase()));
-  const visible = () => !!updates.announcement() || operationPhases.includes(updates.phase());
+  // The rail carries operations only: a finished install and its release notes belong to the
+  // one-time announcement, so no check-mark entry is left behind after a restart.
+  const visible = () => operationPhases.includes(updates.phase());
   const close = () => {
     const announcement = updates.announcement();
     const reviewing = announcementView() ? announcement : undefined;
@@ -329,7 +329,12 @@ export function DesktopUpdate(props: { updates: Updates }) {
                 </If>
               </View>
             </DialogHeader>
-            <Scroll class='flex-auto' contentClass='gap-4' fadingEdgeLength={scrollFade}>
+            <Scroll
+              testID='desktop-update-announcement-body'
+              class={dialogBodyClass}
+              contentClass='gap-4'
+              fadingEdgeLength={scrollFade}
+            >
               <UiText role='body' tone='muted'>
                 {t('updates.announcement.body')}
               </UiText>
@@ -372,7 +377,12 @@ export function DesktopUpdate(props: { updates: Updates }) {
                 </UiText>
               </View>
             </DialogHeader>
-            <Scroll class='flex-auto' contentClass='gap-4' fadingEdgeLength={scrollFade}>
+            <Scroll
+              testID='desktop-update-dialog-body'
+              class={dialogBodyClass}
+              contentClass='gap-4'
+              fadingEdgeLength={scrollFade}
+            >
               <UiText role='body' tone='muted'>
                 {lead(updates)}
               </UiText>

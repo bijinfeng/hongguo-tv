@@ -140,7 +140,10 @@ export function SettingsRow(props: SettingsRowProps) {
         </View>
         <View
           class={`flex-row flex-wrap justify-end ${stacked() ? 'w-full' : ''}`}
-          style={{ minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH }}
+          style={{
+            minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH,
+            gap: space('xs'),
+          }}
         >
           <If when={props.value}>
             <UiText role={panel ? 'meta' : 'body'} tone='muted'>
@@ -189,7 +192,10 @@ export function SettingsRow(props: SettingsRowProps) {
         </ItemContent>
         <ItemActions
           class={`flex-wrap justify-end ${stacked() ? 'w-full' : ''}`}
-          style={{ minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH }}
+          style={{
+            minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH,
+            gap: space('xs'),
+          }}
         >
           <If when={props.value}>
             <UiText role={panel ? 'meta' : 'body'} tone='muted'>

@@ -240,6 +240,8 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await corrupt.press('允许保存');
     await corrupt.press('id:navigation-primary-update');
     await corrupt.waitFor('text:phase:installError');
+    await corrupt.scroll('id:updates-settings-scroll', 320);
+    await corrupt.waitFor('id:update-redownload');
     await corrupt.press('重新下载');
     await corrupt.waitFor('text:phase:downloading');
     await corrupt.press('完成下载');
@@ -444,7 +446,7 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     expect(app.shows('提升下载稳定性。')).toBe(true);
     expect(app.texts().some((value) => value.includes('###'))).toBe(false);
   });
-  test('desktop updates show a completed announcement once and keep it beside the sidebar', async () => {
+  test('desktop updates show a completed announcement once and leave no entry in the sidebar', async () => {
     const app = await open(entry, {
       host: {
         params: {
@@ -459,13 +461,58 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.waitFor('id:desktop-update-announcement');
     await app.waitFor('播放体验');
     expect(app.shows('修复播放恢复与选集体验。')).toBe(true);
-    expect(app.shows('id:desktop-update-entry')).toBe(true);
+    // The installed release is announced once; no check-mark entry is left in the rail.
+    expect(app.shows('id:desktop-update-entry')).toBe(false);
     await app.press('稍后再看');
     await app.waitFor('id:desktop-update-announcement', { state: 'gone' });
     await app.waitUntil(() => app.texts().some((value) => value.includes('review-1.1.0')));
-    await app.press('id:desktop-update-entry');
+    expect(app.shows('id:desktop-update-entry')).toBe(false);
+  });
+  test('desktop updates bound long release notes so the dialog does not fill the window', async () => {
+    const app = await open(entry, {
+      width: 1180,
+      height: 780,
+      host: {
+        params: {
+          preview: 'updates',
+          appRoot: true,
+          sidebar: true,
+          announcement: true,
+          longNotes: true,
+        },
+      },
+      clock: {},
+    });
     await app.waitFor('id:desktop-update-announcement');
-    expect(app.shows('修复播放恢复与选集体验。')).toBe(true);
+    await app.waitFor('播放体验');
+    const header = app.layout('id:desktop-update-announcement');
+    const body = app.layout('id:desktop-update-announcement-body');
+    const notes = app.layout('id:release-notes');
+    const start = app.layout('text:开始使用');
+    expect(header).not.toBeNull();
+    expect(body).not.toBeNull();
+    expect(notes).not.toBeNull();
+    expect(start).not.toBeNull();
+    // A long changelog scrolls inside a bounded body, so the dialog stays compact instead of
+    // growing to the window's full height; the footer actions remain visible below it.
+    expect(body!.height).toBe(400);
+    expect(body!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
+    expect(start!.y).toBeGreaterThanOrEqual(body!.y + body!.height);
+    expect(start!.clipped).toBe(false);
+    expect(notes!.clipped).toBe(true);
+    await app.scroll('id:desktop-update-announcement-body', 240);
+    await app.wait(200);
+    expect(app.layout('id:release-notes')!.y).toBeLessThan(notes!.y);
+    // A short window still wins: the body shrinks below its cap and the dialog stays on screen.
+    await app.setViewport(1180, 520);
+    await app.wait(300);
+    const shortBody = app.layout('id:desktop-update-announcement-body');
+    const shortHeader = app.layout('id:desktop-update-announcement');
+    const shortStart = app.layout('text:开始使用');
+    expect(shortBody!.height).toBeLessThan(400);
+    expect(shortHeader!.y).toBeGreaterThan(0);
+    expect(shortStart!.clipped).toBe(false);
+    expect(shortStart!.y + shortStart!.height).toBeLessThan(520);
   });
   test('desktop updates keep background downloads, cancellation and restart separate', async () => {
     const app = await open(entry, {

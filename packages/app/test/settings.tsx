@@ -128,7 +128,8 @@ export function registerSettingsTests(
         expect(app.shows('id:settings-tab-updates')).toBe(false);
         await selectPanel(app, 'about');
         await app.waitFor('id:settings-about');
-        expect(app.texts().some((text) => /构建版本|开源许可/.test(text))).toBe(true);
+        expect(app.texts().some((text) => /开源许可/.test(text))).toBe(true);
+        expect(app.texts().some((text) => /构建版本/.test(text))).toBe(false);
         expect(app.texts().some((text) => /打赏|应用推荐/.test(text))).toBe(false);
       },
     );
@@ -167,6 +168,20 @@ export function registerSettingsTests(
 
   shared('settings rows use square separators and never cap the list', async () => {
     const app = await openSettings();
+    await app.waitFor('id:settings-language-row');
+    await app.waitFor('id:settings-theme-divider');
+    const appearanceDivider = app.viewStyle('id:settings-theme-divider');
+    expect(appearanceDivider?.cornerRadii ?? null).toBeNull();
+    expect(appearanceDivider?.borderWidths ?? null).toBeNull();
+    expect(appearanceDivider?.backgroundColor).toBeTruthy();
+    const themeRow = app.layout('id:settings-theme-row');
+    const divider = app.layout('id:settings-theme-divider');
+    const languageRow = app.layout('id:settings-language-row');
+    expect(themeRow).not.toBeNull();
+    expect(divider).not.toBeNull();
+    expect(languageRow).not.toBeNull();
+    expect(divider!.y).toBeGreaterThanOrEqual(themeRow!.y + themeRow!.height);
+    expect(divider!.y + divider!.height).toBeLessThanOrEqual(languageRow!.y);
     await selectPanel(app, 'playback');
     await app.waitUntil(() => app.enabled('id:settings-autoplay'));
     await app.waitFor('id:settings-remember-row');
@@ -183,6 +198,74 @@ export function registerSettingsTests(
     await selectPanel(app, 'local-data');
     await app.waitFor('id:settings-local-data-row');
     expect(app.shows('id:settings-local-data-divider')).toBe(false);
+    app.dispose();
+  });
+
+  shared('settings: about rows share aligned values and square dividers', async () => {
+    const app = await openSettings();
+    await selectPanel(app, 'about');
+    await app.waitFor('id:settings-about');
+    const rows = [
+      'settings-about-version-row',
+      'settings-about-website-row',
+      'settings-about-license-row',
+      'settings-about-community-row',
+      'settings-about-feedback-row',
+    ];
+    const dividers = [
+      'settings-about-version-divider',
+      'settings-about-website-divider',
+      'settings-about-license-divider',
+      'settings-about-community-divider',
+    ];
+    for (const id of [...rows, ...dividers]) await app.waitFor(`id:${id}`);
+    const boxes = rows.map((id) => app.layout(`id:${id}`));
+    expect(boxes.every(Boolean)).toBe(true);
+    for (const box of boxes) {
+      expect(box!.x).toBe(boxes[0]!.x);
+      expect(box!.width).toBe(boxes[0]!.width);
+      expect(box!.height).toBe(boxes[0]!.height);
+    }
+    dividers.forEach((id, index) => {
+      const hairline = app.layout(`id:${id}`);
+      expect(hairline).not.toBeNull();
+      expect(hairline!.y).toBeGreaterThanOrEqual(boxes[index]!.y + boxes[index]!.height);
+      expect(hairline!.y + hairline!.height).toBeLessThanOrEqual(boxes[index + 1]!.y);
+      const style = app.viewStyle(`id:${id}`);
+      expect(style?.cornerRadii ?? null).toBeNull();
+      expect(style?.borderWidths ?? null).toBeNull();
+      expect(style?.backgroundColor).toBeTruthy();
+    });
+    expect(app.shows('id:settings-about-build-row')).toBe(false);
+    app.dispose();
+  });
+
+  shared('settings: about opens the real links and reports when one cannot open', async () => {
+    const app = await openSettings();
+    await selectPanel(app, 'about');
+    const links = [
+      ['settings-about-website-open', 'bijinfeng.github.io/hongguo-tv'],
+      ['settings-about-license-open', 'MIT'],
+      ['settings-about-community-open', 'GitHub'],
+      ['settings-about-feedback-open', 'GitHub Issues'],
+    ];
+    for (const [id, label] of links) {
+      await app.waitFor(`id:${id}`);
+      const link = app.accessibility(`id:${id}`);
+      expect(link?.role).toBe('link');
+      expect(link?.label).toBe(label);
+    }
+    expect(app.texts().some((text) => text.trim() === '打开')).toBe(false);
+    for (const [id] of links) await app.press(`id:${id}`);
+    expect(app.openedUrls()).toEqual([
+      'https://bijinfeng.github.io/hongguo-tv/',
+      'https://github.com/bijinfeng/hongguo-tv/blob/master/LICENSE',
+      'https://github.com/bijinfeng/hongguo-tv',
+      'https://github.com/bijinfeng/hongguo-tv/issues',
+    ]);
+    await app.failOpenUrls('*');
+    await app.press('id:settings-about-website-open');
+    await app.waitUntil(() => app.texts().some((text) => text.includes('未能打开链接')));
     app.dispose();
   });
 
