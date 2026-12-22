@@ -64,7 +64,7 @@ export function registerSettingsStateTests() {
     expect(state.isDefault()).toBe(true);
     state.setPlaybackShortcut('toggle', 'up');
     await state.flush();
-    expect(state.playbackShortcuts().toggle).toBe('enter');
+    expect(state.playbackShortcuts().toggle).toBe('up');
     expect(writes.at(-1)?.playbackShortcuts).toEqual({
       toggle: 'up',
       seekBack: 'left',
