@@ -625,10 +625,9 @@ pub fn evaluate_gate(input: &GateInput) -> Result<()> {
             bail!("{always} must succeed, found {actual}");
         }
     }
-    for scoped in ["rust", "workspace", "titlebar", "android", "security", "ui"] {
+    for scoped in ["rust", "workspace", "android", "security", "ui"] {
         let needed = match scoped {
             "workspace" => selected("rust"),
-            "titlebar" => selected("desktop"),
             _ => selected(scoped),
         };
         let expected = if needed { "success" } else { "skipped" };
@@ -672,7 +671,6 @@ fn gate() -> Result<()> {
         "rust",
         "workspace",
         "entry",
-        "titlebar",
         "android",
         "security",
         "secrets",
@@ -736,7 +734,6 @@ mod tests {
             "rust",
             "workspace",
             "entry",
-            "titlebar",
             "android",
             "security",
             "secrets",
@@ -1060,15 +1057,7 @@ mod tests {
         })
         .unwrap();
         let mut results = passed();
-        for job in [
-            "rust",
-            "workspace",
-            "entry",
-            "titlebar",
-            "android",
-            "security",
-            "ui",
-        ] {
+        for job in ["rust", "workspace", "entry", "android", "security", "ui"] {
             results.insert(job.to_string(), "skipped".to_string());
         }
         evaluate_gate(&GateInput {
@@ -1138,7 +1127,7 @@ mod tests {
             "entry": ""
         });
         let mut results = passed();
-        for job in ["rust", "workspace", "entry", "titlebar", "security", "ui"] {
+        for job in ["rust", "workspace", "entry", "security", "ui"] {
             results.insert(job.to_string(), "skipped".to_string());
         }
         evaluate_gate(&GateInput {

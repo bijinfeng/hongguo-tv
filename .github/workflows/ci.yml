@@ -58,10 +58,13 @@ jobs:
     if: needs.scope.outputs.rust == 'true'
     strategy:
       fail-fast: false
-      # Ubuntu runs inside `workspace` so clippy executes once; the macOS and Windows rows
-      # still prove the host-specific Rust tests, which the workspace job cannot.
+      # Ubuntu runs inside `workspace` so clippy executes once. Only Windows stays in this
+      # matrix: it proves the host-specific Rust tests the Ubuntu workspace job cannot run.
+      # macOS is covered by the desktop `entry` row below, which compiles the app and xtask
+      # on that host and runs the native suites. Three parallel macOS jobs sat queued past
+      # GitHub's 15-minute limit on hosted runners, so the extra rows cost the whole gate.
       matrix:
-        os: [macos-15, windows-2025]
+        os: [windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -75,8 +78,8 @@ jobs:
       # `checks` owns the repository-wide `cargo xtask fmt --check` (rustfmt + dprint); this
       # matrix only compiles, lints and tests Rust. The formatter is still installed because
       # the workspace tests exercise `cargo xtask hooks` against the pinned dprint binary.
-      # The Ubuntu generation is owned by `workspace` and `ui`; these two rows only need their
-      # own host cache. Only the master run writes: a generation per pull request would evict
+      # The Ubuntu generation is owned by `workspace` and `ui`; this row only needs its own
+      # host cache. Only the master run writes: a generation per pull request would evict
       # itself before the next run could restore it.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -179,11 +182,13 @@ jobs:
     # Desktop behavior runs on macOS, where the native shell is developed; Windows and Linux
     # prove the same target still checks and builds (their compile is part of what a PR or
     # merge must not break), while the Web UI suite covers page behavior on Linux. The native
-    # title bar acceptance has its own macOS job so the two app compilations overlap instead
-    # of waiting for each other. TV ships only as the Android host: its pages run in the Web UI
-    # suite and the Android job builds/lints that host, so there is no TV entry row. The
-    # harness is not in this matrix: it ships nothing, and `workspace` already type-checks and
-    # builds it, so a browser-only suite does not deserve a runner of its own.
+    # title bar acceptance (a real macOS window) runs in the same macOS row right after the
+    # behavior suite: hosted macOS runners are scarce enough that parallel macOS jobs queue
+    # past GitHub's 15-minute limit, so this row is the only job that needs one. TV ships only
+    # as the Android host: its pages run in the Web UI suite and the Android job builds/lints
+    # that host, so there is no TV entry row. The harness is not in this matrix: it ships
+    # nothing, and `workspace` already type-checks and builds it, so a browser-only suite
+    # does not deserve a runner of its own.
     name: ${{ matrix.target }} (${{ matrix.os }})
     needs: [scope, checks]
     # Each target's suite runs only when the change can reach that app; `scope` builds this
@@ -193,12 +198,12 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.scope.outputs.entry) }}
     runs-on: ${{ matrix.os }}
-    # A cold run is the slowest legitimate outcome, and it has to fit: with NSH 0.7 and no
-    # cache, `tv` on macOS compiled its crate for 9m33s and the headless runner for 13m19s
-    # before the tests started, and the old 25-minute ceiling cancelled it at 25m22s while it
-    # was still working (run 45632126021). A cache miss must cost time, never read as a
-    # failure, so every host gets room for that path; warm runs finish far inside it.
-    timeout-minutes: ${{ matrix.os == 'windows-2025' && 60 || matrix.os == 'ubuntu-24.04' && 45 || 45 }}
+    # A cold run is the slowest legitimate outcome, and it has to fit: without a cache the
+    # headless runner and the foreground title bar host each compile the desktop app from
+    # scratch, and the macOS row now runs both in sequence. A cache miss must cost time,
+    # never read as a failure, so every host gets room for that path; warm runs finish far
+    # inside it.
+    timeout-minutes: ${{ matrix.os == 'ubuntu-24.04' && 45 || 60 }}
     defaults:
       run:
         shell: bash
@@ -274,7 +279,7 @@ jobs:
       # stayed at the generation that first wrote the key. This entry hashes the Rust inputs: a
       # TSX-only change restores the last master build, while a Rust change falls back to the
       # previous generation through `restore-keys` and rebuilds only the changed crates. The
-      # entry job saves it on master; the titlebar job restores the same key.
+      # entry job saves it on master and the same row restores it on the next run.
       - id: desktop-target
         if: matrix.target == 'desktop' && matrix.os == 'macos-15'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -344,44 +349,17 @@ jobs:
         with:
           path: ${{ github.workspace }}/apps/desktop/target
           key: macos-desktop-target-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/**', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**') }}
-  titlebar:
-    # The native title bar suite must open a real macOS window, so `nsh test --foreground`
-    # builds a development host. That build is independent of the headless runner the behavior
-    # job builds; running both in one job serialized two ~15-minute app compilations and made
-    # the desktop job the whole pipeline's critical path. This job shares the entry cache (the
-    # dependencies are the same) and runs beside the behavior job instead.
-    name: titlebar (macos-15)
-    needs: [scope, checks]
-    if: needs.scope.outputs.desktop == 'true'
-    runs-on: macos-15
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-nsh
-      # The registry/bin cache is the same generation as `desktop (macos-15)`; the app target
-      # comes from the source-keyed rolling entry that job owns. This job only restores it: the
-      # dev host is a different artifact and saving two writers under one key would race.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          shared-key: entry-v2-desktop-macos-15
-          save-if: false
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ${{ github.workspace }}/apps/desktop/target
-          key: macos-desktop-target-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/**', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**') }}
-          restore-keys: macos-desktop-target-
-      # The cached target may hold a development host built from an older TSX bundle. Remove
-      # its binary so the suite links the current bundle, while the Rust deps and rlibs from the
-      # cache stay reusable.
-      - run: rm -f apps/desktop/target/debug/nsh-app-*-macos-host*
-      - run: rustup show active-toolchain
-      - run: cargo xtask prepare
-      - run: cargo xtask host titlebar
+      # The native title bar suite must open a real macOS window, so `nsh test --foreground`
+      # builds a development host. That host is a different artifact from the headless runner
+      # the behavior suite builds, so the cached target may carry one from an older TSX bundle:
+      # remove the binary and relink the current one, keeping the cached Rust deps and rlibs.
+      # The step runs after the cache save so the saved target holds only the headless build.
+      - name: Native title bar host
+        if: matrix.target == 'desktop' && matrix.os == 'macos-15'
+        run: |
+          set -euo pipefail
+          rm -f apps/desktop/target/debug/nsh-app-*-macos-host*
+          cargo xtask host titlebar
   android:
     needs: [scope, checks]
     if: needs.scope.outputs.android == 'true'
@@ -524,7 +502,7 @@ jobs:
           node --test services/status/web/test/*.test.mjs
   required:
     if: ${{ always() }}
-    needs: [scope, checks, rust, workspace, entry, titlebar, android, security, secrets, ui, status-web]
+    needs: [scope, checks, rust, workspace, entry, android, security, secrets, ui, status-web]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -539,7 +517,6 @@ jobs:
           RUST_RESULT: ${{ needs.rust.result }}
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
           ENTRY_RESULT: ${{ needs.entry.result }}
-          TITLEBAR_RESULT: ${{ needs.titlebar.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
           SECRETS_RESULT: ${{ needs.secrets.result }}

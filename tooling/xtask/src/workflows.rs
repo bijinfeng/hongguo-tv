@@ -10,13 +10,12 @@ use crate::cli::WorkflowsArgs;
 use crate::process::root;
 use crate::tools::tools_manifest;
 
-pub const REQUIRED_CI_JOBS: [&str; 11] = [
+pub const REQUIRED_CI_JOBS: [&str; 10] = [
     "scope",
     "checks",
     "rust",
     "workspace",
     "entry",
-    "titlebar",
     "android",
     "security",
     "secrets",
@@ -552,6 +551,26 @@ mod tests {
             assert!(
                 gitleaks.contains(&file.replace('.', "\\.")),
                 "gitleaks allowlist must name {file}"
+            );
+        }
+    }
+
+    #[test]
+    fn release_workflow_builds_and_uploads_desktop_deltas() {
+        let base = crate::process::root();
+        let publish =
+            fs::read_to_string(base.join(".github/workflows/release-publish.yml")).unwrap();
+        for needle in [
+            "id: previous-desktop",
+            "gh release view \"$previous\"",
+            "gh release download \"$previous\"",
+            "--previous-dir \"$PREVIOUS_DESKTOP_DIR\"",
+            "desktop_patches=(\"$desktop\"/*.patch)",
+            "\"${desktop_patches[@]}\" \\",
+        ] {
+            assert!(
+                publish.contains(needle),
+                "release-publish.yml is missing {needle:?}"
             );
         }
     }

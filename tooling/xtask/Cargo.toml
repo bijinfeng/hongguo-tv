@@ -24,6 +24,7 @@ clap.workspace = true
 flate2.workspace = true
 futures-util.workspace = true
 libc.workspace = true
+nsh-updater.workspace = true
 oas3.workspace = true
 regex.workspace = true
 reqwest = { workspace = true, features = ["blocking", "json"] }

@@ -516,6 +516,9 @@ pub struct NotesArgs {
 pub struct DesktopReleaseArgs {
     #[arg(long)]
     pub dir: PathBuf,
+    /// Desktop release archives from earlier versions; repeat for multiple directories.
+    #[arg(long = "previous-dir")]
+    pub previous_dir: Vec<PathBuf>,
     #[arg(long)]
     pub repository: String,
     #[arg(long)]
