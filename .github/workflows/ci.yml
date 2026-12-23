@@ -449,6 +449,9 @@ jobs:
             ${{ github.workspace }}/apps/tv/target
           save-if: ${{ github.ref == 'refs/heads/master' && needs.scope.outputs.rust != 'true' }}
       - run: rustup show active-toolchain
+      # App.tsx imports the gitignored runtime config; generate it before the headless suite
+      # because this job does not pass through the entry matrix's prepare step.
+      - run: cargo xtask prepare
       # A UI-only change skips `workspace` and `entry`; the native bundles still have to compile.
       # When `workspace` does run it already proves this row, so the step is skipped instead of
       # compiling the same two apps twice.
