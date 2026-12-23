@@ -1,4 +1,4 @@
-import { SettingsDivider, space } from '../../../../ui/src/index';
+import { space } from '../../../../ui/src/index';
 import { SettingsContent as SharedSettingsContent } from '../../pages/settings/content';
 import { SettingsAbout } from '../../pages/settings/about';
 import { SettingsAppearance } from './appearance';
@@ -20,12 +20,8 @@ const tvSections: SettingsSectionRenderers = {
       updates={props.updates}
       versionText={props.updates ? updateVersionText(props.updates) : undefined}
       updateAction={props.updates ? <TvUpdateEntry store={props.store} /> : undefined}
-    >
-      <If when={!!props.updates}>
-        <SettingsDivider />
-        <SettingsUpdates store={props.store} />
-      </If>
-    </SettingsAbout>
+      updateSettings={props.updates ? <SettingsUpdates store={props.store} /> : undefined}
+    />
   ),
   diagnostics: (props: SettingsSectionProps) => <SettingsDiagnostics store={props.store} />,
 };

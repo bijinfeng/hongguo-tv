@@ -20,7 +20,11 @@ export function Topbar(props: { store: Store; logoMark: ImageAsset }) {
     );
   return (
     <View class='w-full flex-row items-center'>
-      <View class='items-start' style={{ width: brandLaneWidth(), flexShrink: 0 }}>
+      <View
+        testID='topbar-brand'
+        class='items-start'
+        style={{ width: brandLaneWidth(), flexShrink: 0 }}
+      >
         <Logo mark={props.logoMark} size='compact' />
       </View>
       <View class='flex-1 min-w-0 flex-row justify-center'>

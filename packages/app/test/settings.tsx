@@ -429,6 +429,7 @@ export function registerSettingsTests(
       expect(style?.backgroundColor).toBeTruthy();
     });
     expect(app.shows('id:settings-about-build-row')).toBe(false);
+    expect(app.shows('id:settings-about-updates-divider')).toBe(false);
     app.dispose();
   });
 

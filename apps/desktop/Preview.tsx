@@ -1,6 +1,11 @@
 import { host, mount, Text, View } from 'nsh';
 import { titleBar } from 'nsh/desktop';
-import { controlInset, TITLE_BAR_HEIGHT, TitleBar } from '../../packages/app/src/desktop/index';
+import {
+  controlInset,
+  TITLE_BAR_HEIGHT,
+  TitleBar,
+  titleBarContentInset,
+} from '../../packages/app/src/desktop/index';
 import {
   CardControlsStateFixture,
   SourceControlsStateFixture,
@@ -61,6 +66,8 @@ function TitleBarPreview() {
             ...titleBar(),
             insetLeft: controlInset('left'),
             insetRight: controlInset('right'),
+            contentLeft: titleBarContentInset('left'),
+            contentRight: titleBarContentInset('right'),
           })}
       </Text>
     </View>

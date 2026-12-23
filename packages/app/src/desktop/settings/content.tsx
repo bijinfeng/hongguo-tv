@@ -1,4 +1,4 @@
-import { SettingsDivider, space } from '../../../../ui/src/index';
+import { space } from '../../../../ui/src/index';
 import { SettingsContent as SharedSettingsContent } from '../../pages/settings/content';
 import { SettingsAbout } from '../../pages/settings/about';
 import { UpdateInlineActions } from '../../pages/updates/UpdateInline';
@@ -22,12 +22,10 @@ const desktopSections: SettingsSectionRenderers = {
       updateAction={props.updates
         ? <UpdateInlineActions updates={props.updates} focusGuard={props.store.focusGuard} />
         : undefined}
-    >
-      <If when={!!props.updates}>
-        <SettingsDivider />
-        <SettingsUpdates store={props.store} updates={props.updates!} />
-      </If>
-    </SettingsAbout>
+      updateSettings={props.updates
+        ? <SettingsUpdates store={props.store} updates={props.updates} />
+        : undefined}
+    />
   ),
   diagnostics: (props: SettingsSectionProps) => <SettingsDiagnostics store={props.store} />,
 };

@@ -3,6 +3,7 @@ import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { sectionLabels } from '../src/sections';
 import { registerDesktopLayoutContractTests } from './layout-contract';
+import { space } from '../../ui/src/foundation';
 
 /** Production shell: one brand label and a search field at the official md toolbar size. */
 
@@ -101,6 +102,34 @@ export function registerTopbarTests(entry = './App.tsx', mode: TestMode = 'all')
       clipped: false,
     });
     app.dispose();
+  });
+
+  shared('the title bar brand starts on the rail gutter, not inside it', async () => {
+    for (const platform of ['web', 'linux'] as const) {
+      const app = await open(entry, {
+        width: 1180,
+        height: 780,
+        platform,
+        reducedMotion: true,
+        network: { '*': fixture, 'POST *': () => ok({}) },
+      });
+      try {
+        await app.waitFor('id:search-input', { timeout: 20_000 });
+        const sidebar = app.layout('id:desktop-sidebar');
+        const destination = app.layout('id:nav-home');
+        const brand = app.layout('id:topbar-brand');
+        expect(sidebar).not.toBeNull();
+        expect(destination).not.toBeNull();
+        expect(brand).not.toBeNull();
+        // The rail's pills begin on its own gutter; the brand's mark is the bar's leading content,
+        // so both read as one column rather than two near-miss insets.
+        expect(destination!.x - sidebar!.x).toBe(space('md'));
+        expect(brand!.x).toBe(destination!.x);
+        expect(brand!.x).toBe(space('md'));
+      } finally {
+        app.dispose();
+      }
+    }
   });
 
   shared(
