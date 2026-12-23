@@ -312,6 +312,9 @@ final class NativeBusinessAcceptance {
         AccessibilityNodeInfo result = firstResult(root());
         String title = resultTitle(result);
         String resultLabel = result.getContentDescription().toString();
+        String resultIdentity = result.getViewIdResourceName().substring("drama-".length());
+        String historyId = "history-" + (resultIdentity.startsWith("hongguo-")
+                ? resultIdentity.substring("hongguo-".length()) : resultIdentity);
         capture("search");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
         key(KeyEvent.KEYCODE_DPAD_DOWN);
@@ -355,7 +358,13 @@ final class NativeBusinessAcceptance {
         click("我的");
         click("观看记录");
         String savedTime = String.format(java.util.Locale.ROOT, "%02d:%02d", saved / 60, saved % 60);
-        check("native history includes committed second episode", () -> has(title + " · 第 2 集 · " + savedTime));
+        String expectedHistory = title + " · 第 2 集 · " + savedTime;
+        check("native history includes committed second episode", () -> {
+            AccessibilityNodeInfo entry = findId(root(), historyId);
+            if (entry == null || entry.getContentDescription() == null) return false;
+            String label = entry.getContentDescription().toString();
+            return label.equals(expectedHistory) || label.endsWith(" · " + expectedHistory);
+        });
         capture("history");
         JSONObject state = new JSONObject(); state.put("title", title); state.put("episode", 2); state.put("position", saved);
         Files.write(stateFile().toPath(), state.toString(2).getBytes(StandardCharsets.UTF_8));

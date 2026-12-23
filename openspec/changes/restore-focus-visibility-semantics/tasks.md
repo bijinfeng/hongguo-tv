@@ -26,7 +26,7 @@
 - [ ] 4.2 用正式桌面入口和 Android TV AVD 验收：切换窗口不取消登录/写入/动作和播放；真正最小化/隐藏才按默认暂停并释放；macOS 全屏进入/退出不误停播；按实际宿主记录结果与未验限制到 `docs/feature-ledger.md`。
 - [x] 4.3 逐条核对 spec 场景与实现，确认只有焦点恢复/快捷键/自动下一季仍依赖 active，且所有 accepted write、登录和观察行为在 `inactive` 下通过回归；确认没有把后台播放开关混进本变更。
 
-工程验证已在 `5681c083` 完整通过；4.2 保留未勾选，macOS 锁屏及 Android TV AVD 本轮未验边界见 `docs/feature-ledger.md`。宿主解锁前继续后续工程实现，不把合成回归当作真实验收。
+工程验证已在 `5681c083` 完整通过（rebase 后为 `ff34d6566`）；4.2 保留未勾选，macOS 锁屏边界见 `docs/feature-ledger.md`。2026-12-24 已补充 API34 arm64 Android TV AVD 正式 Native 真实播放、后台停钟、历史和重启续播证据，修复的是旧宿主验收用例对来源前缀的断言兼容；不改变产品行为，不替代尚未完成的桌面失焦／隐藏／全屏与独立验收。
 
 ## Workflow follow-up
 

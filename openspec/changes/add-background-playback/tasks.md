@@ -25,7 +25,7 @@
 - [ ] 4.2 用正式桌面入口和真实可播放来源验收：开启开关后最小化/隐藏，音频与进度真实继续，lease 未释放，返回不重取；关闭开关恢复默认后台暂停；暂停/完成/失败不自动续播；记录宿主、数据、观察结果与未验边界。
 - [x] 4.3 逐条核对 spec 场景与实现，确认 TV 和设备不支持的宿主不会伪装后台播放，后台自动跨季不会发生，且 `restore-focus-visibility-semantics` 的失焦行为保持不变。
 
-工程检查和完整两端 UI 回归已通过，覆盖上述 settings／player／statistics／diagnostics／seasons 的合成回归。2.2 的返回不重取、后台失败和冻结样本路径已覆盖，但 NSH 0.10.1 未暴露真实 paused 状态观测，不能完成宿主主动暂停的对账，因此本项保持未勾选，能力闸门固定关闭。3.1／3.2／4.2 的真实宿主验收未完成；macOS 会话锁屏，Android TV 固定工具链准备与 AVD 验收正在处理，Windows／Linux 本轮不可用。未完成真实验收前不归档，不把合成注入能力宣称为生产宿主支持。
+工程检查和完整两端 UI 回归已通过，覆盖上述 settings／player／statistics／diagnostics／seasons 的合成回归。2.2 的返回不重取、后台失败和冻结样本路径已覆盖，但 NSH 0.10.1 未暴露真实 paused 状态观测，不能完成宿主主动暂停的对账，因此本项保持未勾选，能力闸门固定关闭；保留内置 Video 的正式适配边界与解禁条件见 `docs/FEATURES.md`、`docs/feature-ledger.md`。2026-12-24 Android TV 固定工具链已补齐，API34 arm64 AVD 正式 Native 真实播放／后台停钟／历史及重启续播通过，原历史断言的来源前缀兼容已修正；macOS 会话仍锁屏，Windows／Linux 本轮不可用，3.1／3.2／4.2 的勾选仍保留给独立真实验收。未完成真实验收前不归档，不把合成注入能力宣称为生产宿主支持。
 
 ## Workflow follow-up
 

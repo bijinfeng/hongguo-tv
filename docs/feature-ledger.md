@@ -49,7 +49,9 @@ MVP 的 macOS 发行包使用 ad hoc 签名，不要求开发者账号、Develop
 
 当前无已验证可用的桌面宿主：能力值固定关闭，桌面开关禁用并展示不可用说明。NSH 0.10.1 的 `VideoHostProps` 未提供真实 paused 状态事件，`VideoRef` 只有 seek，不能从 TSX 播放意图推断宿主实际仍在播放；开放能力前须补齐该观测并用正式入口、真实来源验收隐藏音频／位置／lease 和返回无重取。macOS 会话锁屏，Windows／Linux 宿主本轮不可用，均未验；不将显式注入能力的合成播放器测试视为支持证据。
 
-2026-12-24 工程验收（源码 `a2e0c6814`）：固定 API34 arm64 AVD 上用正式 Native 包和真实目录／解码验证，完整 `playback` 套件未通过；真实检查确认首集时钟前进、暂停停钟、seek 后恢复解码、回前台只准备一个暂停 owner、回 Home 后实际解码时钟停止、续播恢复、第二集加载解码及 seek、分层返回与来源焦点均通过。随后“历史出现第二集”的 UI 断言失败；两次运行同样失败，但拉取 SQLite 确认历史已提交第二集 `22.978s`，产品进度已落盘，UI 断言与列表呈现的差异原因尚未隔离，不能据此确认本次回归或写成整套通过。不在本变更修无关验收测试。AVD 的 Shared 回归另确认 TV 不渲染开关，关闭偏好／未支持／TV 三种情况后台均释放，不能替代物理电视或真实桌面后台音频验收。此变更尚未完成真实验收，不归档或发布。
+正式适配边界已核对 pinned [NSH 0.10.1 macOS native](https://github.com/longbridge/nsh/blob/v0.10.1/crates/nsh-platform-macos/src/native.rs)：`VideoHost` 私有持有 AVPlayer，`report()` 只把 `timeControlStatus == 1` 映射为 buffering，paused 与 playing 都可得到 `isBuffering=false`；暂停时周期媒体时间回调不继续，因此 5 秒无样本只证明没有新样本，不能判为真实 paused。内置 Video 的命令只有 seek；`NativeComponent::command` 仅发给自定义组件，不能取得该 AVPlayer。保留内置 Video 时，最小正式路线是上游增加不依赖媒体时间前进的状态事件和返回查询，应用再按媒体 revision 对账；自建 nativeComponent 播放器虽有正式扩展入口，但属于替换媒体宿主并新增原生合同，超出当前设计的最小适配范围。宿主解锁与上述状态能力、隐藏音频／时钟／lease／返回实测缺一不可，当前均不据静态分析解禁。
+
+2026-12-24 续作验收（冻结源码 `15350a097` + 测试修正）：固定 API34 arm64 AVD，正式 Native 入口、包内 Rust 和真实红果目录／媒体，`cargo xtask tv business playback` 通过首集解码、暂停／seek、回 Home 后实际停钟、返回只准备暂停 owner、第二集解码、历史与重启续播。原两次历史 UI 失败已定位为基线断言缺陷：多来源历史行实际标签是“红果 · 他只做创一代 · 第 2 集 · 00:22”，旧用例要求无来源前缀的完全匹配；冻结页面、SQLite 与基线源码共同证实记录正确，非异步写入丢失。用例改为按精确记录 ID 校验集数和时间，并兼容有／无来源前缀，未改变产品行为；正式重验的 SQLite 确认第二集 `22.631s` 已提交，强停重启后解码器恢复该进度并继续前进。模拟器发生一次真实媒体重试，既有有限重试路径后完成，未抹去原日志。证据位于 `artifacts/playback/native-business-tv/`，失败阶段快照保留在 `artifacts/playback/history-assertion-before/`。Shared 回归另确认 TV 不渲染开关，关闭偏好／未支持／TV 三种情况后台均释放；本次 AVD 流程不证明桌面失焦／隐藏音频或物理电视能力，所有真实验收任务继续保留未勾选，等待独立验收，不归档或发布。
 
 ### 内容源与第三方插件
 
