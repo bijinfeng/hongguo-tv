@@ -2,7 +2,7 @@
  * Collects real advancing playback time into bounded, retryable batches.
  *
  * This module deliberately knows nothing about the transport or the history
- * store. The Player owns eligibility (visible window, ready, unpaused,
+ * store. The Player owns eligibility (visible or retained background, ready, unpaused,
  * unbuffered) and passes those facts with each media sample. A position or
  * history row on its own is never treated as watch time.
  */

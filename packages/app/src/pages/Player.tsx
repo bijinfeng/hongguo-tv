@@ -19,7 +19,12 @@ import type { PlayerWindow } from '../shared/player-window';
 import { Icon } from 'nsh-icon';
 import { CoreError, type Drama, type Episode, play } from '../../../core-client/src/index';
 import { type Store } from '../store';
-import { playbackActivity, playbackForeground, playbackSuccessor } from '../playback';
+import {
+  playbackActivity,
+  playbackForeground,
+  playbackSuccessor,
+  retainBackgroundPlayback,
+} from '../playback';
 import { dramaIdentity, episodeIdentity as contentEpisodeIdentity } from '../content-identity';
 import { type LocalizedText, resolveText, text } from '../i18n';
 import { windowFocused } from '../window-visibility';
@@ -131,10 +136,14 @@ export function Player(props: {
   /** The target-owned frame, controls and input policies. */
   layout: PlayerViewLayout;
   window?: PlayerWindow;
+  backgroundPlaybackAvailable?: boolean;
+  backgroundContinuation?: boolean;
+  mediaRenderer?: (props: import('./player/media').MediaViewProps) => JSX.Element;
   episodeRailRenderer?: (props: PlayerEpisodeRailProps) => JSX.Element;
   seasonEpisodesRenderer?: (props: SeasonEpisodesProps) => JSX.Element;
 }) {
   const tv = props.layout.bounded;
+  const MediaRenderer = props.mediaRenderer ?? MediaView;
   const active = () => props.active !== false;
   const dark = () => colorScheme() === 'dark';
   const seasons = createSeasons(
@@ -155,7 +164,10 @@ export function Player(props: {
   const loaded = signal(false);
   const advancing = signal(false);
   const activity = playbackActivity();
+  let activityTimer: ReturnType<typeof setTimeout> | undefined;
   const resetActivity = () => {
+    if (activityTimer !== undefined) clearTimeout(activityTimer);
+    activityTimer = undefined;
     activity.reset();
     advancing.set(false);
   };
@@ -307,7 +319,14 @@ export function Player(props: {
   const playPauseLabel = () => (paused() || !enabled() ? t('player.play') : t('player.pause'));
   /** Real playback eligibility: visible (including inactive) while not actually hidden. */
   const playbackVisible = () => playbackForeground(lifecycle(), active(), window?.state());
-  const running = () => enabled() && playbackVisible() && !paused() && !buffering() && !completed();
+  const retainedInBackground = signal(false);
+  const backgroundEnabled = () =>
+    !tv && props.backgroundPlaybackAvailable === true
+    && props.store.settings.backgroundPlayback();
+  const playbackAllowed = () =>
+    playbackVisible()
+    || (active() && backgroundEnabled() && retainedInBackground());
+  const running = () => enabled() && playbackAllowed() && !paused() && !buffering() && !completed();
   const playingIdentity = () => (running() && advancing() ? dramaIdentity(props.drama) : undefined);
   effect(() => {
     if (!running()) untracked(resetActivity);
@@ -344,7 +363,7 @@ export function Player(props: {
   };
   const seek = (value: number) => {
     cancelSuccessor();
-    if (!enabled() || !Number.isFinite(value)) return;
+    if (!active() || !windowFocused(lifecycle()) || !enabled() || !Number.isFinite(value)) return;
     resetActivity();
     statistics.reset();
     const next = Math.min(duration(), Math.max(0, value));
@@ -360,7 +379,7 @@ export function Player(props: {
       (episode) => episode.index === props.episode.index + 1 && !episode.locked,
     );
   const startEpisode = (drama: Drama, candidate: Episode, automatic = false) => {
-    if (disposed || !active() || !playbackVisible()) return;
+    if (disposed || !active() || !playbackAllowed()) return;
     // Manual choices require focused input; same-season autoplay follows visible playback.
     if (!automatic && !windowFocused(lifecycle())) return;
     const episode = seasonEpisode(drama, candidate);
@@ -377,7 +396,12 @@ export function Player(props: {
     statistics.reset();
     void statistics.flush(true);
     checkpoint();
-    props.store.nav.replace({ name: 'player', drama, episode });
+    props.store.nav.replace({
+      name: 'player',
+      drama,
+      episode,
+      backgroundContinuation: automatic && !playbackVisible() && retainedInBackground(),
+    });
   };
   const selectEpisode = (drama: Drama, episode: Episode) => {
     cancelSuccessor();
@@ -428,6 +452,7 @@ export function Player(props: {
     startEpisode(result.drama, result.episode);
   };
   const toggle = () => {
+    if (!active() || !windowFocused(lifecycle())) return;
     cancelSuccessor();
     if (!enabled()) return;
     resetActivity();
@@ -623,8 +648,40 @@ export function Player(props: {
   });
   effect(() => {
     const foreground = playbackVisible();
+    const background = backgroundEnabled();
+    const currentLifecycle = lifecycle();
+    const currentWindow = window?.state();
+    const pageActive = active();
     untracked(() => {
-      if (!foreground) {
+      if (foreground) {
+        retainedInBackground.set(false);
+        if (firstLoad || hadBackground) {
+          hadBackground = false;
+          refresh();
+          firstLoad = false;
+        }
+      } else if (
+        !hadBackground && retainBackgroundPlayback({
+          target: tv ? 'tv' : 'desktop',
+          supported: props.backgroundPlaybackAvailable === true,
+          enabled: background,
+          pageActive,
+          lifecycle: currentLifecycle,
+          window: currentWindow,
+          started: !firstLoad || props.backgroundContinuation === true,
+          paused: paused(),
+          completed: completed(),
+          failed: !!error(),
+        })
+      ) {
+        retainedInBackground.set(true);
+        checkpoint();
+        if (firstLoad) {
+          refresh();
+          firstLoad = false;
+        }
+      } else {
+        retainedInBackground.set(false);
         cancelSuccessor();
         paused.set(true);
         checkpoint();
@@ -636,10 +693,6 @@ export function Player(props: {
         media.set(undefined);
         loaded.set(false);
         preparing.set(false);
-      } else if (firstLoad || hadBackground) {
-        hadBackground = false;
-        refresh();
-        firstLoad = false;
       }
     });
   });
@@ -751,6 +804,7 @@ export function Player(props: {
   cleanup(() => {
     disposed = true;
     leaving = true;
+    resetActivity();
     if (retryTimer !== undefined) clearTimeout(retryTimer);
     cancelSuccessor();
     checkpoint();
@@ -868,9 +922,9 @@ export function Player(props: {
                 <View class='absolute inset-0'>
                   <Each of={media() ? [media()!] : []} key={(value) => value.revision}>
                     {(value) => (
-                      <MediaView
+                      <MediaRenderer
                         representation={value()}
-                        paused={paused() || !playbackVisible() || !!error()}
+                        paused={paused() || !playbackAllowed() || !!error()}
                         volume={volume()}
                         rate={Number(rate())}
                         current={lease.current}
@@ -920,7 +974,7 @@ export function Player(props: {
                             completed()
                             || error()
                             || !loaded()
-                            || !playbackVisible()
+                            || !playbackAllowed()
                           ) return;
                           if (seekingTo !== undefined) {
                             if (Math.abs(time - seekingTo) > Math.max(1, Number(rate()) + 0.5)) {
@@ -934,11 +988,16 @@ export function Player(props: {
                             return;
                           }
                           advancing.set(running() ? activity.update(time) : false);
+                          if (activityTimer !== undefined) clearTimeout(activityTimer);
+                          activityTimer = setTimeout(() => {
+                            resetActivity();
+                            statistics.reset();
+                          }, 5000);
                           statistics.observe({
                             at: statisticsSampleTime(),
                             position: time,
                             rate: Number(rate()),
-                            active: playbackVisible(),
+                            active: playbackAllowed(),
                             ready: loaded(),
                             paused: paused(),
                             buffering: buffering(),
@@ -971,7 +1030,7 @@ export function Player(props: {
                           // and 返回详情 behind a modal panel the error did not come from.
                           panel.set(false);
                           more.set(false);
-                          if (code === 'VIDEO_UNKNOWN_ERROR' && !mediaRetry) {
+                          if (code === 'VIDEO_UNKNOWN_ERROR' && !mediaRetry && playbackVisible()) {
                             mediaRetry = true;
                             console.warn('播放媒体失败，自动重试', { code, revision });
                             buffering.set(true);
@@ -991,7 +1050,7 @@ export function Player(props: {
                             completed()
                             || error()
                             || !loaded()
-                            || !playbackVisible()
+                            || !playbackAllowed()
                             || paused()
                           ) {
                             return;

@@ -14,6 +14,7 @@ import {
   playbackSeekStepOptions,
 } from '../../pages/settings/content';
 import { PlaybackShortcuts } from '../../pages/settings/playback-shortcuts';
+import { desktopPlaybackCapabilities } from '../playback-capabilities';
 
 import type { Store } from '../../store';
 import {
@@ -32,6 +33,7 @@ export function SettingsPlayback(props: { store: Store }) {
     key:
       | 'autoplayNext'
       | 'autoplayNextSeason'
+      | 'backgroundPlayback'
       | 'rememberPosition'
       | 'defaultQuality'
       | 'defaultRate'
@@ -68,6 +70,28 @@ export function SettingsPlayback(props: { store: Store }) {
           retryLabel={t('settings.action.retrySave')}
         />
         <SettingsDivider testID='settings-autoplay-season-divider' />
+        <SettingsRow
+          label={t('settings.playback.backgroundPlayback')}
+          description={t(
+            desktopPlaybackCapabilities.backgroundPlayback
+              ? 'settings.playback.backgroundPlaybackDescription'
+              : 'settings.playback.backgroundPlaybackUnavailable',
+          )}
+          testID='settings-background-playback-row'
+          error={rowError('backgroundPlayback')}
+          onRetry={settings.retry}
+          retryLabel={t('settings.action.retrySave')}
+        >
+          <Switch
+            checked={desktopPlaybackCapabilities.backgroundPlayback
+              && settings.backgroundPlayback()}
+            disabled={!settings.loaded() || !desktopPlaybackCapabilities.backgroundPlayback}
+            onChange={(event) => settings.setBackgroundPlayback(event.checked)}
+            testID='settings-background-playback'
+            accessibilityLabel={t('settings.playback.backgroundPlayback')}
+          ></Switch>
+        </SettingsRow>
+        <SettingsDivider testID='settings-background-playback-divider' />
         <SettingsToggleRow
           label={t('settings.playback.rememberPosition')}
           rowTestID='settings-remember-row'

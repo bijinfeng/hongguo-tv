@@ -1,0 +1,143 @@
+import { configureTransport, type Drama, type Library } from '../../core-client/src/index';
+import { Button } from 'nsh-longbridge';
+import { effect, host, signal, Text, untracked, View } from 'nsh';
+import { desktopPlayerLayout } from '../src/desktop/Player';
+import { Player } from '../src/pages/Player';
+import type { MediaViewProps } from '../src/pages/player/media';
+import { createStore } from '../src/store';
+
+export function BackgroundPlaybackStateFixture() {
+  const target = host?.params?.target === 'tv' ? 'tv' : 'desktop';
+  const available = host?.params?.supported !== false;
+  const preparing = host?.params?.preparing === true;
+  const calls = signal<string[]>([]);
+  const present = signal(true);
+  const library = signal<Library>({ owner_id: '', favorites: [], entries: [] });
+  const drama: Drama = {
+    series_id: '123',
+    title: '后台播放边界',
+    cover: '',
+    intro: '',
+    episode_count: 2,
+    episodes: [
+      { index: 1, video_id: '456', locked: false },
+      { index: 2, video_id: '457', locked: false },
+    ],
+  };
+  const finish = signal<(() => void) | undefined>(undefined);
+  configureTransport({
+    mediaOrigin: 'http://127.0.0.1:18997',
+    request(path, _abort, body) {
+      const url = new URL(path, 'http://fixture');
+      if (url.pathname === '/api/v1/play/info') {
+        calls.update((items) => [...items, `prepare:${url.searchParams.get('vid')}`]);
+        const value = {
+          path: '/minireel-proxy/media/' + 'a'.repeat(64),
+          vid: url.searchParams.get('vid'),
+        };
+        if (preparing) return new Promise((resolve) => finish.set(() => resolve(value)));
+        return Promise.resolve(value);
+      }
+      if (url.pathname === '/api/v1/play/release') {
+        calls.update((items) => [...items, 'release']);
+        return Promise.resolve({ released: true });
+      }
+      if (url.pathname === '/api/v1/library/session') {
+        return Promise.resolve({ session_id: 'a'.repeat(32) });
+      }
+      if (url.pathname === '/api/v1/library') return Promise.resolve(library());
+      if (url.pathname === '/api/v1/account') {
+        return Promise.resolve({
+          logged_in: false,
+          owner_id: '',
+          sync: { state: 'local', pending: 0 },
+        });
+      }
+      if (body && typeof body === 'object' && 'action' in body && body.action === 'progress') {
+        const progress = body as unknown as Library['entries'][number];
+        library.set({ ...library(), entries: [{ ...progress, last_played_at: 1 }] });
+        return Promise.resolve({
+          session_id: 'a'.repeat(32),
+          operation_id: url.searchParams.get('operation_id'),
+          outcome: { status: 'committed', library: library() },
+        });
+      }
+      return Promise.resolve({ items: [], providers: [], guesses: [], boards: [] });
+    },
+  });
+  const store = createStore(target);
+  let media: MediaViewProps | undefined;
+  let time = 0;
+  const MediaFixture = (props: MediaViewProps) => {
+    media = props;
+    return <Text testID='background-media'>{props.paused ? 'paused' : 'playing'}</Text>;
+  };
+  effect(() => {
+    if (store.settings.loaded()) untracked(() => store.play(drama, drama.episodes![0]));
+  });
+  return (
+    <View class='flex-1'>
+      <Text testID='background-calls'>{calls().join(',')}</Text>
+      <Text testID='background-history'>history:{JSON.stringify(library().entries)}</Text>
+      <Button testID='background-load' onPress={() => media?.onLoad(60)}>加载媒体</Button>
+      <Button
+        testID='background-progress'
+        onPress={() => {
+          time += 10;
+          media?.onProgress(time, 60);
+        }}
+      >
+        前进媒体
+      </Button>
+      <Button testID='background-frozen' onPress={() => media?.onProgress(time, 60)}>
+        冻结样本
+      </Button>
+      <Button testID='background-buffer' onPress={() => media?.onBuffer(true)}>开始缓冲</Button>
+      <Button testID='background-buffered' onPress={() => media?.onBuffer(false)}>结束缓冲</Button>
+      <Button testID='background-end' onPress={() => media?.onEnd()}>结束媒体</Button>
+      <Button
+        testID='background-error'
+        onPress={() =>
+          media?.onError(
+            { code: 'ERR_ACCESS_DENIED', message: 'fixture' },
+            media.representation.revision,
+          )}
+      >
+        媒体失败
+      </Button>
+      <Button testID='background-finish' onPress={() => finish()?.()}>完成准备</Button>
+      <Button
+        testID='background-disable'
+        onPress={() => store.settings.setBackgroundPlayback(false)}
+      >
+        关闭偏好
+      </Button>
+      <Button testID='background-leave' onPress={() => present.set(false)}>离开播放器</Button>
+      <Each
+        of={store.nav.routes().filter((route) => route.name === 'player')}
+        key={(route) => route.name === 'player' ? route.episode.video_id : route.name}
+      >
+        {(route) => (
+          <If when={route().name === 'player'}>
+            {() => {
+              const value = route();
+              if (value.name !== 'player') return null;
+              return (
+                <Player
+                  drama={value.drama}
+                  episode={value.episode}
+                  store={store}
+                  active={present()}
+                  layout={{ ...desktopPlayerLayout, bounded: target === 'tv' }}
+                  backgroundPlaybackAvailable={available}
+                  backgroundContinuation={value.backgroundContinuation}
+                  mediaRenderer={MediaFixture}
+                />
+              );
+            }}
+          </If>
+        )}
+      </Each>
+    </View>
+  );
+}

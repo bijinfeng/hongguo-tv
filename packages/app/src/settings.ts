@@ -63,6 +63,7 @@ export interface Preferences {
   language: LanguagePreference;
   autoplayNext: boolean;
   autoplayNextSeason: boolean;
+  backgroundPlayback: boolean;
   rememberPosition: boolean;
   defaultQuality: PlaybackQuality;
   defaultRate: PlaybackRate;
@@ -82,6 +83,7 @@ export const defaultPreferences: Preferences = {
   language: 'system',
   autoplayNext: true,
   autoplayNextSeason: true,
+  backgroundPlayback: false,
   rememberPosition: true,
   defaultQuality: 'auto',
   defaultRate: '1',
@@ -151,6 +153,7 @@ const readPreferences = (value: unknown): Preferences | undefined => {
     language,
     autoplayNext: pick('autoplayNext'),
     autoplayNextSeason: pick('autoplayNextSeason'),
+    backgroundPlayback: pick('backgroundPlayback'),
     rememberPosition: pick('rememberPosition'),
     defaultQuality,
     defaultRate,
@@ -188,6 +191,7 @@ export interface Settings {
   readonly language: Accessor<LanguagePreference>;
   readonly autoplayNext: Accessor<boolean>;
   readonly autoplayNextSeason: Accessor<boolean>;
+  readonly backgroundPlayback: Accessor<boolean>;
   readonly rememberPosition: Accessor<boolean>;
   readonly defaultQuality: Accessor<PlaybackQuality>;
   readonly defaultRate: Accessor<PlaybackRate>;
@@ -208,6 +212,7 @@ export interface Settings {
   setLanguage(value: LanguagePreference): void;
   setAutoplayNext(value: boolean): void;
   setAutoplayNextSeason(value: boolean): void;
+  setBackgroundPlayback(value: boolean): void;
   setRememberPosition(value: boolean): void;
   setDefaultQuality(value: PlaybackQuality): void;
   setDefaultRate(value: PlaybackRate): void;
@@ -245,6 +250,9 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const language = signal<LanguagePreference>(defaultPreferences.language);
   const autoplayNext = signal(defaultPreferences.autoplayNext);
   const autoplayNextSeason = signal(defaultPreferences.autoplayNextSeason);
+  const backgroundPlayback = signal(defaultPreferences.backgroundPlayback);
+  let confirmedBackgroundPlayback = defaultPreferences.backgroundPlayback;
+  let failedBackgroundPlayback: boolean | undefined;
   const rememberPosition = signal(defaultPreferences.rememberPosition);
   const defaultQuality = signal<PlaybackQuality>(defaultPreferences.defaultQuality);
   const defaultRate = signal<PlaybackRate>(defaultPreferences.defaultRate);
@@ -270,6 +278,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     language: language(),
     autoplayNext: autoplayNext(),
     autoplayNextSeason: autoplayNextSeason(),
+    backgroundPlayback: backgroundPlayback(),
     rememberPosition: rememberPosition(),
     defaultQuality: defaultQuality(),
     defaultRate: defaultRate(),
@@ -286,6 +295,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     language.set(values.language);
     autoplayNext.set(values.autoplayNext);
     autoplayNextSeason.set(values.autoplayNextSeason);
+    backgroundPlayback.set(values.backgroundPlayback);
     rememberPosition.set(values.rememberPosition);
     defaultQuality.set(values.defaultQuality);
     defaultRate.set(values.defaultRate);
@@ -302,17 +312,24 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     // them back would silently replace stored preferences. The read must succeed first.
     if (!loaded() || loadFailed()) return;
     const owned = ++revision;
-    const raw = JSON.stringify(current());
+    const values = current();
+    const raw = JSON.stringify(values);
     writes = writes.then(async () => {
       try {
         await storage.setItem(SETTINGS_STORAGE_KEY, raw);
+        confirmedBackgroundPlayback = values.backgroundPlayback;
         if (owned === revision) {
+          failedBackgroundPlayback = undefined;
           error.set(undefined);
           failedKey.set(undefined);
         }
       } catch {
         if (owned === revision) {
           batch(() => {
+            if (key === 'backgroundPlayback') {
+              failedBackgroundPlayback = values.backgroundPlayback;
+              backgroundPlayback.set(confirmedBackgroundPlayback);
+            }
             failedKey.set(key);
             error.set(text('settings.error.saveFailed'));
           });
@@ -361,6 +378,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
         return;
       }
       apply(stored);
+      confirmedBackgroundPlayback = stored.backgroundPlayback;
       applyColorScheme(stored.theme);
       applyLocale(stored.language);
       replayConsent(stored.diagnosticsReporting);
@@ -389,6 +407,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     language: () => language(),
     autoplayNext: () => autoplayNext(),
     autoplayNextSeason: () => autoplayNextSeason(),
+    backgroundPlayback: () => backgroundPlayback(),
     rememberPosition: () => rememberPosition(),
     defaultQuality: () => defaultQuality(),
     defaultRate: () => defaultRate(),
@@ -413,6 +432,9 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     },
     setAutoplayNextSeason(value) {
       change('autoplayNextSeason', value);
+    },
+    setBackgroundPlayback(value) {
+      change('backgroundPlayback', value);
     },
     setRememberPosition(value) {
       change('rememberPosition', value);
@@ -507,6 +529,10 @@ export function createSettings(options: SettingsOptions = {}): Settings {
         return;
       }
       error.set(undefined);
+      if (failedKey() === 'backgroundPlayback' && failedBackgroundPlayback !== undefined) {
+        change('backgroundPlayback', failedBackgroundPlayback);
+        return;
+      }
       persist(failedKey());
     },
     flush() {

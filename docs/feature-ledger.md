@@ -39,9 +39,15 @@ MVP 的 macOS 发行包使用 ad hoc 签名，不要求开发者账号、Develop
 
 ### 窗口可见性与焦点
 
-2026-12-23 工作区（基线 `0e311aaf`，PR #155）：共享谓词区分 active／inactive／background、焦点和页面所有权；追更／预约／通知的已接受写入及登录不因可见性变化失效，可选读取和观察仅在真实后台暂停；详情／演员／建议和个人列表保留可见 inactive 身份、完成及测量，排队焦点仍受 focused／visit／scope／最新意图约束。播放器可见 inactive 保持媒体和 lease，真实后台默认暂停、checkpoint、flush 并释放，返回准备暂停 owner；同季连播可继续，跨季授权仍要求 active。本阶段未增加后台播放偏好。
+2026-12-23 工作区（基线 `0e311aaf`，PR #155）：共享谓词区分 active／inactive／background、焦点和页面所有权；追更／预约／通知的已接受写入及登录不因可见性变化失效，可选读取和观察仅在真实后台暂停；详情／演员／建议和个人列表保留可见 inactive 身份、完成及测量，排队焦点仍受 focused／visit／scope／最新意图约束。播放器可见 inactive 保持媒体和 lease，真实后台默认暂停、checkpoint、flush 并释放，返回准备暂停 owner；同季连播可继续，跨季授权仍要求 active。此项先独立实现并通过工程回归，再加入下述后台播放能力闸门。
 
 工程证据：检查点 `5681c083` 的 `cargo xtask check`（harness／desktop／tv）、`cargo fmt --check`、`cargo xtask i18n check`、OpenSpec strict 和完整 `cargo xtask ui test --target all` 均通过，包含生命周期、写入所有权、登录、详情、建议、个人列表、播放器、统计与季回归（完整日志 `/tmp/hongguo-visibility-ui-final.log`）。初轮新增追更测试因在释放 deferred read 前等待它而超时，已修复并完整复验；未把该失败归为基线问题。上述结果不能标记真实验收通过。原生 macOS `nsh test App.test.tsx --target macos --foreground --filter "background releases playback" -v` 在构建 `nsh-base` 时以 `rustc-LLVM ERROR: IO failure on output stream: No space left on device` 失败（日志 `/tmp/hongguo-visibility-native.log`）；仅清理本 worktree 的 Desktop 构建缓存恢复空间，没有改用户数据。当前 `ioreg` 显示 `CGSSessionScreenIsLocked=Yes`，正式入口的真实失焦、最小化／隐藏、全屏进入／退出和音频验收均为环境阻塞；解锁后需用真实来源播放，观察切窗媒体时钟继续、默认隐藏暂停／释放、返回暂停和全屏不误停。Android TV AVD 的本次正式包生命周期复验尚未完成，后续结果单列；模拟 `setLifecycle` 只证明状态边界。
+
+### 桌面后台播放
+
+2026-12-23，`72abf52e` 后续工作区：默认关闭偏好、失败回滚／原意图重试、桌面设置行和后台保留状态机已实现。具备能力的桌面会话可以保留准备／缓冲／播放、真实进度和同季自动续集，返回不重新准备；TV、未支持宿主和关闭偏好均维持后台暂停。完成／失败不会在返回时误重取，自动跨季与手动输入继续受焦点边界限制。统计只认真实前进样本，无回调或超时不补算，活动身份有 5 秒无样本失效保护。
+
+当前无已验证可用的桌面宿主：能力值固定关闭，桌面开关禁用并展示不可用说明。NSH 0.10.1 的 `VideoHostProps` 未提供真实 paused 状态事件，`VideoRef` 只有 seek，不能从 TSX 播放意图推断宿主实际仍在播放；开放能力前须补齐该观测并用正式入口、真实来源验收隐藏音频／位置／lease 和返回无重取。macOS 会话锁屏，Windows／Linux 宿主本轮不可用，均未验；不将显式注入能力的合成播放器测试视为支持证据。Android TV 工具链与 AVD 验证结果在本项收敛后记录。此变更尚未完成真实验收，不归档或发布。
 
 ### 内容源与第三方插件
 

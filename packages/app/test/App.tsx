@@ -7,6 +7,7 @@ import { hostTests, type TestMode } from './host-tests';
 import { registerFocusedRemovalTests, registerSearchFocusTests } from './focused-removal';
 import { libraryDrama } from '../../core-client/src/index';
 import { openAccount, openHistory } from './navigation';
+import { registerBackgroundPlaybackTests } from './background-playback';
 import { PLAYBACK_DIAGNOSTICS_STORAGE_KEY } from '../src/playback-diagnostics';
 
 const drama = {
@@ -124,6 +125,7 @@ export function registerBrowsingTests(
   // The native entry owns the lifecycle, window and host-channel assertions; the shared run
   // reports them as skipped instead of failing on an API only the native host provides.
   const { native, shared } = hostTests(mode);
+  if (target === 'desktop') registerBackgroundPlaybackTests(preview, mode);
   /**
    * The detail page's episode paging control by target: desktop keeps the compact range trigger,
    * TV lays the ranges on the row. A test that only waited for the trigger asserted a control the

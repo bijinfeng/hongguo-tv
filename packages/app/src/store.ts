@@ -64,7 +64,7 @@ export type Route =
   | { name: 'browse' }
   | { name: 'detail'; drama: Drama }
   | { name: 'actor'; providerId: string; actorId: string; title: string }
-  | { name: 'player'; drama: Drama; episode: Episode }
+  | { name: 'player'; drama: Drama; episode: Episode; backgroundContinuation?: boolean }
   | { name: 'account'; openLogin?: boolean }
   | { name: 'settings' };
 

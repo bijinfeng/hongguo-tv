@@ -129,6 +129,23 @@ export function registerSettingsTests(
     return app;
   };
 
+  shared(
+    'settings background playback is unavailable on unverified desktop hosts and absent on TV',
+    async () => {
+      const app = await openSettings({
+        storage: { [SETTINGS_STORAGE_KEY]: JSON.stringify({ backgroundPlayback: true }) },
+      });
+      await selectPanel(app, 'playback');
+      if (target === 'desktop') {
+        await app.waitFor('id:settings-background-playback-row');
+        expect(app.enabled('id:settings-background-playback')).toBe(false);
+        expect(app.texts().some((value) => value.includes('此设备暂不支持后台播放'))).toBe(true);
+      } else {
+        expect(app.shows('id:settings-background-playback-row')).toBe(false);
+      }
+    },
+  );
+
   if (target === 'desktop') {
     shared(
       'desktop settings close with the app version and offer no dead auxiliary entries',

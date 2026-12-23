@@ -31,6 +31,29 @@ export function playbackForeground(
   return !reallyBackground(lifecycle, window);
 }
 
+export function retainBackgroundPlayback(options: {
+  target: 'desktop' | 'tv';
+  supported: boolean;
+  enabled: boolean;
+  pageActive: boolean;
+  lifecycle: string;
+  window?: WindowVisibilityState | null;
+  started: boolean;
+  paused: boolean;
+  completed: boolean;
+  failed: boolean;
+}): boolean {
+  return options.target === 'desktop'
+    && options.supported
+    && options.enabled
+    && options.pageActive
+    && options.started
+    && !options.paused
+    && !options.completed
+    && !options.failed
+    && reallyBackground(options.lifecycle, options.window);
+}
+
 export function isPlaybackCommand(value: unknown): value is PlaybackCommand {
   return (
     typeof value === 'string'

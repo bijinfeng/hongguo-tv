@@ -3,9 +3,98 @@ import { setLocale } from 'nsh/i18n';
 import { expect, test } from 'nsh/test';
 import type { LanguagePreference } from '../../src/i18n';
 import { createSettings, SETTINGS_STORAGE_KEY, type ThemeMode } from '../../src/settings';
-import { settle, withLocale } from './support';
+import { deferred, settle, withLocale } from './support';
 
 export function registerSettingsStateTests() {
+  test('background playback settings default off for old and mistyped data without losing other preferences', async () => {
+    for (const value of [undefined, 'true', 1, null]) {
+      const state = createSettings({
+        storage: {
+          getItem: async () => JSON.stringify({ backgroundPlayback: value, defaultRate: '1.5' }),
+          setItem: async () => {
+            throw new Error('A read must not save');
+          },
+        },
+      });
+      await settle();
+      expect(state.backgroundPlayback()).toBe(false);
+      expect(state.defaultRate()).toBe('1.5');
+    }
+  });
+
+  test('background playback settings persist reload and reset with the other defaults', async () => {
+    let stored: string | null = null;
+    const storage = {
+      getItem: async () => stored,
+      setItem: async (_key: string, value: string) => {
+        stored = value;
+      },
+    };
+    const state = createSettings({ storage });
+    await settle();
+    expect(state.isDefault()).toBe(true);
+    state.setBackgroundPlayback(true);
+    expect(state.backgroundPlayback()).toBe(true);
+    await state.flush();
+    expect(state.isDefault()).toBe(false);
+    const restored = createSettings({ storage });
+    await settle();
+    expect(restored.backgroundPlayback()).toBe(true);
+    restored.reset();
+    await restored.flush();
+    expect(restored.backgroundPlayback()).toBe(false);
+    expect(restored.isDefault()).toBe(true);
+    expect(JSON.parse(stored!).backgroundPlayback).toBe(false);
+  });
+
+  test('background playback save failure rolls back the control and retry preserves the exact intended value', async () => {
+    let fail = true;
+    const writes: boolean[] = [];
+    const state = createSettings({
+      storage: {
+        getItem: async () => null,
+        setItem: async (_key, raw) => {
+          writes.push(JSON.parse(raw).backgroundPlayback);
+          if (fail) throw new Error('synthetic disk failure');
+        },
+      },
+    });
+    await settle();
+    state.setBackgroundPlayback(true);
+    await state.flush();
+    expect(state.backgroundPlayback()).toBe(false);
+    expect(state.failedKey()).toBe('backgroundPlayback');
+    expect(state.error().length > 0).toBe(true);
+    fail = false;
+    state.retry();
+    await state.flush();
+    expect(writes).toEqual([true, true]);
+    expect(state.backgroundPlayback()).toBe(true);
+    expect(state.failedKey()).toBeUndefined();
+    expect(state.error()).toBe('');
+  });
+
+  test('an older background playback save failure cannot roll back a newer choice', async () => {
+    const pending = deferred();
+    let attempts = 0;
+    const state = createSettings({
+      storage: {
+        getItem: async () => null,
+        setItem: async () => {
+          if (++attempts === 1) await pending.promise;
+        },
+      },
+    });
+    await settle();
+    state.setBackgroundPlayback(true);
+    await settle();
+    state.setBackgroundPlayback(false);
+    pending.reject(new Error('older write failed'));
+    await state.flush();
+    expect(state.backgroundPlayback()).toBe(false);
+    expect(state.failedKey()).toBeUndefined();
+    expect(attempts).toBe(2);
+  });
   test('settings expose read accessors while named actions still persist and apply appearance', async () => {
     const writes: { key: string; value: Record<string, unknown> }[] = [];
     const appearances: ThemeMode[] = [];

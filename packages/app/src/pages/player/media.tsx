@@ -43,7 +43,7 @@ export const failureMarkSide = () => controlMetrics().height + space('lg');
 export const overlayMeasure = 420;
 
 /** One keyed representation; callbacks retain their owner even after a new source wins. */
-export function MediaView(props: {
+export type MediaViewProps = {
   representation: Representation;
   paused: boolean;
   volume: number;
@@ -55,7 +55,9 @@ export function MediaView(props: {
   onBuffer: (value: boolean) => void;
   onError: (failure: VideoFailure, revision: number) => void;
   onEnd: () => void;
-}) {
+};
+
+export function MediaView(props: MediaViewProps) {
   const revision = props.representation.revision;
   return (
     <Video
