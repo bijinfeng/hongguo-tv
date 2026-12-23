@@ -10,7 +10,15 @@ import { SettingsProviders } from './providers';
 import type { Store } from '../../store';
 import type { Updates } from '../../updates';
 import type { LoginDialogProps } from '../account/login-contract';
-import { PLAYBACK_RATES, type PlaybackRate, type ThemeMode } from '../../settings';
+import {
+  PLAYBACK_QUALITIES,
+  PLAYBACK_RATES,
+  PLAYBACK_SEEK_STEPS,
+  type PlaybackQuality,
+  type PlaybackRate,
+  type PlaybackSeekStep,
+  type ThemeMode,
+} from '../../settings';
 import type { LanguagePreference } from '../../i18n';
 
 export type SettingsPanel =
@@ -57,6 +65,22 @@ export function playbackRateOptions(): { value: PlaybackRate; label: string }[] 
   return PLAYBACK_RATES.map((rate) => ({
     value: rate,
     label: t('settings.playback.rateOption', { rate }),
+  }));
+}
+
+/** Quality choices use the player's automatic label and exact resolution labels. */
+export function playbackQualityOptions(): { value: PlaybackQuality; label: string }[] {
+  return PLAYBACK_QUALITIES.map((value) => ({
+    value,
+    label: value === 'auto' ? t('player.qualityAuto') : value,
+  }));
+}
+
+/** Skip-interval choices use the same seconds unit as the player's seek controls. */
+export function playbackSeekStepOptions(): { value: PlaybackSeekStep; label: string }[] {
+  return PLAYBACK_SEEK_STEPS.map((seconds) => ({
+    value: seconds,
+    label: t('settings.playback.seekStepOption', { seconds }),
   }));
 }
 

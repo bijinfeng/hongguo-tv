@@ -1,5 +1,6 @@
 import { type App, expect, test } from 'nsh/test';
 import { open } from './open';
+import { SETTINGS_STORAGE_KEY } from '../src/settings';
 
 export type SeasonsHostSuite =
   | 'details'
@@ -9,13 +10,16 @@ export type SeasonsHostSuite =
   | 'auto-next'
   | 'next-retry'
   | 'late-next'
-  | 'pause-next';
+  | 'pause-next'
+  | 'next-season-off'
+  | 'next-episode-off';
 export interface SeasonsHostCase {
   entry: string;
   suite: SeasonsHostSuite;
   width: number;
   height: number;
   colorScheme: 'light' | 'dark';
+  settings?: Record<string, unknown>;
 }
 const reads = (app: App, endpoint: string, id?: string) =>
   app.requests().filter((request) => {
@@ -86,6 +90,12 @@ export function registerSeasonsHostTests(
         colorScheme,
         reducedMotion: width === 1180,
         network: 'live',
+        storage: {
+          [SETTINGS_STORAGE_KEY]: JSON.stringify({
+            language: 'zh',
+            ...(options.settings ?? {}),
+          }),
+        },
       });
       const capture = async (name: string) => {
         await app.wait(200);
@@ -124,6 +134,21 @@ export function registerSeasonsHostTests(
             const change = JSON.parse(request.body ?? '{}');
             return change.video_id === '1002' && change.completed === true;
           })
+        );
+      };
+      const finishEpisode = async (videoId: string) => {
+        await app.waitUntil(() => app.enabled('播放进度'), { timeout: 15000 });
+        // Seek through the actual semantic slider, then let the decoder reach its real end.
+        await app.press('播放进度');
+        await app.keyboard.press('home');
+        await app.keyboard.press('right');
+        await app.waitUntil(
+          () =>
+            progress(app).some((request) => {
+              const change = JSON.parse(request.body ?? '{}');
+              return change.video_id === videoId && change.completed === true;
+            }),
+          { timeout: 20000 },
         );
       };
       try {
@@ -239,6 +264,29 @@ export function registerSeasonsHostTests(
           await app.waitFor('id:drama-101');
           expect(app.value('id:search-input')).toBe('春山');
           expect(reads(app, '/api/v1/series/next-season').length).toBe(0);
+        } else if (suite === 'next-season-off') {
+          await app.press('id:episode-1002');
+          await waitForPlaying(app, '春山不负 · 第1季', 2);
+          await finishEpisode('1002');
+          await app.waitFor('本集已播完');
+          await app.wait(1500);
+          expect(reads(app, '/api/v1/series/next-season').length).toBe(0);
+          expect(details(app, '201').length).toBe(0);
+          expect(preparations(app).length).toBe(1);
+          expect(stageTitle(app, '春山不负 · 第1季')).toBe(true);
+          expect(playbackMeta(app, 2)).toBe(true);
+          await capture('next-season-disabled');
+        } else if (suite === 'next-episode-off') {
+          await app.press('id:episode-1002');
+          await waitForPlaying(app, '春山不负 · 第1季', 2);
+          await finishEpisode('1002');
+          await app.waitUntil(() => details(app, '201').length >= 1, { timeout: 20000 });
+          expect(reads(app, '/api/v1/series/next-season').length).toBe(0);
+          await waitForPlaying(app, '春山不负 · 第2季', 1);
+          await pause();
+          expect(new URL(preparations(app).at(-1)!.url).searchParams.get('vid')).toBe('2001');
+          expect(app.count('id:player-video')).toBe(1);
+          await capture('actual-next-season');
         } else {
           await playFinal();
           if (suite === 'next-retry') {

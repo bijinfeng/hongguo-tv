@@ -22,6 +22,10 @@ import {
 export type ThemeMode = 'system' | 'dark' | 'light';
 /** Speeds the player already offers; a stored value stays one of them. */
 export type PlaybackRate = '0.75' | '1' | '1.25' | '1.5' | '2';
+/** Common default qualities; a source without the chosen tier falls back to automatic. */
+export type PlaybackQuality = 'auto' | '480P' | '720P' | '1080P';
+/** Skip distances both player controls and remote commands can request. */
+export type PlaybackSeekStep = 5 | 10 | 15 | 30;
 
 export type PlaybackShortcutAction = 'toggle' | 'seekBack' | 'seekForward' | 'reveal';
 export type PlaybackShortcutKey = 'space' | 'left' | 'right' | 'tab' | 'up' | 'down';
@@ -29,6 +33,8 @@ export type PlaybackShortcutKey = 'space' | 'left' | 'right' | 'tab' | 'up' | 'd
 export type PlaybackShortcuts = Record<PlaybackShortcutAction, PlaybackShortcutKey>;
 
 export const PLAYBACK_RATES: PlaybackRate[] = ['0.75', '1', '1.25', '1.5', '2'];
+export const PLAYBACK_QUALITIES: PlaybackQuality[] = ['auto', '480P', '720P', '1080P'];
+export const PLAYBACK_SEEK_STEPS: PlaybackSeekStep[] = [5, 10, 15, 30];
 
 export const defaultPlaybackShortcuts: PlaybackShortcuts = {
   toggle: 'space',
@@ -56,8 +62,13 @@ export interface Preferences {
   theme: ThemeMode;
   language: LanguagePreference;
   autoplayNext: boolean;
+  autoplayNextSeason: boolean;
   rememberPosition: boolean;
+  defaultQuality: PlaybackQuality;
   defaultRate: PlaybackRate;
+  seekStep: PlaybackSeekStep;
+  rememberVolume: boolean;
+  volume: number;
   quietWatching: boolean;
   playbackShortcuts: PlaybackShortcuts;
   autoUpdate: boolean;
@@ -70,8 +81,13 @@ export const defaultPreferences: Preferences = {
   theme: 'system',
   language: 'system',
   autoplayNext: true,
+  autoplayNextSeason: true,
   rememberPosition: true,
+  defaultQuality: 'auto',
   defaultRate: '1',
+  seekStep: 10,
+  rememberVolume: true,
+  volume: 0.8,
   quietWatching: false,
   playbackShortcuts: defaultPlaybackShortcuts,
   autoUpdate: true,
@@ -115,6 +131,15 @@ const readPreferences = (value: unknown): Preferences | undefined => {
         return result;
       }, {} as PlaybackShortcuts)
       : defaultPlaybackShortcuts;
+  const defaultQuality = PLAYBACK_QUALITIES.includes(input.defaultQuality as PlaybackQuality)
+    ? (input.defaultQuality as PlaybackQuality)
+    : defaultPreferences.defaultQuality;
+  const seekStep = PLAYBACK_SEEK_STEPS.includes(input.seekStep as PlaybackSeekStep)
+    ? (input.seekStep as PlaybackSeekStep)
+    : defaultPreferences.seekStep;
+  const volume = typeof input.volume === 'number' && Number.isFinite(input.volume)
+    ? Math.min(1, Math.max(0, input.volume))
+    : defaultPreferences.volume;
   // Older builds stored this preference as autoCheckUpdates; keep a saved "off" choice.
   const autoUpdate = typeof input.autoUpdate === 'boolean'
     ? input.autoUpdate
@@ -125,8 +150,13 @@ const readPreferences = (value: unknown): Preferences | undefined => {
     theme,
     language,
     autoplayNext: pick('autoplayNext'),
+    autoplayNextSeason: pick('autoplayNextSeason'),
     rememberPosition: pick('rememberPosition'),
+    defaultQuality,
     defaultRate,
+    seekStep,
+    rememberVolume: pick('rememberVolume'),
+    volume,
     quietWatching: pick('quietWatching'),
     playbackShortcuts,
     autoUpdate,
@@ -157,8 +187,13 @@ export interface Settings {
   readonly theme: Accessor<ThemeMode>;
   readonly language: Accessor<LanguagePreference>;
   readonly autoplayNext: Accessor<boolean>;
+  readonly autoplayNextSeason: Accessor<boolean>;
   readonly rememberPosition: Accessor<boolean>;
+  readonly defaultQuality: Accessor<PlaybackQuality>;
   readonly defaultRate: Accessor<PlaybackRate>;
+  readonly seekStep: Accessor<PlaybackSeekStep>;
+  readonly rememberVolume: Accessor<boolean>;
+  readonly volume: Accessor<number>;
   readonly quietWatching: Accessor<boolean>;
   readonly playbackShortcuts: Accessor<PlaybackShortcuts>;
   readonly autoUpdate: Accessor<boolean>;
@@ -172,8 +207,13 @@ export interface Settings {
   setTheme(theme: ThemeMode): void;
   setLanguage(value: LanguagePreference): void;
   setAutoplayNext(value: boolean): void;
+  setAutoplayNextSeason(value: boolean): void;
   setRememberPosition(value: boolean): void;
+  setDefaultQuality(value: PlaybackQuality): void;
   setDefaultRate(value: PlaybackRate): void;
+  setSeekStep(value: PlaybackSeekStep): void;
+  setRememberVolume(value: boolean): void;
+  setVolume(value: number): void;
   setQuietWatching(value: boolean): void;
   setPlaybackShortcut(action: PlaybackShortcutAction, key: PlaybackShortcutKey): void;
   resetPlaybackShortcuts(): void;
@@ -204,8 +244,13 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const theme = signal<ThemeMode>(defaultPreferences.theme);
   const language = signal<LanguagePreference>(defaultPreferences.language);
   const autoplayNext = signal(defaultPreferences.autoplayNext);
+  const autoplayNextSeason = signal(defaultPreferences.autoplayNextSeason);
   const rememberPosition = signal(defaultPreferences.rememberPosition);
+  const defaultQuality = signal<PlaybackQuality>(defaultPreferences.defaultQuality);
   const defaultRate = signal<PlaybackRate>(defaultPreferences.defaultRate);
+  const seekStep = signal<PlaybackSeekStep>(defaultPreferences.seekStep);
+  const rememberVolume = signal(defaultPreferences.rememberVolume);
+  const volume = signal(defaultPreferences.volume);
   const quietWatching = signal(defaultPreferences.quietWatching);
   const playbackShortcuts = signal<PlaybackShortcuts>({ ...defaultPlaybackShortcuts });
   const autoUpdate = signal(defaultPreferences.autoUpdate);
@@ -224,8 +269,13 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     theme: theme(),
     language: language(),
     autoplayNext: autoplayNext(),
+    autoplayNextSeason: autoplayNextSeason(),
     rememberPosition: rememberPosition(),
+    defaultQuality: defaultQuality(),
     defaultRate: defaultRate(),
+    seekStep: seekStep(),
+    rememberVolume: rememberVolume(),
+    volume: volume(),
     quietWatching: quietWatching(),
     playbackShortcuts: playbackShortcuts(),
     autoUpdate: autoUpdate(),
@@ -235,8 +285,13 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     theme.set(values.theme);
     language.set(values.language);
     autoplayNext.set(values.autoplayNext);
+    autoplayNextSeason.set(values.autoplayNextSeason);
     rememberPosition.set(values.rememberPosition);
+    defaultQuality.set(values.defaultQuality);
     defaultRate.set(values.defaultRate);
+    seekStep.set(values.seekStep);
+    rememberVolume.set(values.rememberVolume);
+    volume.set(values.volume);
     quietWatching.set(values.quietWatching);
     playbackShortcuts.set({ ...values.playbackShortcuts });
     autoUpdate.set(values.autoUpdate);
@@ -333,8 +388,13 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     theme: () => theme(),
     language: () => language(),
     autoplayNext: () => autoplayNext(),
+    autoplayNextSeason: () => autoplayNextSeason(),
     rememberPosition: () => rememberPosition(),
+    defaultQuality: () => defaultQuality(),
     defaultRate: () => defaultRate(),
+    seekStep: () => seekStep(),
+    rememberVolume: () => rememberVolume(),
+    volume: () => volume(),
     quietWatching: () => quietWatching(),
     playbackShortcuts: () => playbackShortcuts(),
     autoUpdate: () => autoUpdate(),
@@ -351,11 +411,27 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     setAutoplayNext(value) {
       change('autoplayNext', value);
     },
+    setAutoplayNextSeason(value) {
+      change('autoplayNextSeason', value);
+    },
     setRememberPosition(value) {
       change('rememberPosition', value);
     },
+    setDefaultQuality(value) {
+      change('defaultQuality', value);
+    },
     setDefaultRate(value) {
       change('defaultRate', value);
+    },
+    setSeekStep(value) {
+      change('seekStep', value);
+    },
+    setRememberVolume(value) {
+      change('rememberVolume', value);
+    },
+    setVolume(value) {
+      if (!Number.isFinite(value)) return;
+      change('volume', Math.min(1, Math.max(0, value)));
     },
     setQuietWatching(value) {
       change('quietWatching', value);

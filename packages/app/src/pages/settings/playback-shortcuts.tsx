@@ -3,6 +3,7 @@ import { t, type TranslationKey } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import {
   focusClass,
+  SettingsDivider,
   SettingsRow,
   SettingsSection,
   space,
@@ -61,11 +62,27 @@ const keyLabels: Record<PlaybackShortcutKey, TranslationKey> = {
   down: 'settings.shortcuts.key.down',
 };
 
-const tvShortcuts: { label: TranslationKey; value: TranslationKey }[] = [
-  { label: 'settings.shortcuts.toggle', value: 'settings.shortcuts.tvPlayPause' },
-  { label: 'settings.shortcuts.seekBack', value: 'settings.shortcuts.tvRewind' },
-  { label: 'settings.shortcuts.seekForward', value: 'settings.shortcuts.tvFastForward' },
-  { label: 'settings.shortcuts.reveal', value: 'settings.shortcuts.tvDown' },
+const tvShortcuts: {
+  action: PlaybackShortcutAction;
+  label: TranslationKey;
+  value: TranslationKey;
+}[] = [
+  {
+    action: 'toggle',
+    label: 'settings.shortcuts.toggle',
+    value: 'settings.shortcuts.tvPlayPause',
+  },
+  {
+    action: 'seekBack',
+    label: 'settings.shortcuts.seekBack',
+    value: 'settings.shortcuts.tvRewind',
+  },
+  {
+    action: 'seekForward',
+    label: 'settings.shortcuts.seekForward',
+    value: 'settings.shortcuts.tvFastForward',
+  },
+  { action: 'reveal', label: 'settings.shortcuts.reveal', value: 'settings.shortcuts.tvDown' },
 ];
 
 function normalizeShortcutKey(value: string): PlaybackShortcutKey | undefined {
@@ -252,15 +269,19 @@ export function PlaybackShortcuts(props: { store: Store }) {
       <If when={!desktop()}>
         <SettingsSection
           title={t('settings.shortcuts.title')}
-          variant='card'
           testID='settings-shortcuts-editor'
         >
           <SettingsRow
             label={t('settings.shortcuts.tvReadOnly')}
             description={t('settings.shortcuts.tvReadOnlyDescription')}
           />
-          <Each of={tvShortcuts} key={(item) => item.label}>
-            {(item) => <SettingsRow label={t(item().label)} value={t(item().value)} />}
+          <Each of={tvShortcuts} key={(item) => item.action}>
+            {(item) => (
+              <>
+                <SettingsDivider testID={`settings-shortcuts-${item().action}-divider`} />
+                <SettingsRow label={t(item().label)} value={t(item().value)} />
+              </>
+            )}
           </Each>
         </SettingsSection>
       </If>

@@ -17,9 +17,9 @@ import {
 } from 'nsh';
 import type { PlayerWindow } from '../shared/player-window';
 import { Icon } from 'nsh-icon';
-import { type Drama, type Episode, play } from '../../../core-client/src/index';
+import { CoreError, type Drama, type Episode, play } from '../../../core-client/src/index';
 import { type Store } from '../store';
-import { playbackActivity } from '../playback';
+import { playbackActivity, playbackSuccessor } from '../playback';
 import { dramaIdentity, episodeIdentity as contentEpisodeIdentity } from '../content-identity';
 import { type LocalizedText, resolveText, text } from '../i18n';
 import { createPlayerStatistics } from './player/statistics';
@@ -28,7 +28,7 @@ import { createMediaLease } from './player/media-session';
 import { watchContentType } from '../watch-statistics';
 import { playbackTime as timeLabel } from '../format';
 import { createSeasons, isFinalEpisode } from '../seasons';
-import { PLAYBACK_RATES, type PlaybackRate } from '../settings';
+import { defaultPreferences, PLAYBACK_RATES, type PlaybackRate } from '../settings';
 import { createSeasonDetail, seasonEpisode } from '../season-detail';
 import { ThemeScope } from 'nsh-longbridge';
 import {
@@ -167,10 +167,17 @@ export function Player(props: {
   const toastErrors = useErrorToast(() => (active() ? error() : undefined));
   useErrorToast(() => (active() && completed() ? seasons.nextError() : undefined));
   const buffering = signal(false);
-  const quality = signal('');
+  const quality = signal(
+    props.store.settings.defaultQuality() === 'auto' ? '' : props.store.settings.defaultQuality(),
+  );
   const qualities = signal<string[]>([]);
-  const volume = signal(0.8);
+  const volume = signal(
+    props.store.settings.rememberVolume()
+      ? props.store.settings.volume()
+      : defaultPreferences.volume,
+  );
   const rate = signal(props.store.settings.defaultRate());
+  const seekStep = () => props.store.settings.seekStep();
   const panel = signal(false);
   const more = signal(false);
   const railOpen = signal(true);
@@ -310,7 +317,28 @@ export function Player(props: {
     void statistics.flush(true);
     if (!firstLoad) restorePosition = position();
     preview.set(undefined);
-    void lease.prepare((abort) => play(props.drama, props.episode, abort, { quality: quality() }));
+    const requestedQuality = quality();
+    void lease.prepare(async (abort) => {
+      try {
+        return await play(props.drama, props.episode, abort, { quality: requestedQuality });
+      } catch (reason) {
+        // A saved default may not exist for this source or episode. Keep playback alive by
+        // asking for automatic quality once, without flashing a preparation failure first.
+        if (
+          requestedQuality !== ''
+          && !abort.aborted
+          && reason instanceof CoreError
+          && reason.code === 'PLAYBACK_QUALITY_UNAVAILABLE'
+        ) {
+          if (quality() === requestedQuality) quality.set('');
+          return await play(props.drama, props.episode, abort, { quality: '' });
+        }
+        throw reason;
+      }
+    });
+  };
+  const commitVolume = (value: number) => {
+    if (props.store.settings.rememberVolume()) props.store.settings.setVolume(value);
   };
   const seek = (value: number) => {
     cancelSuccessor();
@@ -533,8 +561,8 @@ export function Player(props: {
     return props.store.registerPlayerCommand((command) => {
       if (!active() || lifecycle() !== 'active' || panel() || more() || menuOpen()) return;
       if (command === 'reveal') showControls();
-      else if (command === 'preview-back') previewSeek(-10);
-      else if (command === 'preview-forward') previewSeek(10);
+      else if (command === 'preview-back') previewSeek(-seekStep());
+      else if (command === 'preview-forward') previewSeek(seekStep());
       else if (command === 'confirm') confirmPreview();
       else if (command === 'toggle') {
         toggle();
@@ -545,8 +573,8 @@ export function Player(props: {
         if (!paused()) toggle();
         showControls();
       } else if (command === 'next') nextEpisode();
-      else if (command === 'seek-back') seek(position() - 10);
-      else if (command === 'seek-forward') seek(position() + 10);
+      else if (command === 'seek-back') seek(position() - seekStep());
+      else if (command === 'seek-forward') seek(position() + seekStep());
     });
   });
   const fullscreen = () => {
@@ -647,7 +675,7 @@ export function Player(props: {
           shortcuts.seekBack,
           () => {
             revealControls();
-            seek(position() - 10);
+            seek(position() - seekStep());
           },
           { when: 'notEditing', repeat: true },
         ),
@@ -657,7 +685,7 @@ export function Player(props: {
           shortcuts.seekForward,
           () => {
             revealControls();
-            seek(position() + 10);
+            seek(position() + seekStep());
           },
           { when: 'notEditing', repeat: true },
         ),
@@ -677,8 +705,8 @@ export function Player(props: {
       return;
     }
     const removers = [
-      keymap.bind('left', () => previewSeek(-10), { when: 'notEditing', repeat: true }),
-      keymap.bind('right', () => previewSeek(10), { when: 'notEditing', repeat: true }),
+      keymap.bind('left', () => previewSeek(-seekStep()), { when: 'notEditing', repeat: true }),
+      keymap.bind('right', () => previewSeek(seekStep()), { when: 'notEditing', repeat: true }),
       keymap.bind('enter', confirmPreview, { when: 'notEditing' }),
     ];
     return () => removers.forEach((remove) => remove());
@@ -950,11 +978,16 @@ export function Player(props: {
                           completed.set(true);
                           paused.set(true);
                           layer.set('controls');
-                          const auto = props.store.settings.autoplayNext();
-                          if (auto && next()) nextEpisode();
-                          else if (auto && isFinalEpisode(props.drama, props.episode)) {
-                            void nextSeason();
-                          }
+                          const successor = playbackSuccessor(
+                            {
+                              autoplayNext: props.store.settings.autoplayNext(),
+                              autoplayNextSeason: props.store.settings.autoplayNextSeason(),
+                            },
+                            !!next(),
+                            isFinalEpisode(props.drama, props.episode),
+                          );
+                          if (successor === 'next-episode') nextEpisode();
+                          else if (successor === 'next-season') void nextSeason();
                         }}
                       />
                     )}
@@ -1131,16 +1164,16 @@ export function Player(props: {
                         onPress={toggle}
                       />
                       <TvControlButton
-                        label={t('player.back10')}
+                        label={t('player.backSeconds', { seconds: seekStep() })}
                         icon={ChevronLeft}
                         disabled={!enabled()}
-                        onPress={() => seek(position() - 10)}
+                        onPress={() => seek(position() - seekStep())}
                       />
                       <TvControlButton
-                        label={t('player.forward10')}
+                        label={t('player.forwardSeconds', { seconds: seekStep() })}
                         endIcon={ChevronRight}
                         disabled={!enabled()}
-                        onPress={() => seek(position() + 10)}
+                        onPress={() => seek(position() + seekStep())}
                       />
                       <TvControlButton
                         label={t('player.nextEpisode')}
@@ -1342,6 +1375,7 @@ export function Player(props: {
                         value={volume()}
                         disabled={!enabled()}
                         onChange={volume.set}
+                        onCommit={commitVolume}
                         onOpenChange={menuOpen.set}
                       />
                       <If when={!!window}>
@@ -1492,6 +1526,7 @@ export function Player(props: {
               max={1}
               disabled={!enabled()}
               onChange={volume.set}
+              onCommit={commitVolume}
             />
           </CinemaSettingRow>
         </View>

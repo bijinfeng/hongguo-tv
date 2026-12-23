@@ -68,17 +68,37 @@ settings.playback.autoplayNext:
   zh: "自动播放下一集"
   en: "Autoplay next episode"
 
+settings.playback.autoplayNextSeason:
+  zh: "自动播放下一季"
+  en: "Autoplay next season"
+
 settings.playback.rememberPosition:
   zh: "记住播放位置"
   en: "Remember playback position"
+
+settings.playback.seekStep:
+  zh: "快进快退步长"
+  en: "Seek step"
+
+settings.playback.defaultQuality:
+  zh: "默认清晰度"
+  en: "Default quality"
 
 settings.playback.defaultRate:
   zh: "默认倍速"
   en: "Default speed"
 
+settings.playback.rememberVolume:
+  zh: "记住音量"
+  en: "Remember volume"
+
 settings.playback.rateOption:
   zh: "%{rate}×"
   en: "%{rate}×"
+
+settings.playback.seekStepOption:
+  zh: "%{seconds} 秒"
+  en: "%{seconds}s"
 
 settings.playback.quietWatching:
   zh: "安静观看"

@@ -26,7 +26,13 @@ export function registerSettingsStateTests() {
         'theme',
         'language',
         'autoplayNext',
+        'autoplayNextSeason',
+        'rememberPosition',
+        'defaultQuality',
         'defaultRate',
+        'seekStep',
+        'rememberVolume',
+        'volume',
         'loaded',
         'error',
         'failedKey',
@@ -37,15 +43,34 @@ export function registerSettingsStateTests() {
       expect((state[name] as unknown as { update?: unknown }).update).toBeUndefined();
     }
     expect(state.language()).toBe('system');
+    expect(state.defaultQuality()).toBe('auto');
+    expect(state.autoplayNextSeason()).toBe(true);
+    expect(state.seekStep()).toBe(10);
+    expect(state.rememberVolume()).toBe(true);
+    expect(state.volume()).toBe(0.8);
     expect(state.error()).toBe('');
     expect(locales).toEqual(['system']);
     state.setTheme('dark');
+    state.setDefaultQuality('720P');
     state.setDefaultRate('1.5');
+    state.setAutoplayNextSeason(false);
+    state.setSeekStep(30);
+    state.setRememberVolume(false);
+    state.setVolume(0.35);
     await state.flush();
     expect(state.theme()).toBe('dark');
+    expect(state.defaultQuality()).toBe('720P');
     expect(state.defaultRate()).toBe('1.5');
+    expect(state.autoplayNextSeason()).toBe(false);
+    expect(state.seekStep()).toBe(30);
+    expect(state.rememberVolume()).toBe(false);
+    expect(state.volume()).toBe(0.35);
     expect(writes.at(-1)?.key).toBe(SETTINGS_STORAGE_KEY);
+    expect(writes.at(-1)?.value.defaultQuality).toBe('720P');
     expect(writes.at(-1)?.value.defaultRate).toBe('1.5');
+    expect(writes.at(-1)?.value.autoplayNextSeason).toBe(false);
+    expect(writes.at(-1)?.value.seekStep).toBe(30);
+    expect(writes.at(-1)?.value.volume).toBe(0.35);
     expect(writes.at(-1)?.value.language).toBe('system');
     expect(appearances).toEqual(['system', 'dark']);
   });
@@ -169,7 +194,13 @@ export function registerSettingsStateTests() {
     const unknownLocales: LanguagePreference[] = [];
     const unknown = createSettings({
       storage: {
-        getItem: async () => JSON.stringify({ theme: 'light', language: 'fr', defaultRate: '1.5' }),
+        getItem: async () =>
+          JSON.stringify({
+            theme: 'light',
+            language: 'fr',
+            defaultRate: '1.5',
+            seekStep: 15,
+          }),
         setItem: async () => undefined,
       },
       applyLocale: (value) => unknownLocales.push(value),
@@ -178,6 +209,7 @@ export function registerSettingsStateTests() {
     expect(unknown.language()).toBe('system');
     expect(unknown.theme()).toBe('light');
     expect(unknown.defaultRate()).toBe('1.5');
+    expect(unknown.seekStep()).toBe(15);
     expect(unknownLocales).toEqual(['system']);
 
     const missingLocales: LanguagePreference[] = [];
@@ -191,7 +223,42 @@ export function registerSettingsStateTests() {
     await settle();
     expect(missing.language()).toBe('system');
     expect(missing.autoplayNext()).toBe(false);
+    expect(missing.autoplayNextSeason()).toBe(true);
+    expect(missing.seekStep()).toBe(10);
     expect(missingLocales).toEqual(['system']);
+  });
+
+  test('unknown quality and out-of-range volume fall back or clamp without discarding other fields', async () => {
+    const writes: { key: string; value: Record<string, unknown> }[] = [];
+    const state = createSettings({
+      storage: {
+        getItem: async () =>
+          JSON.stringify({
+            defaultQuality: '4K',
+            defaultRate: '1.25',
+            autoplayNextSeason: 'no',
+            seekStep: 12,
+            rememberVolume: false,
+            volume: 2,
+          }),
+        setItem: async (key, value) => {
+          writes.push({ key, value: JSON.parse(value) });
+        },
+      },
+    });
+    await settle();
+    expect(state.defaultQuality()).toBe('auto');
+    expect(state.defaultRate()).toBe('1.25');
+    expect(state.autoplayNextSeason()).toBe(true);
+    expect(state.seekStep()).toBe(10);
+    expect(state.rememberVolume()).toBe(false);
+    expect(state.volume()).toBe(1);
+    state.setVolume(Number.NaN);
+    state.setVolume(-1);
+    await state.flush();
+    expect(writes.at(-1)?.value.volume).toBe(0);
+    expect(writes.at(-1)?.value.defaultRate).toBe('1.25');
+    expect(writes.at(-1)?.value.seekStep).toBe(10);
   });
 
   test('reset restores the system language and applies locale', async () => {
@@ -199,7 +266,13 @@ export function registerSettingsStateTests() {
     const writes: { key: string; value: Record<string, unknown> }[] = [];
     const state = createSettings({
       storage: {
-        getItem: async () => JSON.stringify({ language: 'en', theme: 'dark' }),
+        getItem: async () =>
+          JSON.stringify({
+            language: 'en',
+            theme: 'dark',
+            autoplayNextSeason: false,
+            seekStep: 30,
+          }),
         setItem: async (key, value) => {
           writes.push({ key, value: JSON.parse(value) });
         },
@@ -212,7 +285,11 @@ export function registerSettingsStateTests() {
     await state.flush();
     expect(state.language()).toBe('system');
     expect(state.theme()).toBe('system');
+    expect(state.autoplayNextSeason()).toBe(true);
+    expect(state.seekStep()).toBe(10);
     expect(writes.at(-1)?.value.language).toBe('system');
+    expect(writes.at(-1)?.value.autoplayNextSeason).toBe(true);
+    expect(writes.at(-1)?.value.seekStep).toBe(10);
     expect(locales).toEqual(['en', 'system']);
     expect(state.isDefault()).toBe(true);
   });

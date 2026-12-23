@@ -25,7 +25,7 @@ use crate::process::{
 
 const LOGO: &str = "hongguo-logo.png";
 const TITLEBAR_HOST_NAME: &str = "TitleBarControls";
-const SEASONS_SUITES: [&str; 8] = [
+const SEASONS_SUITES: [&str; 10] = [
     "details",
     "mismatch",
     "late-detail",
@@ -34,6 +34,8 @@ const SEASONS_SUITES: [&str; 8] = [
     "next-retry",
     "late-next",
     "pause-next",
+    "next-season-off",
+    "next-episode-off",
 ];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -446,12 +448,22 @@ fn seasons(args: Vec<String>) -> Result<()> {
                         &application.join(".nsh").join(&entry),
                         &seasons_entry(&fixture.origin, suite == "pause-next"),
                     )?;
+                    let settings = match suite {
+                        "next-season-off" => {
+                            json!({ "autoplayNext": true, "autoplayNextSeason": false })
+                        }
+                        "next-episode-off" => {
+                            json!({ "autoplayNext": false, "autoplayNextSeason": true })
+                        }
+                        _ => json!({}),
+                    };
                     cases.push(json!({
                         "entry": format!("./{entry}"),
                         "suite": suite,
                         "width": width,
                         "height": height,
                         "colorScheme": color_scheme,
+                        "settings": settings,
                     }));
                     fixtures.push(SeasonsCase {
                         fixture,

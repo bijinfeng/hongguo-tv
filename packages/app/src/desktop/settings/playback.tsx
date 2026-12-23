@@ -8,18 +8,37 @@ import {
   SettingsToggleRow,
   space,
 } from '../../../../ui/src/index';
-import { playbackRateOptions } from '../../pages/settings/content';
+import {
+  playbackQualityOptions,
+  playbackRateOptions,
+  playbackSeekStepOptions,
+} from '../../pages/settings/content';
 import { PlaybackShortcuts } from '../../pages/settings/playback-shortcuts';
 
 import type { Store } from '../../store';
-import type { PlaybackRate } from '../../settings';
+import {
+  defaultPreferences,
+  PLAYBACK_SEEK_STEPS,
+  type PlaybackQuality,
+  type PlaybackRate,
+  type PlaybackSeekStep,
+} from '../../settings';
 
-/** Desktop playback: switches, a compact rate select and the desktop-only quiet row. */
+/** Desktop playback: switches, compact selects and the desktop-only quiet row. */
 export function SettingsPlayback(props: { store: Store }) {
   const settings = props.store.settings;
   /** Only a write failure is this row's; a read failure stays in the page notice. */
-  const rowError = (key: 'autoplayNext' | 'rememberPosition' | 'defaultRate' | 'quietWatching') =>
-    settings.failedKey() === key ? settings.error() : undefined;
+  const rowError = (
+    key:
+      | 'autoplayNext'
+      | 'autoplayNextSeason'
+      | 'rememberPosition'
+      | 'defaultQuality'
+      | 'defaultRate'
+      | 'seekStep'
+      | 'rememberVolume'
+      | 'quietWatching',
+  ) => settings.failedKey() === key ? settings.error() : undefined;
   return (
     <View style={{ gap: space('sm') }}>
       <SettingsSection title={t('settings.playback.title')}>
@@ -37,6 +56,19 @@ export function SettingsPlayback(props: { store: Store }) {
         />
         <SettingsDivider testID='settings-autoplay-divider' />
         <SettingsToggleRow
+          label={t('settings.playback.autoplayNextSeason')}
+          rowTestID='settings-autoplay-season-row'
+          testID='settings-autoplay-season'
+          checked={settings.autoplayNextSeason()}
+          disabled={!settings.loaded()}
+          tv={false}
+          onChange={(checked) => settings.setAutoplayNextSeason(checked)}
+          error={rowError('autoplayNextSeason')}
+          onRetry={settings.retry}
+          retryLabel={t('settings.action.retrySave')}
+        />
+        <SettingsDivider testID='settings-autoplay-season-divider' />
+        <SettingsToggleRow
           label={t('settings.playback.rememberPosition')}
           rowTestID='settings-remember-row'
           testID='settings-remember'
@@ -49,6 +81,54 @@ export function SettingsPlayback(props: { store: Store }) {
           retryLabel={t('settings.action.retrySave')}
         />
         <SettingsDivider testID='settings-remember-divider' />
+        <SettingsRow
+          label={t('settings.playback.seekStep')}
+          testID='settings-seek-row'
+          error={rowError('seekStep')}
+          onRetry={settings.retry}
+          retryLabel={t('settings.action.retrySave')}
+        >
+          <Select
+            value={String(settings.seekStep())}
+            disabled={!settings.loaded()}
+            onChange={(event) => {
+              const step = Number(event.value) as PlaybackSeekStep;
+              settings.setSeekStep(
+                PLAYBACK_SEEK_STEPS.includes(step) ? step : defaultPreferences.seekStep,
+              );
+            }}
+            testID='settings-seek'
+            style={{ minWidth: 200 }}
+            accessibilityLabel={t('settings.playback.seekStep')}
+            items={playbackSeekStepOptions().map((option) => ({
+              value: String(option.value),
+              title: option.label,
+            }))}
+          />
+        </SettingsRow>
+        <SettingsDivider testID='settings-seek-divider' />
+        <SettingsRow
+          label={t('settings.playback.defaultQuality')}
+          testID='settings-quality-row'
+          error={rowError('defaultQuality')}
+          onRetry={settings.retry}
+          retryLabel={t('settings.action.retrySave')}
+        >
+          <Select
+            value={settings.defaultQuality()}
+            disabled={!settings.loaded()}
+            onChange={(event) =>
+              settings.setDefaultQuality((event.value as PlaybackQuality) ?? 'auto')}
+            testID='settings-quality'
+            style={{ minWidth: 200 }}
+            accessibilityLabel={t('settings.playback.defaultQuality')}
+            items={playbackQualityOptions().map((option) => ({
+              value: option.value,
+              title: option.label,
+            }))}
+          />
+        </SettingsRow>
+        <SettingsDivider testID='settings-quality-divider' />
         <SettingsRow
           label={t('settings.playback.defaultRate')}
           testID='settings-rate-row'
@@ -70,6 +150,19 @@ export function SettingsPlayback(props: { store: Store }) {
           />
         </SettingsRow>
         <SettingsDivider testID='settings-rate-divider' />
+        <SettingsToggleRow
+          label={t('settings.playback.rememberVolume')}
+          rowTestID='settings-remember-volume-row'
+          testID='settings-remember-volume'
+          checked={settings.rememberVolume()}
+          disabled={!settings.loaded()}
+          tv={false}
+          onChange={(checked) => settings.setRememberVolume(checked)}
+          error={rowError('rememberVolume')}
+          onRetry={settings.retry}
+          retryLabel={t('settings.action.retrySave')}
+        />
+        <SettingsDivider testID='settings-remember-volume-divider' />
         <SettingsRow
           label={t('settings.playback.quietWatching')}
           description={t('settings.playback.quietWatchingDescription')}

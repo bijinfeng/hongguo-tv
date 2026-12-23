@@ -258,6 +258,34 @@ fn detail(origin: &str, id: &str) -> Value {
     value
 }
 
+fn provider_payload() -> Value {
+    json!({
+        "providers": [{
+            "provider_id": "hongguo",
+            "display_name": "红果",
+            "protocol_version": 1,
+            "enabled": true,
+            "trust": "builtin",
+            "publisher": "host",
+            "version": "1.0.0",
+            "capabilities": {
+                "detail": true,
+                "episodes": true,
+                "playback_resolve": true,
+                "search": true,
+                "browse": true,
+                "suggestions": true,
+                "seasons": true,
+                "rankings": true,
+                "calendar": true,
+                "account": true,
+                "share_resolve": false
+            },
+            "routes": [{ "route_id": "hongguo.app", "kind": "app", "priority": 1, "enabled": true }]
+        }]
+    })
+}
+
 fn snapshot(entries: &[Value]) -> Value {
     json!({
         "owner_id": "",
@@ -326,6 +354,18 @@ fn exact_keys(object: &Map<String, Value>, allowed: &[&str]) -> bool {
 
 fn exact_keys_count(object: &Map<String, Value>, expected: &[&str]) -> bool {
     object.len() == expected.len() && expected.iter().all(|key| object.contains_key(*key))
+}
+
+fn exact_provider_query(incoming: &Incoming, entries: &[(&str, Option<&str>)]) -> bool {
+    let provider = incoming.get("provider_id");
+    if provider.is_some_and(|value| value != "hongguo") {
+        return false;
+    }
+    let mut expected = entries.to_vec();
+    if provider.is_some() {
+        expected.push(("provider_id", Some("hongguo")));
+    }
+    incoming.exact_query(&expected)
 }
 
 fn handle_post(incoming: &Incoming, state: &mut StateData) -> Outcome {
@@ -465,6 +505,7 @@ fn handle_post(incoming: &Incoming, state: &mut StateData) -> Outcome {
                 exact_keys(
                     drama,
                     &[
+                        "provider_id",
                         "series_id",
                         "title",
                         "cover",
@@ -474,7 +515,9 @@ fn handle_post(incoming: &Incoming, state: &mut StateData) -> Outcome {
                         "tags",
                         "content_type",
                     ],
-                )
+                ) && drama
+                    .get("provider_id")
+                    .is_none_or(|provider| provider.as_str() == Some("hongguo"))
             });
         if !valid {
             return Outcome::invalid(
@@ -574,6 +617,12 @@ fn handle_route(
     if *method != Method::GET {
         return Outcome::invalid("HEAD is only valid for media", None);
     }
+    if incoming.path == "/api/v1/providers" {
+        if !incoming.query.is_empty() {
+            return Outcome::invalid("Providers reject inputs", None);
+        }
+        return Outcome::ok(ok(provider_payload()), None);
+    }
     if incoming.path == "/api/v1/category" {
         let valid = incoming.exact_query(&[
             ("genre", Some("")),
@@ -621,10 +670,12 @@ fn handle_route(
         let id = incoming.get("series_id").unwrap_or("").to_string();
         let valid = IDS.contains(&id.as_str())
             && if endpoint == "detail" {
-                incoming
-                    .exact_query(&[("series_id", Some(id.as_str())), ("content_type", Some(""))])
+                exact_provider_query(
+                    incoming,
+                    &[("series_id", Some(id.as_str())), ("content_type", Some(""))],
+                )
             } else {
-                incoming.exact_query(&[("series_id", Some(id.as_str()))])
+                exact_provider_query(incoming, &[("series_id", Some(id.as_str()))])
             };
         if !valid {
             return Outcome::invalid("Unexpected series identity or parameters", None);
@@ -670,14 +721,17 @@ fn handle_route(
         let id = incoming.get("series_id").unwrap_or("");
         let vid = incoming.get("vid").unwrap_or("");
         let index = video_ids(id).iter().position(|value| *value == vid);
-        let valid = incoming.exact_query(&[
-            ("series_id", Some(id)),
-            ("vid", Some(vid)),
-            ("mode", Some("range")),
-            ("codec_mode", Some("default")),
-            ("content_type", Some("")),
-            ("quality", incoming.get("quality")),
-        ]) && index.is_some()
+        let valid = exact_provider_query(
+            incoming,
+            &[
+                ("series_id", Some(id)),
+                ("vid", Some(vid)),
+                ("mode", Some("range")),
+                ("codec_mode", Some("default")),
+                ("content_type", Some("")),
+                ("quality", incoming.get("quality")),
+            ],
+        ) && index.is_some()
             && incoming
                 .get("quality")
                 .is_some_and(|quality| quality.is_empty() || quality == "720P");
@@ -723,8 +777,11 @@ fn handle_route(
     if incoming.path == "/api/v1/search" {
         return Outcome::ok(
             ok(json!({
+                "provider_id": "hongguo",
                 "items": IDS.iter().map(|id| drama(origin, id)).collect::<Vec<_>>(),
-                "has_more": false
+                "has_more": false,
+                "next_offset": 0,
+                "source": "app"
             })),
             None,
         );
@@ -946,6 +1003,12 @@ async fn selfcheck() -> Result<SeasonsFixtureSelfcheck> {
         .await?
         .json::<Value>()
         .await?;
+    let providers = get("/api/v1/providers").await?.json::<Value>().await?;
+    assert_eq!(providers["data"]["providers"][0]["provider_id"], "hongguo");
+    assert_eq!(
+        providers["data"]["providers"][0]["capabilities"]["seasons"],
+        true
+    );
     assert_eq!(
         selector["data"]["items"]
             .as_array()
@@ -957,6 +1020,14 @@ async fn selfcheck() -> Result<SeasonsFixtureSelfcheck> {
     );
     assert!(selector["data"]["items"][2].get("first_video_id").is_none());
     assert!(selector["data"]["items"][3].get("first_video_id").is_none());
+    let scoped_selector = get("/api/v1/series/seasons?series_id=101&provider_id=hongguo")
+        .await?
+        .json::<Value>()
+        .await?;
+    assert_eq!(
+        scoped_selector["data"]["items"][0]["drama"]["series_id"],
+        "101"
+    );
     let detail_value = get("/api/v1/series/detail?series_id=101&content_type=")
         .await?
         .json::<Value>()
@@ -964,6 +1035,13 @@ async fn selfcheck() -> Result<SeasonsFixtureSelfcheck> {
     assert_eq!(
         detail_value["data"]["episodes"].as_array().unwrap().len(),
         2
+    );
+    assert_eq!(
+        get("/api/v1/series/detail?series_id=101&content_type=&provider_id=hongguo")
+            .await?
+            .status()
+            .as_u16(),
+        200
     );
     fixture.queue(FixtureQueue::new("detail", "101").status(503))?;
     assert_eq!(
@@ -1137,6 +1215,20 @@ async fn selfcheck() -> Result<SeasonsFixtureSelfcheck> {
             .as_u16(),
         400
     );
+    assert_eq!(
+        get("/api/v1/series/seasons?series_id=101&provider_id=other")
+            .await?
+            .status()
+            .as_u16(),
+        400
+    );
+    assert_eq!(
+        get("/api/v1/providers?enabled=true")
+            .await?
+            .status()
+            .as_u16(),
+        400
+    );
     let result = SeasonsFixtureSelfcheck {
         requests: fixture.requests().len(),
         writes: fixture.writes().len(),
@@ -1163,7 +1255,7 @@ mod tests {
         let result = seasons_fixture_selfcheck().unwrap();
         assert!(result.requests > 0);
         assert!(result.writes >= 3);
-        assert_eq!(result.invalid_requests_rejected, 2);
+        assert_eq!(result.invalid_requests_rejected, 4);
     }
 
     #[test]

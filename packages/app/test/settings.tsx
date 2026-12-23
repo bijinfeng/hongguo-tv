@@ -1,6 +1,7 @@
 import { expect, type OpenOptions, type StubRequest, type StubResponse } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
+import { SETTINGS_STORAGE_KEY } from '../src/settings';
 
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
 
@@ -79,7 +80,7 @@ function fixture(request: StubRequest): StubResponse {
 const network = { '*': fixture, 'POST *': fixture };
 
 const stored = (app: { storage(): Record<string, string> }) => {
-  const raw = app.storage()['settings.v1'];
+  const raw = app.storage()[SETTINGS_STORAGE_KEY];
   return raw ? (JSON.parse(raw) as Record<string, unknown>) : undefined;
 };
 
@@ -185,20 +186,211 @@ export function registerSettingsTests(
     await selectPanel(app, 'playback');
     await app.waitUntil(() => app.enabled('id:settings-autoplay'));
     await app.waitFor('id:settings-remember-row');
+    await app.waitFor('id:settings-quality-row');
+    await app.waitFor('id:settings-rate-row');
+    await app.waitFor('id:settings-remember-volume-row');
     await app.waitFor('id:settings-autoplay-divider');
+    await app.waitFor('id:settings-autoplay-season-row');
+    await app.waitFor('id:settings-autoplay-season-divider');
     await app.waitFor('id:settings-remember-divider');
-    const first = app.viewStyle('id:settings-autoplay-divider');
-    const second = app.viewStyle('id:settings-remember-divider');
-    expect(first?.cornerRadii ?? null).toBeNull();
-    expect(first?.borderWidths ?? null).toBeNull();
-    expect(first?.backgroundColor).toBeTruthy();
-    expect(second?.cornerRadii ?? null).toBeNull();
-    expect(second?.borderWidths ?? null).toBeNull();
-    expect(app.shows('id:settings-rate-divider')).toBe(target === 'desktop');
+    await app.waitFor('id:settings-seek-row');
+    await app.waitFor('id:settings-seek-divider');
+    await app.waitFor('id:settings-quality-divider');
+    await app.waitFor('id:settings-rate-divider');
+    for (
+      const id of [
+        'settings-autoplay-divider',
+        'settings-autoplay-season-divider',
+        'settings-remember-divider',
+        'settings-seek-divider',
+        'settings-quality-divider',
+        'settings-rate-divider',
+      ]
+    ) {
+      const style = app.viewStyle(`id:${id}`);
+      expect(style?.cornerRadii ?? null).toBeNull();
+      expect(style?.borderWidths ?? null).toBeNull();
+      expect(style?.backgroundColor).toBeTruthy();
+    }
+    expect(app.shows('id:settings-remember-volume-divider')).toBe(target === 'desktop');
     await selectPanel(app, 'local-data');
     await app.waitFor('id:settings-local-data-row');
     expect(app.shows('id:settings-local-data-divider')).toBe(false);
     app.dispose();
+  });
+
+  shared(
+    'settings: account panel lays identity, library and content out as full-width surfaces',
+    async () => {
+      const app = await openSettings();
+      try {
+        await selectPanel(app, 'account');
+        await app.waitFor('id:account-summary');
+        await app.waitFor('id:account-library');
+        await app.waitFor('id:account-content');
+        // The guest summary says what signing in adds without crowding its action.
+        expect(app.texts().some((text) => text.includes('还未登录'))).toBe(true);
+        expect(app.texts().some((text) => text.includes('登录后可同步观看记录与收藏'))).toBe(true);
+        expect(app.shows('id:account-login-open')).toBe(true);
+        const links = [
+          'account-history',
+          'account-favorites',
+          'account-following',
+          'account-reservations',
+          'account-notifications',
+        ];
+        for (const id of links) await app.waitFor(`id:${id}`);
+        // Guests have nothing to sync or merge yet.
+        expect(app.shows('id:account-sync')).toBe(false);
+        expect(app.shows('id:account-sync-state')).toBe(false);
+        expect(app.shows('id:account-import-open')).toBe(false);
+
+        const summary = app.layout('id:account-summary');
+        const library = app.layout('id:account-library');
+        const content = app.layout('id:account-content');
+        expect(summary && library && content).toBeTruthy();
+        for (const box of [library!, content!]) {
+          expect(box.x).toBe(summary!.x);
+          expect(box.width).toBe(summary!.width);
+        }
+        expect(library!.y).toBeGreaterThanOrEqual(summary!.y + summary!.height);
+        expect(content!.y).toBeGreaterThanOrEqual(library!.y + library!.height);
+        const gapAfterSummary = library!.y - (summary!.y + summary!.height);
+        const gapAfterLibrary = content!.y - (library!.y + library!.height);
+        expect(gapAfterSummary).toBeGreaterThan(0);
+        expect(gapAfterLibrary).toBe(gapAfterSummary);
+
+        // Destination rows share one height and stay inside the surface that owns them.
+        const heights = links.map((id) => app.layout(`id:${id}`)!.height);
+        expect(new Set(heights).size).toBe(1);
+        for (const id of links) {
+          const row = app.layout(`id:${id}`)!;
+          const surface = id === 'account-history' || id === 'account-favorites'
+            ? library!
+            : content!;
+          expect(row.x).toBeGreaterThanOrEqual(surface.x);
+          expect(row.x + row.width).toBeLessThanOrEqual(surface.x + surface.width);
+        }
+
+        // A row still opens the shared library on the tab it names.
+        await app.press('id:account-favorites');
+        await app.waitFor('id:history-page');
+        await app.waitFor('还没有收藏的短剧');
+      } finally {
+        app.dispose();
+      }
+    },
+  );
+
+  shared('settings: signed-in library keeps sync and merge rows inside its surface', async () => {
+    const ownerId = '9007199254740993';
+    const account = {
+      logged_in: true,
+      sync: { state: 'local', pending: 0 },
+      owner_id: ownerId,
+      owner_epoch: 'd'.repeat(32),
+      profile: { uid: ownerId, name: '设置账号' },
+      qr_login_available: true,
+      phone_login_available: true,
+      guest_history: { total: 3, available: 2 },
+    };
+    const library = { owner_id: ownerId, favorites: [], entries: [] };
+    const network = (request: StubRequest): StubResponse => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/v1/account') return ok(account);
+      if (url.pathname === '/api/v1/library') return ok(library);
+      if (url.pathname === '/api/v1/account/state') return ok({ account, library });
+      return fixture(request);
+    };
+    const app = await openSettings({ network: { '*': network, 'POST *': network } });
+    try {
+      await selectPanel(app, 'account');
+      await app.waitFor('id:account-sync-row');
+      await app.waitFor('id:account-import-row');
+      expect(app.texts().some((text) => text.includes('设置账号'))).toBe(true);
+      expect(app.texts().some((text) => text.includes('尚未同步'))).toBe(true);
+      expect(app.texts().some((text) => text.includes('登录前观看记录'))).toBe(true);
+      expect(app.texts().some((text) => text.includes('2 条可合并'))).toBe(true);
+      expect(app.shows('id:account-sync')).toBe(true);
+      expect(app.shows('id:account-import-open')).toBe(true);
+
+      const surface = app.layout('id:account-library')!;
+      const order = [
+        'account-history',
+        'account-favorites',
+        'account-sync-row',
+        'account-import-row',
+      ];
+      const boxes = order.map((id) => app.layout(`id:${id}`)!);
+      expect(boxes.every(Boolean)).toBe(true);
+      for (const row of boxes) {
+        expect(row.x).toBeGreaterThanOrEqual(surface.x);
+        expect(row.x + row.width).toBeLessThanOrEqual(surface.x + surface.width);
+        expect(row.y).toBeGreaterThanOrEqual(surface.y);
+        expect(row.y + row.height).toBeLessThanOrEqual(surface.y + surface.height);
+      }
+      for (let index = 1; index < boxes.length; index++) {
+        const previous = boxes[index - 1]!;
+        expect(boxes[index]!.y).toBeGreaterThanOrEqual(previous.y + previous.height);
+      }
+    } finally {
+      app.dispose();
+    }
+  });
+
+  shared('TV settings rows keep their content clear of the panel edges', async () => {
+    if (target !== 'tv') return;
+    const app = await openSettings();
+    try {
+      await selectPanel(app, 'playback');
+      await app.waitUntil(() => app.enabled('id:settings-autoplay'));
+      for (
+        const [rowId, controlId] of [
+          ['settings-autoplay-row', 'settings-autoplay'],
+          ['settings-seek-row', 'settings-seek'],
+          ['settings-quality-row', 'settings-quality'],
+          ['settings-rate-row', 'settings-rate'],
+        ]
+      ) {
+        const row = app.layout(`id:${rowId}`);
+        const control = app.layout(`id:${controlId}`);
+        expect(row && control).toBeTruthy();
+        expect(control!.x).toBeGreaterThanOrEqual(row!.x + 4);
+        expect(control!.x + control!.width).toBeLessThanOrEqual(row!.x + row!.width - 4);
+      }
+      // The remote switch row fills its surface with the same inset as a link row.
+      const switchRow = app.layout('id:settings-autoplay-row')!;
+      const switchControl = app.layout('id:settings-autoplay')!;
+      expect(switchControl.x - switchRow.x).toBe(4);
+      expect(switchRow.x + switchRow.width - (switchControl.x + switchControl.width)).toBe(4);
+
+      await selectPanel(app, 'appearance');
+      await app.waitFor('id:settings-theme');
+      const themeRow = app.layout('id:settings-theme-row')!;
+      const theme = app.layout('id:settings-theme')!;
+      expect(theme.x + theme.width).toBeLessThanOrEqual(themeRow.x + themeRow.width - 8);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  shared('TV playback shortcuts divide their rows like the other settings cards', async () => {
+    if (target !== 'tv') return;
+    const app = await openSettings();
+    try {
+      await selectPanel(app, 'playback');
+      await app.waitFor('id:settings-shortcuts-editor');
+      for (const action of ['toggle', 'seekBack', 'seekForward', 'reveal']) {
+        const id = `settings-shortcuts-${action}-divider`;
+        await app.waitFor(`id:${id}`);
+        const style = app.viewStyle(`id:${id}`);
+        expect(style?.cornerRadii ?? null).toBeNull();
+        expect(style?.borderWidths ?? null).toBeNull();
+        expect(style?.backgroundColor).toBeTruthy();
+      }
+    } finally {
+      app.dispose();
+    }
   });
 
   shared('settings: about rows share aligned values and square dividers', async () => {
@@ -275,7 +467,15 @@ export function registerSettingsTests(
     await selectPanel(app, 'playback');
     await app.waitUntil(() => app.enabled('id:settings-autoplay'));
     await app.waitFor('id:settings-rate-row');
-    const rows = ['settings-autoplay-row', 'settings-remember-row', 'settings-rate-row']
+    const rows = [
+      'settings-autoplay-row',
+      'settings-autoplay-season-row',
+      'settings-remember-row',
+      'settings-seek-row',
+      'settings-quality-row',
+      'settings-rate-row',
+      'settings-remember-volume-row',
+    ]
       .map((id) => app.layout(`id:${id}`));
     expect(rows.every(Boolean)).toBe(true);
     expect(new Set(rows.map((row) => row!.height)).size).toBe(1);
@@ -299,6 +499,92 @@ export function registerSettingsTests(
     await second.waitUntil(() => second.texts().some((text) => text.includes('浅色')));
     await selectPanel(second, 'playback');
     expect(second.texts().some((text) => text.includes('1.5×'))).toBe(true);
+  });
+
+  shared('settings: default quality and remember volume persist and reset', async () => {
+    const first = await openSettings();
+    await selectPanel(first, 'playback');
+    await first.waitUntil(() =>
+      first.enabled(target === 'tv' ? 'id:settings-quality-720P' : 'id:settings-quality')
+    );
+    if (target === 'tv') {
+      await first.press('id:settings-quality-720P');
+    } else {
+      await first.press('id:settings-quality');
+      await first.press('720P');
+    }
+    await first.waitUntil(() => stored(first)?.defaultQuality === '720P');
+    await first.press('id:settings-remember-volume');
+    await first.waitUntil(() => stored(first)?.rememberVolume === false);
+
+    const second = await openSettings({ storage: first.storage() });
+    await selectPanel(second, 'playback');
+    await second.waitUntil(() =>
+      second.enabled(target === 'tv' ? 'id:settings-quality-720P' : 'id:settings-quality')
+    );
+    if (target === 'tv') {
+      expect(second.accessibility('id:settings-quality-720P')?.pressed).toBe('true');
+    } else {
+      expect(second.texts().some((text) => text.includes('720P'))).toBe(true);
+    }
+    await second.press('id:settings-remember-volume');
+    await second.waitUntil(() => stored(second)?.rememberVolume === true);
+
+    await selectPanel(second, 'local-data');
+    await second.waitUntil(() => second.enabled('id:settings-reset'));
+    await second.press('id:settings-reset');
+    await second.press('id:settings-reset-confirm-confirm');
+    await second.waitUntil(() => stored(second)?.defaultQuality === 'auto');
+    expect(stored(second)?.rememberVolume).toBe(true);
+    first.dispose();
+    second.dispose();
+  });
+
+  shared('settings: seek step and next-season autoplay persist and reset', async () => {
+    const first = await openSettings();
+    await selectPanel(first, 'playback');
+    await first.waitUntil(() =>
+      first.enabled(target === 'tv' ? 'id:settings-seek-30' : 'id:settings-seek')
+    );
+    if (target === 'tv') {
+      await first.press('id:settings-seek-30');
+    } else {
+      await first.press('id:settings-seek');
+      await first.press('30 秒');
+    }
+    await first.waitUntil(() => stored(first)?.seekStep === 30);
+    await first.press('id:settings-autoplay-season');
+    await first.waitUntil(() => stored(first)?.autoplayNextSeason === false);
+
+    const second = await openSettings({ storage: first.storage() });
+    await selectPanel(second, 'playback');
+    await second.waitUntil(() =>
+      second.enabled(target === 'tv' ? 'id:settings-seek-30' : 'id:settings-seek')
+    );
+    if (target === 'tv') {
+      expect(second.accessibility('id:settings-seek-30')?.pressed).toBe('true');
+    } else {
+      expect(second.texts().some((text) => text.includes('30 秒'))).toBe(true);
+    }
+    expect(second.accessibility('id:settings-autoplay-season')?.checked).toBe('false');
+
+    await selectPanel(second, 'local-data');
+    await second.waitUntil(() => second.enabled('id:settings-reset'));
+    await second.press('id:settings-reset');
+    await second.press('id:settings-reset-confirm-confirm');
+    await second.waitUntil(() => stored(second)?.seekStep === 10);
+    expect(stored(second)?.autoplayNextSeason).toBe(true);
+    await selectPanel(second, 'playback');
+    await second.waitUntil(() =>
+      second.enabled(target === 'tv' ? 'id:settings-seek-10' : 'id:settings-seek')
+    );
+    if (target === 'tv') {
+      expect(second.accessibility('id:settings-seek-10')?.pressed).toBe('true');
+    } else {
+      expect(second.texts().some((text) => text.includes('10 秒'))).toBe(true);
+    }
+    first.dispose();
+    second.dispose();
   });
 
   shared(
@@ -436,8 +722,105 @@ export function registerSettingsTests(
       const app = await openSettings({ storage: { 'settings.v1': JSON.stringify(older) } });
       await selectPanel(app, 'playback');
       await app.waitUntil(() => app.texts().some((text) => text.includes('1.5×')));
+      await app.waitFor('id:settings-autoplay-season-row');
+      await app.waitFor('id:settings-seek-row');
+      if (target === 'tv') {
+        expect(app.accessibility('id:settings-seek-10')?.pressed).toBe('true');
+      } else {
+        expect(app.texts().some((text) => text.includes('10 秒'))).toBe(true);
+      }
+      await app.waitFor('id:settings-quality-row');
+      expect(app.texts().some((text) => text.includes('自动'))).toBe(true);
       // No "unrecognized" notice: only the absent field took its default, and it is off.
       expect(app.texts().some((text) => text.includes('无法识别'))).toBe(false);
+    },
+  );
+
+  shared(
+    'settings: playback requests the default quality and falls back to automatic per source',
+    async () => {
+      const drama = {
+        series_id: '321',
+        title: '播放偏好',
+        cover: '',
+        intro: '',
+        episode_count: 1,
+        episodes: [{ index: 1, video_id: '654', locked: false }],
+      };
+      const requested: string[] = [];
+      let reject1080 = false;
+      const network = (request: StubRequest): StubResponse => {
+        const url = new URL(request.url);
+        if (url.pathname === '/api/v1/search') {
+          return ok({
+            provider_id: 'hongguo',
+            items: [drama],
+            has_more: false,
+            next_offset: 0,
+            source: 'app',
+          });
+        }
+        if (url.pathname === '/api/v1/series/detail') return ok(drama);
+        if (url.pathname === '/api/v1/series/seasons') return ok({ items: [] });
+        if (url.pathname === '/api/v1/play/info') {
+          const quality = url.searchParams.get('quality') ?? '';
+          requested.push(quality);
+          if (reject1080 && quality === '1080P') {
+            return {
+              status: 409,
+              body: {
+                ok: false,
+                code: 'PLAYBACK_QUALITY_UNAVAILABLE',
+                error: 'synthetic unavailable quality',
+              },
+            };
+          }
+          return ok({
+            path: '/minireel-proxy/media/' + 'a'.repeat(64),
+            vid: url.searchParams.get('vid'),
+            video_codec: 'h264',
+            quality: quality || '720P',
+            qualities: ['720P', '480P'],
+          });
+        }
+        if (url.pathname === '/api/v1/play/release') return ok({ released: true });
+        return fixture(request);
+      };
+      const launch = (defaultQuality: string) =>
+        open(entry, {
+          ...dimensions,
+          platform: target === 'tv' ? 'android' : 'macos',
+          reducedMotion: true,
+          network: { '*': network, 'POST *': network },
+          storage: {
+            [SETTINGS_STORAGE_KEY]: JSON.stringify({ defaultQuality }),
+          },
+        });
+      const enter = async (app: Awaited<ReturnType<typeof open>>) => {
+        if (target === 'tv') await app.press('id:nav-search');
+        await app.type('id:search-input', '播放偏好');
+        await app.submit('id:search-input');
+        await app.waitFor('id:drama-321');
+        await app.press('id:drama-321');
+        await app.waitUntil(() => app.enabled('开始观看'));
+        await app.press('开始观看');
+        await app.waitFor('id:player-video');
+      };
+
+      const preferred = await launch('720P');
+      await enter(preferred);
+      await preferred.waitUntil(() => requested.length === 1);
+      expect(requested).toEqual(['720P']);
+      preferred.dispose();
+
+      requested.length = 0;
+      reject1080 = true;
+      const fallback = await launch('1080P');
+      await enter(fallback);
+      await fallback.waitUntil(() => requested.length === 2);
+      expect(requested).toEqual(['1080P', '']);
+      expect(fallback.texts().some((text) => text.includes('播放失败'))).toBe(false);
+      fallback.dispose();
     },
   );
 
