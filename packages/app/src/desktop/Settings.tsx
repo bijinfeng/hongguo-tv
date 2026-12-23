@@ -3,6 +3,7 @@ import { t } from 'nsh/i18n';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from 'nsh-longbridge';
 import { BackButton, Notice, SettingsSectionHeadings, space, UiText } from '../../../ui/src/index';
 import { SettingsContent } from './settings/content';
+import { LoginDialog } from './account/LoginDialog';
 import { type SettingsPanel, visibleSettingsPanels } from '../pages/settings/content';
 import { PageScroll } from './PageScroll';
 
@@ -10,8 +11,13 @@ import type { Store } from '../store';
 import type { Updates } from '../updates';
 
 /** Desktop settings page: page scroll, one tab row and the shared section content. */
-export function Settings(props: { store: Store; updates?: Updates }) {
-  const panel = signal<SettingsPanel>('appearance');
+export function Settings(props: {
+  store: Store;
+  updates?: Updates;
+  initialPanel?: SettingsPanel;
+  openLogin?: boolean;
+}) {
+  const panel = signal<SettingsPanel>(props.initialPanel ?? 'appearance');
   const panels = () => visibleSettingsPanels();
   return (
     <View testID='settings-page' class='flex-1 min-h-0'>
@@ -68,7 +74,13 @@ export function Settings(props: { store: Store; updates?: Updates }) {
             {(item) => (
               <TabsContent value={item().id}>
                 <SettingsSectionHeadings.Provider value={false}>
-                  <SettingsContent store={props.store} updates={props.updates} panel={item().id} />
+                  <SettingsContent
+                    store={props.store}
+                    updates={props.updates}
+                    panel={item().id}
+                    openLogin={props.openLogin}
+                    loginDialog={LoginDialog}
+                  />
                 </SettingsSectionHeadings.Provider>
               </TabsContent>
             )}

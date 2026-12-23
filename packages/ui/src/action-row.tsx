@@ -5,6 +5,7 @@ import { Text, token, View, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
 
 import { controlMetrics, type ProductTarget, space, tvFocusClass } from './foundation';
+import { textLineHeight, textSize, textWeight } from './typography';
 
 /**
  * One destination or command drawn across the full row: the name on the leading edge, a
@@ -19,6 +20,8 @@ export interface ActionRowProps {
   leadingIcon?: string;
   /** Trailing glyph; defaults to the forward chevron navigation rows draw. */
   trailingIcon?: string;
+  /** Optional value aligned before the trailing glyph, for rows with a compact summary. */
+  trailingLabel?: string;
   /** Draws the hairline that separates this row from the one above it. */
   divided?: boolean;
   target?: ProductTarget;
@@ -32,6 +35,18 @@ export interface ActionRowProps {
 /** A destination row; the official button owns its appearance and activation. */
 export function ActionRow(props: ActionRowProps) {
   const member = useCardControl(() => !props.disabled);
+  const labelStyle = () => ({
+    fontSize: textSize('body'),
+    lineHeight: textLineHeight('body'),
+    fontWeight: textWeight('body'),
+    color: token('foreground'),
+  });
+  const hintStyle = () => ({
+    fontSize: textSize('meta'),
+    lineHeight: textLineHeight('meta'),
+    fontWeight: textWeight('meta'),
+    color: token('muted-foreground'),
+  });
   return (
     <View class={props.divided ? 'border-t border-border' : undefined}>
       <Button
@@ -53,8 +68,10 @@ export function ActionRow(props: ActionRowProps) {
         class={`group w-full ${props.leadingIcon ? 'justify-start' : ''} ${
           props.target === 'tv' ? tvFocusClass('row') : ''
         }`}
-        labelClass='flex-1 text-left'
-        labelStyle={{ numberOfLines: 1 }}
+        labelStyle={{ numberOfLines: 0 }}
+        style={{
+          minHeight: controlMetrics().height + space('sm') * (props.description ? 4 : 2),
+        }}
       >
         <If when={props.leadingIcon}>
           <Icon
@@ -65,25 +82,30 @@ export function ActionRow(props: ActionRowProps) {
             size={token('icon-size-sm')}
           />
         </If>
-        {props.label}
-        <Icon
-          icon={props.trailingIcon ?? ChevronRight}
-          class={props.target === 'tv'
-            ? 'text-muted-foreground group-focus/tv-focus:text-background'
-            : 'text-muted-foreground group-focus:text-foreground'}
-          size={token('icon-size-sm')}
-        />
-      </Button>
-      <If when={props.description}>
-        <View
-          style={{
-            paddingHorizontal: controlMetrics().paddingHorizontal,
-            marginBottom: space('xs'),
-          }}
-        >
-          <Text class='text-sm text-muted-foreground'>{props.description}</Text>
+        <View class='flex-1 min-w-0'>
+          <Text style={labelStyle()}>{props.label}</Text>
+          <If when={props.description}>
+            <Text style={hintStyle()}>{props.description}</Text>
+          </If>
         </View>
-      </If>
+        <View class='flex-row items-center shrink-0' style={{ gap: space('sm') }}>
+          <If when={props.trailingLabel}>
+            <Text
+              class='group-focus:text-foreground group-focus/tv-focus:text-background'
+              style={hintStyle()}
+            >
+              {props.trailingLabel}
+            </Text>
+          </If>
+          <Icon
+            icon={props.trailingIcon ?? ChevronRight}
+            class={props.target === 'tv'
+              ? 'text-muted-foreground group-focus/tv-focus:text-background'
+              : 'text-muted-foreground group-focus:text-foreground'}
+            size={token('icon-size-sm')}
+          />
+        </View>
+      </Button>
     </View>
   );
 }

@@ -4,7 +4,6 @@ import { Detail } from './Detail';
 import { Actor } from './Actor';
 import { Player } from './Player';
 import { Settings } from './Settings';
-import { Account } from './Account';
 
 import type { Store } from '../store';
 import type { Updates } from '../updates';
@@ -46,14 +45,11 @@ export function Pages(props: { store: Store; updates?: Updates }) {
         return <Settings store={props.store} updates={props.updates} />;
       case 'account':
         return (
-          <Account
+          <Settings
             store={props.store}
+            updates={props.updates}
+            initialPanel='account'
             openLogin={route.openLogin}
-            openUpdates={props.updates ? props.store.openUpdatesEntry : undefined}
-            openNotifications={() => {
-              props.store.navigate('notifications');
-              props.store.restoreFocus();
-            }}
           />
         );
     }

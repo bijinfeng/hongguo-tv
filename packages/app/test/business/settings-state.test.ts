@@ -50,6 +50,35 @@ export function registerSettingsStateTests() {
     expect(appearances).toEqual(['system', 'dark']);
   });
 
+  test('playback shortcuts persist, reject collisions, and restore defaults', async () => {
+    const writes: Record<string, unknown>[] = [];
+    const state = createSettings({
+      storage: {
+        getItem: async () => null,
+        setItem: async (_key, value) => {
+          writes.push(JSON.parse(value));
+        },
+      },
+    });
+    await settle();
+    expect(state.isDefault()).toBe(true);
+    state.setPlaybackShortcut('toggle', 'up');
+    await state.flush();
+    expect(state.playbackShortcuts().toggle).toBe('up');
+    expect(writes.at(-1)?.playbackShortcuts).toEqual({
+      toggle: 'up',
+      seekBack: 'left',
+      seekForward: 'right',
+      reveal: 'tab',
+    });
+    state.setPlaybackShortcut('seekBack', 'up');
+    await state.flush();
+    expect(state.playbackShortcuts().seekBack).toBe('left');
+    state.resetPlaybackShortcuts();
+    await state.flush();
+    expect(state.isDefault()).toBe(true);
+  });
+
   test('unavailable device storage reports failure instead of pretending to persist in memory', () =>
     withLocale('zh', async () => {
       const calls: string[] = [];

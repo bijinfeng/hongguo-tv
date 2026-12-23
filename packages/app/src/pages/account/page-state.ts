@@ -25,6 +25,7 @@ export function createAccountPageState(props: {
   openLogin?: boolean;
   openUpdates?: AccountContentActions['onUpdates'];
   openNotifications?: () => void;
+  active?: () => boolean;
 }) {
   const store = props.store;
   const identity = createAccountIdentity(store.account);
@@ -35,8 +36,8 @@ export function createAccountPageState(props: {
     command: store.accountCommand,
     onChange: (state) => view.set(state),
   });
-  const pageActive = () =>
-    lifecycle() === 'active' && store.nav.routes().at(-1)?.name === 'account';
+  const pageActive = props.active
+    ?? (() => lifecycle() === 'active' && store.nav.routes().at(-1)?.name === 'account');
   let openLogin = props.openLogin === true;
   effect(() => {
     const active = pageActive();

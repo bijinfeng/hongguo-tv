@@ -10,14 +10,20 @@ import {
   tvSpace,
 } from '../../../ui/src/index';
 import { SettingsContent } from './settings/content';
+import { LoginDialog } from './account/LoginDialog';
 import { type SettingsPanel, visibleSettingsPanels } from '../pages/settings/content';
 
 import type { Store } from '../store';
 import type { Updates } from '../updates';
 
 /** TV settings page: a bounded category rail beside its own content scroller. */
-export function Settings(props: { store: Store; updates?: Updates }) {
-  const panel = signal<SettingsPanel>('appearance');
+export function Settings(props: {
+  store: Store;
+  updates?: Updates;
+  initialPanel?: SettingsPanel;
+  openLogin?: boolean;
+}) {
+  const panel = signal<SettingsPanel>(props.initialPanel ?? 'appearance');
   const panels = () => visibleSettingsPanels();
   return (
     <View testID='settings-page' class='flex-1 min-h-0' style={{ gap: tvSpace('page') }}>
@@ -71,7 +77,13 @@ export function Settings(props: { store: Store; updates?: Updates }) {
             fadingEdgeLength={scrollFade}
             contentStyle={{ padding: 6 }}
           >
-            <SettingsContent store={props.store} updates={props.updates} panel={panel()} />
+            <SettingsContent
+              store={props.store}
+              updates={props.updates}
+              panel={panel()}
+              openLogin={props.openLogin}
+              loginDialog={LoginDialog}
+            />
           </Scroll>
         </View>
       </View>

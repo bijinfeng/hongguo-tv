@@ -88,6 +88,114 @@ settings.playback.quietWatchingDescription:
   zh: "播放时收起侧栏与顶栏，只保留画面和播放控件。"
   en: "Hides the sidebar and top bar during playback, leaving only the video and controls."
 
+settings.shortcuts.title:
+  zh: "播放器快捷键"
+  en: "Player shortcuts"
+
+settings.shortcuts.description:
+  zh: "自定义播放、暂停、前进、后退和控制栏按键。"
+  en: "Customize keys for playback, seeking, and showing controls."
+
+settings.shortcuts.configured:
+  zh: "已设置 4 项"
+  en: "4 shortcuts set"
+
+settings.shortcuts.toggle:
+  zh: "播放／暂停"
+  en: "Play / pause"
+
+settings.shortcuts.toggleDescription:
+  zh: "切换当前播放状态。"
+  en: "Toggle the current playback state."
+
+settings.shortcuts.seekBack:
+  zh: "后退 10 秒"
+  en: "Back 10 seconds"
+
+settings.shortcuts.seekBackDescription:
+  zh: "播放中快速回看。"
+  en: "Seek backward while playing."
+
+settings.shortcuts.seekForward:
+  zh: "前进 10 秒"
+  en: "Forward 10 seconds"
+
+settings.shortcuts.seekForwardDescription:
+  zh: "播放中快速前进。"
+  en: "Seek forward while playing."
+
+settings.shortcuts.reveal:
+  zh: "显示控制栏"
+  en: "Show controls"
+
+settings.shortcuts.revealDescription:
+  zh: "控制栏隐藏时显示。"
+  en: "Show controls when they are hidden."
+
+settings.shortcuts.reset:
+  zh: "恢复默认"
+  en: "Restore defaults"
+
+settings.shortcuts.pressKey:
+  zh: "按下按键…"
+  en: "Press a key…"
+
+settings.shortcuts.conflict:
+  zh: "这个按键已被其他动作使用"
+  en: "This key is already used by another action"
+
+settings.shortcuts.key.space:
+  zh: "空格"
+  en: "Space"
+
+settings.shortcuts.key.left:
+  zh: "左方向键"
+  en: "Left arrow"
+
+settings.shortcuts.key.right:
+  zh: "右方向键"
+  en: "Right arrow"
+
+settings.shortcuts.key.tab:
+  zh: "Tab"
+  en: "Tab"
+
+settings.shortcuts.key.up:
+  zh: "上方向键"
+  en: "Up arrow"
+
+settings.shortcuts.key.down:
+  zh: "下方向键"
+  en: "Down arrow"
+
+settings.shortcuts.tvSummary:
+  zh: "使用遥控器按键"
+  en: "Remote control"
+
+settings.shortcuts.tvReadOnly:
+  zh: "TV 遥控器"
+  en: "TV remote"
+
+settings.shortcuts.tvReadOnlyDescription:
+  zh: "TV 端使用固定的遥控器按键，暂不支持自定义。"
+  en: "TV uses fixed remote keys and cannot be customized yet."
+
+settings.shortcuts.tvPlayPause:
+  zh: "播放／暂停媒体键"
+  en: "Media play / pause"
+
+settings.shortcuts.tvRewind:
+  zh: "媒体后退键"
+  en: "Media rewind"
+
+settings.shortcuts.tvFastForward:
+  zh: "媒体快进键"
+  en: "Media fast forward"
+
+settings.shortcuts.tvDown:
+  zh: "下方向键"
+  en: "Down arrow"
+
 settings.diagnostics.title:
   zh: "诊断数据"
   en: "Diagnostics"
@@ -295,6 +403,14 @@ sources.capability.share:
 sources.capability.suggestions:
   zh: "建议"
   en: "Suggestions"
+
+sources.capabilities.more:
+  zh: "+%{count} 项"
+  en: "+%{count} more"
+
+sources.capabilities.collapse:
+  zh: "收起"
+  en: "Collapse"
 
 sources.permission.detail:
   zh: "剧集详情"
