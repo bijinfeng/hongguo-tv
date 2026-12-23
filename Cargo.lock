@@ -4885,6 +4885,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "libc",
+ "nsh-updater",
  "oas3",
  "regex",
  "reqwest",

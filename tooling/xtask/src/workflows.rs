@@ -557,6 +557,26 @@ mod tests {
     }
 
     #[test]
+    fn release_workflow_builds_and_uploads_desktop_deltas() {
+        let base = crate::process::root();
+        let publish =
+            fs::read_to_string(base.join(".github/workflows/release-publish.yml")).unwrap();
+        for needle in [
+            "id: previous-desktop",
+            "gh release view \"$previous\"",
+            "gh release download \"$previous\"",
+            "--previous-dir \"$PREVIOUS_DESKTOP_DIR\"",
+            "desktop_patches=(\"$desktop\"/*.patch)",
+            "\"${desktop_patches[@]}\" \\",
+        ] {
+            assert!(
+                publish.contains(needle),
+                "release-publish.yml is missing {needle:?}"
+            );
+        }
+    }
+
+    #[test]
     fn tv_gradle_builds_never_write_verification_metadata_or_relax_verification() {
         let base = crate::process::root();
         let ci = fs::read_to_string(base.join(".github/workflows/ci.yml")).unwrap();

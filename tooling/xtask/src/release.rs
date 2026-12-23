@@ -34,6 +34,12 @@ const APP_MANIFESTS: [&str; 3] = [
 const MAX_RELEASE_NOTES_BYTES: usize = 16 * 1024;
 const MAX_MANIFEST_BYTES: usize = 65_536;
 const UPDATE_CONTEXT: &[u8] = b"nsh-updater-manifest\0";
+const DESKTOP_ARCHIVE_PREFIX: &str = "hongguo-desktop-";
+const DESKTOP_ARCHIVE_SPECS: [(&str, &str, &str); 3] = [
+    ("desktop-macos-arm64", "macos-aarch64", "tar.gz"),
+    ("desktop-windows-x64", "windows-x86_64", "zip"),
+    ("desktop-linux-x64", "linux-x86_64", "tar.gz"),
+];
 const WINDOWS_INSTALLER_SUFFIX: &str = "-setup.exe";
 const INNO_SETUP_VERSION: &str = "7.1.1";
 const PREVIEW_APP_ID: &str = "dev.hongguo.desktop.preview";
@@ -100,6 +106,18 @@ struct DesktopManifestAsset {
     url: String,
     sha256: String,
     size: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    deltas: Vec<DesktopDelta>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+struct DesktopDelta {
+    from: String,
+    base: String,
+    url: String,
+    sha256: String,
+    size: u64,
+    result: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -136,6 +154,13 @@ struct DesktopArchive {
     target: &'static str,
     platform: &'static str,
     name: String,
+}
+
+#[derive(Clone, Debug)]
+struct PreviousDesktopArchive {
+    version: String,
+    platform: &'static str,
+    path: PathBuf,
 }
 
 #[derive(Clone, Debug)]
@@ -1121,22 +1146,325 @@ fn release_policy() -> Result<ReleasePolicy> {
 }
 
 fn desktop_archives(version: &str) -> Vec<DesktopArchive> {
-    [
-        ("desktop-macos-arm64", "macos-aarch64", "tar.gz"),
-        ("desktop-windows-x64", "windows-x86_64", "zip"),
-        ("desktop-linux-x64", "linux-x86_64", "tar.gz"),
-    ]
-    .into_iter()
-    .map(|(target, platform, extension)| DesktopArchive {
-        target,
-        platform,
-        name: format!("hongguo-desktop-{version}-{platform}.{extension}"),
+    DESKTOP_ARCHIVE_SPECS
+        .into_iter()
+        .map(|(target, platform, extension)| DesktopArchive {
+            target,
+            platform,
+            name: format!("{DESKTOP_ARCHIVE_PREFIX}{version}-{platform}.{extension}"),
+        })
+        .collect()
+}
+
+fn desktop_entry_id(entry: &Path) -> Result<String> {
+    let config = if entry.is_dir() {
+        entry.join("nsh.json")
+    } else {
+        entry.to_path_buf()
+    };
+    read_json(&config)?
+        .get("id")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .ok_or_else(|| anyhow!("{} is missing id", config.display()))
+}
+
+fn parse_previous_desktop_archive(
+    path: &Path,
+) -> Result<Option<(String, &'static str, &'static str)>> {
+    let Some(file) = path.file_name().and_then(|value| value.to_str()) else {
+        return Ok(None);
+    };
+    let Some(rest) = file.strip_prefix(DESKTOP_ARCHIVE_PREFIX) else {
+        return Ok(None);
+    };
+    for (_, platform, extension) in DESKTOP_ARCHIVE_SPECS {
+        let suffix = format!("-{platform}.{extension}");
+        let Some(version) = rest.strip_suffix(&suffix) else {
+            continue;
+        };
+        Version::parse(version).with_context(|| {
+            format!("{}: desktop archive version must be SemVer", path.display())
+        })?;
+        return Ok(Some((version.to_string(), platform, extension)));
+    }
+    Ok(None)
+}
+
+fn collect_previous_desktop_archives(
+    previous_dirs: &[PathBuf],
+    current_version: &str,
+) -> Result<Vec<PreviousDesktopArchive>> {
+    let current = Version::parse(current_version)
+        .with_context(|| format!("invalid current desktop version: {current_version}"))?;
+    let mut seen = BTreeSet::new();
+    let mut archives = Vec::new();
+    for directory in previous_dirs {
+        let entries = fs::read_dir(directory).with_context(|| {
+            format!(
+                "cannot read previous desktop release directory {}",
+                directory.display()
+            )
+        })?;
+        let mut files = entries
+            .map(|entry| entry.map(|entry| entry.path()))
+            .collect::<std::io::Result<Vec<_>>>()
+            .with_context(|| {
+                format!(
+                    "cannot list previous desktop release directory {}",
+                    directory.display()
+                )
+            })?;
+        files.sort();
+        let mut matches = 0;
+        for path in files {
+            if !path.is_file() {
+                continue;
+            }
+            let Some((version, platform, _)) = parse_previous_desktop_archive(&path)? else {
+                continue;
+            };
+            let parsed = Version::parse(&version)?;
+            if parsed >= current {
+                bail!(
+                    "previous desktop archive {} must be older than {current_version}",
+                    path.display()
+                );
+            }
+            if !seen.insert((version.clone(), platform.to_string())) {
+                bail!("duplicate previous desktop archive for {version} {platform}");
+            }
+            archives.push(PreviousDesktopArchive {
+                version,
+                platform,
+                path,
+            });
+            matches += 1;
+        }
+        if matches == 0 {
+            bail!(
+                "no desktop release archives found in {}",
+                directory.display()
+            );
+        }
+    }
+    Ok(archives)
+}
+
+fn unpack_desktop_app(archive: &Path, into: &Path) -> Result<PathBuf> {
+    fs::create_dir_all(into).with_context(|| format!("cannot create {}", into.display()))?;
+    let file =
+        fs::File::open(archive).with_context(|| format!("cannot open {}", archive.display()))?;
+    if archive
+        .extension()
+        .is_some_and(|extension| extension == "zip")
+    {
+        zip::ZipArchive::new(file)
+            .with_context(|| format!("invalid ZIP archive {}", archive.display()))?
+            .extract(into)
+            .with_context(|| format!("cannot extract {}", archive.display()))?;
+    } else {
+        tar::Archive::new(flate2::read::GzDecoder::new(file))
+            .unpack(into)
+            .with_context(|| format!("cannot extract {}", archive.display()))?;
+    }
+    let mut apps = fs::read_dir(into)?
+        .filter_map(Result::ok)
+        .filter(|entry| !entry.file_name().to_string_lossy().starts_with("._"))
+        .map(|entry| entry.path())
+        .collect::<Vec<_>>();
+    match (apps.pop(), apps.is_empty()) {
+        (Some(app), true) if app.is_dir() => Ok(app),
+        _ => bail!("{}: expected one directory, the app", archive.display()),
+    }
+}
+
+// The patch format (`base`, `tree`, `make`) is NSH's own `nsh-updater` crate;
+// `nsh update-manifest --previous` only matches archives named after the
+// app's display name, so the manifest is assembled here instead.
+fn write_desktop_delta(
+    previous_archive: &Path,
+    from: &str,
+    archive: &Path,
+    archive_bytes: &[u8],
+    base_url: &str,
+    out: &Path,
+) -> Result<Option<DesktopDelta>> {
+    let scratch = tempdir().context("cannot create desktop delta directory")?;
+    let made = (|| -> Result<(String, String, Vec<u8>)> {
+        let old = unpack_desktop_app(previous_archive, &scratch.path().join("old"))?;
+        let mut base = Vec::new();
+        let base_sha = nsh_updater::delta::base(&old, &mut base)?;
+        let (result, result_sha) = if archive_bytes.starts_with(&[0x1f, 0x8b]) {
+            let mut tar = Vec::new();
+            std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(archive_bytes), &mut tar)?;
+            let sha = nsh_updater::sha256(&tar);
+            (tar, sha)
+        } else {
+            let new = unpack_desktop_app(archive, &scratch.path().join("new"))?;
+            let mut tar = Vec::new();
+            let sha = nsh_updater::delta::tree(&new, &mut tar)?;
+            (tar, sha)
+        };
+        let mut patch = Vec::new();
+        nsh_updater::delta::make(&base, &result, &mut patch)?;
+        Ok((base_sha, result_sha, patch))
+    })();
+    let (base_sha, result_sha, patch) = made.with_context(|| {
+        format!(
+            "cannot build desktop delta from {}",
+            previous_archive.display()
+        )
+    })?;
+    let file = archive
+        .file_name()
+        .and_then(|value| value.to_str())
+        .context("desktop archive has no file name")?;
+    if patch.len() as u64 * 10 > archive_bytes.len() as u64 * 9 {
+        println!(
+            "No desktop delta from {from} for {file}: {} bytes, the archive {}",
+            patch.len(),
+            archive_bytes.len()
+        );
+        return Ok(None);
+    }
+    let stem = file
+        .strip_suffix(".tar.gz")
+        .or_else(|| file.strip_suffix(".zip"))
+        .unwrap_or(file);
+    let name = format!("{stem}.from-{from}.patch");
+    fs::create_dir_all(out)?;
+    fs::write(out.join(&name), &patch)
+        .with_context(|| format!("cannot write desktop delta {name}"))?;
+    println!(
+        "Desktop delta {name} ({}% of the archive)",
+        (patch.len() as u64 * 100).div_ceil(archive_bytes.len().max(1) as u64)
+    );
+    Ok(Some(DesktopDelta {
+        from: from.to_string(),
+        base: base_sha,
+        url: format!("{}/{name}", base_url.trim_end_matches('/')),
+        sha256: nsh_updater::sha256(&patch),
+        size: patch.len() as u64,
+        result: result_sha,
+    }))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn desktop_update_manifest(
+    directory: &Path,
+    entry: &Path,
+    repository: &str,
+    version: &str,
+    notes: &str,
+    previous: &[PreviousDesktopArchive],
+    archives: &[PathBuf],
+) -> Result<DesktopManifest> {
+    let base_url = format!("https://github.com/{repository}/releases/download/v{version}");
+    let mut platforms = std::collections::BTreeMap::new();
+    for archive in desktop_archives(version) {
+        let path = archives
+            .iter()
+            .find(|path| {
+                path.file_name().and_then(|name| name.to_str()) == Some(archive.name.as_str())
+            })
+            .ok_or_else(|| anyhow!("Missing desktop archive: {}", archive.name))?;
+        let bytes = fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+        let mut deltas = Vec::new();
+        for previous in previous
+            .iter()
+            .filter(|previous| previous.platform == archive.platform)
+        {
+            if let Some(delta) = write_desktop_delta(
+                &previous.path,
+                &previous.version,
+                path,
+                &bytes,
+                &base_url,
+                directory,
+            )? {
+                deltas.push(delta);
+            }
+        }
+        platforms.insert(
+            archive.platform.to_string(),
+            DesktopManifestAsset {
+                url: format!("{base_url}/{}", archive.name),
+                sha256: nsh_updater::sha256(&bytes),
+                size: bytes.len() as u64,
+                deltas,
+            },
+        );
+    }
+    Ok(DesktopManifest {
+        id: desktop_entry_id(entry)?,
+        version: version.to_string(),
+        notes: notes.to_string(),
+        platforms,
+        package: None,
     })
-    .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_desktop_update_manifest(
+    directory: &Path,
+    entry: &Path,
+    key: &Path,
+    repository: &str,
+    version: &str,
+    notes_path: &Path,
+    previous_dirs: &[PathBuf],
+    archives: &[PathBuf],
+) -> Result<()> {
+    let policy = release_policy()?;
+    let notes = read_release_notes(notes_path)?;
+    let previous = collect_previous_desktop_archives(previous_dirs, version)?;
+    let manifest = desktop_update_manifest(
+        directory, entry, repository, version, &notes, &previous, archives,
+    )?;
+    let bytes = serde_json::to_string_pretty(&manifest)?;
+    let signature = sign_manifest(
+        bytes.as_bytes(),
+        &read_text(key)?,
+        &policy.desktop_public_key,
+    )?;
+    write_text(&directory.join("latest.json"), &bytes)?;
+    write_text(&directory.join("latest.json.sig"), &signature)?;
+    Ok(())
+}
+
+fn remove_stale_desktop_deltas(directory: &Path) -> Result<()> {
+    for entry in fs::read_dir(directory).with_context(|| {
+        format!(
+            "cannot read desktop release directory {}",
+            directory.display()
+        )
+    })? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let file_name = entry.file_name();
+        let Some(name) = file_name.to_str() else {
+            continue;
+        };
+        if name.starts_with(DESKTOP_ARCHIVE_PREFIX)
+            && name.contains(".from-")
+            && name.ends_with(".patch")
+        {
+            fs::remove_file(entry.path()).with_context(|| {
+                format!(
+                    "cannot remove stale desktop delta {}",
+                    entry.path().display()
+                )
+            })?;
+        }
+    }
+    Ok(())
 }
 
 fn windows_installer_name(version: &str) -> String {
-    format!("hongguo-desktop-{version}-windows-x86_64{WINDOWS_INSTALLER_SUFFIX}")
+    format!("{DESKTOP_ARCHIVE_PREFIX}{version}-windows-x86_64{WINDOWS_INSTALLER_SUFFIX}")
 }
 
 fn tv_apk_name(version: &str) -> String {
@@ -1170,7 +1498,72 @@ fn installer_asset<'a>(
     Ok(asset)
 }
 
+fn valid_sha256_digest(value: &str) -> bool {
+    value.len() == 64 && value.chars().all(|character| character.is_ascii_hexdigit())
+}
+
+fn verify_desktop_deltas(
+    directory: &Path,
+    archive: &DesktopArchive,
+    offered: &DesktopManifestAsset,
+    repository: &str,
+    version: &str,
+    referenced: &mut BTreeSet<String>,
+) -> Result<()> {
+    let stem = archive
+        .name
+        .strip_suffix(".tar.gz")
+        .or_else(|| archive.name.strip_suffix(".zip"))
+        .ok_or_else(|| anyhow!("Desktop archive extension is invalid: {}", archive.name))?;
+    let current = Version::parse(version)
+        .with_context(|| format!("Desktop update version is invalid: {version}"))?;
+    let mut seen_from = BTreeSet::new();
+    for delta in &offered.deltas {
+        let from = Version::parse(&delta.from)
+            .with_context(|| format!("Desktop delta source version is invalid: {}", delta.from))?;
+        if from >= current {
+            bail!(
+                "Desktop delta source must be older than the release: {}",
+                delta.from
+            );
+        }
+        if !seen_from.insert(delta.from.as_str()) {
+            bail!("Duplicate desktop delta source version: {}", delta.from);
+        }
+        if !valid_sha256_digest(&delta.base)
+            || !valid_sha256_digest(&delta.sha256)
+            || !valid_sha256_digest(&delta.result)
+        {
+            bail!("Desktop delta digest is invalid: {}", archive.platform);
+        }
+        if delta.size == 0 {
+            bail!("Desktop delta size is invalid: {}", archive.platform);
+        }
+        let name = format!("{stem}.from-{}.patch", delta.from);
+        let expected_url =
+            format!("https://github.com/{repository}/releases/download/v{version}/{name}");
+        if delta.url != expected_url {
+            bail!("Desktop delta URL mismatch: {}", archive.platform);
+        }
+        let path = directory.join(&name);
+        let metadata = fs::metadata(&path)
+            .with_context(|| format!("Desktop delta patch is not a file: {}", path.display()))?;
+        if !metadata.is_file() {
+            bail!("Desktop delta patch is not a file: {}", path.display());
+        }
+        if metadata.len() != delta.size {
+            bail!("Desktop delta size mismatch: {}", archive.platform);
+        }
+        if !sha256_file(&path)?.eq_ignore_ascii_case(&delta.sha256) {
+            bail!("Desktop delta sha256 mismatch: {}", archive.platform);
+        }
+        referenced.insert(name);
+    }
+    Ok(())
+}
+
 fn verify_desktop_manifest(
+    directory: &Path,
     manifest: &DesktopManifest,
     record: &ReleaseRecord,
     repository: &str,
@@ -1198,6 +1591,7 @@ fn verify_desktop_manifest(
     if actual_platforms != expected_platforms {
         bail!("Desktop update platform mismatch");
     }
+    let mut referenced_patches = BTreeSet::new();
     for archive in expected {
         let asset = installer_asset(record, archive.target, repository, &archive.name)?;
         let offered = manifest
@@ -1210,6 +1604,33 @@ fn verify_desktop_manifest(
                 "Desktop update manifest metadata mismatch: {}",
                 archive.platform
             );
+        }
+        verify_desktop_deltas(
+            directory,
+            &archive,
+            offered,
+            repository,
+            &record.version,
+            &mut referenced_patches,
+        )?;
+    }
+    for entry in fs::read_dir(directory).with_context(|| {
+        format!(
+            "cannot read desktop release directory {}",
+            directory.display()
+        )
+    })? {
+        let entry = entry?;
+        let file_name = entry.file_name();
+        let Some(name) = file_name.to_str() else {
+            continue;
+        };
+        if name.starts_with(DESKTOP_ARCHIVE_PREFIX)
+            && name.contains(".from-")
+            && name.ends_with(".patch")
+            && !referenced_patches.contains(name)
+        {
+            bail!("Unreferenced desktop delta patch: {name}");
         }
     }
     Ok(())
@@ -1229,33 +1650,6 @@ fn write_release_artifacts(
     Ok(())
 }
 
-fn run_nsh_update_manifest(
-    directory: &Path,
-    entry: &Path,
-    key: &Path,
-    repository: &str,
-    version: &str,
-    notes: &Path,
-    archives: &[PathBuf],
-) -> Result<()> {
-    let mut args = vec![
-        "update-manifest".to_string(),
-        "--entry".to_string(),
-        entry.display().to_string(),
-        "--key".to_string(),
-        key.display().to_string(),
-        "--base-url".to_string(),
-        format!("https://github.com/{repository}/releases/download/v{version}"),
-        "--notes".to_string(),
-        notes.display().to_string(),
-        "--out".to_string(),
-        directory.display().to_string(),
-    ];
-    args.extend(archives.iter().map(|path| path.display().to_string()));
-    let refs = args.iter().map(String::as_str).collect::<Vec<_>>();
-    run_in(executable("nsh"), &refs, directory, &rust_environment()?)
-}
-
 #[allow(clippy::too_many_arguments)]
 pub fn create_desktop_release(
     directory: &Path,
@@ -1265,6 +1659,7 @@ pub fn create_desktop_release(
     key: &Path,
     notes_path: &Path,
     version_path: &Path,
+    previous_dirs: &[PathBuf],
 ) -> Result<ReleaseRecord> {
     read_release_notes(notes_path)?;
     let product = read_product_version(version_path)?;
@@ -1303,13 +1698,15 @@ pub fn create_desktop_release(
         "desktop-release.json",
         "desktop-SHA256SUMS",
     )?;
-    run_nsh_update_manifest(
+    remove_stale_desktop_deltas(directory)?;
+    write_desktop_update_manifest(
         directory,
         entry,
         key,
         repository,
         &product.version,
         notes_path,
+        previous_dirs,
         &archive_paths,
     )?;
     verify_desktop_update(directory, repository, source_sha, notes_path, version_path)?;
@@ -1353,7 +1750,7 @@ fn verify_desktop_update(
     if manifest.id != policy.desktop_id || manifest.version != record.version {
         bail!("Desktop update manifest app or version mismatch");
     }
-    verify_desktop_manifest(&manifest, &record, repository, &policy, &notes)?;
+    verify_desktop_manifest(directory, &manifest, &record, repository, &policy, &notes)?;
     Ok(record)
 }
 
@@ -1858,6 +2255,7 @@ pub fn run(args: ReleaseArgs) -> Result<()> {
                 &args.key,
                 &args.notes,
                 &version_path,
+                &args.previous_dir,
             )?;
             println!("{}", serde_json::to_string_pretty(&record)?);
             Ok(())
@@ -1954,6 +2352,78 @@ mod tests {
         }
     }
 
+    fn desktop_record(version: &str) -> ReleaseRecord {
+        let mut artifacts = desktop_archives(version)
+            .into_iter()
+            .map(|archive| ReleaseArtifact {
+                target: archive.target.to_string(),
+                artifact: archive.name.clone(),
+                url: format!(
+                    "https://github.com/example/app/releases/download/v{version}/{}",
+                    archive.name
+                ),
+                size: 100,
+                sha256: "a".repeat(64),
+                kind: Some("installer".to_string()),
+                signing_identity: None,
+            })
+            .collect::<Vec<_>>();
+        let installer_name = windows_installer_name(version);
+        artifacts.push(ReleaseArtifact {
+            target: "desktop-windows-x64-installer".to_string(),
+            artifact: installer_name.clone(),
+            url: format!(
+                "https://github.com/example/app/releases/download/v{version}/{installer_name}"
+            ),
+            size: 100,
+            sha256: "b".repeat(64),
+            kind: Some("installer".to_string()),
+            signing_identity: None,
+        });
+        ReleaseRecord {
+            schema_version: 1,
+            source_repository: "example/app".to_string(),
+            source_sha: "0123456789abcdef0123456789abcdef01234567".to_string(),
+            version: version.to_string(),
+            build: 7,
+            channel: "stable".to_string(),
+            artifacts,
+        }
+    }
+
+    fn desktop_manifest_for(
+        record: &ReleaseRecord,
+        policy: &ReleasePolicy,
+        notes: &str,
+    ) -> DesktopManifest {
+        let platforms = desktop_archives(&record.version)
+            .into_iter()
+            .map(|archive| {
+                let asset = record
+                    .artifacts
+                    .iter()
+                    .find(|artifact| artifact.target == archive.target)
+                    .unwrap();
+                (
+                    archive.platform.to_string(),
+                    DesktopManifestAsset {
+                        url: asset.url.clone(),
+                        sha256: asset.sha256.clone(),
+                        size: asset.size,
+                        deltas: Vec::new(),
+                    },
+                )
+            })
+            .collect();
+        DesktopManifest {
+            id: policy.desktop_id.clone(),
+            version: record.version.clone(),
+            notes: notes.to_string(),
+            platforms,
+            package: None,
+        }
+    }
+
     #[test]
     fn product_version_is_semver_with_positive_safe_build() {
         let (_directory, version) = version_fixture();
@@ -1999,6 +2469,668 @@ mod tests {
                 "unexpected literal braces in {name}"
             );
         }
+    }
+
+    #[test]
+    fn previous_desktop_archives_keep_their_published_names() {
+        let directory = tempdir().unwrap();
+        let previous = directory.path().join("previous");
+        fs::create_dir_all(&previous).unwrap();
+        for archive in desktop_archives("1.2.2") {
+            fs::write(
+                previous.join(&archive.name),
+                format!("payload-{}", archive.platform),
+            )
+            .unwrap();
+        }
+        fs::write(previous.join(windows_installer_name("1.2.2")), "installer").unwrap();
+        fs::write(previous.join("latest.json"), "{}").unwrap();
+
+        let archives =
+            collect_previous_desktop_archives(std::slice::from_ref(&previous), "1.2.3").unwrap();
+        assert_eq!(
+            archives
+                .iter()
+                .map(|archive| archive
+                    .path
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned())
+                .collect::<Vec<_>>(),
+            vec![
+                "hongguo-desktop-1.2.2-linux-x86_64.tar.gz",
+                "hongguo-desktop-1.2.2-macos-aarch64.tar.gz",
+                "hongguo-desktop-1.2.2-windows-x86_64.zip",
+            ]
+        );
+        assert_eq!(
+            archives
+                .iter()
+                .map(|archive| archive.version.as_str())
+                .collect::<Vec<_>>(),
+            vec!["1.2.2"; 3]
+        );
+        assert_eq!(
+            archives
+                .iter()
+                .map(|archive| archive.platform)
+                .collect::<Vec<_>>(),
+            vec!["linux-x86_64", "macos-aarch64", "windows-x86_64"]
+        );
+        assert_eq!(
+            fs::read_to_string(&archives[0].path).unwrap(),
+            "payload-linux-x86_64"
+        );
+    }
+
+    #[test]
+    fn previous_desktop_archive_inputs_are_strict() {
+        let directory = tempdir().unwrap();
+        assert!(
+            collect_previous_desktop_archives(&[], "1.2.3")
+                .unwrap()
+                .is_empty()
+        );
+
+        let empty = directory.path().join("empty");
+        fs::create_dir_all(&empty).unwrap();
+        let error = collect_previous_desktop_archives(std::slice::from_ref(&empty), "1.2.3")
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("no desktop release archives"), "{error}");
+
+        let older = directory.path().join("older");
+        let newer = directory.path().join("newer");
+        fs::create_dir_all(&older).unwrap();
+        fs::create_dir_all(&newer).unwrap();
+        fs::write(older.join(&desktop_archives("1.2.1")[0].name), "older").unwrap();
+        fs::write(newer.join(&desktop_archives("1.2.2")[0].name), "newer").unwrap();
+        let archives = collect_previous_desktop_archives(&[older, newer], "1.2.3").unwrap();
+        assert_eq!(
+            archives
+                .iter()
+                .map(|archive| archive.version.as_str())
+                .collect::<Vec<_>>(),
+            vec!["1.2.1", "1.2.2"]
+        );
+
+        let first = directory.path().join("first");
+        let second = directory.path().join("second");
+        fs::create_dir_all(&first).unwrap();
+        fs::create_dir_all(&second).unwrap();
+        let previous = desktop_archives("1.2.2");
+        fs::write(first.join(&previous[0].name), "a").unwrap();
+        fs::write(second.join(&previous[0].name), "b").unwrap();
+        let error = collect_previous_desktop_archives(&[first, second], "1.2.3")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("duplicate previous desktop archive"),
+            "{error}"
+        );
+
+        let current = directory.path().join("current");
+        fs::create_dir_all(&current).unwrap();
+        fs::write(current.join(&desktop_archives("1.2.3")[0].name), "c").unwrap();
+        let error = collect_previous_desktop_archives(std::slice::from_ref(&current), "1.2.3")
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("must be older than"), "{error}");
+    }
+
+    #[test]
+    fn stale_desktop_delta_patches_are_removed() {
+        let directory = tempdir().unwrap();
+        let current = format!(
+            "{}.from-1.2.2.patch",
+            desktop_archives("1.2.3")[0]
+                .name
+                .strip_suffix(".tar.gz")
+                .unwrap()
+        );
+        let old = format!(
+            "{}.from-1.2.1.patch",
+            desktop_archives("1.2.2")[0]
+                .name
+                .strip_suffix(".tar.gz")
+                .unwrap()
+        );
+        fs::write(directory.path().join(&current), "current").unwrap();
+        fs::write(directory.path().join(&old), "old").unwrap();
+        fs::write(directory.path().join("notes.txt"), "keep").unwrap();
+
+        remove_stale_desktop_deltas(directory.path()).unwrap();
+        assert!(!directory.path().join(&current).exists());
+        assert!(!directory.path().join(&old).exists());
+        assert!(directory.path().join("notes.txt").exists());
+    }
+
+    fn test_app_bytes(seed: u64, size: usize) -> Vec<u8> {
+        let mut state = seed;
+        (0..size)
+            .map(|_| {
+                state = state
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                (state >> 33) as u8
+            })
+            .collect()
+    }
+
+    fn write_test_app_archive(archive: &Path, files: &[(&str, &[u8])]) {
+        fs::create_dir_all(archive.parent().unwrap()).unwrap();
+        let file = fs::File::create(archive).unwrap();
+        if archive
+            .extension()
+            .is_some_and(|extension| extension == "zip")
+        {
+            let mut zip = zip::ZipWriter::new(file);
+            let options = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Deflated);
+            for (relative, bytes) in files {
+                zip.start_file(format!("App/{relative}"), options).unwrap();
+                std::io::Write::write_all(&mut zip, bytes).unwrap();
+            }
+            zip.finish().unwrap();
+        } else {
+            let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
+            let mut builder = tar::Builder::new(encoder);
+            for (relative, bytes) in files {
+                let mut header = tar::Header::new_gnu();
+                header.set_size(bytes.len() as u64);
+                header.set_mode(0o644);
+                header.set_cksum();
+                builder
+                    .append_data(&mut header, format!("App/{relative}"), *bytes)
+                    .unwrap();
+            }
+            builder.into_inner().unwrap().finish().unwrap();
+        }
+    }
+
+    #[test]
+    fn desktop_delta_round_trips_with_nsh_updater() {
+        let directory = tempdir().unwrap();
+        let out = directory.path().join("out");
+        let shared = test_app_bytes(1, 160 * 1024);
+
+        let archives = desktop_archives("1.2.3");
+        let old_tar = directory.path().join("old-linux.tar.gz");
+        let new_tar = directory.path().join(&archives[2].name);
+        write_test_app_archive(
+            &old_tar,
+            &[("bin/App", shared.as_slice()), ("version.txt", b"1.2.2")],
+        );
+        write_test_app_archive(
+            &new_tar,
+            &[("bin/App", shared.as_slice()), ("version.txt", b"1.2.3")],
+        );
+        let base_url = "https://github.com/example/app/releases/download/v1.2.3";
+        let bytes = fs::read(&new_tar).unwrap();
+        let delta = write_desktop_delta(&old_tar, "1.2.2", &new_tar, &bytes, base_url, &out)
+            .unwrap()
+            .unwrap();
+        let stem = archives[2].name.strip_suffix(".tar.gz").unwrap();
+        let patch_name = format!("{stem}.from-1.2.2.patch");
+        let patch_path = out.join(&patch_name);
+        let patch = fs::read(&patch_path).unwrap();
+        assert_eq!(delta.from, "1.2.2");
+        assert_eq!(delta.url, format!("{base_url}/{patch_name}"));
+        assert_eq!(delta.size, patch.len() as u64);
+        assert_eq!(delta.sha256, sha256_file(&patch_path).unwrap());
+        assert!(
+            patch.len() * 10 < bytes.len(),
+            "patch {} should save most of the archive {}",
+            patch.len(),
+            bytes.len()
+        );
+        assert!(valid_sha256_digest(&delta.base));
+        assert!(valid_sha256_digest(&delta.result));
+
+        let scratch = tempdir().unwrap();
+        let old_app = unpack_desktop_app(&old_tar, &scratch.path().join("old")).unwrap();
+        let mut base = Vec::new();
+        assert_eq!(
+            nsh_updater::delta::base(&old_app, &mut base).unwrap(),
+            delta.base
+        );
+        let mut result = Vec::new();
+        std::io::Read::read_to_end(
+            &mut flate2::read::GzDecoder::new(bytes.as_slice()),
+            &mut result,
+        )
+        .unwrap();
+        assert_eq!(nsh_updater::sha256(&result), delta.result);
+        let mut patched = Vec::new();
+        nsh_updater::delta::apply(&base, patch.as_slice(), &mut patched, &delta.result).unwrap();
+        assert_eq!(patched, result);
+
+        // A zip archive goes through `delta::tree`: the patch rebuilds a `.tar`
+        // of the unpacked app.
+        let old_zip = directory.path().join("old-windows.zip");
+        let new_zip = directory.path().join(&archives[1].name);
+        write_test_app_archive(
+            &old_zip,
+            &[("App.exe", shared.as_slice()), ("version.txt", b"1.2.2")],
+        );
+        write_test_app_archive(
+            &new_zip,
+            &[("App.exe", shared.as_slice()), ("version.txt", b"1.2.3")],
+        );
+        let zip_bytes = fs::read(&new_zip).unwrap();
+        let zip_delta =
+            write_desktop_delta(&old_zip, "1.2.2", &new_zip, &zip_bytes, base_url, &out)
+                .unwrap()
+                .unwrap();
+        let zip_stem = archives[1].name.strip_suffix(".zip").unwrap();
+        let zip_patch_name = format!("{zip_stem}.from-1.2.2.patch");
+        let zip_patch_path = out.join(&zip_patch_name);
+        assert_eq!(zip_delta.url, format!("{base_url}/{zip_patch_name}"));
+        assert_eq!(zip_delta.sha256, sha256_file(&zip_patch_path).unwrap());
+        let old_zip_app = unpack_desktop_app(&old_zip, &scratch.path().join("old-zip")).unwrap();
+        let mut zip_base = Vec::new();
+        assert_eq!(
+            nsh_updater::delta::base(&old_zip_app, &mut zip_base).unwrap(),
+            zip_delta.base
+        );
+        let new_zip_app = unpack_desktop_app(&new_zip, &scratch.path().join("new-zip")).unwrap();
+        let mut tree = Vec::new();
+        assert_eq!(
+            nsh_updater::delta::tree(&new_zip_app, &mut tree).unwrap(),
+            zip_delta.result
+        );
+        let mut patched_zip = Vec::new();
+        nsh_updater::delta::apply(
+            &zip_base,
+            fs::File::open(&zip_patch_path).unwrap(),
+            &mut patched_zip,
+            &zip_delta.result,
+        )
+        .unwrap();
+        assert_eq!(patched_zip, tree);
+    }
+
+    #[test]
+    fn desktop_delta_is_skipped_when_patch_saves_little() {
+        let directory = tempdir().unwrap();
+        let out = directory.path().join("out");
+        let old_archive = directory.path().join("old.tar.gz");
+        let new_archive = directory.path().join(&desktop_archives("1.2.3")[2].name);
+        let old_payload = test_app_bytes(7, 200 * 1024);
+        let new_payload = test_app_bytes(11, 200 * 1024);
+        write_test_app_archive(&old_archive, &[("payload.bin", old_payload.as_slice())]);
+        write_test_app_archive(&new_archive, &[("payload.bin", new_payload.as_slice())]);
+        let archive_bytes = fs::read(&new_archive).unwrap();
+        let delta = write_desktop_delta(
+            &old_archive,
+            "1.2.2",
+            &new_archive,
+            &archive_bytes,
+            "https://example.invalid",
+            &out,
+        )
+        .unwrap();
+        assert!(delta.is_none());
+        assert!(!out.exists());
+    }
+
+    #[test]
+    fn desktop_update_manifest_uses_nsh_updater_deltas() {
+        let directory = tempdir().unwrap();
+        let policy = release_policy().unwrap();
+        let entry = directory.path().join("desktop");
+        fs::create_dir_all(&entry).unwrap();
+        write_text(
+            &entry.join("nsh.json"),
+            &format!(
+                r#"{{"id":"{}","name":"红果","version":"1.2.3"}}"#,
+                policy.desktop_id
+            ),
+        )
+        .unwrap();
+        let previous_dir = directory.path().join("previous");
+        let current_dir = directory.path().join("current");
+        fs::create_dir_all(&previous_dir).unwrap();
+        fs::create_dir_all(&current_dir).unwrap();
+        let shared = test_app_bytes(3, 128 * 1024);
+        let mut archives = Vec::new();
+        for archive in desktop_archives("1.2.2") {
+            write_test_app_archive(
+                &previous_dir.join(&archive.name),
+                &[("bin/blob", shared.as_slice()), ("version.txt", b"1.2.2")],
+            );
+        }
+        for archive in desktop_archives("1.2.3") {
+            let path = current_dir.join(&archive.name);
+            write_test_app_archive(
+                &path,
+                &[("bin/blob", shared.as_slice()), ("version.txt", b"1.2.3")],
+            );
+            archives.push(path);
+        }
+        let previous =
+            collect_previous_desktop_archives(std::slice::from_ref(&previous_dir), "1.2.3")
+                .unwrap();
+        let notes = "## 本版更新\n\n### 安装与更新\n\n- 优化增量更新。\n";
+        let manifest = desktop_update_manifest(
+            directory.path(),
+            &entry,
+            "example/app",
+            "1.2.3",
+            notes,
+            &previous,
+            &archives,
+        )
+        .unwrap();
+        assert_eq!(manifest.id, policy.desktop_id);
+        assert_eq!(manifest.version, "1.2.3");
+        assert_eq!(manifest.notes, notes);
+        assert!(manifest.package.is_none());
+        assert_eq!(manifest.platforms.len(), 3);
+        let mut artifacts = Vec::new();
+        for archive in desktop_archives("1.2.3") {
+            let asset = manifest.platforms.get(archive.platform).unwrap();
+            let bytes = fs::read(current_dir.join(&archive.name)).unwrap();
+            assert_eq!(
+                asset.url,
+                format!(
+                    "https://github.com/example/app/releases/download/v1.2.3/{}",
+                    archive.name
+                )
+            );
+            assert_eq!(asset.sha256, nsh_updater::sha256(&bytes));
+            assert_eq!(asset.size, bytes.len() as u64);
+            assert_eq!(asset.deltas.len(), 1);
+            let delta = &asset.deltas[0];
+            assert_eq!(delta.from, "1.2.2");
+            let stem = archive
+                .name
+                .strip_suffix(".tar.gz")
+                .or_else(|| archive.name.strip_suffix(".zip"))
+                .unwrap();
+            let patch_name = format!("{stem}.from-1.2.2.patch");
+            assert_eq!(
+                delta.url,
+                format!("https://github.com/example/app/releases/download/v1.2.3/{patch_name}")
+            );
+            assert_eq!(
+                delta.sha256,
+                sha256_file(&directory.path().join(&patch_name)).unwrap()
+            );
+            assert_eq!(
+                delta.size,
+                fs::metadata(directory.path().join(&patch_name))
+                    .unwrap()
+                    .len()
+            );
+            artifacts.push(ReleaseArtifact {
+                target: archive.target.to_string(),
+                artifact: archive.name.clone(),
+                url: asset.url.clone(),
+                size: asset.size,
+                sha256: asset.sha256.clone(),
+                kind: Some("installer".to_string()),
+                signing_identity: None,
+            });
+        }
+        let record = ReleaseRecord {
+            schema_version: 1,
+            source_repository: "example/app".to_string(),
+            source_sha: "0123456789abcdef0123456789abcdef01234567".to_string(),
+            version: "1.2.3".to_string(),
+            build: 1,
+            channel: "stable".to_string(),
+            artifacts,
+        };
+        verify_desktop_manifest(
+            directory.path(),
+            &manifest,
+            &record,
+            "example/app",
+            &policy,
+            notes,
+        )
+        .unwrap();
+        let encoded = serde_json::to_value(&manifest).unwrap();
+        assert_eq!(
+            encoded["platforms"]["linux-x86_64"]["deltas"][0]["from"],
+            "1.2.2"
+        );
+    }
+
+    #[test]
+    fn desktop_manifest_binds_deltas_to_archive_and_patch_bytes() {
+        let directory = tempdir().unwrap();
+        let policy = release_policy().unwrap();
+        let version = "1.2.3";
+        let record = desktop_record(version);
+        let notes = "## 本版更新\n\n### 安装与更新\n\n- 修复更新流程。\n";
+        let mut manifest = desktop_manifest_for(&record, &policy, notes);
+        let archives = desktop_archives(version);
+        let linux = archives
+            .iter()
+            .find(|archive| archive.platform == "linux-x86_64")
+            .unwrap();
+        let linux_stem = linux.name.strip_suffix(".tar.gz").unwrap();
+        let linux_patch = format!("{linux_stem}.from-1.2.2.patch");
+        let linux_path = directory.path().join(&linux_patch);
+        let linux_bytes = b"linux patch";
+        fs::write(&linux_path, linux_bytes).unwrap();
+        let linux_delta = DesktopDelta {
+            from: "1.2.2".to_string(),
+            base: "b".repeat(64),
+            url: format!(
+                "https://github.com/example/app/releases/download/v{version}/{linux_patch}"
+            ),
+            sha256: sha256_file(&linux_path).unwrap(),
+            size: linux_bytes.len() as u64,
+            result: "c".repeat(64),
+        };
+
+        let windows = archives
+            .iter()
+            .find(|archive| archive.platform == "windows-x86_64")
+            .unwrap();
+        let windows_stem = windows.name.strip_suffix(".zip").unwrap();
+        let windows_patch = format!("{windows_stem}.from-1.2.2.patch");
+        let windows_path = directory.path().join(&windows_patch);
+        let windows_bytes = b"windows patch";
+        fs::write(&windows_path, windows_bytes).unwrap();
+        let windows_delta = DesktopDelta {
+            from: "1.2.2".to_string(),
+            base: "d".repeat(64),
+            url: format!(
+                "https://github.com/example/app/releases/download/v{version}/{windows_patch}"
+            ),
+            sha256: sha256_file(&windows_path).unwrap(),
+            size: windows_bytes.len() as u64,
+            result: "e".repeat(64),
+        };
+        manifest
+            .platforms
+            .get_mut("linux-x86_64")
+            .unwrap()
+            .deltas
+            .push(linux_delta.clone());
+        manifest
+            .platforms
+            .get_mut("windows-x86_64")
+            .unwrap()
+            .deltas
+            .push(windows_delta);
+
+        verify_desktop_manifest(
+            directory.path(),
+            &manifest,
+            &record,
+            "example/app",
+            &policy,
+            notes,
+        )
+        .unwrap();
+        let encoded = serde_json::to_value(&manifest).unwrap();
+        assert_eq!(
+            encoded["platforms"]["linux-x86_64"]["deltas"][0],
+            json!({
+                "from": "1.2.2",
+                "base": "b".repeat(64),
+                "url": &linux_delta.url,
+                "sha256": &linux_delta.sha256,
+                "size": linux_bytes.len(),
+                "result": "c".repeat(64),
+            })
+        );
+        assert!(
+            encoded["platforms"]["macos-aarch64"]
+                .get("deltas")
+                .is_none()
+        );
+        let decoded: DesktopManifest = serde_json::from_value(encoded).unwrap();
+        assert_eq!(decoded, manifest);
+
+        fs::write(&linux_path, b"Linux patch").unwrap();
+        let error = verify_desktop_manifest(
+            directory.path(),
+            &manifest,
+            &record,
+            "example/app",
+            &policy,
+            notes,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("sha256 mismatch"), "{error}");
+        fs::write(&linux_path, linux_bytes).unwrap();
+
+        let mut duplicate = manifest.clone();
+        duplicate
+            .platforms
+            .get_mut("linux-x86_64")
+            .unwrap()
+            .deltas
+            .push(linux_delta.clone());
+        let error = verify_desktop_manifest(
+            directory.path(),
+            &duplicate,
+            &record,
+            "example/app",
+            &policy,
+            notes,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("Duplicate desktop delta"), "{error}");
+
+        let mut wrong_url = manifest.clone();
+        wrong_url.platforms.get_mut("linux-x86_64").unwrap().deltas[0].url = linux_delta
+            .url
+            .replace("/releases/download/v1.2.3/", "/releases/latest/download/");
+        let error = verify_desktop_manifest(
+            directory.path(),
+            &wrong_url,
+            &record,
+            "example/app",
+            &policy,
+            notes,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("URL mismatch"), "{error}");
+
+        let mut bad_digest = manifest.clone();
+        bad_digest.platforms.get_mut("linux-x86_64").unwrap().deltas[0].base =
+            "not-a-digest".to_string();
+        let error = verify_desktop_manifest(
+            directory.path(),
+            &bad_digest,
+            &record,
+            "example/app",
+            &policy,
+            notes,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("digest is invalid"), "{error}");
+
+        let mut bad_source = manifest.clone();
+        bad_source.platforms.get_mut("linux-x86_64").unwrap().deltas[0].from =
+            "preview".to_string();
+        let error = verify_desktop_manifest(
+            directory.path(),
+            &bad_source,
+            &record,
+            "example/app",
+            &policy,
+            notes,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("source version is invalid"), "{error}");
+
+        let mut not_older = manifest.clone();
+        not_older.platforms.get_mut("linux-x86_64").unwrap().deltas[0].from = version.to_string();
+        let error = verify_desktop_manifest(
+            directory.path(),
+            &not_older,
+            &record,
+            "example/app",
+            &policy,
+            notes,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("must be older than"), "{error}");
+
+        let mut zero_size = manifest.clone();
+        zero_size.platforms.get_mut("linux-x86_64").unwrap().deltas[0].size = 0;
+        let error = verify_desktop_manifest(
+            directory.path(),
+            &zero_size,
+            &record,
+            "example/app",
+            &policy,
+            notes,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("size is invalid"), "{error}");
+
+        fs::remove_file(&linux_path).unwrap();
+        let error = verify_desktop_manifest(
+            directory.path(),
+            &manifest,
+            &record,
+            "example/app",
+            &policy,
+            notes,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("patch is not a file"), "{error}");
+
+        fs::write(&linux_path, linux_bytes).unwrap();
+        fs::write(
+            directory
+                .path()
+                .join(format!("{linux_stem}.from-1.2.1.patch")),
+            "stale",
+        )
+        .unwrap();
+        let error = verify_desktop_manifest(
+            directory.path(),
+            &manifest,
+            &record,
+            "example/app",
+            &policy,
+            notes,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("Unreferenced desktop delta patch"),
+            "{error}"
+        );
     }
 
     #[test]

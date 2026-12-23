@@ -241,6 +241,7 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup-nsh
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -252,9 +253,44 @@ jobs:
         with:
           name: release-notes
           path: ${{ runner.temp }}/release-notes
+      - name: Download previous desktop archives
+        id: previous-desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$SOURCE_SHA^" 2>/dev/null || true)
+          if [ -z "$previous" ]; then
+            echo "No previous release tag; publishing desktop archives without deltas"
+            echo "dir=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          destination="$RUNNER_TEMP/desktop-previous"
+          rm -rf "$destination"
+          mkdir -p "$destination"
+          assets=$(gh release view "$previous" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          matched=0
+          while IFS= read -r asset; do
+            [ -n "$asset" ] || continue
+            case "$asset" in
+              *desktop-*-macos-aarch64.tar.gz|*desktop-*-windows-x86_64.zip|*desktop-*-linux-x86_64.tar.gz)
+                gh release download "$previous" --repo "$GITHUB_REPOSITORY" \
+                  --dir "$destination" --pattern "$asset"
+                matched=$((matched + 1))
+                ;;
+            esac
+          done <<< "$assets"
+          if [ "$matched" -eq 0 ]; then
+            echo "Release $previous has no desktop archives; publishing without deltas"
+            echo "dir=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "dir=$destination" >> "$GITHUB_OUTPUT"
       - name: Sign the three-platform update manifest
         env:
           DESKTOP_UPDATE_MANIFEST_KEY: ${{ secrets.DESKTOP_UPDATE_MANIFEST_KEY }}
+          PREVIOUS_DESKTOP_DIR: ${{ steps.previous-desktop.outputs.dir }}
           SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
@@ -264,14 +300,19 @@ jobs:
           printf '%s' "$DESKTOP_UPDATE_MANIFEST_KEY" > "$key"
           chmod 600 "$key"
           cargo xtask release check
-          # Records all three archives from the bytes each platform job built, then signs
-          # one latest.json whose platform keys NSH looks up at runtime.
+          # Records all three archives from the bytes each platform job built, adds deltas
+          # from the previous release when available, then signs one latest.json.
+          previous_args=()
+          if [ -n "${PREVIOUS_DESKTOP_DIR:-}" ]; then
+            previous_args=(--previous-dir "$PREVIOUS_DESKTOP_DIR")
+          fi
           cargo xtask release desktop \
             --dir "$RUNNER_TEMP/desktop-platforms" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$SOURCE_SHA" \
             --key "$key" \
-            --notes "$RUNNER_TEMP/release-notes/notes.md"
+            --notes "$RUNNER_TEMP/release-notes/notes.md" \
+            "${previous_args[@]}"
       - name: Remove desktop signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/desktop-update.secret"
@@ -530,6 +571,10 @@ jobs:
           status="$RUNNER_TEMP/release/status-release"
           notes="$RUNNER_TEMP/release/release-notes/notes.md"
           sbom="$RUNNER_TEMP/release/sbom"
+          # NSH omits a delta when its patch would exceed 90% of the new archive.
+          shopt -s nullglob
+          desktop_patches=("$desktop"/*.patch)
+          shopt -u nullglob
           # anchore/sbom-action names the uploaded artifact `sbom`, so its single file may
           # arrive without the configured output-file extension; upload it under the stable name.
           sbom_file="$sbom/sbom.spdx.json"
@@ -547,6 +592,7 @@ jobs:
             "$desktop/hongguo-desktop-${version}-windows-x86_64.zip" \
             "$desktop/hongguo-desktop-${version}-windows-x86_64-setup.exe" \
             "$desktop/hongguo-desktop-${version}-linux-x86_64.tar.gz" \
+            "${desktop_patches[@]}" \
             "$tv/hongguo-tv-${version}-android-arm64.apk" \
             "$status/hongguo-status-${version}-linux-x86_64.tar.gz" \
             "$status/hongguo-status-${version}-linux-x86_64.tar.gz.sha256" \
