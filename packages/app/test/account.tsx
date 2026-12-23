@@ -417,6 +417,47 @@ export function registerAccountTests(
     }
   });
 
+  test('inactive and background login keeps polling and never cancels the owned attempt', async () => {
+    let polls = 0;
+    const fixture = accountFixture(({ command }, state) => {
+      if (command.action === 'qr_start') state.account = { ...guest(), login: qr() };
+      else if (command.action === 'qr_poll') {
+        if (++polls === 1) {
+          state.account = { ...guest(), login: { ...qr(), state: 'scanned' } };
+        }
+      } else {
+        return { status: 400, body: { ok: false, error: 'Unexpected account action' } };
+      }
+      return ok(state);
+    });
+    const app = await open(entry, {
+      ...dimensions,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      network: { '*': fixture.network, 'POST *': fixture.network },
+    });
+    await app.waitFor(target === 'tv' ? 'id:nav-mine' : 'id:nav-history');
+    await openAccount(app, target);
+    await app.waitFor('id:account-login-open');
+    await app.press('id:account-login-open');
+    await app.waitFor('id:account-login-dialog');
+    await app.waitFor('id:account-qr-start');
+    await app.press('id:account-qr-start');
+    await app.waitFor('请用红果短剧 App 扫码');
+    await app.setLifecycle('inactive');
+    await app.wait(1900);
+    await app.waitFor('已扫码，请在手机上确认');
+    await app.setLifecycle('background');
+    await app.wait(1900);
+    await app.setLifecycle('active');
+    await app.wait(80);
+    expect(app.shows('id:account-login-dialog')).toBe(true);
+    expect(fixture.commands.map(({ command }) => command.action)).not.toContain('cancel');
+    expect(polls).toBe(2);
+    await app.press('role:button[Close]');
+  });
+
   test('synthetic account App existing-code login requires explicit MFA and restores separate guest history after logout', async () => {
     const fixture = accountFixture(({ command }, state) => {
       if (command.action === 'phone_start') {

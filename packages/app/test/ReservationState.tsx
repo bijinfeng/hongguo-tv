@@ -38,6 +38,7 @@ const account = (epoch: string): Account => ({
 export function ReservationStateFixture() {
   const current = signal<Account>(account('a'));
   const active = signal(true);
+  const visible = signal(true);
   const reads = signal(0);
   const writes = signal<string[]>([]);
   const pendingReads: { scope: ReservationQuery; resolve: (value: ReservationSnapshot) => void }[] =
@@ -71,7 +72,7 @@ export function ReservationStateFixture() {
       return new Promise<ReservationSnapshot>((resolve) => pendingReads.push({ scope, resolve }));
     },
   });
-  const state = createReservationState(captureRequest(), current, active);
+  const state = createReservationState(captureRequest(), current, active, visible);
   const finishRead = (latest = false) => {
     const read = latest ? pendingReads.pop() : pendingReads.shift();
     if (read) read.resolve(snapshot(read.scope));
@@ -155,11 +156,17 @@ export function ReservationStateFixture() {
         <Button variant='outline' onPress={() => void state.retry()} accessibilityLabel='重试'>
           {'重试'}
         </Button>
-        <Button variant='outline' onPress={() => active.set(false)} accessibilityLabel='后台'>
+        <Button variant='outline' onPress={() => visible.set(false)} accessibilityLabel='后台'>
           {'后台'}
         </Button>
-        <Button variant='outline' onPress={() => active.set(true)} accessibilityLabel='恢复'>
+        <Button variant='outline' onPress={() => visible.set(true)} accessibilityLabel='恢复'>
           {'恢复'}
+        </Button>
+        <Button variant='outline' onPress={() => active.set(false)} accessibilityLabel='离页'>
+          {'离页'}
+        </Button>
+        <Button variant='outline' onPress={() => active.set(true)} accessibilityLabel='回页'>
+          {'回页'}
         </Button>
         <Button
           variant='outline'

@@ -3,6 +3,7 @@ import { lifecycle, resource, signal, type ViewRef } from 'nsh';
 
 import { actorName } from '../../content-labels';
 import type { Store } from '../../store';
+import { windowVisible } from '../../window-visibility';
 
 export type ActorPageProps = {
   store: Store;
@@ -24,7 +25,9 @@ export function createActorPageState(props: ActorPageProps) {
   let back: ViewRef | undefined;
   const result = resource(
     () =>
-      props.active && lifecycle() === 'active' ? `${props.providerId}:${props.actorId}` : undefined,
+      props.active && windowVisible(lifecycle())
+        ? `${props.providerId}:${props.actorId}`
+        : undefined,
     (_id, { signal }) =>
       request<ActorWorksResult>(
         `/api/v1/actors/works?actor_id=${encodeURIComponent(props.actorId)}&provider_id=${

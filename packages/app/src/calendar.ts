@@ -1,4 +1,5 @@
 import { batch, cleanup, effect, lifecycle, locale, signal, untracked } from 'nsh';
+import { windowVisible } from './window-visibility';
 import { t } from 'nsh/i18n';
 import { unixStampLabel } from './format';
 import { type LocalizedText, resolveText, text } from './i18n';
@@ -107,7 +108,7 @@ export function createCalendar(
     `${providerState()}:${mode() === 'calendar' ? `calendar:${date()}` : `new:${gender()}`}`;
   const data = () => pages()[key()];
   const effectiveDate = () => date() || defaultDate();
-  const enabled = () => active() && lifecycle() !== 'background' && !disposed;
+  const enabled = () => active() && windowVisible(lifecycle()) && !disposed;
   let revision = 0;
   let disposed = false;
   let abort: AbortController | undefined;

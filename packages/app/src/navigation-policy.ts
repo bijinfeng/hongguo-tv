@@ -1,6 +1,7 @@
 import { t, type TranslationKey } from 'nsh/i18n';
 import type { ProductTarget } from '../../ui/src/index';
 import { sectionLabels } from './sections';
+import { windowVisible } from './window-visibility';
 
 import type { Route, Section } from './store';
 
@@ -118,7 +119,7 @@ export function createCompatibilityPolicy(target: ProductTarget): TargetPolicy {
       return (
         context.route()?.name === 'browse'
         && (target === 'desktop' || context.section() === 'search')
-        && context.lifecycle() === 'active'
+        && windowVisible(context.lifecycle())
       );
     },
     decideBack(context) {

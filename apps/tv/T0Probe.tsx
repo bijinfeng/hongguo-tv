@@ -41,6 +41,7 @@ function App() {
             video = ref;
           }}
           src={source() === 0 ? sampleA : sampleB}
+          // This isolated technical gate intentionally tests focus-bound fixture playback.
           paused={paused() || lifecycle() !== 'active'}
           repeat
           class='flex-1 bg-cinema'

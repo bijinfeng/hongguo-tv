@@ -37,6 +37,7 @@ import { createRankings } from './rankings';
 import { isPlaybackCommand, type PlaybackCommand, type PlaybackCommandSource } from './playback';
 import { createWatchStatisticsState } from './watch-statistics-state';
 import { resolveResumeTarget } from './resume-target';
+import { windowFocused, windowVisible } from './window-visibility';
 import {
   type BackContext,
   createCompatibilityPolicy,
@@ -141,7 +142,7 @@ export function createStore(
   const providerRegistry = createProviderRegistry(
     request,
     () =>
-      lifecycle() !== 'background'
+      windowVisible(lifecycle())
       && (activePage('search')
         || activePage('home')
         || activePage('discover')
@@ -253,7 +254,7 @@ export function createStore(
   const history = createLibraryState(request, () => latestAccount);
   const library = history.library;
   effect(() => {
-    const on = lifecycle() === 'active';
+    const on = windowVisible(lifecycle());
     untracked(() => history.setActive(on));
   });
   let accountRevision = 0;
@@ -275,28 +276,31 @@ export function createStore(
     latestAccount = next;
     account.mutate(next);
   };
+  const followOwned = () => activePage('following') || nav.routes().at(-1)?.name === 'detail';
   const follow = createFollowState(
     request,
     account,
-    () =>
-      lifecycle() === 'active'
-      && (activePage('following') || nav.routes().at(-1)?.name === 'detail'),
+    followOwned,
+    () => followOwned() && windowVisible(lifecycle()),
   );
   const reservationDetailActive = signal(false);
   const reservationDetails = new Set<object>();
+  const reservationsOwned = () =>
+    activePage('reservations')
+    || activePage('calendar')
+    || (nav.routes().at(-1)?.name === 'detail' && reservationDetailActive());
   const reservations = createReservationState(
     request,
     account,
-    () =>
-      lifecycle() === 'active'
-      && (activePage('reservations')
-        || activePage('calendar')
-        || (nav.routes().at(-1)?.name === 'detail' && reservationDetailActive())),
+    reservationsOwned,
+    () => reservationsOwned() && windowVisible(lifecycle()),
   );
+  const notificationsOwned = () => activePage('notifications');
   const notifications = createNotificationsState(
     request,
     account,
-    () => lifecycle() === 'active' && activePage('notifications'),
+    notificationsOwned,
+    () => notificationsOwned() && windowVisible(lifecycle()),
   );
   let accountTail = Promise.resolve();
   const cancelledAccountCommand = () => new CoreError('账号操作已取消。', 'CORE_CANCELLED', 499);
@@ -501,7 +505,7 @@ export function createStore(
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        if (owned !== focusIntent) return;
+        if (owned !== focusIntent || !windowFocused(lifecycle())) return;
         const source = sources.get(nav.routes().length);
         if (source) source();
         else if (nav.routes().length === 1) {
@@ -747,6 +751,7 @@ export function createStore(
         plan.intent === focusIntent
         && plan.epoch === account()?.owner_epoch
         && activePage(name)
+        // Focus restoration is foreground-only; it must never steal focus while inactive.
         && lifecycle() === 'active'
       ) {
         primary.get(name)?.focus();

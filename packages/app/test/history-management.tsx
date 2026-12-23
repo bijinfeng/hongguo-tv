@@ -650,6 +650,35 @@ export function registerHistoryManagementTests(
     },
   );
   shared(
+    'history retry completing while inactive defers focus restoration until the window is active',
+    async () => {
+      const app = await open(entry, options);
+      await app.press('id:history-fixture-partial');
+      await app.press('id:history-manage');
+      await app.press(`id:history-select-${first}`);
+      await app.press(`id:history-select-${second}`);
+      await app.press('id:history-delete-selected');
+      await app.press('id:history-confirm-confirm');
+      await app.waitFor('text:重试剩余（1）');
+      await app.press('id:history-confirm-cancel');
+      await app.press('id:history-fixture-slow');
+      await app.press('id:history-operation-retry');
+      await app.press('id:history-fixture-native-focus');
+      await app.waitFor('text:alternate-focused:true');
+      await app.setLifecycle('inactive');
+      await app.waitFor('text:synthetic · mode:slow · active:true · count:12 · opened:none');
+      await app.wait(80);
+      expect(app.texts()).toContain('alternate-focused:true');
+      await app.setLifecycle('active');
+      await app.wait(80);
+      await app.keyboard.press('enter');
+      await app.waitFor('text:synthetic · mode:slow · active:true · count:12 · opened:8002');
+      expect(app.texts()).toContain(`calls:remove:${first},${second}|retry:partial:${second}`);
+      expect(app.requests()).toEqual([]);
+    },
+    60_000,
+  );
+  shared(
     'history retry admitted before background cannot focus after foreground resumes',
     async () => {
       const app = await open(entry, options);

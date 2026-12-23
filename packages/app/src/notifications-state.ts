@@ -26,7 +26,8 @@ const unresolved = (): LocalizedText => text('notifications.error.unknown');
 export function createNotificationsState(
   request: ReturnType<typeof captureRequest>,
   account: () => Account | undefined,
-  active: () => boolean,
+  ownsPage: () => boolean,
+  visible: () => boolean = ownsPage,
 ) {
   const snapshot = signal<NotificationSnapshot | undefined>(undefined);
   const loading = signal(false);
@@ -35,13 +36,17 @@ export function createNotificationsState(
   const mutation = signal<Mutation | undefined>(undefined);
   let scopeKey = '';
   let scope: { owner_id: string; owner_epoch: string } | undefined;
-  let visible = false;
+  let wasOwned = false;
+  let wasVisible = false;
   let disposed = false;
   let revision = 0;
   let operation = 0;
   let readAbort: AbortController | undefined;
   let writeAbort: AbortController | undefined;
-  const available = () => !disposed && !!scope && active() && key(account()) === scopeKey;
+  // Page ownership outlives window visibility so accepted writes keep settling in background.
+  const owned = () => !disposed && !!scope && ownsPage() && key(account()) === scopeKey;
+  // Optional reads pause only when the window is genuinely hidden.
+  const readable = () => owned() && visible();
   const cancelRead = () => {
     revision++;
     readAbort?.abort();
@@ -54,13 +59,13 @@ export function createNotificationsState(
     writeAbort = undefined;
   };
   const refresh = async () => {
-    if (!available() || mutation()?.state === 'pending') return;
+    if (!readable() || mutation()?.state === 'pending') return;
     cancelRead();
-    const owned = revision;
+    const token = revision;
     const expected = { ...scope! };
     const controller = new AbortController();
     readAbort = controller;
-    const owns = () => available() && owned === revision && !controller.signal.aborted;
+    const owns = () => owned() && token === revision && !controller.signal.aborted;
     batch(() => {
       loading.set(true);
       stale.set(!!snapshot());
@@ -89,13 +94,13 @@ export function createNotificationsState(
   };
   const dispatch = async (intent: NotificationMarkReadRequest) => {
     cancelRead();
-    const owned = ++operation;
+    const token = ++operation;
     const controller = new AbortController();
     writeAbort = controller;
     const all = intent.all === true;
     mutation.set({ id: intent.id, all, state: 'pending' });
     errorText.set(undefined);
-    const owns = () => available() && owned === operation && !controller.signal.aborted;
+    const owns = () => owned() && token === operation && !controller.signal.aborted;
     try {
       const next = await markNotificationRead(request, intent, controller.signal);
       if (!owns()) return;
@@ -131,7 +136,8 @@ export function createNotificationsState(
   effect(() => {
     const next = account();
     const nextKey = key(next);
-    const nextVisible = active();
+    const nextOwned = ownsPage();
+    const nextVisible = visible();
     untracked(() => {
       if (disposed) return;
       const changed = nextKey !== scopeKey;
@@ -147,7 +153,7 @@ export function createNotificationsState(
           errorText.set(undefined);
         });
       }
-      if (!nextVisible && visible) {
+      if (!nextOwned && wasOwned) {
         cancelRead();
         invalidateWrite();
         const pending = mutation();
@@ -156,9 +162,13 @@ export function createNotificationsState(
           stale.set(true);
           errorText.set(unresolved());
         }
+      } else if (nextOwned && !nextVisible && wasVisible) {
+        // Real background pauses optional reads only; accepted writes continue to settle.
+        cancelRead();
       }
-      const entering = nextVisible && (!visible || changed);
-      visible = nextVisible;
+      const entering = nextOwned && nextVisible && (!wasOwned || !wasVisible || changed);
+      wasOwned = nextOwned;
+      wasVisible = nextVisible;
       if (entering && scope) void refresh();
     });
   });
@@ -179,16 +189,16 @@ export function createNotificationsState(
     unreadCount: () => snapshot()?.unread_count,
     refresh,
     markRead(id: string) {
-      if (!available() || loading() || mutation() || !scope || !id) return Promise.resolve();
+      if (!readable() || loading() || mutation() || !scope || !id) return Promise.resolve();
       return dispatch({ ...scope, id });
     },
     markAllRead() {
-      if (!available() || loading() || mutation() || !scope) return Promise.resolve();
+      if (!readable() || loading() || mutation() || !scope) return Promise.resolve();
       return dispatch({ ...scope, all: true });
     },
     async retry() {
       const pending = mutation();
-      if (!available() || !pending || pending.state === 'pending' || loading()) return;
+      if (!readable() || !pending || pending.state === 'pending' || loading()) return;
       await refresh();
     },
     dispose,

@@ -19,22 +19,11 @@ import type { PlayerWindow } from '../shared/player-window';
 import { Icon } from 'nsh-icon';
 import { CoreError, type Drama, type Episode, play } from '../../../core-client/src/index';
 import { type Store } from '../store';
-import { playbackActivity, playbackSuccessor } from '../playback';
-import {
-  dramaIdentity,
-  episodeIdentity as contentEpisodeIdentity,
-  providerId,
-} from '../content-identity';
+import { playbackActivity, playbackForeground, playbackSuccessor } from '../playback';
+import { dramaIdentity, episodeIdentity as contentEpisodeIdentity } from '../content-identity';
 import { type LocalizedText, resolveText, text } from '../i18n';
+import { windowFocused } from '../window-visibility';
 import { createPlayerStatistics } from './player/statistics';
-import {
-  playbackDiagnosticErrorCode,
-  playbackDiagnosticFailureMessage,
-  playbackDiagnosticRows,
-  type PlaybackDiagnosticSession,
-} from '../playback-diagnostics';
-import { PlaybackDiagnosticsReadout, PlaybackDiagnosticsRule } from '../playback-diagnostics-view';
-import { subscribePlaybackTelemetry } from './player/playback-telemetry';
 import { actorName, dramaTitle } from '../content-labels';
 import { createMediaLease } from './player/media-session';
 import { watchContentType } from '../watch-statistics';
@@ -71,7 +60,6 @@ import { PlayerEpisodeRail, type PlayerEpisodeRailProps } from './player/PlayerE
 import { PlayerVolume } from './player/PlayerVolume';
 import {
   fullScreenPictureHeight,
-  pictureEdgeMask,
   playerEpisodeColumns,
   playerEpisodeLabelWidth,
   playerGutter,
@@ -82,7 +70,6 @@ import {
   theatrePictureHeight,
 } from './player/layout';
 import {
-  Activity,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -136,92 +123,6 @@ function TvControlButton(props: {
   );
 }
 
-/**
- * The read-only live summary floating over the picture: a translucent, blurred HUD that leaves
- * the playing media visible behind it instead of taking over a whole sheet.
- */
-function PlayerDiagnosticsOverlay(props: {
-  rows: () => ReturnType<typeof playbackDiagnosticRows>;
-  region: boolean;
-  metrics: { top: number; left: number; width: number; maxHeight: number };
-  onClose: () => void;
-  closeRef?: (ref: ViewRef) => void;
-}) {
-  return (
-    <ThemeScope
-      appearance='dark'
-      testID='player-diagnostics-overlay'
-      class='bg-cinema/70 overflow-hidden'
-      style={{
-        position: 'absolute',
-        top: props.metrics.top,
-        left: props.metrics.left,
-        width: props.metrics.width,
-        maxHeight: props.metrics.maxHeight,
-        borderRadius: radius('lg'),
-        borderWidth: border,
-        borderColor: token('cinema-active'),
-        backdropFilter: cinemaBackdropFilter,
-        zIndex: 20,
-      }}
-    >
-      <View
-        class='flex-row items-center justify-between'
-        style={{
-          paddingLeft: space('sm'),
-          paddingRight: space('xxs'),
-          paddingVertical: space('xxs'),
-          gap: space('sm'),
-        }}
-      >
-        <CinemaText
-          testID='player-diagnostics-title'
-          variant='stage-info'
-          headingLevel={2}
-          lines={1}
-        >
-          {t('player.diagnostics.title')}
-        </CinemaText>
-        <CinemaButton
-          testID='player-diagnostics-close'
-          label={t('player.diagnostics.close')}
-          icon={X}
-          iconOnly
-          quiet
-          buttonRef={props.closeRef}
-          onPress={props.onClose}
-        />
-      </View>
-      <PlaybackDiagnosticsRule cinema />
-      <Scroll
-        testID='player-diagnostics-panel'
-        class='shrink min-h-0'
-        contentStyle={{ padding: space('sm'), gap: space('sm') }}
-        focusable={props.region}
-        role={props.region ? 'region' : undefined}
-        accessibilityLabel={props.region ? t('player.diagnostics.title') : undefined}
-      >
-        <If
-          when={props.rows().length > 0}
-          else={
-            <UiText role='meta' tone='cinema'>
-              {t('player.diagnostics.empty')}
-            </UiText>
-          }
-        >
-          <PlaybackDiagnosticsReadout
-            rows={props.rows}
-            idPrefix='player-diagnostic'
-            valueIdPrefix='player-diagnostic-value'
-            cinema
-            compact
-          />
-        </If>
-      </Scroll>
-    </ThemeScope>
-  );
-}
-
 export function Player(props: {
   drama: Drama;
   episode: Episode;
@@ -250,8 +151,6 @@ export function Player(props: {
     seasons.cancelNext();
   };
   const media = signal<Representation | undefined>(undefined);
-  /** The loaded picture's natural aspect (width ÷ height), once the host reported it. */
-  const pictureAspect = signal<number | undefined>(undefined);
   const preparing = signal(true);
   const loaded = signal(false);
   const advancing = signal(false);
@@ -282,7 +181,6 @@ export function Player(props: {
   const seekStep = () => props.store.settings.seekStep();
   const panel = signal(false);
   const more = signal(false);
-  const diagnosticsOpen = signal(false);
   const railOpen = signal(true);
   const menuOpen = signal(false);
   const layer = signal<TvLayer>('controls');
@@ -332,25 +230,10 @@ export function Player(props: {
       : stacked()
       ? stackedPictureHeight(contentWidth())
       : theatrePictureHeight();
-  /** The stage's own width; the picture inside it is centred by `object-fit: contain`. */
-  const stageWidth = () =>
-    tv || fullScreen()
-      ? windowSize().width
-      : contentWidth() - (joinedRail() && !stacked() ? playerRailWidth() : 0);
-  /** A picture narrower than the stage fades into its backdrop instead of ending at a seam. */
-  const pictureMask = () =>
-    pictureEdgeMask(
-      stageWidth(),
-      tv ? windowSize().height : stageHeight(),
-      pictureAspect(),
-    );
   let video: VideoRef | undefined;
   let playRef: ViewRef | undefined;
   let panelRef: ViewRef | undefined;
   let moreRef: ViewRef | undefined;
-  let diagnosticsEntryRef: ViewRef | undefined;
-  let diagnosticsCloseRef: ViewRef | undefined;
-  let desktopDiagnosticsEntryRef: ViewRef | undefined;
   let stageRef: ViewRef | undefined;
   let fullScreenRef: ViewRef | undefined;
   /** The player is on its way out; a mode change it causes must not take the focus back. */
@@ -361,8 +244,6 @@ export function Player(props: {
   let firstLoad = true;
   let mediaRetry = false;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
-  let diagnosticsSession: PlaybackDiagnosticSession | undefined;
-  let telemetryRevision: number | undefined;
   const playingDrama = props.drama;
   const playingEpisode = props.episode;
   /** The service cover, preferring the website-safe fallback when one was supplied. */
@@ -419,52 +300,25 @@ export function Player(props: {
     qualities,
     onPending: () => {
       video = undefined;
-      telemetryRevision = undefined;
-      pictureAspect.set(undefined);
-    },
-    onReady: (info, revision) => {
-      telemetryRevision = revision;
-      diagnosticsSession?.bind({
-        vid: info.vid,
-        quality: info.quality,
-        video_codec: info.video_codec,
-        content_length_bytes: info.content_length_bytes ?? undefined,
-      });
-    },
-    onPrepareFailed: (reason) => {
-      diagnosticsSession?.fail(
-        'prepare',
-        playbackDiagnosticErrorCode(reason),
-        playbackDiagnosticFailureMessage(reason),
-      );
-      diagnosticsSession?.finalizeFailed();
     },
     onFailed: () => layer.set('controls'),
   });
   const enabled = () => loaded() && !error() && !preparing();
   const playPauseLabel = () => (paused() || !enabled() ? t('player.play') : t('player.pause'));
-  const running = () =>
-    enabled() && active() && lifecycle() === 'active' && !paused() && !buffering() && !completed();
+  /** Real playback eligibility: visible (including inactive) while not actually hidden. */
+  const playbackVisible = () => playbackForeground(lifecycle(), active(), window?.state());
+  const running = () => enabled() && playbackVisible() && !paused() && !buffering() && !completed();
   const playingIdentity = () => (running() && advancing() ? dramaIdentity(props.drama) : undefined);
   effect(() => {
     if (!running()) untracked(resetActivity);
   });
-  const refresh = (retry = false) => {
+  const refresh = () => {
     cancelSuccessor();
     checkpoint();
     statistics.reset();
     void statistics.flush(true);
     if (!firstLoad) restorePosition = position();
     preview.set(undefined);
-    if (retry && diagnosticsSession) {
-      diagnosticsSession.retryAttempt();
-    } else {
-      diagnosticsSession?.abandon();
-      diagnosticsSession = props.store.playbackDiagnostics.begin({
-        providerId: providerId(props.drama),
-      });
-    }
-    telemetryRevision = undefined;
     const requestedQuality = quality();
     void lease.prepare(async (abort) => {
       try {
@@ -505,8 +359,10 @@ export function Player(props: {
     props.drama.episodes?.find(
       (episode) => episode.index === props.episode.index + 1 && !episode.locked,
     );
-  const startEpisode = (drama: Drama, candidate: Episode) => {
-    if (disposed || !active() || lifecycle() !== 'active') return;
+  const startEpisode = (drama: Drama, candidate: Episode, automatic = false) => {
+    if (disposed || !active() || !playbackVisible()) return;
+    // Manual choices require focused input; same-season autoplay follows visible playback.
+    if (!automatic && !windowFocused(lifecycle())) return;
     const episode = seasonEpisode(drama, candidate);
     if (!episode) return;
     cancelSuccessor();
@@ -534,16 +390,17 @@ export function Player(props: {
     }
     startEpisode(drama, episode);
   };
-  const nextEpisode = () => {
+  const nextEpisode = (automatic = false) => {
     cancelSuccessor();
     const episode = next();
-    if (episode) startEpisode(props.drama, episode);
+    if (episode) startEpisode(props.drama, episode, automatic);
   };
   const nextSeason = async (retry = false) => {
+    // Cross-season authorization and its asynchronous result both require current window focus.
     if (
       disposed
       || !active()
-      || lifecycle() !== 'active'
+      || !windowFocused(lifecycle())
       || error()
       || !completed()
       || !isFinalEpisode(props.drama, props.episode)
@@ -559,7 +416,7 @@ export function Player(props: {
       || disposed
       || revision !== successorRevision
       || !active()
-      || lifecycle() !== 'active'
+      || !windowFocused(lifecycle())
       || error()
       || !completed()
       || dramaIdentity(props.drama) !== dramaIdentity(drama)
@@ -581,17 +438,17 @@ export function Player(props: {
       completed.set(false);
     }
     paused.update((value) => !value);
-    if (paused()) {
-      diagnosticsSession?.lockFirstFrame();
-      checkpoint();
-    }
+    if (paused()) checkpoint();
     interaction.update((value) => value + 1);
   };
   const closePanel = () => {
     panel.set(false);
     layer.set('controls');
     keyboardEngaged.set(true);
-    requestAnimationFrame(() => panelRef?.focus());
+    // Deferred control focus must never reactivate a visible inactive window.
+    requestAnimationFrame(() => {
+      if (windowFocused(lifecycle())) panelRef?.focus();
+    });
   };
   const sideRail = () => props.layout.sideRail && !fullScreen() && !stacked() && !compactEpisodes();
   const closeRail = () => {
@@ -599,7 +456,9 @@ export function Player(props: {
     layer.set('controls');
     keyboardEngaged.set(true);
     interaction.update((value) => value + 1);
-    requestAnimationFrame(() => panelRef?.focus());
+    requestAnimationFrame(() => {
+      if (windowFocused(lifecycle())) panelRef?.focus();
+    });
   };
   const openEpisodes = () => {
     if (sideRail()) {
@@ -615,17 +474,19 @@ export function Player(props: {
   const showControls = () => {
     layer.set('controls');
     keyboardEngaged.set(true);
-    requestAnimationFrame(() => (enabled() ? playRef : panelRef)?.focus());
+    requestAnimationFrame(() => {
+      if (windowFocused(lifecycle())) (enabled() ? playRef : panelRef)?.focus();
+    });
   };
   /** Pointer motion reveals the picture's chrome without taking keyboard focus from the page. */
   const revealControls = () => {
-    if (panel() || more() || diagnosticsOpen()) return;
+    if (panel() || more()) return;
     if (layer() !== 'controls') layer.set('controls');
     keyboardEngaged.set(false);
     interaction.update((value) => value + 1);
   };
   const holdControls = () => {
-    if (panel() || more() || diagnosticsOpen()) return;
+    if (panel() || more()) return;
     controlsHovered.set(true);
     interaction.update((value) => value + 1);
   };
@@ -635,7 +496,7 @@ export function Player(props: {
   };
   /** Keyboard entry reveals the chrome even when the pointer never moved over it. */
   const engageControls = () => {
-    if (panel() || more() || diagnosticsOpen()) return;
+    if (panel() || more()) return;
     if (layer() !== 'controls') layer.set('controls');
     keyboardEngaged.set(true);
     interaction.update((value) => value + 1);
@@ -643,41 +504,19 @@ export function Player(props: {
   const closeMore = () => {
     more.set(false);
     keyboardEngaged.set(true);
-    requestAnimationFrame(() => moreRef?.focus());
-  };
-  /**
-   * Closing the HUD puts the user back where they entered from: the TV playback-settings panel
-   * with its diagnostics row focused, or the desktop transport button.
-   */
-  const closeDiagnostics = () => {
-    diagnosticsOpen.set(false);
-    keyboardEngaged.set(true);
-    if (tv) {
-      more.set(true);
-      requestAnimationFrame(() => diagnosticsEntryRef?.focus());
-      return;
-    }
-    requestAnimationFrame(() => desktopDiagnosticsEntryRef?.focus());
-  };
-  /** The HUD sits over the picture, so the playback-settings sheet yields to it on TV. */
-  const openDiagnostics = () => {
-    more.set(false);
-    diagnosticsOpen.set(true);
-    requestAnimationFrame(() => diagnosticsCloseRef?.focus());
-  };
-  const discardDiagnostics = (preserveFailure = false) => {
-    if (preserveFailure && (retryTimer !== undefined || error())) {
-      diagnosticsSession?.finalizeFailed();
-    }
-    diagnosticsSession?.abandon();
-    diagnosticsSession = undefined;
-    telemetryRevision = undefined;
+    requestAnimationFrame(() => {
+      if (windowFocused(lifecycle())) moreRef?.focus();
+    });
   };
   const hideControls = (focusStage = true) => {
     controlsHovered.set(false);
     layer.set('hidden');
     keyboardEngaged.set(false);
-    if (focusStage) requestAnimationFrame(() => stageRef?.focus());
+    if (focusStage) {
+      requestAnimationFrame(() => {
+        if (windowFocused(lifecycle())) stageRef?.focus();
+      });
+    }
   };
   const leave = () => {
     cancelSuccessor();
@@ -685,7 +524,6 @@ export function Player(props: {
     statistics.reset();
     void statistics.flush(true);
     leaving = true;
-    discardDiagnostics(true);
     if (fullScreen()) window?.restore();
     props.store.nav.pop();
   };
@@ -693,10 +531,6 @@ export function Player(props: {
     cancelSuccessor();
     if (panel()) {
       closePanel();
-      return;
-    }
-    if (diagnosticsOpen()) {
-      closeDiagnostics();
       return;
     }
     if (more()) {
@@ -742,17 +576,9 @@ export function Player(props: {
   };
   effect(() => {
     if (!active()) return;
+    // Host playback commands are input, so they require focus even while media keeps running.
     return props.store.registerPlayerCommand((command) => {
-      if (
-        !active()
-        || lifecycle() !== 'active'
-        || panel()
-        || more()
-        || diagnosticsOpen()
-        || menuOpen()
-      ) {
-        return;
-      }
+      if (!active() || !windowFocused(lifecycle()) || panel() || more() || menuOpen()) return;
       if (command === 'reveal') showControls();
       else if (command === 'preview-back') previewSeek(-seekStep());
       else if (command === 'preview-forward') previewSeek(seekStep());
@@ -791,29 +617,25 @@ export function Player(props: {
       if (disposed || leaving) return;
       keyboardEngaged.set(true);
       requestAnimationFrame(() => {
-        if (!disposed && !leaving) fullScreenRef?.focus();
+        if (!disposed && !leaving && windowFocused(lifecycle())) fullScreenRef?.focus();
       });
     });
   });
   effect(() => {
-    const foreground = lifecycle() === 'active' && active();
+    const foreground = playbackVisible();
     untracked(() => {
       if (!foreground) {
         cancelSuccessor();
-        diagnosticsSession?.lockFirstFrame();
         paused.set(true);
         checkpoint();
         statistics.reset();
         void statistics.flush(true);
-        if (lifecycle() === 'background' || !active()) {
-          hadBackground = true;
-          restorePosition = position();
-          lease.stop();
-          media.set(undefined);
-          loaded.set(false);
-          preparing.set(false);
-          discardDiagnostics(true);
-        }
+        hadBackground = true;
+        restorePosition = position();
+        lease.stop();
+        media.set(undefined);
+        loaded.set(false);
+        preparing.set(false);
       } else if (firstLoad || hadBackground) {
         hadBackground = false;
         refresh();
@@ -830,7 +652,6 @@ export function Player(props: {
       || buffering()
       || panel()
       || more()
-      || diagnosticsOpen()
       || menuOpen()
       || preview() !== undefined
       || keyboardEngaged()
@@ -844,7 +665,8 @@ export function Player(props: {
     return () => clearTimeout(timer);
   });
   effect(() => {
-    if (!active() || panel() || more() || diagnosticsOpen() || menuOpen()) return;
+    // Keyboard and remote bindings belong only to the focused window.
+    if (!active() || !windowFocused(lifecycle()) || panel() || more() || menuOpen()) return;
     const shortcuts = props.store.settings.playbackShortcuts();
     const removers = [
       keymap.bind(shortcuts.reveal, engageControls, {
@@ -889,18 +711,13 @@ export function Player(props: {
     }
     return () => removers.forEach((remove) => remove());
   });
-  // The HUD is not a dialog, so it owns its dismissal key while it is open.
-  effect(() => {
-    if (!active() || !diagnosticsOpen()) return;
-    return keymap.bind('escape', closeDiagnostics, { when: 'always', overFocused: true });
-  });
   effect(() => {
     if (
       !props.layout.previewKeys
       || !active()
+      || !windowFocused(lifecycle())
       || panel()
       || more()
-      || diagnosticsOpen()
       || menuOpen()
       || (layer() !== 'hidden' && layer() !== 'seek-preview')
     ) {
@@ -917,9 +734,9 @@ export function Player(props: {
     if (
       !tv
       || !active()
+      || !windowFocused(lifecycle())
       || panel()
       || more()
-      || diagnosticsOpen()
       || menuOpen()
       || layer() !== 'hidden'
     ) {
@@ -931,55 +748,18 @@ export function Player(props: {
     ];
     return () => removers.forEach((remove) => remove());
   });
-  effect(() => {
-    if (!active()) return;
-    return subscribePlaybackTelemetry((event) => {
-      const revision = telemetryRevision;
-      if (revision === undefined || !lease.current(revision)) return;
-      if (event.kind === 'first-frame') {
-        diagnosticsSession?.firstFrame(event.binding);
-      } else {
-        diagnosticsSession?.frameCounter(
-          event.binding,
-          event.dropped_frames,
-          event.total_frames,
-        );
-      }
-    });
-  });
   cleanup(() => {
     disposed = true;
     leaving = true;
     if (retryTimer !== undefined) clearTimeout(retryTimer);
     cancelSuccessor();
     checkpoint();
-    discardDiagnostics(true);
     void statistics.dispose();
     lease.dispose();
     if (fullScreen()) window?.restore();
   });
 
   const Rail = props.episodeRailRenderer ?? PlayerEpisodeRail;
-  const activeDiagnosticRows = () =>
-    playbackDiagnosticRows(
-      props.store.playbackDiagnostics.active(),
-      (providerId) => props.store.providerName(providerId),
-    );
-  /** Keep the floating summary inside the picture frame and clear of its rounded corners. */
-  const diagnosticsOverlayMetrics = () => {
-    const top = tv ? Math.max(space('lg'), safeFrameInsets().top) : space('md');
-    const left = tv ? Math.max(space('lg'), safeFrameInsets().left) : space('md');
-    const right = tv ? Math.max(space('lg'), safeFrameInsets().right) : space('md');
-    const bottom = tv ? Math.max(space('lg'), safeFrameInsets().bottom) : space('md');
-    const frameHeight = tv ? windowSize().height : stageHeight();
-    const frameWidth = contentWidth() - (joinedRail() && !stacked() ? playerRailWidth() : 0);
-    return {
-      top,
-      left,
-      width: Math.min(328, Math.max(200, frameWidth - left - right)),
-      maxHeight: Math.max(space('3xl') * 4, frameHeight - top - bottom),
-    };
-  };
   const desktopEpisodes = (compact: boolean) => (
     <Rail
       seasons={seasons}
@@ -1086,174 +866,156 @@ export function Player(props: {
                 corners={mediaCorners()}
               >
                 <View class='absolute inset-0'>
-                  <View class='absolute inset-0' style={{ maskImage: pictureMask() }}>
-                    <Each of={media() ? [media()!] : []} key={(value) => value.revision}>
-                      {(value) => (
-                        <MediaView
-                          representation={value()}
-                          paused={paused() || !active() || !!error()}
-                          volume={volume()}
-                          rate={Number(rate())}
-                          current={lease.current}
-                          onRef={(ref) => {
-                            video = ref;
-                          }}
-                          onLoad={(info) => {
-                            const total = info.duration;
-                            pictureAspect.set(
-                              info.width && info.height && info.width > 0 && info.height > 0
-                                ? info.width / info.height
-                                : undefined,
-                            );
-                            diagnosticsSession?.loaded({
-                              duration: total,
-                              width: info.width,
-                              height: info.height,
-                            });
-                            resetActivity();
-                            statistics.reset();
-                            duration.set(total);
-                            loaded.set(true);
-                            buffering.set(false);
-                            const resume = props.store.settings.rememberPosition()
-                              ? props.store.resume(props.drama)
-                              : undefined;
-                            const saved = dramaIdentity(resume?.drama ?? props.drama)
-                                  === dramaIdentity(props.drama)
-                                && resume?.video_id === props.episode.video_id
-                                && !resume.completed
-                              ? (resume.position ?? 0)
-                              : 0;
-                            const start = restorePosition > 0 && total > 0
-                              ? Math.min(restorePosition, total)
-                              : saved > 0 && total > 3 && saved < total - 3
-                              ? saved
-                              : 0;
-                            session.seed(start, total);
-                            position.set(start);
-                            seekingTo = start > 0 ? start : undefined;
-                            if (start > 0) {
-                              const owner = media()?.revision;
-                              // Apply restoration after the host's initial source and pause props settle.
-                              requestAnimationFrame(() => {
-                                if (
-                                  owner !== undefined
-                                  && lease.current(owner)
-                                  && seekingTo !== undefined
-                                ) {
-                                  video?.seek(seekingTo);
-                                }
-                              });
-                            }
-                            restorePosition = 0;
-                          }}
-                          onProgress={(time, total) => {
-                            if (completed() || error() || !loaded() || !active()) return;
-                            diagnosticsSession?.progress(total);
-                            if (seekingTo !== undefined) {
-                              if (Math.abs(time - seekingTo) > Math.max(1, Number(rate()) + 0.5)) {
-                                return;
+                  <Each of={media() ? [media()!] : []} key={(value) => value.revision}>
+                    {(value) => (
+                      <MediaView
+                        representation={value()}
+                        paused={paused() || !playbackVisible() || !!error()}
+                        volume={volume()}
+                        rate={Number(rate())}
+                        current={lease.current}
+                        onRef={(ref) => {
+                          video = ref;
+                        }}
+                        onLoad={(total) => {
+                          resetActivity();
+                          statistics.reset();
+                          duration.set(total);
+                          loaded.set(true);
+                          buffering.set(false);
+                          const resume = props.store.settings.rememberPosition()
+                            ? props.store.resume(props.drama)
+                            : undefined;
+                          const saved = dramaIdentity(resume?.drama ?? props.drama)
+                                === dramaIdentity(props.drama)
+                              && resume?.video_id === props.episode.video_id
+                              && !resume.completed
+                            ? (resume.position ?? 0)
+                            : 0;
+                          const start = restorePosition > 0 && total > 0
+                            ? Math.min(restorePosition, total)
+                            : saved > 0 && total > 3 && saved < total - 3
+                            ? saved
+                            : 0;
+                          session.seed(start, total);
+                          position.set(start);
+                          seekingTo = start > 0 ? start : undefined;
+                          if (start > 0) {
+                            const owner = media()?.revision;
+                            // Apply restoration after the host's initial source and pause props settle.
+                            requestAnimationFrame(() => {
+                              if (
+                                owner !== undefined
+                                && lease.current(owner)
+                                && seekingTo !== undefined
+                              ) {
+                                video?.seek(seekingTo);
                               }
-                              seekingTo = undefined;
-                              statistics.reset();
-                              session.seed(time, total);
-                              position.set(time);
-                              duration.set(total);
+                            });
+                          }
+                          restorePosition = 0;
+                        }}
+                        onProgress={(time, total) => {
+                          if (
+                            completed()
+                            || error()
+                            || !loaded()
+                            || !playbackVisible()
+                          ) return;
+                          if (seekingTo !== undefined) {
+                            if (Math.abs(time - seekingTo) > Math.max(1, Number(rate()) + 0.5)) {
                               return;
                             }
-                            advancing.set(running() ? activity.update(time) : false);
-                            statistics.observe({
-                              at: statisticsSampleTime(),
-                              position: time,
-                              rate: Number(rate()),
-                              active: active(),
-                              ready: loaded(),
-                              paused: paused(),
-                              buffering: buffering(),
-                              ended: completed(),
-                              seeking: seekingTo !== undefined,
-                              type: watchContentType(playingDrama.content_type),
-                              genre: playingDrama.tags?.[0],
-                            });
+                            seekingTo = undefined;
+                            statistics.reset();
+                            session.seed(time, total);
                             position.set(time);
                             duration.set(total);
-                            session.update(time, total, !paused() && !buffering() && loaded());
-                          }}
-                          onBuffer={(value) => {
-                            if (value) statistics.reset();
-                            buffering.set(value);
-                          }}
-                          onError={(failure, revision) => {
-                            const code = failure.code && videoErrorCodes.has(failure.code)
-                              ? failure.code
-                              : 'VIDEO_UNKNOWN_ERROR';
-                            if (retryTimer !== undefined) return;
-                            diagnosticsSession?.fail(
-                              loaded() ? 'playback' : 'load',
-                              code,
-                              playbackDiagnosticFailureMessage(failure),
-                            );
-                            cancelSuccessor();
-                            statistics.reset();
-                            void statistics.flush(true);
-                            buffering.set(false);
-                            paused.set(true);
-                            layer.set('controls');
-                            // The failure card is the only recovery there is, and it sits on the
-                            // stage the sheet covers. Leaving 选集 or 播放设置 open hides the retry
-                            // and 返回详情 behind a modal panel the error did not come from.
-                            panel.set(false);
-                            more.set(false);
-                            diagnosticsOpen.set(false);
-                            if (code === 'VIDEO_UNKNOWN_ERROR' && !mediaRetry) {
-                              mediaRetry = true;
-                              console.warn('播放媒体失败，自动重试', { code, revision });
-                              buffering.set(true);
-                              retryTimer = setTimeout(() => {
-                                retryTimer = undefined;
-                                if (disposed || !active()) return;
-                                paused.set(false);
-                                refresh(true);
-                              }, 1200);
-                              return;
-                            }
-                            diagnosticsSession?.finalizeFailed();
-                            console.warn('播放媒体失败', { code, revision });
-                            errorState.set(text('player.playbackFailed'));
-                          }}
-                          onEnd={() => {
-                            if (
-                              completed()
-                              || error()
-                              || !loaded()
-                              || !active()
-                              || paused()
-                              || lifecycle() !== 'active'
-                            ) {
-                              return;
-                            }
-                            diagnosticsSession?.end();
-                            session.end();
-                            statistics.reset();
-                            void statistics.flush(true);
-                            completed.set(true);
-                            paused.set(true);
-                            layer.set('controls');
-                            const successor = playbackSuccessor(
-                              {
-                                autoplayNext: props.store.settings.autoplayNext(),
-                                autoplayNextSeason: props.store.settings.autoplayNextSeason(),
-                              },
-                              !!next(),
-                              isFinalEpisode(props.drama, props.episode),
-                            );
-                            if (successor === 'next-episode') nextEpisode();
-                            else if (successor === 'next-season') void nextSeason();
-                          }}
-                        />
-                      )}
-                    </Each>
-                  </View>
+                            return;
+                          }
+                          advancing.set(running() ? activity.update(time) : false);
+                          statistics.observe({
+                            at: statisticsSampleTime(),
+                            position: time,
+                            rate: Number(rate()),
+                            active: playbackVisible(),
+                            ready: loaded(),
+                            paused: paused(),
+                            buffering: buffering(),
+                            ended: completed(),
+                            seeking: seekingTo !== undefined,
+                            type: watchContentType(playingDrama.content_type),
+                            genre: playingDrama.tags?.[0],
+                          });
+                          position.set(time);
+                          duration.set(total);
+                          session.update(time, total, !paused() && !buffering() && loaded());
+                        }}
+                        onBuffer={(value) => {
+                          if (value) statistics.reset();
+                          buffering.set(value);
+                        }}
+                        onError={(failure, revision) => {
+                          const code = failure.code && videoErrorCodes.has(failure.code)
+                            ? failure.code
+                            : 'VIDEO_UNKNOWN_ERROR';
+                          if (retryTimer !== undefined) return;
+                          cancelSuccessor();
+                          statistics.reset();
+                          void statistics.flush(true);
+                          buffering.set(false);
+                          paused.set(true);
+                          layer.set('controls');
+                          // The failure card is the only recovery there is, and it sits on the
+                          // stage the sheet covers. Leaving 选集 or 播放设置 open hides the retry
+                          // and 返回详情 behind a modal panel the error did not come from.
+                          panel.set(false);
+                          more.set(false);
+                          if (code === 'VIDEO_UNKNOWN_ERROR' && !mediaRetry) {
+                            mediaRetry = true;
+                            console.warn('播放媒体失败，自动重试', { code, revision });
+                            buffering.set(true);
+                            retryTimer = setTimeout(() => {
+                              retryTimer = undefined;
+                              if (disposed || !playbackVisible()) return;
+                              paused.set(false);
+                              refresh();
+                            }, 1200);
+                            return;
+                          }
+                          console.warn('播放媒体失败', { code, revision });
+                          errorState.set(text('player.playbackFailed'));
+                        }}
+                        onEnd={() => {
+                          if (
+                            completed()
+                            || error()
+                            || !loaded()
+                            || !playbackVisible()
+                            || paused()
+                          ) {
+                            return;
+                          }
+                          session.end();
+                          statistics.reset();
+                          void statistics.flush(true);
+                          completed.set(true);
+                          paused.set(true);
+                          layer.set('controls');
+                          const successor = playbackSuccessor(
+                            {
+                              autoplayNext: props.store.settings.autoplayNext(),
+                              autoplayNextSeason: props.store.settings.autoplayNextSeason(),
+                            },
+                            !!next(),
+                            isFinalEpisode(props.drama, props.episode),
+                          );
+                          if (successor === 'next-episode') nextEpisode(true);
+                          else if (successor === 'next-season') void nextSeason();
+                        }}
+                      />
+                    )}
+                  </Each>
                   <CinemaStageAction
                     label={tv
                       ? layer() === 'seek-preview'
@@ -1319,7 +1081,7 @@ export function Player(props: {
                           <CinemaButton
                             testID='player-retry'
                             label={t('player.retry')}
-                            onPress={() => refresh(false)}
+                            onPress={refresh}
                           />
                         </If>
                         <If when={!error()}>
@@ -1361,17 +1123,14 @@ export function Player(props: {
                   drama={props.drama}
                   active={active}
                   overlay
-                  visible={layer() !== 'hidden' && !diagnosticsOpen()}
+                  visible={layer() !== 'hidden'}
                   onInteract={revealControls}
                   onHoverStart={holdControls}
                   onHoverEnd={releaseControls}
                 />
               </If>
               <If when={tv}>
-                <CinemaControls
-                  visible={layer() !== 'hidden' && !diagnosticsOpen()}
-                  variant='top-overlay'
-                >
+                <CinemaControls visible={layer() !== 'hidden'} variant='top-overlay'>
                   <View class='flex-row items-center' style={{ gap: space('sm') }}>
                     <BackButton
                       testID='player-controls-back'
@@ -1391,10 +1150,7 @@ export function Player(props: {
                     <CinemaText>{episodeTotal()}</CinemaText>
                   </View>
                 </CinemaControls>
-                <CinemaControls
-                  visible={layer() !== 'hidden' && !diagnosticsOpen()}
-                  variant='overlay'
-                >
+                <CinemaControls visible={layer() !== 'hidden'} variant='overlay'>
                   <If when={layer() === 'seek-preview'}>
                     <CinemaText variant='preview'>
                       {t('player.seekPreview', { time: timeLabel(preview() ?? position()) })}
@@ -1473,10 +1229,7 @@ export function Player(props: {
                         buttonRef={(ref) => {
                           moreRef = ref;
                         }}
-                        onPress={() => {
-                          diagnosticsOpen.set(false);
-                          more.set(true);
-                        }}
+                        onPress={() => more.set(true)}
                       />
                     </View>
                   </View>
@@ -1484,7 +1237,7 @@ export function Player(props: {
               </If>
               <If when={props.layout.transport}>
                 <CinemaControls
-                  visible={layer() !== 'hidden' && !diagnosticsOpen()}
+                  visible={layer() !== 'hidden'}
                   variant='media'
                   passThrough={!!error()}
                   onMouseEnter={holdControls}
@@ -1649,17 +1402,6 @@ export function Player(props: {
                         onCommit={commitVolume}
                         onOpenChange={menuOpen.set}
                       />
-                      <CinemaButton
-                        testID='player-diagnostics-open'
-                        media
-                        iconOnly
-                        label={t('player.diagnostics.open')}
-                        icon={Activity}
-                        buttonRef={(ref) => {
-                          desktopDiagnosticsEntryRef = ref;
-                        }}
-                        onPress={openDiagnostics}
-                      />
                       <If when={!!window}>
                         {/* A browser has no host window mode, so the control is absent there. */}
                         <CinemaButton
@@ -1677,17 +1419,6 @@ export function Player(props: {
                     </View>
                   </View>
                 </CinemaControls>
-              </If>
-              <If when={diagnosticsOpen()}>
-                <PlayerDiagnosticsOverlay
-                  rows={activeDiagnosticRows}
-                  region={tv}
-                  metrics={diagnosticsOverlayMetrics()}
-                  onClose={closeDiagnostics}
-                  closeRef={(ref) => {
-                    diagnosticsCloseRef = ref;
-                  }}
-                />
               </If>
             </View>
             <If when={props.layout.transport && !fullScreen() && compactEpisodes()}>
@@ -1781,8 +1512,8 @@ export function Player(props: {
         <View testID='focus-entry-playback-settings' style={{ gap: space('lg') }}>
           <CinemaSettingRow label={t('player.speedShort')} cinema={panelCinema()}>
             {/* Five rates, all on the row: the panel is already an overlay, so a popup here would be
-                  a second overlay a remote has to enter, walk and leave. 清晰度 no longer closes the
-                  panel on choice either, so both rows behave the same way. */}
+                a second overlay a remote has to enter, walk and leave. 清晰度 no longer closes the
+                panel on choice either, so both rows behave the same way. */}
             <CinemaChips
               label={t('player.speed')}
               value={rate()}
@@ -1820,16 +1551,6 @@ export function Player(props: {
               disabled={!enabled()}
               onChange={volume.set}
               onCommit={commitVolume}
-            />
-          </CinemaSettingRow>
-          <CinemaSettingRow label={t('player.diagnostics.title')} cinema={panelCinema()}>
-            <CinemaButton
-              testID='player-diagnostics-entry'
-              label={t('player.diagnostics.open')}
-              buttonRef={(ref) => {
-                diagnosticsEntryRef = ref;
-              }}
-              onPress={openDiagnostics}
             />
           </CinemaSettingRow>
         </View>

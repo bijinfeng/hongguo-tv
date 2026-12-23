@@ -35,6 +35,7 @@ export function registerFollowStateTests() {
   ) {
     const owner = signal(initial);
     const active = signal(visible);
+    const windowVisible = signal(true);
     const calls: {
       path: string;
       abort?: AbortSignal;
@@ -55,7 +56,13 @@ export function registerFollowStateTests() {
         : members.filter((id) => id !== body.series_id);
       return receipt(body, members);
     }) as unknown as ReturnType<typeof captureRequest>;
-    return { state: createFollowState(request, owner, active), owner, active, calls };
+    return {
+      state: createFollowState(request, owner, active, windowVisible),
+      owner,
+      active,
+      windowVisible,
+      calls,
+    };
   }
 
   test('guest and hidden pages issue no follow requests; entering reads one complete current snapshot', async () => {
@@ -237,6 +244,63 @@ export function registerFollowStateTests() {
     expect(f.state.membership('456')).toBe(true);
     expect(f.state.stale()).toBe(false);
     expect(f.calls.filter(({ body }) => body).length).toBe(0);
+    f.state.dispose();
+  });
+
+  test('background keeps an accepted write settling and only pauses optional reads', async () => {
+    const write = deferred<unknown>();
+    let reads = 0;
+    const f = fixture((_path, _abort, body) =>
+      body ? write.promise : snapshot(++reads > 1 ? ['456'] : [])
+    );
+    await settle();
+    const pending = f.state.set('456', true);
+    await settle();
+    const abort = f.calls.at(-1)?.abort;
+    f.windowVisible.set(false);
+    await settle();
+    expect(abort?.aborted).toBe(false);
+    expect(f.state.mutation()?.state).toBe('pending');
+    write.resolve(receipt(f.calls.at(-1)!.body!, ['456']));
+    await pending;
+    expect(f.state.mutation()).toBeUndefined();
+    expect(f.state.stale()).toBe(false);
+    expect(f.state.membership('456')).toBe(true);
+    await f.state.refresh();
+    expect(f.calls.filter(({ body }) => !body).length).toBe(1);
+    f.windowVisible.set(true);
+    await settle();
+    expect(f.calls.filter(({ body }) => !body).length).toBe(2);
+    f.state.dispose();
+  });
+
+  test('background cancels a pending read and returning reads again without stale publication', async () => {
+    const read = deferred<unknown>();
+    let reads = 0;
+    const f = fixture((_path, _abort, body) =>
+      body
+        ? undefined
+        : ++reads === 1
+        ? snapshot([])
+        : reads === 2
+        ? read.promise
+        : snapshot(['456'])
+    );
+    await settle();
+    const pending = f.state.refresh();
+    await settle();
+    const abort = f.calls.at(-1)?.abort;
+    f.windowVisible.set(false);
+    await settle();
+    expect(abort?.aborted).toBe(true);
+    read.resolve(snapshot(['999']));
+    await pending;
+    expect(f.state.membership('999')).toBeUndefined();
+    expect(f.state.snapshot()).toEqual(snapshot([]));
+    f.windowVisible.set(true);
+    await settle();
+    expect(reads).toBe(3);
+    expect(f.state.membership('456')).toBe(true);
     f.state.dispose();
   });
 

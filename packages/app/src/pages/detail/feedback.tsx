@@ -14,14 +14,14 @@ import {
 import { focusClass, Notice } from '../../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';
-import { lifecycle, Text, View } from 'nsh';
+import { Text, View } from 'nsh';
 
 import type { DetailPageState } from './state';
 
 /** Shared account and recovery feedback; the target view owns placement around it. */
 export function DetailActionFeedback(props: { page: DetailPageState }) {
   const page = props.page;
-  const actionActive = () => page.active() && lifecycle() === 'active';
+  const actionActive = () => page.active();
   return (
     <>
       <FollowNotice store={page.store} active={actionActive()} testID='detail-follow-state' />
@@ -71,7 +71,7 @@ export function DetailBrowseFeedback(props: { page: DetailPageState }) {
 /** The season availability actions stay next to the season picker on both views. */
 export function DetailSeasonAvailability(props: { page: DetailPageState }) {
   const page = props.page;
-  const actionActive = () => page.active() && lifecycle() === 'active';
+  const actionActive = () => page.active();
   return (
     <>
       <If when={page.seasons.availability() === 'upcoming'}>

@@ -1,4 +1,5 @@
 import { batch, cleanup, effect, lifecycle, signal, untracked } from 'nsh';
+import { windowVisible } from './window-visibility';
 import { t } from 'nsh/i18n';
 import type {
   captureRequest,
@@ -47,7 +48,7 @@ export function createCategory(
   const key = () => JSON.stringify([providerState(), selection()]);
   // `inactive` is visible (another window has focus), so it still reads: the reader is looking at
   // this page and must not sit on a skeleton until they click it. Only `background` cancels.
-  const enabled = () => active() && lifecycle() !== 'background' && !disposed;
+  const enabled = () => active() && windowVisible(lifecycle()) && !disposed;
   const cancel = () => {
     revision++;
     abort?.abort();

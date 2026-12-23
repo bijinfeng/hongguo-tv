@@ -1,5 +1,6 @@
 import { cleanup, effect, lifecycle } from 'nsh';
 import type { Store } from './store';
+import { windowVisible } from './window-visibility';
 
 /** Observe Rust state only while this surface owns the visible account scope. */
 export function observeAccountLibraryState(store: Store, active: () => boolean) {
@@ -14,7 +15,9 @@ export function observeAccountLibraryState(store: Store, active: () => boolean) 
     timer = undefined;
   };
   effect(() => {
-    const next = active() && lifecycle() === 'active' && store.account()?.logged_in ? scope() : '';
+    const next = active() && windowVisible(lifecycle()) && store.account()?.logged_in
+      ? scope()
+      : '';
     if (next === current) return;
     stop();
     current = next;
@@ -24,7 +27,7 @@ export function observeAccountLibraryState(store: Store, active: () => boolean) 
       !disposed
       && owned === generation
       && active()
-      && lifecycle() === 'active'
+      && windowVisible(lifecycle())
       && store.account()?.logged_in === true
       && scope() === next;
     const refresh = async () => {

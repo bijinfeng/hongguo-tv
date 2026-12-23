@@ -30,7 +30,8 @@ const unresolved = (state: Mutation['state']): LocalizedText =>
 export function createReservationState(
   request: ReturnType<typeof captureRequest>,
   account: () => Account | undefined,
-  active: () => boolean,
+  ownsPage: () => boolean,
+  visible: () => boolean = ownsPage,
 ) {
   const snapshot = signal<ReservationSnapshot | undefined>(undefined);
   const loading = signal(false);
@@ -39,13 +40,17 @@ export function createReservationState(
   const mutation = signal<Mutation | undefined>(undefined);
   let scopeKey = '';
   let scope: ReservationQuery | undefined;
-  let visible = false;
+  let wasOwned = false;
+  let wasVisible = false;
   let disposed = false;
   let revision = 0;
   let operation = 0;
   let readAbort: AbortController | undefined;
   let writeAbort: AbortController | undefined;
-  const available = () => !disposed && !!scope && active() && key(account()) === scopeKey;
+  // Page ownership outlives window visibility so accepted writes keep settling in background.
+  const owned = () => !disposed && !!scope && ownsPage() && key(account()) === scopeKey;
+  // Optional reads pause only when the window is genuinely hidden.
+  const readable = () => owned() && visible();
   const cancelRead = () => {
     revision++;
     readAbort?.abort();
@@ -58,13 +63,13 @@ export function createReservationState(
     writeAbort = undefined;
   };
   const refresh = async () => {
-    if (!available() || mutation()?.state === 'pending') return;
+    if (!readable() || mutation()?.state === 'pending') return;
     cancelRead();
-    const owned = revision;
+    const token = revision;
     const expected = { ...scope! };
     const controller = new AbortController();
     readAbort = controller;
-    const owns = () => available() && owned === revision && !controller.signal.aborted;
+    const owns = () => owned() && token === revision && !controller.signal.aborted;
     batch(() => {
       loading.set(true);
       stale.set(!!snapshot() || !!mutation());
@@ -97,10 +102,10 @@ export function createReservationState(
   };
   const dispatch = async (intent: ReservationMutationRequest) => {
     cancelRead();
-    const owned = ++operation;
+    const token = ++operation;
     const controller = new AbortController();
     writeAbort = controller;
-    const owns = () => available() && owned === operation && !controller.signal.aborted;
+    const owns = () => owned() && token === operation && !controller.signal.aborted;
     mutation.set({ target: { ...intent.target }, enabled: intent.enabled, state: 'pending' });
     errorText.set(undefined);
     try {
@@ -147,7 +152,8 @@ export function createReservationState(
   effect(() => {
     const next = account();
     const nextKey = key(next);
-    const nextVisible = active();
+    const nextOwned = ownsPage();
+    const nextVisible = visible();
     untracked(() => {
       if (disposed) return;
       const changed = nextKey !== scopeKey;
@@ -163,7 +169,7 @@ export function createReservationState(
           errorText.set(undefined);
         });
       }
-      if (!nextVisible && visible) {
+      if (!nextOwned && wasOwned) {
         cancelRead();
         invalidateWrite();
         const intent = mutation();
@@ -172,9 +178,13 @@ export function createReservationState(
           stale.set(true);
           errorText.set(unresolved('unknown'));
         }
+      } else if (nextOwned && !nextVisible && wasVisible) {
+        // Real background pauses optional reads only; accepted writes continue to settle.
+        cancelRead();
       }
-      const entering = nextVisible && (!visible || changed);
-      visible = nextVisible;
+      const entering = nextOwned && nextVisible && (!wasOwned || !wasVisible || changed);
+      wasOwned = nextOwned;
+      wasVisible = nextVisible;
       if (entering && scope) void refresh();
     });
   });
@@ -196,17 +206,17 @@ export function createReservationState(
       snapshot() && !stale() ? reservationMembership(snapshot()!, target) : undefined,
     refresh,
     async set(target: ReservationTarget, enabled: boolean) {
-      if (!available() || loading() || mutation() || stale() || !snapshot()) return;
+      if (!readable() || loading() || mutation() || stale() || !snapshot()) return;
       if (reservationMembership(snapshot()!, target) === enabled) return;
       await dispatch({ ...scope!, target: { ...target }, enabled });
     },
     async retry() {
       const intent = mutation();
-      if (!available() || !intent || intent.state === 'pending' || loading()) return;
+      if (!readable() || !intent || intent.state === 'pending' || loading()) return;
       const owned = operation;
       await refresh();
       // An explicit retry targets the saved absolute intent, even after opening a different calendar item or season.
-      if (!available() || owned !== operation || mutation() !== intent || stale()) return;
+      if (!readable() || owned !== operation || mutation() !== intent || stale()) return;
       await dispatch({ ...scope!, target: { ...intent.target }, enabled: intent.enabled });
     },
     dispose,

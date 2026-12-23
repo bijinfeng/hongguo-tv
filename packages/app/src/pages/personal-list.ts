@@ -13,8 +13,10 @@ export type PersonalStamp = {
   current: () => boolean;
   /** `current()`, and the reader has not navigated since the stamp was taken. */
   owned: () => boolean;
-  /** `owned()`, and the page is the active route now. */
+  /** `owned()`, and the page is visible (active or inactive) on the active route. */
   live: () => boolean;
+  /** `live()` and the window has focus: only then may focus be requested or restored. */
+  focusable: () => boolean;
 };
 
 export type PersonalFocusGuard = {
@@ -31,8 +33,10 @@ export type PersonalFocusGuard = {
  */
 export function createPersonalFocusGuard(options: {
   scope: () => string;
-  /** The active route in the foreground: the only place focus may land. */
+  /** The page still owns its visible lifetime; window focus is checked separately. */
   active: () => boolean;
+  /** The window currently has system focus; only then may focus be requested or restored. */
+  focusable?: () => boolean;
   /** The mounted store's newer-input boundary. */
   intent: () => () => boolean;
   /** A selection that swaps the page's rows, such as a tab; stamps die with the rows. */
@@ -51,6 +55,9 @@ export function createPersonalFocusGuard(options: {
         current,
         owned: () => current() && intent(),
         live: () => current() && intent() && options.active(),
+        focusable: () =>
+          current() && intent() && options.active()
+          && (options.focusable?.() ?? true),
       };
     },
     invalidate() {

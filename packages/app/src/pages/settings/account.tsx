@@ -1,4 +1,4 @@
-import { type JSX, lifecycle, View, type ViewRef } from 'nsh';
+import { type JSX, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Bell, BellRing, Bookmark, CalendarDays, Download, History } from 'nsh-icon-lucide';
 import { Button } from 'nsh-longbridge';
@@ -164,8 +164,7 @@ export function SettingsAccount(props: {
       props.store.restoreFocus();
     },
     active: () =>
-      lifecycle() === 'active'
-      && (props.store.nav.routes().at(-1)?.name === 'settings'
+      (props.store.nav.routes().at(-1)?.name === 'settings'
         || props.store.nav.routes().at(-1)?.name === 'account')
       && (props.active?.() ?? true),
   });

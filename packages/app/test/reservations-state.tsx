@@ -56,18 +56,37 @@ export function registerReservationStateTests(entry = './Preview.tsx') {
     await app.waitFor('text:item:false');
     await app.waitFor('text:mutation:none');
   });
-  test('reservation background invalidates a pending reply and foreground reconciles without another write', async () => {
+  test('reservation background pauses optional reads but keeps an accepted write settling', async () => {
     const app = await start();
     await app.waitFor('text:reads:1');
     await app.press('完成最早读取');
     await app.waitFor('text:item:true');
     await app.press('取消项目');
     await app.press('后台');
+    await app.waitFor('text:mutation:pending');
+    await app.press('完成确认写入');
+    await app.waitFor('text:item:false');
+    await app.waitFor('text:mutation:none');
+    await app.press('刷新');
+    await app.wait(30);
+    expect(app.shows('text:reads:1')).toBe(true);
+    await app.press('恢复');
+    await app.waitFor('text:reads:2');
+    await app.press('完成最新读取');
+    expect(app.shows('text:writes:item:9007199254740995:false')).toBe(true);
+  });
+  test('reservation leaving the page invalidates a pending reply and returning reconciles without another write', async () => {
+    const app = await start();
+    await app.waitFor('text:reads:1');
+    await app.press('完成最早读取');
+    await app.waitFor('text:item:true');
+    await app.press('取消项目');
+    await app.press('离页');
     await app.waitFor('text:mutation:unknown');
     await app.press('完成确认写入');
     await app.wait(30);
     expect(app.shows('text:stale:true')).toBe(true);
-    await app.press('恢复');
+    await app.press('回页');
     await app.waitFor('text:reads:2');
     await app.press('完成最早读取');
     await app.waitFor('text:item:false');

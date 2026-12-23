@@ -32,7 +32,6 @@ import {
   effect,
   type JSX,
   keymap,
-  lifecycle,
   List,
   type ListRef,
   locale,
@@ -878,13 +877,13 @@ export function Calendar(props: {
                               target={item().reservation_id
                                 ? { kind: 'item', id: item().reservation_id! }
                                 : undefined}
-                              active={props.active && lifecycle() === 'active'}
+                              active={props.active}
                               testID='calendar-reservation'
                             />
                           </View>
                           <ReservationNotice
                             store={store()}
-                            active={props.active && lifecycle() === 'active'}
+                            active={props.active}
                             testID='calendar-reservation-state'
                           />
                         </View>

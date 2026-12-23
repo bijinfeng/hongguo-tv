@@ -39,6 +39,7 @@ const item = (read = false): NotificationItem => ({
 export function NotificationsStateFixture() {
   const current = signal<Account>(account('a'));
   const active = signal(true);
+  const visible = signal(true);
   const reads = signal(0);
   const writes = signal<string[]>([]);
   const pendingReads: {
@@ -83,7 +84,7 @@ export function NotificationsStateFixture() {
       );
     },
   });
-  const state = createNotificationsState(captureRequest(), current, active);
+  const state = createNotificationsState(captureRequest(), current, active, visible);
   const recoveryFocuses = signal(0);
   let focusIntent = 0;
   const page = createNotificationsPageState({
@@ -152,11 +153,17 @@ export function NotificationsStateFixture() {
         >
           {'页面恢复焦点'}
         </Button>
-        <Button variant='outline' onPress={() => active.set(false)} accessibilityLabel='后台'>
+        <Button variant='outline' onPress={() => visible.set(false)} accessibilityLabel='后台'>
           {'后台'}
         </Button>
-        <Button variant='outline' onPress={() => active.set(true)} accessibilityLabel='恢复'>
+        <Button variant='outline' onPress={() => visible.set(true)} accessibilityLabel='恢复'>
           {'恢复'}
+        </Button>
+        <Button variant='outline' onPress={() => active.set(false)} accessibilityLabel='离页'>
+          {'离页'}
+        </Button>
+        <Button variant='outline' onPress={() => active.set(true)} accessibilityLabel='回页'>
+          {'回页'}
         </Button>
         <Button
           variant='outline'

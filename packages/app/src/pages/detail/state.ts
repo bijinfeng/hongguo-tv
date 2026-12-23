@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { cleanup, effect, lifecycle, signal, untracked, type ViewRef } from 'nsh';
+import { cleanup, effect, signal, untracked, type ViewRef } from 'nsh';
 import { createSeasonDetail, seasonEpisode } from '../../season-detail';
 import { createSeasons } from '../../seasons';
 import { createDetailFavorite } from '../../detail-favorite';
@@ -36,7 +36,6 @@ export function createDetailPageState(props: DetailPageProps) {
 
   effect(() => {
     const detailActive = active()
-      && lifecycle() === 'active'
       && seasons.availability() === 'upcoming'
       && !!seasons.selected()?.reservation_id;
     untracked(() => props.store.reservationDetailActive(reservationOwner, detailActive));
@@ -54,7 +53,7 @@ export function createDetailPageState(props: DetailPageProps) {
         ? summary
         : undefined;
     },
-    () => active() && lifecycle() === 'active',
+    () => active(),
   );
 
   const chosenSegment = signal<{ key: string; value: number } | undefined>(undefined);
@@ -99,7 +98,6 @@ export function createDetailPageState(props: DetailPageProps) {
     const member = seasonEpisode(drama, episode);
     if (
       !active()
-      || lifecycle() !== 'active'
       || !drama
       || drama.series_id !== seasons.selectedId()
       || dramaIdentity(drama) !== dramaIdentity(seasons.selectedDrama() ?? props.drama)
