@@ -257,10 +257,44 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.press('id:navigation-primary-update');
     await app.waitFor('text:phase:downloading');
     await app.waitFor('id:update-inline-status');
+    await app.waitFor('id:update-inline-facts');
+    const autoUpdate = app.layout('id:settings-auto-updates-row')!;
+    const facts = app.layout('id:update-inline-facts')!;
+    const updatesDivider = app.layout('id:settings-about-updates-divider')!;
+    const website = app.layout('id:settings-about-website-row')!;
+    expect(autoUpdate.y + autoUpdate.height).toBeLessThanOrEqual(facts.y);
+    expect(facts.y + facts.height).toBeLessThanOrEqual(updatesDivider.y);
+    expect(updatesDivider.y + updatesDivider.height).toBeLessThanOrEqual(website.y);
     expect(app.texts().some((value) => value.includes('正在下载'))).toBe(true);
     expect(app.shows('id:update-cancel-download')).toBe(true);
     expect(app.shows('id:navigation-primary-update')).toBe(false);
     expect(app.shows('label:更新下载进度')).toBe(false);
+  });
+  test('desktop About places the auto-update preference between the version and website rows', async () => {
+    const app = await open(entry, {
+      host: { params: { preview: 'updates', desktop: true } },
+      clock: {},
+    });
+    await app.waitFor('id:settings-auto-updates-row');
+    await app.waitFor('id:settings-about-updates-divider');
+    expect(app.shows('id:update-inline-facts')).toBe(false);
+    const rows = [
+      'settings-about-version-row',
+      'settings-auto-updates-row',
+      'settings-about-website-row',
+    ].map((id) => app.layout(`id:${id}`)!);
+    const dividers = ['settings-about-version-divider', 'settings-about-updates-divider']
+      .map((id) => app.layout(`id:${id}`)!);
+    expect(rows.every(Boolean)).toBe(true);
+    expect(dividers.every(Boolean)).toBe(true);
+    for (const [index, divider] of dividers.entries()) {
+      expect(divider.y).toBeGreaterThanOrEqual(rows[index]!.y + rows[index]!.height);
+      expect(divider.y + divider.height).toBeLessThanOrEqual(rows[index + 1]!.y);
+    }
+    const style = app.viewStyle('id:settings-about-updates-divider');
+    expect(style?.cornerRadii ?? null).toBeNull();
+    expect(style?.borderWidths ?? null).toBeNull();
+    expect(style?.backgroundColor).toBeTruthy();
   });
   test('auto update downloads and stages on its own; restarting stays explicit', async () => {
     const app = await open(entry, {

@@ -5,7 +5,7 @@ import { Icon } from 'nsh-icon';
 import { Moon, Sun } from 'nsh-icon-lucide';
 import { token, View } from 'nsh';
 import { DesktopNavigation } from '../shell/Navigation';
-import { desktopSidebarWidth } from '../shell/ContentColumn';
+import { desktopSidebarGutter, desktopSidebarWidth } from '../shell/ContentColumn';
 import { AccountButton } from './AccountButton';
 import { DesktopUpdate } from './DesktopUpdate';
 
@@ -23,7 +23,7 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
       class='bg-sidebar'
       style={{
         width: desktopSidebarWidth(),
-        paddingHorizontal: space('md'),
+        paddingHorizontal: desktopSidebarGutter(),
         paddingBottom: space('xs'),
         paddingTop: space('lg'),
         gap: space('lg'),

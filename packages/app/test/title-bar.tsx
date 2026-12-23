@@ -79,6 +79,8 @@ export function registerTitleBarHostTests(
               right: number;
               insetLeft: number;
               insetRight: number;
+              contentLeft: number;
+              contentRight: number;
             })
             : undefined;
         };
@@ -90,8 +92,11 @@ export function registerTitleBarHostTests(
           expect(content).not.toBeNull();
           expect(content!.x).toBeGreaterThanOrEqual(area()!.left);
           expect(content!.x + content!.width).toBeLessThanOrEqual(width - area()!.right);
-          expect(content!.x).toBe(area()!.insetLeft);
-          expect(width - content!.x - content!.width).toBe(area()!.insetRight);
+          // The row lands where the app publishes its insets: the system's own area plus the
+          // gap the bar keeps on that side, which is the rail's gutter on a free leading edge.
+          expect(content!.x).toBe(area()!.contentLeft);
+          expect(width - content!.x - content!.width).toBe(area()!.contentRight);
+          expect(area()!.insetLeft).toBeGreaterThanOrEqual(area()!.left);
           expect(content!.clipped).toBe(false);
         } finally {
           await app.screenshot(`${artifacts}/titlebar-${colorScheme}-${width}.png`);

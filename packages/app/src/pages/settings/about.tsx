@@ -55,12 +55,13 @@ function AboutLinkRow(props: {
   );
 }
 
-/** Product version, license and the real website, community and feedback destinations. */
+/** Product version, update preference, license and the real website, community and feedback links. */
 export function SettingsAbout(props: {
   updates?: Updates;
   versionText?: string;
   updateAction?: JSX.Element;
-  children?: JSX.Element;
+  /** Update preferences and inline facts sit between the version and website rows. */
+  updateSettings?: JSX.Element;
 }) {
   return (
     <SettingsSection title={t('settings.about.title')} testID='settings-about'>
@@ -75,6 +76,10 @@ export function SettingsAbout(props: {
         {props.updateAction}
       </SettingsRow>
       <SettingsDivider testID='settings-about-version-divider' />
+      <If when={!!props.updateSettings}>
+        {props.updateSettings}
+        <SettingsDivider testID='settings-about-updates-divider' />
+      </If>
       <AboutLinkRow
         rowTestID='settings-about-website-row'
         openTestID='settings-about-website-open'
@@ -106,7 +111,6 @@ export function SettingsAbout(props: {
         value='GitHub Issues'
         url={feedbackUrl}
       />
-      {props.children}
     </SettingsSection>
   );
 }

@@ -1,4 +1,4 @@
-import { cleanup, effect, token, View, type ViewRef, windowSize } from 'nsh';
+import { cleanup, effect, View, type ViewRef, windowSize } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
 import {
@@ -136,8 +136,8 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
   return (
     <If when={visible()}>
       <View
-        class='gap-4 border-b last:border-b-0'
-        style={{ paddingVertical: space('md'), borderBottomColor: token('divider-subtle') }}
+        class='gap-4'
+        style={{ paddingVertical: space('md') }}
         testID='update-inline-facts'
       >
         <If when={['downloading', 'cancelling'].includes(state.phase())}>

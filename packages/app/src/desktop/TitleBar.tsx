@@ -4,7 +4,7 @@ import { Icon } from 'nsh-icon';
 import { Minus, Square, X } from 'nsh-icon-lucide';
 import { currentWindow, isAvailable, titleBar } from 'nsh/desktop';
 import { controlMetrics, space } from '../../../ui/src/index';
-import { contentGutter } from '../shell/ContentColumn';
+import { contentGutter, desktopSidebarGutter } from '../shell/ContentColumn';
 import { TITLE_BAR_HEIGHT } from './title-bar-metrics';
 
 export { TITLE_BAR_HEIGHT } from './title-bar-metrics';
@@ -22,16 +22,32 @@ const useCustomWindowControls = platform.os === 'linux' || platform.os === 'web'
 const controlGap = () => space('sm');
 
 /**
- * Reserved width the system's window controls take on one side.
- * macOS puts traffic lights left and Windows puts caption buttons right; both report their width
- * through `titleBar()`. It returns 0 while the system title bar is visible, off desktops, in full
- * screen, and on Linux, where the app's own buttons take the right instead.
+ * Width the system's own window controls occupy on one side, as the platform reports it.
+ * macOS puts traffic lights left and Windows puts caption buttons right; `titleBar()` returns 0
+ * while the system title bar is visible, in full screen, and on the hosts that leave the bar to
+ * the app (Linux and the Web host).
  */
-export function controlInset(side: 'left' | 'right'): number {
+function controlArea(side: 'left' | 'right'): number {
   if (!isAvailable) return 0;
   const area = titleBar();
-  return (side === 'left' ? area.left : area.right) + controlGap();
+  return side === 'left' ? area.left : area.right;
 }
+
+/** Reserved width the system's window controls take on one side, plus the gap after them. */
+export function controlInset(side: 'left' | 'right'): number {
+  if (!isAvailable) return 0;
+  return controlArea(side) + controlGap();
+}
+
+/**
+ * Padding the bar's content row adds on one side, inside any area the platform reserves there.
+ * A side that carries the system's controls follows them by the short control gap. A free leading
+ * side (Windows keeps its caption buttons trailing, Linux and the Web host draw the app's own
+ * buttons there too) keeps the rail's own gutter instead, so the brand's mark starts on the same
+ * axis as the navigation pills below it rather than a step inside it.
+ */
+const barGap = (side: 'left' | 'right') =>
+  side === 'left' && controlArea('left') === 0 ? desktopSidebarGutter() : controlGap();
 
 /** The hit area of one app window button: the official md control square, so a press is easier to
  * land than on GTK's overlay and the three never crowd each other. Read at call time. */
@@ -52,10 +68,10 @@ const windowControlsWidth = () =>
  */
 export function titleBarContentInset(side: 'left' | 'right'): number {
   if (useCustomWindowControls) {
-    return side === 'left' ? controlGap() : windowControlsWidth() + controlGap();
+    return side === 'left' ? barGap('left') : windowControlsWidth() + barGap('right');
   }
   if (!isAvailable) return contentGutter();
-  return controlInset(side);
+  return controlArea(side) + barGap(side);
 }
 
 /** One of the app's window buttons. The platform carries out the press through
@@ -136,7 +152,7 @@ export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean })
       >
         <View
           class={props.collapsed ? 'hidden' : 'flex-1 min-w-0'}
-          style={{ paddingHorizontal: controlGap() }}
+          style={{ paddingLeft: barGap('left'), paddingRight: barGap('right') }}
           disabled={props.collapsed}
           accessibilityElementsHidden={props.collapsed}
         >
@@ -186,7 +202,7 @@ export function TitleBar(props: { children?: JSX.Element; collapsed?: boolean })
     >
       <View
         class={props.collapsed ? 'hidden' : 'w-full'}
-        style={{ paddingHorizontal: controlGap() }}
+        style={{ paddingLeft: barGap('left'), paddingRight: barGap('right') }}
         disabled={props.collapsed}
         accessibilityElementsHidden={props.collapsed}
       >

@@ -14,7 +14,7 @@ import { SettingsUpdates as DesktopSettingsUpdates } from '../src/desktop/settin
 import { SettingsUpdates as TvSettingsUpdates } from '../src/tv/settings/updates';
 import { SettingsAbout } from '../src/pages/settings/about';
 import { UpdateDialog } from '../src/pages/updates/UpdateDialog';
-import { UpdateInlineActions, UpdateInlineFacts } from '../src/pages/updates/UpdateInline';
+import { UpdateInlineActions } from '../src/pages/updates/UpdateInline';
 import { Sidebar } from '../src/desktop/Sidebar';
 
 function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params) {
@@ -178,6 +178,28 @@ function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params
   };
 }
 
+function configureFixtureTransport() {
+  configureTransport({
+    mediaOrigin: 'http://127.0.0.1:18765',
+    async request<T>(): Promise<T> {
+      return {} as T;
+    },
+  });
+}
+
+/** The same surface the desktop Settings About tab renders, with a real settings store. */
+function AboutUpdatesFixture(props: { updates: Updates }) {
+  configureFixtureTransport();
+  const store = createStore('desktop');
+  return (
+    <SettingsAbout
+      updates={props.updates}
+      updateAction={<UpdateInlineActions updates={props.updates} />}
+      updateSettings={<DesktopSettingsUpdates store={store} updates={props.updates} />}
+    />
+  );
+}
+
 /** Deferred host operations exercise the production controller without an update server. */
 export function UpdatesStateFixture() {
   if (host.params.saving) return <SaveFixture />;
@@ -290,12 +312,7 @@ export function UpdatesStateFixture() {
               contentStyle={{ padding: 40, alignItems: 'flex-start', gap: 24 }}
             >
               <View class='w-full gap-6' style={{ maxWidth: 800 }}>
-                <SettingsAbout
-                  updates={updates}
-                  updateAction={<UpdateInlineActions updates={updates} />}
-                >
-                  <UpdateInlineFacts updates={updates} />
-                </SettingsAbout>
+                <AboutUpdatesFixture updates={updates} />
               </View>
             </Scroll>
           }
@@ -310,12 +327,7 @@ export function UpdatesStateFixture() {
 }
 
 function UpdatesAppRootFixture() {
-  configureTransport({
-    mediaOrigin: 'http://127.0.0.1:18765',
-    async request<T>(): Promise<T> {
-      return {} as T;
-    },
-  });
+  configureFixtureTransport();
   const tv = host.params.tv === true;
   const fixture = createUpdateAdapterFixture(!tv, host.params);
   return (
