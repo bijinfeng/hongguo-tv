@@ -251,8 +251,8 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const autoplayNext = signal(defaultPreferences.autoplayNext);
   const autoplayNextSeason = signal(defaultPreferences.autoplayNextSeason);
   const backgroundPlayback = signal(defaultPreferences.backgroundPlayback);
-  let confirmedBackgroundPlayback = defaultPreferences.backgroundPlayback;
-  let failedBackgroundPlayback: boolean | undefined;
+  let confirmed = defaultPreferences;
+  let intended = defaultPreferences;
   const rememberPosition = signal(defaultPreferences.rememberPosition);
   const defaultQuality = signal<PlaybackQuality>(defaultPreferences.defaultQuality);
   const defaultRate = signal<PlaybackRate>(defaultPreferences.defaultRate);
@@ -312,24 +312,21 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     // them back would silently replace stored preferences. The read must succeed first.
     if (!loaded() || loadFailed()) return;
     const owned = ++revision;
-    const values = current();
+    const values = intended;
     const raw = JSON.stringify(values);
     writes = writes.then(async () => {
       try {
         await storage.setItem(SETTINGS_STORAGE_KEY, raw);
-        confirmedBackgroundPlayback = values.backgroundPlayback;
+        confirmed = values;
         if (owned === revision) {
-          failedBackgroundPlayback = undefined;
+          backgroundPlayback.set(values.backgroundPlayback);
           error.set(undefined);
           failedKey.set(undefined);
         }
       } catch {
         if (owned === revision) {
           batch(() => {
-            if (key === 'backgroundPlayback') {
-              failedBackgroundPlayback = values.backgroundPlayback;
-              backgroundPlayback.set(confirmedBackgroundPlayback);
-            }
+            backgroundPlayback.set(confirmed.backgroundPlayback);
             failedKey.set(key);
             error.set(text('settings.error.saveFailed'));
           });
@@ -338,6 +335,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     });
   };
   const change = <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
+    intended = { ...intended, [key]: value };
     // Apply for this session so the control answers, but never persist over an unread store.
     apply({ ...current(), [key]: value });
     if (key === 'theme') applyColorScheme(value as ThemeMode);
@@ -378,7 +376,8 @@ export function createSettings(options: SettingsOptions = {}): Settings {
         return;
       }
       apply(stored);
-      confirmedBackgroundPlayback = stored.backgroundPlayback;
+      confirmed = stored;
+      intended = stored;
       applyColorScheme(stored.theme);
       applyLocale(stored.language);
       replayConsent(stored.diagnosticsReporting);
@@ -514,6 +513,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
       });
     },
     reset() {
+      intended = { ...defaultPreferences };
       apply(defaultPreferences);
       applyColorScheme(defaultPreferences.theme);
       applyLocale(defaultPreferences.language);
@@ -529,10 +529,6 @@ export function createSettings(options: SettingsOptions = {}): Settings {
         return;
       }
       error.set(undefined);
-      if (failedKey() === 'backgroundPlayback' && failedBackgroundPlayback !== undefined) {
-        change('backgroundPlayback', failedBackgroundPlayback);
-        return;
-      }
       persist(failedKey());
     },
     flush() {

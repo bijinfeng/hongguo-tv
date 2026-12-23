@@ -245,7 +245,9 @@ final class NativeBusinessAcceptance {
     private void awaitAdvance(int minimum) {
         long until = SystemClock.uptimeMillis() + 20000;
         while (position() < minimum) {
-            if (SystemClock.uptimeMillis() > until) throw new AssertionError("decoder did not advance within twenty seconds");
+            if (enabled("显示播放控制")) confirm();
+            if (SystemClock.uptimeMillis() > until) throw new AssertionError(
+                    "decoder did not reach " + minimum + " within twenty seconds (observed " + position() + ")");
             SystemClock.sleep(150);
         }
     }
@@ -384,7 +386,11 @@ final class NativeBusinessAcceptance {
         verify("restart loads media before measuring seek", enabled("暂停"));
         long started = SystemClock.uptimeMillis();
         awaitAdvance(saved + 2); key(KeyEvent.KEYCODE_MEDIA_PAUSE);
-        verify("restart decoder seeks committed position", saved >= 20 && SystemClock.uptimeMillis() - started < 10000 && has("播放") && position() >= saved + 2 && position() <= saved + 10);
+        if (enabled("显示播放控制")) confirm();
+        int resumed = position();
+        boolean sought = saved >= 20 && SystemClock.uptimeMillis() - started < 10000 && has("播放") && resumed >= saved + 2 && resumed <= saved + 10;
+        if (!sought) throw new AssertionError("restart decoder seeks committed position: saved=" + saved + ", observed=" + resumed + ", elapsed=" + (SystemClock.uptimeMillis() - started) + ", paused control=" + has("播放"));
+        verify("restart decoder seeks committed position", true);
         int before = position();
         key(KeyEvent.KEYCODE_MEDIA_PLAY); awaitAdvance(before + 2); key(KeyEvent.KEYCODE_MEDIA_PAUSE);
         verify("resumed real media continues advancing", position() >= before + 2);

@@ -254,6 +254,7 @@ export function WatchStatisticsPanel(props: {
   const readyScope = signal<string | undefined>(undefined);
   let resetRef: ViewRef | undefined;
   let returnFocus: (() => boolean) | undefined;
+  const resetFocus = createPersonalRowFocus(() => undefined);
   const state = () => props.store.watchStatistics;
   const snapshotForOwner = () =>
     readyScope() === props.focus.scope() ? state().snapshot() : undefined;
@@ -316,6 +317,11 @@ export function WatchStatisticsPanel(props: {
     localError.set(undefined);
     resetOpen.set(false);
   };
+  const openReset = () => {
+    // The modal must not restore the trigger on its own when a background save settles.
+    resetRef?.blur();
+    resetOpen.set(true);
+  };
   const reset = async () => {
     if (!props.focus.active() || resetBusy() || !snapshotForOwner()) return;
     props.store.noteFocusIntent();
@@ -351,7 +357,7 @@ export function WatchStatisticsPanel(props: {
                   size={props.actionSize}
                   disabled={state().loading() || !snapshotForOwner()}
                   ref={(ref) => (resetRef = ref)}
-                  onPress={() => resetOpen.set(true)}
+                  onPress={openReset}
                   accessibilityLabel={t('history.stats.reset')}
                 >
                   {t('history.stats.reset')}
@@ -510,7 +516,7 @@ export function WatchStatisticsPanel(props: {
         returnFocus={() => {
           const owns = returnFocus;
           returnFocus = undefined;
-          if (owns?.() && props.open) resetRef?.focus();
+          if (owns) resetFocus.queue(() => owns() && props.open, () => ({ ref: resetRef }));
         }}
         onConfirm={() => void reset()}
         confirmLabel={t('history.stats.reset')}
@@ -966,6 +972,7 @@ export function createHistoryPageState(props: { store: Store }) {
     clearAll,
     close,
     restoreDialogSource,
+    queueFocus,
     retry,
     confirm: () =>
       void run(
@@ -1204,8 +1211,12 @@ export function HistoryOperation(props: { page: HistoryPageState; children: JSX.
           <SourceFocus
             // A retry which is now pending hands focus back to management, not a new account.
             onRemoved={() => {
-              if (retryScope?.() && page.enabled() && page.operation()?.status === 'pending') {
-                page.ref('manage')?.focus();
+              const owns = retryScope;
+              if (owns) {
+                page.queueFocus(
+                  'manage',
+                  () => owns() && page.enabled() && page.operation()?.status === 'pending',
+                );
               }
             }}
             render={(source) => (
@@ -1218,7 +1229,7 @@ export function HistoryOperation(props: { page: HistoryPageState; children: JSX.
                 onPress={page.retry}
                 accessibilityLabel={page.retryLabel()}
                 onFocus={() => {
-                  retryScope = page.focus.stamp().inVisit;
+                  retryScope = page.focus.stamp().live;
                   source.onFocus();
                 }}
                 onBlur={() => {

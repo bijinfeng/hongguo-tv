@@ -398,6 +398,50 @@ export function registerBrowsingTests(
     await app.press('id:watch-statistics-close');
     expect(app.requests().filter((request) => request.method === 'POST')).toEqual([]);
   });
+  shared('statistics reset waits for active before restoring focus', async () => {
+    const snapshot = {
+      version: 1,
+      since: '2026-12-24',
+      reset_at_ms: 1,
+      revision: 'a'.repeat(32),
+      days: [],
+    };
+    const requests = async (request: StubRequest) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/api/v1/account') {
+        return ok({
+          logged_in: false,
+          owner_id: '',
+          owner_epoch: 'guest-epoch',
+          sync: { state: 'local', pending: 0 },
+        });
+      }
+      if (path === '/api/v1/watch-statistics') {
+        if (request.method === 'DELETE') await new Promise((resolve) => setTimeout(resolve, 300));
+        return ok(snapshot);
+      }
+      return fixture(request);
+    };
+    const app = await open(entry, {
+      width: 1440,
+      height: 1000,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      network: { '*': requests, 'DELETE *': requests },
+    });
+    await openHistory(app, target);
+    await app.press('id:history-statistics');
+    await app.waitFor('id:watch-statistics-reset');
+    await app.press('id:watch-statistics-reset');
+    await app.press('id:watch-statistics-reset-confirm-confirm');
+    await app.setLifecycle('inactive');
+    await app.waitFor('id:watch-statistics-reset-confirm', { state: 'gone' });
+    await app.setLifecycle('active');
+    await app.wait(50);
+    await app.keyboard.press('enter');
+    await app.waitFor('id:watch-statistics-reset-confirm');
+  });
   shared(
     'typed suggestions validate Unicode, debounce composition, cancel superseded/dismissed/inactive/disposed reads and retry',
     async () => {

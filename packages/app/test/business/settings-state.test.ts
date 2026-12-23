@@ -6,6 +6,108 @@ import { createSettings, SETTINGS_STORAGE_KEY, type ThemeMode } from '../../src/
 import { deferred, settle, withLocale } from './support';
 
 export function registerSettingsStateTests() {
+  test('settings compound failures restore confirmed background and retry the full intent', async () => {
+    let stored = JSON.stringify({ backgroundPlayback: false, defaultRate: '1' });
+    let fail = true;
+    const state = createSettings({
+      storage: {
+        getItem: async () => stored,
+        setItem: async (_key, raw) => {
+          if (fail) throw new Error('disk failure');
+          stored = raw;
+        },
+      },
+    });
+    await settle();
+    state.setBackgroundPlayback(true);
+    state.setDefaultRate('2');
+    await state.flush();
+    expect(state.backgroundPlayback()).toBe(false);
+    expect(state.defaultRate()).toBe('2');
+    expect(state.failedKey()).toBe('defaultRate');
+    fail = false;
+    state.retry();
+    await state.flush();
+    expect(state.backgroundPlayback()).toBe(true);
+    expect(JSON.parse(stored).backgroundPlayback).toBe(true);
+    expect(JSON.parse(stored).defaultRate).toBe('2');
+    expect(state.error()).toBe('');
+  });
+
+  test('settings failed reset restores confirmed background and retries defaults', async () => {
+    let stored = JSON.stringify({ backgroundPlayback: true, defaultRate: '2' });
+    let fail = true;
+    const state = createSettings({
+      storage: {
+        getItem: async () => stored,
+        setItem: async (_key, raw) => {
+          if (fail) throw new Error('disk failure');
+          stored = raw;
+        },
+      },
+    });
+    await settle();
+    state.reset();
+    await state.flush();
+    expect(state.backgroundPlayback()).toBe(true);
+    expect(state.isDefault()).toBe(false);
+    expect(state.error().length > 0).toBe(true);
+    fail = false;
+    state.retry();
+    await state.flush();
+    expect(state.backgroundPlayback()).toBe(false);
+    expect(state.isDefault()).toBe(true);
+    expect(JSON.parse(stored).backgroundPlayback).toBe(false);
+  });
+
+  test('settings a later choice and successful save supersede a failed reset intent', async () => {
+    let stored = JSON.stringify({ backgroundPlayback: true, defaultRate: '2' });
+    let fail = true;
+    const state = createSettings({
+      storage: {
+        getItem: async () => stored,
+        setItem: async (_key, raw) => {
+          if (fail) throw new Error('disk failure');
+          stored = raw;
+        },
+      },
+    });
+    await settle();
+    state.reset();
+    await state.flush();
+    fail = false;
+    state.setDefaultRate('1.5');
+    await state.flush();
+    expect(state.backgroundPlayback()).toBe(false);
+    expect(state.defaultRate()).toBe('1.5');
+    expect(JSON.parse(stored)).toMatchObject({ backgroundPlayback: false, defaultRate: '1.5' });
+    expect(state.error()).toBe('');
+
+    const pending = deferred();
+    let attempts = 0;
+    stored = JSON.stringify({ backgroundPlayback: false, defaultRate: '1' });
+    const racing = createSettings({
+      storage: {
+        getItem: async () => stored,
+        setItem: async (_key, raw) => {
+          if (++attempts === 1) {
+            await pending.promise;
+            throw new Error('older reset failed');
+          }
+          stored = raw;
+        },
+      },
+    });
+    await settle();
+    racing.setBackgroundPlayback(true);
+    await settle();
+    racing.setBackgroundPlayback(false);
+    pending.resolve();
+    await racing.flush();
+    expect(racing.backgroundPlayback()).toBe(false);
+    expect(racing.error()).toBe('');
+  });
+
   test('background playback settings default off for old and mistyped data without losing other preferences', async () => {
     for (const value of [undefined, 'true', 1, null]) {
       const state = createSettings({

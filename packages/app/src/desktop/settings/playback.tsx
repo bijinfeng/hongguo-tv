@@ -89,6 +89,11 @@ export function SettingsPlayback(props: { store: Store }) {
             onChange={(event) => settings.setBackgroundPlayback(event.checked)}
             testID='settings-background-playback'
             accessibilityLabel={t('settings.playback.backgroundPlayback')}
+            accessibilityDescription={t(
+              desktopPlaybackCapabilities.backgroundPlayback
+                ? 'settings.playback.backgroundPlaybackDescription'
+                : 'settings.playback.backgroundPlaybackUnavailable',
+            )}
           ></Switch>
         </SettingsRow>
         <SettingsDivider testID='settings-background-playback-divider' />
