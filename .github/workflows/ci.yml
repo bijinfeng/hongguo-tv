@@ -300,6 +300,12 @@ jobs:
         if: matrix.os != 'macos-15' || needs.scope.outputs.rust != 'true'
         working-directory: apps/${{ matrix.target }}
         run: nsh build
+      # NSH's native check may refresh its working tree on a cold runner. Recreate the ignored
+      # runtime file immediately before the behavior suite so its TypeScript entry import is
+      # deterministic instead of depending on the earlier prepare step surviving the check.
+      - name: Restore generated runtime configuration
+        if: matrix.os == 'macos-15'
+        run: cargo xtask prepare --target ${{ matrix.target }}
       - name: Behavior in ${{ matrix.target }} on macOS
         if: matrix.os == 'macos-15'
         working-directory: apps/${{ matrix.target }}
