@@ -19,6 +19,7 @@ export function PlayerVolume(props: {
   value: number;
   disabled?: boolean;
   onChange: (value: number) => void;
+  onCommit?: (value: number) => void;
   onOpenChange?: (open: boolean) => void;
 }) {
   const open = signal(false);
@@ -139,6 +140,9 @@ export function PlayerVolume(props: {
             disabled={props.disabled}
             onChange={({ value }) => {
               if (typeof value === 'number') props.onChange(value / 100);
+            }}
+            onChangeEnd={({ value }) => {
+              if (typeof value === 'number') props.onCommit?.(value / 100);
             }}
             class='w-full'
             style={{ height: '100%', minHeight: 0 }}

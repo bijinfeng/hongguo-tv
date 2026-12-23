@@ -46,6 +46,19 @@ export function isPlaybackCommand(value: unknown): value is PlaybackCommand {
   );
 }
 
+export type PlaybackSuccessor = 'next-episode' | 'next-season' | 'stop';
+
+/** Same-season and cross-season autoplay are independent choices with separate boundaries. */
+export function playbackSuccessor(
+  preferences: { autoplayNext: boolean; autoplayNextSeason: boolean },
+  hasNextEpisode: boolean,
+  finalEpisode: boolean,
+): PlaybackSuccessor {
+  if (preferences.autoplayNext && hasNextEpisode) return 'next-episode';
+  if (preferences.autoplayNextSeason && finalEpisode) return 'next-season';
+  return 'stop';
+}
+
 /** Metadata and restored positions are not evidence that media time is advancing. */
 export function playbackActivity() {
   let previous: number | undefined;

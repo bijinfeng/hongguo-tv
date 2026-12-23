@@ -12,6 +12,7 @@ import {
   isPlaybackCommand,
   playbackActivity,
   playbackLease,
+  playbackSuccessor,
   progressSession,
 } from '../src/playback';
 import { prepareErrorCodes } from '../src/pages/player/media';
@@ -180,6 +181,37 @@ export function registerPlaybackTests() {
     }
     for (const command of [null, undefined, 1, {}, { command: 'play' }, 'PLAY', '', 'open-url']) {
       expect(isPlaybackCommand(command)).toBe(false);
+    }
+  });
+  test('autoplay keeps same-season and cross-season boundaries independent', () => {
+    const cases: [
+      autoplayNext: boolean,
+      autoplayNextSeason: boolean,
+      hasNextEpisode: boolean,
+      finalEpisode: boolean,
+      expected: 'next-episode' | 'next-season' | 'stop',
+    ][] = [
+      [true, true, true, false, 'next-episode'],
+      [true, false, true, false, 'next-episode'],
+      [false, true, true, false, 'stop'],
+      [false, false, true, false, 'stop'],
+      [true, true, false, true, 'next-season'],
+      [false, true, false, true, 'next-season'],
+      [true, false, false, true, 'stop'],
+      [false, false, false, true, 'stop'],
+      [true, true, false, false, 'stop'],
+      [false, true, false, false, 'stop'],
+    ];
+    for (
+      const [autoplayNext, autoplayNextSeason, hasNextEpisode, finalEpisode, expected] of cases
+    ) {
+      expect(
+        playbackSuccessor(
+          { autoplayNext, autoplayNextSeason },
+          hasNextEpisode,
+          finalEpisode,
+        ),
+      ).toBe(expected);
     }
   });
   test('media paths retain same-origin boundaries and explicit legacy compatibility', () => {

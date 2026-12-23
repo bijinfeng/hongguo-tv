@@ -21,8 +21,8 @@ export function createAccountIdentity(account: Store['account']) {
 
 export type AccountIdentityState = ReturnType<typeof createAccountIdentity>;
 
-/** The account itself: its avatar and the name that states what the page can do. */
-export function AccountIdentitySubject(props: { identity: AccountIdentityState }) {
+/** The account itself: its avatar, the name, and optionally what the state explains. */
+export function AccountIdentitySubject(props: { identity: AccountIdentityState; hint?: string }) {
   const identity = props.identity;
   const displayName = () => {
     if (identity.unready()) return t('account.identity.loading');
@@ -51,6 +51,11 @@ export function AccountIdentitySubject(props: { identity: AccountIdentityState }
         <UiText role='title' lines={1}>
           {displayName()}
         </UiText>
+        <If when={props.hint}>
+          <UiText role='meta' tone='muted' lines={1}>
+            {props.hint!}
+          </UiText>
+        </If>
       </View>
     </View>
   );

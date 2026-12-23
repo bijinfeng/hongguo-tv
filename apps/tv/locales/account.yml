@@ -148,6 +148,10 @@ account.identity.signedOut:
   zh: "还未登录"
   en: "Not signed in"
 
+account.identity.signedOutHint:
+  zh: "登录后可同步观看记录与收藏"
+  en: "Sign in to sync watch history and favorites"
+
 account.phone.label:
   zh: "手机号"
   en: "Phone number"
@@ -319,6 +323,14 @@ library.sync.view:
 library.import.action:
   zh: "合并登录前观看记录（%{count}）"
   en: "Merge pre-sign-in watch history (%{count})"
+
+library.import.rowLabel:
+  zh: "登录前观看记录"
+  en: "Pre-sign-in watch history"
+
+library.import.rowValue:
+  zh: "%{count} 条可合并"
+  en: "%{count} to merge"
 
 library.import.description:
   zh: "将合并 %{count} 条较新的观看记录，保留原观看时间和游客记录。合并后会同步到当前账号，不包含收藏。"

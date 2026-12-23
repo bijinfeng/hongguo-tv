@@ -1,5 +1,158 @@
 import { expect, type StubRequest, type StubResponse, test } from 'nsh/test';
 import { open } from './open';
+import { SETTINGS_STORAGE_KEY } from '../src/settings';
+
+function createMediaFixture() {
+  const drama = {
+    series_id: '123',
+    title: '自制媒体验收',
+    episode_count: 3,
+    cover: '',
+    intro: '',
+    episodes: [
+      { index: 1, video_id: '456', locked: false },
+      { index: 2, video_id: '457', locked: false },
+      { index: 3, video_id: '458', locked: true },
+    ],
+  };
+  const writes: { position: number; completed: boolean; video_id: string }[] = [];
+  let librarySession = 0;
+  let nextLibraryOperation = 1;
+  const receipts = new Map<string, { payload: string; response: StubResponse }>();
+  const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
+  const rejected = (): StubResponse => ({
+    status: 409,
+    body: { ok: false, error: 'Unexpected media fixture library operation' },
+  });
+  const fixture = (request: StubRequest): StubResponse => {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/v1/library' && request.method === 'GET') {
+      return ok({ owner_id: '', favorites: [], entries: [] });
+    }
+    if (url.pathname === '/api/v1/library/session' && request.method === 'POST') {
+      if (url.search || request.body !== JSON.stringify({ owner_id: '' })) return rejected();
+      librarySession++;
+      nextLibraryOperation = 1;
+      receipts.clear();
+      return ok({ session_id: librarySession.toString(16).padStart(32, '0') });
+    }
+    if (url.pathname === '/api/v1/library/operation' && request.method === 'POST') {
+      const session = librarySession.toString(16).padStart(32, '0');
+      const id = url.searchParams.get('operation_id') ?? '';
+      if (
+        !librarySession
+        || url.searchParams.get('session_id') !== session
+        || url.searchParams.getAll('session_id').length !== 1
+        || url.searchParams.getAll('operation_id').length !== 1
+        || [...url.searchParams.keys()].length !== 2
+      ) {
+        return rejected();
+      }
+      const payload = request.body ?? '';
+      const prior = receipts.get(id);
+      if (prior) return prior.payload === payload ? prior.response : rejected();
+      if (id !== String(nextLibraryOperation)) return rejected();
+      let change;
+      try {
+        change = JSON.parse(payload);
+      } catch {
+        return rejected();
+      }
+      if (
+        change?.action !== 'progress'
+        || change.drama?.series_id !== drama.series_id
+        || change.drama.episodes !== undefined
+        || !['456', '457'].includes(change.video_id)
+        || (change.owner_id ?? '') !== ''
+      ) {
+        return rejected();
+      }
+      writes.push(change);
+      nextLibraryOperation++;
+      const response = ok({
+        session_id: session,
+        operation_id: id,
+        outcome: { status: 'committed', library: { owner_id: '', favorites: [], entries: [] } },
+      });
+      receipts.set(id, { payload, response });
+      return response;
+    }
+    if (url.pathname.startsWith('/api/v1/library')) return rejected();
+    if (url.pathname.endsWith('/account')) {
+      return ok({
+        logged_in: false,
+        sync: { state: 'local', pending: 0 },
+        qr_login_available: false,
+      });
+    }
+    if (
+      url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions'
+    ) {
+      return ok({ items: [] });
+    }
+    if (url.pathname === '/api/v1/search/discovery') {
+      return ok({ guesses: [], boards: [] });
+    }
+    if (url.pathname === '/api/v1/search') {
+      return ok({
+        provider_id: 'hongguo',
+        items: [drama],
+        has_more: false,
+        next_offset: 0,
+        source: 'app',
+      });
+    }
+    if (url.pathname.endsWith('/series/detail')) return ok(drama);
+    if (url.pathname === '/api/v1/providers') {
+      return ok({
+        providers: [{
+          provider_id: 'hongguo',
+          display_name: '红果',
+          protocol_version: 1,
+          enabled: true,
+          trust: 'builtin',
+          publisher: 'host',
+          version: '1.0.0',
+          capabilities: {
+            detail: true,
+            episodes: true,
+            playback_resolve: true,
+            search: true,
+            browse: true,
+            suggestions: true,
+            seasons: true,
+            rankings: true,
+            calendar: true,
+            account: true,
+            share_resolve: false,
+          },
+          routes: [{ route_id: 'hongguo.app', kind: 'app', priority: 1, enabled: true }],
+        }],
+      });
+    }
+    if (
+      url.pathname === '/api/v1/series/seasons'
+      && request.method === 'GET'
+      && url.searchParams.get('series_id') === '123'
+      && (url.searchParams.get('provider_id') ?? 'hongguo') === 'hongguo'
+      && [...url.searchParams.keys()].every((key) => key === 'series_id' || key === 'provider_id')
+    ) {
+      return ok({ items: [] });
+    }
+    if (url.pathname.endsWith('/play/info')) {
+      return ok({
+        path: '/minireel-proxy/media/' + (url.searchParams.get('quality') ? 'b' : 'a').repeat(64),
+        vid: url.searchParams.get('vid'),
+        video_codec: 'h264',
+        quality: '720P',
+        qualities: ['720P', '480P'],
+      });
+    }
+    if (url.pathname.endsWith('/play/release')) return ok({ released: true });
+    return { status: 404, body: { ok: false, error: 'Unknown media fixture route' } };
+  };
+  return { fixture, writes };
+}
 
 /** Real decoder, synthetic footage, stubbed persistence. Never a live content acceptance test. */
 export function registerPlayerMediaHost(
@@ -8,157 +161,13 @@ export function registerPlayerMediaHost(
   target: 'web' | 'macos' | 'android',
 ) {
   test('actual media: pause, seek, options, completion and resource ownership', async () => {
-    const drama = {
-      series_id: '123',
-      title: '自制媒体验收',
-      episode_count: 3,
-      cover: '',
-      intro: '',
-      episodes: [
-        { index: 1, video_id: '456', locked: false },
-        { index: 2, video_id: '457', locked: false },
-        { index: 3, video_id: '458', locked: true },
-      ],
-    };
-    const writes: { position: number; completed: boolean; video_id: string }[] = [];
-    let librarySession = 0;
-    let nextLibraryOperation = 1;
-    const receipts = new Map<string, { payload: string; response: StubResponse }>();
-    const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
-    const rejected = (): StubResponse => ({
-      status: 409,
-      body: { ok: false, error: 'Unexpected media fixture library operation' },
-    });
-    const fixture = (request: StubRequest): StubResponse => {
-      const url = new URL(request.url);
-      if (url.pathname === '/api/v1/library' && request.method === 'GET') {
-        return ok({ owner_id: '', favorites: [], entries: [] });
-      }
-      if (url.pathname === '/api/v1/library/session' && request.method === 'POST') {
-        if (url.search || request.body !== JSON.stringify({ owner_id: '' })) return rejected();
-        librarySession++;
-        nextLibraryOperation = 1;
-        receipts.clear();
-        return ok({ session_id: librarySession.toString(16).padStart(32, '0') });
-      }
-      if (url.pathname === '/api/v1/library/operation' && request.method === 'POST') {
-        const session = librarySession.toString(16).padStart(32, '0');
-        const id = url.searchParams.get('operation_id') ?? '';
-        if (
-          !librarySession
-          || url.searchParams.get('session_id') !== session
-          || url.searchParams.getAll('session_id').length !== 1
-          || url.searchParams.getAll('operation_id').length !== 1
-          || [...url.searchParams.keys()].length !== 2
-        ) {
-          return rejected();
-        }
-        const payload = request.body ?? '';
-        const prior = receipts.get(id);
-        if (prior) return prior.payload === payload ? prior.response : rejected();
-        if (id !== String(nextLibraryOperation)) return rejected();
-        let change;
-        try {
-          change = JSON.parse(payload);
-        } catch {
-          return rejected();
-        }
-        if (
-          change?.action !== 'progress'
-          || change.drama?.series_id !== drama.series_id
-          || change.drama.episodes !== undefined
-          || !['456', '457'].includes(change.video_id)
-          || (change.owner_id ?? '') !== ''
-        ) {
-          return rejected();
-        }
-        writes.push(change);
-        nextLibraryOperation++;
-        const response = ok({
-          session_id: session,
-          operation_id: id,
-          outcome: { status: 'committed', library: { owner_id: '', favorites: [], entries: [] } },
-        });
-        receipts.set(id, { payload, response });
-        return response;
-      }
-      if (url.pathname.startsWith('/api/v1/library')) return rejected();
-      if (url.pathname.endsWith('/account')) {
-        return ok({
-          logged_in: false,
-          sync: { state: 'local', pending: 0 },
-          qr_login_available: false,
-        });
-      }
-      if (
-        url.pathname === '/api/v1/search/history' || url.pathname === '/api/v1/search/suggestions'
-      ) {
-        return ok({ items: [] });
-      }
-      if (url.pathname === '/api/v1/search/discovery') {
-        return ok({ guesses: [], boards: [] });
-      }
-      if (url.pathname === '/api/v1/search') {
-        return ok({
-          provider_id: 'hongguo',
-          items: [drama],
-          has_more: false,
-          next_offset: 0,
-          source: 'app',
-        });
-      }
-      if (url.pathname.endsWith('/series/detail')) return ok(drama);
-      if (url.pathname === '/api/v1/providers') {
-        return ok({
-          providers: [{
-            provider_id: 'hongguo',
-            display_name: '红果',
-            protocol_version: 1,
-            enabled: true,
-            trust: 'builtin',
-            publisher: 'host',
-            version: '1.0.0',
-            capabilities: {
-              detail: true,
-              episodes: true,
-              playback_resolve: true,
-              search: true,
-              browse: true,
-              suggestions: true,
-              seasons: true,
-              rankings: true,
-              calendar: true,
-              account: true,
-              share_resolve: false,
-            },
-            routes: [{ route_id: 'hongguo.app', kind: 'app', priority: 1, enabled: true }],
-          }],
-        });
-      }
-      if (
-        url.pathname === '/api/v1/series/seasons'
-        && request.method === 'GET'
-        && url.searchParams.get('series_id') === '123'
-        && (url.searchParams.get('provider_id') ?? 'hongguo') === 'hongguo'
-        && [...url.searchParams.keys()].every((key) => key === 'series_id' || key === 'provider_id')
-      ) {
-        return ok({ items: [] });
-      }
-      if (url.pathname.endsWith('/play/info')) {
-        return ok({
-          path: '/minireel-proxy/media/' + (url.searchParams.get('quality') ? 'b' : 'a').repeat(64),
-          vid: url.searchParams.get('vid'),
-          video_codec: 'h264',
-          quality: '720P',
-          qualities: ['720P', '480P'],
-        });
-      }
-      if (url.pathname.endsWith('/play/release')) return ok({ released: true });
-      return { status: 404, body: { ok: false, error: 'Unknown media fixture route' } };
-    };
+    const { fixture, writes } = createMediaFixture();
     const app = await open(entry, {
       ...(target === 'android' ? {} : { width: 1440, height: 1000 }),
       colorScheme: 'light',
+      storage: {
+        [SETTINGS_STORAGE_KEY]: JSON.stringify({ language: 'zh' }),
+      },
       network: { '*': fixture, 'POST *': fixture },
     });
     const displayedTime = () =>
@@ -235,6 +244,9 @@ export function registerPlayerMediaHost(
     await app.drag('id:player-volume-popup >> label:音量', { x: 0, y: 160 });
     await app.waitUntil(
       () => app.accessibility('id:player-volume-popup >> label:音量')?.value === '0',
+    );
+    await app.waitUntil(
+      () => JSON.parse(app.storage()[SETTINGS_STORAGE_KEY] ?? '{}').volume === 0,
     );
     await app.hover('id:player-media-frame');
     await app.waitFor('id:player-volume-popup', { state: 'gone' });
@@ -328,4 +340,62 @@ export function registerPlayerMediaHost(
       'writes; completion, replay and two releases',
     );
   }, 60000);
+
+  test('actual media: configured seek step drives desktop arrows and TV buttons', async () => {
+    const { fixture } = createMediaFixture();
+    const app = await open(entry, {
+      ...(target === 'android' ? {} : { width: 1440, height: 1000 }),
+      colorScheme: 'light',
+      storage: {
+        [SETTINGS_STORAGE_KEY]: JSON.stringify({ language: 'zh', seekStep: 5 }),
+      },
+      network: { '*': fixture, 'POST *': fixture },
+    });
+    const displayedTime = () =>
+      app.texts().find((text) => /^\d{2}:\d{2}\s*\/\s*\d{2}:\d{2}$/.test(text)) ?? '';
+    const seconds = () => {
+      const match = /^(\d{2}):(\d{2})/.exec(displayedTime());
+      return match ? Number(match[1]) * 60 + Number(match[2]) : Number.NaN;
+    };
+    const timeLabel = (value: number) =>
+      `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
+    if (target === 'android') await app.press('id:nav-search');
+    await app.type('id:search-input', '自制');
+    await app.submit('id:search-input');
+    await app.press('id:drama-123');
+    await app.waitFor('开始观看');
+    await app.waitUntil(() => app.enabled('开始观看'));
+    await app.press('开始观看');
+    await app.waitUntil(() => app.enabled('播放进度'), { timeout: 15000 });
+    await app.waitUntil(() => /^00:0[1-9]\s*\/\s*00:12$/.test(displayedTime()), {
+      timeout: 15000,
+    });
+    if (target === 'android' && !app.shows('暂停')) await app.keyboard.press('enter');
+    await app.press('暂停');
+    const pausedAt = Math.floor(seconds());
+    expect(pausedAt > 0 && pausedAt < 12).toBe(true);
+    const forwarded = Math.min(12, pausedAt + 5);
+    if (target === 'android') {
+      await app.press('前进 5 秒');
+      await app.waitUntil(() => displayedTime().startsWith(timeLabel(forwarded)));
+      await app.press('后退 5 秒');
+      await app.waitUntil(() => displayedTime().startsWith(timeLabel(Math.max(0, forwarded - 5))));
+    } else {
+      await app.hover('id:player-media-frame');
+      await app.keyboard.press('right');
+      await app.waitUntil(() => displayedTime().startsWith(timeLabel(forwarded)));
+      await app.keyboard.press('left');
+      await app.waitUntil(() => displayedTime().startsWith(timeLabel(Math.max(0, forwarded - 5))));
+    }
+    if (target === 'android') {
+      await app.back();
+      await app.wait(250);
+      await app.back();
+    } else await app.keyboard.press('escape');
+    await app.waitFor('开始观看');
+    await app.waitUntil(
+      () => app.requests().filter((request) => request.url.endsWith('/play/release')).length === 1,
+    );
+    app.dispose();
+  }, 30000);
 }

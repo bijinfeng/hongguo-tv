@@ -125,7 +125,7 @@ export function SettingsRow(props: SettingsRowProps) {
       style={{
         minHeight: settingsSurfaceHeight(),
         height: stacked() ? undefined : settingsSurfaceHeight(),
-        paddingHorizontal: 0,
+        paddingHorizontal: panel ? space('md') : 0,
       }}
     >
       <View
@@ -298,11 +298,12 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
     <View class='w-full' testID={props.rowTestID}>
       <Button
         variant='ghost'
-        class={`w-full ${tvFocusClass('row')}`}
+        class={tvFocusClass('row')}
         labelClass='w-full'
         style={{
           height: settingsSurfaceHeight(),
-          paddingHorizontal: 0,
+          marginHorizontal: panel ? space('xxs') : 0,
+          paddingHorizontal: panel ? space('sm') : 0,
           paddingVertical: 0,
         }}
         testID={props.testID}
@@ -334,7 +335,10 @@ export function SettingsToggleRow(props: SettingsToggleRowProps) {
         </View>
       </Button>
       <If when={props.error}>
-        <View class='flex-row flex-wrap items-center' style={{ gap: space('sm') }}>
+        <View
+          class='flex-row flex-wrap items-center'
+          style={{ gap: space('sm'), paddingHorizontal: panel ? space('md') : 0 }}
+        >
           <Text role='alert' class='flex-1' style={errorStyle()}>
             {props.error}
           </Text>

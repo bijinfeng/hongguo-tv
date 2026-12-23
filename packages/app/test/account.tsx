@@ -173,7 +173,8 @@ export function registerAccountTests(
       await openAccount(app, target);
       await app.waitFor('id:account-login-open');
       await app.waitFor('id:account-library');
-      await app.waitFor('本机片库');
+      await app.waitFor('id:account-content');
+      expect(app.texts().some((text) => text.includes('登录后可同步观看记录与收藏'))).toBe(true);
       expect(app.shows('id:account-history')).toBe(true);
       expect(app.shows('id:account-favorites')).toBe(true);
       // Nothing is signed in: no sync, no account state and nothing to merge.
@@ -208,10 +209,11 @@ export function registerAccountTests(
       await app.waitFor('id:account-favorites');
       await app.waitFor('id:account-sync');
       await app.waitFor('id:account-import-open');
-      await app.waitFor('我的片库');
       // The sync state and the guest count are read from the account snapshot, never guessed.
       await app.waitFor('尚未同步');
-      expect(app.texts().some((text) => text.includes('合并登录前观看记录（2）'))).toBe(true);
+      expect(app.texts().some((text) => text.includes('登录前观看记录'))).toBe(true);
+      expect(app.texts().some((text) => text.includes('2 条可合并'))).toBe(true);
+      expect(app.accessibility('id:account-import-open')?.label).toBe('合并登录前观看记录（2）');
       await app.press('id:account-history');
       await app.waitFor('id:history-202');
       // Opening a library and showing the import entry are reads: no account command is sent.

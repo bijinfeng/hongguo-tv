@@ -52,6 +52,7 @@ export * from './overlay';
 export * from './frequent';
 export * from './settings-row';
 export * from './settings-section';
+export * from './settings-link-row';
 export { DateChoice, type DateChoiceProps } from './date-choice';
 export { RankingCard, type RankingCardProps } from './ranking-card';
 export { SeasonChoice, type SeasonChoiceProps } from './season-choice';

@@ -272,13 +272,13 @@ player.pause:
   zh: "暂停"
   en: "Pause"
 
-player.back10:
-  zh: "后退 10 秒"
-  en: "Back 10 seconds"
+player.backSeconds:
+  zh: "后退 %{seconds} 秒"
+  en: "Back %{seconds} seconds"
 
-player.forward10:
-  zh: "前进 10 秒"
-  en: "Forward 10 seconds"
+player.forwardSeconds:
+  zh: "前进 %{seconds} 秒"
+  en: "Forward %{seconds} seconds"
 
 player.nextEpisode:
   zh: "下一集"
