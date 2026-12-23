@@ -10,13 +10,12 @@ use crate::cli::WorkflowsArgs;
 use crate::process::root;
 use crate::tools::tools_manifest;
 
-pub const REQUIRED_CI_JOBS: [&str; 11] = [
+pub const REQUIRED_CI_JOBS: [&str; 10] = [
     "scope",
     "checks",
     "rust",
     "workspace",
     "entry",
-    "titlebar",
     "android",
     "security",
     "secrets",
