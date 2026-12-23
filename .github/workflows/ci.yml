@@ -300,6 +300,12 @@ jobs:
         if: matrix.os != 'macos-15' || needs.scope.outputs.rust != 'true'
         working-directory: apps/${{ matrix.target }}
         run: nsh build
+      # NSH's native check may refresh its working tree on a cold runner. Recreate the ignored
+      # runtime file immediately before the behavior suite so its TypeScript entry import is
+      # deterministic instead of depending on the earlier prepare step surviving the check.
+      - name: Restore generated runtime configuration
+        if: matrix.os == 'macos-15'
+        run: cargo xtask prepare --target ${{ matrix.target }}
       - name: Behavior in ${{ matrix.target }} on macOS
         if: matrix.os == 'macos-15'
         working-directory: apps/${{ matrix.target }}
@@ -443,6 +449,9 @@ jobs:
             ${{ github.workspace }}/apps/tv/target
           save-if: ${{ github.ref == 'refs/heads/master' && needs.scope.outputs.rust != 'true' }}
       - run: rustup show active-toolchain
+      # App.tsx imports the gitignored runtime config; generate it before the headless suite
+      # because this job does not pass through the entry matrix's prepare step.
+      - run: cargo xtask prepare
       # A UI-only change skips `workspace` and `entry`; the native bundles still have to compile.
       # When `workspace` does run it already proves this row, so the step is skipped instead of
       # compiling the same two apps twice.
