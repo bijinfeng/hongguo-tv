@@ -83,6 +83,21 @@ name = "zlib-rs"
 version = "=0.6.8"
 allow = ["Zlib"]
 
+# BSD-2-Clause, OSI-approved (SPDX license-list-data: isOsiApproved = true).
+# `zstd-sys` declares `BSD-3-Clause AND BSD-2-Clause`; BSD-3-Clause is already on the
+# global allow list. Path: nsh-updater 0.10.1 -> zstd 0.14.5 -> zstd-safe 8.4.0 ->
+# zstd-sys 2.2.0+zstd.1.6.0. nsh-updater is a dependency of nsh-engine for desktop
+# updates and a direct dependency of xtask for `release desktop` delta patches; zstd is
+# a target dependency of nsh-updater for linux/macos/windows. Generated host lockfiles
+# (apps/*/.nsh/rust/Cargo.lock) already resolve it, so it is in shipped desktop builds.
+# Obligation: keep the copyright notice and the two-clause text; do not use contributors'
+# names to endorse derived work.
+# Owner: jfbi. Expires: 2027-05-31, or the next NSH upgrade if that comes first.
+[[licenses.exceptions]]
+name = "zstd-sys"
+version = "=2.2.0+zstd.1.6.0"
+allow = ["BSD-2-Clause"]
+
 # CDLA-Permissive-2.0, not OSI-approved (SPDX license-list-data: isOsiApproved = false): a
 # permissive data licence for the compiled-in Mozilla CA list, the same data as the reviewed
 # webpki-root-certs entry above. Runtime trust anchors, not build-only. Parents of 1.0.12:
