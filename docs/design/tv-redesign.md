@@ -120,8 +120,10 @@ TV 布局通过 `packages/ui` 的 `tvSpace(role)` 读取语义间距；它从现
 
 ```sh
 cargo xtask ui test --target tv
-cargo xtask ui preview --target tv
+cargo xtask ui preview
 cargo xtask dev --target tv
 ```
+
+在预览工具栏切到 TV 后，右下角自动出现可关闭的遥控器浮层，直接模拟 TV 的方向、OK、返回和媒体键；它使用独立的深色硬件外观，不跟随页面浅深主题。再次切回桌面时隐藏，重新切到 TV 时恢复为展开状态。
 
 `ui test` 输出 960×540 的浅深页面截图；token 尺寸由 `packages/app/test/layout-contract.tsx` 在真实应用上断言。浏览器宿主不证明 Android 安装、物理遥控、原生可访问性、真实账号、解码或观看距离。当前通过范围与开放失败见[功能台账](../feature-ledger.md#tv-v4-组件化重设计)。

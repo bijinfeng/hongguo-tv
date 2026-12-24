@@ -52,7 +52,7 @@ TV 采用「反色轻抬」。`AppRoot`／预览入口通过 `UiTarget` 提供�
 日常只保留两个 Web 入口：
 
 ```sh
-cargo xtask ui preview                # 页面和业务组合，可切换桌面／TV、浅深
+cargo xtask ui preview                # 页面和业务组合，可切换桌面／TV、浅深；TV 带遥控器浮层
 cargo xtask ui test                   # 真实 Rust API 页面回归；边界状态才用显式网络桩
 cargo xtask ui test --target tv       # 只验证 TV 布局；仍使用 Web 宿主
 ```

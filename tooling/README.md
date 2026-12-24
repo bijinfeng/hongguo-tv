@@ -14,27 +14,27 @@ that a test stub cannot provide (images, sockets, media), or device and host orc
 
 ## Everyday commands
 
-| Command                                                                   | What it does                                                                                                |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `cargo xtask setup`, `doctor`, `prepare`                                  | Prepare targets, report missing or mismatched tools, or only write runtime configuration.                   |
-| `cargo xtask tools install`, `tools version <name>`, `tools path <name>`  | Install, read or locate a pinned tool from `tooling/tools.json`.                                            |
-| `cargo xtask fmt [--check]`, `lint`                                       | dprint + rustfmt, package boundaries and agent contract checks; `nsh check` covers TSX.                     |
-| `cargo xtask check`, `build`, `test`                                      | Clippy, NSH check/build and the Rust/TSX suites.                                                            |
-| `cargo xtask test --rust`                                                 | Run only the Rust workspace suites.                                                                         |
-| `cargo xtask verify [--quick]`, `verify --all`                            | Repository quality gate; includes headless UI suites; `--all` adds the isolated site and status Web suites. |
-| `cargo xtask security`                                                    | Runs `cargo deny --locked --config tooling/deny.toml check`.                                                |
-| `cargo xtask coverage ui`, `coverage rust`                                | Collect UI or Rust coverage and JUnit reports.                                                              |
-| `cargo xtask codegen [--check]`                                           | Regenerate or verify the OpenAPI and TypeScript contract files.                                             |
-| `cargo xtask deps check`                                                  | Validate the Cargo and NSH lockfiles.                                                                       |
-| `cargo xtask i18n sync`, `i18n check`                                     | Sync the canonical locale catalogs or verify parity, app copies and untranslated copy.                      |
-| `cargo xtask fuzz`                                                        | Run a bounded fuzz smoke test.                                                                              |
-| `cargo xtask ci jobs`, `ci gate`                                          | Compute CI scope outputs or evaluate the required job against them.                                         |
-| `cargo xtask hooks install`, `hooks check`, `hooks run`                   | Manage and run the read-only Git hooks (`pre-commit`, `commit-msg`, `pre-push`).                            |
-| `cargo xtask workflows --check`                                           | Validate workflow permissions, action pins, node-free product jobs and version drift.                       |
-| `cargo xtask dev --target desktop`, `dev --target tv`                     | Start the real bundled Rust core or the TV host in development mode.                                        |
-| `cargo xtask api`                                                         | Start the loopback Rust API.                                                                                |
-| `cargo xtask ui preview`, `ui test`, `ui capture`                         | Web UI preview, headless page suites, or explicit Web captures against the real Rust API.                   |
-| `cargo xtask package --target desktop`, `package --target tv [--preview]` | Package a desktop or TV release; Windows previews use the isolated preview identity.                        |
+| Command                                                                   | What it does                                                                                                          |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `cargo xtask setup`, `doctor`, `prepare`                                  | Prepare targets, report missing or mismatched tools, or only write runtime configuration.                             |
+| `cargo xtask tools install`, `tools version <name>`, `tools path <name>`  | Install, read or locate a pinned tool from `tooling/tools.json`.                                                      |
+| `cargo xtask fmt [--check]`, `lint`                                       | dprint + rustfmt, package boundaries and agent contract checks; `nsh check` covers TSX.                               |
+| `cargo xtask check`, `build`, `test`                                      | Clippy, NSH check/build and the Rust/TSX suites.                                                                      |
+| `cargo xtask test --rust`                                                 | Run only the Rust workspace suites.                                                                                   |
+| `cargo xtask verify [--quick]`, `verify --all`                            | Repository quality gate; includes headless UI suites; `--all` adds the isolated site and status Web suites.           |
+| `cargo xtask security`                                                    | Runs `cargo deny --locked --config tooling/deny.toml check`.                                                          |
+| `cargo xtask coverage ui`, `coverage rust`                                | Collect UI or Rust coverage and JUnit reports.                                                                        |
+| `cargo xtask codegen [--check]`                                           | Regenerate or verify the OpenAPI and TypeScript contract files.                                                       |
+| `cargo xtask deps check`                                                  | Validate the Cargo and NSH lockfiles.                                                                                 |
+| `cargo xtask i18n sync`, `i18n check`                                     | Sync the canonical locale catalogs or verify parity, app copies and untranslated copy.                                |
+| `cargo xtask fuzz`                                                        | Run a bounded fuzz smoke test.                                                                                        |
+| `cargo xtask ci jobs`, `ci gate`                                          | Compute CI scope outputs or evaluate the required job against them.                                                   |
+| `cargo xtask hooks install`, `hooks check`, `hooks run`                   | Manage and run the read-only Git hooks (`pre-commit`, `commit-msg`, `pre-push`).                                      |
+| `cargo xtask workflows --check`                                           | Validate workflow permissions, action pins, node-free product jobs and version drift.                                 |
+| `cargo xtask dev --target desktop`, `dev --target tv`                     | Start the real bundled Rust core or the TV host in development mode.                                                  |
+| `cargo xtask api`                                                         | Start the loopback Rust API.                                                                                          |
+| `cargo xtask ui preview`, `ui test`, `ui capture`                         | Web UI preview (TV remote overlay on TV switch), headless suites, or explicit Web captures against the real Rust API. |
+| `cargo xtask package --target desktop`, `package --target tv [--preview]` | Package a desktop or TV release; Windows previews use the isolated preview identity.                                  |
 
 ## xtask modules
 
