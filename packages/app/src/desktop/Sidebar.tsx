@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Button } from 'nsh-longbridge';
+import { Button, Tooltip } from 'nsh-longbridge';
 import { CardControl, CardControls, controlMetrics, space } from '../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { Moon, Sun } from 'nsh-icon-lucide';
@@ -63,7 +63,7 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
                     iconOnly
                     icon='settings'
                     accessibilityLabel={t('shell.settings')}
-                    tooltip={t('shell.settings')}
+                    tooltip={<Tooltip>{t('shell.settings')}</Tooltip>}
                     selected={settingsCurrent()}
                     accessibilityState={{
                       current: settingsCurrent() ? 'page' : undefined,
@@ -89,7 +89,7 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
                   // Longbridge iconOnly hides children, including the Sun and Moon glyphs.
                   style={{ width: controlMetrics('sm').height, paddingHorizontal: 0 }}
                   accessibilityLabel={themeLabel()}
-                  tooltip={themeLabel()}
+                  tooltip={<Tooltip>{themeLabel()}</Tooltip>}
                   ref={control.ref}
                   onFocus={control.onFocus}
                   onBlur={control.onBlur}

@@ -20,15 +20,19 @@ use tokio::{
 
 struct Temp(PathBuf);
 
+/// Keeps concurrent tests apart even when the host clock reports the same nanosecond.
+static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
+
 impl Temp {
     fn new() -> Self {
         let path = std::env::temp_dir().join(format!(
-            "hongguo-playback-host-{}-{}",
+            "hongguo-playback-host-{}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
-                .as_nanos()
+                .as_nanos(),
+            NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
         ));
         std::fs::create_dir_all(&path).unwrap();
         Self(path)

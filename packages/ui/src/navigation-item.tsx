@@ -1,5 +1,5 @@
 import { Icon } from 'nsh-icon';
-import { Button, ThemeScope } from 'nsh-longbridge';
+import { Button, ThemeScope, Tooltip } from 'nsh-longbridge';
 import { token, View, type ViewRef } from 'nsh';
 
 import { useCardControl } from './card-controls';
@@ -60,7 +60,7 @@ export function NavigationItem(props: NavigationItemProps) {
           : undefined}
         selected={bar() ? false : props.current}
         disabled={props.disabled}
-        tooltip={rail() ? props.label : undefined}
+        tooltip={rail() ? <Tooltip>{props.label}</Tooltip> : undefined}
         accessibilityLabel={props.label}
         accessibilityHint={props.accessibilityDescription}
         accessibilityState={{ current: props.current ? 'page' : undefined }}
