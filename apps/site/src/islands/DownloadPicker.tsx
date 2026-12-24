@@ -1,4 +1,5 @@
 import { createSignal, onSettled } from 'solid-js';
+import { siAndroid, siApple, siLinux } from 'simple-icons';
 
 export interface ReleaseAsset {
   platform: string;
@@ -17,8 +18,6 @@ interface PlatformMeta {
   name: string;
   arch: string;
   format: string;
-  channel: string;
-  preview: boolean;
   note: string;
 }
 
@@ -27,41 +26,31 @@ const PLATFORMS: Record<string, PlatformMeta> = {
     name: 'macOS',
     arch: 'Apple Silicon',
     format: 'tar.gz',
-    channel: '可用',
-    preview: false,
     note: '解压后把「红果」拖入「应用程序」。若系统提示未验证开发者，请在「系统设置 → 隐私与安全性」中允许打开。',
   },
   'windows-x86_64': {
     name: 'Windows',
     arch: 'x64',
     format: 'zip',
-    channel: '预览',
-    preview: true,
     note: '便携版，解压后运行目录内的程序。首次运行可能触发 SmartScreen 提示。',
   },
   'windows-x86_64-installer': {
     name: 'Windows',
     arch: 'x64',
     format: '安装包',
-    channel: '预览',
-    preview: true,
     note: '按当前用户安装，无需管理员权限。首次运行可能触发 SmartScreen 提示。',
   },
   'linux-x86_64': {
     name: 'Linux',
     arch: 'x64',
     format: 'tar.gz',
-    channel: '预览',
-    preview: true,
-    note: '解压后运行目录内的可执行文件。需要系统提供 WebView 与媒体运行库；尚未完成发行版矩阵验收。',
+    note: '解压后运行目录内的可执行文件。需要系统提供 WebView 与媒体运行库。',
   },
   'android-arm64': {
     name: 'Android TV',
     arch: 'arm64',
     format: 'APK',
-    channel: '预览',
-    preview: true,
-    note: '通过 ADB 或电视上的文件管理器安装。需要 Android TV 9 及以上；尚未完成真机与遥控器验收。',
+    note: '通过 ADB 或电视上的文件管理器安装。需要 Android TV 9 及以上。',
   },
 };
 
@@ -69,8 +58,6 @@ const FALLBACK: PlatformMeta = {
   name: '客户端',
   arch: '未知架构',
   format: '文件',
-  channel: '预览',
-  preview: true,
   note: '该平台尚未完成真实设备验收。',
 };
 
@@ -109,23 +96,46 @@ function fileName(url: string): string {
   }
 }
 
+function detectPlatform(assets: ReleaseAsset[]): string {
+  if (typeof navigator === 'undefined') return '';
+  const system = `${navigator.userAgent} ${navigator.platform}`;
+  const match = DETECT.find(([pattern]) => pattern.test(system))?.[1];
+  const detected =
+    match === 'windows-x86_64' &&
+    assets.some((asset) => asset.platform === 'windows-x86_64-installer')
+      ? 'windows-x86_64-installer'
+      : match;
+  return detected && assets.some((asset) => asset.platform === detected) ? detected : '';
+}
+
+function platformKind(platform: string): string {
+  return platform.split('-')[0] ?? 'client';
+}
+
+function PlatformIcon(props: { platform: string }) {
+  const kind = platformKind(props.platform);
+  const paths: Record<string, string> = {
+      macos: siApple.path,
+      windows: 'M2 3.5 11 2v9H2V3.5Zm11-1.8L22 1v10H13V1.7ZM2 13h9v9l-9-1.5V13Zm11 0h9v10l-9-1.5V13Z',
+      linux: siLinux.path,
+      android: siAndroid.path,
+    };
+  const path = paths[kind] ?? '';
+
+  return (
+    <svg class={`platform-icon platform-icon-${kind}`} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
+
 export default function DownloadPicker(props: Props) {
-  const initial = props.assets[0]?.platform ?? '';
+  const initial = detectPlatform(props.assets) || props.assets[0]?.platform || '';
   const [selected, setSelected] = createSignal(initial);
   const [toast, setToast] = createSignal('');
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   onSettled(() => {
-    if (typeof navigator !== 'undefined') {
-      const match = DETECT.find(([pattern]) => pattern.test(navigator.userAgent))?.[1];
-      const detected =
-        match === 'windows-x86_64' &&
-        props.assets.some((asset) => asset.platform === 'windows-x86_64-installer')
-          ? 'windows-x86_64-installer'
-          : match;
-      const available = props.assets.some((asset) => asset.platform === detected);
-      if (detected && available) setSelected(detected);
-    }
     return () => {
       if (toastTimer) clearTimeout(toastTimer);
     };
@@ -134,10 +144,7 @@ export default function DownloadPicker(props: Props) {
   const current = () =>
     props.assets.find((asset) => asset.platform === selected()) ?? props.assets[0];
 
-  function select(event: MouseEvent, platform: string) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
-      return;
-    event.preventDefault();
+  function select(platform: string) {
     setSelected(platform);
   }
 
@@ -160,31 +167,29 @@ export default function DownloadPicker(props: Props) {
 
   return (
     <div class="download-layout">
-      <div class="platform-cards" aria-label="选择平台">
+      <div class="platform-options" aria-label="选择平台">
         {props.assets.map((asset) => {
           const info = meta(asset.platform);
           return (
-            <a
-              class="platform-card"
-              href={asset.url}
-              aria-current={selected() === asset.platform ? 'true' : undefined}
-              onClick={(event) => select(event, asset.platform)}
+            <button
+              class="platform-option"
+              type="button"
+              aria-pressed={selected() === asset.platform ? 'true' : 'false'}
+              onClick={() => select(asset.platform)}
             >
-              <span class="card-top">
-                <span>
-                  <span class="platform-name">{info.name}</span>
-                  <span class="platform-arch">{info.arch}</span>
-                </span>
-                <span class={info.preview ? 'platform-status preview' : 'platform-status'}>
-                  <i aria-hidden="true"></i>
-                  {info.channel}
-                </span>
+              <PlatformIcon platform={asset.platform} />
+              <span class="platform-option-copy">
+                <span class="platform-name">{info.name}</span>
+                <span class="platform-arch">{info.arch}</span>
               </span>
-              <span class="platform-foot">
+              <span class="platform-option-meta">
                 <span>{info.format}</span>
                 <span>{formatBytes(asset.size)}</span>
               </span>
-            </a>
+              <svg class="platform-option-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12h13M13 6l6 6-6 6" />
+              </svg>
+            </button>
           );
         })}
       </div>
@@ -234,7 +239,6 @@ export default function DownloadPicker(props: Props) {
             </div>
           </div>
           <p class="detail-note">
-            <strong>{meta(current()!.platform).channel}。</strong>
             {meta(current()!.platform).note}
           </p>
         </div>

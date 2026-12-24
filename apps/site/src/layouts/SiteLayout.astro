@@ -10,14 +10,9 @@ const { title, description } = Astro.props;
 const rawBase = import.meta.env.BASE_URL || '/';
 const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 const nav = [
-  { id: 'home', label: '首页', href: base },
-  { id: 'download', label: '下载', href: `${base}download/` },
+  { id: 'home', label: '首页', href: `${base}#home` },
+  { id: 'download', label: '下载', href: `${base}#download` },
 ];
-// Resolve the active tab while rendering: the exact path is known here, so no client script has
-// to guess it. Comparing full paths (not prefixes) keeps the base link from matching every child
-// page — the base path is a prefix of `/download/`, so a prefix rule marked 首页 active there too.
-const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/';
-const isCurrent = (href: string) => (href.replace(/\/$/, '') || '/') === currentPath;
 ---
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
@@ -56,7 +51,7 @@ const isCurrent = (href: string) => (href.replace(/\/$/, '') || '/') === current
         </a>
         <nav class="nav" aria-label="主导航">
           {nav.map((item) => (
-            <a href={item.href} data-nav={item.id} aria-current={isCurrent(item.href) ? 'page' : undefined}>{item.label}</a>
+            <a href={item.href} data-nav={item.id}>{item.label}</a>
           ))}
         </nav>
         <div class="header-actions">
@@ -75,7 +70,7 @@ const isCurrent = (href: string) => (href.replace(/\/$/, '') || '/') === current
       </div>
       <div class="mobile-nav" id="mobile-nav">
         {nav.map((item) => (
-          <a href={item.href} data-nav={item.id} aria-current={isCurrent(item.href) ? 'page' : undefined}>{item.label}</a>
+          <a href={item.href} data-nav={item.id}>{item.label}</a>
         ))}
       </div>
     </header>
@@ -94,7 +89,7 @@ const isCurrent = (href: string) => (href.replace(/\/$/, '') || '/') === current
           </div>
           <div class="footer-col">
             <h3>产品</h3>
-            <a href={`${base}download/`}>下载</a>
+            <a href={`${base}#download`}>下载</a>
           </div>
           <div class="footer-col">
             <h3>源码</h3>
@@ -145,10 +140,27 @@ const isCurrent = (href: string) => (href.replace(/\/$/, '') || '/') === current
         document.addEventListener('click', function (event) {
           if (!event.target.closest('#mobile-nav') && !event.target.closest('#menu-toggle')) closeMenu();
         });
+        function setActive(section) {
+          document.querySelectorAll('[data-nav]').forEach(function (link) {
+            if (link.dataset.nav === section) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+          });
+        }
+        function activeFromHash() {
+          setActive(window.location.hash === '#download' ? 'download' : 'home');
+        }
+        document.querySelectorAll('[data-nav]').forEach(function (link) {
+          link.addEventListener('click', function () {
+            setActive(link.dataset.nav);
+            closeMenu();
+          });
+        });
+        window.addEventListener('hashchange', activeFromHash);
         window.addEventListener('scroll', function () {
           document.getElementById('site-header').classList.toggle('scrolled', window.scrollY > 8);
         }, { passive: true });
         setTheme(root.dataset.theme);
+        activeFromHash();
       })();
     </script>
   </body>
