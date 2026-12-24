@@ -26,7 +26,7 @@ const isCurrent = (href: string) => (href.replace(/\/$/, '') || '/') === current
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="icon" href={`${base}brand/app-icon.png`} />
+    <link rel="icon" href="data:," />
     <script is:inline>
       (function () {
         try {
@@ -51,7 +51,6 @@ const isCurrent = (href: string) => (href.replace(/\/$/, '') || '/') === current
     <header class="site-header" id="site-header">
       <div class="container header-inner">
         <a class="brand" href={base} aria-label="红果首页">
-          <img class="brand-icon" src={`${base}brand/app-icon.png`} alt="" width="30" height="30" />
           <span class="brand-word">红果</span>
         </a>
         <nav class="nav" aria-label="主导航">
@@ -86,7 +85,6 @@ const isCurrent = (href: string) => (href.replace(/\/$/, '') || '/') === current
       <div class="container">
         <div class="footer-grid">
           <div class="footer-brand">
-            <img class="footer-icon" src={`${base}brand/app-icon.png`} alt="" width="34" height="34" />
             <div>
               <strong>红果</strong>
               <p>桌面与 Android TV 客户端。安静观看，接着上次的进度。</p>

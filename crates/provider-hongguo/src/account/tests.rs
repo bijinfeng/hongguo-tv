@@ -994,3 +994,261 @@ async fn failed_registered_device_save_preserves_the_previous_device_and_payload
     assert_eq!(persisted_payload(&gate), before);
     assert!(persisted_device(&gate).is_some());
 }
+
+// Loopback Passport/API login with disposable synthetic responses, never live credentials.
+async fn identity_login_fixture(
+    identity_ok: bool,
+    refresh: bool,
+) -> (
+    String,
+    tokio::sync::oneshot::Receiver<()>,
+    tokio::sync::oneshot::Sender<()>,
+) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}/", listener.local_addr().unwrap());
+    let (started, waiting) = tokio::sync::oneshot::channel();
+    let (release, gate) = tokio::sync::oneshot::channel();
+    let _task = tokio::spawn(async move {
+        let mut started = Some(started);
+        let mut gate = Some(gate);
+        loop {
+            let Ok((mut stream, _)) = listener.accept().await else {
+                break;
+            };
+            let mut request = Vec::new();
+            let mut bytes = [0u8; 4096];
+            let end = loop {
+                let n = stream.read(&mut bytes).await.unwrap();
+                if n == 0 {
+                    return;
+                }
+                request.extend_from_slice(&bytes[..n]);
+                if let Some(pos) = request.windows(4).position(|v| v == b"\r\n\r\n") {
+                    break pos + 4;
+                }
+            };
+            let head = std::str::from_utf8(&request[..end]).unwrap();
+            let path = head
+                .lines()
+                .next()
+                .unwrap()
+                .split_ascii_whitespace()
+                .nth(1)
+                .unwrap()
+                .to_string();
+            let length = head
+                .lines()
+                .filter_map(|v| v.split_once(':'))
+                .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+                .map_or(0, |(_, v)| v.trim().parse::<usize>().unwrap());
+            while request.len() < end + length {
+                let n = stream.read(&mut bytes).await.unwrap();
+                if n == 0 {
+                    return;
+                }
+                request.extend_from_slice(&bytes[..n]);
+            }
+            let (body, token) = if path.starts_with("/reading/user/info/v1/") {
+                if let Some(started) = started.take() {
+                    let _ = started.send(());
+                }
+                if let Some(gate) = gate.take() {
+                    let _ = gate.await;
+                }
+                if identity_ok {
+                    (
+                        serde_json::json!({"code":0,"data":{"user_name":"Synthetic Reader"}})
+                            .to_string(),
+                        "synthetic-refreshed-token",
+                    )
+                } else {
+                    (
+                        serde_json::json!({"code":401}).to_string(),
+                        "synthetic-rejected-token",
+                    )
+                }
+            } else if path.starts_with("/passport/mobile/sms_login/")
+                || path.starts_with("/passport/upsms/verify/")
+            {
+                (serde_json::json!({"message":"success","data":{"user_id_str":"7390000000000000003","user_id":7390000000000000003u64,"screen_name":"Synthetic account"}}).to_string(), "synthetic-login-token")
+            } else {
+                (
+                    serde_json::json!({"code":0}).to_string(),
+                    "synthetic-unrelated-token",
+                )
+            };
+            let cookie = if path.starts_with("/reading/user/info/v1/") && refresh {
+                "\r\nset-cookie: sessionid=synthetic-refreshed-cookie; Path=/"
+            } else {
+                ""
+            };
+            let headers = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\nx-tt-token: {}{}\r\n\r\n",
+                body.len(),
+                token,
+                cookie
+            );
+            stream.write_all(headers.as_bytes()).await.unwrap();
+            stream.write_all(body.as_bytes()).await.unwrap();
+        }
+    });
+    (origin, waiting, release)
+}
+
+async fn begin_loopback_login(service: &AccountService, origin: &str) -> (String, String) {
+    let verified = super::super::passport::verified_fixture("7390000000000000003");
+    let client =
+        super::super::passport::PassportClient::for_loopback_tests(verified.credential, origin)
+            .unwrap();
+    let mut attempt = pending_attempt("synthetic-login", LoginMethod::Phone, LoginState::Pending);
+    let phone = attempt.work.try_lock().unwrap().phone.clone();
+    attempt.work = Arc::new(Mutex::new(AttemptWork {
+        client,
+        qr: None,
+        phone,
+        mfa: None,
+        code: Some("654321".into()),
+    }));
+    service.state.lock().await.attempt = Some(attempt);
+    let initial = service.snapshot().await;
+    (initial.owner_id, initial.owner_epoch)
+}
+
+#[tokio::test]
+async fn login_persists_refreshed_verified_credential_and_reopens_it() {
+    let (origin, waiting, release) = identity_login_fixture(true, true).await;
+    let tmp = Temp::new();
+    let service = tmp.open().await;
+    let (owner, epoch) = begin_loopback_login(&service, &origin).await;
+    let (task_owner, task_epoch) = (owner.clone(), epoch.clone());
+    let task = tokio::spawn({
+        let service = service.clone();
+        async move {
+            service
+                .command(AccountCommandRequest {
+                    owner_id: task_owner,
+                    owner_epoch: task_epoch,
+                    command: AccountCommand::PhoneLogin {
+                        id: "synthetic-login".into(),
+                        code: "654321".into(),
+                    },
+                })
+                .await
+        }
+    });
+    tokio::pin!(waiting);
+    let mut task = task;
+    tokio::select! { r = &mut task => panic!("login ended before identity read: {r:?}"), _ = &mut waiting => {} }
+    let _ = release.send(());
+    task.await.unwrap().unwrap();
+    let refreshed = service
+        .state
+        .lock()
+        .await
+        .saved
+        .as_ref()
+        .unwrap()
+        .credential
+        .clone();
+    let refreshed_value = serde_json::to_value(&refreshed).unwrap();
+    assert_eq!(refreshed_value["token"], "synthetic-refreshed-token");
+    assert_eq!(
+        refreshed_value["cookies"]["sessionid"],
+        "synthetic-refreshed-cookie"
+    );
+    drop(service);
+    let reopened = tmp.open().await;
+    let restored = reopened
+        .state
+        .lock()
+        .await
+        .saved
+        .as_ref()
+        .unwrap()
+        .credential
+        .clone();
+    assert_eq!(serde_json::to_value(restored).unwrap(), refreshed_value);
+}
+
+#[tokio::test]
+async fn failed_identity_refresh_keeps_verified_credential() {
+    let (origin, waiting, release) = identity_login_fixture(false, true).await;
+    let tmp = Temp::new();
+    let service = tmp.open().await;
+    let (owner, epoch) = begin_loopback_login(&service, &origin).await;
+    let (task_owner, task_epoch) = (owner.clone(), epoch.clone());
+    let task = tokio::spawn({
+        let service = service.clone();
+        async move {
+            service
+                .command(AccountCommandRequest {
+                    owner_id: task_owner,
+                    owner_epoch: task_epoch,
+                    command: AccountCommand::PhoneLogin {
+                        id: "synthetic-login".into(),
+                        code: "654321".into(),
+                    },
+                })
+                .await
+        }
+    });
+    waiting.await.unwrap();
+    let _ = release.send(());
+    task.await.unwrap().unwrap();
+    let saved = service
+        .state
+        .lock()
+        .await
+        .saved
+        .as_ref()
+        .unwrap()
+        .credential
+        .clone();
+    let saved = serde_json::to_value(saved).unwrap();
+    assert_eq!(saved["token"], "synthetic-login-token");
+    assert_ne!(saved["cookies"]["sessionid"], "synthetic-refreshed-cookie");
+}
+
+#[tokio::test]
+async fn cancelled_login_cannot_publish_credential_refreshed_during_identity_read() {
+    let (origin, waiting, release) = identity_login_fixture(true, true).await;
+    let tmp = Temp::new();
+    let service = tmp.open().await;
+    let (owner, epoch) = begin_loopback_login(&service, &origin).await;
+    let (task_owner, task_epoch) = (owner.clone(), epoch.clone());
+    let task = tokio::spawn({
+        let service = service.clone();
+        async move {
+            service
+                .command(AccountCommandRequest {
+                    owner_id: task_owner,
+                    owner_epoch: task_epoch,
+                    command: AccountCommand::PhoneLogin {
+                        id: "synthetic-login".into(),
+                        code: "654321".into(),
+                    },
+                })
+                .await
+        }
+    });
+    waiting.await.unwrap();
+    service
+        .command(AccountCommandRequest {
+            owner_id: owner,
+            owner_epoch: epoch.clone(),
+            command: AccountCommand::Cancel {
+                id: "synthetic-login".into(),
+            },
+        })
+        .await
+        .unwrap();
+    let _ = release.send(());
+    assert_eq!(
+        task.await.unwrap().err(),
+        Some(AccountError::AttemptExpired)
+    );
+    let state = service.state.lock().await;
+    assert!(state.saved.is_none());
+    assert_eq!(state.epoch, epoch);
+}

@@ -215,6 +215,8 @@ fn run_pre_commit(base: &Path) -> Result<()> {
             "--edition".to_string(),
             "2024".to_string(),
             "--check".to_string(),
+            "--config".to_string(),
+            "skip_children=true".to_string(),
         ];
         args.extend(
             paths
@@ -428,6 +430,76 @@ mod tests {
             "fn main( ){let value=1;}\n",
             "fn main() { let value = 2; }\n",
         );
+        assert_rejected_without_mutation(base, path, "rustfmt");
+    }
+
+    #[test]
+    fn pre_commit_accepts_formatted_staged_rust_module_owner_with_unstaged_children() {
+        let dir = repository();
+        let base = dir.path();
+        let directory = base.join("src with spaces");
+        fs::create_dir_all(&directory).expect("module directory");
+        fs::write(directory.join("child module.rs"), "pub fn child() {}\n").expect("path module");
+        fs::write(directory.join("sibling.rs"), "pub fn sibling() {}\n").expect("ordinary module");
+        git(base, &["add", "src with spaces"]);
+        git(base, &["commit", "-q", "-m", "chore: module baseline"]);
+        let path = "src with spaces/owner.rs";
+        stage_and_edit(
+            base,
+            path,
+            "#[path = \"child module.rs\"]\nmod child;\nmod sibling;\n\npub fn owner() {}\n",
+            "#[path = \"child module.rs\"]\nmod child;\nmod sibling;\npub fn owner( ){}\n",
+        );
+        let before_status = status(base);
+        let before_index = staged_blob(base, path).expect("module owner index");
+        let before_worktree = fs::read(base.join(path)).expect("module owner worktree");
+
+        run_pre_commit(base).expect("only the formatted staged owner is checked");
+
+        assert_eq!(
+            staged_blob(base, path).expect("module owner index"),
+            before_index
+        );
+        assert_eq!(
+            fs::read(base.join(path)).expect("module owner worktree"),
+            before_worktree
+        );
+        assert_eq!(status(base), before_status);
+    }
+
+    #[test]
+    fn pre_commit_rejects_staged_rust_child_even_when_its_worktree_is_formatted() {
+        let dir = repository();
+        let base = dir.path();
+        stage_and_edit(
+            base,
+            "src with spaces/owner.rs",
+            "#[path = \"child module.rs\"]\nmod child;\n",
+            "#[path = \"child module.rs\"]\nmod child;\n",
+        );
+        let path = "src with spaces/child module.rs";
+        stage_and_edit(base, path, "pub fn child( ){}\n", "pub fn child() {}\n");
+
+        assert_rejected_without_mutation(base, path, "rustfmt");
+    }
+
+    #[test]
+    fn pre_commit_rejects_staged_rust_module_owner_even_when_worktree_is_formatted() {
+        let dir = repository();
+        let base = dir.path();
+        let path = "src with spaces/owner.rs";
+        stage_and_edit(
+            base,
+            path,
+            "#[path = \"child module.rs\"]\nmod child;\npub fn owner( ){}\n",
+            "#[path = \"child module.rs\"]\nmod child;\n\npub fn owner() {}\n",
+        );
+        fs::write(
+            base.join("src with spaces/child module.rs"),
+            "pub fn child() {}\n",
+        )
+        .expect("unstaged path module");
+
         assert_rejected_without_mutation(base, path, "rustfmt");
     }
 

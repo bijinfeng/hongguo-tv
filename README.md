@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="./apps/site/public/brand/app-icon.png" width="88" height="88" alt="红果短剧图标">
-</p>
-
 <h1 align="center">红果短剧</h1>
 
 <p align="center">在电脑和电视上发现短剧，接着上次看到的地方继续看。</p>
