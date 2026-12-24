@@ -546,8 +546,11 @@ export function createSettings(options: SettingsOptions = {}): Settings {
         void load();
         return;
       }
+      const values = { ...current(), ...retryValues };
+      retryValues = {};
+      apply(values);
       error.set(undefined);
-      persist(failedKey(), { ...current(), ...retryValues });
+      persist(failedKey(), values);
     },
     flush() {
       return writes;
