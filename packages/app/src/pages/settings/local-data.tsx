@@ -1,19 +1,75 @@
-import { signal, type ViewRef } from 'nsh';
+import { effect, signal, untracked, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-longbridge';
-import { ConfirmDialog, focusClass, SettingsRow, SettingsSection } from '../../../../ui/src/index';
+import {
+  ConfirmDialog,
+  focusClass,
+  SettingsDivider,
+  SettingsRow,
+  SettingsSection,
+} from '../../../../ui/src/index';
+import { createPlaybackCacheState, formatPlaybackCacheBytes } from '../../playback-cache';
 
 import type { Store } from '../../store';
 
-/** Reset is the only local-data action we can confirm; no cache capacity is invented. */
 export function SettingsLocalData(props: { store: Store }) {
   const settings = props.store.settings;
+  const cache = createPlaybackCacheState();
   const confirm = signal(false);
   const pending = signal(false);
   const failed = signal(false);
   let source: ViewRef | undefined;
+  effect(() => {
+    untracked(() => void cache.refresh());
+  });
+  const cacheDescription = () => {
+    if (cache.loading()) return t('settings.localData.cacheReading');
+    const usage = cache.usage();
+    if (!usage) return t('settings.localData.cacheUnavailable');
+    const notice = cache.notice();
+    if (notice) return notice;
+    if (usage.used_bytes === 0) return t('settings.localData.cacheEmpty');
+    if (usage.reclaimable_entries > 0) {
+      return t('settings.localData.cacheReclaimable', { count: usage.reclaimable_entries });
+    }
+    return t('settings.localData.cacheInUse');
+  };
+  const cacheValue = () => {
+    const usage = cache.usage();
+    return usage ? formatPlaybackCacheBytes(usage.used_bytes) : '—';
+  };
+  const cacheAction = () => {
+    if (cache.clearing()) return t('settings.localData.cacheClearing');
+    return t('settings.localData.cacheClear');
+  };
+  const cacheError = () => cache.error() || undefined;
+  const canClear = () => {
+    const usage = cache.usage();
+    return !!usage && usage.reclaimable_entries > 0 && !cache.clearing();
+  };
   return (
     <SettingsSection title={t('settings.localData.title')}>
+      <SettingsRow
+        label={t('settings.localData.cacheTitle')}
+        description={cacheDescription()}
+        value={cacheValue()}
+        error={cacheError()}
+        onRetry={cacheError() ? () => void cache.retry() : undefined}
+        testID='settings-cache-row'
+      >
+        <Button
+          class={focusClass()}
+          variant='ghost'
+          size='sm'
+          testID='settings-cache-clear'
+          disabled={!canClear()}
+          onPress={() => void cache.clear()}
+          accessibilityLabel={cacheAction()}
+        >
+          {cacheAction()}
+        </Button>
+      </SettingsRow>
+      <SettingsDivider testID='settings-cache-divider' />
       <SettingsRow label={t('settings.localData.reset')} testID='settings-local-data-row'>
         <Button
           class={focusClass()}

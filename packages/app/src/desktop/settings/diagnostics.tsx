@@ -1,6 +1,8 @@
 import { t } from 'nsh/i18n';
-import { SettingsSection, SettingsToggleRow } from '../../../../ui/src/index';
+import { View } from 'nsh';
+import { SettingsSection, SettingsToggleRow, space } from '../../../../ui/src/index';
 import { diagnosticsAvailable } from '../../diagnostics';
+import { SettingsPlaybackDiagnostics } from '../../pages/settings/playback-diagnostics';
 
 import type { Store } from '../../store';
 
@@ -11,22 +13,25 @@ import type { Store } from '../../store';
 export function SettingsDiagnostics(props: { store: Store }) {
   const settings = props.store.settings;
   return (
-    <If when={diagnosticsAvailable()}>
-      <SettingsSection title={t('settings.diagnostics.title')}>
-        <SettingsToggleRow
-          label={t('settings.diagnostics.send')}
-          description={t('settings.diagnostics.sendDescription')}
-          rowTestID='settings-diagnostics-row'
-          testID='settings-diagnostics'
-          checked={settings.diagnosticsReporting()}
-          disabled={!settings.loaded()}
-          tv={false}
-          onChange={(checked) => {
-            void settings.setDiagnosticsReporting(checked);
-          }}
-          error={settings.failedKey() === 'diagnosticsReporting' ? settings.error() : undefined}
-        />
-      </SettingsSection>
-    </If>
+    <View style={{ gap: space('sm') }}>
+      <If when={diagnosticsAvailable()}>
+        <SettingsSection title={t('settings.diagnostics.title')}>
+          <SettingsToggleRow
+            label={t('settings.diagnostics.send')}
+            description={t('settings.diagnostics.sendDescription')}
+            rowTestID='settings-diagnostics-row'
+            testID='settings-diagnostics'
+            checked={settings.diagnosticsReporting()}
+            disabled={!settings.loaded()}
+            tv={false}
+            onChange={(checked) => {
+              void settings.setDiagnosticsReporting(checked);
+            }}
+            error={settings.failedKey() === 'diagnosticsReporting' ? settings.error() : undefined}
+          />
+        </SettingsSection>
+      </If>
+      <SettingsPlaybackDiagnostics store={props.store} />
+    </View>
   );
 }

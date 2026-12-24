@@ -16,6 +16,7 @@ enum Mode {
     Oversized,
     SlowFull,
     SlowRange,
+    Gated,
     Encoding,
 }
 struct Server {
@@ -23,6 +24,8 @@ struct Server {
     requests: Arc<AtomicUsize>,
     truncate: Arc<std::sync::atomic::AtomicBool>,
     started: Arc<tokio::sync::Notify>,
+    gate: Arc<tokio::sync::Notify>,
+    gate_started: Arc<tokio::sync::Notify>,
     task: tokio::task::JoinHandle<()>,
 }
 impl Drop for Server {
@@ -36,7 +39,15 @@ async fn origin_server(bytes: Vec<u8>, mode: Mode) -> Server {
     let requests = Arc::new(AtomicUsize::new(0));
     let truncate = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let started = Arc::new(tokio::sync::Notify::new());
-    let (count, signal, truncate_shared) = (requests.clone(), started.clone(), truncate.clone());
+    let gate = Arc::new(tokio::sync::Notify::new());
+    let gate_started = Arc::new(tokio::sync::Notify::new());
+    let (count, signal, truncate_shared, gate_shared, gate_started_shared) = (
+        requests.clone(),
+        started.clone(),
+        truncate.clone(),
+        gate.clone(),
+        gate_started.clone(),
+    );
     let bytes = Arc::new(bytes);
     let task = tokio::spawn(async move {
         let mut tasks = JoinSet::new();
@@ -44,7 +55,14 @@ async fn origin_server(bytes: Vec<u8>, mode: Mode) -> Server {
             tokio::select! {
                 connection = listener.accept() => {
                     let (mut socket, _) = connection.unwrap();
-                    let (bytes, count, signal, truncate) = (bytes.clone(), count.clone(), signal.clone(), truncate_shared.clone());
+                    let (bytes, count, signal, truncate, gate, gate_started) = (
+                        bytes.clone(),
+                        count.clone(),
+                        signal.clone(),
+                        truncate_shared.clone(),
+                        gate_shared.clone(),
+                        gate_started_shared.clone(),
+                    );
                     tasks.spawn(async move {
                         let mut request=Vec::new();let mut b=[0];
                         while request.len()<16384 && !request.ends_with(b"\r\n\r\n") {
@@ -64,6 +82,10 @@ async fn origin_server(bytes: Vec<u8>, mode: Mode) -> Server {
                         let range_header=if full{String::new()}else{format!("Content-Range: bytes {offset}-{end}/{}\r\n",bytes.len())};
                         let header=format!("HTTP/1.1 {status} Test\r\nConnection: close\r\nContent-Length: {length}\r\nETag: {etag}\r\n{extra}{range_header}\r\n");
                         if socket.write_all(header.as_bytes()).await.is_err(){return;}
+                        if matches!(mode, Mode::Gated) && n == 0 {
+                            gate_started.notify_one();
+                            gate.notified().await;
+                        }
                         if matches!(mode,Mode::SlowFull)&&range.is_none() || matches!(mode,Mode::SlowRange) {
                             let _=socket.write_all(&body[..body.len().min(16)]).await;
                             signal.notify_one();
@@ -89,6 +111,8 @@ async fn origin_server(bytes: Vec<u8>, mode: Mode) -> Server {
         requests,
         truncate,
         started,
+        gate,
+        gate_started,
         task,
     }
 }
@@ -263,6 +287,9 @@ segment.mp4
         .prepare_candidate(&candidate, &policy, MediaKind::Hls)
         .await
         .unwrap();
+    assert_eq!(prepared.content_length_bytes(), None);
+    let root_budget = store.cache_usage().used_bytes;
+    assert!(root_budget > 0);
     let path = store.publish(prepared).unwrap();
     assert!(path.ends_with(".m3u8"));
     let token = token_from(&path);
@@ -322,6 +349,7 @@ segment.mp4
             .unwrap();
         assert_eq!(resource.bytes(), expected.as_slice());
     }
+    assert!(store.cache_usage().used_bytes > root_budget);
 
     let rejected = store
         .lease(token)
@@ -332,6 +360,172 @@ segment.mp4
     assert!(matches!(store.lease(token), Err(PlaybackError::Expired)));
     drop(lease);
     assert_eq!(store.inner.budget.load(Ordering::Acquire), 0);
+}
+
+#[tokio::test]
+async fn cache_usage_tracks_range_and_file_budgets_and_releases_to_zero() {
+    for mode in [Mode::Range, Mode::Full] {
+        let bytes = mp4::tests::fixture(false, false);
+        let server = origin_server(bytes.clone(), mode).await;
+        let temp = Temp::new();
+        let store = MediaStore::for_loopback_tests(&temp.0, &server.origin).unwrap();
+        assert_eq!(store.cache_usage(), PlaybackCacheUsage::default());
+        assert_eq!(store.clear_idle(), PlaybackCacheClearResult::default());
+
+        let prepared = store
+            .prepare(model().select(&request()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(prepared.content_length_bytes(), Some(bytes.len() as u64));
+        let prepared_budget = store.cache_usage();
+        assert!(prepared_budget.used_bytes > 0);
+        assert_eq!(prepared_budget.reclaimable_entries, 0);
+
+        let path = store.publish(prepared).unwrap();
+        let token = token_from(&path);
+        let published = store.cache_usage();
+        assert_eq!(published.used_bytes, prepared_budget.used_bytes);
+        assert_eq!(published.reclaimable_entries, 0);
+        assert_eq!(store.clear_idle().removed_entries, 0);
+
+        let lease = store.lease(token).unwrap();
+        assert_eq!(lease.chunk(0, 15).await.unwrap(), bytes[..16]);
+        store
+            .inner
+            .entries
+            .lock()
+            .unwrap()
+            .get_mut(token)
+            .unwrap()
+            .accessed = Instant::now() - IDLE - Duration::from_secs(1);
+        assert_eq!(store.cache_usage().reclaimable_entries, 0);
+        assert_eq!(store.clear_idle().removed_entries, 0);
+        store.release(token).unwrap();
+        assert_eq!(store.cache_usage().used_bytes, published.used_bytes);
+        drop(lease);
+        assert_eq!(store.cache_usage().used_bytes, 0);
+    }
+}
+
+#[tokio::test]
+async fn manual_clear_reclaims_only_idle_entries_and_is_idempotent() {
+    let server = origin_server(mp4::tests::fixture(false, false), Mode::Full).await;
+    let temp = Temp::new();
+    let store = MediaStore::for_loopback_tests(&temp.0, &server.origin).unwrap();
+    let unrelated = store
+        .inner
+        .directory
+        .path
+        .parent()
+        .unwrap()
+        .join("unrelated");
+    fs::create_dir(&unrelated).unwrap();
+    fs::write(unrelated.join("keep"), b"keep").unwrap();
+    let prepared = store
+        .prepare(model().select(&request()).unwrap())
+        .await
+        .unwrap();
+    let path = store.publish(prepared).unwrap();
+    let token = token_from(&path);
+    let before = store.cache_usage();
+    assert!(before.used_bytes > 0);
+    assert_eq!(before.reclaimable_entries, 0);
+    assert_eq!(
+        fs::read_dir(&store.inner.directory.path).unwrap().count(),
+        2
+    );
+
+    store
+        .inner
+        .entries
+        .lock()
+        .unwrap()
+        .get_mut(token)
+        .unwrap()
+        .accessed = Instant::now() - IDLE - Duration::from_secs(1);
+    assert_eq!(store.cache_usage().reclaimable_entries, 1);
+    let cleared = store.clear_idle();
+    assert_eq!(cleared.removed_entries, 1);
+    assert_eq!(cleared.usage, PlaybackCacheUsage::default());
+    assert_eq!(store.clear_idle().removed_entries, 0);
+    assert!(matches!(store.lease(token), Err(PlaybackError::Expired)));
+    assert_eq!(
+        fs::read_dir(&store.inner.directory.path).unwrap().count(),
+        1
+    );
+    assert_eq!(fs::read(unrelated.join("keep")).unwrap(), b"keep");
+    fs::remove_dir_all(unrelated).unwrap();
+}
+
+#[tokio::test]
+async fn active_readers_survive_manual_clear_until_their_final_lease_ends() {
+    let bytes = mp4::tests::fixture(false, false);
+    let server = origin_server(bytes.clone(), Mode::Range).await;
+    let temp = Temp::new();
+    let store = MediaStore::for_loopback_tests(&temp.0, &server.origin).unwrap();
+    let prepared = store
+        .prepare(model().select(&request()).unwrap())
+        .await
+        .unwrap();
+    let path = store.publish(prepared).unwrap();
+    let token = token_from(&path);
+    let first = store.lease(token).unwrap();
+    let second = store.lease(token).unwrap();
+    store
+        .inner
+        .entries
+        .lock()
+        .unwrap()
+        .get_mut(token)
+        .unwrap()
+        .accessed = Instant::now() - IDLE - Duration::from_secs(1);
+    assert_eq!(store.cache_usage().reclaimable_entries, 0);
+    assert_eq!(store.clear_idle().removed_entries, 0);
+    drop(first);
+    assert_eq!(store.cache_usage().reclaimable_entries, 0);
+    assert_eq!(second.chunk(0, 15).await.unwrap(), bytes[..16]);
+    store
+        .inner
+        .entries
+        .lock()
+        .unwrap()
+        .get_mut(token)
+        .unwrap()
+        .accessed = Instant::now() - IDLE - Duration::from_secs(1);
+    assert_eq!(store.cache_usage().reclaimable_entries, 0);
+    drop(second);
+    let after = store.cache_usage();
+    assert_eq!(after.reclaimable_entries, 1);
+    assert!(after.used_bytes > 0);
+    let cleared = store.clear_idle();
+    assert_eq!(cleared.removed_entries, 1);
+    assert_eq!(cleared.usage.used_bytes, 0);
+}
+
+#[tokio::test]
+async fn clear_during_preparation_does_not_cancel_or_invalidate_the_later_handle() {
+    let bytes = mp4::tests::fixture(false, false);
+    let server = origin_server(bytes.clone(), Mode::Gated).await;
+    let temp = Temp::new();
+    let store = MediaStore::for_loopback_tests(&temp.0, &server.origin).unwrap();
+    let preparing = {
+        let store = store.clone();
+        tokio::spawn(async move { store.prepare(model().select(&request()).unwrap()).await })
+    };
+    timeout(Duration::from_secs(2), server.gate_started.notified())
+        .await
+        .unwrap();
+    assert_eq!(store.clear_idle().removed_entries, 0);
+    assert!(!preparing.is_finished());
+    server.gate.notify_one();
+    let prepared = timeout(Duration::from_secs(2), preparing)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    let path = store.publish(prepared).unwrap();
+    let lease = store.lease(token_from(&path)).unwrap();
+    assert_eq!(lease.chunk(0, 15).await.unwrap(), bytes[..16]);
 }
 
 #[tokio::test]

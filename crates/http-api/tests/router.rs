@@ -45,6 +45,22 @@ async fn status_is_honest_about_capabilities() {
         serde_json::from_slice(&to_bytes(response.into_body(), 32768).await.unwrap()).unwrap();
     assert_eq!(value["ok"], false);
     assert_eq!(value["code"], "CORE_NOT_IMPLEMENTED");
+    for (path, method, headers, body) in [
+        ("/api/v1/play/cache", "GET", vec![], ""),
+        (
+            "/api/v1/play/cache/clear",
+            "POST",
+            vec![("content-type", "application/json")],
+            "{}",
+        ),
+    ] {
+        let response = request(path, method, &headers, body).await;
+        assert_eq!(response.status(), StatusCode::NOT_IMPLEMENTED);
+        let value: serde_json::Value =
+            serde_json::from_slice(&to_bytes(response.into_body(), 32768).await.unwrap()).unwrap();
+        assert_eq!(value["ok"], false);
+        assert_eq!(value["code"], "CORE_NOT_IMPLEMENTED");
+    }
 }
 #[tokio::test]
 async fn rejects_rebinding_cross_site_and_unbounded_writes() {

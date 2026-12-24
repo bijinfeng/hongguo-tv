@@ -24,12 +24,12 @@ impl BridgeFixture {
                 library: LibraryStore::open(dir.join("guest.sqlite3"))
                     .await
                     .map_err(library_error)?,
-                playback: PlaybackService::with_backend(
+                playback: Some(PlaybackService::with_backend(
                     std::sync::Arc::new(HongguoPlaybackBackend::new(
                         PlaybackClient::for_loopback_tests(&origin).map_err(playback_error)?,
                     )),
                     MediaStore::for_loopback_tests(&dir, &origin).map_err(playback_error)?,
-                ),
+                )),
             };
             Session::with_services(services).await
         });
@@ -44,7 +44,14 @@ impl BridgeFixture {
     /// Observe the core's real lease boundary through an exported class argument.
     pub fn has_media(session: Instance<NativeSession>, path: String) -> bool {
         session.with(|session| {
-            token(&path).is_some_and(|token| session.session.services.playback.lease(token).is_ok())
+            token(&path).is_some_and(|token| {
+                session
+                    .session
+                    .services
+                    .playback
+                    .as_ref()
+                    .is_some_and(|playback| playback.lease(token).is_ok())
+            })
         })
     }
 }

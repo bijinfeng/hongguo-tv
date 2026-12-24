@@ -180,6 +180,10 @@ impl Fixture {
         let value = json_body(response).await;
         assert_eq!(value["data"]["vid"], "22");
         assert_eq!(value["data"]["quality"], "720P");
+        assert_eq!(
+            value["data"]["content_length_bytes"],
+            media_bytes().len() as u64
+        );
         assert!(!value.to_string().contains("secret"));
         value["data"]["path"].as_str().unwrap().into()
     }
@@ -329,6 +333,7 @@ async fn hls_playlist_children_and_range_bytes_flow_through_http_without_exposin
     assert_eq!(response.status(), StatusCode::OK);
     let value = json_body(response).await;
     assert_eq!(value["data"]["video_codec"], "hevc");
+    assert!(value["data"].get("content_length_bytes").is_none());
     assert!(!value.to_string().contains("secret"));
     let root_path = value["data"]["path"].as_str().unwrap().to_owned();
     assert!(root_path.ends_with(".m3u8"));
@@ -1100,9 +1105,112 @@ async fn policy_capabilities_validation_and_contracts_match_actual_assembly() {
     }
     let doc = serde_json::to_value(hongguo_http_api::openapi()).unwrap();
     assert!(doc["paths"]["/api/v1/play/info"]["get"].is_object());
+    assert!(doc["paths"]["/api/v1/play/cache"]["get"].is_object());
+    assert!(doc["paths"]["/api/v1/play/cache/clear"]["post"].is_object());
     assert!(doc["paths"]["/api/v1/play/release"]["post"].is_object());
     assert!(doc["paths"]["/minireel-proxy/media/{token}"]["head"].is_object());
     assert!(doc["components"]["schemas"]["PlayInfo"]["properties"]["quality"].is_object());
+    assert!(
+        doc["components"]["schemas"]["PlayInfo"]["properties"]["content_length_bytes"].is_object()
+    );
+    assert!(doc["components"]["schemas"]["PlaybackCacheResponse"].is_object());
+    assert!(doc["components"]["schemas"]["PlaybackCacheClearRequest"].is_object());
+}
+
+#[tokio::test]
+async fn cache_maintenance_is_truthful_strict_and_isolated_from_media_secrets() {
+    let f = Fixture::new(SourceMode::Ready).await;
+    let empty = f.call("GET", "/api/v1/play/cache", &[], "").await;
+    assert_eq!(empty.status(), StatusCode::OK);
+    assert_eq!(empty.headers()["cache-control"], "no-store");
+    let empty = json_body(empty).await;
+    assert_eq!(
+        empty["data"],
+        json!({"used_bytes": 0, "reclaimable_entries": 0})
+    );
+
+    let path = f.resolve().await;
+    let response = f.call("GET", "/api/v1/play/cache", &[], "").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["cache-control"], "no-store");
+    let live = json_body(response).await;
+    assert!(live["data"]["used_bytes"].as_u64().unwrap() > 0);
+    assert_eq!(live["data"]["reclaimable_entries"], 0);
+    assert!(!live.to_string().contains("secret"));
+    assert!(!live.to_string().contains("/minireel-proxy/"));
+
+    for (method, path, headers, body) in [
+        (
+            "POST",
+            "/api/v1/play/cache",
+            vec![("content-type", "application/json")],
+            "{}",
+        ),
+        ("GET", "/api/v1/play/cache/clear", vec![], ""),
+        ("GET", "/api/v1/play/cache?extra=1", vec![], ""),
+        (
+            "POST",
+            "/api/v1/play/cache/clear?extra=1",
+            vec![("content-type", "application/json")],
+            "{}",
+        ),
+        (
+            "POST",
+            "/api/v1/play/cache/clear",
+            vec![("content-type", "application/json")],
+            r#"{"force":true}"#,
+        ),
+        (
+            "POST",
+            "/api/v1/play/cache/clear",
+            vec![("content-type", "application/json")],
+            "[]",
+        ),
+    ] {
+        let response = f.call(method, path, &headers, body).await;
+        assert!(
+            response.status().is_client_error(),
+            "{method} {path} body={body} returned {}",
+            response.status(),
+        );
+        assert_eq!(response.headers()["cache-control"], "no-store");
+    }
+    assert_eq!(
+        json_body(f.call("GET", "/api/v1/play/cache", &[], "").await).await["data"],
+        live["data"]
+    );
+
+    for _ in 0..2 {
+        let response = f
+            .call(
+                "POST",
+                "/api/v1/play/cache/clear",
+                &[("content-type", "application/json")],
+                "{}",
+            )
+            .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        let cleared = json_body(response).await;
+        assert_eq!(cleared["data"]["removed_entries"], 0);
+        assert_eq!(cleared["data"]["usage"], live["data"]);
+        assert!(!cleared.to_string().contains("secret"));
+    }
+
+    let release = f
+        .call(
+            "POST",
+            "/api/v1/play/release",
+            &[("content-type", "application/json")],
+            &json!({"path": path}).to_string(),
+        )
+        .await;
+    assert_eq!(release.status(), StatusCode::OK);
+    let released = json_body(f.call("GET", "/api/v1/play/cache", &[], "").await).await;
+    assert_eq!(
+        released["data"],
+        json!({"used_bytes": 0, "reclaimable_entries": 0})
+    );
 }
 #[tokio::test]
 async fn dropping_an_inflight_body_cancels_upstream_and_releases_its_lease() {

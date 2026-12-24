@@ -2,7 +2,9 @@
 
 use futures_util::StreamExt;
 use hongguo_core::playback::PlayInfo;
-use hongguo_media::{MediaLease, MediaStore, PreparedMedia};
+use hongguo_media::{
+    MediaLease, MediaStore, PlaybackCacheClearResult, PlaybackCacheUsage, PreparedMedia,
+};
 use hongguo_provider_runtime::playback::{PlaybackBackend, PlaybackError, PlaybackRequest};
 use std::{
     collections::HashMap,
@@ -250,6 +252,7 @@ impl PlaybackService {
             video_codec: prepared.media.codec().into(),
             quality: prepared.quality,
             qualities: prepared.qualities,
+            content_length_bytes: prepared.media.content_length_bytes(),
         })
     }
 
@@ -261,6 +264,16 @@ impl PlaybackService {
     /// Idempotently release one caller's opaque handle.
     pub fn release(&self, token: &str) -> Result<(), PlaybackError> {
         self.inner.media.release(token)
+    }
+
+    /// Read the live media budget and reclaimable idle handles without caching a second copy.
+    pub fn cache_usage(&self) -> PlaybackCacheUsage {
+        self.inner.media.cache_usage()
+    }
+
+    /// Reclaim only idle unread handles, preserving live playback and pending preparation.
+    pub fn clear_idle_cache(&self) -> PlaybackCacheClearResult {
+        self.inner.media.clear_idle()
     }
 
     /// Cancel every pending job and stop new resolution and media reads.

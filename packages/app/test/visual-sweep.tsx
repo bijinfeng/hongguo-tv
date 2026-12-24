@@ -10,10 +10,48 @@ import {
 import { open } from './open';
 import { tvInsets } from '../src/shell/tv-layout';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
+import { PLAYBACK_DIAGNOSTICS_STORAGE_KEY } from '../src/playback-diagnostics';
 import { layoutContains } from './layout-geometry';
 
-/** Browser visual sweeps assert Chinese labels; store the language so the Web host's locale cannot change them. */
-const chineseStorage = { [SETTINGS_STORAGE_KEY]: JSON.stringify({ language: 'zh' }) };
+/**
+ * Browser visual sweeps assert Chinese labels and photograph the populated diagnostics readout;
+ * store both so the Web host's locale or a fresh storage cannot change them.
+ */
+const chineseStorage = {
+  [SETTINGS_STORAGE_KEY]: JSON.stringify({ language: 'zh' }),
+  [PLAYBACK_DIAGNOSTICS_STORAGE_KEY]: JSON.stringify({
+    version: 1,
+    sessions: [
+      {
+        started_at: 1_735_000_000_000,
+        recorded_at: 1_735_000_060_000,
+        provider_id: 'hongguo',
+        quality: '1080P',
+        video_codec: 'hevc',
+        width: 1080,
+        height: 1920,
+        duration_ms: 45_000,
+        prepare_ms: 1_760,
+        load_ms: 801,
+        content_length_bytes: 7_500_000,
+        dropped_frames: 0,
+        total_frames: 100,
+        status: 'ended',
+      },
+      {
+        started_at: 1_734_999_000_000,
+        recorded_at: 1_734_999_020_000,
+        provider_id: 'hongguo',
+        prepare_ms: 1_200,
+        load_ms: 800,
+        status: 'failed',
+        failure_stage: 'playback',
+        failure_code: 'VIDEO_UNKNOWN_ERROR',
+        failure_message: '播放器返回错误',
+      },
+    ],
+  }),
+};
 
 type Screen = {
   name: string;
@@ -137,6 +175,11 @@ const screens: Screen[] = [
     name: 'settings-local-data',
     open: (app) => settings(app, 'local-data'),
     ready: 'id:settings-local-data-row',
+  },
+  {
+    name: 'settings-diagnostics',
+    open: (app) => settings(app, 'diagnostics'),
+    ready: 'id:settings-playback-diagnostics',
   },
   {
     name: 'about',
@@ -283,6 +326,16 @@ export function registerDesktopVisualSweep(
           fits('nav-account');
           fits('nav-theme');
           await capture(screen.name);
+          if (screen.name === 'player') {
+            await app.hover('id:player-media-frame').catch(() => {});
+            await app.waitFor('id:player-diagnostics-open', { timeout: 8_000 });
+            await app.press('id:player-diagnostics-open');
+            await app.waitFor('id:player-diagnostics-panel');
+            fits('player-diagnostics-panel');
+            await capture('player-diagnostics');
+            await app.keyboard.press('escape');
+            await app.waitFor('id:player-diagnostics-panel', { state: 'gone' });
+          }
           if (screen.name === 'history' && app.enabled('id:history-manage')) {
             await app.press('id:history-manage');
             await app.press('id:history-clear');
@@ -299,6 +352,7 @@ export function registerDesktopVisualSweep(
             for (const [name, id, tab] of [
               ['playback', 'settings-autoplay-row', 'playback'],
               ['local-data', 'settings-local-data-row', 'local-data'],
+              ['diagnostics', 'settings-playback-diagnostics', 'diagnostics'],
               ['about', 'settings-about', 'about'],
             ]) {
               await app.press(`id:settings-tab-${tab}`);
@@ -321,6 +375,7 @@ export function registerDesktopVisualSweep(
                 await app.wait(80);
               }
               fits(id);
+              if (tab === 'local-data') fits('settings-cache-row');
               await capture(`settings-${name}`);
             }
           }
@@ -498,6 +553,13 @@ export function registerVisualSweep(
             await app.press('id:player-more');
             await app.waitFor('label:关闭播放设置');
             if (artifacts) await app.screenshot(`${artifacts}/tv-player-settings-${scheme}.png`);
+            await app.press('id:player-diagnostics-entry');
+            await app.waitFor('id:player-diagnostics-panel');
+            if (artifacts) {
+              await app.screenshot(`${artifacts}/tv-player-diagnostics-${scheme}.png`);
+            }
+            await app.press('label:关闭播放诊断');
+            await app.waitFor('id:player-diagnostics-panel', { state: 'gone' });
             await app.press('label:关闭播放设置');
           }
           if (screen.name === 'search' && app.shows('id:clear-recent-searches')) {
@@ -507,6 +569,8 @@ export function registerVisualSweep(
             await app.press('id:clear-recent-confirm-cancel');
           }
           if (screen.name === 'settings-local-data') {
+            expect(app.shows('id:settings-cache-row')).toBe(true);
+            expect(app.shows('id:settings-cache-divider')).toBe(true);
             await app.press('id:settings-panel-playback');
             await app.waitFor('id:settings-autoplay');
             await app.press('id:settings-autoplay');
@@ -802,6 +866,13 @@ export function registerLocalizationSweep(
         fits('player-quality');
         fits('player-rate');
         fits('player-volume');
+        fits('player-diagnostics-open');
+        await app.press('id:player-diagnostics-open');
+        await app.waitFor('id:player-diagnostics-panel');
+        fits('player-diagnostics-panel');
+        await capture('player-diagnostics');
+        await app.keyboard.press('escape');
+        await app.waitFor('id:player-diagnostics-panel', { state: 'gone' });
       }
       await capture('player');
     } catch (error) {

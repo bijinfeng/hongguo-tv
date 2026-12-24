@@ -373,6 +373,11 @@ pub fn router_with_provider_service(
         )
         .route("/api/v1/series/detail", get(catalog::detail))
         .route("/api/v1/play/info", get(playback::info))
+        .route("/api/v1/play/cache", get(playback::cache))
+        .route(
+            "/api/v1/play/cache/clear",
+            axum::routing::post(playback::cache_clear),
+        )
         .route(
             "/api/v1/play/release",
             axum::routing::post(playback::release),
@@ -480,6 +485,8 @@ pub fn router_with_provider_service(
         search_history::get,
         search_history::change,
         playback::info,
+        playback::cache,
+        playback::cache_clear,
         playback::release,
         playback::media,
         playback::head_media,
@@ -617,6 +624,11 @@ pub fn router_with_provider_service(
         playback::ReleaseRequest,
         playback::ReleaseResponse,
         playback::ReleaseResult,
+        playback::PlaybackCacheUsageDto,
+        playback::PlaybackCacheResponse,
+        playback::PlaybackCacheClearRequest,
+        playback::PlaybackCacheClearResultDto,
+        playback::PlaybackCacheClearResponse,
         hongguo_core::playback::PlayInfo,
         hongguo_core::library::Entry,
         hongguo_core::library::Library,

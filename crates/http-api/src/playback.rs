@@ -6,13 +6,17 @@ use axum::{
         Path, Query, State,
         rejection::{JsonRejection, QueryRejection},
     },
-    http::{HeaderMap, Method, StatusCode, header},
+    http::{HeaderMap, Method, StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
 use hongguo_core::playback::{MediaKind, PlayInfo};
-use hongguo_media::ByteRange;
+use hongguo_media::{ByteRange, PlaybackCacheClearResult, PlaybackCacheUsage};
 use hongguo_provider_runtime::playback::{PlaybackError, PlaybackRequest};
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize, Deserializer, Serialize,
+    de::{IgnoredAny, MapAccess, Visitor},
+};
+use std::fmt;
 use utoipa::ToSchema;
 
 #[derive(Deserialize)]
@@ -56,6 +60,78 @@ pub struct ReleaseResponse {
 pub struct ReleaseResult {
     /// Always true after accepting a valid local path.
     pub released: bool,
+}
+/// Live process-local playback-media budget and idle-entry count.
+#[derive(Serialize, ToSchema)]
+pub struct PlaybackCacheUsageDto {
+    /// Bytes currently accounted by the playback media store.
+    pub used_bytes: u64,
+    /// Idle unread entries eligible for immediate cleanup.
+    pub reclaimable_entries: u64,
+}
+impl From<PlaybackCacheUsage> for PlaybackCacheUsageDto {
+    fn from(value: PlaybackCacheUsage) -> Self {
+        Self {
+            used_bytes: value.used_bytes,
+            reclaimable_entries: value.reclaimable_entries,
+        }
+    }
+}
+/// Successful playback-cache usage snapshot.
+#[derive(Serialize, ToSchema)]
+pub struct PlaybackCacheResponse {
+    /// Always true.
+    pub ok: bool,
+    /// Accounted bytes and reclaimable idle-entry count.
+    pub data: PlaybackCacheUsageDto,
+}
+/// Empty cleanup request; unknown fields are rejected before any state changes.
+#[derive(Default, ToSchema)]
+#[non_exhaustive]
+pub struct PlaybackCacheClearRequest {}
+impl<'de> Deserialize<'de> for PlaybackCacheClearRequest {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct EmptyObject;
+        impl<'de> Visitor<'de> for EmptyObject {
+            type Value = PlaybackCacheClearRequest;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("an empty JSON object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                if map.next_key::<IgnoredAny>()?.is_some() {
+                    return Err(serde::de::Error::custom("unexpected field"));
+                }
+                Ok(PlaybackCacheClearRequest {})
+            }
+        }
+        deserializer.deserialize_map(EmptyObject)
+    }
+}
+/// Result of one idempotent idle-cache cleanup.
+#[derive(Serialize, ToSchema)]
+pub struct PlaybackCacheClearResultDto {
+    /// Entries removed by this request.
+    pub removed_entries: u64,
+    /// Immediate snapshot after cleanup.
+    pub usage: PlaybackCacheUsageDto,
+}
+impl From<PlaybackCacheClearResult> for PlaybackCacheClearResultDto {
+    fn from(value: PlaybackCacheClearResult) -> Self {
+        Self {
+            removed_entries: value.removed_entries,
+            usage: value.usage.into(),
+        }
+    }
+}
+/// Successful idle-cache cleanup.
+#[derive(Serialize, ToSchema)]
+pub struct PlaybackCacheClearResponse {
+    /// Always true.
+    pub ok: bool,
+    /// Removed count and post-cleanup snapshot.
+    pub data: PlaybackCacheClearResultDto,
 }
 
 #[utoipa::path(get,path="/api/v1/play/info",
@@ -130,6 +206,61 @@ pub(crate) async fn release(
         .into_response(),
         Err(error) => error_response(error),
     }
+}
+
+#[utoipa::path(get,path="/api/v1/play/cache",
+responses((status=200,body=PlaybackCacheResponse),(status=400,body=ApiError),(status=405,body=ApiError),(status=501,body=ApiError),(status=500,body=ApiError)))]
+pub(crate) async fn cache(State(state): State<ApiState>, uri: Uri) -> Response {
+    let Some(service) = state.playback else {
+        return unavailable().await;
+    };
+    let result = if uri.query().is_some() {
+        Err(PlaybackError::InvalidInput)
+    } else {
+        Ok(service.cache_usage())
+    };
+    let mut response = match result {
+        Ok(usage) => Json(PlaybackCacheResponse {
+            ok: true,
+            data: usage.into(),
+        })
+        .into_response(),
+        Err(error) => error_response(error),
+    };
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    response
+}
+#[utoipa::path(post,path="/api/v1/play/cache/clear",request_body=PlaybackCacheClearRequest,
+responses((status=200,body=PlaybackCacheClearResponse),(status=400,body=ApiError),(status=405,body=ApiError),(status=413,body=ApiError),(status=415,body=ApiError),(status=501,body=ApiError),(status=500,body=ApiError)))]
+pub(crate) async fn cache_clear(
+    State(state): State<ApiState>,
+    uri: Uri,
+    payload: Result<Json<PlaybackCacheClearRequest>, JsonRejection>,
+) -> Response {
+    let Some(service) = state.playback else {
+        return unavailable().await;
+    };
+    let result = (|| {
+        if uri.query().is_some() {
+            return Err(PlaybackError::InvalidInput);
+        }
+        let Json(_) = payload.map_err(|_| PlaybackError::InvalidInput)?;
+        Ok(service.clear_idle_cache())
+    })();
+    let mut response = match result {
+        Ok(result) => Json(PlaybackCacheClearResponse {
+            ok: true,
+            data: result.into(),
+        })
+        .into_response(),
+        Err(error) => error_response(error),
+    };
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    response
 }
 fn valid_token(token: &str) -> bool {
     token.len() == 64

@@ -1670,6 +1670,144 @@
         }
       }
     },
+    "/api/v1/play/cache": {
+      "get": {
+        "tags": [
+          "playback"
+        ],
+        "operationId": "cache",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackCacheResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/play/cache/clear": {
+      "post": {
+        "tags": [
+          "playback"
+        ],
+        "operationId": "cache_clear",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackCacheClearRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackCacheClearResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/play/info": {
       "get": {
         "tags": [
@@ -5992,6 +6130,15 @@
           "qualities"
         ],
         "properties": {
+          "content_length_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Complete representation bytes when the host knows one bounded total length.",
+            "minimum": 0
+          },
           "path": {
             "type": "string",
             "description": "Same-service opaque media route."
@@ -6036,6 +6183,88 @@
           "ok": {
             "type": "boolean",
             "description": "Always true."
+          }
+        }
+      },
+      "PlaybackCacheClearRequest": {
+        "type": "object",
+        "description": "Empty cleanup request; unknown fields are rejected before any state changes."
+      },
+      "PlaybackCacheClearResponse": {
+        "type": "object",
+        "description": "Successful idle-cache cleanup.",
+        "required": [
+          "ok",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PlaybackCacheClearResultDto",
+            "description": "Removed count and post-cleanup snapshot."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Always true."
+          }
+        }
+      },
+      "PlaybackCacheClearResultDto": {
+        "type": "object",
+        "description": "Result of one idempotent idle-cache cleanup.",
+        "required": [
+          "removed_entries",
+          "usage"
+        ],
+        "properties": {
+          "removed_entries": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Entries removed by this request.",
+            "minimum": 0
+          },
+          "usage": {
+            "$ref": "#/components/schemas/PlaybackCacheUsageDto",
+            "description": "Immediate snapshot after cleanup."
+          }
+        }
+      },
+      "PlaybackCacheResponse": {
+        "type": "object",
+        "description": "Successful playback-cache usage snapshot.",
+        "required": [
+          "ok",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PlaybackCacheUsageDto",
+            "description": "Accounted bytes and reclaimable idle-entry count."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Always true."
+          }
+        }
+      },
+      "PlaybackCacheUsageDto": {
+        "type": "object",
+        "description": "Live process-local playback-media budget and idle-entry count.",
+        "required": [
+          "used_bytes",
+          "reclaimable_entries"
+        ],
+        "properties": {
+          "reclaimable_entries": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Idle unread entries eligible for immediate cleanup.",
+            "minimum": 0
+          },
+          "used_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes currently accounted by the playback media store.",
+            "minimum": 0
           }
         }
       },

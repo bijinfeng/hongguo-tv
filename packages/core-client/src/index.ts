@@ -48,6 +48,13 @@ export type {
   NotificationQuery,
   NotificationSnapshot,
 } from '../../contracts/src/index';
+export {
+  clearPlaybackCache,
+  readPlaybackCache,
+  validPlaybackCacheClearResult,
+  validPlaybackCacheUsage,
+} from './playback-cache';
+export type { PlaybackCacheClearResult, PlaybackCacheUsage } from './playback-cache';
 
 /** One host-owned transport; shared pages never import native modules. */
 export interface CoreTransport {
@@ -211,12 +218,23 @@ export const play = async (
       console.warn('Playback identity rejected at client response');
       throw new CoreError('视频来源与所选集数不一致，请重试', 'PLAYBACK_IDENTITY_MISMATCH', 409);
     }
-    return { ...info, url, release };
+    const contentLength = playbackContentLength(info.content_length_bytes);
+    const normalized: PlayInfo = { ...info };
+    if (contentLength === undefined) delete normalized.content_length_bytes;
+    else normalized.content_length_bytes = contentLength;
+    return { ...normalized, url, release };
   } catch (error) {
     await release().catch(() => console.warn('Rejected playback resource release failed'));
     throw error;
   }
 };
+function playbackContentLength(value: unknown): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new CoreError('播放信息无效，请重试', 'PLAYBACK_RESPONSE_INVALID', 502);
+  }
+  return value;
+}
 const mediaPath = /^\/minireel-proxy\/media\/[a-f0-9]{64}(?:\.m3u8)?$/;
 export function mediaURL(path: string) {
   return resolvedMediaURL(path, currentTransport().mediaOrigin);

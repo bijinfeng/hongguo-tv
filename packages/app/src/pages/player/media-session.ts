@@ -15,6 +15,10 @@ export interface MediaLeaseSink {
   qualities: { set(value: string[]): void };
   /** The stage should forget the old video element before a new source prepares. */
   onPending: () => void;
+  /** The prepared representation is ready to bind to the current playback diagnostics session. */
+  onReady?: (info: Media, revision: number) => void;
+  /** Preparation failed before the video host loaded anything. */
+  onPrepareFailed?: (reason: unknown) => void;
   /** The stage should show its controls after a preparation failure. */
   onFailed: () => void;
 }
@@ -39,6 +43,7 @@ export function createMediaLease(sink: MediaLeaseSink) {
       sink.qualities.set(info.qualities ?? []);
       sink.preparing.set(false);
       sink.buffering.set(true);
+      sink.onReady?.(info, revision);
     },
     failed(reason) {
       const failure = reason instanceof CoreError ? reason : undefined;
@@ -59,6 +64,7 @@ export function createMediaLease(sink: MediaLeaseSink) {
           : errorMessage(reason, 'errors.operation.playback'),
       );
       sink.onFailed();
+      sink.onPrepareFailed?.(reason);
     },
     release(info) {
       void info

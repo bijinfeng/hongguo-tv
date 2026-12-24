@@ -524,7 +524,10 @@ fn prepare_project(
         "capabilities".to_string(),
         json!({
             "network": { "hosts": ["*"] },
-            "openUrl": { "schemes": ["https"] }
+            "openUrl": { "schemes": ["https"] },
+            // The headless host handlers stand in for the embedding app; grant the same
+            // diagnostics channels the TV manifest exposes so consent/report paths are testable.
+            "host": ["diagnostics.report", "diagnostics.consent"]
         }),
     );
     if preview_remote_keys {
