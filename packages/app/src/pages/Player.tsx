@@ -25,10 +25,23 @@ import {
   playbackSuccessor,
   retainBackgroundPlayback,
 } from '../playback';
-import { dramaIdentity, episodeIdentity as contentEpisodeIdentity } from '../content-identity';
+import {
+  dramaIdentity,
+  episodeIdentity as contentEpisodeIdentity,
+  providerId,
+} from '../content-identity';
+import { createPersonalRowFocus } from '../business-row';
 import { type LocalizedText, resolveText, text } from '../i18n';
 import { windowFocused } from '../window-visibility';
 import { createPlayerStatistics } from './player/statistics';
+import {
+  playbackDiagnosticErrorCode,
+  playbackDiagnosticFailureMessage,
+  playbackDiagnosticRows,
+  type PlaybackDiagnosticSession,
+} from '../playback-diagnostics';
+import { PlaybackDiagnosticsReadout, PlaybackDiagnosticsRule } from '../playback-diagnostics-view';
+import { subscribePlaybackTelemetry } from './player/playback-telemetry';
 import { actorName, dramaTitle } from '../content-labels';
 import { createMediaLease } from './player/media-session';
 import { watchContentType } from '../watch-statistics';
@@ -65,6 +78,7 @@ import { PlayerEpisodeRail, type PlayerEpisodeRailProps } from './player/PlayerE
 import { PlayerVolume } from './player/PlayerVolume';
 import {
   fullScreenPictureHeight,
+  pictureEdgeMask,
   playerEpisodeColumns,
   playerEpisodeLabelWidth,
   playerGutter,
@@ -75,6 +89,7 @@ import {
   theatrePictureHeight,
 } from './player/layout';
 import {
+  Activity,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -128,6 +143,92 @@ function TvControlButton(props: {
   );
 }
 
+/**
+ * The read-only live summary floating over the picture: a translucent, blurred HUD that leaves
+ * the playing media visible behind it instead of taking over a whole sheet.
+ */
+function PlayerDiagnosticsOverlay(props: {
+  rows: () => ReturnType<typeof playbackDiagnosticRows>;
+  region: boolean;
+  metrics: { top: number; left: number; width: number; maxHeight: number };
+  onClose: () => void;
+  closeRef?: (ref: ViewRef) => void;
+}) {
+  return (
+    <ThemeScope
+      appearance='dark'
+      testID='player-diagnostics-overlay'
+      class='bg-cinema/70 overflow-hidden'
+      style={{
+        position: 'absolute',
+        top: props.metrics.top,
+        left: props.metrics.left,
+        width: props.metrics.width,
+        maxHeight: props.metrics.maxHeight,
+        borderRadius: radius('lg'),
+        borderWidth: border,
+        borderColor: token('cinema-active'),
+        backdropFilter: cinemaBackdropFilter,
+        zIndex: 20,
+      }}
+    >
+      <View
+        class='flex-row items-center justify-between'
+        style={{
+          paddingLeft: space('sm'),
+          paddingRight: space('xxs'),
+          paddingVertical: space('xxs'),
+          gap: space('sm'),
+        }}
+      >
+        <CinemaText
+          testID='player-diagnostics-title'
+          variant='stage-info'
+          headingLevel={2}
+          lines={1}
+        >
+          {t('player.diagnostics.title')}
+        </CinemaText>
+        <CinemaButton
+          testID='player-diagnostics-close'
+          label={t('player.diagnostics.close')}
+          icon={X}
+          iconOnly
+          quiet
+          buttonRef={props.closeRef}
+          onPress={props.onClose}
+        />
+      </View>
+      <PlaybackDiagnosticsRule cinema />
+      <Scroll
+        testID='player-diagnostics-panel'
+        class='shrink min-h-0'
+        contentStyle={{ padding: space('sm'), gap: space('sm') }}
+        focusable={props.region}
+        role={props.region ? 'region' : undefined}
+        accessibilityLabel={props.region ? t('player.diagnostics.title') : undefined}
+      >
+        <If
+          when={props.rows().length > 0}
+          else={
+            <UiText role='meta' tone='cinema'>
+              {t('player.diagnostics.empty')}
+            </UiText>
+          }
+        >
+          <PlaybackDiagnosticsReadout
+            rows={props.rows}
+            idPrefix='player-diagnostic'
+            valueIdPrefix='player-diagnostic-value'
+            cinema
+            compact
+          />
+        </If>
+      </Scroll>
+    </ThemeScope>
+  );
+}
+
 export function Player(props: {
   drama: Drama;
   episode: Episode;
@@ -160,6 +261,8 @@ export function Player(props: {
     seasons.cancelNext();
   };
   const media = signal<Representation | undefined>(undefined);
+  /** The loaded picture's natural aspect (width ÷ height), once the host reported it. */
+  const pictureAspect = signal<number | undefined>(undefined);
   const preparing = signal(true);
   const loaded = signal(false);
   const advancing = signal(false);
@@ -193,6 +296,7 @@ export function Player(props: {
   const seekStep = () => props.store.settings.seekStep();
   const panel = signal(false);
   const more = signal(false);
+  const diagnosticsOpen = signal(false);
   const railOpen = signal(true);
   const menuOpen = signal(false);
   const layer = signal<TvLayer>('controls');
@@ -242,10 +346,26 @@ export function Player(props: {
       : stacked()
       ? stackedPictureHeight(contentWidth())
       : theatrePictureHeight();
+  /** The stage's own width; the picture inside it is centred by `object-fit: contain`. */
+  const stageWidth = () =>
+    tv || fullScreen()
+      ? windowSize().width
+      : contentWidth() - (joinedRail() && !stacked() ? playerRailWidth() : 0);
+  /** A picture narrower than the stage fades into its backdrop instead of ending at a seam. */
+  const pictureMask = () =>
+    pictureEdgeMask(
+      stageWidth(),
+      tv ? windowSize().height : stageHeight(),
+      pictureAspect(),
+    );
   let video: VideoRef | undefined;
   let playRef: ViewRef | undefined;
   let panelRef: ViewRef | undefined;
   let moreRef: ViewRef | undefined;
+  let diagnosticsEntryRef: ViewRef | undefined;
+  let diagnosticsCloseRef: ViewRef | undefined;
+  let desktopDiagnosticsEntryRef: ViewRef | undefined;
+  const diagnosticsFocus = createPersonalRowFocus(() => undefined);
   let stageRef: ViewRef | undefined;
   let fullScreenRef: ViewRef | undefined;
   /** The player is on its way out; a mode change it causes must not take the focus back. */
@@ -256,6 +376,8 @@ export function Player(props: {
   let firstLoad = true;
   let mediaRetry = false;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let diagnosticsSession: PlaybackDiagnosticSession | undefined;
+  let telemetryRevision: number | undefined;
   const playingDrama = props.drama;
   const playingEpisode = props.episode;
   /** The service cover, preferring the website-safe fallback when one was supplied. */
@@ -312,6 +434,25 @@ export function Player(props: {
     qualities,
     onPending: () => {
       video = undefined;
+      telemetryRevision = undefined;
+      pictureAspect.set(undefined);
+    },
+    onReady: (info, revision) => {
+      telemetryRevision = revision;
+      diagnosticsSession?.bind({
+        vid: info.vid,
+        quality: info.quality,
+        video_codec: info.video_codec,
+        content_length_bytes: info.content_length_bytes ?? undefined,
+      });
+    },
+    onPrepareFailed: (reason) => {
+      diagnosticsSession?.fail(
+        'prepare',
+        playbackDiagnosticErrorCode(reason),
+        playbackDiagnosticFailureMessage(reason),
+      );
+      diagnosticsSession?.finalizeFailed();
     },
     onFailed: () => layer.set('controls'),
   });
@@ -331,13 +472,22 @@ export function Player(props: {
   effect(() => {
     if (!running()) untracked(resetActivity);
   });
-  const refresh = () => {
+  const refresh = (retry = false) => {
     cancelSuccessor();
     checkpoint();
     statistics.reset();
     void statistics.flush(true);
     if (!firstLoad) restorePosition = position();
     preview.set(undefined);
+    if (retry && diagnosticsSession) {
+      diagnosticsSession.retryAttempt();
+    } else {
+      diagnosticsSession?.abandon();
+      diagnosticsSession = props.store.playbackDiagnostics.begin({
+        providerId: providerId(props.drama),
+      });
+    }
+    telemetryRevision = undefined;
     const requestedQuality = quality();
     void lease.prepare(async (abort) => {
       try {
@@ -463,7 +613,10 @@ export function Player(props: {
       completed.set(false);
     }
     paused.update((value) => !value);
-    if (paused()) checkpoint();
+    if (paused()) {
+      diagnosticsSession?.lockFirstFrame();
+      checkpoint();
+    }
     interaction.update((value) => value + 1);
   };
   const closePanel = () => {
@@ -505,13 +658,13 @@ export function Player(props: {
   };
   /** Pointer motion reveals the picture's chrome without taking keyboard focus from the page. */
   const revealControls = () => {
-    if (panel() || more()) return;
+    if (panel() || more() || diagnosticsOpen()) return;
     if (layer() !== 'controls') layer.set('controls');
     keyboardEngaged.set(false);
     interaction.update((value) => value + 1);
   };
   const holdControls = () => {
-    if (panel() || more()) return;
+    if (panel() || more() || diagnosticsOpen()) return;
     controlsHovered.set(true);
     interaction.update((value) => value + 1);
   };
@@ -521,7 +674,7 @@ export function Player(props: {
   };
   /** Keyboard entry reveals the chrome even when the pointer never moved over it. */
   const engageControls = () => {
-    if (panel() || more()) return;
+    if (panel() || more() || diagnosticsOpen()) return;
     if (layer() !== 'controls') layer.set('controls');
     keyboardEngaged.set(true);
     interaction.update((value) => value + 1);
@@ -532,6 +685,44 @@ export function Player(props: {
     requestAnimationFrame(() => {
       if (windowFocused(lifecycle())) moreRef?.focus();
     });
+  };
+  /**
+   * Closing the HUD puts the user back where they entered from: the TV playback-settings panel
+   * with its diagnostics row focused, or the desktop transport button.
+   */
+  const queueDiagnosticsFocus = (open: boolean, target: () => ViewRef | undefined) => {
+    props.store.noteFocusIntent();
+    const ownsIntent = props.store.focusGuard();
+    diagnosticsFocus.queue(
+      () =>
+        !disposed && !leaving && active() && lifecycle() !== 'background'
+        && diagnosticsOpen() === open && ownsIntent(),
+      () => ({ ref: target() }),
+    );
+  };
+  const closeDiagnostics = () => {
+    diagnosticsOpen.set(false);
+    keyboardEngaged.set(true);
+    if (tv) {
+      more.set(true);
+      queueDiagnosticsFocus(false, () => diagnosticsEntryRef);
+      return;
+    }
+    queueDiagnosticsFocus(false, () => desktopDiagnosticsEntryRef);
+  };
+  /** The HUD sits over the picture, so the playback-settings sheet yields to it on TV. */
+  const openDiagnostics = () => {
+    more.set(false);
+    diagnosticsOpen.set(true);
+    queueDiagnosticsFocus(true, () => diagnosticsCloseRef);
+  };
+  const discardDiagnostics = (preserveFailure = false) => {
+    if (preserveFailure && (retryTimer !== undefined || error())) {
+      diagnosticsSession?.finalizeFailed();
+    }
+    diagnosticsSession?.abandon();
+    diagnosticsSession = undefined;
+    telemetryRevision = undefined;
   };
   const hideControls = (focusStage = true) => {
     controlsHovered.set(false);
@@ -549,6 +740,7 @@ export function Player(props: {
     statistics.reset();
     void statistics.flush(true);
     leaving = true;
+    discardDiagnostics(true);
     if (fullScreen()) window?.restore();
     props.store.nav.pop();
   };
@@ -556,6 +748,10 @@ export function Player(props: {
     cancelSuccessor();
     if (panel()) {
       closePanel();
+      return;
+    }
+    if (diagnosticsOpen()) {
+      closeDiagnostics();
       return;
     }
     if (more()) {
@@ -603,7 +799,16 @@ export function Player(props: {
     if (!active()) return;
     // Host playback commands are input, so they require focus even while media keeps running.
     return props.store.registerPlayerCommand((command) => {
-      if (!active() || !windowFocused(lifecycle()) || panel() || more() || menuOpen()) return;
+      if (
+        !active()
+        || !windowFocused(lifecycle())
+        || panel()
+        || more()
+        || diagnosticsOpen()
+        || menuOpen()
+      ) {
+        return;
+      }
       if (command === 'reveal') showControls();
       else if (command === 'preview-back') previewSeek(-seekStep());
       else if (command === 'preview-forward') previewSeek(seekStep());
@@ -683,6 +888,7 @@ export function Player(props: {
       } else {
         retainedInBackground.set(false);
         cancelSuccessor();
+        diagnosticsSession?.lockFirstFrame();
         paused.set(true);
         checkpoint();
         statistics.reset();
@@ -693,6 +899,7 @@ export function Player(props: {
         media.set(undefined);
         loaded.set(false);
         preparing.set(false);
+        discardDiagnostics(true);
       }
     });
   });
@@ -705,6 +912,7 @@ export function Player(props: {
       || buffering()
       || panel()
       || more()
+      || diagnosticsOpen()
       || menuOpen()
       || preview() !== undefined
       || keyboardEngaged()
@@ -718,8 +926,10 @@ export function Player(props: {
     return () => clearTimeout(timer);
   });
   effect(() => {
-    // Keyboard and remote bindings belong only to the focused window.
-    if (!active() || !windowFocused(lifecycle()) || panel() || more() || menuOpen()) return;
+    if (
+      !active() || !windowFocused(lifecycle()) || panel() || more() || diagnosticsOpen()
+      || menuOpen()
+    ) return;
     const shortcuts = props.store.settings.playbackShortcuts();
     const removers = [
       keymap.bind(shortcuts.reveal, engageControls, {
@@ -764,6 +974,11 @@ export function Player(props: {
     }
     return () => removers.forEach((remove) => remove());
   });
+  // The HUD is not a dialog, so it owns its dismissal key while it is open.
+  effect(() => {
+    if (!active() || !windowFocused(lifecycle()) || !diagnosticsOpen()) return;
+    return keymap.bind('escape', closeDiagnostics, { when: 'always', overFocused: true });
+  });
   effect(() => {
     if (
       !props.layout.previewKeys
@@ -771,6 +986,7 @@ export function Player(props: {
       || !windowFocused(lifecycle())
       || panel()
       || more()
+      || diagnosticsOpen()
       || menuOpen()
       || (layer() !== 'hidden' && layer() !== 'seek-preview')
     ) {
@@ -790,6 +1006,7 @@ export function Player(props: {
       || !windowFocused(lifecycle())
       || panel()
       || more()
+      || diagnosticsOpen()
       || menuOpen()
       || layer() !== 'hidden'
     ) {
@@ -801,6 +1018,22 @@ export function Player(props: {
     ];
     return () => removers.forEach((remove) => remove());
   });
+  effect(() => {
+    if (!active()) return;
+    return subscribePlaybackTelemetry((event) => {
+      const revision = telemetryRevision;
+      if (revision === undefined || !lease.current(revision)) return;
+      if (event.kind === 'first-frame') {
+        diagnosticsSession?.firstFrame(event.binding);
+      } else {
+        diagnosticsSession?.frameCounter(
+          event.binding,
+          event.dropped_frames,
+          event.total_frames,
+        );
+      }
+    });
+  });
   cleanup(() => {
     disposed = true;
     leaving = true;
@@ -808,12 +1041,33 @@ export function Player(props: {
     if (retryTimer !== undefined) clearTimeout(retryTimer);
     cancelSuccessor();
     checkpoint();
+    discardDiagnostics(true);
     void statistics.dispose();
     lease.dispose();
     if (fullScreen()) window?.restore();
   });
 
   const Rail = props.episodeRailRenderer ?? PlayerEpisodeRail;
+  const activeDiagnosticRows = () =>
+    playbackDiagnosticRows(
+      props.store.playbackDiagnostics.active(),
+      (providerId) => props.store.providerName(providerId),
+    );
+  /** Keep the floating summary inside the picture frame and clear of its rounded corners. */
+  const diagnosticsOverlayMetrics = () => {
+    const top = tv ? Math.max(space('lg'), safeFrameInsets().top) : space('md');
+    const left = tv ? Math.max(space('lg'), safeFrameInsets().left) : space('md');
+    const right = tv ? Math.max(space('lg'), safeFrameInsets().right) : space('md');
+    const bottom = tv ? Math.max(space('lg'), safeFrameInsets().bottom) : space('md');
+    const frameHeight = tv ? windowSize().height : stageHeight();
+    const frameWidth = contentWidth() - (joinedRail() && !stacked() ? playerRailWidth() : 0);
+    return {
+      top,
+      left,
+      width: Math.min(328, Math.max(200, frameWidth - left - right)),
+      maxHeight: Math.max(space('3xl') * 4, frameHeight - top - bottom),
+    };
+  };
   const desktopEpisodes = (compact: boolean) => (
     <Rail
       seasons={seasons}
@@ -919,7 +1173,7 @@ export function Player(props: {
                 height={tv ? windowSize().height : stageHeight()}
                 corners={mediaCorners()}
               >
-                <View class='absolute inset-0'>
+                <View class='absolute inset-0' style={{ maskImage: pictureMask() }}>
                   <Each of={media() ? [media()!] : []} key={(value) => value.revision}>
                     {(value) => (
                       <MediaRenderer
@@ -932,7 +1186,13 @@ export function Player(props: {
                         onRef={(ref) => {
                           video = ref;
                         }}
-                        onLoad={({ duration: total }) => {
+                        onLoad={(info) => {
+                          const total = info.duration;
+                          diagnosticsSession?.loaded({
+                            duration: total,
+                            width: info.width,
+                            height: info.height,
+                          });
                           resetActivity();
                           statistics.reset();
                           duration.set(total);
@@ -977,6 +1237,7 @@ export function Player(props: {
                             || !loaded()
                             || !playbackAllowed()
                           ) return;
+                          diagnosticsSession?.progress(total);
                           if (seekingTo !== undefined) {
                             if (Math.abs(time - seekingTo) > Math.max(1, Number(rate()) + 0.5)) {
                               return;
@@ -1020,6 +1281,11 @@ export function Player(props: {
                             ? failure.code
                             : 'VIDEO_UNKNOWN_ERROR';
                           if (retryTimer !== undefined) return;
+                          diagnosticsSession?.fail(
+                            loaded() ? 'playback' : 'load',
+                            code,
+                            playbackDiagnosticFailureMessage(failure),
+                          );
                           cancelSuccessor();
                           statistics.reset();
                           void statistics.flush(true);
@@ -1031,6 +1297,7 @@ export function Player(props: {
                           // and 返回详情 behind a modal panel the error did not come from.
                           panel.set(false);
                           more.set(false);
+                          diagnosticsOpen.set(false);
                           if (code === 'VIDEO_UNKNOWN_ERROR' && !mediaRetry && playbackVisible()) {
                             mediaRetry = true;
                             console.warn('播放媒体失败，自动重试', { code, revision });
@@ -1039,10 +1306,11 @@ export function Player(props: {
                               retryTimer = undefined;
                               if (disposed || !playbackVisible()) return;
                               paused.set(false);
-                              refresh();
+                              refresh(true);
                             }, 1200);
                             return;
                           }
+                          diagnosticsSession?.finalizeFailed();
                           console.warn('播放媒体失败', { code, revision });
                           errorState.set(text('player.playbackFailed'));
                         }}
@@ -1056,6 +1324,7 @@ export function Player(props: {
                           ) {
                             return;
                           }
+                          diagnosticsSession?.end();
                           session.end();
                           statistics.reset();
                           void statistics.flush(true);
@@ -1141,7 +1410,7 @@ export function Player(props: {
                           <CinemaButton
                             testID='player-retry'
                             label={t('player.retry')}
-                            onPress={refresh}
+                            onPress={() => refresh(false)}
                           />
                         </If>
                         <If when={!error()}>
@@ -1183,14 +1452,17 @@ export function Player(props: {
                   drama={props.drama}
                   active={active}
                   overlay
-                  visible={layer() !== 'hidden'}
+                  visible={layer() !== 'hidden' && !diagnosticsOpen()}
                   onInteract={revealControls}
                   onHoverStart={holdControls}
                   onHoverEnd={releaseControls}
                 />
               </If>
               <If when={tv}>
-                <CinemaControls visible={layer() !== 'hidden'} variant='top-overlay'>
+                <CinemaControls
+                  visible={layer() !== 'hidden' && !diagnosticsOpen()}
+                  variant='top-overlay'
+                >
                   <View class='flex-row items-center' style={{ gap: space('sm') }}>
                     <BackButton
                       testID='player-controls-back'
@@ -1210,7 +1482,10 @@ export function Player(props: {
                     <CinemaText>{episodeTotal()}</CinemaText>
                   </View>
                 </CinemaControls>
-                <CinemaControls visible={layer() !== 'hidden'} variant='overlay'>
+                <CinemaControls
+                  visible={layer() !== 'hidden' && !diagnosticsOpen()}
+                  variant='overlay'
+                >
                   <If when={layer() === 'seek-preview'}>
                     <CinemaText variant='preview'>
                       {t('player.seekPreview', { time: timeLabel(preview() ?? position()) })}
@@ -1289,7 +1564,10 @@ export function Player(props: {
                         buttonRef={(ref) => {
                           moreRef = ref;
                         }}
-                        onPress={() => more.set(true)}
+                        onPress={() => {
+                          diagnosticsOpen.set(false);
+                          more.set(true);
+                        }}
                       />
                     </View>
                   </View>
@@ -1297,7 +1575,7 @@ export function Player(props: {
               </If>
               <If when={props.layout.transport}>
                 <CinemaControls
-                  visible={layer() !== 'hidden'}
+                  visible={layer() !== 'hidden' && !diagnosticsOpen()}
                   variant='media'
                   passThrough={!!error()}
                   onMouseEnter={holdControls}
@@ -1462,6 +1740,18 @@ export function Player(props: {
                         onCommit={commitVolume}
                         onOpenChange={menuOpen.set}
                       />
+                      <CinemaButton
+                        testID='player-diagnostics-open'
+                        media
+                        iconOnly
+                        label={t('player.diagnostics.open')}
+                        icon={Activity}
+                        buttonRef={(ref) => {
+                          desktopDiagnosticsEntryRef = ref;
+                          diagnosticsFocus.wake();
+                        }}
+                        onPress={openDiagnostics}
+                      />
                       <If when={!!window}>
                         {/* A browser has no host window mode, so the control is absent there. */}
                         <CinemaButton
@@ -1479,6 +1769,18 @@ export function Player(props: {
                     </View>
                   </View>
                 </CinemaControls>
+              </If>
+              <If when={diagnosticsOpen()}>
+                <PlayerDiagnosticsOverlay
+                  rows={activeDiagnosticRows}
+                  region={tv}
+                  metrics={diagnosticsOverlayMetrics()}
+                  onClose={closeDiagnostics}
+                  closeRef={(ref) => {
+                    diagnosticsCloseRef = ref;
+                    diagnosticsFocus.wake();
+                  }}
+                />
               </If>
             </View>
             <If when={props.layout.transport && !fullScreen() && compactEpisodes()}>
@@ -1572,8 +1874,8 @@ export function Player(props: {
         <View testID='focus-entry-playback-settings' style={{ gap: space('lg') }}>
           <CinemaSettingRow label={t('player.speedShort')} cinema={panelCinema()}>
             {/* Five rates, all on the row: the panel is already an overlay, so a popup here would be
-                a second overlay a remote has to enter, walk and leave. 清晰度 no longer closes the
-                panel on choice either, so both rows behave the same way. */}
+                  a second overlay a remote has to enter, walk and leave. 清晰度 no longer closes the
+                  panel on choice either, so both rows behave the same way. */}
             <CinemaChips
               label={t('player.speed')}
               value={rate()}
@@ -1611,6 +1913,17 @@ export function Player(props: {
               disabled={!enabled()}
               onChange={volume.set}
               onCommit={commitVolume}
+            />
+          </CinemaSettingRow>
+          <CinemaSettingRow label={t('player.diagnostics.title')} cinema={panelCinema()}>
+            <CinemaButton
+              testID='player-diagnostics-entry'
+              label={t('player.diagnostics.open')}
+              buttonRef={(ref) => {
+                diagnosticsEntryRef = ref;
+                diagnosticsFocus.wake();
+              }}
+              onPress={openDiagnostics}
             />
           </CinemaSettingRow>
         </View>
