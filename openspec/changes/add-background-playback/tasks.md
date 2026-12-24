@@ -4,7 +4,7 @@
 
 - [x] 1.1 确认 `restore-focus-visibility-semantics` 的共享可见性谓词、inactive 播放器继续行为和真实后台暂停回归已落地；验证对应测试通过后再开始本变更，避免把失焦问题重新混入后台播放开关。
 - [x] 1.2 在 `packages/app/src/settings.ts` 增加 `backgroundPlayback: boolean` 偏好（默认 `false`），支持旧数据缺字段/错误类型回落、setter、重置、`isDefault`、`failedKey` 和写入失败重试；补设置持久化测试并验证 `cargo xtask ui test --target all --filter settings` 通过。
-- [x] 1.3 在桌面 `desktop/settings/playback.tsx` 增加带说明、错误和重试的后台播放开关行，TV 播放设置不渲染该行且运行时忽略偏好；补齐所需中英文 locale 并验证 `cargo xtask i18n check`、设置页桌面/TV 测试通过。
+- [x] 1.3 仅在桌面 `desktop/settings/playback.tsx` 增加带说明、错误和重试的后台播放开关行；不装配 TV 后台设置、能力或 Preview 入口，保留共享目标防护及 TV 无此项断言；补齐所需中英文 locale 并验证 `cargo xtask i18n check`、设置页桌面/TV 测试通过。
 
 ## 2. Background Playback Lifecycle
 
@@ -16,7 +16,7 @@
 ## 3. Host Capability and Documentation
 
 - [ ] 3.1 用正式桌面入口验证 macOS 及可用 Windows/Linux 宿主在隐藏/最小化后的 `<Video>` 音频和媒体位置行为；如果 NSH 宿主会挂起媒体，则在桌面宿主适配边界提供最小延续能力或按真实能力隐藏开关，并记录证据，不把未实现的宿主显示为可用。
-- [ ] 3.2 复验 TV 无后台播放设置、进入 background 仍暂停并释放媒体；补 TV 设置/播放器回归测试并记录 Android TV AVD 结果。
+- [ ] 3.2 兼容性复验（不是 TV 后台功能交付）：TV 无后台设置或能力，离开应用暂停、保存进度、返回续播及诊断/焦点不退化；保留对应回归并按版本记录 Android TV AVD 结果。
 - [x] 3.3 更新 `docs/FEATURES.md` 与 `docs/feature-ledger.md`，记录默认关闭、仅桌面、后台保留、同季自动续集/不跨季、统计口径和逐宿主能力边界。
 
 ## 4. Integration and Acceptance

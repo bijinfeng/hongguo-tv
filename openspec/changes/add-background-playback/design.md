@@ -18,7 +18,7 @@
 
 **Non-Goals:**
 
-- 不新增 TV/移动端后台音频、画中画、系统媒体通知、锁屏控制或后台下载。
+- 不提供 TV/移动端后台播放，不装配 TV 后台设置、能力适配或后台播放 Preview 入口；不新增画中画、系统媒体通知、锁屏控制或后台下载。TV 保留离开应用暂停、保存进度、返回续播、诊断浮层与可见性/焦点行为。
 - 不改变 `autoplayNextSeason` 的前台限定，不改变视频清晰度、码率和播放源协议。
 - 不把 `inactive` 纳入这个开关；失焦继续播放由前一变更统一保证。
 - 不对隐藏窗口承诺继续渲染视频帧；要求的是音频、媒体时间与进度继续，返回时画面与状态一致。
@@ -33,6 +33,8 @@
 - 新增 `setBackgroundPlayback`，失败写入沿用 `failedKey`/行内重试；`reset()` 和 `isDefault()` 纳入该字段。
 - 桌面 `desktop/settings/playback.tsx` 在其播放设置区增加一个带说明的开关行，使用现有 `SettingsToggleRow`/`SettingsRow` 与分隔线体系；TV 的 `tv/settings/playback.tsx` 不渲染它，运行时也忽略该偏好。
 - 更新桌面/共享所需的中英文 locale 并执行 i18n 校验；不新增 Rust、HTTP、native 合同或数据库字段。
+
+`packages/app/locales` 是统一翻译源，`apps/*/locales` 由 `cargo xtask i18n sync` 全量生成；TV 生成目录里的同名翻译不代表装配该功能，不手工删除生成键。共享偏好和目标防护仍供桌面及跨端兼容回归使用，不因移除 TV 专属 Preview 死入口而删除。
 
 选择在应用设置页控制而不是播放器内临时控制：偏好需要在下次最小化前就已确定，且不应在播放中被误触。也避免给 TV 造一个没有真实后台语义的入口。
 

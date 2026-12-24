@@ -29,7 +29,6 @@ import {
   SuggestionsStateFixture,
 } from '../../packages/app/test/SuggestionsState';
 import { UpdatesStateFixture } from '../../packages/app/test/UpdatesState';
-import { BackgroundPlaybackStateFixture } from '../../packages/app/test/BackgroundPlaybackState';
 import { CalendarChoices } from '../../packages/ui/dev/CalendarChoices';
 import { RankingRows } from '../../packages/ui/dev/RankingRows';
 import { SeasonChoices } from '../../packages/ui/dev/SeasonChoices';
@@ -46,8 +45,6 @@ const target = host?.params?.target === 'tv' ? 'tv' : 'desktop';
 
 mount(() => {
   switch (preview) {
-    case 'background-playback':
-      return <BackgroundPlaybackStateFixture />;
     case 'date-choice':
       return <CalendarChoices target={target} />;
     case 'ranking-card':

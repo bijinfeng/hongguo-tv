@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Let desktop viewers intentionally continue the current short-drama playback while the window is hidden or minimized, while keeping background pause as the safe default and leaving TV free of desktop-only background behavior.
+Let desktop viewers intentionally continue the current short-drama playback while the window is hidden or minimized, while keeping background pause as the safe default. This capability is desktop-only: TV has no background-playback settings, capability adapter or preview entry. Its existing leave-app pause, progress persistence, return/resume, diagnostics and visibility/focus behavior remain unchanged.
 
 ## ADDED Requirements
 
@@ -25,10 +25,11 @@ The system SHALL store background playback as a boolean playback preference whos
 - **WHEN** the viewer restores default settings
 - **THEN** background playback returns to off without changing history, account data or other independent stores
 
-#### Scenario: TV playback settings
+#### Scenario: TV remains outside the desktop capability
 
 - **WHEN** the viewer opens playback settings on TV
-- **THEN** no background-playback control is shown and TV keeps the default background-pause behavior
+- **THEN** no background-playback control or capability is offered
+- **AND** leaving the app pauses and saves actual progress, and the existing return/resume and diagnostic behavior remains available
 
 ### Requirement: Real background continues only active playback intent
 

@@ -11,7 +11,7 @@ The product currently pauses playback when the app enters real background, which
 - Preserve the existing behavior when the preference is off: inactive continues normally, while real background pauses, checkpoints and releases media; returning prepares a paused playback owner.
 - Respect playback boundaries in background: same-season `autoplayNext` may continue to the next unlocked episode, while `autoplayNextSeason` never authorizes a season change outside the foreground. Paused, completed or failed sessions never start playing again because the window was hidden.
 - Keep media progress and watch statistics tied to actual advancing playback, including intentional background playback. Host suspension or throttling produces no invented progress; returning shows the real paused, completed or recoverable failure state.
-- Keep the preference absent on TV, where background playback has no product meaning and the existing background-pause behavior remains mandatory.
+- Limit the feature and its settings/capability/preview assembly to desktop. TV has no background-playback feature; retain its existing leave-app pause, saved progress, return/resume and diagnostic behavior as compatibility constraints.
 
 ## Capabilities
 
@@ -26,4 +26,4 @@ The product currently pauses playback when the app enters real background, which
 
 ## Impact
 
-Affects `packages/app` playback preferences, desktop/TV settings composition, player lifecycle and media lease, progress/statistics collection, localization and tests, plus `docs/FEATURES.md` and `docs/feature-ledger.md`. The desktop host/video adapter may need a small capability fix if a supported desktop host suspends `<Video>` when its window is hidden; no core API, HTTP/native contract or database migration is expected. This change depends on `restore-focus-visibility-semantics`.
+Affects `packages/app` shared playback preferences, desktop settings composition, desktop player lifecycle and media lease, progress/statistics collection, localization and tests, plus `docs/FEATURES.md` and `docs/feature-ledger.md`. No TV background settings, capability adapter or preview entry is included. Shared target guards and TV absence/pause/resume regressions protect the existing TV behavior rather than add a TV feature. The desktop host/video adapter may need a small capability fix if a supported desktop host suspends `<Video>` when its window is hidden; no core API, HTTP/native contract or database migration is expected. This change depends on `restore-focus-visibility-semantics`.
