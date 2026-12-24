@@ -1147,28 +1147,47 @@ mod tests {
     use super::*;
     use tempfile::tempdir;
 
-    fn repository_bytes(base: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
-        fn collect(base: &Path, directory: &Path, files: &mut BTreeMap<PathBuf, Vec<u8>>) {
-            for entry in fs::read_dir(directory).unwrap() {
-                let path = entry.unwrap().path();
-                if path.is_dir() {
-                    collect(base, &path, files);
+    fn repository_bytes(base: &Path, phase: &str) -> Result<BTreeMap<PathBuf, Vec<u8>>> {
+        fn collect(
+            base: &Path,
+            directory: &Path,
+            phase: &str,
+            files: &mut BTreeMap<PathBuf, Vec<u8>>,
+        ) -> Result<()> {
+            let relative = directory.strip_prefix(base)?;
+            let entries = fs::read_dir(directory)
+                .with_context(|| format!("{phase}: read directory {}", relative.display()))?;
+            for entry in entries {
+                let path = entry
+                    .with_context(|| {
+                        format!("{phase}: read directory entry {}", relative.display())
+                    })?
+                    .path();
+                let relative = path.strip_prefix(base)?;
+                let metadata = fs::metadata(&path)
+                    .with_context(|| format!("{phase}: read metadata {}", relative.display()))?;
+                if metadata.is_dir() {
+                    collect(base, &path, phase, files)?;
                 } else {
                     files.insert(
-                        path.strip_prefix(base).unwrap().to_path_buf(),
-                        fs::read(path).unwrap(),
+                        relative.to_path_buf(),
+                        fs::read(&path).with_context(|| {
+                            format!("{phase}: read file {}", relative.display())
+                        })?,
                     );
                 }
             }
+            Ok(())
         }
         let mut files = BTreeMap::new();
-        collect(base, base, &mut files);
-        files
+        collect(base, base, phase, &mut files)?;
+        Ok(files)
     }
 
     #[test]
     fn git_fixtures_ignore_hook_environment_without_touching_outer_repository() {
-        let outer = tempdir().unwrap();
+        let mut outer = tempdir().unwrap();
+        outer.disable_cleanup(true);
         let base = outer.path();
         for args in [
             vec!["init", "--initial-branch=main"],
@@ -1184,7 +1203,13 @@ mod tests {
         ] {
             assert!(capture_fixture_git(&args, base).unwrap().status.success());
         }
-        let before = repository_bytes(base);
+        let before =
+            repository_bytes(base, "after synthetic baseline commit").unwrap_or_else(|error| {
+                panic!(
+                    "{error:#}; retained synthetic repository: {}",
+                    base.display()
+                )
+            });
         for filter in ["hooks::tests::", "ci::tests::"] {
             let mut child = Command::new(env::current_exe().unwrap());
             child.args([filter, "--nocapture"]).current_dir(base);
@@ -1205,9 +1230,17 @@ mod tests {
                     if cfg!(windows) { "NUL" } else { "/dev/null" },
                 );
             let output = child.output().unwrap();
+            let after =
+                repository_bytes(base, &format!("after {filter}")).unwrap_or_else(|error| {
+                    panic!(
+                        "{error:#}; retained synthetic repository: {}",
+                        base.display()
+                    )
+                });
             assert!(
-                repository_bytes(base) == before,
-                "{filter} mutated the sacrificial outer repository"
+                after == before,
+                "{filter} mutated the sacrificial outer repository; retained at {}",
+                base.display()
             );
             assert!(
                 output.status.success(),
@@ -1216,6 +1249,7 @@ mod tests {
                 String::from_utf8_lossy(&output.stderr)
             );
         }
+        outer.disable_cleanup(false);
     }
 
     #[test]
