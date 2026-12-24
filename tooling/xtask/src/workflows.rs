@@ -10,15 +10,12 @@ use crate::cli::WorkflowsArgs;
 use crate::process::root;
 use crate::tools::tools_manifest;
 
-pub const REQUIRED_CI_JOBS: [&str; 10] = [
-    "scope",
+pub const REQUIRED_CI_JOBS: [&str; 7] = [
     "checks",
     "rust",
     "workspace",
     "entry",
     "android",
-    "security",
-    "secrets",
     "ui",
     "status-web",
 ];
@@ -522,11 +519,26 @@ mod tests {
     fn supply_chain_workflows_keep_secret_scan_sbom_and_provenance() {
         let base = crate::process::root();
         let ci = fs::read_to_string(base.join(".github/workflows/ci.yml")).unwrap();
-        assert!(ci.contains("\n  secrets:\n"));
-        assert!(ci.contains(
+        let job = |name: &str, next: &str| {
+            let start = ci
+                .find(&format!("\n  {name}:\n"))
+                .unwrap_or_else(|| panic!("ci.yml must define `{name}`"));
+            let rest = &ci[start..];
+            let end = rest
+                .find(&format!("\n  {next}:\n"))
+                .unwrap_or_else(|| panic!("ci.yml must define `{next}` after `{name}`"));
+            &rest[..end]
+        };
+        // Scope selection, the credential scan and the supply-chain policy ride the existing
+        // fast/Ubuntu gates instead of paying for their own runner startups.
+        let checks = job("checks", "workspace");
+        assert!(checks.contains("run: cargo xtask ci jobs"));
+        assert!(checks.contains(
             "gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0"
         ));
-        assert!(ci.contains("cargo xtask tools version gitleaks"));
+        assert!(checks.contains("cargo xtask tools version gitleaks"));
+        let workspace = job("workspace", "entry");
+        assert!(workspace.contains("cargo xtask security"));
         let release =
             fs::read_to_string(base.join(".github/workflows/release-publish.yml")).unwrap();
         assert!(release.contains("\n  sbom:\n"));

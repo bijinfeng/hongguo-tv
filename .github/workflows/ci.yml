@@ -26,36 +26,9 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # Decides which jobs a change can reach. ENGINEERING §8 allows trimming the matrix once it
-  # is stable: a documentation-only change has no binaries to build or run, so the whole
-  # matrix would only be waiting on nothing. Everything whose reach is not provably limited
-  # stays on the full matrix, so a wrong guess costs redundant work, never a missing gate.
-  scope:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      rust: ${{ steps.select.outputs.rust }}
-      desktop: ${{ steps.select.outputs.desktop }}
-      tv: ${{ steps.select.outputs.tv }}
-      android: ${{ steps.select.outputs.android }}
-      security: ${{ steps.select.outputs.security }}
-      ui: ${{ steps.select.outputs.ui }}
-      entry: ${{ steps.select.outputs.entry }}
-    steps:
-      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
-        with:
-          # The range below needs the merge base, so the shallow default is not enough.
-          fetch-depth: 0
-          persist-credentials: false
-      - run: rustup show active-toolchain
-      - id: select
-        env:
-          CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: cargo xtask ci jobs
   rust:
-    needs: [scope, checks]
-    if: needs.scope.outputs.rust == 'true'
+    needs: [checks]
+    if: needs.checks.outputs.rust == 'true'
     strategy:
       fail-fast: false
       # Ubuntu runs inside `workspace` so clippy executes once. Only Windows stays in this
@@ -93,19 +66,45 @@ jobs:
   # The fast gates, alone on a shared runner and ahead of everything that compiles. Before
   # this split they were the first five steps of `workspace`, so a formatting slip still waited
   # for a Rust toolchain, a 20-30s cache restore and a dependency install before anything looked
-  # at it, and the twelve jobs below started at the same moment regardless. Everything expensive
+  # at it, and every product job started at the same moment regardless. Everything expensive
   # now `needs: checks`, so a problem that costs seconds is reported in seconds and the runners
   # that would have queued behind it are never started. Only the pinned dprint binary is
   # installed here; TSX type and source checks run through official `nsh check` elsewhere, and
   # the contract checks themselves are Rust and read files.
+  #
+  # This job also decides which jobs a change can reach (`cargo xtask ci jobs`) and scans the
+  # commit range for credentials: both need full history, both are fast, and running them here
+  # removes two runner startups, two checkouts and two xtask builds from every run. The
+  # selection is written before the other gates so the jobs below still receive their outputs
+  # when a later step fails. ENGINEERING §8 allows trimming the matrix once it is stable: a
+  # documentation-only change has no binaries to build or run; everything whose reach is not
+  # provably limited stays on the full matrix, so a wrong guess costs redundant work, never a
+  # missing gate.
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
+    outputs:
+      rust: ${{ steps.select.outputs.rust }}
+      desktop: ${{ steps.select.outputs.desktop }}
+      tv: ${{ steps.select.outputs.tv }}
+      android: ${{ steps.select.outputs.android }}
+      security: ${{ steps.select.outputs.security }}
+      ui: ${{ steps.select.outputs.ui }}
+      entry: ${{ steps.select.outputs.entry }}
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
+          # The range selection needs the merge base, and the credential scan needs the
+          # incoming commits (the scheduled/dispatched run checks the whole history before a
+          # first release), so the shallow default is not enough.
+          fetch-depth: 0
           persist-credentials: false
       - run: rustup show active-toolchain
+      - id: select
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: cargo xtask ci jobs
       - name: Install the pinned formatter
         run: cargo xtask tools install --tool dprint
       - run: cargo xtask fmt --check
@@ -123,9 +122,28 @@ jobs:
           set -euo pipefail
           printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/commit-msg.txt"
           cargo xtask hooks run commit-msg "$RUNNER_TEMP/commit-msg.txt"
+      - name: Resolve the pinned Gitleaks version
+        # Like the standalone secrets job before the merge, the scan must still run when an
+        # earlier fast check fails.
+        if: ${{ !cancelled() }}
+        run: echo "GITLEAKS_VERSION=$(cargo xtask tools version gitleaks)" >> "$GITHUB_ENV"
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          # The action's bundled binary predates the `[[allowlists]]` schema used by
+          # `.gitleaks.toml`; the pinned version from `tooling/tools.json` understands the
+          # config, and the full-history scan sees the same deterministic test vectors the
+          # range scan did.
+          GITLEAKS_VERSION: ${{ env.GITLEAKS_VERSION }}
+          # Read-only workflow permissions: no PR comments or SARIF uploads, but the job still
+          # fails and its summary lists findings.
+          GITLEAKS_ENABLE_COMMENTS: false
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
   workspace:
-    needs: [scope, checks]
-    if: needs.scope.outputs.rust == 'true'
+    needs: [checks]
+    if: needs.checks.outputs.rust == 'true' || needs.checks.outputs.security == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -151,6 +169,15 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - name: Install the pinned formatter
         run: cargo xtask tools install --tool dprint
+      # The supply-chain policy rides the same Ubuntu Rust gate: every classifier path that
+      # selects `security` also selects `rust`, so its own runner only added a startup, a
+      # checkout and a cache restore.
+      - name: Resolve the pinned deny version
+        run: echo "CARGO_DENY_VERSION=$(cargo xtask tools version cargo-deny)" >> "$GITHUB_ENV"
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: cargo-deny@${{ env.CARGO_DENY_VERSION }}
+      - run: cargo xtask security
       - run: cargo xtask doctor
       - run: cargo xtask check
       - run: cargo xtask build
@@ -179,31 +206,32 @@ jobs:
           done
           exit "$missing"
   entry:
-    # Desktop behavior runs on macOS, where the native shell is developed; Windows and Linux
-    # prove the same target still checks and builds (their compile is part of what a PR or
-    # merge must not break), while the Web UI suite covers page behavior on Linux. The native
-    # title bar acceptance (a real macOS window) runs in the same macOS row right after the
-    # behavior suite: hosted macOS runners are scarce enough that parallel macOS jobs queue
-    # past GitHub's 15-minute limit, so this row is the only job that needs one. TV ships only
-    # as the Android host: its pages run in the Web UI suite and the Android job builds/lints
-    # that host, so there is no TV entry row. The harness is not in this matrix: it ships
-    # nothing, and `workspace` already type-checks and builds it, so a browser-only suite
-    # does not deserve a runner of its own.
+    # Desktop behavior runs on macOS, where the native shell is developed. The native title bar
+    # acceptance (a real macOS window) runs in the same macOS row right after the behavior
+    # suite: hosted macOS runners are scarce enough that parallel macOS jobs queue past
+    # GitHub's 15-minute limit, so this row is the only job that needs one. Windows stays as
+    # the non-PR row: it proves the same target still checks and builds on that host, which
+    # `workspace` (Ubuntu only) cannot. There is no Linux row: `workspace` already runs
+    # `cargo xtask check`/`build` for desktop on Ubuntu, and a UI-only run repeats the same
+    # `nsh check`/`nsh build` in the `ui` job, so the row only re-ran a gate that had passed.
+    # TV ships only as the Android host: its pages run in the Web UI suite and the Android
+    # job builds/lints that host, so there is no TV entry row. The harness is not in this
+    # matrix: it ships nothing, and `workspace` already type-checks and builds it, so a
+    # browser-only suite does not deserve a runner of its own.
     name: ${{ matrix.target }} (${{ matrix.os }})
-    needs: [scope, checks]
-    # Each target's suite runs only when the change can reach that app; `scope` builds this
+    needs: [checks]
+    # Each target's suite runs only when the change can reach that app; `checks` builds this
     # matrix because a job-level `if` cannot read `matrix`.
-    if: needs.scope.outputs.entry != ''
+    if: needs.checks.outputs.entry != ''
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.scope.outputs.entry) }}
+      matrix: ${{ fromJSON(needs.checks.outputs.entry) }}
     runs-on: ${{ matrix.os }}
     # A cold run is the slowest legitimate outcome, and it has to fit: without a cache the
     # headless runner and the foreground title bar host each compile the desktop app from
-    # scratch, and the macOS row now runs both in sequence. A cache miss must cost time,
-    # never read as a failure, so every host gets room for that path; warm runs finish far
-    # inside it.
-    timeout-minutes: ${{ matrix.os == 'ubuntu-24.04' && 45 || 60 }}
+    # scratch, and the macOS row runs both in sequence. A cache miss must cost time, never
+    # read as a failure, so every host gets room for that path; warm runs finish far inside it.
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -212,44 +240,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nsh
-      - name: Restore the Linux engine's GTK baseline packages
-        if: runner.os == 'Linux'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ${{ runner.temp }}/apt-archives
-          # The package list only changes when the baseline below changes, so the key is the
-          # step's own definition rather than a date that would expire the cache for free.
-          key: apt-gtk-baseline-${{ runner.os }}-${{ hashFiles('.github/workflows/ci.yml') }}
-      - name: Install the Linux engine's GTK baseline
-        if: runner.os == 'Linux'
-        run: |
-          set -euo pipefail
-          # The pinned NSH engine runs on GTK 4 and reports media through GStreamer; these are
-          # the documented nsh.dev Linux baseline (GTK >= 4.14 on Ubuntu 24.04), not app code.
-          # The runner's Ubuntu mirror transferred this closure at ~50 kB/s, which cost 975s of
-          # this job's 1350s. Keeping the downloaded .debs in the cached archive directory lets
-          # a warm run install them without touching the network.
-          archives="$RUNNER_TEMP/apt-archives"
-          mkdir -p "$archives"
-          packages="libgtk-4-dev clang libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev"
-          sudo apt-get update
-          # A full cache hit needs no network at all: every archive the closure resolves to is
-          # already in the directory. `--print-uris` reports that closure without downloading.
-          missing=$(apt-get install --print-uris --no-install-recommends --yes $packages 2>/dev/null |
-            sed -n "s/^'[^']*'.*\s\([^ ]*\.deb\)\s.*/\1/p" |
-            while read -r name; do [ -f "$archives/$name" ] || echo missing; done | wc -l)
-          echo "apt archives absent from the cache: $missing"
-          # `runner.temp` is mode 0700 under the runner user, so the `_apt` sandbox user cannot
-          # traverse it; apt runs as root into the archive directory instead. That leaves
-          # root-owned `partial/` and `lock` files behind, which the cache's tar step (running
-          # as the runner user) could not read, so the handover back is explicit.
-          sudo apt-get install --no-install-recommends --yes \
-            -o Dir::Cache::archives="$archives" \
-            -o APT::Sandbox::User=root \
-            -o APT::Keep-Downloaded-Packages=true \
-            $packages
-          sudo rm -rf "$archives/partial" "$archives/lock"
-          sudo chown -R "$(id -u):$(id -g)" "$archives"
       # `nsh` builds into `apps/<app>/target`, and the rust-cache step above only saves the
       # repository's `target/`: what it restored here held the cargo registry and none of this
       # job's own output, so the headless runner was rebuilt from zero on every run (5m35 on
@@ -266,10 +256,10 @@ jobs:
           shared-key: entry-v2-${{ matrix.target }}-${{ matrix.os }}
           # Desktop macOS uses the source-keyed rolling entry below instead: its stable key is
           # immutable, so the app's Rust artifacts could never refresh after a source change.
-          # The other hosts keep the stable generation because they stop at check/build and are
-          # not on the critical path; their caches stay small and predictable. The condition
-          # must return `''` for desktop macOS; `condition && '' || path` would fall through to
-          # the path because the empty string is falsy.
+          # The Windows row keeps the stable generation because it stops at check/build and is
+          # not on the critical path; its cache stays small and predictable. The condition must
+          # return `''` for desktop macOS; `condition && '' || path` would fall through to the
+          # path because the empty string is falsy.
           cache-directories: ${{ (matrix.target != 'desktop' || matrix.os != 'macos-15') && format('{0}/apps/{1}/target', github.workspace, matrix.target) || '' }}
           # Only the master run writes, for the same reason as the rust job above: this cache
           # is the large one (the runner alone compresses to ~250 MB per app), so a generation
@@ -292,17 +282,16 @@ jobs:
       # `App.tsx` imports the gitignored `runtime.generated.json`; without it every test fails
       # to build. `nsh check`/`build` write it, but this job runs `nsh test` directly.
       - run: cargo xtask prepare
-      # Windows and Linux stop after check/build: they prove the target still compiles on that
-      # host, and the Web UI suite owns cross-platform page behavior. macOS runs the full native
-      # behavior suite. Windows has no other compile gate (workspace runs on Ubuntu only), so it
-      # checks/builds even when the scope also selected rust; Linux repeats a gate it shares
-      # with workspace, which is cheap next to the native suite it used to run.
+      # Windows stops after check/build: it proves the target still compiles on that host, and
+      # the Web UI suite owns cross-platform page behavior. macOS runs the full native behavior
+      # suite. Windows has no other compile gate (workspace runs on Ubuntu only), so it
+      # checks/builds even when the scope also selected rust.
       - name: Target check
-        if: matrix.os != 'macos-15' || needs.scope.outputs.rust != 'true'
+        if: matrix.os != 'macos-15' || needs.checks.outputs.rust != 'true'
         working-directory: apps/${{ matrix.target }}
         run: nsh check
       - name: Target build
-        if: matrix.os != 'macos-15' || needs.scope.outputs.rust != 'true'
+        if: matrix.os != 'macos-15' || needs.checks.outputs.rust != 'true'
         working-directory: apps/${{ matrix.target }}
         run: nsh build
       # NSH's native check may refresh its working tree on a cold runner. Recreate the ignored
@@ -324,7 +313,7 @@ jobs:
         run: |
           set -euo pipefail
           # macOS runs the behavior suite, so its cached artifact is the headless runner.
-          # Windows and Linux stop at check/build; `nsh check` writes the proof under
+          # Windows stops at check/build; `nsh check` writes the proof under
           # `target/<profile>/deps`, and `nsh build` may only emit the bundle, so looking at
           # `target/debug` alone made a cold check/build fail the assert (run 49056437824).
           # `-type f` keeps the dep file beside the binary from satisfying the check.
@@ -361,8 +350,8 @@ jobs:
           rm -f apps/desktop/target/debug/nsh-app-*-macos-host*
           cargo xtask host titlebar
   android:
-    needs: [scope, checks]
-    if: needs.scope.outputs.android == 'true'
+    needs: [checks]
+    if: needs.checks.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     defaults:
@@ -398,8 +387,8 @@ jobs:
   # Product behavior and layout contracts use the headless engine. Web captures are a local
   # development tool (`cargo xtask ui capture`), not a product gate.
   ui:
-    needs: [scope, checks]
-    if: needs.scope.outputs.ui == 'true'
+    needs: [checks]
+    if: needs.checks.outputs.ui == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -425,7 +414,7 @@ jobs:
           cache-directories: |
             ${{ github.workspace }}/apps/desktop/target
             ${{ github.workspace }}/apps/tv/target
-          save-if: ${{ github.ref == 'refs/heads/master' && needs.scope.outputs.rust != 'true' }}
+          save-if: ${{ github.ref == 'refs/heads/master' && needs.checks.outputs.rust != 'true' }}
       - run: rustup show active-toolchain
       # App.tsx imports the gitignored runtime config; generate it before the headless suite
       # because this job does not pass through the entry matrix's prepare step.
@@ -434,7 +423,7 @@ jobs:
       # When `workspace` does run it already proves this row, so the step is skipped instead of
       # compiling the same two apps twice.
       - name: Native bundles still compile
-        if: needs.scope.outputs.rust != 'true'
+        if: needs.checks.outputs.rust != 'true'
         run: |
           set -euo pipefail
           for target in desktop tv; do
@@ -442,48 +431,6 @@ jobs:
           done
       - name: Headless UI suites
         run: cargo xtask ui test --target all
-  security:
-    needs: [scope, checks]
-    if: needs.scope.outputs.security == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
-        with:
-          persist-credentials: false
-      - run: rustup show active-toolchain
-      - name: Resolve the pinned deny version
-        run: echo "CARGO_DENY_VERSION=$(cargo xtask tools version cargo-deny)" >> "$GITHUB_ENV"
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-deny@${{ env.CARGO_DENY_VERSION }}
-      - run: cargo xtask security
-  secrets:
-    name: Scan the commit range and history for credentials
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
-        with:
-          # Push, pull_request and merge_group scans need the incoming commits, and the
-          # scheduled/dispatched run checks the whole history before a first release.
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Resolve the pinned Gitleaks version
-        run: echo "GITLEAKS_VERSION=$(cargo xtask tools version gitleaks)" >> "$GITHUB_ENV"
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_CONFIG: .gitleaks.toml
-          # The action's bundled binary predates the `[[allowlists]]` schema used by
-          # `.gitleaks.toml`; the pinned version from `tooling/tools.json` understands the
-          # config, and the full-history scan sees the same deterministic test vectors the
-          # range scan did.
-          GITLEAKS_VERSION: ${{ env.GITLEAKS_VERSION }}
-          # Read-only workflow permissions: no PR comments or SARIF uploads, but the job still
-          # fails and its summary lists findings.
-          GITLEAKS_ENABLE_COMMENTS: false
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
   status-web:
     name: Status Web UI tests
     runs-on: ubuntu-24.04
@@ -502,7 +449,7 @@ jobs:
           node --test services/status/web/test/*.test.mjs
   required:
     if: ${{ always() }}
-    needs: [scope, checks, rust, workspace, entry, android, security, secrets, ui, status-web]
+    needs: [checks, rust, workspace, entry, android, ui, status-web]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -512,15 +459,12 @@ jobs:
         env:
           # Named per job: `needs.*.result` flattens to an unlabelled array, which cannot say
           # which gate produced which result.
-          SCOPE_RESULT: ${{ needs.scope.result }}
           CHECKS_RESULT: ${{ needs.checks.result }}
           RUST_RESULT: ${{ needs.rust.result }}
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
           ENTRY_RESULT: ${{ needs.entry.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
-          SECURITY_RESULT: ${{ needs.security.result }}
-          SECRETS_RESULT: ${{ needs.secrets.result }}
           UI_RESULT: ${{ needs.ui.result }}
           STATUS_WEB_RESULT: ${{ needs.status-web.result }}
-          SELECTION: ${{ toJSON(needs.scope.outputs) }}
+          SELECTION: ${{ toJSON(needs.checks.outputs) }}
         run: cargo xtask ci gate
