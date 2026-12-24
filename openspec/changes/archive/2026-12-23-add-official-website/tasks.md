@@ -4,7 +4,8 @@
 
 - [x] 0.1 确认 VPS：阿里云（地址已去敏）、Ubuntu 24.04、systemd；运维域名已去敏。状态页同源读取 API，不再需要 Pages CORS allowlist。
 - [x] 0.2 确认 GitHub Pages 使用项目站 `https://bijinfeng.github.io/hongguo-tv/`，构建默认 `site`／`base` 按仓库推导。
-- [x] 0.3 确认应用图标的公开授权；未确认时生产构建只用文字字标，不把 `app-icon.png` 放进站点或社交分享图。
+- [ ] 0.3 确认应用图标的公开授权；未确认时生产构建只用文字字标，不把 `app-icon.png` 放进站点或社交分享图。
+  - 2026-12-24 用户纠正：保留官网原有品牌展示，撤回本批自行扩大的纯文字降级及禁图标检查，恢复原页头、页脚和 favicon。此前仅凭降级分支勾选本项的结论撤回；恢复原图不代表已核实法律授权，原任务保持未完成。
 - [ ] 0.4 确认告警通道（飞书／Discord／Slack／通用 webhook）与接收人。
 - [x] 0.5 复核 `docs/feature-ledger.md` 当前平台状态，把 macOS／Windows／Linux／Android TV 的“可用／预览”标签写进下载页。
 

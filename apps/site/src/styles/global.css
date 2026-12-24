@@ -218,6 +218,14 @@ svg {
   text-decoration: none;
 }
 
+.brand-icon {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
 .brand-word {
   font-size: 18px;
   font-weight: 700;
@@ -2119,6 +2127,15 @@ body:has(.status-page) .site-footer {
   display: flex;
   gap: 12px;
   align-items: flex-start;
+}
+
+.footer-icon {
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9px;
+  object-fit: cover;
 }
 
 .footer-brand strong {
