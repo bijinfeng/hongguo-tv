@@ -5,10 +5,10 @@
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   --max: 1200px;
   --gutter: clamp(20px, 4.2vw, 48px);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
-  --radius-xl: 28px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --dur: 180ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --fs-hero: clamp(46px, 6.4vw, 76px);
@@ -458,7 +458,7 @@ main {
   gap: 9px;
   padding: 0 22px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 600;
   line-height: 1;
@@ -795,7 +795,7 @@ html[data-theme='dark'] .hero-art svg {
   gap: 32px;
   align-items: center;
   padding: clamp(32px, 5vw, 56px);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: linear-gradient(135deg, var(--accent-soft), transparent 52%), var(--surface);
   border: 1px solid var(--border);
 }
@@ -911,7 +911,7 @@ html[data-theme='dark'] .hero-art svg {
   align-items: center;
   padding: 14px 15px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--fg);
   font: inherit;
@@ -1036,7 +1036,7 @@ html[data-theme='dark'] .hero-art svg {
   top: 88px;
   padding: 28px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 
@@ -1127,7 +1127,7 @@ html[data-theme='dark'] .hero-art svg {
   min-height: 32px;
   padding: 0 11px;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--fg-2);
   font-size: 12px;
@@ -1295,7 +1295,7 @@ details li + li {
   gap: 20px;
   padding: 26px 30px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 
