@@ -65,21 +65,29 @@ export function BackgroundPlaybackStateFixture() {
       return Promise.resolve({ items: [], providers: [], guesses: [], boards: [] });
     },
   });
-  const store = createStore(target);
+  const store = createStore(
+    target,
+    (receive) => host?.on('player-command', receive) ?? (() => {}),
+  );
   let media: MediaViewProps | undefined;
   let time = 0;
+  const audioSession = signal('default');
   const MediaFixture = (props: MediaViewProps) => {
     media = props;
+    audioSession.set(props.audioSession);
     return <Text testID='background-media'>{props.paused ? 'paused' : 'playing'}</Text>;
   };
   effect(() => {
     if (store.settings.loaded()) untracked(() => store.play(drama, drama.episodes![0]));
   });
   return (
-    <View class='flex-1'>
+    <View class='flex-1' onTouchStartCapture={store.noteFocusIntent}>
       <Text testID='background-calls'>{calls().join(',')}</Text>
       <Text testID='background-history'>history:{JSON.stringify(library().entries)}</Text>
-      <Button testID='background-load' onPress={() => media?.onLoad(60)}>加载媒体</Button>
+      <Text testID='background-audio-session'>{audioSession()}</Text>
+      <Button testID='background-load' onPress={() => media?.onLoad({ duration: 60 })}>
+        加载媒体
+      </Button>
       <Button
         testID='background-progress'
         onPress={() => {

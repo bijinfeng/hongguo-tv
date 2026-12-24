@@ -78,11 +78,18 @@ export function registerBackgroundPlaybackTests(preview: string, mode: TestMode)
     },
   );
 
+  shared('player keeps desktop audio session separate from TV background pause', async () => {
+    const desktop = await start();
+    await desktop.waitFor('id:background-media');
+    expect(desktop.texts().includes('playback')).toBe(true);
+  });
+
   for (const options of [{ enabled: false }, { supported: false }, { target: 'tv' as const }]) {
     shared(`player background pause remains mandatory for ${JSON.stringify(options)}`, async () => {
       const app = await start(options);
       await app.setLifecycle('inactive');
       expect(app.count('id:background-media')).toBe(1);
+      if (options.target === 'tv') expect(app.texts().includes('default')).toBe(true);
       await app.setLifecycle('background');
       expect(app.count('id:background-media')).toBe(0);
       await app.waitUntil(() => calls(app) === 'prepare:456,release');

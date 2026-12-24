@@ -925,13 +925,14 @@ export function Player(props: {
                       <MediaRenderer
                         representation={value()}
                         paused={paused() || !playbackAllowed() || !!error()}
+                        audioSession={tv ? 'default' : 'playback'}
                         volume={volume()}
                         rate={Number(rate())}
                         current={lease.current}
                         onRef={(ref) => {
                           video = ref;
                         }}
-                        onLoad={(total) => {
+                        onLoad={({ duration: total }) => {
                           resetActivity();
                           statistics.reset();
                           duration.set(total);

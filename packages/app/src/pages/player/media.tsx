@@ -1,4 +1,4 @@
-import { Video, type VideoHostProps, type VideoRef } from 'nsh';
+import { type AudioSession, Video, type VideoHostProps, type VideoRef } from 'nsh';
 import { controlMetrics, space } from '../../../../ui/src/index';
 import type { play } from '../../../../core-client/src/index';
 
@@ -46,6 +46,7 @@ export const overlayMeasure = 420;
 export type MediaViewProps = {
   representation: Representation;
   paused: boolean;
+  audioSession: AudioSession;
   volume: number;
   rate: number;
   current: (revision: number) => boolean;
@@ -65,6 +66,7 @@ export function MediaView(props: MediaViewProps) {
       src={props.representation.info.url}
       ref={props.onRef}
       paused={props.paused}
+      audioSession={props.audioSession}
       volume={props.volume}
       rate={props.rate}
       controls={false}
