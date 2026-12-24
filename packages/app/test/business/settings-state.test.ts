@@ -6,6 +6,123 @@ import { createSettings, SETTINGS_STORAGE_KEY, type ThemeMode } from '../../src/
 import { deferred, settle, withLocale } from './support';
 
 export function registerSettingsStateTests() {
+  for (const reset of [false, true]) {
+    test(`settings retry boundary keeps failed ${reset ? 'reset' : 'toggle'} out of unrelated saves`, async () => {
+      let stored = JSON.stringify({ backgroundPlayback: reset, defaultRate: reset ? '2' : '1' });
+      let fail = true;
+      const state = createSettings({
+        storage: {
+          getItem: async () => stored,
+          setItem: async (_key, raw) => {
+            if (fail) throw new Error('disk failure');
+            stored = raw;
+          },
+        },
+      });
+      await settle();
+      if (reset) state.reset();
+      else state.setBackgroundPlayback(true);
+      await state.flush();
+      expect(state.backgroundPlayback()).toBe(reset);
+      fail = false;
+      state.setDefaultRate('1.5');
+      await state.flush();
+      expect(state.backgroundPlayback()).toBe(reset);
+      expect(JSON.parse(stored)).toMatchObject({ backgroundPlayback: reset, defaultRate: '1.5' });
+      expect(state.error().length > 0).toBe(true);
+      state.retry();
+      await state.flush();
+      expect(state.backgroundPlayback()).toBe(!reset);
+      expect(JSON.parse(stored)).toMatchObject({ backgroundPlayback: !reset, defaultRate: '1.5' });
+      expect(state.error()).toBe('');
+    });
+
+    test(`settings retry boundary forgets failed ${reset ? 'reset' : 'toggle'} after an explicit new choice`, async () => {
+      let stored = JSON.stringify({ backgroundPlayback: reset });
+      let fail = true;
+      const state = createSettings({
+        storage: {
+          getItem: async () => stored,
+          setItem: async (_key, raw) => {
+            if (fail) throw new Error('disk failure');
+            stored = raw;
+          },
+        },
+      });
+      await settle();
+      if (reset) state.reset();
+      else state.setBackgroundPlayback(true);
+      await state.flush();
+      state.setBackgroundPlayback(reset);
+      fail = false;
+      await state.flush();
+      state.retry();
+      await state.flush();
+      expect(state.backgroundPlayback()).toBe(reset);
+      expect(JSON.parse(stored).backgroundPlayback).toBe(reset);
+      expect(state.error()).toBe('');
+    });
+  }
+
+  test('settings retry boundary keeps the last confirmed snapshot when a newer queued save fails', async () => {
+    let stored = JSON.stringify({ backgroundPlayback: false });
+    const pending = deferred();
+    let attempts = 0;
+    const state = createSettings({
+      storage: {
+        getItem: async () => stored,
+        setItem: async (_key, raw) => {
+          const attempt = ++attempts;
+          if (attempt === 1) await pending.promise;
+          if (attempt === 2) throw new Error('later failure');
+          stored = raw;
+        },
+      },
+    });
+    await settle();
+    state.setBackgroundPlayback(true);
+    await settle();
+    state.setDefaultRate('2');
+    pending.resolve();
+    await state.flush();
+    expect(state.backgroundPlayback()).toBe(true);
+    expect(JSON.parse(stored).backgroundPlayback).toBe(true);
+    expect(state.error().length > 0).toBe(true);
+    state.setDefaultRate('1.5');
+    await state.flush();
+    state.retry();
+    await state.flush();
+    expect(JSON.parse(stored)).toMatchObject({ backgroundPlayback: true, defaultRate: '1.5' });
+    expect(state.error()).toBe('');
+  });
+
+  test('settings retry boundary ignores an old failure while a newer selection succeeds', async () => {
+    let stored = JSON.stringify({ backgroundPlayback: false });
+    const pending = deferred();
+    let attempts = 0;
+    const state = createSettings({
+      storage: {
+        getItem: async () => stored,
+        setItem: async (_key, raw) => {
+          if (++attempts === 1) await pending.promise;
+          stored = raw;
+        },
+      },
+    });
+    await settle();
+    state.setBackgroundPlayback(true);
+    await settle();
+    state.setBackgroundPlayback(false);
+    state.setDefaultRate('2');
+    pending.reject(new Error('older failure'));
+    await state.flush();
+    state.retry();
+    await state.flush();
+    expect(state.backgroundPlayback()).toBe(false);
+    expect(JSON.parse(stored)).toMatchObject({ backgroundPlayback: false, defaultRate: '2' });
+    expect(state.error()).toBe('');
+  });
+
   test('settings compound failures restore confirmed background and retry the full intent', async () => {
     let stored = JSON.stringify({ backgroundPlayback: false, defaultRate: '1' });
     let fail = true;
@@ -76,6 +193,7 @@ export function registerSettingsStateTests() {
     state.reset();
     await state.flush();
     fail = false;
+    state.setBackgroundPlayback(false);
     state.setDefaultRate('1.5');
     await state.flush();
     expect(state.backgroundPlayback()).toBe(false);

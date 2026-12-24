@@ -252,7 +252,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const autoplayNextSeason = signal(defaultPreferences.autoplayNextSeason);
   const backgroundPlayback = signal(defaultPreferences.backgroundPlayback);
   let confirmed = defaultPreferences;
-  let intended = defaultPreferences;
+  let retryValues: Partial<Preferences> = {};
   const rememberPosition = signal(defaultPreferences.rememberPosition);
   const defaultQuality = signal<PlaybackQuality>(defaultPreferences.defaultQuality);
   const defaultRate = signal<PlaybackRate>(defaultPreferences.defaultRate);
@@ -307,12 +307,14 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     autoUpdate.set(values.autoUpdate);
     diagnosticsReporting.set(values.diagnosticsReporting);
   };
-  const persist = (key?: keyof Preferences) => {
+  const preferenceKeys = Object.keys(defaultPreferences) as (keyof Preferences)[];
+  const sameValue = (left: Preferences[keyof Preferences], right: Preferences[keyof Preferences]) =>
+    JSON.stringify(left) === JSON.stringify(right);
+  const persist = (key?: keyof Preferences, values = current()) => {
     // After a failed read the values in memory are defaults, not what the user saved: writing
     // them back would silently replace stored preferences. The read must succeed first.
     if (!loaded() || loadFailed()) return;
     const owned = ++revision;
-    const values = intended;
     const raw = JSON.stringify(values);
     writes = writes.then(async () => {
       try {
@@ -320,11 +322,27 @@ export function createSettings(options: SettingsOptions = {}): Settings {
         confirmed = values;
         if (owned === revision) {
           backgroundPlayback.set(values.backgroundPlayback);
-          error.set(undefined);
-          failedKey.set(undefined);
+          for (const field of preferenceKeys) {
+            const failed = retryValues[field];
+            if (failed !== undefined && sameValue(failed, values[field])) delete retryValues[field];
+          }
+          const remaining = preferenceKeys.filter((field) => retryValues[field] !== undefined);
+          if (remaining.length) {
+            const owner = failedKey();
+            failedKey.set(owner && remaining.includes(owner) ? owner : remaining[0]);
+            error.set(text('settings.error.saveFailed'));
+          } else {
+            error.set(undefined);
+            failedKey.set(undefined);
+          }
         }
       } catch {
         if (owned === revision) {
+          for (const field of preferenceKeys) {
+            if (!sameValue(values[field], confirmed[field])) {
+              retryValues = { ...retryValues, [field]: values[field] };
+            }
+          }
           batch(() => {
             backgroundPlayback.set(confirmed.backgroundPlayback);
             failedKey.set(key);
@@ -335,7 +353,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     });
   };
   const change = <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
-    intended = { ...intended, [key]: value };
+    delete retryValues[key];
     // Apply for this session so the control answers, but never persist over an unread store.
     apply({ ...current(), [key]: value });
     if (key === 'theme') applyColorScheme(value as ThemeMode);
@@ -377,7 +395,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
       }
       apply(stored);
       confirmed = stored;
-      intended = stored;
+      retryValues = {};
       applyColorScheme(stored.theme);
       applyLocale(stored.language);
       replayConsent(stored.diagnosticsReporting);
@@ -513,7 +531,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
       });
     },
     reset() {
-      intended = { ...defaultPreferences };
+      retryValues = {};
       apply(defaultPreferences);
       applyColorScheme(defaultPreferences.theme);
       applyLocale(defaultPreferences.language);
@@ -529,7 +547,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
         return;
       }
       error.set(undefined);
-      persist(failedKey());
+      persist(failedKey(), { ...current(), ...retryValues });
     },
     flush() {
       return writes;
