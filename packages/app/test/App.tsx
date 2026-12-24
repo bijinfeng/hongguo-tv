@@ -7,6 +7,7 @@ import { hostTests, type TestMode } from './host-tests';
 import { registerFocusedRemovalTests, registerSearchFocusTests } from './focused-removal';
 import { libraryDrama } from '../../core-client/src/index';
 import { openAccount, openHistory } from './navigation';
+import { PLAYBACK_DIAGNOSTICS_STORAGE_KEY } from '../src/playback-diagnostics';
 
 const drama = {
   series_id: '123',
@@ -1594,6 +1595,256 @@ export function registerBrowsingTests(
       await next.press('id:nav-search');
       expect(next.value('id:search-input')).toBe('另一个查询');
       expect(next.requests().filter((r) => r.url.includes('/search?')).length).toBe(1);
+    },
+  );
+
+  shared('TV player playback diagnostics updates live and returns focus to its entry', async () => {
+    if (target !== 'tv') return;
+    const network = (request: StubRequest): StubResponse => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/v1/play/info') {
+        return ok({
+          path: '/minireel-proxy/media/' + 'a'.repeat(64),
+          vid: url.searchParams.get('vid') ?? '456',
+          video_codec: 'h264',
+          quality: '720P',
+          qualities: ['720P'],
+          content_length_bytes: 7_500_000,
+        });
+      }
+      return fixture(request);
+    };
+    const app = await open(entry, {
+      width: 960,
+      height: 540,
+      platform: 'android',
+      host: {},
+      reducedMotion: true,
+      network: { '*': network, 'POST *': network },
+    });
+    try {
+      await app.waitFor('id:nav-search', { timeout: 20_000 });
+      await app.press('id:nav-search');
+      await app.type('id:search-input', '重生');
+      await app.submit('id:search-input');
+      await app.waitFor('id:drama-123');
+      await app.press('id:drama-123');
+      await app.waitUntil(() => app.enabled('开始观看'));
+      await app.press('开始观看');
+      await app.waitFor('id:player-video');
+      const plays = () =>
+        app.requests().filter((request) => request.url.includes('/play/info')).length;
+      expect(plays()).toBe(1);
+      await app.press('id:player-more');
+      await app.waitFor('id:player-diagnostics-entry');
+      await app.press('id:player-diagnostics-entry');
+      await app.waitFor('id:player-diagnostics-panel');
+      await app.waitFor('id:player-diagnostic-value-status >> text:播放中');
+      await app.waitFor('id:player-diagnostic-value-provider >> text:红果');
+      // Without an onLoad or presented-frame signal, none of these are guessed.
+      await app.waitFor('id:player-diagnostic-value-first-frame >> text:—');
+      // The compact HUD fits the whole readout at 960×540 without hiding any field.
+      await app.waitFor('id:player-diagnostic-value-bitrate >> text:—');
+      await app.waitFor('id:player-diagnostic-value-dropped >> text:—');
+
+      await app.host.send('playback-telemetry', {
+        kind: 'frame-counter',
+        vid: '456',
+        quality: '720P',
+        dropped_frames: 2,
+        total_frames: 100,
+      });
+      await app.waitFor('id:player-diagnostic-value-dropped >> text:2 / 100 帧（2%）');
+      // A presented-frame signal before metadata load is ignored rather than reported as zero.
+      await app.host.send('playback-telemetry', {
+        kind: 'first-frame',
+        vid: '456',
+        quality: '720P',
+      });
+      await app.host.send('playback-telemetry', {
+        kind: 'frame-counter',
+        vid: 'old',
+        quality: '720P',
+        dropped_frames: 99,
+      });
+      await app.host.send('playback-telemetry', {
+        kind: 'frame-counter',
+        vid: '456',
+        quality: '720P',
+        dropped_frames: -1,
+      });
+      await app.wait(80);
+      expect(app.shows('id:player-diagnostic-value-first-frame >> text:—')).toBe(true);
+      expect(app.shows('id:player-diagnostic-value-dropped >> text:2 / 100 帧（2%）')).toBe(true);
+
+      // Closing diagnostics returns focus to the entry; activating it again reopens the panel.
+      await app.press('关闭播放诊断');
+      await app.waitFor('id:player-diagnostics-panel', { state: 'gone' });
+      await app.waitFor('id:player-diagnostics-entry');
+      await app.waitFor('id:player-settings-panel-title');
+      await app.wait(80);
+      await app.keyboard.press('enter');
+      await app.waitFor('id:player-diagnostics-panel');
+      // Back closes only diagnostics, leaving playback settings open.
+      await app.back();
+      await app.waitFor('id:player-diagnostics-panel', { state: 'gone' });
+      await app.waitFor('id:player-diagnostics-entry');
+      await app.wait(80);
+      await app.keyboard.press('enter');
+      await app.waitFor('id:player-diagnostics-panel');
+      // Escape closes diagnostics as well without changing the playback state.
+      await app.keyboard.press('escape');
+      await app.waitFor('id:player-diagnostics-panel', { state: 'gone' });
+      await app.press('关闭播放设置');
+      await app.waitFor('id:player-more');
+      expect(app.shows('id:player-video')).toBe(true);
+      expect(plays()).toBe(1);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  shared(
+    'TV player playback diagnostics records a failed preparation and keeps retry',
+    async () => {
+      if (target !== 'tv') return;
+      let preparations = 0;
+      const network = (request: StubRequest): StubResponse => {
+        const url = new URL(request.url);
+        if (url.pathname === '/api/v1/play/info') {
+          preparations++;
+          if (preparations === 1) {
+            return {
+              status: 501,
+              body: { ok: false, code: 'CORE_NOT_IMPLEMENTED', error: 'synthetic unavailable' },
+            };
+          }
+          return ok({
+            path: '/minireel-proxy/media/' + 'a'.repeat(64),
+            vid: url.searchParams.get('vid') ?? '456',
+            video_codec: 'h264',
+            quality: '720P',
+            qualities: ['720P'],
+          });
+        }
+        return fixture(request);
+      };
+      const app = await open(entry, {
+        width: 960,
+        height: 540,
+        platform: 'android',
+        reducedMotion: true,
+        network: { '*': network, 'POST *': network },
+      });
+      try {
+        await app.waitFor('id:nav-search', { timeout: 20_000 });
+        await app.press('id:nav-search');
+        await app.type('id:search-input', '重生');
+        await app.submit('id:search-input');
+        await app.waitFor('id:drama-123');
+        await app.press('id:drama-123');
+        await app.waitUntil(() => app.enabled('开始观看'));
+        await app.press('开始观看');
+        await app.waitFor('当前服务暂不支持播放，请稍后重试。');
+        await app.press('id:player-more');
+        await app.waitFor('id:player-diagnostics-entry');
+        await app.press('id:player-diagnostics-entry');
+        await app.waitFor('id:player-diagnostics-panel');
+        await app.waitFor('id:player-diagnostic-value-status >> text:失败');
+        await app.scroll('id:player-diagnostics-panel', 900);
+        await app.waitFor('id:player-diagnostic-value-error >> text:CORE_NOT_IMPLEMENTED');
+        await app.waitUntil(() =>
+          app.texts().some((text) => text.includes('媒资准备') && text.includes('此功能尚未开放'))
+        );
+        await app.waitUntil(() =>
+          (app.storage()[PLAYBACK_DIAGNOSTICS_STORAGE_KEY] ?? '').includes('CORE_NOT_IMPLEMENTED')
+        );
+        await app.press('关闭播放诊断');
+        await app.waitFor('id:player-diagnostics-panel', { state: 'gone' });
+        await app.press('关闭播放设置');
+        await app.waitFor('id:player-retry');
+        await app.press('id:player-retry');
+        await app.waitFor('id:player-video');
+        expect(preparations).toBe(2);
+      } finally {
+        app.dispose();
+      }
+    },
+  );
+
+  shared(
+    'desktop player playback diagnostics opens from the transport and restores focus',
+    async () => {
+      if (target !== 'desktop') return;
+      const network = (request: StubRequest): StubResponse => {
+        const url = new URL(request.url);
+        if (url.pathname === '/api/v1/play/info') {
+          return ok({
+            path: '/minireel-proxy/media/' + 'a'.repeat(64),
+            vid: url.searchParams.get('vid') ?? '456',
+            video_codec: 'h264',
+            quality: '720P',
+            qualities: ['720P'],
+            content_length_bytes: 7_500_000,
+          });
+        }
+        return fixture(request);
+      };
+      const app = await open(entry, {
+        width: 1180,
+        height: 780,
+        platform: 'macos',
+        host: {},
+        reducedMotion: true,
+        network: { '*': network, 'POST *': network },
+      });
+      try {
+        await app.waitFor('id:nav-search', { timeout: 20_000 });
+        await app.type('id:search-input', '重生');
+        await app.submit('id:search-input');
+        await app.waitFor('id:drama-123');
+        await app.press('id:drama-123');
+        await app.waitUntil(() => app.enabled('开始观看'));
+        await app.press('开始观看');
+        await app.waitFor('id:player-video');
+        const plays = () =>
+          app.requests().filter((request) => request.url.includes('/play/info')).length;
+        expect(plays()).toBe(1);
+        await app.press('id:player-diagnostics-open');
+        await app.waitFor('id:player-diagnostics-panel');
+        await app.waitFor('id:player-diagnostic-value-status >> text:播放中');
+        await app.waitFor('id:player-diagnostic-value-provider >> text:红果');
+        await app.waitFor('id:player-diagnostic-value-first-frame >> text:—');
+        await app.host.send('playback-telemetry', {
+          kind: 'frame-counter',
+          vid: '456',
+          quality: '720P',
+          dropped_frames: 0,
+          total_frames: 50,
+        });
+        await app.waitFor('id:player-diagnostic-value-dropped >> text:0 / 50 帧（0%）');
+        await app.press('关闭播放诊断');
+        await app.waitFor('id:player-diagnostics-panel', { state: 'gone' });
+        await app.waitFor('id:player-diagnostics-open');
+        // The closing control returns focus to the transport entry, so Enter reopens it.
+        await app.wait(80);
+        await app.keyboard.press('enter');
+        await app.waitFor('id:player-diagnostics-panel');
+        // Back closes only diagnostics; playback and its controls stay active.
+        await app.back();
+        await app.waitFor('id:player-diagnostics-panel', { state: 'gone' });
+        await app.waitFor('id:player-diagnostics-open');
+        await app.wait(80);
+        await app.keyboard.press('enter');
+        await app.waitFor('id:player-diagnostics-panel');
+        await app.keyboard.press('escape');
+        await app.waitFor('id:player-diagnostics-panel', { state: 'gone' });
+        expect(app.shows('id:player-video')).toBe(true);
+        expect(app.shows('id:player-diagnostics-open')).toBe(true);
+        expect(plays()).toBe(1);
+      } finally {
+        app.dispose();
+      }
     },
   );
 }

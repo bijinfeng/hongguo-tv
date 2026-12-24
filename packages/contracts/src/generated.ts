@@ -228,6 +228,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/play/cache": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cache"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/play/cache/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cache_clear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/play/info": {
         parameters: {
             query?: never;
@@ -1351,6 +1383,8 @@ export interface components {
         };
         /** Prepared local resource; never contains upstream addresses, keys or device IDs. */
         PlayInfo: {
+            /** Complete representation bytes when the host knows one bounded total length. */
+            content_length_bytes?: number | null;
             /** Same-service opaque media route. */
             path: string;
             /** Provider namespace retained with the resolved episode. */
@@ -1370,6 +1404,36 @@ export interface components {
             data: components["schemas"]["PlayInfo"];
             /** Always true. */
             ok: boolean;
+        };
+        /** Empty cleanup request; unknown fields are rejected before any state changes. */
+        PlaybackCacheClearRequest: Record<string, never>;
+        /** Successful idle-cache cleanup. */
+        PlaybackCacheClearResponse: {
+            /** Removed count and post-cleanup snapshot. */
+            data: components["schemas"]["PlaybackCacheClearResultDto"];
+            /** Always true. */
+            ok: boolean;
+        };
+        /** Result of one idempotent idle-cache cleanup. */
+        PlaybackCacheClearResultDto: {
+            /** Entries removed by this request. */
+            removed_entries: number;
+            /** Immediate snapshot after cleanup. */
+            usage: components["schemas"]["PlaybackCacheUsageDto"];
+        };
+        /** Successful playback-cache usage snapshot. */
+        PlaybackCacheResponse: {
+            /** Accounted bytes and reclaimable idle-entry count. */
+            data: components["schemas"]["PlaybackCacheUsageDto"];
+            /** Always true. */
+            ok: boolean;
+        };
+        /** Live process-local playback-media budget and idle-entry count. */
+        PlaybackCacheUsageDto: {
+            /** Idle unread entries eligible for immediate cleanup. */
+            reclaimable_entries: number;
+            /** Bytes currently accounted by the playback media store. */
+            used_bytes: number;
         };
         /** An explicit playback checkpoint. Media resolution alone never writes it. */
         Progress: {
@@ -2217,6 +2281,128 @@ export interface operations {
                 };
             };
             "503": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    cache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            "200": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackCacheResponse"];
+                };
+            };
+            "400": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            "405": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            "500": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            "501": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    cache_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaybackCacheClearRequest"];
+            };
+        };
+        responses: {
+            "200": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackCacheClearResponse"];
+                };
+            };
+            "400": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            "405": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            "413": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            "415": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            "500": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            "501": {
                 headers: {
                     [name: string]: unknown;
                 };

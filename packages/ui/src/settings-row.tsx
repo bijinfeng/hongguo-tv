@@ -50,6 +50,8 @@ export interface SettingsRowProps {
   retryLabel?: string;
   /** `card` gives the row its own surface; `divided` keeps the shared list form. */
   variant?: 'divided' | 'card';
+  /** Let a row with long wrapped copy grow instead of clipping to the TV row height. */
+  autoHeight?: boolean;
   children?: JSX.Element;
   testID?: string;
 }
@@ -124,7 +126,7 @@ export function SettingsRow(props: SettingsRowProps) {
       class={card() ? 'rounded-none bg-card' : 'w-full rounded-none'}
       style={{
         minHeight: settingsSurfaceHeight(),
-        height: stacked() ? undefined : settingsSurfaceHeight(),
+        height: stacked() || props.autoHeight ? undefined : settingsSurfaceHeight(),
         paddingHorizontal: panel ? space('md') : 0,
       }}
     >
@@ -139,7 +141,7 @@ export function SettingsRow(props: SettingsRowProps) {
           </If>
         </View>
         <View
-          class={`flex-row flex-wrap justify-end ${stacked() ? 'w-full' : ''}`}
+          class={`flex-row flex-wrap items-center justify-end ${stacked() ? 'w-full' : ''}`}
           style={{
             minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH,
             gap: space('xs'),
@@ -191,7 +193,7 @@ export function SettingsRow(props: SettingsRowProps) {
           </If>
         </ItemContent>
         <ItemActions
-          class={`flex-wrap justify-end ${stacked() ? 'w-full' : ''}`}
+          class={`flex-wrap items-center justify-end ${stacked() ? 'w-full' : ''}`}
           style={{
             minWidth: panel || stacked() ? undefined : SETTINGS_VALUE_MIN_WIDTH,
             gap: space('xs'),

@@ -1,10 +1,12 @@
 import { expect, test } from 'nsh/test';
 import {
+  clearPlaybackCache,
   configureClient,
   configureTransport,
   CoreError,
   mediaURL,
   play,
+  readPlaybackCache,
   request,
 } from '../../core-client/src/index';
 import { createNativeTransport, type NativeCall } from '../../core-client/src/native';
@@ -16,6 +18,7 @@ import {
   progressSession,
 } from '../src/playback';
 import { prepareErrorCodes } from '../src/pages/player/media';
+import { createPlaybackCacheState, formatPlaybackCacheBytes } from '../src/playback-cache';
 
 export function registerPlaybackTests() {
   test('unsupported HLS features keep their classified playback error', async () => {
@@ -162,6 +165,87 @@ export function registerPlaybackTests() {
     ).catch((reason) => reason);
     expect(invalid instanceof Error).toBe(true);
     expect(released.length).toBe(count);
+    configureClient('http://127.0.0.1:8765');
+  });
+  test('playback client validates optional representation length and releases malformed values', async () => {
+    const released: unknown[] = [];
+    let contentLength: unknown = undefined;
+    const drama = { series_id: '123', title: '', intro: '', cover: '' };
+    const episode = { index: 1, video_id: '456', locked: false };
+    configureTransport({
+      mediaOrigin: 'http://127.0.0.1:8765',
+      request: (path, _, body) => {
+        if (path === '/api/v1/play/release') {
+          released.push(body);
+          return Promise.resolve({ released: true });
+        }
+        return Promise.resolve({
+          path: '/minireel-proxy/media/' + 'c'.repeat(64),
+          vid: '456',
+          ...(contentLength === undefined ? {} : { content_length_bytes: contentLength }),
+        });
+      },
+    });
+    const oldHost = await play(drama, episode, new AbortController().signal);
+    expect(oldHost.content_length_bytes).toBe(undefined);
+    contentLength = 0;
+    expect((await play(drama, episode, new AbortController().signal)).content_length_bytes).toBe(0);
+    contentLength = null;
+    expect((await play(drama, episode, new AbortController().signal)).content_length_bytes).toBe(
+      undefined,
+    );
+    for (const invalid of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, '123']) {
+      contentLength = invalid;
+      const error = await play(drama, episode, new AbortController().signal).catch(
+        (reason) => reason,
+      );
+      expect(error instanceof CoreError && error.code).toBe('PLAYBACK_RESPONSE_INVALID');
+    }
+    expect(released.length).toBe(4);
+    configureClient('http://127.0.0.1:8765');
+  });
+  test('cache client rejects forged snapshots and posts an empty cleanup object', async () => {
+    const calls: { path: string; body: unknown; method?: string }[] = [];
+    let response: unknown = { used_bytes: 42, reclaimable_entries: 1 };
+    configureTransport({
+      mediaOrigin: 'http://127.0.0.1:8765',
+      request: (path, _, body, method) => {
+        calls.push({ path, body, method });
+        return Promise.resolve(
+          path === '/api/v1/play/cache/clear'
+            ? { removed_entries: 1, usage: response }
+            : response,
+        );
+      },
+    });
+    expect(await readPlaybackCache()).toEqual({ used_bytes: 42, reclaimable_entries: 1 });
+    expect(await clearPlaybackCache()).toEqual({
+      removed_entries: 1,
+      usage: { used_bytes: 42, reclaimable_entries: 1 },
+    });
+    expect(calls).toEqual([
+      { path: '/api/v1/play/cache', body: undefined, method: undefined },
+      { path: '/api/v1/play/cache/clear', body: {}, method: undefined },
+    ]);
+    for (const malformed of [
+      null,
+      [],
+      {},
+      { used_bytes: -1, reclaimable_entries: 0 },
+      { used_bytes: 1.5, reclaimable_entries: 0 },
+      { used_bytes: Number.MAX_SAFE_INTEGER + 1, reclaimable_entries: 0 },
+      { used_bytes: 1, reclaimable_entries: 0, path: '/secret' },
+    ]) {
+      response = malformed;
+      const readError = await readPlaybackCache().catch((error) => error);
+      expect(readError instanceof CoreError && readError.code).toBe(
+        'PLAYBACK_CACHE_RESPONSE_INVALID',
+      );
+      const clearError = await clearPlaybackCache().catch((error) => error);
+      expect(clearError instanceof CoreError && clearError.code).toBe(
+        'PLAYBACK_CACHE_RESPONSE_INVALID',
+      );
+    }
     configureClient('http://127.0.0.1:8765');
   });
   test('host playback commands reject unknown and structured payloads', () => {
@@ -348,5 +432,117 @@ export function registerPlaybackTests() {
     expect(ready).toEqual([]);
     expect(released).toEqual(['late']);
     expect(errors).toEqual([]);
+  });
+  test('cache state fences late reads, blocks duplicate cleanup and preserves the last real value', async () => {
+    const deferred = <T,>() => {
+      let resolve!: (value: T) => void;
+      let reject!: (reason: unknown) => void;
+      const promise = new Promise<T>((done, fail) => {
+        resolve = done;
+        reject = fail;
+      });
+      return { promise, resolve, reject };
+    };
+    const initial = { used_bytes: 4096, reclaimable_entries: 1 };
+    const staleRead = deferred<typeof initial>();
+    const pendingClear = deferred<{ removed_entries: number; usage: typeof initial }>();
+    let reads = 0;
+    let clears = 0;
+    let clearAbort: AbortSignal | undefined;
+    const readSignals: (AbortSignal | undefined)[] = [];
+    const state = createPlaybackCacheState({
+      read: (signal) => {
+        reads++;
+        readSignals.push(signal);
+        return reads === 1 ? Promise.resolve(initial) : staleRead.promise;
+      },
+      clear: (signal) => {
+        clears++;
+        clearAbort = signal;
+        return pendingClear.promise;
+      },
+    });
+    await state.refresh();
+    expect(state.usage()).toEqual(initial);
+    expect(state.loading()).toBe(false);
+
+    const oldRead = state.refresh();
+    expect(state.loading()).toBe(true);
+    const firstClear = state.clear();
+    expect(state.clearing()).toBe(true);
+    expect(state.loading()).toBe(false);
+    expect(clearAbort?.aborted).toBe(false);
+    expect(readSignals[1]?.aborted).toBe(true);
+    await state.clear();
+    expect(clears).toBe(1);
+    pendingClear.resolve({
+      removed_entries: 1,
+      usage: { used_bytes: 0, reclaimable_entries: 0 },
+    });
+    staleRead.resolve(initial);
+    await Promise.all([firstClear, oldRead]);
+    expect(state.usage()).toEqual({ used_bytes: 0, reclaimable_entries: 0 });
+    expect(state.clearing()).toBe(false);
+    expect(state.notice().length).toBeGreaterThan(0);
+
+    let failClear = true;
+    const stored = { used_bytes: 8192, reclaimable_entries: 2 };
+    const failing = createPlaybackCacheState({
+      read: () => Promise.resolve(stored),
+      clear: () => {
+        if (failClear) {
+          failClear = false;
+          return Promise.reject(new Error('synthetic cleanup failure'));
+        }
+        return Promise.resolve({
+          removed_entries: 2,
+          usage: { used_bytes: 2048, reclaimable_entries: 0 },
+        });
+      },
+    });
+    await failing.refresh();
+    await failing.clear();
+    expect(failing.usage()).toEqual(stored);
+    expect(failing.error().length).toBeGreaterThan(0);
+    await failing.retry();
+    expect(failing.usage()).toEqual({ used_bytes: 2048, reclaimable_entries: 0 });
+    expect(failing.error()).toBe('');
+    failing.dispose();
+
+    const late = deferred<typeof initial>();
+    const disposed = createPlaybackCacheState({
+      read: () => late.promise,
+      clear: () => Promise.resolve({ removed_entries: 0, usage: initial }),
+    });
+    const loading = disposed.refresh();
+    disposed.dispose();
+    late.resolve(initial);
+    await loading;
+    expect(disposed.usage()).toBe(undefined);
+    expect(disposed.loading()).toBe(false);
+    state.dispose();
+  });
+  test('cache byte formatting stays readable and never rounds live bytes to 0 MB', () => {
+    expect([
+      0,
+      1,
+      1023,
+      1024,
+      1536,
+      5_000,
+      1024 * 1024,
+      5 * 1024 * 1024,
+      512 * 1024 * 1024,
+    ].map(formatPlaybackCacheBytes)).toEqual([
+      '0 B',
+      '1 B',
+      '1023 B',
+      '1 KB',
+      '1.5 KB',
+      '4.9 KB',
+      '1 MB',
+      '5 MB',
+      '512 MB',
+    ]);
   });
 }

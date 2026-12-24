@@ -171,7 +171,7 @@ impl Session {
                 catalog,
                 providers,
                 library,
-                playback,
+                playback: Some(playback),
                 radar: Some(radar),
                 account: Some(account),
             },
@@ -194,10 +194,10 @@ impl Session {
             .local_addr()
             .map_err(|_| Reply::failure(500, "NATIVE_MEDIA_UNAVAILABLE", "本机媒体服务无法启动"))?;
         let (shutdown, mut stopped) = watch::channel(false);
-        let router = media_router(
-            DevPolicy::new(address.port(), None),
-            services.playback.clone(),
-        );
+        let router = match services.playback.clone() {
+            Some(playback) => media_router(DevPolicy::new(address.port(), None), playback),
+            None => axum::Router::new(),
+        };
         let session = Arc::new(Self {
             services,
             origin: format!("http://{address}"),
@@ -321,7 +321,9 @@ impl Session {
         for call in pending {
             call.cancel();
         }
-        self.services.playback.close();
+        if let Some(playback) = &self.services.playback {
+            playback.close();
+        }
         self.shutdown.send_replace(true);
         let lifecycle = self.lifecycle.lock().unwrap().take();
         if let Some(lifecycle) = lifecycle {
@@ -350,8 +352,10 @@ impl Session {
         }
     }
     fn release(&self, path: Option<String>) {
-        if let Some(token) = path.as_deref().and_then(token) {
-            let _ = self.services.playback.release(token);
+        if let Some(token) = path.as_deref().and_then(token)
+            && let Some(playback) = &self.services.playback
+        {
+            let _ = playback.release(token);
         }
     }
 }

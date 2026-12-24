@@ -3,6 +3,7 @@ import { type JSX, View } from 'nsh';
 import { t, type TranslationKey } from 'nsh/i18n';
 import { SettingsPanels } from '../../../../ui/src/index';
 import { diagnosticsAvailable } from '../../diagnostics';
+import { playbackDiagnosticsAvailable } from '../../playback-diagnostics';
 import { SettingsAccount } from './account';
 import { SettingsLocalData } from './local-data';
 import { SettingsProviders } from './providers';
@@ -41,7 +42,12 @@ export const settingsPanels: { id: SettingsPanel; labelKey: TranslationKey; icon
 ];
 
 export function visibleSettingsPanels() {
-  return settingsPanels.filter((item) => item.id !== 'diagnostics' || diagnosticsAvailable());
+  return settingsPanels.filter(
+    (item) =>
+      item.id !== 'diagnostics'
+      || diagnosticsAvailable()
+      || playbackDiagnosticsAvailable(),
+  );
 }
 
 /** The short appearance choices both target layouts render with their own control. */

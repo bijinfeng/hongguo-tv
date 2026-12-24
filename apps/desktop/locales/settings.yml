@@ -228,6 +228,26 @@ settings.diagnostics.sendDescription:
   zh: "把失败类别、错误码和操作名发给开发者，帮助定位问题。不包含账号信息、观看内容或输入的文字。"
   en: "Sends failure categories, error codes, and operation names to the developers to help diagnose issues. Doesn't include account information, viewing activity, or typed text."
 
+settings.diagnostics.playback.title:
+  zh: "播放诊断"
+  en: "Playback diagnostics"
+
+settings.diagnostics.playback.session:
+  zh: "历史会话"
+  en: "Recent sessions"
+
+settings.diagnostics.playback.sessionOption:
+  zh: "会话 %{index}"
+  en: "Session %{index}"
+
+settings.diagnostics.playback.loading:
+  zh: "正在读取本机播放摘要…"
+  en: "Reading on-device playback summaries…"
+
+settings.diagnostics.playback.empty:
+  zh: "还没有本机播放摘要。播放一集后，这里会保留最近 5 条记录。"
+  en: "No on-device playback summaries yet. After you play an episode, the latest 5 sessions are kept here."
+
 settings.updates.autoUpdate:
   zh: "自动更新"
   en: "Automatic updates"
@@ -299,6 +319,54 @@ settings.account.view:
 settings.localData.title:
   zh: "本机数据"
   en: "On-device data"
+
+settings.localData.cacheTitle:
+  zh: "播放缓存"
+  en: "Playback cache"
+
+settings.localData.cacheReading:
+  zh: "正在读取播放缓存占用…"
+  en: "Reading playback cache usage…"
+
+settings.localData.cacheUnavailable:
+  zh: "暂时无法读取播放缓存占用"
+  en: "Playback cache usage is unavailable"
+
+settings.localData.cacheEmpty:
+  zh: "当前没有占用播放缓存；清理只回收闲置条目。"
+  en: "No playback cache is in use. Cleanup only reclaims idle entries."
+
+settings.localData.cacheInUse:
+  zh: "当前占用仍在播放或尚未闲置；清理只回收闲置条目。"
+  en: "Current usage is still playing or not yet idle. Cleanup only reclaims idle entries."
+
+settings.localData.cacheReclaimable:
+  zh: "%{count} 个闲置条目可清理，不会中断播放。"
+  en: "%{count} idle entries can be cleaned up without interrupting playback."
+
+settings.localData.cacheClear:
+  zh: "清理缓存"
+  en: "Clean up"
+
+settings.localData.cacheClearing:
+  zh: "正在清理…"
+  en: "Cleaning up…"
+
+settings.localData.cacheCleared:
+  zh: "已清理 %{count} 个闲置条目，不会影响观看记录与设置。"
+  en: "Cleaned %{count} idle entries without affecting history or settings."
+
+settings.localData.cacheClearedNone:
+  zh: "没有可清理的闲置条目。"
+  en: "There were no idle entries to clean up."
+
+settings.localData.cacheLoadFailed:
+  zh: "播放缓存占用未能读取，请重试"
+  en: "Couldn't read playback cache usage. Try again."
+
+settings.localData.cacheClearFailed:
+  zh: "播放缓存未能清理，请重试"
+  en: "Couldn't clean up playback cache. Try again."
 
 settings.localData.reset:
   zh: "恢复默认设置"

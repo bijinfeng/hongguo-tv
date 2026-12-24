@@ -339,3 +339,147 @@ player.adjustVolume:
 player.railClose:
   zh: "关闭剧集侧栏"
   en: "Close episode sidebar"
+
+player.diagnostics.title:
+  zh: "播放诊断"
+  en: "Playback diagnostics"
+
+player.diagnostics.open:
+  zh: "查看播放诊断"
+  en: "View playback diagnostics"
+
+player.diagnostics.close:
+  zh: "关闭播放诊断"
+  en: "Close playback diagnostics"
+
+player.diagnostics.empty:
+  zh: "本次播放还没有可显示的诊断数据。"
+  en: "No diagnostic data is available for this playback yet."
+
+player.diagnostics.group.startup:
+  zh: "起播耗时"
+  en: "Startup"
+
+player.diagnostics.group.media:
+  zh: "媒体信息"
+  en: "Media"
+
+player.diagnostics.group.playback:
+  zh: "播放状态"
+  en: "Playback"
+
+player.diagnostics.bitrateNote:
+  zh: "平均编码码率：完整表示字节数 × 8 ÷ 时长，不是传输速率。"
+  en: "Average encoding bitrate: complete representation bytes × 8 ÷ duration, not transfer speed."
+
+player.diagnostics.droppedWithTotal:
+  zh: "%{dropped} / %{total} 帧（%{percent}）"
+  en: "%{dropped} of %{total} frames (%{percent})"
+
+player.diagnostics.unit.ms:
+  zh: "%{value} 毫秒"
+  en: "%{value} ms"
+
+player.diagnostics.unit.seconds:
+  zh: "%{value} 秒"
+  en: "%{value} s"
+
+player.diagnostics.unit.kbps:
+  zh: "%{value} kbps"
+  en: "%{value} kbps"
+
+player.diagnostics.unit.mbps:
+  zh: "%{value} Mbps"
+  en: "%{value} Mbps"
+
+player.diagnostics.status.playing:
+  zh: "播放中"
+  en: "Playing"
+
+player.diagnostics.status.ended:
+  zh: "已结束"
+  en: "Ended"
+
+player.diagnostics.status.failed:
+  zh: "失败"
+  en: "Failed"
+
+player.diagnostics.status.recovered:
+  zh: "重试后恢复"
+  en: "Recovered after retry"
+
+player.diagnostics.stage.prepare:
+  zh: "媒资准备"
+  en: "Media preparation"
+
+player.diagnostics.stage.load:
+  zh: "宿主加载"
+  en: "Host load"
+
+player.diagnostics.stage.playback:
+  zh: "播放中"
+  en: "Playback"
+
+player.diagnostics.label.status:
+  zh: "状态"
+  en: "Status"
+
+player.diagnostics.label.provider:
+  zh: "内容源"
+  en: "Source"
+
+player.diagnostics.label.prepare:
+  zh: "媒资准备"
+  en: "Media preparation"
+
+player.diagnostics.label.load:
+  zh: "宿主加载"
+  en: "Host load"
+
+player.diagnostics.label.firstFrame:
+  zh: "首帧耗时"
+  en: "First frame"
+
+player.diagnostics.label.quality:
+  zh: "清晰度"
+  en: "Quality"
+
+player.diagnostics.label.codec:
+  zh: "视频编码"
+  en: "Video codec"
+
+player.diagnostics.label.size:
+  zh: "画面尺寸"
+  en: "Picture size"
+
+player.diagnostics.label.duration:
+  zh: "时长"
+  en: "Duration"
+
+player.diagnostics.label.bitrate:
+  zh: "平均码率"
+  en: "Average bitrate"
+
+player.diagnostics.label.dropped:
+  zh: "丢帧"
+  en: "Dropped frames"
+
+player.diagnostics.label.error:
+  zh: "最近错误"
+  en: "Latest error"
+
+player.diagnostics.label.recorded:
+  zh: "记录时间"
+  en: "Recorded"
+
+player.diagnostics.error.accessDenied:
+  zh: "没有权限访问此播放内容"
+  en: "Access to this playback was denied"
+
+player.diagnostics.error.unsupported:
+  zh: "当前平台暂不支持此播放功能"
+  en: "This playback feature isn't available on this platform"
+
+player.diagnostics.error.unknown:
+  zh: "播放器返回了未知错误"
+  en: "The player reported an unknown error"

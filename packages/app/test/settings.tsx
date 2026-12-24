@@ -2,6 +2,7 @@ import { expect, type OpenOptions, type StubRequest, type StubResponse } from 'n
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
+import { PLAYBACK_DIAGNOSTICS_STORAGE_KEY } from '../src/playback-diagnostics';
 
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
 
@@ -75,6 +76,15 @@ function fixture(request: StubRequest): StubResponse {
     });
   }
   if (url.pathname === '/api/v1/notifications') return ok({ items: [], unread: 0 });
+  if (url.pathname === '/api/v1/play/cache') {
+    return ok({ used_bytes: 0, reclaimable_entries: 0 });
+  }
+  if (url.pathname === '/api/v1/play/cache/clear') {
+    return ok({
+      removed_entries: 0,
+      usage: { used_bytes: 0, reclaimable_entries: 0 },
+    });
+  }
   return ok({ items: [] });
 }
 const network = { '*': fixture, 'POST *': fixture };
@@ -103,6 +113,7 @@ export function registerSettingsTests(
       modules?: OpenOptions['modules'];
       network?: OpenOptions['network'];
       fontScale?: OpenOptions['fontScale'];
+      host?: OpenOptions['host'];
     } = {},
   ) => {
     const app = await open(entry, {
@@ -214,9 +225,179 @@ export function registerSettingsTests(
     }
     expect(app.shows('id:settings-remember-volume-divider')).toBe(target === 'desktop');
     await selectPanel(app, 'local-data');
+    await app.waitFor('id:settings-cache-row');
+    await app.waitFor('id:settings-cache-divider');
     await app.waitFor('id:settings-local-data-row');
+    expect(app.enabled('id:settings-cache-clear')).toBe(false);
+    const cacheRow = app.layout('id:settings-cache-row');
+    const cacheDivider = app.layout('id:settings-cache-divider');
+    const resetRow = app.layout('id:settings-local-data-row');
+    expect(cacheRow && cacheDivider && resetRow).toBeTruthy();
+    expect(cacheDivider!.y).toBeGreaterThanOrEqual(cacheRow!.y + cacheRow!.height);
+    expect(cacheDivider!.y + cacheDivider!.height).toBeLessThanOrEqual(resetRow!.y);
+    const dividerStyle = app.viewStyle('id:settings-cache-divider');
+    expect(dividerStyle?.cornerRadii ?? null).toBeNull();
+    expect(dividerStyle?.borderWidths ?? null).toBeNull();
+    expect(dividerStyle?.backgroundColor).toBeTruthy();
     expect(app.shows('id:settings-local-data-divider')).toBe(false);
     app.dispose();
+  });
+
+  shared('settings: playback cache shows real bytes and cleans idle entries once', async () => {
+    let usage = { used_bytes: 1536, reclaimable_entries: 1 };
+    const clears: unknown[] = [];
+    const network = (request: StubRequest): StubResponse => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/v1/play/cache') return ok(usage);
+      if (url.pathname === '/api/v1/play/cache/clear') {
+        clears.push(JSON.parse(request.body || '{}'));
+        usage = { used_bytes: 512, reclaimable_entries: 0 };
+        return { ...ok({ removed_entries: 1, usage }), delay: 250 };
+      }
+      return fixture(request);
+    };
+    const app = await openSettings({ network: { '*': network, 'POST *': network } });
+    try {
+      await selectPanel(app, 'local-data');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('1.5 KB')));
+      await app.waitUntil(() => app.enabled('id:settings-cache-clear'));
+      expect(app.texts().some((text) => text.includes('1 个闲置条目可清理'))).toBe(true);
+      expect(app.texts().some((text) => text.includes('512 MB'))).toBe(false);
+      await app.press('id:settings-cache-clear');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('正在清理')));
+      expect(app.enabled('id:settings-cache-clear')).toBe(false);
+      await app.waitUntil(() => app.texts().some((text) => text.includes('已清理 1 个闲置条目')));
+      expect(app.texts().some((text) => text.includes('512 B'))).toBe(true);
+      expect(app.enabled('id:settings-cache-clear')).toBe(false);
+      expect(clears).toEqual([{}]);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  shared('settings: playback cache distinguishes loading, empty and in-use usage', async () => {
+    let used = 0;
+    let delay = 800;
+    const network = (request: StubRequest): StubResponse => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/v1/play/cache') {
+        return { ...ok({ used_bytes: used, reclaimable_entries: 0 }), delay };
+      }
+      return fixture(request);
+    };
+    const loading = await openSettings({ network: { '*': network, 'POST *': network } });
+    try {
+      await selectPanel(loading, 'local-data');
+      await loading.waitFor('id:settings-cache-row');
+      await loading.waitUntil(() =>
+        loading.texts().some((text) => text.includes('正在读取播放缓存占用'))
+      );
+      expect(loading.enabled('id:settings-cache-clear')).toBe(false);
+      expect(loading.texts().some((text) => text.includes('0 B'))).toBe(false);
+      await loading.waitUntil(() =>
+        loading.texts().some((text) => text.includes('当前没有占用播放缓存'))
+      );
+      expect(loading.enabled('id:settings-cache-clear')).toBe(false);
+    } finally {
+      loading.dispose();
+    }
+    used = 4096;
+    delay = 0;
+    const inUse = await openSettings({ network: { '*': network, 'POST *': network } });
+    try {
+      await selectPanel(inUse, 'local-data');
+      await inUse.waitUntil(() => inUse.texts().some((text) => text.includes('4 KB')));
+      expect(inUse.texts().some((text) => text.includes('当前占用仍在播放或尚未闲置'))).toBe(true);
+      expect(inUse.enabled('id:settings-cache-clear')).toBe(false);
+    } finally {
+      inUse.dispose();
+    }
+  });
+
+  shared('settings: playback cache failure keeps its last real value and recovers', async () => {
+    const usage = { used_bytes: 4096, reclaimable_entries: 1 };
+    let failRead = true;
+    let failClear = true;
+    let reads = 0;
+    let clears = 0;
+    const network = (request: StubRequest): StubResponse => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/v1/play/cache') {
+        reads++;
+        return failRead
+          ? { status: 503, body: { ok: false, code: 'CACHE_UNAVAILABLE', error: 'synthetic' } }
+          : ok(usage);
+      }
+      if (url.pathname === '/api/v1/play/cache/clear') {
+        clears++;
+        if (failClear) {
+          return { status: 503, body: { ok: false, code: 'CACHE_BUSY', error: 'synthetic' } };
+        }
+        return ok({ removed_entries: 1, usage: { used_bytes: 1024, reclaimable_entries: 0 } });
+      }
+      return fixture(request);
+    };
+    const app = await openSettings({ network: { '*': network, 'POST *': network } });
+    try {
+      await selectPanel(app, 'local-data');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('播放缓存占用未能读取')));
+      expect(app.texts().some((text) => text.includes('0 B'))).toBe(false);
+      expect(app.enabled('id:settings-cache-clear')).toBe(false);
+      failRead = false;
+      await app.press('id:settings-cache-row-retry');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('4 KB')));
+      await app.waitUntil(() => app.enabled('id:settings-cache-clear'));
+      expect(reads).toBeGreaterThanOrEqual(2);
+
+      await app.press('id:settings-cache-clear');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('播放缓存未能清理')));
+      expect(app.texts().some((text) => text.includes('4 KB'))).toBe(true);
+      expect(app.texts().some((text) => text.includes('已清理'))).toBe(false);
+      failClear = false;
+      await app.press('id:settings-cache-row-retry');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('已清理 1 个闲置条目')));
+      expect(app.texts().some((text) => text.includes('1 KB'))).toBe(true);
+      expect(clears).toBe(2);
+      expect(app.enabled('id:settings-cache-clear')).toBe(false);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  shared('TV local-data cache remains readable and reachable at 200% text', async () => {
+    if (target !== 'tv') return;
+    const network = (request: StubRequest): StubResponse => {
+      const url = new URL(request.url);
+      if (url.pathname === '/api/v1/play/cache') {
+        return ok({ used_bytes: 12 * 1024 * 1024, reclaimable_entries: 3 });
+      }
+      return fixture(request);
+    };
+    const app = await openSettings({
+      fontScale: 2,
+      network: { '*': network, 'POST *': network },
+    });
+    try {
+      await selectPanel(app, 'local-data');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('12 MB')));
+      const viewport = app.layout('id:settings-content');
+      const row = app.layout('id:settings-cache-row');
+      const action = app.layout('id:settings-cache-clear');
+      const divider = app.layout('id:settings-cache-divider');
+      const reset = app.layout('id:settings-local-data-row');
+      expect(viewport && row && action && divider && reset).toBeTruthy();
+      for (const box of [row!, action!, divider!, reset!]) {
+        expect(box.x).toBeGreaterThanOrEqual(viewport!.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport!.x + viewport!.width);
+      }
+      expect(action!.x).toBeGreaterThanOrEqual(row!.x);
+      expect(action!.x + action!.width).toBeLessThanOrEqual(row!.x + row!.width);
+      expect(divider!.y).toBeGreaterThanOrEqual(row!.y + row!.height);
+      expect(reset!.y).toBeGreaterThanOrEqual(divider!.y + divider!.height);
+      expect(app.enabled('id:settings-cache-clear')).toBe(true);
+    } finally {
+      app.dispose();
+    }
   });
 
   shared(
@@ -825,14 +1006,171 @@ export function registerSettingsTests(
     },
   );
 
-  shared('settings: diagnostics reporting is absent without a host to receive it', async () => {
-    // The headless fixture embeds no host handler, so the row must not promise it.
+  shared('settings: local playback diagnostics remains visible without a report host', async () => {
+    // The headless fixture embeds no host handler, so the send row must not promise it while
+    // the local playback summaries remain available.
     const app = await openSettings();
-    await selectPanel(app, 'playback');
-    await app.waitUntil(() => app.enabled('id:settings-autoplay'));
+    await selectPanel(app, 'diagnostics');
+    await app.waitFor('id:settings-playback-diagnostics-empty');
     expect(app.shows('id:settings-diagnostics-row')).toBe(false);
+    expect(app.texts().some((text) => text.includes('还没有本机播放摘要'))).toBe(true);
+    expect(app.texts().some((text) => text.includes('0 毫秒'))).toBe(false);
     // Whatever the surface shows, the stored default is off.
     expect(stored(app)?.diagnosticsReporting ?? false).toBe(false);
+  });
+
+  shared(
+    'settings: playback diagnostics shows the latest summary and switches sessions',
+    async () => {
+      const latest = {
+        started_at: 1_735_000_000_000,
+        recorded_at: 1_735_000_060_000,
+        provider_id: 'hongguo',
+        quality: '720P',
+        video_codec: 'h264',
+        width: 1280,
+        height: 720,
+        duration_ms: 60_000,
+        prepare_ms: 120,
+        load_ms: 80,
+        first_frame_ms: 500,
+        content_length_bytes: 7_500_000,
+        dropped_frames: 0,
+        total_frames: 100,
+        status: 'ended',
+      };
+      const older = {
+        started_at: 1_734_999_000_000,
+        recorded_at: 1_734_999_020_000,
+        provider_id: 'hongguo',
+        status: 'failed',
+        failure_stage: 'load',
+        failure_code: 'ERR_ACCESS_DENIED',
+        failure_message: 'GET https://media.example/a.mp4?sig=leak failed',
+        prepare_ms: 200,
+        load_ms: 30,
+      };
+      const app = await openSettings({
+        storage: {
+          [PLAYBACK_DIAGNOSTICS_STORAGE_KEY]: JSON.stringify({
+            version: 1,
+            sessions: [latest, older],
+          }),
+        },
+      });
+      try {
+        await selectPanel(app, 'diagnostics');
+        await app.waitFor('id:settings-playback-diagnostic-bitrate');
+        await app.waitUntil(() => app.texts().some((text) => text.includes('500 毫秒')));
+        expect(app.texts().some((text) => text.includes('1 Mbps'))).toBe(true);
+        expect(app.texts().some((text) => text.includes('0 /'))).toBe(true);
+        if (target === 'tv') {
+          await app.press('id:settings-playback-diagnostics-session-1');
+        } else {
+          await app.press('id:settings-playback-diagnostics-session');
+          await app.press('会话 2');
+        }
+        await app.waitUntil(() => app.texts().some((text) => text.includes('ERR_ACCESS_DENIED')));
+        expect(app.texts().some((text) => text.includes('https://'))).toBe(false);
+        expect(app.texts().some((text) => text.includes('sig=leak'))).toBe(false);
+        const firstFrame = app.shows('id:settings-playback-diagnostic-first-frame')
+          ? app.layout('id:settings-playback-diagnostic-first-frame')
+          : null;
+        expect(firstFrame).not.toBeNull();
+        if (target === 'tv') {
+          await app.press('id:settings-playback-diagnostics-session-0');
+        } else {
+          await app.press('id:settings-playback-diagnostics-session');
+          await app.press('会话 1');
+        }
+        await app.waitUntil(() => app.texts().some((text) => text.includes('500 毫秒')));
+      } finally {
+        app.dispose();
+      }
+    },
+  );
+
+  shared('settings: enabling diagnostic reports does not upload playback summaries', async () => {
+    const app = await openSettings({
+      host: { handlers: { 'diagnostics.consent': true, 'diagnostics.report': null } },
+      storage: {
+        [PLAYBACK_DIAGNOSTICS_STORAGE_KEY]: JSON.stringify({
+          version: 1,
+          sessions: [{
+            started_at: 1_735_000_000_000,
+            recorded_at: 1_735_000_060_000,
+            provider_id: 'hongguo',
+            status: 'ended',
+            prepare_ms: 120,
+          }],
+        }),
+      },
+    });
+    try {
+      await selectPanel(app, 'diagnostics');
+      await app.waitFor('id:settings-diagnostics-row');
+      await app.press('id:settings-diagnostics');
+      await app.waitUntil(() => stored(app)?.diagnosticsReporting === true);
+      await app.waitFor('id:settings-playback-diagnostic-status');
+      expect(app.host.posts().some((post) => post.name === 'diagnostics.report')).toBe(false);
+      await app.press('id:settings-diagnostics');
+      await app.waitUntil(() => stored(app)?.diagnosticsReporting === false);
+      await app.waitFor('id:settings-playback-diagnostic-status');
+      expect(app.host.posts().some((post) => post.name === 'diagnostics.report')).toBe(false);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  shared('TV playback diagnostics remains readable at 200% text', async () => {
+    if (target !== 'tv') return;
+    const app = await openSettings({
+      fontScale: 2,
+      storage: {
+        [PLAYBACK_DIAGNOSTICS_STORAGE_KEY]: JSON.stringify({
+          version: 1,
+          sessions: [
+            {
+              started_at: 1_735_000_000_000,
+              recorded_at: 1_735_000_060_000,
+              provider_id: 'hongguo',
+              quality: '720P',
+              video_codec: 'h264',
+              status: 'failed',
+              failure_stage: 'playback',
+              failure_code: 'VIDEO_UNKNOWN_ERROR',
+              failure_message: `播放器错误 ${'详情 '.repeat(40)}`,
+              prepare_ms: 1200,
+              load_ms: 800,
+            },
+            {
+              started_at: 1_734_999_000_000,
+              recorded_at: 1_734_999_020_000,
+              provider_id: 'hongguo',
+              status: 'ended',
+              prepare_ms: 100,
+            },
+          ],
+        }),
+      },
+    });
+    try {
+      await selectPanel(app, 'diagnostics');
+      await app.waitFor('id:settings-playback-diagnostic-error');
+      const viewport = app.layout('id:settings-content');
+      const sessionRow = app.layout('id:settings-playback-diagnostics-session-row');
+      const errorRow = app.layout('id:settings-playback-diagnostic-error');
+      const recorded = app.layout('id:settings-playback-diagnostic-recorded');
+      expect(viewport && sessionRow && errorRow && recorded).toBeTruthy();
+      for (const box of [sessionRow!, errorRow!, recorded!]) {
+        expect(box.x).toBeGreaterThanOrEqual(viewport!.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport!.x + viewport!.width);
+      }
+      expect(recorded!.y).toBeGreaterThanOrEqual(errorRow!.y + errorRow!.height);
+      expect(app.enabled('id:settings-playback-diagnostics-session-1')).toBe(true);
+    } finally {
+      app.dispose();
+    }
   });
 
   shared('settings: reachable from the target navigation and back leaves the page', async () => {

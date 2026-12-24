@@ -261,7 +261,7 @@ async fn native_library_operations_share_exact_receipts_with_http_and_reject_sta
         DevPolicy::new(8080, None),
         services.catalog.clone(),
         Some(services.library.clone()),
-        Some(services.playback.clone()),
+        services.playback.clone(),
     );
     let session = fixture.call("/api/v1/library/session", Some("{}")).await;
     assert_eq!(session.status, 200);
@@ -1658,12 +1658,12 @@ impl Fixture {
             catalog,
             providers,
             library: LibraryStore::open(dir.join("guest.sqlite3")).await.unwrap(),
-            playback: PlaybackService::with_backend(
+            playback: Some(PlaybackService::with_backend(
                 std::sync::Arc::new(HongguoPlaybackBackend::new(
                     PlaybackClient::for_loopback_tests(&origin).unwrap(),
                 )),
                 MediaStore::for_loopback_tests(&dir, &origin).unwrap(),
-            ),
+            )),
         };
         let session = Session::with_services(services)
             .await
@@ -1865,7 +1865,7 @@ async fn native_errors_match_http_without_network_business_dispatch() {
         DevPolicy::new(8080, None),
         services.catalog.clone(),
         Some(services.library.clone()),
-        Some(services.playback.clone()),
+        services.playback.clone(),
     );
     for (path, body) in [
         ("/api/v1/search?q=", None),
@@ -1928,6 +1928,105 @@ async fn native_errors_match_http_without_network_business_dispatch() {
             .status,
         413
     );
+}
+
+#[tokio::test]
+async fn cache_maintenance_and_length_match_http_and_preserve_unavailable_semantics() {
+    let fixture = Fixture::new(false).await;
+    let app = router_with_playback(
+        DevPolicy::new(8080, None),
+        fixture.session.services.catalog.clone(),
+        Some(fixture.session.services.library.clone()),
+        fixture.session.services.playback.clone(),
+    );
+    let empty = fixture.call("/api/v1/play/cache", None).await;
+    assert_eq!(empty.status, 200);
+    assert_eq!(
+        empty.body["data"],
+        json!({"used_bytes": 0, "reclaimable_entries": 0})
+    );
+
+    let call = fixture.play().await;
+    let play = call.inner.result().await;
+    assert_eq!(
+        play.body["data"]["content_length_bytes"],
+        media_bytes().len() as u64
+    );
+    assert!(!play.body.to_string().contains("secret"));
+    call.accept();
+
+    for (path, body) in [
+        ("/api/v1/play/cache", None),
+        ("/api/v1/play/cache/clear", Some("{}")),
+        ("/api/v1/play/cache/clear", Some("{}")),
+    ] {
+        let native = fixture.call(path, body).await;
+        let response = app
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(if body.is_some() {
+                        Method::POST
+                    } else {
+                        Method::GET
+                    })
+                    .uri(path)
+                    .header("host", "127.0.0.1:8080")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.unwrap_or("").to_owned()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status().as_u16();
+        let http: Value = serde_json::from_slice(
+            &axum::body::to_bytes(response.into_body(), 32768)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(native.status, status, "{path}");
+        assert_eq!(native.body, http, "{path}");
+    }
+    let live = fixture.call("/api/v1/play/cache", None).await;
+    assert!(live.body["data"]["used_bytes"].as_u64().unwrap() > 0);
+    assert_eq!(live.body["data"]["reclaimable_entries"], 0);
+    assert!(!live.body.to_string().contains("/minireel-proxy/"));
+    assert!(!live.body.to_string().contains("secret"));
+
+    for (path, body) in [
+        ("/api/v1/play/cache", Some("{}")),
+        ("/api/v1/play/cache/clear", None),
+        ("/api/v1/play/cache?extra=1", None),
+        ("/api/v1/play/cache/clear?extra=1", Some("{}")),
+        ("/api/v1/play/cache/clear", Some(r#"{"force":true}"#)),
+        ("/api/v1/play/cache/clear", Some("[]")),
+    ] {
+        let native = fixture.call(path, body).await;
+        assert!(
+            (400..500).contains(&native.status),
+            "{path} returned {}",
+            native.status
+        );
+    }
+    assert_eq!(
+        fixture.call("/api/v1/play/cache", None).await.body,
+        live.body
+    );
+
+    let mut unavailable = fixture.session.services.clone();
+    unavailable.playback = None;
+    for (path, body) in [
+        ("/api/v1/play/cache", None),
+        ("/api/v1/play/cache/clear", Some("{}")),
+    ] {
+        let Ok(request) = Request::parse(path, body) else {
+            panic!("valid cache request was rejected");
+        };
+        let reply = request.execute(&unavailable).await;
+        assert_eq!(reply.status, 501);
+        assert_eq!(reply.body["code"], "CORE_NOT_IMPLEMENTED");
+    }
 }
 
 #[tokio::test]
@@ -2165,6 +2264,8 @@ async fn initialization_preserves_corrupt_files_and_native_owner_drop_closes_med
             .session
             .services
             .playback
+            .as_ref()
+            .unwrap()
             .lease(token(&path).unwrap())
             .is_err()
     );
@@ -2178,7 +2279,7 @@ async fn native_keywords_match_http_persist_and_do_not_reach_media_listener() {
         DevPolicy::new(8080, None),
         f.session.services.catalog.clone(),
         Some(f.session.services.library.clone()),
-        Some(f.session.services.playback.clone()),
+        f.session.services.playback.clone(),
     );
     for (path, body) in [
         ("/api/v1/search/history", None),
@@ -3524,7 +3625,7 @@ async fn seasons_share_strict_http_native_validation_success_and_sanitized_error
         DevPolicy::new(8080, None),
         fixture.session.services.catalog.clone(),
         Some(fixture.session.services.library.clone()),
-        Some(fixture.session.services.playback.clone()),
+        fixture.session.services.playback.clone(),
     );
     for endpoint in ["seasons", "next-season"] {
         for suffix in [

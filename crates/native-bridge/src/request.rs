@@ -36,7 +36,7 @@ pub(crate) struct Services {
     pub catalog: CatalogClient,
     pub providers: ProviderService,
     pub library: LibraryStore,
-    pub playback: PlaybackService,
+    pub playback: Option<PlaybackService>,
     pub radar: Option<RadarService>,
     pub account: Option<AccountService>,
 }
@@ -177,6 +177,8 @@ pub(crate) enum Request {
     Rankings(String, RankQuery),
     Detail(String, String, Option<String>),
     Play(PlaybackRequest),
+    PlaybackCache,
+    ClearPlaybackCache,
     Library(Option<String>),
     Account,
     AccountState,
@@ -473,6 +475,23 @@ impl Request {
                     .map_err(playback_error)?,
                 ))
             }
+            ("/api/v1/play/cache", None) => {
+                if uri.query().is_some() {
+                    return Err(playback_error(PlaybackError::InvalidInput));
+                }
+                Ok(Self::PlaybackCache)
+            }
+            ("/api/v1/play/cache/clear", Some(body)) => {
+                if uri.query().is_some() {
+                    return Err(playback_error(PlaybackError::InvalidInput));
+                }
+                let value: Value = serde_json::from_str(body)
+                    .map_err(|_| playback_error(PlaybackError::InvalidInput))?;
+                if !value.as_object().is_some_and(|object| object.is_empty()) {
+                    return Err(playback_error(PlaybackError::InvalidInput));
+                }
+                Ok(Self::ClearPlaybackCache)
+            }
             ("/api/v1/search/history", body) => {
                 let _: NoParams = query(&uri)
                     .map_err(|_| search_history_error(SearchHistoryError::invalid_input()))?;
@@ -597,6 +616,8 @@ impl Request {
                 | "/api/v1/category"
                 | "/api/v1/series/detail"
                 | "/api/v1/play/info"
+                | "/api/v1/play/cache"
+                | "/api/v1/play/cache/clear"
                 | "/api/v1/play/release"
                 | "/api/v1/library/session"
                 | "/api/v1/library/operation"
@@ -697,8 +718,8 @@ impl Request {
                 let mut status = default_status();
                 status.capabilities.history = true;
                 status.capabilities.search = services.providers.search_available().unwrap_or(false);
-                status.capabilities.playback =
-                    services.providers.playback_available().unwrap_or(false);
+                status.capabilities.playback = services.playback.is_some()
+                    && services.providers.playback_available().unwrap_or(false);
                 status.capabilities.account = services.account.is_some();
                 if let Ok(list) = services.providers.list() {
                     status.providers = list.providers;
@@ -894,23 +915,66 @@ impl Request {
                     "此功能尚未开放",
                 )),
             },
-            Self::Play(request) => services
-                .playback
-                .resolve(&request)
-                .await
-                .map(|info| {
-                    let media = Some(info.path.clone());
-                    Reply {
-                        media,
-                        ..Reply::success(info)
-                    }
-                })
-                .map_err(playback_error),
-            Self::Release(token) => services
-                .playback
-                .release(&token)
-                .map(|()| Reply::success(json!({"released":true})))
-                .map_err(playback_error),
+            Self::Play(request) => match &services.playback {
+                Some(playback) => playback
+                    .resolve(&request)
+                    .await
+                    .map(|info| {
+                        let media = Some(info.path.clone());
+                        Reply {
+                            media,
+                            ..Reply::success(info)
+                        }
+                    })
+                    .map_err(playback_error),
+                None => Err(Reply::failure(
+                    501,
+                    "CORE_NOT_IMPLEMENTED",
+                    "此功能尚未开放",
+                )),
+            },
+            Self::Release(token) => match &services.playback {
+                Some(playback) => playback
+                    .release(&token)
+                    .map(|()| Reply::success(json!({"released":true})))
+                    .map_err(playback_error),
+                None => Err(Reply::failure(
+                    501,
+                    "CORE_NOT_IMPLEMENTED",
+                    "此功能尚未开放",
+                )),
+            },
+            Self::PlaybackCache => match &services.playback {
+                Some(playback) => {
+                    let usage = playback.cache_usage();
+                    Ok(Reply::success(json!({
+                        "used_bytes": usage.used_bytes,
+                        "reclaimable_entries": usage.reclaimable_entries,
+                    })))
+                }
+                None => Err(Reply::failure(
+                    501,
+                    "CORE_NOT_IMPLEMENTED",
+                    "此功能尚未开放",
+                )),
+            },
+            Self::ClearPlaybackCache => match &services.playback {
+                Some(playback) => {
+                    let result = playback.clear_idle_cache();
+                    Ok(Reply::success(json!({
+                        "removed_entries": result.removed_entries,
+                        "usage": {
+                            "used_bytes": result.usage.used_bytes,
+                            "reclaimable_entries": result.usage.reclaimable_entries,
+                        },
+                    })))
+                }
+                None => Err(Reply::failure(
+                    501,
+                    "CORE_NOT_IMPLEMENTED",
+                    "此功能尚未开放",
+                )),
+            },
             Self::WatchStatistics(params) => match &services.account {
                 Some(account) => account
                     .watch_statistics_snapshot(&params.owner_id, &params.owner_epoch, &params.day)
@@ -1112,6 +1176,13 @@ pub(crate) fn statistics_error(error: WatchStatisticsError) -> Reply {
 mod tests {
     use super::{Request, token};
 
+    fn rejected(result: Result<Request, super::Reply>) -> super::Reply {
+        match result {
+            Err(reply) => reply,
+            Ok(_) => panic!("request should be rejected"),
+        }
+    }
+
     #[test]
     fn media_release_accepts_the_hls_extension_without_loosening_identity() {
         let value = "a".repeat(64);
@@ -1142,6 +1213,61 @@ mod tests {
                 Some("{}")
             )
             .is_err()
+        );
+    }
+
+    #[test]
+    fn playback_cache_routes_reject_wrong_methods_queries_and_non_empty_objects() {
+        assert!(matches!(
+            Request::parse("/api/v1/play/cache", None),
+            Ok(Request::PlaybackCache)
+        ));
+        assert!(matches!(
+            Request::parse("/api/v1/play/cache/clear", Some("{}")),
+            Ok(Request::ClearPlaybackCache)
+        ));
+        assert_eq!(
+            rejected(Request::parse("/api/v1/play/cache", Some("{}"))).status,
+            405
+        );
+        assert_eq!(
+            rejected(Request::parse("/api/v1/play/cache/clear", None)).status,
+            405
+        );
+        for (path, body) in [
+            ("/api/v1/play/cache?extra=1", None),
+            ("/api/v1/play/cache/clear?extra=1", Some("{}")),
+            ("/api/v1/play/cache/clear", Some(r#"{"force":true}"#)),
+            ("/api/v1/play/cache/clear", Some("[]")),
+            ("/api/v1/play/cache/clear", Some("null")),
+        ] {
+            assert_eq!(
+                rejected(Request::parse(path, body)).status,
+                400,
+                "{path} {body:?}"
+            );
+        }
+        for method in ["POST", "PUT", "DELETE"] {
+            assert_eq!(
+                rejected(Request::parse_with_method(
+                    "/api/v1/play/cache",
+                    None,
+                    Some(method),
+                    None
+                ))
+                .status,
+                405
+            );
+        }
+        assert_eq!(
+            rejected(Request::parse_with_method(
+                "/api/v1/play/cache/clear",
+                Some("{}"),
+                Some("GET"),
+                None,
+            ))
+            .status,
+            405
         );
     }
 }

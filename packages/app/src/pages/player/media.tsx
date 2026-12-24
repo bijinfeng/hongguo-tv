@@ -50,7 +50,7 @@ export function MediaView(props: {
   rate: number;
   current: (revision: number) => boolean;
   onRef: (value: VideoRef) => void;
-  onLoad: (duration: number) => void;
+  onLoad: (info: { duration: number; width?: number; height?: number }) => void;
   onProgress: (position: number, duration: number) => void;
   onBuffer: (value: boolean) => void;
   onError: (failure: VideoFailure, revision: number) => void;
@@ -69,8 +69,10 @@ export function MediaView(props: {
       progressUpdateInterval={1000}
       class='absolute inset-0'
       style={{ objectFit: 'contain' }}
-      onLoad={({ duration }) => {
-        if (props.current(revision)) props.onLoad(duration);
+      onLoad={({ duration, size }) => {
+        if (props.current(revision)) {
+          props.onLoad({ duration, width: size?.width, height: size?.height });
+        }
       }}
       onProgress={({ currentTime, duration }) => {
         if (props.current(revision)) props.onProgress(currentTime, duration);

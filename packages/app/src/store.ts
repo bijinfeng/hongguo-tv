@@ -27,6 +27,7 @@ import { createProviderRegistry } from './provider-registry';
 import { createProviderSearch } from './search-catalog';
 import { dramaIdentity } from './content-identity';
 import { createSettings } from './settings';
+import { createPlaybackDiagnostics } from './playback-diagnostics';
 import { setDiagnosticsConsent } from './diagnostics';
 import { validateSearchInput } from './search-input';
 import { type LocalizedText, resolveText } from './i18n';
@@ -78,6 +79,7 @@ export function createStore(
   const targetPolicy = policy ?? createCompatibilityPolicy(target);
   // The host owns the reporter, so turning the switch on asks it first and keeps its refusal.
   const settings = createSettings({ applyDiagnosticsConsent: setDiagnosticsConsent });
+  const playbackDiagnostics = createPlaybackDiagnostics();
   const section = signal<Section>('home');
   const exitConfirmation = signal(false);
   const libraryKind = signal<'history' | 'favorites'>('history');
@@ -537,6 +539,7 @@ export function createStore(
     hostOwnsFocus: !!subscribeFocus,
     nav,
     settings,
+    playbackDiagnostics,
     section: () => section(),
     exitConfirmation: () => exitConfirmation(),
     setExitConfirmation(open: boolean) {
@@ -600,6 +603,7 @@ export function createStore(
         await recent.drain();
         await history.drain();
         await settings.flush();
+        await playbackDiagnostics.flush();
       } finally {
         finish();
       }

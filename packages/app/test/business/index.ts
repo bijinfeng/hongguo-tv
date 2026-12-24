@@ -15,6 +15,7 @@ import { registerLibraryWriterTests } from './library-writer.test';
 import { registerLocalizationPureTests } from './localization.test';
 import { registerNavigationPolicyTests } from './navigation-policy.test';
 import { registerNotificationsClientTests } from './notifications-client.test';
+import { registerPlaybackDiagnosticsTests } from './playback-diagnostics.test';
 import { registerPlayerWindowTests } from './player-window.test';
 import { registerProviderPageScopeTests } from './provider-page-scope.test';
 import { registerProviderSearchTests } from './provider-search.test';
@@ -45,6 +46,7 @@ export function registerBusinessTests() {
   registerLibraryWriterTests();
   registerNavigationPolicyTests();
   registerNotificationsClientTests();
+  registerPlaybackDiagnosticsTests();
   registerPlayerWindowTests();
   registerProviderPageScopeTests();
   registerProviderSearchTests();

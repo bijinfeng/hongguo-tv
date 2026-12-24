@@ -172,7 +172,94 @@ async fn hls_candidates_are_prepared_and_published_without_exposing_upstream_url
     assert_eq!(info.quality, "720P");
     assert!(info.path.starts_with("/minireel-proxy/media/"));
     assert!(info.path.ends_with(".m3u8"));
+    assert_eq!(info.content_length_bytes, None);
     assert!(!info.path.contains("secret"));
+    assert!(service.cache_usage().used_bytes > 0);
+    let token = info.path.strip_prefix("/minireel-proxy/media/").unwrap();
+    let token = token.strip_suffix(".m3u8").unwrap();
+    service.release(token).unwrap();
+    assert_eq!(service.cache_usage(), Default::default());
+    service.close();
+    source.abort();
+}
+
+async fn mp4_server(bytes: Vec<u8>) -> (String, tokio::task::JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}/", listener.local_addr().unwrap());
+    let bytes = Arc::new(bytes);
+    let task = tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                break;
+            };
+            let bytes = bytes.clone();
+            tokio::spawn(async move {
+                let mut request = Vec::new();
+                let mut byte = [0];
+                while request.len() < 32768 && !request.ends_with(b"\r\n\r\n") {
+                    if socket.read(&mut byte).await.unwrap_or(0) == 0 {
+                        return;
+                    }
+                    request.push(byte[0]);
+                }
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+                    bytes.len()
+                );
+                let _ = socket.write_all(header.as_bytes()).await;
+                let _ = socket.write_all(&bytes).await;
+            });
+        }
+    });
+    (origin, task)
+}
+
+#[tokio::test]
+async fn service_reports_exact_mp4_length_and_forwards_cache_maintenance() {
+    let fixture = include_str!("../../../contracts/fixtures/playback/media.json");
+    let hex = fixture
+        .split_once("\"hex\": \"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0;
+    let bytes = hex
+        .as_bytes()
+        .chunks_exact(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+        .collect::<Vec<_>>();
+    let length = bytes.len() as u64;
+    let (origin, source) = mp4_server(bytes).await;
+    let temp = Temp::new();
+    let backend: Arc<dyn PlaybackBackend> = Arc::new(ScriptedPlayback {
+        items: vec![Ok(candidate(
+            MediaKind::Mp4,
+            "https://media.example.com/video.mp4?token=secret",
+        ))],
+        policy: MediaNetworkPolicy::allowlisted(["media.example.com"], true),
+    });
+    let service = PlaybackService::with_backend(
+        backend,
+        MediaStore::for_loopback_tests(&temp.0, &origin).unwrap(),
+    );
+    let info = service.resolve(&request()).await.unwrap();
+    assert_eq!(info.content_length_bytes, Some(length));
+    assert!(!format!("{info:?}").contains("secret"));
+
+    let live = service.cache_usage();
+    assert!(live.used_bytes > 0);
+    assert_eq!(live.reclaimable_entries, 0);
+    let first = service.clear_idle_cache();
+    assert_eq!(first.removed_entries, 0);
+    let second = service.clear_idle_cache();
+    assert_eq!(second.removed_entries, 0);
+    assert_eq!(second.usage, service.cache_usage());
+
+    let token = info.path.strip_prefix("/minireel-proxy/media/").unwrap();
+    service.release(token).unwrap();
+    assert_eq!(service.cache_usage().used_bytes, 0);
+    assert_eq!(service.clear_idle_cache().usage.used_bytes, 0);
     service.close();
     source.abort();
 }

@@ -144,6 +144,31 @@ impl PreparedMedia {
     pub fn codec(&self) -> &str {
         &self.inner.codec
     }
+    /// Complete representation length only when it is one known-size resource.
+    pub fn content_length_bytes(&self) -> Option<u64> {
+        match &self.inner.bytes {
+            Bytes::Range { .. } | Bytes::File(_) => Some(self.inner.length),
+            Bytes::Hls(_) => None,
+        }
+    }
+}
+
+/// Live playback-media budget and immediately reclaimable idle handles.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PlaybackCacheUsage {
+    /// Bytes accounted by this process's media store.
+    pub used_bytes: u64,
+    /// Entries currently eligible for idle reclamation.
+    pub reclaimable_entries: u64,
+}
+
+/// Result of one idempotent idle-cache cleanup.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PlaybackCacheClearResult {
+    /// Entries removed by this call.
+    pub removed_entries: u64,
+    /// Immediate snapshot after removal.
+    pub usage: PlaybackCacheUsage,
 }
 
 /// A read lease keeps its media alive through eviction, release and stream cancellation.
@@ -598,6 +623,41 @@ impl MediaStore {
             token: token.into(),
         })
     }
+    /// Read the live accounted bytes and currently reclaimable idle entries without mutating state.
+    pub fn cache_usage(&self) -> PlaybackCacheUsage {
+        let used_bytes = self.inner.budget.load(Ordering::Acquire);
+        let Ok(entries) = self.inner.entries.lock() else {
+            return PlaybackCacheUsage {
+                used_bytes,
+                reclaimable_entries: 0,
+            };
+        };
+        PlaybackCacheUsage {
+            used_bytes,
+            reclaimable_entries: entries.values().filter(|entry| reclaimable(entry)).count() as u64,
+        }
+    }
+    /// Reclaim only entries satisfying the same idle rule as the background janitor.
+    pub fn clear_idle(&self) -> PlaybackCacheClearResult {
+        let (removed_entries, usage) = match self.inner.entries.lock() {
+            Ok(mut entries) => {
+                let before = entries.len();
+                entries.retain(|_, entry| !reclaimable(entry));
+                let removed = (before - entries.len()) as u64;
+                let usage = PlaybackCacheUsage {
+                    used_bytes: self.inner.budget.load(Ordering::Acquire),
+                    reclaimable_entries: entries.values().filter(|entry| reclaimable(entry)).count()
+                        as u64,
+                };
+                (removed, usage)
+            }
+            Err(_) => (0, self.cache_usage()),
+        };
+        PlaybackCacheClearResult {
+            removed_entries,
+            usage,
+        }
+    }
     /// Idempotent ownership release; active readers retain their current resource until they end.
     pub fn release(&self, token: &str) -> Result<(), PlaybackError> {
         if valid_token(token) {
@@ -863,9 +923,10 @@ fn token() -> Result<String, PlaybackError> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 fn prune(entries: &mut HashMap<String, Entry>) {
-    entries.retain(|_, entry| {
-        entry.accessed.elapsed() < IDLE || entry.resource.readers.load(Ordering::Acquire) > 0
-    });
+    entries.retain(|_, entry| !reclaimable(entry));
+}
+fn reclaimable(entry: &Entry) -> bool {
+    entry.resource.readers.load(Ordering::Acquire) == 0 && entry.accessed.elapsed() >= IDLE
 }
 fn network_error(error: reqwest::Error) -> PlaybackError {
     if error.is_timeout() {

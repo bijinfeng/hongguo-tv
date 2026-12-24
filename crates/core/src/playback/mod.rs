@@ -40,4 +40,7 @@ pub struct PlayInfo {
     pub quality: String,
     /// Distinct resolutions available from this accepted source.
     pub qualities: Vec<String>,
+    /// Complete representation bytes when the host knows one bounded total length.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_length_bytes: Option<u64>,
 }
