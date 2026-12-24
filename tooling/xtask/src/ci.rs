@@ -384,10 +384,15 @@ pub fn entry_matrix(selection: Selection, event: Option<&str>) -> Vec<EntryRow> 
     if !selection.desktop {
         return Vec::new();
     }
+    // No Linux row: `workspace` runs `cargo xtask check`/`build` (which covers `nsh check` and
+    // `nsh build` for desktop) on Ubuntu, and a UI-only run repeats the same two commands in the
+    // `ui` job, so an Ubuntu entry row only re-ran a gate that had already passed. macOS is the
+    // native behavior host and stays on every event; Windows proves the same target on a host
+    // `workspace` never runs on, so it stays for non-PR runs.
     let pull_request = event == Some("pull_request");
-    ["macos-15", "windows-2025", "ubuntu-24.04"]
+    ["macos-15", "windows-2025"]
         .into_iter()
-        .filter(|os| !pull_request || matches!(*os, "macos-15" | "ubuntu-24.04"))
+        .filter(|os| !pull_request || *os == "macos-15")
         .map(|os| EntryRow {
             target: "desktop".to_string(),
             os: os.to_string(),
@@ -619,15 +624,17 @@ pub fn evaluate_gate(input: &GateInput) -> Result<()> {
             .and_then(Value::as_bool)
             .unwrap_or_else(|| selection.get(name).and_then(Value::as_str) == Some("true"))
     };
-    for always in ["scope", "checks", "secrets", "status-web"] {
+    for always in ["checks", "status-web"] {
         let actual = result(always)?;
         if actual != "success" {
             bail!("{always} must succeed, found {actual}");
         }
     }
-    for scoped in ["rust", "workspace", "android", "security", "ui"] {
+    for scoped in ["rust", "workspace", "android", "ui"] {
         let needed = match scoped {
-            "workspace" => selected("rust"),
+            // The supply-chain policy runs inside `workspace` now; keep `security` in the
+            // condition so a future classifier that selects it without `rust` still runs it.
+            "workspace" => selected("rust") || selected("security"),
             _ => selected(scoped),
         };
         let expected = if needed { "success" } else { "skipped" };
@@ -666,14 +673,11 @@ pub fn evaluate_gate(input: &GateInput) -> Result<()> {
 
 fn gate() -> Result<()> {
     let jobs = [
-        "scope",
         "checks",
         "rust",
         "workspace",
         "entry",
         "android",
-        "security",
-        "secrets",
         "ui",
         "status-web",
     ];
@@ -729,14 +733,11 @@ mod tests {
 
     fn passed() -> BTreeMap<String, String> {
         [
-            "scope",
             "checks",
             "rust",
             "workspace",
             "entry",
             "android",
-            "security",
-            "secrets",
             "ui",
             "status-web",
         ]
@@ -934,8 +935,15 @@ mod tests {
 
     #[test]
     fn entry_matrix_filters_by_target_and_event() {
-        assert_eq!(entry_matrix(Selection::ALL, None).len(), 3);
-        assert_eq!(entry_matrix(Selection::ALL, Some("pull_request")).len(), 2);
+        let rows = |event| {
+            entry_matrix(Selection::ALL, event)
+                .into_iter()
+                .map(|row| row.os)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(rows(None), ["macos-15", "windows-2025"]);
+        assert_eq!(rows(Some("pull_request")), ["macos-15"]);
+        assert_eq!(rows(Some("merge_group")), ["macos-15", "windows-2025"]);
         assert_eq!(
             entry_matrix(
                 Selection {
@@ -955,7 +963,46 @@ mod tests {
             Some("push"),
         ))
         .unwrap();
-        assert_eq!(parsed["include"].as_array().unwrap().len(), 3);
+        assert_eq!(parsed["include"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn desktop_selection_includes_ui_and_security_tracks_rust() {
+        let mut classified = 0;
+        for path in [
+            "docs/FEATURES.md",
+            "README.md",
+            "dprint.json",
+            ".github/workflows/extended.yml",
+            "apps/tv/nsh.json",
+            "apps/tv/android/app/build.gradle",
+            "apps/desktop/App.test.tsx",
+            "apps/harness/App.tsx",
+            "packages/ui/src/player.tsx",
+            "packages/app/src/desktop/pages/Home.tsx",
+            "packages/app/src/tv/pages/Search.tsx",
+            "apps/desktop/native/src/lib.rs",
+            "contracts/fixtures/playback/manifest.json",
+            "services/core-api/src/main.rs",
+        ] {
+            let Some(selection) = classify(path) else {
+                continue;
+            };
+            classified += 1;
+            assert!(
+                !selection.desktop || selection.ui,
+                "{path}: desktop selection must include ui"
+            );
+            assert_eq!(
+                selection.security, selection.rust,
+                "{path}: security and rust must be selected together"
+            );
+        }
+        assert!(classified >= 10);
+        for selection in [Selection::ALL, Selection::NONE] {
+            assert!(!selection.desktop || selection.ui);
+            assert_eq!(selection.security, selection.rust);
+        }
     }
 
     fn git(dir: &Path, args: &[&str]) -> String {
@@ -1057,7 +1104,7 @@ mod tests {
         })
         .unwrap();
         let mut results = passed();
-        for job in ["rust", "workspace", "entry", "android", "security", "ui"] {
+        for job in ["rust", "workspace", "entry", "android", "ui"] {
             results.insert(job.to_string(), "skipped".to_string());
         }
         evaluate_gate(&GateInput {
@@ -1127,7 +1174,7 @@ mod tests {
             "entry": ""
         });
         let mut results = passed();
-        for job in ["rust", "workspace", "entry", "security", "ui"] {
+        for job in ["rust", "workspace", "entry", "ui"] {
             results.insert(job.to_string(), "skipped".to_string());
         }
         evaluate_gate(&GateInput {
@@ -1136,6 +1183,30 @@ mod tests {
         })
         .unwrap();
         results.insert("android".to_string(), "skipped".to_string());
+        assert!(evaluate_gate(&GateInput { results, selection }).is_err());
+    }
+
+    #[test]
+    fn gate_treats_security_as_workspace_work() {
+        let selection = json!({
+            "rust": "false",
+            "desktop": "false",
+            "tv": "false",
+            "android": "false",
+            "security": "true",
+            "ui": "false",
+            "entry": ""
+        });
+        let mut results = passed();
+        for job in ["rust", "entry", "android", "ui"] {
+            results.insert(job.to_string(), "skipped".to_string());
+        }
+        evaluate_gate(&GateInput {
+            results: results.clone(),
+            selection: selection.clone(),
+        })
+        .unwrap();
+        results.insert("workspace".to_string(), "skipped".to_string());
         assert!(evaluate_gate(&GateInput { results, selection }).is_err());
     }
 }
