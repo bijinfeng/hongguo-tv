@@ -98,7 +98,27 @@ export function registerDetailExtrasStateTests(
     },
   );
   shared(
-    'inactive and background owners cannot open actor or related destinations or apply old returns',
+    'visible inactive owners can open actor and related destinations and restore focus when active returns',
+    async () => {
+      const app = await open(entry, options);
+      await app.setLifecycle('inactive');
+      await app.press(`id:detail-actor-${actor}`);
+      await app.waitFor(`text:opened:actor:${actor} · opens:1 · alternate:0`);
+      await app.press('id:extras-state-restore');
+      await app.wait(80);
+      await app.setLifecycle('active');
+      await app.wait(80);
+      await app.keyboard.press('enter');
+      await app.waitFor(`text:opened:actor:${actor} · opens:2 · alternate:0`);
+      await app.setLifecycle('inactive');
+      await app.press(`id:drama-${related}`);
+      await app.waitFor(`text:opened:related:${related} · opens:3 · alternate:0`);
+      expect(app.requests()).toEqual([]);
+      expect(app.audio()).toEqual([]);
+    },
+  );
+  shared(
+    'background cancels owner restoration and refuses actor and related destinations',
     async () => {
       const app = await open(entry, options);
       await app.press(`id:detail-actor-${actor}`);

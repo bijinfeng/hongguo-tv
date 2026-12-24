@@ -167,6 +167,8 @@ export function registerNavigationPolicyTests() {
     state.route = { name: 'detail' };
     expect(read(desktop)).toBe(false);
     state.route = { name: 'browse' };
+    state.lifecycle = 'inactive';
+    expect(read(tv)).toBe(true);
     state.lifecycle = 'background';
     expect(read(tv)).toBe(false);
   });

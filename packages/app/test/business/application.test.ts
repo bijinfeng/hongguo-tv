@@ -4,6 +4,7 @@ import { errorMessage } from '../../src/error-messages';
 import { historyProgress, playbackTime } from '../../src/format';
 import { resolveText } from '../../src/i18n';
 import { playbackForeground } from '../../src/playback';
+import { reallyBackground, windowFocused, windowVisible } from '../../src/window-visibility';
 import { withLocale } from './support';
 
 export function registerApplicationPureTests() {
@@ -28,15 +29,40 @@ export function registerApplicationPureTests() {
       expect(historyProgress({ episode: 2, position: 12 })).toBe('第 2 集 · 看到 00:12');
     }));
 
-  test('fullscreen lifecycle keeps playback while its window has focus', () => {
-    expect(playbackForeground('active', true, true)).toBe(true);
-    expect(playbackForeground('inactive', true, true)).toBe(true);
-    expect(playbackForeground('inactive', true, false)).toBe(false);
-    expect(playbackForeground('inactive', true, undefined)).toBe(false);
-    expect(playbackForeground('inactive', true, false, true)).toBe(true);
-    expect(playbackForeground('background', true, true)).toBe(false);
-    expect(playbackForeground('background', true, true, true)).toBe(true);
-    expect(playbackForeground('active', false, true)).toBe(false);
+  test('lifecycle separates visible inactive from real background and fullscreen transitions', () => {
+    expect(windowVisible('active')).toBe(true);
+    expect(windowVisible('inactive')).toBe(true);
+    expect(windowVisible('background')).toBe(false);
+    expect(windowFocused('active')).toBe(true);
+    expect(windowFocused('inactive')).toBe(false);
+    expect(windowFocused('background')).toBe(false);
+    expect(reallyBackground('active')).toBe(false);
+    expect(reallyBackground('inactive')).toBe(false);
+    expect(reallyBackground('inactive', { minimized: true })).toBe(true);
+    expect(reallyBackground('inactive', { visible: false })).toBe(true);
+    expect(reallyBackground('background')).toBe(true);
+    expect(
+      reallyBackground('background', { focused: true, placement: { mode: 'fullScreen' } }),
+    ).toBe(false);
+    expect(playbackForeground('active', true)).toBe(true);
+    expect(playbackForeground('inactive', true)).toBe(true);
+    expect(playbackForeground('inactive', true, { minimized: true })).toBe(false);
+    expect(playbackForeground('background', true)).toBe(false);
+    expect(
+      playbackForeground(
+        'background',
+        true,
+        { focused: true, placement: { mode: 'fullScreen' } },
+      ),
+    ).toBe(true);
+    expect(
+      playbackForeground(
+        'background',
+        true,
+        { focused: false, placement: { mode: 'fullScreen' } },
+      ),
+    ).toBe(false);
+    expect(playbackForeground('active', false)).toBe(false);
   });
 
   test('request copy uses error categories, keeps raw details for diagnostics and ignores cancellation', () =>

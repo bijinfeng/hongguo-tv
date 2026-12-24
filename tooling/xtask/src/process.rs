@@ -637,6 +637,7 @@ pub fn capture_input(
 #[cfg(test)]
 pub fn capture_fixture_git(args: &[&str], cwd: &Path) -> Result<Output> {
     let mut process = Command::new("git");
+    process.args(["-c", "maintenance.auto=false", "-c", "gc.auto=0"]);
     process.args(args).current_dir(cwd);
     isolate_fixture_git_environment(&mut process);
     process.output().context("cannot start fixture git")

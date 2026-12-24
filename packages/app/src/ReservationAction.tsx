@@ -41,8 +41,9 @@ export function ReservationAction(
     intent: props.store.focusGuard,
   });
   const actionRef = signal<ViewRef | undefined>(undefined);
-  const returnFocus = signal<{ live: () => boolean } | undefined>(undefined);
-  let settledReturnFocus: { live: () => boolean } | undefined;
+  type ReturnFocus = { live: () => boolean; focusable: () => boolean };
+  const returnFocus = signal<ReturnFocus | undefined>(undefined);
+  let settledReturnFocus: ReturnFocus | undefined;
   const setActionRef = (ref: ViewRef) => {
     actionRef.set(ref);
     props.buttonRef?.(ref);
@@ -71,12 +72,14 @@ export function ReservationAction(
       settledReturnFocus = plan;
       return;
     }
+    // The dialog can close while the window is inactive; keep the plan until focus returns.
+    if (!plan.focusable()) return;
     // The account may still be reconciling. Wait for a usable action on this visit.
     const ready = !signedIn() || !blocked();
     const ref = actionRef();
     if (!ready || !ref) return;
     const frame = requestAnimationFrame(() => {
-      if (returnFocus() !== plan || !plan.live() || ref !== actionRef()) return;
+      if (returnFocus() !== plan || !plan.focusable() || ref !== actionRef()) return;
       settledReturnFocus = plan;
       ref.reveal({ horizontal: 'nearest', vertical: 'nearest', animated: false });
       ref.focus();

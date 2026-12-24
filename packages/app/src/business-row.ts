@@ -21,6 +21,7 @@ import {
   type PersonalListSource,
   scrollToAnchor,
 } from './pages/personal-list';
+import { windowFocused, windowVisible } from './window-visibility';
 
 /** The cover boxes used by the list rows and their matching skeletons. */
 export const businessCover = {
@@ -48,7 +49,8 @@ export function personalAccountScope(
 /**
  * A retained page has two lifetimes: a detail source may survive covering the page, but work on
  * its live controls (measurement, mutation completion, or queued focus) may not. A tab or account
- * change expires both; leaving the foreground also expires live work even if it resumes later.
+ * change expires both; hiding the window expires focus restoration even if it resumes later, while
+ * a visible inactive window only defers queued focus until focus returns.
  */
 export function createPersonalPageFocus(options: {
   scope: () => string;
@@ -60,8 +62,9 @@ export function createPersonalPageFocus(options: {
   let visit = 0;
   let foreground = 0;
   let ownerGeneration = 0;
-  const active = () => !disposed && options.present() && lifecycle() === 'active';
-  const guard = createPersonalFocusGuard({ ...options, active });
+  const live = () => !disposed && options.present() && windowVisible(lifecycle());
+  const focusable = () => live() && windowFocused(lifecycle());
+  const guard = createPersonalFocusGuard({ ...options, active: live, focusable });
   let previousScope = options.scope();
   let previousSection = options.section?.();
   effect(() => {
@@ -72,7 +75,9 @@ export function createPersonalPageFocus(options: {
     previousScope = scope;
     previousSection = section;
     if (!options.present()) visit++;
-    if (lifecycle() !== 'active') foreground++;
+    // Real background invalidates focus restoration from before hiding; an inactive visible
+    // window keeps the visit and only defers focus until it returns to active.
+    if (!windowVisible(lifecycle())) foreground++;
   });
   cleanup(() => {
     disposed = true;
@@ -80,7 +85,8 @@ export function createPersonalPageFocus(options: {
   });
   return {
     scope: options.scope,
-    active,
+    active: live,
+    focusable,
     stamp() {
       const stamp = guard.stamp();
       const scope = options.scope();
@@ -90,7 +96,15 @@ export function createPersonalPageFocus(options: {
       const sameOwner = () => !disposed && ownerGeneration === owner && options.scope() === scope;
       const inVisit = () => ownedVisit === visit && options.present() && stamp.current();
       const owned = () => inVisit() && ownedForeground === foreground && stamp.owned();
-      return { current: stamp.current, sameOwner, inVisit, owned, live: () => active() && owned() };
+      const isLive = () => live() && owned();
+      return {
+        current: stamp.current,
+        sameOwner,
+        inVisit,
+        owned,
+        live: isLive,
+        focusable: () => isLive() && windowFocused(lifecycle()),
+      };
     },
   };
 }
@@ -210,15 +224,19 @@ export function createPersonalRowFocus(list: () => ListRef | undefined) {
     frame = requestAnimationFrame(async () => {
       frame = undefined;
       const plan = pending;
-      if (!plan?.owns()) {
+      if (!plan) return;
+      if (!plan.owns()) {
         pending = undefined;
         return;
       }
+      // A visible inactive window keeps the plan; returning to active restores focus if still owned.
+      if (!windowFocused(lifecycle())) return;
       const target = plan.target();
       if (!target) return;
       if ('ref' in target) {
         // A header/empty control may not be mounted yet.
         if (!target.ref) return;
+        if (!plan.owns() || !windowFocused(lifecycle())) return;
         pending = undefined;
         if (target.align) {
           target.ref.reveal({ vertical: target.align, horizontal: 'nearest', animated: false });
@@ -232,7 +250,15 @@ export function createPersonalRowFocus(list: () => ListRef | undefined) {
         rows.get(target.row) ?? [],
         target.align === 'center' ? fitsViewport : overlapsViewport,
       );
-      if (!ref || pending !== plan || list() !== listRef || !plan.owns()) return;
+      if (
+        !ref
+        || pending !== plan
+        || list() !== listRef
+        || !plan.owns()
+        || !windowFocused(lifecycle())
+      ) {
+        return;
+      }
       const current = plan.target();
       if (
         !current
@@ -247,6 +273,16 @@ export function createPersonalRowFocus(list: () => ListRef | undefined) {
       ref.focus();
     });
   };
+  // Lifecycle changes re-wake a plan that waited while the visible window was inactive.
+  effect(() => {
+    const focused = windowFocused(lifecycle());
+    if (!pending) return;
+    if (!pending.owns()) {
+      pending = undefined;
+      return;
+    }
+    if (focused) wake();
+  });
   cleanup(() => {
     clear();
     rows.clear();

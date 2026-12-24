@@ -129,6 +129,38 @@ export function registerSettingsTests(
     return app;
   };
 
+  shared(
+    'settings background playback explains its disabled state on unverified hosts and is absent on TV',
+    async () => {
+      const app = await openSettings({
+        storage: { [SETTINGS_STORAGE_KEY]: JSON.stringify({ backgroundPlayback: true }) },
+      });
+      await selectPanel(app, 'playback');
+      if (target === 'desktop') {
+        await app.waitFor('id:settings-background-playback-row');
+        expect(app.enabled('id:settings-background-playback')).toBe(false);
+        expect(app.texts().some((value) => value.includes('此设备暂不支持后台播放'))).toBe(true);
+        for (const theme of ['light', 'dark'] as const) {
+          await app.setColorScheme(theme);
+          expect(app.accessibility('id:settings-background-playback')).toMatchObject({
+            role: 'switch',
+            name: '后台播放',
+            disabled: true,
+            checked: 'false',
+            description: '此设备暂不支持后台播放。',
+          });
+        }
+        const stored = app.storage()[SETTINGS_STORAGE_KEY];
+        await expect(app.press('id:settings-background-playback')).rejects.toMatchObject({
+          code: 'ERR_NSH_TEST_DISABLED',
+        });
+        expect(app.storage()[SETTINGS_STORAGE_KEY]).toBe(stored);
+      } else {
+        expect(app.shows('id:settings-background-playback-row')).toBe(false);
+      }
+    },
+  );
+
   if (target === 'desktop') {
     shared(
       'desktop settings close with the app version and offer no dead auxiliary entries',

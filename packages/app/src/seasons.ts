@@ -1,5 +1,6 @@
 import { t } from 'nsh/i18n';
 import { batch, cleanup, effect, lifecycle, signal, untracked } from 'nsh';
+import { windowFocused, windowVisible } from './window-visibility';
 import type {
   captureRequest,
   Drama,
@@ -133,8 +134,9 @@ export function createSeasons(
   let abort: AbortController | undefined;
   let nextAbort: AbortController | undefined;
   let intent: SeasonStart | undefined;
-  const enabled = () => !disposed && active() && lifecycle() !== 'background';
-  const foreground = () => enabled() && lifecycle() === 'active';
+  const enabled = () => !disposed && active() && windowVisible(lifecycle());
+  // Relation and successor detail continuation authorize only while the window has focus.
+  const foreground = () => enabled() && windowFocused(lifecycle());
   const canReadSeasons = () => supported();
   const cancelRead = () => {
     revision++;

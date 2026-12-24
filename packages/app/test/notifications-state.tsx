@@ -119,4 +119,32 @@ export function registerNotificationsStateTests(entry = './Preview.tsx') {
     expect(app.shows('text:row:unread')).toBe(true);
     await app.press('读取恢复');
   });
+
+  test('background keeps an accepted mark-read settling without unknown state', async () => {
+    const app = await start();
+    await app.waitFor('text:reads:1');
+    await app.press('完成读取');
+    await app.waitFor('text:snapshot:' + 'a'.repeat(32));
+    await app.press('标为已读');
+    await app.press('后台');
+    await app.waitFor('text:mutation:pending');
+    await app.press('完成已读写入');
+    await app.waitFor('text:row:read');
+    await app.waitFor('text:unread:0');
+    await app.waitFor('text:mutation:none');
+  });
+
+  test('leaving the notifications page invalidates a pending reply and returning reads again', async () => {
+    const app = await start();
+    await app.waitFor('text:reads:1');
+    await app.press('完成读取');
+    await app.waitFor('text:snapshot:' + 'a'.repeat(32));
+    await app.press('标为已读');
+    await app.press('离页');
+    await app.waitFor('text:mutation:unknown');
+    await app.press('回页');
+    await app.waitFor('text:reads:2');
+    await app.press('完成读取');
+    await app.waitFor('text:snapshot:' + 'a'.repeat(32));
+  });
 }

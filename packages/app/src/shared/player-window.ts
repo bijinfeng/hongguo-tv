@@ -1,11 +1,19 @@
 /** The window modes the Desktop player enters and restores. */
 export type PlayerWindowMode = 'normal' | 'maximized' | 'fullScreen';
 
+/** The live window facts the Desktop player needs to distinguish hidden from fullscreen. */
+export type PlayerWindowState = {
+  focused?: boolean;
+  minimized?: boolean;
+  visible?: boolean;
+  placement: { mode?: PlayerWindowMode };
+};
+
 /** The minimal native window surface the Desktop player drives; injected in headless tests. */
 export type PlayerWindowPort = {
   available: boolean;
   window: () => {
-    state: () => { placement: { mode?: PlayerWindowMode } } | null;
+    state: () => PlayerWindowState | null;
     setMode: (mode: PlayerWindowMode) => void;
   };
 };
@@ -13,6 +21,7 @@ export type PlayerWindowPort = {
 /** Optional window controls supplied by the Desktop player, absent on TV and Web. */
 export type PlayerWindow = {
   fullScreen: () => boolean;
+  state: () => PlayerWindowState | null | undefined;
   toggleFullScreen: () => void;
   restore: () => void;
 };
@@ -28,6 +37,7 @@ export function createPlayerWindowFrom(port: PlayerWindowPort): PlayerWindow | u
   };
   return {
     fullScreen,
+    state: () => window.state(),
     restore,
     toggleFullScreen() {
       if (fullScreen()) restore();

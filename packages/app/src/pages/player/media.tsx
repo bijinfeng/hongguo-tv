@@ -1,4 +1,4 @@
-import { Video, type VideoHostProps, type VideoRef } from 'nsh';
+import { type AudioSession, Video, type VideoHostProps, type VideoRef } from 'nsh';
 import { controlMetrics, space } from '../../../../ui/src/index';
 import type { play } from '../../../../core-client/src/index';
 
@@ -43,9 +43,10 @@ export const failureMarkSide = () => controlMetrics().height + space('lg');
 export const overlayMeasure = 420;
 
 /** One keyed representation; callbacks retain their owner even after a new source wins. */
-export function MediaView(props: {
+export type MediaViewProps = {
   representation: Representation;
   paused: boolean;
+  audioSession: AudioSession;
   volume: number;
   rate: number;
   current: (revision: number) => boolean;
@@ -55,7 +56,9 @@ export function MediaView(props: {
   onBuffer: (value: boolean) => void;
   onError: (failure: VideoFailure, revision: number) => void;
   onEnd: () => void;
-}) {
+};
+
+export function MediaView(props: MediaViewProps) {
   const revision = props.representation.revision;
   return (
     <Video
@@ -63,6 +66,7 @@ export function MediaView(props: {
       src={props.representation.info.url}
       ref={props.onRef}
       paused={props.paused}
+      audioSession={props.audioSession}
       volume={props.volume}
       rate={props.rate}
       controls={false}

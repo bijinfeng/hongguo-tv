@@ -13,7 +13,7 @@ import {
   UiText,
 } from '../../../ui/src/index';
 import { Lock, Play } from 'nsh-icon-lucide';
-import { lifecycle, Scroll, View, type ViewRef } from 'nsh';
+import { Scroll, View, type ViewRef } from 'nsh';
 import { FollowAction } from '../FollowAction';
 import { dramaTitle } from '../content-labels';
 import { SeasonPicker } from '../SeasonPicker';
@@ -126,7 +126,7 @@ export function Detail(props: DetailPageProps) {
                           === dramaIdentity(page.seasons.selectedDrama() ?? page.drama())
                       ? page.browse.summary()
                       : undefined}
-                    active={page.active() && lifecycle() === 'active'}
+                    active={page.active()}
                   />
                 </If>
               </View>

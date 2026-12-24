@@ -37,6 +37,7 @@ export function Pages(props: { store: Store; updates?: Updates }) {
           <Player
             drama={route.drama}
             episode={route.episode}
+            backgroundContinuation={route.backgroundContinuation}
             store={props.store}
             active={active()}
           />

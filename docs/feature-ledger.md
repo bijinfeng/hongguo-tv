@@ -37,6 +37,24 @@ MVP 的 macOS 发行包使用 ad hoc 签名，不要求开发者账号、Develop
 
 ## 当前边界
 
+### 窗口可见性与焦点
+
+2026-12-23 工作区（基线 `0e311aaf`，PR #155）：共享谓词区分 active／inactive／background、焦点和页面所有权；追更／预约／通知的已接受写入及登录不因可见性变化失效，可选读取和观察仅在真实后台暂停；详情／演员／建议和个人列表保留可见 inactive 身份、完成及测量，排队焦点仍受 focused／visit／scope／最新意图约束。播放器可见 inactive 保持媒体和 lease，真实后台默认暂停、checkpoint、flush 并释放，返回准备暂停 owner；同季连播可继续，跨季授权仍要求 active。此项先独立实现并通过工程回归，再加入下述后台播放能力闸门。
+
+工程证据：检查点 `5681c083` 的 `cargo xtask check`（harness／desktop／tv）、`cargo fmt --check`、`cargo xtask i18n check`、OpenSpec strict 和完整 `cargo xtask ui test --target all` 均通过，包含生命周期、写入所有权、登录、详情、建议、个人列表、播放器、统计与季回归（完整日志 `/tmp/hongguo-visibility-ui-final.log`）。初轮新增追更测试因在释放 deferred read 前等待它而超时，已修复并完整复验；未把该失败归为基线问题。上述结果不能标记真实验收通过。原生 macOS `nsh test App.test.tsx --target macos --foreground --filter "background releases playback" -v` 在构建 `nsh-base` 时以 `rustc-LLVM ERROR: IO failure on output stream: No space left on device` 失败（日志 `/tmp/hongguo-visibility-native.log`）；仅清理本 worktree 的 Desktop 构建缓存恢复空间，没有改用户数据。当前 `ioreg` 显示 `CGSSessionScreenIsLocked=Yes`，正式入口的真实失焦、最小化／隐藏、全屏进入／退出和音频验收均为环境阻塞；解锁后需用真实来源播放，观察切窗媒体时钟继续、默认隐藏暂停／释放、返回暂停和全屏不误停。Android TV AVD 的本次正式包生命周期复验尚未完成，后续结果单列；模拟 `setLifecycle` 只证明状态边界。
+
+### 桌面后台播放
+
+2026-12-24 范围修订：后台播放仅限桌面，不是 TV 功能。移除 TV Preview 中未使用的后台播放夹具装配；TV 设置和正式播放器原本没有后台开关或能力注入，继续保留离开应用暂停、真实进度保存、返回续播、诊断浮层与可见性/焦点。共享偏好、桌面能力闸门、TV 无此项和后台暂停的兼容回归保留；统一生成的 TV locale 不手工裁剪。不把旧版本真实 TV 证据转签为本次修订版本验收。
+
+2026-12-23，`72abf52e` 后续工作区：默认关闭偏好、失败回滚／原意图重试、桌面设置行和后台保留状态机已实现。具备能力的桌面会话可以保留准备／缓冲／播放、真实进度和同季自动续集，返回不重新准备；TV、未支持宿主和关闭偏好均维持后台暂停。完成／失败不会在返回时误重取，自动跨季与手动输入继续受焦点边界限制。统计只认真实前进样本，无回调或超时不补算，活动身份有 5 秒无样本失效保护。
+
+当前无已验证可用的桌面宿主：能力值固定关闭，桌面开关禁用并展示不可用说明。NSH 0.10.1 的 `VideoHostProps` 未提供真实 paused 状态事件，`VideoRef` 只有 seek，不能从 TSX 播放意图推断宿主实际仍在播放；开放能力前须补齐该观测并用正式入口、真实来源验收隐藏音频／位置／lease 和返回无重取。macOS 会话锁屏，Windows／Linux 宿主本轮不可用，均未验；不将显式注入能力的合成播放器测试视为支持证据。
+
+正式适配边界已核对 pinned [NSH 0.10.1 macOS native](https://github.com/longbridge/nsh/blob/v0.10.1/crates/nsh-platform-macos/src/native.rs)：`VideoHost` 私有持有 AVPlayer，`report()` 只把 `timeControlStatus == 1` 映射为 buffering，paused 与 playing 都可得到 `isBuffering=false`；暂停时周期媒体时间回调不继续，因此 5 秒无样本只证明没有新样本，不能判为真实 paused。内置 Video 的命令只有 seek；`NativeComponent::command` 仅发给自定义组件，不能取得该 AVPlayer。保留内置 Video 时，最小正式路线是上游增加不依赖媒体时间前进的状态事件和返回查询，应用再按媒体 revision 对账；自建 nativeComponent 播放器虽有正式扩展入口，但属于替换媒体宿主并新增原生合同，超出当前设计的最小适配范围。宿主解锁与上述状态能力、隐藏音频／时钟／lease／返回实测缺一不可，当前均不据静态分析解禁。
+
+2026-12-24 续作验收（冻结源码 `15350a097` + 测试修正）：固定 API34 arm64 AVD，正式 Native 入口、包内 Rust 和真实红果目录／媒体，`cargo xtask tv business playback` 通过首集解码、暂停／seek、回 Home 后实际停钟、返回只准备暂停 owner、第二集解码、历史与重启续播。原两次历史 UI 失败已定位为基线断言缺陷：多来源历史行实际标签是“红果 · 他只做创一代 · 第 2 集 · 00:22”，旧用例要求无来源前缀的完全匹配；冻结页面、SQLite 与基线源码共同证实记录正确，非异步写入丢失。用例改为按精确记录 ID 校验集数和时间，并兼容有／无来源前缀，未改变产品行为；正式重验的 SQLite 确认第二集 `22.631s` 已提交，强停重启后解码器恢复该进度并继续前进。模拟器发生一次真实媒体重试，既有有限重试路径后完成，未抹去原日志。证据位于 `artifacts/playback/native-business-tv/`，失败阶段快照保留在 `artifacts/playback/history-assertion-before/`。Shared 回归另确认 TV 不渲染开关，关闭偏好／未支持／TV 三种情况后台均释放；本次 AVD 流程不证明桌面失焦／隐藏音频或物理电视能力，所有真实验收任务继续保留未勾选，等待独立验收，不归档或发布。
+
 ### 内容源与第三方插件
 
 2026-12-20 工作区（基线 `6441f18da`）完成声明式／远程插件与内置西饭、河马来源：远程协议有类型信封支持 `search`/`detail`/`episodes`/`playback_resolve`，网络守卫补齐私网、mapped loopback、危险 header 与跨域 redirect 单测；三来源接入 core-api 与 native 装配，离线 loopback 覆盖分页、身份校验、锁定集拒绝、媒体白名单；真实 core-api 与真实上游验证 `/api/v1/providers`、聚合搜索（三组 `ok` 且独立续页）、西饭／河马详情选集、西饭 302 跳转 MP4 与河马免费 MP4 的 Range `206`，以及锁定集 `403`。搜索改为桌面/TV 同构的“来源页签＋单网格”：全部按来源交错并带来源标，单来源隐藏来源标，只有一个加载更多（全部并发推进各来源，单来源只推进当前来源），切换页签不重复请求，部分失败按来源内联重试；桌面复用官方 `Tabs`，TV 改用官方 `Button` 下划线页签以保证 D-pad 可达；详情页头与历史／收藏条目补 Provider badge，TV 网络能力与详情图片白名单加入西饭／河马封面 CDN，前端 library 快照校验接受 Provider 限定的非十进制不透明 ID（修复西饭／河马历史写入后快照被误判、后续写入被阻塞）。实测证据：桌面／TV Web 正式入口经真实 core-api 与真实上游走通三来源搜索、页签、详情与播放器入口并截取 light／dark／200% 截图；Android TV API34 arm64 AVD 正式 native 包 light／dark `providers` 各 25 项（遥控进页签、西饭／河马详情、第 1 集真实播放／暂停／seek／恢复、返回焦点、分源历史）、强杀重启 `providers-resume` 16 项（西饭与河马各自续播已提交位置）、`provider-settings` light／dark 各 10 项与 200% 字号 9 项通过；`cargo xtask ui test` 桌面／TV 完整套件、`cargo xtask verify --quick --target desktop`、`cargo xtask check --target tv`、`cargo xtask security`、`cargo xtask test` Rust 套件与 OpenSpec strict 通过。限制：本机 macOS 当前无活动 GUI 会话，原生 macOS 播放／历史／重启未复跑（历史 macOS 证据见下）；当前真实红果 `/api/v1/play/info` 对抽样真实剧集返回 `PLAYBACK_SOURCE_EMPTY`，真实红果搜索后的播放／历史／重启未在当前环境复验；真实签名第三方插件、平台 HLS 解码、物理电视、TalkBack 全量与长时间播放未验。

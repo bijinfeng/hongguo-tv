@@ -1,4 +1,5 @@
 import { batch, cleanup, effect, lifecycle, signal, untracked } from 'nsh';
+import { windowVisible } from './window-visibility';
 import { t } from 'nsh/i18n';
 import type { captureRequest, RankItem, RankOption, RankResult } from '../../core-client/src/index';
 import { errorMessage } from './error-messages';
@@ -105,7 +106,7 @@ export function createRankings(
   let revision = 0;
   let disposed = false;
   const key = () => JSON.stringify([providerState(), selection()]);
-  const enabled = () => active() && lifecycle() !== 'background' && !disposed;
+  const enabled = () => active() && windowVisible(lifecycle()) && !disposed;
   const cancel = () => {
     revision++;
     abort?.abort();

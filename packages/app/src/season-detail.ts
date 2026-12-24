@@ -1,4 +1,5 @@
 import { cleanup, effect, lifecycle, signal, untracked } from 'nsh';
+import { windowVisible } from './window-visibility';
 import type {
   captureRequest,
   Drama,
@@ -284,7 +285,7 @@ export function createSeasonDetail(
     || (seasons.availability() === 'unknown'
       && dramaIdentityMaybe(selected()) !== ''
       && dramaIdentityMaybe(selected()) === dramaIdentityMaybe(seasons.source()));
-  const enabled = () => !disposed && active() && lifecycle() !== 'background';
+  const enabled = () => !disposed && active() && windowVisible(lifecycle());
   const cancel = () => {
     revision++;
     abort?.abort();

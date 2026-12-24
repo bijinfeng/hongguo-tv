@@ -123,6 +123,7 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
   const opened = signal('none');
   const alternatePresses = signal(0);
   const alternateFocused = signal(false);
+  let deferredRetry = false;
   const detailFlow = signal(false);
   let detailSource: (() => void) | undefined;
   let alternate: ViewRef | undefined;
@@ -150,7 +151,9 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
     }
   };
   const settle = async (current: HistoryOperation, category: LibraryKind, retry = false) => {
-    await new Promise<void>((resolve) => setTimeout(resolve, mode() === 'slow' ? 500 : 30));
+    await new Promise<void>((resolve) =>
+      setTimeout(resolve, mode() === 'slow' || retry ? 500 : 30)
+    );
     if (retry && current.status === 'unresolved') {
       job.set({ ...current, status: 'partial', error: '合成回执确认原删除失败' });
       return;
@@ -235,9 +238,10 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
         : (category === 'history' ? completedHistory : completedFavorites)(),
     remove: (ids: readonly string[]) => start(category, 'remove', ids),
     clear: () => start(category, 'clear', items(category).map(identity)),
-    retry: (id: number) => {
+    retry: async (id: number) => {
       const current = job();
       if (!current || id !== current.id || jobCategory !== category) return Promise.resolve();
+      if (deferredRetry) await new Promise<void>((resolve) => setTimeout(resolve, 50));
       calls.update((items) => [
         ...items,
         `retry:${current.status}:${current.remainingIds.map(nativeId).join(',')}`,
@@ -288,6 +292,15 @@ export function HistoryManagementStateFixture(props: { target: ProductTarget }) 
     <>
       <View class='flex-1 bg-background gap-3 p-4'>
         <View class='flex-row flex-wrap gap-3'>
+          <Button
+            testID='history-fixture-defer-retry'
+            onPress={() => {
+              deferredRetry = true;
+            }}
+            accessibilityLabel='合成延迟重试开始'
+          >
+            {'合成延迟重试开始'}
+          </Button>
           <Each of={['success', 'partial', 'unresolved', 'slow', 'interrupt'] as const}>
             {(value) => (
               <Button

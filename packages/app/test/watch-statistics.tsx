@@ -7,6 +7,7 @@ import {
   type WatchStatisticsScope,
 } from '../src/watch-statistics';
 import { createWatchStatisticsState } from '../src/watch-statistics-state';
+import { retainBackgroundPlayback } from '../src/playback';
 
 const accountFor = (ownerId: string, ownerEpoch: string) =>
   ({ owner_id: ownerId, owner_epoch: ownerEpoch }) as unknown as Account;
@@ -30,6 +31,42 @@ const sample = (at: number, position: number, extra = {}) => ({
 });
 
 export function registerWatchStatisticsTests() {
+  test('statistics retained background counts advancing samples and excludes buffering and frozen host gaps', async () => {
+    const batches: WatchStatisticsBatch[] = [];
+    const collector = createWatchStatisticsCollector({
+      scope: () => ({ ownerId: '', ownerEpoch: 'guest-epoch', revision: 'revision-1' }),
+      id: () => 'batch-background',
+      send: async (batch) => batches.push(batch),
+      day: () => '2026-12-23',
+    });
+    const active = retainBackgroundPlayback({
+      target: 'desktop',
+      supported: true,
+      enabled: true,
+      pageActive: true,
+      lifecycle: 'background',
+      started: true,
+      paused: false,
+      completed: false,
+      failed: false,
+    });
+    expect(active).toBe(true);
+    collector.observe(sample(0, 0, { active, rate: 2 }));
+    expect(collector.observe(sample(1000, 2, { active, rate: 2 }))).toBe(true);
+    expect(collector.observe(sample(2000, 2, { active, buffering: true }))).toBe(false);
+    expect(collector.observe(sample(3000, 2, { active }))).toBe(false);
+    expect(collector.observe(sample(4000, 2, { active }))).toBe(false);
+    expect(collector.observe(sample(10000, 20, { active }))).toBe(false);
+    expect(collector.observe(sample(11000, 21, { active }))).toBe(true);
+    expect(collector.observe(sample(12000, 22, { active: false }))).toBe(false);
+    expect(collector.observe(sample(13000, 23, { active }))).toBe(false);
+    await collector.flush(true);
+    expect(batches[0].items).toEqual([
+      { day: '2026-12-23', durationMs: 2000, type: 'unknown' },
+    ]);
+    await collector.dispose();
+  });
+
   test('collector counts only real advancing playback and keeps bounded metadata', async () => {
     const scope: WatchStatisticsScope = {
       ownerId: '',

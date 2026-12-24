@@ -104,8 +104,8 @@ export function registerAccountStateTests() {
       f.flow.dispose();
     }));
 
-  test('refresh, method changes, background and dispose fence late responses and cancel known attempts separately', async () => {
-    for (const stop of ['method', 'background', 'dispose']) {
+  test('refresh, method changes, leaving the flow and dispose fence late responses and cancel known attempts separately', async () => {
+    for (const stop of ['method', 'leave', 'dispose']) {
       const result = deferred<Account>();
       const f = fixture(async (command, _abort, account) => {
         if (command.action === 'qr_poll') return result.promise;
@@ -115,7 +115,7 @@ export function registerAccountStateTests() {
       await f.advance(1800);
       const old = f.calls[1].abort;
       if (stop === 'method') f.flow.setMethod('phone');
-      else if (stop === 'background') f.flow.setActive(false);
+      else if (stop === 'leave') f.flow.setActive(false);
       else f.flow.dispose();
       expect(old?.aborted).toBe(true);
       await settle();

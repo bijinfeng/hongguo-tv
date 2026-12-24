@@ -25,6 +25,7 @@ import type { Drama, SeriesActor, SeriesDetail } from '../../core-client/src/ind
 import type { Store } from './store';
 import { dramaIdentity, HONGGUO_PROVIDER_ID, validSeriesId } from './content-identity';
 import { actorName, dramaTitle } from './content-labels';
+import { windowFocused, windowVisible } from './window-visibility';
 
 const dramaKey = (drama: Drama) => JSON.stringify([dramaIdentity(drama), drama.content_type ?? '']);
 const actorKey = (actor: SeriesActor, index: number) =>
@@ -85,8 +86,9 @@ function ExtrasContent(props: DetailExtrasProps) {
   let waiting: { kind: 'actor' | 'related'; id: string; owns: () => boolean } | undefined;
   let frame = 0;
   let disposed = false;
-  const enabled = () =>
-    !disposed && props.active && lifecycle() === 'active' && props.collection === collection;
+  const visible = () =>
+    !disposed && props.active && windowVisible(lifecycle()) && props.collection === collection;
+  const focusable = () => visible() && windowFocused(lifecycle());
   const actors = () => props.detail?.actors ?? [];
   const works = () => props.detail?.related ?? [];
   const rows = () =>
@@ -109,10 +111,11 @@ function ExtrasContent(props: DetailExtrasProps) {
     frame = requestAnimationFrame(() => {
       const intent = waiting;
       if (!intent) return;
-      if (!enabled() || !intent.owns()) {
+      if (!visible() || !intent.owns()) {
         waiting = undefined;
         return;
       }
+      if (!focusable()) return;
       const exists = intent.kind === 'actor'
         ? actors().some((actor, index) => actorKey(actor, index) === intent.id)
         : works().some((drama) => dramaKey(drama) === intent.id);
@@ -132,7 +135,7 @@ function ExtrasContent(props: DetailExtrasProps) {
     });
   };
   const queueSource = (kind: 'actor' | 'related', id: string, owns: () => boolean) => {
-    if (!enabled()) return;
+    if (!visible()) return;
     waiting = { kind, id, owns };
     if (kind === 'related' && !scrollToRelated(id)) {
       waiting = undefined;
@@ -148,7 +151,7 @@ function ExtrasContent(props: DetailExtrasProps) {
     const columns = relatedColumns();
     if (columns === previousColumns) return;
     previousColumns = columns;
-    if (!enabled()) return;
+    if (!visible()) return;
     const pending = waiting;
     if (pending?.kind === 'related' && pending.owns()) {
       queueSource('related', pending.id, pending.owns);
@@ -160,11 +163,11 @@ function ExtrasContent(props: DetailExtrasProps) {
     queueSource('related', focused.id, () => focusedRelated === focused && focused.owns());
   });
   effect(() => {
-    if (!enabled()) {
+    if (!visible()) {
       focusedRelated = undefined;
       waiting = undefined;
       cancelAnimationFrame(frame);
-    } else if (waiting) restore();
+    } else if (waiting && focusable()) restore();
   });
   cleanup(() => {
     disposed = true;
@@ -220,7 +223,7 @@ function ExtrasContent(props: DetailExtrasProps) {
                           padding: target === 'tv' ? 4 : undefined,
                         }}
                         onFocus={() => {
-                          if (enabled()) props.store.noteFocusIntent();
+                          if (visible()) props.store.noteFocusIntent();
                         }}
                       >
                         <UiText testID={`detail-actor-name-${item().index}`}>
@@ -239,7 +242,7 @@ function ExtrasContent(props: DetailExtrasProps) {
                           onPress={() => {
                             const actor = item().actor;
                             const actorProvider = actor.provider_id ?? HONGGUO_PROVIDER_ID;
-                            if (!enabled() || !validSeriesId(actorProvider, actor.actor_id)) return;
+                            if (!visible() || !validSeriesId(actorProvider, actor.actor_id)) return;
                             props.store.noteFocusIntent();
                             props.store.openActor(
                               actor.actor_id,
@@ -260,7 +263,7 @@ function ExtrasContent(props: DetailExtrasProps) {
                           onFocus={() => {
                             control.onFocus();
                             (() => {
-                              if (enabled()) {
+                              if (visible()) {
                                 props.store.noteFocusIntent();
                                 props.store.rememberSource(source('actor', id()));
                               }
@@ -366,7 +369,7 @@ function ExtrasContent(props: DetailExtrasProps) {
                                 onFocus={() => {
                                   const item = drama();
                                   if (
-                                    enabled()
+                                    visible()
                                     && item
                                     && validSeriesId(
                                       item.provider_id ?? HONGGUO_PROVIDER_ID,
@@ -404,7 +407,7 @@ function ExtrasContent(props: DetailExtrasProps) {
                                 onPress={() => {
                                   const item = drama();
                                   if (
-                                    !enabled()
+                                    !visible()
                                     || !item
                                     || !validSeriesId(
                                       item.provider_id ?? HONGGUO_PROVIDER_ID,

@@ -104,6 +104,18 @@ settings.playback.quietWatching:
   zh: "安静观看"
   en: "Focus mode"
 
+settings.playback.backgroundPlayback:
+  zh: "后台播放"
+  en: "Background playback"
+
+settings.playback.backgroundPlaybackDescription:
+  zh: "隐藏或最小化窗口后继续播放，同季连播沿用自动播放设置。"
+  en: "Keep playing when the window is hidden or minimized. Next episodes follow your autoplay setting."
+
+settings.playback.backgroundPlaybackUnavailable:
+  zh: "此设备暂不支持后台播放。"
+  en: "Background playback is currently unavailable on this device."
+
 settings.playback.quietWatchingDescription:
   zh: "播放时收起侧栏与顶栏，只保留画面和播放控件。"
   en: "Hides the sidebar and top bar during playback, leaving only the video and controls."

@@ -7,6 +7,7 @@ import { hostTests, type TestMode } from './host-tests';
 import { registerFocusedRemovalTests, registerSearchFocusTests } from './focused-removal';
 import { libraryDrama } from '../../core-client/src/index';
 import { openAccount, openHistory } from './navigation';
+import { registerBackgroundPlaybackTests } from './background-playback';
 import { PLAYBACK_DIAGNOSTICS_STORAGE_KEY } from '../src/playback-diagnostics';
 
 const drama = {
@@ -124,6 +125,7 @@ export function registerBrowsingTests(
   // The native entry owns the lifecycle, window and host-channel assertions; the shared run
   // reports them as skipped instead of failing on an API only the native host provides.
   const { native, shared } = hostTests(mode);
+  if (target === 'desktop') registerBackgroundPlaybackTests(preview, mode);
   /**
    * The detail page's episode paging control by target: desktop keeps the compact range trigger,
    * TV lays the ranges on the row. A test that only waited for the trigger asserted a control the
@@ -396,6 +398,50 @@ export function registerBrowsingTests(
     await app.press('id:watch-statistics-close');
     expect(app.requests().filter((request) => request.method === 'POST')).toEqual([]);
   });
+  shared('statistics reset waits for active before restoring focus', async () => {
+    const snapshot = {
+      version: 1,
+      since: '2026-12-24',
+      reset_at_ms: 1,
+      revision: 'a'.repeat(32),
+      days: [],
+    };
+    const requests = async (request: StubRequest) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/api/v1/account') {
+        return ok({
+          logged_in: false,
+          owner_id: '',
+          owner_epoch: 'guest-epoch',
+          sync: { state: 'local', pending: 0 },
+        });
+      }
+      if (path === '/api/v1/watch-statistics') {
+        if (request.method === 'DELETE') await new Promise((resolve) => setTimeout(resolve, 300));
+        return ok(snapshot);
+      }
+      return fixture(request);
+    };
+    const app = await open(entry, {
+      width: 1440,
+      height: 1000,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      network: { '*': requests, 'DELETE *': requests },
+    });
+    await openHistory(app, target);
+    await app.press('id:history-statistics');
+    await app.waitFor('id:watch-statistics-reset');
+    await app.press('id:watch-statistics-reset');
+    await app.press('id:watch-statistics-reset-confirm-confirm');
+    await app.setLifecycle('inactive');
+    await app.waitFor('id:watch-statistics-reset-confirm', { state: 'gone' });
+    await app.setLifecycle('active');
+    await app.wait(50);
+    await app.keyboard.press('enter');
+    await app.waitFor('id:watch-statistics-reset-confirm');
+  });
   shared(
     'typed suggestions validate Unicode, debounce composition, cancel superseded/dismissed/inactive/disposed reads and retry',
     async () => {
@@ -544,6 +590,51 @@ export function registerBrowsingTests(
   // NSH 0.7.0 TV host keeps the suggestion popup open after Tab; the same
   // keyboard contract is covered by the desktop target until the host behavior settles.
   // The native entry owns this keyboard contract: the shared run skips it.
+  shared(
+    'visible inactive actor keeps its loaded identity without a refetch and background rereads on return',
+    async () => {
+      let actorReads = 0;
+      const network = (request: StubRequest): StubResponse => {
+        const url = new URL(request.url);
+        if (url.pathname === '/api/v1/search/suggestions') {
+          return ok({
+            items: [{ kind: 'short_play_actor', key: 'opaque', name: '演员甲', actor_id: '42' }],
+          });
+        }
+        if (url.pathname === '/api/v1/actors/works') {
+          actorReads++;
+          return ok({ actor: { id: '42', name: '演员甲' }, items: [] });
+        }
+        return fixture(request);
+      };
+      const app = await open(entry, {
+        width: 1180,
+        height: 780,
+        platform: 'macos',
+        clock: {},
+        reducedMotion: true,
+        network: { '*': network, 'POST *': network },
+      });
+      await app.press('id:nav-search');
+      await app.type('id:search-input', '演员');
+      await app.waitFor('id:suggestion-actor:42');
+      await app.keyboard.press('down');
+      await app.keyboard.press('enter');
+      await app.waitFor('id:actor-works');
+      expect(actorReads).toBe(1);
+      await app.setLifecycle('inactive');
+      await app.wait(120);
+      await app.setLifecycle('active');
+      await app.wait(120);
+      expect(actorReads).toBe(1);
+      expect(app.shows('id:actor-works')).toBe(true);
+      await app.setLifecycle('background');
+      await app.wait(120);
+      await app.setLifecycle('active');
+      await app.waitFor('id:actor-works');
+      expect(actorReads).toBe(2);
+    },
+  );
   const suggestionNavigationTest = target === 'tv' || false ? test.skip : test;
   suggestionNavigationTest(
     'suggestion Escape, Tab, outside and first-row Up keep navigation and editing usable',
@@ -657,6 +748,36 @@ export function registerBrowsingTests(
       expect(app.shows('id:actor-works')).toBe(false);
       expect(app.shows('id:actor-empty')).toBe(false);
       expect(writes).toEqual([]);
+    },
+  );
+  shared(
+    'visible inactive keeps pending suggestions and shows them when the read completes',
+    async () => {
+      let reads = 0;
+      const app = await open(entry, {
+        width: 1180,
+        height: 780,
+        platform: 'macos',
+        clock: {},
+        network: {
+          '*': (request) =>
+            new URL(request.url).pathname === '/api/v1/search/suggestions'
+              ? {
+                ...ok({ items: [{ kind: 'common_query', key: 'opaque', name: '建议查询' }] }),
+                delay: ++reads === 1 ? 500 : 50,
+              }
+              : fixture(request),
+        },
+      });
+      await app.press('id:nav-search');
+      await app.type('id:search-input', '查');
+      await app.waitUntil(() => reads === 1);
+      await app.setLifecycle('inactive');
+      await app.wait(600);
+      expect(app.shows('id:search-suggestions')).toBe(true);
+      expect(app.texts().some((text) => text.includes('建议查询'))).toBe(true);
+      await app.setLifecycle('active');
+      expect(app.shows('id:search-suggestions')).toBe(true);
     },
   );
   shared(
@@ -1996,7 +2117,7 @@ export function registerApplicationTests(
     },
   );
 
-  native(
+  shared(
     'background releases playback; returning prepares one paused owner without history writes',
     async () => {
       const app = await open(entry, {
@@ -2013,6 +2134,13 @@ export function registerApplicationTests(
       await app.waitUntil(() => app.enabled('开始观看'));
       await app.press('开始观看');
       await app.waitFor('id:player-video');
+      await app.setLifecycle('inactive');
+      await app.wait(120);
+      expect(app.count('id:player-video')).toBe(1);
+      expect(app.requests().filter((request) => request.url.endsWith('/play/release')).length).toBe(
+        0,
+      );
+      expect(app.requests().filter((request) => request.url.includes('/play/info')).length).toBe(1);
       await app.setLifecycle('background');
       expect(app.count('id:player-video')).toBe(0);
       await app.waitUntil(

@@ -205,7 +205,23 @@ export function registerLibraryFavoritesTests(
     },
   );
   shared(
-    'detail observes account sync failures without cloud writes and pauses observation in background',
+    'visible inactive detail keeps favorite enabled and an accepted favorite settles normally',
+    async () => {
+      const f = fixture();
+      const app = await start(f);
+      await app.setLifecycle('inactive');
+      expect(app.enabled('id:detail-favorite')).toBe(true);
+      await app.press('id:detail-favorite');
+      await app.waitFor('已收藏');
+      expect(f.writes.length).toBe(1);
+      expect(f.library().favorites.map((entry) => entry.drama.series_id)).toEqual(['123']);
+      await app.setLifecycle('background');
+      await app.wait(100);
+      expect(f.library().favorites.map((entry) => entry.drama.series_id)).toEqual(['123']);
+    },
+  );
+  shared(
+    'detail observes account sync failures without cloud writes through inactive and pauses only in background',
     async () => {
       const f = fixture();
       const app = await start(f);
@@ -213,6 +229,10 @@ export function registerLibraryFavoritesTests(
       f.account.sync = { state: 'error', pending: 1, error: '合成云端同步失败' };
       await app.waitFor('本机记录已保留，账号同步未完成。');
       expect(f.writes).toEqual([]);
+      await app.setLifecycle('inactive');
+      const beforeInactive = f.observations();
+      await app.wait(16000);
+      expect(f.observations()).toBeGreaterThan(beforeInactive);
       await app.setLifecycle('background');
       const before = f.observations();
       await app.wait(20000);

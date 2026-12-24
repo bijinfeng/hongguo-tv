@@ -1,6 +1,7 @@
 import { t, type TranslationKey } from 'nsh/i18n';
 import { createTargetPolicy } from '../navigation-policy';
 import { sectionLabels } from '../sections';
+import { windowVisible } from '../window-visibility';
 
 const personalSections = new Set(['history', 'following', 'reservations', 'notifications']);
 const tvAliasKeys: Partial<Record<keyof typeof sectionLabels, TranslationKey>> = {
@@ -15,7 +16,7 @@ export const tvNavigationPolicy = createTargetPolicy({
   suggestionsActive: (context) =>
     context.route()?.name === 'browse'
     && context.section() === 'search'
-    && context.lifecycle() === 'active',
+    && windowVisible(context.lifecycle()),
   decideBack(context) {
     const section = context.section();
     if (section === 'search') {

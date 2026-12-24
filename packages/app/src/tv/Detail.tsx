@@ -52,6 +52,7 @@ export function Detail(props: DetailPageProps) {
     if (
       primaryFocused
       || !page.active()
+      // Focus acquisition is foreground-only: an inactive window must not steal system focus.
       || lifecycle() !== 'active'
       || !page.current()
       || !page.startEpisode()
@@ -62,6 +63,7 @@ export function Detail(props: DetailPageProps) {
     cancelAnimationFrame(focusFrame);
     focusFrame = requestAnimationFrame(() => {
       focusFrame = requestAnimationFrame(() => {
+        // Focus acquisition is foreground-only; an inactive window must not steal focus.
         if (page.active() && lifecycle() === 'active') startRef?.focus();
       });
     });
@@ -152,7 +154,7 @@ export function Detail(props: DetailPageProps) {
                           === dramaIdentity(page.seasons.selectedDrama() ?? page.drama())
                       ? page.browse.summary()
                       : undefined}
-                    active={page.active() && lifecycle() === 'active'}
+                    active={page.active()}
                   />
                 </If>
               </View>

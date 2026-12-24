@@ -1,4 +1,4 @@
-import { cleanup, effect, lifecycle, signal, untracked } from 'nsh';
+import { cleanup, effect, signal, untracked } from 'nsh';
 import { type AccountUiState, createAccountState } from '../../account-state';
 import { createAccountLibrary } from '../../AccountLibrary';
 import { errorMessage } from '../../error-messages';
@@ -37,7 +37,7 @@ export function createAccountPageState(props: {
     onChange: (state) => view.set(state),
   });
   const pageActive = props.active
-    ?? (() => lifecycle() === 'active' && store.nav.routes().at(-1)?.name === 'account');
+    ?? (() => store.nav.routes().at(-1)?.name === 'account');
   let openLogin = props.openLogin === true;
   effect(() => {
     const active = pageActive();

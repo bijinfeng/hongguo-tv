@@ -1,3 +1,9 @@
+import {
+  reallyBackground,
+  type WindowLifecycle,
+  type WindowVisibilityState,
+} from './window-visibility';
+
 export type PlaybackCommand =
   | 'reveal'
   | 'preview-back'
@@ -13,19 +19,39 @@ export type PlaybackCommand =
 export type PlaybackCommandSource = (receive: (command: unknown) => void) => () => void;
 
 /**
- * macOS can report the app outside active during the system fullscreen transition even while its
- * window keeps focus. A focused window is still in use; only a real loss of window focus pauses.
+ * Playback follows real visibility: `inactive` is still visible and fullscreen keeps playing.
+ * Only a real hidden/minimized state or leaving the player pauses and releases the media.
  */
 export function playbackForeground(
-  lifecycle: 'active' | 'inactive' | 'background',
+  lifecycle: WindowLifecycle | string,
   pageActive: boolean,
-  windowFocused: boolean | undefined,
-  modeChanging = false,
+  window?: WindowVisibilityState | null,
 ) {
   if (!pageActive) return false;
-  if (lifecycle === 'active') return true;
-  if (modeChanging && windowFocused === true) return true;
-  return lifecycle === 'inactive' && (windowFocused === true || modeChanging);
+  return !reallyBackground(lifecycle, window);
+}
+
+export function retainBackgroundPlayback(options: {
+  target: 'desktop' | 'tv';
+  supported: boolean;
+  enabled: boolean;
+  pageActive: boolean;
+  lifecycle: string;
+  window?: WindowVisibilityState | null;
+  started: boolean;
+  paused: boolean;
+  completed: boolean;
+  failed: boolean;
+}): boolean {
+  return options.target === 'desktop'
+    && options.supported
+    && options.enabled
+    && options.pageActive
+    && options.started
+    && !options.paused
+    && !options.completed
+    && !options.failed
+    && reallyBackground(options.lifecycle, options.window);
 }
 
 export function isPlaybackCommand(value: unknown): value is PlaybackCommand {
