@@ -427,6 +427,45 @@ export function registerHistoryManagementTests(
       expect(app.requests()).toEqual([]);
     },
   );
+  for (const handoff of ['active', 'inactive', 'superseded'] as const) {
+    shared(
+      `pending history retry focus respects ${handoff} ownership after admitting its new intent`,
+      async () => {
+        const app = await open(entry, options);
+        if (handoff !== 'active') await app.press('id:history-fixture-defer-retry');
+        await app.press('id:history-fixture-partial');
+        await app.press('id:history-manage');
+        await app.press(`id:history-select-${first}`);
+        await app.press(`id:history-select-${second}`);
+        await app.press('id:history-delete-selected');
+        await app.press('id:history-confirm-confirm');
+        await app.waitFor('text:重试剩余（1）');
+        await app.press('id:history-confirm-cancel');
+        await app.wait(80);
+        await app.press('id:history-operation-retry');
+        if (handoff !== 'active') {
+          await app.setLifecycle('inactive');
+        }
+        await app.wait(80);
+        expect(app.shows('id:history-operation-retry')).toBe(false);
+        expect(app.shows('id:history-select-all')).toBe(true);
+        if (handoff !== 'active') {
+          await app.press('id:history-fixture-native-focus');
+          if (handoff === 'superseded') await app.press('id:history-fixture-alternate');
+          await app.wait(30);
+          expect(app.texts().includes('alternate-focused:true')).toBe(true);
+          await app.setLifecycle('active');
+          await app.wait(80);
+        }
+        await app.keyboard.press('enter');
+        expect(app.shows('id:history-select-all')).toBe(handoff === 'superseded');
+        expect(
+          app.texts().includes('synthetic · mode:partial · active:true · count:13 · opened:none'),
+        )
+          .toBe(true);
+      },
+    );
+  }
   shared(
     'a dismissed pending deletion completes in background without taking system-owned focus on reactivation',
     async () => {

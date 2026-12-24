@@ -842,8 +842,9 @@ export function createHistoryPageState(props: { store: Store }) {
       submitting = false;
     }
   };
-  const retry = () => {
+  const retry = (onIntent?: () => void) => {
     props.store.noteFocusIntent();
+    onIntent?.();
     void run(true);
   };
   const toggleStatistics = () => {
@@ -1226,7 +1227,9 @@ export function HistoryOperation(props: { page: HistoryPageState; children: JSX.
                 class={focusClass()}
                 disabled={!page.enabled()}
                 ref={(ref) => page.register('retry', ref)}
-                onPress={page.retry}
+                onPress={() => page.retry(() => {
+                  retryScope = page.focus.stamp().live;
+                })}
                 accessibilityLabel={page.retryLabel()}
                 onFocus={() => {
                   retryScope = page.focus.stamp().live;
