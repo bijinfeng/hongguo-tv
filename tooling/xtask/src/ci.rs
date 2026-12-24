@@ -12,6 +12,14 @@ use crate::boundaries::{normalize_path, target_root_for_path};
 use crate::cli::{CiArgs, CiCommand, CiJobsArgs};
 use crate::process::root;
 
+#[cfg(test)]
+use crate::process::capture_fixture_git as repository_git;
+
+#[cfg(not(test))]
+fn repository_git(args: &[&str], cwd: &Path) -> Result<std::process::Output> {
+    crate::process::capture("git", args, cwd, &[])
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Selection {
     pub rust: bool,
@@ -405,8 +413,8 @@ pub fn entry_matrix_output(selection: Selection, event: Option<&str>) -> String 
 }
 
 fn git_capture(cwd: &Path, args: &[&str]) -> Result<String> {
-    let output = crate::process::capture("git", args, cwd, &[])
-        .with_context(|| format!("cannot run git {}", args.join(" ")))?;
+    let output =
+        repository_git(args, cwd).with_context(|| format!("cannot run git {}", args.join(" ")))?;
     if !output.status.success() {
         bail!(
             "git {} failed: {}",
@@ -455,8 +463,7 @@ pub fn changed_paths(base: Option<&str>, head: &str, cwd: &Path) -> Result<Vec<S
 }
 
 fn git_show(ref_name: &str, path: &str, cwd: &Path) -> Option<String> {
-    let output =
-        crate::process::capture("git", &["show", &format!("{ref_name}:{path}")], cwd, &[]).ok()?;
+    let output = repository_git(&["show", &format!("{ref_name}:{path}")], cwd).ok()?;
     output
         .status
         .success()
@@ -959,9 +966,7 @@ mod tests {
     }
 
     fn git(dir: &Path, args: &[&str]) -> String {
-        let output =
-            crate::process::capture_removing("git", args, dir, &["GIT_DIR", "GIT_WORK_TREE"])
-                .unwrap();
+        let output = repository_git(args, dir).unwrap();
         assert!(
             output.status.success(),
             "{}",

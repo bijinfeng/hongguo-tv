@@ -635,21 +635,41 @@ pub fn capture_input(
 }
 
 #[cfg(test)]
-pub fn capture_removing(
-    command: impl AsRef<OsStr>,
-    args: &[impl AsRef<OsStr>],
-    cwd: &Path,
-    removed: &[&str],
-) -> Result<Output> {
-    let command = command.as_ref();
-    let mut process = Command::new(command);
+pub fn capture_fixture_git(args: &[&str], cwd: &Path) -> Result<Output> {
+    let mut process = Command::new("git");
     process.args(args).current_dir(cwd);
-    for name in removed {
+    isolate_fixture_git_environment(&mut process);
+    process.output().context("cannot start fixture git")
+}
+
+#[cfg(test)]
+fn isolate_fixture_git_environment(process: &mut Command) {
+    for name in [
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_CONFIG",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_CONFIG_COUNT",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_IMPLICIT_WORK_TREE",
+        "GIT_GRAFT_FILE",
+        "GIT_INDEX_FILE",
+        "GIT_NO_REPLACE_OBJECTS",
+        "GIT_REPLACE_REF_BASE",
+        "GIT_PREFIX",
+        "GIT_SHALLOW_FILE",
+        "GIT_COMMON_DIR",
+    ] {
         process.env_remove(name);
     }
-    process
-        .output()
-        .with_context(|| format!("cannot start {}", Path::new(command).display()))
+    for (name, _) in env::vars_os() {
+        if name.to_str().is_some_and(|name| {
+            name.starts_with("GIT_CONFIG_KEY_") || name.starts_with("GIT_CONFIG_VALUE_")
+        }) {
+            process.env_remove(name);
+        }
+    }
 }
 
 pub fn nsh(args: &[&str], target: Option<Target>) -> Result<()> {
@@ -1126,6 +1146,77 @@ pub fn free_port() -> Result<u16> {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    fn repository_bytes(base: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+        fn collect(base: &Path, directory: &Path, files: &mut BTreeMap<PathBuf, Vec<u8>>) {
+            for entry in fs::read_dir(directory).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    collect(base, &path, files);
+                } else {
+                    files.insert(
+                        path.strip_prefix(base).unwrap().to_path_buf(),
+                        fs::read(path).unwrap(),
+                    );
+                }
+            }
+        }
+        let mut files = BTreeMap::new();
+        collect(base, base, &mut files);
+        files
+    }
+
+    #[test]
+    fn git_fixtures_ignore_hook_environment_without_touching_outer_repository() {
+        let outer = tempdir().unwrap();
+        let base = outer.path();
+        for args in [
+            vec!["init", "--initial-branch=main"],
+            vec!["config", "user.name", "Synthetic Outer"],
+            vec!["config", "user.email", "outer@example.invalid"],
+        ] {
+            assert!(capture_fixture_git(&args, base).unwrap().status.success());
+        }
+        fs::write(base.join("sentinel.txt"), "outer worktree\n").unwrap();
+        for args in [
+            vec!["add", "sentinel.txt"],
+            vec!["commit", "-m", "synthetic baseline"],
+        ] {
+            assert!(capture_fixture_git(&args, base).unwrap().status.success());
+        }
+        let before = repository_bytes(base);
+        for filter in ["hooks::tests::", "ci::tests::"] {
+            let mut child = Command::new(env::current_exe().unwrap());
+            child.args([filter, "--nocapture"]).current_dir(base);
+            isolate_fixture_git_environment(&mut child);
+            child
+                .env("GIT_DIR", base.join(".git"))
+                .env("GIT_COMMON_DIR", base.join(".git"))
+                .env("GIT_WORK_TREE", base)
+                .env("GIT_INDEX_FILE", base.join(".git/index"))
+                .env("GIT_OBJECT_DIRECTORY", base.join(".git/objects"))
+                .env("GIT_CONFIG_COUNT", "1")
+                .env("GIT_CONFIG_KEY_0", "isolation.injected")
+                .env("GIT_CONFIG_VALUE_0", "synthetic")
+                .env("GIT_CONFIG_PARAMETERS", "'isolation.parameter'='synthetic'")
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env(
+                    "GIT_CONFIG_GLOBAL",
+                    if cfg!(windows) { "NUL" } else { "/dev/null" },
+                );
+            let output = child.output().unwrap();
+            assert!(
+                repository_bytes(base) == before,
+                "{filter} mutated the sacrificial outer repository"
+            );
+            assert!(
+                output.status.success(),
+                "{filter} failed under synthetic hook environment:\n{}\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+    }
 
     #[test]
     fn runtime_mode_matches_target_policy() {

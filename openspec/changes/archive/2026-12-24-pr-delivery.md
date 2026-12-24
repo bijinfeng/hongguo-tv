@@ -53,3 +53,23 @@
 集成后仅对命令进程排除大小写HTTP/HTTPS/ALL代理，执行 `cargo xtask test --filter 'TV host focus events own editing, dismissal and queued return cancellation'`，不向NSH传设备或原生宿主参数：Rust前置套件通过，默认headless TV目标用例 **1通过/0失败**，desktop/harness匹配0项。`cargo xtask check` 三端类型检查通过。夹具文件SHA256为 `2026d7725e5bc35a7fd7c24690255e7582b85a9ab1b734b3f9a3f1d48e8d6886`，独立诊断最终日志SHA256为 `e86881fbc26e593ab4ca6097eaf6b3c79dededcedca36b1391f9424714ea8be0`；本地日志为忽略证据目录下的 `tv-focus-integrated.log` 与 `tv-fixture-check.log`。
 
 本次只修复工程夹具阻塞，20项真实未完成边界和既有官网焦点P2不变；定向成功不替代完整verify或真实宿主验收。正常pre-commit、pre-push完整verify和远端PR的最终结果另以本轮实际命令及群聊交付记录为准，禁止把尚未执行的推送或整条门禁写成成功。
+
+## 正常 pre-push 的 Git 夹具隔离故障
+
+TV夹具及前述交付记录已通过正常pre-commit/commit-msg形成新提交 `18622b9af627a246c06464cf8f2fc9a6f93cbc41`，原 `17a5cfb` 保留。夹具的独立源码/字节/日志复核确认该单例范围无功能问题，没有独立重跑NSH；该provider对象仅为当前registry消费字段投影，不是完整ProviderDescriptor DTO。
+
+随后一次正常 `git push --set-upstream origin bijinfeng/chore-archive-openspec-changes` 被原pre-push完整verify拦截：xtask **166通过/11失败**，未进入后续产品check/build/TV/UI阶段。8项hooks失败均在临时仓库初始化后的 `git add dprint.json`，继承hook的仓库环境使Git指向外层仓库；CI的提交范围、发行清单范围和Git失败回退3项在初始化后读取时仍继承外层选择，分别出现无效提交范围、错误全矩阵和缺少预期回退原因。不是此前TV超时或同步fixture超时，也未证明整个主线在任意环境必然失败。
+
+此故障还误写共享Git配置的bare与local身份字段。已先将完整污染配置私下备份（文件权限600、父目录700，不入Git），只将有运行前证据的 `core.bare` 恢复false，逐键核对其他字段没有改动；主仓库与本工作区恢复非bare且当时均干净。原local `user.name/email` 缺少可靠快照，不能用全局身份或合成测试值推断原值，因此未猜测还原未知原值。
+
+按后续明确处理决定，再备份清理前配置，并仅移除仍精确等于本次已证实合成值的local身份覆盖；未改其他键或全局配置，未覆盖任何并发新值。这是清除已确认污染，不是宣称恢复未知原local配置。只读核对 `17a5cfb` 与 `18622b9a` 的作者及提交者署名完全一致，且均非合成身份；后续获准提交时仅用命令级配置显式沿用该既有署名，不从污染配置或全局fallback猜测，也不持久写入新local身份。身份清理阶段没有提交或改写历史。
+
+未提交的根因修复只在test构建中对这些指定Git夹具及其读取调用清除Git仓库本地环境，包含gitdir/worktree/index/common/object目录、参数配置及编号配置项；生产构建继续执行原Git调用，不改变共享hook或pre-push。新回归以纯合成的牺牲外层仓库注入hook环境，分别运行hooks与CI测试，逐字节核对外层config/index/refs/工作树和其他文件不变。旧实现已在该牺牲仓库复现污染，修复后回归通过；真实共享库未被用于故障注入。修复后共享配置哈希与最小恢复后的值一致。
+
+验证命令 `cargo test --locked -p xtask process::tests::git_fixtures_ignore_hook_environment_without_touching_outer_repository -- --exact --nocapture` 在修复前 **0通过/1失败**（外层合成仓库确被修改），修复后 **1通过/0失败**，其子进程覆盖原hooks和CI套件。随后原定向 `cargo test --locked -p xtask --bin xtask hooks::tests::` **10通过/0失败**、`cargo test --locked -p xtask --bin xtask ci::tests::` **15通过/0失败**；`cargo clippy --locked -p xtask --all-targets -- -D warnings`、`cargo fmt --all -- --check`、`git diff --check` 通过。没有为此重跑完整verify、修改门禁或进行真实配置故障注入。
+
+上述隔离修复随后完成独立复验：三份Rust源码冻结指纹匹配，范围内无确认P0/P1/P2修复缺陷，生产Git/pre-push完整verify语义及原断言未变。独立隔离编译并执行新回归 **1通过/0失败**、hooks **10通过/0失败**、CI **15通过/0失败**，外层牺牲仓库全部文件bytes不变；旧版亦独立重现污染机制与CI三项失败。该结论只覆盖本次隔离修复，不是整仓批准或真实宿主验收。
+
+复验冻结源码SHA256：ci `12ae7fd645a1a41c486ca5c575fc1523c65c70d5e6776e480739f85badfd363e`；hooks `fc5d508a3b82113bc22a6a854b64e424a0d23b87a2f66bc333d3ea3b539af8fb`；process `15b5477300d0d2b15c7ec842c276a782b838420f0b735aa98da6f2c20040990c`。复验后恢复正常提交/推送流程，完整pre-push及远端状态以本轮实际命令和PR记录为准，不用旧dirty聚合背书新文档或提前宣称门禁通过。
+
+20项任务边界不变，不因工具修复宣称完整verify通过。真实失败日志与隔离前后回归保存在忽略目录的 `push-tv-fixture.log`、`git-isolation-before.log`、`git-isolation-after.log`，配置私下备份位置仅向领队交接。
