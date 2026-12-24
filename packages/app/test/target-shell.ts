@@ -96,6 +96,19 @@ export function registerTargetShellTests(
               qr_login_available: true,
             });
           }
+          if (path === '/api/v1/providers') {
+            return ok({
+              providers: [
+                {
+                  provider_id: 'hongguo',
+                  display_name: '红果',
+                  enabled: true,
+                  capabilities: { search: true, suggestions: true },
+                  routes: [{ route_id: 'hongguo.app', enabled: true }],
+                },
+              ],
+            });
+          }
           if (path === '/api/v1/library') return ok({ favorites: [], entries: [], owner_id: '' });
           if (path === '/api/v1/search/history') return ok({ items: [] });
           if (path === '/api/v1/search/discovery') return ok({ guesses: [], boards: [] });

@@ -43,3 +43,13 @@
 正向回归先在旧实现实际失败，原因正是scratch缺子模块；修复后 `cargo test --locked -p xtask hooks::tests::` **10通过/0失败**，`cargo clippy --locked -p xtask --all-targets -- -D warnings`、rustfmt与diff检查通过。完整verify的TV失败仍是独立阻塞，本工具修复不将它掩盖，也不把定向hook测试当成完整门禁。
 
 已准备准确草稿PR正文和可恢复本地提交；仓库强制pre-push仍会运行原完整verify，不能使用no-verify、改hook或另一推送通道绕过。最终本地提交号、正常推送的实际结果及PR是否创建另在群聊交接，不把准备工作说成已开PR，也不把工作区或分支成果描述为已合入master。原始日志、环境/宿主指纹、逐路径对照及公开文档审计保存在忽略目录 `artifacts/openspec-pr-2026-12-24/`，不纳入公开Git提交。
+
+## TV 夹具阻塞修复
+
+恢复交付时重新确认本地提交 `17a5cfb4829f09870f748f0c5dce21c06c26a9c6`、原分支及干净工作区；尚无同名远端分支或PR。远端master已推进到 `22c10942812db94425da29256b1337bca2311fad`，增量仅涉及CI工作流与xtask的CI/workflow校验；`git merge-tree --write-tree HEAD origin/master` 无冲突，保留原提交，不改写主线或其他群工作区。
+
+本群独立诊断将上述TV超时定位为测试自身的合成网络漏项：`/api/v1/providers` 落入通用 `items/has_more` 响应，registry无法读取 `providers`，没有可搜索来源，因而根本未发起建议请求。只集成 `packages/app/test/target-shell.ts` 的13行响应分支，提供启用的hongguo、search/suggestions能力及启用的hongguo.app路由；字段对应现有registry消费边界与原生bridge的ProviderList响应外层。未改生产源码、断言、时钟、等待条件或超时，没有使用设备。
+
+集成后仅对命令进程排除大小写HTTP/HTTPS/ALL代理，执行 `cargo xtask test --filter 'TV host focus events own editing, dismissal and queued return cancellation'`，不向NSH传设备或原生宿主参数：Rust前置套件通过，默认headless TV目标用例 **1通过/0失败**，desktop/harness匹配0项。`cargo xtask check` 三端类型检查通过。夹具文件SHA256为 `2026d7725e5bc35a7fd7c24690255e7582b85a9ab1b734b3f9a3f1d48e8d6886`，独立诊断最终日志SHA256为 `e86881fbc26e593ab4ca6097eaf6b3c79dededcedca36b1391f9424714ea8be0`；本地日志为忽略证据目录下的 `tv-focus-integrated.log` 与 `tv-fixture-check.log`。
+
+本次只修复工程夹具阻塞，20项真实未完成边界和既有官网焦点P2不变；定向成功不替代完整verify或真实宿主验收。正常pre-commit、pre-push完整verify和远端PR的最终结果另以本轮实际命令及群聊交付记录为准，禁止把尚未执行的推送或整条门禁写成成功。
