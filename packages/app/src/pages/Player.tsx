@@ -71,6 +71,7 @@ import { PlayerEpisodeRail, type PlayerEpisodeRailProps } from './player/PlayerE
 import { PlayerVolume } from './player/PlayerVolume';
 import {
   fullScreenPictureHeight,
+  pictureEdgeMask,
   playerEpisodeColumns,
   playerEpisodeLabelWidth,
   playerGutter,
@@ -249,6 +250,8 @@ export function Player(props: {
     seasons.cancelNext();
   };
   const media = signal<Representation | undefined>(undefined);
+  /** The loaded picture's natural aspect (width ÷ height), once the host reported it. */
+  const pictureAspect = signal<number | undefined>(undefined);
   const preparing = signal(true);
   const loaded = signal(false);
   const advancing = signal(false);
@@ -329,6 +332,18 @@ export function Player(props: {
       : stacked()
       ? stackedPictureHeight(contentWidth())
       : theatrePictureHeight();
+  /** The stage's own width; the picture inside it is centred by `object-fit: contain`. */
+  const stageWidth = () =>
+    tv || fullScreen()
+      ? windowSize().width
+      : contentWidth() - (joinedRail() && !stacked() ? playerRailWidth() : 0);
+  /** A picture narrower than the stage fades into its backdrop instead of ending at a seam. */
+  const pictureMask = () =>
+    pictureEdgeMask(
+      stageWidth(),
+      tv ? windowSize().height : stageHeight(),
+      pictureAspect(),
+    );
   let video: VideoRef | undefined;
   let playRef: ViewRef | undefined;
   let panelRef: ViewRef | undefined;
@@ -405,6 +420,7 @@ export function Player(props: {
     onPending: () => {
       video = undefined;
       telemetryRevision = undefined;
+      pictureAspect.set(undefined);
     },
     onReady: (info, revision) => {
       telemetryRevision = revision;
@@ -1070,167 +1086,174 @@ export function Player(props: {
                 corners={mediaCorners()}
               >
                 <View class='absolute inset-0'>
-                  <Each of={media() ? [media()!] : []} key={(value) => value.revision}>
-                    {(value) => (
-                      <MediaView
-                        representation={value()}
-                        paused={paused() || !active() || !!error()}
-                        volume={volume()}
-                        rate={Number(rate())}
-                        current={lease.current}
-                        onRef={(ref) => {
-                          video = ref;
-                        }}
-                        onLoad={(info) => {
-                          const total = info.duration;
-                          diagnosticsSession?.loaded({
-                            duration: total,
-                            width: info.width,
-                            height: info.height,
-                          });
-                          resetActivity();
-                          statistics.reset();
-                          duration.set(total);
-                          loaded.set(true);
-                          buffering.set(false);
-                          const resume = props.store.settings.rememberPosition()
-                            ? props.store.resume(props.drama)
-                            : undefined;
-                          const saved = dramaIdentity(resume?.drama ?? props.drama)
-                                === dramaIdentity(props.drama)
-                              && resume?.video_id === props.episode.video_id
-                              && !resume.completed
-                            ? (resume.position ?? 0)
-                            : 0;
-                          const start = restorePosition > 0 && total > 0
-                            ? Math.min(restorePosition, total)
-                            : saved > 0 && total > 3 && saved < total - 3
-                            ? saved
-                            : 0;
-                          session.seed(start, total);
-                          position.set(start);
-                          seekingTo = start > 0 ? start : undefined;
-                          if (start > 0) {
-                            const owner = media()?.revision;
-                            // Apply restoration after the host's initial source and pause props settle.
-                            requestAnimationFrame(() => {
-                              if (
-                                owner !== undefined
-                                && lease.current(owner)
-                                && seekingTo !== undefined
-                              ) {
-                                video?.seek(seekingTo);
-                              }
+                  <View class='absolute inset-0' style={{ maskImage: pictureMask() }}>
+                    <Each of={media() ? [media()!] : []} key={(value) => value.revision}>
+                      {(value) => (
+                        <MediaView
+                          representation={value()}
+                          paused={paused() || !active() || !!error()}
+                          volume={volume()}
+                          rate={Number(rate())}
+                          current={lease.current}
+                          onRef={(ref) => {
+                            video = ref;
+                          }}
+                          onLoad={(info) => {
+                            const total = info.duration;
+                            pictureAspect.set(
+                              info.width && info.height && info.width > 0 && info.height > 0
+                                ? info.width / info.height
+                                : undefined,
+                            );
+                            diagnosticsSession?.loaded({
+                              duration: total,
+                              width: info.width,
+                              height: info.height,
                             });
-                          }
-                          restorePosition = 0;
-                        }}
-                        onProgress={(time, total) => {
-                          if (completed() || error() || !loaded() || !active()) return;
-                          diagnosticsSession?.progress(total);
-                          if (seekingTo !== undefined) {
-                            if (Math.abs(time - seekingTo) > Math.max(1, Number(rate()) + 0.5)) {
+                            resetActivity();
+                            statistics.reset();
+                            duration.set(total);
+                            loaded.set(true);
+                            buffering.set(false);
+                            const resume = props.store.settings.rememberPosition()
+                              ? props.store.resume(props.drama)
+                              : undefined;
+                            const saved = dramaIdentity(resume?.drama ?? props.drama)
+                                  === dramaIdentity(props.drama)
+                                && resume?.video_id === props.episode.video_id
+                                && !resume.completed
+                              ? (resume.position ?? 0)
+                              : 0;
+                            const start = restorePosition > 0 && total > 0
+                              ? Math.min(restorePosition, total)
+                              : saved > 0 && total > 3 && saved < total - 3
+                              ? saved
+                              : 0;
+                            session.seed(start, total);
+                            position.set(start);
+                            seekingTo = start > 0 ? start : undefined;
+                            if (start > 0) {
+                              const owner = media()?.revision;
+                              // Apply restoration after the host's initial source and pause props settle.
+                              requestAnimationFrame(() => {
+                                if (
+                                  owner !== undefined
+                                  && lease.current(owner)
+                                  && seekingTo !== undefined
+                                ) {
+                                  video?.seek(seekingTo);
+                                }
+                              });
+                            }
+                            restorePosition = 0;
+                          }}
+                          onProgress={(time, total) => {
+                            if (completed() || error() || !loaded() || !active()) return;
+                            diagnosticsSession?.progress(total);
+                            if (seekingTo !== undefined) {
+                              if (Math.abs(time - seekingTo) > Math.max(1, Number(rate()) + 0.5)) {
+                                return;
+                              }
+                              seekingTo = undefined;
+                              statistics.reset();
+                              session.seed(time, total);
+                              position.set(time);
+                              duration.set(total);
                               return;
                             }
-                            seekingTo = undefined;
-                            statistics.reset();
-                            session.seed(time, total);
+                            advancing.set(running() ? activity.update(time) : false);
+                            statistics.observe({
+                              at: statisticsSampleTime(),
+                              position: time,
+                              rate: Number(rate()),
+                              active: active(),
+                              ready: loaded(),
+                              paused: paused(),
+                              buffering: buffering(),
+                              ended: completed(),
+                              seeking: seekingTo !== undefined,
+                              type: watchContentType(playingDrama.content_type),
+                              genre: playingDrama.tags?.[0],
+                            });
                             position.set(time);
                             duration.set(total);
-                            return;
-                          }
-                          advancing.set(running() ? activity.update(time) : false);
-                          statistics.observe({
-                            at: statisticsSampleTime(),
-                            position: time,
-                            rate: Number(rate()),
-                            active: active(),
-                            ready: loaded(),
-                            paused: paused(),
-                            buffering: buffering(),
-                            ended: completed(),
-                            seeking: seekingTo !== undefined,
-                            type: watchContentType(playingDrama.content_type),
-                            genre: playingDrama.tags?.[0],
-                          });
-                          position.set(time);
-                          duration.set(total);
-                          session.update(time, total, !paused() && !buffering() && loaded());
-                        }}
-                        onBuffer={(value) => {
-                          if (value) statistics.reset();
-                          buffering.set(value);
-                        }}
-                        onError={(failure, revision) => {
-                          const code = failure.code && videoErrorCodes.has(failure.code)
-                            ? failure.code
-                            : 'VIDEO_UNKNOWN_ERROR';
-                          if (retryTimer !== undefined) return;
-                          diagnosticsSession?.fail(
-                            loaded() ? 'playback' : 'load',
-                            code,
-                            playbackDiagnosticFailureMessage(failure),
-                          );
-                          cancelSuccessor();
-                          statistics.reset();
-                          void statistics.flush(true);
-                          buffering.set(false);
-                          paused.set(true);
-                          layer.set('controls');
-                          // The failure card is the only recovery there is, and it sits on the
-                          // stage the sheet covers. Leaving 选集 or 播放设置 open hides the retry
-                          // and 返回详情 behind a modal panel the error did not come from.
-                          panel.set(false);
-                          more.set(false);
-                          diagnosticsOpen.set(false);
-                          if (code === 'VIDEO_UNKNOWN_ERROR' && !mediaRetry) {
-                            mediaRetry = true;
-                            console.warn('播放媒体失败，自动重试', { code, revision });
-                            buffering.set(true);
-                            retryTimer = setTimeout(() => {
-                              retryTimer = undefined;
-                              if (disposed || !active()) return;
-                              paused.set(false);
-                              refresh(true);
-                            }, 1200);
-                            return;
-                          }
-                          diagnosticsSession?.finalizeFailed();
-                          console.warn('播放媒体失败', { code, revision });
-                          errorState.set(text('player.playbackFailed'));
-                        }}
-                        onEnd={() => {
-                          if (
-                            completed()
-                            || error()
-                            || !loaded()
-                            || !active()
-                            || paused()
-                            || lifecycle() !== 'active'
-                          ) {
-                            return;
-                          }
-                          diagnosticsSession?.end();
-                          session.end();
-                          statistics.reset();
-                          void statistics.flush(true);
-                          completed.set(true);
-                          paused.set(true);
-                          layer.set('controls');
-                          const successor = playbackSuccessor(
-                            {
-                              autoplayNext: props.store.settings.autoplayNext(),
-                              autoplayNextSeason: props.store.settings.autoplayNextSeason(),
-                            },
-                            !!next(),
-                            isFinalEpisode(props.drama, props.episode),
-                          );
-                          if (successor === 'next-episode') nextEpisode();
-                          else if (successor === 'next-season') void nextSeason();
-                        }}
-                      />
-                    )}
-                  </Each>
+                            session.update(time, total, !paused() && !buffering() && loaded());
+                          }}
+                          onBuffer={(value) => {
+                            if (value) statistics.reset();
+                            buffering.set(value);
+                          }}
+                          onError={(failure, revision) => {
+                            const code = failure.code && videoErrorCodes.has(failure.code)
+                              ? failure.code
+                              : 'VIDEO_UNKNOWN_ERROR';
+                            if (retryTimer !== undefined) return;
+                            diagnosticsSession?.fail(
+                              loaded() ? 'playback' : 'load',
+                              code,
+                              playbackDiagnosticFailureMessage(failure),
+                            );
+                            cancelSuccessor();
+                            statistics.reset();
+                            void statistics.flush(true);
+                            buffering.set(false);
+                            paused.set(true);
+                            layer.set('controls');
+                            // The failure card is the only recovery there is, and it sits on the
+                            // stage the sheet covers. Leaving 选集 or 播放设置 open hides the retry
+                            // and 返回详情 behind a modal panel the error did not come from.
+                            panel.set(false);
+                            more.set(false);
+                            diagnosticsOpen.set(false);
+                            if (code === 'VIDEO_UNKNOWN_ERROR' && !mediaRetry) {
+                              mediaRetry = true;
+                              console.warn('播放媒体失败，自动重试', { code, revision });
+                              buffering.set(true);
+                              retryTimer = setTimeout(() => {
+                                retryTimer = undefined;
+                                if (disposed || !active()) return;
+                                paused.set(false);
+                                refresh(true);
+                              }, 1200);
+                              return;
+                            }
+                            diagnosticsSession?.finalizeFailed();
+                            console.warn('播放媒体失败', { code, revision });
+                            errorState.set(text('player.playbackFailed'));
+                          }}
+                          onEnd={() => {
+                            if (
+                              completed()
+                              || error()
+                              || !loaded()
+                              || !active()
+                              || paused()
+                              || lifecycle() !== 'active'
+                            ) {
+                              return;
+                            }
+                            diagnosticsSession?.end();
+                            session.end();
+                            statistics.reset();
+                            void statistics.flush(true);
+                            completed.set(true);
+                            paused.set(true);
+                            layer.set('controls');
+                            const successor = playbackSuccessor(
+                              {
+                                autoplayNext: props.store.settings.autoplayNext(),
+                                autoplayNextSeason: props.store.settings.autoplayNextSeason(),
+                              },
+                              !!next(),
+                              isFinalEpisode(props.drama, props.episode),
+                            );
+                            if (successor === 'next-episode') nextEpisode();
+                            else if (successor === 'next-season') void nextSeason();
+                          }}
+                        />
+                      )}
+                    </Each>
+                  </View>
                   <CinemaStageAction
                     label={tv
                       ? layer() === 'seek-preview'

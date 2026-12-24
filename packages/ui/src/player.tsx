@@ -17,6 +17,7 @@ import {
   SheetContent,
   Slider,
   ThemeScope,
+  Tooltip,
 } from 'nsh-longbridge';
 import { Lock, Play } from 'nsh-icon-lucide';
 import { RemoteFocusScope } from './remote-focus-scope';
@@ -109,7 +110,9 @@ export function CinemaButton(props: {
         : props.transport && props.iconOnly
         ? { width: controlMetrics().height, paddingHorizontal: 0 }
         : props.style}
-      tooltip={props.media || (props.transport && props.iconOnly) ? props.label : undefined}
+      tooltip={props.media || (props.transport && props.iconOnly)
+        ? <Tooltip>{props.label}</Tooltip>
+        : undefined}
       accessibilityLabel={props.label}
       iconEnd={props.dropdown ? 'chevron-down' : undefined}
       labelStyle={props.labelStyle}
@@ -139,7 +142,8 @@ export function CinemaButton(props: {
 
 /**
  * The picture's vertical action: icon over a short label, like the official player's social
- * rail. The Button still owns focus, disabled/loading and selected semantics.
+ * rail. The Button still owns focus, disabled/loading and selected semantics; the glyphs carry
+ * their own soft contour instead of a panel so they stay legible on any frame.
  */
 export function CinemaRailButton(props: {
   label: string;
@@ -179,17 +183,20 @@ export function CinemaRailButton(props: {
         icon={props.selected && props.selectedIcon ? props.selectedIcon : props.icon}
         size={controlMetrics('lg').iconSize + space('xxs')}
         class='text-cinema-foreground'
+        style={{ filter: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6))' }}
       />
-      <Text
-        style={{
-          fontSize: textSize('caption'),
-          lineHeight: textLineHeight('caption'),
-          fontWeight: textWeight('body'),
-          color: token('cinema-foreground'),
-        }}
-      >
-        {props.label}
-      </Text>
+      <View style={{ filter: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65))' }}>
+        <Text
+          style={{
+            fontSize: textSize('caption'),
+            lineHeight: textLineHeight('caption'),
+            fontWeight: textWeight('body'),
+            color: token('cinema-foreground'),
+          }}
+        >
+          {props.label}
+        </Text>
+      </View>
     </Button>
   );
 }

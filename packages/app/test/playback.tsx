@@ -18,11 +18,24 @@ import {
   progressSession,
 } from '../src/playback';
 import { prepareErrorCodes } from '../src/pages/player/media';
+import { pictureEdgeMask, pictureSideBars } from '../src/pages/player/layout';
 import { createPlaybackCacheState, formatPlaybackCacheBytes } from '../src/playback-cache';
 
 export function registerPlaybackTests() {
   test('unsupported HLS features keep their classified playback error', async () => {
     expect(prepareErrorCodes.has('PLAYBACK_UNSUPPORTED_MEDIA_KIND')).toBe(true);
+  });
+
+  test('a pillarboxed picture fades into the stage instead of ending at a seam', () => {
+    // The 1101-wide desktop theatre: a 501×757 stage around a 9:16 episode leaves 37.6px bars.
+    expect(pictureSideBars(501, 757, 9 / 16).toFixed(2)).toBe('37.59');
+    expect(pictureEdgeMask(501, 757, 9 / 16)).toBe(
+      'linear-gradient(to right, transparent 7.50%, black 13.89%, black 86.11%, transparent 92.50%)',
+    );
+    // A picture that fills the stage width keeps its own edges; an unmeasured source stays unfaded.
+    expect(pictureSideBars(960, 540, 16 / 9)).toBe(0);
+    expect(pictureEdgeMask(960, 540, 16 / 9)).toBeUndefined();
+    expect(pictureEdgeMask(501, 757, undefined)).toBeUndefined();
   });
 
   test('native transport preserves errors and cancels an unaccepted late media result', async () => {

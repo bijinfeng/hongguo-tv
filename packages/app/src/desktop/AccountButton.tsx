@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Avatar, Button } from 'nsh-longbridge';
+import { Avatar, Button, Tooltip } from 'nsh-longbridge';
 import { controlMetrics, radius } from '../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { User } from 'nsh-icon-lucide';
@@ -41,7 +41,7 @@ export function AccountButton(props: { store: Store }) {
           borderRadius: radius('full'),
         }}
         accessibilityLabel={t('account.title')}
-        tooltip={t('account.title')}
+        tooltip={<Tooltip>{t('account.title')}</Tooltip>}
         selected={current()}
         accessibilityState={{ current: current() ? 'page' : undefined }}
         ref={(ref) => {

@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { lifecycle, token, View } from 'nsh';
+import { lifecycle, View } from 'nsh';
 import { CinemaButton, CinemaRailButton, Notice, space } from '../../../../ui/src/index';
 import { createDetailFavorite } from '../../detail-favorite';
 import { FollowAction, FollowNotice } from '../../FollowAction';
@@ -83,22 +83,6 @@ export function PlayerActions(props: {
         : { gap: space('sm') }}
     >
       <If when={props.visible !== false}>
-        <If when={rail()}>
-          <View
-            accessibilityElementsHidden
-            style={{
-              position: 'absolute',
-              top: -space('lg'),
-              right: -space('lg'),
-              bottom: -space('lg'),
-              width: space('3xl') * 3,
-              pointerEvents: 'none',
-              backgroundImage: `linear-gradient(to left, color-mix(in srgb, ${
-                token('cinema')
-              } 86%, transparent), transparent)`,
-            }}
-          />
-        </If>
         <View
           class={rail() ? 'flex-col items-center' : 'flex-row flex-wrap items-center'}
           style={{ gap: space('xs') }}

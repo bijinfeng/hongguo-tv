@@ -9,6 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Tooltip,
 } from 'nsh-longbridge';
 import {
   controlMetrics,
@@ -199,7 +200,7 @@ function UpdateIcon(props: { state: Updates; onPress: () => void }) {
           borderRadius: radius('full'),
         }}
         accessibilityLabel={entryLabel(props.state)}
-        tooltip={entryLabel(props.state)}
+        tooltip={<Tooltip>{entryLabel(props.state)}</Tooltip>}
         onPress={props.onPress}
       >
         <Icon
