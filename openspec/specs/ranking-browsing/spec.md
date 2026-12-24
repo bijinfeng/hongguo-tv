@@ -44,7 +44,7 @@ The system SHALL cancel pending work when hidden, backgrounded or disposed and r
 
 ### Requirement: Approved layout and precise return
 
-The system SHALL present desktop ranked media rows and a TV two-column ranked list, route dramas to detail and actors to works, and restore the exact source identity and scroll position unless newer user intent takes priority. Only explicit rank, badge and heat labels SHALL be displayed.
+The system SHALL present desktop ranked media rows and a TV selector sidebar with a text-adaptive ranked grid, route dramas to detail and actors to works, and restore the exact source identity and scroll position unless newer user intent takes priority. Only explicit rank, badge and heat labels SHALL be displayed.
 
 #### Scenario: Return from a later actor
 
@@ -59,7 +59,7 @@ The system SHALL present desktop ranked media rows and a TV two-column ranked li
 #### Scenario: Prototype demonstration has no real capability
 
 - **WHEN** a prototype presents a five-axis rating without supporting upstream behavior or real data
-- **THEN** the rating is cancelled rather than rendered, synthesized from heat or tracked as a missing MVP protocol; the fixed upstream radar.go third-party ranking snapshots and growth lists remain a separate migration limited to their existing behavior and fields
+- **THEN** the rating is cancelled rather than rendered, synthesized from heat or tracked as a missing MVP protocol
 
 #### Scenario: Dense valid selectors retain access to content
 
@@ -75,3 +75,8 @@ The system SHALL present desktop ranked media rows and a TV two-column ranked li
 
 - **WHEN** a selected panel option owns another panel whose option is explicitly chosen
 - **THEN** every panel ancestor and the chosen descendant group remain available with their exact IDs
+
+#### Scenario: Television results reflow beside selectors
+
+- **WHEN** television text enlargement or selector width reduces the results area
+- **THEN** the grid reduces columns while preserving selected opaque values, loaded entries, continuation access and exact entity focus restoration

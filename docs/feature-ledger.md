@@ -97,7 +97,7 @@ NSH 0.10.0 与 Longbridge `abffc03` 已接入。生产 NSH 依赖回到 crates.i
 
 2026-12-13 `5e7190d7d`，官方 macOS ad hoc `0.1.11`／build 12 装入本机，设置关于页版本正确。解锁后在已登录账号下，真实首页、继续观看、排行榜、上新日历、详情／选集、演员页与搜索联想加载通过；搜索提交仍被上游 HTTP 444 拒绝，桌面错误态只显示“重试”而未显示错误说明。双击标题栏可缩放窗口，红绿灯正常显示。经明确授权后，《重生之涅槃蔷薇》完成首帧、暂停、seek、下一集与自动切集；第一次强杀重启时详情提示“账号有 1 项待同步”，从 `00:10` 而非本地 `00:53` 恢复，同步完成后的第二次强杀从第 3 集 `01:08` 恢复并在首页显示第 3 集剩余 `01:01`；最小化后检查点停在第 3 集 `01:43` 超过 2 分钟，恢复窗口后继续播放并自动切到第 4 集。30 分钟长播通过（第 4→26 集，约 30 分 11 秒，无失败）。自动切集会替换播放器路由，整页滑动来自页面栈过渡；工作区已让播放器页不走该过渡、其他页面动画保留，新构建包实机自动切到第 27 集后布局稳定；`pnpm check`、`pnpm lint` 与 `pnpm ui:test`（85 项，40 通过／0 失败）通过。
 
-2026-12-21 追加（macOS 原生真实数据桌面流程）：`2d3c73e60` + 工作区，macOS arm64、NSH 0.10.0，原生 `macos-host` 通过 Web harness 正式桌面入口连接保留账号真实 core-api，完成首页／发现、搜索「战神」→真实详情 `7706867340310236222`→返回恢复查询与结果、排行榜、上新日历、账号摘要／四类入口、21 条历史／1 条收藏与设置页；关闭重开原生应用后登录态与历史／收藏仍保留（`artifacts/real-account/macos-flow-*.png`、`MacNativeFlow.test.tsx`）。同时修复离开日历／追更／详情后进入其他页面时误弹“当前预约／追更列表尚未刷新”的离页 stale 提示；失败／重试由 SharedApplication 与既有回归覆盖，未向真实账号流注入失败。限制：Android TV 原生、物理电视、读屏、真实播放与 macOS 后台／失焦未覆盖。
+2026-12-21 追加（macOS 原生真实数据桌面流程）：`2d3c73e60` + 工作区，macOS arm64、NSH 0.10.0，原生 `macos-host` 通过 Web harness 正式桌面入口连接保留账号真实 core-api，完成首页／发现、搜索「战神」→真实详情 `authorized-follow-target`→返回恢复查询与结果、排行榜、上新日历、账号摘要／四类入口、21 条历史／1 条收藏与设置页；关闭重开原生应用后登录态与历史／收藏仍保留（`artifacts/real-account/macos-flow-*.png`、`MacNativeFlow.test.tsx`）。同时修复离开日历／追更／详情后进入其他页面时误弹“当前预约／追更列表尚未刷新”的离页 stale 提示；失败／重试由 SharedApplication 与既有回归覆盖，未向真实账号流注入失败。限制：Android TV 原生、物理电视、读屏、真实播放与 macOS 后台／失焦未覆盖。
 
 ### 历史、续播与观看统计
 
@@ -111,21 +111,25 @@ NSH 0.10.0 与 Longbridge `abffc03` 已接入。生产 NSH 依赖回到 crates.i
 
 2026-12-21 工作区（基线 `2d3c73e60`）：Web harness 正式入口（隔离 capture 项目＋显式合成已登录账号／片库／追更／预约边界数据）完成账号片库视觉矩阵：桌面 1180／1440 × light/dark、TV 960×540 light/dark 与 200% 字号，覆盖同步失败／重试、游客记录合并确认、收藏长列表（24 条）与清空本机确认、追更长列表、预约待上线／已上线长列表（`artifacts/account-library-ui/web/{desktop,tv}/` 共 28＋28 张，manifest 记录来源与边界）。矩阵发现并修复 TV 历史／追更／预约封面占位在 200% 字号下竖排换行，改用紧凑图标占位。三端 `cargo xtask check`／`build` 与 `cargo xtask ui test --target all` 通过。限制：Desktop native（macOS 锁屏）、Android TV 已登录宿主（AVD 无登录会话，未授权云写）、读屏与跨设备冲突未验；夹具矩阵不替代 7.2 真实云写验收。
 
-2026-12-21 追加（真实保留账号，授权后）：Web harness 正式入口连接本机保留账号的真实 core-api 数据目录，完成收藏取消→sync idle→重启 core-api 后保持取消→重新收藏恢复；本机清空收藏后显式同步／拉取保持隐藏不复活，再重新收藏恢复；真实日历待上线条目 `7703411163647724568` 预约→重启保留→取消→读回空表；真实 ongoing 剧集 `7706867340310236222` 追更添加→追更列表观察→打开真实详情并返回→同库重启 core-api 后仍存在→UI 取消→列表空。追更真实验收发现 de971 旧 `/reading/user/subscribe/delete/v` 在当前上游静默失效，已切换并验证当前 App `relation/get_user_action` + `do_action` 协议；同时修复核心客户端追更／通知／预约卡片校验漏掉 `provider_id` 导致真实快照被拒、以及从详情返回追更页首帧误报 stale。最终重启复核 21 条历史、1 条原收藏、0 预约、0 追更，恢复基线；收藏／追更阶段未复制凭据、未退出登录，截图与摘要已去敏（`artifacts/real-account/`）。追加退出验证：按用户指示临时备份登录凭证，UI 退出后账号记录不进入游客库、session payload 清空；恢复凭证重登后 21 条历史与 1 条收藏完整保留，临时备份已删除。guest import／跨设备冲突仍未验。
+2026-12-21 追加（真实保留账号，授权后）：Web harness 正式入口连接本机保留账号的真实 core-api 数据目录，完成收藏取消→sync idle→重启 core-api 后保持取消→重新收藏恢复；本机清空收藏后显式同步／拉取保持隐藏不复活，再重新收藏恢复；真实日历待上线条目 `authorized-reservation-target` 预约→重启保留→取消→读回空表；真实 ongoing 剧集 `authorized-follow-target` 追更添加→追更列表观察→打开真实详情并返回→同库重启 core-api 后仍存在→UI 取消→列表空。追更真实验收发现 de971 旧 `/reading/user/subscribe/delete/v` 在当前上游静默失效，已切换并验证当前 App `relation/get_user_action` + `do_action` 协议；同时修复核心客户端追更／通知／预约卡片校验漏掉 `provider_id` 导致真实快照被拒、以及从详情返回追更页首帧误报 stale。最终重启复核 21 条历史、1 条原收藏、0 预约、0 追更，恢复基线；收藏／追更阶段未复制凭据、未退出登录，截图与摘要已去敏（`artifacts/real-account/`）。追加退出验证：按用户指示临时备份登录凭证，UI 退出后账号记录不进入游客库、session payload 清空；恢复凭证重登后 21 条历史与 1 条收藏完整保留，临时备份已删除。guest import／跨设备冲突仍未验。
 
 2026-11-16 真实 Chromium 流程完成播放、删除、重播和重启恢复，但浏览器 Checkbox 驱动超时使整轮失败；Desktop native、当前 TV 包、完整焦点与后台仍未整体验收。2026-12-09 macOS／TV 真实账号观察了登录、收藏和同步的部分路径；云同步冲突、手机验证、游客合并和跨设备覆盖未验。
 
 ### Status Agent MCP
 
-2026-12-15 阿里云 VPS、真实上游与 Magpie：`https://hg-status.kebai.xyz/mcp` 使用独立 Bearer；`get_status`、`list_checks`、`get_check`、`query_logs` 四个只读工具真实调用通过，library 已同步给 Codex。维护者页面改为 `/login` 会话 Cookie，状态 JSON 仍接受脚本 Basic 凭证；探针保持公开。24 小时观察、第三方 SaaS uptime 与异地备份仍未验。
+2026-12-15 阿里云 VPS、真实上游与 Magpie：`https://status.example.invalid/mcp` 使用独立 Bearer；`get_status`、`list_checks`、`get_check`、`query_logs` 四个只读工具真实调用通过，library 已同步给 Codex。维护者页面改为 `/login` 会话 Cookie，状态 JSON 仍接受脚本 Basic 凭证；探针保持公开。24 小时观察、第三方 SaaS uptime 与异地备份仍未验。
 
 ### 官网与状态服务
 
-2026-12-15 工作区已从官网删除状态路由、状态组件、状态链接和状态 API 构建变量，首页、下载、导航与页脚都不再面向用户暴露状态服务；本地 check／test／build 与 `dist` 检查通过。线上 GitHub Pages 仍是未提交／未发布的旧构建，旧 `/status` 要等作者授权发布后才会消失。
+官网已删除状态路由、状态组件、状态链接和状态 API 构建变量，首页、下载、导航与页脚都不面向用户暴露状态服务。2026-12-23 对源码 `d25e7a1ab` 的既有 GitHub Pages 发布及线上静态页只读复核：首页／下载无状态入口，旧 `/status/` 为 404，四个平台下载链接可达；此结果只关闭官网发布缺口，不代表品牌授权、安装／播放或状态服务连续 24h 观察通过。
+
+2026-12-24 用户纠正：撤回本批对官网品牌展示的错误范围扩张，恢复原页头30×30、页脚34×34图标及 favicon，沿用原 `public/brand/app-icon.png`；专为文字降级新增的禁图标产物测试及构建步骤已撤回。README保留原居中88×88图标，只修正引用路径。恢复原有展示不代表已核实法律授权或已部署；官网0.3重新保持未完成，9项归档为173/194、21项未完成，历史5项另计。最新验证见[交付记录](../openspec/changes/archive/2026-12-24-pr-delivery.md)。
+
+历史独立功能验收曾确认0.3字标降级分支的实现，不能作为恢复图标后的新验收或继续勾选0.3的依据；当时发现既有390宽菜单内链接聚焦后按Escape关闭菜单但焦点落到BODY的P2。因此旧记录的“键盘返回可用”仅指当时自测导航及Escape关闭，不代表完整焦点恢复通过。该既有问题未扩大修复，原始证据与指纹见[实施记录](../openspec/changes/archive/2026-12-23-task-completion.md)。
 
 状态服务已部署在阿里云 Ubuntu 24.04，systemd active／enabled、仅监听 loopback，OpenResty 提供 HTTPS；Askama 登录页与运维页已替换浏览器原生 Basic 弹窗，JSON 与页面由会话保护，`/healthz`、`/readyz` 公开，MCP 独立 Bearer。真实 Chromium 验收了 6 个步骤、336 个 7 天历史桶、深浅主题、键盘提示和 390／768／1024／1440 无横向溢出。此前 GitHub 清单曾因 transport 失败使真实状态保持 `degraded`；2026-12-15 最终 MCP 复核为 `operational`、`stale=false`、`decode_verified=false`。状态会随每轮 canary 变化，一次复核不替代 24 小时观察；媒体段可获取仍不等于解码或播放通过。
 
-SQLite 每日在线备份并保留 14 天，完整性检查与独立恢复演练通过；工作站每 5 分钟检查 `/readyz`，停服 502 与恢复 200 已记录。仍缺升级后 24 小时、第三方 SaaS uptime、异地备份、完整上游告警演练与官网新版本发布；客户端实际播放验收单列如下，当前 macOS 原生与正式 release APK 仍未验。
+SQLite 每日在线备份并保留 14 天，完整性检查与独立恢复演练通过；工作站每 5 分钟检查 `/readyz`，停服 502 与恢复 200 已记录。仍缺升级后 24 小时、第三方 SaaS uptime、异地备份与完整上游告警演练；客户端实际播放验收单列如下，当前 macOS 原生与正式 release APK 仍未验。
 
 2026-12-20：`v0.1.14` 发布资产从本机 UTC+8 网络经 GitHub Release 实际下载（macOS aarch64、Windows setup／zip、Linux x86_64、Android TV arm64 APK，以及两份 manifest／SHA256SUMS）；全部 SHA256 与清单一致，记录在 `artifacts/release-v0.1.14-verification.txt`。仅验证下载与校验和，未独立核验出口 IP 地区，不宣称安装或播放通过。
 

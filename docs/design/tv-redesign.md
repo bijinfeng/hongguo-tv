@@ -1,6 +1,6 @@
 # TV 设计契约
 
-本页只保留 TV 长期设计规则。产品范围见 [PRODUCT](../PRODUCT.md)，视觉 token 与通用控件见 [DESIGN](../../DESIGN.md)，技术方案见 [OpenSpec](../../openspec/changes/compose-tv-v4-from-shared-components/design.md)，当前验收见[功能台账](../feature-ledger.md#tv-v4-组件化重设计)。
+本页只保留 TV 长期设计规则。产品范围见 [PRODUCT](../PRODUCT.md)，视觉 token 与通用控件见 [DESIGN](../../DESIGN.md)，技术方案见 [OpenSpec](../../openspec/changes/archive/2026-12-23-compose-tv-v4-from-shared-components/design.md)，当前验收见[功能台账](../feature-ledger.md#tv-v4-组件化重设计)。
 
 ## 结构
 

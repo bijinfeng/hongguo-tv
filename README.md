@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./apps/site/public/brand/app-icon.png" width="88" height="88" alt="红果短剧图标">
+  <img src="./packages/ui/assets/brand/app-icon.png" width="88" height="88" alt="红果短剧图标">
 </p>
 
 <h1 align="center">红果短剧</h1>

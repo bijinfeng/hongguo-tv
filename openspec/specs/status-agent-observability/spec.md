@@ -40,12 +40,12 @@ The service SHALL persist bounded structured lifecycle and diagnostic events for
 - **THEN** MCP returns only the documented safe projection without that text
 
 ### Requirement: Bounded compatible operation
-Queries SHALL validate ranges and cursors, cap pages at 200 items and windows at 14 days, and bound response sizes. They SHALL NOT start upstream checks, execute commands or mutate operational state. The public status APIs and deployment without MCP configuration SHALL remain compatible.
+Queries SHALL validate ranges and cursors, cap pages at 200 items and windows at 14 days, and bound response sizes. They SHALL NOT start upstream checks, execute commands or mutate operational state. Operator status APIs SHALL retain their own authentication independently of MCP; documented public health probes and deployment without MCP configuration SHALL remain compatible.
 
 #### Scenario: Excessive or malformed query
 - **WHEN** input exceeds a query limit or has an invalid cursor
 - **THEN** the tool rejects it with an actionable error without an unbounded scan or output
 
-#### Scenario: Independent public access
-- **WHEN** the website requests its existing public APIs with MCP enabled
-- **THEN** they retain existing response semantics and do not require the MCP credential
+#### Scenario: Independent operator and probe access
+- **WHEN** an authorized operator requests status JSON or an unauthenticated monitor requests a documented health probe with MCP enabled
+- **THEN** each retains its existing response and authentication semantics without requiring the MCP credential, and the official website exposes no status entry
