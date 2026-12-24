@@ -4,7 +4,7 @@
 
 2026-12-23，dartfish 分支 `bijinfeng/chore-archive-openspec-changes`，原始与最终 HEAD 均为 `d28832ad1267918c8aefe09e02f153e0ac8fae6d`。主仓库 `$MAIN_CHECKOUT` 为同HEAD的干净 master，未包含任何本轮未提交成果。根AGENTS、RTK和OpenSpec apply规则重新核实；相关目录无更深规则。保留此前136个dirty路径及全部并发成果；本复验轮不修改站点输入或生成文件，没有提交、推送、部署或全局配置变更。
 
-新增完成：README P3失效图片引用移除，仍为纯文字；独立官网0.3验收证据补入。**21项中总计完成1项、保留20项，174/194不变**，本复验没有新增整项勾选；历史5项仍113/118且不纳入实施。新增辅助证据包括原始授权定位、当前保留账号真实服务读写、账号防御性测试与三端check/build/quick；不得将这些单独称为任务全覆盖或独立全面审查。
+本复验曾以删除README图标处理失效引用，错误扩大了官网文字降级范围；2026-12-24按用户纠正恢复原居中图标，仅修正资源路径，不再把删品牌图标作为交付成果。独立官网0.3验收证据补入。**21项中总计完成1项、保留20项，174/194不变**，本复验没有新增整项勾选；历史5项仍113/118且不纳入实施。新增辅助证据包括原始授权定位、当前保留账号真实服务读写、账号防御性测试与三端check/build/quick；不得将这些单独称为任务全覆盖或独立全面审查。
 
 ## 原授权与当前环境
 
@@ -69,7 +69,7 @@
 
 既有P2：390宽菜单打开→Tab链接→Escape后activeElement=BODY，未恢复按钮；HEAD已有SiteLayout closeMenu/Escape逻辑，不是移除图标引入。本轮不修、不算新增任务，0.3通过不覆盖完整键盘焦点、TV/native/账号云写/生产/24h。
 
-README删失效 `./apps/site/public/brand/app-icon.png` 图片，未恢复待授权资产。核对README/docs/.github同类直接引用，历史归档中的删除说明不属于可执行引用。准确最终dirty逐路径SHA256及与启动136路径的比较见 `final-files.json`、`final-audit.json`；文档检查结果见 `document-validation.log`。库/预约archive、completion、closeout/review和台账已同步事实，任务计数不变。
+当时删除README中失效的 `./apps/site/public/brand/app-icon.png` 引用是范围错误，正确处理应为修路径而非删品牌。2026-12-24恢复原居中图片、88×88尺寸及“红果短剧图标”alt，改引仓库现有 `./packages/ui/assets/brand/app-icon.png`，与历史原图逐字节一致，未复制新图或恢复官网public输出。此前对README/docs/.github直接引用、dirty逐路径SHA256及启动136路径比较的检查仍是当时快照，见 `final-files.json`、`final-audit.json` 和 `document-validation.log`；不是本次恢复后的新验证。库/预约archive、completion、closeout/review和台账的原任务计数不变。
 
 最终文档验证：`openspec list --json` active0；`openspec validate --changes --strict --json` 0/0通过；`--specs --strict --json` 55/56，唯一失败为既有未改的continue-watching正文超500字符；`--archived --strict --json` 36/47，11归档25项未勾选（主20＋历史5），均真实未完成而非本轮格式缺陷。`git diff --check`通过；README及本轮归档报告/archive相对引用0缺失，审计主174/194、历史113/118。最终dirty138路径，启动136全部保留，7份现有文档有意更新、新增根README dirty与本报告，site输入0变化；逐路径指纹以最终外部JSON为准，避免报告自引用哈希。
 
