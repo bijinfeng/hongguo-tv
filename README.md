@@ -85,7 +85,7 @@ cargo xtask doctor
 ```
 
 ```sh
-cargo xtask ui preview                  # Web UI，连接真实 Rust API
+cargo xtask ui preview                  # Web UI，连接真实 Rust API；切到 TV 启用遥控器
 cargo xtask ui test                     # 两端页面回归
 cargo xtask ui capture --target tv      # 按需生成 Web 截图，供效果审阅
 cargo xtask dev --target desktop        # 桌面宿主

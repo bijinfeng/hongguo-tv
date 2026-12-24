@@ -13,6 +13,7 @@ use crate::process::{
 
 const LOGO: &str = "hongguo-logo.png";
 const TV_PREVIEW_KEYS: &str = include_str!("../assets/tv-preview-keys.mjs");
+const PREVIEW_REMOTE: &str = include_str!("../assets/preview-remote.tsx");
 const DEFAULT_PREVIEW_PORT: u16 = 8798;
 
 #[derive(Clone, Debug)]
@@ -85,27 +86,30 @@ fn page_entry(origin: &str, product: Target) -> String {
     )
 }
 
-fn preview_entry(origin: &str, product: Target) -> String {
+fn preview_entry(origin: &str, product: Target, show_remote: bool) -> String {
     let origin = serde_json::to_string(origin).expect("origin JSON string");
     let theme = if product == Target::Tv {
         "tvTheme"
     } else {
         "desktopTheme"
     };
-    format!(
-        r#"import {{mount, signal, View, colorScheme, setColorScheme, setTheme}} from 'nsh';
-import {{Button, Tabs, TabsList, TabsTrigger}} from 'nsh-longbridge';
-import {{BusinessGallery}} from '../../../../packages/ui/dev/BusinessGallery.tsx';
-import {{App}} from '../../../../packages/app/test/TargetApp.tsx';
-import {{configureClient}} from '../../../../packages/core-client/src/index.ts';
-import logo from './logo.png';
-import desktopTheme from './desktop-theme.json';
-import tvTheme from './tv-theme.json';
-configureClient({origin});
-setTheme({{cssVars: {theme}.cssVars}});
-const product = signal<'desktop'|'tv'>('{}');
-const surface = signal('pages');
-mount(() => <View class="flex-1 min-h-0 bg-background">
+    let nsh_imports = if show_remote {
+        "host, mount, signal, View, colorScheme, setColorScheme, setTheme"
+    } else {
+        "mount, signal, View, colorScheme, setColorScheme, setTheme"
+    };
+    let remote_import = if show_remote {
+        "import { PreviewRemote } from './preview-remote.tsx';\n"
+    } else {
+        ""
+    };
+    let app_props = if show_remote {
+        " subscribePlayerCommands={(receive) => host.on('player-command', receive)}"
+    } else {
+        ""
+    };
+    let shell = format!(
+        r#"<View class="flex-1 min-h-0 bg-background">
   <View testID="preview-toolbar" class="flex-row flex-wrap items-center justify-between gap-4 px-4 py-2 border-b border-border">
     <Tabs value={{surface()}} onChange={{({{value}}) => surface.set(value)}}>
       <TabsList size="sm" accessibilityLabel="预览内容">
@@ -124,11 +128,32 @@ mount(() => <View class="flex-1 min-h-0 bg-background">
     </View>
   </View>
   <Each of={{[product()]}} key={{(value) => value}}>{{(value) => <View class="flex-1 min-h-0">
-    <View class={{surface()==='pages'?'flex-1 min-h-0':'hidden'}}><App target={{value()}} logoMark={{logo}} /></View>
+    <View class={{surface()==='pages'?'flex-1 min-h-0':'hidden'}}><App target={{value()}} logoMark={{logo}}{app_props} /></View>
     <View class={{surface()==='business'?'flex-1 min-h-0':'hidden'}}><BusinessGallery target={{value()}} /></View>
   </View>}}</Each>
-</View>);
-"#,
+</View>"#
+    );
+    let mount_body = if show_remote {
+        format!(
+            "mount(() => [\n  {shell},\n  <If when={{product() === 'tv'}}>\n    <PreviewRemote />\n  </If>,\n]);\n"
+        )
+    } else {
+        format!("mount(() => {shell});\n")
+    };
+    format!(
+        r#"import {{{nsh_imports}}} from 'nsh';
+import {{Button, Tabs, TabsList, TabsTrigger}} from 'nsh-longbridge';
+import {{BusinessGallery}} from '../../../../packages/ui/dev/BusinessGallery.tsx';
+import {{App}} from '../../../../packages/app/test/TargetApp.tsx';
+import {{configureClient}} from '../../../../packages/core-client/src/index.ts';
+{remote_import}import logo from './logo.png';
+import desktopTheme from './desktop-theme.json';
+import tvTheme from './tv-theme.json';
+configureClient({origin});
+setTheme({{cssVars: {theme}.cssVars}});
+const product = signal<'desktop'|'tv'>('{}');
+const surface = signal('pages');
+{mount_body}"#,
         product.as_str()
     )
 }
@@ -475,7 +500,7 @@ fn prepare_project(
     project: &Path,
     api: &CoreApi,
     product: Target,
-    preview_remote_keys: bool,
+    preview_remote: bool,
     include_rust: bool,
 ) -> Result<()> {
     let origin = api.origin.as_str();
@@ -520,6 +545,15 @@ fn prepare_project(
     );
     config.insert("appearance".to_string(), json!("system"));
     config.insert("timeZones".to_string(), json!(["Asia/Shanghai"]));
+    let host_capabilities = if preview_remote {
+        json!([
+            "diagnostics.report",
+            "diagnostics.consent",
+            "preview.remote"
+        ])
+    } else {
+        json!(["diagnostics.report", "diagnostics.consent"])
+    };
     config.insert(
         "capabilities".to_string(),
         json!({
@@ -527,10 +561,10 @@ fn prepare_project(
             "openUrl": { "schemes": ["https"] },
             // The headless host handlers stand in for the embedding app; grant the same
             // diagnostics channels the TV manifest exposes so consent/report paths are testable.
-            "host": ["diagnostics.report", "diagnostics.consent"]
+            "host": host_capabilities
         }),
     );
-    if preview_remote_keys {
+    if preview_remote {
         config.insert("web".to_string(), json!({ "host": "tv-preview-keys.mjs" }));
     }
     write_json(&project.join("nsh.json"), &Value::Object(config))?;
@@ -564,12 +598,13 @@ fn prepare_project(
         .with_context(|| format!("copy {layout} theme"))?;
     }
     write_text(&project.join("App.tsx"), &page_entry(origin, product))?;
-    if preview_remote_keys {
+    if preview_remote {
         write_text(&project.join("tv-preview-keys.mjs"), TV_PREVIEW_KEYS)?;
+        write_text(&project.join("preview-remote.tsx"), PREVIEW_REMOTE)?;
     }
     write_text(
         &project.join("Preview.tsx"),
-        &preview_entry(origin, product),
+        &preview_entry(origin, product, preview_remote),
     )?;
     write_text(
         &project.join("SuitePreview.tsx"),
@@ -664,8 +699,7 @@ fn preview(args: UiRunArgs) -> Result<()> {
     let data_dir = root().join(".local/data/rust");
     let api = start_core_api(&origin, &data_dir, false)?;
     let project = project_directory("preview", product, port);
-    let preview_remote_keys = product == Target::Tv;
-    if let Err(error) = prepare_project(&project, &api, product, preview_remote_keys, false) {
+    if let Err(error) = prepare_project(&project, &api, product, true, false) {
         drop(api);
         return Err(error);
     }
@@ -1013,10 +1047,20 @@ mod tests {
         assert!(page.contains("../../../../packages/app/src/desktop/index.ts"));
         assert!(page.contains("../../../../packages/core-client/src/index.ts"));
         assert!(!page.contains("@hongguo/"));
-        let preview = preview_entry("http://127.0.0.1:1", Target::Tv);
+        let preview = preview_entry("http://127.0.0.1:1", Target::Tv, true);
         assert!(preview.contains("../../../../packages/ui/dev/BusinessGallery.tsx"));
         assert!(preview.contains("../../../../packages/app/test/TargetApp.tsx"));
         assert!(preview.contains("signal<'desktop'|'tv'>('tv')"));
+        assert!(preview.contains("import { PreviewRemote } from './preview-remote.tsx';"));
+        assert!(
+            preview.contains(
+                "subscribePlayerCommands={(receive) => host.on('player-command', receive)}"
+            )
+        );
+        assert!(preview.contains("<If when={product() === 'tv'}>"));
+        let plain_preview = preview_entry("http://127.0.0.1:1", Target::Desktop, false);
+        assert!(!plain_preview.contains("PreviewRemote"));
+        assert!(!plain_preview.contains("subscribePlayerCommands"));
         assert!(!preview.contains("@hongguo/"));
         for (_, source) in shared_test_entries(Target::Desktop, true) {
             assert!(!source.contains("@hongguo/"));
