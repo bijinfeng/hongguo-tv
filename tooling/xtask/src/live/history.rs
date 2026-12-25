@@ -22,7 +22,7 @@ use crate::process::{
     spawn_in, terminate_child,
 };
 
-const REQUIREMENT: &str = "Expected macos|web --anonymous-live [--history-only] [--provider <id>] on macOS; requires a real host, upstream and playable media";
+const REQUIREMENT: &str = "Expected macos|web --anonymous-live [--history-only] [--provider <id>] on a supported host; requires a real host, upstream and playable media";
 const TERM: &str = "重生";
 const DEFAULT_BROWSER: &str = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -861,32 +861,40 @@ impl History {
         let provider = self.provider.clone();
         let provider_param = format!("&provider_id={}", encode_uri_component(&provider));
         let mut search_pages = Vec::new();
-        for offset in 0..5 {
-            let path = if offset == 0 {
-                format!(
+        let mut cursor: Option<String> = None;
+        for page_index in 0..5 {
+            let path = match &cursor {
+                None => format!(
                     "/api/v1/search?q={}{}",
                     encode_uri_component(TERM),
                     provider_param
-                )
-            } else {
-                format!(
-                    "/api/v1/search?q={}&offset={}{}",
+                ),
+                Some(cursor) => format!(
+                    "/api/v1/search?q={}&cursor={}{}",
                     encode_uri_component(TERM),
-                    offset,
+                    encode_uri_component(cursor),
                     provider_param
-                )
+                ),
             };
-            let name = if offset == 0 {
+            let name = if page_index == 0 {
                 "search".to_string()
             } else {
-                format!("search-page-{offset}")
+                format!("search-page-{page_index}")
             };
             let page = self.get(&path, &name)?;
             let has_more = page.get("has_more").and_then(Value::as_bool) == Some(true);
+            let next = page
+                .get("cursor")
+                .and_then(Value::as_str)
+                .map(str::to_string);
             search_pages.push(page);
             if !has_more || provider != "hongguo" {
                 break;
             }
+            let Some(next) = next.filter(|next| cursor.as_deref() != Some(next.as_str())) else {
+                break;
+            };
+            cursor = Some(next);
         }
         let search_items = search_pages
             .iter()
@@ -1649,6 +1657,8 @@ const PLAYBACK_RESUME_STEPS: &str = r#"  await app.press('id:nav-history');await
   await app.waitFor('id:'+historyId(candidate),{timeout:budget()});
   await app.press('id:'+historyId(candidate));
   await app.waitFor('id:detail-start',{timeout:budget()});
+  await app.waitUntil(()=>app.shows('id:detail-episodes-error')||(app.enabled('id:detail-start')&&!app.shows('id:detail-episodes-loading')),{timeout:budget()});
+  if(app.shows('id:detail-episodes-error'))throw new Error('Real resume detail failed for '+candidate.series_id);
   await app.press('id:detail-start');
   await app.waitUntil(()=>app.shows('text:播放遇到问题')||app.shows('id:player-video'),{timeout:budget(35000)});
   if(app.shows('text:播放遇到问题'))throw new Error('Real resume playback failed for '+candidate.series_id);
@@ -1702,11 +1712,15 @@ fn run_internal(args: &[String], playback_only: bool) -> Result<()> {
         }
         index += 1;
     }
-    let valid = cfg!(target_os = "macos") && matches!(target, "macos" | "web") && anonymous;
+    let valid = matches!(target, "macos" | "web")
+        && anonymous
+        && (cfg!(target_os = "macos") || target == "web");
     if !valid {
         bail!(REQUIREMENT);
     }
-    require_macos(REQUIREMENT)?;
+    if target == "macos" {
+        require_macos(REQUIREMENT)?;
+    }
     let artifacts = root().join("artifacts/live-history").join(slug_now());
     fs::create_dir_all(&artifacts)?;
     let runtime = root().join("apps/harness/runtime.generated.json");

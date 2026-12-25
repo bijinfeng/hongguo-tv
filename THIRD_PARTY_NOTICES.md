@@ -19,10 +19,17 @@
   `core/cmd/hongguotv/playback_v5_{sign,carrier,constants}.go` 与 `testdata/signing-v5-*.json`；
   该上游文件标注 `SPDX-License-Identifier: GPL-3.0-only`，其自身又源自
   [`N3urda/hongguoTV`](https://github.com/N3urda/hongguoTV) commit `18c37c2`。
+- 2026-12-18 的 MyDouyin 兼容 V5 设备信封与签名布局参考
+  [`aston314/hongguo-tv`](https://github.com/aston314/hongguo-tv) 的 PR #124（`cb9ed0ef`）与
+  PR #125（`be0e38a5`）；该 profile 的 V5 字段基于
+  [`margbug01/MyDouyin`](https://github.com/margbug01/MyDouyin) 提交
+  `fe6d00e4c8d74cb9c3afd9e1d2a5671d719e8d56`（Apache-2.0），许可证副本见
+  [`licenses/Apache-2.0-MyDouyin.txt`](./licenses/Apache-2.0-MyDouyin.txt)。
 - 本项目的 Rust 代码是在阅读上述实现后编写，**不是** clean-room 复现，因此
   **不能**仅凭仓库根目录的 LICENSE 推定该部分为宽松许可。
-- 公开发行前，该部分的许可归属与再分发义务必须由项目所有者或法务确认。在此之前，
-  把本项目整体按宽松许可对外声明是不安全的。
+- 公开发行前，上述 GPL-3.0-only 部分的许可归属与再分发义务必须由项目所有者或法务确认；
+  Apache-2.0 部分不得移出其许可证和版权声明。在此之前，把本项目整体按宽松许可对外声明
+  是不安全的。
 
 测试向量 `crates/provider-hongguo/src/playback/sign_v5/vectors-*.json` 由参考实现以合成身份、合成
 process nonce 与合成 nonce 生成，不含真实注册身份、账号凭据、媒体地址或内容密钥。

@@ -74,7 +74,7 @@ fn run() -> Result<()> {
         let Some(parent) = rustix::process::getppid().map(rustix::process::Pid::as_raw_pid) else {
             bail!("Expected one NSH loopback listener");
         };
-        let output = Command::new("/usr/sbin/lsof")
+        let output = Command::new("lsof")
             .args([
                 "-nP",
                 "-a",
