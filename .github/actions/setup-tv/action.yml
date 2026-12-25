@@ -16,7 +16,8 @@ runs:
       run: echo "TV_JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
     - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
       with:
-        distribution: temurin
+        # Use Azul for pinned JDK 25; Adoptium API was offline during CI.
+        distribution: zulu
         java-version: ${{ steps.toolchain.outputs.jdk }}
     - name: Install pinned Android SDK and NSH runtime
       shell: bash
