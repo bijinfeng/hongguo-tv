@@ -258,12 +258,19 @@ export function registerDesktopVisualSweep(
       open: async (app) => {
         await browse(app);
         await app.press('id:nav-account');
+        await app.waitFor('id:nav-account-page');
+        await app.press('id:nav-account-page');
       },
       ready: 'id:account-scroll',
     },
     {
       name: 'settings',
-      open: (app) => section(app, 'nav-settings'),
+      open: async (app) => {
+        await browse(app);
+        await app.press('id:nav-account');
+        await app.waitFor('id:nav-settings');
+        await app.press('id:nav-settings');
+      },
       ready: 'id:settings-theme-row',
     },
     {
@@ -324,7 +331,6 @@ export function registerDesktopVisualSweep(
           fits('desktop-sidebar');
           fits('search-field');
           fits('nav-account');
-          fits('nav-theme');
           await capture(screen.name);
           if (screen.name === 'player') {
             await app.hover('id:player-media-frame').catch(() => {});
@@ -773,21 +779,37 @@ export function registerLocalizationSweep(
         ]) {
           await expectText(label);
         }
-        expect(nameOf('nav-settings')).toContain('Settings');
+        expect(nameOf('nav-account')).toContain('My account');
         expect(nameOf('nav-calendar')).toBe('Release calendar');
         expect(nameOf('search-input')).toContain('Search dramas and actors');
         fits('desktop-sidebar');
         fits('search-field');
         fits('nav-account');
         fits('nav-calendar');
-        fits('nav-theme');
       }
       expect(nameOf('home-hero-detail')).toContain('View details');
       fits('home-hero-detail');
       fits('home-hero-watch');
       await capture('home');
 
-      await app.press('id:nav-settings');
+      if (tv) {
+        await app.press('id:nav-settings');
+      } else {
+        await app.press('id:nav-account');
+        await app.waitFor('id:nav-account-page');
+        await app.waitFor('id:nav-settings');
+        await app.waitFor('id:nav-theme');
+        await app.waitFor('id:nav-language');
+        expect(nameOf('nav-account-page')).toContain('My account');
+        expect(nameOf('nav-settings')).toContain('Settings');
+        expect(nameOf('nav-theme')).toContain('Theme');
+        expect(nameOf('nav-language')).toContain('Language');
+        fits('nav-account-page');
+        fits('nav-settings');
+        fits('nav-theme');
+        fits('nav-language');
+        await app.press('id:nav-settings');
+      }
       await app.waitFor('id:settings-page');
       await app.waitFor('id:settings-language-row');
       await expectText('Appearance');

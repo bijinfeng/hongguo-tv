@@ -4,7 +4,7 @@ import { space, tvSpace } from '../../../ui/src/index';
 /** The navigation lane is shared by the shell and every content-width calculation. */
 export const desktopSidebarWidth = () => space('3xl') * 3 + space('xl');
 /** The rail's own gutter: nav pills, the account entry and the title bar's brand start on it. */
-export const desktopSidebarGutter = () => space('md');
+export const desktopSidebarGutter = () => space('xs');
 export const DESKTOP_CONTENT_MAX = 1660;
 
 /**

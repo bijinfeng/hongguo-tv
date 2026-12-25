@@ -93,10 +93,14 @@ export function registerLocalizationTests(
       ...(options.locale ? { locale: options.locale } : {}),
       ...(options.storage ? { storage: options.storage } : {}),
     });
-    await app.waitFor('id:nav-settings');
+    await app.waitFor(target === 'tv' ? 'id:nav-settings' : 'id:nav-account');
     return app;
   };
   const showSettings = async (app: Awaited<ReturnType<typeof openPage>>) => {
+    if (target !== 'tv') {
+      await app.press('id:nav-account');
+      await app.waitFor('id:nav-settings');
+    }
     await app.press('id:nav-settings');
     await app.waitFor('id:settings-page');
   };

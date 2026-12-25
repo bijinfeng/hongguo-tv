@@ -187,7 +187,7 @@ export function DesktopNavigation(props: { store: Store }) {
         presentation: 'rail',
         groupClass: 'flex-col',
         groupGap: space('xxs'),
-        gap: space('lg'),
+        gap: space('md'),
         itemClass: 'w-full',
       }}
     />

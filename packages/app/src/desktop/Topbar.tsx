@@ -1,4 +1,4 @@
-import { Logo } from '../../../ui/src/index';
+import { Logo, space } from '../../../ui/src/index';
 import { type ImageAsset, View } from 'nsh';
 import { SearchForm } from '../SearchForm';
 import { desktopSidebarWidth } from '../shell/ContentColumn';
@@ -23,9 +23,9 @@ export function Topbar(props: { store: Store; logoMark: ImageAsset }) {
       <View
         testID='topbar-brand'
         class='items-start'
-        style={{ width: brandLaneWidth(), flexShrink: 0 }}
+        style={{ width: brandLaneWidth(), flexShrink: 0, paddingLeft: space('xxs') }}
       >
-        <Logo mark={props.logoMark} size='compact' />
+        <Logo mark={props.logoMark} size='compact' testID='topbar-logo-mark' />
       </View>
       <View class='flex-1 min-w-0 flex-row justify-center'>
         <View class='w-full' style={{ maxWidth: 480 }}>

@@ -96,18 +96,6 @@ shell.libraryGroup:
   zh: "我的片单"
   en: "My library"
 
-shell.quickSettings:
-  zh: "快捷设置"
-  en: "Quick settings"
-
-shell.switchToDark:
-  zh: "切换到深色"
-  en: "Switch to dark theme"
-
-shell.switchToLight:
-  zh: "切换到浅色"
-  en: "Switch to light theme"
-
 shell.openSearch:
   zh: "打开搜索"
   en: "Open search"

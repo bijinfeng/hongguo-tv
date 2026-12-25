@@ -588,7 +588,7 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.waitFor('text:phase:installing');
     expect(app.texts().some((value) => value.includes('restart'))).toBe(true);
   });
-  test('desktop sidebar keeps the update entry and quick tools aligned inside the rail', async () => {
+  test('desktop sidebar keeps the update row above the account anchor inside the rail', async () => {
     const app = await open(entry, {
       platform: 'macos',
       host: {
@@ -605,31 +605,46 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     try {
       await app.waitFor('id:desktop-update-entry');
       const sidebar = app.layout('id:desktop-sidebar');
+      const navigation = app.layout('id:nav-home');
       const account = app.layout('id:nav-account');
       const update = app.layout('id:desktop-update-entry');
-      const settings = app.layout('id:nav-settings');
-      const theme = app.layout('id:nav-theme');
       expect(sidebar).not.toBeNull();
+      expect(navigation).not.toBeNull();
       expect(account).not.toBeNull();
       expect(update).not.toBeNull();
-      expect(settings).not.toBeNull();
-      expect(theme).not.toBeNull();
-      const compact = controlMetrics('sm', 'pointer').height;
-      expect(update!.width).toBe(compact);
-      expect(update!.height).toBe(compact);
-      expect(settings!.width).toBe(compact);
-      expect(settings!.height).toBe(compact);
-      expect(theme!.width).toBe(compact);
-      expect(theme!.height).toBe(compact);
-      expect(account!.x).toBe(sidebar!.x + space('md'));
-      expect(update!.x).toBeGreaterThanOrEqual(account!.x + account!.width + space('xxs'));
-      expect(settings!.x).toBe(update!.x + update!.width + space('xs'));
-      expect(theme!.x).toBe(settings!.x + settings!.width + space('xs'));
-      expect(theme!.x + theme!.width).toBe(sidebar!.x + sidebar!.width - space('md'));
-      const center = account!.y + account!.height / 2;
-      expect(update!.y + update!.height / 2).toBe(center);
-      expect(settings!.y + settings!.height / 2).toBe(center);
-      expect(theme!.y + theme!.height / 2).toBe(center);
+      const footerRow = controlMetrics('lg', 'pointer').height;
+      const updateRow = controlMetrics('md', 'pointer').height;
+      const rowWidth = sidebar!.width - space('xs') * 2;
+      expect(update!.x).toBe(sidebar!.x + space('xs'));
+      expect(update!.width).toBe(rowWidth);
+      expect(update!.height).toBe(updateRow);
+      expect(account!.x).toBe(sidebar!.x + space('xs'));
+      expect(account!.height).toBe(footerRow);
+      expect(account!.width).toBe(rowWidth);
+      expect(update!.y + update!.height + space('xs')).toBe(account!.y);
+      expect(account!.y + account!.height).toBe(sidebar!.y + sidebar!.height - space('xs'));
+      const badgeSide = controlMetrics('md', 'pointer').iconSize;
+      const updateBadge = app.layout('id:desktop-update-badge')!;
+      expect(updateBadge.width).toBe(badgeSide);
+      expect(updateBadge.height).toBe(badgeSide);
+      expect(updateBadge.x).toBe(navigation!.x + space('xs'));
+      expect(updateBadge.y + updateBadge.height / 2).toBe(update!.y + update!.height / 2);
+      const updateLabel = app.layout('id:desktop-update-entry >> text:下载完成')!;
+      expect(updateLabel.x).toBe(updateBadge.x + updateBadge.width + space('xs'));
+      const navLabel = app.layout('id:nav-home >> text:发现')!;
+      const navGlyphSide = navLabel.x - navigation!.x - space('xs') - space('xs');
+      // The desktop theme gives rail glyphs and the update badge one box, so the rows also share
+      // the label axis; a theme that scales the md badge apart keeps only the badge assertions.
+      if (badgeSide === navGlyphSide) expect(updateLabel.x).toBe(navLabel.x);
+      const avatar = app.layout('id:nav-account-avatar')!;
+      expect(avatar.x).toBe(updateBadge.x);
+      expect(avatar.y + avatar.height / 2).toBe(account!.y + account!.height / 2);
+      const accountLabel = app.layout('id:nav-account >> text:账号')!;
+      expect(accountLabel.x).toBe(avatar.x + avatar.width + space('xs'));
+      expect(app.shows('id:nav-settings')).toBe(false);
+      expect(app.shows('id:nav-theme')).toBe(false);
+      expect(app.shows('id:nav-language')).toBe(false);
+      expect(app.shows('id:nav-logout')).toBe(false);
     } finally {
       app.dispose();
     }

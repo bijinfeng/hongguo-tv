@@ -17,6 +17,8 @@ import {
   radius,
   scrollFade,
   space,
+  textLineHeight,
+  textSize,
   UiText,
 } from '../../../ui/src/index';
 import { isUpdateBusy, updatePrimaryAction, updateTitles } from '../updates-flow';
@@ -150,14 +152,17 @@ function PreparingSteps(props: { phase: UpdatePhase }) {
   );
 }
 
-function UpdateIcon(props: { state: Updates; onPress: () => void }) {
+function UpdateBadge(props: { state: Updates }) {
   const phase = () => props.state.phase();
+  const side = () => controlMetrics('md').iconSize;
+  const ring = () => phase() === 'downloading' || phase() === 'cancelling';
   const done = () => ['ready', 'saving', 'staging'].includes(phase());
   const attention = () =>
     ['interrupted', 'downloadError', 'saveError', 'installError'].includes(phase());
   const progress = () => {
     const value = percent(props.state);
     const angle = value === undefined ? 0 : value * 3.6;
+    const radiusPx = side() / 2;
     return {
       position: 'absolute' as const,
       top: 0,
@@ -166,57 +171,40 @@ function UpdateIcon(props: { state: Updates; onPress: () => void }) {
       left: 0,
       pointerEvents: 'none' as const,
       borderRadius: radius('full'),
-      backgroundImage: `conic-gradient(${token('primary')} ${angle}deg, ${token('border')} 0deg)`,
+      backgroundImage: `conic-gradient(${token('foreground')} ${angle}deg, ${
+        token('border')
+      } 0deg)`,
+      // Hollow ring, so the row's own fill shows through the middle.
+      maskImage: `radial-gradient(farthest-side, transparent ${radiusPx - 2}px, black ${
+        radiusPx - 1
+      }px)`,
     };
   };
   return (
     <View
-      class='shrink-0'
-      style={{ width: controlMetrics('sm').height, height: controlMetrics('sm').height }}
+      testID='desktop-update-badge'
+      class='shrink-0 items-center justify-center'
+      style={{
+        width: side(),
+        height: side(),
+        position: 'relative',
+      }}
     >
-      <If when={phase() === 'downloading' || phase() === 'cancelling'}>
+      <If when={ring()}>
         <View style={progress()} />
-        <View
-          class='bg-sidebar'
-          style={{
-            position: 'absolute',
-            top: 2,
-            right: 2,
-            bottom: 2,
-            left: 2,
-            pointerEvents: 'none',
-            borderRadius: radius('full'),
-          }}
-        />
       </If>
-      <Button
-        testID='desktop-update-entry'
-        variant='ghost'
-        size='sm'
-        style={{
-          width: controlMetrics('sm').height,
-          height: controlMetrics('sm').height,
-          paddingHorizontal: 0,
-          borderRadius: radius('full'),
-        }}
-        accessibilityLabel={entryLabel(props.state)}
-        tooltip={<Tooltip>{entryLabel(props.state)}</Tooltip>}
-        onPress={props.onPress}
-      >
-        <Icon
-          icon={done() ? Check : attention() ? RefreshCw : ArrowUp}
-          size={controlMetrics('sm').iconSize}
-        />
-      </Button>
+      <View class='items-center justify-center' style={{ pointerEvents: 'none' }}>
+        <Icon icon={done() ? Check : attention() ? RefreshCw : ArrowUp} size={ring() ? 10 : 12} />
+      </View>
       <If when={phase() === 'staged'}>
         <View
           class='bg-primary'
           style={{
             position: 'absolute',
-            top: 1,
-            right: 1,
-            width: 8,
-            height: 8,
+            top: 0,
+            right: 0,
+            width: 5,
+            height: 5,
             pointerEvents: 'none',
             borderRadius: radius('full'),
           }}
@@ -234,7 +222,7 @@ function entryLabel(state: Updates): string {
   return t('updates.entry.notice');
 }
 
-/** One circular sidebar entry and one modal surface for every desktop update state. */
+/** One full-width sidebar status row and one modal surface for every desktop update state. */
 export function DesktopUpdate(props: { updates: Updates }) {
   const updates = props.updates;
   const open = signal(false);
@@ -300,14 +288,32 @@ export function DesktopUpdate(props: { updates: Updates }) {
       : t('updates.action.close');
   return (
     <View
-      class='shrink-0'
-      style={{
-        width: visible() ? controlMetrics('sm').height : 0,
-        height: visible() ? controlMetrics('sm').height : 0,
-      }}
+      class='w-full shrink-0'
+      style={{ gap: 0, paddingBottom: visible() ? space('xs') : 0 }}
     >
       <If when={visible()}>
-        <UpdateIcon state={updates} onPress={() => open.set(!open())} />
+        <Button
+          testID='desktop-update-entry'
+          variant='ghost'
+          size='md'
+          class='w-full justify-start'
+          style={{
+            width: '100%',
+            paddingLeft: space('xs'),
+            paddingRight: space('xs'),
+          }}
+          labelClass='flex-1 min-w-0 text-left line-clamp-1'
+          labelStyle={{
+            fontSize: textSize('caption'),
+            lineHeight: textLineHeight('caption'),
+          }}
+          accessibilityLabel={entryLabel(updates)}
+          tooltip={<Tooltip>{entryLabel(updates)}</Tooltip>}
+          onPress={() => open.set(!open())}
+        >
+          <UpdateBadge state={updates} />
+          {title(updates)}
+        </Button>
       </If>
       <Dialog
         open={open()}
