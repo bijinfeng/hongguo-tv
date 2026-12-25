@@ -355,6 +355,69 @@ jobs:
         with:
           path: ${{ github.workspace }}/apps/desktop/target
           key: macos-desktop-target-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/**', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**') }}
+  # Hosted macOS runners can stay queued beyond the rest of PR CI. A queued job cannot time
+  # itself out, so this Ubuntu watchdog watches the matrix row through the API and cancels it
+  # only when a PR's macOS row never leaves `queued` within the budget. The required gate
+  # accepts that explicit cancellation only when this job reports `skipped=true`.
+  macos-queue:
+    name: macOS runner queue watchdog
+    needs: [checks]
+    if: github.event_name == 'pull_request' && contains(needs.checks.outputs.entry, 'macos-15')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: write
+    outputs:
+      skipped: ${{ steps.watch.outputs.skipped }}
+    steps:
+      - name: Skip a macOS row stuck in the runner queue
+        id: watch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          JOB_NAME: desktop (macos-15)
+          QUEUE_TIMEOUT_SECONDS: ${{ vars.MACOS_QUEUE_TIMEOUT_SECONDS || '600' }}
+        run: |
+          set -euo pipefail
+          echo "skipped=false" >> "$GITHUB_OUTPUT"
+          deadline=$((SECONDS + QUEUE_TIMEOUT_SECONDS))
+          while true; do
+            row=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+              --jq 'first(.jobs[] | select(.name == "desktop (macos-15)") | "\(.id)\t\(.status)") // empty')
+            if [ -z "$row" ]; then
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "::error::workflow did not create $JOB_NAME within ${QUEUE_TIMEOUT_SECONDS}s"
+                exit 1
+              fi
+              sleep 10
+              continue
+            fi
+            IFS=$'\t' read -r job_id status <<< "$row"
+            case "$status" in
+              completed|in_progress)
+                echo "$JOB_NAME reached $status; leaving its result to the gate"
+                exit 0
+                ;;
+            esac
+            if [ "$SECONDS" -lt "$deadline" ]; then
+              sleep 15
+              continue
+            fi
+            echo "::warning::macOS runner stayed queued for ${QUEUE_TIMEOUT_SECONDS}s; cancelling $JOB_NAME"
+            if gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/jobs/${job_id}/cancel"; then
+              echo "skipped=true" >> "$GITHUB_OUTPUT"
+              echo "### macOS runner skipped" >> "$GITHUB_STEP_SUMMARY"
+              echo "The macOS row stayed queued for ${QUEUE_TIMEOUT_SECONDS}s and was cancelled; the required gate treats that as skipped." >> "$GITHUB_STEP_SUMMARY"
+            else
+              current=$(gh api "repos/${GITHUB_REPOSITORY}/actions/jobs/${job_id}" --jq '.status')
+              if [ "$current" = "in_progress" ] || [ "$current" = "completed" ]; then
+                exit 0
+              fi
+              echo "::error::could not cancel queued macOS job $job_id"
+              exit 1
+            fi
+            exit 0
+          done
   android:
     needs: [checks]
     if: needs.checks.outputs.android == 'true'
@@ -455,7 +518,7 @@ jobs:
           node --test services/status/web/test/*.test.mjs
   required:
     if: ${{ always() }}
-    needs: [checks, rust, workspace, entry, android, ui, status-web]
+    needs: [checks, rust, workspace, entry, macos-queue, android, ui, status-web]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -469,6 +532,8 @@ jobs:
           RUST_RESULT: ${{ needs.rust.result }}
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
           ENTRY_RESULT: ${{ needs.entry.result }}
+          MACOS_QUEUE_RESULT: ${{ needs.macos-queue.result }}
+          MACOS_QUEUE_SKIPPED: ${{ needs.macos-queue.outputs.skipped }}
           ANDROID_RESULT: ${{ needs.android.result }}
           UI_RESULT: ${{ needs.ui.result }}
           STATUS_WEB_RESULT: ${{ needs.status-web.result }}

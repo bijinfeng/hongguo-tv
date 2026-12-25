@@ -117,6 +117,7 @@ CI 由 `.github/workflows/` 和 `cargo xtask ci jobs`／`cargo xtask ci gate` �
 
 - 只有可证明无产品影响的路径（`docs/`、`design/`、`openspec/`、`upstream/`、根级声明文档）跳过产品构建；其他变更按范围触发，无法判定时回退完整矩阵。
 - `required` 同时校验两个方向：应跑的 job 必须成功，不适用 job 必须 skipped；实际跑了但 scope 判定不需要也算失败。
+- PR 的 macOS runner 若在 `MACOS_QUEUE_TIMEOUT_SECONDS`（默认 600 秒）内仍未分配，`macos-queue` 会取消该矩阵行并显式记为跳过；`required` 只接受这种带标记的取消，其他 entry 失败仍阻塞。
 - 已接通并验收的目标才宣称受支持；支持目标失败不能用 allow-failure。新增目标先完成工作流和验收，再加入矩阵。
 - Actions 固定完整 commit SHA，默认 `contents: read`；非信任 PR 不获得签名／部署密钥，不通过 `pull_request_target` 执行其代码。
 - Rust 缓存只由 master 写入；缓存键包含 OS／架构、编译器、锁文件、features／target，不缓存账号数据或签名材料。缓存路径和键的代次变更必须同步断言产物位置。
