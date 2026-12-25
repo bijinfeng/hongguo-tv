@@ -554,10 +554,10 @@ fn verdicts_for_paths(
                 if let Some(base) = base {
                     if version_only_manifest(base, head, path, cwd) {
                         let mut selection = classify(path);
-                        if path == "apps/desktop/nsh.json" {
-                            if let Some(selection) = selection.as_mut() {
-                                selection.titlebar = false;
-                            }
+                        if path == "apps/desktop/nsh.json"
+                            && let Some(selection) = selection.as_mut()
+                        {
+                            selection.titlebar = false;
                         }
                         selection
                     } else {
