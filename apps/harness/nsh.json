@@ -4,7 +4,7 @@
   "icon": "../../packages/ui/assets/brand/app-icon.png",
   "version": "0.1.17",
   "build": 18,
-  "nsh": ">=0.10, <0.11",
+  "nsh": ">=0.11, <0.12",
   "rust": "native",
   "theme": "../../packages/ui/theme.json",
   "appearance": "system",
@@ -37,11 +37,11 @@
     "title": "红果"
   },
   "dependencies": {
-    "nsh-icon": "=0.2.3",
-    "nsh-icon-lucide": "=0.2.3",
-    "nsh-longbridge": {
-      "github": "longbridge/nsh-longbridge",
-      "rev": "abffc0390a413a874eb58b302a2d22a7fa09b2ee"
+    "nsh-icon": "=0.2.6",
+    "nsh-icon-lucide": "=0.2.6",
+    "nsh-ui": {
+      "github": "native-shell/nsh-ui",
+      "rev": "eecc489a88380abb39e5d07a77f4a8a261301714"
     }
   }
 }

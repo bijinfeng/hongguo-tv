@@ -1,4 +1,4 @@
-import { Select } from 'nsh-longbridge';
+import { Select } from 'nsh-ui';
 import { type ViewRef } from 'nsh';
 import { LabeledChoiceList } from './choice-list';
 import { focusClass } from './foundation';

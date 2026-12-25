@@ -8,7 +8,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import {
   CardControl,
   CardControls,
@@ -26,7 +26,7 @@ import {
   tvFocusClass,
   UiText,
 } from '../../../ui/src/index';
-import { Skeleton } from 'nsh-longbridge';
+import { Skeleton } from 'nsh-ui';
 import {
   cleanup,
   effect,

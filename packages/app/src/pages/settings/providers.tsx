@@ -1,6 +1,6 @@
 import { effect, locale, signal, View, type ViewRef } from 'nsh';
 import { t, type TranslationKey } from 'nsh/i18n';
-import { Button, type InputRef } from 'nsh-longbridge';
+import { Button, type InputRef } from 'nsh-ui';
 import {
   ConfirmDialog,
   focusClass,
@@ -545,6 +545,7 @@ export function SettingsProviders(props: { store: Store }) {
           activation={tv() ? 'confirm' : 'direct'}
           placeholder={t('sources.install.manifestPlaceholder')}
           disabled={submitting()}
+          autoCorrect={false}
           invalid={!!formError()}
           maxLength={512 * 1024}
           testID='settings-provider-manifest'
@@ -559,6 +560,7 @@ export function SettingsProviders(props: { store: Store }) {
           activation={tv() ? 'confirm' : 'direct'}
           placeholder={t('sources.install.signaturePlaceholder')}
           disabled={submitting()}
+          autoCorrect={false}
           invalid={!!formError()}
           maxLength={2048}
           testID='settings-provider-signature'

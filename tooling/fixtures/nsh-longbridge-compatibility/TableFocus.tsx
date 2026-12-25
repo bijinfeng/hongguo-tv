@@ -1,5 +1,5 @@
 import { mount, View, Text, signal, type ViewRef } from 'nsh';
-import { Button, DataTable, type DataTableRef } from 'nsh-longbridge';
+import { Button, DataTable, type DataTableRef } from 'nsh-ui';
 let target: ViewRef | undefined;
 let table: DataTableRef | undefined;
 const pressed = signal('none');

@@ -1,6 +1,6 @@
 import { type KeyEvent, signal, Text, token, View } from 'nsh';
 import { t, type TranslationKey } from 'nsh/i18n';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import {
   focusClass,
   SettingsDivider,

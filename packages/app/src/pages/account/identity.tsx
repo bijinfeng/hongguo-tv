@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { Avatar, Button } from 'nsh-longbridge';
+import { Avatar, Button } from 'nsh-ui';
 import { focusClass, space, UiText } from '../../../../ui/src/index';
 import { View, type ViewRef } from 'nsh';
 import { User } from 'nsh-icon-lucide';

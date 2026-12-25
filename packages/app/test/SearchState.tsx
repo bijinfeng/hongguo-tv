@@ -1,5 +1,5 @@
 import { cleanup, signal, Text, View } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { configureTransport } from '../../core-client/src/index';
 import { createStore, type Store } from '../src/store';
 import { Search } from '../src/desktop/Search';

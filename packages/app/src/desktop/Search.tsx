@@ -10,7 +10,7 @@ import {
   SearchResultColumn,
   SearchSourceTabs,
 } from '../pages/Search';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { BackButton, space, UiText } from '../../../ui/src/index';
 import { platform, Text, View } from 'nsh';
 

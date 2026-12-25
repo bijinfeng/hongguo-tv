@@ -1,5 +1,5 @@
 import { signal, Text, View, type ViewRef } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import type { ProductTarget } from '../../ui/src/index';
 import { History as DesktopHistory } from '../src/desktop/History';
 import { History as TvHistory } from '../src/tv/History';

@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { Logo, space, tvFocusClass } from '../../../ui/src/index';
 
 import { type ImageAsset, View } from 'nsh';

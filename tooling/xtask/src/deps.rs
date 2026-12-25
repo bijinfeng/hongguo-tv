@@ -9,11 +9,29 @@ use crate::process::{read_json, read_text, root};
 use crate::tools::tools_manifest;
 
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
-const LONG_BRIDGE_REPO: &str = "https://github.com/longbridge/nsh-longbridge";
-const LONG_BRIDGE_REV: &str = "abffc0390a413a874eb58b302a2d22a7fa09b2ee";
-const INDEPENDENT_NSH: [&str; 2] = ["nsh-icon", "nsh-icon-lucide"];
+const NSH_UI_REPO: &str = "https://github.com/native-shell/nsh-ui";
+const NSH_UI_REV: &str = "eecc489a88380abb39e5d07a77f4a8a261301714";
+const NSH_UI_VERSION: &str = "0.2.0";
+const REVIEWED_ICON_VERSION: &str = "0.2.6";
+const REVIEWED_ICON_CHECKSUMS: [(&str, &str); 2] = [
+    (
+        "nsh-icon",
+        "706260762cf2f8160fbbcb63ee2af6ca8396ad118337844c446c7ba31a161004",
+    ),
+    (
+        "nsh-icon-lucide",
+        "32a6a4051ced517f624a938b486a449019c02c10aa2d427666cff272f145dec9",
+    ),
+];
 const CORE_NSH: [&str; 3] = ["nsh-base", "nsh-core", "nsh-engine"];
 const APPS: [&str; 3] = ["desktop", "harness", "tv"];
+
+fn reviewed_icon_checksum(name: &str) -> Option<&'static str> {
+    REVIEWED_ICON_CHECKSUMS
+        .iter()
+        .find(|(crate_name, _)| *crate_name == name)
+        .map(|(_, checksum)| *checksum)
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CargoPackage {
@@ -67,16 +85,19 @@ pub fn validate_cargo_lock(lockfile: &str, nsh_version: &str) -> Result<Vec<Carg
     }
     let mut production = BTreeMap::<String, Vec<CargoPackage>>::new();
     for entry in &nsh {
-        if entry.name == "nsh-longbridge" {
+        if entry.name == "nsh-ui" {
             let source = entry
                 .source
                 .as_deref()
-                .ok_or_else(|| anyhow!("nsh-longbridge has no source"))?;
-            let expected =
-                format!("git+{LONG_BRIDGE_REPO}?rev={LONG_BRIDGE_REV}#{LONG_BRIDGE_REV}");
+                .ok_or_else(|| anyhow!("nsh-ui has no source"))?;
+            let expected = format!("git+{NSH_UI_REPO}?rev={NSH_UI_REV}#{NSH_UI_REV}");
             if source != expected {
+                bail!("nsh-ui must use reviewed revision {NSH_UI_REV}, found {source}");
+            }
+            if entry.version != NSH_UI_VERSION {
                 bail!(
-                    "nsh-longbridge must use reviewed revision {LONG_BRIDGE_REV}, found {source}"
+                    "nsh-ui must stay on version {NSH_UI_VERSION}, found {}",
+                    entry.version
                 );
             }
             continue;
@@ -102,15 +123,27 @@ pub fn validate_cargo_lock(lockfile: &str, nsh_version: &str) -> Result<Vec<Carg
                 entry.source.as_deref().unwrap_or("no source")
             );
         }
-        if !INDEPENDENT_NSH.contains(&name.as_str()) && entry.version != nsh_version {
-            bail!("{name} {} does not match NSH {nsh_version}", entry.version);
-        }
-        if entry
-            .checksum
-            .as_deref()
-            .is_none_or(|value| value.len() != 64)
-        {
-            bail!("{name} has no crates.io checksum");
+        if let Some(expected) = reviewed_icon_checksum(name) {
+            if entry.version != REVIEWED_ICON_VERSION {
+                bail!(
+                    "{name} {} must stay on reviewed version {REVIEWED_ICON_VERSION}",
+                    entry.version
+                );
+            }
+            if entry.checksum.as_deref() != Some(expected) {
+                bail!("{name} must use reviewed checksum {expected}");
+            }
+        } else {
+            if entry.version != nsh_version {
+                bail!("{name} {} does not match NSH {nsh_version}", entry.version);
+            }
+            if entry
+                .checksum
+                .as_deref()
+                .is_none_or(|value| value.len() != 64)
+            {
+                bail!("{name} has no crates.io checksum");
+            }
         }
     }
     Ok(production.into_values().flatten().collect())
@@ -149,33 +182,39 @@ fn validate_nsh_lock(lock: &Value, nsh_version: &str) -> Result<()> {
                 if source != "crates.io" {
                     bail!("{name} must come from crates.io, found {source}");
                 }
-                if version != "0.2.3" {
-                    bail!("{name} must stay on reviewed version 0.2.3, found {version}");
+                if version != REVIEWED_ICON_VERSION {
+                    bail!(
+                        "{name} must stay on reviewed version {REVIEWED_ICON_VERSION}, found {version}"
+                    );
                 }
                 let checksum = package
                     .get("checksum")
                     .and_then(Value::as_str)
                     .ok_or_else(|| anyhow!("{name} has no checksum"))?;
-                if !checksum.starts_with("sha256-") || checksum.len() != 71 {
-                    bail!("{name} has an invalid checksum");
+                let expected = format!(
+                    "sha256-{}",
+                    reviewed_icon_checksum(name).expect("reviewed icon crate")
+                );
+                if checksum != expected {
+                    bail!("{name} must use reviewed checksum {expected}, found {checksum}");
                 }
             }
-            "nsh-longbridge" => {
-                if version != "0.1.0" {
-                    bail!("nsh-longbridge must stay on version 0.1.0, found {version}");
+            "nsh-ui" => {
+                if version != NSH_UI_VERSION {
+                    bail!("nsh-ui must stay on version {NSH_UI_VERSION}, found {version}");
                 }
-                let expected = format!("git+{LONG_BRIDGE_REPO}?rev={LONG_BRIDGE_REV}");
+                let expected = format!("git+{NSH_UI_REPO}?rev={NSH_UI_REV}");
                 if source != expected {
-                    bail!("nsh-longbridge must use reviewed revision {LONG_BRIDGE_REV}");
+                    bail!("nsh-ui must use reviewed revision {NSH_UI_REV}");
                 }
-                if package.get("commit").and_then(Value::as_str) != Some(LONG_BRIDGE_REV) {
-                    bail!("nsh-longbridge commit must be {LONG_BRIDGE_REV}");
+                if package.get("commit").and_then(Value::as_str) != Some(NSH_UI_REV) {
+                    bail!("nsh-ui commit must be {NSH_UI_REV}");
                 }
             }
             other => bail!("unexpected NSH module {other} in nsh.lock"),
         }
     }
-    for required in ["nsh-icon", "nsh-icon-lucide", "nsh-longbridge"] {
+    for required in ["nsh-icon", "nsh-icon-lucide", "nsh-ui"] {
         if !names.contains(required) {
             bail!("nsh.lock is missing {required}");
         }
@@ -242,17 +281,29 @@ pub fn run(args: DepsArgs) -> Result<()> {
 mod tests {
     use super::*;
 
-    fn package(name: &str, version: &str, source: &str) -> String {
+    fn package_with_checksum(name: &str, version: &str, source: &str, checksum: &str) -> String {
         format!(
-            "[[package]]\nname = \"{name}\"\nversion = \"{version}\"\nsource = \"{source}\"\nchecksum = \"{}\"\n",
-            "a".repeat(64)
+            "[[package]]\nname = \"{name}\"\nversion = \"{version}\"\nsource = \"{source}\"\nchecksum = \"{checksum}\"\n"
+        )
+    }
+
+    fn package(name: &str, version: &str, source: &str) -> String {
+        package_with_checksum(name, version, source, &"a".repeat(64))
+    }
+
+    fn icon_package(name: &str) -> String {
+        package_with_checksum(
+            name,
+            REVIEWED_ICON_VERSION,
+            CRATES_IO,
+            reviewed_icon_checksum(name).expect("reviewed icon crate"),
         )
     }
 
     fn production() -> String {
         CORE_NSH
             .iter()
-            .map(|name| package(name, "0.10.0", CRATES_IO))
+            .map(|name| package(name, "0.11.0", CRATES_IO))
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -260,7 +311,7 @@ mod tests {
     #[test]
     fn reads_package_records_not_dependency_strings() {
         let text = format!(
-            "{}\ndependencies = [\n \"nsh-core 0.10.0\",\n]\n",
+            "{}\ndependencies = [\n \"nsh-core 0.11.0\",\n]\n",
             production()
         );
         let packages = cargo_packages(&text).unwrap();
@@ -272,21 +323,54 @@ mod tests {
     fn independent_extensions_keep_their_versions() {
         let lock = [
             production(),
-            package("nsh-icon", "0.2.3", CRATES_IO),
-            package("nsh-icon-lucide", "0.2.3", CRATES_IO),
+            icon_package("nsh-icon"),
+            icon_package("nsh-icon-lucide"),
             format!(
-                "[[package]]\nname = \"nsh-longbridge\"\nversion = \"0.1.0\"\nsource = \"git+{LONG_BRIDGE_REPO}?rev={LONG_BRIDGE_REV}#{LONG_BRIDGE_REV}\"\n"
+                "[[package]]\nname = \"nsh-ui\"\nversion = \"{NSH_UI_VERSION}\"\nsource = \"git+{NSH_UI_REPO}?rev={NSH_UI_REV}#{NSH_UI_REV}\"\n"
             ),
         ]
         .join("\n");
-        assert_eq!(validate_cargo_lock(&lock, "0.10.0").unwrap().len(), 5);
+        assert_eq!(validate_cargo_lock(&lock, "0.11.0").unwrap().len(), 5);
+    }
+
+    #[test]
+    fn icon_version_and_checksum_are_pinned() {
+        let wrong_version = [
+            production(),
+            package_with_checksum(
+                "nsh-icon",
+                "0.2.3",
+                CRATES_IO,
+                reviewed_icon_checksum("nsh-icon").unwrap(),
+            ),
+            icon_package("nsh-icon-lucide"),
+        ]
+        .join("\n");
+        assert!(
+            validate_cargo_lock(&wrong_version, "0.11.0")
+                .unwrap_err()
+                .to_string()
+                .contains("must stay on reviewed version 0.2.6")
+        );
+        let wrong_checksum = [
+            production(),
+            package("nsh-icon", REVIEWED_ICON_VERSION, CRATES_IO),
+            icon_package("nsh-icon-lucide"),
+        ]
+        .join("\n");
+        assert!(
+            validate_cargo_lock(&wrong_checksum, "0.11.0")
+                .unwrap_err()
+                .to_string()
+                .contains("must use reviewed checksum")
+        );
     }
 
     #[test]
     fn mixed_release_duplicate_and_git_patch_fail() {
-        let mixed = production().replace("version = \"0.10.0\"", "version = \"0.9.0\"");
+        let mixed = production().replace("version = \"0.11.0\"", "version = \"0.10.1\"");
         assert!(
-            validate_cargo_lock(&mixed, "0.10.0")
+            validate_cargo_lock(&mixed, "0.11.0")
                 .unwrap_err()
                 .to_string()
                 .contains("does not match NSH")
@@ -294,17 +378,17 @@ mod tests {
         let duplicate = format!(
             "{}\n{}",
             production(),
-            package("nsh-core", "0.10.0", CRATES_IO)
+            package("nsh-core", "0.11.0", CRATES_IO)
         );
         assert!(
-            validate_cargo_lock(&duplicate, "0.10.0")
+            validate_cargo_lock(&duplicate, "0.11.0")
                 .unwrap_err()
                 .to_string()
                 .contains("resolves 2 times")
         );
         let patched = production().replace(CRATES_IO, "git+https://github.com/longbridge/nsh#abc");
         assert!(
-            validate_cargo_lock(&patched, "0.10.0")
+            validate_cargo_lock(&patched, "0.11.0")
                 .unwrap_err()
                 .to_string()
                 .contains("must come from crates.io")
@@ -314,11 +398,11 @@ mod tests {
             production(),
             package("nsh-dev", "0.10.1", CRATES_IO)
         );
-        let error = validate_cargo_lock(&dev, "0.10.0").unwrap_err();
+        let error = validate_cargo_lock(&dev, "0.11.0").unwrap_err();
         assert!(
             error
                 .to_string()
-                .contains("nsh-dev 0.10.1 does not match NSH 0.10.0"),
+                .contains("nsh-dev 0.10.1 does not match NSH 0.11.0"),
             "{error}"
         );
     }
@@ -339,14 +423,31 @@ mod tests {
         let lock = serde_json::json!({
             "version": 2,
             "packages": [
-                {"name":"nsh-icon","version":"0.2.3","source":"crates.io","checksum":format!("sha256-{}", "a".repeat(64))},
-                {"name":"nsh-icon-lucide","version":"0.2.3","source":"crates.io","checksum":format!("sha256-{}", "b".repeat(64))},
-                {"name":"nsh-longbridge","version":"0.1.0","source":format!("git+{LONG_BRIDGE_REPO}?rev={LONG_BRIDGE_REV}"),"commit":LONG_BRIDGE_REV}
+                {"name":"nsh-icon","version":REVIEWED_ICON_VERSION,"source":"crates.io","checksum":format!("sha256-{}", reviewed_icon_checksum("nsh-icon").unwrap())},
+                {"name":"nsh-icon-lucide","version":REVIEWED_ICON_VERSION,"source":"crates.io","checksum":format!("sha256-{}", reviewed_icon_checksum("nsh-icon-lucide").unwrap())},
+                {"name":"nsh-ui","version":NSH_UI_VERSION,"source":format!("git+{NSH_UI_REPO}?rev={NSH_UI_REV}"),"commit":NSH_UI_REV}
             ]
         });
-        validate_nsh_lock(&lock, "0.10.0").unwrap();
+        validate_nsh_lock(&lock, "0.11.0").unwrap();
         let mut bad = lock.clone();
         bad["packages"][2]["commit"] = Value::String("0".repeat(40));
-        assert!(validate_nsh_lock(&bad, "0.10.0").is_err());
+        assert!(validate_nsh_lock(&bad, "0.11.0").is_err());
+        let mut bad_checksum = lock.clone();
+        bad_checksum["packages"][0]["checksum"] =
+            Value::String(format!("sha256-{}", "c".repeat(64)));
+        assert!(
+            validate_nsh_lock(&bad_checksum, "0.11.0")
+                .unwrap_err()
+                .to_string()
+                .contains("must use reviewed checksum")
+        );
+        let mut bad_version = lock.clone();
+        bad_version["packages"][1]["version"] = Value::String("0.2.3".into());
+        assert!(
+            validate_nsh_lock(&bad_version, "0.11.0")
+                .unwrap_err()
+                .to_string()
+                .contains("must stay on reviewed version 0.2.6")
+        );
     }
 }

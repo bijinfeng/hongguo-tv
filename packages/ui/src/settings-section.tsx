@@ -1,5 +1,5 @@
 import { context, type JSX, token, View } from 'nsh';
-import { ItemGroup, Separator } from 'nsh-longbridge';
+import { ItemGroup, Separator } from 'nsh-ui';
 import { space, tvSpace, UiTarget } from './foundation';
 import { UiText } from './display';
 

@@ -1,4 +1,4 @@
-import { Button, ThemeScope } from 'nsh-longbridge';
+import { Button, ThemeScope } from 'nsh-ui';
 import { token, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
 import { type ControlSize, focusClass, type ProductTarget, tvFocusClass } from './foundation';

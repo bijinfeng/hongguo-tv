@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { View } from 'nsh';
-import { Avatar, Empty, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-longbridge';
+import { Avatar, Empty, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-ui';
 import { BackButton, ExpandableText, Notice, space, UiText } from '../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';

@@ -142,7 +142,7 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool) -> String {
     };
     format!(
         r#"import {{{nsh_imports}}} from 'nsh';
-import {{Button, Tabs, TabsList, TabsTrigger}} from 'nsh-longbridge';
+import {{Button, Tabs, TabsList, TabsTrigger}} from 'nsh-ui';
 import {{BusinessGallery}} from '../../../../packages/ui/dev/BusinessGallery.tsx';
 import {{App}} from '../../../../packages/app/test/TargetApp.tsx';
 import {{configureClient}} from '../../../../packages/core-client/src/index.ts';

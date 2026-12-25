@@ -13,7 +13,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import {
   ConfirmDialog,
   focusClass,
@@ -24,7 +24,7 @@ import {
   space,
   UiText,
 } from '../../../ui/src/index';
-import { Card, CardContent, Checkbox } from 'nsh-longbridge';
+import { Card, CardContent, Checkbox } from 'nsh-ui';
 import {
   cleanup,
   computed,

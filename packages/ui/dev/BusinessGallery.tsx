@@ -1,5 +1,5 @@
 import { Scroll, signal, View } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { focusClass, type ProductTarget, space, UiTarget, UiText } from '../src';
 import { CalendarChoices } from './CalendarChoices';
 import { RankingRows } from './RankingRows';

@@ -1,5 +1,5 @@
 import { signal, View } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { UiText } from '../../ui/src/index';
 import { Episodes } from '../src/pages/player/SeasonEpisodes';
 

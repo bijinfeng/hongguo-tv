@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { cleanup, effect, signal, token, View } from 'nsh';
-import { Popover, Slider } from 'nsh-longbridge';
+import { Popover, Slider } from 'nsh-ui';
 import { CinemaButton, CinemaText, controlMetrics, radius, space } from '../../../../ui/src/index';
 import { Volume2, VolumeX } from 'nsh-icon-lucide';
 

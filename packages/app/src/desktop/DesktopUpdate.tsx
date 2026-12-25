@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   Tooltip,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import {
   controlMetrics,
   formatDownloadBytes,

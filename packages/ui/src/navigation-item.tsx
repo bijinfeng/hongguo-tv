@@ -1,5 +1,5 @@
 import { Icon } from 'nsh-icon';
-import { Button, ThemeScope, Tooltip } from 'nsh-longbridge';
+import { Button, ThemeScope, Tooltip } from 'nsh-ui';
 import { token, View, type ViewRef } from 'nsh';
 
 import { useCardControl } from './card-controls';

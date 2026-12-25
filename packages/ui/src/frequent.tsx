@@ -1,5 +1,5 @@
 import { SourceFocus } from './source-focus';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 
 import { cleanup, effect, signal, Text, token, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';

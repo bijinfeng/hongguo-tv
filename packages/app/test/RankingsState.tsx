@@ -1,5 +1,5 @@
 import { cleanup, signal, Text, View } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import type { ProductTarget } from '../../ui/src/index';
 import { Rankings } from '../src/pages/Rankings';
 import { desktopRankingsLayout } from '../src/desktop/Rankings';

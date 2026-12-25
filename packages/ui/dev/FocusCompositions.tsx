@@ -1,5 +1,5 @@
 import { Scroll, signal, View, type ViewRef } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import {
   ActionRow,
   CardControls,

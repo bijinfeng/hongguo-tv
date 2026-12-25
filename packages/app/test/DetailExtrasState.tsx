@@ -1,5 +1,5 @@
 import { Scroll, type ScrollRef, signal, View, type ViewRef } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { type ProductTarget, UiText } from '../../ui/src/index';
 import { DetailExtras } from '../src/DetailExtras';
 

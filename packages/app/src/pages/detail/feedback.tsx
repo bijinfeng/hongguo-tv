@@ -3,14 +3,7 @@ import { LibrarySyncNotice } from '../../LibrarySyncNotice';
 import { FollowNotice } from '../../FollowAction';
 import { ReservationAction, ReservationNotice } from '../../ReservationAction';
 import { DetailExtras } from '../../DetailExtras';
-import {
-  Button,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from 'nsh-longbridge';
+import { Button, Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-ui';
 import { focusClass, Notice } from '../../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';

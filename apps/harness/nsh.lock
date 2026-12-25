@@ -3,18 +3,18 @@
   "packages": [
     {
       "name": "nsh-icon",
-      "version": "0.2.3",
+      "version": "0.2.6",
       "source": "crates.io",
-      "checksum": "sha256-b2ea0543fbd7d2650c7c9cc26afc0c964bab2a80f3e4f70803d248d6da82906b",
-      "dir": "nsh-icon/0.2.3",
+      "checksum": "sha256-706260762cf2f8160fbbcb63ee2af6ca8396ad118337844c446c7ba31a161004",
+      "dir": "nsh-icon/0.2.6",
       "module": "nsh-icon"
     },
     {
       "name": "nsh-icon-lucide",
-      "version": "0.2.3",
+      "version": "0.2.6",
       "source": "crates.io",
-      "checksum": "sha256-4cb53be8cf3bfa9672db4b4bdbd9ee7b79f7e48e859c3f55bbfa0b86e198cfb1",
-      "dir": "nsh-icon-lucide/0.2.3",
+      "checksum": "sha256-32a6a4051ced517f624a938b486a449019c02c10aa2d427666cff272f145dec9",
+      "dir": "nsh-icon-lucide/0.2.6",
       "module": "nsh-icon-lucide/native",
       "exports": {
         "nsh-icon-lucide": "tsx/index.ts"
@@ -24,12 +24,12 @@
       ]
     },
     {
-      "name": "nsh-longbridge",
-      "version": "0.1.0",
-      "source": "git+https://github.com/longbridge/nsh-longbridge?rev=abffc0390a413a874eb58b302a2d22a7fa09b2ee",
-      "commit": "abffc0390a413a874eb58b302a2d22a7fa09b2ee",
-      "dir": "github.com/longbridge/nsh-longbridge/abffc0390a41",
-      "module": "nsh-longbridge"
+      "name": "nsh-ui",
+      "version": "0.2.0",
+      "source": "git+https://github.com/native-shell/nsh-ui?rev=eecc489a88380abb39e5d07a77f4a8a261301714",
+      "commit": "eecc489a88380abb39e5d07a77f4a8a261301714",
+      "dir": "github.com/native-shell/nsh-ui/eecc489a8838",
+      "module": "nsh-ui"
     }
   ]
 }

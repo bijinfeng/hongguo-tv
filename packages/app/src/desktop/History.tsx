@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Button, Checkbox, Tabs, TabsList, TabsTrigger } from 'nsh-longbridge';
+import { Button, Checkbox, Tabs, TabsList, TabsTrigger } from 'nsh-ui';
 import {
   Cover,
   Notice,

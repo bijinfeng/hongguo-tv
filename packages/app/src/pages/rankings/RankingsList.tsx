@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Skeleton } from 'nsh-longbridge';
+import { Skeleton } from 'nsh-ui';
 import { cleanup, effect, type JSX, List, type ListRef, signal, View, type ViewRef } from 'nsh';
 import { collectionTargetVisible } from '../../collection-visibility';
 import {

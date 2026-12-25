@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
-import { Skeleton } from 'nsh-longbridge';
-import { Button } from 'nsh-longbridge';
+import { Skeleton } from 'nsh-ui';
+import { Button } from 'nsh-ui';
 import {
   ChoiceList,
   controlMetrics,

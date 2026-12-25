@@ -1,5 +1,5 @@
 import { CardControl, CardControls } from './card-controls';
-import { Button, ThemeScope } from 'nsh-longbridge';
+import { Button, ThemeScope } from 'nsh-ui';
 import { cleanup, effect, fontScale, token, View, type ViewRef } from 'nsh';
 import { UiText } from './display';
 import { controlMetrics, space, tvFocusClass } from './foundation';

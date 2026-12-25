@@ -14,7 +14,7 @@ import {
   Progress as OfficialProgress,
   Skeleton as OfficialSkeleton,
   Spinner,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import { type JSX, Text, View, type ViewProps } from 'nsh';
 import { t } from 'nsh/i18n';
 import {

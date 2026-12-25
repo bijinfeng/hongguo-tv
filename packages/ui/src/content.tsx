@@ -7,7 +7,7 @@ import {
   TabsList,
   TabsTrigger,
   ThemeScope,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import { ChevronRight, ImageOff } from 'nsh-icon-lucide';
 import {
   Canvas,

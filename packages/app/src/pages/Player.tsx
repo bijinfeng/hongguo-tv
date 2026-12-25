@@ -49,7 +49,7 @@ import { playbackTime as timeLabel } from '../format';
 import { createSeasons, isFinalEpisode } from '../seasons';
 import { defaultPreferences, PLAYBACK_RATES, type PlaybackRate } from '../settings';
 import { createSeasonDetail, seasonEpisode } from '../season-detail';
-import { ThemeScope } from 'nsh-longbridge';
+import { ThemeScope } from 'nsh-ui';
 import {
   BackButton,
   border,

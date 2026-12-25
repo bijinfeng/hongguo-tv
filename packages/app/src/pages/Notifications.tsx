@@ -8,7 +8,7 @@ import {
   EmptyMedia,
   EmptyTitle,
   Skeleton,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import { Notice, SkeletonRegion, space } from '../../../ui/src/index';
 import { effect, View, type ViewProps, type ViewRef } from 'nsh';
 import { BellRing } from 'nsh-icon-lucide';

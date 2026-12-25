@@ -2,7 +2,7 @@ import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { QrCode } from 'nsh-icon-lucide';
 import { Text, token, View, type ViewRef } from 'nsh';
-import { Button, Field, FieldLabel, Select, Tabs, TabsList, TabsTrigger } from 'nsh-longbridge';
+import { Button, Field, FieldLabel, Select, Tabs, TabsList, TabsTrigger } from 'nsh-ui';
 import { ContentArrival, space, UiText } from '../../../../ui/src/index';
 import { accountCountries } from '../../account-state';
 import {

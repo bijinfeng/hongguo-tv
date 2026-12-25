@@ -17,7 +17,7 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import { RemoteFocusScope } from './remote-focus-scope';
 import { useErrorToast } from './error-toast';
 import { cleanup, effect, type JSX, Scroll, Text, View, type ViewRef } from 'nsh';

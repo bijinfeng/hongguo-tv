@@ -1,5 +1,5 @@
 import { CardControl, CardControls } from './card-controls';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { space, tvFocusClass } from './foundation';

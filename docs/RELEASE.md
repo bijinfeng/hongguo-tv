@@ -19,7 +19,7 @@
 - 启动时回执只消费一次：实际版本匹配转为“更新完成”并保留本版公告，不匹配显示“上次更新未完成”。公告首次自动展示一次；关闭后侧栏不保留完成入口，本版说明仍随已安装回执保存。`.nsh-updater-staged-*` 由 NSH 清理，本仓不自行删除。
 - 桌面 updater 支持 zstd 差异补丁：发布流程从上一 tag 对应的已发布 Release 下载三个桌面归档，`cargo xtask release desktop` 调用 NSH 官方 `nsh-updater` crate 的 `delta` API（`base`、`tree`、`make`，与 `nsh update-manifest --previous` 同一实现）生成补丁，并在签名 `latest.json` 的平台项写入 `deltas`（`from`、旧文件清单摘要 `base`、补丁 `url`／`size`／`sha256` 与重建结果摘要 `result`）。客户端仅在运行版本精确匹配 `from` 时使用补丁；基文件、补丁或结果校验失败时自动回退为完整归档。未识别 `deltas` 的旧客户端继续下载完整归档。
 - 补丁超过新归档 90% 时 NSH 不生成该差异项，发布仍提供完整归档。差异补丁只覆盖 macOS、Windows 和 Linux 桌面归档，TV APK 不参与。
-- `cargo xtask release desktop --previous-dir <目录>` 输入前一版本归档，参数可重复。目录中的 `hongguo-desktop-<version>-<platform>` 归档直接按公开归档名读取并解析版本，不受 `nsh update-manifest --previous` 按应用显示名匹配归档前缀的限制（`nsh` 0.10.1 没有覆盖该匹配名的参数，非 ASCII 应用名会静默跳过补丁）；缺少匹配归档、重复版本／平台或版本不早于当前版本时失败。发布工作流上传生成的 `.patch`，并在发布前、回读后及匿名下载校验中逐一核对签名清单引用的补丁字节。
+- `cargo xtask release desktop --previous-dir <目录>` 输入前一版本归档，参数可重复。目录中的 `hongguo-desktop-<version>-<platform>` 归档直接按公开归档名读取并解析版本，不受 `nsh update-manifest --previous` 按应用显示名匹配归档前缀的限制（`nsh` 0.11.0 没有覆盖该匹配名的参数，非 ASCII 应用名会静默跳过补丁）；缺少匹配归档、重复版本／平台或版本不早于当前版本时失败。发布工作流上传生成的 `.patch`，并在发布前、回读后及匿名下载校验中逐一核对签名清单引用的补丁字节。
 
 ## Windows 安装器
 

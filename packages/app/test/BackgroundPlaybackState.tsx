@@ -1,5 +1,5 @@
 import { configureTransport, type Drama, type Library } from '../../core-client/src/index';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { effect, host, signal, Text, untracked, View } from 'nsh';
 import { desktopPlayerLayout } from '../src/desktop/Player';
 import { Player } from '../src/pages/Player';

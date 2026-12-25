@@ -1,5 +1,5 @@
 import { lifecycle, mount, signal, Text, Video, type VideoRef, View } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { Controls } from '../../packages/ui/src/index';
 import { T0Probe, T0Session, T0Task } from 'hongguo-tv/native';
 import sampleA from './fixtures/t0-a.mp4';

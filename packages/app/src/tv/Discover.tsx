@@ -2,7 +2,7 @@ import { Icon } from 'nsh-icon';
 import { t } from 'nsh/i18n';
 import { CalendarDays, ChevronRight } from 'nsh-icon-lucide';
 import { signal, Text, View, type ViewRef } from 'nsh';
-import { Button, Skeleton } from 'nsh-longbridge';
+import { Button, Skeleton } from 'nsh-ui';
 import {
   ChoiceList,
   compactPosterWidth,

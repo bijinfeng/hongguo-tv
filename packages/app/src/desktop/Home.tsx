@@ -3,7 +3,7 @@ import { t } from 'nsh/i18n';
 import { ArrowUpRight, Play, Search } from 'nsh-icon-lucide';
 import { fontScale, Scroll, View, type ViewRef, windowSize } from 'nsh';
 import { dramaTitle } from '../content-labels';
-import { Button, Card, CardContent, Select, Skeleton } from 'nsh-longbridge';
+import { Button, Card, CardContent, Select, Skeleton } from 'nsh-ui';
 import {
   CardControl,
   CardControls,

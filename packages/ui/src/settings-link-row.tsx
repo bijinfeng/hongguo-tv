@@ -1,6 +1,6 @@
 import { Icon } from 'nsh-icon';
 import { ChevronRight } from 'nsh-icon-lucide';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { Text, token, View, type ViewRef } from 'nsh';
 import { useCardControl } from './card-controls';
 

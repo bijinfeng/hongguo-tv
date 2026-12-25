@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Avatar, Button } from 'nsh-longbridge';
+import { Avatar, Button } from 'nsh-ui';
 import {
   CardControl,
   CardControls,

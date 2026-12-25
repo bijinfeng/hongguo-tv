@@ -12,7 +12,7 @@ import {
   DropdownMenuSubTrigger,
   ThemeScope,
   Tooltip,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import { controlMetrics, space, useErrorToast } from '../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { Globe, SunMoon, User } from 'nsh-icon-lucide';

@@ -1,4 +1,4 @@
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { signal, Text, View, type ViewRef } from 'nsh';
 import { CardControls } from '../src/card-controls';
 import { DateChoice } from '../src/date-choice';

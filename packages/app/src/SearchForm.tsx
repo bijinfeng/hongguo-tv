@@ -1,12 +1,5 @@
 import { t } from 'nsh/i18n';
-import {
-  Button,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  type InputRef,
-  Kbd,
-} from 'nsh-longbridge';
+import { Button, InputGroup, InputGroupAddon, InputGroupButton, type InputRef, Kbd } from 'nsh-ui';
 import {
   SearchInput,
   SearchPicker,

@@ -1,6 +1,6 @@
 import { View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { Select, Switch } from 'nsh-longbridge';
+import { Select, Switch } from 'nsh-ui';
 import {
   SettingsDivider,
   SettingsRow,

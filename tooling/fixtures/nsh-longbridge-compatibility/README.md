@@ -2,6 +2,8 @@
 
 Uses the unchanged official Button, Input, Select and Dialog with the NSH version
 in the repository's `.nsh-version`. This is a build probe, not a product route.
+The directory keeps its historical `nsh-longbridge` path; the dependency is now
+`nsh-ui` from `native-shell/nsh-ui`.
 
 From this directory, run `nsh check` and `nsh build`. The CLI generates `.nsh/types`
 and the dependency lock. Source and results are recorded in the active OpenSpec

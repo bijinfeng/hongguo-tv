@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Select } from 'nsh-longbridge';
+import { Select } from 'nsh-ui';
 import { SettingsDivider, SettingsRow, SettingsSection } from '../../../../ui/src/index';
 import { languageOptions, themeOptions } from '../../pages/settings/content';
 
