@@ -11,6 +11,9 @@ export async function openHistory(app: App, target: 'desktop' | 'tv') {
 export async function openAccount(app: App, target: 'desktop' | 'tv', name = '登录') {
   if (target === 'desktop') {
     await app.press('id:nav-account');
+    await app.waitFor('id:nav-account-page');
+    await app.press('id:nav-account-page');
+    await app.waitFor('id:account-scroll');
     if (name !== '登录') await app.waitFor(`id:account-summary >> text:${name}`);
     return;
   }

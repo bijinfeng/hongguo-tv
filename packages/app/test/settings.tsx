@@ -123,8 +123,15 @@ export function registerSettingsTests(
       network,
       ...options,
     });
-    await app.waitFor('id:nav-settings');
-    await app.press('id:nav-settings');
+    if (target === 'tv') {
+      await app.waitFor('id:nav-settings');
+      await app.press('id:nav-settings');
+    } else {
+      await app.waitFor('id:nav-account');
+      await app.press('id:nav-account');
+      await app.waitFor('id:nav-settings');
+      await app.press('id:nav-settings');
+    }
     await app.waitFor('id:settings-page');
     return app;
   };
@@ -1247,6 +1254,10 @@ export function registerSettingsTests(
     await app.waitFor('id:settings-page', { state: 'gone' });
     await app.wait(100);
     await app.keyboard.press('enter');
+    if (target === 'desktop') {
+      await app.waitFor('id:nav-settings');
+      await app.press('id:nav-settings');
+    }
     await app.waitFor('id:settings-page');
     app.dispose();
   });

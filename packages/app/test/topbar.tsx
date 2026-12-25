@@ -3,7 +3,7 @@ import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { sectionLabels } from '../src/sections';
 import { registerDesktopLayoutContractTests } from './layout-contract';
-import { space } from '../../ui/src/foundation';
+import { controlMetrics, space } from '../../ui/src/foundation';
 
 /** Production shell: one brand label and a search field at the official md toolbar size. */
 
@@ -118,14 +118,19 @@ export function registerTopbarTests(entry = './App.tsx', mode: TestMode = 'all')
         const sidebar = app.layout('id:desktop-sidebar');
         const destination = app.layout('id:nav-home');
         const brand = app.layout('id:topbar-brand');
+        const logo = app.layout('id:topbar-logo-mark');
         expect(sidebar).not.toBeNull();
         expect(destination).not.toBeNull();
         expect(brand).not.toBeNull();
+        expect(logo).not.toBeNull();
         // The rail's pills begin on its own gutter; the brand's mark is the bar's leading content,
         // so both read as one column rather than two near-miss insets.
-        expect(destination!.x - sidebar!.x).toBe(space('md'));
+        expect(destination!.x - sidebar!.x).toBe(space('xs'));
         expect(brand!.x).toBe(destination!.x);
-        expect(brand!.x).toBe(space('md'));
+        expect(brand!.x).toBe(space('xs'));
+        expect(logo!.x + logo!.width / 2).toBe(
+          destination!.x + space('xs') + controlMetrics('lg', 'pointer').iconSize / 2,
+        );
       } finally {
         app.dispose();
       }

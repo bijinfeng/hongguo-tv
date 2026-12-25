@@ -3,6 +3,8 @@ import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { controlMetrics, space, tvSpace } from '../../ui/src/foundation';
 import { ACCOUNT_AVATAR_SIZE } from '../src/desktop/sidebar-metrics';
+import { desktopSidebarGutter, desktopSidebarWidth } from '../src/shell/ContentColumn';
+import { SETTINGS_STORAGE_KEY } from '../src/settings';
 import { tvInsets } from '../src/shell/tv-layout';
 import { businessCover } from '../src/business-row';
 
@@ -1072,28 +1074,175 @@ export function registerDesktopLayoutContractTests(entry: string, mode: TestMode
       expect(navigation.h).toBe(large);
       expect(boxOf(app, 'id:nav-discover')!.y - (navigation.y + navigation.h)).toBe(space('xxs'));
       const calendar = boxOf(app, 'id:nav-calendar')!;
-      expect(boxOf(app, 'id:nav-history')!.y - (calendar.y + calendar.h)).toBe(space('lg'));
-      const compact = controlMetrics('sm', 'pointer').height;
+      expect(boxOf(app, 'id:nav-history')!.y - (calendar.y + calendar.h)).toBe(space('md'));
+      const footerRow = controlMetrics('lg', 'pointer').height;
+      const rowWidth = desktopSidebarWidth() - desktopSidebarGutter() * 2;
       const account = boxOf(app, 'id:nav-account')!;
-      const settings = boxOf(app, 'id:nav-settings');
-      const theme = boxOf(app, 'id:nav-theme');
-      expect(settings).not.toBeNull();
-      expect(theme).not.toBeNull();
-      expect(settings!.w).toBe(compact);
-      expect(settings!.h).toBe(compact);
-      expect(theme!.w).toBe(compact);
-      expect(theme!.h).toBe(compact);
-      expect(settings!.y).toBe(theme!.y);
-      expect(theme!.x - settings!.x - settings!.w).toBe(space('xs'));
-      expect(account.w).toBe(ACCOUNT_AVATAR_SIZE);
-      expect(account.h).toBe(account.w);
+      expect(app.shows('id:nav-settings')).toBe(false);
+      expect(app.shows('id:nav-theme')).toBe(false);
+      expect(app.shows('id:nav-language')).toBe(false);
+      expect(app.shows('id:nav-logout')).toBe(false);
       expect(account.x).toBe(navigation.x);
-      expect(theme!.x + theme!.w).toBe(navigation.x + navigation.w);
-      expect(account.y + account.h / 2).toBe(theme!.y + theme!.h / 2);
-      expect(theme!.y + theme!.h).toBe(780 - space('xs'));
+      expect(account.h).toBe(footerRow);
+      expect(account.w).toBe(rowWidth);
+      expect(account.w).toBe(navigation.w);
+      expect(account.y + account.h).toBe(780 - space('xs'));
+      const avatar = app.layout('id:nav-account-avatar')!;
+      expect(avatar.width).toBe(ACCOUNT_AVATAR_SIZE);
+      expect(avatar.height).toBe(ACCOUNT_AVATAR_SIZE);
+      expect(avatar.x).toBe(navigation.x + space('xs'));
+      expect(avatar.y + avatar.height / 2).toBe(account.y + account.h / 2);
+      const navLabel = app.layout('id:nav-home >> text:发现')!;
+      expect(navLabel.x).toBe(
+        navigation.x + space('xs') + controlMetrics('lg', 'pointer').iconSize + space('xs'),
+      );
+      const accountLabel = app.layout('id:nav-account >> text:账号')!;
+      expect(accountLabel.x).toBe(avatar.x + avatar.width + space('xs'));
       expect(app.count('role:button[我的账号]')).toBe(1);
+      expect(app.count('role:button[更多]')).toBe(0);
+
+      await app.press('id:nav-account');
+      await app.waitFor('id:nav-account-menu-label');
+      await app.waitFor('id:nav-account-page');
+      await app.waitFor('id:nav-settings');
+      await app.waitFor('id:nav-theme');
+      await app.waitFor('id:nav-language');
+      // The sign-out group exists only while signed in; this shell is a guest.
+      expect(app.shows('id:nav-logout')).toBe(false);
+      const head = boxOf(app, 'id:nav-account-menu-label')!;
+      const accountItem = boxOf(app, 'id:nav-account-page')!;
+      const settingsItem = boxOf(app, 'id:nav-settings')!;
+      const themeItem = boxOf(app, 'id:nav-theme')!;
+      const languageItem = boxOf(app, 'id:nav-language')!;
+      expect(head.x).toBe(accountItem.x);
+      expect(head.y + head.h).toBeLessThanOrEqual(accountItem.y);
+      expect(settingsItem.x).toBe(themeItem.x);
+      expect(languageItem.x).toBe(accountItem.x);
+      expect(settingsItem.w).toBe(accountItem.w);
+      expect(themeItem.w).toBe(accountItem.w);
+      expect(languageItem.w).toBe(accountItem.w);
+      expect(accountItem.y + accountItem.h).toBeLessThanOrEqual(settingsItem.y);
+      expect(themeItem.y).toBeGreaterThanOrEqual(settingsItem.y + settingsItem.h);
+      expect(languageItem.y).toBeGreaterThanOrEqual(themeItem.y + themeItem.h);
+      // Upward against the account row, one column inside the rail's content width.
+      expect(languageItem.y + languageItem.h).toBeLessThanOrEqual(account.y);
+      expect(accountItem.x).toBeGreaterThanOrEqual(account.x);
+      expect(accountItem.x + accountItem.w).toBeLessThanOrEqual(account.x + account.w);
+      expect(app.layout('id:nav-account-page >> text:我的账号')).not.toBeNull();
+      expect(app.layout('id:nav-settings >> text:设置')).not.toBeNull();
+      expect(app.layout('id:nav-theme >> text:界面主题')).not.toBeNull();
+      expect(app.layout('id:nav-language >> text:语言')).not.toBeNull();
+
+      // The theme submenu opens beside its row with the current appearance checked.
+      await app.press('id:nav-theme');
+      await app.waitFor('id:nav-theme-system');
+      await app.waitFor('id:nav-theme-dark');
+      await app.waitFor('id:nav-theme-light');
+      expect(app.accessibility('id:nav-theme-system')?.checked).toBe('true');
+      expect(app.accessibility('id:nav-theme-dark')?.checked).toBe('false');
+      const themeDark = boxOf(app, 'id:nav-theme-dark')!;
+      expect(themeDark.x).toBeGreaterThan(themeItem.x + themeItem.w);
+      await app.press('id:nav-theme-dark');
+      await app.waitUntil(
+        () => JSON.parse(app.storage()[SETTINGS_STORAGE_KEY] ?? '{}').theme === 'dark',
+      );
+      await app.waitUntil(() => !app.shows('id:nav-account-page'));
+      await app.wait(400);
+
+      // The language submenu changes the menu's own copy as soon as it is chosen.
+      await app.press('id:nav-account');
+      await app.waitFor('id:nav-language');
+      await app.press('id:nav-language');
+      await app.waitFor('id:nav-language-en');
+      expect(app.layout('id:nav-language-en >> text:English')).not.toBeNull();
+      await app.press('id:nav-language-en');
+      await app.waitUntil(
+        () => JSON.parse(app.storage()[SETTINGS_STORAGE_KEY] ?? '{}').language === 'en',
+      );
+      await app.waitUntil(() => !app.shows('id:nav-account-page'));
+      await app.wait(400);
+      await app.press('id:nav-account');
+      await app.waitFor('id:nav-account-page');
+      await app.waitFor('id:nav-language');
+      expect(app.layout('id:nav-account-page >> text:My account')).not.toBeNull();
+      expect(app.layout('id:nav-settings >> text:Settings')).not.toBeNull();
+      expect(app.layout('id:nav-theme >> text:Theme')).not.toBeNull();
+      expect(app.layout('id:nav-language >> text:Language')).not.toBeNull();
     } finally {
       app.dispose();
     }
   });
+
+  shared(
+    'the account menu signs a profile out from the rail and hides the sign-out group after',
+    async () => {
+      const owner = '9007199254740993';
+      const epoch = 'b'.repeat(32);
+      let account: {
+        logged_in: boolean;
+        owner_id: string;
+        owner_epoch: string;
+        profile?: { uid: string; name: string };
+        sync: { state: string; pending: number };
+      } = {
+        logged_in: true,
+        owner_id: owner,
+        owner_epoch: epoch,
+        profile: { uid: owner, name: '版式合成账号' },
+        sync: { state: 'idle', pending: 0 },
+      };
+      const commands: string[] = [];
+      const signedInFixture = (request: { url: string; body?: string | null }) => {
+        const path = new URL(request.url).pathname;
+        if (path === '/api/v1/account') return ok(account);
+        const library = { owner_id: account.owner_id, entries: [], favorites: [] };
+        if (path === '/api/v1/library') return ok(library);
+        if (path === '/api/v1/account/state') return ok({ account, library });
+        if (path === '/api/v1/account/command') {
+          const payload = JSON.parse(request.body || '{}') as { command?: { action?: string } };
+          const command = payload.command ?? {};
+          commands.push(command.action ?? '');
+          if (command.action !== 'logout') {
+            return {
+              status: 400,
+              body: { ok: false, error: 'Unexpected synthetic account action' },
+            };
+          }
+          account = {
+            logged_in: false,
+            owner_id: '',
+            owner_epoch: 'c'.repeat(32),
+            sync: { state: 'local', pending: 0 },
+          };
+          return ok({ account, library: { owner_id: '', entries: [], favorites: [] } });
+        }
+        return fixture(request);
+      };
+      const app = await open(entry, {
+        width: 1180,
+        height: 780,
+        platform: 'macos',
+        reducedMotion: true,
+        network: { '*': signedInFixture, 'POST *': signedInFixture },
+      });
+      try {
+        await app.waitFor('id:nav-account >> text:版式合成账号', { timeout: 20_000 });
+        await app.press('id:nav-account');
+        await app.waitFor('id:nav-account-menu-label >> text:版式合成账号');
+        await app.waitFor('id:nav-logout');
+        expect(app.layout('id:nav-logout >> text:退出登录')).not.toBeNull();
+        await app.press('id:nav-logout');
+        await app.waitUntil(() => commands.includes('logout'));
+        expect(commands).toEqual(['logout']);
+        await app.waitFor('id:nav-account >> text:账号');
+        await app.wait(400);
+        await app.press('id:nav-account');
+        await app.waitFor('id:nav-account-page');
+        expect(app.shows('id:nav-logout')).toBe(false);
+        expect(app.layout('id:nav-account-menu-label >> text:未登录')).not.toBeNull();
+      } finally {
+        app.dispose();
+      }
+    },
+  );
 }

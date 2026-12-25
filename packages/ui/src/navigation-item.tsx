@@ -50,7 +50,7 @@ export function NavigationItem(props: NavigationItemProps) {
           } group-focus/tv-focus:text-background`
           : undefined}
         style={rail() && props.icon
-          ? { paddingHorizontal: space('sm') }
+          ? { paddingHorizontal: space('xs') }
           : bar()
           ? {
             paddingHorizontal: space('sm'),
