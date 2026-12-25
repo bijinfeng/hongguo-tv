@@ -10,11 +10,12 @@ use crate::cli::WorkflowsArgs;
 use crate::process::root;
 use crate::tools::tools_manifest;
 
-pub const REQUIRED_CI_JOBS: [&str; 7] = [
+pub const REQUIRED_CI_JOBS: [&str; 8] = [
     "checks",
     "rust",
     "workspace",
     "entry",
+    "macos-queue",
     "android",
     "ui",
     "status-web",
@@ -583,6 +584,31 @@ mod tests {
             assert!(
                 publish.contains(needle),
                 "release-publish.yml is missing {needle:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn ci_watchdog_skips_only_a_queued_pr_macos_runner() {
+        let base = crate::process::root();
+        let ci = fs::read_to_string(base.join(".github/workflows/ci.yml")).unwrap();
+        for needle in [
+            "\n  macos-queue:\n",
+            "name: macOS runner queue watchdog",
+            "if: github.event_name == 'pull_request' && contains(needs.checks.outputs.entry, 'macos-15')",
+            "permissions:\n      actions: write",
+            "JOB_NAME: desktop (macos-15)",
+            "select(.name == \"desktop (macos-15)\")",
+            "actions/runs/${RUN_ID}/jobs?per_page=100",
+            "actions/jobs/${job_id}/cancel",
+            "echo \"skipped=true\" >> \"$GITHUB_OUTPUT\"",
+            "needs: [checks, rust, workspace, entry, macos-queue, android, ui, status-web]",
+            "MACOS_QUEUE_RESULT: ${{ needs.macos-queue.result }}",
+            "MACOS_QUEUE_SKIPPED: ${{ needs.macos-queue.outputs.skipped }}",
+        ] {
+            assert!(
+                ci.contains(needle),
+                "ci.yml macOS queue watchdog is missing {needle:?}"
             );
         }
     }
