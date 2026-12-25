@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { focusClass, SettingsToggleRow } from '../../../../ui/src/index';
 import { updateStatusCopy } from '../../updates-flow';
 

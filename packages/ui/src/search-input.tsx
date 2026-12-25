@@ -1,4 +1,4 @@
-import { Input as OfficialInput, type InputRef } from 'nsh-longbridge';
+import { Input as OfficialInput, type InputRef } from 'nsh-ui';
 import { type InputHostProps } from 'nsh';
 import { t } from 'nsh/i18n';
 import { type ControlSize, tvFocusClass } from './foundation';
@@ -31,6 +31,7 @@ export function SearchInput(props: SearchInputProps) {
       onFocus={props.onFocus}
       onBlur={props.onBlur}
       onCompositionChange={props.onCompositionChange}
+      autoCorrect={false}
       invalid={props.invalid}
       expanded={props.expanded}
       size={props.size}

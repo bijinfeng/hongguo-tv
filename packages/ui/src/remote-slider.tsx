@@ -1,4 +1,4 @@
-import { Slider as BaseSlider } from 'nsh-longbridge';
+import { Slider as BaseSlider } from 'nsh-ui';
 import { cleanup, effect, keymap, signal, Text, token, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import {

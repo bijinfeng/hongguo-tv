@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import {
   CinemaChips,
   CinemaEpisodeButton,

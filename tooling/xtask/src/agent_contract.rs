@@ -322,6 +322,7 @@ mod tests {
     fn nsh_manifest_guard_follows_pinned_minor() {
         assert_eq!(nsh_requirement("0.9.0").unwrap(), ">=0.9, <0.10");
         assert_eq!(nsh_requirement("0.10.3").unwrap(), ">=0.10, <0.11");
+        assert_eq!(nsh_requirement("0.11.0").unwrap(), ">=0.11, <0.12");
     }
 
     #[test]

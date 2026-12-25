@@ -1,6 +1,6 @@
 import { View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { ToggleGroup, ToggleGroupItem } from 'nsh-longbridge';
+import { ToggleGroup, ToggleGroupItem } from 'nsh-ui';
 import {
   SettingsDivider,
   SettingsRow,

@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { token, View, type ViewRef } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import {
   ChoiceList,
   ContentArrival,

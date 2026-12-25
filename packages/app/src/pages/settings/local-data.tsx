@@ -1,6 +1,6 @@
 import { effect, signal, untracked, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import {
   ConfirmDialog,
   focusClass,

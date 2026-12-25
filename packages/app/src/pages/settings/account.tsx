@@ -1,7 +1,7 @@
 import { type JSX, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Bell, BellRing, Bookmark, CalendarDays, Download, History } from 'nsh-icon-lucide';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import {
   Notice,
   SettingsDivider,

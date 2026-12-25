@@ -9,9 +9,9 @@ export const UiTarget = context<() => ProductTarget>(() =>
 );
 
 /** The official size scale; pointer/touch density comes from NSH, not the product target. */
-export type ControlSize = import('nsh-longbridge').Size;
+export type ControlSize = import('nsh-ui').Size;
 
-// Longbridge reduces each side by this share of its spacing token when an icon slot is used.
+// nsh-ui reduces each side by this share of its spacing token when an icon slot is used.
 const iconPaddingReduction = { xs: 0.5, sm: 0.5, md: 1, lg: 2 } as const;
 const controlTextInset = { xs: 2, sm: 1, md: 0, lg: 0 } as const;
 const buttonPaddingSteps = { xs: 2, sm: 3, md: 4, lg: 6 } as const;

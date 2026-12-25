@@ -9,7 +9,7 @@ import {
   EmptyMedia,
   EmptyTitle,
   Skeleton,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import { focusClass, SkeletonRegion, space } from '../../../ui/src/index';
 import { cleanup, effect, View, type ViewProps, type ViewRef } from 'nsh';
 import { Bell } from 'nsh-icon-lucide';

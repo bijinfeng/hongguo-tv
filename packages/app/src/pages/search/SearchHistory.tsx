@@ -1,6 +1,6 @@
 import { signal, Text, View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import {
   ConfirmDialog,
   Controls,

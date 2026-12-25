@@ -1,5 +1,5 @@
 import { cleanup, signal, Text, View } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { createSeasons } from '../src/seasons';
 
 import type { Drama, SeriesSeason } from '../../core-client/src/index';

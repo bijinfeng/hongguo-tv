@@ -8,7 +8,7 @@
 
 ### Requirement: TSX UI with Rust native core
 
-产品 UI、页面组合与共享状态表现层 SHALL 保持为 TSX，原生能力、持久状态、网络、媒体与平台桥接 SHALL 保留在 Rust crate 中，并通过 NSH 的 `"rust": "native"` 与原生模块接口连接；desktop/TV 保留 `native` crate，`apps/harness` 是纯 TSX Web 验收宿主，不声明 `"rust": "native"` 也没有 native crate。NSH 官方库 `nsh-longbridge`、`nsh-icon`、`nsh-icon-lucide` MAY 在 TSX 或 Rust 侧使用，但它们在工程上仍是 `nsh.json`/`nsh.lock` 管理的 NSH 模块；支持 Rust 用法 MUST NOT 被当作消除 TSX 工具链或全量重写 TSX 的理由。工程改造 MUST NOT 为了去除 Node 而将 TSX 重写为 Rust，也 MUST NOT 在 TSX 中引入 Node 或 React 运行时。
+产品 UI、页面组合与共享状态表现层 SHALL 保持为 TSX，原生能力、持久状态、网络、媒体与平台桥接 SHALL 保留在 Rust crate 中，并通过 NSH 的 `"rust": "native"` 与原生模块接口连接；desktop/TV 保留 `native` crate，`apps/harness` 是纯 TSX Web 验收宿主，不声明 `"rust": "native"` 也没有 native crate。NSH 官方库 `nsh-ui`（原名 `nsh-longbridge`）、`nsh-icon`、`nsh-icon-lucide` MAY 在 TSX 或 Rust 侧使用，但它们在工程上仍是 `nsh.json`/`nsh.lock` 管理的 NSH 模块；支持 Rust 用法 MUST NOT 被当作消除 TSX 工具链或全量重写 TSX 的理由。工程改造 MUST NOT 为了去除 Node 而将 TSX 重写为 Rust，也 MUST NOT 在 TSX 中引入 Node 或 React 运行时。
 
 #### Scenario: UI changes stay in TSX
 - **WHEN** 产品页面、共享组件或页面状态发生变化
@@ -24,7 +24,7 @@
 
 ### Requirement: Single NSH toolchain and version gate
 
-每个应用入口 SHALL 在 `nsh.json` 中声明兼容的 NSH 版本范围（当前 `>=0.10, <0.11`），并提交 `nsh.lock`；CLI、runtime 与核心首方 `nsh-*` crate（`nsh-base`/`nsh-core`/`nsh-engine` 等）SHALL 由 `.nsh-version`（当前 0.10.1）固定到同一版本；`nsh-icon`/`nsh-icon-lucide` 独立版本（当前 `=0.2.3`），`nsh-longbridge` 固定审核提交。安装的 `nsh` 不满足版本范围，或锁文件出现重复、混用、未经审核的 NSH 依赖来源时 MUST 失败。
+每个应用入口 SHALL 在 `nsh.json` 中声明兼容的 NSH 版本范围（当前 `>=0.11, <0.12`），并提交 `nsh.lock`；CLI、runtime 与核心首方 `nsh-*` crate（`nsh-base`/`nsh-core`/`nsh-engine` 等）SHALL 由 `.nsh-version`（当前 0.11.0）固定到同一版本；`nsh-icon`/`nsh-icon-lucide` 独立版本（当前 `=0.2.6`），`nsh-ui` 固定审核提交。安装的 `nsh` 不满足版本范围，或锁文件出现重复、混用、未经审核的 NSH 依赖来源时 MUST 失败。
 
 #### Scenario: Version gate rejects mismatch
 - **WHEN** 已安装的 `nsh` 不满足应用 `nsh.json` 的 `nsh` 范围
@@ -32,11 +32,11 @@
 
 #### Scenario: Lockfile and crate sources agree
 - **WHEN** 应用构建并解析依赖
-- **THEN** `nsh.lock` 与 `Cargo.lock` 将首方 NSH crate 固定到 `.nsh-version` 对应版本，`nsh-longbridge` 固定到审核过的提交，不存在重复或 Git patch 混用
+- **THEN** `nsh.lock` 与 `Cargo.lock` 将首方 NSH crate 固定到 `.nsh-version` 对应版本，`nsh-ui` 固定到审核过的提交，不存在重复或 Git patch 混用
 
 ### Requirement: Complete NSH lockfile validation
 
-`cargo xtask deps check` MUST 同时校验三个 `apps/*/nsh.lock`、`Cargo.lock` 与 `fuzz/Cargo.lock`：核心首方 NSH 包版本与 `.nsh-version` 一致；`nsh-icon`/`nsh-icon-lucide` 的 checksum 与来源合法；`nsh-longbridge` 固定审核提交 `abffc0390a413a874eb58b302a2d22a7fa09b2ee`；三个应用的 `nsh.lock` 彼此一致；Cargo 锁文件中的核心 NSH crate 版本与来源一致。任一锁文件版本或来源不一致、checksum 不符或出现未审核提交时 MUST 失败。
+`cargo xtask deps check` MUST 同时校验三个 `apps/*/nsh.lock`、`Cargo.lock` 与 `fuzz/Cargo.lock`：核心首方 NSH 包版本与 `.nsh-version` 一致；`nsh-icon`/`nsh-icon-lucide` 的版本（`0.2.6`）、checksum 与来源合法；`nsh-ui` 固定审核提交 `eecc489a88380abb39e5d07a77f4a8a261301714`；三个应用的 `nsh.lock` 彼此一致；Cargo 锁文件中的核心 NSH crate 版本与来源一致。任一锁文件版本或来源不一致、checksum 不符或出现未审核提交时 MUST 失败。
 
 #### Scenario: All app lockfiles are checked
 - **WHEN** 运行 `cargo xtask deps check`
@@ -108,7 +108,7 @@ Rust 原生 crate 的宿主测试 SHALL 通过官方 `cargo test`/`nsh-testing` 
 
 ### Requirement: Official upgrade and dependency policy
 
-升级 NSH SHALL 同步 `.nsh-version`、各应用 `nsh.json` 的版本范围、`nsh.lock`、`Cargo.toml`/`Cargo.lock` 中的核心首方 `nsh-*` crate、`tooling/tv-toolchain.json` 的 `nsh` 条目（版本、commit、embedding SHA256、runtime）以及 CI 所需组件，并通过依赖检查、`nsh check`、`nsh build` 与测试门禁。除 `nsh-icon`/`nsh-icon-lucide` 与 `nsh-longbridge` 外，首方 `nsh-*` 依赖 MUST 来自 crates.io 的同一版本；`nsh-icon`/`nsh-icon-lucide` 允许独立版本但必须校验 checksum 与来源；仅明确审核的 `nsh-longbridge` 允许固定 Git 提交，且不得用 `.cargo/config.toml` 将依赖整体改回 Git 源。
+升级 NSH SHALL 同步 `.nsh-version`、各应用 `nsh.json` 的版本范围、`nsh.lock`、`Cargo.toml`/`Cargo.lock` 中的核心首方 `nsh-*` crate、`tooling/tv-toolchain.json` 的 `nsh` 条目（版本、commit、embedding SHA256、runtime）以及 CI 所需组件，并通过依赖检查、`nsh check`、`nsh build` 与测试门禁。除 `nsh-icon`/`nsh-icon-lucide` 与 `nsh-ui` 外，首方 `nsh-*` 依赖 MUST 来自 crates.io 的同一版本；`nsh-icon`/`nsh-icon-lucide` 允许独立版本但必须校验 checksum 与来源；仅明确审核的 `nsh-ui`（原名 `nsh-longbridge`）允许固定 Git 提交，且不得用 `.cargo/config.toml` 将依赖整体改回 Git 源。
 
 #### Scenario: Upgrade moves together
 - **WHEN** 升级到新的 NSH 版本

@@ -20,7 +20,7 @@ export function Pages(props: {
         // An episode switch replaces the player route. Sliding the whole page there
         // hides that the stage stays put, so the player never takes the stack motion.
         const animation = props.animate && !reduceMotion() && route.name !== 'player'
-          ? 'default'
+          ? 'slide'
           : 'none';
         return (
           <NavPage

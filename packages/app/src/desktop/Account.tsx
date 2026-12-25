@@ -1,7 +1,7 @@
 import { t } from 'nsh/i18n';
 import { Bell, BellRing, Bookmark, CalendarDays, Download, History } from 'nsh-icon-lucide';
 import { Scroll, View, type ViewRef } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { ActionRow, BackButton, Notice, space, UiText } from '../../../ui/src/index';
 import type { AccountLibraryState } from '../AccountLibrary';
 import {

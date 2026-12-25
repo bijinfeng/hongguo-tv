@@ -22,7 +22,7 @@
 
 **NSH 上游判定。** 一个修复是否可用，只认“该修复的提交是目标 tag 的祖先”，并对 tag 源码树核对修复代码和测试；release notes、issue 状态和 PR 合并状态都不算。nsh 的 release notes 由 `main` 生成，发行 tag 却打在 `release/<minor>` 分支，两者可以长期分叉。用 `gh api repos/longbridge/nsh/compare/<fix-sha>...<tag>` 检查 `behind_by=0`，再核对 tag 源码。
 
-**NSH 依赖来源。** 首方 `nsh-*` 必须从 crates.io 解析到 `.nsh-version` 的同一版本；`nsh-icon`／`nsh-icon-lucide` 按独立版本发布，`nsh-longbridge` 固定到经审核的 Git 提交。`Cargo.lock` 与 `fuzz/Cargo.lock` 是实际来源证据，`cargo xtask deps check` 拒绝重复的 NSH crate、Git patch 和版本混用；不得用根 `.cargo/config.toml` 把整个上游改回 Git。Desktop 与 Harness 原生 crate 的开发依赖显式锁定 `nsh-dev`，使 NSH 从应用锁文件初始化的测试宿主也使用同一版协议；该依赖不进入生产构建。生成的 UI 验收项目复用 Harness 原生装配及 `apps/harness/target` 编译缓存，不重新解析独立的共享宿主。升级时同步仓库清单、Cargo 依赖和锁文件，由常规 `cargo --locked` 门禁验证锁定结果。
+**NSH 依赖来源。** 首方 `nsh-*` 必须从 crates.io 解析到 `.nsh-version` 的同一版本；`nsh-icon`／`nsh-icon-lucide` 按独立版本发布，`nsh-ui`（原名 `nsh-longbridge`）固定到经审核的 Git 提交。`Cargo.lock` 与 `fuzz/Cargo.lock` 是实际来源证据，`cargo xtask deps check` 拒绝重复的 NSH crate、Git patch 和版本混用；不得用根 `.cargo/config.toml` 把整个上游改回 Git。Desktop 与 Harness 原生 crate 的开发依赖显式锁定 `nsh-dev`，使 NSH 从应用锁文件初始化的测试宿主也使用同一版协议；该依赖不进入生产构建。生成的 UI 验收项目复用 Harness 原生装配及 `apps/harness/target` 编译缓存，不重新解析独立的共享宿主。升级时同步仓库清单、Cargo 依赖和锁文件，由常规 `cargo --locked` 门禁验证锁定结果。
 
 ## TypeScript、NSH 与 UI
 
@@ -38,7 +38,7 @@ NSH overrides 使用其实际 globals（含 `If/Each`），不启用 React hooks
 
 `packages/app` 的公开出口指向 `src/index.tsx`，正式页面与业务只在 `src/`；测试目录仅供显式验收入口使用，状态夹具调用生产控制器，宿主测试加载生产页面；页面回归默认走真实 Rust API，边界用例显式注入受控响应，不维护第二套业务实现。测试出口存在或夹具通过，不代表真实接口、独立安装包或完整功能已验收。
 
-**UI 边界。** 官方基础组件直接从 `nsh-longbridge` 导入，产品与测试代码不通过 `packages/ui` 二次转出官方组件；`packages/ui` 只拥有红果自己的业务组合、语义封装和设计辅助。该包 `src/index.tsx` 仅负责公开导出，内部模块直接导入所属模块，禁止循环回引入口。一个 package 共用 API／值／状态；端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，只维护红果自有语义与少量布局度量，官方组件 token 由 `nsh-longbridge` 派生），尺寸集中于 foundation 并从官方 seed 推导。组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
+**UI 边界。** 官方基础组件直接从 `nsh-ui` 导入，产品与测试代码不通过 `packages/ui` 二次转出官方组件；`packages/ui` 只拥有红果自己的业务组合、语义封装和设计辅助。该包 `src/index.tsx` 仅负责公开导出，内部模块直接导入所属模块，禁止循环回引入口。一个 package 共用 API／值／状态；端型主题由 app 的 `nsh.json` 选择（`theme.json`／`theme.tv.json`，只维护红果自有语义与少量布局度量，官方组件 token 由 `nsh-ui` 派生），尺寸集中于 foundation 并从官方 seed 推导。组件不读端型，TV 行为由调用方传显式 props；只有真实输入／宿主边界适配，不复制业务控制器，不拆 desktop-ui／tv-ui。
 
 UI 使用同一份生产 TSX：`cargo xtask ui test` 为 headless 行为与布局门禁，`cargo xtask ui preview` 为 Web 开发预览，`cargo xtask ui capture` 按需生成 Web 截图。三者均启动真实 Rust API；页面回归读取真实上游数据，只有失败、极值、竞态等边界用例显式注入网络桩；`--target desktop|tv` 选择布局。`ui test` 默认覆盖两端并使用独立 `.local/data/ui-test`，报告在 `artifacts/ui/headless/<target>/`；页面巡检每端只跑一个默认字号／外观代表场景，保留交互、加载、可达性与几何断言。`ui capture` 使用独立 `.local/data/ui-capture`，显式生成视口×外观截图，产物在 `artifacts/ui/web/<target>/`；不重跑共享状态套件，不进入 CI 门禁。Web 仅用于开发与效果审阅，headless 不宣称像素渲染正确。每个 App 只有一个产品测试入口 `App.test.tsx`，保留独有装配与宿主契约，默认也跑 headless；共享套件通过该 App 的 `Preview.tsx` 按 `host.params.preview` 挂载。真实窗口、Android 输入、IME 和媒体能力由显式宿主专项验收，不重复官方组件和图标的通用测试。
 

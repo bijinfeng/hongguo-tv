@@ -1,6 +1,6 @@
 import { effect, type ImageAsset, platform, View } from 'nsh';
 import { currentWindow, isAvailable } from 'nsh/desktop';
-import { Toaster } from 'nsh-longbridge';
+import { Toaster } from 'nsh-ui';
 import { ErrorToasts, radius } from '../../../ui/src/index';
 import { Pages } from './Pages';
 import { Sidebar } from './Sidebar';

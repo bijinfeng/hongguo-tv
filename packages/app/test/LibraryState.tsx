@@ -1,5 +1,5 @@
 import { signal, Text, View } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { configureTransport, type HistoryChange, type Library } from '../../core-client/src/index';
 import { createStore } from '../src/store';
 

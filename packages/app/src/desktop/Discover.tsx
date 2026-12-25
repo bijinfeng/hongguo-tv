@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Button, Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-longbridge';
+import { Button, Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-ui';
 import { FilterChoices, Notice, ProviderFilter, space, UiText } from '../../../ui/src/index';
 import { Icon } from 'nsh-icon';
 import { View } from 'nsh';

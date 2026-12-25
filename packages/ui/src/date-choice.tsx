@@ -1,4 +1,4 @@
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { Text, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { useCardControl } from './card-controls';

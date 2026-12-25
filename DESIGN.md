@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: 红果 NSH
-description: 使用官方 NSH Longbridge 设计规范，只补充影视内容、影院与遥控交互。
+description: 使用官方 NSH UI 设计规范，只补充影视内容、影院与遥控交互。
 ---
 
 # Design System: 红果 NSH
@@ -10,23 +10,23 @@ description: 使用官方 NSH Longbridge 设计规范，只补充影视内容、
 
 来源仅在用户选择范围、管理来源或处理异常时出现。单来源页面不显示来源入口；多来源使用共享 `ProviderFilter` 的单个官方 Select，展开后选择并恢复触发焦点。首页、续播、详情、记录与搜索结果不贴来源胶囊或重复来源分组标题。来源停用、失败和重试沿用就地恢复提示；内容身份、路由、分页和持久记录仍按真实来源隔离，不按同名合并。
 
-基础视觉与交互采用锁定版本的官方 `nsh-longbridge` 默认规范。颜色、圆角、边框、状态、弹层、动效及无障碍由官方库拥有；桌面沿用官方默认尺寸、字号和焦点环。TV 另有一份 10-foot 契约（见「TV 字号与控件」），只调整官方主题在 TV 的取值与导航标签，不新建第二套基础组件，也不按品牌或远距离覆盖官方颜色与状态角色；TV 焦点由产品组合按该契约提供。
+基础视觉与交互采用锁定版本的官方 `nsh-ui` 默认规范。颜色、圆角、边框、状态、弹层、动效及无障碍由官方库拥有；桌面沿用官方默认尺寸、字号和焦点环。TV 另有一份 10-foot 契约（见「TV 字号与控件」），只调整官方主题在 TV 的取值与导航标签，不新建第二套基础组件，也不按品牌或远距离覆盖官方颜色与状态角色；TV 焦点由产品组合按该契约提供。
 
 产品端为桌面与 Android TV，`apps/harness` 只是验收宿主。业务状态、真实数据、导航、持久化、媒体与来源恢复归 app；`packages/ui` 适配官方 API，并只补充官方没有的影视内容组合、影院和遥控能力。基础组件统一从 `packages/ui` 的入口导出。
 
 ### 来源与维护
 
-| 内容                       | 唯一来源                                                                                    |
-| -------------------------- | ------------------------------------------------------------------------------------------- |
-| 官方规范、默认值与派生关系 | 锁定 Longbridge 提交中的 `docs/tokens.md`、`docs/components/` 和 Rust 实现                  |
-| 本仓采用版本               | 各端 `nsh.lock` 与 `Cargo.lock`；不另存官方 commit 或主题摘要                               |
-| 官方组件主题               | `nsh-base` 提供基础语义色与 radius，`nsh-longbridge` 从 seed／语义 token 自动派生组件 token |
-| 红果自有语义               | `packages/ui/theme.json`、`theme.tv.json`；只写红果颜色、内容字级和布局需要度量的官方尺寸   |
-| 内容字级比例               | `packages/ui/src/typography.ts`                                                             |
-| 产品范围与能力             | [PRODUCT](./docs/PRODUCT.md)、[功能台账](./docs/feature-ledger.md)                          |
-| 实际 API 与已验范围        | [UI 包](./packages/ui/README.md)、[功能台账](./docs/feature-ledger.md)                      |
+| 内容                       | 唯一来源                                                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------- |
+| 官方规范、默认值与派生关系 | 锁定 nsh-ui 提交中的 `docs/tokens.md`、`docs/components/` 和 Rust 实现                    |
+| 本仓采用版本               | 各端 `nsh.lock` 与 `Cargo.lock`；不另存官方 commit 或主题摘要                             |
+| 官方组件主题               | `nsh-base` 提供基础语义色与 radius，`nsh-ui` 从 seed／语义 token 自动派生组件 token       |
+| 红果自有语义               | `packages/ui/theme.json`、`theme.tv.json`；只写红果颜色、内容字级和布局需要度量的官方尺寸 |
+| 内容字级比例               | `packages/ui/src/typography.ts`                                                           |
+| 产品范围与能力             | [PRODUCT](./docs/PRODUCT.md)、[功能台账](./docs/feature-ledger.md)                        |
+| 实际 API 与已验范围        | [UI 包](./packages/ui/README.md)、[功能台账](./docs/feature-ledger.md)                    |
 
-官方主题不复制进本仓。应用主题只声明红果自己的语义，以及产品 TSX 必须直接读取的少量官方尺寸（`spacing`、`text-control`、`control-height-*`、`icon-size-*`）；`button-*`、`input-*`、`dialog-*`、`menu-*` 等组件 token 全部由 `nsh-longbridge` 按锁定版本在组件内派生。TV 只覆盖 10-foot 契约不同的控制高度、图标和内容字号，其余仍继承官方派生。升级依赖时核对官方规范，并同步 review 这份很小的度量白名单。
+官方主题不复制进本仓。应用主题只声明红果自己的语义，以及产品 TSX 必须直接读取的少量官方尺寸（`spacing`、`text-control`、`control-height-*`、`icon-size-*`）；`button-*`、`input-*`、`dialog-*`、`menu-*` 等组件 token 全部由 `nsh-ui` 按锁定版本在组件内派生。TV 只覆盖 10-foot 契约不同的控制高度、图标和内容字号，其余仍继承官方派生。升级依赖时核对官方规范，并同步 review 这份很小的度量白名单。
 
 ### 没有第二份渲染
 
@@ -50,7 +50,7 @@ description: 使用官方 NSH Longbridge 设计规范，只补充影视内容、
 
 ## Colors
 
-直接采用官方默认的浅／深语义角色及组件派生色：`background`、`foreground`、`primary`、`secondary`、`muted`、`accent`、`destructive`、`border`、`input`、`ring`、`sidebar-*`、状态前景和浮层角色。它们由 `nsh-base` 与 `nsh-longbridge` 提供，红果主题不重写，也不出现 `button-*`、`input-*`、`dialog-*`、`menu-*` 等组件 token。品牌色只用于身份标识，不覆盖官方 primary 或 selected。
+直接采用官方默认的浅／深语义角色及组件派生色：`background`、`foreground`、`primary`、`secondary`、`muted`、`accent`、`destructive`、`border`、`input`、`ring`、`sidebar-*`、状态前景和浮层角色。它们由 `nsh-base` 与 `nsh-ui` 提供，红果主题不重写，也不出现 `button-*`、`input-*`、`dialog-*`、`menu-*` 等组件 token。品牌色只用于身份标识，不覆盖官方 primary 或 selected。
 
 ### 两端共用产品色
 
@@ -131,7 +131,7 @@ description: 使用官方 NSH Longbridge 设计规范，只补充影视内容、
 
 TV 沿用同一套官方组件和角色名，只按 10-foot 观看重设主题取值。内容角色见上表；控件高度：小 32、中 36、大／导航 40；触控档位同为 32／36／40，xs 保留 24／32；图标 16／18／20。顶部导航标签 18，其余控件文字保持官方 14。品牌字标使用品牌锁定尺寸（默认 26、紧凑 20），不进入内容角色字号。
 
-`theme.tv.json` 只覆盖这些 `control-height-*`、`control-height-touch-*`、`icon-size-*` 和内容字号；`button-height-*`、`input-height-*`、菜单、日历与标签页等官方组件尺寸由 `nsh-longbridge` 根据同一组语义值自动派生，不复制到主题。
+`theme.tv.json` 只覆盖这些 `control-height-*`、`control-height-touch-*`、`icon-size-*` 和内容字号；`button-height-*`、`input-height-*`、菜单、日历与标签页等官方组件尺寸由 `nsh-ui` 根据同一组语义值自动派生，不复制到主题。
 
 ## Layout
 
@@ -442,13 +442,13 @@ Windows 的原生窗口按钮背景和命中区域与 48 points 标题栏等高�
 
 ## Components
 
-共享依赖方向为官方 Longbridge → `packages/ui` 适配 → `packages/app` 组合 → apps 宿主。app 不直接导入官方基础控件，UI 不反向导入业务／网络／存储。组件只运行一次，受控 props 在绑定读取。
+共享依赖方向为官方 nsh-ui → `packages/ui` 适配 → `packages/app` 组合 → apps 宿主。app 不直接导入官方基础控件，UI 不反向导入业务／网络／存储。组件只运行一次，受控 props 在绑定读取。
 
 ### 组件架构与尺寸契约
 
 官方唯一尺寸为 `xs`／`sm`／`md`／`lg`。桌面指针高度 24／28／32／36，触控高度 32／36／40／48；TV 主题把 `sm`／`md`／`lg` 设为 32／36／40，导航和主播放使用 `lg` 40，触控最小命中目标仍由官方 hit slop 补足，不把视觉高度强制改成命中高度。控件的内距、图标、字号、圆角与高度协调变化；输入的触控文字遵循官方 input 规格。
 
-`controlMetrics(size)` 供红果组合度量：高度与图标读取主题中的 `control-height-*`／`control-height-touch-*`、`icon-size-*`；文字、内距、间距、圆角和边框从官方 `text-control`、`spacing`、`radius` seed 及锁定版本的固定关系计算，不复制 `button-padding-x-*`、`text-control-*`、`button-radius` 等派生 token。 对于无法通过官方图标槽传入的 Lucide 图标，`iconPaddingHorizontal` 按锁定 Longbridge 的 Button 公式获得同等内距。TV 确认输入、行焦点、返回、来源恢复都是显式行为 props。
+`controlMetrics(size)` 供红果组合度量：高度与图标读取主题中的 `control-height-*`／`control-height-touch-*`、`icon-size-*`；文字、内距、间距、圆角和边框从官方 `text-control`、`spacing`、`radius` seed 及锁定版本的固定关系计算，不复制 `button-padding-x-*`、`text-control-*`、`button-radius` 等派生 token。 对于无法通过官方图标槽传入的 Lucide 图标，`iconPaddingHorizontal` 按锁定 nsh-ui 的 Button 公式获得同等内距。TV 确认输入、行焦点、返回、来源恢复都是显式行为 props。
 
 ### 标签列表
 
@@ -486,7 +486,7 @@ Button、Input、Field、Checkbox、Switch、Slider、Tabs、RadioGroup、Select
 
 ### 统一图标
 
-固定 Lucide 1.43.0，直接使用官方 `nsh-icon` 0.2.3 的 `Icon` 与 `nsh-icon-lucide` 0.2.3 的图标常量，不保留本地图标包装或名称映射。颜色使用语义 text class 或继承所属控件；需要指定尺寸时读取主题保留的 `icon-size-*` 度量。Longbridge 控件自带的 `icon` 属性只接受其内置 `IconName`，完整 Lucide 常量作为 `nsh-icon` 的 `Icon` 子内容传入。来源以官方包和依赖锁为准，不复制 SVG 或维护逐图哈希清单。禁止手写／手改 SVG path、混入其他图标库或用字符／emoji 替代；品牌标识与原生控件自带图标除外。
+固定 Lucide 1.43.0，直接使用官方 `nsh-icon` 0.2.6 的 `Icon` 与 `nsh-icon-lucide` 0.2.6 的图标常量，不保留本地图标包装或名称映射。颜色使用语义 text class 或继承所属控件；需要指定尺寸时读取主题保留的 `icon-size-*` 度量。nsh-ui 控件自带的 `icon` 属性只接受其内置 `IconName`，完整 Lucide 常量作为 `nsh-icon` 的 `Icon` 子内容传入。来源以官方包和依赖锁为准，不复制 SVG 或维护逐图哈希清单。禁止手写／手改 SVG path、混入其他图标库或用字符／emoji 替代；品牌标识与原生控件自带图标除外。
 
 ## Do's and Don'ts
 

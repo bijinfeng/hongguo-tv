@@ -12,9 +12,9 @@ path = "src/lib.rs"
 [dependencies]
 hongguo-native-bridge.workspace = true
 nsh-core.workspace = true
-nsh-icon = "=0.2.3"
-nsh-icon-lucide = "=0.2.3"
-nsh-longbridge.workspace = true
+nsh-icon = "=0.2.6"
+nsh-icon-lucide = "=0.2.6"
+nsh-ui.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

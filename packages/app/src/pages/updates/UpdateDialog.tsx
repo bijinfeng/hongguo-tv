@@ -1,8 +1,8 @@
 import { RemoteFocusScope } from '../../../../ui/src/index';
 import { announce, effect, Text, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from 'nsh-longbridge';
-import { Button } from 'nsh-longbridge';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from 'nsh-ui';
+import { Button } from 'nsh-ui';
 import { DownloadProgress, focusClass, space, UiText } from '../../../../ui/src/index';
 import {
   isUpdateBusy,

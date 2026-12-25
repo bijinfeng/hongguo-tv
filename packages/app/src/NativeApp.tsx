@@ -2,7 +2,7 @@ import { cleanup, type JSX, resource, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { configureClient, configureTransport, CoreError } from '../../core-client/src/index';
 import { createNativeTransport, type NativeSession } from '../../core-client/src/native';
-import { Toaster } from 'nsh-longbridge';
+import { Toaster } from 'nsh-ui';
 import { ErrorToasts, Notice, type ProductTarget } from '../../ui/src/index';
 import { errorMessage } from './error-messages';
 import { type LocalizedText, resolveText, text } from './i18n';

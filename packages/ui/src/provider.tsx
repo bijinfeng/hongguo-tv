@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Select, type SelectRef } from 'nsh-longbridge';
+import { Select, type SelectRef } from 'nsh-ui';
 import { type ChoiceListOption } from './choice-list';
 import { Notice, UiText } from './display';
 import { focusClass } from './foundation';

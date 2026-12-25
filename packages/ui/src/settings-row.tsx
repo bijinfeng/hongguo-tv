@@ -7,7 +7,7 @@ import {
   ItemFooter,
   ItemTitle,
   Switch,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import { fontScale, type JSX, signal, Text, token, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import {

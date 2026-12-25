@@ -1,5 +1,5 @@
 import { cleanup, effect, host, Scroll, signal, Text, untracked, View } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { configureTransport, type HistoryChange } from '../../core-client/src/index';
 import { AppRoot } from '../src/shared/AppRoot';
 import { createStore, type Store } from '../src/store';

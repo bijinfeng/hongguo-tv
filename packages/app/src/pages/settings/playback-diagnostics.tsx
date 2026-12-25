@@ -1,6 +1,6 @@
 import { signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { Select, ToggleGroup, ToggleGroupItem } from 'nsh-longbridge';
+import { Select, ToggleGroup, ToggleGroupItem } from 'nsh-ui';
 import {
   SettingsSection,
   SettingsSectionHeadings,

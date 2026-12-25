@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { Badge, Button } from 'nsh-longbridge';
+import { Badge, Button } from 'nsh-ui';
 import { ContentArrival, Cover, space, tvFocusClass, UiText } from '../../../ui/src/index';
 import { effect, fontScale, List, View, type ViewRef } from 'nsh';
 import { RefreshCw } from 'nsh-icon-lucide';

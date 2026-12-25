@@ -1,5 +1,5 @@
 import { Icon } from 'nsh-icon';
-import { Avatar } from 'nsh-longbridge';
+import { Avatar } from 'nsh-ui';
 import { ChevronRight } from 'nsh-icon-lucide';
 import { reduceMotion, Text, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';

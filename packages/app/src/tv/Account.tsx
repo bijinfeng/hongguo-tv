@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { type JSX, Scroll, View, type ViewRef } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import {
   BackButton,
   CardControl,

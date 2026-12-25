@@ -1,5 +1,5 @@
 import { signal, View, type ViewRef } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { UiText } from '../../ui/src/index';
 import { PosterCollection } from '../src/tv/PosterCollection';
 

@@ -7,7 +7,7 @@ import {
   DescriptionList,
   DescriptionTerm,
   ThemeScope,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import {
   border,
   space,

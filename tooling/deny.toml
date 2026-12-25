@@ -1,7 +1,7 @@
 [advisories]
 version = 2
 
-# NSH 0.10.1 carries chrono, an unmaintained crate that cannot be removed without an upstream NSH
+# NSH 0.11.0 carries chrono, an unmaintained crate that cannot be removed without an upstream NSH
 # change. This is not a vulnerability advisory: chrono is unmaintained, has no fixed
 # release, and is a non-optional dependency of nsh-core. cargo-deny 0.20.2 accepts only `id`
 # and `reason` per entry, so owner and expiry live in the reason text; per-entry `expiry` needs
@@ -16,7 +16,7 @@ version = 2
 # into an error. Host-scope status lives in docs/RELEASE.md.
 unused-ignored-advisory = "deny"
 ignore = [
-  { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.45 unmaintained, no safe upgrade; non-optional dependency of nsh-base and nsh-core 0.10.1, so it is in the graph of both apps. Unmaintained scope stays at its default (all); only this crate+advisory is exempt. Owner: jfbi. Expires: 2027-02-28; before then re-check NSH's migration to jiff/time." },
+  { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.45 unmaintained, no safe upgrade; non-optional dependency of nsh-base and nsh-core 0.11.0, so it is in the graph of both apps. Unmaintained scope stays at its default (all); only this crate+advisory is exempt. Owner: jfbi. Expires: 2027-02-28; before then re-check NSH's migration to jiff/time." },
 ]
 
 [licenses]
@@ -45,7 +45,7 @@ name = "webpki-root-certs"
 version = "=1.0.12"
 allow = ["CDLA-Permissive-2.0"]
 
-# NSH 0.10.1 native graph. Each licence is pinned to the reviewed version rather than joining
+# NSH 0.11.0 native graph. Each licence is pinned to the reviewed version rather than joining
 # the global allow list, so a new version or another crate is reviewed again. Every entry also
 # states its parent chain, since cargo-deny only checks crates reachable in the resolved graph.
 # Owner for every entry below: jfbi.
@@ -85,7 +85,7 @@ allow = ["Zlib"]
 
 # BSD-2-Clause, OSI-approved (SPDX license-list-data: isOsiApproved = true).
 # `zstd-sys` declares `BSD-3-Clause AND BSD-2-Clause`; BSD-3-Clause is already on the
-# global allow list. Path: nsh-updater 0.10.1 -> zstd 0.14.5 -> zstd-safe 8.4.0 ->
+# global allow list. Path: nsh-updater 0.11.0 -> zstd 0.14.5 -> zstd-safe 8.4.0 ->
 # zstd-sys 2.2.0+zstd.1.6.0. nsh-updater is a dependency of nsh-engine for desktop
 # updates and a direct dependency of xtask for `release desktop` delta patches; zstd is
 # a target dependency of nsh-updater for linux/macos/windows. Generated host lockfiles
@@ -124,8 +124,8 @@ name = "winx"
 version = "=0.36.4"
 allow = ["Apache-2.0 WITH LLVM-exception"]
 
-# Lucide icons. `nsh-icon` 0.2.3 draws SVG and turns on `nsh-core`'s `svg` feature
-# (nsh-icon-0.2.3/Cargo.toml), which links resvg/usvg; the icon set itself is
+# Lucide icons. `nsh-icon` 0.2.6 draws SVG and turns on `nsh-core`'s `svg` feature
+# (nsh-icon-0.2.6/Cargo.toml), which links resvg/usvg; the icon set itself is
 # `nsh-icon-lucide`, a non-optional dependency of hongguo-desktop-native and
 # hongguo-tv-native once `nsh add` writes the app crates. Every entry below is a
 # runtime path in shipped desktop and TV builds, not build-only.
@@ -138,7 +138,7 @@ allow = ["Apache-2.0 WITH LLVM-exception"]
 # Owner: jfbi. Expires: 2027-05-31, or the next nsh-icon upgrade if that comes first.
 [[licenses.exceptions]]
 name = "nsh-icon-lucide"
-version = "=0.2.3"
+version = "=0.2.6"
 allow = ["ISC", "MIT"]
 
 # BSD-2-Clause, OSI-approved (SPDX license-list-data: isOsiApproved = true).
@@ -173,6 +173,6 @@ wildcards = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# nsh-longbridge has no release tags and is pinned to a reviewed revision by the manifests and
-# lockfiles. NSH itself is a standard crates.io dependency.
-allow-git = ["https://github.com/longbridge/nsh-longbridge"]
+# nsh-ui (formerly nsh-longbridge) has no 0.2.0 release tag and is pinned to a reviewed
+# revision by the manifests and lockfiles. NSH itself is a standard crates.io dependency.
+allow-git = ["https://github.com/native-shell/nsh-ui"]

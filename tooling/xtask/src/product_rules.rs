@@ -225,14 +225,14 @@ fn apps_draw_the_same_lucide_set_through_nsh_icon_lucide() {
         let manifest = read_json(&directory.join("nsh.json"));
         let lock = read_json(&directory.join("nsh.lock"));
         for name in ["nsh-icon", "nsh-icon-lucide"] {
-            assert_eq!(manifest["dependencies"][name], "=0.2.3", "{app}: {name}");
+            assert_eq!(manifest["dependencies"][name], "=0.2.6", "{app}: {name}");
             let entry = lock["packages"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .find(|item| item["name"] == name)
                 .unwrap_or_else(|| panic!("{app}: {name} missing from lock"));
-            assert_eq!(entry["version"], "0.2.3", "{app}: {name}");
+            assert_eq!(entry["version"], "0.2.6", "{app}: {name}");
             assert_eq!(entry["source"], "crates.io", "{app}: {name}");
             assert!(
                 entry.get("path").is_none(),
@@ -480,7 +480,7 @@ fn official_basics_are_imported_directly_without_forwarding_or_duplicate_local_c
         );
     }
     let forward = Regex::new(
-        r#"export\s+(?:type\s+)?(?:\*|\{[\s\S]*?\})\s+from\s+['"]nsh(?:\/base|-longbridge)?['"]"#,
+        r#"export\s+(?:type\s+)?(?:\*|\{[\s\S]*?\})\s+from\s+['"]nsh(?:\/base|-ui)?['"]"#,
     )
     .unwrap();
     let duplicate = Regex::new(
@@ -490,10 +490,7 @@ fn official_basics_are_imported_directly_without_forwarding_or_duplicate_local_c
     for path in walk_sources(&src, &["ts", "tsx"]) {
         let text = fs::read_to_string(&path).unwrap();
         let name = path.file_name().unwrap().to_string_lossy();
-        assert!(
-            !forward.is_match(&text),
-            "{name} must not re-export nsh-longbridge"
-        );
+        assert!(!forward.is_match(&text), "{name} must not re-export nsh-ui");
         assert!(!duplicate.is_match(&text), "{name}");
     }
     let official: BTreeSet<&str> = OFFICIAL.iter().copied().collect();

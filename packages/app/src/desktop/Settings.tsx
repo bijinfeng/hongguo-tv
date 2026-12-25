@@ -1,6 +1,6 @@
 import { signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from 'nsh-longbridge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from 'nsh-ui';
 import { BackButton, Notice, SettingsSectionHeadings, space, UiText } from '../../../ui/src/index';
 import { SettingsContent } from './settings/content';
 import { LoginDialog } from './account/LoginDialog';

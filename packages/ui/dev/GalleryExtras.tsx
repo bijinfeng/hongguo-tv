@@ -1,10 +1,10 @@
 import { Icon } from 'nsh-icon';
-import type { InputRef } from 'nsh-longbridge';
+import type { InputRef } from 'nsh-ui';
 import { CardControl } from '../src';
-import { Avatar, Badge, Card, CardContent, Checkbox, Select, Switch } from 'nsh-longbridge';
+import { Avatar, Badge, Card, CardContent, Checkbox, Select, Switch } from 'nsh-ui';
 import { List, Play, Search, User } from 'nsh-icon-lucide';
 import { type JSX, signal, View } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import {
   CardControls,
   CinemaButton,

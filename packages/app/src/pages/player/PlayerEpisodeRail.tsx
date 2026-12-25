@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Scroll, View } from 'nsh';
-import { Avatar, Badge } from 'nsh-longbridge';
+import { Avatar, Badge } from 'nsh-ui';
 import {
   CinemaButton,
   CinemaText,

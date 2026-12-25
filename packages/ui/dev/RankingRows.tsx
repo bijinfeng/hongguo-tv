@@ -1,4 +1,4 @@
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { batch, Scroll, signal, View, type ViewRef } from 'nsh';
 import { CardControls } from '../src/card-controls';
 import { UiText } from '../src/display';

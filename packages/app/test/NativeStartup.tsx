@@ -1,5 +1,5 @@
 import { cleanup, effect, host, type ImageAsset, signal, Text, untracked, View } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { configureTransport } from '../../core-client/src/index';
 import { createStore } from '../src/store';
 import { progressSession } from '../src/playback';

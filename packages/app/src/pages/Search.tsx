@@ -11,7 +11,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import {
   Controls,
   Notice,

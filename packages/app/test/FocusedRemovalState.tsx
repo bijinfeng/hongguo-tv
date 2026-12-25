@@ -1,4 +1,4 @@
-import { Button, type InputRef } from 'nsh-longbridge';
+import { Button, type InputRef } from 'nsh-ui';
 import { SearchInput, SourceFocus } from '../../ui/src/index';
 import { cleanup, signal, Text, View, type ViewRef } from 'nsh';
 

@@ -1,5 +1,5 @@
 import { cleanup, signal, Text, View } from 'nsh';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { createCategory } from '../src/category';
 import { bindDiagnosticsConsent } from '../src/diagnostics';
 

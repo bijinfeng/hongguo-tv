@@ -1,11 +1,11 @@
 {
-  "name": "Longbridge NSH compatibility",
-  "id": "dev.hongguo.compatibility.longbridge",
+  "name": "NSH UI compatibility",
+  "id": "dev.hongguo.compatibility.nshui",
   "version": "0.0.0",
   "dependencies": {
-    "nsh-longbridge": {
-      "github": "longbridge/nsh-longbridge",
-      "rev": "abffc0390a413a874eb58b302a2d22a7fa09b2ee"
+    "nsh-ui": {
+      "github": "native-shell/nsh-ui",
+      "rev": "eecc489a88380abb39e5d07a77f4a8a261301714"
     }
   }
 }

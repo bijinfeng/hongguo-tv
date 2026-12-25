@@ -6,7 +6,7 @@ import {
   FieldLabel,
   Input as OfficialInput,
   type InputRef,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 
 import { cleanup, effect, type InputHostProps, keymap, signal, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
@@ -43,6 +43,8 @@ export interface RemoteTextEntryProps {
   maxLength?: number;
   /** Autofill purpose, such as a one-time code. */
   autoComplete?: InputHostProps['autoComplete'];
+  /** Native autocorrection; codes, signatures and manifests turn it off. */
+  autoCorrect?: InputHostProps['autoCorrect'];
   /** Composition lifecycle is forwarded without transforming the text. */
   onCompositionChange?: InputHostProps['onCompositionChange'];
   /** Stable automation identifier. */
@@ -122,6 +124,7 @@ function InputFrame(props: RemoteTextEntryProps) {
         keyboardType={props.keyboardType}
         maxLength={props.maxLength}
         autoComplete={props.autoComplete}
+        autoCorrect={props.autoCorrect}
         onCompositionChange={props.onCompositionChange}
         onBlur={() => {
           if (confirm()) editing.set(false);

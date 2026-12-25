@@ -1,4 +1,4 @@
-import type { InputRef } from 'nsh-longbridge';
+import type { InputRef } from 'nsh-ui';
 import { batch, cleanup, effect, lifecycle, resource, signal, untracked, type ViewRef } from 'nsh';
 import type { ProductTarget } from '../../ui/src/index';
 import { createNavStack } from 'nsh/base';

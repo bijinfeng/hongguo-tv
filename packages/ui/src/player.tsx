@@ -18,7 +18,7 @@ import {
   Slider,
   ThemeScope,
   Tooltip,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import { Lock, Play } from 'nsh-icon-lucide';
 import { RemoteFocusScope } from './remote-focus-scope';
 import { safeFrameInsets } from './safe-frame';

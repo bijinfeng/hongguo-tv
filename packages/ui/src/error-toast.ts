@@ -1,5 +1,5 @@
 import { context, effect } from 'nsh';
-import { toast } from 'nsh-longbridge';
+import { toast } from 'nsh-ui';
 
 /** The desktop shell opts into transient errors. Other hosts use contextual feedback. */
 export const ErrorToasts = context(false);

@@ -9,7 +9,7 @@ import {
   Input,
   Select,
   type SelectValue,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 function App() {
   const query = signal('');
   const target = signal<SelectValue>('desktop');

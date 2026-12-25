@@ -1,5 +1,5 @@
 import { mount, signal, Text, View } from 'nsh';
-import { Select } from 'nsh-longbridge';
+import { Select } from 'nsh-ui';
 
 function App() {
   const disabled = signal(false);

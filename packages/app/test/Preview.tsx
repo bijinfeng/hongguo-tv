@@ -1,4 +1,4 @@
-import { Button, type InputRef } from 'nsh-longbridge';
+import { Button, type InputRef } from 'nsh-ui';
 import {
   CinemaButton,
   CinemaControls,

@@ -1,4 +1,4 @@
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { Scroll, signal, View, type ViewRef } from 'nsh';
 import {
   type ProductTarget,

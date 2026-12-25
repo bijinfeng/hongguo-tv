@@ -9,7 +9,7 @@ import {
   Button,
   DropdownMenu,
   DropdownMenuItem,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 
 function App() {
   const shown = signal(false);

@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { Skeleton } from 'nsh-longbridge';
+import { Skeleton } from 'nsh-ui';
 import { SkeletonRegion, space } from '../../../ui/src/index';
 import { cleanup, effect, signal, View, type ViewProps, type ViewRef } from 'nsh';
 

@@ -1,4 +1,4 @@
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { CardControl, CardControls, CardRoot, FilterChoices, PosterCard } from '../../ui/src/index';
 import { keymap, signal, Text, View, type ViewRef } from 'nsh';
 

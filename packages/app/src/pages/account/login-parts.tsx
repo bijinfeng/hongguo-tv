@@ -9,7 +9,7 @@ import {
   Field,
   FieldError,
   FieldLabel,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import {
   ContentArrival,
   ErrorToasts,
@@ -96,6 +96,7 @@ export function LoginPhoneFields(
           value={props.view.phone}
           keyboardType='phone-pad'
           autoComplete='tel'
+          autoCorrect={false}
           maxLength={13}
           disabled={props.blocked}
           invalid={!!phoneError()}
@@ -122,6 +123,7 @@ export function LoginPhoneFields(
               value={props.view.code}
               keyboardType='number-pad'
               autoComplete='one-time-code'
+              autoCorrect={false}
               maxLength={8}
               disabled={props.blocked}
               invalid={!!codeError()}
@@ -195,7 +197,7 @@ export function LoginCancel(props: Pick<LoginDialogProps, 'flow'> & { class?: st
 export function LoginFeedback(props: Pick<LoginDialogProps, 'failure' | 'view' | 'onRetry'>) {
   return (
     <If when={props.failure && !props.view.errorField}>
-      {/* The current Longbridge modal does not reliably expose its borrowed Toaster. */}
+      {/* The current nsh-ui modal does not reliably expose its borrowed Toaster. */}
       <ErrorToasts.Provider value={false}>
         <Notice
           error

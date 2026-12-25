@@ -8,7 +8,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import {
   ContentArrival,
   controlMetrics,

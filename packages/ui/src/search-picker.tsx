@@ -10,7 +10,7 @@ import {
   type ViewRef,
 } from 'nsh';
 import { t } from 'nsh/i18n';
-import { Button } from 'nsh-longbridge';
+import { Button } from 'nsh-ui';
 import { CardControls, useCardControl } from './card-controls';
 
 import { border, controlMetrics, focusClass, focusTextClass, radius, space } from './foundation';

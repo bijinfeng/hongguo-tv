@@ -7,7 +7,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from 'nsh-longbridge';
+} from 'nsh-ui';
 import { Icon } from 'nsh-icon';
 import { focusClass, space } from '../../ui/src/index';
 import { Bell, BellRing, CalendarDays } from 'nsh-icon-lucide';
