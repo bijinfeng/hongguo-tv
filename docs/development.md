@@ -81,7 +81,7 @@ cargo xtask host live-history web --anonymous-live --provider hema
 cargo xtask host live-playback web --anonymous-live --provider hema
 ```
 
-`macos` 在 `apps/harness` 里用原生窗口跑 HTTP 入口，不是 Desktop native；`web` 用 Chromium 和精确 Origin。`live-playback` 只验真实搜索→详情→播放／暂停／seek／切集→返回→重启 Rust API 续播，记录首帧、检查点与恢复位置，不覆盖历史管理／统计重置；`live-history` 的 `--provider` 可选 `hongguo|hema|xifan`（默认 `hongguo`）；当前真实红果 `play/info` 可能返回 `PLAYBACK_SOURCE_EMPTY`，真实播放／历史／统计流程可用 `--provider hema` 或 `xifan`。历史来自实际媒体进度并核对持久结果；每段结果和整轮结果分别记录，重试恢复不抹去原失败。当前证明了哪些流程查功能台账，勿从命令存在推断通过。真实 runner 每次 API 启动保留独立 stderr，附件位置在 `result.json` 的 `apiStarts[].diagnostics`；诊断只记安全阶段／来源／错误分类。原生专项诊断需 `NSH_VERBOSE=1`。不得记录签名媒体 URL、凭据或原始敏感错误；准备成功也不代替实际解码／播放。
+`macos` 在 `apps/harness` 里用原生窗口跑 HTTP 入口，不是 Desktop native；`web` 用 Chromium 和精确 Origin（Linux 可用 `HONGGUO_LIVE_BROWSER=/usr/bin/google-chrome` 指定浏览器）。`live-playback` 只验真实搜索→详情→播放／暂停／seek／切集→返回→重启 Rust API 续播，记录首帧、检查点与恢复位置，不覆盖历史管理／统计重置；`live-history` 的 `--provider` 可选 `hongguo|hema|xifan`（默认 `hongguo`）；真实红果播放已恢复，间歇性上游空响应仍按既有有限回退重试，也可用 `--provider hema` 或 `xifan` 做对照。历史来自实际媒体进度并核对持久结果；每段结果和整轮结果分别记录，重试恢复不抹去原失败。当前证明了哪些流程查功能台账，勿从命令存在推断通过。真实 runner 每次 API 启动保留独立 stderr，附件位置在 `result.json` 的 `apiStarts[].diagnostics`；诊断只记安全阶段／来源／错误分类。原生专项诊断需 `NSH_VERBOSE=1`。不得记录签名媒体 URL、凭据或原始敏感错误；准备成功也不代替实际解码／播放。
 
 ### TV 定向验证
 

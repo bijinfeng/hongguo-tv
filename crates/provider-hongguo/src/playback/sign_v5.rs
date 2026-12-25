@@ -10,9 +10,13 @@ use super::{
 };
 use base64::{Engine, engine::general_purpose};
 use reqwest::header::{HeaderMap, HeaderValue};
+use ring::digest as ring_digest;
 use std::{
     collections::BTreeMap,
-    sync::{Mutex, OnceLock},
+    sync::{
+        Mutex, OnceLock,
+        atomic::{AtomicI64, Ordering},
+    },
 };
 
 include!("sign_v5/tables.rs");
@@ -118,6 +122,16 @@ fn sint(out: &mut Vec<u8>, field: u64, n: i64) {
     varint(out, ((n as u64) << 1) ^ ((n >> 63) as u64));
 }
 
+fn empty_field(out: &mut Vec<u8>, field: u64) {
+    varint(out, (field << 3) | 2);
+    varint(out, 0);
+}
+
+fn float32(out: &mut Vec<u8>, field: u64, value: f32) {
+    varint(out, (field << 3) | 5);
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
 fn request_proto(
     query: &BTreeMap<String, String>,
     ts: u32,
@@ -172,6 +186,134 @@ fn request_proto(
         &mut p,
         24,
         r#"{"cmr":16777216,"cmr2":16777216,"un_h":11,"vpn":0,"kd":0,"dyn":"","do":1,"tk":true}"#,
+    );
+    p
+}
+
+/// MyDouyin-compatible device envelope for the refreshed v5 profile.
+fn my_douyin_device(
+    query: &BTreeMap<String, String>,
+    ts: u32,
+    nonce: u32,
+    process: &DouyinProcess,
+) -> Vec<u8> {
+    let get = |name: &str| query.get(name).map(String::as_str).unwrap_or("");
+    let device_id = get("device_id");
+    let mut material = b"medusa-device\0".to_vec();
+    material.extend_from_slice(device_id.as_bytes());
+    let digest = ring_digest::digest(&ring_digest::SHA256, &material);
+    let hash = digest.as_ref();
+    let pick = |i: usize, n: u32| -> u32 {
+        u32::from_le_bytes(hash[i * 4..i * 4 + 4].try_into().expect("four-byte word")) % n
+    };
+    let storage_base = [106.83, 108.57, 229.36, 233.91, 487.62][pick(0, 5) as usize];
+    let storage = (storage_base + f64::from((f64::from(pick(1, 400)) / 1000.0) as f32)) as f32;
+    let memory_base = [5.37, 7.42, 11.18, 15.07][pick(2, 4) as usize];
+    let memory = (memory_base + f64::from((f64::from(pick(3, 90)) / 1000.0) as f32)) as f32;
+    let install = 1_795_440_816_000i64 - 86_400_000 - i64::from(pick(4, 20 * 86_400_000));
+    let storage_part = (f64::from(storage)
+        * f64::from((0.25 + f64::from((f64::from(pick(5, 500)) / 1000.0) as f32)) as f32))
+        as f32;
+    let now_ms = i64::from(ts) * 1000 + i64::from(nonce % 1000);
+    let mut device = Vec::new();
+    sint(&mut device, 1, 1);
+    text(&mut device, 3, "8662");
+    text(&mut device, 4, device_id);
+    text(&mut device, 5, "!notset!");
+    text(&mut device, 6, "!noperm!");
+    sint(&mut device, 7, -888888);
+    sint(&mut device, 8, -888888);
+    sint(&mut device, 9, 2);
+    sint(&mut device, 10, -888888);
+    text(&mut device, 11, "!notset!");
+    text(&mut device, 12, "Asia/Shanghai,8");
+    text(&mut device, 13, "zh_CN");
+    sint(&mut device, 14, 8);
+    float32(&mut device, 16, storage);
+    float32(&mut device, 17, storage_part);
+    float32(&mut device, 18, memory);
+    float32(
+        &mut device,
+        19,
+        (0.35 + f64::from((f64::from(pick(6, 900)) / 1000.0) as f32)) as f32,
+    );
+    float32(&mut device, 20, (f64::from(storage) * 2.0) as f32);
+    float32(&mut device, 21, (f64::from(storage_part) * 2.0) as f32);
+    text(&mut device, 22, get("os_version"));
+    sint(&mut device, 23, 60);
+    sint(&mut device, 24, 10);
+    sint(&mut device, 25, install);
+    sint(&mut device, 26, process.started + 540);
+    sint(&mut device, 27, install);
+    sint(&mut device, 28, now_ms);
+    sint(&mut device, 29, 1);
+    text(&mut device, 30, get("device_type"));
+    text(&mut device, 31, get("device_brand"));
+    text(&mut device, 32, "!notset!");
+    text(&mut device, 33, "!notset!");
+    text(&mut device, 34, "!notset!");
+    text(&mut device, 35, get("device_brand"));
+    text(&mut device, 36, "!notset!");
+    sint(&mut device, 38, 3);
+    sint(&mut device, 40, process.started);
+    device
+}
+
+fn my_douyin_proto(
+    query: &BTreeMap<String, String>,
+    ts: u32,
+    nonce: u32,
+    q: &[u8; 32],
+    digest: &[u8; 20],
+    process: &DouyinProcess,
+) -> Vec<u8> {
+    let get = |name: &str| query.get(name).map(String::as_str).unwrap_or("");
+    let device = my_douyin_device(query, ts, nonce, process);
+    let mut env = Vec::new();
+    let uptime = (i64::from(ts) - process.started / 1000).max(1);
+    sint(&mut env, 1, uptime);
+    text(&mut env, 6, "v04.10.03.04-bugfix");
+    sint(&mut env, 7, process.pid);
+    text(&mut env, 8, get("channel"));
+    blob(&mut env, 12, &device);
+    empty_field(&mut env, 13);
+    text(&mut env, 14, get("version_name"));
+    sint(&mut env, 15, process.ppid);
+    sint(&mut env, 18, i64::from(ts) + 766_353_820);
+    sint(&mut env, 19, i64::from(ts) + 16);
+    sint(&mut env, 20, i64::from(ts) - 1_072_050_540);
+    let mut counters = Vec::new();
+    sint(
+        &mut counters,
+        1,
+        process.counter.fetch_add(1, Ordering::SeqCst) + 1,
+    );
+    sint(&mut counters, 2, 5);
+    sint(&mut counters, 3, 694_367);
+    sint(&mut counters, 5, 694_367);
+    let mut p = Vec::new();
+    blob(&mut p, 1, &unhex(MAGIC));
+    sint(&mut p, 2, 5);
+    sint(&mut p, 3, i64::from(nonce & 0x7fff_ffff));
+    text(&mut p, 4, "8662");
+    text(&mut p, 5, get("device_id"));
+    text(&mut p, 6, LICENSE);
+    text(&mut p, 7, get("version_name"));
+    text(&mut p, 8, "v04.10.03-ml-android");
+    sint(&mut p, 9, 0x040a0300);
+    blob(&mut p, 10, &[0; 8]);
+    sint(&mut p, 12, i64::from(ts));
+    blob(&mut p, 13, digest);
+    blob(&mut p, 14, &q[..6]);
+    blob(&mut p, 15, &counters);
+    sint(&mut p, 17, i64::from(ts));
+    text(&mut p, 20, "none");
+    sint(&mut p, 21, 369);
+    blob(&mut p, 23, &env);
+    text(
+        &mut p,
+        24,
+        r#"{"cmr":16777216,"cmr2":16777216,"un_h":2398682137,"vpn":0,"sts":27,"kd":0,"fkd":1963693275,"pd":1442983616,"lp":"2|520830913092|521433182354|2078052786776|1081701896","fl":"0|0|2523408538|2586339478|997724116|0|0|0|0|606600138","dyn":"","do":0,"tk":true}"#,
     );
     p
 }
@@ -321,6 +463,29 @@ fn medusa(
 ) -> Result<String, PlaybackError> {
     let digest = f13(q, m, ts);
     let message = request_proto(query, ts, nonce[0], q, &digest, process);
+    medusa_message(&message, ts, q, &digest, nonce)
+}
+
+fn medusa_douyin(
+    query: &BTreeMap<String, String>,
+    ts: u32,
+    q: &[u8; 32],
+    m: &[u8; 16],
+    nonce: [u32; 3],
+    process: &DouyinProcess,
+) -> Result<String, PlaybackError> {
+    let digest = f13(q, m, ts);
+    let message = my_douyin_proto(query, ts, nonce[0], q, &digest, process);
+    medusa_message(&message, ts, q, &digest, nonce)
+}
+
+fn medusa_message(
+    message: &[u8],
+    ts: u32,
+    q: &[u8; 32],
+    digest: &[u8; 20],
+    nonce: [u32; 3],
+) -> Result<String, PlaybackError> {
     let key_bytes = unhex(KEY);
     let mut key_input = key_bytes.clone();
     key_input.extend_from_slice(&le_bytes(nonce[1]));
@@ -329,7 +494,7 @@ fn medusa(
     let high = (nonce[1] >> 16) & 255;
     let seed = le_bytes(!(((high << 11) | (nonce[1] >> 24)) ^ (high >> 5) ^ high));
     let mut p = vec![0u8; 8];
-    p.extend_from_slice(&xm_xor(&message, &key));
+    p.extend_from_slice(&xm_xor(message, &key));
     p.reverse();
     for (i, byte) in p.iter_mut().enumerate() {
         *byte ^= seed[(!i) & 3];
@@ -409,6 +574,39 @@ const QUERY_ORDER: [&str; 14] = [
     "cdid",
     "device_id",
     "_rticket",
+];
+
+/// MyDouyin profile query order; `_rticket` follows `ssmix`.
+const DOUYIN_QUERY_ORDER: [&str; 29] = [
+    "device_platform",
+    "os",
+    "ssmix",
+    "_rticket",
+    "cdid",
+    "channel",
+    "aid",
+    "app_name",
+    "version_code",
+    "version_name",
+    "manifest_version_code",
+    "update_version_code",
+    "resolution",
+    "dpi",
+    "device_type",
+    "device_brand",
+    "language",
+    "os_api",
+    "os_version",
+    "ac",
+    "host_abi",
+    "dragon_device_type",
+    "pv_player",
+    "compliance_status",
+    "need_personal_recommend",
+    "player_so_load",
+    "is_android_pad_screen",
+    "iid",
+    "device_id",
 ];
 
 /// The tab GET's fixed field order: the shared device profile, then the tab query.
@@ -508,6 +706,37 @@ pub(super) fn process() -> &'static Process {
         .expect("playback v5 process identity")
 }
 
+/// Process-stable values for the MyDouyin v5 envelope; the request counter advances per signature.
+pub(super) struct DouyinProcess {
+    started: i64,
+    pid: i64,
+    ppid: i64,
+    counter: AtomicI64,
+}
+
+impl DouyinProcess {
+    fn new() -> Result<Self, PlaybackError> {
+        let random_u32 = || -> Result<u32, PlaybackError> { Ok(u32::from_le_bytes(random()?)) };
+        Ok(Self {
+            started: i64::try_from(timestamp()?).unwrap_or(0),
+            pid: 3000 + i64::from(random_u32()? % 25_000),
+            ppid: 500 + i64::from(random_u32()? % 700),
+            counter: AtomicI64::new(20 + i64::from(random_u32()? % 100)),
+        })
+    }
+}
+
+/// Shared MyDouyin process values for all anonymous v5 fallback requests.
+pub(super) fn douyin_process() -> &'static DouyinProcess {
+    static PROCESS: OnceLock<Option<DouyinProcess>> = OnceLock::new();
+    static LOCK: Mutex<()> = Mutex::new(());
+    let _guard = LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    PROCESS
+        .get_or_init(|| DouyinProcess::new().ok())
+        .as_ref()
+        .expect("playback douyin process identity")
+}
+
 /// Solved query parts: raw query, ticket, timestamp, `sm3(query)` and `md5(body)`.
 type Solved = (String, u64, u32, [u8; 32], [u8; 16]);
 
@@ -559,6 +788,32 @@ pub(super) fn sign(
         (
             "x-medusa",
             medusa(query, ts, &q, &m, [nonce[0], nonce[1], nonce[2]], process)?,
+        ),
+        ("x-ss-stub", hex(&m).to_ascii_uppercase()),
+    ])?;
+    Ok((raw, headers))
+}
+
+/// Signed MyDouyin mobile-v5 fallback request parts. The caller adds transport headers.
+pub(super) fn sign_douyin(
+    query: &BTreeMap<String, String>,
+    body: &[u8],
+    stamp: u64,
+    process: &DouyinProcess,
+    nonce: [u32; 4],
+) -> Result<(String, HeaderMap), PlaybackError> {
+    let (raw, _ticket, ts, q, m) = solve(&DOUYIN_QUERY_ORDER, query, body, stamp)?;
+    let masked = [
+        nonce[0] & 0x7fff_ffff,
+        nonce[1] & 0x7fff_ffff,
+        nonce[2] & 0x7fff_ffff,
+    ];
+    let headers = signed_headers([
+        ("x-khronos", ts.to_string()),
+        ("x-helios", helios(ts, nonce[3])),
+        (
+            "x-medusa",
+            medusa_douyin(query, ts, &q, &m, masked, process)?,
         ),
         ("x-ss-stub", hex(&m).to_ascii_uppercase()),
     ])?;

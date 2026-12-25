@@ -96,6 +96,16 @@ impl PlaybackClient {
             .unwrap_or(false)
     }
 
+    /// Borrow an already-ready identity without starting registration or refreshing it.
+    pub(super) fn cached_identity(&self, profile: Profile) -> Option<Identity> {
+        let state = self.caches[profile as usize].state.lock().ok()?;
+        state
+            .ready
+            .as_ref()
+            .filter(|(_, until)| Instant::now() < *until)
+            .map(|(identity, _)| identity.clone())
+    }
+
     /// Initialize TLS and three finite of short-lived anonymous identity slots.
     pub fn new() -> Result<Self, PlaybackError> {
         Self::build(None)
