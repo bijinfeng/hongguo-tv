@@ -86,6 +86,7 @@ jobs:
     outputs:
       rust: ${{ steps.select.outputs.rust }}
       desktop: ${{ steps.select.outputs.desktop }}
+      titlebar: ${{ steps.select.outputs.titlebar }}
       tv: ${{ steps.select.outputs.tv }}
       android: ${{ steps.select.outputs.android }}
       security: ${{ steps.select.outputs.security }}
@@ -266,17 +267,19 @@ jobs:
           # per pull request would evict itself before the next run could restore it.
           save-if: ${{ github.ref == 'refs/heads/master' }}
       # The stable key above cannot refresh an immutable cache, so the app's Rust artifacts
-      # stayed at the generation that first wrote the key. This entry hashes the Rust inputs: a
-      # TSX-only change restores the last master build, while a Rust change falls back to the
-      # previous generation through `restore-keys` and rebuilds only the changed crates. The
-      # entry job saves it on master and the same row restores it on the next run.
+      # stayed at the generation that first wrote the key. This entry hashes the Rust inputs and
+      # now also keeps the foreground title bar host's reusable Rust deps/rlibs beside the
+      # headless runner. v2 moves the key because the old entries held only the headless build;
+      # v2 falls back to the old generation until master has written the upgraded entry.
       - id: desktop-target
         if: matrix.target == 'desktop' && matrix.os == 'macos-15'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}/apps/desktop/target
-          key: macos-desktop-target-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/**', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**') }}
-          restore-keys: macos-desktop-target-
+          key: macos-desktop-target-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/**', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**') }}
+          restore-keys: |
+            macos-desktop-target-v2-
+            macos-desktop-target-
       # Installs the pinned toolchain from rust-toolchain.toml before nsh reaches for cargo.
       - run: rustup show active-toolchain
       # `App.tsx` imports the gitignored `runtime.generated.json`; without it every test fails
@@ -328,27 +331,30 @@ jobs:
             exit 1
           fi
           echo "Cached build artifact: $found"
-      # A prefix hit (older Rust source) still needs the new generation saved; an exact hit does
-      # not. PR runs only restore, so the cache generations stay master-owned and bounded.
-      - if: matrix.target == 'desktop' && matrix.os == 'macos-15' && github.ref == 'refs/heads/master' && steps.desktop-target.outputs.cache-hit != 'true'
+      # The native title bar suite must open a real macOS window, so `nsh test --foreground`
+      # builds a development host. The cache keeps its reusable Rust deps/rlibs, while the host
+      # executable itself is removed before and after the run so TSX changes always bundle and
+      # relink the current host. Path selection skips this host for changes that cannot reach it.
+      - name: Native title bar host
+        id: titlebar
+        if: matrix.target == 'desktop' && matrix.os == 'macos-15' && needs.checks.outputs.titlebar == 'true'
+        run: |
+          set -euo pipefail
+          rm -f apps/desktop/target/debug/nsh-app-*-macos-host*
+          trap 'rm -f apps/desktop/target/debug/nsh-app-*-macos-host*' EXIT
+          cargo xtask host titlebar
+      # Save after the foreground host so master caches both runners' Rust outputs together. A
+      # skipped title bar run must not pin a headless-only target to the upgraded key; an exact
+      # hit needs no save either. PR runs only restore, so generations stay master-owned.
+      - name: Save macOS desktop target cache
+        if: matrix.target == 'desktop' && matrix.os == 'macos-15' && github.ref == 'refs/heads/master' && steps.desktop-target.outputs.cache-hit != 'true' && steps.titlebar.outcome == 'success'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         # A concurrent master run may have saved the same key first; caching is best effort and
         # must never turn a green behavior suite red.
         continue-on-error: true
         with:
           path: ${{ github.workspace }}/apps/desktop/target
-          key: macos-desktop-target-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/**', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**') }}
-      # The native title bar suite must open a real macOS window, so `nsh test --foreground`
-      # builds a development host. That host is a different artifact from the headless runner
-      # the behavior suite builds, so the cached target may carry one from an older TSX bundle:
-      # remove the binary and relink the current one, keeping the cached Rust deps and rlibs.
-      # The step runs after the cache save so the saved target holds only the headless build.
-      - name: Native title bar host
-        if: matrix.target == 'desktop' && matrix.os == 'macos-15'
-        run: |
-          set -euo pipefail
-          rm -f apps/desktop/target/debug/nsh-app-*-macos-host*
-          cargo xtask host titlebar
+          key: macos-desktop-target-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/**', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**') }}
   android:
     needs: [checks]
     if: needs.checks.outputs.android == 'true'

@@ -24,6 +24,7 @@ fn repository_git(args: &[&str], cwd: &Path) -> Result<std::process::Output> {
 pub struct Selection {
     pub rust: bool,
     pub desktop: bool,
+    pub titlebar: bool,
     pub tv: bool,
     pub android: bool,
     pub security: bool,
@@ -34,6 +35,7 @@ impl Selection {
     pub const ALL: Self = Self {
         rust: true,
         desktop: true,
+        titlebar: true,
         tv: true,
         android: true,
         security: true,
@@ -42,6 +44,7 @@ impl Selection {
     pub const NONE: Self = Self {
         rust: false,
         desktop: false,
+        titlebar: false,
         tv: false,
         android: false,
         security: false,
@@ -52,6 +55,7 @@ impl Selection {
         Self {
             rust: self.rust || other.rust,
             desktop: self.desktop || other.desktop,
+            titlebar: self.titlebar || other.titlebar,
             tv: self.tv || other.tv,
             android: self.android || other.android,
             security: self.security || other.security,
@@ -179,6 +183,34 @@ fn is_shared_ui(path: &str) -> bool {
         || path == "packages/ui/tokens.generated.ts"
 }
 
+fn is_titlebar_input(path: &str) -> bool {
+    matches_any(
+        path,
+        &[
+            "apps/desktop/App.test.tsx",
+            "apps/desktop/App.tsx",
+            "apps/desktop/Preview.tsx",
+            "apps/desktop/assets/",
+            "apps/desktop/nsh.json",
+            "apps/desktop/nsh.lock",
+            "packages/app/src/desktop/App.tsx",
+            "packages/app/src/desktop/DesktopShell.tsx",
+            "packages/app/src/desktop/TitleBar.tsx",
+            "packages/app/src/desktop/Topbar.tsx",
+            "packages/app/src/desktop/index.ts",
+            "packages/app/src/desktop/title-bar-metrics.ts",
+            "packages/app/src/shell/ContentColumn.tsx",
+            "packages/app/test/title-bar.tsx",
+            "packages/ui/src/branding.tsx",
+            "packages/ui/src/foundation.ts",
+            "packages/ui/src/index.tsx",
+            "packages/ui/src/typography.ts",
+            "packages/ui/theme.json",
+            "packages/ui/tokens.generated.ts",
+        ],
+    )
+}
+
 pub fn classify(path: &str) -> Option<Selection> {
     let normalized = normalize_path(path);
     if normalized.is_empty() {
@@ -234,6 +266,7 @@ pub fn classify(path: &str) -> Option<Selection> {
     if is_shared_ui(&normalized) {
         return Some(Selection {
             desktop: true,
+            titlebar: is_titlebar_input(&normalized),
             tv: true,
             ui: true,
             ..Selection::NONE
@@ -249,6 +282,7 @@ pub fn classify(path: &str) -> Option<Selection> {
         return match owner {
             "desktop" => Some(Selection {
                 desktop: true,
+                titlebar: is_titlebar_input(&normalized),
                 ui: true,
                 ..Selection::NONE
             }),
@@ -263,6 +297,7 @@ pub fn classify(path: &str) -> Option<Selection> {
     if normalized.starts_with("apps/desktop/") {
         return Some(Selection {
             desktop: true,
+            titlebar: is_titlebar_input(&normalized),
             ui: true,
             ..Selection::NONE
         });
@@ -518,7 +553,13 @@ fn verdicts_for_paths(
             if manifest_path(path) {
                 if let Some(base) = base {
                     if version_only_manifest(base, head, path, cwd) {
-                        classify(path)
+                        let mut selection = classify(path);
+                        if path == "apps/desktop/nsh.json" {
+                            if let Some(selection) = selection.as_mut() {
+                                selection.titlebar = false;
+                            }
+                        }
+                        selection
                     } else {
                         None
                     }
@@ -576,6 +617,7 @@ fn jobs(args: CiJobsArgs) -> Result<()> {
     let outputs = [
         ("rust", selection.rust.to_string()),
         ("desktop", selection.desktop.to_string()),
+        ("titlebar", selection.titlebar.to_string()),
         ("tv", selection.tv.to_string()),
         ("android", selection.android.to_string()),
         ("security", selection.security.to_string()),
@@ -595,6 +637,7 @@ fn jobs(args: CiJobsArgs) -> Result<()> {
     let report = json!({
         "rust": selection.rust,
         "desktop": selection.desktop,
+        "titlebar": selection.titlebar,
         "tv": selection.tv,
         "android": selection.android,
         "security": selection.security,
@@ -718,6 +761,7 @@ mod tests {
         json!({
             "rust": "true",
             "desktop": "true",
+            "titlebar": "true",
             "tv": "true",
             "android": "true",
             "security": "true",
@@ -730,6 +774,7 @@ mod tests {
         json!({
             "rust": "false",
             "desktop": "false",
+            "titlebar": "false",
             "tv": "false",
             "android": "false",
             "security": "false",
@@ -832,6 +877,7 @@ mod tests {
             classify("apps/desktop/App.test.tsx"),
             Some(Selection {
                 desktop: true,
+                titlebar: true,
                 ui: true,
                 ..Selection::NONE
             })
@@ -876,6 +922,66 @@ mod tests {
                 ..Selection::NONE
             })
         );
+    }
+
+    #[test]
+    fn native_titlebar_host_is_gated_to_titlebar_inputs() {
+        for path in [
+            "apps/desktop/App.tsx",
+            "apps/desktop/Preview.tsx",
+            "apps/desktop/nsh.json",
+            "apps/desktop/nsh.lock",
+            "packages/app/src/desktop/App.tsx",
+            "packages/app/src/desktop/DesktopShell.tsx",
+            "packages/app/src/desktop/TitleBar.tsx",
+            "packages/app/src/desktop/Topbar.tsx",
+            "packages/app/src/desktop/index.ts",
+            "packages/app/src/desktop/title-bar-metrics.ts",
+            "packages/ui/src/branding.tsx",
+            "packages/ui/src/foundation.ts",
+            "packages/ui/src/index.tsx",
+            "packages/ui/src/typography.ts",
+            "packages/ui/theme.json",
+        ] {
+            let selection = classify(path).unwrap_or_else(|| panic!("{path} must classify"));
+            assert!(
+                selection.titlebar,
+                "{path} must select the native title bar host"
+            );
+            assert!(
+                selection.desktop,
+                "{path} must keep the desktop entry that owns the native host"
+            );
+        }
+        for path in [
+            "apps/desktop/locales/pages.yml",
+            "packages/app/src/desktop/AccountButton.tsx",
+            "packages/app/src/desktop/Sidebar.tsx",
+            "packages/app/src/desktop/sidebar-metrics.ts",
+            "packages/ui/src/player.tsx",
+        ] {
+            let selection = classify(path).unwrap_or_else(|| panic!("{path} must classify"));
+            assert!(
+                !selection.titlebar,
+                "{path} must not select the native title bar host"
+            );
+        }
+        for path in [
+            "packages/app/src/SearchForm.tsx",
+            "packages/app/src/shell/ContentColumn.tsx",
+            "packages/app/test/title-bar.tsx",
+        ] {
+            let selection = select(&[path.to_string()]);
+            assert_eq!(
+                selection,
+                Selection::ALL,
+                "{path} must keep the full matrix"
+            );
+            assert!(
+                selection.titlebar,
+                "{path} must keep the native title bar host"
+            );
+        }
     }
 
     #[test]
@@ -987,6 +1093,7 @@ mod tests {
             "apps/harness/App.tsx",
             "packages/ui/src/player.tsx",
             "packages/app/src/desktop/pages/Home.tsx",
+            "packages/app/src/desktop/TitleBar.tsx",
             "packages/app/src/tv/pages/Search.tsx",
             "apps/desktop/native/src/lib.rs",
             "contracts/fixtures/playback/manifest.json",
@@ -1000,6 +1107,10 @@ mod tests {
                 !selection.desktop || selection.ui,
                 "{path}: desktop selection must include ui"
             );
+            assert!(
+                !selection.titlebar || selection.desktop,
+                "{path}: titlebar selection must keep the desktop entry"
+            );
             assert_eq!(
                 selection.security, selection.rust,
                 "{path}: security and rust must be selected together"
@@ -1008,6 +1119,7 @@ mod tests {
         assert!(classified >= 10);
         for selection in [Selection::ALL, Selection::NONE] {
             assert!(!selection.desktop || selection.ui);
+            assert!(!selection.titlebar || selection.desktop);
             assert_eq!(selection.security, selection.rust);
         }
     }
@@ -1072,8 +1184,13 @@ mod tests {
         .unwrap();
         git(dir.path(), &["add", "-A"]);
         git(dir.path(), &["commit", "-m", "bump"]);
+        let bump = select_jobs(Some(&base), "HEAD", dir.path()).0;
+        assert!(
+            !bump.titlebar,
+            "a version-only bump cannot change the title bar"
+        );
         assert_eq!(
-            select_jobs(Some(&base), "HEAD", dir.path()).0,
+            bump,
             Selection {
                 desktop: true,
                 ui: true,
