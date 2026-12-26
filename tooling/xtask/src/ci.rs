@@ -696,6 +696,7 @@ fn jobs(args: CiJobsArgs) -> Result<()> {
 pub struct GateInput {
     pub results: BTreeMap<String, String>,
     pub selection: Value,
+    pub macos_skipped: bool,
 }
 
 pub fn evaluate_gate(input: &GateInput) -> Result<()> {
@@ -721,6 +722,13 @@ pub fn evaluate_gate(input: &GateInput) -> Result<()> {
         if actual != "success" {
             bail!("{always} must succeed, found {actual}");
         }
+    }
+    let queue = result("macos-queue")?;
+    if !matches!(queue, "success" | "skipped") {
+        bail!("macos-queue must succeed or be skipped, found {queue}");
+    }
+    if input.macos_skipped && queue != "success" {
+        bail!("macos-queue reported a skip without succeeding, found {queue}");
     }
     for scoped in ["rust", "workspace", "android", "ui", "mobile"] {
         let needed = match scoped {
@@ -753,12 +761,21 @@ pub fn evaluate_gate(input: &GateInput) -> Result<()> {
             .is_some_and(|rows| !rows.is_empty()),
         Some(other) => bail!("SELECTION.entry has unsupported type: {other}"),
     };
-    let expected_entry = if entry_needed { "success" } else { "skipped" };
     let actual_entry = result("entry")?;
-    if actual_entry != expected_entry {
-        bail!(
-            "entry must be {expected_entry} (targets_needed={entry_needed}), found {actual_entry}"
-        );
+    if entry_needed {
+        if actual_entry != "success" && !(input.macos_skipped && actual_entry == "cancelled") {
+            let expected = if input.macos_skipped {
+                "success or cancelled"
+            } else {
+                "success"
+            };
+            bail!(
+                "entry must be {expected} (targets_needed={entry_needed}, macos_skipped={}), found {actual_entry}",
+                input.macos_skipped
+            );
+        }
+    } else if actual_entry != "skipped" {
+        bail!("entry must be skipped (targets_needed={entry_needed}), found {actual_entry}");
     }
     Ok(())
 }
@@ -769,6 +786,7 @@ fn gate() -> Result<()> {
         "rust",
         "workspace",
         "entry",
+        "macos-queue",
         "android",
         "ui",
         "mobile",
@@ -789,7 +807,12 @@ fn gate() -> Result<()> {
         &selection_text
     })
     .with_context(|| "SELECTION is not valid JSON")?;
-    evaluate_gate(&GateInput { results, selection })?;
+    let macos_skipped = env::var("MACOS_QUEUE_SKIPPED").is_ok_and(|value| value == "true");
+    evaluate_gate(&GateInput {
+        results,
+        selection,
+        macos_skipped,
+    })?;
     println!("every applicable gate passed");
     Ok(())
 }
@@ -834,6 +857,7 @@ mod tests {
             "rust",
             "workspace",
             "entry",
+            "macos-queue",
             "android",
             "ui",
             "mobile",
@@ -1296,15 +1320,25 @@ mod tests {
         evaluate_gate(&GateInput {
             results: passed(),
             selection: full(),
+            macos_skipped: false,
         })
         .unwrap();
         let mut results = passed();
-        for job in ["rust", "workspace", "entry", "android", "ui", "mobile"] {
+        for job in [
+            "rust",
+            "workspace",
+            "entry",
+            "macos-queue",
+            "android",
+            "ui",
+            "mobile",
+        ] {
             results.insert(job.to_string(), "skipped".to_string());
         }
         evaluate_gate(&GateInput {
             results: results.clone(),
             selection: docs(),
+            macos_skipped: false,
         })
         .unwrap();
         let mut explicit_empty = docs();
@@ -1312,6 +1346,7 @@ mod tests {
         evaluate_gate(&GateInput {
             results,
             selection: explicit_empty,
+            macos_skipped: false,
         })
         .unwrap();
     }
@@ -1324,6 +1359,7 @@ mod tests {
             evaluate_gate(&GateInput {
                 results: skipped,
                 selection: full(),
+                macos_skipped: false,
             })
             .is_err()
         );
@@ -1334,6 +1370,7 @@ mod tests {
             evaluate_gate(&GateInput {
                 results: failed,
                 selection: full(),
+                macos_skipped: false,
             })
             .is_err()
         );
@@ -1344,6 +1381,7 @@ mod tests {
             evaluate_gate(&GateInput {
                 results: missing,
                 selection: full(),
+                macos_skipped: false,
             })
             .is_err()
         );
@@ -1352,6 +1390,7 @@ mod tests {
             evaluate_gate(&GateInput {
                 results: passed(),
                 selection: docs(),
+                macos_skipped: false,
             })
             .is_err()
         );
@@ -1375,10 +1414,18 @@ mod tests {
         evaluate_gate(&GateInput {
             results: results.clone(),
             selection: selection.clone(),
+            macos_skipped: false,
         })
         .unwrap();
         results.insert("android".to_string(), "skipped".to_string());
-        assert!(evaluate_gate(&GateInput { results, selection }).is_err());
+        assert!(
+            evaluate_gate(&GateInput {
+                results,
+                selection,
+                macos_skipped: false,
+            })
+            .is_err()
+        );
     }
 
     #[test]
@@ -1392,18 +1439,27 @@ mod tests {
         evaluate_gate(&GateInput {
             results: results.clone(),
             selection: selection.clone(),
+            macos_skipped: false,
         })
         .unwrap();
         results.insert("mobile".to_string(), "skipped".to_string());
         assert!(
             evaluate_gate(&GateInput {
                 results: results.clone(),
-                selection: selection.clone()
+                selection: selection.clone(),
+                macos_skipped: false,
             })
             .is_err()
         );
         results.remove("mobile");
-        assert!(evaluate_gate(&GateInput { results, selection }).is_err());
+        assert!(
+            evaluate_gate(&GateInput {
+                results,
+                selection,
+                macos_skipped: false,
+            })
+            .is_err()
+        );
     }
 
     #[test]
@@ -1424,9 +1480,48 @@ mod tests {
         evaluate_gate(&GateInput {
             results: results.clone(),
             selection: selection.clone(),
+            macos_skipped: false,
         })
         .unwrap();
         results.insert("workspace".to_string(), "skipped".to_string());
-        assert!(evaluate_gate(&GateInput { results, selection }).is_err());
+        assert!(
+            evaluate_gate(&GateInput {
+                results,
+                selection,
+                macos_skipped: false,
+            })
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn gate_accepts_cancelled_entry_only_after_a_macos_queue_skip() {
+        let mut cancelled = passed();
+        cancelled.insert("entry".to_string(), "cancelled".to_string());
+        assert!(
+            evaluate_gate(&GateInput {
+                results: cancelled.clone(),
+                selection: full(),
+                macos_skipped: false,
+            })
+            .is_err()
+        );
+        evaluate_gate(&GateInput {
+            results: cancelled,
+            selection: full(),
+            macos_skipped: true,
+        })
+        .unwrap();
+
+        let mut watchdog_skipped = passed();
+        watchdog_skipped.insert("macos-queue".to_string(), "skipped".to_string());
+        assert!(
+            evaluate_gate(&GateInput {
+                results: watchdog_skipped,
+                selection: full(),
+                macos_skipped: true,
+            })
+            .is_err()
+        );
     }
 }
