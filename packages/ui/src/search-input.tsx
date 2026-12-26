@@ -14,6 +14,7 @@ export interface SearchInputProps {
   size?: ControlSize;
   invalid?: boolean;
   description?: string;
+  placeholder?: string;
   /** TV focus is the field's own edge, with a caret; desktop keeps the official input state. */
   tv?: boolean;
   onFocus?: () => void;
@@ -36,7 +37,7 @@ export function SearchInput(props: SearchInputProps) {
       expanded={props.expanded}
       size={props.size}
       role='combobox'
-      placeholder={t('ui.search.placeholder')}
+      placeholder={props.placeholder ?? t('ui.search.placeholder')}
       accessibilityLabel={t('ui.search.inputLabel')}
       accessibilityDescription={props.description}
       class={`flex-1 min-w-0 ${props.tv ? tvFocusClass('input') : ''}`}

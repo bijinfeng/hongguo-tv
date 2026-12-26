@@ -4,7 +4,7 @@
 
 ## 核心决策
 
-一个仓库、Cargo 工作区、Desktop／Android TV 两个产品入口，外加一个不发行的验收宿主。NSH TSX 负责界面，Rust 负责内容、账号、媒体和持久化；Go 不在目标产品的开发、CI 和发行依赖中，Node／pnpm 仅隔离在 `apps/site` 与 `services/status/web`。
+一个仓库、Cargo 工作区、Desktop／Android TV／Android 手机三个产品目标，外加一个不发行的验收宿主。手机目标正在实现，未发行；完成度以功能台账为准。NSH TSX 负责界面，Rust 负责内容、账号、媒体和持久化；Go 不在目标产品的开发、CI 和发行依赖中，Node／pnpm 仅隔离在 `apps/site` 与 `services/status/web`。
 
 | 边界       | 决策                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -18,7 +18,7 @@
 ## 目录与依赖
 
 ```text
-apps/desktop|tv/           薄产品入口、NSH 清单与宿主装配
+apps/desktop|tv|mobile/    薄产品入口、NSH 清单与宿主装配
 apps/harness/              无头浏览器验收宿主，不含 Rust crate，不发行
 apps/site/                 GitHub Pages 静态官网与下载页
 packages/app/              页面、共享业务、导航与媒体状态
@@ -48,9 +48,9 @@ docs/                      按任务导航、契约与当前状态
 
 App／UI／Client 为源码依赖，harness→API 为网络调用，bridge→协议与实现 crate 为进程内调用。harness 注入 HTTP transport，原生入口打开生成的原生会话并注入结构化 native transport；adapter 共用 CoreClient 及错误／取消语义。原生媒体需要 URL 时只开放必要 loopback 媒体路由，业务调用不必绕回 HTTP。
 
-- `packages/app` 内部分层：共享状态与动作归 `src/shared/`，Desktop 页面编排归 `src/desktop/`，TV 页面编排归 `src/tv/`；仍含端型分支的 `src/pages/` 和混合文件按共享影响处理。页面只组合 `packages/ui` 控件。目标归属和 CI 分类以 [`boundaries.rs`](../tooling/xtask/src/boundaries.rs)、[`ci.rs`](../tooling/xtask/src/ci.rs) 为准。
-- 导航返回、根退出、搜索/日历/个人页回退、更新呈现和 suggestions 活跃范围由端型 `TargetPolicy` 决定；日历局部返回、播放器回退与 NavStack 弹栈仍是 store 的通用前置阶段。`src/navigation-policy.ts` 只定义中性上下文/决策与兼容工厂，`desktop/navigation.ts`／`tv/navigation.ts` 提供生产策略；策略读取当前 getter，不持有端型布尔或渲染期快照。
-- 生产入口分别以相对路径导入 `packages/app/src/desktop/index`／`packages/app/src/tv/index`，各自拥有 App 和完整路由映射；根出口仅提供中性 API，不重导出两端页面。共享 AppRoot／NativeApp 拥有单次挂载的业务与 Core 生命周期，通过 renderer 注入端型视图；测试与交互预览按目标导入对应入口。目标层可依赖 shared，shared 不可反向依赖目标层，两端不可互相依赖。
+- `packages/app` 内部分层：共享状态与动作归 `src/shared/`，Desktop 页面编排归 `src/desktop/`，TV 页面编排归 `src/tv/`，Mobile 页面编排归 `src/mobile/`；仍含端型分支的 `src/pages/` 和混合文件按共享影响处理。页面组合官方控件与 `packages/ui` 业务组件。目标归属和 CI 分类以 [`boundaries.rs`](../tooling/xtask/src/boundaries.rs)、[`ci.rs`](../tooling/xtask/src/ci.rs) 为准。
+- 导航返回、根退出、搜索/日历/个人页回退、更新呈现和 suggestions 活跃范围由端型 `TargetPolicy` 决定；日历局部返回、播放器回退与 NavStack 弹栈仍是 store 的通用前置阶段。`src/navigation-policy.ts` 只定义中性上下文/决策与兼容工厂，`desktop/navigation.ts`／`tv/navigation.ts`／`mobile/navigation.ts` 提供生产策略；策略读取当前 getter，不持有端型布尔或渲染期快照。
+- 生产入口分别以相对路径导入 `packages/app/src/desktop/index`／`packages/app/src/tv/index`／`packages/app/src/mobile/index`，各自拥有 App 和路由映射；根出口仅提供中性 API，不重导出端型页面。共享 AppRoot／NativeApp 拥有单次挂载的业务与 Core 生命周期，通过 renderer 注入端型视图；测试与交互预览按目标导入对应入口。目标层可依赖 shared，shared 不可反向依赖目标层，各目标不可互相依赖。
 - 入口仅负责 mount、配置和平台能力注入；共享包不反向导入 `apps/*`，不在模块顶层启动宿主。
 - UI 不请求业务接口；core-client 不依赖 NSH、Node 或宿主生成模块。原生 Session 的打开／关闭由装配层拥有。
 - contracts 只承载 wire DTO，不包含 UI 状态或接口实现。产品 TS/TSX 包使用相对路径导入源码，不依赖 npm `exports` 或 `workspace:*`；包边界由 Rust `xtask` 检查。
@@ -73,9 +73,9 @@ Rust 拥有持久历史和目标账号状态，TSX 消费已提交快照并派�
 
 Rust 与 HTTP API 保持语言中立：上游内容字段（标题、演员名、简介、标签、上游分类名与发布时间文本）和品牌“红果／红果短剧”原样展示、不翻译。界面自行派生的标签（通知详情、季／集兜底、未命名标题与未知演员、固定分类维度／状态）由 TSX 依据结构化字段生成；后端错误按稳定 `code` 映射为当前语言文案，原始 `message` 只作日志或诊断，不作为产品文案。官网与状态服务不属于客户端文案目录。
 
-## 两端装配与验收宿主
+## 产品装配与验收宿主
 
-`desktop`／`tv` 是产品端型，不由 OS 名称推断。host 以输入、窗口、外链、更新和媒体等实际能力描述环境。播放器只有出现第二种真实实现时才提取必要接口，不预建空适配层。
+`desktop`／`tv`／`mobile` 是显式产品目标，不由 OS 名称推断。host 以输入、窗口、外链、更新和媒体等实际能力描述环境。Mobile Web harness 与 Android 入口导入同一生产编排与主题，连接同一 Rust core；Web 日常开发与测试不依赖 Android SDK、adb、AVD 或真机。原生材质、触感、系统返回和旋屏按需在手机 AVD 专项验证，真机留到最终验收。
 
 | 端         | 核心与宿主责任                                                                           |
 | ---------- | ---------------------------------------------------------------------------------------- |

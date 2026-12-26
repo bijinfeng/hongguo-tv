@@ -36,6 +36,8 @@ const actorKey = (actor: SeriesActor, index: number) =>
     index,
   ]);
 
+export type RelatedLayout = { columns: (width: number) => number; gap: number };
+
 interface DetailExtrasProps {
   detail?: SeriesDetail;
   collection: string;
@@ -43,6 +45,7 @@ interface DetailExtrasProps {
   store: Store;
   /** Target view supplies its layout explicitly; the store fallback keeps old callers compatible. */
   layout?: 'desktop' | 'tv';
+  relatedLayout?: RelatedLayout;
 }
 
 /** Season-scoped metadata; switching a collection disposes its return anchors. */
@@ -56,6 +59,7 @@ export function DetailExtras(props: DetailExtrasProps) {
           active={props.active}
           store={props.store}
           layout={props.layout}
+          relatedLayout={props.relatedLayout}
         />
       )}
     </Each>
@@ -65,9 +69,11 @@ export function DetailExtras(props: DetailExtrasProps) {
 function ExtrasContent(props: DetailExtrasProps) {
   const collection = props.collection;
   const target = props.layout ?? props.store.target;
-  const relatedColumns = () => (target === 'desktop' && windowSize().width <= 800 ? 2 : 4);
-  const relatedGap = () => (target === 'tv' ? 12 : 28);
   const width = signal(0);
+  const relatedColumns = () =>
+    props.relatedLayout?.columns(width())
+      ?? (target === 'desktop' && windowSize().width <= 800 ? 2 : 4);
+  const relatedGap = () => props.relatedLayout?.gap ?? (target === 'tv' ? 12 : 28);
   /** The ring-safe inset a focused card keeps. The TV pane is its own focus surface, so its rows
    * pad both axes; desktop rows span the section like the 相关作品 heading above them, so only the
    * vertical inset stays. */

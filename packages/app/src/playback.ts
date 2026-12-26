@@ -32,7 +32,7 @@ export function playbackForeground(
 }
 
 export function retainBackgroundPlayback(options: {
-  target: 'desktop' | 'tv';
+  target: 'desktop' | 'tv' | 'mobile';
   supported: boolean;
   enabled: boolean;
   pageActive: boolean;

@@ -1,7 +1,7 @@
 import { SourceFocus } from './source-focus';
 import { Button } from 'nsh-ui';
 
-import { cleanup, effect, signal, Text, token, View, type ViewRef } from 'nsh';
+import { cleanup, effect, signal, Text, type TextStyle, token, View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
 import { controlMetrics, focusClass, focusRingClass, radius, space } from './foundation';
 import { UiText } from './display';
@@ -15,6 +15,9 @@ export interface ExpandableTextProps {
   expanded?: boolean;
   expandLabel?: string;
   collapseLabel?: string;
+  /** Target-tuned look of the disclosure control; behaviour and measurement stay shared. */
+  actionClass?: string;
+  actionStyle?: TextStyle;
   onExpandedChange?: (event: { expanded: boolean }) => void;
   testID?: string;
 }
@@ -67,7 +70,8 @@ export function ExpandableText(props: ExpandableTextProps) {
       </View>
       <If when={overflowing()}>
         <Button
-          class={focusClass('back')}
+          class={`${focusClass('back')} ${props.actionClass ?? ''}`}
+          labelStyle={props.actionStyle}
           expandable
           expanded={isExpanded()}
           onPress={toggle}

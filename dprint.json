@@ -21,6 +21,7 @@
   "includes": [
     "apps/desktop/**/*.{ts,tsx,json}",
     "apps/tv/**/*.{ts,tsx,json}",
+    "apps/mobile/**/*.{ts,tsx,json}",
     "apps/harness/**/*.{ts,tsx,json}",
     "packages/**/*.{ts,tsx,json,md}",
     "tooling/xtask/**/*.{json,toml,md}",

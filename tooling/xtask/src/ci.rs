@@ -26,6 +26,7 @@ pub struct Selection {
     pub desktop: bool,
     pub titlebar: bool,
     pub tv: bool,
+    pub mobile: bool,
     pub android: bool,
     pub security: bool,
     pub ui: bool,
@@ -37,6 +38,7 @@ impl Selection {
         desktop: true,
         titlebar: true,
         tv: true,
+        mobile: true,
         android: true,
         security: true,
         ui: true,
@@ -46,6 +48,7 @@ impl Selection {
         desktop: false,
         titlebar: false,
         tv: false,
+        mobile: false,
         android: false,
         security: false,
         ui: false,
@@ -57,6 +60,7 @@ impl Selection {
             desktop: self.desktop || other.desktop,
             titlebar: self.titlebar || other.titlebar,
             tv: self.tv || other.tv,
+            mobile: self.mobile || other.mobile,
             android: self.android || other.android,
             security: self.security || other.security,
             ui: self.ui || other.ui,
@@ -263,17 +267,35 @@ pub fn classify(path: &str) -> Option<Selection> {
     if normalized.starts_with("services/status/") {
         return Some(Selection::NONE);
     }
+    if normalized.starts_with("apps/mobile/")
+        || normalized.starts_with("packages/ui/src/mobile/")
+        || matches!(
+            normalized.as_str(),
+            "packages/ui/theme.mobile.json"
+                | "packages/app/test/mobile.tsx"
+                | "packages/app/test/mobile-navigation.ts"
+        )
+    {
+        return Some(Selection {
+            mobile: true,
+            ..Selection::NONE
+        });
+    }
     if is_shared_ui(&normalized) {
         return Some(Selection {
             desktop: true,
             titlebar: is_titlebar_input(&normalized),
             tv: true,
+            mobile: true,
             ui: true,
             ..Selection::NONE
         });
     }
     if normalized.starts_with("apps/harness/") {
         return Some(Selection {
+            desktop: true,
+            tv: true,
+            mobile: true,
             ui: true,
             ..Selection::NONE
         });
@@ -289,6 +311,10 @@ pub fn classify(path: &str) -> Option<Selection> {
             "tv" => Some(Selection {
                 tv: true,
                 ui: true,
+                ..Selection::NONE
+            }),
+            "mobile" => Some(Selection {
+                mobile: true,
                 ..Selection::NONE
             }),
             _ => None,
@@ -396,6 +422,17 @@ pub fn classify_reason(path: &str) -> Reason {
     if normalized.starts_with("services/status/") {
         return reason("checks-only", "service docs, env or deployment files");
     }
+    if normalized.starts_with("apps/mobile/")
+        || normalized.starts_with("packages/ui/src/mobile/")
+        || matches!(
+            normalized.as_str(),
+            "packages/ui/theme.mobile.json"
+                | "packages/app/test/mobile.tsx"
+                | "packages/app/test/mobile-navigation.ts"
+        )
+    {
+        return reason("mobile", "mobile entry, theme or target tests");
+    }
     if is_shared_ui(&normalized) {
         return reason("ui", "shared UI components consumed by every target");
     }
@@ -403,7 +440,7 @@ pub fn classify_reason(path: &str) -> Reason {
         return reason("ui", "Web UI host inputs");
     }
     if let Some(owner) = target_root_for_path(&normalized) {
-        if owner == "desktop" || owner == "tv" {
+        if owner == "desktop" || owner == "tv" || owner == "mobile" {
             return reason(owner, &format!("target composition root: {owner}"));
         }
         return reason("shared", "shared composition root");
@@ -537,7 +574,10 @@ fn version_only_manifest(base: &str, head: &str, path: &str, cwd: &Path) -> bool
 fn manifest_path(path: &str) -> bool {
     matches!(
         path,
-        "apps/desktop/nsh.json" | "apps/tv/nsh.json" | "apps/harness/nsh.json"
+        "apps/desktop/nsh.json"
+            | "apps/tv/nsh.json"
+            | "apps/mobile/nsh.json"
+            | "apps/harness/nsh.json"
     )
 }
 
@@ -619,6 +659,7 @@ fn jobs(args: CiJobsArgs) -> Result<()> {
         ("desktop", selection.desktop.to_string()),
         ("titlebar", selection.titlebar.to_string()),
         ("tv", selection.tv.to_string()),
+        ("mobile", selection.mobile.to_string()),
         ("android", selection.android.to_string()),
         ("security", selection.security.to_string()),
         ("ui", selection.ui.to_string()),
@@ -639,6 +680,7 @@ fn jobs(args: CiJobsArgs) -> Result<()> {
         "desktop": selection.desktop,
         "titlebar": selection.titlebar,
         "tv": selection.tv,
+        "mobile": selection.mobile,
         "android": selection.android,
         "security": selection.security,
         "ui": selection.ui,
@@ -688,7 +730,7 @@ pub fn evaluate_gate(input: &GateInput) -> Result<()> {
     if input.macos_skipped && queue != "success" {
         bail!("macos-queue reported a skip without succeeding, found {queue}");
     }
-    for scoped in ["rust", "workspace", "android", "ui"] {
+    for scoped in ["rust", "workspace", "android", "ui", "mobile"] {
         let needed = match scoped {
             // The supply-chain policy runs inside `workspace` now; keep `security` in the
             // condition so a future classifier that selects it without `rust` still runs it.
@@ -747,6 +789,7 @@ fn gate() -> Result<()> {
         "macos-queue",
         "android",
         "ui",
+        "mobile",
         "status-web",
     ];
     let mut results = BTreeMap::new();
@@ -786,6 +829,7 @@ mod tests {
             "desktop": "true",
             "titlebar": "true",
             "tv": "true",
+            "mobile": "true",
             "android": "true",
             "security": "true",
             "ui": "true",
@@ -799,6 +843,7 @@ mod tests {
             "desktop": "false",
             "titlebar": "false",
             "tv": "false",
+            "mobile": "false",
             "android": "false",
             "security": "false",
             "ui": "false",
@@ -815,6 +860,7 @@ mod tests {
             "macos-queue",
             "android",
             "ui",
+            "mobile",
             "status-web",
         ]
         .into_iter()
@@ -909,6 +955,9 @@ mod tests {
         assert_eq!(
             classify("apps/harness/App.tsx"),
             Some(Selection {
+                desktop: true,
+                tv: true,
+                mobile: true,
                 ui: true,
                 ..Selection::NONE
             })
@@ -942,10 +991,34 @@ mod tests {
             Some(Selection {
                 desktop: true,
                 tv: true,
+                mobile: true,
                 ui: true,
                 ..Selection::NONE
             })
         );
+    }
+
+    #[test]
+    fn mobile_only_inputs_select_the_mobile_web_job_without_other_products() {
+        let expected = Selection {
+            mobile: true,
+            ..Selection::NONE
+        };
+        for path in [
+            "apps/mobile/App.tsx",
+            "apps/mobile/native/src/lib.rs",
+            "packages/app/src/mobile/Player.tsx",
+            "packages/app/test/mobile.tsx",
+            "packages/app/test/mobile-navigation.ts",
+            "packages/ui/theme.mobile.json",
+            "packages/ui/src/mobile/navigation.tsx",
+        ] {
+            assert_eq!(classify(path), Some(expected), "{path}");
+            assert_eq!(classify_reason(path).category, "mobile", "{path}");
+        }
+        let combined = combine(&[classify("apps/mobile/App.tsx"), classify("apps/tv/App.tsx")]);
+        assert!(combined.mobile && combined.tv && combined.ui);
+        assert!(!combined.desktop && !combined.rust && !combined.android);
     }
 
     #[test]
@@ -1251,7 +1324,15 @@ mod tests {
         })
         .unwrap();
         let mut results = passed();
-        for job in ["rust", "workspace", "entry", "macos-queue", "android", "ui"] {
+        for job in [
+            "rust",
+            "workspace",
+            "entry",
+            "macos-queue",
+            "android",
+            "ui",
+            "mobile",
+        ] {
             results.insert(job.to_string(), "skipped".to_string());
         }
         evaluate_gate(&GateInput {
@@ -1327,7 +1408,7 @@ mod tests {
             "entry": ""
         });
         let mut results = passed();
-        for job in ["rust", "workspace", "entry", "ui"] {
+        for job in ["rust", "workspace", "entry", "ui", "mobile"] {
             results.insert(job.to_string(), "skipped".to_string());
         }
         evaluate_gate(&GateInput {
@@ -1337,6 +1418,40 @@ mod tests {
         })
         .unwrap();
         results.insert("android".to_string(), "skipped".to_string());
+        assert!(
+            evaluate_gate(&GateInput {
+                results,
+                selection,
+                macos_skipped: false,
+            })
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn mobile_gate_requires_its_job_and_rejects_unexpected_other_targets() {
+        let mut selection = docs();
+        selection["mobile"] = json!("true");
+        let mut results = passed();
+        for job in ["rust", "workspace", "entry", "android", "ui"] {
+            results.insert(job.to_string(), "skipped".to_string());
+        }
+        evaluate_gate(&GateInput {
+            results: results.clone(),
+            selection: selection.clone(),
+            macos_skipped: false,
+        })
+        .unwrap();
+        results.insert("mobile".to_string(), "skipped".to_string());
+        assert!(
+            evaluate_gate(&GateInput {
+                results: results.clone(),
+                selection: selection.clone(),
+                macos_skipped: false,
+            })
+            .is_err()
+        );
+        results.remove("mobile");
         assert!(
             evaluate_gate(&GateInput {
                 results,
@@ -1359,7 +1474,7 @@ mod tests {
             "entry": ""
         });
         let mut results = passed();
-        for job in ["rust", "entry", "android", "ui"] {
+        for job in ["rust", "entry", "android", "ui", "mobile"] {
             results.insert(job.to_string(), "skipped".to_string());
         }
         evaluate_gate(&GateInput {

@@ -88,6 +88,7 @@ jobs:
       desktop: ${{ steps.select.outputs.desktop }}
       titlebar: ${{ steps.select.outputs.titlebar }}
       tv: ${{ steps.select.outputs.tv }}
+      mobile: ${{ steps.select.outputs.mobile }}
       android: ${{ steps.select.outputs.android }}
       security: ${{ steps.select.outputs.security }}
       ui: ${{ steps.select.outputs.ui }}
@@ -495,11 +496,49 @@ jobs:
         if: needs.checks.outputs.rust != 'true'
         run: |
           set -euo pipefail
-          for target in desktop tv; do
-            (cd "apps/$target" && nsh check && nsh build)
-          done
+          if [ "${{ needs.checks.outputs.desktop }}" = true ]; then
+            (cd apps/desktop && nsh check && nsh build)
+          fi
+          if [ "${{ needs.checks.outputs.tv }}" = true ]; then
+            (cd apps/tv && nsh check && nsh build)
+          fi
       - name: Headless UI suites
-        run: cargo xtask ui test --target all
+        run: |
+          set -euo pipefail
+          if [ "${{ needs.checks.outputs.desktop }}" = true ]; then
+            cargo xtask ui test --target desktop
+          fi
+          if [ "${{ needs.checks.outputs.tv }}" = true ]; then
+            cargo xtask ui test --target tv
+          fi
+  mobile:
+    needs: [checks]
+    if: needs.checks.outputs.mobile == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nsh
+        with:
+          components: web
+      - name: Install LLVM and the wasm32 Rust target for WebAssembly builds
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes clang llvm
+          rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: v2-ubuntu-24.04
+          cache-directories: |
+            ${{ github.workspace }}/apps/mobile/target
+            ${{ github.workspace }}/apps/harness/target
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo xtask check --target mobile
+      - run: cargo xtask build --target mobile
+      - run: cargo xtask ui test --target mobile
   status-web:
     name: Status Web UI tests
     runs-on: ubuntu-24.04
@@ -518,7 +557,7 @@ jobs:
           node --test services/status/web/test/*.test.mjs
   required:
     if: ${{ always() }}
-    needs: [checks, rust, workspace, entry, macos-queue, android, ui, status-web]
+    needs: [checks, rust, workspace, entry, macos-queue, android, ui, mobile, status-web]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -536,6 +575,7 @@ jobs:
           MACOS_QUEUE_SKIPPED: ${{ needs.macos-queue.outputs.skipped }}
           ANDROID_RESULT: ${{ needs.android.result }}
           UI_RESULT: ${{ needs.ui.result }}
+          MOBILE_RESULT: ${{ needs.mobile.result }}
           STATUS_WEB_RESULT: ${{ needs.status-web.result }}
           SELECTION: ${{ toJSON(needs.checks.outputs) }}
         run: cargo xtask ci gate

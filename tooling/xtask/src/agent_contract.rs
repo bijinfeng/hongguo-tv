@@ -97,8 +97,19 @@ pub fn heading_slugs(text: &str) -> BTreeSet<String> {
 }
 
 fn tracked_files(base: &Path) -> Result<Vec<String>> {
-    let output = crate::process::capture("git", &["ls-files", "-z"], base, &[])
-        .context("cannot run git ls-files")?;
+    let output = crate::process::capture(
+        "git",
+        &[
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "-z",
+        ],
+        base,
+        &[],
+    )
+    .context("cannot run git ls-files")?;
     if !output.status.success() {
         bail!(
             "git ls-files failed: {}",
@@ -212,7 +223,10 @@ pub fn check(base: &Path) -> Result<()> {
             && file.ends_with(".test.tsx")
             && !matches!(
                 file.as_str(),
-                "apps/desktop/App.test.tsx" | "apps/tv/App.test.tsx" | "apps/harness/App.test.tsx"
+                "apps/desktop/App.test.tsx"
+                    | "apps/tv/App.test.tsx"
+                    | "apps/mobile/App.test.tsx"
+                    | "apps/harness/App.test.tsx"
             )
         {
             failures.push(format!(
@@ -223,7 +237,7 @@ pub fn check(base: &Path) -> Result<()> {
 
     let expected_nsh = nsh_version()?;
     let requirement = nsh_requirement(&expected_nsh)?;
-    for app in ["desktop", "tv", "harness"] {
+    for app in ["desktop", "tv", "mobile", "harness"] {
         let entry = format!("apps/{app}/App.test.tsx");
         if !tracked.contains(&entry) {
             failures.push(format!("{entry}: native test entry is missing"));

@@ -13,6 +13,7 @@ import { registerLibraryProviderTests } from './library-providers.test';
 import { registerLibraryOwnerTransitionTests } from './library-owner-transition.test';
 import { registerLibraryWriterTests } from './library-writer.test';
 import { registerLocalizationPureTests } from './localization.test';
+import { registerMobileMaterialTests } from './mobile-material.test';
 import { registerNavigationPolicyTests } from './navigation-policy.test';
 import { registerNotificationsClientTests } from './notifications-client.test';
 import { registerPlaybackDiagnosticsTests } from './playback-diagnostics.test';
@@ -31,6 +32,7 @@ export function registerBusinessTests() {
   registerActionIconTests();
   registerApplicationPureTests();
   registerLocalizationPureTests();
+  registerMobileMaterialTests();
   registerDomainLabelTests();
   registerSeasonValidationTests();
   registerAccountLibraryStoreTests();

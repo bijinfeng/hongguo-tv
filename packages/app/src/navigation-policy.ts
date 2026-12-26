@@ -68,6 +68,7 @@ const routeLabelKeys: Record<Exclude<Route['name'], 'browse'>, TranslationKey> =
   player: 'nav.route.player',
   account: 'nav.route.account',
   settings: 'nav.route.settings',
+  stats: 'nav.route.stats',
 };
 const routeLabelFor = (name: Exclude<Route['name'], 'browse'>) => t(routeLabelKeys[name]);
 

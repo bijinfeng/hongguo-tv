@@ -43,6 +43,17 @@ TV 采用「反色轻抬」。`AppRoot`／预览入口通过 `UiTarget` 提供�
 
 这两种组合通过本地官方 `ThemeScope` 将 `link-hover-underline` 设为 0，避免选中项在 hover／按下时出现链接下划线。作用域不影响产品中的真实链接，也不改变选中表面和输入行为。
 
+## 手机端组合
+
+`packages/ui/src/mobile` 是移动端自己的业务组合层，不进入桌面／TV 的包根入口；`packages/app/src/mobile` 只从 `../../../ui/src/mobile` 导入。官方基础控件仍然直接使用 `nsh-ui`（Button、ToggleGroup、Tabs、Switch、Progress、Empty、Sheet、Toaster 等），本层只补红果移动端的材质、内容卡片与版式组合：
+
+- 材质：`mobileGlassStyle`／`MobileGlass`／`MobilePlayerGlass` 是唯一玻璃入口；`glassTierFor` 按宿主与版本分档（Android 13+ 系统玻璃 + 模糊回退，Android 12 模糊 + 染色，Android 8–11 与无模糊宿主不透明经典），`effectiveNavStyle` 让用户选择的经典或无模糊宿主回退经典。内容卡片使用 `mobileCardStyle`，不透明。
+- 控件组合：`MobileButton`（accent／soft／cream／glass／outline／ghost 五种变体与三档尺寸）、`MobileIconButton`、`MobileChip`、`MobileChoiceChips`（墨色／强调色与单行横滑）、`MobileSegmented`、`MobileSectionTabs`、`MobileSwitch`／`MobileSwitchRow`（页面／影院色调）、`MobileProgressBar`（页面／影院色调）、`MobileSearchPill`、`MobileTextButton`、`MobileActButton`、`MobileEpisodeButton`、`MobilePlayerGlassButton`。
+- 内容组合：`MobileCover`、`MobilePosterCard`、`MobileContinueCard`、`MobileListRow`、`MobileCoverRow`、`MobileMenuRow`、`MobileFilterCard`、`MobileSettingRow`、`MobileCardGroup`、`MobileHeroCard`、`MobileBrand`、`MobileStatTile`、`MobileAccountCard`、`MobileEmpty`、`MobileText`／`MobileTag`／`MobileSectionHeading`。
+- 外壳组合：`MobileNavBar`（58 高、最大宽 388、侧距 22、底距 28；点击或横向拖动切换，选中水滴指示器带触感；玻璃／经典共用同一可访问语义）与 `MobileNavDock`（绝对定位在安全区上方，页面底部预留 138 清除高度）；`MobileSheet` 基于官方 `Sheet` 的底部玻璃面板，内容区独立滚动并可传 `footer` 固定底部操作行；`tone='cinema'` 时内容使用深色影院主题与播放器玻璃 token。
+
+`packages/ui/dev/MobileBoard.tsx` 是组件板（`cargo xtask ui preview --target mobile` 的「业务组合 → 手机组件」），对应设计稿 V1 的「组件与玻璃」与各页基础元素；`packages/app/test/mobile-components.tsx` 在 Web harness 中驱动其选择、切换、弹层、底栏点击与拖拽。移动端主题色板与玻璃材质 token 在 `theme.mobile.json`，由 `tooling/xtask/src/design_tokens.rs` 校验；官方语义 seed 由移动端主题覆盖以得到桌面同源的中性明暗表面与玫红强调色，不复制官方组件 token；玻璃材质按 NSH 官方 Liquid Glass 指引使用 `glassEffect`/`glassTintColor`，Web 与旧宿主使用中性模糊回退。
+
 ## 主题与验收
 
 `ProviderFilter` 只在有多个选项时提供官方 Select；单来源不渲染占位。来源身份不作为内容卡片或详情标题的胶囊，异常由 `ProviderNotice` 提供名称和恢复操作。显示规则与身份边界见 [DESIGN](../../DESIGN.md#overview)。

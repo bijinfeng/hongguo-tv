@@ -33,7 +33,8 @@ CI SHALL 将每次变更分类为共享、Desktop-only、TV-only、Mobile-only�
 #### Scenario: Mobile-only UI change
 
 - **WHEN** 变更只触及已登记的 Mobile 页面编排、移动端主题或 Mobile 入口
-- **THEN** 运行快速检查和 Mobile 目标门禁，Desktop 与 TV 目标 job 为 skipped
+- **THEN** 运行快速检查和 Mobile 目标门禁，行为回归使用 `cargo xtask ui test --target mobile` 的 Web 手机视口入口，Desktop 与 TV 目标 job 为 skipped
+- **AND** Web 行为回归不要求 Android SDK、adb、AVD 或真机，Android 原生构建保留 check／build，涉及原生能力时追加相关 AVD 专项；真机留到最终验收
 
 ### Requirement: Shared changes use the full matrix
 

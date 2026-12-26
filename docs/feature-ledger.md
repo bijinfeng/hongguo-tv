@@ -37,6 +37,10 @@ MVP 的 macOS 发行包使用 ad hoc 签名，不要求开发者账号、Develop
 
 ## 当前边界
 
+### Android 手机 MVP
+
+移动端 Web 页面与回归已实现，原生宿主与最终真机验收仍待完成。新增独立 `apps/mobile` 入口、移动主题和 `packages/app/src/mobile` 页面编排，复用共享业务控制器与 Rust core；已覆盖四 tab、首页／发现／搜索／详情／播放器触摸层／片单／榜单／日历／统计／账号／登录／设置等页面。日常入口为 `cargo xtask ui preview|test|capture --target mobile`，页面测试使用 Web 手机视口与真实 Rust core／上游，边界状态使用显式 fixture，并分别记录宿主；全量矩阵覆盖 390×844、360×800、横屏、中英文、浅深色、减少动态与放大字号。最终截图与来源清单由 capture 生成于 `artifacts/ui/web/mobile/`；Web 播放器无法解码媒体时记录真实失败态，不能计为真实播放通过。原生玻璃分档、触感、预测性返回、真实视频解码／旋屏与最终真机验收仍待完成；任务以 [add-mobile-app](../openspec/changes/add-mobile-app/tasks.md) 为准。Web 与 AVD 通过后才使用真实手机做最终验收，不能沿用桌面／TV 的通过状态。
+
 ### 窗口可见性与焦点
 
 2026-12-23 工作区（基线 `0e311aaf`，PR #155）：共享谓词区分 active／inactive／background、焦点和页面所有权；追更／预约／通知的已接受写入及登录不因可见性变化失效，可选读取和观察仅在真实后台暂停；详情／演员／建议和个人列表保留可见 inactive 身份、完成及测量，排队焦点仍受 focused／visit／scope／最新意图约束。播放器可见 inactive 保持媒体和 lease，真实后台默认暂停、checkpoint、flush 并释放，返回准备暂停 owner；同季连播可继续，跨季授权仍要求 active。此项先独立实现并通过工程回归，再加入下述后台播放能力闸门。

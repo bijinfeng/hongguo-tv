@@ -1,0 +1,838 @@
+import { cleanup, effect, signal, View } from 'nsh';
+import { t } from 'nsh/i18n';
+import { Icon } from 'nsh-icon';
+import {
+  Bell,
+  Calendar as CalendarIcon,
+  Check,
+  ChevronRight,
+  Clock,
+  Heart,
+  Play,
+} from 'nsh-icon-lucide';
+import { Notice, ProviderFilter, space } from '../../../ui/src/index';
+import {
+  MOBILE_PILL,
+  MOBILE_RADIUS,
+  MobileButton,
+  MobileCardGroup,
+  mobileCardStyle,
+  mobileColor,
+  MobileCoverRow,
+  MobileEmpty,
+  MobileGlass,
+  MobileIconButton,
+  MobileListRow,
+  MobilePosterCard,
+  MobileSectionTabs,
+  MobileText,
+  MobileTextButton,
+} from '../../../ui/src/mobile';
+import { SignedOut } from '../SignedOut';
+import { dramaTitle } from '../content-labels';
+import { playbackTime } from '../format';
+import { errorMessage } from '../error-messages';
+import { resolveText } from '../i18n';
+import { LibrarySyncNotice } from '../LibrarySyncNotice';
+import {
+  createHistoryPageState,
+  HistoryConfirmation,
+  historyItemTestID,
+  historyLabel,
+  HistoryOperation,
+  type LibraryItem,
+  WatchStatisticsPanel,
+} from '../pages/History';
+import { followCaption } from '../pages/Following';
+import {
+  reservationItemId,
+  reservationItemTarget,
+  reservationPublishLabel,
+} from '../pages/reservation-labels';
+import { PageScroll } from './PageScroll';
+import type { Store } from '../store';
+
+type LibraryTab = 'history' | 'favorites' | 'following' | 'reservations';
+
+function entryMeta(entry: LibraryItem) {
+  if ('favorite_at' in entry) {
+    const count = entry.drama.episode_count;
+    return count ? t('episode.total', { count }) : '';
+  }
+  const episode = entry.episode ?? 0;
+  if (episode > 0) {
+    if (entry.completed) return t('history.progress.episodeCompleted', { episode });
+    const total = entry.duration ? playbackTime(entry.duration) : '';
+    return total
+      ? t('mobile.library.watchingEpisode', {
+        episode,
+        time: playbackTime(entry.position),
+        total,
+      })
+      : t('history.progress.episodeWatching', { episode, time: playbackTime(entry.position) });
+  }
+  return entry.completed
+    ? t('history.progress.completed')
+    : t('history.progress.watching', { time: playbackTime(entry.position) });
+}
+
+function favoriteCaption(item: LibraryItem) {
+  const count = item.drama.episode_count ?? 0;
+  const tag = item.drama.tags?.find((value) => value.trim().length > 0);
+  if (count > 0 && tag) {
+    return t('mobile.card.episodesWithGenre', { count, genre: tag });
+  }
+  if (count > 0) return t('mobile.card.episodes', { count });
+  return tag;
+}
+
+function entryProgress(entry: LibraryItem) {
+  if ('favorite_at' in entry) return undefined;
+  const duration = entry.duration ?? 0;
+  return duration > 0
+    ? Math.min(100, ((entry.position ?? 0) / duration) * 100)
+    : undefined;
+}
+
+const localDay = (value: Date) => {
+  const year = String(value.getFullYear()).padStart(4, '0');
+  const month = String(value.getMonth() + 1).padStart(2, '0');
+  const day = String(value.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+function durationLabel(ms: number) {
+  const minutes = Math.max(0, Math.round(ms / 60_000));
+  if (minutes < 60) return t('history.stats.duration.minutes', { minutes });
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest
+    ? t('history.stats.duration.hoursMinutes', { hours, rest })
+    : t('history.stats.duration.hours', { hours });
+}
+
+function SelectRow(props: {
+  title: string;
+  meta: string;
+  cover?: string;
+  divided: boolean;
+  selected: boolean;
+  disabled?: boolean;
+  testID?: string;
+  selectTestID?: string;
+  onPress: () => void;
+}) {
+  return (
+    <MobileListRow
+      divided={props.divided}
+      testID={props.testID}
+      title={props.title}
+      meta={props.meta}
+      cover={props.cover}
+      hideChevron
+      leading={
+        <View
+          testID={props.selectTestID}
+          role='checkbox'
+          accessibilityLabel={props.title}
+          accessibilityState={{ checked: props.selected }}
+          class='items-center justify-center'
+          style={{
+            width: 22,
+            height: 22,
+            borderRadius: MOBILE_PILL,
+            borderWidth: props.selected ? 0 : 1.5,
+            borderColor: mobileColor('border'),
+            backgroundColor: props.selected ? mobileColor('primary') : mobileColor('card'),
+          }}
+        >
+          <If when={props.selected}>
+            <Icon icon={Check} size={13} class='text-primary-foreground' />
+          </If>
+        </View>
+      }
+      onPress={props.onPress}
+    />
+  );
+}
+
+function ManageRow(props: {
+  page: ReturnType<typeof createHistoryPageState>;
+  item: LibraryItem;
+  divided: boolean;
+}) {
+  const item = props.item;
+  const id = () => props.page.identity(item);
+  const selected = () => props.page.selected().has(id());
+  const title = dramaTitle(item.drama.title);
+  const meta = entryMeta(item) || historyLabel(item, props.page.providerName(item));
+  return (
+    <SelectRow
+      divided={props.divided}
+      testID={historyItemTestID(item)}
+      selectTestID={historyItemTestID(item, 'history-select')}
+      title={title}
+      meta={meta}
+      cover={item.drama.cover_fallback || item.drama.cover}
+      selected={selected()}
+      disabled={!props.page.available()}
+      onPress={() => {
+        if (props.page.available()) props.page.select(id(), !selected());
+      }}
+    />
+  );
+}
+
+export function Library(props: { store: Store }) {
+  const page = createHistoryPageState(props);
+  const gridWidth = signal(0);
+  const otherManaging = signal(false);
+  const followingSelected = signal<ReadonlySet<string>>(new Set());
+  const reservationSelected = signal<ReadonlySet<string>>(new Set());
+  const batchBusy = signal(false);
+  const favoriteWidth = () => {
+    const width = gridWidth();
+    return width > 0 ? (width - 12) / 2 : '48%' as const;
+  };
+  const entries = () => page.entries();
+  const tab = () => props.store.mobileLibraryTab() as LibraryTab;
+  const historyTab = () => tab() === 'history';
+  const favoritesTab = () => tab() === 'favorites';
+  const followingTab = () => tab() === 'following';
+  const reservationsTab = () => tab() === 'reservations';
+  const libraryLoading = () => props.store.library.loading() && entries().length === 0;
+  const libraryError = () =>
+    props.store.library.error() && entries().length === 0
+      ? resolveText(errorMessage(props.store.library.error(), 'errors.operation.recordLoad'))
+      : undefined;
+  const signedIn = () => props.store.account()?.logged_in === true;
+  const followItems = () => props.store.follow.snapshot()?.items ?? [];
+  const reservationItems = () =>
+    (props.store.reservations.snapshot()?.items ?? []).filter((item) => !item.online);
+  const reservationPending = (
+    item: typeof reservationItems extends () => (infer T)[] ? T : never,
+  ) =>
+    JSON.stringify(props.store.reservations.mutation()?.target)
+    === JSON.stringify(reservationItemTarget(item));
+  const libraryTabs = () => historyTab() || favoritesTab();
+  const manageActive = () => (libraryTabs() ? !!page.managing() : otherManaging());
+  const canManage = () =>
+    libraryTabs()
+      ? page.enabled() && (manageActive() || entries().length > 0)
+      : signedIn()
+        && (manageActive()
+          || (followingTab() ? followItems().length > 0 : reservationItems().length > 0));
+  const selectedFollowing = () => {
+    const ids = new Set(followItems().map((item) => item.series_id));
+    return new Set([...followingSelected()].filter((id) => ids.has(id)));
+  };
+  const selectedReservations = () => {
+    const ids = new Set(reservationItems().map(reservationItemId));
+    return new Set([...reservationSelected()].filter((id) => ids.has(id)));
+  };
+  const selectedIds = () =>
+    libraryTabs()
+      ? page.selectedIds()
+      : followingTab()
+      ? [...selectedFollowing()]
+      : [...selectedReservations()];
+  const availableIds = () =>
+    libraryTabs()
+      ? page.availableIds()
+      : followingTab()
+      ? followItems().map((item) => item.series_id)
+      : reservationItems().map(reservationItemId);
+  const allSelected = () =>
+    availableIds().length > 0 && selectedIds().length === availableIds().length;
+  const select = (id: string, checked: boolean) => {
+    if (libraryTabs()) {
+      page.select(id, checked);
+      return;
+    }
+    const source = followingTab() ? selectedFollowing() : selectedReservations();
+    const next = new Set(source);
+    if (checked) next.add(id);
+    else next.delete(id);
+    if (followingTab()) followingSelected.set(next);
+    else reservationSelected.set(next);
+  };
+  const selectAll = (checked: boolean) => {
+    if (libraryTabs()) {
+      page.selectAll(checked);
+      return;
+    }
+    const next = new Set(checked ? availableIds() : []);
+    if (followingTab()) followingSelected.set(next);
+    else reservationSelected.set(next);
+  };
+  const toggleManage = () => {
+    props.store.noteFocusIntent();
+    if (libraryTabs()) {
+      void page.toggleManaging();
+      return;
+    }
+    followingSelected.set(new Set());
+    reservationSelected.set(new Set());
+    otherManaging.set(!otherManaging());
+  };
+  const changeTab = (value: string) => {
+    const next = value as LibraryTab;
+    if (next === tab()) return;
+    props.store.noteFocusIntent();
+    followingSelected.set(new Set());
+    reservationSelected.set(new Set());
+    otherManaging.set(false);
+    if (libraryTabs() && page.managing()) void page.toggleManaging();
+    props.store.setMobileLibraryTab(next);
+    if ((next === 'history' || next === 'favorites') && page.category() !== next) {
+      page.changeKind(next);
+    }
+  };
+  // Real weekly summary for the history tab: the same device statistics the Stats page owns.
+  effect(() => {
+    if (historyTab() && page.present()) void props.store.watchStatistics.ensure();
+  });
+  effect(() => {
+    props.store.setLibraryManaging(manageActive() && page.present());
+  });
+  cleanup(() => props.store.setLibraryManaging(false));
+  const weekDays = () => {
+    const snapshot = props.store.watchStatistics.snapshot();
+    const values = new Map((snapshot?.days ?? []).map((day) => [day.day, day.duration_ms]));
+    const today = new Date();
+    return Array.from({ length: 7 }, (_, index) => {
+      const value = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (6 - index));
+      return { day: localDay(value), ms: values.get(localDay(value)) ?? 0 };
+    });
+  };
+  const weekTotal = () => weekDays().reduce((sum, day) => sum + day.ms, 0);
+  const streak = () => {
+    const snapshot = props.store.watchStatistics.snapshot();
+    if (!snapshot) return 0;
+    const days = new Set(snapshot.days.filter((day) => day.duration_ms > 0).map((day) => day.day));
+    const cursor = new Date();
+    let count = 0;
+    // A streak still counts when today hasn't started watching yet.
+    if (!days.has(localDay(cursor))) cursor.setDate(cursor.getDate() - 1);
+    while (days.has(localDay(cursor))) {
+      count++;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return count;
+  };
+  const maxWeek = () => Math.max(1, ...weekDays().map((day) => day.ms));
+  const tabs = () => [
+    {
+      value: 'history',
+      label: t('mobile.library.history'),
+      count: String(props.store.entries().length),
+      testID: 'library-tab-history',
+    },
+    {
+      value: 'favorites',
+      label: t('mobile.library.favorites'),
+      count: String(props.store.favorites().length),
+      testID: 'library-tab-favorites',
+    },
+    {
+      value: 'following',
+      label: t('mobile.library.following'),
+      count: String(followItems().length),
+      testID: 'library-tab-following',
+    },
+    {
+      value: 'reservations',
+      label: t('mobile.library.reservations'),
+      count: String(reservationItems().length),
+      testID: 'library-tab-reservations',
+    },
+  ];
+  const historyContent = () => (
+    <>
+      <If when={historyTab() && !page.managing() && entries().length > 0}>
+        <View
+          testID='library-stats-summary'
+          role='button'
+          accessibilityLabel={t('mobile.library.statsAction')}
+          onPress={() => props.store.openStats()}
+          class='active:opacity-90'
+          style={mobileCardStyle({ radius: MOBILE_RADIUS.card })}
+        >
+          <View
+            class='flex-row items-center'
+            style={{ gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}
+          >
+            <View
+              class='items-center justify-center shrink-0'
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: MOBILE_RADIUS.iconTile,
+                backgroundColor: mobileColor('accent'),
+              }}
+            >
+              <Icon icon={Clock} size={18} class='text-accent-foreground' />
+            </View>
+            <View class='flex-1 min-w-0' style={{ gap: 1 }}>
+              <MobileText role='caption' tone='muted'>
+                {t('mobile.library.statsWeek', { days: streak() })}
+              </MobileText>
+              <MobileText role='section' weight='bold'>
+                {durationLabel(weekTotal())}
+              </MobileText>
+            </View>
+            <View class='flex-row items-end' style={{ gap: 3, height: 24 }}>
+              <Each of={weekDays()} key={(day) => day.day}>
+                {(day) => (
+                  <View
+                    style={{
+                      width: 5,
+                      height: Math.max(4, Math.round((day().ms / maxWeek()) * 24)),
+                      borderRadius: 2,
+                      backgroundColor: day().day === localDay(new Date())
+                        ? mobileColor('primary')
+                        : mobileColor('mobile-accent-soft-2'),
+                    }}
+                  />
+                )}
+              </Each>
+            </View>
+            <Icon icon={ChevronRight} size={16} class='text-muted-foreground' />
+          </View>
+        </View>
+      </If>
+      <If when={page.otherBusy()}>
+        <Notice message={t('library.otherBusy')} />
+      </If>
+      <If when={page.operationMessage() || page.localError()}>
+        <HistoryOperation page={page}>
+          <If when={page.operationMessage()}>
+            <Notice message={page.operationMessage()} />
+          </If>
+          <If when={page.localError()}>
+            <Notice error message={page.localError()} />
+          </If>
+        </HistoryOperation>
+      </If>
+      <If when={libraryLoading()}>
+        <View
+          testID='library-pending'
+          style={[
+            mobileCardStyle({ radius: MOBILE_RADIUS.cardLarge }),
+            { padding: 24, alignItems: 'center' },
+          ]}
+        >
+          <MobileText role='body' tone='muted'>
+            {t(favoritesTab() ? 'library.loading.favorites' : 'library.loading.history')}
+          </MobileText>
+        </View>
+      </If>
+      <If when={!!libraryError()}>
+        <Notice error message={libraryError() ?? ''} retry={props.store.library.refetch} />
+      </If>
+      <If when={!libraryLoading() && !libraryError() && entries().length === 0}>
+        <MobileEmpty
+          icon={favoritesTab() ? Heart : Clock}
+          title={t(
+            favoritesTab()
+              ? 'mobile.library.emptyFavoritesTitle'
+              : 'mobile.library.emptyHistoryTitle',
+          )}
+          description={t(
+            favoritesTab()
+              ? 'mobile.library.emptyFavoritesText'
+              : 'mobile.library.emptyHistoryText',
+          )}
+          actionLabel={t('mobile.library.goDiscover')}
+          onAction={() => props.store.navigate('discover')}
+          testID='library-empty'
+        />
+      </If>
+      <If when={entries().length > 0 && favoritesTab() && !page.managing()}>
+        <View
+          testID='favorites-grid'
+          class='flex-row flex-wrap'
+          style={{ columnGap: 12, rowGap: 18 }}
+          onLayout={({ bounds }) => gridWidth.set(bounds.size.width)}
+        >
+          <Each of={entries()} key={(entry) => page.identity(entry)}>
+            {(entry) => {
+              const item = entry();
+              return (
+                <MobilePosterCard
+                  density='wide'
+                  width={favoriteWidth()}
+                  favorite
+                  title={dramaTitle(item.drama.title)}
+                  cover={item.drama.cover_fallback || item.drama.cover}
+                  caption={favoriteCaption(item)}
+                  testID={historyItemTestID(item)}
+                  onPress={() => void page.openDetail(item)}
+                />
+              );
+            }}
+          </Each>
+        </View>
+      </If>
+      <If when={entries().length > 0 && (!favoritesTab() || page.managing())}>
+        <MobileCardGroup testID='history-list'>
+          <Each of={entries()} key={(entry) => `${page.category()}:${page.identity(entry)}`}>
+            {(entry) => {
+              const item = entry();
+              const divided = () => entries().indexOf(item) > 0;
+              const normalRow = (
+                <MobileListRow
+                  divided={divided()}
+                  testID={historyItemTestID(item)}
+                  title={dramaTitle(item.drama.title)}
+                  meta={entryMeta(item)}
+                  cover={item.drama.cover_fallback || item.drama.cover}
+                  progress={entryProgress(item)}
+                  accessibilityLabel={historyLabel(item, page.providerName(item))}
+                  trailing={!favoritesTab()
+                    ? (
+                      <MobileIconButton
+                        icon={Play}
+                        label={t('episode.start.continue', {
+                          episode: 'favorite_at' in item ? 1 : (item.episode ?? 1),
+                        })}
+                        variant='accent'
+                        size='sm'
+                        testID={historyItemTestID(item, 'resume')}
+                        onPress={() => void props.store.watch(item.drama)}
+                      />
+                    )
+                    : undefined}
+                  onPress={() => void page.openDetail(item)}
+                />
+              );
+              return (
+                <If when={page.managing()} else={normalRow}>
+                  <ManageRow page={page} item={item} divided={divided()} />
+                </If>
+              );
+            }}
+          </Each>
+        </MobileCardGroup>
+      </If>
+      <HistoryConfirmation page={page} />
+    </>
+  );
+
+  const followingContent = () => (
+    <>
+      <If when={!signedIn()}>
+        <SignedOut
+          subject='following'
+          benefit={t('following.benefit')}
+          testID='library-following-signed-out'
+        />
+      </If>
+      <If when={signedIn() && props.store.follow.loading() && !props.store.follow.snapshot()}>
+        <View style={[mobileCardStyle({ radius: MOBILE_RADIUS.cardLarge }), { padding: 24 }]}>
+          <MobileText role='body' tone='muted'>{t('mobile.library.loadingFollowing')}</MobileText>
+        </View>
+      </If>
+      <If when={signedIn() && !!props.store.follow.error()}>
+        <Notice
+          error
+          message={props.store.follow.error()}
+          retry={() => void props.store.follow.retry()}
+        />
+      </If>
+      <If when={signedIn() && !!props.store.follow.snapshot() && !followItems().length}>
+        <MobileEmpty
+          icon={Bell}
+          title={t('mobile.library.emptyFollowingTitle')}
+          description={t('mobile.library.emptyFollowingText')}
+          actionLabel={t('mobile.library.goDiscover')}
+          onAction={() => props.store.navigate('discover')}
+          testID='library-following-empty'
+        />
+      </If>
+      <If when={followItems().length > 0}>
+        <MobileCardGroup testID='library-following-list'>
+          <Each of={followItems()} key={(item) => item.series_id}>
+            {(item) => {
+              const title = () =>
+                item().drama
+                  ? dramaTitle(item().drama!.title)
+                  : t('library.contentUnavailable');
+              const cover = () =>
+                item().drama
+                  ? item().drama!.cover_fallback || item().drama!.cover
+                  : undefined;
+              const normalRow = (
+                <MobileCoverRow
+                  divided={followItems().indexOf(item()) > 0}
+                  testID={`following-row-${item().series_id}`}
+                  title={title()}
+                  meta={followCaption(item())}
+                  cover={cover()}
+                  onPress={item().drama ? () => props.store.open(item().drama!) : undefined}
+                  trailing={
+                    <MobileIconButton
+                      icon={ChevronRight}
+                      label={t('library.action.viewDetails')}
+                      variant='accent'
+                      size='sm'
+                      testID={`following-open-${item().series_id}`}
+                      disabled={!item().drama}
+                      onPress={() => {
+                        if (item().drama) props.store.open(item().drama!);
+                      }}
+                    />
+                  }
+                />
+              );
+              return (
+                <If when={otherManaging()} else={normalRow}>
+                  <SelectRow
+                    divided={followItems().indexOf(item()) > 0}
+                    testID={`following-row-${item().series_id}`}
+                    selectTestID={`following-select-${item().series_id}`}
+                    title={title()}
+                    meta={followCaption(item())}
+                    cover={cover()}
+                    selected={selectedFollowing().has(item().series_id)}
+                    onPress={() =>
+                      select(item().series_id, !selectedFollowing().has(item().series_id))}
+                  />
+                </If>
+              );
+            }}
+          </Each>
+        </MobileCardGroup>
+      </If>
+    </>
+  );
+
+  const reservationsContent = () => (
+    <>
+      <If when={!signedIn()}>
+        <SignedOut
+          subject='reservations'
+          benefit={t('reminders.benefit')}
+          testID='library-reservations-signed-out'
+        />
+      </If>
+      <If
+        when={signedIn() && props.store.reservations.loading()
+          && !props.store.reservations.snapshot()}
+      >
+        <View style={[mobileCardStyle({ radius: MOBILE_RADIUS.cardLarge }), { padding: 24 }]}>
+          <MobileText role='body' tone='muted'>
+            {t('mobile.library.loadingReservations')}
+          </MobileText>
+        </View>
+      </If>
+      <If when={signedIn() && !!props.store.reservations.error()}>
+        <Notice
+          error
+          message={props.store.reservations.error()}
+          retry={() => void props.store.reservations.retry()}
+        />
+      </If>
+      <If when={signedIn() && !!props.store.reservations.snapshot() && !reservationItems().length}>
+        <MobileEmpty
+          icon={CalendarIcon}
+          title={t('mobile.library.emptyReservationsTitle')}
+          description={t('mobile.library.emptyReservationsText')}
+          actionLabel={t('mobile.library.goDiscover')}
+          onAction={() => props.store.navigate('discover')}
+          testID='library-reservations-empty'
+        />
+      </If>
+      <If when={reservationItems().length > 0}>
+        <MobileCardGroup testID='library-reservations-list'>
+          <Each of={reservationItems()} key={reservationItemId}>
+            {(item) => {
+              const id = () => reservationItemId(item());
+              const title = () =>
+                item().title || (item().drama ? dramaTitle(item().drama!.title) : '');
+              const cover = () => item().cover_fallback || item().cover;
+              const normalRow = (
+                <MobileCoverRow
+                  divided={reservationItems().indexOf(item()) > 0}
+                  testID={`library-reservation-${id()}`}
+                  title={title()}
+                  meta={reservationPublishLabel(item())}
+                  cover={cover()}
+                  onPress={item().drama ? () => props.store.open(item().drama!) : undefined}
+                  trailing={
+                    <If when={!!item().reservation_id}>
+                      <MobileButton
+                        variant='outline'
+                        size='sm'
+                        label={t('mobile.calendar.reserved')}
+                        testID={`reservations-cancel-${id()}`}
+                        disabled={props.store.reservations.loading()
+                          || props.store.reservations.busy()
+                          || props.store.reservations.stale()}
+                        loading={reservationPending(item())}
+                        style={{
+                          backgroundColor: mobileColor('secondary'),
+                          borderColor: 'transparent',
+                        }}
+                        onPress={() =>
+                          void props.store.reservations.set(reservationItemTarget(item()), false)}
+                      />
+                    </If>
+                  }
+                />
+              );
+              return (
+                <If when={otherManaging()} else={normalRow}>
+                  <SelectRow
+                    divided={reservationItems().indexOf(item()) > 0}
+                    testID={`library-reservation-${id()}`}
+                    selectTestID={`reservation-select-${id()}`}
+                    title={title()}
+                    meta={reservationPublishLabel(item())}
+                    cover={cover()}
+                    selected={selectedReservations().has(id())}
+                    onPress={() => select(id(), !selectedReservations().has(id()))}
+                  />
+                </If>
+              );
+            }}
+          </Each>
+        </MobileCardGroup>
+      </If>
+    </>
+  );
+
+  const selectedCount = () => selectedIds().length;
+  const removeSelected = async () => {
+    if (libraryTabs()) {
+      page.removeSelected();
+      return;
+    }
+    if (batchBusy() || !selectedIds().length) return;
+    props.store.noteFocusIntent();
+    batchBusy.set(true);
+    try {
+      if (followingTab()) {
+        for (const id of selectedIds()) {
+          await props.store.follow.set(id, false);
+          if (followItems().some((item) => item.series_id === id)) break;
+          if (props.store.follow.stale() || props.store.follow.mutation()) break;
+        }
+        followingSelected.set(new Set());
+        if (!followItems().length) otherManaging.set(false);
+      } else {
+        for (const id of selectedIds()) {
+          const item = reservationItems().find((entry) => reservationItemId(entry) === id);
+          if (!item) break;
+          await props.store.reservations.set(reservationItemTarget(item), false);
+          if (reservationItems().some((entry) => reservationItemId(entry) === id)) break;
+          if (props.store.reservations.stale() || props.store.reservations.mutation()) break;
+        }
+        reservationSelected.set(new Set());
+        if (!reservationItems().length) otherManaging.set(false);
+      }
+    } finally {
+      batchBusy.set(false);
+    }
+  };
+  return (
+    <View class='flex-1 min-h-0'>
+      <PageScroll testID='history-page' onScrollSettled={page.captureAnchor}>
+        <View class='flex-row items-center justify-between' style={{ gap: 12 }}>
+          <MobileText role='page'>{t('mobile.tabs.library')}</MobileText>
+          <If when={canManage()}>
+            <MobileTextButton
+              testID='history-manage'
+              label={t(manageActive() ? 'library.action.done' : 'library.action.manage')}
+              disabled={!canManage() && !manageActive()}
+              onPress={toggleManage}
+            />
+          </If>
+        </View>
+        <MobileSectionTabs
+          accessibilityLabel={t('library.tabs.label')}
+          value={tab()}
+          onChange={changeTab}
+          testID='library-tabs'
+          items={tabs()}
+        />
+        <If when={libraryTabs()}>
+          <If when={page.providerOptions().length > 1}>
+            <ProviderFilter
+              value={page.providerFilter()}
+              items={page.providerOptions()}
+              onChange={page.changeProvider}
+              onNavigate={props.store.noteFocusIntent}
+              onSource={props.store.rememberSource}
+              testID='history-provider'
+            />
+          </If>
+          <WatchStatisticsPanel
+            store={props.store}
+            focus={page.focus}
+            open={page.statisticsOpen()}
+            onClose={page.closeStatistics}
+            actionSize='lg'
+            gap={space('md')}
+            chart={{ height: 88, barHeight: 64, maxBarWidth: space('3xl') }}
+          />
+          <LibrarySyncNotice
+            store={props.store}
+            active={page.present()}
+            testID='history-library-sync'
+          />
+        </If>
+        <If when={historyTab() || favoritesTab()}>{historyContent()}</If>
+        <If when={followingTab()}>{followingContent()}</If>
+        <If when={reservationsTab()}>{reservationsContent()}</If>
+      </PageScroll>
+      <If when={manageActive()}>
+        <View
+          testID='library-manage-bar'
+          style={{
+            position: 'absolute',
+            left: 20,
+            right: 20,
+            bottom: 0,
+            paddingBottom: `calc(env(safe-area-inset-bottom) + 28px)`,
+            zIndex: 55,
+          }}
+        >
+          <MobileGlass
+            radius={MOBILE_PILL}
+            style={{
+              height: 58,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingLeft: 20,
+              paddingRight: 8,
+              gap: 12,
+            }}
+          >
+            <MobileTextButton
+              tone='ink'
+              label={t(allSelected() ? 'mobile.library.deselectAll' : 'mobile.library.selectAll')}
+              testID='history-select-all'
+              disabled={batchBusy() || !availableIds().length}
+              onPress={() => selectAll(!allSelected())}
+            />
+            <MobileText role='meta' weight='semibold' testID='history-selected-count'>
+              {t('mobile.library.selectedCount', { count: selectedCount() })}
+            </MobileText>
+            <MobileButton
+              variant='accent'
+              size='sm'
+              label={t('mobile.library.delete')}
+              testID='history-delete-selected'
+              loading={batchBusy()}
+              disabled={!selectedCount()}
+              style={{ height: 42, paddingHorizontal: 18 }}
+              onPress={() => void removeSelected()}
+            />
+          </MobileGlass>
+        </View>
+      </If>
+    </View>
+  );
+}

@@ -1146,6 +1146,7 @@ pub fn free_port() -> Result<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use tempfile::tempdir;
 
     fn repository_bytes(base: &Path, phase: &str) -> Result<BTreeMap<PathBuf, Vec<u8>>> {

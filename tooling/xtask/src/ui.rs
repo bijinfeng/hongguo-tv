@@ -46,13 +46,14 @@ fn selected_products(command: &str, target: Option<UiTarget>) -> Result<Vec<Targ
         None if command == "preview" => vec![Target::Desktop],
         None | Some(UiTarget::All) if command == "preview" => {
             if target.is_some() {
-                bail!("Preview needs desktop|tv");
+                bail!("Preview needs desktop|tv|mobile");
             }
             vec![Target::Desktop]
         }
-        None | Some(UiTarget::All) => vec![Target::Desktop, Target::Tv],
+        None | Some(UiTarget::All) => vec![Target::Desktop, Target::Tv, Target::Mobile],
         Some(UiTarget::Desktop) => vec![Target::Desktop],
         Some(UiTarget::Tv) => vec![Target::Tv],
+        Some(UiTarget::Mobile) => vec![Target::Mobile],
     };
     Ok(products)
 }
@@ -67,7 +68,7 @@ fn project_directory(command: &str, product: Target, port: u16) -> PathBuf {
 }
 
 fn artifacts_directory(command: &str, product: Target) -> PathBuf {
-    let family = if command == "capture" {
+    let family = if command == "capture" || product == Target::Mobile {
         "web"
     } else {
         "headless"
@@ -88,10 +89,10 @@ fn page_entry(origin: &str, product: Target) -> String {
 
 fn preview_entry(origin: &str, product: Target, show_remote: bool) -> String {
     let origin = serde_json::to_string(origin).expect("origin JSON string");
-    let theme = if product == Target::Tv {
-        "tvTheme"
-    } else {
-        "desktopTheme"
+    let theme = match product {
+        Target::Tv => "tvTheme",
+        Target::Mobile => "mobileTheme",
+        _ => "desktopTheme",
     };
     let nsh_imports = if show_remote {
         "host, mount, signal, View, colorScheme, setColorScheme, setTheme"
@@ -113,21 +114,22 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool) -> String {
   <View testID="preview-toolbar" class="flex-row flex-wrap items-center justify-between gap-4 px-4 py-2 border-b border-border">
     <Tabs value={{surface()}} onChange={{({{value}}) => surface.set(value)}}>
       <TabsList size="sm" accessibilityLabel="预览内容">
-        <TabsTrigger value="pages">页面</TabsTrigger>
-        <TabsTrigger value="business">业务组合</TabsTrigger>
+        <TabsTrigger value="pages" testID="preview-pages">页面</TabsTrigger>
+        <TabsTrigger value="business" testID="preview-business">业务组合</TabsTrigger>
       </TabsList>
     </Tabs>
     <View class="flex-row items-center gap-3">
-      <Tabs value={{product()}} onChange={{({{value}}) => {{setTheme({{cssVars:(value==='tv'?tvTheme:desktopTheme).cssVars}});product.set(value as 'desktop'|'tv');}}}}>
+      <Tabs value={{product()}} onChange={{({{value}}) => {{setTheme({{cssVars:(value==='tv'?tvTheme:value==='mobile'?mobileTheme:desktopTheme).cssVars}});product.set(value as 'desktop'|'tv'|'mobile');}}}}>
         <TabsList size="sm" role="radiogroup" accessibilityLabel="产品布局">
-          <TabsTrigger value="desktop">桌面</TabsTrigger>
-          <TabsTrigger value="tv">TV</TabsTrigger>
+          <TabsTrigger value="desktop" testID="preview-product-desktop">桌面</TabsTrigger>
+          <TabsTrigger value="tv" testID="preview-product-tv">TV</TabsTrigger>
+          <TabsTrigger value="mobile" testID="preview-product-mobile">手机</TabsTrigger>
         </TabsList>
       </Tabs>
       <Button size="sm" variant="outline" onPress={{() => setColorScheme(colorScheme()==='light'?'dark':'light')}}>{{colorScheme()==='light'?'深色':'浅色'}}</Button>
     </View>
   </View>
-  <Each of={{[product()]}} key={{(value) => value}}>{{(value) => <View class="flex-1 min-h-0">
+  <Each of={{[product()]}} key={{(value) => value}}>{{(value) => <View class="flex-1 min-h-0" style={{{{width: value()==='mobile'?390:'100%',maxWidth:'100%',alignSelf:'center'}}}}>
     <View class={{surface()==='pages'?'flex-1 min-h-0':'hidden'}}><App target={{value()}} logoMark={{logo}}{app_props} /></View>
     <View class={{surface()==='business'?'flex-1 min-h-0':'hidden'}}><BusinessGallery target={{value()}} /></View>
   </View>}}</Each>
@@ -149,9 +151,10 @@ import {{configureClient}} from '../../../../packages/core-client/src/index.ts';
 {remote_import}import logo from './logo.png';
 import desktopTheme from './desktop-theme.json';
 import tvTheme from './tv-theme.json';
+import mobileTheme from './mobile-theme.json';
 configureClient({origin});
 setTheme({{cssVars: {theme}.cssVars}});
-const product = signal<'desktop'|'tv'>('{}');
+const product = signal<'desktop'|'tv'|'mobile'>('{}');
 const surface = signal('pages');
 {mount_body}"#,
         product.as_str()
@@ -182,6 +185,11 @@ fn localization_sweep_entry(product: Target, artifacts: Option<&Path>) -> String
             serde_json::to_string(&artifacts.display().to_string()).expect("artifacts JSON string")
         },
     );
+    if product == Target::Mobile {
+        return format!(
+            "import {{ registerMobileTests }} from '../../../../packages/app/test/mobile.tsx';\nregisterMobileTests('./App.tsx', {artifacts}, {{ locale: 'en-US' }});\n"
+        );
+    }
     format!(
         "import {{ registerLocalizationSweep }} from '../../../../packages/app/test/visual-sweep.tsx';\nregisterLocalizationSweep('{product}', './App.tsx', {artifacts});\n",
         product = product.as_str()
@@ -189,7 +197,9 @@ fn localization_sweep_entry(product: Target, artifacts: Option<&Path>) -> String
 }
 
 fn pages_test_entry(product: Target) -> String {
-    if product == Target::Tv {
+    if product == Target::Mobile {
+        "import { registerMobileTests } from '../../../../packages/app/test/mobile.tsx';\nregisterMobileTests('./App.tsx');\n".to_string()
+    } else if product == Target::Tv {
         "import { registerVisualSweep } from '../../../../packages/app/test/visual-sweep.tsx';\nregisterVisualSweep('./App.tsx', undefined, { scheme: 'light' });\n".to_string()
     } else {
         "import { registerDesktopVisualSweep } from '../../../../packages/app/test/visual-sweep.tsx';\nregisterDesktopVisualSweep('./App.tsx', undefined, { width: 1440, height: 1000, colorScheme: 'light' });\n".to_string()
@@ -197,6 +207,16 @@ fn pages_test_entry(product: Target) -> String {
 }
 
 fn sweep_test_entries(product: Target, artifacts: &Path) -> Vec<(String, String)> {
+    if product == Target::Mobile {
+        let directory =
+            serde_json::to_string(&artifacts.display().to_string()).expect("artifacts JSON string");
+        return vec![(
+            "Mobile".to_string(),
+            format!(
+                "import {{ registerMobileTests }} from '../../../../packages/app/test/mobile.tsx';\nregisterMobileTests('./App.tsx', {directory});\n"
+            ),
+        )];
+    }
     let artifacts =
         serde_json::to_string(&artifacts.display().to_string()).expect("artifacts JSON string");
     if product == Target::Tv {
@@ -230,10 +250,10 @@ fn sweep_test_entries(product: Target, artifacts: &Path) -> Vec<(String, String)
 
 fn preview_test_entry(product: Target, artifacts: &Path) -> String {
     let product_name = product.as_str();
-    let other = if product == Target::Tv {
-        "desktop"
-    } else {
-        "tv"
+    let other = match product {
+        Target::Tv => "desktop",
+        Target::Mobile => "mobile",
+        _ => "tv",
     };
     let light = serde_json::to_string(
         &artifacts
@@ -262,9 +282,9 @@ test('preview switches product layout, business examples and appearance', async 
   const app=await open('./Preview.tsx',{{width:1440,height:1000,network:'live',reducedMotion:true}});
   try {{
     await app.waitFor('id:app-{product_name}');
-    await app.press('role:radio[{other_label}]');
+    await app.press('id:preview-product-{other}');
     await app.waitFor('id:app-{other}');
-    await app.press('role:tab[业务组合]');
+    await app.press('id:preview-business');
     await app.waitFor('id:business-gallery');
     await app.press('role:button[日期]');
     await app.waitFor('id:date-choice-inline');
@@ -281,7 +301,7 @@ test('preview switches product layout, business examples and appearance', async 
     expect(background).not.toBeUndefined();
     expect(background).not.toBe(lightBackground);
     await app.screenshot({dark});
-    await app.press('role:tab[页面]');
+    await app.press('id:preview-pages');
     await app.waitFor('id:app-{other}');
     await app.waitFor('role:button[浅色]');
     expect(app.viewStyle('id:app-{other}')?.backgroundColor).toBe(background);
@@ -289,15 +309,20 @@ test('preview switches product layout, business examples and appearance', async 
   }} finally {{app.dispose();}}
 }});
 "#,
-        other_label = if product == Target::Tv {
-            "桌面"
-        } else {
-            "TV"
-        },
     )
 }
 
 fn shared_test_entries(product: Target, include_core: bool) -> Vec<(String, String)> {
+    if product == Target::Mobile {
+        return if include_core {
+            vec![(
+                "SharedBusiness".to_string(),
+                "import { registerBusinessTests } from '../../../../packages/app/test/business/index.ts';\nregisterBusinessTests();\n".to_string(),
+            )]
+        } else {
+            Vec::new()
+        };
+    }
     let product_name = product.as_str();
     let mut entries = vec![
         (
@@ -540,7 +565,11 @@ fn prepare_project(
         "theme".to_string(),
         json!(format!(
             "../../../../packages/ui/theme{}.json",
-            if product == Target::Tv { ".tv" } else { "" }
+            match product {
+                Target::Tv => ".tv",
+                Target::Mobile => ".mobile",
+                _ => "",
+            }
         )),
     );
     config.insert("appearance".to_string(), json!("system"));
@@ -590,7 +619,11 @@ fn prepare_project(
         &root().join("apps/harness/locales"),
         &project.join("locales"),
     )?;
-    for (layout, file) in [("desktop", "theme.json"), ("tv", "theme.tv.json")] {
+    for (layout, file) in [
+        ("desktop", "theme.json"),
+        ("tv", "theme.tv.json"),
+        ("mobile", "theme.mobile.json"),
+    ] {
         fs::copy(
             root().join("packages/ui").join(file),
             project.join(format!("{layout}-theme.json")),
@@ -756,6 +789,10 @@ fn prepare_run_data(data_dir: &Path) -> Result<()> {
     fs::create_dir_all(data_dir).with_context(|| format!("cannot create {}", data_dir.display()))
 }
 
+fn suite_uses_web(product: Target, suite: &str) -> bool {
+    product == Target::Mobile && suite != "SharedBusiness"
+}
+
 fn tests(args: UiTestArgs) -> Result<()> {
     if args.jobs == Some(0) {
         bail!("--jobs must be at least 1");
@@ -765,10 +802,15 @@ fn tests(args: UiTestArgs) -> Result<()> {
     prepare_run_data(&data_dir)?;
     let origin = format!("http://127.0.0.1:{DEFAULT_PREVIEW_PORT}");
     let mut api = start_core_api(&origin, &data_dir, true)?;
-    let environment = headless_environment()?;
     let mut failures = Vec::new();
     for product in &products {
         let product = *product;
+        let headless = headless_environment()?;
+        let web = if product == Target::Mobile {
+            Some(web_environment()?)
+        } else {
+            None
+        };
         let project = project_directory("test", product, 0);
         let artifacts = artifacts_directory("test", product);
         if artifacts.exists() {
@@ -778,25 +820,42 @@ fn tests(args: UiTestArgs) -> Result<()> {
         prepare_project(&project, &api, product, false, true)?;
         clear_test_files(&project)?;
         let mut entries = vec![
-            ("Business".to_string(), business_test_entry(product)),
             ("Pages".to_string(), pages_test_entry(product)),
             (
                 "LocalizationEn".to_string(),
                 localization_sweep_entry(product, None),
             ),
         ];
+        if product != Target::Mobile {
+            entries.insert(0, ("Business".to_string(), business_test_entry(product)));
+        }
         entries.extend(shared_test_entries(product, product == products[0]));
         for (suite, source) in &entries {
             write_text(&project.join(format!("{suite}.test.tsx")), source)?;
         }
         let mut product_failures = Vec::new();
+        let mut suite_results = Vec::new();
         for (suite, _) in &entries {
             if let Ok(Some(status)) = api.child.try_wait() {
                 bail!("Rust API stopped unexpectedly ({status})");
             }
-            let values = suite_args(suite, false, None, args.filter.as_deref(), args.jobs);
+            let uses_web = suite_uses_web(product, suite);
+            let environment = if uses_web {
+                web.as_ref().expect("mobile Web environment")
+            } else {
+                &headless
+            };
+            let values = suite_args(suite, uses_web, None, args.filter.as_deref(), args.jobs);
             let refs = values.iter().map(String::as_str).collect::<Vec<_>>();
-            if let Err(error) = run_in(executable("nsh"), &refs, &project, &environment) {
+            let result = run_in(executable("nsh"), &refs, &project, environment);
+            suite_results.push(json!({
+                "suite": suite,
+                "host": if uses_web { "web" } else { "headless" },
+                "passed": result.is_ok(),
+                "input": if uses_web { "trusted browser pointer" } else { "test API" },
+                "data": if suite == "SharedBusiness" { "pure state and explicit boundary fixtures" } else { "real Rust API and explicit boundary fixtures" },
+            }));
+            if let Err(error) = result {
                 product_failures.push(format!("{}/{suite}: {error:#}", product.as_str()));
             }
         }
@@ -814,12 +873,13 @@ fn tests(args: UiTestArgs) -> Result<()> {
         let manifest = json!({
             "source": output("git", &["rev-parse", "HEAD"])?,
             "dirty": !output("git", &["status", "--porcelain"])?.is_empty(),
-            "host": "headless",
+            "host": if web.is_some() { "web" } else { "headless" },
+            "suites": suite_results,
             "browser": Value::Null,
             "product": product.as_str(),
             "command": command,
             "screenshots": screenshots(&artifacts)?,
-            "scope": "Production TSX against the real Rust API; explicit network stubs cover boundary states; no native IME, remote adapter or decoding acceptance.",
+            "scope": "Production TSX against the real Rust API; explicit fixtures cover boundary states. Pure state suites run headless and prove no rendered UI. Browser pointer actions do not prove touch gestures. No native IME, material, orientation, system bars, remote adapter or decoding acceptance.",
             "failures": product_failures,
         });
         write_json(&artifacts.join("manifest.json"), &manifest)?;
@@ -829,7 +889,7 @@ fn tests(args: UiTestArgs) -> Result<()> {
     if failures.is_empty() {
         Ok(())
     } else {
-        bail!("UI headless suites failed:\n{}", failures.join("\n"))
+        bail!("UI suites failed:\n{}", failures.join("\n"))
     }
 }
 
@@ -1032,13 +1092,39 @@ mod tests {
         );
         assert_eq!(
             selected_products("test", None).unwrap(),
-            vec![Target::Desktop, Target::Tv]
+            vec![Target::Desktop, Target::Tv, Target::Mobile]
         );
         assert!(selected_products("preview", Some(UiTarget::All)).is_err());
         assert_eq!(
             selected_products("test", Some(UiTarget::Tv)).unwrap(),
             vec![Target::Tv]
         );
+    }
+
+    #[test]
+    fn mobile_suites_mount_production_pages_and_record_the_web_host() {
+        assert_eq!(
+            selected_products("test", Some(UiTarget::Mobile)).unwrap(),
+            vec![Target::Mobile]
+        );
+        let source = page_entry("http://127.0.0.1:8798", Target::Mobile);
+        assert!(source.contains("packages/app/src/mobile/index.ts"));
+        assert!(!source.contains("src/desktop/") && !source.contains("src/tv/"));
+        assert!(pages_test_entry(Target::Mobile).contains("registerMobileTests"));
+        assert!(localization_sweep_entry(Target::Mobile, None).contains("locale: 'en-US'"));
+        assert!(artifacts_directory("test", Target::Mobile).ends_with("artifacts/ui/web/mobile"));
+        let shared = shared_test_entries(Target::Mobile, true);
+        assert_eq!(shared.len(), 1);
+        assert_eq!(shared[0].0, "SharedBusiness");
+        assert!(!shared[0].1.contains("SuitePreview"));
+        assert!(!suite_uses_web(Target::Mobile, "SharedBusiness"));
+        assert!(suite_uses_web(Target::Mobile, "Pages"));
+        assert!(suite_uses_web(Target::Mobile, "LocalizationEn"));
+        assert!(!suite_uses_web(Target::Desktop, "Pages"));
+        let preview = preview_test_entry(Target::Mobile, Path::new("/tmp/mobile"));
+        assert!(preview.contains("id:preview-product-mobile"));
+        assert!(!preview.contains("id:preview-product-tv"));
+        assert!(shared_test_entries(Target::Mobile, false).is_empty());
     }
 
     #[test]
@@ -1050,7 +1136,7 @@ mod tests {
         let preview = preview_entry("http://127.0.0.1:1", Target::Tv, true);
         assert!(preview.contains("../../../../packages/ui/dev/BusinessGallery.tsx"));
         assert!(preview.contains("../../../../packages/app/test/TargetApp.tsx"));
-        assert!(preview.contains("signal<'desktop'|'tv'>('tv')"));
+        assert!(preview.contains("signal<'desktop'|'tv'|'mobile'>('tv')"));
         assert!(preview.contains("import { PreviewRemote } from './preview-remote.tsx';"));
         assert!(
             preview.contains(
@@ -1384,7 +1470,7 @@ mod tests {
     fn preview_entries_are_generated_for_the_requested_layout() {
         let tv = preview_test_entry(Target::Tv, Path::new("/tmp/artifacts"));
         assert!(tv.contains("id:app-tv"));
-        assert!(tv.contains("role:radio[桌面]"));
+        assert!(tv.contains("id:preview-product-desktop"));
         let page = serde_json::to_string(
             &Path::new("/tmp/artifacts")
                 .join("preview-page-dark.png")
@@ -1395,7 +1481,7 @@ mod tests {
         assert!(tv.contains(&page), "{tv}");
         let desktop = preview_test_entry(Target::Desktop, Path::new("/tmp/artifacts"));
         assert!(desktop.contains("id:app-desktop"));
-        assert!(desktop.contains("role:radio[TV]"));
+        assert!(desktop.contains("id:preview-product-tv"));
     }
 
     #[test]

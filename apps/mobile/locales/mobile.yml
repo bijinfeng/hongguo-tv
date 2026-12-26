@@ -1,0 +1,806 @@
+_version: 2
+
+mobile.tabs.home:
+  zh: "首页"
+  en: "Home"
+
+mobile.tabs.discover:
+  zh: "发现"
+  en: "Discover"
+
+mobile.tabs.library:
+  zh: "片单"
+  en: "Library"
+
+mobile.tabs.mine:
+  zh: "我的"
+  en: "Me"
+
+mobile.navigation:
+  zh: "主导航"
+  en: "Main navigation"
+
+mobile.exit.title:
+  zh: "退出红果？"
+  en: "Exit Hongguo?"
+
+mobile.exit.description:
+  zh: "观看进度会保存在本机。"
+  en: "Your viewing progress will be saved on this device."
+
+mobile.exit.confirm:
+  zh: "退出"
+  en: "Exit"
+
+mobile.exit.failed:
+  zh: "进度或设置未保存，请重试。"
+  en: "Progress or settings could not be saved. Try again."
+
+mobile.brand:
+  zh: "红果剧场"
+  en: "Hongguo Theater"
+
+mobile.search.placeholder:
+  zh: "搜索剧名，发现好故事"
+  en: "Search dramas and stories"
+
+mobile.mine.avatarFallback:
+  zh: "我"
+  en: "Me"
+
+mobile.home.channel.hot:
+  zh: "热度精选"
+  en: "Trending"
+
+mobile.home.channel.new:
+  zh: "最新短剧"
+  en: "New Releases"
+
+mobile.home.channel.anime:
+  zh: "漫剧榜单"
+  en: "Animation Top"
+
+mobile.home.channel.recommend:
+  zh: "推荐"
+  en: "For You"
+
+mobile.mine.signedOut:
+  zh: "登录红果账号"
+  en: "Sign in to Hongguo"
+
+mobile.mine.signedOutSub:
+  zh: "登录后同步片单与观看记录"
+  en: "Sign in to sync your library and history"
+
+mobile.mine.signedInSub:
+  zh: "已登录 · 点击管理账号与隐私"
+  en: "Signed in · Manage account and privacy"
+
+mobile.mine.favorites:
+  zh: "本机收藏"
+  en: "Saved on device"
+
+mobile.mine.watched:
+  zh: "本机看过"
+  en: "Watched on device"
+
+mobile.mine.count:
+  zh: "%{count} 部"
+  en: "%{count}"
+
+mobile.mine.reservations:
+  zh: "我的预约"
+  en: "Reservations"
+
+mobile.mine.reservationsSub:
+  zh: "待上线作品的排期与提醒"
+  en: "Upcoming releases and reminders"
+
+mobile.mine.notificationsSub:
+  zh: "追更剧集更新时通知"
+  en: "Updates for followed dramas"
+
+mobile.mine.accountPrivacy:
+  zh: "账号与隐私"
+  en: "Account & privacy"
+
+mobile.mine.accountPrivacySub:
+  zh: "登录方式、云片单与账号管理"
+  en: "Sign-in, cloud library and account"
+
+mobile.mine.settingsSub:
+  zh: "外观、底栏样式与播放偏好"
+  en: "Appearance, navigation and playback"
+
+mobile.discover.filterTitle:
+  zh: "筛选条件"
+  en: "Filters"
+
+mobile.discover.filterHint:
+  zh: "按题材、排序等条件查找"
+  en: "By genre, sort and more"
+
+mobile.discover.filterAction:
+  zh: "筛选"
+  en: "Filter"
+
+mobile.common.done:
+  zh: "完成"
+  en: "Done"
+
+mobile.home.refresh:
+  zh: "刷新"
+  en: "Refresh"
+
+mobile.library.followingLink:
+  zh: "追更"
+  en: "Following"
+
+mobile.library.statsAction:
+  zh: "观看统计"
+  en: "Watch stats"
+
+mobile.mine.footnote:
+  zh: "本机收藏与观看记录仅保存在这台设备。登录后，账号记录与本机记录分别保存，可按需合并。"
+  en: "Device favorites and history stay on this device. After signing in, account and device records stay separate and can be merged."
+
+mobile.settings.appearance:
+  zh: "外观"
+  en: "Appearance"
+
+mobile.settings.navStyle:
+  zh: "底栏样式"
+  en: "Tab bar style"
+
+mobile.settings.navStyleSub:
+  zh: "玻璃底栏使用系统玻璃材质；Android 12 及以下自动回退经典样式。"
+  en: "Glass uses the system glass material; Android 12 and below falls back to classic."
+
+mobile.settings.glass:
+  zh: "玻璃"
+  en: "Glass"
+
+mobile.settings.classic:
+  zh: "经典"
+  en: "Classic"
+
+mobile.settings.playback:
+  zh: "播放"
+  en: "Playback"
+
+mobile.settings.about:
+  zh: "关于"
+  en: "About"
+
+mobile.search.history:
+  zh: "搜索历史"
+  en: "Recent searches"
+
+mobile.search.hot:
+  zh: "热搜榜"
+  en: "Trending"
+
+mobile.search.today:
+  zh: "今日"
+  en: "Today"
+
+mobile.search.suggestions:
+  zh: "搜索建议"
+  en: "Suggestions"
+
+mobile.search.results:
+  zh: "搜索结果"
+  en: "Results"
+
+mobile.search.resultsCount:
+  zh: "找到 %{count} 部相关剧集"
+  en: "%{count} related dramas"
+
+mobile.search.hotTag:
+  zh: "热"
+  en: "Hot"
+
+mobile.search.clearHistory:
+  zh: "清空搜索历史"
+  en: "Clear search history"
+
+mobile.search.searching:
+  zh: "正在搜索…"
+  en: "Searching…"
+
+mobile.search.suggestionsLoading:
+  zh: "正在加载建议…"
+  en: "Loading suggestions…"
+
+mobile.player.episodeTitle:
+  zh: "第 %{episode} 集 · 共 %{total} 集"
+  en: "Episode %{episode} · %{total} total"
+
+mobile.player.lock:
+  zh: "锁定"
+  en: "Lock"
+
+mobile.player.unlock:
+  zh: "解锁"
+  en: "Unlock"
+
+mobile.player.lockedHint:
+  zh: "已锁定 · 轻点解锁"
+  en: "Locked · Tap to unlock"
+
+mobile.player.holdHint:
+  zh: "2× 快进中 · 左右滑动预览"
+  en: "2× speed · Slide to preview"
+
+mobile.player.releaseScrub:
+  zh: "松手跳转到此位置"
+  en: "Release to jump here"
+
+mobile.player.aspect:
+  zh: "画幅"
+  en: "Aspect"
+
+mobile.player.aspect.original:
+  zh: "原始比例"
+  en: "Original"
+
+mobile.player.aspect.cover:
+  zh: "等比铺满"
+  en: "Cover"
+
+mobile.player.aspect.stretch:
+  zh: "拉伸填充"
+  en: "Stretch"
+
+mobile.player.aspectShort.original:
+  zh: "原始"
+  en: "Original"
+
+mobile.player.aspectShort.cover:
+  zh: "铺满"
+  en: "Cover"
+
+mobile.player.aspectShort.stretch:
+  zh: "拉伸"
+  en: "Stretch"
+
+mobile.player.speedTitle:
+  zh: "倍速"
+  en: "Speed"
+
+mobile.player.speedHint:
+  zh: "拖动即时试听，松手保存；当前倍速在切集后保留。"
+  en: "Drag to preview instantly; release to keep. Speed stays across episodes."
+
+mobile.player.closeSpeed:
+  zh: "关闭倍速面板"
+  en: "Close speed panel"
+
+mobile.player.moreSub:
+  zh: "播放设置"
+  en: "Playback settings"
+
+mobile.player.aspectHint:
+  zh: "原始比例保留完整画面；等比铺满可能裁切边缘；拉伸填充会改变人物比例。"
+  en: "Original keeps the full frame; cover may crop edges; stretch changes proportions."
+
+mobile.player.moreHint:
+  zh: "清晰度随当前片源自动选择；长按画面可临时 2× 快进，横滑预览目标时间。"
+  en: "Quality follows the current source. Long-press for 2× speed; slide to preview."
+
+mobile.player.episodesSub:
+  zh: "%{title} · 全 %{total} 集"
+  en: "%{title} · %{total} total"
+
+mobile.player.rangeLabel:
+  zh: "每 30 集分段"
+  en: "30 per range"
+
+mobile.player.firstEpisode:
+  zh: "已经是第一集"
+  en: "Already at the first episode"
+
+mobile.player.lastEpisode:
+  zh: "已经是最后一集"
+  en: "Already at the last episode"
+
+mobile.player.rotate:
+  zh: "横屏播放"
+  en: "Landscape"
+
+mobile.player.rotateBack:
+  zh: "退出横屏"
+  en: "Exit landscape"
+
+mobile.player.unlocked:
+  zh: "已解锁"
+  en: "Unlocked"
+
+mobile.library.history:
+  zh: "历史"
+  en: "History"
+
+mobile.library.favorites:
+  zh: "收藏"
+  en: "Favorites"
+
+mobile.library.following:
+  zh: "追更"
+  en: "Following"
+
+mobile.library.reservations:
+  zh: "预约"
+  en: "Reservations"
+
+mobile.library.manage:
+  zh: "管理"
+  en: "Manage"
+
+mobile.library.done:
+  zh: "完成"
+  en: "Done"
+
+mobile.library.statsWeek:
+  zh: "本周观看 · 连续 %{days} 天"
+  en: "This week · %{days}-day streak"
+
+mobile.library.emptyHistoryTitle:
+  zh: "还没有观看记录"
+  en: "No watch history yet"
+
+mobile.library.emptyHistoryText:
+  zh: "开始播放后，观看进度会自动保存在这里。"
+  en: "Start watching and your progress will be saved here."
+
+mobile.library.emptyFavoritesTitle:
+  zh: "还没有收藏"
+  en: "No favorites yet"
+
+mobile.library.emptyFavoritesText:
+  zh: "在详情页点收藏，好剧就不会走丢。"
+  en: "Favorite a drama from its detail page to keep it here."
+
+mobile.library.emptyFollowingTitle:
+  zh: "还没有追更"
+  en: "Not following any dramas"
+
+mobile.library.emptyFollowingText:
+  zh: "追更后，新剧集上线会在这里提醒你。"
+  en: "Follow a drama and new episodes will show up here."
+
+mobile.library.emptyReservationsTitle:
+  zh: "还没有预约"
+  en: "No reservations yet"
+
+mobile.library.emptyReservationsText:
+  zh: "去发现页看看近期即将上线的短剧。"
+  en: "Find upcoming dramas on Discover."
+
+mobile.library.goDiscover:
+  zh: "去发现"
+  en: "Discover"
+
+mobile.library.removeSelected:
+  zh: "移除所选"
+  en: "Remove selected"
+
+mobile.mine.watchStats:
+  zh: "观看统计"
+  en: "Watch stats"
+
+mobile.mine.watchStatsSub:
+  zh: "本周观看与连续观看天数"
+  en: "Weekly watch time and streak"
+
+mobile.mine.checkUpdate:
+  zh: "检查更新"
+  en: "Check for updates"
+
+mobile.mine.checkUpdateSub:
+  zh: "红果独立版 · 当前版本 %{version}"
+  en: "Hongguo standalone · Version %{version}"
+
+mobile.detail.episodesMeta:
+  zh: "全 %{total} 集 · 每 30 集分段"
+  en: "%{total} episodes · 30 per range"
+
+mobile.detail.continueEpisode:
+  zh: "继续观看 · 第 %{episode} 集"
+  en: "Continue · Episode %{episode}"
+
+mobile.detail.watchEpisode:
+  zh: "开始观看 · 第 %{episode} 集"
+  en: "Watch · Episode %{episode}"
+
+mobile.detail.expand:
+  zh: "展开"
+  en: "More"
+
+mobile.detail.collapse:
+  zh: "收起"
+  en: "Less"
+
+mobile.detail.followed:
+  zh: "已追"
+  en: "Following"
+
+mobile.detail.follow:
+  zh: "追更"
+  en: "Follow"
+
+mobile.rankings.title:
+  zh: "红果榜"
+  en: "Hongguo Top"
+
+mobile.rankings.updated:
+  zh: "更新于今日"
+  en: "Updated today"
+
+mobile.rankings.footnote:
+  zh: "榜单与排序来自当前内容来源。"
+  en: "Rankings come from the current content source."
+
+mobile.calendar.title:
+  zh: "上新日历"
+  en: "Release calendar"
+
+mobile.calendar.sub:
+  zh: "近 7 天上新预告，提前预约不错过。"
+  en: "Next 7 days of releases; reserve ahead."
+
+mobile.calendar.footnote:
+  zh: "上线日期以内容来源排期为准。"
+  en: "Release dates follow the content source."
+
+mobile.calendar.reserve:
+  zh: "预约"
+  en: "Reserve"
+
+mobile.calendar.reserved:
+  zh: "已预约"
+  en: "Reserved"
+
+mobile.calendar.empty:
+  zh: "这一天没有待上线的新剧"
+  en: "No upcoming releases for this day"
+
+mobile.calendar.options:
+  zh: "日历选项"
+  en: "Calendar options"
+
+mobile.stats.title:
+  zh: "观看统计"
+  en: "Watch stats"
+
+mobile.stats.week:
+  zh: "本周观看 · 周一至周日"
+  en: "This week · Mon–Sun"
+
+mobile.stats.todayMinutes:
+  zh: "今日分钟"
+  en: "Minutes today"
+
+mobile.stats.streak:
+  zh: "连续观看"
+  en: "Day streak"
+
+mobile.stats.totalHours:
+  zh: "累计小时"
+  en: "Total hours"
+
+mobile.stats.heat:
+  zh: "近 16 周"
+  en: "Last 16 weeks"
+
+mobile.stats.byDay:
+  zh: "按天查看"
+  en: "By day"
+
+mobile.stats.hint:
+  zh: "观看时长按实际播放时间累计，缓冲与暂停不计入；数据仅保存在本机。"
+  en: "Watch time counts actual playback only; buffering and pauses are excluded. Data stays on this device."
+
+mobile.login.title:
+  zh: "登录红果"
+  en: "Sign in to Hongguo"
+
+mobile.login.sub:
+  zh: "登录后可在手机与其它红果端之间同步收藏、追更与观看进度。"
+  en: "Sign in to sync favorites, follows and progress across devices."
+
+mobile.login.qrTab:
+  zh: "扫码登录"
+  en: "QR code"
+
+mobile.login.phoneTab:
+  zh: "手机号登录"
+  en: "Phone"
+
+mobile.login.qrTip:
+  zh: "使用红果 App 扫码登录"
+  en: "Scan with the Hongguo app"
+
+mobile.login.qrTipSub:
+  zh: "二维码 5 分钟内有效"
+  en: "QR code is valid for 5 minutes"
+
+mobile.login.refreshQr:
+  zh: "刷新二维码"
+  en: "Refresh QR code"
+
+mobile.login.phone:
+  zh: "手机号"
+  en: "Phone number"
+
+mobile.login.phonePlaceholder:
+  zh: "请输入手机号"
+  en: "Enter phone number"
+
+mobile.login.code:
+  zh: "验证码"
+  en: "Verification code"
+
+mobile.login.codePlaceholder:
+  zh: "6 位验证码"
+  en: "6-digit code"
+
+mobile.login.sendCode:
+  zh: "获取验证码"
+  en: "Send code"
+
+mobile.login.submit:
+  zh: "登录"
+  en: "Sign in"
+
+mobile.login.agree:
+  zh: "登录即表示同意《用户协议》与《隐私政策》"
+  en: "By signing in you agree to the Terms and Privacy Policy"
+
+mobile.detail.tagSeparator:
+  zh: " · "
+  en: " · "
+
+mobile.search.cancel:
+  zh: "取消"
+  en: "Cancel"
+
+mobile.search.clear:
+  zh: "清空输入"
+  en: "Clear input"
+
+mobile.stats.daysValue:
+  zh: "%{days} 天"
+  en: "%{days} d"
+
+mobile.library.loadingFollowing:
+  zh: "正在加载追更…"
+  en: "Loading following…"
+
+mobile.library.loadingReservations:
+  zh: "正在加载预约…"
+  en: "Loading reservations…"
+
+mobile.mine.updateLatest:
+  zh: "已是最新"
+  en: "Up to date"
+
+mobile.player.aspectRatio:
+  zh: "画面比例"
+  en: "Aspect ratio"
+
+mobile.detail.related:
+  zh: "相关推荐"
+  en: "Related"
+
+mobile.rankings.filterTitle:
+  zh: "筛选条件"
+  en: "Filters"
+
+mobile.rankings.filterHint:
+  zh: "按榜单分类、受众与题材筛选"
+  en: "By board, audience and genre"
+
+mobile.rankings.filterCount:
+  zh: "已选 %{count} 项"
+  en: "%{count} selected"
+
+mobile.stats.weekday.mon:
+  zh: "一"
+  en: "Mon"
+
+mobile.stats.weekday.tue:
+  zh: "二"
+  en: "Tue"
+
+mobile.stats.weekday.wed:
+  zh: "三"
+  en: "Wed"
+
+mobile.stats.weekday.thu:
+  zh: "四"
+  en: "Thu"
+
+mobile.stats.weekday.fri:
+  zh: "五"
+  en: "Fri"
+
+mobile.stats.weekday.sat:
+  zh: "六"
+  en: "Sat"
+
+mobile.stats.weekday.sun:
+  zh: "日"
+  en: "Sun"
+
+mobile.stats.less:
+  zh: "少"
+  en: "Less"
+
+mobile.stats.more:
+  zh: "多"
+  en: "More"
+
+mobile.discover.caption:
+  zh: "全 %{count} 集"
+  en: "%{count} episodes"
+
+mobile.discover.captionWithGenre:
+  zh: "全 %{count} 集 · %{genre}"
+  en: "%{count} episodes · %{genre}"
+
+mobile.discover.sheetSubtitle:
+  zh: "发现 · 短剧"
+  en: "Discover · Short dramas"
+
+mobile.discover.reset:
+  zh: "重置"
+  en: "Reset"
+
+mobile.discover.viewResults:
+  zh: "查看结果"
+  en: "View results"
+
+mobile.discover.applied:
+  zh: "已应用筛选"
+  en: "Filters applied"
+
+mobile.discover.searchPlaceholder:
+  zh: "搜索剧名或关键词"
+  en: "Search titles or keywords"
+
+mobile.settings.autoplayNext:
+  zh: "自动连播"
+  en: "Autoplay next"
+
+mobile.settings.autoplayNextSeason:
+  zh: "自动连播下一季"
+  en: "Autoplay next season"
+
+mobile.settings.defaultAspect:
+  zh: "默认画面比例"
+  en: "Default aspect"
+
+mobile.settings.accountData:
+  zh: "账号与数据"
+  en: "Account & data"
+
+mobile.settings.hint:
+  zh: "玻璃材质仅用于悬浮层；内容卡片、列表与设置行保持不透明。系统开启减少动态时，玻璃保留材质但取消位移与缩放动效。"
+  en: "Glass is reserved for floating layers; content cards, lists and setting rows stay opaque. With reduced motion, glass keeps its material without movement or scaling."
+
+mobile.settings.more:
+  zh: "更多设置"
+  en: "More settings"
+
+mobile.settings.playbackMore:
+  zh: "播放设置"
+  en: "Playback settings"
+
+mobile.settings.version:
+  zh: "版本"
+  en: "Version"
+
+mobile.settings.checkUpdate:
+  zh: "检查更新"
+  en: "Check for updates"
+
+mobile.settings.aboutLinks:
+  zh: "关于红果"
+  en: "About Hongguo"
+
+mobile.settings.back:
+  zh: "返回设置"
+  en: "Back to settings"
+
+mobile.settings.appearanceMode:
+  zh: "外观模式"
+  en: "Appearance mode"
+
+mobile.home.hero.kicker:
+  zh: "今日推荐"
+  en: "Featured today"
+
+mobile.home.hero.play:
+  zh: "立即播放"
+  en: "Play now"
+
+mobile.home.all:
+  zh: "全部"
+  en: "All"
+
+mobile.search.fieldPlaceholder:
+  zh: "搜索剧名或关键词"
+  en: "Search titles or keywords"
+
+mobile.search.emptyQuery:
+  zh: "没有找到「%{query}」"
+  en: "No results for \"%{query}\""
+
+mobile.search.emptyDescription:
+  zh: "换个剧名或题材试试，比如「都市」「古装」「悬疑」。"
+  en: "Try another title or genre, such as urban, costume or mystery."
+
+mobile.search.caption:
+  zh: "全 %{count} 集"
+  en: "%{count} episodes"
+
+mobile.search.captionWithGenre:
+  zh: "全 %{count} 集 · %{genre}"
+  en: "%{count} episodes · %{genre}"
+
+mobile.mine.unit:
+  zh: "部"
+  en: "dramas"
+
+mobile.stats.weekMore:
+  zh: "比上周多 %{minutes} 分钟"
+  en: "%{minutes} min more than last week"
+
+mobile.stats.weekLess:
+  zh: "比上周少 %{minutes} 分钟"
+  en: "%{minutes} min less than last week"
+
+mobile.stats.weekSame:
+  zh: "与上周持平"
+  en: "Same as last week"
+
+mobile.library.watchingEpisode:
+  zh: "看到第 %{episode} 集 · %{time} / %{total}"
+  en: "Episode %{episode} · %{time} / %{total}"
+
+mobile.card.episodes:
+  zh: "全 %{count} 集"
+  en: "%{count} episodes"
+
+mobile.card.episodesWithGenre:
+  zh: "全 %{count} 集 · %{genre}"
+  en: "%{count} episodes · %{genre}"
+
+mobile.library.selectAll:
+  zh: "全选"
+  en: "Select all"
+
+mobile.library.deselectAll:
+  zh: "取消全选"
+  en: "Deselect all"
+
+mobile.library.selectedCount:
+  zh: "已选 %{count} 项"
+  en: "%{count} selected"
+
+mobile.library.delete:
+  zh: "删除"
+  en: "Delete"
+
+mobile.library.deleteCount:
+  zh: "删除 (%{count})"
+  en: "Delete (%{count})"
+
+mobile.login.topbar:
+  zh: "登录"
+  en: "Sign in"
+
+mobile.login.back:
+  zh: "返回"
+  en: "Back"
+

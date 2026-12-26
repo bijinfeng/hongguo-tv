@@ -1,0 +1,82 @@
+import { signal, View } from 'nsh';
+import { BackHandler, isAvailable } from 'nsh/mobile';
+import { t } from 'nsh/i18n';
+import { Compass, House, Library, UserRound } from 'nsh-icon-lucide';
+import { Toaster } from 'nsh-ui';
+import { ConfirmDialog, ErrorToasts } from '../../../ui/src/index';
+import { MobileNavBar, MobileNavDock } from '../../../ui/src/mobile';
+import { type MobileTab, mobileTab } from './navigation';
+import { Pages } from './Pages';
+import type { Store } from '../store';
+import type { Updates } from '../updates';
+
+const destinations = [
+  { value: 'home', label: 'mobile.tabs.home', icon: House },
+  { value: 'discover', label: 'mobile.tabs.discover', icon: Compass },
+  { value: 'library', label: 'mobile.tabs.library', icon: Library },
+  { value: 'mine', label: 'mobile.tabs.mine', icon: UserRound },
+] as const;
+
+export function MobileShell(props: { store: Store; updates?: Updates }) {
+  const exiting = signal(false);
+  const exitError = signal<string | undefined>(undefined);
+  const showNavigation = () =>
+    !props.store.libraryManaging()
+    && props.store.nav.routes().length === 1
+    && ['home', 'discover', 'history', 'mine'].includes(props.store.section());
+  const select = (value: MobileTab) => {
+    props.store.noteFocusIntent();
+    if (value === 'library') props.store.openLibrary('history');
+    else props.store.navigate(value);
+  };
+  return (
+    <ErrorToasts.Provider value={true}>
+      <View class='flex-1 min-h-0 bg-background'>
+        <Pages store={props.store} updates={props.updates} />
+        <If when={showNavigation()}>
+          <MobileNavDock testID='mobile-navigation'>
+            <MobileNavBar
+              accessibilityLabel={t('mobile.navigation')}
+              style={props.store.settings.mobileNavStyle()}
+              value={mobileTab(props.store.section())}
+              onChange={(value) => select(value as MobileTab)}
+              itemTestID={(value) => `mobile-tab-${value}`}
+              items={destinations.map((item) => ({
+                value: item.value,
+                label: t(item.label),
+                icon: item.icon,
+              }))}
+            />
+          </MobileNavDock>
+        </If>
+      </View>
+      <If when={isAvailable}>
+        <ConfirmDialog
+          open={props.store.exitConfirmation()}
+          title={t('mobile.exit.title')}
+          description={t('mobile.exit.description')}
+          confirmLabel={t('mobile.exit.confirm')}
+          testID='mobile-exit-confirm'
+          pending={exiting()}
+          error={exitError()}
+          returnFocus={props.store.focusPrimary}
+          onOpenChange={({ open }) => {
+            props.store.setExitConfirmation(open);
+            if (!open) exitError.set(undefined);
+          }}
+          onConfirm={() => {
+            exiting.set(true);
+            void props.store.prepareUpdate().then(async () => {
+              await props.store.settings.flush();
+              if (props.store.settings.error()) throw props.store.settings.error();
+              BackHandler.exitApp();
+            }).catch(() => exitError.set(t('mobile.exit.failed'))).finally(() =>
+              exiting.set(false)
+            );
+          }}
+        />
+      </If>
+      <Toaster />
+    </ErrorToasts.Provider>
+  );
+}

@@ -56,15 +56,9 @@ fn parallel_tasks(tasks: Vec<(&'static str, ParallelTask)>) -> Result<()> {
 }
 
 pub fn check(args: TargetArgs) -> Result<()> {
-    run_cargo(&[
-        "clippy",
-        "--locked",
-        "--workspace",
-        "--all-targets",
-        "--",
-        "-D",
-        "warnings",
-    ])?;
+    let mut cargo_args = scoped_rust_args("clippy", args.target);
+    cargo_args.extend(["--all-targets", "--", "-D", "warnings"].map(str::to_string));
+    run_cargo(&cargo_args.iter().map(String::as_str).collect::<Vec<_>>())?;
     let selected = args.selected();
     for target in &selected {
         prepare_nsh(*target)?;
@@ -77,7 +71,8 @@ pub fn check(args: TargetArgs) -> Result<()> {
 }
 
 pub fn build(args: TargetArgs) -> Result<()> {
-    run_cargo(&["build", "--locked", "--workspace"])?;
+    let cargo_args = scoped_rust_args("build", args.target);
+    run_cargo(&cargo_args.iter().map(String::as_str).collect::<Vec<_>>())?;
     let selected = args.selected();
     for target in &selected {
         prepare_nsh(*target)?;
@@ -87,6 +82,18 @@ pub fn build(args: TargetArgs) -> Result<()> {
         .map(|target| nsh_spec("build", *target, &[], &[]))
         .collect::<Result<Vec<_>>>()?;
     crate::process::parallel(&jobs, true)
+}
+
+fn scoped_rust_args(command: &str, target: Option<Target>) -> Vec<String> {
+    let mut args = vec![command.to_string(), "--locked".to_string()];
+    match target {
+        Some(target) => {
+            args.push("--package".to_string());
+            args.push(format!("hongguo-{}-native", target.as_str()));
+        }
+        None => args.push("--workspace".to_string()),
+    }
+    args
 }
 
 fn rust_test_args(all_packages: bool, excluded: &[&str]) -> Vec<String> {
@@ -177,6 +184,7 @@ pub fn test(args: TestArgs) -> Result<()> {
         match target {
             Target::Desktop => excluded.push("hongguo-desktop-native"),
             Target::Tv => excluded.push("hongguo-tv-native"),
+            Target::Mobile => excluded.push("hongguo-mobile-native"),
             Target::Harness => {}
         }
     }
@@ -342,6 +350,7 @@ pub fn verify(args: VerifyArgs) -> Result<()> {
                     None => None,
                     Some(Target::Desktop) => Some(UiTarget::Desktop),
                     Some(Target::Tv) => Some(UiTarget::Tv),
+                    Some(Target::Mobile) => Some(UiTarget::Mobile),
                     Some(Target::Harness) => {
                         unreachable!("harness verify skips the product UI suites")
                     }
@@ -395,6 +404,27 @@ pub fn fuzz() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn target_commands_do_not_build_other_product_crates() {
+        assert_eq!(
+            scoped_rust_args("build", None),
+            ["build", "--locked", "--workspace"]
+        );
+        for target in Target::ALL {
+            let args = scoped_rust_args("clippy", Some(target));
+            assert_eq!(
+                args,
+                [
+                    "clippy",
+                    "--locked",
+                    "--package",
+                    &format!("hongguo-{}-native", target.as_str())
+                ]
+            );
+            assert!(!args.iter().any(|arg| arg == "--workspace"));
+        }
+    }
 
     #[test]
     fn nsh_test_args_are_stable_and_explicit() {

@@ -1442,6 +1442,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "hongguo-mobile-native"
+version = "0.1.0"
+dependencies = [
+ "hongguo-native-bridge",
+ "nsh-base",
+ "nsh-core",
+ "nsh-icon",
+ "nsh-icon-lucide",
+ "nsh-ui",
+]
+
+[[package]]
 name = "hongguo-native-bridge"
 version = "0.1.0"
 dependencies = [

@@ -4,6 +4,7 @@
 
 ## 发行通道
 
+- Android 手机目标 `dev.hongguo.mobile` 正在实现，尚未进入发行通道。宿主路线、证书策略、手机更新清单与安装恢复仍需完成 [add-mobile-app](../openspec/changes/add-mobile-app/tasks.md) 的验证；当前不提供手机下载链接，不把 TV APK 用作手机版。
 - 产品版本唯一编辑源是 `product-version.json`。正式通道只生成 stable：桌面产出 macOS arm64、Windows x64、Linux x64 归档，Windows 另产出一个按用户安装的 Inno Setup 安装器；TV 产出 Android arm64 APK。同一发布还上传 status 二进制、更新清单、签名、release record 和 SHA256SUMS。
 - 发布输入必须是确定的源码 SHA 和指向该 SHA 的 tag。不存在时只创建新 tag ref；已存在但指向其他提交时拒绝；不改写已发布 tag。
 - 预览渠道使用独立应用身份、预览签名和独立 Release，不能让预览包覆盖 stable。流水线存在不等于平台受支持。

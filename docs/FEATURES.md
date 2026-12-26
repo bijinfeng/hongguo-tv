@@ -4,6 +4,9 @@
 
 ## 全局规则
 
+- Desktop、TV 与 Mobile 共享业务和持久状态；`packages/app/src/mobile/` 独立组织首页／发现／片单／我的四个一级入口及二级路由，不导入 Desktop／TV 页面。Mobile 正在实现，当前覆盖和未验边界见功能台账及 [`add-mobile-app`](../openspec/changes/add-mobile-app/tasks.md)。
+- 移动端日常页面与行为回归使用 Web harness 的生产 Mobile 编排、移动主题与真实 Rust core／上游；fixture 仅覆盖失败、极值、竞态与宿主边界。Web 不支持的材质、触感、系统栏和媒体能力不得计为 Android 已验，AVD 专项通过后才使用真机最终验收。
+
 - `packages/app` 拥有页面状态、导航、请求和业务动作；`packages/ui` 只拥有控件、主题、图标和动效。`crates/core` 只拥有 DTO、wire schema 和协议常量；可执行 SPI、请求校验和错误语义在 `crates/provider-runtime`，内容、账号、媒体和持久状态分别在 `crates/provider-hongguo`、`crates/library`、`crates/media` 等实现 crate。页面不复制同类控制器。
 - 列表只用稳定业务 ID 定位，返回先恢复阅读锚点，再恢复来源卡片与焦点。迟到响应、旧 owner、旧 revision 和较新的用户输入都不能覆盖当前意图。
 - 窗口可见性、焦点和页面／账号所有权分别判断：`active` 有焦点，`inactive` 可见但失焦，只有 `background` 隐藏。失焦不取消已接受的写入、登录、读取和观察，不禁用当前页面动作或丢弃已加载身份；真实后台可暂停可选读取／轮询，但已接受写入和登录仍按原 owner／流程完成。离页、流程替换、显式取消、到期和 owner 变化继续使对应工作失效。

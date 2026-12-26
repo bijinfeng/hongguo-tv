@@ -1,0 +1,35 @@
+{
+  "name": "红果",
+  "id": "dev.hongguo.mobile",
+  "icon": "../../packages/ui/assets/brand/app-icon.png",
+  "version": "0.1.17",
+  "build": 18,
+  "nsh": ">=0.11, <0.12",
+  "rust": "native",
+  "android": { "minSdk": 26, "targetSdk": 35 },
+  "theme": "../../packages/ui/theme.mobile.json",
+  "appearance": "system",
+  "timeZones": ["Asia/Shanghai"],
+  "capabilities": {
+    "network": {
+      "hosts": [
+        "127.0.0.1",
+        "*.byteimg.com",
+        "*.byteacctimg.com",
+        "*.fqnovelpic.com",
+        "img-cdn.youlishipin.com",
+        "xifan.heytapimage.com",
+        "seoali.zqkanshu.com"
+      ]
+    },
+    "openUrl": { "schemes": ["https"] }
+  },
+  "dependencies": {
+    "nsh-icon": "=0.2.6",
+    "nsh-icon-lucide": "=0.2.6",
+    "nsh-ui": {
+      "github": "native-shell/nsh-ui",
+      "rev": "eecc489a88380abb39e5d07a77f4a8a261301714"
+    }
+  }
+}

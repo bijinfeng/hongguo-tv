@@ -10,7 +10,7 @@ use crate::cli::WorkflowsArgs;
 use crate::process::root;
 use crate::tools::tools_manifest;
 
-pub const REQUIRED_CI_JOBS: [&str; 8] = [
+pub const REQUIRED_CI_JOBS: [&str; 9] = [
     "checks",
     "rust",
     "workspace",
@@ -18,6 +18,7 @@ pub const REQUIRED_CI_JOBS: [&str; 8] = [
     "macos-queue",
     "android",
     "ui",
+    "mobile",
     "status-web",
 ];
 
@@ -602,7 +603,7 @@ mod tests {
             "actions/runs/${RUN_ID}/jobs?per_page=100",
             "actions/jobs/${job_id}/cancel",
             "echo \"skipped=true\" >> \"$GITHUB_OUTPUT\"",
-            "needs: [checks, rust, workspace, entry, macos-queue, android, ui, status-web]",
+            "needs: [checks, rust, workspace, entry, macos-queue, android, ui, mobile, status-web]",
             "MACOS_QUEUE_RESULT: ${{ needs.macos-queue.result }}",
             "MACOS_QUEUE_SKIPPED: ${{ needs.macos-queue.outputs.skipped }}",
         ] {

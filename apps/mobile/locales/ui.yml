@@ -1,0 +1,197 @@
+_version: 2
+
+ui.action.cancel:
+  zh: "取消"
+  en: "Cancel"
+
+ui.action.retry:
+  zh: "重试"
+  en: "Retry"
+
+ui.action.close:
+  zh: "关闭"
+  en: "Close"
+
+ui.action.clear:
+  zh: "清空"
+  en: "Clear"
+
+ui.search.placeholder:
+  zh: "搜索短剧、演员"
+  en: "Search dramas and actors"
+
+ui.search.inputLabel:
+  zh: "搜索短剧、演员"
+  en: "Search dramas and actors"
+
+ui.search.submit:
+  zh: "搜索"
+  en: "Search"
+
+ui.search.clear:
+  zh: "清空搜索"
+  en: "Clear search"
+
+ui.search.suggestionsGroup:
+  zh: "搜索建议"
+  en: "Search suggestions"
+
+ui.keyboard.row:
+  zh: "遥控键盘第 %{row} 行"
+  en: "Remote keyboard row %{row}"
+
+ui.keyboard.actions:
+  zh: "遥控键盘操作"
+  en: "Remote keyboard actions"
+
+ui.keyboard.backspace:
+  zh: "退格"
+  en: "Backspace"
+
+ui.keyboard.backspaceLabel:
+  zh: "删除一个字符"
+  en: "Delete one character"
+
+ui.keyboard.clearInput:
+  zh: "清空输入"
+  en: "Clear input"
+
+ui.keyboard.submit:
+  zh: "提交搜索"
+  en: "Submit search"
+
+ui.cover.unavailable:
+  zh: "封面暂不可用"
+  en: "Cover unavailable"
+
+ui.episodes.rangeGroup:
+  zh: "集数区间"
+  en: "Episode range"
+
+ui.episodes.rangeTitle:
+  zh: "%{start}–%{end} 集"
+  en: "Episodes %{start}–%{end}"
+
+ui.episodes.nextGroup:
+  zh: "下一组选集"
+  en: "Next episode group"
+
+ui.continue.episodesAndDetails:
+  zh: "选集与详情"
+  en: "Episodes and details"
+
+ui.provider.badgeLabel:
+  zh: "来源：%{name}"
+  en: "Source: %{name}"
+
+ui.provider.notice:
+  zh: "%{name}：%{message}"
+  en: "%{name}: %{message}"
+
+ui.provider.label:
+  zh: "内容源"
+  en: "Source"
+
+ui.provider.unavailableName:
+  zh: "%{name}（来源不可用）"
+  en: "%{name} (Source unavailable)"
+
+ui.result.viewDetails:
+  zh: "查看详情"
+  en: "View details"
+
+ui.result.recordLabel:
+  zh: "记录"
+  en: "Record"
+
+ui.dateChoice.fullLabel:
+  zh: "%{year}年%{month}月%{day}日 %{label}"
+  en: "%{month}/%{day}/%{year} %{label}"
+
+ui.dateChoice.compactLabel:
+  zh: "%{month}月%{day}日 %{label}"
+  en: "%{month}/%{day} %{label}"
+
+ui.skeleton.loadingContent:
+  zh: "正在加载内容"
+  en: "Loading content"
+
+ui.progress.label:
+  zh: "进度"
+  en: "Progress"
+
+ui.download.progressLabel:
+  zh: "更新下载进度"
+  en: "Update download progress"
+
+ui.synopsis.expand:
+  zh: "展开简介"
+  en: "Show synopsis"
+
+ui.synopsis.collapse:
+  zh: "收起简介"
+  en: "Hide synopsis"
+
+ui.filter.removeChip:
+  zh: "移除条件：%{label}"
+  en: "Remove filter: %{label}"
+
+ui.filter.empty:
+  zh: "未设置筛选条件"
+  en: "No filters set"
+
+ui.filter.clear:
+  zh: "清空条件"
+  en: "Clear filters"
+
+ui.player.stageCover:
+  zh: "%{title}封面"
+  en: "%{title} cover"
+
+ui.ranking.actionLabel:
+  zh: "%{title}，%{action}"
+  en: "%{title}, %{action}"
+
+ui.ranking.actionLabelRanked:
+  zh: "第%{rank}名，%{title}，%{action}"
+  en: "Rank %{rank}, %{title}, %{action}"
+
+ui.ranking.description:
+  zh: "%{subtitle}，%{metadata}"
+  en: "%{subtitle}, %{metadata}"
+
+ui.ranking.posterCaption:
+  zh: "第 %{rank} 名"
+  en: "Rank %{rank}"
+
+ui.ranking.posterCaptionWithMeta:
+  zh: "第 %{rank} 名 · %{metadata}"
+  en: "Rank %{rank} · %{metadata}"
+
+ui.slider.editHint:
+  zh: "左右调整；确认应用，返回取消"
+  en: "Use left and right to adjust; confirm to apply, back to cancel"
+
+ui.slider.idleHint:
+  zh: "确认后调整"
+  en: "Confirm to adjust"
+
+ui.slider.increase:
+  zh: "增大"
+  en: "Increase"
+
+ui.slider.decrease:
+  zh: "减小"
+  en: "Decrease"
+
+ui.slider.value:
+  zh: "%{label}：%{value}"
+  en: "%{label}: %{value}"
+
+ui.field.empty:
+  zh: "未输入"
+  en: "Not entered"
+
+ui.field.valueLabel:
+  zh: "%{label}：%{value}"
+  en: "%{label}: %{value}"
