@@ -26,6 +26,32 @@
 - **WHEN** 手机页面离开或切换目标后旧请求返回
 - **THEN** 共享状态所有权拒绝迟到发布，旧页面不能改变当前目标的可见状态
 
+### Requirement: Mobile development and routine tests run on Web
+
+手机端日常开发、页面调试、视觉与行为回归 SHALL 使用 `cargo xtask ui preview --target mobile`、`cargo xtask ui test --target mobile` 与按需 `cargo xtask ui capture --target mobile` 的 NSH Web harness 入口。Web MUST 复用生产 Mobile 页面编排、导航、播放器控件、主题与共享业务状态，并连接自动启动的真实 Rust core 与真实上游；MUST NOT 建立另一套演示页面或业务状态，fixture 只允许覆盖失败、极值、竞态与宿主边界。Web 开发与测试 MUST 不依赖 Android SDK、adb、AVD 或真机。原生能力 SHALL 按需在 AVD 专项验证，真机 SHALL 仅在 Web 回归与 AVD 专项通过后的最终验收阶段使用；Web 或 AVD 成功 MUST NOT 被记为真机验收通过。
+
+#### Scenario: Develop mobile without an Android device
+
+- **WHEN** 开发者或 AI Agent 在没有 Android SDK、adb、AVD 或真机的环境运行移动端 Web 预览、测试或截图命令
+- **THEN** 手机生产布局与主题在 Web 可用，产品页通过真实 Rust core 读取真实上游，命令不尝试构建 APK、启动模拟器或连接设备
+
+#### Scenario: Routine phone regression covers production flows
+
+- **WHEN** 运行移动端 Web 行为与视觉回归
+- **THEN** 在 390×844、360×800 及横屏视口验证触摸导航、搜索、详情、播放控件、返回、续播、片库／账号写入与失败恢复，并覆盖中英文、浅深色、减少动态和放大字号
+- **AND** 记录源码 SHA、宿主、视口、外观、locale、数据来源与未验限制，不能用合成数据或控件状态冒充真实播放和持久化成功
+
+#### Scenario: Browser lacks a native capability
+
+- **WHEN** Web 宿主不支持原生玻璃、触感、系统栏、预测性返回、原生解码或后台能力
+- **THEN** 依真实能力隐藏入口或使用诚实回退，测试可显式注入宿主边界，但不声明相应 Android 能力已验证；相关能力转入 AVD 专项并在最终真机验收复核
+
+#### Scenario: Physical phone is used for final acceptance
+
+- **WHEN** Web 回归与 AVD 专项通过并进入最终验收
+- **THEN** 使用独立安装的 Android 手机入口与真实数据验证安装／更新、触摸、玻璃与性能、旋屏／系统栏、返回、播放、后台暂停和重启续播，且无需电脑 API 或端口反转
+- **AND** 记录源码 SHA、设备、API、ABI、外观、locale、数据来源与未验限制，缺少真机或对应 API 档位时保留待验状态
+
 ### Requirement: Mobile uses a four-destination tab shell
 
 手机端 SHALL 提供四个固定一级入口：首页、发现、片单、我的，并在底部悬浮导航中表达当前选中项。导航 SHALL 支持点击与沿栏横向拖动切换，并在选中变化时给出轻触感反馈。二级页面（搜索、榜单、上新日历、详情、播放、账号、设置、子列表）MUST 以全屏或浮层方式进入并保留来源上下文。系统返回 MUST 按「关闭顶层浮层／面板 → 退出播放 → 详情 → 二级页 → 一级页 → 根页确认或退出」逐层处理，并 SHOULD 支持 Android 预测性返回手势。页面可滚动区域 MUST 适配顶部与底部安全区（含刘海、圆角与手势条）。

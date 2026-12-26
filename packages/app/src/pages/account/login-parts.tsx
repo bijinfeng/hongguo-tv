@@ -1,5 +1,14 @@
 import { t } from 'nsh/i18n';
-import { Image, type JSX, Text, View, type ViewRef } from 'nsh';
+import {
+  Image,
+  type JSX,
+  Text,
+  type TextStyle,
+  token,
+  View,
+  type ViewRef,
+  type ViewStyle,
+} from 'nsh';
 import {
   Button,
   Dialog,
@@ -26,6 +35,9 @@ import type { LoginDialogProps } from './login-contract';
 /** Common dialog semantics, with focus order and content supplied by the product view. */
 export function LoginDialogFrame(
   props: Pick<LoginDialogProps, 'open' | 'onOpenChange' | 'returnFocus'> & {
+    title?: string;
+    topbarTitle?: string;
+    fullScreen?: boolean;
     onOpen: () => void;
     children?: JSX.Element;
   },
@@ -38,20 +50,58 @@ export function LoginDialogFrame(
       onOpen={props.onOpen}
       onClose={props.returnFocus}
     >
-      <DialogContent showCloseButton={true} closeClass={focusClass('icon')}>
+      <DialogContent
+        placement={props.fullScreen ? 'fullScreen' : undefined}
+        showCloseButton={!props.fullScreen}
+        closeClass={focusClass('icon')}
+        style={props.fullScreen
+          ? { backgroundColor: token('background'), padding: 0 }
+          : undefined}
+      >
         <RemoteFocusScope />
-        <DialogHeader testID='account-login-dialog'>
-          <DialogTitle>
-            <Text>{t('account.signInButton')}</Text>
-          </DialogTitle>
-        </DialogHeader>
+        <If
+          when={props.fullScreen === true}
+          else={
+            <DialogHeader testID='account-login-dialog'>
+              <DialogTitle>
+                <Text>{props.title ?? t('account.signInButton')}</Text>
+              </DialogTitle>
+            </DialogHeader>
+          }
+        >
+          <View
+            testID='account-login-dialog'
+            class='flex-row items-center'
+            style={{ gap: 4, paddingTop: 8, paddingBottom: 4, paddingLeft: 8, paddingRight: 12 }}
+          >
+            <Button
+              variant='ghost'
+              size='md'
+              shape='round'
+              iconOnly
+              icon='chevron-left'
+              accessibilityLabel={t('mobile.login.back')}
+              testID='account-login-back'
+              style={{ width: 40, height: 40, paddingHorizontal: 0 }}
+              onPress={() => props.onOpenChange(false)}
+            />
+            <Text style={{ fontSize: 17, fontWeight: 700, color: token('foreground') }}>
+              {props.topbarTitle ?? t('mobile.login.topbar')}
+            </Text>
+          </View>
+        </If>
         {props.children}
       </DialogContent>
     </Dialog>
   );
 }
 
-export function LoginQrCode(props: { view: AccountUiState; placeholder: JSX.Element }) {
+export function LoginQrCode(props: {
+  view: AccountUiState;
+  placeholder: JSX.Element;
+  size?: number;
+}) {
+  const size = () => props.size ?? 224;
   return (
     <If
       when={!props.view.login?.image || props.view.expired}
@@ -60,7 +110,7 @@ export function LoginQrCode(props: { view: AccountUiState; placeholder: JSX.Elem
           <Image
             src={props.view.login?.image}
             accessibilityLabel={t('account.qr.imageLabel')}
-            style={{ width: 224, height: 224 }}
+            style={{ width: size(), height: size() }}
           />
         </ContentArrival>
       }
@@ -76,6 +126,9 @@ export function LoginPhoneFields(
     activation: 'direct' | 'confirm';
     phoneRef?: (ref: ViewRef) => void;
     buttonClass?: string;
+    labelStyle?: TextStyle;
+    inputStyle?: ViewStyle;
+    codeButtonStyle?: ViewStyle;
   },
 ) {
   const phoneError = () => (props.view.errorField === 'phone' ? resolveText(props.view.error) : '');
@@ -88,7 +141,7 @@ export function LoginPhoneFields(
     <>
       <Field invalid={!!phoneError()}>
         <FieldLabel>
-          <Text>{t('account.phone.label')}</Text>
+          <Text style={props.labelStyle}>{t('account.phone.label')}</Text>
         </FieldLabel>
         <RemoteTextEntry
           activation={props.activation}
@@ -104,6 +157,7 @@ export function LoginPhoneFields(
           onChange={({ value }) => props.flow.setPhone(value)}
           inputRef={(ref) => props.phoneRef?.(ref.node)}
           testID='account-phone'
+          inputStyle={props.inputStyle}
         />
         <If when={phoneError()}>
           <FieldError>
@@ -113,9 +167,9 @@ export function LoginPhoneFields(
       </Field>
       <Field invalid={!!codeError()}>
         <FieldLabel>
-          <Text>{t('account.code.label')}</Text>
+          <Text style={props.labelStyle}>{t('account.code.label')}</Text>
         </FieldLabel>
-        <View class='flex-row items-center gap-3'>
+        <View class='flex-row items-center' style={{ gap: 8 }}>
           <View class='flex-1 min-w-0'>
             <RemoteTextEntry
               activation={props.activation}
@@ -133,6 +187,7 @@ export function LoginPhoneFields(
                 void props.flow.submit();
               }}
               testID='account-code'
+              inputStyle={props.inputStyle}
             />
           </View>
           <Button
@@ -144,6 +199,7 @@ export function LoginPhoneFields(
             }}
             testID='account-send-code'
             accessibilityLabel={sendCodeLabel()}
+            style={props.codeButtonStyle}
           >
             {sendCodeLabel()}
           </Button>

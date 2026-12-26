@@ -51,7 +51,7 @@
 
 ### Requirement: Routine UI tools verify app-owned composition on Web
 
-日常 UI 工作 SHALL 使用 `ui:preview` 和 `ui:test` 两个 NSH Web 入口，复用生产页面与业务组合；官方基础组件和图标的通用行为不另建重复验收链。普通类型检查和编译 SHALL 使用常规 check／build；原生能力 SHALL 保留定向宿主验收。
+日常 UI 工作 SHALL 使用 `cargo xtask ui preview` 和 `cargo xtask ui test` 两个 NSH Web 入口，复用生产页面与业务组合；按需截图使用 `cargo xtask ui capture`。Mobile SHALL 通过 `--target mobile` 使用同一入口开发与测试，不依赖 Android SDK、adb、AVD 或真机。官方基础组件和图标的通用行为不另建重复验收链。普通类型检查和编译 SHALL 使用常规 check／build；Mobile 原生能力按需在 AVD 定向验证，真机仅在最终验收时使用。
 
 日常 Gallery MUST 只承载红果自有业务组合和生产页面接线，MUST NOT 提供官方基础组件的展示目录、组件板或通用行为套件；官方基础组件的通用行为只在依赖升级兼容 probe 中验证。
 
@@ -62,20 +62,20 @@
 
 #### Scenario: A routine UI test runs
 
-- **WHEN** 执行 `pnpm ui:test`
+- **WHEN** 执行 `cargo xtask ui test`，或用 `--target mobile` 运行移动端回归
 - **THEN** Web 宿主连接自动启动的真实 Rust core 与真实上游，覆盖各生产布局、自有业务值、来源恢复和失败恢复，生成本轮截图与来源清单；不运行官方基础组件板，真实页面数据通过不得宣称原生输入、液态玻璃或真实业务流程已验收
 
 #### Scenario: Routine Gallery stays product-owned
 
-- **WHEN** `ui:preview` 或 `ui:test` 打开日常 Gallery
+- **WHEN** `cargo xtask ui preview` 或 `cargo xtask ui test` 打开日常 Gallery
 - **THEN** 只展示红果业务组合和生产页面接线，不出现官方基础组件目录；共享组合的交互状态由调用方示例持有，不通过合成 HTTP 服务冒充产品数据；官方基础行为通过真实业务调用点或依赖升级 probe 验证
 
 #### Scenario: UI hosts use real data
 
-- **WHEN** 执行 `ui:preview` 或 `ui:test`
+- **WHEN** 执行 `cargo xtask ui preview` 或 `cargo xtask ui test`
 - **THEN** 两者都连接自动启动的真实 Rust core，产品页读取真实上游并按宿主退出清理；`ui:test` 的边界用例可显式注入网络桩（仅限失败、极值、竞态和宿主边界），产品页不得回退到合成数据
 
 #### Scenario: Native development uses the real core
 
 - **WHEN** 执行 `dev --target desktop|tv|mobile`
-- **THEN** 同一个原生入口只使用真实包内 Rust 或真实 loopback API，不接受 `--data` 或本地合成服务切换；`dev:api` 仍用于单独调试 Rust API
+- **THEN** 同一个原生入口只使用真实包内 Rust 或真实 loopback API，不接受 `--data` 或本地合成服务切换；`cargo xtask api` 仍用于单独调试 Rust API，Mobile 日常页面开发仍走 Web 入口

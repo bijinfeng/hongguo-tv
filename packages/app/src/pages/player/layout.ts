@@ -76,6 +76,7 @@ export function pictureEdgeMask(
  * flags say which frame, controls and input policies the target entry wants.
  */
 export interface PlayerViewLayout {
+  phone?: boolean;
   /** The bounded TV stage; desktop keeps the window's page geometry. */
   bounded: boolean;
   /** The sidebar width the stage yields to, or zero when the target has no sidebar. */
@@ -99,5 +100,5 @@ export interface PlayerViewLayout {
   showPlay: boolean;
   /** Desktop media controls and the separate actions overlay. */
   transport: boolean;
-  episodesTarget: 'desktop' | 'tv';
+  episodesTarget: 'desktop' | 'tv' | 'mobile';
 }

@@ -9,10 +9,11 @@ use crate::cli::{I18nArgs, I18nCommand};
 use crate::process::root;
 
 pub const CATALOG_SOURCE: &str = "packages/app/locales";
-pub const CATALOG_TARGETS: [&str; 3] = [
+pub const CATALOG_TARGETS: [&str; 4] = [
     "apps/desktop/locales",
     "apps/tv/locales",
     "apps/harness/locales",
+    "apps/mobile/locales",
 ];
 const LANGUAGES: [&str; 2] = ["zh", "en"];
 const SCAN_DIRECTORIES: [&str; 2] = ["packages/app/src", "packages/ui/src"];

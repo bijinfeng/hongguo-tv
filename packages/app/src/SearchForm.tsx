@@ -10,7 +10,7 @@ import {
   tvFocusClass,
   useErrorToast,
 } from '../../ui/src/index';
-import { cleanup, effect, keymap, signal, Text, untracked, View, type ViewRef } from 'nsh';
+import { cleanup, effect, keymap, signal, Text, token, untracked, View, type ViewRef } from 'nsh';
 import {
   suggestionAction,
   suggestionIdentity,
@@ -25,10 +25,12 @@ import type { Store } from './store';
 
 export function SearchForm(props: {
   store: Store;
-  target?: 'desktop' | 'tv';
+  target?: 'desktop' | 'tv' | 'mobile';
   onArrowDown?: () => void;
+  onCancel?: () => void;
 }) {
   const suggestions = props.store.suggestions;
+  const mobile = () => (props.target ?? props.store.target) === 'mobile';
   const toastErrors = useErrorToast(() =>
     suggestions.open() && suggestions.error() ? t('search.suggestions.loadError') : undefined
   );
@@ -188,6 +190,122 @@ export function SearchForm(props: {
       submit();
     }
   };
+  const field = (
+    <InputGroup
+      testID='search-field'
+      size='md'
+      class='flex-1 min-w-0'
+      style={mobile()
+        ? {
+          height: 46,
+          borderRadius: 9999,
+          backgroundColor: token('secondary'),
+          borderWidth: 1,
+          borderColor: token('border'),
+        }
+        : undefined}
+    >
+      <If when={mobile()}>
+        <InputGroupAddon align='inlineStart'>
+          <InputGroupButton
+            testID='search-submit'
+            onPress={submit}
+            iconOnly
+            icon='search'
+            accessibilityLabel={t('search.submit')}
+          />
+        </InputGroupAddon>
+      </If>
+      <If when={!mobile() && (props.target ?? props.store.target) === 'desktop'}>
+        <InputGroupAddon align='inlineStart'>
+          <InputGroupButton
+            testID='nav-search'
+            ref={(ref) => props.store.primaryRef('search', ref)}
+            onPress={props.store.openSearch}
+            iconOnly
+            icon='search'
+            accessibilityLabel={t('shell.openSearch')}
+          />
+        </InputGroupAddon>
+      </If>
+      <SearchInput
+        inputRef={(ref) => {
+          input = ref;
+          props.store.searchInputRef(ref);
+        }}
+        value={props.store.draft()}
+        placeholder={mobile() ? t('mobile.search.fieldPlaceholder') : undefined}
+        onChange={(value) => {
+          keepDismissed = false;
+          props.store.setSearchDraft(value);
+          suggestions.focus();
+        }}
+        onSubmit={submit}
+        onFocus={inputFocus}
+        onBlur={() => blur()}
+        onCompositionChange={({ composing }) => suggestions.composition(composing)}
+        expanded={suggestions.open() && !mobile()}
+        invalid={!!props.store.searchError()}
+        description={props.store.searchError() || undefined}
+        tv={(props.target ?? props.store.target) !== 'desktop'}
+      />
+      <If when={mobile() && props.store.draft().length > 0}>
+        <InputGroupAddon align='inlineEnd'>
+          <InputGroupButton
+            testID='search-clear'
+            iconOnly
+            icon='x'
+            accessibilityLabel={t('mobile.search.clear')}
+            onPress={() => {
+              props.store.setSearchDraft('');
+              suggestions.dismiss();
+              input?.focus();
+            }}
+          />
+        </InputGroupAddon>
+      </If>
+      <If
+        when={!mobile() && (props.target ?? props.store.target) === 'desktop'
+          && !props.store.draft().trim()}
+      >
+        <InputGroupAddon align='inlineEnd' accessibilityElementsHidden>
+          <Kbd>{keymap.label('mod+k')}</Kbd>
+        </InputGroupAddon>
+      </If>
+    </InputGroup>
+  );
+  if (mobile()) {
+    return (
+      <View class='gap-2'>
+        <View class='flex-row items-center min-w-0' style={{ gap: 8 }}>
+          {field}
+          <Button
+            variant='ghost'
+            size='sm'
+            class='text-muted-foreground'
+            testID='search-cancel'
+            accessibilityLabel={t('mobile.search.cancel')}
+            onPress={props.onCancel ?? (() => {
+              if (props.store.draft()) props.store.clearQuery();
+              else props.store.nav.pop();
+            })}
+          >
+            {t('mobile.search.cancel')}
+          </Button>
+        </View>
+        <If when={props.store.searchError()}>
+          <Text
+            testID='search-validation'
+            role='alert'
+            class='text-destructive'
+            style={{ fontSize: textSize('meta'), lineHeight: textLineHeight('meta') }}
+          >
+            {props.store.searchError()}
+          </Text>
+        </If>
+      </View>
+    );
+  }
   return (
     <View class='gap-2'>
       <View
@@ -200,47 +318,7 @@ export function SearchForm(props: {
         class='flex-row items-center min-w-0'
         style={{ gap: space('xs') }}
       >
-        <InputGroup testID='search-field' size='md' class='flex-1 min-w-0'>
-          <If when={(props.target ?? props.store.target) === 'desktop'}>
-            <InputGroupAddon align='inlineStart'>
-              <InputGroupButton
-                testID='nav-search'
-                ref={(ref) => props.store.primaryRef('search', ref)}
-                onPress={props.store.openSearch}
-                iconOnly
-                icon='search'
-                accessibilityLabel={t('shell.openSearch')}
-              />
-            </InputGroupAddon>
-          </If>
-          <SearchInput
-            inputRef={(ref) => {
-              input = ref;
-              props.store.searchInputRef(ref);
-            }}
-            value={props.store.draft()}
-            onChange={(value) => {
-              keepDismissed = false;
-              props.store.setSearchDraft(value);
-              suggestions.focus();
-            }}
-            onSubmit={submit}
-            onFocus={inputFocus}
-            onBlur={() => blur()}
-            onCompositionChange={({ composing }) => suggestions.composition(composing)}
-            expanded={suggestions.open()}
-            invalid={!!props.store.searchError()}
-            description={props.store.searchError() || undefined}
-            tv={(props.target ?? props.store.target) !== 'desktop'}
-          />
-          <If
-            when={(props.target ?? props.store.target) === 'desktop' && !props.store.draft().trim()}
-          >
-            <InputGroupAddon align='inlineEnd' accessibilityElementsHidden>
-              <Kbd>{keymap.label('mod+k')}</Kbd>
-            </InputGroupAddon>
-          </If>
-        </InputGroup>
+        {field}
         <If when={(props.target ?? props.store.target) !== 'desktop'}>
           <Button
             testID='search-submit'
@@ -262,7 +340,7 @@ export function SearchForm(props: {
           {props.store.searchError()}
         </Text>
       </If>
-      <If when={suggestions.open()}>
+      <If when={suggestions.open() && !mobile()}>
         <SearchPicker
           onNavigate={props.store.noteFocusIntent}
           anchor={anchor}

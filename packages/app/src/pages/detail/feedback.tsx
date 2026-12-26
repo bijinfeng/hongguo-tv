@@ -116,7 +116,11 @@ function EmptyEpisodes() {
 }
 
 /** Actors and related works always follow the currently selected season detail. */
-export function DetailExtrasSection(props: { page: DetailPageState; layout?: 'desktop' | 'tv' }) {
+export function DetailExtrasSection(props: {
+  page: DetailPageState;
+  layout?: 'desktop' | 'tv';
+  relatedLayout?: import('../../DetailExtras').RelatedLayout;
+}) {
   const page = props.page;
   return (
     <>
@@ -137,6 +141,7 @@ export function DetailExtrasSection(props: { page: DetailPageState; layout?: 'de
         active={page.active()}
         store={page.store}
         layout={props.layout}
+        relatedLayout={props.relatedLayout}
       />
     </>
   );

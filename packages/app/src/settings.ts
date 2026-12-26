@@ -20,6 +20,10 @@ import {
 
 /** Appearance follows the system by default; the two fixed schemes stay explicit choices. */
 export type ThemeMode = 'system' | 'dark' | 'light';
+/** Bottom navigation material: liquid glass or the opaque classic capsule. */
+export type MobileNavStyle = 'glass' | 'classic';
+/** Default picture fitting used by the phone player. */
+export type PlaybackAspect = 'original' | 'cover' | 'stretch';
 /** Speeds the player already offers; a stored value stays one of them. */
 export type PlaybackRate = '0.75' | '1' | '1.25' | '1.5' | '2';
 /** Common default qualities; a source without the chosen tier falls back to automatic. */
@@ -60,6 +64,8 @@ const PLAYBACK_SHORTCUT_KEYS: PlaybackShortcutKey[] = [
 
 export interface Preferences {
   theme: ThemeMode;
+  mobileNavStyle: MobileNavStyle;
+  defaultAspect: PlaybackAspect;
   language: LanguagePreference;
   autoplayNext: boolean;
   autoplayNextSeason: boolean;
@@ -80,6 +86,8 @@ export interface Preferences {
 /** Only settings with real behavior live here; host-only abilities stay out of the page. */
 export const defaultPreferences: Preferences = {
   theme: 'system',
+  mobileNavStyle: 'glass',
+  defaultAspect: 'original',
   language: 'system',
   autoplayNext: true,
   autoplayNextSeason: true,
@@ -99,6 +107,8 @@ export const defaultPreferences: Preferences = {
 export const SETTINGS_STORAGE_KEY = 'settings.v1';
 
 const themes: ThemeMode[] = ['system', 'dark', 'light'];
+const mobileNavStyles: MobileNavStyle[] = ['glass', 'classic'];
+const playbackAspects: PlaybackAspect[] = ['original', 'cover', 'stretch'];
 
 /**
  * Reads each field on its own so a value stored before a preference existed still loads the
@@ -116,6 +126,12 @@ const readPreferences = (value: unknown): Preferences | undefined => {
   const theme = themes.includes(input.theme as ThemeMode)
     ? (input.theme as ThemeMode)
     : defaultPreferences.theme;
+  const mobileNavStyle = mobileNavStyles.includes(input.mobileNavStyle as MobileNavStyle)
+    ? (input.mobileNavStyle as MobileNavStyle)
+    : defaultPreferences.mobileNavStyle;
+  const defaultAspect = playbackAspects.includes(input.defaultAspect as PlaybackAspect)
+    ? (input.defaultAspect as PlaybackAspect)
+    : defaultPreferences.defaultAspect;
   const language = LANGUAGE_PREFERENCES.includes(input.language as LanguagePreference)
     ? (input.language as LanguagePreference)
     : defaultPreferences.language;
@@ -150,6 +166,8 @@ const readPreferences = (value: unknown): Preferences | undefined => {
     : defaultPreferences.autoUpdate;
   return {
     theme,
+    mobileNavStyle,
+    defaultAspect,
     language,
     autoplayNext: pick('autoplayNext'),
     autoplayNextSeason: pick('autoplayNextSeason'),
@@ -188,6 +206,8 @@ export interface SettingsOptions {
 
 export interface Settings {
   readonly theme: Accessor<ThemeMode>;
+  readonly mobileNavStyle: Accessor<MobileNavStyle>;
+  readonly defaultAspect: Accessor<PlaybackAspect>;
   readonly language: Accessor<LanguagePreference>;
   readonly autoplayNext: Accessor<boolean>;
   readonly autoplayNextSeason: Accessor<boolean>;
@@ -209,6 +229,8 @@ export interface Settings {
   /** The preference whose save failed, or undefined when the failure is a read. */
   readonly failedKey: Accessor<keyof Preferences | undefined>;
   setTheme(theme: ThemeMode): void;
+  setMobileNavStyle(value: MobileNavStyle): void;
+  setDefaultAspect(value: PlaybackAspect): void;
   setLanguage(value: LanguagePreference): void;
   setAutoplayNext(value: boolean): void;
   setAutoplayNextSeason(value: boolean): void;
@@ -247,6 +269,8 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const applyLocale = options.applyLocale ?? applyLanguage;
   const applyDiagnosticsConsent = options.applyDiagnosticsConsent;
   const theme = signal<ThemeMode>(defaultPreferences.theme);
+  const mobileNavStyle = signal<MobileNavStyle>(defaultPreferences.mobileNavStyle);
+  const defaultAspect = signal<PlaybackAspect>(defaultPreferences.defaultAspect);
   const language = signal<LanguagePreference>(defaultPreferences.language);
   const autoplayNext = signal(defaultPreferences.autoplayNext);
   const autoplayNextSeason = signal(defaultPreferences.autoplayNextSeason);
@@ -275,6 +299,8 @@ export function createSettings(options: SettingsOptions = {}): Settings {
 
   const current = (): Preferences => ({
     theme: theme(),
+    mobileNavStyle: mobileNavStyle(),
+    defaultAspect: defaultAspect(),
     language: language(),
     autoplayNext: autoplayNext(),
     autoplayNextSeason: autoplayNextSeason(),
@@ -292,6 +318,8 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   });
   const apply = (values: Preferences) => {
     theme.set(values.theme);
+    mobileNavStyle.set(values.mobileNavStyle);
+    defaultAspect.set(values.defaultAspect);
     language.set(values.language);
     autoplayNext.set(values.autoplayNext);
     autoplayNextSeason.set(values.autoplayNextSeason);
@@ -421,6 +449,8 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   bindDiagnosticsConsent(() => diagnosticsReporting());
   return {
     theme: () => theme(),
+    mobileNavStyle: () => mobileNavStyle(),
+    defaultAspect: () => defaultAspect(),
     language: () => language(),
     autoplayNext: () => autoplayNext(),
     autoplayNextSeason: () => autoplayNextSeason(),
@@ -440,6 +470,12 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     failedKey: () => failedKey(),
     setTheme(value) {
       change('theme', value);
+    },
+    setMobileNavStyle(value) {
+      change('mobileNavStyle', value);
+    },
+    setDefaultAspect(value) {
+      change('defaultAspect', value);
     },
     setLanguage(value) {
       change('language', value);

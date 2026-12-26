@@ -18,27 +18,29 @@ pub enum Target {
     Harness,
     Desktop,
     Tv,
+    Mobile,
 }
 
 impl Target {
-    pub const ALL: [Self; 3] = [Self::Harness, Self::Desktop, Self::Tv];
+    pub const ALL: [Self; 4] = [Self::Harness, Self::Desktop, Self::Tv, Self::Mobile];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Harness => "harness",
             Self::Desktop => "desktop",
             Self::Tv => "tv",
+            Self::Mobile => "mobile",
         }
     }
 
     pub fn is_product(self) -> bool {
-        matches!(self, Self::Desktop | Self::Tv)
+        matches!(self, Self::Desktop | Self::Tv | Self::Mobile)
     }
 
     pub fn native_target(self) -> &'static str {
         match self {
             Self::Harness => "web",
-            Self::Tv => "android",
+            Self::Tv | Self::Mobile => "android",
             Self::Desktop => match std::env::consts::OS {
                 "macos" => "macos",
                 "windows" => "windows",
@@ -301,6 +303,7 @@ pub struct ApiArgs {
 pub enum UiTarget {
     Desktop,
     Tv,
+    Mobile,
     All,
 }
 
@@ -314,7 +317,7 @@ pub struct UiArgs {
 pub enum UiCommand {
     /// Open the Web UI against the real Rust API.
     Preview(UiRunArgs),
-    /// Run headless page suites against the real Rust API.
+    /// Run Desktop/TV headless and Mobile Web suites against the real Rust API.
     Test(UiTestArgs),
     /// Capture explicit Web screenshots against the real Rust API.
     Capture(UiCaptureArgs),

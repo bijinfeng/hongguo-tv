@@ -49,6 +49,8 @@ export type MediaViewProps = {
   audioSession: AudioSession;
   volume: number;
   rate: number;
+  /** Picture fitting for the phone stage: original contain, cover crop, or stretch fill. */
+  fit?: 'contain' | 'cover' | 'fill';
   current: (revision: number) => boolean;
   onRef: (value: VideoRef) => void;
   onLoad: (info: { duration: number; width?: number; height?: number }) => void;
@@ -72,7 +74,7 @@ export function MediaView(props: MediaViewProps) {
       controls={false}
       progressUpdateInterval={1000}
       class='absolute inset-0'
-      style={{ objectFit: 'contain' }}
+      style={{ objectFit: props.fit ?? 'contain' }}
       onLoad={({ duration, size }) => {
         if (props.current(revision)) {
           props.onLoad({ duration, width: size?.width, height: size?.height });

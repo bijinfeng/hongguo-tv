@@ -130,7 +130,7 @@ impl Rgba {
 #[test]
 fn all_app_manifests_use_the_approved_name_and_the_same_square_brand_png() {
     let mut source: Option<PathBuf> = None;
-    for target in ["harness", "desktop", "tv"] {
+    for target in ["harness", "desktop", "tv", "mobile"] {
         let app = root().join("apps").join(target);
         let metadata = read_json(&app.join("nsh.json"));
         assert_eq!(metadata["name"], "红果");
@@ -220,7 +220,7 @@ fn ui_implementation_imports_owners_without_cycling_through_its_public_entry() {
 
 #[test]
 fn apps_draw_the_same_lucide_set_through_nsh_icon_lucide() {
-    for app in ["desktop", "tv", "harness"] {
+    for app in ["desktop", "tv", "mobile", "harness"] {
         let directory = root().join("apps").join(app);
         let manifest = read_json(&directory.join("nsh.json"));
         let lock = read_json(&directory.join("nsh.lock"));

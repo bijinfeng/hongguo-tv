@@ -66,12 +66,12 @@ Desktop、TV 与 Mobile SHALL 可以分别组织 shell、导航、页面层级�
 
 ### Requirement: Independent target validation
 
-Desktop、TV 与 Mobile 每个目标 SHALL 拥有自己的页面渲染、输入、焦点／触摸和宿主回归入口；共享逻辑 SHALL 通过一次共享测试覆盖。自动化结果 MUST 分别记录目标、数据来源、宿主和未验证边界。
+Desktop、TV 与 Mobile 每个目标 SHALL 拥有自己的页面渲染、输入、焦点／触摸和宿主回归入口；共享逻辑 SHALL 通过一次共享测试覆盖。Mobile 日常页面与行为回归 MUST 在复用生产编排的 Web harness 中运行，Android 原生能力按需在 AVD 验证，真机仅用于最终验收。自动化结果 MUST 分别记录目标、数据来源、宿主和未验证边界。
 
 #### Scenario: Target UI regression
 
 - **WHEN** 仅修改 Mobile 页面编排或移动端主题
-- **THEN** Mobile 的 check、build、行为与 Android 手机宿主回归运行并通过，Desktop 与 TV 页面测试无需因该改动重复运行
+- **THEN** Mobile 的 check、build 与 Web 手机视口行为回归运行并通过；仅在涉及原生能力时追加相关 AVD 专项，日常回归不要求真机；Desktop 与 TV 页面测试无需因该改动重复运行
 
 #### Scenario: Shared logic regression
 

@@ -27,16 +27,21 @@ Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不�
 
 ## 运行模式与数据
 
-两端界面预览走 `apps/harness`（浏览器里跑同一份产品代码）；状态和行为回归默认 headless，截图走 NSH Web，原生能力才使用 `desktop`／`tv` 的真实宿主。日常验证不依赖本机桌面窗口或 Android 设备。
+各端界面预览走 `apps/harness`（浏览器里跑同一份产品代码）；Desktop／TV 状态和行为回归默认 headless，Mobile 日常页面与行为回归使用 NSH Web，截图也走 Web。日常验证不依赖 Android SDK、adb、AVD 或真机。Mobile 正在实现，命令入口不代表流程已通过；原生能力按需在手机 AVD 专项验证，真机只用于最终验收。
 
 ```sh
 cargo xtask ui preview              # 真实 Rust core；可切换桌面／TV 与浅深主题，切到 TV 启用遥控器
-cargo xtask ui test                 # 真实 Rust API 页面回归，全部 headless
+cargo xtask ui test                 # Desktop／TV headless，Mobile Web；真实 Rust API
 cargo xtask ui test --filter 日期   # 只跑名称匹配的用例
 cargo xtask ui test --target desktop --filter 观看记录 # 只验桌面相关行为
 cargo xtask ui capture --target tv  # 按需 Web 截图，供效果审阅，不作为门禁
+cargo xtask ui preview --target mobile # 生产手机编排、移动主题与真实 Rust core／上游
+cargo xtask ui test --target mobile # Web 手机视口；不构建 APK、不连接 Android 设备
+cargo xtask ui capture --target mobile # 390×844、360×800 与横屏，中英文／外观矩阵
 cargo xtask coverage ui             # 入口 headless 覆盖率与 JUnit，报告在 coverage/ui/
 ```
+
+Mobile 的 Web 入口与原生入口复用 `packages/app/src/mobile`，不维护另一套演示页面或业务状态。回归连接自动启动的 Rust core 与真实上游，fixture 只用于边界；来源不可用、媒体无法实际播放或写入未完成必须失败或记为未验。当前 NSH Web 测试步骤使用浏览器可信指针输入，不能据此宣称触摸手势已通过；触摸输入回归仍需补齐，原生玻璃、触感、预测性返回、系统栏与解码继续单列 AVD／最终真机证据。
 
 `ui` 套件不单独测试官方基础组件或图标；`coverage ui` 只采集 headless TSX 覆盖，NSH 只记录入口工程内的源码，workspace 模块不在 LCOV 中，也不代表 Web 渲染或原生宿主已验收。原生 IME、DPAD、Back、弹层和媒体能力仍按下文定向验收。
 

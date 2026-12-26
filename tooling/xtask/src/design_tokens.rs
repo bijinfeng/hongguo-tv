@@ -80,6 +80,130 @@ fn text(value: &Value) -> &str {
     value.as_str().expect("JSON string")
 }
 
+const MOBILE_SEED_COLORS: [&str; 17] = [
+    "background",
+    "foreground",
+    "card",
+    "card-foreground",
+    "popover",
+    "popover-foreground",
+    "primary",
+    "primary-foreground",
+    "secondary",
+    "secondary-foreground",
+    "muted",
+    "muted-foreground",
+    "accent",
+    "accent-foreground",
+    "border",
+    "input",
+    "ring",
+];
+const MOBILE_MATERIAL_COLORS: [&str; 28] = [
+    "mobile-glass-hi",
+    "mobile-glass-tint",
+    "mobile-glass-tint-2",
+    "mobile-glass-border",
+    "mobile-glass-rim",
+    "mobile-glass-shadow",
+    "mobile-glass-shadow-soft",
+    "mobile-card-shadow",
+    "mobile-card-shadow-soft",
+    "mobile-scrim",
+    "mobile-accent-soft-2",
+    "mobile-segment-selected",
+    "mobile-brand-start",
+    "mobile-brand-end",
+    "mobile-media-ink",
+    "mobile-on-media-muted",
+    "mobile-media-overlay",
+    "mobile-nav-drop",
+    "mobile-nav-drop-border",
+    "mobile-nav-classic-drop",
+    "mobile-player-glass-hi",
+    "mobile-player-glass-tint",
+    "mobile-player-glass-tint-2",
+    "mobile-player-glass-border",
+    "mobile-player-glass-rim",
+    "mobile-player-glass-shadow",
+    "mobile-player-glass-shadow-soft",
+    "mobile-player-accent",
+];
+
+#[test]
+fn mobile_theme_owns_warm_paper_palette_and_glass_material() {
+    let mobile = read_theme("theme.mobile.json");
+    let desktop = read_theme("theme.json");
+    let mut theme_keys = vec![
+        "spacing".to_string(),
+        "text-control".to_string(),
+        "mobile-nav-height".to_string(),
+        "mobile-nav-max-width".to_string(),
+        "mobile-touch-target".to_string(),
+    ];
+    theme_keys.extend(
+        MEASURED_CONTROL_TOKENS
+            .iter()
+            .map(|value| value.to_string()),
+    );
+    theme_keys.extend(TEXT_ROLES.iter().map(|value| value.to_string()));
+    assert_eq!(
+        keys(&mobile["theme"]),
+        theme_keys.into_iter().collect(),
+        "mobile:theme"
+    );
+    assert_eq!(mobile["theme"]["mobile-touch-target"], "48px");
+    assert_eq!(mobile["theme"]["mobile-nav-height"], "58px");
+    assert_eq!(mobile["theme"]["mobile-nav-max-width"], "388px");
+    assert_eq!(
+        TEXT_ROLES
+            .iter()
+            .map(|name| text(&mobile["theme"][*name]))
+            .collect::<Vec<_>>(),
+        vec![
+            "28px", "28px", "17px", "16px", "16px", "15px", "13px", "12px", "13px"
+        ]
+    );
+    for name in MEASURED_CONTROL_TOKENS {
+        assert_eq!(
+            mobile["theme"][name], desktop["theme"][name],
+            "mobile keeps the shared official control metric {name}"
+        );
+    }
+    let mut color_keys: BTreeSet<String> = string_set(&PRODUCT_COLORS);
+    color_keys.extend(MOBILE_SEED_COLORS.iter().map(|value| value.to_string()));
+    color_keys.extend(MOBILE_MATERIAL_COLORS.iter().map(|value| value.to_string()));
+    for appearance in ["light", "dark"] {
+        assert_eq!(keys(&mobile[appearance]), color_keys, "mobile:{appearance}");
+    }
+    // Warm paper (light) and warm night (dark), one brick-orange accent.
+    assert_eq!(text(&mobile["light"]["background"]), "#FBF6F0");
+    assert_eq!(text(&mobile["light"]["foreground"]), "#1F1A17");
+    assert_eq!(text(&mobile["light"]["card"]), "#FFFFFF");
+    assert_eq!(text(&mobile["light"]["primary"]), "#C94426");
+    assert_eq!(text(&mobile["light"]["accent-foreground"]), "#B44025");
+    assert_eq!(text(&mobile["dark"]["background"]), "#151110");
+    assert_eq!(text(&mobile["dark"]["foreground"]), "#F4EDE6");
+    assert_eq!(text(&mobile["dark"]["card"]), "#221B18");
+    assert_eq!(text(&mobile["dark"]["accent-foreground"]), "#FF9E7E");
+    // The player stays cinema-dark in both appearances.
+    for appearance in ["light", "dark"] {
+        for name in [
+            "cinema",
+            "cinema-foreground",
+            "cinema-control",
+            "cinema-active",
+        ] {
+            assert_eq!(
+                mobile[appearance][name], desktop["light"][name],
+                "mobile:{appearance}:{name}"
+            );
+        }
+        assert_eq!(mobile[appearance]["mobile-player-glass-tint"], "#2E211BB8");
+        assert_eq!(mobile[appearance]["mobile-player-accent"], "#F26A3F");
+    }
+}
+
 #[test]
 fn themes_keep_product_roles_and_only_official_control_sizes() {
     let desktop = read_theme("theme.json");

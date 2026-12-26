@@ -8,7 +8,16 @@ import {
   type InputRef,
 } from 'nsh-ui';
 
-import { cleanup, effect, type InputHostProps, keymap, signal, View, type ViewRef } from 'nsh';
+import {
+  cleanup,
+  effect,
+  type InputHostProps,
+  keymap,
+  signal,
+  View,
+  type ViewRef,
+  type ViewStyle,
+} from 'nsh';
 import { t } from 'nsh/i18n';
 import { type ControlSize, focusClass, space } from './foundation';
 
@@ -53,6 +62,8 @@ export interface RemoteTextEntryProps {
   size?: ControlSize;
   /** The actual native input, for focusing and selection. */
   inputRef?: (ref: InputRef) => void;
+  /** Optional surface styling for touch layouts (height, radius, fill). */
+  inputStyle?: ViewStyle;
 }
 
 /** TV entry is a product action; the editing field keeps official behavior. */
@@ -111,6 +122,7 @@ function InputFrame(props: RemoteTextEntryProps) {
         }}
         testID={props.testID}
         class={focusClass('input')}
+        style={props.inputStyle}
         accessibilityLabel={props.label}
         accessibilityDescription={props.description}
         value={props.value}

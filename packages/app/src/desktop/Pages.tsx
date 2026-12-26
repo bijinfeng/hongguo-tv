@@ -42,6 +42,8 @@ export function Pages(props: { store: Store; updates?: Updates }) {
             active={active()}
           />
         );
+      case 'stats':
+        return <></>;
       case 'settings':
         return <Settings store={props.store} updates={props.updates} />;
       case 'account':

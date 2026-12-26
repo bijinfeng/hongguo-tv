@@ -92,7 +92,7 @@ export function SearchDiscovery(props: {
 }
 
 /** Source tabs replace the old dropdown: single grid per scope, absent for a single source. */
-export function SearchSourceTabs(props: { store: Store; target: 'desktop' | 'tv' }) {
+export function SearchSourceTabs(props: { store: Store; target: 'desktop' | 'tv' | 'mobile' }) {
   const options = () => props.store.searchProviderOptions();
   return (
     <If when={options().length > 2}>

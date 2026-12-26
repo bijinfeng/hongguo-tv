@@ -66,7 +66,8 @@ export type Route =
   | { name: 'actor'; providerId: string; actorId: string; title: string }
   | { name: 'player'; drama: Drama; episode: Episode; backgroundContinuation?: boolean }
   | { name: 'account'; openLogin?: boolean }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'stats' };
 
 /** One navigation stack and resource lifetime per mounted application. */
 export function createStore(
@@ -84,6 +85,10 @@ export function createStore(
   const section = signal<Section>('home');
   const exitConfirmation = signal(false);
   const libraryKind = signal<'history' | 'favorites'>('history');
+  const mobileLibraryTab = signal<'history' | 'favorites' | 'following' | 'reservations'>(
+    'history',
+  );
+  const libraryManaging = signal(false);
   const activePage = (name: Section) =>
     nav.routes().at(-1)?.name === 'browse' && section() === name;
   const playing = () => nav.routes().at(-1)?.name === 'player';
@@ -276,7 +281,10 @@ export function createStore(
     latestAccount = next;
     account.mutate(next);
   };
-  const followOwned = () => activePage('following') || nav.routes().at(-1)?.name === 'detail';
+  const followOwned = () =>
+    activePage('following')
+    || nav.routes().at(-1)?.name === 'detail'
+    || (target === 'mobile' && activePage('history') && mobileLibraryTab() === 'following');
   const follow = createFollowState(
     request,
     account,
@@ -288,7 +296,8 @@ export function createStore(
   const reservationsOwned = () =>
     activePage('reservations')
     || activePage('calendar')
-    || (nav.routes().at(-1)?.name === 'detail' && reservationDetailActive());
+    || (nav.routes().at(-1)?.name === 'detail' && reservationDetailActive())
+    || (target === 'mobile' && activePage('history') && mobileLibraryTab() === 'reservations');
   const reservations = createReservationState(
     request,
     account,
@@ -526,6 +535,20 @@ export function createStore(
   });
   return {
     target,
+    libraryManaging: () => libraryManaging(),
+    setLibraryManaging(open: boolean) {
+      libraryManaging.set(open);
+    },
+    mobileLibraryTab: () => (target === 'mobile' ? mobileLibraryTab() : libraryKind()),
+    setMobileLibraryTab(tab: 'history' | 'favorites' | 'following' | 'reservations') {
+      mobileLibraryTab.set(tab);
+      if (tab === 'history' || tab === 'favorites') libraryKind.set(tab);
+    },
+    openStats() {
+      cancelWatch();
+      suggestions.dismiss();
+      nav.push({ name: 'stats' });
+    },
     historyManagement: history.management,
     favoritesManagement: history.favoritesManagement,
     favoriteOperation: history.favoriteOperation,
@@ -555,6 +578,7 @@ export function createStore(
     },
     openLibrary(kind: 'history' | 'favorites', returnToMine?: () => void) {
       libraryKind.set(kind);
+      if (kind === 'history' || kind === 'favorites') mobileLibraryTab.set(kind);
       navigate('history', returnToMine);
     },
     activePage,

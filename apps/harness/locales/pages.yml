@@ -759,3 +759,7 @@ category.dimension.sort:
 category.error.invalidPage:
   zh: "分类分页数据无效，请重新筛选。"
   en: "Invalid page data. Change the filters again."
+
+nav.route.stats:
+  zh: "观看统计"
+  en: "Watch stats"

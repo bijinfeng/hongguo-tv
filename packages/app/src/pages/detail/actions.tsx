@@ -7,13 +7,14 @@ import { actionIcons } from '../../action-icons';
 import type { createDetailFavorite } from '../../detail-favorite';
 
 /** The detail action surface is selected by the owning target view, not inferred in shared state. */
-export type DetailActionAppearance = 'desktop' | 'tv' | 'cinema';
+export type DetailActionAppearance = 'desktop' | 'tv' | 'mobile' | 'cinema';
 
 export function DetailFavoriteButton(props: {
   favorite: ReturnType<typeof createDetailFavorite>;
   appearance: DetailActionAppearance;
 }) {
   const desktop = () => props.appearance === 'desktop';
+  const large = () => desktop() || props.appearance === 'mobile';
   const label = () =>
     props.favorite.selected() ? t('detail.favorite.favorited') : t('detail.favorite.favorite');
   return (
@@ -23,7 +24,7 @@ export function DetailFavoriteButton(props: {
         <Button
           class={focusClass('chip')}
           variant={desktop() ? 'secondary' : 'outline'}
-          size={desktop() ? 'lg' : undefined}
+          size={large() ? 'lg' : undefined}
           style={desktop()
             ? { paddingHorizontal: controlMetrics('lg').iconPaddingHorizontal }
             : undefined}
@@ -38,7 +39,7 @@ export function DetailFavoriteButton(props: {
             icon={props.favorite.selected()
               ? actionIcons.favoriteBookmark.selected
               : actionIcons.favoriteBookmark.idle}
-            size={controlMetrics(desktop() ? 'lg' : 'md').iconSize}
+            size={controlMetrics(large() ? 'lg' : 'md').iconSize}
           />
           {label()}
         </Button>

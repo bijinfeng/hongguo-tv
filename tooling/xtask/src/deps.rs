@@ -24,7 +24,7 @@ const REVIEWED_ICON_CHECKSUMS: [(&str, &str); 2] = [
     ),
 ];
 const CORE_NSH: [&str; 3] = ["nsh-base", "nsh-core", "nsh-engine"];
-const APPS: [&str; 3] = ["desktop", "harness", "tv"];
+const APPS: [&str; 4] = ["desktop", "harness", "tv", "mobile"];
 
 fn reviewed_icon_checksum(name: &str) -> Option<&'static str> {
     REVIEWED_ICON_CHECKSUMS

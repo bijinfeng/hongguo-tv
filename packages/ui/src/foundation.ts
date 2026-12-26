@@ -2,11 +2,9 @@ import { context, platform, reduceMotion, token } from 'nsh';
 import { textWeight } from './typography';
 
 /** Product input/density family, independent of the host operating system. */
-export type ProductTarget = 'desktop' | 'tv';
+export type ProductTarget = 'desktop' | 'tv' | 'mobile';
 
-export const UiTarget = context<() => ProductTarget>(() =>
-  platform.os === 'android' ? 'tv' : 'desktop'
-);
+export const UiTarget = context<() => ProductTarget>(() => 'desktop');
 
 /** The official size scale; pointer/touch density comes from NSH, not the product target. */
 export type ControlSize = import('nsh-ui').Size;

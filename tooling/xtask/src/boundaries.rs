@@ -5,7 +5,7 @@ use std::path::{Component, Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use regex::Regex;
 
-pub const TARGET_ROOTS: [&str; 3] = ["shared", "desktop", "tv"];
+pub const TARGET_ROOTS: [&str; 4] = ["shared", "desktop", "tv", "mobile"];
 
 pub fn normalize_path(path: &str) -> String {
     let normalized = path.replace('\\', "/");
@@ -17,10 +17,21 @@ pub fn normalize_path(path: &str) -> String {
 
 pub fn target_root_for_path(path: &str) -> Option<&'static str> {
     let normalized = normalize_path(path);
+    for package in ["app", "ui"] {
+        if let Some(relative) = normalized.strip_prefix(&format!("packages/{package}/src/")) {
+            return Some(
+                TARGET_ROOTS
+                    .iter()
+                    .copied()
+                    .find(|owner| relative == *owner || relative.starts_with(&format!("{owner}/")))
+                    .unwrap_or("shared"),
+            );
+        }
+    }
     TARGET_ROOTS
         .iter()
         .copied()
-        .find(|root| normalized.starts_with(&format!("packages/app/src/{root}/")))
+        .find(|owner| *owner != "shared" && normalized.starts_with(&format!("apps/{owner}/")))
 }
 
 fn source_files(directory: &Path) -> Result<Vec<PathBuf>> {
@@ -130,10 +141,7 @@ fn forbidden_runtime(specifier: &str) -> bool {
 
 fn target_owner(base: &Path, file: &Path, specifier: &str) -> Option<String> {
     let resolved = lexical_normalize(&file.parent()?.join(specifier));
-    let app_root = base.join("packages/app/src");
-    let relative = resolved.strip_prefix(&app_root).ok()?;
-    let first = relative.components().next()?.as_os_str().to_str()?;
-    TARGET_ROOTS.contains(&first).then(|| first.to_string())
+    target_root_for_path(&relative_slash(base, &resolved)).map(str::to_string)
 }
 
 fn check_file(
@@ -286,7 +294,7 @@ pub fn check(base: &Path) -> Result<()> {
             check_file(base, &file, Some(package), &mut failures)?;
         }
     }
-    for app in ["desktop", "harness", "tv"] {
+    for app in ["desktop", "harness", "tv", "mobile"] {
         let directory = base.join("apps").join(app);
         for file in source_files(&directory)? {
             if file
@@ -378,7 +386,7 @@ mod tests {
         for package in ["contracts", "core-client", "ui", "app"] {
             fs::create_dir_all(dir.path().join("packages").join(package).join("src")).unwrap();
         }
-        for app in ["desktop", "harness", "tv"] {
+        for app in ["desktop", "harness", "tv", "mobile"] {
             fs::create_dir_all(dir.path().join("apps").join(app)).unwrap();
             fs::write(
                 dir.path().join("apps").join(app).join("tsconfig.json"),
@@ -462,6 +470,84 @@ mod tests {
         fs::write(&shared, "import x from '../desktop/index';\n").unwrap();
         let error = check(dir.path()).unwrap_err().to_string();
         assert!(error.contains("forbidden target dependency"), "{error}");
+    }
+
+    #[test]
+    fn mobile_composition_only_depends_on_shared_and_its_own_target() {
+        let dir = workspace();
+        for owner in TARGET_ROOTS {
+            let path = dir.path().join("packages/app/src").join(owner);
+            fs::create_dir_all(&path).unwrap();
+            fs::write(path.join("index.ts"), "export const view = 1;\n").unwrap();
+        }
+        let mobile = dir.path().join("packages/app/src/mobile/index.ts");
+        fs::write(&mobile, "import { view } from '../shared/index';\n").unwrap();
+        check(dir.path()).unwrap();
+        for foreign in ["desktop", "tv"] {
+            fs::write(
+                &mobile,
+                format!("import {{ view }} from '../{foreign}/index';\n"),
+            )
+            .unwrap();
+            assert!(
+                check(dir.path())
+                    .unwrap_err()
+                    .to_string()
+                    .contains("forbidden target dependency")
+            );
+        }
+        fs::write(&mobile, "export const view = 1;\n").unwrap();
+        fs::write(
+            dir.path().join("packages/app/src/shared/index.ts"),
+            "import { view } from '../mobile/index';\n",
+        )
+        .unwrap();
+        assert!(
+            check(dir.path())
+                .unwrap_err()
+                .to_string()
+                .contains("forbidden target dependency")
+        );
+    }
+
+    #[test]
+    fn mobile_boundaries_cover_ui_composition_app_entries_and_unclassified_shared_sources() {
+        let dir = workspace();
+        for owner in ["mobile", "tv"] {
+            fs::create_dir_all(dir.path().join("packages/ui/src").join(owner)).unwrap();
+        }
+        fs::create_dir_all(dir.path().join("packages/app/src/mobile")).unwrap();
+        let mobile = dir.path().join("packages/app/src/mobile/index.ts");
+        fs::write(&mobile, "import { Nav } from '../../../ui/src/mobile';\n").unwrap();
+        check(dir.path()).unwrap();
+
+        fs::write(&mobile, "import { Nav } from '../../../ui/src/tv';\n").unwrap();
+        let error = check(dir.path()).unwrap_err().to_string();
+        assert!(error.contains("mobile cannot import tv"), "{error}");
+        fs::write(&mobile, "export const mobile = 1;\n").unwrap();
+
+        let shared = dir.path().join("packages/ui/src/surface.ts");
+        fs::write(&shared, "import { Nav } from './mobile';\n").unwrap();
+        let error = check(dir.path()).unwrap_err().to_string();
+        assert!(error.contains("shared cannot import mobile"), "{error}");
+        fs::write(&shared, "export const surface = 1;\n").unwrap();
+
+        fs::write(
+            dir.path().join("packages/app/src/state.ts"),
+            "import { App } from './mobile';\n",
+        )
+        .unwrap();
+        let error = check(dir.path()).unwrap_err().to_string();
+        assert!(error.contains("shared cannot import mobile"), "{error}");
+        fs::remove_file(dir.path().join("packages/app/src/state.ts")).unwrap();
+
+        fs::write(
+            dir.path().join("apps/mobile/App.tsx"),
+            "import { App } from '../../packages/app/src/desktop';\n",
+        )
+        .unwrap();
+        let error = check(dir.path()).unwrap_err().to_string();
+        assert!(error.contains("mobile cannot import desktop"), "{error}");
     }
 
     #[test]
@@ -581,29 +667,29 @@ mod tests {
         let app_source = base.join("packages/app/src");
         let (desktop, desktop_external) = source_graph(&base.join("apps/desktop/App.tsx"));
         let (tv, tv_external) = source_graph(&base.join("apps/tv/App.tsx"));
+        let (mobile, mobile_external) = source_graph(&base.join("apps/mobile/App.tsx"));
         let (fixture, _) = source_graph(&base.join("apps/tv/HttpFixture.tsx"));
 
-        for (graph, forbidden, label) in [
-            (
-                &desktop,
-                app_source.join("tv"),
-                "desktop must not reach the TV composition",
-            ),
-            (
-                &tv,
-                app_source.join("desktop"),
-                "TV must not reach the desktop composition",
-            ),
-        ] {
-            let found = graph
-                .iter()
-                .filter(|path| path.starts_with(&forbidden))
-                .collect::<Vec<_>>();
-            assert!(found.is_empty(), "{label}: {found:?}");
+        let products = [(&desktop, "desktop"), (&tv, "tv"), (&mobile, "mobile")];
+        for (graph, target) in products {
+            for (_, other) in products {
+                if target == other {
+                    continue;
+                }
+                let forbidden = app_source.join(other);
+                let found = graph
+                    .iter()
+                    .filter(|path| path.starts_with(&forbidden))
+                    .collect::<Vec<_>>();
+                assert!(
+                    found.is_empty(),
+                    "{target} must not reach {other} composition: {found:?}"
+                );
+            }
         }
         for package in ["contracts", "core-client", "ui", "app"] {
             let tests = base.join("packages").join(package).join("test");
-            for (graph, label) in [(&desktop, "desktop"), (&tv, "TV")] {
+            for (graph, label) in products {
                 assert!(
                     graph.iter().all(|path| !path.starts_with(&tests)),
                     "{label} must not reach {package} tests"
@@ -614,6 +700,35 @@ mod tests {
         assert!(!desktop_external.contains("nsh/mobile"));
         assert!(!tv_external.contains("hongguo-desktop/native"));
         assert!(!tv_external.contains("nsh/desktop"));
+        assert!(mobile_external.contains("hongguo-mobile/native"));
+        assert!(!mobile_external.contains("hongguo-desktop/native"));
+        assert!(!mobile_external.contains("hongguo-tv/native"));
+        assert!(!mobile_external.contains("nsh/desktop"));
+        for required in [
+            "App",
+            "Pages",
+            "shell",
+            "Browse",
+            "Home",
+            "Discover",
+            "Search",
+            "Detail",
+            "Actor",
+            "Player",
+            "Settings",
+            "Library",
+            "Mine",
+            "Rankings",
+            "Calendar",
+            "LoginDialog",
+        ] {
+            let path = app_source.join("mobile").join(format!("{required}.tsx"));
+            assert!(
+                mobile.contains(&path),
+                "Mobile must reach {}",
+                path.display()
+            );
+        }
 
         for (graph, target) in [(&desktop, "desktop"), (&tv, "tv")] {
             for required in [

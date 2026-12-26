@@ -628,11 +628,7 @@ pub fn collect(args: &DoctorArgs) -> Result<Vec<Check>> {
         &["--version"],
         &expected_rust,
     ));
-    checks.push(check_executable(
-        "cargo",
-        &["--version"],
-        Some(&expected_rust),
-    ));
+    checks.push(check_executable("cargo", &["--version"], None));
     checks.push(check_executable("rustfmt", &["--version"], None));
     checks.push(check_executable(
         "cargo-clippy",

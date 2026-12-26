@@ -3,16 +3,20 @@ import {
   cleanup,
   colorScheme,
   effect,
+  Image,
   type JSX,
   keymap,
   lifecycle,
+  PanResponder,
   Scroll,
   signal,
+  Text,
   token,
   untracked,
   type VideoRef,
   View,
   type ViewRef,
+  type ViewStyle,
   windowSize,
 } from 'nsh';
 import type { PlayerWindow } from '../shared/player-window';
@@ -49,7 +53,7 @@ import { playbackTime as timeLabel } from '../format';
 import { createSeasons, isFinalEpisode } from '../seasons';
 import { defaultPreferences, PLAYBACK_RATES, type PlaybackRate } from '../settings';
 import { createSeasonDetail, seasonEpisode } from '../season-detail';
-import { ThemeScope } from 'nsh-ui';
+import { Slider, ThemeScope } from 'nsh-ui';
 import {
   BackButton,
   border,
@@ -93,14 +97,20 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Gauge,
   List,
+  Lock,
   Maximize,
   Minimize,
+  MoreHorizontal,
   Pause,
   Play,
+  Ratio,
+  RotateCw,
   Settings,
   SkipForward,
   X,
+  Zap,
 } from 'nsh-icon-lucide';
 import {
   failureMarkSide,
@@ -229,6 +239,99 @@ function PlayerDiagnosticsOverlay(props: {
   );
 }
 
+/**
+ * Target-injected mobile player chrome. Shared playback state stays in this file; the mobile
+ * target supplies the touch/glass components so shared code never imports target UI modules.
+ */
+export interface PhonePlayerUi {
+  pill: number;
+  accentColor: string;
+  Glass: (props: {
+    radius?: number;
+    testID?: string;
+    style?: ViewStyle;
+    children?: JSX.Element;
+  }) => JSX.Element;
+  GlassButton: (props: {
+    icon: string;
+    label: string;
+    onPress: () => void;
+    testID?: string;
+    selected?: boolean;
+  }) => JSX.Element;
+  Text: (props: {
+    role?:
+      | 'brand'
+      | 'display'
+      | 'page'
+      | 'section'
+      | 'title'
+      | 'body'
+      | 'meta'
+      | 'caption'
+      | 'numeric'
+      | 'metric';
+    tone?: 'ink' | 'muted' | 'accent' | 'onAccent' | 'onMedia' | 'onMediaMuted' | 'mediaInk';
+    weight?: 'regular' | 'medium' | 'semibold' | 'bold';
+    lines?: number;
+    align?: 'start' | 'center' | 'end';
+    testID?: string;
+    class?: string;
+    children?: JSX.Element;
+  }) => JSX.Element;
+  Sheet: (props: {
+    open: boolean;
+    tone?: 'page' | 'cinema';
+    onOpenChange: (open: boolean) => void;
+    title?: string;
+    subtitle?: string;
+    closeLabel: string;
+    testID?: string;
+    children?: JSX.Element;
+  }) => JSX.Element;
+  Segmented: (props: {
+    options: readonly { value: string; label: string; testID?: string; disabled?: boolean }[];
+    value: string;
+    onChange: (value: string) => void;
+    accessibilityLabel: string;
+    tone?: 'page' | 'cinema';
+    testID?: string;
+  }) => JSX.Element;
+  SwitchRow: (props: {
+    label: string;
+    description?: string;
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+    divided?: boolean;
+    disabled?: boolean;
+    tone?: 'page' | 'cinema';
+    testID?: string;
+  }) => JSX.Element;
+  EpisodeButton: (props: {
+    index: number;
+    label: string;
+    selected?: boolean;
+    disabled?: boolean;
+    testID?: string;
+    onPress: () => void;
+  }) => JSX.Element;
+  Control: (props: {
+    icon: string;
+    label: string;
+    accessibilityLabel: string;
+    testID?: string;
+    selected?: boolean;
+    onPress: () => void;
+  }) => JSX.Element;
+  SpeedChip: (props: {
+    label: string;
+    selected: boolean;
+    testID: string;
+    tone?: 'glass' | 'range';
+    onPress: () => void;
+  }) => JSX.Element;
+}
+
 export function Player(props: {
   drama: Drama;
   episode: Episode;
@@ -242,6 +345,8 @@ export function Player(props: {
   mediaRenderer?: (props: import('./player/media').MediaViewProps) => JSX.Element;
   episodeRailRenderer?: (props: PlayerEpisodeRailProps) => JSX.Element;
   seasonEpisodesRenderer?: (props: SeasonEpisodesProps) => JSX.Element;
+  /** Mobile chrome injected by the mobile player entry; absent for desktop/TV. */
+  phoneUi?: PhonePlayerUi;
 }) {
   const tv = props.layout.bounded;
   const MediaRenderer = props.mediaRenderer ?? MediaView;
@@ -296,6 +401,67 @@ export function Player(props: {
   const seekStep = () => props.store.settings.seekStep();
   const panel = signal(false);
   const more = signal(false);
+  // Phone touch presentation: controls visibility, lock, speed, aspect and gesture state.
+  const phoneControls = signal(true);
+  const phoneLocked = signal(false);
+  const phoneSpeedOpen = signal(false);
+  const phoneRate = signal(
+    Math.max(0.5, Math.min(3, Number(props.store.settings.defaultRate()) || 1)),
+  );
+  const phoneAspect = signal<'original' | 'cover' | 'stretch'>(
+    props.store.settings.defaultAspect(),
+  );
+  const phoneHolding = signal(false);
+  const phoneScrub = signal<number | undefined>(undefined);
+  const phoneFlash = signal<'play' | 'pause' | undefined>(undefined);
+  const phoneNotice = signal<string | undefined>(undefined);
+  const phoneLandscape = signal(false);
+  const phoneRangePage = signal(0);
+  const phoneEpisodeGridWidth = signal(0);
+  let phoneHoldTimer: ReturnType<typeof setTimeout> | undefined;
+  let phoneNoticeTimer: ReturnType<typeof setTimeout> | undefined;
+  let phoneFlashTimer: ReturnType<typeof setTimeout> | undefined;
+  let phoneTapTimer: ReturnType<typeof setTimeout> | undefined;
+  let phoneLastTap = 0;
+  const phoneAspectShort = () =>
+    phoneAspect() === 'original'
+      ? t('mobile.player.aspectShort.original')
+      : phoneAspect() === 'stretch'
+      ? t('mobile.player.aspectShort.stretch')
+      : t('mobile.player.aspectShort.cover');
+  const phoneFit = (): 'contain' | 'cover' | 'fill' =>
+    phoneAspect() === 'original' ? 'contain' : phoneAspect() === 'stretch' ? 'fill' : 'cover';
+  const phoneEffectiveRate = () => (phoneHolding() ? 2 : phoneRate());
+  const phoneRateLabel = (value = phoneRate()) => {
+    if (value === 1) return '1.0×';
+    return value % 0.1 === 0 ? `${value.toFixed(1)}×` : `${value.toFixed(2)}×`;
+  };
+  const setPhoneRate = (value: number, persist = false) => {
+    const next = Math.min(3, Math.max(0.5, Math.round(value * 100) / 100));
+    phoneRate.set(next);
+    if (persist && PLAYBACK_RATES.includes(String(next) as PlaybackRate)) {
+      props.store.settings.setDefaultRate(String(next) as PlaybackRate);
+    }
+  };
+  const showPhoneNotice = (message: string) => {
+    phoneNotice.set(message);
+    if (phoneNoticeTimer !== undefined) clearTimeout(phoneNoticeTimer);
+    phoneNoticeTimer = setTimeout(() => {
+      phoneNoticeTimer = undefined;
+      phoneNotice.set(undefined);
+    }, 1800);
+  };
+  const flashPhone = (kind: 'play' | 'pause') => {
+    phoneFlash.set(kind);
+    if (phoneFlashTimer !== undefined) clearTimeout(phoneFlashTimer);
+    phoneFlashTimer = setTimeout(() => {
+      phoneFlashTimer = undefined;
+      phoneFlash.set(undefined);
+    }, 520);
+  };
+  const setPhoneAspect = (value: 'original' | 'cover' | 'stretch') => {
+    phoneAspect.set(value);
+  };
   const diagnosticsOpen = signal(false);
   const railOpen = signal(true);
   const menuOpen = signal(false);
@@ -310,7 +476,7 @@ export function Player(props: {
   const panelCinema = () => props.layout.forceCinema || dark();
   const playerWidth = () =>
     windowSize().width - (tv || fullScreen() || quietWatching() ? 0 : props.layout.sidebarWidth());
-  const gutter = () => playerGutter(playerWidth());
+  const gutter = () => props.layout.phone ? 0 : playerGutter(playerWidth());
   const contentWidth = () => Math.max(0, playerWidth() - gutter() * 2);
   const compactEpisodes = () => {
     const count = Math.max(
@@ -323,7 +489,8 @@ export function Player(props: {
       seasons.items().length <= 1 && count > 0 && count <= playerEpisodeColumns(gridWidth, true)
     );
   };
-  const stacked = () => stackedPlayer(playerWidth()) || compactEpisodes();
+  const stacked = () =>
+    props.layout.phone === true || stackedPlayer(playerWidth()) || compactEpisodes();
   const joinedRail = () =>
     props.layout.transport && !fullScreen() && !compactEpisodes() && (stacked() || railOpen());
   const mediaCorners = (): 'all' | 'left' | 'top' | 'none' => {
@@ -343,6 +510,8 @@ export function Player(props: {
   const stageHeight = () =>
     fullScreen()
       ? fullScreenPictureHeight()
+      : props.layout.phone
+      ? Math.max(0, windowSize().height - space('md') * 4)
       : stacked()
       ? stackedPictureHeight(contentWidth())
       : theatrePictureHeight();
@@ -746,6 +915,17 @@ export function Player(props: {
   };
   const back = () => {
     cancelSuccessor();
+    if (props.layout.phone) {
+      if (phoneSpeedOpen()) {
+        phoneSpeedOpen.set(false);
+        return;
+      }
+      if (phoneLocked()) {
+        phoneLocked.set(false);
+        showPhoneNotice(t('mobile.player.unlocked'));
+        return;
+      }
+    }
     if (panel()) {
       closePanel();
       return;
@@ -867,7 +1047,7 @@ export function Player(props: {
         }
       } else if (
         !hadBackground && retainBackgroundPlayback({
-          target: tv ? 'tv' : 'desktop',
+          target: props.layout.episodesTarget,
           supported: props.backgroundPlaybackAvailable === true,
           enabled: background,
           pageActive,
@@ -1039,6 +1219,10 @@ export function Player(props: {
     leaving = true;
     resetActivity();
     if (retryTimer !== undefined) clearTimeout(retryTimer);
+    if (phoneHoldTimer !== undefined) clearTimeout(phoneHoldTimer);
+    if (phoneNoticeTimer !== undefined) clearTimeout(phoneNoticeTimer);
+    if (phoneFlashTimer !== undefined) clearTimeout(phoneFlashTimer);
+    if (phoneTapTimer !== undefined) clearTimeout(phoneTapTimer);
     cancelSuccessor();
     checkpoint();
     discardDiagnostics(true);
@@ -1089,6 +1273,1156 @@ export function Player(props: {
       onClose={compact || stacked() ? undefined : closeRail}
     />
   );
+
+  const mediaElements = () => (
+    <Each of={media() ? [media()!] : []} key={(value) => value.revision}>
+      {(value) => (
+        <MediaRenderer
+          representation={value()}
+          paused={paused() || !playbackAllowed() || !!error()}
+          audioSession={props.layout.episodesTarget === 'desktop'
+            ? 'playback'
+            : 'default'}
+          volume={volume()}
+          rate={phoneEffectiveRate()}
+          fit={props.layout.phone ? phoneFit() : undefined}
+          current={lease.current}
+          onRef={(ref) => {
+            video = ref;
+          }}
+          onLoad={(info) => {
+            const total = info.duration;
+            diagnosticsSession?.loaded({
+              duration: total,
+              width: info.width,
+              height: info.height,
+            });
+            resetActivity();
+            statistics.reset();
+            duration.set(total);
+            loaded.set(true);
+            buffering.set(false);
+            const resume = props.store.settings.rememberPosition()
+              ? props.store.resume(props.drama)
+              : undefined;
+            const saved = dramaIdentity(resume?.drama ?? props.drama)
+                  === dramaIdentity(props.drama)
+                && resume?.video_id === props.episode.video_id
+                && !resume.completed
+              ? (resume.position ?? 0)
+              : 0;
+            const start = restorePosition > 0 && total > 0
+              ? Math.min(restorePosition, total)
+              : saved > 0 && total > 3 && saved < total - 3
+              ? saved
+              : 0;
+            session.seed(start, total);
+            position.set(start);
+            seekingTo = start > 0 ? start : undefined;
+            if (start > 0) {
+              const owner = media()?.revision;
+              // Apply restoration after the host's initial source and pause props settle.
+              requestAnimationFrame(() => {
+                if (
+                  owner !== undefined
+                  && lease.current(owner)
+                  && seekingTo !== undefined
+                ) {
+                  video?.seek(seekingTo);
+                }
+              });
+            }
+            restorePosition = 0;
+          }}
+          onProgress={(time, total) => {
+            if (
+              completed()
+              || error()
+              || !loaded()
+              || !playbackAllowed()
+            ) return;
+            diagnosticsSession?.progress(total);
+            if (seekingTo !== undefined) {
+              if (Math.abs(time - seekingTo) > Math.max(1, Number(rate()) + 0.5)) {
+                return;
+              }
+              seekingTo = undefined;
+              statistics.reset();
+              session.seed(time, total);
+              position.set(time);
+              duration.set(total);
+              return;
+            }
+            advancing.set(running() ? activity.update(time) : false);
+            if (activityTimer !== undefined) clearTimeout(activityTimer);
+            activityTimer = setTimeout(() => {
+              resetActivity();
+              statistics.reset();
+            }, 5000);
+            statistics.observe({
+              at: statisticsSampleTime(),
+              position: time,
+              rate: Number(rate()),
+              active: playbackAllowed(),
+              ready: loaded(),
+              paused: paused(),
+              buffering: buffering(),
+              ended: completed(),
+              seeking: seekingTo !== undefined,
+              type: watchContentType(playingDrama.content_type),
+              genre: playingDrama.tags?.[0],
+            });
+            position.set(time);
+            duration.set(total);
+            session.update(time, total, !paused() && !buffering() && loaded());
+          }}
+          onBuffer={(value) => {
+            if (value) statistics.reset();
+            buffering.set(value);
+          }}
+          onError={(failure, revision) => {
+            const code = failure.code && videoErrorCodes.has(failure.code)
+              ? failure.code
+              : 'VIDEO_UNKNOWN_ERROR';
+            if (retryTimer !== undefined) return;
+            diagnosticsSession?.fail(
+              loaded() ? 'playback' : 'load',
+              code,
+              playbackDiagnosticFailureMessage(failure),
+            );
+            cancelSuccessor();
+            statistics.reset();
+            void statistics.flush(true);
+            buffering.set(false);
+            paused.set(true);
+            layer.set('controls');
+            // The failure card is the only recovery there is, and it sits on the
+            // stage the sheet covers. Leaving 选集 or 播放设置 open hides the retry
+            // and 返回详情 behind a modal panel the error did not come from.
+            panel.set(false);
+            more.set(false);
+            diagnosticsOpen.set(false);
+            if (code === 'VIDEO_UNKNOWN_ERROR' && !mediaRetry && playbackVisible()) {
+              mediaRetry = true;
+              console.warn('播放媒体失败，自动重试', { code, revision });
+              buffering.set(true);
+              retryTimer = setTimeout(() => {
+                retryTimer = undefined;
+                if (disposed || !playbackVisible()) return;
+                paused.set(false);
+                refresh(true);
+              }, 1200);
+              return;
+            }
+            diagnosticsSession?.finalizeFailed();
+            console.warn('播放媒体失败', { code, revision });
+            errorState.set(text('player.playbackFailed'));
+          }}
+          onEnd={() => {
+            if (
+              completed()
+              || error()
+              || !loaded()
+              || !playbackAllowed()
+              || paused()
+            ) {
+              return;
+            }
+            diagnosticsSession?.end();
+            session.end();
+            statistics.reset();
+            void statistics.flush(true);
+            completed.set(true);
+            paused.set(true);
+            layer.set('controls');
+            const successor = playbackSuccessor(
+              {
+                autoplayNext: props.store.settings.autoplayNext(),
+                autoplayNextSeason: props.store.settings.autoplayNextSeason(),
+              },
+              !!next(),
+              isFinalEpisode(props.drama, props.episode),
+            );
+            if (successor === 'next-episode') nextEpisode(true);
+            else if (successor === 'next-season') void nextSeason();
+          }}
+        />
+      )}
+    </Each>
+  );
+  const stageStatusOverlay = (phone = false) => (
+    <If when={preparing() || buffering() || error() || completed()}>
+      <View
+        class={phone
+          ? 'absolute items-center justify-center'
+          : 'absolute inset-0 items-center justify-center bg-cinema/70 p-6'}
+        // Own the frame's radius here: on Web a backdrop-filter layer escapes the
+        // parent's rounded clip and would show square corners over the picture.
+        style={phone
+          ? {
+            left: 20,
+            right: 20,
+            top: windowSize().width > windowSize().height ? 58 : 132,
+            padding: windowSize().width > windowSize().height ? 10 : 18,
+            borderRadius: 24,
+            backgroundColor: 'rgba(8,6,5,0.72)',
+            backdropFilter: 'blur(24px) saturate(175%)',
+            zIndex: 5,
+          }
+          : {
+            backdropFilter: cinemaBackdropFilter,
+            ...mediaCornerRadius(),
+          }}
+      >
+        <View
+          class='items-center w-full'
+          style={{
+            gap: phone
+              ? windowSize().width > windowSize().height
+                ? 4
+                : space('sm')
+              : space('lg'),
+            maxWidth: overlayMeasure,
+          }}
+        >
+          <If when={error()}>
+            <If when={windowSize().width <= windowSize().height}>
+              <View
+                accessibilityElementsHidden
+                class='items-center justify-center rounded-full bg-destructive/15 shrink-0'
+                style={{ width: failureMarkSide(), height: failureMarkSide() }}
+              >
+                <Icon
+                  icon={CircleAlert}
+                  class='text-destructive'
+                  size={controlMetrics('lg').iconSize}
+                />
+              </View>
+            </If>
+            <View class='items-center w-full' style={{ gap: space('xs') }}>
+              <CinemaText variant='title' align='center'>
+                {t('player.errorTitle')}
+              </CinemaText>
+              <CinemaText align='center'>
+                {t('player.source', {
+                  provider: props.store.providerName(props.drama.provider_id),
+                })}
+              </CinemaText>
+              <If when={!toastErrors}>
+                <CinemaText align='center'>{error()}</CinemaText>
+              </If>
+            </View>
+            <CinemaButton
+              testID='player-retry'
+              label={t('player.retry')}
+              onPress={() => refresh(false)}
+            />
+          </If>
+          <If when={!error()}>
+            <CinemaText variant='title' align='center'>
+              {completed()
+                ? t('player.ended')
+                : preparing()
+                ? t('player.preparing')
+                : t('player.buffering')}
+            </CinemaText>
+          </If>
+          <If when={completed() && !next()}>
+            <If when={seasons.nextLoading()}>
+              <CinemaText align='center'>{t('player.loadingNextSeason')}</CinemaText>
+            </If>
+            <If when={seasons.nextStatus()}>
+              <CinemaText align='center'>{seasons.nextStatus()}</CinemaText>
+            </If>
+            <If when={seasons.nextError()}>
+              <If when={!toastErrors}>
+                <CinemaText align='center'>{seasons.nextError()}</CinemaText>
+              </If>
+              <CinemaButton
+                testID='player-next-season-retry'
+                label={t('player.nextSeasonRetry')}
+                onPress={() => void nextSeason(true)}
+              />
+            </If>
+            <CinemaButton label={t('player.replay')} icon={Play} onPress={toggle} />
+          </If>
+        </View>
+      </View>
+    </If>
+  );
+
+  if (props.layout.phone && props.phoneUi) {
+    const ui = props.phoneUi;
+    const Glass = ui.Glass;
+    const GlassButton = ui.GlassButton;
+    const MText = ui.Text;
+    const Sheet = ui.Sheet;
+    const Segmented = ui.Segmented;
+    const SwitchRow = ui.SwitchRow;
+    const EpisodeButton = ui.EpisodeButton;
+    const Control = ui.Control;
+    const SpeedChip = ui.SpeedChip;
+    let active = false;
+    let mode: '' | 'hold' | 'swipe' = '';
+    let moved = false;
+    let lastX = 0;
+    let scrub = 0;
+    const prevEpisode = () => {
+      const list = props.drama.episodes ?? [];
+      const index = list.findIndex(
+        (episode) =>
+          episode.video_id === props.episode.video_id
+          && providerId(episode) === providerId(props.episode),
+      );
+      for (let i = index - 1; i >= 0; i--) if (!list[i].locked) return list[i];
+      return undefined;
+    };
+    const openPhoneEpisodes = () => {
+      const index = phoneEpisodes().findIndex(
+        (episode) =>
+          episode.video_id === props.episode.video_id
+          && providerId(episode) === providerId(props.episode),
+      );
+      phoneRangePage.set(index >= 0 ? Math.floor(index / 30) : 0);
+      panel.set(true);
+    };
+    const gesture = PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (_event, g) => {
+        active = true;
+        mode = '';
+        moved = false;
+        lastX = g.x0;
+        scrub = position();
+        if (phoneHoldTimer !== undefined) clearTimeout(phoneHoldTimer);
+        phoneHoldTimer = setTimeout(() => {
+          phoneHoldTimer = undefined;
+          if (!active || moved || mode || phoneLocked() || !enabled()) return;
+          mode = 'hold';
+          phoneHolding.set(true);
+          phoneScrub.set(position());
+          scrub = position();
+        }, 420);
+      },
+      onPanResponderMove: (_event, g) => {
+        if (!active) return;
+        if (mode === 'hold') {
+          const dx = g.moveX - lastX;
+          lastX = g.moveX;
+          const span = Math.max(240, windowSize().width);
+          const total = duration() || 130;
+          scrub = Math.min(total, Math.max(0, scrub + dx * (total / span)));
+          phoneScrub.set(scrub);
+          return;
+        }
+        if (!mode) {
+          if (Math.abs(g.dx) > 8 || Math.abs(g.dy) > 8) {
+            moved = true;
+            if (phoneHoldTimer !== undefined) {
+              clearTimeout(phoneHoldTimer);
+              phoneHoldTimer = undefined;
+            }
+          }
+          if (Math.abs(g.dy) > 14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2) mode = 'swipe';
+        }
+      },
+      onPanResponderRelease: (_event, g) => {
+        if (!active) return;
+        active = false;
+        if (phoneHoldTimer !== undefined) {
+          clearTimeout(phoneHoldTimer);
+          phoneHoldTimer = undefined;
+        }
+        const releaseMode = mode;
+        mode = '';
+        if (releaseMode === 'hold') {
+          const target = phoneScrub();
+          phoneHolding.set(false);
+          phoneScrub.set(undefined);
+          if (Math.abs(g.dx) > 6 && target !== undefined) seek(target);
+          return;
+        }
+        if (releaseMode === 'swipe') {
+          if (g.dy < -64) {
+            const episode = next();
+            if (episode) startEpisode(props.drama, episode);
+            else showPhoneNotice(t('mobile.player.lastEpisode'));
+          } else if (g.dy > 64) {
+            const episode = prevEpisode();
+            if (episode) startEpisode(props.drama, episode);
+            else showPhoneNotice(t('mobile.player.firstEpisode'));
+          }
+          return;
+        }
+        if (moved) return;
+        const now = Date.now();
+        if (now - phoneLastTap < 300) {
+          phoneLastTap = 0;
+          if (phoneTapTimer !== undefined) {
+            clearTimeout(phoneTapTimer);
+            phoneTapTimer = undefined;
+          }
+          toggle();
+          flashPhone(paused() ? 'pause' : 'play');
+        } else {
+          phoneLastTap = now;
+          if (phoneTapTimer !== undefined) clearTimeout(phoneTapTimer);
+          phoneTapTimer = setTimeout(() => {
+            phoneTapTimer = undefined;
+            phoneControls.update((value) => !value);
+          }, 230);
+        }
+      },
+      onPanResponderTerminate: () => {
+        active = false;
+        mode = '';
+        if (phoneHoldTimer !== undefined) {
+          clearTimeout(phoneHoldTimer);
+          phoneHoldTimer = undefined;
+        }
+        phoneHolding.set(false);
+        phoneScrub.set(undefined);
+      },
+      onPanResponderTerminationRequest: () => false,
+    });
+
+    const phoneEpisodes = () => (seasonDetail.drama() ?? props.drama).episodes ?? [];
+    const phoneRangeCount = () => Math.max(1, Math.ceil(phoneEpisodes().length / 30));
+    const phonePage = () => Math.min(phoneRangePage(), phoneRangeCount() - 1);
+    const phoneRangeEpisodes = () => phoneEpisodes().slice(phonePage() * 30, phonePage() * 30 + 30);
+    const phoneCurrent = (episode: Episode) =>
+      episode.video_id === props.episode.video_id
+      && providerId(episode) === providerId(props.episode);
+    const land = () => phoneLandscape() || windowSize().width > windowSize().height;
+    const rotated = () => phoneLandscape() && windowSize().width < windowSize().height;
+    const chrome = () =>
+      phoneControls() && !phoneLocked() && !panel() && !more() && !phoneSpeedOpen();
+    const totalEpisodes = () =>
+      props.drama.episode_count ?? props.drama.episodes?.length
+        ?? seasonDetail.drama()?.episodes?.length;
+    const episodeSubtitle = () => {
+      const total = totalEpisodes();
+      return total
+        ? t('mobile.player.episodeTitle', { episode: props.episode.index, total })
+        : t('episode.label', { episode: props.episode.index });
+    };
+    const chromeStyle = () => ({
+      opacity: chrome() ? 1 : 0,
+      pointerEvents: chrome() ? 'auto' as const : 'none' as const,
+      transitionProperty: 'opacity, transform',
+      transitionDuration: 180,
+      transitionTimingFunction: 'ease' as const,
+    });
+    const topStyle = () => ({
+      position: 'absolute' as const,
+      top: 14,
+      left: land() ? 18 : 14,
+      right: land() ? 18 : 14,
+      zIndex: 6,
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: 8,
+      transform: `translateY(${chrome() ? 0 : -8}px)`,
+      ...chromeStyle(),
+    });
+    const bottomStyle = () => ({
+      position: 'absolute' as const,
+      left: land() ? 18 : 10,
+      right: land() ? 18 : 10,
+      bottom: land() ? 12 : 30,
+      zIndex: 6,
+      paddingLeft: land() ? 16 : 14,
+      paddingRight: land() ? 16 : 14,
+      paddingTop: land() ? 9 : 10,
+      paddingBottom: land() ? 10 : 12,
+      gap: 2,
+      transform: `translateY(${chrome() ? 0 : 10}px)`,
+      ...chromeStyle(),
+    });
+    return (
+      <ThemeScope
+        appearance='dark'
+        testID='player'
+        class='flex-1 overflow-hidden'
+        style={{ backgroundColor: '#080605' }}
+      >
+        <View
+          style={rotated()
+            ? {
+              position: 'absolute',
+              width: windowSize().height,
+              height: windowSize().width,
+              left: (windowSize().width - windowSize().height) / 2,
+              top: (windowSize().height - windowSize().width) / 2,
+              transform: 'rotate(90deg)',
+            }
+            : { flex: 1 }}
+        >
+          <View
+            testID='player-phone-stage'
+            class='relative flex-1 overflow-hidden'
+            style={{ backgroundColor: '#080605' }}
+          >
+            <If when={!!poster()}>
+              <Image
+                src={poster()}
+                accessibilityElementsHidden
+                class='absolute inset-0 w-full h-full'
+                style={{ objectFit: 'cover', objectPosition: 'center 26%' }}
+              />
+            </If>
+            <View class='absolute inset-0' style={{ opacity: media() ? 1 : 0 }}>
+              {mediaElements()}
+            </View>
+            <View
+              accessibilityElementsHidden
+              class='absolute inset-0'
+              style={{
+                pointerEvents: 'none',
+                backgroundImage: land()
+                  ? 'linear-gradient(180deg, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.12) 26%, rgba(0,0,0,0) 46%, rgba(0,0,0,0) 58%, rgba(0,0,0,0.72) 100%)'
+                  : 'linear-gradient(180deg, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.16) 18%, rgba(0,0,0,0) 34%, rgba(0,0,0,0) 56%, rgba(0,0,0,0.68) 88%, rgba(0,0,0,0.86) 100%)',
+              }}
+            />
+            <View
+              testID='player-gesture'
+              class='absolute inset-0'
+              style={{ zIndex: 1 }}
+              {...gesture.panHandlers}
+            />
+            <View
+              class='absolute inset-0'
+              style={{ zIndex: 5, pointerEvents: 'box-none' }}
+            >
+              {stageStatusOverlay(true)}
+            </View>
+
+            {/* Top floating glass controls: back, title, rotate and more. */}
+            <View testID='player-phone-top' style={topStyle()}>
+              <GlassButton
+                icon={ChevronLeft}
+                label={props.store.backLabel()}
+                testID='player-back'
+                onPress={leave}
+              />
+              <View class='flex-1 min-w-0' style={{ gap: 1, paddingLeft: 2 }}>
+                <View
+                  style={land()
+                    ? { flexDirection: 'row', alignItems: 'baseline', gap: 10 }
+                    : undefined}
+                >
+                  <MText role='title' tone='onMedia' lines={1}>
+                    {dramaTitle(props.drama.title)}
+                  </MText>
+                  <MText role='caption' tone='onMediaMuted' lines={1}>
+                    {episodeSubtitle()}
+                  </MText>
+                </View>
+              </View>
+              <GlassButton
+                icon={RotateCw}
+                label={land() ? t('mobile.player.rotateBack') : t('mobile.player.rotate')}
+                testID='player-rotate'
+                onPress={() => phoneLandscape.update((value) => !value)}
+              />
+              <GlassButton
+                icon={MoreHorizontal}
+                label={t('player.more')}
+                testID='player-more'
+                onPress={() => {
+                  diagnosticsOpen.set(false);
+                  more.set(true);
+                }}
+              />
+            </View>
+
+            {/* Long-press 2x pill and the horizontal scrub preview. */}
+            <View
+              testID='player-hold-pill'
+              style={{
+                position: 'absolute',
+                top: 62,
+                left: 0,
+                right: 0,
+                alignItems: 'center',
+                zIndex: 7,
+                pointerEvents: 'none',
+                opacity: phoneHolding() ? 1 : 0,
+                transform: `translateY(${phoneHolding() ? 0 : -6}px)`,
+                transitionProperty: 'opacity, transform',
+                transitionDuration: 160,
+              }}
+            >
+              <Glass
+                radius={ui.pill}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                }}
+              >
+                <Icon icon={Zap} size={15} class='text-cinema-foreground' />
+                <MText role='caption' tone='onMedia' weight='bold'>
+                  {t('mobile.player.holdHint')}
+                </MText>
+              </Glass>
+            </View>
+            <View
+              testID='player-scrub'
+              style={{
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: 0,
+                right: 0,
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 7,
+                pointerEvents: 'none',
+                opacity: phoneHolding() && phoneScrub() !== undefined ? 1 : 0,
+              }}
+            >
+              <Glass
+                radius={20}
+                style={{ paddingHorizontal: 18, paddingVertical: 12, alignItems: 'center', gap: 2 }}
+              >
+                <Text
+                  style={{
+                    fontSize: 24,
+                    fontWeight: 700,
+                    lineHeight: 27,
+                    color: '#FFFFFF',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {timeLabel(phoneScrub() ?? position())}
+                </Text>
+                <MText role='caption' tone='onMediaMuted'>
+                  {t('mobile.player.releaseScrub')}
+                </MText>
+              </Glass>
+            </View>
+
+            {/* Bottom glass control panel: seek rail, times, five touch controls. */}
+            <Glass
+              testID='player-phone-bottom'
+              radius={land() ? 24 : 28}
+              style={bottomStyle()}
+            >
+              <Slider
+                testID='player-timeline'
+                accessibilityLabel={t('player.progress')}
+                value={preview() ?? position()}
+                min={0}
+                max={Math.max(1, duration())}
+                step={1}
+                bubble='auto'
+                formatValue={(value) => timeLabel(value)}
+                bubbleStyle={{
+                  backgroundColor: 'rgba(46,33,27,0.82)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.16)',
+                  borderRadius: 10,
+                }}
+                disabled={!enabled()}
+                onChange={({ value }) => {
+                  if (typeof value !== 'number') return;
+                  cancelSuccessor();
+                  preview.set(value);
+                  interaction.update((current) => current + 1);
+                }}
+                onChangeEnd={({ value }) => {
+                  if (typeof value === 'number') {
+                    preview.set(undefined);
+                    seek(value);
+                  }
+                }}
+                class='w-full'
+                style={{ height: 24 }}
+                trackStyle={{
+                  height: 4,
+                  borderRadius: 9999,
+                  backgroundColor: 'rgba(255,255,255,0.24)',
+                }}
+                rangeStyle={{
+                  borderRadius: 9999,
+                  backgroundColor: ui.accentColor,
+                }}
+                thumbClass='shadow-none'
+                thumbStyle={{
+                  width: 16,
+                  height: 16,
+                  borderWidth: 0,
+                  backgroundColor: '#FFFFFF',
+                  boxShadow: [{ x: 0, y: 2, blur: 8, color: 'rgba(0,0,0,0.45)' }],
+                }}
+              />
+              <View
+                class='flex-row items-center justify-between'
+                style={{ paddingHorizontal: 2, marginTop: 1 }}
+              >
+                <Text
+                  testID='player-time-current'
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 16,
+                    fontWeight: 500,
+                    color: 'rgba(255,255,255,0.78)',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {timeLabel(preview() ?? position())}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 16,
+                    fontWeight: 500,
+                    color: 'rgba(255,255,255,0.78)',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {timeLabel(duration() > 0 ? duration() : undefined)}
+                </Text>
+              </View>
+              <View
+                class='flex-row items-center justify-between'
+                style={{
+                  marginTop: 6,
+                  width: '100%',
+                  alignSelf: 'center',
+                  maxWidth: land() ? 540 : undefined,
+                }}
+              >
+                <Control
+                  icon={List}
+                  label={t('episode.episodes')}
+                  accessibilityLabel={t('episode.episodes')}
+                  testID='player-episodes'
+                  onPress={openPhoneEpisodes}
+                />
+                <Control
+                  icon={Gauge}
+                  label={phoneRateLabel()}
+                  accessibilityLabel={t('player.speedShort')}
+                  testID='player-speed'
+                  selected={phoneSpeedOpen()}
+                  onPress={() => phoneSpeedOpen.set(true)}
+                />
+                <View
+                  testID='player-toggle'
+                  role='button'
+                  accessibilityLabel={playPauseLabel()}
+                  onPress={() => {
+                    toggle();
+                    flashPhone(paused() ? 'pause' : 'play');
+                  }}
+                  class='items-center justify-center rounded-full'
+                  style={{
+                    width: 52,
+                    height: 52,
+                    backgroundColor: '#FFFFFF',
+                    boxShadow: [
+                      { x: 0, y: 10, blur: 26, color: 'rgba(0,0,0,0.38)' },
+                      { x: 0, y: 1, blur: 0, inset: true, color: 'rgba(255,255,255,0.9)' },
+                    ],
+                  }}
+                >
+                  <Icon
+                    icon={paused() || !enabled() ? Play : Pause}
+                    size={23}
+                    class='text-cinema'
+                  />
+                </View>
+                <Control
+                  icon={Ratio}
+                  label={phoneAspectShort()}
+                  accessibilityLabel={t('mobile.player.aspect')}
+                  testID='player-aspect'
+                  onPress={() => {
+                    const nextAspect = phoneAspect() === 'cover'
+                      ? 'stretch'
+                      : phoneAspect() === 'stretch'
+                      ? 'original'
+                      : 'cover';
+                    setPhoneAspect(nextAspect);
+                    showPhoneNotice(
+                      t(
+                        nextAspect === 'original'
+                          ? 'mobile.player.aspect.original'
+                          : nextAspect === 'stretch'
+                          ? 'mobile.player.aspect.stretch'
+                          : 'mobile.player.aspect.cover',
+                      ),
+                    );
+                  }}
+                />
+                <Control
+                  icon={Lock}
+                  label={t('mobile.player.lock')}
+                  accessibilityLabel={t('mobile.player.lock')}
+                  testID='player-lock'
+                  onPress={() => {
+                    phoneControls.set(true);
+                    phoneLocked.set(true);
+                  }}
+                />
+              </View>
+            </Glass>
+
+            {/* Center play/pause flash from double-tap. */}
+            <If when={!!phoneFlash()}>
+              <View
+                testID='player-flash'
+                class='absolute items-center justify-center'
+                style={{
+                  top: '50%',
+                  left: '50%',
+                  width: 64,
+                  height: 64,
+                  marginTop: -32,
+                  marginLeft: -32,
+                  borderRadius: 9999,
+                  backgroundColor: 'rgba(18,13,11,0.5)',
+                  backdropFilter: 'blur(14px) saturate(160%)',
+                  zIndex: 7,
+                  pointerEvents: 'none',
+                }}
+              >
+                <Icon
+                  icon={phoneFlash() === 'play' ? Play : Pause}
+                  size={28}
+                  class='text-cinema-foreground'
+                />
+              </View>
+            </If>
+
+            {/* Boundary and aspect notifications. */}
+            <If when={!!phoneNotice()}>
+              <View
+                testID='player-notice'
+                style={{
+                  position: 'absolute',
+                  top: 66,
+                  left: 0,
+                  right: 0,
+                  alignItems: 'center',
+                  zIndex: 8,
+                  pointerEvents: 'none',
+                }}
+              >
+                <Glass
+                  radius={ui.pill}
+                  style={{ paddingHorizontal: 14, paddingVertical: 8 }}
+                >
+                  <MText role='caption' tone='onMedia' weight='bold'>
+                    {phoneNotice() ?? ''}
+                  </MText>
+                </Glass>
+              </View>
+            </If>
+
+            {/* Lock overlay: tapping anywhere unlocks the touch layer. */}
+            <If when={phoneLocked()}>
+              <View
+                testID='player-unlock'
+                role='button'
+                accessibilityLabel={t('mobile.player.unlocked')}
+                onPress={() => {
+                  phoneLocked.set(false);
+                  showPhoneNotice(t('mobile.player.unlocked'));
+                }}
+                class='absolute inset-0 items-center justify-center'
+                style={{ zIndex: 9, backgroundColor: 'rgba(0,0,0,0.12)' }}
+              >
+                <Glass
+                  radius={ui.pill}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingHorizontal: 18,
+                    paddingVertical: 11,
+                  }}
+                >
+                  <Icon icon={Lock} size={17} class='text-cinema-foreground' />
+                  <MText role='meta' tone='onMedia' weight='bold'>
+                    {t('mobile.player.lockedHint')}
+                  </MText>
+                </Glass>
+              </View>
+            </If>
+
+            <Sheet
+              open={panel()}
+              tone='cinema'
+              onOpenChange={(open) => {
+                if (open) openPhoneEpisodes();
+                else closePanel();
+              }}
+              title={t('episode.episodes')}
+              subtitle={t('mobile.player.episodesSub', {
+                title: dramaTitle(props.drama.title),
+                total: totalEpisodes() ?? 0,
+              })}
+              closeLabel={t('player.episodePanelClose')}
+              testID='player-episodes-sheet'
+            >
+              <If when={seasonDetail.loading()}>
+                <Notice message={t('episode.loading')} />
+              </If>
+              <If when={!!seasonDetail.error()}>
+                <Notice error message={seasonDetail.error() ?? ''} retry={seasonDetail.retry} />
+              </If>
+              <If when={phoneRangeCount() > 1}>
+                <View style={{ gap: 8 }}>
+                  <MText role='caption' tone='onMediaMuted'>
+                    {t('mobile.player.rangeLabel')}
+                  </MText>
+                  <View class='flex-row flex-wrap' style={{ gap: 8 }}>
+                    <Each
+                      of={Array.from({ length: phoneRangeCount() }, (_, index) => index)}
+                      key={(index) => index}
+                    >
+                      {(index) => (
+                        <SpeedChip
+                          label={`${index() * 30 + 1}-${
+                            Math.min(index() * 30 + 30, phoneEpisodes().length)
+                          }`}
+                          selected={phonePage() === index()}
+                          testID={`player-range-${index()}`}
+                          onPress={() => phoneRangePage.set(index())}
+                        />
+                      )}
+                    </Each>
+                  </View>
+                </View>
+              </If>
+              <If when={phoneEpisodes().length > 0}>
+                <View
+                  class='flex-row flex-wrap'
+                  style={{ rowGap: 8, columnGap: 8 }}
+                  onLayout={({ bounds }) => {
+                    if (bounds.size.width > 0) phoneEpisodeGridWidth.set(bounds.size.width);
+                  }}
+                >
+                  <Each
+                    of={phoneRangeEpisodes()}
+                    key={(episode) => `${providerId(episode)}:${episode.video_id}`}
+                  >
+                    {(episode) => (
+                      <View
+                        style={{
+                          width: phoneEpisodeGridWidth() > 0
+                            ? Math.floor((phoneEpisodeGridWidth() - 32) / 5)
+                            : 56,
+                        }}
+                      >
+                        <EpisodeButton
+                          index={episode().index}
+                          label={episode().locked
+                            ? t('episode.labelLocked', { episode: episode().index })
+                            : t('episode.label', { episode: episode().index })}
+                          selected={phoneCurrent(episode())}
+                          disabled={episode().locked}
+                          testID={`player-episode-${episode().video_id}`}
+                          onPress={() =>
+                            selectEpisode(seasonDetail.drama() ?? props.drama, episode())}
+                        />
+                      </View>
+                    )}
+                  </Each>
+                </View>
+              </If>
+            </Sheet>
+
+            <Sheet
+              open={more()}
+              tone='cinema'
+              onOpenChange={(open) => {
+                if (open) more.set(true);
+                else closeMore();
+              }}
+              title={t('player.more')}
+              subtitle={t('mobile.player.moreSub')}
+              closeLabel={t('player.playbackSettingsClose')}
+              testID='player-more-sheet'
+            >
+              <View style={{ gap: 10 }}>
+                <MText role='body' weight='semibold' tone='onMedia'>
+                  {t('mobile.player.aspectRatio')}
+                </MText>
+                <Segmented
+                  tone='cinema'
+                  accessibilityLabel={t('mobile.player.aspectRatio')}
+                  testID='player-aspect-options'
+                  value={phoneAspect()}
+                  onChange={(value) =>
+                    setPhoneAspect(
+                      value === 'original' || value === 'stretch' ? value : 'cover',
+                    )}
+                  options={[
+                    {
+                      value: 'original',
+                      label: t('mobile.player.aspect.original'),
+                      testID: 'player-aspect-original',
+                    },
+                    {
+                      value: 'cover',
+                      label: t('mobile.player.aspect.cover'),
+                      testID: 'player-aspect-cover',
+                    },
+                    {
+                      value: 'stretch',
+                      label: t('mobile.player.aspect.stretch'),
+                      testID: 'player-aspect-stretch',
+                    },
+                  ]}
+                />
+                <MText role='caption' tone='onMediaMuted'>
+                  {t('mobile.player.aspectHint')}
+                </MText>
+              </View>
+              <SwitchRow
+                tone='cinema'
+                label={t('mobile.settings.autoplayNext')}
+                checked={props.store.settings.autoplayNext()}
+                disabled={!enabled()}
+                onChange={props.store.settings.setAutoplayNext}
+                testID='player-autoplay-next'
+              />
+              <SwitchRow
+                tone='cinema'
+                divided
+                label={t('mobile.settings.autoplayNextSeason')}
+                checked={props.store.settings.autoplayNextSeason()}
+                disabled={!enabled()}
+                onChange={props.store.settings.setAutoplayNextSeason}
+                testID='player-autoplay-season'
+              />
+              <MText role='caption' tone='onMediaMuted'>
+                {t('mobile.player.moreHint')}
+              </MText>
+            </Sheet>
+
+            {/* Floating glass speed card (0.5x-3.0x). */}
+            <If when={phoneSpeedOpen()}>
+              <View
+                testID='player-speed-card'
+                class='absolute inset-0 items-center justify-center'
+                style={{ zIndex: 86, backgroundColor: 'rgba(8,6,5,0.3)' }}
+              >
+                <View
+                  testID='player-speed-scrim'
+                  role='button'
+                  accessibilityLabel={t('mobile.player.closeSpeed')}
+                  onPress={() => phoneSpeedOpen.set(false)}
+                  class='absolute inset-0'
+                />
+                <Glass
+                  radius={28}
+                  style={{ width: 300, paddingHorizontal: 20, paddingVertical: 16, gap: 4 }}
+                >
+                  <View class='flex-row items-center justify-between'>
+                    <MText role='meta' tone='onMediaMuted' weight='semibold'>
+                      {t('mobile.player.speedTitle')}
+                    </MText>
+                    <GlassButton
+                      icon={X}
+                      label={t('mobile.player.closeSpeed')}
+                      testID='player-speed-close'
+                      onPress={() => phoneSpeedOpen.set(false)}
+                    />
+                  </View>
+                  <View
+                    class='flex-row items-baseline justify-center'
+                    style={{ gap: 3, marginBottom: 6 }}
+                  >
+                    <Text
+                      testID='player-speed-value'
+                      style={{
+                        fontSize: 44,
+                        fontWeight: 700,
+                        lineHeight: 48,
+                        color: '#FFFFFF',
+                        fontVariant: ['tabular-nums'],
+                      }}
+                    >
+                      {phoneRate().toFixed(1)}
+                    </Text>
+                    <Text style={{ fontSize: 17, fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>
+                      ×
+                    </Text>
+                  </View>
+                  <Slider
+                    testID='player-speed-slider'
+                    accessibilityLabel={t('mobile.player.speedTitle')}
+                    value={phoneRate()}
+                    min={0.5}
+                    max={3}
+                    step={0.05}
+                    bubble='none'
+                    onChange={({ value }) => {
+                      if (typeof value === 'number') setPhoneRate(value);
+                    }}
+                    onChangeEnd={({ value }) => {
+                      if (typeof value === 'number') setPhoneRate(value, true);
+                    }}
+                    class='w-full'
+                    style={{ height: 28 }}
+                    trackStyle={{
+                      height: 4,
+                      borderRadius: 9999,
+                      backgroundColor: 'rgba(255,255,255,0.24)',
+                    }}
+                    rangeStyle={{
+                      borderRadius: 9999,
+                      backgroundColor: ui.accentColor,
+                    }}
+                    thumbClass='shadow-none'
+                    thumbStyle={{
+                      width: 20,
+                      height: 20,
+                      borderWidth: 0,
+                      backgroundColor: '#FFFFFF',
+                      boxShadow: [{ x: 0, y: 2, blur: 8, color: 'rgba(0,0,0,0.4)' }],
+                    }}
+                  />
+                  <View class='flex-row items-center justify-between'>
+                    <MText role='caption' tone='onMediaMuted'>0.5×</MText>
+                    <MText role='caption' tone='onMediaMuted'>3.0×</MText>
+                  </View>
+                  <View class='flex-row' style={{ gap: 4, marginTop: 8 }}>
+                    <Each of={[0.75, 1, 1.25, 1.5, 2]} key={(value) => value}>
+                      {(value) => (
+                        <SpeedChip
+                          label={value() === 1 ? '1.0×' : `${value()}×`}
+                          selected={Math.abs(phoneRate() - value()) < 0.001}
+                          testID={`player-speed-${value()}`}
+                          onPress={() => setPhoneRate(value(), true)}
+                        />
+                      )}
+                    </Each>
+                  </View>
+                  <MText
+                    role='caption'
+                    tone='onMediaMuted'
+                    align='center'
+                    class='mt-3'
+                  >
+                    {t('mobile.player.speedHint')}
+                  </MText>
+                </Glass>
+              </View>
+            </If>
+          </View>
+        </View>
+      </ThemeScope>
+    );
+  }
 
   return (
     <ThemeScope appearance={colorScheme()} testID='player' class='flex-1 bg-background'>
@@ -1173,178 +2507,11 @@ export function Player(props: {
                 height={tv ? windowSize().height : stageHeight()}
                 corners={mediaCorners()}
               >
-                <View class='absolute inset-0' style={{ maskImage: pictureMask() }}>
-                  <Each of={media() ? [media()!] : []} key={(value) => value.revision}>
-                    {(value) => (
-                      <MediaRenderer
-                        representation={value()}
-                        paused={paused() || !playbackAllowed() || !!error()}
-                        audioSession={tv ? 'default' : 'playback'}
-                        volume={volume()}
-                        rate={Number(rate())}
-                        current={lease.current}
-                        onRef={(ref) => {
-                          video = ref;
-                        }}
-                        onLoad={(info) => {
-                          const total = info.duration;
-                          diagnosticsSession?.loaded({
-                            duration: total,
-                            width: info.width,
-                            height: info.height,
-                          });
-                          resetActivity();
-                          statistics.reset();
-                          duration.set(total);
-                          loaded.set(true);
-                          buffering.set(false);
-                          const resume = props.store.settings.rememberPosition()
-                            ? props.store.resume(props.drama)
-                            : undefined;
-                          const saved = dramaIdentity(resume?.drama ?? props.drama)
-                                === dramaIdentity(props.drama)
-                              && resume?.video_id === props.episode.video_id
-                              && !resume.completed
-                            ? (resume.position ?? 0)
-                            : 0;
-                          const start = restorePosition > 0 && total > 0
-                            ? Math.min(restorePosition, total)
-                            : saved > 0 && total > 3 && saved < total - 3
-                            ? saved
-                            : 0;
-                          session.seed(start, total);
-                          position.set(start);
-                          seekingTo = start > 0 ? start : undefined;
-                          if (start > 0) {
-                            const owner = media()?.revision;
-                            // Apply restoration after the host's initial source and pause props settle.
-                            requestAnimationFrame(() => {
-                              if (
-                                owner !== undefined
-                                && lease.current(owner)
-                                && seekingTo !== undefined
-                              ) {
-                                video?.seek(seekingTo);
-                              }
-                            });
-                          }
-                          restorePosition = 0;
-                        }}
-                        onProgress={(time, total) => {
-                          if (
-                            completed()
-                            || error()
-                            || !loaded()
-                            || !playbackAllowed()
-                          ) return;
-                          diagnosticsSession?.progress(total);
-                          if (seekingTo !== undefined) {
-                            if (Math.abs(time - seekingTo) > Math.max(1, Number(rate()) + 0.5)) {
-                              return;
-                            }
-                            seekingTo = undefined;
-                            statistics.reset();
-                            session.seed(time, total);
-                            position.set(time);
-                            duration.set(total);
-                            return;
-                          }
-                          advancing.set(running() ? activity.update(time) : false);
-                          if (activityTimer !== undefined) clearTimeout(activityTimer);
-                          activityTimer = setTimeout(() => {
-                            resetActivity();
-                            statistics.reset();
-                          }, 5000);
-                          statistics.observe({
-                            at: statisticsSampleTime(),
-                            position: time,
-                            rate: Number(rate()),
-                            active: playbackAllowed(),
-                            ready: loaded(),
-                            paused: paused(),
-                            buffering: buffering(),
-                            ended: completed(),
-                            seeking: seekingTo !== undefined,
-                            type: watchContentType(playingDrama.content_type),
-                            genre: playingDrama.tags?.[0],
-                          });
-                          position.set(time);
-                          duration.set(total);
-                          session.update(time, total, !paused() && !buffering() && loaded());
-                        }}
-                        onBuffer={(value) => {
-                          if (value) statistics.reset();
-                          buffering.set(value);
-                        }}
-                        onError={(failure, revision) => {
-                          const code = failure.code && videoErrorCodes.has(failure.code)
-                            ? failure.code
-                            : 'VIDEO_UNKNOWN_ERROR';
-                          if (retryTimer !== undefined) return;
-                          diagnosticsSession?.fail(
-                            loaded() ? 'playback' : 'load',
-                            code,
-                            playbackDiagnosticFailureMessage(failure),
-                          );
-                          cancelSuccessor();
-                          statistics.reset();
-                          void statistics.flush(true);
-                          buffering.set(false);
-                          paused.set(true);
-                          layer.set('controls');
-                          // The failure card is the only recovery there is, and it sits on the
-                          // stage the sheet covers. Leaving 选集 or 播放设置 open hides the retry
-                          // and 返回详情 behind a modal panel the error did not come from.
-                          panel.set(false);
-                          more.set(false);
-                          diagnosticsOpen.set(false);
-                          if (code === 'VIDEO_UNKNOWN_ERROR' && !mediaRetry && playbackVisible()) {
-                            mediaRetry = true;
-                            console.warn('播放媒体失败，自动重试', { code, revision });
-                            buffering.set(true);
-                            retryTimer = setTimeout(() => {
-                              retryTimer = undefined;
-                              if (disposed || !playbackVisible()) return;
-                              paused.set(false);
-                              refresh(true);
-                            }, 1200);
-                            return;
-                          }
-                          diagnosticsSession?.finalizeFailed();
-                          console.warn('播放媒体失败', { code, revision });
-                          errorState.set(text('player.playbackFailed'));
-                        }}
-                        onEnd={() => {
-                          if (
-                            completed()
-                            || error()
-                            || !loaded()
-                            || !playbackAllowed()
-                            || paused()
-                          ) {
-                            return;
-                          }
-                          diagnosticsSession?.end();
-                          session.end();
-                          statistics.reset();
-                          void statistics.flush(true);
-                          completed.set(true);
-                          paused.set(true);
-                          layer.set('controls');
-                          const successor = playbackSuccessor(
-                            {
-                              autoplayNext: props.store.settings.autoplayNext(),
-                              autoplayNextSeason: props.store.settings.autoplayNextSeason(),
-                            },
-                            !!next(),
-                            isFinalEpisode(props.drama, props.episode),
-                          );
-                          if (successor === 'next-episode') nextEpisode(true);
-                          else if (successor === 'next-season') void nextSeason();
-                        }}
-                      />
-                    )}
-                  </Each>
+                <View
+                  class='absolute inset-0'
+                  style={{ maskImage: props.layout.phone ? undefined : pictureMask() }}
+                >
+                  {mediaElements()}
                   <CinemaStageAction
                     label={tv
                       ? layer() === 'seek-preview'
@@ -1368,82 +2535,7 @@ export function Player(props: {
                         toggle();
                       }}
                   />
-                  <If when={preparing() || buffering() || error() || completed()}>
-                    <View
-                      class='absolute inset-0 items-center justify-center bg-cinema/70 p-6'
-                      // Own the frame's radius here: on Web a backdrop-filter layer escapes the
-                      // parent's rounded clip and would show square corners over the picture.
-                      style={{
-                        backdropFilter: cinemaBackdropFilter,
-                        ...mediaCornerRadius(),
-                      }}
-                    >
-                      <View
-                        class='items-center w-full'
-                        style={{ gap: space('lg'), maxWidth: overlayMeasure }}
-                      >
-                        <If when={error()}>
-                          <View
-                            accessibilityElementsHidden
-                            class='items-center justify-center rounded-full bg-destructive/15 shrink-0'
-                            style={{ width: failureMarkSide(), height: failureMarkSide() }}
-                          >
-                            <Icon
-                              icon={CircleAlert}
-                              class='text-destructive'
-                              size={controlMetrics('lg').iconSize}
-                            />
-                          </View>
-                          <View class='items-center w-full' style={{ gap: space('xs') }}>
-                            <CinemaText variant='title' align='center'>
-                              {t('player.errorTitle')}
-                            </CinemaText>
-                            <CinemaText align='center'>
-                              {t('player.source', {
-                                provider: props.store.providerName(props.drama.provider_id),
-                              })}
-                            </CinemaText>
-                            <If when={!toastErrors}>
-                              <CinemaText align='center'>{error()}</CinemaText>
-                            </If>
-                          </View>
-                          <CinemaButton
-                            testID='player-retry'
-                            label={t('player.retry')}
-                            onPress={() => refresh(false)}
-                          />
-                        </If>
-                        <If when={!error()}>
-                          <CinemaText variant='title' align='center'>
-                            {completed()
-                              ? t('player.ended')
-                              : preparing()
-                              ? t('player.preparing')
-                              : t('player.buffering')}
-                          </CinemaText>
-                        </If>
-                        <If when={completed() && !next()}>
-                          <If when={seasons.nextLoading()}>
-                            <CinemaText align='center'>{t('player.loadingNextSeason')}</CinemaText>
-                          </If>
-                          <If when={seasons.nextStatus()}>
-                            <CinemaText align='center'>{seasons.nextStatus()}</CinemaText>
-                          </If>
-                          <If when={seasons.nextError()}>
-                            <If when={!toastErrors}>
-                              <CinemaText align='center'>{seasons.nextError()}</CinemaText>
-                            </If>
-                            <CinemaButton
-                              testID='player-next-season-retry'
-                              label={t('player.nextSeasonRetry')}
-                              onPress={() => void nextSeason(true)}
-                            />
-                          </If>
-                          <CinemaButton label={t('player.replay')} icon={Play} onPress={toggle} />
-                        </If>
-                      </View>
-                    </View>
-                  </If>
+                  {stageStatusOverlay()}
                 </View>
               </CinemaStage>
               <If when={props.layout.transport}>

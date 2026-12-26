@@ -420,6 +420,26 @@ Windows 的原生窗口按钮背景和命中区域与 48 points 标题栏等高�
 | 安静观看与全屏切换               | 桌面外壳偏好与宿主窗口                      | 即时重排，不叠加页面转场 |
 | 窗口调整与全屏切换               | 播放器布局及宿主窗口                        | 即时重排                 |
 
+## 手机端布局与动效
+
+Mobile 使用独立四 tab 外壳：首页、发现、片单、我的。页面只组合共享业务模型，不导入 Desktop／TV 页面；手机 Web harness 与 Android 入口使用同一编排。手机页内边距使用 `space('md')`，普通控件使用官方触摸尺寸，主要动作至少 48dp；内容网格以实际可用宽度测量，优先双列，放大字号允许减少列数。
+
+`packages/ui/src/mobile` 拥有移动端业务组合与材质（`MobileText`、`MobileButton`、`MobileIconButton`、`MobileChip`、`MobileSearchPill`、`MobileChoiceChips`（墨色／强调色与单行横滑）、`MobileSegmented`、`MobileSectionTabs`、`MobileSwitch`／`MobileSwitchRow`（页面／影院色调）、`MobileProgressBar`、`MobileCover`、`MobilePosterCard`、`MobileContinueCard`、`MobileListRow`／`MobileCoverRow`、`MobileMenuRow`、`MobileSettingRow`、`MobileActButton`、`MobileEpisodeButton`、`MobileEmpty`、`MobileHeroCard`、`MobileBrand`、`MobileStatTile`、`MobileAccountCard`、`MobileGlass`／`MobilePlayerGlass`／`MobilePlayerGlassButton`、`MobileSheet`（`tone='cinema'` 进入深色影院主题）、`MobileNavBar`）。`theme.mobile.json` 为移动端重设官方语义 seed：暖白纸底 `#FBF6F0`、暖夜 `#151110`、卡片与纸面色阶、砖橙 `#C94426`（主操作）与 `#B44025`／`#FF9E7E`（浅／深色强调文字），并补充玻璃材质与播放器玻璃 token；展示与页面标题用宋体（Songti SC／Noto Serif CJK SC 回退），正文用系统无衬线。圆角与间距只走官方 seed 与 `packages/ui/src/mobile` 的移动常量，不新建基础色板。
+
+手机页面按 V1 设计稿还原：首页（品牌头、搜索胶囊、今日精选 Hero、继续观看、频道页签与三列海报、换一批）、发现（题材横滑筛选、筛选 Sheet、双列海报）、搜索（搜索框＋取消、本地历史、热搜榜、内联建议、双列结果与空态）、详情（318 封面、叠层信息卡、同高 50 的胶囊主操作与软底收藏／追更、360 宽或放大字号时自动改为整行主操作＋双列软胶囊、简介展开、30 集分段与 5 列选集、演员横滑与相关推荐横滑、折叠玻璃头）、片单（历史／收藏／追更／预约四页签，收藏双列海报，历史本周观看卡与继续播放；四个页签均支持顶栏管理与底部玻璃操作栏批量删除）、我的（账号卡、本机计数、预约／提醒／隐私／统计／设置／检查更新）、设置（单页设计稿分组：外观模式与玻璃／经典底栏分段控件、自动连播／下一季与默认画面比例、账号与数据、关于；播放画面比例及清晰度／倍速／步进等真实偏好收进「播放设置」Sheet，内容源／本机数据／诊断／关于链接在「更多设置」中保留入口）、观看统计（本周柱状图、连续观看、16 周热力图）、红果榜（前三领奖台、榜单列表，顶栏筛选入口打开可滚动的分组筛选 Sheet）、上新日历（7 日条、真实日期与预约，顶栏选项 Sheet 切换上新日历／新剧与人群筛选）、登录（全屏页、扫码／手机号页签、188 二维码框与等待占位、48 高圆角输入与验证码按钮）。手机播放器由 `packages/app/src/mobile/Player.tsx` 通过 `PhonePlayerUi` 向共享播放器注入玻璃控件与触摸层：顶部玻璃胶囊、底部玻璃控制面板（可拖进度、选集／倍速／播放／画幅／锁定）、单击显隐、双击暂停、竖滑切集、长按 2×＋横滑预览、选集与更多 Sheet、0.5–3× 悬浮倍速卡、锁定层与横屏紧凑布局，播放与进度仍走共享 media-session／statistics／checkpoint。
+玻璃只用于悬浮层：底部导航胶囊、播放器控制层、选集／更多／筛选 Sheet、倍速卡、详情折叠头与 Toast；内容卡片、列表行和设置行保持不透明且不嵌套玻璃。影院 Sheet 内文字、开关与分段控件使用深色影院色调。材质按宿主能力分档：Android 13+（API 33+）用 `glassEffect` + `glassTintColor` + `backdropFilter`，Android 12（API 31–32）与 Web harness 用模糊 + 染色，Android 8–11 与无模糊宿主使用经典不透明底栏；用户选择的「玻璃／经典」在无模糊底层的设备上回退经典。分档纯函数在 `packages/ui/src/mobile/foundation.ts`，由 `packages/app/test/business/mobile-material.test.ts` 锁定。
+
+| 状态变化                         | 实现与动效                                                                                                                                                      | 减少动态                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 底部 tab 选择、按压与键盘焦点    | `MobileNavBar` 玻璃胶囊：点击与横向拖动切换，选中水滴指示器 280ms 回弹并触发 `Haptics.selection`；同一 tab 页面保留，不重启业务 owner；经典样式不绘制模糊与折射 | 保留即时选中，去掉位移与缩放 |
+| 进入详情、设置与返回             | NavStack 的 slide 过渡；按稳定路由身份保留来源页面                                                                                                              | animation='none'             |
+| 海报加载、失败与重试             | 共享 Cover／Skeleton／Notice；封面轻淡入，不对列表逐卡加位移动效                                                                                                | 封面立即呈现                 |
+| 查询、过滤与追加                 | 共享资源生命周期保留旧结果，列表保留可见锚点；不整页重挂载                                                                                                      | 同上，无额外动画             |
+| 播控显隐、播放／暂停、进度与选集 | 共享媒体会话；手机控制层使用官方按钮、Slider、Sheet 状态，连续进度不加缓动                                                                                      | 保留实际进度与即时状态       |
+| 悬浮玻璃与经典回退               | `MobileGlass`／`MobilePlayerGlass` 只作用于悬浮容器，实际材质按 API 分档，内容保持不透明                                                                        | 去掉装饰位移与缩放           |
+
+上述项目须在手机 Web 的浅深色运行结果中逐项检查；原生材质、系统返回、旋屏与生命周期另做 AVD 专项，真机仅用于最终验收。实现存在不代表已验收。
+
 ## Voice & Content Strategy
 
 目的地用对象名，操作用结果动词，状态用简短事实。布局已说明的上下文不再重复；只有影响决策的范围、后果、前提或恢复方法需要额外说明。文案不展示组件、传输或存储实现细节。

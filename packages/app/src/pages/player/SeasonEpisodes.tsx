@@ -32,7 +32,7 @@ function RailSeasons(props: {
   seasons: SeasonsController;
   playingIdentity?: string;
   resume: Store['resume'];
-  target: 'desktop' | 'tv';
+  target: 'desktop' | 'tv' | 'mobile';
   onBrowse: () => void;
 }) {
   return (
@@ -106,7 +106,7 @@ function CinemaSeasonLabel(props: {
 export function Episodes(props: {
   drama: Drama;
   current?: Episode;
-  target: 'desktop' | 'tv';
+  target: 'desktop' | 'tv' | 'mobile';
   cinema?: boolean;
   stacked?: boolean;
   compact?: boolean;
@@ -114,7 +114,7 @@ export function Episodes(props: {
   onSelect: (episode: Episode) => void;
 }) {
   const width = signal(0);
-  const desktop = props.target === 'desktop';
+  const desktop = props.target !== 'tv';
   const gap = () => space('xs');
   const desktopColumns = () => playerEpisodeColumns(width(), props.stacked === true);
   const size = PLAYER_EPISODES_PER_PAGE;
@@ -278,7 +278,7 @@ export type SeasonEpisodesProps = {
   detail: ReturnType<typeof createSeasonDetail>;
   drama: Drama;
   episode: Episode;
-  target: 'desktop' | 'tv';
+  target: 'desktop' | 'tv' | 'mobile';
   stacked?: boolean;
   compact?: boolean;
   inPage?: boolean;

@@ -26,10 +26,11 @@ use crate::process::{
 use crate::tools::sha256_file;
 
 const VERSION_FILE: &str = "product-version.json";
-const APP_MANIFESTS: [&str; 3] = [
+const APP_MANIFESTS: [&str; 4] = [
     "apps/harness/nsh.json",
     "apps/desktop/nsh.json",
     "apps/tv/nsh.json",
+    "apps/mobile/nsh.json",
 ];
 const MAX_RELEASE_NOTES_BYTES: usize = 16 * 1024;
 const MAX_MANIFEST_BYTES: usize = 65_536;
@@ -3136,13 +3137,33 @@ mod tests {
     #[test]
     fn release_version_checks_and_syncs_manifests() {
         let (directory, version) = version_fixture();
-        let harness = directory.path().join("harness.json");
-        let desktop = directory.path().join("desktop.json");
-        write_text(&harness, r#"{"version":"1.2.3","build":7}"#).unwrap();
-        write_text(&desktop, r#"{"version":"9.9.9","build":8}"#).unwrap();
-        assert!(check_version_with(&version, &[harness.clone(), desktop.clone()], None).is_err());
-        sync_version_with(&version, std::slice::from_ref(&desktop), None).unwrap();
-        assert!(check_version_with(&version, &[harness.clone(), desktop.clone()], None).is_ok());
+        let manifests = APP_MANIFESTS
+            .iter()
+            .map(|path| directory.path().join(path))
+            .collect::<Vec<_>>();
+        assert_eq!(manifests.len(), Target::ALL.len());
+        for (target, path) in Target::ALL.into_iter().zip(&manifests) {
+            assert_eq!(
+                path,
+                &directory
+                    .path()
+                    .join(format!("apps/{}/nsh.json", target.as_str()))
+            );
+            write_json(path, &json!({ "version": "1.2.3", "build": 7 })).unwrap();
+        }
+        let mobile = manifests.last().unwrap();
+        write_json(
+            mobile,
+            &json!({ "id": "dev.hongguo.mobile", "version": "9.9.9", "build": 8 }),
+        )
+        .unwrap();
+        let error = check_version_with(&version, &manifests, None)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("apps/mobile/nsh.json"), "{error}");
+        sync_version_with(&version, &manifests, None).unwrap();
+        assert!(check_version_with(&version, &manifests, None).is_ok());
+        assert_eq!(read_json(mobile).unwrap()["id"], "dev.hongguo.mobile");
     }
 
     #[test]
