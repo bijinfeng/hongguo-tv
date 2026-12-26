@@ -52,7 +52,7 @@ TV 采用「反色轻抬」。`AppRoot`／预览入口通过 `UiTarget` 提供�
 - 内容组合：`MobileCover`、`MobilePosterCard`、`MobileContinueCard`、`MobileListRow`、`MobileCoverRow`、`MobileMenuRow`、`MobileFilterCard`、`MobileSettingRow`、`MobileCardGroup`、`MobileHeroCard`、`MobileBrand`、`MobileStatTile`、`MobileAccountCard`、`MobileEmpty`、`MobileText`／`MobileTag`／`MobileSectionHeading`。
 - 外壳组合：`MobileNavBar`（58 高、最大宽 388、侧距 22、底距 28；点击或横向拖动切换，选中水滴指示器带触感；玻璃／经典共用同一可访问语义）与 `MobileNavDock`（绝对定位在安全区上方，页面底部预留 138 清除高度）；`MobileSheet` 基于官方 `Sheet` 的底部玻璃面板，内容区独立滚动并可传 `footer` 固定底部操作行；`tone='cinema'` 时内容使用深色影院主题与播放器玻璃 token。
 
-`packages/ui/dev/MobileBoard.tsx` 是组件板（`cargo xtask ui preview --target mobile` 的「业务组合 → 手机组件」），对应设计稿 V1 的「组件与玻璃」与各页基础元素；`packages/app/test/mobile-components.tsx` 在 Web harness 中驱动其选择、切换、弹层、底栏点击与拖拽。移动端主题色板与玻璃材质 token 在 `theme.mobile.json`，由 `tooling/xtask/src/design_tokens.rs` 校验；官方语义 seed 由移动端主题覆盖以得到暖白纸底与暖夜，不复制官方组件 token。
+`packages/ui/dev/MobileBoard.tsx` 是组件板（`cargo xtask ui preview --target mobile` 的「业务组合 → 手机组件」），对应设计稿 V1 的「组件与玻璃」与各页基础元素；`packages/app/test/mobile-components.tsx` 在 Web harness 中驱动其选择、切换、弹层、底栏点击与拖拽。移动端主题色板与玻璃材质 token 在 `theme.mobile.json`，由 `tooling/xtask/src/design_tokens.rs` 校验；官方语义 seed 由移动端主题覆盖以得到桌面同源的中性明暗表面与玫红强调色，不复制官方组件 token；玻璃材质按 NSH 官方 Liquid Glass 指引使用 `glassEffect`/`glassTintColor`，Web 与旧宿主使用中性模糊回退。
 
 ## 主题与验收
 

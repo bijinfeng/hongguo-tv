@@ -104,7 +104,7 @@ export function MobilePosterCard(props: {
                 y: 10,
                 blur: 22,
                 spread: -16,
-                color: 'rgba(40,20,10,0.5)',
+                color: 'rgba(0,0,0,0.35)',
               }],
             }}
           />
@@ -329,7 +329,7 @@ export function MobileCoverRow(props: {
 }
 
 /**
- * Discover's filter entry card: a quiet opaque card with a paper icon tile, two text lines and an
+ * Discover's filter entry card: a quiet opaque card with a neutral icon tile, two text lines and an
  * accent "筛选 ⌄" cue that opens the filter sheet.
  */
 export function MobileFilterCard(props: {
@@ -470,7 +470,7 @@ export function MobileStatTile(props: {
   );
 }
 
-/** Mine's account card: warm gradient surface, initial avatar, title + subtitle and chevron. */
+/** Mine's account card: opaque neutral surface, accent avatar, title + subtitle and chevron. */
 export function MobileAccountCard(props: {
   avatar: string;
   icon?: string;
@@ -489,14 +489,7 @@ export function MobileAccountCard(props: {
       disabled={props.disabled}
       onPress={props.onPress}
       class='w-full active:opacity-90'
-      style={[
-        mobileCardStyle({ radius: MOBILE_RADIUS.cardLarge }),
-        {
-          backgroundImage: `linear-gradient(135deg, ${mobileColor('accent')} 0%, ${
-            mobileColor('card')
-          } 64%)`,
-        },
-      ]}
+      style={mobileCardStyle({ radius: MOBILE_RADIUS.cardLarge })}
     >
       <View class='w-full flex-row items-center' style={{ gap: 14, padding: 18 }}>
         <View
@@ -527,7 +520,7 @@ export function MobileAccountCard(props: {
   );
 }
 
-/** Page brand mark: warm gradient tile with the play glyph and the serif wordmark. */
+/** Page brand mark: accent gradient tile with the play glyph and the serif wordmark. */
 export function MobileBrand(props: { name: string; testID?: string }) {
   return (
     <View testID={props.testID} class='flex-row items-center' style={{ gap: 9 }}>

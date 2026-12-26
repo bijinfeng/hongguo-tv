@@ -120,9 +120,9 @@ export function Stats(props: { store: Store }) {
       : level === 1
       ? mobileColor('mobile-accent-soft-2')
       : level === 2
-      ? 'rgba(201,68,38,0.42)'
+      ? 'rgba(225,29,72,0.42)'
       : level === 3
-      ? 'rgba(201,68,38,0.68)'
+      ? 'rgba(225,29,72,0.68)'
       : mobileColor('primary');
   return (
     <PageScroll testID='stats-scroll'>

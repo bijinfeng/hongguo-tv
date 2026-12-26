@@ -2,7 +2,7 @@ import { Icon } from 'nsh-icon';
 import { Search } from 'nsh-icon-lucide';
 import { Button, ThemeScope, Toggle } from 'nsh-ui';
 import { type ViewProps } from 'nsh';
-import { MOBILE_ICON, MOBILE_PILL, mobileColor } from './foundation';
+import { MOBILE_ICON, MOBILE_PILL, mobileColor, mobileGlassTier } from './foundation';
 import { MobileText } from './text';
 
 export type MobileButtonVariant =
@@ -40,15 +40,19 @@ function buttonTokens(variant: MobileButtonVariant) {
         'button-secondary-foreground': mobileColor('mobile-media-ink'),
         'button-secondary-hover': mobileColor('primary-foreground'),
       };
-    case 'glass':
+    case 'glass': {
+      const system = mobileGlassTier() === 'system';
       return {
         ...PILL,
-        'button-outline': mobileColor('mobile-glass-tint'),
+        'button-outline': system ? 'transparent' : mobileColor('mobile-player-glass-tint'),
         'button-outline-foreground': mobileColor('cinema-foreground'),
-        'button-outline-border': mobileColor('mobile-glass-border'),
-        'button-outline-hover': mobileColor('mobile-glass-hi'),
+        'button-outline-border': system
+          ? 'transparent'
+          : mobileColor('mobile-player-glass-border'),
+        'button-outline-hover': mobileColor('mobile-player-glass-hi'),
         'button-outline-hover-foreground': mobileColor('cinema-foreground'),
       };
+    }
     default:
       return PILL;
   }
@@ -64,7 +68,7 @@ function uiButtonVariant(variant: MobileButtonVariant) {
 /**
  * The mobile action button: pill shape, accent by default, with soft/cream/glass/outline/ghost
  * variants. The official Button owns presses, loading, disabled, focus and accessibility; the
- * product composition selects its pill shape and the warm-paper variant colors through tokens.
+ * product composition selects its pill shape and neutral variant colors through tokens.
  */
 export function MobileButton(props: {
   label: string;
@@ -98,12 +102,19 @@ export function MobileButton(props: {
           variant() === 'glass'
             ? {
               backdropFilter: GLASS_BACKDROP,
-              boxShadow: [{
-                x: 0,
-                y: 8,
-                blur: 20,
-                color: mobileColor('mobile-player-glass-shadow-soft'),
-              }],
+              ...(mobileGlassTier() === 'system'
+                ? {
+                  glassEffect: 'regular interactive' as const,
+                  glassTintColor: mobileColor('mobile-player-glass-tint-color'),
+                }
+                : {
+                  boxShadow: [{
+                    x: 0,
+                    y: 8,
+                    blur: 20,
+                    color: mobileColor('mobile-player-glass-shadow-soft'),
+                  }],
+                }),
             }
             : undefined,
           props.style,
@@ -189,12 +200,19 @@ export function MobileIconButton(props: {
         style={variant() === 'glass'
           ? {
             backdropFilter: GLASS_BACKDROP,
-            boxShadow: [{
-              x: 0,
-              y: 8,
-              blur: 20,
-              color: mobileColor('mobile-player-glass-shadow-soft'),
-            }],
+            ...(mobileGlassTier() === 'system'
+              ? {
+                glassEffect: 'regular interactive' as const,
+                glassTintColor: mobileColor('mobile-player-glass-tint-color'),
+              }
+              : {
+                boxShadow: [{
+                  x: 0,
+                  y: 8,
+                  blur: 20,
+                  color: mobileColor('mobile-player-glass-shadow-soft'),
+                }],
+              }),
           }
           : undefined}
       >

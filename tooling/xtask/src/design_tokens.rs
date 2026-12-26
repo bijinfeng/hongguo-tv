@@ -99,10 +99,11 @@ const MOBILE_SEED_COLORS: [&str; 17] = [
     "input",
     "ring",
 ];
-const MOBILE_MATERIAL_COLORS: [&str; 28] = [
+const MOBILE_MATERIAL_COLORS: [&str; 30] = [
     "mobile-glass-hi",
     "mobile-glass-tint",
     "mobile-glass-tint-2",
+    "mobile-glass-tint-color",
     "mobile-glass-border",
     "mobile-glass-rim",
     "mobile-glass-shadow",
@@ -123,6 +124,7 @@ const MOBILE_MATERIAL_COLORS: [&str; 28] = [
     "mobile-player-glass-hi",
     "mobile-player-glass-tint",
     "mobile-player-glass-tint-2",
+    "mobile-player-glass-tint-color",
     "mobile-player-glass-border",
     "mobile-player-glass-rim",
     "mobile-player-glass-shadow",
@@ -131,7 +133,7 @@ const MOBILE_MATERIAL_COLORS: [&str; 28] = [
 ];
 
 #[test]
-fn mobile_theme_owns_warm_paper_palette_and_glass_material() {
+fn mobile_theme_owns_desktop_neutral_palette_and_glass_material() {
     let mobile = read_theme("theme.mobile.json");
     let desktop = read_theme("theme.json");
     let mut theme_keys = vec![
@@ -176,16 +178,16 @@ fn mobile_theme_owns_warm_paper_palette_and_glass_material() {
     for appearance in ["light", "dark"] {
         assert_eq!(keys(&mobile[appearance]), color_keys, "mobile:{appearance}");
     }
-    // Warm paper (light) and warm night (dark), one brick-orange accent.
-    assert_eq!(text(&mobile["light"]["background"]), "#FBF6F0");
-    assert_eq!(text(&mobile["light"]["foreground"]), "#1F1A17");
+    // Desktop neutral surfaces with a crimson accent (no warm paper/brown tints).
+    assert_eq!(text(&mobile["light"]["background"]), "#FFFFFF");
+    assert_eq!(text(&mobile["light"]["foreground"]), "#0A0A0A");
     assert_eq!(text(&mobile["light"]["card"]), "#FFFFFF");
-    assert_eq!(text(&mobile["light"]["primary"]), "#C94426");
-    assert_eq!(text(&mobile["light"]["accent-foreground"]), "#B44025");
-    assert_eq!(text(&mobile["dark"]["background"]), "#151110");
-    assert_eq!(text(&mobile["dark"]["foreground"]), "#F4EDE6");
-    assert_eq!(text(&mobile["dark"]["card"]), "#221B18");
-    assert_eq!(text(&mobile["dark"]["accent-foreground"]), "#FF9E7E");
+    assert_eq!(text(&mobile["light"]["primary"]), "#E11D48");
+    assert_eq!(text(&mobile["light"]["accent-foreground"]), "#BE123C");
+    assert_eq!(text(&mobile["dark"]["background"]), "#0A0A0A");
+    assert_eq!(text(&mobile["dark"]["foreground"]), "#FAFAFA");
+    assert_eq!(text(&mobile["dark"]["card"]), "#171717");
+    assert_eq!(text(&mobile["dark"]["accent-foreground"]), "#FF9FB0");
     // The player stays cinema-dark in both appearances.
     for appearance in ["light", "dark"] {
         for name in [
@@ -199,8 +201,20 @@ fn mobile_theme_owns_warm_paper_palette_and_glass_material() {
                 "mobile:{appearance}:{name}"
             );
         }
-        assert_eq!(mobile[appearance]["mobile-player-glass-tint"], "#2E211BB8");
-        assert_eq!(mobile[appearance]["mobile-player-accent"], "#F26A3F");
+        assert_eq!(mobile[appearance]["mobile-player-glass-tint"], "#1A1A1EB8");
+        assert_eq!(
+            mobile[appearance]["mobile-player-glass-tint-color"],
+            "#1A1A1EA6"
+        );
+        assert_eq!(mobile[appearance]["mobile-player-accent"], "#FF4D6A");
+        assert_eq!(
+            mobile[appearance]["mobile-glass-tint-color"],
+            if appearance == "light" {
+                "#FFFFFF52"
+            } else {
+                "#1C1C1EA6"
+            }
+        );
     }
 }
 

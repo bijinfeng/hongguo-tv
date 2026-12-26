@@ -1,4 +1,5 @@
 import { expect, type StubRequest, type StubResponse, test } from 'nsh/test';
+import { SETTINGS_STORAGE_KEY } from '../src/settings';
 import { open } from './open';
 
 /** Mobile touch player acceptance against production routes and a stubbed backend fixture. */
@@ -125,6 +126,13 @@ export function registerMobilePlayerTests(entry = './App.tsx', artifacts?: strin
       colorScheme: 'light',
       reducedMotion: false,
       network: { '*': fixture, 'POST *': fixture },
+      storage: {
+        [SETTINGS_STORAGE_KEY]: JSON.stringify({
+          theme: 'system',
+          mobileNavStyle: 'glass',
+          language: 'zh',
+        }),
+      },
     });
     try {
       await app.waitFor('id:mobile-search');

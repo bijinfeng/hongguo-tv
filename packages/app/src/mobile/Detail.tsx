@@ -247,7 +247,7 @@ export function Detail(props: DetailPageProps) {
                 width: 108,
                 height: 152,
                 borderRadius: MOBILE_RADIUS.poster,
-                boxShadow: [{ x: 0, y: 16, blur: 30, spread: -18, color: 'rgba(40,20,10,0.6)' }],
+                boxShadow: [{ x: 0, y: 16, blur: 30, spread: -18, color: 'rgba(0,0,0,0.45)' }],
               }}
             >
               <MobileCover
@@ -539,7 +539,7 @@ function DetailExtras(
                           y: 10,
                           blur: 22,
                           spread: -16,
-                          color: 'rgba(40,20,10,0.5)',
+                          color: 'rgba(0,0,0,0.35)',
                         }],
                       }}
                     />

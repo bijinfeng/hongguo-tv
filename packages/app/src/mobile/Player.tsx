@@ -64,7 +64,7 @@ function PhoneTouchControl(props: {
           fontSize: 12,
           lineHeight: 15,
           fontWeight: 500,
-          color: props.selected ? '#FFB39A' : '#FFFFFFF0',
+          color: props.selected ? mobileColor('mobile-player-accent') : '#FFFFFFF0',
         }}
       >
         {props.label}
@@ -97,7 +97,7 @@ function PhoneSpeedChip(props: {
         borderColor: props.selected ? 'rgba(255,255,255,0.36)' : 'rgba(255,255,255,0.14)',
         backgroundColor: range()
           ? props.selected
-            ? 'rgba(255,158,126,0.2)'
+            ? 'rgba(244,63,94,0.22)'
             : 'rgba(255,255,255,0.10)'
           : props.selected
           ? 'rgba(255,255,255,0.22)'
@@ -111,7 +111,7 @@ function PhoneSpeedChip(props: {
           fontWeight: props.selected ? 700 : 500,
           color: range()
             ? props.selected
-              ? '#FFC0AB'
+              ? '#FFB3C1'
               : 'rgba(255,255,255,0.78)'
             : '#FFFFFF',
         }}

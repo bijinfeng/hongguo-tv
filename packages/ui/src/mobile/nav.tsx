@@ -104,7 +104,7 @@ export function MobileNavBar(props: {
         ],
       };
     }
-    return mobileGlassStyle({ radius: MOBILE_PILL });
+    return mobileGlassStyle({ radius: MOBILE_PILL, interactive: true });
   };
 
   const dropStyle = (): ViewStyle => {
@@ -120,20 +120,18 @@ export function MobileNavBar(props: {
       left: 0,
       width: itemWidth(),
       borderRadius: MOBILE_PILL,
+      borderCurve: 'circular',
       backgroundColor: classic ? mobileColor('accent') : mobileColor('mobile-nav-drop'),
       borderWidth: 1,
       borderColor: classic ? mobileColor('accent') : mobileColor('mobile-nav-drop-border'),
       boxShadow: classic
         ? undefined
-        : [
-          {
-            x: 0,
-            y: dragging() ? 10 : 6,
-            blur: dragging() ? 22 : 16,
-            color: mobileColor('mobile-glass-shadow-soft'),
-          },
-          { x: 0, y: 1, blur: 0, inset: true, color: mobileColor('cinema-foreground') },
-        ],
+        : [{
+          x: 0,
+          y: dragging() ? 4 : 2,
+          blur: dragging() ? 12 : 8,
+          color: mobileColor('mobile-glass-shadow-soft'),
+        }],
       transform: `translateX(${offset}px) scale(${scaleX}, ${scaleY})`,
       transitionProperty: animate ? 'transform, box-shadow' : 'none',
       transitionDuration: animate ? 280 : 0,

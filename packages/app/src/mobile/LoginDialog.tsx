@@ -179,7 +179,7 @@ export function LoginDialog(props: LoginDialogProps) {
                       lineHeight: 20,
                       fontWeight: 500,
                       textAlign: 'center',
-                      color: '#7A6E66',
+                      color: '#71717A',
                     }}
                   >
                     {t(props.view.expired ? 'account.qr.expired' : 'account.qr.waiting')}

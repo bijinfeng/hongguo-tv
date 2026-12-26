@@ -61,8 +61,8 @@ export const MOBILE_NAV = {
   icon: 21,
 } as const;
 
-export const MOBILE_GLASS_BACKDROP = 'blur(24px) saturate(185%)';
-export const MOBILE_PLAYER_GLASS_BACKDROP = 'blur(24px) saturate(175%)';
+export const MOBILE_GLASS_BACKDROP = 'blur(24px) saturate(1.6)';
+export const MOBILE_PLAYER_GLASS_BACKDROP = 'blur(24px) saturate(1.75)';
 export const MOBILE_SERIF_FONT =
   '"Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, "Times New Roman", serif';
 
@@ -105,18 +105,30 @@ export function effectiveNavStyle(
  * The one floating-glass material. Only floating chrome uses it (bottom navigation,
  * player control layers, sheets, the speed card, the collapsed detail header and toasts);
  * content cards and rows stay on `mobileCardStyle`.
+ *
+ * Official guidance: Android 13+ / iOS 26+ / macOS 26+ draw the platform glass material
+ * (`glassEffect` + `glassTintColor`); leave the fill transparent and do not paint gradients,
+ * solid borders or heavy shadows over it. Web and older hosts use the blur fallback with a
+ * neutral translucent tint, hairline and single soft shadow.
  */
 export function mobileGlassStyle(
-  options: { tone?: MobileGlassTone; tier?: MobileGlassTier; radius?: number; classic?: boolean } =
-    {},
+  options: {
+    tone?: MobileGlassTone;
+    tier?: MobileGlassTier;
+    radius?: number;
+    classic?: boolean;
+    interactive?: boolean;
+  } = {},
 ): ViewStyle {
   const tone = options.tone ?? 'page';
   const tier = options.tier ?? mobileGlassTier();
   const radius = options.radius ?? MOBILE_RADIUS.cardLarge;
   const cinema = tone === 'cinema';
+  const borderCurve = radius >= MOBILE_PILL ? 'circular' as const : 'continuous' as const;
   if (options.classic || tier === 'opaque') {
     return {
       borderRadius: radius,
+      borderCurve,
       backgroundColor: cinema ? mobileColor('cinema-control') : mobileColor('card'),
       borderWidth: 1,
       borderColor: cinema ? mobileColor('cinema-active') : mobileColor('border'),
@@ -128,24 +140,35 @@ export function mobileGlassStyle(
         ],
     };
   }
-  const hi = mobileColor(cinema ? 'mobile-player-glass-hi' : 'mobile-glass-hi');
+  const shadow = mobileColor(cinema ? 'mobile-player-glass-shadow' : 'mobile-glass-shadow');
+  if (tier === 'system') {
+    return {
+      borderRadius: radius,
+      borderCurve,
+      backgroundColor: 'transparent',
+      glassEffect: options.interactive ? 'regular interactive' : 'regular',
+      glassTintColor: mobileColor(
+        cinema ? 'mobile-player-glass-tint-color' : 'mobile-glass-tint-color',
+      ),
+      backdropFilter: cinema ? MOBILE_PLAYER_GLASS_BACKDROP : MOBILE_GLASS_BACKDROP,
+      boxShadow: [{ x: 0, y: 12, blur: 30, spread: -16, color: shadow }],
+    };
+  }
   const tint = mobileColor(cinema ? 'mobile-player-glass-tint' : 'mobile-glass-tint');
-  const tint2 = mobileColor(cinema ? 'mobile-player-glass-tint-2' : 'mobile-glass-tint-2');
   const border = mobileColor(cinema ? 'mobile-player-glass-border' : 'mobile-glass-border');
   const rim = mobileColor(cinema ? 'mobile-player-glass-rim' : 'mobile-glass-rim');
-  const shadow = mobileColor(cinema ? 'mobile-player-glass-shadow' : 'mobile-glass-shadow');
-  const soft = mobileColor(cinema ? 'mobile-player-glass-shadow-soft' : 'mobile-glass-shadow-soft');
+  const soft = mobileColor(
+    cinema ? 'mobile-player-glass-shadow-soft' : 'mobile-glass-shadow-soft',
+  );
   return {
     borderRadius: radius,
+    borderCurve,
     backgroundColor: tint,
-    backgroundImage:
-      `linear-gradient(125deg, ${hi} 0%, transparent 34%, transparent 68%, ${hi} 100%), linear-gradient(180deg, ${hi} 0%, ${tint} 56%, ${tint2} 100%)`,
     backdropFilter: cinema ? MOBILE_PLAYER_GLASS_BACKDROP : MOBILE_GLASS_BACKDROP,
-    ...(tier === 'system' ? { glassEffect: 'regular' as const, glassTintColor: tint } : {}),
     borderWidth: 1,
     borderColor: border,
     boxShadow: [
-      { x: 0, y: 16, blur: 40, color: shadow },
+      { x: 0, y: 14, blur: 34, spread: -14, color: shadow },
       { x: 0, y: 2, blur: 8, color: soft },
       { x: 0, y: 1, blur: 0, inset: true, color: rim },
     ],
@@ -168,11 +191,23 @@ export function mobileCardStyle(options: { radius?: number } = {}): ViewStyle {
 
 /** A pill-shaped floating chip over media (kicker, count, hold banner). */
 export function mobileMediaChipStyle(): ViewStyle {
+  const tier = mobileGlassTier();
+  if (tier === 'system') {
+    return {
+      borderRadius: MOBILE_PILL,
+      borderCurve: 'circular',
+      backgroundColor: 'transparent',
+      glassEffect: 'regular',
+      glassTintColor: mobileColor('mobile-glass-tint-color'),
+      backdropFilter: 'blur(16px) saturate(1.6)',
+    };
+  }
   return {
     borderRadius: MOBILE_PILL,
+    borderCurve: 'circular',
     borderWidth: 1,
     borderColor: mobileColor('mobile-glass-border'),
     backgroundColor: mobileColor('mobile-glass-tint'),
-    backdropFilter: 'blur(12px) saturate(150%)',
+    backdropFilter: 'blur(16px) saturate(1.6)',
   };
 }

@@ -9,6 +9,7 @@ import { MobileText } from './text';
 export function MobileGlass(props: {
   tone?: 'page' | 'cinema';
   classic?: boolean;
+  interactive?: boolean;
   radius?: number;
   style?: ViewStyle;
   class?: string;
@@ -23,6 +24,7 @@ export function MobileGlass(props: {
         mobileGlassStyle({
           tone: props.tone,
           classic: props.classic,
+          interactive: props.interactive,
           radius: props.radius,
         }),
         props.style,
@@ -95,9 +97,6 @@ export function MobileSheet(props: {
             paddingTop: 8,
             paddingBottom: 22,
             maxHeight: '72%',
-            ...(props.tone === 'cinema'
-              ? { backgroundColor: mobileColor('mobile-player-glass-tint') }
-              : {}),
           },
         ]}
         overlayStyle={{ backgroundColor: mobileColor('mobile-scrim') }}

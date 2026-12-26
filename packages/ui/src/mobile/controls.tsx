@@ -24,6 +24,7 @@ import {
   MOBILE_RADIUS,
   mobileCardStyle,
   mobileColor,
+  mobileGlassTier,
   mobileHapticSelection,
 } from './foundation';
 import { MobileButton, MobileChip } from './button';
@@ -254,7 +255,7 @@ export function MobileSectionTabs(props: {
   );
 }
 
-/** A thin viewing-progress rail: accent fill on a paper track, or the cinema pairing on media. */
+/** A thin viewing-progress rail: accent fill on a neutral track, or the cinema pairing on media. */
 export function MobileProgressBar(props: {
   value: number;
   accessibilityLabel?: string;
@@ -285,7 +286,7 @@ export function MobileProgressBar(props: {
   );
 }
 
-/** The mobile switch, styled with the same brick-orange accent as the primary action. */
+/** The mobile switch, styled with the same crimson accent as the primary action. */
 export function MobileSwitch(props: {
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -615,9 +616,13 @@ export function MobilePlayerGlassButton(props: {
       tokens={{
         ...CHIP_SCOPE,
         ...PILL_SCOPE,
-        'button-outline': mobileColor('mobile-player-glass-tint'),
+        'button-outline': mobileGlassTier() === 'system'
+          ? 'transparent'
+          : mobileColor('mobile-player-glass-tint'),
         'button-outline-foreground': mobileColor('cinema-foreground'),
-        'button-outline-border': mobileColor('mobile-player-glass-border'),
+        'button-outline-border': mobileGlassTier() === 'system'
+          ? 'transparent'
+          : mobileColor('mobile-player-glass-border'),
         'button-outline-hover': mobileColor('mobile-player-glass-hi'),
         'button-outline-hover-foreground': mobileColor('cinema-foreground'),
       }}
@@ -633,11 +638,18 @@ export function MobilePlayerGlassButton(props: {
         onPress={props.onPress}
         class='shrink-0'
         style={{
-          backdropFilter: 'blur(24px) saturate(175%)',
-          boxShadow: [
-            { x: 0, y: 8, blur: 22, color: mobileColor('mobile-player-glass-shadow-soft') },
-            { x: 0, y: 1, blur: 0, inset: true, color: mobileColor('mobile-player-glass-rim') },
-          ],
+          backdropFilter: 'blur(24px) saturate(1.75)',
+          ...(mobileGlassTier() === 'system'
+            ? {
+              glassEffect: 'regular interactive' as const,
+              glassTintColor: mobileColor('mobile-player-glass-tint-color'),
+            }
+            : {
+              boxShadow: [
+                { x: 0, y: 8, blur: 22, color: mobileColor('mobile-player-glass-shadow-soft') },
+                { x: 0, y: 1, blur: 0, inset: true, color: mobileColor('mobile-player-glass-rim') },
+              ],
+            }),
         }}
       >
         <Icon icon={props.icon} size={MOBILE_ICON.lg} />

@@ -1,4 +1,4 @@
-/** Mobile product UI layer: the approved V1 warm-paper + liquid-glass building blocks. */
+/** Mobile product UI layer: neutral desktop palette with liquid-glass building blocks. */
 export * from './foundation';
 export * from './text';
 export * from './button';
