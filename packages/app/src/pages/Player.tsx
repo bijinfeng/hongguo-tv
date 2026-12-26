@@ -1047,7 +1047,7 @@ export function Player(props: {
         }
       } else if (
         !hadBackground && retainBackgroundPlayback({
-          target: props.layout.episodesTarget,
+          target: props.layout.phone ? 'mobile' : tv ? 'tv' : 'desktop',
           supported: props.backgroundPlaybackAvailable === true,
           enabled: background,
           pageActive,
@@ -1280,9 +1280,7 @@ export function Player(props: {
         <MediaRenderer
           representation={value()}
           paused={paused() || !playbackAllowed() || !!error()}
-          audioSession={props.layout.episodesTarget === 'desktop'
-            ? 'playback'
-            : 'default'}
+          audioSession={props.layout.phone || tv ? 'default' : 'playback'}
           volume={volume()}
           rate={phoneEffectiveRate()}
           fit={props.layout.phone ? phoneFit() : undefined}
