@@ -565,9 +565,11 @@ pub(crate) fn write_android_theme_resources(
         Some(value) => finite_nonnegative_number(value, "radius")?,
         None => 10.0,
     };
-    let dimensions = extras
-        .then(|| format!("<dimen name=\"{prefix}_radius\">{radius}dp</dimen>"))
-        .unwrap_or_default();
+    let dimensions = if extras {
+        format!("<dimen name=\"{prefix}_radius\">{radius}dp</dimen>")
+    } else {
+        String::new()
+    };
     let mut names = Vec::new();
     for name in color_names {
         if !names.contains(name) {
