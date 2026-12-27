@@ -4,7 +4,7 @@
 
 ## 发行通道
 
-- Android 手机目标 `dev.hongguo.mobile` 正在实现，尚未进入发行通道。宿主路线、证书策略、手机更新清单与安装恢复仍需完成 [add-mobile-app](../openspec/changes/add-mobile-app/tasks.md) 的验证；当前不提供手机下载链接，不把 TV APK 用作手机版。
+- Android 手机目标 `dev.hongguo.mobile` 使用独立 APK、独立应用标识与独立更新清单 `mobile-latest.json`，由发布流水线的 `mobile` job 构建和签名；官网只在清单通过校验后展示手机下载卡片，并如实标注未完成真机验收。当前真机安装／升级与系统安装授权仍未验收，不能把 TV APK 或 Web 结果当成手机版通过。
 - 产品版本唯一编辑源是 `product-version.json`。正式通道只生成 stable：桌面产出 macOS arm64、Windows x64、Linux x64 归档，Windows 另产出一个按用户安装的 Inno Setup 安装器；TV 产出 Android arm64 APK。同一发布还上传 status 二进制、更新清单、签名、release record 和 SHA256SUMS。
 - 发布输入必须是确定的源码 SHA 和指向该 SHA 的 tag。不存在时只创建新 tag ref；已存在但指向其他提交时拒绝；不改写已发布 tag。
 - 预览渠道使用独立应用身份、预览签名和独立 Release，不能让预览包覆盖 stable。流水线存在不等于平台受支持。
@@ -41,6 +41,17 @@ TV 使用 `crates/updater` 与 Android PackageInstaller。
 - Rust 对原始 APK 字节做域分隔 Ed25519 验签，再核对应用身份、渠道、固定 tag URL、versionCode、SDK、ABI、证书、大小和 SHA256。下载限长、只允许 HTTPS、限制 GitHub 跳转、原子暂存。
 - 重启恢复后重新验签并核对实际 build 与 APK 摘要。Android 再核对 package／versionCode／versionName／minSdk、完整 signer 集合、当前安装证书和 native ABI。
 - 只有重启后的实际安装版本匹配预期 build 才算成功。打开安装器、系统授权通过或写入安装流都不等于安装完成。自定义打包必须保留并回读 NSH 的 `capabilities.json`、`bundle.nshc` 与 `app.json`。
+
+## 手机更新
+
+手机端使用独立应用标识 `dev.hongguo.mobile`、`mobile-latest.json` 与手机宿主安装桥。
+
+- 宿主位于 `apps/mobile/android`，通过 `update.info`／`update.allocate`／`update.permission`／`update.install` 暴露 Android `PackageInstaller`。安装前由宿主核对私有目录中的 APK、包名、versionCode、minSdk、ABI、当前签名证书、下载清单声明的证书与 SHA-256；会话结果通过非导出 Receiver 回传，只有重启后的实际版本匹配预期 build 才确认更新成功。
+- Rust `crates/updater` 按 `Channel::Tv`／`Channel::Mobile` 共用同一验签、限长下载、流式 SHA-256、候选恢复与清理实现；手机清单固定在公开 GitHub Releases 的 `mobile-latest.json(.sig)`，不读取其他来源。手机原生模块以 `Channel::Mobile` 恢复和下载，`apps/mobile/updates.ts` 适配器向共享更新控制器提供检查、下载、取消、安装和权限入口。
+- 手机设置与关于页在宿主提供更新适配器时显示“检查更新”、更新状态/操作和自动更新开关；宿主未提供适配器时不显示死入口。手机首次安装默认关闭自动更新，由用户显式开启后才自动下载；安装仍由 Android 系统确认。
+- 手机更新清单与 TV 清单字段独立：`id`／`packageName` 为 `dev.hongguo.mobile`，资产为 `hongguo-mobile-<version>-android-arm64.apk`，minSdk 26、ABI 只有 `arm64-v8a`；`cargo xtask release mobile` 生成并签名，`release verify --mobile-dir` 回读校验。当前策略复用既有 release 证书与 manifest 签名密钥，但保持独立包名、APK、清单与信任条目；后续可独立轮换。
+- 发布流水线将手机 APK、`mobile-latest.json`、`mobile-latest.json.sig`、`mobile-release.json` 和 `mobile-SHA256SUMS` 纳入发布资产、构建证明与回读校验；官网 `fetch:releases` 校验后生成独立 Android 手机下载卡片并标注尚未完成真机验收。
+- 未验边界：已在 Android 35 arm64 手机 AVD 验证自定义宿主启动、系统栏/安全区、`update.info` 读取、检查更新失败时的真实错误态与关于页更新面板；尚未验证真实下载、系统安装授权、成功升级、失败恢复和重启回执，也未在真机验收。生产证书发布尚未实际跑通，本地 release 构建使用临时证书验证。
 
 ## 发行元数据
 
@@ -82,4 +93,4 @@ macOS MVP 使用 NSH ad hoc 签名，不要求 Apple Developer 账号、Develope
 
 ## 当前边界
 
-`v0.1.0`（2026-11-20）是首个公开 Release，当前产品版本为 `0.1.11` / build 12。macOS 为 ad hoc 签名；2026-12-11 已在真机用正式 `0.1.9 → 0.1.10` 通过安装、应用内下载／校验、退出后换入、强杀回执与立即重启，仅“立即重启失败后回退到退出时安装”未人为制造故障验证。2026-12-14 工作区（基于 `97f2f1f`）在 Windows x64 用正式 `0.1.11` 安装器完成静默安装、启动、正常退出和卸载，应用数据保留；Windows 应用内更新和 N-1 → N 未验。Linux 真机安装、应用内更新和 N-1 → N 未验。TV 未知来源授权、系统拒绝、厂商安装器、进程重启升级和真实网络未验。N-1 → N、数据保留和恢复必须使用相同生产签名及真实安装包，不能由后续版本存在推断升级通过。
+`v0.1.0`（2026-11-20）是首个公开 Release，当前工作区版本以 `product-version.json` 为准。macOS 为 ad hoc 签名；2026-12-11 已在真机用正式 `0.1.9 → 0.1.10` 通过安装、应用内下载／校验、退出后换入、强杀回执与立即重启，仅“立即重启失败后回退到退出时安装”未人为制造故障验证。2026-12-14 工作区（基于 `97f2f1f`）在 Windows x64 用正式 `0.1.11` 安装器完成静默安装、启动、正常退出和卸载，应用数据保留；Windows 应用内更新和 N-1 → N 未验。Linux 真机安装、应用内更新和 N-1 → N 未验。TV 未知来源授权、系统拒绝、厂商安装器、进程重启升级和真实网络未验。Android 手机宿主构建、更新清单与发布链路已接入，但手机 AVD／真机安装、升级和系统授权未验。N-1 → N、数据保留和恢复必须使用相同生产签名及真实安装包，不能由后续版本存在推断升级通过。

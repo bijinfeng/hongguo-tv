@@ -6,15 +6,15 @@
 
 `cargo xtask` 提供统一入口，各语言工具保留自身职责。开发机和 CI 使用相同的版本文件、参数与报告格式。
 
-| 范围         | 版本／配置入口                                                 | 约束                                                                                                        |
-| ------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Node／pnpm   | `apps/site/.node-version`、`services/status/web/.node-version` | 仅隔离的站点与 status Web 测试使用；各自维护锁文件，不进入产品工作区                                        |
-| NSH          | `.nsh-version`                                                 | CLI、runtime 与首方 Rust `nsh-*` 依赖同版本；使用 crates.io 标准依赖                                        |
-| Rust         | `rust-toolchain.toml`、`Cargo.toml`、`Cargo.lock`              | 固定工具链与依赖；Edition 2024、resolver 3；应用锁文件提交                                                  |
-| 格式与 lint  | `dprint.json`、`clippy.toml`、`rustfmt.toml`                   | 官方 NSH／Cargo 工具优先；dprint 仅补足 NSH 尚未提供的非 Rust 格式化；Git hooks 由 `cargo xtask hooks` 管理 |
-| 原生辅助工具 | `tooling/tools.json`                                           | cargo-deny、llvm-cov、fuzz、扫描与发布工具锁定版本和摘要                                                    |
-| 契约         | Rust DTO／路由 + 生成的 OpenAPI／TS types                      | 生成器锁定版本；离线导出，不启动真实服务                                                                    |
-| Android      | Gradle Wrapper、版本目录、SDK／NDK／JDK 清单                   | 与选定 NSH 宿主兼容后锁定；不允许 `latest` 或动态 `+`                                                       |
+| 范围         | 版本／配置入口                                                  | 约束                                                                                                        |
+| ------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Node／pnpm   | `apps/site/.node-version`、`services/status/web/.node-version`  | 仅隔离的站点与 status Web 测试使用；各自维护锁文件，不进入产品工作区                                        |
+| NSH          | `.nsh-version`                                                  | CLI、runtime 与首方 Rust `nsh-*` 依赖同版本；使用 crates.io 标准依赖                                        |
+| Rust         | `rust-toolchain.toml`、`Cargo.toml`、`Cargo.lock`               | 固定工具链与依赖；Edition 2024、resolver 3；应用锁文件提交                                                  |
+| 格式与 lint  | `dprint.json`、`clippy.toml`、`rustfmt.toml`                    | 官方 NSH／Cargo 工具优先；dprint 仅补足 NSH 尚未提供的非 Rust 格式化；Git hooks 由 `cargo xtask hooks` 管理 |
+| 原生辅助工具 | `tooling/tools.json`                                            | cargo-deny、llvm-cov、fuzz、扫描与发布工具锁定版本和摘要                                                    |
+| 契约         | Rust DTO／路由 + 生成的 OpenAPI／TS types                       | 生成器锁定版本；离线导出，不启动真实服务                                                                    |
+| Android      | Gradle Wrapper、`tooling/tv-toolchain.json`、SDK／NDK／JDK 清单 | TV 与手机宿主（`apps/tv/android`、`apps/mobile/android`）共用固定版本；不允许 `latest` 或动态 `+`           |
 
 版本文件是工具链要求，不代表所有平台已验收。`cargo xtask setup` 只准备所选目标；`cargo xtask tools install` 把固定版本辅助工具安装到用户工具目录并校验官方摘要；Rust 由 rustup 管理，仓库允许用户固定的定制 Cargo，只要它使用仓库要求的 rustc／rustfmt／clippy。不替换用户默认编译器、不改 shell 配置、不自动接受 SDK 许可。`doctor` 按 `desktop/tv/ci` profile 报告缺失项、实际版本、目标 triple、SDK 路径和修复命令，支持 JSON 与非零退出码；缺失目标必须失败或明确未支持，不能跳过。
 

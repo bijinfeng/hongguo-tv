@@ -10,7 +10,7 @@ import {
   Heart,
   Play,
 } from 'nsh-icon-lucide';
-import { Notice, ProviderFilter, space } from '../../../ui/src/index';
+import { Notice } from '../../../ui/src/index';
 import {
   MOBILE_PILL,
   MOBILE_RADIUS,
@@ -28,7 +28,7 @@ import {
   MobileText,
   MobileTextButton,
 } from '../../../ui/src/mobile';
-import { SignedOut } from '../SignedOut';
+import { MobileSignedOut } from './SignedOut';
 import { dramaTitle } from '../content-labels';
 import { playbackTime } from '../format';
 import { errorMessage } from '../error-messages';
@@ -41,7 +41,6 @@ import {
   historyLabel,
   HistoryOperation,
   type LibraryItem,
-  WatchStatisticsPanel,
 } from '../pages/History';
 import { followCaption } from '../pages/Following';
 import {
@@ -50,6 +49,7 @@ import {
   reservationPublishLabel,
 } from '../pages/reservation-labels';
 import { PageScroll } from './PageScroll';
+import { MobileProviderFilter } from './ProviderFilter';
 import type { Store } from '../store';
 
 type LibraryTab = 'history' | 'favorites' | 'following' | 'reservations';
@@ -522,10 +522,12 @@ export function Library(props: { store: Store }) {
   const followingContent = () => (
     <>
       <If when={!signedIn()}>
-        <SignedOut
+        <MobileSignedOut
+          store={props.store}
           subject='following'
           benefit={t('following.benefit')}
           testID='library-following-signed-out'
+          loginTestID='library-following-login'
         />
       </If>
       <If when={signedIn() && props.store.follow.loading() && !props.store.follow.snapshot()}>
@@ -610,10 +612,12 @@ export function Library(props: { store: Store }) {
   const reservationsContent = () => (
     <>
       <If when={!signedIn()}>
-        <SignedOut
+        <MobileSignedOut
+          store={props.store}
           subject='reservations'
           benefit={t('reminders.benefit')}
           testID='library-reservations-signed-out'
+          loginTestID='library-reservations-login'
         />
       </If>
       <If
@@ -758,24 +762,16 @@ export function Library(props: { store: Store }) {
         />
         <If when={libraryTabs()}>
           <If when={page.providerOptions().length > 1}>
-            <ProviderFilter
+            <MobileProviderFilter
               value={page.providerFilter()}
               items={page.providerOptions()}
-              onChange={page.changeProvider}
-              onNavigate={props.store.noteFocusIntent}
-              onSource={props.store.rememberSource}
+              onChange={(value) => {
+                props.store.noteFocusIntent();
+                page.changeProvider(value);
+              }}
               testID='history-provider'
             />
           </If>
-          <WatchStatisticsPanel
-            store={props.store}
-            focus={page.focus}
-            open={page.statisticsOpen()}
-            onClose={page.closeStatistics}
-            actionSize='lg'
-            gap={space('md')}
-            chart={{ height: 88, barHeight: 64, maxBarWidth: space('3xl') }}
-          />
           <LibrarySyncNotice
             store={props.store}
             active={page.present()}

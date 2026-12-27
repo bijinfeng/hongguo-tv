@@ -148,9 +148,7 @@ export function Discover(props: { store: Store }) {
         </If>
         <MobileFilterCard
           icon={Filter}
-          title={t('mobile.discover.filterTitle')}
-          subtitle={t('mobile.discover.filterHint')}
-          action={t('mobile.discover.filterAction')}
+          title={t('mobile.discover.filterAction')}
           testID='discover-filter'
           onPress={openFilters}
         />
@@ -215,7 +213,6 @@ export function Discover(props: { store: Store }) {
             filtersOpen.set(open);
           }}
           title={t('mobile.discover.filterTitle')}
-          subtitle={t('mobile.discover.sheetSubtitle')}
           closeLabel={t('ui.action.close')}
           testID='discover-filter-sheet'
           footer={

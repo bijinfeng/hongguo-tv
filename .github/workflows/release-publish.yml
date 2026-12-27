@@ -435,6 +435,118 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  mobile:
+    name: Build signed mobile release
+    needs: [security, release-notes]
+    runs-on: ubuntu-24.04
+    environment: release-signing
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nsh
+        with:
+          components: android
+      - uses: ./.github/actions/setup-tv
+      - id: mobile-env
+        run: cargo xtask tv env
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes
+      - run: cargo xtask prepare
+      - name: Validate release identity
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          version=$(cargo xtask release version --field version)
+          test "$RELEASE_TAG" = "v$version"
+          cargo xtask release check
+      - name: Materialize signing materials
+        env:
+          # The phone release currently reuses the existing release certificate and manifest
+          # signing key while keeping an independent app id, APK and update manifest.
+          TV_RELEASE_KEYSTORE_BASE64: ${{ secrets.TV_RELEASE_KEYSTORE_BASE64 }}
+          TV_UPDATE_MANIFEST_KEY: ${{ secrets.TV_UPDATE_MANIFEST_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$TV_RELEASE_KEYSTORE_BASE64"
+          test -n "$TV_UPDATE_MANIFEST_KEY"
+          umask 077
+          keystore="$RUNNER_TEMP/mobile-release.jks"
+          printf '%s' "$TV_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          echo "MOBILE_RELEASE_STORE_FILE=$keystore" >> "$GITHUB_ENV"
+          key="$RUNNER_TEMP/mobile-update.secret"
+          printf '%s' "$TV_UPDATE_MANIFEST_KEY" > "$key"
+          chmod 600 "$key"
+          echo "MOBILE_UPDATE_MANIFEST_KEY_FILE=$key" >> "$GITHUB_ENV"
+      - name: Build signed mobile APK
+        env:
+          HONGGUO_RUNTIME_MODE: native
+          HONGGUO_MOBILE_BUILD_TYPE: release
+          HONGGUO_MOBILE_ABI: arm64-v8a
+          RELEASE_TAG: ${{ inputs.tag }}
+          MOBILE_RELEASE_STORE_PASSWORD: ${{ secrets.TV_RELEASE_STORE_PASSWORD }}
+          MOBILE_RELEASE_KEY_ALIAS: ${{ secrets.TV_RELEASE_KEY_ALIAS }}
+          MOBILE_RELEASE_KEY_PASSWORD: ${{ secrets.TV_RELEASE_KEY_PASSWORD }}
+          TV_BUILD_TOOLS: ${{ steps.mobile-env.outputs.build_tools }}
+        run: |
+          set -euo pipefail
+          cargo xtask package --target mobile
+          version=$(cargo xtask release version --field version)
+          build=$(cargo xtask release version --field build)
+          release_dir="$RUNNER_TEMP/mobile-release"
+          artifact="$release_dir/hongguo-mobile-${version}-android-arm64.apk"
+          mkdir -p "$release_dir"
+          cp apps/mobile/.nsh/out/红果.apk "$artifact"
+          build_tools="$ANDROID_HOME/build-tools/$TV_BUILD_TOOLS"
+          "$build_tools/apksigner" verify --verbose "$artifact"
+          "$build_tools/aapt2" dump badging "$artifact" > "$RUNNER_TEMP/mobile-badging.txt"
+          "$build_tools/apksigner" verify --print-certs "$artifact" > "$RUNNER_TEMP/mobile-certificates.txt"
+          "$build_tools/aapt2" dump badging "$artifact" | grep -F "package: name='dev.hongguo.mobile' versionCode='$build' versionName='$version'"
+          cert=$("$build_tools/apksigner" verify --print-certs "$artifact" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { print $2; exit }')
+          test -n "$cert"
+          release_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/hongguo-mobile-${version}-android-arm64.apk"
+          sha=$(git rev-parse HEAD)
+          cargo xtask release candidate \
+            --channel stable \
+            --url "$release_url" \
+            --signing-identity "sha256:$cert" \
+            --artifact "mobile-android-arm64=installer=$artifact" \
+            --out "$release_dir/candidate.json"
+          cargo xtask release record \
+            --input "$release_dir/candidate.json" \
+            --repository "$GITHUB_REPOSITORY" \
+            --source-sha "$sha" \
+            --out "$release_dir/mobile-release.json" \
+            --checksums "$release_dir/mobile-SHA256SUMS"
+          cargo xtask release mobile \
+            --dir "$release_dir" \
+            --repository "$GITHUB_REPOSITORY" \
+            --source-sha "$sha" \
+            --badging "$RUNNER_TEMP/mobile-badging.txt" \
+            --certificates "$RUNNER_TEMP/mobile-certificates.txt" \
+            --key "$MOBILE_UPDATE_MANIFEST_KEY_FILE" \
+            --notes "$RUNNER_TEMP/release-notes/notes.md"
+      - name: Remove mobile signing materials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mobile-release.jks" "$RUNNER_TEMP/mobile-update.secret"
+      - name: Upload mobile release evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mobile-release
+          path: ${{ runner.temp }}/mobile-release
+          if-no-files-found: error
+          retention-days: 14
+
   status:
     name: Build the static Linux x86_64 status binary
     needs: [security]
@@ -507,7 +619,7 @@ jobs:
 
   publish:
     name: Publish GitHub Release and update metadata
-    needs: [desktop-manifest, tv, status, sbom, secrets, release-notes]
+    needs: [desktop-manifest, tv, mobile, status, sbom, secrets, release-notes]
     permissions:
       contents: write
       id-token: write
@@ -534,6 +646,7 @@ jobs:
           cargo xtask release verify \
             --desktop-dir "$RUNNER_TEMP/release/desktop-release" \
             --tv-dir "$RUNNER_TEMP/release/tv-release" \
+            --mobile-dir "$RUNNER_TEMP/release/mobile-release" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$SOURCE_SHA" \
             --notes "$RUNNER_TEMP/release/release-notes/notes.md"
@@ -546,6 +659,7 @@ jobs:
             ${{ runner.temp }}/release/desktop-release/hongguo-desktop-*-windows-x86_64-setup.exe
             ${{ runner.temp }}/release/desktop-release/hongguo-desktop-*-linux-x86_64.tar.gz
             ${{ runner.temp }}/release/tv-release/hongguo-tv-*-android-arm64.apk
+            ${{ runner.temp }}/release/mobile-release/hongguo-mobile-*-android-arm64.apk
             ${{ runner.temp }}/release/status-release/hongguo-status-*-linux-x86_64.tar.gz
       - name: Ensure release tag matches source
         env:
@@ -568,6 +682,7 @@ jobs:
           version=$(cargo xtask release version --field version)
           desktop="$RUNNER_TEMP/release/desktop-release"
           tv="$RUNNER_TEMP/release/tv-release"
+          mobile="$RUNNER_TEMP/release/mobile-release"
           status="$RUNNER_TEMP/release/status-release"
           notes="$RUNNER_TEMP/release/release-notes/notes.md"
           sbom="$RUNNER_TEMP/release/sbom"
@@ -594,6 +709,7 @@ jobs:
             "$desktop/hongguo-desktop-${version}-linux-x86_64.tar.gz" \
             "${desktop_patches[@]}" \
             "$tv/hongguo-tv-${version}-android-arm64.apk" \
+            "$mobile/hongguo-mobile-${version}-android-arm64.apk" \
             "$status/hongguo-status-${version}-linux-x86_64.tar.gz" \
             "$status/hongguo-status-${version}-linux-x86_64.tar.gz.sha256" \
             "$sbom_file#sbom.spdx.json" \
@@ -602,10 +718,14 @@ jobs:
             "$desktop/latest.json.sig" \
             "$tv/tv-latest.json" \
             "$tv/tv-latest.json.sig" \
+            "$mobile/mobile-latest.json" \
+            "$mobile/mobile-latest.json.sig" \
             "$desktop/desktop-release.json#desktop-release.json" \
             "$desktop/desktop-SHA256SUMS#desktop-SHA256SUMS" \
             "$tv/tv-release.json#tv-release.json" \
-            "$tv/tv-SHA256SUMS#tv-SHA256SUMS"
+            "$tv/tv-SHA256SUMS#tv-SHA256SUMS" \
+            "$mobile/mobile-release.json#mobile-release.json" \
+            "$mobile/mobile-SHA256SUMS#mobile-SHA256SUMS"
           readback="$RUNNER_TEMP/release-readback"
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$readback"
           test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)" = \
@@ -613,6 +733,7 @@ jobs:
           cargo xtask release verify \
             --desktop-dir "$readback" \
             --tv-dir "$readback" \
+            --mobile-dir "$readback" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$SOURCE_SHA" \
             --notes "$notes"
@@ -636,6 +757,7 @@ jobs:
           cargo xtask release verify \
             --desktop-dir "$downloaded" \
             --tv-dir "$downloaded" \
+            --mobile-dir "$downloaded" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$SOURCE_SHA" \
             --notes "$RUNNER_TEMP/release/release-notes/notes.md"

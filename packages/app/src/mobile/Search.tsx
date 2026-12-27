@@ -7,6 +7,7 @@ import {
   MOBILE_RADIUS,
   mobileCardStyle,
   MobileChip,
+  MobileChoiceChips,
   mobileColor,
   MobileEmpty,
   MobileIconButton,
@@ -17,7 +18,7 @@ import { LoadMore } from '../LoadMore';
 import { errorMessage } from '../error-messages';
 import { resolveText } from '../i18n';
 import { SearchForm } from '../SearchForm';
-import { createSearchPage, SearchSourceTabs } from '../pages/Search';
+import { createSearchPage } from '../pages/Search';
 import { dramaTitle } from '../content-labels';
 import { dramaIdentity, providerId } from '../content-identity';
 import {
@@ -281,7 +282,21 @@ export function Search(props: { store: Store }) {
         </If>
         <If when={!!props.store.query()}>
           <View style={{ gap: 12 }}>
-            <SearchSourceTabs store={props.store} target='mobile' />
+            <If when={props.store.searchProviderOptions().length > 2}>
+              <MobileChoiceChips
+                singleRow
+                bleed
+                accessibilityLabel={t('search.source')}
+                value={props.store.searchScope()}
+                options={props.store.searchProviderOptions().map((item) => ({
+                  value: item.value,
+                  label: item.title,
+                  testID: `search-provider-${item.value}`,
+                }))}
+                onChange={(value) => props.store.setSearchScope(value)}
+                testID='search-provider'
+              />
+            </If>
             <If when={!!props.store.searchScopeNotice()}>
               <Notice message={props.store.searchScopeNotice()} testID='search-provider-notice' />
             </If>

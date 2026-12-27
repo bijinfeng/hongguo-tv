@@ -11,7 +11,7 @@ import {
   MobileSectionTabs,
   MobileText,
 } from '../../../ui/src/mobile';
-import { SignedOut } from '../SignedOut';
+import { MobileSignedOut } from './SignedOut';
 import { ReservationNotice } from '../ReservationAction';
 import { dramaTitle } from '../content-labels';
 import {
@@ -54,10 +54,12 @@ export function Reservations(props: { store: Store }) {
         }))}
       />
       <If when={!page.signedIn()}>
-        <SignedOut
+        <MobileSignedOut
+          store={props.store}
           subject='reservations'
           benefit={t('reminders.benefit')}
           testID='reservations-signed-out'
+          loginTestID='reservations-login'
         />
       </If>
       <ReservationNotice

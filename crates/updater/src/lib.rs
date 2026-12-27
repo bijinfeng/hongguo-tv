@@ -13,15 +13,54 @@ use std::{
     time::Duration,
 };
 
-const SOURCE: &str =
+const TV_SOURCE: &str =
     "https://github.com/bijinfeng/hongguo-tv/releases/latest/download/tv-latest.json";
+const MOBILE_SOURCE: &str =
+    "https://github.com/bijinfeng/hongguo-tv/releases/latest/download/mobile-latest.json";
 const PREFIX: &str = "https://github.com/bijinfeng/hongguo-tv/releases/download/";
 const MAX_MANIFEST: u64 = 256 * 1024;
 const MAX_APK: u64 = 512 * 1024 * 1024;
 const MAX_NOTES: usize = 16 * 1024;
 const DOMAIN: &[u8] = b"nsh-updater-manifest\0";
 
-/// Verified identity and bytes of a TV update.
+/// Product channel owning one signed update manifest and Android package identity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Channel {
+    /// Android TV channel (`tv-latest.json`, `dev.hongguo.tv`).
+    Tv,
+    /// Android phone channel (`mobile-latest.json`, `dev.hongguo.mobile`).
+    Mobile,
+}
+
+impl Channel {
+    fn source(self) -> &'static str {
+        match self {
+            Self::Tv => TV_SOURCE,
+            Self::Mobile => MOBILE_SOURCE,
+        }
+    }
+    fn id(self) -> &'static str {
+        match self {
+            Self::Tv => "dev.hongguo.tv",
+            Self::Mobile => "dev.hongguo.mobile",
+        }
+    }
+    fn apk_name(self, version: &str) -> String {
+        match self {
+            Self::Tv => format!("hongguo-tv-{version}-android-arm64.apk"),
+            Self::Mobile => format!("hongguo-mobile-{version}-android-arm64.apk"),
+        }
+    }
+    fn trust(self) -> Trust {
+        let policy = policy();
+        match self {
+            Self::Tv => policy.tv,
+            Self::Mobile => policy.mobile,
+        }
+    }
+}
+
+/// Verified identity and bytes of an Android update.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Package {
@@ -72,6 +111,7 @@ struct Trust {
 #[derive(Deserialize)]
 struct Policy {
     tv: Trust,
+    mobile: Trust,
 }
 #[derive(Serialize, Deserialize)]
 struct Cached {
@@ -79,10 +119,12 @@ struct Cached {
     signature: String,
 }
 
-fn trust() -> Trust {
+fn policy() -> Policy {
     serde_json::from_str::<Policy>(include_str!("../../../tooling/release-policy.json"))
         .expect("checked-in release policy")
-        .tv
+}
+fn trust() -> Trust {
+    policy().tv
 }
 fn failure() -> String {
     "更新包验证失败，请重新下载".to_owned()
@@ -91,11 +133,23 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|v| format!("{v:02x}")).collect()
 }
 
-/// Verify the exact downloaded bytes before parsing or trusting any field.
+/// Verify the exact downloaded bytes for the TV channel before parsing any field.
 pub fn verify(bytes: &[u8], sig: &str) -> Result<Manifest, String> {
     verify_with(bytes, sig, &trust())
 }
+/// Verify one channel's exact downloaded manifest bytes against its checked-in trust root.
+pub fn verify_channel(bytes: &[u8], sig: &str, channel: Channel) -> Result<Manifest, String> {
+    verify_with_channel(bytes, sig, &channel.trust(), channel)
+}
 fn verify_with(bytes: &[u8], sig: &str, policy: &Trust) -> Result<Manifest, String> {
+    verify_with_channel(bytes, sig, policy, Channel::Tv)
+}
+fn verify_with_channel(
+    bytes: &[u8],
+    sig: &str,
+    policy: &Trust,
+    channel: Channel,
+) -> Result<Manifest, String> {
     if bytes.len() as u64 > MAX_MANIFEST {
         return Err(failure());
     }
@@ -114,11 +168,11 @@ fn verify_with(bytes: &[u8], sig: &str, policy: &Trust) -> Result<Manifest, Stri
         && numbers.iter().all(|n| {
             !n.is_empty() && (n.len() == 1 || !n.starts_with('0')) && n.parse::<u32>().is_ok()
         });
-    let expected = format!("{PREFIX}v{version}/hongguo-tv-{version}-android-arm64.apk");
+    let expected = format!("{PREFIX}v{version}/{}", channel.apk_name(version));
     if manifest.schema_version != 1
         || manifest.channel != "stable"
         || !stable
-        || manifest.id != "dev.hongguo.tv"
+        || manifest.id != channel.id()
         || p.package_name != manifest.id
         || p.url != expected
         || p.version_code == 0
@@ -214,12 +268,13 @@ pub struct Candidate {
     manifest: Manifest,
 }
 impl Candidate {
-    /// Fetch the public latest assets. A non-newer build never becomes a candidate.
-    pub async fn check(current_build: u32) -> Result<Option<Self>, String> {
-        let bytes = fetch(SOURCE, MAX_MANIFEST).await?;
-        let sig = String::from_utf8(fetch(&format!("{SOURCE}.sig"), 1024).await?)
+    /// Fetch the channel's public latest assets. A non-newer build never becomes a candidate.
+    pub async fn check(channel: Channel, current_build: u32) -> Result<Option<Self>, String> {
+        let source = channel.source();
+        let bytes = fetch(source, MAX_MANIFEST).await?;
+        let sig = String::from_utf8(fetch(&format!("{source}.sig"), 1024).await?)
             .map_err(|_| failure())?;
-        let manifest = verify(&bytes, &sig)?;
+        let manifest = verify_channel(&bytes, &sig, channel)?;
         if manifest.platforms.android.version_code <= current_build {
             return Ok(None);
         }
@@ -236,10 +291,15 @@ impl Candidate {
         &self.manifest
     }
     /// Recover only fully downloaded, still-newer, signature- and hash-verified files.
-    pub fn restore(dir: &Path, current_build: u32) -> Result<Option<Self>, String> {
-        Self::restore_with(dir, current_build, &trust())
+    pub fn restore(
+        channel: Channel,
+        dir: &Path,
+        current_build: u32,
+    ) -> Result<Option<Self>, String> {
+        Self::restore_with(channel, dir, current_build, &channel.trust())
     }
     fn restore_with(
+        channel: Channel,
         dir: &Path,
         current_build: u32,
         policy: &Trust,
@@ -257,7 +317,12 @@ impl Candidate {
             return Err(failure());
         }
         let cached: Cached = serde_json::from_slice(&bytes).map_err(|_| failure())?;
-        let manifest = verify_with(cached.manifest.as_bytes(), &cached.signature, policy)?;
+        let manifest = verify_with_channel(
+            cached.manifest.as_bytes(),
+            &cached.signature,
+            policy,
+            channel,
+        )?;
         if manifest.platforms.android.version_code <= current_build {
             clear(dir)?;
             return Ok(None);

@@ -1,22 +1,18 @@
 import { View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { RefreshCw } from 'nsh-icon-lucide';
+import { Bell, RefreshCw } from 'nsh-icon-lucide';
 import {
   MOBILE_RADIUS,
   MobileButton,
   MobileCardGroup,
   mobileCardStyle,
   MobileCoverRow,
+  MobileEmpty,
 } from '../../../ui/src/mobile';
 import { FollowNotice } from '../FollowAction';
-import { SignedOut } from '../SignedOut';
+import { MobileSignedOut } from './SignedOut';
 import { dramaTitle } from '../content-labels';
-import {
-  createFollowingPageState,
-  followCaption,
-  FollowingEmpty,
-  FollowingSkeleton,
-} from '../pages/Following';
+import { createFollowingPageState, followCaption, FollowingSkeleton } from '../pages/Following';
 import { PageScroll } from './PageScroll';
 import { MobilePageHeader } from './PageHeader';
 import type { Store } from '../store';
@@ -28,10 +24,12 @@ export function Following(props: { store: Store }) {
     <PageScroll testID='following-page' onScrollSettled={page.capture}>
       <MobilePageHeader store={props.store} title={t('following.title')} testID='following' />
       <If when={!page.signedIn()}>
-        <SignedOut
+        <MobileSignedOut
+          store={props.store}
           subject='following'
           benefit={t('following.benefit')}
           testID='following-signed-out'
+          loginTestID='following-login'
         />
       </If>
       <FollowNotice
@@ -61,7 +59,17 @@ export function Following(props: { store: Store }) {
         </View>
       </If>
       <If when={page.signedIn() && page.follow.snapshot() && !items().length}>
-        <FollowingEmpty page={page} />
+        <MobileEmpty
+          icon={Bell}
+          title={t(
+            page.follow.stale() ? 'following.empty.stale' : 'following.empty.none',
+          )}
+          description={t('following.benefit')}
+          actionLabel={t('library.action.browse')}
+          onAction={page.discover}
+          actionTestID='following-empty-discover'
+          testID='following-empty'
+        />
       </If>
       <If when={items().length > 0}>
         <MobileCardGroup testID='following-list'>

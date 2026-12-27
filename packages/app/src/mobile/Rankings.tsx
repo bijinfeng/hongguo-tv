@@ -1,7 +1,7 @@
 import { signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Filter, TrendingUp } from 'nsh-icon-lucide';
-import { Notice, ProviderFilter } from '../../../ui/src/index';
+import { Notice } from '../../../ui/src/index';
 import {
   MOBILE_RADIUS,
   MobileButton,
@@ -17,6 +17,7 @@ import {
 } from '../../../ui/src/mobile';
 import { PageScroll } from './PageScroll';
 import { MobilePageHeader } from './PageHeader';
+import { MobileProviderFilter } from './ProviderFilter';
 import { actorName, dramaTitle } from '../content-labels';
 import { HONGGUO_PROVIDER_ID } from '../content-identity';
 import { rankingTestID } from '../rankings';
@@ -85,13 +86,14 @@ export function Rankings(props: { store: Store }) {
         <MobileText role='caption' tone='muted'>{t('mobile.rankings.updated')}</MobileText>
       </View>
       <If when={providers().length > 1}>
-        <ProviderFilter
+        <MobileProviderFilter
           value={rankings.provider()}
           items={providers()}
-          onChange={(value) => props.store.setPageProvider('rankings', value)}
+          onChange={(value) => {
+            props.store.noteFocusIntent();
+            props.store.setPageProvider('rankings', value);
+          }}
           testID='rankings-provider'
-          onSource={props.store.rememberSource}
-          onNavigate={props.store.noteFocusIntent}
         />
       </If>
       <If when={rankings.loading() && !rankings.data()}>
@@ -206,7 +208,6 @@ export function Rankings(props: { store: Store }) {
           onPress={() => void rankings.loadMore()}
         />
       </If>
-      <MobileText role='caption' tone='muted'>{t('mobile.rankings.footnote')}</MobileText>
       <MobileSheet
         open={filtersOpen()}
         onOpenChange={(open) => filtersOpen.set(open)}

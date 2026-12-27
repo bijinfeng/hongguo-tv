@@ -1,40 +1,27 @@
 import { appInfo, signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { ChevronLeft, ChevronRight } from 'nsh-icon-lucide';
+import { ChevronRight } from 'nsh-icon-lucide';
 import { Select } from 'nsh-ui';
 import {
   MOBILE_RADIUS,
   MobileCardGroup,
   mobileColor,
-  MobileIconButton,
   MobileSegmented,
   MobileSettingRow,
   MobileSheet,
   MobileSwitchRow,
   MobileText,
 } from '../../../ui/src/mobile';
-import {
-  Notice,
-  SettingsSection,
-  SettingsSectionHeadings,
-  SettingsToggleRow,
-  space,
-} from '../../../ui/src/index';
+import { Notice } from '../../../ui/src/index';
 import {
   languageOptions,
   playbackQualityOptions,
   playbackRateOptions,
   playbackSeekStepOptions,
-  SettingsContent,
   type SettingsPanel,
-  type SettingsSectionRenderers,
   visibleSettingsPanels,
 } from '../pages/settings/content';
-import { SettingsAbout } from '../pages/settings/about';
-import { SettingsPlaybackDiagnostics } from '../pages/settings/playback-diagnostics';
-import { UpdateInlineActions } from '../pages/updates/UpdateInline';
-import { diagnosticsAvailable } from '../diagnostics';
 import {
   defaultPreferences,
   PLAYBACK_SEEK_STEPS,
@@ -44,10 +31,16 @@ import {
   type PlaybackSeekStep,
   type ThemeMode,
 } from '../settings';
-import { LoginDialog } from './LoginDialog';
+import { MobileAbout } from './settings/About';
+import { MobileAccountPage } from './settings/Account';
+import { NavRow, SettingsGroup, SubpageHeader } from './settings/common';
+import { MobileDiagnostics } from './settings/Diagnostics';
+import { MobileLocalData } from './settings/LocalData';
+import { MobileProviders } from './settings/Providers';
 import { PageScroll } from './PageScroll';
 import { MobilePageHeader } from './PageHeader';
 import type { LanguagePreference } from '../i18n';
+import { updateStatusCopy } from '../updates-flow';
 import type { Store } from '../store';
 import type { Updates } from '../updates';
 
@@ -60,102 +53,7 @@ const aspectLabel = (value: PlaybackAspect) =>
     ? t('mobile.player.aspect.stretch')
     : t('mobile.player.aspect.cover');
 
-const updateLabel = (updates?: Updates) => {
-  if (!updates) return t('mobile.mine.updateLatest');
-  switch (updates.phase()) {
-    case 'checking':
-      return t('updates.phase.checking');
-    case 'available':
-    case 'manual':
-      return t('updates.status.availableVersion', { version: updates.update()?.version ?? '' });
-    case 'downloading':
-      return t('updates.phase.downloading');
-    case 'ready':
-      return t('updates.status.ready');
-    case 'staging':
-    case 'staged':
-    case 'installing':
-      return t('updates.status.installing');
-    case 'checkError':
-    case 'downloadError':
-    case 'saveError':
-    case 'installError':
-      return t('updates.status.installError');
-    default:
-      return t('mobile.mine.updateLatest');
-  }
-};
-
-const sections: SettingsSectionRenderers = {
-  appearance: () => <View />,
-  playback: () => <View />,
-  about: (props) => (
-    <SettingsAbout
-      updates={props.updates}
-      updateAction={props.updates
-        ? <UpdateInlineActions updates={props.updates} focusGuard={props.store.focusGuard} />
-        : undefined}
-    />
-  ),
-  diagnostics: (props) => <Diagnostics store={props.store} />,
-};
-
-function GroupLabel(props: { children?: import('nsh').JSX.Element; testID?: string }) {
-  return (
-    <View testID={props.testID} style={{ paddingHorizontal: 4 }}>
-      <MobileText role='caption' tone='muted' weight='semibold'>{props.children}</MobileText>
-    </View>
-  );
-}
-
-function SettingsGroup(props: {
-  label: string;
-  testID?: string;
-  children?: import('nsh').JSX.Element;
-}) {
-  return (
-    <View style={{ gap: 8 }} testID={props.testID}>
-      <GroupLabel>{props.label}</GroupLabel>
-      <MobileCardGroup>{props.children}</MobileCardGroup>
-    </View>
-  );
-}
-
-/** Opaque settings row with a right chevron and optional muted value. */
-function NavRow(props: {
-  label: string;
-  value?: string;
-  divided?: boolean;
-  testID?: string;
-  onPress: () => void;
-}) {
-  return (
-    <MobileSettingRow
-      label={props.label}
-      value={props.value}
-      divided={props.divided}
-      testID={props.testID}
-      onPress={props.onPress}
-      trailing={<Icon icon={ChevronRight} size={16} class='text-muted-foreground' />}
-    />
-  );
-}
-
-function SubpageHeader(props: { title: string; onBack: () => void }) {
-  return (
-    <View class='flex-row items-center' style={{ gap: 4, marginLeft: -12 }}>
-      <MobileIconButton
-        icon={ChevronLeft}
-        label={t('mobile.settings.back')}
-        variant='plain'
-        size='md'
-        testID='settings-sub-back'
-        onPress={props.onBack}
-      />
-      <MobileText role='section' lines={1}>{props.title}</MobileText>
-    </View>
-  );
-}
+const updateLabel = (updates?: Updates) => updates ? updateStatusCopy(updates) : '';
 
 export function Settings(props: {
   store: Store;
@@ -166,23 +64,11 @@ export function Settings(props: {
   const subpage = signal<Subpage | undefined>(undefined);
   if (props.initialPanel === 'account') {
     return (
-      <PageScroll testID='settings-content' gap={20}>
-        <MobilePageHeader
-          store={props.store}
-          title={t('mobile.mine.accountPrivacy')}
-          testID='account-settings'
-          backTestID='settings-back'
-        />
-        <SettingsContent
-          store={props.store}
-          updates={props.updates}
-          panel='account'
-          sections={sections}
-          sectionGap={space('lg')}
-          openLogin={props.openLogin}
-          loginDialog={LoginDialog}
-        />
-      </PageScroll>
+      <MobileAccountPage
+        store={props.store}
+        updates={props.updates}
+        openLogin={props.openLogin}
+      />
     );
   }
   const hasDiagnostics = visibleSettingsPanels().some((panel) => panel.id === 'diagnostics');
@@ -219,19 +105,21 @@ export function Settings(props: {
             || t('settings.about.versionUnavailable')}
           testID='settings-version-row'
         />
-        <View testID='settings-check-update-row'>
-          <NavRow
-            divided
-            label={t('mobile.settings.checkUpdate')}
-            value={updateLabel(props.updates)}
-            testID='settings-check-update'
-            onPress={() => {
-              if (props.updates) void props.updates.check().catch(() => {});
-            }}
-          />
-        </View>
+        <If when={!!props.updates}>
+          <View testID='settings-check-update-row'>
+            <NavRow
+              divided
+              label={t('mobile.settings.checkUpdate')}
+              value={updateLabel(props.updates)}
+              testID='settings-check-update'
+              onPress={() => {
+                subpage.set('about');
+                if (props.updates) void props.updates.check().catch(() => {});
+              }}
+            />
+          </View>
+        </If>
       </SettingsGroup>
-      <MobileText role='meta' tone='muted'>{t('mobile.settings.hint')}</MobileText>
       <SettingsGroup label={t('mobile.settings.more')} testID='settings-more-group'>
         <View
           testID='settings-language-row'
@@ -324,17 +212,18 @@ function SettingsSubpage(props: {
   return (
     <PageScroll testID='settings-content' gap={20}>
       <SubpageHeader title={title()} onBack={props.onBack} />
-      <SettingsSectionHeadings.Provider value={false}>
-        <SettingsContent
-          store={props.store}
-          updates={props.updates}
-          panel={props.subpage}
-          sections={sections}
-          sectionGap={space('lg')}
-          openLogin={props.openLogin}
-          loginDialog={LoginDialog}
-        />
-      </SettingsSectionHeadings.Provider>
+      <If when={props.subpage === 'providers'}>
+        <MobileProviders store={props.store} />
+      </If>
+      <If when={props.subpage === 'local-data'}>
+        <MobileLocalData store={props.store} />
+      </If>
+      <If when={props.subpage === 'diagnostics'}>
+        <MobileDiagnostics store={props.store} />
+      </If>
+      <If when={props.subpage === 'about'}>
+        <MobileAbout store={props.store} updates={props.updates} />
+      </If>
     </PageScroll>
   );
 }
@@ -597,34 +486,5 @@ function PlaybackGroup(props: { store: Store }) {
         </MobileCardGroup>
       </MobileSheet>
     </>
-  );
-}
-
-function Diagnostics(props: { store: Store }) {
-  const settings = props.store.settings;
-  return (
-    <View style={{ gap: space('sm') }}>
-      <If when={diagnosticsAvailable()}>
-        <SettingsSection title={t('settings.diagnostics.title')}>
-          <SettingsToggleRow
-            label={t('settings.diagnostics.send')}
-            description={t('settings.diagnostics.sendDescription')}
-            rowTestID='settings-diagnostics-row'
-            testID='settings-diagnostics'
-            checked={settings.diagnosticsReporting()}
-            disabled={!settings.loaded()}
-            tv={false}
-            onChange={(checked) => {
-              void settings.setDiagnosticsReporting(checked);
-            }}
-            error={settings.failedKey() === 'diagnosticsReporting' ? settings.error() : undefined}
-            onRetry={settings.retry}
-          />
-        </SettingsSection>
-      </If>
-      <SettingsSectionHeadings.Provider value={true}>
-        <SettingsPlaybackDiagnostics store={props.store} />
-      </SettingsSectionHeadings.Provider>
-    </View>
   );
 }

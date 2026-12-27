@@ -11,11 +11,13 @@ path = "src/lib.rs"
 
 [dependencies]
 hongguo-native-bridge.workspace = true
+hongguo-updater.workspace = true
 nsh-base.workspace = true
 nsh-core.workspace = true
 nsh-icon = "=0.2.6"
 nsh-icon-lucide = "=0.2.6"
 nsh-ui.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

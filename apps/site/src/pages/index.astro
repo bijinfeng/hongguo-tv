@@ -6,7 +6,10 @@ const updated = new Date(releases.desktop.publishedAt ?? releases.fetchedAt);
 const updatedLabel = Number.isNaN(updated.getTime())
   ? '—'
   : updated.toISOString().slice(0, 10);
-const assets = [...releases.desktop.assets, ...releases.tv.assets];
+const mobileAssets = (releases as typeof releases & {
+  mobile?: { assets: typeof releases.tv.assets };
+}).mobile?.assets ?? [];
+const assets = [...releases.desktop.assets, ...releases.tv.assets, ...mobileAssets];
 const fetchedAt = new Date(releases.fetchedAt);
 const buildTime = Number.isNaN(fetchedAt.getTime())
   ? releases.fetchedAt
@@ -26,14 +29,15 @@ const platformName = (platform: string) =>
     'windows-x86_64-installer': 'Windows · x64 安装包',
     'linux-x86_64': 'Linux · x64',
     'android-arm64': 'Android TV · arm64',
+    'android-phone-arm64': 'Android 手机 · arm64',
   })[platform] ?? platform;
 const pickerAssets = assets.filter((asset) => asset.platform !== 'windows-x86_64');
 ---
-<SiteLayout title="红果 · 桌面与 Android TV 客户端" description="红果桌面与 Android TV 客户端。下载客户端，安静观看，接着上次的进度。">
+<SiteLayout title="红果 · 桌面、Android TV 与手机客户端" description="红果桌面、Android TV 与手机客户端。下载客户端，安静观看，接着上次的进度。">
   <section class="hero anchor-section" id="home">
     <div class="container hero-grid">
       <div>
-        <p class="eyebrow">桌面端 · Android TV</p>
+        <p class="eyebrow">桌面端 · Android TV · Android 手机</p>
         <h1>把短剧，<em>带回大屏。</em></h1>
         <p class="lede">红果客户端。接着上次的进度，安静看完一集。没有弹幕、评论和打断，只有内容、播放和你的观看记录。</p>
         <div class="actions">
@@ -47,7 +51,7 @@ const pickerAssets = assets.filter((asset) => asset.platform !== 'windows-x86_64
           <div><dt>更新日期</dt><dd>{updatedLabel}</dd></div>
           <div><dt>许可证</dt><dd>MIT</dd></div>
         </dl>
-        <p class="platform-note">macOS · Windows · Linux · Android TV</p>
+        <p class="platform-note">macOS · Windows · Linux · Android TV · Android 手机</p>
       </div>
       <div class="hero-art" aria-hidden="true">
         <svg viewBox="0 0 640 500" role="presentation">

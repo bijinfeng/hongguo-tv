@@ -220,18 +220,22 @@ fn run_tv_gradle(
     )
 }
 
-fn tv_build_type_with(environment: &[(String, String)]) -> Result<String> {
-    let build_type = env_get(environment, "HONGGUO_TV_BUILD_TYPE")
+fn android_build_type_with(environment: &[(String, String)], key: &str) -> Result<String> {
+    let build_type = env_get(environment, key)
         .filter(|value| !value.is_empty())
         .unwrap_or("debug");
     if !matches!(build_type, "debug" | "release") {
-        bail!("HONGGUO_TV_BUILD_TYPE must be debug or release");
+        bail!("{key} must be debug or release");
     }
     Ok(build_type.to_string())
 }
 
-fn tv_abi_with(environment: &[(String, String)]) -> Result<String> {
-    let abi = env_get(environment, "HONGGUO_TV_ABI").unwrap_or("");
+fn android_abi_with(
+    environment: &[(String, String)],
+    key: &str,
+    allowed: &[&str],
+) -> Result<String> {
+    let abi = env_get(environment, key).unwrap_or("");
     if abi.is_empty() {
         let toolchain = read_json(&root().join("tooling/tv-toolchain.json"))?;
         return toolchain
@@ -240,10 +244,19 @@ fn tv_abi_with(environment: &[(String, String)]) -> Result<String> {
             .map(str::to_string)
             .ok_or_else(|| anyhow!("tooling/tv-toolchain.json is missing android.abis[0]"));
     }
-    if !matches!(abi, DEFAULT_ABI | "x86_64") {
-        bail!("HONGGUO_TV_ABI must be {DEFAULT_ABI} or x86_64");
+    if !allowed.contains(&abi) {
+        bail!("{key} must be one of {}", allowed.join(", "));
     }
     Ok(abi.to_string())
+}
+
+#[cfg(test)]
+fn tv_build_type_with(environment: &[(String, String)]) -> Result<String> {
+    android_build_type_with(environment, "HONGGUO_TV_BUILD_TYPE")
+}
+
+fn tv_abi_with(environment: &[(String, String)]) -> Result<String> {
+    android_abi_with(environment, "HONGGUO_TV_ABI", &[DEFAULT_ABI, "x86_64"])
 }
 
 pub fn tv_abi() -> Result<String> {
@@ -534,22 +547,36 @@ pub fn write_tv_theme_resources(
     generated: &Path,
     color_names: &[&str],
 ) -> Result<()> {
+    write_android_theme_resources(theme, generated, color_names, "tv", true)
+}
+
+pub(crate) fn write_android_theme_resources(
+    theme: &Value,
+    generated: &Path,
+    color_names: &[&str],
+    prefix: &str,
+    extras: bool,
+) -> Result<()> {
     let css_vars = theme
         .get("cssVars")
-        .ok_or_else(|| anyhow!("TV theme must contain cssVars"))?;
+        .ok_or_else(|| anyhow!("Theme must contain cssVars"))?;
     let theme_tokens = css_vars.get("theme");
     let radius = match theme_token(theme_tokens, "radius") {
         Some(value) => finite_nonnegative_number(value, "radius")?,
         None => 10.0,
     };
-    let dimensions = format!("<dimen name=\"tv_radius\">{radius}dp</dimen>");
+    let dimensions = if extras {
+        format!("<dimen name=\"{prefix}_radius\">{radius}dp</dimen>")
+    } else {
+        String::new()
+    };
     let mut names = Vec::new();
     for name in color_names {
         if !names.contains(name) {
             names.push(*name);
         }
     }
-    if !names.contains(&"foreground") {
+    if extras && !names.contains(&"foreground") {
         names.push("foreground");
     }
     let color_re = Regex::new(r"^#[a-fA-F0-9]{6}(?:[a-fA-F0-9]{2})?$")?;
@@ -567,9 +594,9 @@ pub fn write_tv_theme_resources(
                         .find(|(key, _)| *key == *name)
                         .map(|(_, value)| *value)
                 })
-                .ok_or_else(|| anyhow!("TV theme {mode}.{name} must be a resolved hex color"))?;
+                .ok_or_else(|| anyhow!("Theme {mode}.{name} must be a resolved hex color"))?;
             if !color_re.is_match(value) {
-                bail!("TV theme {mode}.{name} must be a resolved hex color");
+                bail!("Theme {mode}.{name} must be a resolved hex color");
             }
             let argb = if value.len() == 9 {
                 format!("#{}{}", &value[7..9], &value[1..7])
@@ -577,14 +604,16 @@ pub fn write_tv_theme_resources(
                 value.to_string()
             };
             lines.push(format!(
-                "<color name=\"tv_{}\">{argb}</color>",
+                "<color name=\"{prefix}_{}\">{argb}</color>",
                 name.replace('-', "_")
             ));
         }
-        let xml = format!(
-            "<resources>\n{}\n{dimensions}\n</resources>\n",
+        let body = if dimensions.is_empty() {
             lines.join("\n")
-        );
+        } else {
+            format!("{}\n{dimensions}", lines.join("\n"))
+        };
+        let xml = format!("<resources>\n{body}\n</resources>\n");
         resources.push((directory, xml));
     }
     for (directory, xml) in resources {
@@ -614,8 +643,39 @@ fn download_embedding(url: &str, destination: &Path) -> Result<()> {
 
 /// Build the custom Android TV host around the freshly packaged NSH runtime.
 pub fn package_tv_host() -> Result<()> {
+    package_embedded_android_host(
+        Target::Tv,
+        "TV",
+        "HONGGUO_TV_BUILD_TYPE",
+        "HONGGUO_TV_ABI",
+        &[DEFAULT_ABI, "x86_64"],
+        &["background", "cinema-focus"],
+    )
+}
+
+/// Build the custom Android phone host around the freshly packaged NSH runtime.
+pub fn package_mobile_host() -> Result<()> {
+    package_embedded_android_host(
+        Target::Mobile,
+        "Mobile",
+        "HONGGUO_MOBILE_BUILD_TYPE",
+        "HONGGUO_MOBILE_ABI",
+        &["arm64-v8a", "x86_64"],
+        &["background"],
+    )
+}
+
+/// Shared embedded Android host packager used by TV and phone targets.
+pub(crate) fn package_embedded_android_host(
+    target: Target,
+    label: &str,
+    build_type_env: &str,
+    abi_env: &str,
+    allowed_abis: &[&str],
+    theme_colors: &[&str],
+) -> Result<()> {
     let environment = tv_host_environment()?;
-    let build_type = tv_build_type_with(&environment)?;
+    let build_type = android_build_type_with(&environment, build_type_env)?;
     let toolchain = read_json(&root().join("tooling/tv-toolchain.json"))?;
     let archive_hash = toolchain
         .pointer("/nsh/embeddingSha256")
@@ -633,17 +693,18 @@ pub fn package_tv_host() -> Result<()> {
         .pointer("/android/buildTools")
         .and_then(Value::as_str)
         .ok_or_else(|| anyhow!("tooling/tv-toolchain.json is missing android.buildTools"))?;
-    let metadata = read_json(&root().join("apps/tv/nsh.json"))?;
+    let app_dir = root().join("apps").join(target.as_str());
+    let metadata = read_json(&app_dir.join("nsh.json"))?;
     let name = metadata
         .get("name")
         .and_then(Value::as_str)
-        .ok_or_else(|| anyhow!("apps/tv/nsh.json is missing name"))?;
+        .ok_or_else(|| anyhow!("{label} nsh.json is missing name"))?;
     let theme_path = metadata
         .get("theme")
         .and_then(Value::as_str)
-        .ok_or_else(|| anyhow!("apps/tv/nsh.json is missing theme"))?;
-    let generated = root().join("apps/tv/.nsh/android-host");
-    prepare_tv_branding(&metadata, &root().join("apps/tv"), &generated)?;
+        .ok_or_else(|| anyhow!("{label} nsh.json is missing theme"))?;
+    let generated = app_dir.join(".nsh/android-host");
+    prepare_tv_branding(&metadata, &app_dir, &generated)?;
     let cache = root()
         .join(".local/tools")
         .join(format!("nsh-embed-android-{nsh_commit}.zip"));
@@ -676,15 +737,15 @@ pub fn package_tv_host() -> Result<()> {
         &generated.join("nsh-classes.jar"),
     )?;
 
-    let apk = root().join("apps/tv/.nsh/out").join(format!("{name}.apk"));
-    let abi = tv_abi_with(&environment)?;
+    let apk = app_dir.join(".nsh/out").join(format!("{name}.apk"));
+    let abi = android_abi_with(&environment, abi_env, allowed_abis)?;
     let _ = fs::remove_dir_all(generated.join("assets"));
     let lib_entry = format!("lib/{abi}/libnsh.so");
     let extracted = extract_zip_entries(&apk, &generated, |entry| entry == lib_entry)?;
     if extracted.is_empty() {
-        bail!("TV package did not contain {lib_entry}");
+        bail!("{label} package did not contain {lib_entry}");
     }
-    let fresh = root().join("apps/tv/.nsh/out");
+    let fresh = app_dir.join(".nsh/out");
     let assets = generated.join("assets/nsh");
     fs::create_dir_all(&assets)?;
     let mut bundle_files = vec!["bundle.nshc", "app.json"];
@@ -704,9 +765,11 @@ pub fn package_tv_host() -> Result<()> {
         &generated.join("lib").join(&abi).join("libnsh.so"),
         &jni.join("libnsh.so"),
     )?;
-    let theme = read_json(&root().join("apps/tv").join(theme_path))?;
-    write_tv_theme_resources(&theme, &generated, &["background", "cinema-focus"])?;
-    let host = root().join("apps/tv/android");
+    let theme = read_json(&app_dir.join(theme_path))?;
+    let mobile = target == Target::Mobile;
+    let color_prefix = if mobile { "mobile" } else { "tv" };
+    write_android_theme_resources(&theme, &generated, theme_colors, color_prefix, !mobile)?;
+    let host = app_dir.join("android");
     let build_cap = format!(
         "{}{}",
         build_type
@@ -741,7 +804,7 @@ pub fn package_tv_host() -> Result<()> {
         let expected = sha256_file(&assets.join(file))?;
         let actual = sha256_file(&packed_bundle.join("assets/nsh").join(file))?;
         if actual != expected {
-            bail!("TV APK {file} differs from the current NSH build");
+            bail!("{label} APK {file} differs from the current NSH build");
         }
     }
     let sdk = android_sdk(&environment);
@@ -762,7 +825,7 @@ pub fn package_tv_host() -> Result<()> {
     )?;
     let digest = sha256_file(&apk)?;
     println!(
-        "TV {build_type} host APK: {}\nSHA256 {digest}",
+        "{label} {build_type} host APK: {}\nSHA256 {digest}",
         apk.display()
     );
     Ok(())

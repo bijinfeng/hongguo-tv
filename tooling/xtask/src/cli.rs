@@ -397,7 +397,9 @@ pub enum ReleaseCommand {
     Desktop(DesktopReleaseArgs),
     /// Build the signed TV update manifest.
     Tv(TvReleaseArgs),
-    /// Verify desktop and TV update assets.
+    /// Build the signed mobile update manifest.
+    Mobile(TvReleaseArgs),
+    /// Verify desktop, TV and mobile update assets.
     Verify(VerifyUpdateArgs),
     /// Verify one desktop release archive.
     VerifyArchive(VerifyArchiveArgs),
@@ -560,6 +562,8 @@ pub struct VerifyUpdateArgs {
     pub desktop_dir: Option<PathBuf>,
     #[arg(long)]
     pub tv_dir: Option<PathBuf>,
+    #[arg(long)]
+    pub mobile_dir: Option<PathBuf>,
     #[arg(long)]
     pub repository: String,
     #[arg(long)]

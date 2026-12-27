@@ -1,6 +1,6 @@
-import { effect, locale, signal, View, type ViewRef } from 'nsh';
-import { t, type TranslationKey } from 'nsh/i18n';
-import { Button, type InputRef } from 'nsh-ui';
+import { View } from 'nsh';
+import { t } from 'nsh/i18n';
+import { Button } from 'nsh-ui';
 import {
   ConfirmDialog,
   focusClass,
@@ -14,261 +14,47 @@ import {
   space,
   UiText,
 } from '../../../../ui/src/index';
-import { errorMessage } from '../../error-messages';
-import { type LocalizedText, resolveText, text } from '../../i18n';
+import { resolveText } from '../../i18n';
+import {
+  createProvidersController,
+  joinList,
+  permissions,
+  trustDescription,
+} from './providers-controller';
 
 import type { Store } from '../../store';
-import type {
-  ProviderPluginChange,
-  ProviderPluginInfo,
-  ProviderTrust,
-} from '../../../../core-client/src/index';
-
-const trustLabel: Record<ProviderTrust, TranslationKey> = {
-  builtin: 'sources.trust.builtin',
-  verified: 'sources.trust.verified',
-  unsigned: 'sources.trust.unsigned',
-  untrusted: 'sources.trust.untrusted',
-};
-
-const permissionLabel: Record<string, TranslationKey> = {
-  'capability:account': 'sources.capability.account',
-  'capability:browse': 'sources.capability.browse',
-  'capability:calendar': 'sources.capability.calendar',
-  'capability:detail': 'sources.permission.detail',
-  'capability:episodes': 'sources.capability.episodes',
-  'capability:playback_resolve': 'sources.permission.playback',
-  'capability:rankings': 'sources.capability.rankings',
-  'capability:search': 'sources.capability.search',
-  'capability:seasons': 'sources.capability.seasons',
-  'capability:share_resolve': 'sources.capability.share',
-  'capability:suggestions': 'sources.permission.suggestions',
-};
-
-const listSeparator = () => (locale().startsWith('zh') ? '、' : ', ');
-const joinList = (values: string[]) => values.join(listSeparator());
-
-const permissions = (value?: ProviderPluginInfo) =>
-  (value?.permissions ?? []).map((permission) => {
-    const label = permissionLabel[permission];
-    if (label) return t(label);
-    if (permission.startsWith('network:')) {
-      return t('sources.permission.network', {
-        domain: permission.slice('network:'.length),
-      });
-    }
-    return permission;
-  });
-
-const trustDescription = (value?: ProviderPluginInfo, fallback?: ProviderTrust) => {
-  if (value?.builtin || fallback === 'builtin') return t('sources.trust.builtin');
-  const trust = value?.provider.trust ?? fallback ?? 'untrusted';
-  const fingerprint = value?.fingerprint;
-  const label = t(trustLabel[trust]);
-  return fingerprint
-    ? t('sources.trust.fingerprint', { trust: label, fingerprint: fingerprint.slice(0, 16) })
-    : label;
-};
 
 /** Content-source inventory and plugin lifecycle inside the shared settings panel. */
 export function SettingsProviders(props: { store: Store }) {
-  const expanded = signal('');
-  const installOpen = signal(false);
-  const installTarget = signal('');
-  const manifest = signal('');
-  const signature = signal('');
-  const approveKeyChange = signal(false);
-  const formError = signal<LocalizedText | undefined>(undefined);
-  const submitting = signal(false);
-  const enableTarget = signal('');
-  const removeTarget = signal('');
-  const dialogError = signal<LocalizedText | undefined>(undefined);
-  const notice = signal<LocalizedText | undefined>(undefined);
-  let addButton: ViewRef | undefined;
-  let manifestInput: InputRef | undefined;
-  let enableFocusId = '';
-  let removeFocusId = '';
-  const updateButtons = new Map<string, ViewRef>();
-  const detailButtons = new Map<string, ViewRef>();
-  const loaded = new Set<string>();
-  const tv = () => props.store.target === 'tv';
-  const busy = () => props.store.providerActionState() === 'loading';
-  const provider = (id: string) =>
-    props.store.providers().find((value) => value.provider_id === id);
-  const info = (id: string) => props.store.providerInfo(id);
-  const nameParam = (id: string): string | LocalizedText =>
-    provider(id)?.display_name
-      ?? info(id)?.provider.display_name
-      ?? (id || text('sources.defaultName'));
-  const displayName = (id: string) => {
-    const value = nameParam(id);
-    return typeof value === 'string' ? value : resolveText(value);
-  };
-
-  effect(() => {
-    if (props.store.providerState() !== 'ready') return;
-    for (const value of props.store.providers()) {
-      if (loaded.has(value.provider_id)) continue;
-      loaded.add(value.provider_id);
-      void props.store.loadProviderInfo(value.provider_id).catch(() => {
-        loaded.delete(value.provider_id);
-      });
-    }
-  });
-
-  const openInstall = (target = '') => {
-    manifestInput = undefined;
-    installTarget.set(target);
-    manifest.set('');
-    signature.set('');
-    approveKeyChange.set(false);
-    formError.set(undefined);
-    notice.set(undefined);
-    installOpen.set(true);
-  };
-  const closeInstall = () => {
-    if (!installOpen()) return;
-    manifestInput = undefined;
-    installOpen.set(false);
-    formError.set(undefined);
-  };
-  const submitInstall = async () => {
-    if (!manifest().trim()) {
-      formError.set(text('sources.install.manifestRequired'));
-      return;
-    }
-    if (!signature().trim()) {
-      formError.set(text('sources.install.signatureRequired'));
-      return;
-    }
-    const target = installTarget();
-    const change: ProviderPluginChange = {
-      action: target ? 'update' : 'install',
-      ...(target ? { provider_id: target } : {}),
-      manifest: manifest(),
-      signature: signature(),
-      approve_key_change: target ? approveKeyChange() : false,
-      approve_permissions: false,
-    };
-    submitting.set(true);
-    formError.set(undefined);
-    try {
-      const result = await props.store.changeProvider(change);
-      const current = result.provider;
-      notice.set(
-        target
-          ? current?.pending_consent || !current?.provider.enabled
-            ? text('sources.notice.updatedPending', { name: nameParam(result.provider_id) })
-            : text('sources.notice.updated', { name: nameParam(result.provider_id) })
-          : text('sources.notice.installed', { name: nameParam(result.provider_id) }),
-      );
-      manifestInput = undefined;
-      installOpen.set(false);
-      formError.set(undefined);
-      manifest.set('');
-      signature.set('');
-      approveKeyChange.set(false);
-    } catch (failure) {
-      formError.set(
-        errorMessage(
-          failure,
-          target ? 'errors.operation.sourceUpdate' : 'errors.operation.sourceInstall',
-        ),
-      );
-    } finally {
-      submitting.set(false);
-    }
-  };
-  const beginEnable = async (id: string) => {
-    dialogError.set(undefined);
-    notice.set(undefined);
-    try {
-      if (!info(id)) await props.store.loadProviderInfo(id);
-      enableFocusId = id;
-      enableTarget.set(id);
-    } catch (failure) {
-      notice.set(errorMessage(failure, 'errors.operation.sourceDetails'));
-    }
-  };
-  const setEnabled = async (id: string, enabled: boolean) => {
-    if (enabled) {
-      await beginEnable(id);
-      return;
-    }
-    notice.set(undefined);
-    try {
-      await props.store.changeProvider({
-        action: 'disable',
-        provider_id: id,
-        approve_permissions: false,
-        approve_key_change: false,
-      });
-      notice.set(text('sources.notice.disabled', { name: nameParam(id) }));
-    } catch {
-      // The shared provider action notice renders the sanitized store error above.
-    }
-  };
-  const confirmEnable = async () => {
-    const id = enableTarget();
-    if (!id) return;
-    dialogError.set(undefined);
-    try {
-      await props.store.changeProvider({
-        action: 'enable',
-        provider_id: id,
-        approve_permissions: true,
-        approve_key_change: false,
-      });
-      enableTarget.set('');
-      notice.set(text('sources.notice.enabled', { name: nameParam(id) }));
-    } catch (failure) {
-      dialogError.set(errorMessage(failure, 'errors.operation.sourceEnable'));
-    }
-  };
-  const confirmRemove = async () => {
-    const id = removeTarget();
-    if (!id) return;
-    dialogError.set(undefined);
-    removeFocusId = id;
-    try {
-      await props.store.changeProvider({
-        action: 'remove',
-        provider_id: id,
-        approve_permissions: false,
-        approve_key_change: false,
-      });
-      removeTarget.set('');
-      expanded.set('');
-      notice.set(text('sources.notice.removed', { name: nameParam(id) }));
-    } catch (failure) {
-      dialogError.set(errorMessage(failure, 'errors.operation.sourceRemove'));
-    }
-  };
-  const retryInfo = (id: string) => {
-    loaded.delete(id);
-    void props.store
-      .loadProviderInfo(id)
-      .then(() => loaded.add(id))
-      .catch(() => {
-        loaded.delete(id);
-      });
-  };
-  const enableDescription = (id: string) => {
-    const value = info(id);
-    const domains = value?.network_domains ?? [];
-    const requested = permissions(value);
-    const trust = value ? trustDescription(value, value.provider.trust) : '';
-    return [
-      value?.provider.publisher
-        ? t('sources.enable.publisher', { publisher: value.provider.publisher })
-        : '',
-      trust,
-      domains.length ? t('sources.enable.domains', { domains: joinList(domains) }) : '',
-      requested.length ? t('sources.enable.permissions', { permissions: joinList(requested) }) : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
-  };
+  const controller = createProvidersController(props);
+  const {
+    expanded,
+    installOpen,
+    installTarget,
+    manifest,
+    signature,
+    approveKeyChange,
+    formError,
+    submitting,
+    enableTarget,
+    removeTarget,
+    dialogError,
+    notice,
+    refs,
+    tv,
+    busy,
+    provider,
+    info,
+    displayName,
+    openInstall,
+    closeInstall,
+    submitInstall,
+    setEnabled,
+    confirmEnable,
+    confirmRemove,
+    retryInfo,
+    enableDescription,
+  } = controller;
 
   return (
     <SettingsSection title={t('settings.panel.providers')} testID='settings-providers'>
@@ -285,7 +71,7 @@ export function SettingsProviders(props: { store: Store }) {
           size='sm'
           testID='settings-provider-add'
           ref={(ref) => {
-            addButton = ref;
+            refs.addButton = ref;
           }}
           disabled={submitting()}
           onPress={() => openInstall()}
@@ -379,7 +165,7 @@ export function SettingsProviders(props: { store: Store }) {
                       size='sm'
                       testID={`settings-provider-${id()}-details`}
                       ref={(ref) => {
-                        detailButtons.set(id(), ref);
+                        refs.detailButtons.set(id(), ref);
                       }}
                       onPress={() => expanded.set(expanded() === id() ? '' : id())}
                       accessibilityLabel={expanded() === id()
@@ -396,7 +182,7 @@ export function SettingsProviders(props: { store: Store }) {
                       size='sm'
                       testID={`settings-provider-${id()}-update`}
                       ref={(ref) => {
-                        updateButtons.set(id(), ref);
+                        refs.updateButtons.set(id(), ref);
                       }}
                       disabled={busy()}
                       onPress={() => openInstall(id())}
@@ -415,7 +201,7 @@ export function SettingsProviders(props: { store: Store }) {
                       onPress={() => {
                         dialogError.set(undefined);
                         notice.set(undefined);
-                        removeFocusId = id();
+                        refs.removeFocusId = id();
                         removeTarget.set(id());
                       }}
                       accessibilityLabel={t('sources.action.removeLabel', {
@@ -506,9 +292,9 @@ export function SettingsProviders(props: { store: Store }) {
         onOpenChange={(event) => {
           if (!event.open) closeInstall();
         }}
-        initialFocus={() => manifestInput?.focus()}
+        initialFocus={() => refs.manifestInput?.focus()}
         returnFocus={() => {
-          const source = installTarget() ? updateButtons.get(installTarget()) : addButton;
+          const source = installTarget() ? refs.updateButtons.get(installTarget()) : refs.addButton;
           source?.focus();
         }}
         footer={
@@ -550,7 +336,7 @@ export function SettingsProviders(props: { store: Store }) {
           maxLength={512 * 1024}
           testID='settings-provider-manifest'
           inputRef={(ref) => {
-            manifestInput = ref;
+            refs.manifestInput = ref;
           }}
         />
         <RemoteTextEntry
@@ -597,7 +383,7 @@ export function SettingsProviders(props: { store: Store }) {
           }
         }}
         returnFocus={() => {
-          const source = detailButtons.get(enableTarget() || enableFocusId);
+          const source = refs.detailButtons.get(enableTarget() || refs.enableFocusId);
           source?.focus();
         }}
         onConfirm={() => void confirmEnable()}
@@ -619,8 +405,8 @@ export function SettingsProviders(props: { store: Store }) {
           }
         }}
         returnFocus={() => {
-          const id = removeTarget() || removeFocusId;
-          const source = provider(id) ? detailButtons.get(id) : addButton;
+          const id = removeTarget() || refs.removeFocusId;
+          const source = provider(id) ? refs.detailButtons.get(id) : refs.addButton;
           source?.focus();
         }}
         onConfirm={() => void confirmRemove()}

@@ -115,29 +115,32 @@ const playbackAspects: PlaybackAspect[] = ['original', 'cover', 'stretch'];
  * others: a missing or mistyped field takes its default and keeps the rest as saved. Only a
  * non-object payload is unrecognized.
  */
-const readPreferences = (value: unknown): Preferences | undefined => {
+const readPreferences = (
+  value: unknown,
+  defaults: Preferences = defaultPreferences,
+): Preferences | undefined => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const input = value as Record<string, unknown>;
   const pick = <K extends keyof Preferences>(key: K): Preferences[K] => {
     const stored = input[key];
-    const fallback = defaultPreferences[key];
+    const fallback = defaults[key];
     return typeof stored === typeof fallback ? (stored as Preferences[K]) : fallback;
   };
   const theme = themes.includes(input.theme as ThemeMode)
     ? (input.theme as ThemeMode)
-    : defaultPreferences.theme;
+    : defaults.theme;
   const mobileNavStyle = mobileNavStyles.includes(input.mobileNavStyle as MobileNavStyle)
     ? (input.mobileNavStyle as MobileNavStyle)
-    : defaultPreferences.mobileNavStyle;
+    : defaults.mobileNavStyle;
   const defaultAspect = playbackAspects.includes(input.defaultAspect as PlaybackAspect)
     ? (input.defaultAspect as PlaybackAspect)
-    : defaultPreferences.defaultAspect;
+    : defaults.defaultAspect;
   const language = LANGUAGE_PREFERENCES.includes(input.language as LanguagePreference)
     ? (input.language as LanguagePreference)
-    : defaultPreferences.language;
+    : defaults.language;
   const defaultRate = PLAYBACK_RATES.includes(input.defaultRate as PlaybackRate)
     ? (input.defaultRate as PlaybackRate)
-    : defaultPreferences.defaultRate;
+    : defaults.defaultRate;
   const shortcutInput = input.playbackShortcuts;
   const playbackShortcuts =
     shortcutInput && typeof shortcutInput === 'object' && !Array.isArray(shortcutInput)
@@ -151,19 +154,19 @@ const readPreferences = (value: unknown): Preferences | undefined => {
       : defaultPlaybackShortcuts;
   const defaultQuality = PLAYBACK_QUALITIES.includes(input.defaultQuality as PlaybackQuality)
     ? (input.defaultQuality as PlaybackQuality)
-    : defaultPreferences.defaultQuality;
+    : defaults.defaultQuality;
   const seekStep = PLAYBACK_SEEK_STEPS.includes(input.seekStep as PlaybackSeekStep)
     ? (input.seekStep as PlaybackSeekStep)
-    : defaultPreferences.seekStep;
+    : defaults.seekStep;
   const volume = typeof input.volume === 'number' && Number.isFinite(input.volume)
     ? Math.min(1, Math.max(0, input.volume))
-    : defaultPreferences.volume;
+    : defaults.volume;
   // Older builds stored this preference as autoCheckUpdates; keep a saved "off" choice.
   const autoUpdate = typeof input.autoUpdate === 'boolean'
     ? input.autoUpdate
     : typeof input.autoCheckUpdates === 'boolean'
     ? input.autoCheckUpdates
-    : defaultPreferences.autoUpdate;
+    : defaults.autoUpdate;
   return {
     theme,
     mobileNavStyle,
@@ -202,6 +205,8 @@ export interface SettingsOptions {
    * rejection (or a non-boolean answer) leaves it unchanged and reports the row's error.
    */
   applyDiagnosticsConsent?: (enabled: boolean) => Promise<boolean>;
+  /** Mobile keeps auto-update opt-in so the first update needs an explicit download action. */
+  defaultAutoUpdate?: boolean;
 }
 
 export interface Settings {
@@ -268,25 +273,29 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const applyColorScheme = options.applyColorScheme ?? setColorScheme;
   const applyLocale = options.applyLocale ?? applyLanguage;
   const applyDiagnosticsConsent = options.applyDiagnosticsConsent;
-  const theme = signal<ThemeMode>(defaultPreferences.theme);
-  const mobileNavStyle = signal<MobileNavStyle>(defaultPreferences.mobileNavStyle);
-  const defaultAspect = signal<PlaybackAspect>(defaultPreferences.defaultAspect);
-  const language = signal<LanguagePreference>(defaultPreferences.language);
-  const autoplayNext = signal(defaultPreferences.autoplayNext);
-  const autoplayNextSeason = signal(defaultPreferences.autoplayNextSeason);
-  const backgroundPlayback = signal(defaultPreferences.backgroundPlayback);
-  let confirmed = defaultPreferences;
+  const defaults: Preferences = {
+    ...defaultPreferences,
+    autoUpdate: options.defaultAutoUpdate ?? defaultPreferences.autoUpdate,
+  };
+  const theme = signal<ThemeMode>(defaults.theme);
+  const mobileNavStyle = signal<MobileNavStyle>(defaults.mobileNavStyle);
+  const defaultAspect = signal<PlaybackAspect>(defaults.defaultAspect);
+  const language = signal<LanguagePreference>(defaults.language);
+  const autoplayNext = signal(defaults.autoplayNext);
+  const autoplayNextSeason = signal(defaults.autoplayNextSeason);
+  const backgroundPlayback = signal(defaults.backgroundPlayback);
+  let confirmed = defaults;
   let retryValues: Partial<Preferences> = {};
-  const rememberPosition = signal(defaultPreferences.rememberPosition);
-  const defaultQuality = signal<PlaybackQuality>(defaultPreferences.defaultQuality);
-  const defaultRate = signal<PlaybackRate>(defaultPreferences.defaultRate);
-  const seekStep = signal<PlaybackSeekStep>(defaultPreferences.seekStep);
-  const rememberVolume = signal(defaultPreferences.rememberVolume);
-  const volume = signal(defaultPreferences.volume);
-  const quietWatching = signal(defaultPreferences.quietWatching);
+  const rememberPosition = signal(defaults.rememberPosition);
+  const defaultQuality = signal<PlaybackQuality>(defaults.defaultQuality);
+  const defaultRate = signal<PlaybackRate>(defaults.defaultRate);
+  const seekStep = signal<PlaybackSeekStep>(defaults.seekStep);
+  const rememberVolume = signal(defaults.rememberVolume);
+  const volume = signal(defaults.volume);
+  const quietWatching = signal(defaults.quietWatching);
   const playbackShortcuts = signal<PlaybackShortcuts>({ ...defaultPlaybackShortcuts });
-  const autoUpdate = signal(defaultPreferences.autoUpdate);
-  const diagnosticsReporting = signal(defaultPreferences.diagnosticsReporting);
+  const autoUpdate = signal(defaults.autoUpdate);
+  const diagnosticsReporting = signal(defaults.diagnosticsReporting);
   const loaded = signal(false);
   const error = signal<LocalizedText | undefined>(undefined);
   /** A failed read keeps its own state so writes never mistake defaults for saved values. */
@@ -335,7 +344,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     autoUpdate.set(values.autoUpdate);
     diagnosticsReporting.set(values.diagnosticsReporting);
   };
-  const preferenceKeys = Object.keys(defaultPreferences) as (keyof Preferences)[];
+  const preferenceKeys = Object.keys(defaults) as (keyof Preferences)[];
   const sameValue = (left: Preferences[keyof Preferences], right: Preferences[keyof Preferences]) =>
     JSON.stringify(left) === JSON.stringify(right);
   const persist = (key?: keyof Preferences, values = current()) => {
@@ -412,7 +421,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
         loaded.set(true);
         return;
       }
-      const stored = readPreferences(JSON.parse(raw));
+      const stored = readPreferences(JSON.parse(raw), defaults);
       if (!stored) {
         error.set(text('settings.error.unrecognized'));
         applyColorScheme(theme());
@@ -557,20 +566,20 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     },
     isDefault() {
       const values = current();
-      return (Object.keys(defaultPreferences) as (keyof Preferences)[]).every((key) => {
+      return (Object.keys(defaults) as (keyof Preferences)[]).every((key) => {
         if (key === 'playbackShortcuts') {
           return PLAYBACK_SHORTCUT_ACTIONS.every(
             (action) => values.playbackShortcuts[action] === defaultPlaybackShortcuts[action],
           );
         }
-        return values[key] === defaultPreferences[key];
+        return values[key] === defaults[key];
       });
     },
     reset() {
       retryValues = {};
-      apply(defaultPreferences);
-      applyColorScheme(defaultPreferences.theme);
-      applyLocale(defaultPreferences.language);
+      apply(defaults);
+      applyColorScheme(defaults.theme);
+      applyLocale(defaults.language);
       persist();
     },
     retry() {
