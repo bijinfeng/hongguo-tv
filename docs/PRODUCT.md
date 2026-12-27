@@ -12,7 +12,7 @@ macOS MVP 发行包使用 ad hoc 签名，不要求 Apple Developer 账号、Dev
 
 官方产品已有 Web 端，本仓库不提供 Web 客户端。`apps/harness` 是无头浏览器验收宿主，不是可交付端，也不承诺 Web 部署。
 
-Android 手机是新增的第三个产品目标，首期为 API 26+／arm64-v8a，正在实现且尚未发行。手机采用独立触摸布局与四 tab 导航，复用现有业务与持久状态；日常在 Web 开发和测试，原生能力按需在手机 AVD 验证，真机仅用于最终验收。独立安装、更新、材质、手势、旋屏与真实播放均须留下手机端自己的证据，既有 Desktop／TV 成功不转签。完整范围见 [`add-mobile-app`](../openspec/changes/add-mobile-app/proposal.md)。
+Android 手机是新增的第三个产品目标，首期为 API 26+／arm64-v8a，正在实现且尚未完成真机验收；已接入独立 `mobile-latest.json` 更新通道与自主 Android 宿主。手机采用独立触摸布局与四 tab 导航，复用现有业务与持久状态；日常在 Web 开发和测试，原生能力按需在手机 AVD 验证，真机仅用于最终验收。独立安装、更新、材质、手势、旋屏与真实播放均须留下手机端自己的证据，既有 Desktop／TV 成功不转签。完整范围见 [`add-mobile-app`](../openspec/changes/add-mobile-app/proposal.md)。
 
 ## Users
 

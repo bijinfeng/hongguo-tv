@@ -27,7 +27,7 @@ Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不�
 
 ## 运行模式与数据
 
-各端界面预览走 `apps/harness`（浏览器里跑同一份产品代码）；Desktop／TV 状态和行为回归默认 headless，Mobile 日常页面与行为回归使用 NSH Web，截图也走 Web。日常验证不依赖 Android SDK、adb、AVD 或真机。Mobile 正在实现，命令入口不代表流程已通过；原生能力按需在手机 AVD 专项验证，真机只用于最终验收。
+各端界面预览走 `apps/harness`（浏览器里跑同一份产品代码）；Desktop／TV 状态和行为回归默认 headless，Mobile 日常页面与行为回归使用 NSH Web，截图也走 Web。日常验证不依赖 Android SDK、adb、AVD 或真机。Mobile 正在实现，命令入口不代表流程已通过；`cargo xtask package --target mobile` 会构建 `apps/mobile/android` 自定义手机宿主（需 JDK 17／Android SDK／NDK，可用 `HONGGUO_MOBILE_BUILD_TYPE=release` 与 `HONGGUO_MOBILE_ABI`），原生能力按需在手机 AVD 专项验证，真机只用于最终验收。
 
 ```sh
 cargo xtask ui preview              # 真实 Rust core；可切换桌面／TV 与浅深主题，切到 TV 启用遥控器
@@ -69,7 +69,7 @@ setup／check 保留合法已有 runtime 配置，dev／package 每次覆盖为�
 
 ## 定向验证
 
-check／build／test 可加 `--target harness|desktop|tv`，默认三个工程；`dev`／`package` 只接受 `desktop|tv`，Web 预览用 `ui preview`，harness 不发行。开发中运行改动层的专项检查；批次代码稳定后由一个执行者运行完整 verify，要求见 [ENGINEERING：验收与安全](./ENGINEERING.md#验收与安全)。纯文档调整只检查格式、链接和适用的 OpenSpec，不重跑产品构建。
+check／build／test 可加 `--target harness|desktop|tv|mobile`，默认三个产品工程；`dev`／`package` 接受 `desktop|tv|mobile`，Web 预览用 `ui preview`，harness 不发行。开发中运行改动层的专项检查；批次代码稳定后由一个执行者运行完整 verify，要求见 [ENGINEERING：验收与安全](./ENGINEERING.md#验收与安全)。纯文档调整只检查格式、链接和适用的 OpenSpec，不重跑产品构建。
 
 本地预检用 `cargo xtask verify --quick`：默认跑 doctor、格式、lint、契约与依赖检查、发布版本检查和 xtask 单测；加 `--target` 时再跑 workspace Clippy 与对应 NSH 类型检查。它不跑 build 或三端行为套件，不能替代完整 verify。
 

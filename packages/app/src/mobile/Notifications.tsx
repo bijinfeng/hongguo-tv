@@ -1,21 +1,20 @@
 import { View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { RefreshCw } from 'nsh-icon-lucide';
+import { BellRing, RefreshCw } from 'nsh-icon-lucide';
 import {
   MOBILE_RADIUS,
   MobileButton,
   MobileCardGroup,
   mobileCardStyle,
   MobileCoverRow,
+  MobileEmpty,
   MobileTag,
 } from '../../../ui/src/mobile';
-import { SignedOut } from '../SignedOut';
+import { MobileSignedOut } from './SignedOut';
 import {
   createNotificationsPageState,
   notificationDetail,
-  NotificationsEmpty,
   NotificationsFailure,
-  NotificationsMarkAll,
   NotificationsSkeleton,
   NotificationsStale,
   notificationTitle,
@@ -35,15 +34,27 @@ export function Notifications(props: { store: Store }) {
         testID='notifications'
       />
       <If when={!page.signedIn()}>
-        <SignedOut
+        <MobileSignedOut
+          store={props.store}
           subject='notifications'
           benefit={t('notifications.description.desktop')}
           testID='notifications-signed-out'
+          loginTestID='notifications-login'
         />
       </If>
       <If when={page.signedIn()}>
         <View class='flex-row flex-wrap items-center' style={{ gap: 8 }}>
-          <NotificationsMarkAll page={page} />
+          <If when={page.items().some((item) => !item.read)}>
+            <MobileButton
+              variant='soft'
+              size='sm'
+              label={t('notifications.markAllRead')}
+              testID='notifications-mark-all'
+              loading={page.notifications.mutation()?.all === true}
+              disabled={page.notifications.busy() || !page.active()}
+              onPress={page.markAll}
+            />
+          </If>
           <MobileButton
             variant='outline'
             size='sm'
@@ -74,7 +85,12 @@ export function Notifications(props: { store: Store }) {
         when={page.signedIn() && page.notifications.snapshot() && !items().length
           && !page.notifications.loading()}
       >
-        <NotificationsEmpty description={t('notifications.description.desktop')} />
+        <MobileEmpty
+          icon={BellRing}
+          title={t('notifications.empty.title')}
+          description={t('notifications.description.desktop')}
+          testID='notifications-empty'
+        />
       </If>
       <If when={items().length > 0}>
         <MobileCardGroup testID='notifications-list'>

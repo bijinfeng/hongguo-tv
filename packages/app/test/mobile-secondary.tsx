@@ -1,5 +1,6 @@
 import { expect, test } from 'nsh/test';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
+import { PLAYBACK_DIAGNOSTICS_STORAGE_KEY } from '../src/playback-diagnostics';
 import { open } from './open';
 
 /** Live secondary pages: filters, rankings, calendar, stats, login and playback settings. */
@@ -90,8 +91,30 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
       await app.press('id:stats-back');
       await app.waitFor('id:mine-scroll');
 
+      await app.press('id:mine-notifications');
+      await app.waitFor('id:notifications-signed-out');
+      if (artifacts) {
+        await app.wait(300);
+        await app.screenshot(`${artifacts}/notifications-signed-out.png`);
+      }
+      await app.press('id:notifications-back');
+      await app.waitFor('id:mine-scroll');
+
+      await app.press('id:mine-reservations');
+      await app.waitFor('id:reservations-signed-out');
+      if (artifacts) {
+        await app.wait(300);
+        await app.screenshot(`${artifacts}/reservations-signed-out.png`);
+      }
+      await app.press('id:reservations-back');
+      await app.waitFor('id:mine-scroll');
+
       await app.press('id:mine-account');
       await app.waitFor('id:account-login-open', { timeout: 20_000 });
+      if (artifacts) {
+        await app.wait(300);
+        await app.screenshot(`${artifacts}/account.png`);
+      }
       await app.press('id:account-login-open');
       await app.waitFor('id:account-login-dialog');
       if (artifacts) {
@@ -142,10 +165,60 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
         await app.wait(300);
         await app.screenshot(`${artifacts}/settings-providers.png`);
       }
+      await app.press('id:settings-provider-add');
+      await app.waitFor('id:settings-provider-install');
+      if (artifacts) {
+        await app.wait(250);
+        await app.screenshot(`${artifacts}/settings-provider-install.png`);
+      }
+      await app.keyboard.press('escape');
+      await app.waitFor('id:settings-provider-install', { state: 'gone' });
+      await app.press('id:settings-sub-back');
+      await app.waitFor('id:settings-content');
+      await app.scroll('id:settings-content', 1000);
+      await app.waitFor('id:settings-local-data');
+      await app.press('id:settings-local-data');
+      await app.waitFor('id:settings-sub-back');
+      await app.waitFor('id:settings-cache-row');
+      if (artifacts) {
+        await app.wait(250);
+        await app.screenshot(`${artifacts}/settings-local-data.png`);
+      }
+      await app.press('id:settings-sub-back');
+      await app.waitFor('id:settings-content');
+      await app.scroll('id:settings-content', 1000);
+      await app.waitFor('id:settings-diagnostics');
+      await app.press('id:settings-diagnostics');
+      await app.waitFor('id:settings-sub-back');
+      await app.waitFor('id:settings-playback-diagnostics');
+      if (artifacts) {
+        await app.wait(250);
+        await app.screenshot(`${artifacts}/settings-diagnostics.png`);
+      }
+      await app.press('id:settings-sub-back');
+      await app.waitFor('id:settings-content');
+      await app.scroll('id:settings-content', 1000);
+      await app.waitFor('id:settings-about-links');
+      await app.press('id:settings-about-links');
+      await app.waitFor('id:settings-sub-back');
+      await app.waitFor('id:settings-about');
+      if (artifacts) {
+        await app.wait(250);
+        await app.screenshot(`${artifacts}/settings-about.png`);
+      }
       await app.press('id:settings-sub-back');
       await app.waitFor('id:settings-content');
       await app.press('id:settings-back');
       await app.waitFor('id:mine-scroll');
+
+      await app.press('id:mobile-tab-library');
+      await app.waitFor('id:history-page');
+      await app.press('id:library-tab-following');
+      await app.waitFor('id:library-following-signed-out');
+      if (artifacts) {
+        await app.wait(300);
+        await app.screenshot(`${artifacts}/library-following-signed-out.png`);
+      }
 
       await app.press('id:mobile-tab-home');
       await app.waitFor('id:home-scroll');
@@ -155,6 +228,83 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
       if (artifacts) {
         await app.wait(300);
         await app.screenshot(`${artifacts}/search-default.png`);
+      }
+    } finally {
+      app.dispose();
+    }
+  }, 120_000);
+
+  test('mobile diagnostics shows local playback summaries with mobile layout', async () => {
+    const latest = {
+      started_at: 1_735_000_000_000,
+      recorded_at: 1_735_000_040_000,
+      provider_id: 'hongguo',
+      quality: '1080p',
+      video_codec: 'h264',
+      width: 1920,
+      height: 1080,
+      duration_ms: 60_000,
+      prepare_ms: 120,
+      load_ms: 80,
+      first_frame_ms: 500,
+      content_length_bytes: 7_500_000,
+      dropped_frames: 0,
+      total_frames: 100,
+      status: 'ended',
+    };
+    const older = {
+      started_at: 1_734_999_000_000,
+      recorded_at: 1_734_999_020_000,
+      provider_id: 'hongguo',
+      status: 'failed',
+      failure_stage: 'load',
+      failure_code: 'ERR_ACCESS_DENIED',
+      failure_message: 'GET https://media.example/a.mp4?sig=leak failed',
+      prepare_ms: 200,
+      load_ms: 30,
+    };
+    const app = await open(entry, {
+      width: 390,
+      height: 844,
+      network: 'live',
+      locale: 'zh-CN',
+      storage: {
+        [SETTINGS_STORAGE_KEY]: JSON.stringify({
+          theme: 'light',
+          mobileNavStyle: 'glass',
+          language: 'zh',
+        }),
+        [PLAYBACK_DIAGNOSTICS_STORAGE_KEY]: JSON.stringify({
+          version: 1,
+          sessions: [latest, older],
+        }),
+      },
+    });
+    try {
+      await app.waitFor('id:mobile-tab-mine', { timeout: 45_000 });
+      await app.press('id:mobile-tab-mine');
+      await app.waitFor('id:mine-settings');
+      await app.press('id:mine-settings');
+      await app.waitFor('id:settings-content');
+      await app.scroll('id:settings-content', 1000);
+      await app.waitFor('id:settings-diagnostics');
+      await app.press('id:settings-diagnostics');
+      await app.waitFor('id:settings-playback-diagnostic-bitrate', { timeout: 10_000 });
+      await app.waitUntil(() => app.texts().some((text) => text.includes('500 毫秒')));
+      expect(app.texts().some((text) => text.includes('1 Mbps'))).toBe(true);
+      expect(app.texts().some((text) => text.includes('https://'))).toBe(false);
+      expect(app.texts().some((text) => text.includes('sig=leak'))).toBe(false);
+      if (artifacts) {
+        await app.wait(250);
+        await app.screenshot(`${artifacts}/settings-diagnostics-filled.png`);
+      }
+      await app.press('id:settings-playback-diagnostics-session-1');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('ERR_ACCESS_DENIED')));
+      expect(app.texts().some((text) => text.includes('https://'))).toBe(false);
+      expect(app.texts().some((text) => text.includes('sig=leak'))).toBe(false);
+      if (artifacts) {
+        await app.wait(250);
+        await app.screenshot(`${artifacts}/settings-diagnostics-failed.png`);
       }
     } finally {
       app.dispose();

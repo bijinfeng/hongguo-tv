@@ -1446,11 +1446,13 @@ name = "hongguo-mobile-native"
 version = "0.1.0"
 dependencies = [
  "hongguo-native-bridge",
+ "hongguo-updater",
  "nsh-base",
  "nsh-core",
  "nsh-icon",
  "nsh-icon-lucide",
  "nsh-ui",
+ "serde_json",
 ]
 
 [[package]]

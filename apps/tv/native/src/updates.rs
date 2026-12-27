@@ -1,5 +1,5 @@
 //! TV update state outlives pages; only verified candidates reach the Android installer.
-use hongguo_updater::Candidate;
+use hongguo_updater::{Candidate, Channel};
 use nsh_core::prelude::*;
 use std::{
     path::PathBuf,
@@ -18,7 +18,7 @@ impl TvUpdates {
     pub async fn open(current_build: u32) -> Result<TvUpdater, String> {
         let dir = data_dir().ok_or("应用数据目录不可用")?.join("updates");
         let restored = background(async move {
-            let candidate = match Candidate::restore(&dir, current_build) {
+            let candidate = match Candidate::restore(Channel::Tv, &dir, current_build) {
                 Ok(candidate) => candidate,
                 Err(_) => {
                     hongguo_updater::clear(&dir)?;
@@ -113,7 +113,7 @@ impl TvUpdater {
             if inner.state.lock().map_err(|_| "更新状态不可用")?.ready {
                 return Err("更新已准备好，请先安装".to_owned());
             }
-            let candidate = Candidate::check(inner.current_build).await?;
+            let candidate = Candidate::check(Channel::Tv, inner.current_build).await?;
             if inner.cancel.load(Ordering::Acquire) {
                 return Err("检查已取消".to_owned());
             }

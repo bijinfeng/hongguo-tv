@@ -329,8 +329,8 @@ export function MobileCoverRow(props: {
 }
 
 /**
- * Discover's filter entry card: a quiet opaque card with a neutral icon tile, two text lines and an
- * accent "筛选 ⌄" cue that opens the filter sheet.
+ * Discover's filter entry card: a quiet opaque card with a neutral icon tile and a trailing
+ * chevron that opens the filter sheet.
  */
 export function MobileFilterCard(props: {
   icon: string;
@@ -371,12 +371,16 @@ export function MobileFilterCard(props: {
             <MobileText role='caption' tone='muted'>{props.subtitle}</MobileText>
           </If>
         </View>
-        <If when={!!props.action}>
-          <View class='flex-row items-center' style={{ gap: 2 }}>
+        <View class='flex-row items-center' style={{ gap: 2 }}>
+          <If when={!!props.action}>
             <MobileText role='meta' weight='semibold' tone='accent'>{props.action}</MobileText>
-            <Icon icon={ChevronDown} size={14} class='text-accent-foreground' />
-          </View>
-        </If>
+          </If>
+          <Icon
+            icon={ChevronDown}
+            size={16}
+            class={props.action ? 'text-accent-foreground' : 'text-muted-foreground'}
+          />
+        </View>
       </View>
     </CardRoot>
   );

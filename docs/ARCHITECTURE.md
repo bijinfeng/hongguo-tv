@@ -4,7 +4,7 @@
 
 ## 核心决策
 
-一个仓库、Cargo 工作区、Desktop／Android TV／Android 手机三个产品目标，外加一个不发行的验收宿主。手机目标正在实现，未发行；完成度以功能台账为准。NSH TSX 负责界面，Rust 负责内容、账号、媒体和持久化；Go 不在目标产品的开发、CI 和发行依赖中，Node／pnpm 仅隔离在 `apps/site` 与 `services/status/web`。
+一个仓库、Cargo 工作区、Desktop／Android TV／Android 手机三个产品目标，外加一个不发行的验收宿主。手机目标正在实现，尚未完成真机验收；已接入独立更新清单与手机 Android 宿主，完成度以功能台账为准。NSH TSX 负责界面，Rust 负责内容、账号、媒体和持久化；Go 不在目标产品的开发、CI 和发行依赖中，Node／pnpm 仅隔离在 `apps/site` 与 `services/status/web`。
 
 | 边界       | 决策                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -18,7 +18,7 @@
 ## 目录与依赖
 
 ```text
-apps/desktop|tv|mobile/    薄产品入口、NSH 清单与宿主装配
+apps/desktop|tv|mobile/    薄产品入口、NSH 清单与宿主装配（Mobile 另有 apps/mobile/android 手机宿主）
 apps/harness/              无头浏览器验收宿主，不含 Rust crate，不发行
 apps/site/                 GitHub Pages 静态官网与下载页
 packages/app/              页面、共享业务、导航与媒体状态

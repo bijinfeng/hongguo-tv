@@ -239,10 +239,7 @@ export function Stats(props: { store: Store }) {
         </View>
       </View>
       <MobileCardGroup testID='stats-heat-card' style={{ padding: 16, gap: 12 }}>
-        <View class='flex-row items-center justify-between'>
-          <MobileText role='section'>{t('mobile.stats.heat')}</MobileText>
-          <MobileText role='caption' tone='muted'>{t('mobile.stats.byDay')}</MobileText>
-        </View>
+        <MobileText role='section'>{t('mobile.stats.heat')}</MobileText>
         <View class='flex-row' style={{ gap: 3 }}>
           <Each of={heatColumns()} key={(column) => column[0]?.day ?? ''}>
             {(column) => (
@@ -280,7 +277,6 @@ export function Stats(props: { store: Store }) {
           <MobileText role='caption' tone='muted'>{t('mobile.stats.more')}</MobileText>
         </View>
       </MobileCardGroup>
-      <MobileText role='caption' tone='muted'>{t('mobile.stats.hint')}</MobileText>
       <If when={state.loading() && !state.snapshot()}>
         <MobileText role='meta' tone='muted'>{t('search.loading')}</MobileText>
       </If>

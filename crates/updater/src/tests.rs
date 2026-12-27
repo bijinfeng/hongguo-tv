@@ -1,15 +1,19 @@
 use super::*;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 
-fn signed(mut change: impl FnMut(&mut serde_json::Value)) -> (Vec<u8>, String, Trust) {
+fn signed_channel(
+    channel: Channel,
+    mut change: impl FnMut(&mut serde_json::Value),
+) -> (Vec<u8>, String, Trust) {
     let key = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
+    let cert = channel.trust().signing_certificate_sha256;
     let mut value = serde_json::json!({
-        "schemaVersion": 1, "channel": "stable", "id": "dev.hongguo.tv", "version": "1.2.3",
+        "schemaVersion": 1, "channel": "stable", "id": channel.id(), "version": "1.2.3",
         "notes": "## 本版更新\n\n### 播放体验\n\n- 改进选集切换\n",
-        "platforms": { "android": { "url": format!("{PREFIX}v1.2.3/hongguo-tv-1.2.3-android-arm64.apk"),
+        "platforms": { "android": { "url": format!("{PREFIX}v1.2.3/{}", channel.apk_name("1.2.3")),
             "sha256": "a".repeat(64), "size": 100, "versionCode": 2,
-            "packageName": "dev.hongguo.tv", "minSdk": 26, "abis": ["arm64-v8a"],
-            "signingCertificateSha256": trust().signing_certificate_sha256 } }
+            "packageName": channel.id(), "minSdk": 26, "abis": ["arm64-v8a"],
+            "signingCertificateSha256": cert } }
     });
     change(&mut value);
     let bytes = serde_json::to_vec(&value).unwrap();
@@ -18,9 +22,13 @@ fn signed(mut change: impl FnMut(&mut serde_json::Value)) -> (Vec<u8>, String, T
     let sig = STANDARD.encode(key.sign(&message).as_ref());
     let policy = Trust {
         public_key: STANDARD.encode(key.public_key().as_ref()),
-        ..trust()
+        ..channel.trust()
     };
     (bytes, sig, policy)
+}
+
+fn signed(change: impl FnMut(&mut serde_json::Value)) -> (Vec<u8>, String, Trust) {
+    signed_channel(Channel::Tv, change)
 }
 #[test]
 fn accepts_domain_separated_exact_bytes_and_rejects_tampering() {
@@ -116,7 +124,7 @@ fn bounded_file_verification_and_cleanup_preserve_other_data() {
     fs::write(&file, b"tampered apk byt").unwrap();
     assert!(verify_file(&file, &manifest.platforms.android).is_err());
     fs::write(dir.join("candidate.json"), b"not a manifest").unwrap();
-    assert!(Candidate::restore(&dir, 1).is_err());
+    assert!(Candidate::restore(Channel::Tv, &dir, 1).is_err());
     clear(&dir).unwrap();
     assert!(!file.exists());
     assert_eq!(fs::read(dir.join("guest.sqlite3")).unwrap(), b"history");
@@ -182,15 +190,69 @@ async fn streamed_bytes_restore_after_restart_and_invalid_partial_never_becomes_
         assert_eq!(result.is_ok(), valid);
         if valid {
             assert_eq!(progress.load(Ordering::Relaxed), 16);
-            assert!(Candidate::restore_with(&dir, 1, &policy).unwrap().is_some());
-            assert!(Candidate::restore_with(&dir, 2, &policy).unwrap().is_none());
+            assert!(
+                Candidate::restore_with(Channel::Tv, &dir, 1, &policy)
+                    .unwrap()
+                    .is_some()
+            );
+            assert!(
+                Candidate::restore_with(Channel::Tv, &dir, 2, &policy)
+                    .unwrap()
+                    .is_none()
+            );
             assert!(!dir.join("update.apk").exists());
         } else {
             assert!(!dir.join("candidate.json").exists());
             assert!(!dir.join("update.apk").exists());
-            assert!(Candidate::restore_with(&dir, 1, &policy).unwrap().is_none());
+            assert!(
+                Candidate::restore_with(Channel::Tv, &dir, 1, &policy)
+                    .unwrap()
+                    .is_none()
+            );
             assert!(!dir.join("update.part").exists());
         }
     }
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn mobile_channel_uses_its_own_manifest_identity_and_asset_name() {
+    let (bytes, sig, policy) = signed_channel(Channel::Mobile, |_| {});
+    let manifest = verify_with_channel(&bytes, &sig, &policy, Channel::Mobile).unwrap();
+    assert_eq!(manifest.id, "dev.hongguo.mobile");
+    assert_eq!(
+        manifest.platforms.android.package_name,
+        "dev.hongguo.mobile"
+    );
+    assert!(
+        manifest
+            .platforms
+            .android
+            .url
+            .ends_with("/hongguo-mobile-1.2.3-android-arm64.apk")
+    );
+    assert!(verify_with_channel(&bytes, &sig, &policy, Channel::Tv).is_err());
+    for (field, bad) in [
+        ("packageName", serde_json::json!("dev.hongguo.tv")),
+        (
+            "url",
+            serde_json::json!(format!("{PREFIX}v1.2.3/hongguo-tv-1.2.3-android-arm64.apk")),
+        ),
+        (
+            "signingCertificateSha256",
+            serde_json::json!("b".repeat(64)),
+        ),
+    ] {
+        let (bytes, sig, policy) = signed_channel(Channel::Mobile, |value| {
+            value["platforms"]["android"][field] = bad.clone();
+        });
+        assert!(
+            verify_with_channel(&bytes, &sig, &policy, Channel::Mobile).is_err(),
+            "{field}"
+        );
+    }
+    let (bytes, sig, policy) = signed_channel(Channel::Mobile, |value| {
+        value["id"] = "dev.hongguo.tv".into();
+    });
+    assert!(verify_with_channel(&bytes, &sig, &policy, Channel::Mobile).is_err());
 }

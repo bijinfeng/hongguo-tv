@@ -1,0 +1,80 @@
+import groovy.json.JsonSlurper
+
+plugins { id 'com.android.application' }
+
+def releasePolicy = new JsonSlurper().parse(file('../../../../tooling/release-policy.json'))
+def appMetadata = new JsonSlurper().parse(file('../../nsh.json'))
+def toolchain = new JsonSlurper().parse(file('../../../../tooling/tv-toolchain.json'))
+def generated = file('../../.nsh/android-host')
+def releaseStoreFile = System.getenv('MOBILE_RELEASE_STORE_FILE')
+def releaseStorePassword = System.getenv('MOBILE_RELEASE_STORE_PASSWORD')
+def releaseKeyAlias = System.getenv('MOBILE_RELEASE_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('MOBILE_RELEASE_KEY_PASSWORD')
+def releaseSigningReady = [releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword]
+        .every { it != null && !it.isBlank() }
+
+android {
+    namespace 'dev.hongguo.mobile'
+    compileSdk Integer.parseInt(toolchain.android.platform.substring(8))
+    buildToolsVersion toolchain.android.buildTools
+    ndkVersion toolchain.android.ndk
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        buildConfigField 'String', 'UPDATE_CERTIFICATE_SHA256', '"' + releasePolicy.mobile.signingCertificateSha256 + '"'
+        applicationId appMetadata.id
+        resValue 'string', 'app_name', appMetadata.name
+        minSdk appMetadata.android.minSdk
+        targetSdk appMetadata.android.targetSdk
+        versionCode appMetadata.build
+        versionName appMetadata.version
+        ndk { abiFilters(System.getenv('HONGGUO_MOBILE_ABI') ?: 'arm64-v8a') }
+    }
+    sourceSets.main {
+        assets.srcDir new File(generated, 'assets')
+        jniLibs.srcDir new File(generated, 'jni')
+        res.srcDir new File(generated, 'res')
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packaging { jniLibs { useLegacyPackaging = true } }
+    signingConfigs {
+        release {
+            if (releaseSigningReady) {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (releaseSigningReady) signingConfig signingConfigs.release
+        }
+    }
+    lint {
+        warningsAsErrors = true
+        disable 'AndroidGradlePluginVersion'
+    }
+}
+
+tasks.register('verifyReleaseSigning') {
+    doLast {
+        if (!releaseSigningReady || !file(releaseStoreFile).isFile()) {
+            throw new GradleException(
+                    'Mobile release requires MOBILE_RELEASE_STORE_FILE, MOBILE_RELEASE_STORE_PASSWORD, '
+                            + 'MOBILE_RELEASE_KEY_ALIAS and MOBILE_RELEASE_KEY_PASSWORD')
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == 'assembleRelease') dependsOn 'verifyReleaseSigning'
+}
+
+// Official embedding classes; the matching mixed libnsh.so comes from NSH package.
+dependencies {
+    implementation files(new File(generated, 'nsh-classes.jar'))
+}

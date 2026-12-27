@@ -1,7 +1,7 @@
 import { signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { CalendarDays, SlidersHorizontal } from 'nsh-icon-lucide';
-import { Notice, ProviderFilter } from '../../../ui/src/index';
+import { Notice } from '../../../ui/src/index';
 import {
   MOBILE_RADIUS,
   MobileButton,
@@ -18,6 +18,7 @@ import {
 import { ReservationNotice } from '../ReservationAction';
 import { calendarDateLabel, calendarItemId, calendarPublishLabel } from '../calendar';
 import { sameReservationTarget } from '../pages/reservation-labels';
+import { MobileProviderFilter } from './ProviderFilter';
 import { PageScroll } from './PageScroll';
 import { MobilePageHeader } from './PageHeader';
 import type { CalendarItem, ReservationTarget } from '../../../core-client/src/index';
@@ -111,18 +112,16 @@ export function Calendar(props: { store: Store }) {
           />
         }
       />
-      <View style={{ gap: 4 }}>
-        <MobileText role='page'>{t('mobile.calendar.title')}</MobileText>
-        <MobileText role='meta' tone='muted'>{t('mobile.calendar.sub')}</MobileText>
-      </View>
+      <MobileText role='page'>{t('mobile.calendar.title')}</MobileText>
       <If when={providers().length > 1}>
-        <ProviderFilter
+        <MobileProviderFilter
           value={calendar.provider()}
           items={providers()}
-          onChange={(value) => props.store.setPageProvider('calendar', value)}
+          onChange={(value) => {
+            props.store.noteFocusIntent();
+            props.store.setPageProvider('calendar', value);
+          }}
           testID='calendar-provider'
-          onSource={props.store.rememberSource}
-          onNavigate={props.store.noteFocusIntent}
         />
       </If>
       <If when={calendar.mode() === 'calendar'}>
@@ -249,7 +248,6 @@ export function Calendar(props: { store: Store }) {
           onPress={() => void calendar.loadMore()}
         />
       </If>
-      <MobileText role='caption' tone='muted'>{t('mobile.calendar.footnote')}</MobileText>
       <MobileSheet
         open={optionsOpen()}
         onOpenChange={(open) => optionsOpen.set(open)}

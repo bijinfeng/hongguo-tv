@@ -80,7 +80,10 @@ export function createStore(
   const nav = createNavStack<Route>([{ name: 'browse' }]);
   const targetPolicy = policy ?? createCompatibilityPolicy(target);
   // The host owns the reporter, so turning the switch on asks it first and keeps its refusal.
-  const settings = createSettings({ applyDiagnosticsConsent: setDiagnosticsConsent });
+  const settings = createSettings({
+    applyDiagnosticsConsent: setDiagnosticsConsent,
+    defaultAutoUpdate: target !== 'mobile',
+  });
   const playbackDiagnostics = createPlaybackDiagnostics();
   const section = signal<Section>('home');
   const exitConfirmation = signal(false);

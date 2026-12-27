@@ -39,7 +39,7 @@ MVP 的 macOS 发行包使用 ad hoc 签名，不要求开发者账号、Develop
 
 ### Android 手机 MVP
 
-移动端 Web 页面与回归已实现，原生宿主与最终真机验收仍待完成。新增独立 `apps/mobile` 入口、移动主题和 `packages/app/src/mobile` 页面编排，复用共享业务控制器与 Rust core；已覆盖四 tab、首页／发现／搜索／详情／播放器触摸层／片单／榜单／日历／统计／账号／登录／设置等页面。日常入口为 `cargo xtask ui preview|test|capture --target mobile`，页面测试使用 Web 手机视口与真实 Rust core／上游，边界状态使用显式 fixture，并分别记录宿主；全量矩阵覆盖 390×844、360×800、横屏、中英文、浅深色、减少动态与放大字号。最终截图与来源清单由 capture 生成于 `artifacts/ui/web/mobile/`；Web 播放器无法解码媒体时记录真实失败态，不能计为真实播放通过。原生玻璃分档、触感、预测性返回、真实视频解码／旋屏与最终真机验收仍待完成；任务以 [add-mobile-app](../openspec/changes/add-mobile-app/tasks.md) 为准。Web 与 AVD 通过后才使用真实手机做最终验收，不能沿用桌面／TV 的通过状态。
+移动端 Web 页面与回归已实现，原生宿主与最终真机验收仍待完成。新增独立 `apps/mobile` 入口、移动主题、`packages/app/src/mobile` 页面编排和 `apps/mobile/android` 手机宿主，复用共享业务控制器与 Rust core；已覆盖四 tab、首页／发现／搜索／详情／播放器触摸层／片单／榜单／日历／统计／账号／登录／设置、内容源/本机数据/诊断/关于子页等页面。更新通道已接入：独立 `mobile-latest.json`、手机宿主 `PackageInstaller` 桥、`MobileUpdater` 原生模块、`apps/mobile/updates.ts` 适配器、自动更新开关和发布流水线；本机已构建并校验手机宿主 debug/release 包（release 使用临时证书验证构建，生产证书发布复用既有发行密钥），Android 35 arm64 手机 AVD 已启动并验证 `update.info`、检查更新失败错误态与关于页更新面板；手机真实下载、系统安装授权、成功升级与真机验收仍未验。日常入口为 `cargo xtask ui preview|test|capture --target mobile`，页面测试使用 Web 手机视口与真实 Rust core／上游，边界状态使用显式 fixture，并分别记录宿主；全量矩阵覆盖 390×844、360×800、横屏、中英文、浅深色、减少动态与放大字号。最终截图与来源清单由 capture 生成于 `artifacts/ui/web/mobile/`；Web 播放器无法解码媒体时记录真实失败态，不能计为真实播放通过。原生玻璃分档、触感、预测性返回、真实视频解码／旋屏与最终真机验收仍待完成；任务以 [add-mobile-app](../openspec/changes/add-mobile-app/tasks.md) 为准。Web 与 AVD 通过后才使用真实手机做最终验收，不能沿用桌面／TV 的通过状态。
 
 ### 窗口可见性与焦点
 

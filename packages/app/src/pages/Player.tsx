@@ -2177,9 +2177,6 @@ export function Player(props: {
               </If>
               <If when={phoneRangeCount() > 1}>
                 <View style={{ gap: 8 }}>
-                  <MText role='caption' tone='onMediaMuted'>
-                    {t('mobile.player.rangeLabel')}
-                  </MText>
                   <View class='flex-row flex-wrap' style={{ gap: 8 }}>
                     <Each
                       of={Array.from({ length: phoneRangeCount() }, (_, index) => index)}
@@ -2245,7 +2242,6 @@ export function Player(props: {
                 else closeMore();
               }}
               title={t('player.more')}
-              subtitle={t('mobile.player.moreSub')}
               closeLabel={t('player.playbackSettingsClose')}
               testID='player-more-sheet'
             >
@@ -2280,9 +2276,6 @@ export function Player(props: {
                     },
                   ]}
                 />
-                <MText role='caption' tone='onMediaMuted'>
-                  {t('mobile.player.aspectHint')}
-                </MText>
               </View>
               <SwitchRow
                 tone='cinema'
@@ -2301,9 +2294,6 @@ export function Player(props: {
                 onChange={props.store.settings.setAutoplayNextSeason}
                 testID='player-autoplay-season'
               />
-              <MText role='caption' tone='onMediaMuted'>
-                {t('mobile.player.moreHint')}
-              </MText>
             </Sheet>
 
             {/* Floating glass speed card (0.5x-3.0x). */}
@@ -2405,14 +2395,6 @@ export function Player(props: {
                       )}
                     </Each>
                   </View>
-                  <MText
-                    role='caption'
-                    tone='onMediaMuted'
-                    align='center'
-                    class='mt-3'
-                  >
-                    {t('mobile.player.speedHint')}
-                  </MText>
                 </Glass>
               </View>
             </If>

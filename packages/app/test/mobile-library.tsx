@@ -344,6 +344,21 @@ export function registerMobileLibraryTests(entry = './App.tsx', artifacts?: stri
       await app.waitFor('id:library-reservations-empty');
       await app.waitFor('id:library-manage-bar', { state: 'gone' });
       expect(writes.reservations).toBe(2);
+
+      await app.press('id:mobile-tab-mine');
+      await app.waitFor('id:mine-account');
+      await app.press('id:mine-account');
+      await app.waitFor('id:account-sync-row', { timeout: 20_000 });
+      await app.waitFor('id:account-history');
+      await app.waitFor('id:account-favorites');
+      await app.waitFor('id:account-following');
+      await app.waitFor('id:account-logout');
+      await app.waitFor('id:account-sync-state');
+      if (artifacts) {
+        await app.wait(300);
+        await app.waitFor('id:account-content');
+        await app.screenshot(`${artifacts}/account-signed-in.png`);
+      }
     } finally {
       app.dispose();
     }

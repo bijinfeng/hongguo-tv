@@ -52,6 +52,12 @@ const PLATFORMS: Record<string, PlatformMeta> = {
     format: 'APK',
     note: '通过 ADB 或电视上的文件管理器安装。需要 Android TV 9 及以上。',
   },
+  'android-phone-arm64': {
+    name: 'Android 手机',
+    arch: 'arm64',
+    format: 'APK',
+    note: '独立手机版，需要 Android 8.0 及以上（arm64）。当前版本尚未完成真机验收，安装前请核对 SHA256。',
+  },
 };
 
 const FALLBACK: PlatformMeta = {
@@ -65,6 +71,7 @@ const DETECT: Array<[RegExp, string]> = [
   [/Macintosh|Mac OS X/i, 'macos-aarch64'],
   [/Windows/i, 'windows-x86_64'],
   [/Android TV/i, 'android-arm64'],
+  [/Android/i, 'android-phone-arm64'],
   [/Linux/i, 'linux-x86_64'],
 ];
 

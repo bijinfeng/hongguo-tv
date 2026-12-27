@@ -41,8 +41,8 @@ mobile.brand:
   en: "Hongguo Theater"
 
 mobile.search.placeholder:
-  zh: "搜索剧名，发现好故事"
-  en: "Search dramas and stories"
+  zh: "搜索剧名或关键词"
+  en: "Search titles"
 
 mobile.mine.avatarFallback:
   zh: "我"
@@ -73,8 +73,8 @@ mobile.mine.signedOutSub:
   en: "Sign in to sync your library and history"
 
 mobile.mine.signedInSub:
-  zh: "已登录 · 点击管理账号与隐私"
-  en: "Signed in · Manage account and privacy"
+  zh: "已登录"
+  en: "Signed in"
 
 mobile.mine.favorites:
   zh: "本机收藏"
@@ -193,8 +193,8 @@ mobile.search.results:
   en: "Results"
 
 mobile.search.resultsCount:
-  zh: "找到 %{count} 部相关剧集"
-  en: "%{count} related dramas"
+  zh: "找到 %{count} 部"
+  en: "%{count} found"
 
 mobile.search.hotTag:
   zh: "热"
@@ -401,8 +401,8 @@ mobile.mine.checkUpdateSub:
   en: "Hongguo standalone · Version %{version}"
 
 mobile.detail.episodesMeta:
-  zh: "全 %{total} 集 · 每 30 集分段"
-  en: "%{total} episodes · 30 per range"
+  zh: "全 %{total} 集"
+  en: "%{total} episodes"
 
 mobile.detail.continueEpisode:
   zh: "继续观看 · 第 %{episode} 集"
@@ -473,8 +473,8 @@ mobile.stats.title:
   en: "Watch stats"
 
 mobile.stats.week:
-  zh: "本周观看 · 周一至周日"
-  en: "This week · Mon–Sun"
+  zh: "本周观看"
+  en: "This week"
 
 mobile.stats.todayMinutes:
   zh: "今日分钟"
@@ -505,8 +505,8 @@ mobile.login.title:
   en: "Sign in to Hongguo"
 
 mobile.login.sub:
-  zh: "登录后可在手机与其它红果端之间同步收藏、追更与观看进度。"
-  en: "Sign in to sync favorites, follows and progress across devices."
+  zh: "登录后同步收藏、追更与观看进度"
+  en: "Sign in to sync favorites, follows and progress"
 
 mobile.login.qrTab:
   zh: "扫码登录"

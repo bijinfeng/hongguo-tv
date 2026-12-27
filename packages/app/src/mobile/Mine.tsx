@@ -1,6 +1,5 @@
-import { View } from 'nsh';
+import { appInfo, View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { appInfo } from 'nsh';
 import {
   Bell,
   Calendar,
@@ -25,6 +24,7 @@ import { openPersonalDestination } from '../pages/account/content';
 import { PageScroll } from './PageScroll';
 import { errorMessage } from '../error-messages';
 import { resolveText } from '../i18n';
+import { updateStatusCopy } from '../updates-flow';
 import type { Store } from '../store';
 import type { Updates } from '../updates';
 
@@ -36,23 +36,7 @@ export function Mine(props: { store: Store; updates?: Updates }) {
       : identity.signedIn()
       ? identity.name() || t('account.identity.signedIn')
       : t('mobile.mine.signedOut');
-  const updateLabel = () => {
-    const updates = props.updates;
-    if (!updates) return undefined;
-    switch (updates.phase()) {
-      case 'initializing':
-        return t('updates.phase.initializing');
-      case 'checking':
-        return t('updates.phase.checking');
-      case 'available':
-      case 'manual':
-        return t('updates.status.availableVersion', { version: updates.update()?.version ?? '' });
-      case 'latest':
-        return t('mobile.mine.updateLatest');
-      default:
-        return undefined;
-    }
-  };
+  const updateLabel = () => (props.updates ? updateStatusCopy(props.updates) : undefined);
   const avatar = () =>
     identity.signedIn()
       ? (identity.name()?.slice(0, 1) ?? t('mobile.mine.avatarFallback'))
@@ -105,14 +89,12 @@ export function Mine(props: { store: Store; updates?: Updates }) {
         <MobileMenuRow
           icon={Calendar}
           title={t('mobile.mine.reservations')}
-          subtitle={t('mobile.mine.reservationsSub')}
           testID='mine-reservations'
           onPress={() => openPersonalDestination(props.store, 'reservations', () => {})}
         />
         <MobileMenuRow
           icon={Bell}
           title={t('notifications.title')}
-          subtitle={t('mobile.mine.notificationsSub')}
           divided
           testID='mine-notifications'
           onPress={() => openPersonalDestination(props.store, 'notifications', () => {})}
@@ -120,7 +102,6 @@ export function Mine(props: { store: Store; updates?: Updates }) {
         <MobileMenuRow
           icon={Shield}
           title={t('mobile.mine.accountPrivacy')}
-          subtitle={t('mobile.mine.accountPrivacySub')}
           divided
           testID='mine-account-privacy'
           onPress={() => props.store.accountPage(() => {})}
@@ -128,7 +109,6 @@ export function Mine(props: { store: Store; updates?: Updates }) {
         <MobileMenuRow
           icon={TrendingUp}
           title={t('mobile.mine.watchStats')}
-          subtitle={t('mobile.mine.watchStatsSub')}
           divided
           testID='mine-stats'
           onPress={() => props.store.openStats()}
@@ -138,25 +118,25 @@ export function Mine(props: { store: Store; updates?: Updates }) {
         <MobileMenuRow
           icon={Settings}
           title={t('settings.title')}
-          subtitle={t('mobile.mine.settingsSub')}
           testID='mine-settings'
           onPress={() => props.store.settingsPage()}
         />
-        <MobileMenuRow
-          icon={Download}
-          title={t('mobile.mine.checkUpdate')}
-          subtitle={t('mobile.mine.checkUpdateSub', {
-            version: props.updates?.version() || appInfo().version || '',
-          })}
-          value={updateLabel()}
-          divided
-          testID='mine-check-update'
-          onPress={() => {
-            if (props.updates) void props.updates.check().catch(() => {});
-          }}
-        />
+        <If when={!!props.updates}>
+          <MobileMenuRow
+            icon={Download}
+            title={t('mobile.mine.checkUpdate')}
+            subtitle={t('mobile.mine.checkUpdateSub', {
+              version: props.updates?.version() || appInfo().version || '',
+            })}
+            value={updateLabel()}
+            divided
+            testID='mine-check-update'
+            onPress={() => {
+              if (props.updates) void props.updates.check().catch(() => {});
+            }}
+          />
+        </If>
       </MobileCardGroup>
-      <MobileText role='caption' tone='muted'>{t('mobile.mine.footnote')}</MobileText>
     </PageScroll>
   );
 }

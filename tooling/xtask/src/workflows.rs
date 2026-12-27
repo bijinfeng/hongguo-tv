@@ -551,9 +551,9 @@ mod tests {
         assert!(release.contains(
             "actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2"
         ));
-        assert!(
-            release.contains("needs: [desktop-manifest, tv, status, sbom, secrets, release-notes]")
-        );
+        assert!(release.contains(
+            "needs: [desktop-manifest, tv, mobile, status, sbom, secrets, release-notes]"
+        ));
         let gitleaks = fs::read_to_string(base.join(".gitleaks.toml")).unwrap();
         assert!(gitleaks.contains("[extend]\nuseDefault = true"));
         assert!(!gitleaks.contains("**"));

@@ -169,10 +169,15 @@ struct ReleasePolicy {
     desktop_id: String,
     desktop_public_key: String,
     tv_id: String,
+    mobile_id: String,
     android_min_sdk: u32,
     android_abis: Vec<String>,
+    mobile_min_sdk: u32,
+    mobile_abis: Vec<String>,
     tv_public_key: String,
     tv_signing_certificate_sha256: String,
+    mobile_public_key: String,
+    mobile_signing_certificate_sha256: String,
 }
 
 fn resolve_version_file(version_file: Option<&Path>) -> PathBuf {
@@ -1093,6 +1098,7 @@ fn release_policy() -> Result<ReleasePolicy> {
     let base = root();
     let desktop = read_json(&base.join("apps/desktop/nsh.json"))?;
     let tv = read_json(&base.join("apps/tv/nsh.json"))?;
+    let mobile = read_json(&base.join("apps/mobile/nsh.json"))?;
     let toolchain = read_json(&base.join("tooling/tv-toolchain.json"))?;
     let signing = read_json(&base.join("tooling/release-policy.json"))?;
     let desktop_id = desktop
@@ -1110,6 +1116,16 @@ fn release_policy() -> Result<ReleasePolicy> {
         .and_then(Value::as_str)
         .ok_or_else(|| anyhow!("apps/tv/nsh.json is missing id"))?
         .to_string();
+    let mobile_id = mobile
+        .get("id")
+        .and_then(Value::as_str)
+        .ok_or_else(|| anyhow!("apps/mobile/nsh.json is missing id"))?
+        .to_string();
+    let mobile_min_sdk = mobile
+        .pointer("/android/minSdk")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| anyhow!("apps/mobile/nsh.json is missing android.minSdk"))?
+        as u32;
     let android_min_sdk = toolchain
         .pointer("/android/minSdk")
         .and_then(Value::as_u64)
@@ -1135,14 +1151,31 @@ fn release_policy() -> Result<ReleasePolicy> {
             anyhow!("tooling/release-policy.json is missing tv.signingCertificateSha256")
         })?
         .to_string();
+    let mobile_public_key = signing
+        .pointer("/mobile/publicKey")
+        .and_then(Value::as_str)
+        .ok_or_else(|| anyhow!("tooling/release-policy.json is missing mobile.publicKey"))?
+        .to_string();
+    let mobile_signing_certificate_sha256 = signing
+        .pointer("/mobile/signingCertificateSha256")
+        .and_then(Value::as_str)
+        .ok_or_else(|| {
+            anyhow!("tooling/release-policy.json is missing mobile.signingCertificateSha256")
+        })?
+        .to_string();
     Ok(ReleasePolicy {
         desktop_id,
         desktop_public_key,
         tv_id,
+        mobile_id,
         android_min_sdk,
-        android_abis,
+        android_abis: android_abis.clone(),
+        mobile_min_sdk,
+        mobile_abis: android_abis,
         tv_public_key,
         tv_signing_certificate_sha256,
+        mobile_public_key,
+        mobile_signing_certificate_sha256,
     })
 }
 
@@ -1472,6 +1505,10 @@ fn tv_apk_name(version: &str) -> String {
     format!("hongguo-tv-{version}-android-arm64.apk")
 }
 
+fn mobile_apk_name(version: &str) -> String {
+    format!("hongguo-mobile-{version}-android-arm64.apk")
+}
+
 fn installer_asset<'a>(
     record: &'a ReleaseRecord,
     target: &str,
@@ -1761,6 +1798,44 @@ fn verify_apk_identity(
     record: &ReleaseRecord,
     policy: &ReleasePolicy,
 ) -> Result<()> {
+    verify_android_apk_identity(
+        badging,
+        certificates,
+        record,
+        &policy.tv_id,
+        policy.android_min_sdk,
+        &policy.android_abis,
+        &policy.tv_signing_certificate_sha256,
+    )
+}
+
+fn verify_mobile_apk_identity(
+    badging: &str,
+    certificates: &str,
+    record: &ReleaseRecord,
+    policy: &ReleasePolicy,
+) -> Result<()> {
+    verify_android_apk_identity(
+        badging,
+        certificates,
+        record,
+        &policy.mobile_id,
+        policy.mobile_min_sdk,
+        &policy.mobile_abis,
+        &policy.mobile_signing_certificate_sha256,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn verify_android_apk_identity(
+    badging: &str,
+    certificates: &str,
+    record: &ReleaseRecord,
+    expected_id: &str,
+    expected_min_sdk: u32,
+    expected_abis: &[String],
+    expected_certificate: &str,
+) -> Result<()> {
     if Regex::new(r"(?m)^application-debuggable\r?$")?.is_match(badging) {
         bail!("Release APK must not be debuggable");
     }
@@ -1776,7 +1851,7 @@ fn verify_apk_identity(
         bail!("APK package or version mismatch");
     }
     let package = &packages[0];
-    if package.get(1).map(|value| value.as_str()) != Some(policy.tv_id.as_str())
+    if package.get(1).map(|value| value.as_str()) != Some(expected_id)
         || package.get(2).map(|value| value.as_str()) != Some(record.build.to_string().as_str())
         || package.get(3).map(|value| value.as_str()) != Some(record.version.as_str())
     {
@@ -1786,7 +1861,7 @@ fn verify_apk_identity(
         || sdks[0]
             .get(1)
             .and_then(|value| value.as_str().parse::<u32>().ok())
-            != Some(policy.android_min_sdk)
+            != Some(expected_min_sdk)
     {
         bail!("APK minSdk mismatch");
     }
@@ -1804,8 +1879,7 @@ fn verify_apk_identity(
     } else {
         Vec::new()
     };
-    let expected_abis = policy
-        .android_abis
+    let expected_abis = expected_abis
         .iter()
         .map(|abi| format!("'{abi}'"))
         .collect::<Vec<_>>();
@@ -1819,7 +1893,7 @@ fn verify_apk_identity(
         || signers[0]
             .get(1)
             .map(|value| value.as_str().to_ascii_lowercase())
-            != Some(policy.tv_signing_certificate_sha256.clone())
+            != Some(expected_certificate.to_string())
     {
         bail!("APK signer set mismatch");
     }
@@ -1862,6 +1936,42 @@ fn tv_manifest(
     })
 }
 
+fn mobile_manifest(
+    record: &ReleaseRecord,
+    repository: &str,
+    policy: &ReleasePolicy,
+    notes: &str,
+) -> Result<TvManifest> {
+    if record.build > 2_100_000_000 {
+        bail!("Mobile versionCode exceeds Android limit");
+    }
+    let name = mobile_apk_name(&record.version);
+    let asset = installer_asset(record, "mobile-android-arm64", repository, &name)?;
+    let expected_identity = format!("sha256:{}", policy.mobile_signing_certificate_sha256);
+    if asset.signing_identity.as_deref() != Some(expected_identity.as_str()) {
+        bail!("Mobile release signing certificate mismatch");
+    }
+    Ok(TvManifest {
+        schema_version: 1,
+        channel: "stable".to_string(),
+        id: policy.mobile_id.clone(),
+        version: record.version.clone(),
+        notes: notes.to_string(),
+        platforms: TvPlatforms {
+            android: TvAndroid {
+                url: asset.url.clone(),
+                sha256: asset.sha256.clone(),
+                size: asset.size,
+                version_code: record.build,
+                package_name: policy.mobile_id.clone(),
+                min_sdk: policy.mobile_min_sdk,
+                abis: policy.mobile_abis.clone(),
+                signing_certificate_sha256: policy.mobile_signing_certificate_sha256.clone(),
+            },
+        },
+    })
+}
+
 fn create_tv_manifest(args: &TvReleaseArgs) -> Result<()> {
     let version_path = resolve_version_file(args.version_file.as_deref());
     let badging = read_text(&args.badging)?;
@@ -1883,6 +1993,30 @@ fn create_tv_manifest(args: &TvReleaseArgs) -> Result<()> {
     let signature = sign_manifest(bytes.as_bytes(), &key, &policy.tv_public_key)?;
     write_text(&args.dir.join("tv-latest.json"), &bytes)?;
     write_text(&args.dir.join("tv-latest.json.sig"), &signature)?;
+    Ok(())
+}
+
+fn create_mobile_manifest(args: &TvReleaseArgs) -> Result<()> {
+    let version_path = resolve_version_file(args.version_file.as_deref());
+    let badging = read_text(&args.badging)?;
+    let certificates = read_text(&args.certificates)?;
+    let key = read_text(&args.key)?;
+    let notes = read_release_notes(&args.notes)?;
+    let policy = release_policy()?;
+    let record_value = read_json(&args.dir.join("mobile-release.json"))?;
+    let record = verify_release_record(
+        &record_value,
+        Some(&args.dir),
+        Some(&args.repository),
+        Some(&args.source_sha),
+        &version_path,
+    )?;
+    verify_mobile_apk_identity(&badging, &certificates, &record, &policy)?;
+    let manifest = mobile_manifest(&record, &args.repository, &policy, &notes)?;
+    let bytes = format!("{}\n", serde_json::to_string_pretty(&manifest)?);
+    let signature = sign_manifest(bytes.as_bytes(), &key, &policy.mobile_public_key)?;
+    write_text(&args.dir.join("mobile-latest.json"), &bytes)?;
+    write_text(&args.dir.join("mobile-latest.json.sig"), &signature)?;
     Ok(())
 }
 
@@ -1917,22 +2051,57 @@ fn verify_tv_update(
     Ok(record)
 }
 
+fn verify_mobile_update(
+    directory: &Path,
+    repository: &str,
+    source_sha: &str,
+    notes_path: &Path,
+    version_path: &Path,
+) -> Result<ReleaseRecord> {
+    let notes = read_release_notes(notes_path)?;
+    let policy = release_policy()?;
+    let record_value = read_json(&directory.join("mobile-release.json"))?;
+    let record = verify_release_record(
+        &record_value,
+        Some(directory),
+        Some(repository),
+        Some(source_sha),
+        version_path,
+    )?;
+    let sums = read_text(&directory.join("mobile-SHA256SUMS"))?;
+    if sums != sha256_sums(&record) {
+        bail!("Release checksum file mismatch");
+    }
+    let bytes = fs::read(directory.join("mobile-latest.json"))?;
+    let signature = read_text(&directory.join("mobile-latest.json.sig"))?;
+    let manifest_value = open_manifest(&bytes, &signature, &policy.mobile_public_key)?;
+    let expected = serde_json::to_value(mobile_manifest(&record, repository, &policy, &notes)?)?;
+    if manifest_value != expected {
+        bail!("Mobile update manifest metadata mismatch");
+    }
+    Ok(record)
+}
+
 fn verify_update_assets(
     desktop_dir: Option<&Path>,
     tv_dir: Option<&Path>,
+    mobile_dir: Option<&Path>,
     repository: &str,
     source_sha: &str,
     notes_path: &Path,
     version_path: &Path,
 ) -> Result<()> {
-    if desktop_dir.is_none() && tv_dir.is_none() {
-        bail!("verify requires --desktop-dir and/or --tv-dir");
+    if desktop_dir.is_none() && tv_dir.is_none() && mobile_dir.is_none() {
+        bail!("verify requires --desktop-dir, --tv-dir and/or --mobile-dir");
     }
     if let Some(directory) = desktop_dir {
         verify_desktop_update(directory, repository, source_sha, notes_path, version_path)?;
     }
     if let Some(directory) = tv_dir {
         verify_tv_update(directory, repository, source_sha, notes_path, version_path)?;
+    }
+    if let Some(directory) = mobile_dir {
+        verify_mobile_update(directory, repository, source_sha, notes_path, version_path)?;
     }
     Ok(())
 }
@@ -1969,6 +2138,16 @@ fn package_command_plan(
             .unwrap_or_else(|| "arm64-v8a".to_string());
         if abi != "arm64-v8a" && abi != "x86_64" {
             bail!("HONGGUO_TV_ABI must be arm64-v8a or x86_64");
+        }
+        package.extend(["--abi".to_string(), abi]);
+    }
+    if target == Target::Mobile {
+        let abi = env::var("HONGGUO_MOBILE_ABI")
+            .ok()
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| "arm64-v8a".to_string());
+        if abi != "arm64-v8a" && abi != "x86_64" {
+            bail!("HONGGUO_MOBILE_ABI must be arm64-v8a or x86_64");
         }
         package.extend(["--abi".to_string(), abi]);
     }
@@ -2053,6 +2232,9 @@ pub fn package(args: PackageArgs) -> Result<()> {
     }
     if target == Target::Tv {
         crate::tv::package_tv_host()?;
+    }
+    if target == Target::Mobile {
+        crate::tv::package_mobile_host()?;
     }
     Ok(())
 }
@@ -2266,11 +2448,17 @@ pub fn run(args: ReleaseArgs) -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&json!({ "ok": true }))?);
             Ok(())
         }
+        ReleaseCommand::Mobile(args) => {
+            create_mobile_manifest(&args)?;
+            println!("{}", serde_json::to_string_pretty(&json!({ "ok": true }))?);
+            Ok(())
+        }
         ReleaseCommand::Verify(args) => {
             let version_path = resolve_version_file(args.version_file.as_deref());
             verify_update_assets(
                 args.desktop_dir.as_deref(),
                 args.tv_dir.as_deref(),
+                args.mobile_dir.as_deref(),
                 &args.repository,
                 &args.source_sha,
                 &args.notes,
@@ -2349,6 +2537,30 @@ mod tests {
                 sha256: "a".repeat(64),
                 kind: Some("installer".to_string()),
                 signing_identity: Some(format!("sha256:{}", policy.tv_signing_certificate_sha256)),
+            }],
+        }
+    }
+
+    fn mobile_record(policy: &ReleasePolicy, version: &str, build: u64) -> ReleaseRecord {
+        let name = mobile_apk_name(version);
+        ReleaseRecord {
+            schema_version: 1,
+            source_repository: "example/app".to_string(),
+            source_sha: "0123456789abcdef0123456789abcdef01234567".to_string(),
+            version: version.to_string(),
+            build,
+            channel: "stable".to_string(),
+            artifacts: vec![ReleaseArtifact {
+                target: "mobile-android-arm64".to_string(),
+                artifact: name.clone(),
+                url: format!("https://github.com/example/app/releases/download/v{version}/{name}"),
+                size: 4,
+                sha256: "c".repeat(64),
+                kind: Some("installer".to_string()),
+                signing_identity: Some(format!(
+                    "sha256:{}",
+                    policy.mobile_signing_certificate_sha256
+                )),
             }],
         }
     }
@@ -3473,6 +3685,63 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("versionCode"), "{error}");
+    }
+
+    #[test]
+    fn mobile_manifest_binds_its_own_identity_and_immutable_url() {
+        let policy = release_policy().unwrap();
+        assert_eq!(policy.mobile_id, "dev.hongguo.mobile");
+        assert_eq!(policy.mobile_min_sdk, 26);
+        assert_eq!(policy.mobile_abis, vec!["arm64-v8a"]);
+        let record = mobile_record(&policy, "1.2.3", 7);
+        let notes = "## 本版更新\n\n### 安装与更新\n\n- 修复更新流程。\n";
+        let manifest = mobile_manifest(&record, "example/app", &policy, notes).unwrap();
+        assert_eq!(manifest.id, policy.mobile_id);
+        assert_eq!(manifest.version, "1.2.3");
+        let android = &manifest.platforms.android;
+        assert_eq!(android.version_code, 7);
+        assert_eq!(android.package_name, policy.mobile_id);
+        assert_eq!(android.min_sdk, 26);
+        assert_eq!(android.abis, vec!["arm64-v8a"]);
+        assert_eq!(
+            android.signing_certificate_sha256,
+            policy.mobile_signing_certificate_sha256
+        );
+        assert_eq!(
+            android.url,
+            format!(
+                "https://github.com/example/app/releases/download/v1.2.3/{}",
+                mobile_apk_name("1.2.3")
+            )
+        );
+
+        let mut wrong_signer = record.clone();
+        wrong_signer.artifacts[0].signing_identity = Some(format!("sha256:{}", "b".repeat(64)));
+        assert!(mobile_manifest(&wrong_signer, "example/app", &policy, notes).is_err());
+
+        let mut wrong_target = record.clone();
+        wrong_target.artifacts[0].target = "tv-android-arm64".to_string();
+        assert!(mobile_manifest(&wrong_target, "example/app", &policy, notes).is_err());
+    }
+
+    #[test]
+    fn mobile_apk_identity_rejects_tv_package_and_signer() {
+        let policy = release_policy().unwrap();
+        let record = mobile_record(&policy, "1.2.3", 7);
+        let badging = format!(
+            "package: name='{}' versionCode='7' versionName='1.2.3'\nminSdkVersion:'26'\nnative-code: 'arm64-v8a'\n",
+            policy.mobile_id
+        );
+        let certificates = format!(
+            "Signer #1 certificate SHA-256 digest: {}\n",
+            policy.mobile_signing_certificate_sha256
+        );
+        verify_mobile_apk_identity(&badging, &certificates, &record, &policy).unwrap();
+        let tv_badging = badging.replace(&policy.mobile_id, &policy.tv_id);
+        assert!(verify_mobile_apk_identity(&tv_badging, &certificates, &record, &policy).is_err());
+        let bad_cert =
+            certificates.replace(&policy.mobile_signing_certificate_sha256, &"b".repeat(64));
+        assert!(verify_mobile_apk_identity(&badging, &bad_cert, &record, &policy).is_err());
     }
 
     #[test]

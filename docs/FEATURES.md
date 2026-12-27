@@ -4,7 +4,7 @@
 
 ## 全局规则
 
-- Desktop、TV 与 Mobile 共享业务和持久状态；`packages/app/src/mobile/` 独立组织首页／发现／片单／我的四个一级入口及二级路由，不导入 Desktop／TV 页面。Mobile 正在实现，当前覆盖和未验边界见功能台账及 [`add-mobile-app`](../openspec/changes/add-mobile-app/tasks.md)。
+- Desktop、TV 与 Mobile 共享业务和持久状态；`packages/app/src/mobile/` 独立组织首页／发现／片单／我的四个一级入口及二级路由，不导入 Desktop／TV 页面。Mobile 正在实现，已接入独立 APK／更新清单、自定义 Android 宿主与移动页面；当前覆盖和未验边界见功能台账及 [`add-mobile-app`](../openspec/changes/add-mobile-app/tasks.md)。
 - 移动端日常页面与行为回归使用 Web harness 的生产 Mobile 编排、移动主题与真实 Rust core／上游；fixture 仅覆盖失败、极值、竞态与宿主边界。Web 不支持的材质、触感、系统栏和媒体能力不得计为 Android 已验，AVD 专项通过后才使用真机最终验收。
 
 - `packages/app` 拥有页面状态、导航、请求和业务动作；`packages/ui` 只拥有控件、主题、图标和动效。`crates/core` 只拥有 DTO、wire schema 和协议常量；可执行 SPI、请求校验和错误语义在 `crates/provider-runtime`，内容、账号、媒体和持久状态分别在 `crates/provider-hongguo`、`crates/library`、`crates/media` 等实现 crate。页面不复制同类控制器。

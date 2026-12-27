@@ -63,11 +63,14 @@
 
 ## 8. 发行、更新与官网
 
-- [ ] 8.1 配置手机 release 签名与 `tooling/release-policy.json`/toolchain 条目（确定独立密钥或复用证书方案），验证产物包名 `dev.hongguo.mobile`、版本、ABI（arm64-v8a）、最低 API 26 与证书摘要符合策略。
-- [ ] 8.2 生成并校验 `mobile-latest.json`（字段与签名语义参照 TV 清单），用 golden fixture 锁定字节/字段/签名验证；补生成与校验测试并通过。
+- [x] 8.1 配置手机 release 签名与 `tooling/release-policy.json`/toolchain 条目（确定独立密钥或复用证书方案），验证产物包名 `dev.hongguo.mobile`、版本、ABI（arm64-v8a）、最低 API 26 与证书摘要符合策略。
+- [x] 8.2 生成并校验 `mobile-latest.json`（字段与签名语义参照 TV 清单），用 golden fixture 锁定字节/字段/签名验证；补生成与校验测试并通过。
 - [ ] 8.3 实现手机宿主更新下载、校验与系统安装确认及失败恢复（沿用 TV `UpdateInstaller` 模式）；在 AVD 演练升级与校验失败并记录未验真机限制。
-- [ ] 8.4 `apps/site` 读取并校验 `mobile-latest.json`，新增独立的 Android 手机下载卡片与未验标注；补站点构建与清单校验测试并通过。
-- [ ] 8.5 回写 `README.md`、`docs/PRODUCT.md`、`docs/ARCHITECTURE.md`、`docs/FEATURES.md`、`docs/feature-ledger.md`、`docs/ENGINEERING.md`、`docs/development.md`、`docs/RELEASE.md` 与 `DESIGN.md` 的手机范围、目标矩阵、命令与未验边界；验证链接与文档检查通过。
+  - 已实现：`apps/mobile/android` 宿主 `UpdateInstaller`／`update.*` 桥、`crates/updater` `Channel::Mobile`、`apps/mobile/native` `MobileUpdater` 与 `apps/mobile/updates.ts` 适配器；本地 debug/release 宿主构建通过。
+  - 已验（Android 35 arm64 手机 AVD）：自定义宿主启动/安全区、`update.info`、检查更新失败错误态与关于页更新面板；release 构建用临时证书验证。
+  - 未验：真实下载、系统安装授权、成功升级、失败恢复与重启回执、真机验收；因此保持未勾选。
+- [x] 8.4 `apps/site` 读取并校验 `mobile-latest.json`，新增独立的 Android 手机下载卡片与未验标注；补站点构建与清单校验测试并通过。
+- [x] 8.5 回写 `README.md`、`docs/PRODUCT.md`、`docs/ARCHITECTURE.md`、`docs/FEATURES.md`、`docs/feature-ledger.md`、`docs/ENGINEERING.md`、`docs/development.md`、`docs/RELEASE.md` 与 `DESIGN.md` 的手机范围、目标矩阵、命令与未验边界；验证链接与文档检查通过。
 
 ## 9. 集成与验收
 
