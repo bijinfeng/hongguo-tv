@@ -185,7 +185,8 @@ export function MobileSectionHeading(props: {
         <Button
           variant='ghost'
           size='sm'
-          style={{ paddingHorizontal: 4, gap: 2, height: 32 }}
+          style={{ paddingHorizontal: 8, gap: 2, height: 40 }}
+          hitSlop={4}
           accessibilityLabel={props.actionLabel}
           testID={props.actionTestID}
           onPress={() => props.onAction?.()}

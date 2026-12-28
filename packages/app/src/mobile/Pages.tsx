@@ -50,5 +50,12 @@ export function Pages(props: { store: Store; updates?: Updates }) {
         );
     }
   };
-  return <SharedPages store={props.store} renderRoute={renderRoute} animate />;
+  return (
+    <SharedPages
+      store={props.store}
+      renderRoute={renderRoute}
+      animate
+      backHandler={(route) => route.name === 'settings'}
+    />
+  );
 }

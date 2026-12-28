@@ -228,6 +228,115 @@ export function MobileNavBar(props: {
   );
 }
 
+/**
+ * Side navigation for phone landscape: a vertical floating glass capsule so the four tabs
+ * never cover page content or primary actions in a 390-high viewport.
+ */
+export function MobileNavRail(props: {
+  items: readonly MobileNavItem[];
+  value: string;
+  onChange: (value: string) => void;
+  accessibilityLabel: string;
+  style?: MobileNavStyle;
+  testID?: string;
+  itemTestID?: (value: string) => string;
+}) {
+  const navStyle = () => effectiveNavStyle(props.style ?? 'glass');
+  const capsuleStyle = (): ViewStyle => {
+    if (navStyle() === 'classic') {
+      return {
+        borderRadius: 32,
+        backgroundColor: mobileColor('card'),
+        borderWidth: 1,
+        borderColor: mobileColor('border'),
+        boxShadow: [
+          { x: 0, y: 10, blur: 26, spread: -12, color: mobileColor('mobile-card-shadow') },
+          { x: 0, y: 1, blur: 2, color: mobileColor('mobile-card-shadow-soft') },
+        ],
+      };
+    }
+    return mobileGlassStyle({ radius: 32, interactive: true });
+  };
+  return (
+    <View
+      testID={props.testID}
+      role='tablist'
+      accessibilityLabel={props.accessibilityLabel}
+      style={[
+        capsuleStyle(),
+        {
+          width: 64,
+          padding: 6,
+          gap: 2,
+          flexDirection: 'column',
+          alignItems: 'center',
+        },
+      ]}
+    >
+      <Each of={props.items} key={(item) => item.value}>
+        {(item) => {
+          const selected = () => item().value === props.value;
+          return (
+            <ThemeScope
+              tokens={{
+                'button-ghost-hover': mobileColor('cinema-transparent'),
+                'button-ghost-hover-foreground': selected()
+                  ? mobileColor('accent-foreground')
+                  : mobileColor('muted-foreground'),
+              }}
+            >
+              <Button
+                variant='ghost'
+                size='md'
+                role='tab'
+                selected={selected()}
+                accessibilityLabel={item().label}
+                accessibilityState={{ selected: selected() }}
+                testID={item().testID ?? props.itemTestID?.(item().value)}
+                onPress={() => {
+                  if (selected()) return;
+                  mobileHapticSelection();
+                  props.onChange(item().value);
+                }}
+                style={{
+                  width: 52,
+                  height: 60,
+                  paddingHorizontal: 0,
+                  paddingVertical: 0,
+                  gap: 4,
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 24,
+                  backgroundColor: selected() ? mobileColor('accent') : 'transparent',
+                }}
+              >
+                <Icon
+                  icon={item().icon}
+                  size={MOBILE_NAV.icon}
+                  class={selected() ? 'text-accent-foreground' : 'text-muted-foreground'}
+                />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 14,
+                    fontWeight: selected() ? 700 : 500,
+                    color: selected()
+                      ? mobileColor('accent-foreground')
+                      : mobileColor('muted-foreground'),
+                  }}
+                >
+                  {item().label}
+                </Text>
+              </Button>
+            </ThemeScope>
+          );
+        }}
+      </Each>
+    </View>
+  );
+}
+
 /** The absolute dock that places the capsule over scrolling content above the safe area. */
 export function MobileNavDock(props: {
   children?: import('nsh').JSX.Element;

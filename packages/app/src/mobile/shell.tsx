@@ -4,8 +4,9 @@ import { t } from 'nsh/i18n';
 import { Compass, House, Library, UserRound } from 'nsh-icon-lucide';
 import { Toaster } from 'nsh-ui';
 import { ConfirmDialog, ErrorToasts } from '../../../ui/src/index';
-import { MobileNavBar, MobileNavDock } from '../../../ui/src/mobile';
+import { MobileNavBar, MobileNavDock, MobileNavRail } from '../../../ui/src/mobile';
 import { type MobileTab, mobileTab } from './navigation';
+import { isLandscapePhone } from './layout';
 import { Pages } from './Pages';
 import type { Store } from '../store';
 import type { Updates } from '../updates';
@@ -34,20 +35,52 @@ export function MobileShell(props: { store: Store; updates?: Updates }) {
       <View class='flex-1 min-h-0 bg-background'>
         <Pages store={props.store} updates={props.updates} />
         <If when={showNavigation()}>
-          <MobileNavDock testID='mobile-navigation'>
-            <MobileNavBar
-              accessibilityLabel={t('mobile.navigation')}
-              style={props.store.settings.mobileNavStyle()}
-              value={mobileTab(props.store.section())}
-              onChange={(value) => select(value as MobileTab)}
-              itemTestID={(value) => `mobile-tab-${value}`}
-              items={destinations.map((item) => ({
-                value: item.value,
-                label: t(item.label),
-                icon: item.icon,
-              }))}
-            />
-          </MobileNavDock>
+          <If
+            when={isLandscapePhone()}
+            else={
+              <MobileNavDock testID='mobile-navigation'>
+                <MobileNavBar
+                  accessibilityLabel={t('mobile.navigation')}
+                  style={props.store.settings.mobileNavStyle()}
+                  value={mobileTab(props.store.section())}
+                  onChange={(value) => select(value as MobileTab)}
+                  itemTestID={(value) => `mobile-tab-${value}`}
+                  items={destinations.map((item) => ({
+                    value: item.value,
+                    label: t(item.label),
+                    icon: item.icon,
+                  }))}
+                />
+              </MobileNavDock>
+            }
+          >
+            <View
+              testID='mobile-navigation'
+              style={{
+                pointerEvents: 'box-none',
+                position: 'absolute',
+                left: 0,
+                bottom: 0,
+                zIndex: 20,
+                paddingLeft: `calc(env(safe-area-inset-left) + 14px)`,
+                paddingBottom: `calc(env(safe-area-inset-bottom) + 16px)`,
+              }}
+            >
+              <MobileNavRail
+                testID='mobile-navigation-rail'
+                accessibilityLabel={t('mobile.navigation')}
+                style={props.store.settings.mobileNavStyle()}
+                value={mobileTab(props.store.section())}
+                onChange={(value) => select(value as MobileTab)}
+                itemTestID={(value) => `mobile-tab-${value}`}
+                items={destinations.map((item) => ({
+                  value: item.value,
+                  label: t(item.label),
+                  icon: item.icon,
+                }))}
+              />
+            </View>
+          </If>
         </If>
       </View>
       <If when={isAvailable}>

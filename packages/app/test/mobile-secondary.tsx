@@ -56,8 +56,13 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
         await app.wait(350);
         await app.screenshot(`${artifacts}/rankings-filter-sheet.png`);
       }
+      await app.press('role:button[系列剧]');
       await app.press('id:rankings-filter-done');
       await app.waitFor('id:rankings-filter-sheet', { state: 'gone' });
+      await app.waitFor('id:rankings-filter-summary');
+      expect(app.texts().some((text) => text.includes('系列剧'))).toBe(true);
+      await app.press('id:rankings-filter-clear');
+      await app.waitFor('id:rankings-filter-summary', { state: 'gone' });
       await app.press('id:rankings-back');
       await app.waitFor('id:discover-scroll');
 
@@ -74,8 +79,13 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
         await app.wait(350);
         await app.screenshot(`${artifacts}/calendar-options.png`);
       }
+      await app.press('id:calendar-mode-new');
       await app.press('id:calendar-options-done');
       await app.waitFor('id:calendar-options-sheet', { state: 'gone' });
+      await app.waitFor('id:calendar-filter-summary');
+      expect(app.texts().some((text) => text.includes('新剧'))).toBe(true);
+      await app.press('id:calendar-filter-clear');
+      await app.waitFor('id:calendar-filter-summary', { state: 'gone' });
       await app.press('id:calendar-back');
       await app.waitFor('id:discover-scroll');
 
@@ -173,8 +183,10 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
       }
       await app.keyboard.press('escape');
       await app.waitFor('id:settings-provider-install', { state: 'gone' });
-      await app.press('id:settings-sub-back');
+      // System back closes the settings subpage first instead of leaving settings entirely.
+      await app.back();
       await app.waitFor('id:settings-content');
+      expect(app.shows('id:settings-sub-back')).toBe(false);
       await app.scroll('id:settings-content', 1000);
       await app.waitFor('id:settings-local-data');
       await app.press('id:settings-local-data');

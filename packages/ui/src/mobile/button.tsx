@@ -1,7 +1,7 @@
 import { Icon } from 'nsh-icon';
 import { Search } from 'nsh-icon-lucide';
 import { Button, ThemeScope, Toggle } from 'nsh-ui';
-import { type ViewProps } from 'nsh';
+import { Text, View, type ViewProps } from 'nsh';
 import { MOBILE_ICON, MOBILE_PILL, mobileColor, mobileGlassTier } from './foundation';
 import { MobileText } from './text';
 
@@ -16,9 +16,9 @@ export type MobileButtonVariant =
 export type MobileButtonSize = 'lg' | 'md' | 'sm';
 
 const BUTTON_SIZE = {
-  lg: { ui: 'lg' as const, font: 16, line: 22, icon: MOBILE_ICON.lg },
-  md: { ui: 'md' as const, font: 15, line: 21, icon: MOBILE_ICON.md },
-  sm: { ui: 'sm' as const, font: 13, line: 18, icon: MOBILE_ICON.sm },
+  lg: { ui: 'lg' as const, font: 16, line: 22, icon: MOBILE_ICON.lg, height: 48 },
+  md: { ui: 'md' as const, font: 15, line: 21, icon: MOBILE_ICON.md, height: 44 },
+  sm: { ui: 'sm' as const, font: 13, line: 18, icon: MOBILE_ICON.sm, height: 44 },
 };
 
 const PILL = { 'button-round-radius': MOBILE_PILL };
@@ -98,7 +98,9 @@ export function MobileButton(props: {
         accessibilityLabel={props.accessibilityLabel ?? props.label}
         onPress={props.onPress}
         class={props.class}
+        hitSlop={4}
         style={[
+          { height: sizeSpec().height },
           variant() === 'glass'
             ? {
               backdropFilter: GLASS_BACKDROP,
@@ -165,7 +167,7 @@ function iconButtonTokens(variant: MobileIconButtonVariant) {
   }
 }
 
-/** Circular 40/48 icon action; the label is always the accessible name. */
+/** Circular 44/48 icon action; the label is always the accessible name. */
 export function MobileIconButton(props: {
   icon: string;
   label: string;
@@ -175,9 +177,11 @@ export function MobileIconButton(props: {
   disabled?: boolean;
   testID?: string;
   class?: string;
+  badge?: number;
 }) {
   const variant = () => props.variant ?? 'plain';
   const size = () => props.size ?? 'md';
+  const side = () => size() === 'lg' ? 48 : 44;
   const uiVariant = () => {
     if (variant() === 'plain') return 'ghost' as const;
     if (variant() === 'cream') return 'secondary' as const;
@@ -185,7 +189,7 @@ export function MobileIconButton(props: {
   };
   const iconSize = () =>
     size() === 'sm' ? MOBILE_ICON.sm : size() === 'lg' ? MOBILE_ICON.xl : MOBILE_ICON.lg;
-  return (
+  const control = (
     <ThemeScope tokens={iconButtonTokens(variant())}>
       <Button
         variant={uiVariant()}
@@ -195,30 +199,68 @@ export function MobileIconButton(props: {
         disabled={props.disabled}
         testID={props.testID}
         class={props.class}
-        accessibilityLabel={props.label}
+        accessibilityLabel={props.badge
+          ? `${props.label} (${props.badge})`
+          : props.label}
+        hitSlop={4}
         onPress={props.onPress}
-        style={variant() === 'glass'
-          ? {
-            backdropFilter: GLASS_BACKDROP,
-            ...(mobileGlassTier() === 'system'
-              ? {
-                glassEffect: 'regular interactive' as const,
-                glassTintColor: mobileColor('mobile-player-glass-tint-color'),
-              }
-              : {
-                boxShadow: [{
-                  x: 0,
-                  y: 8,
-                  blur: 20,
-                  color: mobileColor('mobile-player-glass-shadow-soft'),
-                }],
-              }),
-          }
-          : undefined}
+        style={[
+          variant() === 'glass'
+            ? {
+              backdropFilter: GLASS_BACKDROP,
+              ...(mobileGlassTier() === 'system'
+                ? {
+                  glassEffect: 'regular interactive' as const,
+                  glassTintColor: mobileColor('mobile-player-glass-tint-color'),
+                }
+                : {
+                  boxShadow: [{
+                    x: 0,
+                    y: 8,
+                    blur: 20,
+                    color: mobileColor('mobile-player-glass-shadow-soft'),
+                  }],
+                }),
+            }
+            : undefined,
+          { width: side(), height: side(), paddingHorizontal: 0, paddingVertical: 0 },
+        ]}
       >
         <Icon icon={props.icon} size={iconSize()} />
       </Button>
     </ThemeScope>
+  );
+  if (!props.badge) return control;
+  return (
+    <View class='relative'>
+      {control}
+      <View
+        class='absolute items-center justify-center'
+        style={{
+          top: -1,
+          right: -1,
+          minWidth: 20,
+          height: 20,
+          paddingHorizontal: 4,
+          borderRadius: MOBILE_PILL,
+          borderWidth: 2,
+          borderColor: mobileColor('background'),
+          backgroundColor: mobileColor('primary'),
+          pointerEvents: 'none',
+        }}
+      >
+        <Text
+          style={{
+            color: mobileColor('primary-foreground'),
+            fontSize: 12,
+            lineHeight: 16,
+            fontWeight: 700,
+          }}
+        >
+          {String(props.badge)}
+        </Text>
+      </View>
+    </View>
   );
 }
 
@@ -265,6 +307,8 @@ export function MobileChip(props: {
         disabled={props.disabled}
         testID={props.testID}
         accessibilityLabel={props.label}
+        hitSlop={4}
+        style={{ height: 40, paddingHorizontal: 16 }}
         onChange={() => props.onPress?.()}
         labelStyle={{
           fontSize: 13,
@@ -284,6 +328,7 @@ export function MobileSearchPill(props: {
   onPress: () => void;
   testID?: string;
   accessibilityLabel?: string;
+  compact?: boolean;
 }) {
   return (
     <ThemeScope
@@ -301,9 +346,10 @@ export function MobileSearchPill(props: {
         accessibilityLabel={props.accessibilityLabel ?? props.placeholder}
         onPress={props.onPress}
         class='w-full'
+        hitSlop={4}
         style={{
-          height: 48,
-          paddingHorizontal: 16,
+          height: props.compact ? 44 : 48,
+          paddingHorizontal: props.compact ? 14 : 16,
           gap: 10,
           justifyContent: 'flex-start',
           backgroundColor: mobileColor('secondary'),
@@ -351,8 +397,9 @@ export function MobileTextButton(props: {
         expanded={props.expanded}
         testID={props.testID}
         accessibilityLabel={props.accessibilityLabel ?? props.label}
+        hitSlop={4}
         onPress={props.onPress}
-        style={{ paddingHorizontal: 8, paddingVertical: 0, height: 32 }}
+        style={{ paddingHorizontal: 10, paddingVertical: 0, height: 40 }}
         labelStyle={{
           fontSize: 13,
           lineHeight: 18,

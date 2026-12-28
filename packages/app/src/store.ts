@@ -132,6 +132,7 @@ export function createStore(
   let playerCheckpoint: (() => void) | undefined;
   let playerBack: (() => void) | undefined;
   let calendarBack: (() => boolean) | undefined;
+  let settingsBack: (() => boolean) | undefined;
   let playerCommand: ((command: PlaybackCommand) => void) | undefined;
   // Listen for the app lifetime so a command on a browse page cannot queue for a future player.
   if (subscribePlayerCommands) {
@@ -209,6 +210,8 @@ export function createStore(
     registerProviderSync,
   );
   const handleCalendarBack = () => activePage('calendar') && (calendarBack?.() ?? false);
+  const handleSettingsBack = () =>
+    nav.routes().at(-1)?.name === 'settings' && (settingsBack?.() ?? false);
   let searchSource: Section = 'home';
   let categorySource: { restore: () => void; key: string } | undefined;
   let searchReturn: (() => void) | undefined;
@@ -592,6 +595,7 @@ export function createStore(
     handleCalendarBack,
     back() {
       cancelWatch();
+      if (handleSettingsBack()) return;
       const preflight = resolveBackPreflight({
         calendarBack: handleCalendarBack,
         playing,
@@ -661,6 +665,13 @@ export function createStore(
       calendarBack = handler;
       return () => {
         if (calendarBack === handler) calendarBack = undefined;
+      };
+    },
+    /** A settings subpage consumes system back before the settings route itself pops. */
+    registerSettingsBack(handler: () => boolean) {
+      settingsBack = handler;
+      return () => {
+        if (settingsBack === handler) settingsBack = undefined;
       };
     },
     registerPlayerCommand(handler: (command: PlaybackCommand) => void) {

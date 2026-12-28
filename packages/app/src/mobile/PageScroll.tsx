@@ -1,5 +1,6 @@
 import { cleanup, effect, type JSX, Scroll, type ScrollRef, View } from 'nsh';
 import type { scrollPagination } from '../browse-pagination';
+import { isLandscapePhone } from './layout';
 
 export function PageScroll(props: {
   testID?: string;
@@ -12,6 +13,8 @@ export function PageScroll(props: {
   refreshing?: boolean;
   onRefresh?: () => void;
   onScrollSettled?: () => void;
+  /** Root tab page in landscape: inset for the floating side rail instead of bottom chrome. */
+  rail?: boolean;
 }) {
   let scroll: ScrollRef | undefined;
   let frame = 0;
@@ -24,12 +27,23 @@ export function PageScroll(props: {
     cancelAnimationFrame(frame);
     scroll?.scrollTo({ y: 0, animated: false });
   });
-  const contentStyle = () => ({
-    paddingHorizontal: 20,
-    paddingTop: 4,
-    paddingBottom: 138,
-    gap: props.gap ?? 22,
-  });
+  const contentStyle = () => {
+    if (isLandscapePhone()) {
+      return {
+        paddingLeft: props.rail ? 96 : 20,
+        paddingRight: 20,
+        paddingTop: props.rail ? 14 : 10,
+        paddingBottom: props.rail ? 14 : 24,
+        gap: props.gap ?? 12,
+      };
+    }
+    return {
+      paddingHorizontal: 20,
+      paddingTop: 4,
+      paddingBottom: 138,
+      gap: props.gap ?? 22,
+    };
+  };
   return (
     <Scroll
       ref={(ref) => {

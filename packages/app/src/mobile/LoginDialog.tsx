@@ -114,7 +114,8 @@ export function LoginDialog(props: LoginDialogProps) {
               variant='ghost'
               disabled={props.blocked || !props.phoneAllowed}
               testID='account-existing-code'
-              style={{ height: 34 }}
+              hitSlop={4}
+              style={{ height: 40 }}
               onPress={() => void props.flow.useExistingCode()}
             >
               <Text

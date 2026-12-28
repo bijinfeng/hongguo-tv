@@ -1,9 +1,10 @@
-import { Scroll, signal, View, windowSize } from 'nsh';
+import { fontScale, Scroll, signal, View, windowSize } from 'nsh';
 import { t } from 'nsh/i18n';
 import { RefreshCw } from 'nsh-icon-lucide';
 import { Notice } from '../../../ui/src/index';
 import {
   MobileBrand,
+  MobileChoiceChips,
   MobileContinueCard,
   MobileHeroCard,
   MobileIconButton,
@@ -11,6 +12,7 @@ import {
   MobileSearchPill,
   MobileSectionHeading,
   MobileSectionTabs,
+  MobileText,
 } from '../../../ui/src/mobile';
 import { BrowsePaginationTail } from '../LoadMore';
 import { browsePagination } from '../browse-pagination';
@@ -18,7 +20,9 @@ import { CatalogFailure, createHomeCatalogSection } from '../pages/home/CatalogS
 import { ContinueFailure, createContinueRail } from '../pages/home/ContinueSection';
 import { dramaIdentity } from '../content-identity';
 import { dramaTitle } from '../content-labels';
+import type { LibraryItem } from '../pages/History';
 import { PageScroll } from './PageScroll';
+import { isLandscapePhone } from './layout';
 import type { Store } from '../store';
 
 export function Home(props: { store: Store }) {
@@ -40,79 +44,215 @@ export function Home(props: { store: Store }) {
       ? t('home.hero.continueEpisode', { episode: resume.episode })
       : t('mobile.home.hero.play');
   };
+  const columns = () => isLandscapePhone() ? 4 : fontScale() > 1.1 ? 2 : 3;
+  const gridGap = () => isLandscapePhone() ? 12 : 10;
   const cardWidth = () => {
     const width = gridWidth();
-    return width > 0 ? (width - 20) / 3 : '31.5%' as const;
+    if (width <= 0) return columns() === 2 ? '48%' : '31.5%';
+    const count = columns();
+    return (width - gridGap() * (count - 1)) / count;
   };
   const channels = () => section.catalog.choices('category_dim_theme');
   const channelValue = () =>
     section.catalog.selection().category_dim_theme ?? channels()[0]?.value ?? '';
-  return (
-    <PageScroll
-      testID='home-scroll'
-      resetKey={section.collection()}
-      onScrollSettled={() => capture?.()}
-      refreshing={section.catalog.loading() && !!section.catalog.data()}
-      onRefresh={section.retry}
-    >
+  const changeChannel = (value: string) => {
+    section.catalog.change('category_dim_theme', value);
+    props.store.noteFocusIntent();
+  };
+  const refreshCatalog = () => {
+    props.store.noteFocusIntent();
+    section.retry();
+  };
+  const heroRail = (landscapeMode: boolean) => (
+    <If when={heroSlides().length > 0}>
+      <View
+        class='w-full'
+        onLayout={({ bounds }) => {
+          if (bounds.size.width > 0) heroWidth.set(bounds.size.width);
+        }}
+      >
+        <Scroll
+          horizontal
+          pagingEnabled
+          testID='home-hero-rail'
+          class='w-full'
+          contentStyle={{ flexDirection: 'row' }}
+          onScroll={({ offset }) => {
+            const width = heroWidth();
+            if (width <= 0) return;
+            const index = Math.round(offset.x / width);
+            heroIndex.set(Math.max(0, Math.min(heroSlides().length - 1, index)));
+          }}
+        >
+          <Each of={heroSlides()} key={(item) => dramaIdentity(item)}>
+            {(item) => {
+              const index = () => heroSlides().indexOf(item());
+              return (
+                <View style={{ width: heroWidth() }}>
+                  <MobileHeroCard
+                    testID={index() === 0 ? 'home-hero' : `home-hero-${item().series_id}`}
+                    title={dramaTitle(item().title)}
+                    cover={section.cover(item())}
+                    kicker={t('mobile.home.hero.kicker')}
+                    count={heroCount(item())}
+                    meta={heroMeta(item())}
+                    dots={heroSlides().length}
+                    activeDot={heroIndex()}
+                    primaryLabel={heroPrimaryLabel(item())}
+                    detailLabel={t('library.action.viewDetails')}
+                    primaryTestID={index() === 0
+                      ? 'home-hero-watch'
+                      : `home-hero-watch-${item().series_id}`}
+                    detailTestID={index() === 0
+                      ? 'home-hero-detail'
+                      : `home-hero-detail-${item().series_id}`}
+                    landscape={landscapeMode}
+                    onPrimary={() => props.store.watch(item(), () => {})}
+                    onDetail={() => props.store.open(item(), () => {})}
+                  />
+                </View>
+              );
+            }}
+          </Each>
+        </Scroll>
+      </View>
+    </If>
+  );
+  const continueCard = (entry: () => LibraryItem, compact: boolean) => {
+    const tile = rail.tile(entry);
+    const progress = () =>
+      tile.known()
+        ? Math.min(100, (tile.position() / Math.max(1, tile.duration() ?? 1)) * 100)
+        : 0;
+    return (
+      <MobileContinueCard
+        title={tile.title()}
+        cover={tile.cover()}
+        meta={tile.subtitle()}
+        progress={progress()}
+        compact={compact}
+        onPress={() => tile.resume(() => {})}
+        testID={tile.testID()}
+        accessibilityLabel={tile.accessibilityLabel()}
+      />
+    );
+  };
+  const posterGrid = () => (
+    <If when={section.hasPosters()}>
+      <View
+        testID='home-catalog-grid'
+        class='flex-row flex-wrap'
+        style={{ columnGap: gridGap(), rowGap: 16 }}
+        onLayout={({ bounds }) => {
+          gridWidth.set(bounds.size.width);
+          capture?.();
+        }}
+      >
+        <Each of={section.items()} key={(item) => dramaIdentity(item)}>
+          {(item) => (
+            <MobilePosterCard
+              title={dramaTitle(item().title)}
+              cover={section.cover(item())}
+              caption={section.caption(item())}
+              width={cardWidth()}
+              testID={`home-poster-${item().series_id}`}
+              onPress={() => section.open(item(), () => {})}
+            />
+          )}
+        </Each>
+      </View>
+    </If>
+  );
+  const paginationTail = () => (
+    <BrowsePaginationTail
+      paging={paging}
+      testID='home-catalog-more'
+      focusGuard={props.store.focusGuard}
+    />
+  );
+  const landscapeLayout = () => (
+    <>
+      <View class='flex-row items-center' style={{ gap: 14, height: 44 }}>
+        <MobileBrand name={t('mobile.brand')} />
+        <View class='flex-1 min-w-0'>
+          <MobileSearchPill
+            compact
+            testID='mobile-search'
+            placeholder={t('mobile.search.placeholder')}
+            onPress={() => props.store.navigate('search')}
+          />
+        </View>
+      </View>
+      <View class='flex-row' style={{ gap: 14, height: 292 }}>
+        <View class='min-w-0' style={{ flex: 1.42 }}>{heroRail(true)}</View>
+        <View class='min-w-0' style={{ flex: 1, gap: 6 }}>
+          <If when={rail.status() === 'ready'}>
+            <View style={{ gap: 6 }} testID='home-continue'>
+              <MobileSectionHeading
+                title={t('home.continue.title')}
+                actionLabel={t('mobile.home.all')}
+                onAction={rail.showAll}
+              />
+              <View style={{ gap: 8 }}>
+                <Each
+                  of={rail.entries().slice(0, 2)}
+                  key={(entry) => dramaIdentity(entry.drama)}
+                >
+                  {(entry) => continueCard(entry, true)}
+                </Each>
+              </View>
+            </View>
+          </If>
+          <If when={section.filtersReady() && channels().length > 0}>
+            <View style={{ gap: 7 }}>
+              <View class='flex-row items-center justify-between'>
+                <MobileText role='body' weight='semibold'>{t('mobile.home.channels')}</MobileText>
+                <MobileIconButton
+                  icon={RefreshCw}
+                  label={t('mobile.home.refresh')}
+                  variant='plain'
+                  size='sm'
+                  testID='home-refresh'
+                  onPress={refreshCatalog}
+                />
+              </View>
+              <MobileChoiceChips
+                singleRow
+                accessibilityLabel={t('category.dimension.theme')}
+                value={channelValue()}
+                onChange={changeChannel}
+                testID='home-channels'
+                options={channels().map((choice) => ({
+                  value: choice.value,
+                  label: choice.title,
+                }))}
+              />
+            </View>
+          </If>
+        </View>
+      </View>
+      <If when={rail.status() === 'failed'}>
+        <ContinueFailure rail={rail} />
+      </If>
+      <If when={section.failed()}>
+        <CatalogFailure section={section} />
+      </If>
+      <If when={section.empty()}>
+        <Notice message={section.emptyMessage()} />
+      </If>
+      {posterGrid()}
+      {paginationTail()}
+    </>
+  );
+  const portraitLayout = () => (
+    <>
       <MobileBrand name={t('mobile.brand')} />
       <MobileSearchPill
         testID='mobile-search'
         placeholder={t('mobile.search.placeholder')}
         onPress={() => props.store.navigate('search')}
       />
-      <If when={heroSlides().length > 0}>
-        <View
-          class='w-full'
-          onLayout={({ bounds }) => {
-            if (bounds.size.width > 0) heroWidth.set(bounds.size.width);
-          }}
-        >
-          <Scroll
-            horizontal
-            pagingEnabled
-            testID='home-hero-rail'
-            class='w-full'
-            contentStyle={{ flexDirection: 'row' }}
-            onScroll={({ offset }) => {
-              const width = heroWidth();
-              if (width <= 0) return;
-              const index = Math.round(offset.x / width);
-              heroIndex.set(Math.max(0, Math.min(heroSlides().length - 1, index)));
-            }}
-          >
-            <Each of={heroSlides()} key={(item) => dramaIdentity(item)}>
-              {(item) => {
-                const index = () => heroSlides().indexOf(item());
-                return (
-                  <View style={{ width: heroWidth() }}>
-                    <MobileHeroCard
-                      testID={index() === 0 ? 'home-hero' : `home-hero-${item().series_id}`}
-                      title={dramaTitle(item().title)}
-                      cover={section.cover(item())}
-                      kicker={t('mobile.home.hero.kicker')}
-                      count={heroCount(item())}
-                      meta={heroMeta(item())}
-                      dots={heroSlides().length}
-                      activeDot={heroIndex()}
-                      primaryLabel={heroPrimaryLabel(item())}
-                      detailLabel={t('library.action.viewDetails')}
-                      primaryTestID={index() === 0
-                        ? 'home-hero-watch'
-                        : `home-hero-watch-${item().series_id}`}
-                      detailTestID={index() === 0
-                        ? 'home-hero-detail'
-                        : `home-hero-detail-${item().series_id}`}
-                      onPrimary={() => props.store.watch(item(), () => {})}
-                      onDetail={() => props.store.open(item(), () => {})}
-                    />
-                  </View>
-                );
-              }}
-            </Each>
-          </Scroll>
-        </View>
-      </If>
+      {heroRail(false)}
       <If when={rail.status() === 'ready'}>
         <View style={{ gap: 10 }} testID='home-continue'>
           <MobileSectionHeading
@@ -134,24 +274,7 @@ export function Home(props: { store: Store }) {
             }}
           >
             <Each of={rail.entries()} key={(entry) => dramaIdentity(entry.drama)}>
-              {(entry) => {
-                const tile = rail.tile(entry);
-                const progress = () =>
-                  tile.known()
-                    ? Math.min(100, (tile.position() / Math.max(1, tile.duration() ?? 1)) * 100)
-                    : 0;
-                return (
-                  <MobileContinueCard
-                    title={tile.title()}
-                    cover={tile.cover()}
-                    meta={tile.subtitle()}
-                    progress={progress()}
-                    onPress={() => tile.resume(() => {})}
-                    testID={tile.testID()}
-                    accessibilityLabel={tile.accessibilityLabel()}
-                  />
-                );
-              }}
+              {(entry) => continueCard(entry, false)}
             </Each>
           </Scroll>
         </View>
@@ -165,10 +288,7 @@ export function Home(props: { store: Store }) {
             <MobileSectionTabs
               accessibilityLabel={t('category.dimension.theme')}
               value={channelValue()}
-              onChange={(value) => {
-                section.catalog.change('category_dim_theme', value);
-                props.store.noteFocusIntent();
-              }}
+              onChange={changeChannel}
               testID='home-channels'
               items={channels().map((choice) => ({
                 value: choice.value,
@@ -182,10 +302,7 @@ export function Home(props: { store: Store }) {
             variant='soft'
             size='sm'
             testID='home-refresh'
-            onPress={() => {
-              props.store.noteFocusIntent();
-              section.retry();
-            }}
+            onPress={refreshCatalog}
           />
         </View>
       </If>
@@ -195,35 +312,23 @@ export function Home(props: { store: Store }) {
       <If when={section.empty()}>
         <Notice message={section.emptyMessage()} />
       </If>
-      <If when={section.hasPosters()}>
-        <View
-          testID='home-catalog-grid'
-          class='flex-row flex-wrap'
-          style={{ columnGap: 10, rowGap: 16 }}
-          onLayout={({ bounds }) => {
-            gridWidth.set(bounds.size.width);
-            capture?.();
-          }}
-        >
-          <Each of={section.items()} key={(item) => dramaIdentity(item)}>
-            {(item) => (
-              <MobilePosterCard
-                title={dramaTitle(item().title)}
-                cover={section.cover(item())}
-                caption={section.caption(item())}
-                width={cardWidth()}
-                testID={`home-poster-${item().series_id}`}
-                onPress={() => section.open(item(), () => {})}
-              />
-            )}
-          </Each>
-        </View>
+      {posterGrid()}
+      {paginationTail()}
+    </>
+  );
+  return (
+    <PageScroll
+      testID='home-scroll'
+      rail
+      gap={isLandscapePhone() ? 10 : 22}
+      resetKey={section.collection()}
+      onScrollSettled={() => capture?.()}
+      refreshing={section.catalog.loading() && !!section.catalog.data()}
+      onRefresh={section.retry}
+    >
+      <If when={isLandscapePhone()} else={portraitLayout()}>
+        {() => landscapeLayout()}
       </If>
-      <BrowsePaginationTail
-        paging={paging}
-        testID='home-catalog-more'
-        focusGuard={props.store.focusGuard}
-      />
     </PageScroll>
   );
 }

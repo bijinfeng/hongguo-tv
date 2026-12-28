@@ -181,7 +181,7 @@ export function MobileSegmented(props: {
               testID={option().testID}
               disabled={option().disabled}
               class='flex-1'
-              style={{ height: 34, paddingHorizontal: 4, borderRadius: 10 }}
+              style={{ height: 44, paddingHorizontal: 4, borderRadius: 10 }}
               labelStyle={{ fontSize: 13, lineHeight: 18, fontWeight: 600 }}
             >
               {option().label}
@@ -207,6 +207,8 @@ export function MobileSectionTabs(props: {
   onChange: (value: string) => void;
   accessibilityLabel: string;
   testID?: string;
+  /** How tabs that don't fit are reached: horizontal scroll or a More menu. */
+  overflow?: 'scroll' | 'menu' | 'visible';
   class?: string;
 }) {
   return (
@@ -235,13 +237,14 @@ export function MobileSectionTabs(props: {
           variant='line'
           size='md'
           accessibilityLabel={props.accessibilityLabel}
-          overflow='scroll'
+          overflow={props.overflow ?? 'scroll'}
         >
           <Each of={props.items} key={(item) => item.value}>
             {(item) => (
               <TabsTrigger
                 value={item().value}
                 count={item().count}
+                textValue={item().label}
                 testID={item().testID}
                 labelStyle={{ fontSize: 15, lineHeight: 21 }}
               >
@@ -421,9 +424,12 @@ export function MobileSettingRow(props: {
     </View>
   );
   const trailing = (
-    <View class='flex-row items-center shrink-0' style={{ gap: 6 }}>
+    <View
+      class='flex-row items-center justify-end'
+      style={{ gap: 6, minWidth: 0, maxWidth: '58%' }}
+    >
       <If when={props.value !== undefined}>
-        <MobileText role='meta' tone='muted'>{props.value}</MobileText>
+        <MobileText role='meta' tone='muted' lines={2} align='end'>{props.value}</MobileText>
       </If>
       {props.trailing}
     </View>
@@ -554,7 +560,7 @@ export function MobileEpisodeButton(props: {
         selected={props.selected}
         accessibilityLabel={props.label}
         onPress={props.onPress}
-        style={{ paddingHorizontal: 0, height: 40 }}
+        style={{ paddingHorizontal: 0, height: 44 }}
         labelStyle={{
           fontSize: 13.5,
           lineHeight: 18,
@@ -576,10 +582,16 @@ export function MobileEmpty(props: {
   actionLabel?: string;
   onAction?: () => void;
   actionTestID?: string;
+  /** Landscape rail pages give the empty state the remaining viewport height. */
+  minHeight?: number;
   testID?: string;
 }) {
   return (
-    <Empty testID={props.testID} class='flex-1'>
+    <Empty
+      testID={props.testID}
+      class='flex-1'
+      style={props.minHeight ? { minHeight: props.minHeight, justifyContent: 'center' } : undefined}
+    >
       <EmptyHeader>
         <EmptyMedia variant='icon'>
           <Icon icon={props.icon} size={28} />
@@ -594,7 +606,7 @@ export function MobileEmpty(props: {
           <MobileButton
             label={props.actionLabel!}
             onPress={() => props.onAction?.()}
-            size='sm'
+            size='lg'
             testID={props.actionTestID}
           />
         </EmptyContent>
@@ -637,7 +649,12 @@ export function MobilePlayerGlassButton(props: {
         accessibilityLabel={props.label}
         onPress={props.onPress}
         class='shrink-0'
+        hitSlop={4}
         style={{
+          width: 44,
+          height: 44,
+          paddingHorizontal: 0,
+          paddingVertical: 0,
           backdropFilter: 'blur(24px) saturate(1.75)',
           ...(mobileGlassTier() === 'system'
             ? {

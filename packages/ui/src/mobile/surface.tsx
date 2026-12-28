@@ -71,9 +71,18 @@ export function MobileSheet(props: {
   footer?: JSX.Element;
   children?: JSX.Element;
 }) {
+  const landscape = () => {
+    const size = windowSize();
+    return size.width > size.height && size.height < 560;
+  };
+  const sheetWidth = () => Math.min(680, windowSize().width - 24);
   const maxContentHeight = () => {
-    const available = windowSize().height * 0.72 - (props.footer ? 148 : 102);
-    return Math.max(150, available);
+    const size = windowSize();
+    const total = landscape() ? size.height - 20 : size.height * 0.72;
+    const chrome = props.footer
+      ? (landscape() ? 140 : 148)
+      : (landscape() ? 96 : 102);
+    return Math.max(150, total - chrome);
   };
   return (
     <Sheet
@@ -87,17 +96,28 @@ export function MobileSheet(props: {
         showCloseButton={false}
         style={[
           mobileGlassStyle({ radius: MOBILE_RADIUS.sheet, tone: props.tone }),
-          {
-            left: 10,
-            right: 10,
-            bottom: 10,
-            width: 'auto',
-            paddingLeft: 18,
-            paddingRight: 18,
-            paddingTop: 8,
-            paddingBottom: 22,
-            maxHeight: '72%',
-          },
+          landscape()
+            ? {
+              left: (windowSize().width - sheetWidth()) / 2,
+              bottom: 10,
+              width: sheetWidth(),
+              paddingLeft: 18,
+              paddingRight: 18,
+              paddingTop: 6,
+              paddingBottom: 14,
+              maxHeight: 'calc(100% - 20px)',
+            }
+            : {
+              left: 10,
+              right: 10,
+              bottom: 10,
+              width: 'auto',
+              paddingLeft: 18,
+              paddingRight: 18,
+              paddingTop: 8,
+              paddingBottom: 22,
+              maxHeight: '72%',
+            },
         ]}
         overlayStyle={{ backgroundColor: mobileColor('mobile-scrim') }}
       >

@@ -1,4 +1,4 @@
-import { appInfo, signal, View } from 'nsh';
+import { appInfo, cleanup, signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { ChevronRight } from 'nsh-icon-lucide';
@@ -71,6 +71,11 @@ export function Settings(props: {
       />
     );
   }
+  cleanup(props.store.registerSettingsBack(() => {
+    if (!subpage()) return false;
+    subpage.set(undefined);
+    return true;
+  }));
   const hasDiagnostics = visibleSettingsPanels().some((panel) => panel.id === 'diagnostics');
   const main = (
     <PageScroll testID='settings-content' gap={20}>
