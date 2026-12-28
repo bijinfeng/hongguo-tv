@@ -105,7 +105,7 @@ export function MobileSheet(props: {
               paddingRight: 18,
               paddingTop: 6,
               paddingBottom: 14,
-              maxHeight: 'calc(100% - 20px)',
+              maxHeight: windowSize().height - 20,
             }
             : {
               left: 10,
