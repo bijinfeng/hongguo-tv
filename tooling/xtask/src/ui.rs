@@ -136,27 +136,27 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool, mock_updates:
     };
     let shell = r#"<View class="flex-1 min-h-0 bg-background">
   <View testID="preview-toolbar" class="flex-row flex-wrap items-center justify-between gap-4 px-4 py-2 border-b border-border">
-    <Tabs value={{surface()}} onChange={{({{value}}) => surface.set(value)}}>
+    <Tabs value={surface()} onChange={({value}) => surface.set(value)}>
       <TabsList size="sm" accessibilityLabel="预览内容">
         <TabsTrigger value="pages" testID="preview-pages">页面</TabsTrigger>
         <TabsTrigger value="business" testID="preview-business">业务组合</TabsTrigger>
       </TabsList>
     </Tabs>
     <View class="flex-row flex-wrap items-center gap-3">
-      <Tabs value={{product()}} onChange={{({{value}}) => {{setTheme({{cssVars:(value==='tv'?tvTheme:value==='mobile'?mobileTheme:desktopTheme).cssVars}});product.set(value as 'desktop'|'tv'|'mobile');}}}}>
+      <Tabs value={product()} onChange={({value}) => {setTheme({cssVars:(value==='tv'?tvTheme:value==='mobile'?mobileTheme:desktopTheme).cssVars});product.set(value as 'desktop'|'tv'|'mobile');}}>
         <TabsList size="sm" role="radiogroup" accessibilityLabel="产品布局">
           <TabsTrigger value="desktop" testID="preview-product-desktop">桌面</TabsTrigger>
           <TabsTrigger value="tv" testID="preview-product-tv">TV</TabsTrigger>
           <TabsTrigger value="mobile" testID="preview-product-mobile">手机</TabsTrigger>
         </TabsList>
       </Tabs>
-      <Button size="sm" variant="outline" onPress={{() => setColorScheme(colorScheme()==='light'?'dark':'light')}}>{{colorScheme()==='light'?'深色':'浅色'}}</Button>
+      <Button size="sm" variant="outline" onPress={() => setColorScheme(colorScheme()==='light'?'dark':'light')}>{colorScheme()==='light'?'深色':'浅色'}</Button>
     </View>
   </View>
-  <Each of={{[product()]}} key={{(value) => value}}>{{(value) => <View class="flex-1 min-h-0" style={{{{width: value()==='mobile'?390:'100%',maxWidth:'100%',alignSelf:'center'}}}}>
-    <View class={{surface()==='pages'?'flex-1 min-h-0':'hidden'}}><PreviewApp target={{value()}} /></View>
-    <View class={{surface()==='business'?'flex-1 min-h-0':'hidden'}}><BusinessGallery target={{value()}} /></View>
-  </View>}}</Each>
+  <Each of={[product()]} key={(value) => value}>{(value) => <View class="flex-1 min-h-0" style={{width: value()==='mobile'?390:'100%',maxWidth:'100%',alignSelf:'center'}}>
+    <View class={surface()==='pages'?'flex-1 min-h-0':'hidden'}><PreviewApp target={value()} /></View>
+    <View class={surface()==='business'?'flex-1 min-h-0':'hidden'}><BusinessGallery target={value()} /></View>
+  </View>}</Each>
 </View>"#
     .to_string();
     let mount_body = if show_remote {
