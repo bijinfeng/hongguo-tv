@@ -30,7 +30,7 @@ Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不�
 各端界面预览走 `apps/harness`（浏览器里跑同一份产品代码）；Desktop／TV 状态和行为回归默认 headless，Mobile 日常页面与行为回归使用 NSH Web，截图也走 Web。日常验证不依赖 Android SDK、adb、AVD 或真机。Mobile 正在实现，命令入口不代表流程已通过；`cargo xtask package --target mobile` 会构建 `apps/mobile/android` 自定义手机宿主（需 JDK 17／Android SDK／NDK，可用 `HONGGUO_MOBILE_BUILD_TYPE=release` 与 `HONGGUO_MOBILE_ABI`），原生能力按需在手机 AVD 专项验证，真机只用于最终验收。
 
 ```sh
-cargo xtask ui preview              # 真实 Rust core；可切换桌面／TV 与浅深主题，切到 TV 启用遥控器
+cargo xtask ui preview              # 真实 Rust core；可切换桌面／TV 与浅深主题，切到 TV 启用遥控器，内置 mock 更新流程
 cargo xtask ui test                 # Desktop／TV headless，Mobile Web；真实 Rust API
 cargo xtask ui test --filter 日期   # 只跑名称匹配的用例
 cargo xtask ui test --target desktop --filter 观看记录 # 只验桌面相关行为
@@ -53,7 +53,7 @@ cargo xtask dev --target tv         # 真实 TV 宿主
 cargo xtask api                     # 单独启动 loopback Rust API
 ```
 
-`cargo xtask ui preview`、`ui test` 与 `ui capture` 都构建并启动 loopback Rust API，配置宿主 URL 的精确 Origin，退出时一并停止。产品页读取当前真实上游数据；真实上游失败必须显示错误，不回退合成数据。只有失败、极值、竞态等边界用例显式注入网络桩，这些用例通过不能替代真实流程验收。预览中的业务组合样例是组件板，不是产品页数据。预览切到 TV 时自动显示可关闭的遥控器浮层，支持方向、OK、返回和媒体键；它不随产品浅深主题换肤，也不参与测试或截图。`ui test` 与 `ui capture` 分别使用独立 `.local/data/ui-test`／`.local/data/ui-capture`，启动前清空，避免写入开发数据。不同预览端口使用独立的生成目录；`--port` 默认 8798。`ui test` 无需 Chromium 或 WASM 工具链，报告在 `artifacts/ui/headless/<target>/`；`ui capture` 显式生成 Web 截图至 `artifacts/ui/web/<target>/`，不重跑共享行为套件。指定浏览器使用 `ui capture --browser /path/to/chromium`，manifest 记录路径和版本；无效路径直接失败，不切换浏览器。截图是效果审阅材料，不作为 CI 门禁，也不能代表原生宿主的渲染结果。
+`cargo xtask ui preview`、`ui test` 与 `ui capture` 都构建并启动 loopback Rust API，配置宿主 URL 的精确 Origin，退出时一并停止。产品页读取当前真实上游数据；真实上游失败必须显示错误，不回退合成数据。只有失败、极值、竞态等边界用例显式注入网络桩，这些用例通过不能替代真实流程验收。预览中的业务组合样例是组件板，不是产品页数据。预览切到 TV 时自动显示可关闭的遥控器浮层，支持方向、OK、返回和媒体键；它不随产品浅深主题换肤，也不参与测试或截图。`ui preview` 注入仅预览可见的 mock 更新器（模拟 `0.1.18` → `0.1.19`），按真实更新控制器走检查、下载、保存、暂存／安装、权限、重启和本版公告；自动更新仍由真实的“自动更新”设置控制，“何时显示更新内容”也仍由真实的设置控制，可切换关闭、更新前和更新后查看更新说明与公告，刷新预览可回到未更新状态重新走流程。`ui test` 与 `ui capture` 不注入该 mock。`ui test` 与 `ui capture` 分别使用独立 `.local/data/ui-test`／`.local/data/ui-capture`，启动前清空，避免写入开发数据。不同预览端口使用独立的生成目录；`--port` 默认 8798。`ui test` 无需 Chromium 或 WASM 工具链，报告在 `artifacts/ui/headless/<target>/`；`ui capture` 显式生成 Web 截图至 `artifacts/ui/web/<target>/`，不重跑共享行为套件。指定浏览器使用 `ui capture --browser /path/to/chromium`，manifest 记录路径和版本；无效路径直接失败，不切换浏览器。截图是效果审阅材料，不作为 CI 门禁，也不能代表原生宿主的渲染结果。
 
 `cargo xtask dev` 只启动真实包内 Rust 或真实 loopback API；`--data` 与本地合成服务切换已移除。Web 统一用 `cargo xtask ui preview`，原生统一用 `cargo xtask dev --target desktop|tv`。
 

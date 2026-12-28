@@ -87,20 +87,23 @@ fn page_entry(origin: &str, product: Target) -> String {
     )
 }
 
-fn preview_entry(origin: &str, product: Target, show_remote: bool) -> String {
+fn preview_entry(origin: &str, product: Target, show_remote: bool, mock_updates: bool) -> String {
     let origin = serde_json::to_string(origin).expect("origin JSON string");
     let theme = match product {
         Target::Tv => "tvTheme",
         Target::Mobile => "mobileTheme",
         _ => "desktopTheme",
     };
-    let nsh_imports = if show_remote {
-        "host, mount, signal, View, colorScheme, setColorScheme, setTheme"
-    } else {
-        "mount, signal, View, colorScheme, setColorScheme, setTheme"
-    };
+    let host_import = if show_remote { "host, " } else { "" };
+    let nsh_imports =
+        format!("{host_import}mount, signal, View, colorScheme, setColorScheme, setTheme");
     let remote_import = if show_remote {
         "import { PreviewRemote } from './preview-remote.tsx';\n"
+    } else {
+        ""
+    };
+    let mock_import = if mock_updates {
+        "import { createUpdateMock } from '../../../../packages/app/test/updates-mock.ts';\n"
     } else {
         ""
     };
@@ -109,8 +112,29 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool) -> String {
     } else {
         ""
     };
-    let shell = format!(
-        r#"<View class="flex-1 min-h-0 bg-background">
+    let preview_app = if mock_updates {
+        format!(
+            r#"function PreviewApp(props: {{ target: 'desktop'|'tv'|'mobile' }}) {{
+  const mock = createUpdateMock(props.target);
+  return (
+    <Each of={{[mock.run()]}} key={{(value) => value}}>
+      {{() => (
+        <App target={{props.target}} logoMark={{logo}} updates={{mock.adapter}}{app_props} />
+      )}}
+    </Each>
+  );
+}}
+"#
+        )
+    } else {
+        format!(
+            r#"function PreviewApp(props: {{ target: 'desktop'|'tv'|'mobile' }}) {{
+  return <App target={{props.target}} logoMark={{logo}}{app_props} />;
+}}
+"#
+        )
+    };
+    let shell = r#"<View class="flex-1 min-h-0 bg-background">
   <View testID="preview-toolbar" class="flex-row flex-wrap items-center justify-between gap-4 px-4 py-2 border-b border-border">
     <Tabs value={{surface()}} onChange={{({{value}}) => surface.set(value)}}>
       <TabsList size="sm" accessibilityLabel="预览内容">
@@ -118,7 +142,7 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool) -> String {
         <TabsTrigger value="business" testID="preview-business">业务组合</TabsTrigger>
       </TabsList>
     </Tabs>
-    <View class="flex-row items-center gap-3">
+    <View class="flex-row flex-wrap items-center gap-3">
       <Tabs value={{product()}} onChange={{({{value}}) => {{setTheme({{cssVars:(value==='tv'?tvTheme:value==='mobile'?mobileTheme:desktopTheme).cssVars}});product.set(value as 'desktop'|'tv'|'mobile');}}}}>
         <TabsList size="sm" role="radiogroup" accessibilityLabel="产品布局">
           <TabsTrigger value="desktop" testID="preview-product-desktop">桌面</TabsTrigger>
@@ -130,11 +154,11 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool) -> String {
     </View>
   </View>
   <Each of={{[product()]}} key={{(value) => value}}>{{(value) => <View class="flex-1 min-h-0" style={{{{width: value()==='mobile'?390:'100%',maxWidth:'100%',alignSelf:'center'}}}}>
-    <View class={{surface()==='pages'?'flex-1 min-h-0':'hidden'}}><App target={{value()}} logoMark={{logo}}{app_props} /></View>
+    <View class={{surface()==='pages'?'flex-1 min-h-0':'hidden'}}><PreviewApp target={{value()}} /></View>
     <View class={{surface()==='business'?'flex-1 min-h-0':'hidden'}}><BusinessGallery target={{value()}} /></View>
   </View>}}</Each>
 </View>"#
-    );
+    .to_string();
     let mount_body = if show_remote {
         format!(
             "mount(() => [\n  {shell},\n  <If when={{product() === 'tv'}}>\n    <PreviewRemote />\n  </If>,\n]);\n"
@@ -147,7 +171,7 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool) -> String {
 import {{Button, Tabs, TabsList, TabsTrigger}} from 'nsh-ui';
 import {{BusinessGallery}} from '../../../../packages/ui/dev/BusinessGallery.tsx';
 import {{App}} from '../../../../packages/app/test/TargetApp.tsx';
-import {{configureClient}} from '../../../../packages/core-client/src/index.ts';
+{mock_import}import {{configureClient}} from '../../../../packages/core-client/src/index.ts';
 {remote_import}import logo from './logo.png';
 import desktopTheme from './desktop-theme.json';
 import tvTheme from './tv-theme.json';
@@ -156,7 +180,7 @@ configureClient({origin});
 setTheme({{cssVars: {theme}.cssVars}});
 const product = signal<'desktop'|'tv'|'mobile'>('{}');
 const surface = signal('pages');
-{mount_body}"#,
+{preview_app}{mount_body}"#,
         product.as_str()
     )
 }
@@ -526,6 +550,7 @@ fn prepare_project(
     api: &CoreApi,
     product: Target,
     preview_remote: bool,
+    mock_updates: bool,
     include_rust: bool,
 ) -> Result<()> {
     let origin = api.origin.as_str();
@@ -637,7 +662,7 @@ fn prepare_project(
     }
     write_text(
         &project.join("Preview.tsx"),
-        &preview_entry(origin, product, preview_remote),
+        &preview_entry(origin, product, preview_remote, mock_updates),
     )?;
     write_text(
         &project.join("SuitePreview.tsx"),
@@ -732,7 +757,7 @@ fn preview(args: UiRunArgs) -> Result<()> {
     let data_dir = root().join(".local/data/rust");
     let api = start_core_api(&origin, &data_dir, false)?;
     let project = project_directory("preview", product, port);
-    if let Err(error) = prepare_project(&project, &api, product, true, false) {
+    if let Err(error) = prepare_project(&project, &api, product, true, true, false) {
         drop(api);
         return Err(error);
     }
@@ -817,7 +842,7 @@ fn tests(args: UiTestArgs) -> Result<()> {
             fs::remove_dir_all(&artifacts)?;
         }
         fs::create_dir_all(&artifacts)?;
-        prepare_project(&project, &api, product, false, true)?;
+        prepare_project(&project, &api, product, false, false, true)?;
         clear_test_files(&project)?;
         let mut entries = vec![
             ("Pages".to_string(), pages_test_entry(product)),
@@ -910,7 +935,7 @@ fn capture(args: UiCaptureArgs) -> Result<()> {
             fs::remove_dir_all(&artifacts)?;
         }
         fs::create_dir_all(&artifacts)?;
-        prepare_project(&project, &api, product, false, true)?;
+        prepare_project(&project, &api, product, false, false, true)?;
         clear_test_files(&project)?;
         let mut entries = sweep_test_entries(product, &artifacts);
         entries.push((
@@ -1133,20 +1158,32 @@ mod tests {
         assert!(page.contains("../../../../packages/app/src/desktop/index.ts"));
         assert!(page.contains("../../../../packages/core-client/src/index.ts"));
         assert!(!page.contains("@hongguo/"));
-        let preview = preview_entry("http://127.0.0.1:1", Target::Tv, true);
+        let preview = preview_entry("http://127.0.0.1:1", Target::Tv, true, true);
         assert!(preview.contains("../../../../packages/ui/dev/BusinessGallery.tsx"));
         assert!(preview.contains("../../../../packages/app/test/TargetApp.tsx"));
+        assert!(preview.contains("../../../../packages/app/test/updates-mock.ts"));
         assert!(preview.contains("signal<'desktop'|'tv'|'mobile'>('tv')"));
         assert!(preview.contains("import { PreviewRemote } from './preview-remote.tsx';"));
+        assert!(preview.contains("createUpdateMock(props.target)"));
+        assert!(preview.contains("updates={mock.adapter}"));
+        assert!(!preview.contains("preview-update-reset"));
+        assert!(!preview.contains("preview-update-fail"));
+        assert!(!preview.contains("模拟失败"));
+        assert!(!preview.contains("重置更新"));
         assert!(
             preview.contains(
                 "subscribePlayerCommands={(receive) => host.on('player-command', receive)}"
             )
         );
         assert!(preview.contains("<If when={product() === 'tv'}>"));
-        let plain_preview = preview_entry("http://127.0.0.1:1", Target::Desktop, false);
+        let plain_preview = preview_entry("http://127.0.0.1:1", Target::Desktop, false, false);
         assert!(!plain_preview.contains("PreviewRemote"));
         assert!(!plain_preview.contains("subscribePlayerCommands"));
+        assert!(!plain_preview.contains("createUpdateMock"));
+        assert!(!plain_preview.contains("updates-mock"));
+        assert!(!plain_preview.contains("updates={mock.adapter}"));
+        assert!(!plain_preview.contains("preview-update-reset"));
+        assert!(!plain_preview.contains("preview-update-fail"));
         assert!(!preview.contains("@hongguo/"));
         for (_, source) in shared_test_entries(Target::Desktop, true) {
             assert!(!source.contains("@hongguo/"));
