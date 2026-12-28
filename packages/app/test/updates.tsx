@@ -98,7 +98,7 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.waitFor('text:phase:checking');
     expect(app.texts().some((value) => value.includes('check-2'))).toBe(true);
   });
-  test('desktop stages a checked update so quitting installs it and an early restart stays optional', async () => {
+  test('desktop installs and restarts a checked update in one press without a downloaded status', async () => {
     const app = await open(entry, {
       host: { params: { preview: 'updates', desktop: true } },
       clock: {},
@@ -110,19 +110,22 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.waitFor('text:phase:downloading');
     await app.press('完成下载');
     await app.waitFor('text:phase:ready');
+    // No "downloaded" status: the primary action itself is "install and restart".
+    expect(app.shows('下载完成')).toBe(false);
+    expect(app.shows('更新已下载，可以安装')).toBe(false);
+    expect(app.shows('id:update-inline-status')).toBe(false);
+    expect(app.shows('label:安装并重启')).toBe(true);
     await app.press('id:navigation-primary-update');
     await app.waitFor('text:phase:saveError');
     await app.press('允许保存');
     await app.press('id:navigation-primary-update');
-    await app.waitFor('text:phase:staged');
-    // The staged state reads from row status and its own explanation; neither offers a way back.
-    expect(app.shows('更新已校验；退出应用时安装，下次打开即为新版本。')).toBe(true);
-    // A staged update is already promised: no second check, no second install.
+    // One press stages the verified package and requests the restart in the same operation.
+    await app.waitFor('text:phase:installing');
+    expect(app.texts().some((value) => value.includes(',install,restart'))).toBe(true);
+    expect(app.texts().some((value) => value.includes('staged'))).toBe(false);
+    // An installing update is already promised: no second check, no second install.
     await app.press('重复检查');
     expect(app.texts().some((value) => value.includes('check-2'))).toBe(false);
-    await app.press('id:navigation-primary-update');
-    await app.waitFor('text:phase:installing');
-    expect(app.texts().some((value) => value.includes('restart'))).toBe(true);
     await app.press('实际版本匹配');
     await app.wait(800);
     await app.waitFor('text:phase:success');
@@ -136,12 +139,14 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.waitFor('text:phase:ready');
     await app.press('允许保存');
     await app.press('id:navigation-primary-update');
-    await app.waitFor('text:phase:staged');
-    await app.press('id:navigation-primary-update');
+    // The one press still stages; only the immediate restart fails, so the update remains
+    // promised for the next quit and the row says so.
     await app.waitUntil(() =>
       app.texts().some((value) => value.includes('更新仍会在退出应用后完成'))
     );
     expect(app.shows('text:phase:staged')).toBe(true);
+    expect(app.texts().some((value) => value.includes(',install,restart'))).toBe(true);
+    expect(app.shows('label:立即重启更新')).toBe(true);
   });
   test('an update that never took effect is shown once instead of the latest state', async () => {
     const app = await open(entry, {
@@ -247,43 +252,66 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await corrupt.press('完成下载');
     await corrupt.waitFor('text:phase:ready');
   });
-  test('desktop About hosts updates; download progress replaces the action without a progress bar', async () => {
+  test('desktop About hosts updates; download progress and release-note timing stay inline', async () => {
     const app = await open(entry, { host: { params: { preview: 'updates' } }, clock: {} });
     await startCheck(app);
     await app.waitFor('id:settings-about');
     await app.press('完成检查');
     await app.waitFor('text:phase:available');
+    // The default "after" timing reserves the notes for the completed announcement.
+    expect(app.shows('id:release-notes')).toBe(false);
     expect(app.shows('id:navigation-primary-update')).toBe(true);
     await app.press('id:navigation-primary-update');
     await app.waitFor('text:phase:downloading');
     await app.waitFor('id:update-inline-status');
     await app.waitFor('id:update-inline-facts');
     const autoUpdate = app.layout('id:settings-auto-updates-row')!;
+    const timingRow = app.layout('id:settings-update-content-timing-row')!;
     const facts = app.layout('id:update-inline-facts')!;
     const updatesDivider = app.layout('id:settings-about-updates-divider')!;
     const website = app.layout('id:settings-about-website-row')!;
+    expect(timingRow.y + timingRow.height).toBeLessThanOrEqual(autoUpdate.y);
     expect(autoUpdate.y + autoUpdate.height).toBeLessThanOrEqual(facts.y);
     expect(facts.y + facts.height).toBeLessThanOrEqual(updatesDivider.y);
     expect(updatesDivider.y + updatesDivider.height).toBeLessThanOrEqual(website.y);
+    // Switching to "before update" shows the notes inside the facts with horizontal padding.
+    await app.press('id:settings-update-content-timing');
+    await app.press('更新前');
+    await app.waitFor('id:release-notes');
+    const notes = app.layout('id:release-notes')!;
+    expect(notes.x).toBe(facts.x + space('md'));
+    expect(facts.x + facts.width - (notes.x + notes.width)).toBeGreaterThanOrEqual(space('md'));
+    expect(app.spanStyle('id:release-notes >> text:修复播放体验').fontSize).toBe(14);
+    expect(app.texts().includes('本版更新')).toBe(false);
     expect(app.texts().some((value) => value.includes('正在下载'))).toBe(true);
     expect(app.shows('id:update-cancel-download')).toBe(true);
     expect(app.shows('id:navigation-primary-update')).toBe(false);
     expect(app.shows('label:更新下载进度')).toBe(false);
+    // "Off" removes the notes from the inline facts.
+    await app.press('id:settings-update-content-timing');
+    await app.press('关闭');
+    await app.waitFor('id:release-notes', { state: 'gone' });
   });
   test('desktop About places the auto-update preference between the version and website rows', async () => {
     const app = await open(entry, {
       host: { params: { preview: 'updates', desktop: true } },
       clock: {},
     });
+    await app.waitFor('id:settings-update-content-timing-row');
     await app.waitFor('id:settings-auto-updates-row');
     await app.waitFor('id:settings-about-updates-divider');
     expect(app.shows('id:update-inline-facts')).toBe(false);
     const rows = [
       'settings-about-version-row',
+      'settings-update-content-timing-row',
       'settings-auto-updates-row',
       'settings-about-website-row',
     ].map((id) => app.layout(`id:${id}`)!);
-    const dividers = ['settings-about-version-divider', 'settings-about-updates-divider']
+    const dividers = [
+      'settings-about-version-divider',
+      'settings-update-content-timing-divider',
+      'settings-about-updates-divider',
+    ]
       .map((id) => app.layout(`id:${id}`)!);
     expect(rows.every(Boolean)).toBe(true);
     expect(dividers.every(Boolean)).toBe(true);
@@ -312,7 +340,8 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     const events = app.texts().find((value) => value.startsWith('check-1')) ?? '';
     expect(events).toContain('check-1,download,save,install');
     expect(events).not.toContain('restart');
-    expect(app.shows('更新已校验；退出应用时安装，下次打开即为新版本。')).toBe(true);
+    expect(app.shows('退出应用后完成更新')).toBe(false);
+    expect(app.shows('更新已校验；退出应用时安装，下次打开即为新版本。')).toBe(false);
     await app.press('id:navigation-primary-update');
     await app.waitFor('text:phase:installing');
     expect(app.texts().some((value) => value.includes('restart'))).toBe(true);
@@ -471,10 +500,19 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     const app = await open(entry, {
       width: 1440,
       height: 1080,
-      host: { params: { preview: 'updates', presentation: true, desktop: true } },
+      host: {
+        params: {
+          preview: 'updates',
+          presentation: true,
+          desktop: true,
+          contentTiming: 'before',
+        },
+      },
       clock: {},
     });
     await app.waitFor('播放体验');
+    expect(app.spanStyle('id:release-notes >> text:修复播放恢复与选集体验。').fontSize).toBe(14);
+    expect(app.texts().includes('本版更新')).toBe(false);
     expect(app.shows('修复播放恢复与选集体验。')).toBe(true);
     expect(app.shows('安装与更新')).toBe(true);
     expect(app.shows('提升下载稳定性。')).toBe(true);
@@ -495,6 +533,8 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.waitFor('id:desktop-update-announcement');
     await app.waitFor('播放体验');
     expect(app.shows('修复播放恢复与选集体验。')).toBe(true);
+    expect(app.texts().includes('本版更新')).toBe(false);
+    expect(app.texts().includes('新版本已经安装完成。以下是这次更新值得注意的变化。')).toBe(false);
     // The installed release is announced once; no check-mark entry is left in the rail.
     expect(app.shows('id:desktop-update-entry')).toBe(false);
     await app.press('稍后再看');
@@ -548,45 +588,66 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     expect(shortStart!.clipped).toBe(false);
     expect(shortStart!.y + shortStart!.height).toBeLessThan(520);
   });
-  test('desktop updates keep background downloads, cancellation and restart separate', async () => {
+  test('desktop sidebar opens Settings About for a checked update', async () => {
     const app = await open(entry, {
-      host: { params: { preview: 'updates', appRoot: true, sidebar: true } },
+      host: {
+        params: { preview: 'updates', appRoot: true, sidebar: true, desktop: true },
+      },
+      storage: {
+        [SETTINGS_STORAGE_KEY]: JSON.stringify({
+          updateContentTiming: 'before',
+        }),
+      },
       clock: {},
     });
     await app.waitFor('text:phase:checking');
     await app.press('完成检查');
     await app.waitFor('text:phase:downloading');
+    await app.waitFor('id:desktop-update-entry');
+    expect(app.shows('id:desktop-update-dialog')).toBe(false);
     await app.press('id:desktop-update-entry');
-    await app.waitFor('id:desktop-update-dialog');
-    await app.waitFor('id:desktop-update-progress');
-    expect(app.shows('id:desktop-update-cancel')).toBe(true);
-    expect(app.shows('label:更新下载进度')).toBe(false);
-    await app.keyboard.press('escape');
-    await app.waitFor('id:desktop-update-dialog', { state: 'gone' });
-    expect(app.shows('text:phase:downloading')).toBe(true);
-    await app.press('id:desktop-update-entry');
-    await app.press('id:desktop-update-cancel');
-    await app.waitFor('text:phase:available');
-    await app.waitFor('已取消下载');
-    expect(app.shows('重新下载')).toBe(true);
-    await app.press('重新下载');
-    await app.waitFor('text:phase:downloading');
-    await app.keyboard.press('escape');
-    await app.waitFor('id:desktop-update-dialog', { state: 'gone' });
-    await app.press('完成下载');
-    await app.waitFor('text:phase:staged');
-    await app.waitFor('更新已就绪');
-    expect(app.shows('稍后')).toBe(true);
-    expect(app.shows('立即重启')).toBe(true);
-    await app.press('稍后');
-    await app.waitFor('id:desktop-update-dialog', { state: 'gone' });
-    const events = app.texts().find((value) => value.startsWith('check-1')) ?? '';
-    expect(events).not.toContain('restart');
-    await app.press('id:desktop-update-entry');
-    await app.waitFor('更新已就绪');
-    await app.press('立即重启');
-    await app.waitFor('text:phase:installing');
-    expect(app.texts().some((value) => value.includes('restart'))).toBe(true);
+    // The status row lands on the About panel of Settings instead of opening an update dialog.
+    await app.waitFor('text:settings:about');
+    expect(app.shows('id:desktop-update-dialog')).toBe(false);
+    // The sidebar entry lands on About with the checked release notes shown before updating.
+    await app.waitFor('id:release-notes');
+    expect(app.shows('id:desktop-update-dialog')).toBe(false);
+  });
+  test('completed announcements follow the saved update-content timing', async () => {
+    const announced = (timing: string) =>
+      open(entry, {
+        host: {
+          params: {
+            preview: 'updates',
+            appRoot: true,
+            sidebar: true,
+            updated: true,
+            announcement: true,
+          },
+        },
+        storage: {
+          [SETTINGS_STORAGE_KEY]: JSON.stringify({
+            autoUpdate: false,
+            updateContentTiming: timing,
+          }),
+        },
+        clock: {},
+      });
+    const after = await announced('after');
+    await after.waitFor('id:desktop-update-announcement');
+    await after.waitFor('播放体验');
+    expect(after.texts().includes('本版更新')).toBe(false);
+    await after.press('稍后再看');
+    await after.waitFor('id:desktop-update-announcement', { state: 'gone' });
+    after.dispose();
+
+    for (const timing of ['off', 'before']) {
+      const app = await announced(timing);
+      await app.waitFor('text:phase:success');
+      await app.wait(200);
+      expect(app.shows('id:desktop-update-announcement')).toBe(false);
+      app.dispose();
+    }
   });
   test('desktop sidebar keeps the update row above the account anchor inside the rail', async () => {
     const app = await open(entry, {
@@ -629,7 +690,7 @@ export function registerUpdateTests(entry = './Preview.tsx') {
       expect(updateBadge.height).toBe(badgeSide);
       expect(updateBadge.x).toBe(navigation!.x + space('xs'));
       expect(updateBadge.y + updateBadge.height / 2).toBe(update!.y + update!.height / 2);
-      const updateLabel = app.layout('id:desktop-update-entry >> text:下载完成')!;
+      const updateLabel = app.layout('id:desktop-update-entry >> text:安装并重启')!;
       expect(updateLabel.x).toBe(updateBadge.x + updateBadge.width + space('xs'));
       const navLabel = app.layout('id:nav-home >> text:发现')!;
       const navGlyphSide = navLabel.x - navigation!.x - space('xs') - space('xs');

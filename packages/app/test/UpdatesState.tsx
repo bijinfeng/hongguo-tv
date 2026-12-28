@@ -30,6 +30,7 @@ function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params
   let permissionGranted = false;
   let installStarted = false;
   let installed = false;
+  const updated = params.announcement === true || params.updated === true;
   let announcementSeen = params.announcementSeen === true;
   const example = {
     version: '1.1.0',
@@ -53,7 +54,6 @@ function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params
         initialized = true;
         throw new Error('初始化失败');
       }
-      const updated = params.announcement === true;
       return {
         version: updated ? '1.1.0' : '1.0.0',
         supported: !params.unsupported,
@@ -61,7 +61,7 @@ function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params
         installed: updated || params.installed === true,
         interrupted: params.interrupted === true,
         update: params.ready ? example : undefined,
-        announcement: updated
+        announcement: params.announcement === true
           ? { version: '1.1.0', notes: example.notes, seen: announcementSeen }
           : undefined,
       };
@@ -188,14 +188,12 @@ function configureFixtureTransport() {
 }
 
 /** The same surface the desktop Settings About tab renders, with a real settings store. */
-function AboutUpdatesFixture(props: { updates: Updates }) {
-  configureFixtureTransport();
-  const store = createStore('desktop');
+function AboutUpdatesFixture(props: { updates: Updates; store: Store }) {
   return (
     <SettingsAbout
       updates={props.updates}
       updateAction={<UpdateInlineActions updates={props.updates} />}
-      updateSettings={<DesktopSettingsUpdates store={store} updates={props.updates} />}
+      updateSettings={<DesktopSettingsUpdates store={props.store} updates={props.updates} />}
     />
   );
 }
@@ -206,7 +204,20 @@ export function UpdatesStateFixture() {
   if (host.params.appRoot) return <UpdatesAppRootFixture />;
   const visible = signal(true);
   const fixture = createUpdateAdapterFixture(host.params.desktop === true, host.params);
-  const updates = createUpdates(fixture.adapter, fixture.prepare);
+  configureFixtureTransport();
+  const store = createStore('desktop');
+  // A fixture-supplied timing overrides the store only for the presentation check.
+  const contentTiming = () =>
+    host.params.contentTiming === 'off'
+      ? 'off'
+      : host.params.contentTiming === 'before'
+      ? 'before'
+      : host.params.contentTiming === 'after'
+      ? 'after'
+      : store.settings.updateContentTiming();
+  const updates = createUpdates(fixture.adapter, fixture.prepare, {
+    updateContentTiming: contentTiming,
+  });
   // The native screenshot host opens at available; keep that presentation fixture check-only.
   if (host.params.presentation) {
     effect(() => {
@@ -312,7 +323,7 @@ export function UpdatesStateFixture() {
               contentStyle={{ padding: 40, alignItems: 'flex-start', gap: 24 }}
             >
               <View class='w-full gap-6' style={{ maxWidth: 800 }}>
-                <AboutUpdatesFixture updates={updates} />
+                <AboutUpdatesFixture updates={updates} store={store} />
               </View>
             </Scroll>
           }
@@ -356,6 +367,11 @@ function UpdatesAppContent(props: {
       </If>
       <View class='flex-1 gap-3 p-6'>
         <Text testID='state'>{`phase:${props.updates.phase()}`}</Text>
+        <Text testID='route'>
+          {`${props.store.nav.routes().at(-1)?.name}:${
+            (props.store.nav.routes().at(-1) as { panel?: string } | undefined)?.panel ?? ''
+          }`}
+        </Text>
         <Text testID='events'>{props.fixture.events().join(',')}</Text>
         <Text testID='auto-update'>{`auto:${props.store.settings.autoUpdate()}`}</Text>
         <If

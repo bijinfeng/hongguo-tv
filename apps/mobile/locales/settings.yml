@@ -276,6 +276,22 @@ settings.updates.check:
   zh: "检查更新"
   en: "Check for updates"
 
+settings.updates.contentTiming:
+  zh: "何时显示更新内容"
+  en: "When to show update notes"
+
+settings.updates.contentTimingOff:
+  zh: "关闭"
+  en: "Off"
+
+settings.updates.contentTimingBefore:
+  zh: "更新前"
+  en: "Before update"
+
+settings.updates.contentTimingAfter:
+  zh: "更新后"
+  en: "After update"
+
 settings.about.title:
   zh: "关于"
   en: "About"

@@ -2,6 +2,7 @@ import { cleanup, effect, signal, untracked } from 'nsh';
 import type { TranslationKey } from 'nsh/i18n';
 import { errorMessage } from './error-messages';
 import { type LocalizedText, resolveText, text } from './i18n';
+import type { UpdateContentTiming } from './settings';
 
 export interface AppUpdate {
   version: string;
@@ -69,6 +70,8 @@ export type UpdatePhase =
 export interface UpdateOptions {
   /** Automatic updates are a saved preference; enabled versions download and install themselves. */
   autoUpdate?: () => boolean;
+  /** Release notes appear before an update, after it, or never. */
+  updateContentTiming?: () => UpdateContentTiming;
 }
 
 /** One controller per app root; navigating away never starts another operation. */
@@ -92,6 +95,7 @@ export function createUpdates(
   let autoDriving = false;
   let poll: ReturnType<typeof setTimeout> | undefined;
   const autoUpdateEnabled = () => !closed && (options.autoUpdate?.() ?? false);
+  const contentTiming = (): UpdateContentTiming => options.updateContentTiming?.() ?? 'after';
   const failureCopy = (
     reason: unknown,
     fallback: TranslationKey = 'updates.error.generic',
@@ -217,17 +221,28 @@ export function createUpdates(
       return;
     }
     phase.set('staging');
+    let state: InstallState;
     try {
-      const state = await adapter.install();
-      if (!closed) {
-        phase.set(state);
-        polling();
-      }
+      state = await adapter.install();
     } catch (reason) {
       fail('installError', reason, 'updates.error.installFailed');
-    } finally {
       busy = false;
+      return;
     }
+    if (closed) {
+      busy = false;
+      return;
+    }
+    phase.set(state);
+    // A desktop install the user asked for finishes in the same click: stage, then restart.
+    // Automatic runs stop at the staged update so the restart stays the user's decision.
+    if (state === 'staged' && !auto && adapter.restart) {
+      busy = false;
+      await restart();
+      return;
+    }
+    polling();
+    busy = false;
   };
   /**
    * Drive the automatic path through download, save and install. A failure or cancellation
@@ -336,6 +351,7 @@ export function createUpdates(
     error: () => resolveText(errorState()),
     announcement,
     downloadCancelled,
+    canRestart: !!adapter.restart,
     check,
     download,
     install: () => install(false),
@@ -347,6 +363,7 @@ export function createUpdates(
       await download();
     },
     canCancel: !!adapter.cancel,
+    contentTiming,
     cancel() {
       if (phase() !== 'downloading' || !adapter.cancel) return;
       cancelled = true;

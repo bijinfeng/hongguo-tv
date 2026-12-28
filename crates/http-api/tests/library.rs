@@ -37,7 +37,7 @@ impl Fixture {
 }
 impl Drop for Fixture {
     fn drop(&mut self) {
-        drop(std::mem::replace(&mut self.app, Router::new()));
+        drop(std::mem::take(&mut self.app));
         let _ = std::fs::remove_dir_all(&self.dir);
     }
 }

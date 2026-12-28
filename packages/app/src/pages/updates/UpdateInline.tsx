@@ -22,6 +22,9 @@ import type { Updates } from '../../updates';
 const errorPhases = ['checkError', 'downloadError', 'saveError', 'installError'];
 
 function inlineStatus(state: Updates): string {
+  // The row's own action carries these phases: "install and restart" once downloaded, and
+  // "restart" once staged; a second line of status words would only repeat the button.
+  if (state.phase() === 'staged' || state.phase() === 'ready') return '';
   if (state.phase() === 'downloading') {
     const received = state.received();
     const total = state.total();
@@ -45,7 +48,7 @@ function inlineAction(state: Updates) {
     };
   }
   if (isUpdateBusy(state.phase())) return undefined;
-  return updatePrimaryAction(state.phase(), false);
+  return updatePrimaryAction(state.phase(), false, state.canRestart);
 }
 
 /**
@@ -127,17 +130,22 @@ export function UpdateInlineActions(props: { updates: Updates; focusGuard?: () =
 export function UpdateInlineFacts(props: { updates: Updates }) {
   const state = props.updates;
   const toastErrors = useErrorToast(state.error);
+  // "Before update" keeps the notes in About; "after" reserves them for the completed
+  // announcement, and "off" hides them from both surfaces.
+  const notes = () => state.contentTiming() === 'before' ? state.update()?.notes : undefined;
+  const packageSize = () =>
+    ['available', 'ready'].includes(state.phase()) && !!state.update()?.size;
   const visible = () =>
-    ['downloading', 'cancelling', 'staged', 'interrupted'].includes(state.phase())
+    ['downloading', 'cancelling', 'interrupted'].includes(state.phase())
     || (!toastErrors && !!state.error())
     || (state.phase() === 'installError' && !!state.update())
-    || !!state.update()?.notes
-    || (['available', 'ready'].includes(state.phase()) && !!state.update()?.size);
+    || !!notes()
+    || packageSize();
   return (
     <If when={visible()}>
       <View
         class='gap-4'
-        style={{ paddingVertical: space('md') }}
+        style={{ paddingVertical: space('md'), paddingHorizontal: space('md') }}
         testID='update-inline-facts'
       >
         <If when={['downloading', 'cancelling'].includes(state.phase())}>
@@ -151,11 +159,6 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
         <If when={!toastErrors && state.error()}>
           <UiText role='body' tone='error'>
             {state.error()}
-          </UiText>
-        </If>
-        <If when={state.phase() === 'staged'}>
-          <UiText role='meta' tone='muted'>
-            {t('updates.inline.stagedHint')}
           </UiText>
         </If>
         <If when={state.phase() === 'interrupted'}>
@@ -177,17 +180,14 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
             </Button>
           </View>
         </If>
-        <If
-          when={state.update()?.notes
-            || (['available', 'ready'].includes(state.phase()) && state.update()?.size)}
-        >
+        <If when={notes() || packageSize()}>
           <View class='flex-row flex-wrap items-start justify-between gap-4'>
-            <If when={state.update()?.notes}>
+            <If when={notes()}>
               <View class='flex-1 min-w-0 gap-2'>
-                <ReleaseNotes notes={state.update()?.notes} />
+                <ReleaseNotes notes={notes()} hideHeading />
               </View>
             </If>
-            <If when={['available', 'ready'].includes(state.phase()) && state.update()?.size}>
+            <If when={packageSize()}>
               <UiText role='meta' tone='muted'>
                 {t('updates.inline.packageSize', { size: updateSizeText(state.update()!.size!) })}
               </UiText>

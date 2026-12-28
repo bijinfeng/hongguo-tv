@@ -168,6 +168,7 @@ export interface UpdatePrimaryAction {
 export function updatePrimaryAction(
   phase: UpdatePhase,
   tv: boolean,
+  restartable = false,
 ): UpdatePrimaryAction | undefined {
   switch (phase) {
     case 'available':
@@ -184,14 +185,22 @@ export function updatePrimaryAction(
       };
     case 'ready':
       return {
-        label: tv ? t('updates.action.installUpdate') : t('updates.action.prepareInstall'),
+        label: tv
+          ? t('updates.action.installUpdate')
+          : restartable
+          ? t('updates.action.installAndRestart')
+          : t('updates.action.prepareInstall'),
         variant: 'primary',
         run: (state) => void state.install(),
       };
     case 'installError':
     case 'saveError':
       return {
-        label: tv ? t('updates.action.installAgain') : t('updates.action.retryInstall'),
+        label: tv
+          ? t('updates.action.installAgain')
+          : restartable
+          ? t('updates.action.installAndRestart')
+          : t('updates.action.retryInstall'),
         variant: 'primary',
         run: (state) => void state.install(),
       };

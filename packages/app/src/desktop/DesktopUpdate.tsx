@@ -13,7 +13,6 @@ import {
 } from 'nsh-ui';
 import {
   controlMetrics,
-  formatDownloadBytes,
   radius,
   scrollFade,
   space,
@@ -21,7 +20,7 @@ import {
   textSize,
   UiText,
 } from '../../../ui/src/index';
-import { isUpdateBusy, updatePrimaryAction, updateTitles } from '../updates-flow';
+import { updateTitles } from '../updates-flow';
 import { ReleaseNotes } from '../pages/updates/ReleaseNotes';
 
 import type { UpdatePhase, Updates } from '../updates';
@@ -43,37 +42,17 @@ const operationPhases: readonly UpdatePhase[] = [
   'installError',
 ];
 
-const dialogLeads: Partial<Record<UpdatePhase, () => string>> = {
-  available: () => t('updates.lead.available'),
-  downloading: () => t('updates.lead.downloading'),
-  cancelling: () => t('updates.lead.cancelling'),
-  ready: () => t('updates.lead.ready'),
-  saving: () => t('updates.lead.saving'),
-  staging: () => t('updates.lead.staging'),
-  staged: () => t('updates.lead.staged'),
-  installing: () => t('updates.lead.installing'),
-  permission: () => t('updates.lead.permission'),
-  manual: () => t('updates.lead.manual'),
-  interrupted: () => t('updates.lead.interrupted'),
-  downloadError: () => t('updates.lead.downloadError'),
-  saveError: () => t('updates.lead.saveError'),
-  installError: () => t('updates.lead.installError'),
-};
-
 const title = (state: Updates) => {
   const phase = state.phase();
   if (phase === 'available' && state.downloadCancelled()) {
     return t('updates.title.cancelledDownload');
   }
-  if (phase === 'ready') return t('updates.title.downloaded');
-  if (phase === 'staged') return t('updates.title.staged');
+  // A downloaded or staged update is one click from restarting; name the action, not a status.
+  if (phase === 'ready') return t('updates.action.installAndRestart');
+  if (phase === 'staged') {
+    return state.error() ? updateTitles.staged : t('updates.action.restartUpdate');
+  }
   return updateTitles[phase];
-};
-
-const lead = (state: Updates) => {
-  const phase = state.phase();
-  if (phase === 'available' && state.downloadCancelled()) return t('updates.lead.cancelled');
-  return dialogLeads[phase]?.() ?? '';
 };
 
 const percent = (state: Updates) => {
@@ -83,80 +62,14 @@ const percent = (state: Updates) => {
 };
 
 // The release notes scroll inside a bounded body so a long changelog never
-// stretches the dialog to the full window height; a short window still wins.
+// stretches the announcement to the full window height; a short window still wins.
 const dialogBodyClass = 'flex-auto max-h-[400px]';
-
-const progressText = (state: Updates) => {
-  const value = percent(state);
-  return value === undefined
-    ? formatDownloadBytes(state.received(), state.total())
-    : t('updates.progress.downloadedPercent', { percentage: value });
-};
-
-const stateChip = (state: Updates) => {
-  const phase = state.phase();
-  if (phase === 'ready' || phase === 'saving' || phase === 'staging') {
-    return t('updates.chip.preparing');
-  }
-  if (phase === 'staged') return t('updates.chip.restartPending');
-  if (phase === 'installing') return t('updates.chip.installing');
-  if (phase === 'available' && state.downloadCancelled()) return t('updates.chip.notDownloaded');
-  return '';
-};
-
-function PreparingSteps(props: { phase: UpdatePhase }) {
-  const steps = () => {
-    const phase = props.phase;
-    return [
-      {
-        id: 'download',
-        label: () => t('updates.step.downloadVerify'),
-        state: () => t('updates.step.done'),
-        muted: false,
-      },
-      {
-        id: 'save',
-        label: () => t('updates.step.saveProgress'),
-        state: () =>
-          phase === 'ready'
-            ? t('updates.step.next')
-            : phase === 'saving'
-            ? t('updates.step.running')
-            : t('updates.step.done'),
-        muted: phase === 'ready',
-      },
-      {
-        id: 'prepare',
-        label: () => t('updates.step.preparePackage'),
-        state: () => (phase === 'staging' ? t('updates.step.running') : t('updates.step.next')),
-        muted: phase !== 'staging',
-      },
-    ];
-  };
-  return (
-    <View class='gap-2'>
-      <UiText role='title'>{t('updates.steps.title')}</UiText>
-      <Each of={steps()} key={(step) => step.id}>
-        {(step) => (
-          <View class='flex-row items-center justify-between gap-4'>
-            <UiText role='body' tone={step().muted ? 'muted' : 'default'}>
-              {step().label()}
-            </UiText>
-            <UiText role='meta' tone='muted'>
-              {step().state()}
-            </UiText>
-          </View>
-        )}
-      </Each>
-    </View>
-  );
-}
 
 function UpdateBadge(props: { state: Updates }) {
   const phase = () => props.state.phase();
   const side = () => controlMetrics('md').iconSize;
   const ring = () => phase() === 'downloading' || phase() === 'cancelling';
-  const done = () => ['ready', 'saving', 'staging'].includes(phase());
+  const done = () => ['saving', 'staging'].includes(phase());
   const attention = () =>
     ['interrupted', 'downloadError', 'saveError', 'installError'].includes(phase());
   const progress = () => {
@@ -196,7 +109,7 @@ function UpdateBadge(props: { state: Updates }) {
       <View class='items-center justify-center' style={{ pointerEvents: 'none' }}>
         <Icon icon={done() ? Check : attention() ? RefreshCw : ArrowUp} size={ring() ? 10 : 12} />
       </View>
-      <If when={phase() === 'staged'}>
+      <If when={phase() === 'staged' || phase() === 'ready'}>
         <View
           class='bg-primary'
           style={{
@@ -214,78 +127,60 @@ function UpdateBadge(props: { state: Updates }) {
   );
 }
 
-function entryLabel(state: Updates): string {
-  const phase = state.phase();
-  if (phase === 'downloading' || phase === 'cancelling') return t('updates.entry.downloading');
-  if (phase === 'staged') return t('updates.entry.restartPrompt');
-  if (['ready', 'saving', 'staging'].includes(phase)) return t('updates.entry.preparation');
-  return t('updates.entry.notice');
-}
-
-/** One full-width sidebar status row and one modal surface for every desktop update state. */
-export function DesktopUpdate(props: { updates: Updates }) {
+/**
+ * One full-width sidebar status row for an in-flight update and the one-time completed
+ * announcement. The row opens the update controls in Settings > About.
+ */
+export function DesktopUpdate(props: { updates: Updates; onOpenUpdates: () => void }) {
   const updates = props.updates;
-  const open = signal(false);
+  const announcementOpen = signal(false);
   let promptedAnnouncement = '';
-  let promptedRestart = '';
   effect(() => {
     const announcement = updates.announcement();
-    if (announcement && !announcement.seen && promptedAnnouncement !== announcement.version) {
-      promptedAnnouncement = announcement.version;
-      open.set(true);
+    const timing = updates.contentTiming();
+    if (timing !== 'after') {
+      // "Off" and "before" never raise the completed announcement.
+      if (announcementOpen()) queueMicrotask(() => announcementOpen.set(false));
+      promptedAnnouncement = '';
+      return;
     }
-    const version = updates.update()?.version ?? updates.version();
-    if (updates.phase() === 'staged' && promptedRestart !== version) {
-      promptedRestart = version;
-      open.set(true);
+    if (
+      announcement
+      && !announcement.seen
+      && promptedAnnouncement !== announcement.version
+    ) {
+      promptedAnnouncement = announcement.version;
+      queueMicrotask(() => {
+        if (updates.contentTiming() === 'after') announcementOpen.set(true);
+      });
     }
   });
-  const announcementView = () =>
-    updates.phase() === 'success'
-    || (!!updates.announcement() && !operationPhases.includes(updates.phase()));
   // The rail carries operations only: a finished install and its release notes belong to the
   // one-time announcement, so no check-mark entry is left behind after a restart.
   const visible = () => operationPhases.includes(updates.phase());
-  const close = () => {
-    const announcement = updates.announcement();
-    const reviewing = announcementView() ? announcement : undefined;
-    open.set(false);
-    if (reviewing) void updates.reviewAnnouncement(reviewing.version);
-  };
-  const primary = () => {
+  // Download and staging are already done here: the row itself completes the update in one
+  // press, and only states without an immediate action open Settings > About.
+  const pressEntry = () => {
     const phase = updates.phase();
-    if (phase === 'staged') {
-      return {
-        label: t('updates.action.restartNow'),
-        variant: 'primary' as const,
-        run: () => void updates.restart(),
-      };
+    if (updates.canRestart && !updates.error()) {
+      if (phase === 'ready') {
+        void updates.install();
+        return;
+      }
+      if (phase === 'staged') {
+        void updates.restart();
+        return;
+      }
     }
-    if (phase === 'available' && updates.downloadCancelled()) {
-      return {
-        label: t('updates.action.downloadAgain'),
-        variant: 'primary' as const,
-        run: () => void updates.download(),
-      };
-    }
-    if (phase === 'installError') {
-      return {
-        label: t('updates.action.downloadAgain'),
-        variant: 'primary' as const,
-        run: () => void updates.redownload(),
-      };
-    }
-    return updatePrimaryAction(phase, false);
+    props.onOpenUpdates();
+  };
+  const closeAnnouncement = () => {
+    const announcement = updates.announcement();
+    announcementOpen.set(false);
+    if (announcement) void updates.reviewAnnouncement(announcement.version);
   };
   const announcedVersion = () => updates.announcement()?.version ?? updates.version();
-  const notes = () => updates.update()?.notes ?? updates.announcement()?.notes;
-  const busy = () => isUpdateBusy(updates.phase());
-  const closeLabel = () =>
-    busy()
-      ? t('updates.action.hide')
-      : ['available', 'ready', 'staged'].includes(updates.phase())
-      ? t('updates.action.later')
-      : t('updates.action.close');
+  const notes = () => updates.announcement()?.notes;
   return (
     <View
       class='w-full shrink-0'
@@ -307,184 +202,67 @@ export function DesktopUpdate(props: { updates: Updates }) {
             fontSize: textSize('caption'),
             lineHeight: textLineHeight('caption'),
           }}
-          accessibilityLabel={entryLabel(updates)}
-          tooltip={<Tooltip>{entryLabel(updates)}</Tooltip>}
-          onPress={() => open.set(!open())}
+          accessibilityLabel={title(updates)}
+          tooltip={<Tooltip>{title(updates)}</Tooltip>}
+          onPress={pressEntry}
         >
           <UpdateBadge state={updates} />
           {title(updates)}
         </Button>
       </If>
       <Dialog
-        open={open()}
-        accessibilityLabel={t('updates.dialog.label')}
+        open={announcementOpen()}
+        accessibilityLabel={t('updates.announcement.title')}
         onOpenChange={(event) => {
-          if (!event.open) close();
+          if (!event.open) closeAnnouncement();
         }}
       >
         <DialogContent showCloseButton={true}>
-          <If when={announcementView()}>
-            <DialogHeader testID='desktop-update-announcement'>
-              <View class='min-w-0' style={{ gap: space('xxs') }}>
-                <DialogTitle>
-                  <Text>{t('updates.announcement.title')}</Text>
-                </DialogTitle>
-                <If when={!!announcedVersion()}>
-                  <UiText role='meta' tone='muted'>
-                    {t('updates.announcement.version', { version: announcedVersion() })}
-                  </UiText>
-                </If>
-              </View>
-            </DialogHeader>
-            <Scroll
-              testID='desktop-update-announcement-body'
-              class={dialogBodyClass}
-              contentClass='gap-4'
-              fadingEdgeLength={scrollFade}
-            >
-              <UiText role='body' tone='muted'>
-                {t('updates.announcement.body')}
-              </UiText>
-              <If when={!!notes()}>
-                <ReleaseNotes notes={notes()} />
-              </If>
-              <If when={!notes()}>
-                <UiText role='body' tone='muted'>
-                  {t('updates.announcement.noNotes')}
-                </UiText>
-              </If>
-            </Scroll>
-            <DialogFooter>
-              <View class='flex-row justify-end' style={{ gap: space('sm') }}>
-                <Button
-                  variant='ghost'
-                  onPress={close}
-                  accessibilityLabel={t('updates.action.reviewLater')}
-                >
-                  {t('updates.action.reviewLater')}
-                </Button>
-                <Button
-                  variant='default'
-                  onPress={close}
-                  accessibilityLabel={t('updates.action.startUsing')}
-                >
-                  {t('updates.action.startUsing')}
-                </Button>
-              </View>
-            </DialogFooter>
-          </If>
-          <If when={!announcementView()}>
-            <DialogHeader testID='desktop-update-dialog'>
-              <View class='min-w-0' style={{ gap: space('xxs') }}>
-                <DialogTitle>
-                  <Text>{title(updates)}</Text>
-                </DialogTitle>
+          <DialogHeader testID='desktop-update-announcement'>
+            <View class='min-w-0' style={{ gap: space('xxs') }}>
+              <DialogTitle>
+                <Text>{t('updates.announcement.title')}</Text>
+              </DialogTitle>
+              <If when={!!announcedVersion()}>
                 <UiText role='meta' tone='muted'>
-                  {t('updates.dialog.brandSubtitle')}
+                  {t('updates.announcement.version', { version: announcedVersion() })}
                 </UiText>
-              </View>
-            </DialogHeader>
-            <Scroll
-              testID='desktop-update-dialog-body'
-              class={dialogBodyClass}
-              contentClass='gap-4'
-              fadingEdgeLength={scrollFade}
-            >
+              </If>
+            </View>
+          </DialogHeader>
+          <Scroll
+            testID='desktop-update-announcement-body'
+            class={dialogBodyClass}
+            contentClass='gap-4'
+            fadingEdgeLength={scrollFade}
+          >
+            <If when={!!notes()}>
+              <ReleaseNotes notes={notes()} hideHeading />
+            </If>
+            <If when={!notes()}>
               <UiText role='body' tone='muted'>
-                {lead(updates)}
+                {t('updates.announcement.noNotes')}
               </UiText>
-              <If when={!!updates.update()}>
-                <View
-                  class='flex-row flex-wrap items-center justify-between gap-3 border-t border-b border-border'
-                  style={{ paddingVertical: space('md') }}
-                >
-                  <View class='min-w-0'>
-                    <UiText role='title'>{updates.update()?.version}</UiText>
-                    <If when={updates.update()?.size}>
-                      <UiText role='meta' tone='muted'>
-                        {`${(updates.update()!.size! / 1048576).toFixed(1)} MB`}
-                      </UiText>
-                    </If>
-                  </View>
-                  <View class='flex-row items-center' style={{ gap: space('md') }}>
-                    <If
-                      when={updates.phase() === 'downloading' || updates.phase() === 'cancelling'}
-                    >
-                      <UiText role='numeric' tone='muted' testID='desktop-update-progress'>
-                        {progressText(updates)}
-                      </UiText>
-                    </If>
-                    <If when={updates.phase() === 'downloading' && updates.canCancel}>
-                      <Button
-                        variant='ghost'
-                        size='sm'
-                        testID='desktop-update-cancel'
-                        onPress={updates.cancel}
-                        accessibilityLabel={t('updates.action.cancelDownload')}
-                      >
-                        {t('updates.action.cancelDownload')}
-                      </Button>
-                    </If>
-                    <If
-                      when={['ready', 'saving', 'staging', 'staged', 'installing'].includes(
-                        updates.phase(),
-                      )}
-                    >
-                      <UiText role='numeric' tone='muted'>
-                        {t('updates.progress.downloadedPercent', { percentage: 100 })}
-                      </UiText>
-                    </If>
-                    <If when={!!stateChip(updates)}>
-                      <View
-                        class='border border-border bg-muted'
-                        style={{
-                          paddingHorizontal: space('sm'),
-                          paddingVertical: space('xxs'),
-                          borderRadius: radius('full'),
-                        }}
-                      >
-                        <UiText role='caption' tone='muted'>
-                          {stateChip(updates)}
-                        </UiText>
-                      </View>
-                    </If>
-                  </View>
-                </View>
-              </If>
-              <If
-                when={updates.phase() === 'ready'
-                  || updates.phase() === 'saving'
-                  || updates.phase() === 'staging'}
+            </If>
+          </Scroll>
+          <DialogFooter>
+            <View class='flex-row justify-end' style={{ gap: space('sm') }}>
+              <Button
+                variant='ghost'
+                onPress={closeAnnouncement}
+                accessibilityLabel={t('updates.action.reviewLater')}
               >
-                <PreparingSteps phase={updates.phase()} />
-              </If>
-              <If when={updates.error()}>
-                <UiText role='body' tone='error'>
-                  {updates.error()}
-                </UiText>
-              </If>
-              <If when={!!notes() && !['cancelling'].includes(updates.phase())}>
-                <ReleaseNotes notes={notes()} />
-              </If>
-            </Scroll>
-            <DialogFooter>
-              <View class='flex-row justify-end' style={{ gap: space('sm') }}>
-                <Button variant='ghost' onPress={close} accessibilityLabel={closeLabel()}>
-                  {closeLabel()}
-                </Button>
-                <If when={!!primary()}>
-                  <Button
-                    variant={primary()?.variant === 'primary' ? 'default' : 'ghost'}
-                    testID='desktop-update-primary'
-                    onPress={() => primary()?.run(updates)}
-                    accessibilityLabel={primary()?.label}
-                  >
-                    {primary()?.label}
-                  </Button>
-                </If>
-              </View>
-            </DialogFooter>
-          </If>
+                {t('updates.action.reviewLater')}
+              </Button>
+              <Button
+                variant='default'
+                onPress={closeAnnouncement}
+                accessibilityLabel={t('updates.action.startUsing')}
+              >
+                {t('updates.action.startUsing')}
+              </Button>
+            </View>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </View>

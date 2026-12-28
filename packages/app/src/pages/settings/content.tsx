@@ -19,6 +19,7 @@ import {
   type PlaybackRate,
   type PlaybackSeekStep,
   type ThemeMode,
+  type UpdateContentTiming,
 } from '../../settings';
 import type { LanguagePreference } from '../../i18n';
 
@@ -88,6 +89,18 @@ export function playbackSeekStepOptions(): { value: PlaybackSeekStep; label: str
     value: seconds,
     label: t('settings.playback.seekStepOption', { seconds }),
   }));
+}
+
+/** Release-note timing choices: off, before an update, or after it completes. */
+export function updateContentTimingOptions(): {
+  value: UpdateContentTiming;
+  label: string;
+}[] {
+  return [
+    { value: 'off', label: t('settings.updates.contentTimingOff') },
+    { value: 'before', label: t('settings.updates.contentTimingBefore') },
+    { value: 'after', label: t('settings.updates.contentTimingAfter') },
+  ];
 }
 
 export type SettingsSectionProps = { store: Store; updates?: Updates };
