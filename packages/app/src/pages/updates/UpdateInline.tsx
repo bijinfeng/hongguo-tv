@@ -22,8 +22,9 @@ import type { Updates } from '../../updates';
 const errorPhases = ['checkError', 'downloadError', 'saveError', 'installError'];
 
 function inlineStatus(state: Updates): string {
-  // The staged row already offers the restart action; its quit-install status is redundant.
-  if (state.phase() === 'staged') return '';
+  // The row's own action carries these phases: "install and restart" once downloaded, and
+  // "restart" once staged; a second line of status words would only repeat the button.
+  if (state.phase() === 'staged' || state.phase() === 'ready') return '';
   if (state.phase() === 'downloading') {
     const received = state.received();
     const total = state.total();
@@ -47,7 +48,7 @@ function inlineAction(state: Updates) {
     };
   }
   if (isUpdateBusy(state.phase())) return undefined;
-  return updatePrimaryAction(state.phase(), false);
+  return updatePrimaryAction(state.phase(), false, state.canRestart);
 }
 
 /**
@@ -132,12 +133,14 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
   // "Before update" keeps the notes in About; "after" reserves them for the completed
   // announcement, and "off" hides them from both surfaces.
   const notes = () => state.contentTiming() === 'before' ? state.update()?.notes : undefined;
+  const packageSize = () =>
+    ['available', 'ready'].includes(state.phase()) && !!state.update()?.size;
   const visible = () =>
     ['downloading', 'cancelling', 'interrupted'].includes(state.phase())
     || (!toastErrors && !!state.error())
     || (state.phase() === 'installError' && !!state.update())
     || !!notes()
-    || (['available', 'ready'].includes(state.phase()) && !!state.update()?.size);
+    || packageSize();
   return (
     <If when={visible()}>
       <View
@@ -177,17 +180,14 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
             </Button>
           </View>
         </If>
-        <If
-          when={notes()
-            || (['available', 'ready'].includes(state.phase()) && state.update()?.size)}
-        >
+        <If when={notes() || packageSize()}>
           <View class='flex-row flex-wrap items-start justify-between gap-4'>
             <If when={notes()}>
               <View class='flex-1 min-w-0 gap-2'>
                 <ReleaseNotes notes={notes()} hideHeading />
               </View>
             </If>
-            <If when={['available', 'ready'].includes(state.phase()) && state.update()?.size}>
+            <If when={packageSize()}>
               <UiText role='meta' tone='muted'>
                 {t('updates.inline.packageSize', { size: updateSizeText(state.update()!.size!) })}
               </UiText>

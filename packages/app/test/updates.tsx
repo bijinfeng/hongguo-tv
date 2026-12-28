@@ -98,7 +98,7 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.waitFor('text:phase:checking');
     expect(app.texts().some((value) => value.includes('check-2'))).toBe(true);
   });
-  test('desktop stages a checked update so quitting installs it and an early restart stays optional', async () => {
+  test('desktop installs and restarts a checked update in one press without a downloaded status', async () => {
     const app = await open(entry, {
       host: { params: { preview: 'updates', desktop: true } },
       clock: {},
@@ -110,20 +110,22 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.waitFor('text:phase:downloading');
     await app.press('完成下载');
     await app.waitFor('text:phase:ready');
+    // No "downloaded" status: the primary action itself is "install and restart".
+    expect(app.shows('下载完成')).toBe(false);
+    expect(app.shows('更新已下载，可以安装')).toBe(false);
+    expect(app.shows('id:update-inline-status')).toBe(false);
+    expect(app.shows('label:安装并重启')).toBe(true);
     await app.press('id:navigation-primary-update');
     await app.waitFor('text:phase:saveError');
     await app.press('允许保存');
     await app.press('id:navigation-primary-update');
-    await app.waitFor('text:phase:staged');
-    // The staged row keeps only its restart action; the duplicate status and hint are gone.
-    expect(app.shows('退出应用后完成更新')).toBe(false);
-    expect(app.shows('更新已校验；退出应用时安装，下次打开即为新版本。')).toBe(false);
-    // A staged update is already promised: no second check, no second install.
+    // One press stages the verified package and requests the restart in the same operation.
+    await app.waitFor('text:phase:installing');
+    expect(app.texts().some((value) => value.includes(',install,restart'))).toBe(true);
+    expect(app.texts().some((value) => value.includes('staged'))).toBe(false);
+    // An installing update is already promised: no second check, no second install.
     await app.press('重复检查');
     expect(app.texts().some((value) => value.includes('check-2'))).toBe(false);
-    await app.press('id:navigation-primary-update');
-    await app.waitFor('text:phase:installing');
-    expect(app.texts().some((value) => value.includes('restart'))).toBe(true);
     await app.press('实际版本匹配');
     await app.wait(800);
     await app.waitFor('text:phase:success');
@@ -137,12 +139,14 @@ export function registerUpdateTests(entry = './Preview.tsx') {
     await app.waitFor('text:phase:ready');
     await app.press('允许保存');
     await app.press('id:navigation-primary-update');
-    await app.waitFor('text:phase:staged');
-    await app.press('id:navigation-primary-update');
+    // The one press still stages; only the immediate restart fails, so the update remains
+    // promised for the next quit and the row says so.
     await app.waitUntil(() =>
       app.texts().some((value) => value.includes('更新仍会在退出应用后完成'))
     );
     expect(app.shows('text:phase:staged')).toBe(true);
+    expect(app.texts().some((value) => value.includes(',install,restart'))).toBe(true);
+    expect(app.shows('label:立即重启更新')).toBe(true);
   });
   test('an update that never took effect is shown once instead of the latest state', async () => {
     const app = await open(entry, {
@@ -686,7 +690,7 @@ export function registerUpdateTests(entry = './Preview.tsx') {
       expect(updateBadge.height).toBe(badgeSide);
       expect(updateBadge.x).toBe(navigation!.x + space('xs'));
       expect(updateBadge.y + updateBadge.height / 2).toBe(update!.y + update!.height / 2);
-      const updateLabel = app.layout('id:desktop-update-entry >> text:下载完成')!;
+      const updateLabel = app.layout('id:desktop-update-entry >> text:安装并重启')!;
       expect(updateLabel.x).toBe(updateBadge.x + updateBadge.width + space('xs'));
       const navLabel = app.layout('id:nav-home >> text:发现')!;
       const navGlyphSide = navLabel.x - navigation!.x - space('xs') - space('xs');

@@ -221,17 +221,28 @@ export function createUpdates(
       return;
     }
     phase.set('staging');
+    let state: InstallState;
     try {
-      const state = await adapter.install();
-      if (!closed) {
-        phase.set(state);
-        polling();
-      }
+      state = await adapter.install();
     } catch (reason) {
       fail('installError', reason, 'updates.error.installFailed');
-    } finally {
       busy = false;
+      return;
     }
+    if (closed) {
+      busy = false;
+      return;
+    }
+    phase.set(state);
+    // A desktop install the user asked for finishes in the same click: stage, then restart.
+    // Automatic runs stop at the staged update so the restart stays the user's decision.
+    if (state === 'staged' && !auto && adapter.restart) {
+      busy = false;
+      await restart();
+      return;
+    }
+    polling();
+    busy = false;
   };
   /**
    * Drive the automatic path through download, save and install. A failure or cancellation
@@ -340,6 +351,7 @@ export function createUpdates(
     error: () => resolveText(errorState()),
     announcement,
     downloadCancelled,
+    canRestart: !!adapter.restart,
     check,
     download,
     install: () => install(false),

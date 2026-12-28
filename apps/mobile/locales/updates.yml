@@ -148,6 +148,10 @@ updates.action.prepareInstall:
   zh: "准备安装"
   en: "Prepare to install"
 
+updates.action.installAndRestart:
+  zh: "安装并重启"
+  en: "Install and restart"
+
 updates.action.installAgain:
   zh: "重新安装…"
   en: "Install again…"
@@ -351,14 +355,6 @@ updates.lead.cancelled:
 updates.title.cancelledDownload:
   zh: "已取消下载"
   en: "Download cancelled"
-
-updates.title.downloaded:
-  zh: "下载完成"
-  en: "Download complete"
-
-updates.title.staged:
-  zh: "更新已就绪"
-  en: "Update ready"
 
 updates.chip.preparing:
   zh: "准备中"

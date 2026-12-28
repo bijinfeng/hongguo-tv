@@ -47,8 +47,11 @@ const title = (state: Updates) => {
   if (phase === 'available' && state.downloadCancelled()) {
     return t('updates.title.cancelledDownload');
   }
-  if (phase === 'ready') return t('updates.title.downloaded');
-  if (phase === 'staged') return t('updates.title.staged');
+  // A downloaded or staged update is one click from restarting; name the action, not a status.
+  if (phase === 'ready') return t('updates.action.installAndRestart');
+  if (phase === 'staged') {
+    return state.error() ? updateTitles.staged : t('updates.action.restartUpdate');
+  }
   return updateTitles[phase];
 };
 
@@ -66,7 +69,7 @@ function UpdateBadge(props: { state: Updates }) {
   const phase = () => props.state.phase();
   const side = () => controlMetrics('md').iconSize;
   const ring = () => phase() === 'downloading' || phase() === 'cancelling';
-  const done = () => ['ready', 'saving', 'staging'].includes(phase());
+  const done = () => ['saving', 'staging'].includes(phase());
   const attention = () =>
     ['interrupted', 'downloadError', 'saveError', 'installError'].includes(phase());
   const progress = () => {
@@ -106,7 +109,7 @@ function UpdateBadge(props: { state: Updates }) {
       <View class='items-center justify-center' style={{ pointerEvents: 'none' }}>
         <Icon icon={done() ? Check : attention() ? RefreshCw : ArrowUp} size={ring() ? 10 : 12} />
       </View>
-      <If when={phase() === 'staged'}>
+      <If when={phase() === 'staged' || phase() === 'ready'}>
         <View
           class='bg-primary'
           style={{
@@ -155,6 +158,22 @@ export function DesktopUpdate(props: { updates: Updates; onOpenUpdates: () => vo
   // The rail carries operations only: a finished install and its release notes belong to the
   // one-time announcement, so no check-mark entry is left behind after a restart.
   const visible = () => operationPhases.includes(updates.phase());
+  // Download and staging are already done here: the row itself completes the update in one
+  // press, and only states without an immediate action open Settings > About.
+  const pressEntry = () => {
+    const phase = updates.phase();
+    if (updates.canRestart && !updates.error()) {
+      if (phase === 'ready') {
+        void updates.install();
+        return;
+      }
+      if (phase === 'staged') {
+        void updates.restart();
+        return;
+      }
+    }
+    props.onOpenUpdates();
+  };
   const closeAnnouncement = () => {
     const announcement = updates.announcement();
     announcementOpen.set(false);
@@ -185,7 +204,7 @@ export function DesktopUpdate(props: { updates: Updates; onOpenUpdates: () => vo
           }}
           accessibilityLabel={title(updates)}
           tooltip={<Tooltip>{title(updates)}</Tooltip>}
-          onPress={props.onOpenUpdates}
+          onPress={pressEntry}
         >
           <UpdateBadge state={updates} />
           {title(updates)}
