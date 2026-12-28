@@ -76,6 +76,74 @@ function branch(options: RankOption[], explicit?: string, includePanels = false)
   return selected ? [selected, ...branch(selected.children, undefined, includePanels)] : [];
 }
 
+/** The visible ranking selector rows for one selection; the mobile sheet also drafts with it. */
+export function rankingGroups(
+  ranks: RankOption[],
+  values: RankingSelection,
+): RankingChoices[] {
+  const root = ranks.find((option) =>
+    values.rank === undefined ? option.selected : option.id === values.rank
+  );
+  const result: RankingChoices[] = ranks.length
+    ? [
+      {
+        id: 'rank',
+        dimension: 'rank',
+        label: t('rankings.dimension.rank'),
+        options: ranks,
+        value: root?.id,
+      },
+    ]
+    : [];
+  if (!root) return result;
+  const path = branch(root.children, values.rank_sub);
+  const parents = [root, ...path];
+  for (let index = 0; index < parents.length; index++) {
+    const parent = parents[index];
+    const source = JSON.stringify(parents.slice(0, index + 1).map((option) => option.id));
+    if (parent.children.length) {
+      result.push({
+        id: `sub:${source}`,
+        dimension: 'rank_sub',
+        label: parent.label,
+        options: parent.children,
+        value: path[index]?.id,
+      });
+    }
+    const panels = (owner: RankOption, ownerSource: string) => {
+      for (const [panelIndex, panel] of owner.panels.entries()) {
+        const panelSource = `${ownerSource}:${panel.type}:${panelIndex}`;
+        const selectedPath = branch(panel.options, values.rank_panel, true);
+        result.push({
+          id: `panel:${panelSource}`,
+          dimension: 'rank_panel',
+          label: panel.label,
+          options: panel.options,
+          value: selectedPath[0]?.id,
+        });
+        for (let depth = 0; depth < selectedPath.length; depth++) {
+          const option = selectedPath[depth];
+          const optionSource = `${panelSource}:${
+            JSON.stringify(selectedPath.slice(0, depth + 1).map((item) => item.id))
+          }`;
+          if (option.children.length) {
+            result.push({
+              id: `panel:${optionSource}`,
+              dimension: 'rank_panel',
+              label: option.label,
+              options: option.children,
+              value: selectedPath[depth + 1]?.id,
+            });
+          }
+          panels(option, optionSource);
+        }
+      }
+    };
+    panels(parent, source);
+  }
+  return result;
+}
+
 /** One read-only page owner. Default hints never rewrite explicit selection or request context. */
 export function createRankings(
   request: ReturnType<typeof captureRequest>,
@@ -137,70 +205,7 @@ export function createRankings(
     });
   };
   registerProviderSync(syncProvider);
-  const groups = (): RankingChoices[] => {
-    const values = selection();
-    const root = ranks().find((option) =>
-      values.rank === undefined ? option.selected : option.id === values.rank
-    );
-    const result: RankingChoices[] = ranks().length
-      ? [
-        {
-          id: 'rank',
-          dimension: 'rank',
-          label: t('rankings.dimension.rank'),
-          options: ranks(),
-          value: root?.id,
-        },
-      ]
-      : [];
-    if (!root) return result;
-    const path = branch(root.children, values.rank_sub);
-    const parents = [root, ...path];
-    for (let index = 0; index < parents.length; index++) {
-      const parent = parents[index];
-      const source = JSON.stringify(parents.slice(0, index + 1).map((option) => option.id));
-      if (parent.children.length) {
-        result.push({
-          id: `sub:${source}`,
-          dimension: 'rank_sub',
-          label: parent.label,
-          options: parent.children,
-          value: path[index]?.id,
-        });
-      }
-      const panels = (owner: RankOption, ownerSource: string) => {
-        for (const [panelIndex, panel] of owner.panels.entries()) {
-          const panelSource = `${ownerSource}:${panel.type}:${panelIndex}`;
-          const selectedPath = branch(panel.options, values.rank_panel, true);
-          result.push({
-            id: `panel:${panelSource}`,
-            dimension: 'rank_panel',
-            label: panel.label,
-            options: panel.options,
-            value: selectedPath[0]?.id,
-          });
-          for (let depth = 0; depth < selectedPath.length; depth++) {
-            const option = selectedPath[depth];
-            const optionSource = `${panelSource}:${
-              JSON.stringify(selectedPath.slice(0, depth + 1).map((item) => item.id))
-            }`;
-            if (option.children.length) {
-              result.push({
-                id: `panel:${optionSource}`,
-                dimension: 'rank_panel',
-                label: option.label,
-                options: option.children,
-                value: selectedPath[depth + 1]?.id,
-              });
-            }
-            panels(option, optionSource);
-          }
-        }
-      };
-      panels(parent, source);
-    }
-    return result;
-  };
+  const groups = (): RankingChoices[] => rankingGroups(ranks(), selection());
   const read = async (more = false) => {
     if (!enabled() || loading() || (more && !data()?.has_more)) return;
     // A continuation pages from the page it started with. When the visible board answers an older
@@ -348,6 +353,24 @@ export function createRankings(
         selection.set(next);
         // A sub-ranking or panel keeps the board that is already on screen and marks it stale;
         // switching the board itself drops it, because those rows belong to another list.
+        if (newBoard) data.set(undefined);
+        selected.set('');
+        errorState.set(undefined);
+      });
+    },
+    /** Apply a complete draft selection atomically (mobile confirm sheets). */
+    applySelection(next: RankingSelection) {
+      const clean: RankingSelection = {};
+      if (typeof next.rank === 'string') clean.rank = next.rank;
+      if (typeof next.rank_sub === 'string') clean.rank_sub = next.rank_sub;
+      if (typeof next.rank_panel === 'string') clean.rank_panel = next.rank_panel;
+      if (JSON.stringify(selection()) === JSON.stringify(clean)) return;
+      const rootOf = (values: RankingSelection) =>
+        rankingGroups(ranks(), values).find((group) => group.dimension === 'rank')?.value;
+      const newBoard = rootOf(selection()) !== rootOf(clean);
+      batch(() => {
+        cancel();
+        selection.set(clean);
         if (newBoard) data.set(undefined);
         selected.set('');
         errorState.set(undefined);

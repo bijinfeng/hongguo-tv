@@ -91,7 +91,7 @@ function PhoneSpeedChip(props: {
       onPress={props.onPress}
       class='items-center justify-center flex-1'
       style={{
-        height: range() ? 34 : 34,
+        height: 44,
         borderRadius: MOBILE_PILL,
         borderWidth: range() ? 0 : 1,
         borderColor: props.selected ? 'rgba(255,255,255,0.36)' : 'rgba(255,255,255,0.14)',

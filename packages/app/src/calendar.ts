@@ -309,6 +309,16 @@ export function createCalendar(
     setGender(value: string) {
       if (['0', '1', '2'].includes(value) && value !== gender()) change(() => gender.set(value));
     },
+    /** Apply view and audience together (mobile confirm sheet); one read for both changes. */
+    configure(nextMode: CalendarMode, nextGender: string) {
+      const modeValue = nextMode === 'new' ? 'new' : 'calendar';
+      const genderValue = ['0', '1', '2'].includes(nextGender) ? nextGender : gender();
+      if (modeValue === mode() && genderValue === gender()) return;
+      change(() => {
+        if (modeValue !== mode()) mode.set(modeValue);
+        if (genderValue !== gender()) gender.set(genderValue);
+      });
+    },
     retry() {
       void read(!!data());
     },

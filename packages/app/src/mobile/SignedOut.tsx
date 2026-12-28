@@ -16,6 +16,7 @@ export function MobileSignedOut(props: {
   store: Store;
   subject: MobileSignedOutSubject;
   benefit: string;
+  minHeight?: number;
   testID?: string;
   loginTestID?: string;
 }) {
@@ -27,6 +28,7 @@ export function MobileSignedOut(props: {
       description={props.benefit}
       actionLabel={t('account.signInButton')}
       actionTestID={props.loginTestID}
+      minHeight={props.minHeight}
       onAction={() => props.store.accountPage(() => {}, { openLogin: true })}
       testID={props.testID}
     />

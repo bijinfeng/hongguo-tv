@@ -9,16 +9,19 @@ import { registerMobileLibraryTests } from './mobile-library';
 
 type Options = { locale?: 'zh-CN' | 'en-US' };
 
-const cleanStorage = (theme: 'system' | 'light' = 'system') => ({
-  [SETTINGS_STORAGE_KEY]: JSON.stringify({ theme, mobileNavStyle: 'glass' }),
-});
-
 export function registerMobileTests(
   entry = './App.tsx',
   artifacts?: string,
   options: Options = {},
 ) {
   const locale = options.locale ?? 'zh-CN';
+  const cleanStorage = (theme: 'system' | 'light' = 'system') => ({
+    [SETTINGS_STORAGE_KEY]: JSON.stringify({
+      theme,
+      mobileNavStyle: 'glass',
+      language: locale === 'en-US' ? 'en' : 'zh',
+    }),
+  });
   if (locale === 'zh-CN') {
     registerMobileNavigationTests();
     registerMobileComponentTests(artifacts);
@@ -49,6 +52,10 @@ export function registerMobileTests(
               await app.waitFor('id:home-hero-detail', { timeout: 45_000 });
               expect(app.shows('id:app-desktop')).toBe(false);
               expect(app.shows('id:app-tv')).toBe(false);
+              if (width === 844 && height === 390) {
+                expect(app.shows('id:mobile-navigation-rail')).toBe(true);
+                expect(app.layout('id:home-hero-detail')?.clipped).toBe(false);
+              }
               if (artifacts) {
                 await new Promise((resolve) => setTimeout(resolve, 1800));
                 await app.screenshot(`${artifacts}/home-${name}.png`);
@@ -83,6 +90,29 @@ export function registerMobileTests(
       }
     }
   }
+
+  test(`mobile follows the requested app language ${locale}`, async () => {
+    const app = await open(entry, {
+      width: 390,
+      height: 844,
+      network: 'live',
+      locale,
+      storage: cleanStorage('light'),
+    });
+    try {
+      await app.waitFor('id:home-hero-detail', { timeout: 45_000 });
+      const expectedBrand = locale === 'en-US' ? 'Hongguo Theater' : '红果剧场';
+      const unexpectedBrand = locale === 'en-US' ? '红果剧场' : 'Hongguo Theater';
+      await app.waitUntil(() => app.texts().some((text) => text.includes(expectedBrand)));
+      expect(app.texts().some((text) => text.includes(unexpectedBrand))).toBe(false);
+      await app.press('id:mobile-tab-library');
+      await app.waitFor('id:history-page');
+      const expectedLibrary = locale === 'en-US' ? 'Library' : '片单';
+      expect(app.texts().some((text) => text.includes(expectedLibrary))).toBe(true);
+    } finally {
+      app.dispose();
+    }
+  }, 90_000);
 
   test(`mobile search detail return uses the real Rust core ${locale}`, async () => {
     const app = await open(entry, {

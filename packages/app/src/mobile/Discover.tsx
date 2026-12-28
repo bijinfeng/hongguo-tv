@@ -3,14 +3,13 @@ import { t } from 'nsh/i18n';
 import { Calendar as CalendarIcon, Filter, Search, TrendingUp } from 'nsh-icon-lucide';
 import { Notice } from '../../../ui/src/index';
 import {
-  MOBILE_PILL,
   MOBILE_RADIUS,
   MobileButton,
   mobileCardStyle,
   MobileChoiceChips,
   MobileEmpty,
+  MobileFilterBar,
   MobileFilterCard,
-  MobileGlass,
   MobileIconButton,
   MobilePosterCard,
   MobileSearchPill,
@@ -20,6 +19,8 @@ import {
 import { BrowsePaginationTail } from '../LoadMore';
 import { createDiscoverPage, discoverDimensions } from '../pages/Discover';
 import { PageScroll } from './PageScroll';
+import { MobileFilterToast } from './FilterToast';
+import { isLandscapePhone } from './layout';
 import { dramaIdentity } from '../content-identity';
 import { dramaTitle } from '../content-labels';
 import type { Store } from '../store';
@@ -32,17 +33,21 @@ export function Discover(props: { store: Store }) {
   const page = createDiscoverPage(props.store);
   const category = page.category;
   let capture: (() => void) | undefined;
+  const landscape = () => isLandscapePhone();
   const filtersOpen = signal(false);
   const draft = signal<Record<string, string>>({});
-  const applied = signal(false);
-  let appliedTimer: ReturnType<typeof setTimeout> | undefined;
+  const toast = signal('');
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
   cleanup(() => {
-    if (appliedTimer !== undefined) clearTimeout(appliedTimer);
+    if (toastTimer !== undefined) clearTimeout(toastTimer);
   });
   const gridWidth = signal(0);
+  const columns = () => landscape() ? 5 : 2;
+  const gridGap = () => landscape() ? 10 : 12;
   const cardWidth = () => {
     const width = gridWidth();
-    return width > 0 ? (width - 12) / 2 : '48%' as const;
+    const count = columns();
+    return width > 0 ? (width - gridGap() * (count - 1)) / count : '48%' as const;
   };
   const genre = discoverDimensions.find((dimension) => dimension.key === 'category_dim_theme')
     ?? discoverDimensions[0];
@@ -64,10 +69,43 @@ export function Discover(props: { store: Store }) {
   };
   const draftValue = (dimension: (typeof discoverDimensions)[number]) =>
     draft()[dimension.key] ?? selected(dimension);
-  const draftHasFilters = () => Object.values(draft()).some((value) => value !== ALL);
+  const filterInfo = (values: Record<string, string>) => {
+    const labels: string[] = [];
+    for (const dimension of discoverDimensions) {
+      const value = values[dimension.key] ?? ALL;
+      if (value === ALL) continue;
+      const label = chips(dimension).find((choice) => choice.value === value)?.label ?? value;
+      labels.push(label);
+    }
+    return { count: labels.length, summary: labels.join(' · ') };
+  };
+  const appliedInfo = () => filterInfo(currentDraft());
+  const draftInfo = () => filterInfo(draft());
+  const summaryText = () => {
+    const info = appliedInfo();
+    return info.count
+      ? t('mobile.filter.selectedSummary', { count: info.count, summary: info.summary })
+      : undefined;
+  };
   const openFilters = () => {
     draft.set(currentDraft());
     filtersOpen.set(true);
+  };
+  const clearApplied = () => {
+    for (const dimension of discoverDimensions) {
+      if ((category.selection()[dimension.key] ?? '') !== '') {
+        category.change(dimension.key, '');
+      }
+    }
+    filtersOpen.set(false);
+  };
+  const notify = (message: string) => {
+    toast.set(message);
+    if (toastTimer !== undefined) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastTimer = undefined;
+      toast.set('');
+    }, 1800);
   };
   const applyDraft = () => {
     const values = draft();
@@ -77,13 +115,13 @@ export function Discover(props: { store: Store }) {
         category.change(dimension.key, value);
       }
     }
+    const info = draftInfo();
     filtersOpen.set(false);
-    applied.set(true);
-    if (appliedTimer !== undefined) clearTimeout(appliedTimer);
-    appliedTimer = setTimeout(() => {
-      appliedTimer = undefined;
-      applied.set(false);
-    }, 1800);
+    notify(
+      info.count
+        ? t('mobile.filter.appliedSummary', { summary: info.summary })
+        : t('mobile.filter.applied'),
+    );
   };
   const selectedGenreLabel = () => {
     const theme = category.selection().category_dim_theme;
@@ -108,37 +146,73 @@ export function Discover(props: { store: Store }) {
     if (count > 0) return t('mobile.discover.caption', { count });
     return tag;
   };
+  const header = landscape()
+    ? (
+      <View class='flex-row items-center' style={{ gap: 10, height: 44 }}>
+        <MobileText role='page'>{t('mobile.tabs.discover')}</MobileText>
+        <View class='flex-1 min-w-0'>
+          <MobileSearchPill
+            compact
+            placeholder={t('mobile.discover.searchPlaceholder')}
+            testID='discover-search'
+            onPress={() => props.store.navigate('search')}
+          />
+        </View>
+        <MobileButton
+          icon={TrendingUp}
+          variant='outline'
+          size='sm'
+          label={t('nav.rankings')}
+          testID='discover-rankings'
+          style={{ paddingHorizontal: 14 }}
+          onPress={() => props.store.navigate('rankings')}
+        />
+        <MobileButton
+          icon={CalendarIcon}
+          variant='outline'
+          size='sm'
+          label={t('nav.calendar')}
+          testID='discover-calendar'
+          style={{ paddingHorizontal: 14 }}
+          onPress={() => props.store.navigate('calendar')}
+        />
+      </View>
+    )
+    : (
+      <View class='flex-row items-center justify-between' style={{ gap: 12 }}>
+        <MobileText role='page'>{t('mobile.tabs.discover')}</MobileText>
+        <View class='flex-row items-center' style={{ gap: 8 }}>
+          <MobileIconButton
+            icon={TrendingUp}
+            label={t('nav.rankings')}
+            variant='soft'
+            testID='discover-rankings'
+            onPress={() => props.store.navigate('rankings')}
+          />
+          <MobileIconButton
+            icon={CalendarIcon}
+            label={t('nav.calendar')}
+            variant='soft'
+            testID='discover-calendar'
+            onPress={() => props.store.navigate('calendar')}
+          />
+        </View>
+      </View>
+    );
+  const activeSummary = () => summaryText();
   return (
     <View class='flex-1 min-h-0'>
-      <PageScroll testID='discover-scroll' onScrollSettled={() => capture?.()}>
-        <View class='flex-row items-center justify-between' style={{ gap: 12 }}>
-          <MobileText role='page'>{t('mobile.tabs.discover')}</MobileText>
-          <View class='flex-row items-center' style={{ gap: 8 }}>
-            <MobileIconButton
-              icon={TrendingUp}
-              label={t('nav.rankings')}
-              variant='soft'
-              testID='discover-rankings'
-              onPress={() => props.store.navigate('rankings')}
-            />
-            <MobileIconButton
-              icon={CalendarIcon}
-              label={t('nav.calendar')}
-              variant='soft'
-              testID='discover-calendar'
-              onPress={() => props.store.navigate('calendar')}
-            />
-          </View>
-        </View>
-        <MobileSearchPill
-          placeholder={t('mobile.discover.searchPlaceholder')}
-          testID='discover-search'
-          onPress={() => props.store.navigate('search')}
-        />
+      <PageScroll
+        testID='discover-scroll'
+        rail
+        gap={landscape() ? 10 : 22}
+        onScrollSettled={() => capture?.()}
+      >
+        {header}
         <If when={genres().length > 1}>
           <MobileChoiceChips
             singleRow
-            bleed
+            bleed={!landscape()}
             accessibilityLabel={genre.label}
             value={selected(genre)}
             options={chips(genre)}
@@ -146,12 +220,36 @@ export function Discover(props: { store: Store }) {
             testID='discover-genres'
           />
         </If>
-        <MobileFilterCard
-          icon={Filter}
-          title={t('mobile.discover.filterAction')}
-          testID='discover-filter'
-          onPress={openFilters}
-        />
+        <If
+          when={landscape()}
+          else={
+            <MobileFilterCard
+              icon={Filter}
+              title={t('mobile.discover.filterAction')}
+              subtitle={activeSummary()}
+              accessibilityLabel={activeSummary()
+                ? `${t('mobile.discover.filterAction')} · ${activeSummary()}`
+                : t('mobile.discover.filterAction')}
+              testID='discover-filter'
+              onPress={openFilters}
+            />
+          }
+        >
+          <MobileFilterBar
+            icon={Filter}
+            title={t('mobile.discover.filterAction')}
+            summary={activeSummary()}
+            clearLabel={appliedInfo().count ? t('mobile.filter.clear') : undefined}
+            clearTestID='discover-filter-clear'
+            summaryTestID='discover-filter-summary'
+            accessibilityLabel={activeSummary()
+              ? `${t('mobile.discover.filterAction')} · ${activeSummary()}`
+              : t('mobile.discover.filterAction')}
+            testID='discover-filter'
+            onClear={clearApplied}
+            onPress={openFilters}
+          />
+        </If>
         <If when={page.pending()}>
           <View
             testID='category-pending'
@@ -178,7 +276,7 @@ export function Discover(props: { store: Store }) {
         <View
           testID='category-results'
           class='flex-row flex-wrap'
-          style={{ columnGap: 12, rowGap: 18 }}
+          style={{ columnGap: gridGap(), rowGap: landscape() ? 12 : 18 }}
           onLayout={({ bounds }) => {
             gridWidth.set(bounds.size.width);
             capture?.();
@@ -188,6 +286,7 @@ export function Discover(props: { store: Store }) {
             {(item) => (
               <MobilePosterCard
                 density='wide'
+                compact={landscape()}
                 width={cardWidth()}
                 title={dramaTitle(item().title)}
                 cover={item().cover_fallback || item().cover}
@@ -213,24 +312,27 @@ export function Discover(props: { store: Store }) {
             filtersOpen.set(open);
           }}
           title={t('mobile.discover.filterTitle')}
+          subtitle={t('mobile.tabs.discover')}
           closeLabel={t('ui.action.close')}
           testID='discover-filter-sheet'
           footer={
             <View class='flex-row' style={{ gap: 10 }}>
-              <View class='flex-1'>
+              <View style={{ width: 112 }}>
                 <MobileButton
-                  label={t('mobile.discover.reset')}
+                  label={t('mobile.filter.reset')}
                   variant='cream'
                   size='lg'
-                  disabled={!draftHasFilters()}
+                  disabled={draftInfo().count === 0}
                   testID='category-clear'
                   onPress={() => draft.set(currentDraftAll())}
                   class='w-full'
                 />
               </View>
-              <View class='flex-1'>
+              <View class='flex-1 min-w-0'>
                 <MobileButton
-                  label={t('mobile.discover.viewResults')}
+                  label={draftInfo().count
+                    ? t('mobile.filter.viewResultsCount', { count: draftInfo().count })
+                    : t('mobile.filter.viewResults')}
                   variant='accent'
                   size='lg'
                   testID='discover-filter-done'
@@ -262,26 +364,8 @@ export function Discover(props: { store: Store }) {
           </Each>
         </MobileSheet>
       </PageScroll>
-      <If when={applied()}>
-        <View
-          testID='discover-filter-applied'
-          style={{
-            position: 'absolute',
-            top: 92,
-            left: 0,
-            right: 0,
-            alignItems: 'center',
-            zIndex: 5,
-            pointerEvents: 'none',
-          }}
-        >
-          <MobileGlass
-            radius={MOBILE_PILL}
-            style={{ paddingHorizontal: 16, paddingVertical: 10 }}
-          >
-            <MobileText role='meta' weight='semibold'>{t('mobile.discover.applied')}</MobileText>
-          </MobileGlass>
-        </View>
+      <If when={!!toast()}>
+        <MobileFilterToast testID='discover-filter-applied' message={toast()} />
       </If>
     </View>
   );

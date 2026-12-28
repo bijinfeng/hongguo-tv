@@ -8,9 +8,8 @@ import {
   MOBILE_RADIUS,
   mobileCardStyle,
   mobileColor,
-  mobileMediaChipStyle,
 } from './foundation';
-import { MobileButton } from './button';
+import { MobileButton, MobileTextButton } from './button';
 import { MobileProgressBar } from './controls';
 import { MobileText } from './text';
 
@@ -23,6 +22,8 @@ export function MobileCover(props: {
   testID?: string;
   class?: string;
   style?: ViewStyle;
+  /** Dark media fallback for text laid over the cover (hero). */
+  fallbackTone?: 'default' | 'media';
 }) {
   const failed = linkedSignal(() => {
     void props.src;
@@ -37,7 +38,16 @@ export function MobileCover(props: {
         {
           aspectRatio: props.aspectRatio ?? 0.7,
           borderRadius: props.radius ?? MOBILE_RADIUS.poster,
-          backgroundColor: mobileColor('secondary'),
+          backgroundColor: props.fallbackTone === 'media'
+            ? mobileColor('cinema-control')
+            : mobileColor('secondary'),
+          ...(props.fallbackTone === 'media'
+            ? {
+              backgroundImage: `linear-gradient(145deg, ${mobileColor('cinema-control')} 0%, ${
+                mobileColor('cinema')
+              } 100%)`,
+            }
+            : {}),
           alignItems: 'center',
           justifyContent: 'center',
         },
@@ -46,7 +56,13 @@ export function MobileCover(props: {
     >
       <If
         when={!!props.src && !failed()}
-        else={<Icon icon={ImageOff} size={MOBILE_ICON.lg} class='text-muted-foreground' />}
+        else={
+          <Icon
+            icon={ImageOff}
+            size={MOBILE_ICON.lg}
+            class={props.fallbackTone === 'media' ? 'text-cinema-muted' : 'text-muted-foreground'}
+          />
+        }
       >
         <Image
           src={props.src!}
@@ -74,6 +90,8 @@ export function MobilePosterCard(props: {
   cover?: string;
   caption?: string;
   density?: 'grid' | 'wide';
+  /** Five-column landscape grid: tighter titles, poster radius. */
+  compact?: boolean;
   favorite?: boolean;
   /** Fixed column width in the caller's grid; defaults to filling the parent. */
   width?: number | `${number}%`;
@@ -82,6 +100,9 @@ export function MobilePosterCard(props: {
   accessibilityLabel?: string;
 }) {
   const wide = () => props.density === 'wide';
+  const compact = () => props.compact === true;
+  const posterRadius = () =>
+    compact() ? MOBILE_RADIUS.poster : wide() ? MOBILE_RADIUS.posterWide : MOBILE_RADIUS.poster;
   return (
     <CardRoot
       testID={props.testID}
@@ -91,13 +112,13 @@ export function MobilePosterCard(props: {
       class='min-w-0 active:opacity-90'
       style={{ width: props.width ?? '100%' }}
     >
-      <View class='w-full' style={{ gap: wide() ? 10 : 8 }}>
+      <View class='w-full' style={{ gap: compact() ? 6 : wide() ? 10 : 8 }}>
         <View class='relative w-full'>
           <MobileCover
             src={props.cover}
             title={props.title}
-            radius={wide() ? MOBILE_RADIUS.posterWide : MOBILE_RADIUS.poster}
-            aspectRatio={wide() ? 0.74 : 0.7}
+            radius={posterRadius()}
+            aspectRatio={wide() || compact() ? 0.74 : 0.7}
             style={{
               boxShadow: [{
                 x: 0,
@@ -125,7 +146,7 @@ export function MobilePosterCard(props: {
           </If>
         </View>
         <View style={{ gap: 2 }}>
-          <MobileText role={wide() ? 'body' : 'meta'} weight='semibold' lines={2}>
+          <MobileText role={wide() && !compact() ? 'body' : 'meta'} weight='semibold' lines={2}>
             {props.title}
           </MobileText>
           <If when={!!props.caption}>
@@ -143,10 +164,13 @@ export function MobileContinueCard(props: {
   cover?: string;
   meta: string;
   progress: number;
+  /** Landscape rail card: fills its column at 66 points high. */
+  compact?: boolean;
   onPress: () => void;
   testID: string;
   accessibilityLabel?: string;
 }) {
+  const compact = () => props.compact === true;
   return (
     <CardRoot
       testID={props.testID}
@@ -154,24 +178,43 @@ export function MobileContinueCard(props: {
       accessibilityDescription={props.meta}
       onPress={props.onPress}
       class='active:opacity-90'
-      style={[mobileCardStyle({ radius: MOBILE_RADIUS.card }), { width: 268 }]}
+      style={[
+        mobileCardStyle({ radius: compact() ? 16 : MOBILE_RADIUS.card }),
+        compact() ? { width: '100%', height: 66 } : { width: 268 },
+      ]}
     >
-      <View class='w-full flex-row items-center' style={{ gap: 12, padding: 12 }}>
+      <View
+        class='w-full flex-row items-center'
+        style={{ gap: compact() ? 10 : 12, padding: compact() ? 7 : 12 }}
+      >
         <View
           class='shrink-0 overflow-hidden'
-          style={{ width: 62, height: 84, borderRadius: MOBILE_RADIUS.posterThumb }}
+          style={{
+            width: compact() ? 38 : 62,
+            height: compact() ? 52 : 84,
+            borderRadius: compact() ? 8 : MOBILE_RADIUS.posterThumb,
+          }}
         >
           <MobileCover
             src={props.cover}
             title={props.title}
-            radius={MOBILE_RADIUS.posterThumb}
-            aspectRatio={62 / 84}
+            radius={compact() ? 8 : MOBILE_RADIUS.posterThumb}
+            aspectRatio={compact() ? 38 / 52 : 62 / 84}
           />
         </View>
-        <View class='flex-1 min-w-0' style={{ gap: 4, paddingVertical: 2 }}>
-          <MobileText role='body' weight='semibold' lines={1}>{props.title}</MobileText>
-          <MobileText role='caption' tone='muted'>{props.meta}</MobileText>
-          <View style={{ marginTop: 6 }}>
+        <View
+          class='flex-1 min-w-0'
+          style={{ gap: compact() ? 3 : 4, paddingVertical: compact() ? 0 : 2 }}
+        >
+          <MobileText
+            role={compact() ? 'meta' : 'body'}
+            weight='semibold'
+            lines={1}
+          >
+            {props.title}
+          </MobileText>
+          <MobileText role='caption' tone='muted' lines={1}>{props.meta}</MobileText>
+          <View style={{ marginTop: compact() ? 3 : 6 }}>
             <MobileProgressBar
               value={props.progress}
               accessibilityLabel={props.meta}
@@ -204,13 +247,13 @@ export function MobileListRow(props: {
   testID?: string;
   accessibilityLabel?: string;
 }) {
-  const body = (
+  const content = (includeTrailing: boolean) => (
     <View
       class='w-full flex-row items-center'
       style={{
         gap: 12,
         padding: 14,
-        borderTopWidth: props.divided ? 1 : 0,
+        borderTopWidth: includeTrailing && props.divided ? 1 : 0,
         borderColor: mobileColor('border'),
       }}
     >
@@ -239,7 +282,7 @@ export function MobileListRow(props: {
           </View>
         </If>
       </View>
-      <If when={!!props.trailing}>{props.trailing}</If>
+      <If when={includeTrailing && !!props.trailing}>{props.trailing}</If>
       <If when={!props.trailing && props.onPress && !props.hideChevron}>
         <Icon
           icon={props.trailingIcon ?? ChevronRight}
@@ -250,7 +293,30 @@ export function MobileListRow(props: {
     </View>
   );
   if (!props.onPress) {
-    return <View testID={props.testID}>{body}</View>;
+    return <View testID={props.testID}>{content(true)}</View>;
+  }
+  if (props.trailing) {
+    // The row action and the trailing control are siblings, never nested presses.
+    return (
+      <View
+        class='w-full flex-row items-center'
+        style={{
+          borderTopWidth: props.divided ? 1 : 0,
+          borderColor: mobileColor('border'),
+        }}
+      >
+        <CardRoot
+          testID={props.testID}
+          accessibilityLabel={props.accessibilityLabel ?? props.title}
+          accessibilityDescription={props.meta}
+          onPress={props.onPress}
+          class='flex-1 min-w-0 active:opacity-90'
+        >
+          {content(false)}
+        </CardRoot>
+        <View style={{ paddingRight: 10 }}>{props.trailing}</View>
+      </View>
+    );
   }
   return (
     <CardRoot
@@ -260,7 +326,7 @@ export function MobileListRow(props: {
       onPress={props.onPress}
       class='w-full active:opacity-90'
     >
-      {body}
+      {content(false)}
     </CardRoot>
   );
 }
@@ -386,6 +452,75 @@ export function MobileFilterCard(props: {
   );
 }
 
+/** Compact landscape filter trigger: summary inline with a separate clear action. */
+export function MobileFilterBar(props: {
+  icon: string;
+  title: string;
+  summary?: string;
+  clearLabel?: string;
+  onClear?: () => void;
+  clearTestID?: string;
+  summaryTestID?: string;
+  onPress: () => void;
+  testID?: string;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <View
+      class='w-full flex-row items-center'
+      style={[
+        mobileCardStyle({ radius: 14 }),
+        { paddingRight: props.clearLabel ? 4 : 8 },
+      ]}
+    >
+      <CardRoot
+        testID={props.testID}
+        accessibilityLabel={props.accessibilityLabel ?? props.title}
+        accessibilityDescription={props.summary}
+        onPress={props.onPress}
+        class='flex-1 min-w-0 active:opacity-85'
+      >
+        <View
+          class='w-full flex-row items-center'
+          style={{ gap: 9, paddingLeft: 10, paddingRight: 4, paddingVertical: 6, minHeight: 44 }}
+        >
+          <View
+            class='shrink-0 items-center justify-center'
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: 9,
+              backgroundColor: mobileColor('secondary'),
+            }}
+          >
+            <Icon icon={props.icon} size={16} class='text-accent-foreground' />
+          </View>
+          <MobileText role='meta' weight='semibold'>{props.title}</MobileText>
+          <If when={!!props.summary}>
+            <MobileText
+              testID={props.summaryTestID}
+              role='caption'
+              tone='muted'
+              lines={1}
+              class='flex-1 min-w-0'
+            >
+              {props.summary ?? ''}
+            </MobileText>
+          </If>
+          <Icon icon={ChevronRight} size={17} class='text-muted-foreground' />
+        </View>
+      </CardRoot>
+      <If when={!!props.clearLabel && !!props.onClear}>
+        <MobileTextButton
+          label={props.clearLabel ?? ''}
+          onPress={() => props.onClear?.()}
+          testID={props.clearTestID}
+        />
+      </If>
+    </View>
+  );
+}
+
 /** Mine/Settings destination row: tinted icon tile, title + subtitle, optional value, chevron. */
 export function MobileMenuRow(props: {
   icon: string;
@@ -393,10 +528,13 @@ export function MobileMenuRow(props: {
   subtitle?: string;
   value?: string;
   divided?: boolean;
+  /** Landscape rail list: 48-point rows with a 30-point icon tile. */
+  compact?: boolean;
   onPress: () => void;
   testID?: string;
   accessibilityLabel?: string;
 }) {
+  const compact = () => props.compact === true;
   return (
     <CardRoot
       testID={props.testID}
@@ -408,9 +546,10 @@ export function MobileMenuRow(props: {
       <View
         class='w-full flex-row items-center'
         style={{
-          gap: 12,
-          paddingHorizontal: 14,
-          paddingVertical: 12,
+          gap: compact() ? 10 : 12,
+          paddingHorizontal: compact() ? 12 : 14,
+          paddingVertical: compact() ? 6 : 12,
+          minHeight: compact() ? 48 : undefined,
           borderTopWidth: props.divided ? 1 : 0,
           borderColor: mobileColor('border'),
         }}
@@ -418,13 +557,17 @@ export function MobileMenuRow(props: {
         <View
           class='shrink-0 items-center justify-center'
           style={{
-            width: 36,
-            height: 36,
-            borderRadius: MOBILE_RADIUS.iconTile,
+            width: compact() ? 30 : 36,
+            height: compact() ? 30 : 36,
+            borderRadius: compact() ? 10 : MOBILE_RADIUS.iconTile,
             backgroundColor: mobileColor('accent'),
           }}
         >
-          <Icon icon={props.icon} size={MOBILE_ICON.md} class='text-accent-foreground' />
+          <Icon
+            icon={props.icon}
+            size={compact() ? 16 : MOBILE_ICON.md}
+            class='text-accent-foreground'
+          />
         </View>
         <View class='flex-1 min-w-0' style={{ gap: 1 }}>
           <MobileText role='body' weight='semibold'>{props.title}</MobileText>
@@ -461,7 +604,9 @@ export function MobileStatTile(props: {
       <View style={{ paddingHorizontal: 16, paddingVertical: 14, gap: 6 }}>
         <View class='flex-row items-center' style={{ gap: 6 }}>
           <Icon icon={props.icon} size={15} class='text-muted-foreground' />
-          <MobileText role='caption' tone='muted'>{props.label}</MobileText>
+          <MobileText role='caption' tone='muted' lines={2} class='flex-1 min-w-0'>
+            {props.label}
+          </MobileText>
         </View>
         <View class='flex-row items-baseline' style={{ gap: 3 }}>
           <MobileText role='metric' weight='bold'>{props.value}</MobileText>
@@ -561,20 +706,24 @@ export function MobileHeroCard(props: {
   detailLabel: string;
   dots?: number;
   activeDot?: number;
+  /** Landscape home feature: shorter radius, 292 high, 26-point title. */
+  landscape?: boolean;
   onPrimary: () => void;
   onDetail: () => void;
   primaryTestID?: string;
   detailTestID?: string;
   testID?: string;
 }) {
+  const height = () => props.landscape ? 292 : 250;
+  const radius = () => props.landscape ? 22 : 26;
   return (
     <View
       testID={props.testID}
       style={{
         position: 'relative',
         width: '100%',
-        height: 250,
-        borderRadius: 26,
+        height: height(),
+        borderRadius: radius(),
         overflow: 'hidden',
         backgroundColor: mobileColor('cinema-control'),
       }}
@@ -583,8 +732,15 @@ export function MobileHeroCard(props: {
         src={props.cover}
         title={props.title}
         radius={0}
-        aspectRatio={350 / 250}
-        style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: 250 }}
+        aspectRatio={props.landscape ? 420 / 292 : 350 / 250}
+        fallbackTone='media'
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          width: '100%',
+          height: height(),
+        }}
       />
       <View
         class='absolute'
@@ -594,9 +750,9 @@ export function MobileHeroCard(props: {
           top: 0,
           bottom: 0,
           backgroundImage: `linear-gradient(180deg, ${
-            mobileColor('mobile-media-overlay')
-          } 0%, transparent 34%, ${mobileColor('mobile-media-overlay')} 72%, ${
-            mobileColor('mobile-media-overlay')
+            mobileColor('mobile-player-glass-tint')
+          } 0%, transparent 30%, ${mobileColor('mobile-scrim')} 58%, ${
+            mobileColor('mobile-player-glass-tint')
           } 100%)`,
         }}
       />
@@ -607,15 +763,20 @@ export function MobileHeroCard(props: {
         <View
           class='items-center justify-center'
           style={{
-            ...mobileMediaChipStyle(),
-            height: 24,
-            paddingHorizontal: 10,
+            height: 26,
+            paddingHorizontal: 11,
+            borderRadius: MOBILE_PILL,
+            borderCurve: 'circular',
+            borderWidth: 1,
+            borderColor: mobileColor('mobile-player-glass-border'),
+            backgroundColor: mobileColor('mobile-player-glass-tint'),
+            backdropFilter: 'blur(12px) saturate(1.4)',
           }}
         >
           <MobileText role='caption' tone='onMedia' weight='semibold'>{props.kicker}</MobileText>
         </View>
         <If when={!!props.count}>
-          <MobileText role='caption' tone='onMediaMuted'>{props.count}</MobileText>
+          <MobileText role='caption' tone='onMediaMuted' weight='medium'>{props.count}</MobileText>
         </If>
         <View class='flex-1' />
         <If when={(props.dots ?? 0) > 1}>
@@ -640,19 +801,31 @@ export function MobileHeroCard(props: {
       </View>
       <View
         class='absolute'
-        style={{ left: 18, right: 18, bottom: 16, gap: 6 }}
+        style={{
+          left: 18,
+          right: 18,
+          bottom: 16,
+          gap: props.landscape ? 5 : 6,
+        }}
       >
-        <MobileText role='display' tone='onMedia' lines={2}>{props.title}</MobileText>
+        <MobileText
+          role='display'
+          tone='onMedia'
+          lines={2}
+        >
+          {props.title}
+        </MobileText>
         <If when={!!props.meta}>
           <MobileText role='caption' tone='onMediaMuted'>{props.meta}</MobileText>
         </If>
-        <View class='flex-row items-center' style={{ gap: 8, marginTop: 6 }}>
+        <View class='flex-row items-center' style={{ gap: 8, marginTop: 4 }}>
           <MobileButton
             label={props.primaryLabel}
             icon={Play}
             variant='cream'
             size='sm'
             testID={props.primaryTestID}
+            style={{ height: 48, paddingHorizontal: 16 }}
             onPress={props.onPrimary}
           />
           <MobileButton
@@ -660,6 +833,7 @@ export function MobileHeroCard(props: {
             variant='glass'
             size='sm'
             testID={props.detailTestID}
+            style={{ height: 48, paddingHorizontal: 16 }}
             onPress={props.onDetail}
           />
         </View>

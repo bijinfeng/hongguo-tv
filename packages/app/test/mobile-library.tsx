@@ -153,6 +153,36 @@ export function registerMobileLibraryTests(entry = './App.tsx', artifacts?: stri
         await app.wait(400);
         await app.screenshot(`${artifacts}/home-continue.png`);
       }
+
+      const landscape = await open(entry, {
+        width: 844,
+        height: 390,
+        network: { '*': fixture, 'POST *': fixture },
+        storage: {
+          [SETTINGS_STORAGE_KEY]: JSON.stringify({
+            theme: 'light',
+            mobileNavStyle: 'glass',
+            language: 'zh',
+          }),
+        },
+      });
+      try {
+        await landscape.waitFor('id:mobile-navigation-rail', { timeout: 20_000 });
+        await landscape.waitFor('id:home-continue-101', { timeout: 20_000 });
+        const railBox = landscape.layout('id:mobile-navigation-rail')!;
+        const firstContinue = landscape.layout('id:home-continue-101')!;
+        expect(railBox.x + railBox.width).toBeLessThanOrEqual(firstContinue.x);
+        expect(firstContinue.clipped).toBe(false);
+        if (artifacts) {
+          await landscape.wait(350);
+          await landscape.screenshot(`${artifacts}/home-landscape-continue.png`);
+        }
+        await landscape.press('id:mobile-tab-library');
+        await landscape.waitFor('id:history-101', { timeout: 20_000 });
+        expect(landscape.layout('id:history-101')?.clipped).toBe(false);
+      } finally {
+        landscape.dispose();
+      }
     } finally {
       app.dispose();
     }

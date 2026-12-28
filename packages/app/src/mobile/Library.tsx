@@ -1,4 +1,4 @@
-import { cleanup, effect, signal, View } from 'nsh';
+import { cleanup, effect, fontScale, signal, View, windowSize } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import {
@@ -29,6 +29,7 @@ import {
   MobileTextButton,
 } from '../../../ui/src/mobile';
 import { MobileSignedOut } from './SignedOut';
+import { isLandscapePhone } from './layout';
 import { dramaTitle } from '../content-labels';
 import { playbackTime } from '../format';
 import { errorMessage } from '../error-messages';
@@ -190,10 +191,14 @@ export function Library(props: { store: Store }) {
   const followingSelected = signal<ReadonlySet<string>>(new Set());
   const reservationSelected = signal<ReadonlySet<string>>(new Set());
   const batchBusy = signal(false);
+  const landscape = () => isLandscapePhone();
+  const favoriteColumns = () => landscape() ? 4 : 2;
   const favoriteWidth = () => {
     const width = gridWidth();
-    return width > 0 ? (width - 12) / 2 : '48%' as const;
+    const count = favoriteColumns();
+    return width > 0 ? (width - 12 * (count - 1)) / count : '48%' as const;
   };
+  const emptyHeight = () => landscape() ? 292 : undefined;
   const entries = () => page.entries();
   const tab = () => props.store.mobileLibraryTab() as LibraryTab;
   const historyTab = () => tab() === 'history';
@@ -321,29 +326,30 @@ export function Library(props: { store: Store }) {
     return count;
   };
   const maxWeek = () => Math.max(1, ...weekDays().map((day) => day.ms));
+  const showTabCounts = () => fontScale() <= 1.1 && windowSize().width >= 380;
   const tabs = () => [
     {
       value: 'history',
       label: t('mobile.library.history'),
-      count: String(props.store.entries().length),
+      count: showTabCounts() ? String(props.store.entries().length) : undefined,
       testID: 'library-tab-history',
     },
     {
       value: 'favorites',
       label: t('mobile.library.favorites'),
-      count: String(props.store.favorites().length),
+      count: showTabCounts() ? String(props.store.favorites().length) : undefined,
       testID: 'library-tab-favorites',
     },
     {
       value: 'following',
       label: t('mobile.library.following'),
-      count: String(followItems().length),
+      count: showTabCounts() ? String(followItems().length) : undefined,
       testID: 'library-tab-following',
     },
     {
       value: 'reservations',
       label: t('mobile.library.reservations'),
-      count: String(reservationItems().length),
+      count: showTabCounts() ? String(reservationItems().length) : undefined,
       testID: 'library-tab-reservations',
     },
   ];
@@ -445,6 +451,7 @@ export function Library(props: { store: Store }) {
           )}
           actionLabel={t('mobile.library.goDiscover')}
           onAction={() => props.store.navigate('discover')}
+          minHeight={emptyHeight()}
           testID='library-empty'
         />
       </If>
@@ -452,7 +459,7 @@ export function Library(props: { store: Store }) {
         <View
           testID='favorites-grid'
           class='flex-row flex-wrap'
-          style={{ columnGap: 12, rowGap: 18 }}
+          style={{ columnGap: 12, rowGap: landscape() ? 14 : 18 }}
           onLayout={({ bounds }) => gridWidth.set(bounds.size.width)}
         >
           <Each of={entries()} key={(entry) => page.identity(entry)}>
@@ -526,6 +533,7 @@ export function Library(props: { store: Store }) {
           store={props.store}
           subject='following'
           benefit={t('following.benefit')}
+          minHeight={emptyHeight()}
           testID='library-following-signed-out'
           loginTestID='library-following-login'
         />
@@ -549,6 +557,7 @@ export function Library(props: { store: Store }) {
           description={t('mobile.library.emptyFollowingText')}
           actionLabel={t('mobile.library.goDiscover')}
           onAction={() => props.store.navigate('discover')}
+          minHeight={emptyHeight()}
           testID='library-following-empty'
         />
       </If>
@@ -644,6 +653,7 @@ export function Library(props: { store: Store }) {
           description={t('mobile.library.emptyReservationsText')}
           actionLabel={t('mobile.library.goDiscover')}
           onAction={() => props.store.navigate('discover')}
+          minHeight={emptyHeight()}
           testID='library-reservations-empty'
         />
       </If>
@@ -741,25 +751,60 @@ export function Library(props: { store: Store }) {
   };
   return (
     <View class='flex-1 min-h-0'>
-      <PageScroll testID='history-page' onScrollSettled={page.captureAnchor}>
-        <View class='flex-row items-center justify-between' style={{ gap: 12 }}>
-          <MobileText role='page'>{t('mobile.tabs.library')}</MobileText>
-          <If when={canManage()}>
-            <MobileTextButton
-              testID='history-manage'
-              label={t(manageActive() ? 'library.action.done' : 'library.action.manage')}
-              disabled={!canManage() && !manageActive()}
-              onPress={toggleManage}
-            />
-          </If>
-        </View>
-        <MobileSectionTabs
-          accessibilityLabel={t('library.tabs.label')}
-          value={tab()}
-          onChange={changeTab}
-          testID='library-tabs'
-          items={tabs()}
-        />
+      <PageScroll
+        testID='history-page'
+        rail
+        gap={landscape() ? 12 : 22}
+        onScrollSettled={page.captureAnchor}
+      >
+        <If
+          when={landscape()}
+          else={
+            <>
+              <View class='flex-row items-center justify-between' style={{ gap: 12 }}>
+                <MobileText role='page'>{t('mobile.tabs.library')}</MobileText>
+                <If when={canManage()}>
+                  <MobileTextButton
+                    testID='history-manage'
+                    label={t(manageActive() ? 'library.action.done' : 'library.action.manage')}
+                    disabled={!canManage() && !manageActive()}
+                    onPress={toggleManage}
+                  />
+                </If>
+              </View>
+              <MobileSectionTabs
+                accessibilityLabel={t('library.tabs.label')}
+                value={tab()}
+                onChange={changeTab}
+                overflow='menu'
+                testID='library-tabs'
+                items={tabs()}
+              />
+            </>
+          }
+        >
+          <View class='flex-row items-center' style={{ gap: 20, height: 44 }}>
+            <MobileText role='page'>{t('mobile.tabs.library')}</MobileText>
+            <View class='flex-1 min-w-0'>
+              <MobileSectionTabs
+                accessibilityLabel={t('library.tabs.label')}
+                value={tab()}
+                onChange={changeTab}
+                overflow='menu'
+                testID='library-tabs'
+                items={tabs()}
+              />
+            </View>
+            <If when={canManage()}>
+              <MobileTextButton
+                testID='history-manage'
+                label={t(manageActive() ? 'library.action.done' : 'library.action.manage')}
+                disabled={!canManage() && !manageActive()}
+                onPress={toggleManage}
+              />
+            </If>
+          </View>
+        </If>
         <If when={libraryTabs()}>
           <If when={page.providerOptions().length > 1}>
             <MobileProviderFilter
@@ -787,10 +832,10 @@ export function Library(props: { store: Store }) {
           testID='library-manage-bar'
           style={{
             position: 'absolute',
-            left: 20,
+            left: landscape() ? 96 : 20,
             right: 20,
             bottom: 0,
-            paddingBottom: `calc(env(safe-area-inset-bottom) + 28px)`,
+            paddingBottom: `calc(env(safe-area-inset-bottom) + ${landscape() ? 14 : 28}px)`,
             zIndex: 55,
           }}
         >
@@ -823,7 +868,7 @@ export function Library(props: { store: Store }) {
               testID='history-delete-selected'
               loading={batchBusy()}
               disabled={!selectedCount()}
-              style={{ height: 42, paddingHorizontal: 18 }}
+              style={{ height: 48, paddingHorizontal: 18 }}
               onPress={() => void removeSelected()}
             />
           </MobileGlass>

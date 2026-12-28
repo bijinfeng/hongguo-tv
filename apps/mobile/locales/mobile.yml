@@ -124,6 +124,34 @@ mobile.discover.filterAction:
   zh: "筛选"
   en: "Filter"
 
+mobile.filter.reset:
+  zh: "重置"
+  en: "Reset"
+
+mobile.filter.viewResults:
+  zh: "查看结果"
+  en: "View results"
+
+mobile.filter.viewResultsCount:
+  zh: "查看结果（%{count}）"
+  en: "View results (%{count})"
+
+mobile.filter.applied:
+  zh: "已应用筛选"
+  en: "Filters applied"
+
+mobile.filter.appliedSummary:
+  zh: "已应用筛选 · %{summary}"
+  en: "Filters applied · %{summary}"
+
+mobile.filter.selectedSummary:
+  zh: "已选 %{count} 项：%{summary}"
+  en: "%{count} selected: %{summary}"
+
+mobile.filter.clear:
+  zh: "清除"
+  en: "Clear"
+
 mobile.common.done:
   zh: "完成"
   en: "Done"
@@ -723,6 +751,10 @@ mobile.home.hero.kicker:
 mobile.home.hero.play:
   zh: "立即播放"
   en: "Play now"
+
+mobile.home.channels:
+  zh: "频道"
+  en: "Channels"
 
 mobile.home.all:
   zh: "全部"

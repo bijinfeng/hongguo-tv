@@ -55,7 +55,6 @@ hongguo-media = { path = "crates/media", version = "=0.1.0" }
 hongguo-native-bridge = { path = "crates/native-bridge", version = "=0.1.0" }
 hongguo-network = { path = "crates/network", version = "=0.1.0" }
 hongguo-playback-host = { path = "crates/playback-host", version = "=0.1.0" }
-hongguo-plugin-author = { path = "crates/plugin-author", version = "=0.1.0" }
 hongguo-provider-hema = { path = "crates/provider-hema", version = "=0.1.0" }
 hongguo-provider-hongguo = { path = "crates/provider-hongguo", version = "=0.1.0" }
 hongguo-provider-host = { path = "crates/provider-host", version = "=0.1.0" }
