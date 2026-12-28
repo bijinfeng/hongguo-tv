@@ -183,46 +183,56 @@ export function MobileBoard() {
         'mobile-board-cards',
         <View style={{ gap: 14 }}>
           <View class='flex-row' style={{ gap: 10 }}>
-            <MobilePosterCard
-              title='许你星河'
-              cover={COVERS.xu}
-              caption='全 80 集'
-              favorite
-              onPress={() => {}}
-              testID='mobile-board-poster-grid'
-            />
-            <MobilePosterCard
-              title='不熟又怎样'
-              cover={COVERS.bushu}
-              caption='全 60 集'
-              onPress={() => {}}
-              testID='mobile-board-poster-grid-2'
-            />
-            <MobilePosterCard
-              title='月薪八千被嫌弃'
-              cover={COVERS.yuexin}
-              caption='全 72 集'
-              onPress={() => {}}
-              testID='mobile-board-poster-grid-3'
-            />
+            <View class='flex-1 min-w-0'>
+              <MobilePosterCard
+                title='许你星河'
+                cover={COVERS.xu}
+                caption='全 80 集'
+                favorite
+                onPress={() => {}}
+                testID='mobile-board-poster-grid'
+              />
+            </View>
+            <View class='flex-1 min-w-0'>
+              <MobilePosterCard
+                title='不熟又怎样'
+                cover={COVERS.bushu}
+                caption='全 60 集'
+                onPress={() => {}}
+                testID='mobile-board-poster-grid-2'
+              />
+            </View>
+            <View class='flex-1 min-w-0'>
+              <MobilePosterCard
+                title='月薪八千被嫌弃'
+                cover={COVERS.yuexin}
+                caption='全 72 集'
+                onPress={() => {}}
+                testID='mobile-board-poster-grid-3'
+              />
+            </View>
           </View>
           <View class='flex-row' style={{ gap: 12 }}>
-            <MobilePosterCard
-              title='她的靠山回来了'
-              cover={COVERS.kaoshan}
-              caption='全 86 集 · 古装'
-              density='wide'
-              onPress={() => {}}
-              testID='mobile-board-poster-wide'
-            />
-            <MobilePosterCard
-              title='招财的我，谁也不惯'
-              cover={COVERS.zhaocai}
-              caption='全 58 集 · 都市'
-              density='wide'
-              onPress={() => {}}
-              testID='mobile-board-poster-wide-2'
-            />
+            <View class='flex-1 min-w-0'>
+              <MobilePosterCard
+                title='她的靠山回来了'
+                cover={COVERS.kaoshan}
+                caption='全 86 集 · 古装'
+                density='wide'
+                onPress={() => {}}
+                testID='mobile-board-poster-wide'
+              />
+            </View>
+            <View class='flex-1 min-w-0'>
+              <MobilePosterCard
+                title='招财的我，谁也不惯'
+                cover={COVERS.zhaocai}
+                caption='全 58 集 · 都市'
+                density='wide'
+                onPress={() => {}}
+                testID='mobile-board-poster-wide-2'
+              />
+            </View>
           </View>
           <MobileContinueCard
             title='许你星河'

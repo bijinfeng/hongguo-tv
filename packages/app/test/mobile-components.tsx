@@ -1,22 +1,21 @@
 import { expect, test } from 'nsh/test';
 import { open } from './open';
 
-/** The mobile base-component board lives in BusinessGallery; these tests drive it in the Web harness. */
+/** The mobile preview shows the app phone shell beside the base-component board. */
 export function registerMobileComponentTests(artifacts?: string) {
   const openBoard = async (
     options: { colorScheme?: 'light' | 'dark'; reducedMotion?: boolean } = {},
   ) => {
     const app = await open('./Preview.tsx', {
-      width: 390,
+      width: 1440,
       height: 1000,
       colorScheme: options.colorScheme ?? 'light',
       reducedMotion: options.reducedMotion ?? true,
       network: 'live',
     });
-    await app.waitFor('id:preview-business');
-    await app.press('id:preview-business');
-    await app.waitFor('id:business-gallery');
-    await app.press('role:button[手机组件]');
+    await app.waitFor('id:app-mobile');
+    await app.waitFor('id:mobile-phone-shell');
+    await app.waitFor('id:mobile-preview-components');
     await app.waitFor('id:mobile-board');
     return app;
   };

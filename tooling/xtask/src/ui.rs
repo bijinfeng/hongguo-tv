@@ -96,7 +96,7 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool, mock_updates:
     };
     let host_import = if show_remote { "host, " } else { "" };
     let nsh_imports =
-        format!("{host_import}mount, signal, View, colorScheme, setColorScheme, setTheme");
+        format!("{host_import}mount, signal, Text, View, colorScheme, setColorScheme, setTheme");
     let remote_import = if show_remote {
         "import { PreviewRemote } from './preview-remote.tsx';\n"
     } else {
@@ -134,31 +134,75 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool, mock_updates:
 "#
         )
     };
-    let shell = r#"<View class="flex-1 min-h-0 bg-background">
-  <View testID="preview-toolbar" class="flex-row flex-wrap items-center justify-between gap-4 px-4 py-2 border-b border-border">
-    <Tabs value={surface()} onChange={({value}) => surface.set(value)}>
-      <TabsList size="sm" accessibilityLabel="预览内容">
-        <TabsTrigger value="pages" testID="preview-pages">页面</TabsTrigger>
-        <TabsTrigger value="business" testID="preview-business">业务组合</TabsTrigger>
-      </TabsList>
-    </Tabs>
-    <View class="flex-row flex-wrap items-center gap-3">
-      <Tabs value={product()} onChange={({value}) => {setTheme({cssVars:(value==='tv'?tvTheme:value==='mobile'?mobileTheme:desktopTheme).cssVars});product.set(value as 'desktop'|'tv'|'mobile');}}>
-        <TabsList size="sm" role="radiogroup" accessibilityLabel="产品布局">
-          <TabsTrigger value="desktop" testID="preview-product-desktop">桌面</TabsTrigger>
-          <TabsTrigger value="tv" testID="preview-product-tv">TV</TabsTrigger>
-          <TabsTrigger value="mobile" testID="preview-product-mobile">手机</TabsTrigger>
-        </TabsList>
-      </Tabs>
-      <Button size="sm" variant="outline" onPress={() => setColorScheme(colorScheme()==='light'?'dark':'light')}>{colorScheme()==='light'?'深色':'浅色'}</Button>
+    let shell = format!(
+        r#"<View class="flex-1 min-h-0 bg-background">
+  <ThemeScope tokens={{{{'text-control': '14px'}}}} class="flex-none">
+    <View testID="preview-toolbar" class="flex-row flex-wrap items-center justify-between gap-4 px-4 py-2 border-b border-border">
+      <If when={{product() !== 'mobile'}}>
+        <Tabs value={{surface()}} onChange={{({{value}}) => surface.set(value)}}>
+          <TabsList size="sm" accessibilityLabel="预览内容">
+            <TabsTrigger value="pages" testID="preview-pages">页面</TabsTrigger>
+            <TabsTrigger value="business" testID="preview-business">业务组合</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </If>
+      <View class="flex-1" />
+      <View class="flex-row items-center gap-3">
+        <Tabs value={{product()}} onChange={{({{value}}) => {{setTheme({{cssVars:(value==='tv'?tvTheme:value==='mobile'?mobileTheme:desktopTheme).cssVars}});product.set(value as 'desktop'|'tv'|'mobile');}}}}>
+          <TabsList size="sm" role="radiogroup" accessibilityLabel="产品布局">
+            <TabsTrigger value="desktop" testID="preview-product-desktop">桌面</TabsTrigger>
+            <TabsTrigger value="tv" testID="preview-product-tv">TV</TabsTrigger>
+            <TabsTrigger value="mobile" testID="preview-product-mobile">手机</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <Button size="sm" variant="outline" testID="preview-appearance" onPress={{() => setColorScheme(colorScheme()==='light'?'dark':'light')}}>{{colorScheme()==='light'?'深色':'浅色'}}</Button>
+      </View>
     </View>
-  </View>
-  <Each of={[product()]} key={(value) => value}>{(value) => <View class="flex-1 min-h-0" style={{width: value()==='mobile'?390:'100%',maxWidth:'100%',alignSelf:'center'}}>
-    <View class={surface()==='pages'?'flex-1 min-h-0':'hidden'}><PreviewApp target={value()} /></View>
-    <View class={surface()==='business'?'flex-1 min-h-0':'hidden'}><BusinessGallery target={value()} /></View>
-  </View>}</Each>
+  </ThemeScope>
+  <Each of={{[product()]}} key={{(value) => value}}>{{(value) => value() === 'mobile'
+    ? <View testID="mobile-preview" class="flex-1 min-h-0 flex-row items-center justify-center" onLayout={{({{bounds}}) => previewSize.update((current) => current.width === bounds.size.width && current.height === bounds.size.height ? current : {{ width: bounds.size.width, height: bounds.size.height }})}} style={{{{gap: 28, paddingHorizontal: 20, paddingVertical: 12, overflow: 'hidden'}}}}>
+        <View testID="mobile-phone-frame" style={{{{width: 414 * phoneScale(), height: 868 * phoneScale(), flexShrink: 0}}}}>
+          <View testID="mobile-phone-shell" style={{{{width: 414, height: 868, transform: 'scale(' + phoneScale() + ')', transformOrigin: 'top left', position: 'relative', padding: 3, borderRadius: 62, backgroundImage: 'linear-gradient(145deg, #A1A1A6 0%, #3A3A3C 18%, #1C1C1E 48%, #48484A 78%, #85858B 100%)', boxShadow: [{{x: 0, y: 28, blur: 64, spread: -14, color: 'rgba(0,0,0,0.42)'}}, {{x: 0, y: 2, blur: 5, color: 'rgba(0,0,0,0.35)'}}], flexShrink: 0}}}}>
+            <View style={{{{position: 'absolute', left: -3, top: 148, width: 3, height: 28, borderRadius: 2, backgroundColor: '#74747A'}}}} />
+            <View style={{{{position: 'absolute', left: -3, top: 198, width: 3, height: 50, borderRadius: 2, backgroundColor: '#74747A'}}}} />
+            <View style={{{{position: 'absolute', left: -3, top: 258, width: 3, height: 50, borderRadius: 2, backgroundColor: '#74747A'}}}} />
+            <View style={{{{position: 'absolute', right: -3, top: 218, width: 3, height: 82, borderRadius: 2, backgroundColor: '#74747A'}}}} />
+            <View style={{{{padding: 9, borderRadius: 59, backgroundColor: '#09090A', alignItems: 'center'}}}}>
+              <View testID="mobile-phone-screen" class="bg-background" style={{{{width: 390, height: 844, borderRadius: 50, overflow: 'hidden', flexDirection: 'column'}}}}>
+                <View testID="mobile-phone-status" class="bg-background flex-row items-center justify-between" style={{{{position: 'relative', height: 48, paddingLeft: 28, paddingRight: 24, paddingTop: 4, flexShrink: 0}}}}>
+                  <Text class="text-foreground" style={{{{fontSize: 15, lineHeight: 20, fontWeight: 700}}}}>9:41</Text>
+                  <View style={{{{position: 'absolute', top: 9, left: 139, width: 112, height: 30, borderRadius: 999, backgroundColor: '#050506', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 10}}}}>
+                    <View style={{{{width: 9, height: 9, borderRadius: 999, backgroundColor: '#14182F'}}}} />
+                  </View>
+                  <View class="flex-row items-center" style={{{{gap: 5}}}}>
+                    <Icon icon={{SignalHigh}} size={{15}} class="text-foreground" />
+                    <Icon icon={{Wifi}} size={{15}} class="text-foreground" />
+                    <Icon icon={{BatteryFull}} size={{20}} class="text-foreground" />
+                  </View>
+                </View>
+                <View class="flex-1 min-h-0">
+                  <PreviewApp target="mobile" />
+                </View>
+                <View testID="mobile-phone-home-indicator" class="bg-background items-center justify-center" style={{{{height: 24, flexShrink: 0}}}}>
+                  <View class="bg-foreground" style={{{{width: 134, height: 5, borderRadius: 999, opacity: 0.78}}}} />
+                </View>
+              </View>
+            </View>
+          </View>
+        </View>
+        <View testID="mobile-preview-components" class="flex-1 min-w-0 bg-background border border-border" style={{{{width: '100%', maxWidth: 720, height: 844 * phoneScale(), borderRadius: 28, overflow: 'hidden', boxShadow: [{{x: 0, y: 18, blur: 40, spread: -18, color: 'rgba(0,0,0,0.16)'}}]}}}}>
+          <View class="flex-row items-center border-b border-border" style={{{{height: 48, paddingHorizontal: 20, borderBottomWidth: 1}}}}>
+            <Text class="text-foreground" style={{{{fontSize: 16, lineHeight: 22, fontWeight: 700}}}}>基础组件</Text>
+          </View>
+          <MobileBoard />
+        </View>
+      </View>
+    : <View class="flex-1 min-h-0" style={{{{width: '100%', maxWidth: '100%', alignSelf: 'center'}}}}>
+        <View class={{surface()==='pages'?'flex-1 min-h-0':'hidden'}}><PreviewApp target={{value()}} /></View>
+        <View class={{surface()==='business'?'flex-1 min-h-0':'hidden'}}><BusinessGallery target={{value()}} /></View>
+      </View>}}</Each>
 </View>"#
-    .to_string();
+    );
     let mount_body = if show_remote {
         format!(
             "mount(() => [\n  {shell},\n  <If when={{product() === 'tv'}}>\n    <PreviewRemote />\n  </If>,\n]);\n"
@@ -168,8 +212,11 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool, mock_updates:
     };
     format!(
         r#"import {{{nsh_imports}}} from 'nsh';
-import {{Button, Tabs, TabsList, TabsTrigger}} from 'nsh-ui';
+import {{Button, Tabs, TabsList, TabsTrigger, ThemeScope}} from 'nsh-ui';
+import {{Icon}} from 'nsh-icon';
+import {{BatteryFull, SignalHigh, Wifi}} from 'nsh-icon-lucide';
 import {{BusinessGallery}} from '../../../../packages/ui/dev/BusinessGallery.tsx';
+import {{MobileBoard}} from '../../../../packages/ui/dev/MobileBoard.tsx';
 import {{App}} from '../../../../packages/app/test/TargetApp.tsx';
 {mock_import}import {{configureClient}} from '../../../../packages/core-client/src/index.ts';
 {remote_import}import logo from './logo.png';
@@ -180,6 +227,14 @@ configureClient({origin});
 setTheme({{cssVars: {theme}.cssVars}});
 const product = signal<'desktop'|'tv'|'mobile'>('{}');
 const surface = signal('pages');
+const previewSize = signal({{ width: 0, height: 0 }});
+const phoneScale = () => {{
+  const size = previewSize();
+  if (size.width <= 0 || size.height <= 0) return 0.88;
+  const byHeight = (size.height - 24) / 868;
+  const byWidth = (size.width - 40 - 28 - 300) / 414;
+  return Math.max(0.35, Math.min(0.88, byHeight, byWidth));
+}};
 {preview_app}{mount_body}"#,
         product.as_str()
     )
@@ -274,9 +329,59 @@ fn sweep_test_entries(product: Target, artifacts: &Path) -> Vec<(String, String)
 
 fn preview_test_entry(product: Target, artifacts: &Path) -> String {
     let product_name = product.as_str();
+    if product == Target::Mobile {
+        let light = serde_json::to_string(
+            &artifacts
+                .join("preview-mobile-light.png")
+                .display()
+                .to_string(),
+        )
+        .expect("screenshot JSON string");
+        let dark = serde_json::to_string(
+            &artifacts
+                .join("preview-mobile-dark.png")
+                .display()
+                .to_string(),
+        )
+        .expect("screenshot JSON string");
+        return format!(
+            r#"import {{expect,open,test}} from 'nsh/test';
+test('preview shows the mobile app shell beside base components', async () => {{
+  const app=await open('./Preview.tsx',{{width:1440,height:1000,network:'live',reducedMotion:true}});
+  try {{
+    await app.waitFor('id:app-mobile');
+    await app.waitFor('id:home-hero-detail', {{timeout: 45_000}});
+    await app.waitFor('id:mobile-phone-shell');
+    await app.waitFor('id:mobile-phone-screen');
+    await app.waitFor('id:mobile-phone-status');
+    await app.waitFor('id:mobile-phone-home-indicator');
+    await app.waitFor('id:mobile-preview-components');
+    await app.waitFor('id:mobile-board');
+    expect(app.shows('id:preview-business')).toBe(false);
+    expect(app.shows('id:preview-product-desktop')).toBe(true);
+    const frame=app.layout('id:mobile-phone-frame');
+    const components=app.layout('id:mobile-preview-components');
+    expect(frame).not.toBeNull();
+    expect(components).not.toBeNull();
+    expect(components!.x).toBeGreaterThanOrEqual(frame!.x + frame!.width - 1);
+    const lightBackground=app.viewStyle('id:mobile-preview-components')?.backgroundColor;
+    expect(lightBackground).not.toBeUndefined();
+    await app.screenshot({light});
+    await app.press('id:preview-appearance');
+    await app.waitUntil(() =>
+      app.viewStyle('id:mobile-preview-components')?.backgroundColor !== lightBackground
+    );
+    const background=app.viewStyle('id:mobile-preview-components')?.backgroundColor;
+    expect(background).not.toBeUndefined();
+    expect(background).not.toBe(lightBackground);
+    await app.screenshot({dark});
+  }} finally {{app.dispose();}}
+}});
+"#
+        );
+    }
     let other = match product {
         Target::Tv => "desktop",
-        Target::Mobile => "mobile",
         _ => "tv",
     };
     let light = serde_json::to_string(
@@ -1147,7 +1252,9 @@ mod tests {
         assert!(suite_uses_web(Target::Mobile, "LocalizationEn"));
         assert!(!suite_uses_web(Target::Desktop, "Pages"));
         let preview = preview_test_entry(Target::Mobile, Path::new("/tmp/mobile"));
-        assert!(preview.contains("id:preview-product-mobile"));
+        assert!(preview.contains("id:mobile-phone-shell"));
+        assert!(preview.contains("id:mobile-preview-components"));
+        assert!(preview.contains("id:mobile-board"));
         assert!(!preview.contains("id:preview-product-tv"));
         assert!(shared_test_entries(Target::Mobile, false).is_empty());
     }
@@ -1159,7 +1266,30 @@ mod tests {
         assert!(page.contains("../../../../packages/core-client/src/index.ts"));
         assert!(!page.contains("@hongguo/"));
         let preview = preview_entry("http://127.0.0.1:1", Target::Tv, true, true);
+        assert!(
+            preview.contains("ThemeScope tokens={{'text-control': '14px'}}"),
+            "{preview}"
+        );
         assert!(preview.contains("../../../../packages/ui/dev/BusinessGallery.tsx"));
+        let mobile_preview = preview_entry("http://127.0.0.1:1", Target::Mobile, false, false);
+        assert!(
+            mobile_preview.contains("testID=\"mobile-phone-shell\""),
+            "{mobile_preview}"
+        );
+        assert!(
+            mobile_preview.contains("testID=\"mobile-phone-status\""),
+            "{mobile_preview}"
+        );
+        assert!(
+            mobile_preview.contains("testID=\"mobile-phone-home-indicator\""),
+            "{mobile_preview}"
+        );
+        assert!(
+            mobile_preview.contains("testID=\"mobile-preview-components\""),
+            "{mobile_preview}"
+        );
+        assert!(mobile_preview.contains("../../../../packages/ui/dev/MobileBoard.tsx"));
+        assert!(mobile_preview.contains("<MobileBoard />"));
         assert!(preview.contains("../../../../packages/app/test/TargetApp.tsx"));
         assert!(preview.contains("../../../../packages/app/test/updates-mock.ts"));
         assert!(preview.contains("signal<'desktop'|'tv'|'mobile'>('tv')"));
