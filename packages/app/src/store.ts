@@ -27,6 +27,7 @@ import { createProviderRegistry } from './provider-registry';
 import { createProviderSearch } from './search-catalog';
 import { dramaIdentity } from './content-identity';
 import { createSettings } from './settings';
+import type { SettingsPanel } from './pages/settings/content';
 import { createPlaybackDiagnostics } from './playback-diagnostics';
 import { setDiagnosticsConsent } from './diagnostics';
 import { validateSearchInput } from './search-input';
@@ -66,7 +67,7 @@ export type Route =
   | { name: 'actor'; providerId: string; actorId: string; title: string }
   | { name: 'player'; drama: Drama; episode: Episode; backgroundContinuation?: boolean }
   | { name: 'account'; openLogin?: boolean }
-  | { name: 'settings' }
+  | { name: 'settings'; panel?: SettingsPanel }
   | { name: 'stats' };
 
 /** One navigation stack and resource lifetime per mounted application. */
@@ -826,7 +827,9 @@ export function createStore(
         updateDialogOpen.set(true);
       } else {
         if (restore) sources.set(nav.routes().length, restore);
-        nav.push({ name: 'settings' });
+        // Desktop has no update dialog: its sidebar row and account entry land on About,
+        // where the version, the release-note preference and the update action live.
+        nav.push({ name: 'settings', panel: 'about' });
       }
     },
     accountPage(restore?: () => void, options?: { openLogin: boolean }) {

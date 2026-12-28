@@ -22,6 +22,8 @@ import type { Updates } from '../../updates';
 const errorPhases = ['checkError', 'downloadError', 'saveError', 'installError'];
 
 function inlineStatus(state: Updates): string {
+  // The staged row already offers the restart action; its quit-install status is redundant.
+  if (state.phase() === 'staged') return '';
   if (state.phase() === 'downloading') {
     const received = state.received();
     const total = state.total();
@@ -127,17 +129,20 @@ export function UpdateInlineActions(props: { updates: Updates; focusGuard?: () =
 export function UpdateInlineFacts(props: { updates: Updates }) {
   const state = props.updates;
   const toastErrors = useErrorToast(state.error);
+  // "Before update" keeps the notes in About; "after" reserves them for the completed
+  // announcement, and "off" hides them from both surfaces.
+  const notes = () => state.contentTiming() === 'before' ? state.update()?.notes : undefined;
   const visible = () =>
-    ['downloading', 'cancelling', 'staged', 'interrupted'].includes(state.phase())
+    ['downloading', 'cancelling', 'interrupted'].includes(state.phase())
     || (!toastErrors && !!state.error())
     || (state.phase() === 'installError' && !!state.update())
-    || !!state.update()?.notes
+    || !!notes()
     || (['available', 'ready'].includes(state.phase()) && !!state.update()?.size);
   return (
     <If when={visible()}>
       <View
         class='gap-4'
-        style={{ paddingVertical: space('md') }}
+        style={{ paddingVertical: space('md'), paddingHorizontal: space('md') }}
         testID='update-inline-facts'
       >
         <If when={['downloading', 'cancelling'].includes(state.phase())}>
@@ -151,11 +156,6 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
         <If when={!toastErrors && state.error()}>
           <UiText role='body' tone='error'>
             {state.error()}
-          </UiText>
-        </If>
-        <If when={state.phase() === 'staged'}>
-          <UiText role='meta' tone='muted'>
-            {t('updates.inline.stagedHint')}
           </UiText>
         </If>
         <If when={state.phase() === 'interrupted'}>
@@ -178,13 +178,13 @@ export function UpdateInlineFacts(props: { updates: Updates }) {
           </View>
         </If>
         <If
-          when={state.update()?.notes
+          when={notes()
             || (['available', 'ready'].includes(state.phase()) && state.update()?.size)}
         >
           <View class='flex-row flex-wrap items-start justify-between gap-4'>
-            <If when={state.update()?.notes}>
+            <If when={notes()}>
               <View class='flex-1 min-w-0 gap-2'>
-                <ReleaseNotes notes={state.update()?.notes} />
+                <ReleaseNotes notes={notes()} hideHeading />
               </View>
             </If>
             <If when={['available', 'ready'].includes(state.phase()) && state.update()?.size}>

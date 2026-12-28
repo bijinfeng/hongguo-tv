@@ -45,7 +45,7 @@ export function Pages(props: { store: Store; updates?: Updates }) {
       case 'stats':
         return <></>;
       case 'settings':
-        return <Settings store={props.store} updates={props.updates} />;
+        return <Settings store={props.store} updates={props.updates} initialPanel={route.panel} />;
       case 'account':
         return (
           <Settings

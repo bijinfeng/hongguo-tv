@@ -31,6 +31,7 @@ export function AppRoot(
   const updates = props.updates
     ? createUpdates(props.updates, store.prepareUpdate, {
       autoUpdate: () => store.settings.loaded() && store.settings.autoUpdate(),
+      updateContentTiming: () => store.settings.updateContentTiming(),
     })
     : undefined;
   // The saved switch can arrive after the service probe; let the controller own phase decisions

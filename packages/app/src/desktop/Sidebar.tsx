@@ -27,7 +27,10 @@ export function Sidebar(props: { store: Store; updates?: Updates }) {
       </View>
       <View class='w-full shrink-0'>
         <If when={props.updates}>
-          <DesktopUpdate updates={props.updates!} />
+          <DesktopUpdate
+            updates={props.updates!}
+            onOpenUpdates={() => props.store.openUpdatesEntry()}
+          />
         </If>
         <AccountButton store={props.store} />
       </View>

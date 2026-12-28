@@ -276,10 +276,6 @@ updates.dialog.interruptedHint:
   zh: "之前准备的更新未能安装，当前仍是原版本"
   en: "The previous update couldn't be installed. This is still the original version"
 
-updates.inline.stagedHint:
-  zh: "更新已校验；退出应用时安装，下次打开即为新版本。"
-  en: "Verified; installs when you quit the app and is active the next time you open it."
-
 updates.inline.interruptedHint:
   zh: "之前准备的更新未能安装，当前仍是原版本。"
   en: "The previous update couldn't be installed. This is still the original version."
@@ -319,10 +315,6 @@ updates.lead.saving:
 updates.lead.staging:
   zh: "观看进度已保存，正在准备安装包，无需操作。"
   en: "Watch progress is saved. Preparing the installation package; no action needed."
-
-updates.lead.staged:
-  zh: "更新已经准备好。立即重启即可完成更新；选择稍后，退出应用时也会自动安装。"
-  en: "The update is ready. Restart now to finish, or choose Later and it installs automatically when you quit the app."
 
 updates.lead.installing:
   zh: "正在完成安装。应用重新打开后，这里会显示本版更新内容。"
@@ -371,10 +363,6 @@ updates.title.staged:
 updates.chip.preparing:
   zh: "准备中"
   en: "Preparing"
-
-updates.chip.restartPending:
-  zh: "待重启"
-  en: "Restart pending"
 
 updates.chip.installing:
   zh: "正在安装"
@@ -439,10 +427,6 @@ updates.announcement.title:
 updates.announcement.version:
   zh: "红果短剧 %{version} · 已安装"
   en: "红果短剧 %{version} · Installed"
-
-updates.announcement.body:
-  zh: "新版本已经安装完成。以下是这次更新值得注意的变化。"
-  en: "The new version is installed. Here's what changed in this update."
 
 updates.announcement.noNotes:
   zh: "此版本未附更新说明。"

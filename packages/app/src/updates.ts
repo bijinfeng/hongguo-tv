@@ -2,6 +2,7 @@ import { cleanup, effect, signal, untracked } from 'nsh';
 import type { TranslationKey } from 'nsh/i18n';
 import { errorMessage } from './error-messages';
 import { type LocalizedText, resolveText, text } from './i18n';
+import type { UpdateContentTiming } from './settings';
 
 export interface AppUpdate {
   version: string;
@@ -69,6 +70,8 @@ export type UpdatePhase =
 export interface UpdateOptions {
   /** Automatic updates are a saved preference; enabled versions download and install themselves. */
   autoUpdate?: () => boolean;
+  /** Release notes appear before an update, after it, or never. */
+  updateContentTiming?: () => UpdateContentTiming;
 }
 
 /** One controller per app root; navigating away never starts another operation. */
@@ -92,6 +95,7 @@ export function createUpdates(
   let autoDriving = false;
   let poll: ReturnType<typeof setTimeout> | undefined;
   const autoUpdateEnabled = () => !closed && (options.autoUpdate?.() ?? false);
+  const contentTiming = (): UpdateContentTiming => options.updateContentTiming?.() ?? 'after';
   const failureCopy = (
     reason: unknown,
     fallback: TranslationKey = 'updates.error.generic',
@@ -347,6 +351,7 @@ export function createUpdates(
       await download();
     },
     canCancel: !!adapter.cancel,
+    contentTiming,
     cancel() {
       if (phase() !== 'downloading' || !adapter.cancel) return;
       cancelled = true;

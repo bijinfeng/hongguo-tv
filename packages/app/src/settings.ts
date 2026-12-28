@@ -30,6 +30,8 @@ export type PlaybackRate = '0.75' | '1' | '1.25' | '1.5' | '2';
 export type PlaybackQuality = 'auto' | '480P' | '720P' | '1080P';
 /** Skip distances both player controls and remote commands can request. */
 export type PlaybackSeekStep = 5 | 10 | 15 | 30;
+/** When release notes are shown around an update. */
+export type UpdateContentTiming = 'off' | 'before' | 'after';
 
 export type PlaybackShortcutAction = 'toggle' | 'seekBack' | 'seekForward' | 'reveal';
 export type PlaybackShortcutKey = 'space' | 'left' | 'right' | 'tab' | 'up' | 'down';
@@ -79,6 +81,7 @@ export interface Preferences {
   quietWatching: boolean;
   playbackShortcuts: PlaybackShortcuts;
   autoUpdate: boolean;
+  updateContentTiming: UpdateContentTiming;
   /** Off until the user turns it on; nothing leaves the device before that. */
   diagnosticsReporting: boolean;
 }
@@ -101,6 +104,7 @@ export const defaultPreferences: Preferences = {
   quietWatching: false,
   playbackShortcuts: defaultPlaybackShortcuts,
   autoUpdate: true,
+  updateContentTiming: 'after',
   diagnosticsReporting: false,
 };
 
@@ -109,6 +113,7 @@ export const SETTINGS_STORAGE_KEY = 'settings.v1';
 const themes: ThemeMode[] = ['system', 'dark', 'light'];
 const mobileNavStyles: MobileNavStyle[] = ['glass', 'classic'];
 const playbackAspects: PlaybackAspect[] = ['original', 'cover', 'stretch'];
+const updateContentTimings: UpdateContentTiming[] = ['off', 'before', 'after'];
 
 /**
  * Reads each field on its own so a value stored before a preference existed still loads the
@@ -167,6 +172,11 @@ const readPreferences = (
     : typeof input.autoCheckUpdates === 'boolean'
     ? input.autoCheckUpdates
     : defaults.autoUpdate;
+  const updateContentTiming = updateContentTimings.includes(
+      input.updateContentTiming as UpdateContentTiming,
+    )
+    ? (input.updateContentTiming as UpdateContentTiming)
+    : defaults.updateContentTiming;
   return {
     theme,
     mobileNavStyle,
@@ -184,6 +194,7 @@ const readPreferences = (
     quietWatching: pick('quietWatching'),
     playbackShortcuts,
     autoUpdate,
+    updateContentTiming,
     diagnosticsReporting: pick('diagnosticsReporting'),
   };
 };
@@ -226,6 +237,7 @@ export interface Settings {
   readonly quietWatching: Accessor<boolean>;
   readonly playbackShortcuts: Accessor<PlaybackShortcuts>;
   readonly autoUpdate: Accessor<boolean>;
+  readonly updateContentTiming: Accessor<UpdateContentTiming>;
   readonly diagnosticsReporting: Accessor<boolean>;
   /** True once stored values (or their absence) were read; writes wait for it. */
   readonly loaded: Accessor<boolean>;
@@ -250,6 +262,7 @@ export interface Settings {
   setPlaybackShortcut(action: PlaybackShortcutAction, key: PlaybackShortcutKey): void;
   resetPlaybackShortcuts(): void;
   setAutoUpdate(value: boolean): void;
+  setUpdateContentTiming(value: UpdateContentTiming): void;
   /**
    * Turns diagnostics reporting on or off, asking the host first: a host that refuses leaves
    * the stored preference as it was, so the surface never shows a state the host did not take.
@@ -295,6 +308,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
   const quietWatching = signal(defaults.quietWatching);
   const playbackShortcuts = signal<PlaybackShortcuts>({ ...defaultPlaybackShortcuts });
   const autoUpdate = signal(defaults.autoUpdate);
+  const updateContentTiming = signal(defaults.updateContentTiming);
   const diagnosticsReporting = signal(defaults.diagnosticsReporting);
   const loaded = signal(false);
   const error = signal<LocalizedText | undefined>(undefined);
@@ -323,6 +337,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     quietWatching: quietWatching(),
     playbackShortcuts: playbackShortcuts(),
     autoUpdate: autoUpdate(),
+    updateContentTiming: updateContentTiming(),
     diagnosticsReporting: diagnosticsReporting(),
   });
   const apply = (values: Preferences) => {
@@ -342,6 +357,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     quietWatching.set(values.quietWatching);
     playbackShortcuts.set({ ...values.playbackShortcuts });
     autoUpdate.set(values.autoUpdate);
+    updateContentTiming.set(values.updateContentTiming);
     diagnosticsReporting.set(values.diagnosticsReporting);
   };
   const preferenceKeys = Object.keys(defaults) as (keyof Preferences)[];
@@ -473,6 +489,7 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     quietWatching: () => quietWatching(),
     playbackShortcuts: () => playbackShortcuts(),
     autoUpdate: () => autoUpdate(),
+    updateContentTiming: () => updateContentTiming(),
     diagnosticsReporting: () => diagnosticsReporting(),
     loaded: () => loaded(),
     error: () => resolveText(error()),
@@ -544,6 +561,10 @@ export function createSettings(options: SettingsOptions = {}): Settings {
     },
     setAutoUpdate(value) {
       change('autoUpdate', value);
+    },
+    setUpdateContentTiming(value) {
+      if (!updateContentTimings.includes(value)) return;
+      change('updateContentTiming', value);
     },
     async setDiagnosticsReporting(value) {
       // The host owns the reporter, so it answers first: a refusal must not look like consent.
