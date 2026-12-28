@@ -134,12 +134,11 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool, mock_updates:
 "#
         )
     };
-    let shell = format!(
-        r#"<View class="flex-1 min-h-0 bg-background">
-  <ThemeScope tokens={{{{'text-control': '14px'}}}} class="flex-none">
+    let shell = r#"<View class="flex-1 min-h-0 bg-background">
+  <ThemeScope tokens={{'text-control': '14px'}} class="flex-none">
     <View testID="preview-toolbar" class="flex-row flex-wrap items-center justify-between gap-4 px-4 py-2 border-b border-border">
-      <If when={{product() !== 'mobile'}}>
-        <Tabs value={{surface()}} onChange={{({{value}}) => surface.set(value)}}>
+      <If when={product() !== 'mobile'}>
+        <Tabs value={surface()} onChange={({value}) => surface.set(value)}>
           <TabsList size="sm" accessibilityLabel="预览内容">
             <TabsTrigger value="pages" testID="preview-pages">页面</TabsTrigger>
             <TabsTrigger value="business" testID="preview-business">业务组合</TabsTrigger>
@@ -148,61 +147,61 @@ fn preview_entry(origin: &str, product: Target, show_remote: bool, mock_updates:
       </If>
       <View class="flex-1" />
       <View class="flex-row items-center gap-3">
-        <Tabs value={{product()}} onChange={{({{value}}) => {{setTheme({{cssVars:(value==='tv'?tvTheme:value==='mobile'?mobileTheme:desktopTheme).cssVars}});product.set(value as 'desktop'|'tv'|'mobile');}}}}>
+        <Tabs value={product()} onChange={({value}) => {setTheme({cssVars:(value==='tv'?tvTheme:value==='mobile'?mobileTheme:desktopTheme).cssVars});product.set(value as 'desktop'|'tv'|'mobile');}}>
           <TabsList size="sm" role="radiogroup" accessibilityLabel="产品布局">
             <TabsTrigger value="desktop" testID="preview-product-desktop">桌面</TabsTrigger>
             <TabsTrigger value="tv" testID="preview-product-tv">TV</TabsTrigger>
             <TabsTrigger value="mobile" testID="preview-product-mobile">手机</TabsTrigger>
           </TabsList>
         </Tabs>
-        <Button size="sm" variant="outline" testID="preview-appearance" onPress={{() => setColorScheme(colorScheme()==='light'?'dark':'light')}}>{{colorScheme()==='light'?'深色':'浅色'}}</Button>
+        <Button size="sm" variant="outline" testID="preview-appearance" onPress={() => setColorScheme(colorScheme()==='light'?'dark':'light')}>{colorScheme()==='light'?'深色':'浅色'}</Button>
       </View>
     </View>
   </ThemeScope>
-  <Each of={{[product()]}} key={{(value) => value}}>{{(value) => value() === 'mobile'
-    ? <View testID="mobile-preview" class="flex-1 min-h-0 flex-row items-center justify-center" onLayout={{({{bounds}}) => previewSize.update((current) => current.width === bounds.size.width && current.height === bounds.size.height ? current : {{ width: bounds.size.width, height: bounds.size.height }})}} style={{{{gap: 28, paddingHorizontal: 20, paddingVertical: 12, overflow: 'hidden'}}}}>
-        <View testID="mobile-phone-frame" style={{{{width: 414 * phoneScale(), height: 868 * phoneScale(), flexShrink: 0}}}}>
-          <View testID="mobile-phone-shell" style={{{{width: 414, height: 868, transform: 'scale(' + phoneScale() + ')', transformOrigin: 'top left', position: 'relative', padding: 3, borderRadius: 62, backgroundImage: 'linear-gradient(145deg, #A1A1A6 0%, #3A3A3C 18%, #1C1C1E 48%, #48484A 78%, #85858B 100%)', boxShadow: [{{x: 0, y: 28, blur: 64, spread: -14, color: 'rgba(0,0,0,0.42)'}}, {{x: 0, y: 2, blur: 5, color: 'rgba(0,0,0,0.35)'}}], flexShrink: 0}}}}>
-            <View style={{{{position: 'absolute', left: -3, top: 148, width: 3, height: 28, borderRadius: 2, backgroundColor: '#74747A'}}}} />
-            <View style={{{{position: 'absolute', left: -3, top: 198, width: 3, height: 50, borderRadius: 2, backgroundColor: '#74747A'}}}} />
-            <View style={{{{position: 'absolute', left: -3, top: 258, width: 3, height: 50, borderRadius: 2, backgroundColor: '#74747A'}}}} />
-            <View style={{{{position: 'absolute', right: -3, top: 218, width: 3, height: 82, borderRadius: 2, backgroundColor: '#74747A'}}}} />
-            <View style={{{{padding: 9, borderRadius: 59, backgroundColor: '#09090A', alignItems: 'center'}}}}>
-              <View testID="mobile-phone-screen" class="bg-background" style={{{{width: 390, height: 844, borderRadius: 50, overflow: 'hidden', flexDirection: 'column'}}}}>
-                <View testID="mobile-phone-status" class="bg-background flex-row items-center justify-between" style={{{{position: 'relative', height: 48, paddingLeft: 28, paddingRight: 24, paddingTop: 4, flexShrink: 0}}}}>
-                  <Text class="text-foreground" style={{{{fontSize: 15, lineHeight: 20, fontWeight: 700}}}}>9:41</Text>
-                  <View style={{{{position: 'absolute', top: 9, left: 139, width: 112, height: 30, borderRadius: 999, backgroundColor: '#050506', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 10}}}}>
-                    <View style={{{{width: 9, height: 9, borderRadius: 999, backgroundColor: '#14182F'}}}} />
+  <Each of={[product()]} key={(value) => value}>{(value) => value() === 'mobile'
+    ? <View testID="mobile-preview" class="flex-1 min-h-0 flex-row items-center justify-center" onLayout={({bounds}) => previewSize.update((current) => current.width === bounds.size.width && current.height === bounds.size.height ? current : { width: bounds.size.width, height: bounds.size.height })} style={{gap: 28, paddingHorizontal: 20, paddingVertical: 12, overflow: 'hidden'}}>
+        <View testID="mobile-phone-frame" style={{width: 414 * phoneScale(), height: 868 * phoneScale(), flexShrink: 0}}>
+          <View testID="mobile-phone-shell" style={{width: 414, height: 868, transform: 'scale(' + phoneScale() + ')', transformOrigin: 'top left', position: 'relative', padding: 3, borderRadius: 62, backgroundImage: 'linear-gradient(145deg, #A1A1A6 0%, #3A3A3C 18%, #1C1C1E 48%, #48484A 78%, #85858B 100%)', boxShadow: [{x: 0, y: 28, blur: 64, spread: -14, color: 'rgba(0,0,0,0.42)'}, {x: 0, y: 2, blur: 5, color: 'rgba(0,0,0,0.35)'}], flexShrink: 0}}>
+            <View style={{position: 'absolute', left: -3, top: 148, width: 3, height: 28, borderRadius: 2, backgroundColor: '#74747A'}} />
+            <View style={{position: 'absolute', left: -3, top: 198, width: 3, height: 50, borderRadius: 2, backgroundColor: '#74747A'}} />
+            <View style={{position: 'absolute', left: -3, top: 258, width: 3, height: 50, borderRadius: 2, backgroundColor: '#74747A'}} />
+            <View style={{position: 'absolute', right: -3, top: 218, width: 3, height: 82, borderRadius: 2, backgroundColor: '#74747A'}} />
+            <View style={{padding: 9, borderRadius: 59, backgroundColor: '#09090A', alignItems: 'center'}}>
+              <View testID="mobile-phone-screen" class="bg-background" style={{width: 390, height: 844, borderRadius: 50, overflow: 'hidden', flexDirection: 'column'}}>
+                <View testID="mobile-phone-status" class="bg-background flex-row items-center justify-between" style={{position: 'relative', height: 48, paddingLeft: 28, paddingRight: 24, paddingTop: 4, flexShrink: 0}}>
+                  <Text class="text-foreground" style={{fontSize: 15, lineHeight: 20, fontWeight: 700}}>9:41</Text>
+                  <View style={{position: 'absolute', top: 9, left: 139, width: 112, height: 30, borderRadius: 999, backgroundColor: '#050506', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 10}}>
+                    <View style={{width: 9, height: 9, borderRadius: 999, backgroundColor: '#14182F'}} />
                   </View>
-                  <View class="flex-row items-center" style={{{{gap: 5}}}}>
-                    <Icon icon={{SignalHigh}} size={{15}} class="text-foreground" />
-                    <Icon icon={{Wifi}} size={{15}} class="text-foreground" />
-                    <Icon icon={{BatteryFull}} size={{20}} class="text-foreground" />
+                  <View class="flex-row items-center" style={{gap: 5}}>
+                    <Icon icon={SignalHigh} size={15} class="text-foreground" />
+                    <Icon icon={Wifi} size={15} class="text-foreground" />
+                    <Icon icon={BatteryFull} size={20} class="text-foreground" />
                   </View>
                 </View>
                 <View class="flex-1 min-h-0">
                   <PreviewApp target="mobile" />
                 </View>
-                <View testID="mobile-phone-home-indicator" class="bg-background items-center justify-center" style={{{{height: 24, flexShrink: 0}}}}>
-                  <View class="bg-foreground" style={{{{width: 134, height: 5, borderRadius: 999, opacity: 0.78}}}} />
+                <View testID="mobile-phone-home-indicator" class="bg-background items-center justify-center" style={{height: 24, flexShrink: 0}}>
+                  <View class="bg-foreground" style={{width: 134, height: 5, borderRadius: 999, opacity: 0.78}} />
                 </View>
               </View>
             </View>
           </View>
         </View>
-        <View testID="mobile-preview-components" class="flex-1 min-w-0 bg-background border border-border" style={{{{width: '100%', maxWidth: 720, height: 844 * phoneScale(), borderRadius: 28, overflow: 'hidden', boxShadow: [{{x: 0, y: 18, blur: 40, spread: -18, color: 'rgba(0,0,0,0.16)'}}]}}}}>
-          <View class="flex-row items-center border-b border-border" style={{{{height: 48, paddingHorizontal: 20, borderBottomWidth: 1}}}}>
-            <Text class="text-foreground" style={{{{fontSize: 16, lineHeight: 22, fontWeight: 700}}}}>基础组件</Text>
+        <View testID="mobile-preview-components" class="flex-1 min-w-0 bg-background border border-border" style={{width: '100%', maxWidth: 720, height: 844 * phoneScale(), borderRadius: 28, overflow: 'hidden', boxShadow: [{x: 0, y: 18, blur: 40, spread: -18, color: 'rgba(0,0,0,0.16)'}]}}>
+          <View class="flex-row items-center border-b border-border" style={{height: 48, paddingHorizontal: 20, borderBottomWidth: 1}}>
+            <Text class="text-foreground" style={{fontSize: 16, lineHeight: 22, fontWeight: 700}}>基础组件</Text>
           </View>
           <MobileBoard />
         </View>
       </View>
-    : <View class="flex-1 min-h-0" style={{{{width: '100%', maxWidth: '100%', alignSelf: 'center'}}}}>
-        <View class={{surface()==='pages'?'flex-1 min-h-0':'hidden'}}><PreviewApp target={{value()}} /></View>
-        <View class={{surface()==='business'?'flex-1 min-h-0':'hidden'}}><BusinessGallery target={{value()}} /></View>
-      </View>}}</Each>
+    : <View class="flex-1 min-h-0" style={{width: '100%', maxWidth: '100%', alignSelf: 'center'}}>
+        <View class={surface()==='pages'?'flex-1 min-h-0':'hidden'}><PreviewApp target={value()} /></View>
+        <View class={surface()==='business'?'flex-1 min-h-0':'hidden'}><BusinessGallery target={value()} /></View>
+      </View>}</Each>
 </View>"#
-    );
+    .to_string();
     let mount_body = if show_remote {
         format!(
             "mount(() => [\n  {shell},\n  <If when={{product() === 'tv'}}>\n    <PreviewRemote />\n  </If>,\n]);\n"
