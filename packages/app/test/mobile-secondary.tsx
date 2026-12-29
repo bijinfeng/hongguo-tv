@@ -1,7 +1,85 @@
-import { expect, test } from 'nsh/test';
+import { expect, type StubRequest, type StubResponse, test } from 'nsh/test';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
 import { PLAYBACK_DIAGNOSTICS_STORAGE_KEY } from '../src/playback-diagnostics';
 import { open } from './open';
+import { accountFixture, guest, library, signedIn } from './account';
+
+/** Synthetic transport for route/cancellation edge cases; the entry remains the real Mobile App. */
+function mobileLoginFixture(initiallySignedIn = false) {
+  const behavior = { succeed: false };
+  let starts = 0;
+  const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
+  const fixture = accountFixture(({ command }, state) => {
+    if (command.action === 'qr_start') {
+      state.account = {
+        ...state.account,
+        login: {
+          id: `mobile-attempt-${++starts}`,
+          method: 'qr',
+          state: 'pending',
+          expires_at: Number.MAX_SAFE_INTEGER,
+        },
+      };
+    } else if (command.action === 'qr_poll') {
+      if (behavior.succeed) {
+        state.account = signedIn();
+        state.library = library(state.account.owner_id);
+      }
+    } else if (command.action === 'cancel') {
+      expect(command.id).toBe(state.account.login?.id);
+      state.account = { ...state.account, login: undefined };
+    } else if (command.action === 'logout') {
+      state.account = guest('d'.repeat(32));
+      state.library = library();
+    } else {
+      return { error: 'Unexpected synthetic mobile account command' };
+    }
+    return ok(state);
+  });
+  if (initiallySignedIn) {
+    fixture.state.account = signedIn();
+    fixture.state.library = library(fixture.state.account.owner_id);
+  }
+  const network = (request: StubRequest): StubResponse => {
+    const path = new URL(request.url).pathname;
+    if (path === '/api/v1/providers') {
+      return ok({
+        providers: [{
+          provider_id: 'hongguo',
+          display_name: '红果',
+          protocol_version: 1,
+          enabled: true,
+          trust: 'builtin',
+          publisher: 'host',
+          version: '1.0.0',
+          capabilities: {
+            detail: true,
+            episodes: true,
+            playback_resolve: true,
+            search: true,
+            browse: true,
+            suggestions: true,
+            seasons: true,
+            rankings: true,
+            calendar: true,
+            account: true,
+            share_resolve: false,
+          },
+          routes: [{ route_id: 'hongguo.app', kind: 'app', priority: 1, enabled: true }],
+        }],
+      });
+    }
+    if (path === '/api/v1/follow' || path === '/api/v1/reservations') {
+      return ok({
+        owner_id: fixture.state.account.owner_id,
+        owner_epoch: fixture.state.account.owner_epoch,
+        items: [],
+      });
+    }
+    return fixture.network(request);
+  };
+  return { ...fixture, behavior, network };
+}
 
 /** Live secondary pages: filters, rankings, calendar, stats, login and playback settings. */
 export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: string) {
@@ -56,11 +134,11 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
         await app.wait(350);
         await app.screenshot(`${artifacts}/rankings-filter-sheet.png`);
       }
-      await app.press('role:button[系列剧]');
+      await app.press('id:ranking-filter-rank >> role:button >> nth=1');
       await app.press('id:rankings-filter-done');
       await app.waitFor('id:rankings-filter-sheet', { state: 'gone' });
       await app.waitFor('id:rankings-filter-summary');
-      expect(app.texts().some((text) => text.includes('系列剧'))).toBe(true);
+      expect(app.texts().some((text) => text.includes('已选'))).toBe(true);
       await app.press('id:rankings-filter-clear');
       await app.waitFor('id:rankings-filter-summary', { state: 'gone' });
       await app.press('id:rankings-back');
@@ -101,32 +179,24 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
       await app.press('id:stats-back');
       await app.waitFor('id:mine-scroll');
 
-      await app.press('id:mine-notifications');
-      await app.waitFor('id:notifications-signed-out');
-      if (artifacts) {
-        await app.wait(300);
-        await app.screenshot(`${artifacts}/notifications-signed-out.png`);
-      }
-      await app.press('id:notifications-back');
-      await app.waitFor('id:mine-scroll');
+      expect(app.shows('id:mine-notifications')).toBe(false);
 
-      await app.press('id:mine-reservations');
-      await app.waitFor('id:reservations-signed-out');
+      await app.press('id:mobile-tab-library');
+      await app.waitFor('id:history-page');
+      await app.press('id:library-tab-reservations');
+      await app.waitFor('id:library-reservations-signed-out');
       if (artifacts) {
         await app.wait(300);
-        await app.screenshot(`${artifacts}/reservations-signed-out.png`);
+        await app.screenshot(`${artifacts}/library-reservations-signed-out.png`);
       }
-      await app.press('id:reservations-back');
+      await app.press('id:mobile-tab-mine');
       await app.waitFor('id:mine-scroll');
 
       await app.press('id:mine-account');
-      await app.waitFor('id:account-login-open', { timeout: 20_000 });
-      if (artifacts) {
-        await app.wait(300);
-        await app.screenshot(`${artifacts}/account.png`);
-      }
-      await app.press('id:account-login-open');
-      await app.waitFor('id:account-login-dialog');
+      await app.waitFor('id:account-login-page', { timeout: 20_000 });
+      expect(app.accessibility('id:account-login-back')?.label).toBe('返回');
+      expect(app.shows('role:dialog')).toBe(false);
+      expect(app.shows('id:account-summary')).toBe(false);
       if (artifacts) {
         await app.wait(350);
         await app.screenshot(`${artifacts}/login-qr.png`);
@@ -137,9 +207,8 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
         await app.wait(300);
         await app.screenshot(`${artifacts}/login-phone.png`);
       }
-      await app.keyboard.press('escape');
-      await app.waitFor('id:account-login-dialog', { state: 'gone' });
-      await app.press('id:settings-back');
+      await app.press('id:account-login-back');
+      await app.waitFor('id:mine-scroll');
       await app.waitFor('id:mine-settings');
 
       await app.press('id:mine-settings');
@@ -168,6 +237,15 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
       }
       await app.press('id:settings-theme-light');
       await app.scroll('id:settings-content', 1000);
+      await app.waitFor('id:settings-general-group');
+      await app.press('id:settings-language');
+      await app.waitFor('id:settings-language-sheet');
+      if (artifacts) {
+        await app.wait(250);
+        await app.screenshot(`${artifacts}/settings-language-sheet.png`);
+      }
+      await app.press('id:settings-language-zh');
+      await app.waitFor('id:settings-language-sheet', { state: 'gone' });
       await app.waitFor('id:settings-providers');
       await app.press('id:settings-providers');
       await app.waitFor('id:settings-sub-back');
@@ -209,18 +287,15 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
       }
       await app.press('id:settings-sub-back');
       await app.waitFor('id:settings-content');
-      await app.scroll('id:settings-content', 1000);
-      await app.waitFor('id:settings-about-links');
-      await app.press('id:settings-about-links');
-      await app.waitFor('id:settings-sub-back');
+      await app.press('id:settings-back');
+      await app.waitFor('id:mine-scroll');
+      await app.press('id:mine-about');
       await app.waitFor('id:settings-about');
       if (artifacts) {
         await app.wait(250);
         await app.screenshot(`${artifacts}/settings-about.png`);
       }
       await app.press('id:settings-sub-back');
-      await app.waitFor('id:settings-content');
-      await app.press('id:settings-back');
       await app.waitFor('id:mine-scroll');
 
       await app.press('id:mobile-tab-library');
@@ -323,6 +398,227 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
     }
   }, 120_000);
 
+  test('mobile login is a real page: cancelling stays, while header and system Back cancel an attempt only once', async () => {
+    const fixture = mobileLoginFixture();
+    const app = await open(entry, {
+      width: 390,
+      height: 844,
+      clock: {},
+      reducedMotion: true,
+      network: { '*': fixture.network, 'POST *': fixture.network },
+      storage: { [SETTINGS_STORAGE_KEY]: JSON.stringify({ theme: 'light', language: 'zh' }) },
+    });
+    try {
+      await app.waitFor('id:mobile-tab-mine');
+      await app.press('id:mobile-tab-mine');
+      await app.waitFor('id:mine-account');
+      await app.press('id:mine-account');
+      await app.waitFor('id:account-login-page');
+      expect(app.accessibility('id:account-login-back')?.label).toBe('返回');
+      expect(app.shows('role:dialog')).toBe(false);
+      expect(app.shows('id:account-summary')).toBe(false);
+      await app.press('id:account-qr-start');
+      await app.waitFor('请用红果短剧 App 扫码');
+      await app.press('role:button[取消登录]');
+      await app.waitUntil(() =>
+        fixture.commands.some(({ command }) => command.action === 'cancel')
+      );
+      expect(app.count('id:account-login-page')).toBe(1);
+      expect(fixture.commands.map(({ command }) => command.action)).toEqual(['qr_start', 'cancel']);
+
+      await app.waitUntil(() => app.enabled('id:account-qr-start'));
+      await app.press('id:account-qr-start');
+      await app.waitFor('请用红果短剧 App 扫码');
+      await app.press('id:account-login-back');
+      await app.waitFor('id:mine-scroll');
+      await app.waitFor('id:account-login-page', { state: 'gone' });
+      await app.wait(2400);
+      expect(app.shows('id:account-summary')).toBe(false);
+      expect(fixture.commands.map(({ command }) => command.action)).toEqual([
+        'qr_start',
+        'cancel',
+        'qr_start',
+        'cancel',
+      ]);
+      expect(
+        fixture.commands.filter(({ command }) => command.action === 'cancel').map(({ command }) =>
+          command
+        ),
+      ).toEqual([
+        { action: 'cancel', id: 'mobile-attempt-1' },
+        { action: 'cancel', id: 'mobile-attempt-2' },
+      ]);
+
+      await app.press('id:mine-account');
+      await app.waitFor('id:account-login-page');
+      await app.press('id:account-qr-start');
+      await app.waitFor('请用红果短剧 App 扫码');
+      await app.back();
+      await app.waitFor('id:mine-scroll');
+      await app.waitFor('id:account-login-page', { state: 'gone' });
+      const profileReads = () =>
+        app.requests().filter((request) => new URL(request.url).pathname === '/api/v1/account')
+          .length;
+      const settledReads = profileReads();
+      await app.wait(2400);
+      expect(profileReads()).toBe(settledReads);
+      expect(fixture.commands.map(({ command }) => command.action)).toEqual([
+        'qr_start',
+        'cancel',
+        'qr_start',
+        'cancel',
+        'qr_start',
+        'cancel',
+      ]);
+      expect(fixture.commands.filter(({ command }) => command.action === 'cancel').length).toBe(3);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  test('mobile login success returns to the selected library source without cancelling or leaving a pretend account page', async () => {
+    const fixture = mobileLoginFixture();
+    fixture.behavior.succeed = true;
+    const app = await open(entry, {
+      width: 390,
+      height: 844,
+      clock: {},
+      reducedMotion: true,
+      network: { '*': fixture.network, 'POST *': fixture.network },
+      storage: { [SETTINGS_STORAGE_KEY]: JSON.stringify({ theme: 'light', language: 'zh' }) },
+    });
+    try {
+      await app.waitFor('id:mobile-tab-library');
+      await app.press('id:mobile-tab-library');
+      await app.press('id:library-tab-following');
+      await app.waitFor('id:library-following-signed-out');
+      await app.press('id:library-following-login');
+      await app.waitFor('id:account-login-page');
+      expect(app.shows('role:dialog')).toBe(false);
+      await app.press('id:account-qr-start');
+      await app.waitFor('请用红果短剧 App 扫码');
+      await app.wait(1800);
+      await app.waitFor('id:account-login-page', { state: 'gone' });
+      await app.waitFor('id:library-following-empty');
+      expect(app.shows('id:library-following-signed-out')).toBe(false);
+      expect(app.shows('id:mine-scroll')).toBe(false);
+      expect(app.shows('id:account-summary')).toBe(false);
+      expect(app.count('id:navigation-page-0')).toBe(1);
+      expect(app.shows('id:navigation-page-1')).toBe(false);
+      expect(fixture.commands.map(({ command }) => command.action)).toEqual([
+        'qr_start',
+        'qr_poll',
+      ]);
+      const profileReads = () =>
+        app.requests().filter((request) => new URL(request.url).pathname === '/api/v1/account')
+          .length;
+      const settledReads = profileReads();
+      await app.wait(2400);
+      expect(profileReads()).toBe(settledReads);
+      expect(fixture.commands.map(({ command }) => command.action)).toEqual([
+        'qr_start',
+        'qr_poll',
+      ]);
+
+      await app.press('id:mobile-tab-mine');
+      await app.waitFor('id:mine-account');
+      await app.press('id:mine-account');
+      // MobileAccountPage owns account-summary; its header's testID only names the back prefix.
+      await app.waitFor('id:account-summary');
+      await app.waitFor('id:account-logout');
+      expect(app.count('id:account-summary')).toBe(1);
+      expect(app.count('id:navigation-page-1')).toBe(1);
+      expect(app.shows('id:navigation-page-2')).toBe(false);
+      expect(app.shows('id:account-login-page')).toBe(false);
+      expect(app.shows('id:settings-page')).toBe(false);
+      await app.press('id:settings-back');
+      await app.waitFor('id:mine-scroll');
+      expect(app.count('id:navigation-page-0')).toBe(1);
+      expect(app.shows('id:navigation-page-1')).toBe(false);
+      expect(app.shows('id:account-summary')).toBe(false);
+      expect(fixture.commands.some(({ command }) => command.action === 'cancel')).toBe(false);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  test('mobile account retains its source across login Back and success, with no double pop or cancellation on completion', async () => {
+    const fixture = mobileLoginFixture(true);
+    const app = await open(entry, {
+      width: 390,
+      height: 844,
+      clock: {},
+      reducedMotion: true,
+      network: { '*': fixture.network, 'POST *': fixture.network },
+      storage: { [SETTINGS_STORAGE_KEY]: JSON.stringify({ theme: 'light', language: 'zh' }) },
+    });
+    try {
+      await app.waitFor('id:mobile-tab-mine');
+      await app.press('id:mobile-tab-mine');
+      await app.press('id:mine-account');
+      await app.waitFor('id:account-summary');
+      expect(app.count('id:navigation-page-1')).toBe(1);
+      expect(app.shows('id:navigation-page-2')).toBe(false);
+      await app.waitUntil(() => app.enabled('id:account-logout'));
+      await app.press('id:account-logout');
+      await app.waitUntil(() => app.enabled('id:account-login-open'));
+      await app.press('id:account-login-open');
+      await app.waitFor('id:account-login-page');
+      expect(app.count('id:navigation-page-2')).toBe(1);
+      expect(app.shows('id:account-summary')).toBe(false);
+      await app.press('id:account-qr-start');
+      await app.waitFor('请用红果短剧 App 扫码');
+      await app.press('id:account-login-back');
+      await app.waitFor('id:account-summary');
+      await app.waitFor('id:account-login-page', { state: 'gone' });
+      expect(app.count('id:account-summary')).toBe(1);
+      expect(app.count('id:navigation-page-1')).toBe(1);
+      expect(app.shows('id:navigation-page-2')).toBe(false);
+      await app.waitUntil(() => app.enabled('id:account-login-open'));
+      expect(fixture.commands.map(({ command }) => command.action)).toEqual([
+        'logout',
+        'qr_start',
+        'cancel',
+      ]);
+
+      fixture.behavior.succeed = true;
+      await app.press('id:account-login-open');
+      await app.waitFor('id:account-login-page');
+      await app.press('id:account-qr-start');
+      await app.waitFor('请用红果短剧 App 扫码');
+      await app.wait(1800);
+      await app.waitFor('id:account-login-page', { state: 'gone' });
+      await app.waitFor('id:account-logout');
+      expect(app.count('id:account-summary')).toBe(1);
+      expect(app.count('id:navigation-page-1')).toBe(1);
+      expect(app.shows('id:navigation-page-2')).toBe(false);
+      expect(app.shows('role:dialog')).toBe(false);
+      expect(fixture.commands.map(({ command }) => command.action)).toEqual([
+        'logout',
+        'qr_start',
+        'cancel',
+        'qr_start',
+        'qr_poll',
+      ]);
+      await app.press('id:settings-back');
+      await app.waitFor('id:mine-scroll');
+      await app.wait(2400);
+      expect(app.count('id:navigation-page-0')).toBe(1);
+      expect(app.shows('id:navigation-page-1')).toBe(false);
+      expect(app.shows('id:account-summary')).toBe(false);
+      expect(app.shows('id:account-login-page')).toBe(false);
+      expect(
+        fixture.commands.filter(({ command }) => command.action === 'cancel').map(({ command }) =>
+          command
+        ),
+      ).toEqual([
+        { action: 'cancel', id: 'mobile-attempt-1' },
+      ]);
+    } finally {
+      app.dispose();
+    }
+  });
+
   test('mobile enlarged text dark detail, library and stats stay readable', async () => {
     const app = await open(entry, {
       width: 360,
@@ -380,9 +676,9 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
       await app.waitFor('id:mine-scroll');
       await app.scroll('id:mine-scroll', 420);
       await app.press('id:mine-account');
-      await app.waitFor('id:account-login-open', { timeout: 20_000 });
-      await app.press('id:account-login-open');
-      await app.waitFor('id:account-login-dialog');
+      await app.waitFor('id:account-login-page', { timeout: 20_000 });
+      expect(app.accessibility('id:account-login-back')?.label).toBe('返回');
+      expect(app.shows('role:dialog')).toBe(false);
       if (artifacts) {
         await app.wait(350);
         await app.screenshot(`${artifacts}/login-qr-dark-enlarged.png`);

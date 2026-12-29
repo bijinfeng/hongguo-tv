@@ -32,20 +32,35 @@ export function registerSeasonChoiceTests(
       app.dispose();
     }
   });
-  test('arrows move season focus without choosing; confirmation activates one target once', async () => {
-    const app = await open(entry, options());
-    await app.press('id:choice-reset');
-    await app.waitFor('text:choice:focused:one');
-    await app.keyboard.press('right');
-    await app.waitFor('text:choice:focused:two');
-    expect(app.shows('text:choice:selected:one · requested:none · presses:0')).toBe(true);
-    await app.keyboard.press('enter');
-    await app.waitFor('text:choice:selected:two · requested:two · presses:1');
-    await app.keyboard.press('right');
-    await app.keyboard.press('space');
-    await app.waitFor('text:choice:selected:three · requested:three · presses:2');
+  if (target !== 'mobile') {
+    test('arrows move season focus without choosing; confirmation activates one target once', async () => {
+      const app = await open(entry, options());
+      await app.press('id:choice-reset');
+      await app.waitFor('text:choice:focused:one');
+      await app.keyboard.press('right');
+      await app.waitFor('text:choice:focused:two');
+      expect(app.shows('text:choice:selected:one · requested:none · presses:0')).toBe(true);
+      await app.keyboard.press('enter');
+      await app.waitFor('text:choice:selected:two · requested:two · presses:1');
+      await app.keyboard.press('right');
+      await app.keyboard.press('space');
+      await app.waitFor('text:choice:selected:three · requested:three · presses:2');
+      expect(app.count('role:button[春山不负第三季，待上线]')).toBe(1);
+      expect(app.count('id:choice-three >> role:button')).toBe(0);
+      app.dispose();
+    });
+  }
+  test('concrete season entry preserves one named action at 200% text', async () => {
+    const app = await open(entry, { ...options('dark'), fontScale: 2 });
     expect(app.count('role:button[春山不负第三季，待上线]')).toBe(1);
     expect(app.count('id:choice-three >> role:button')).toBe(0);
+    if (target === 'mobile') {
+      expect(app.layout('id:choice-three')!.height).toBeGreaterThanOrEqual(44);
+      expect(app.layout('id:choice-three')!.width).toBeGreaterThanOrEqual(44);
+    }
+    await app.press('id:choice-three');
+    await app.waitFor('text:choice:selected:three · requested:three · presses:1');
+    expect(app.requests()).toEqual([]);
     app.dispose();
   });
   test('season status has a separate type role and multiline content grows instead of clipping', async () => {

@@ -1,7 +1,7 @@
 import { signal, Text, View } from 'nsh';
 import { Button } from 'nsh-ui';
 import { configureTransport, type HistoryChange, type Library } from '../../core-client/src/index';
-import { createStore } from '../src/store';
+import { createDesktopStore } from '../src/desktop/navigation';
 
 /** Deferred synthetic responses deliberately ignore abort to test publication ownership. */
 export function LibraryStateFixture() {
@@ -117,7 +117,7 @@ export function LibraryStateFixture() {
       });
     },
   });
-  const store = createStore('desktop');
+  const store = createDesktopStore();
   const save = (position: number) =>
     store.save(drama, { index: 1, video_id: '456', locked: false }, position, 100);
   const settleWrite = (fail?: boolean | 'lost' | 'lost-failure') => {

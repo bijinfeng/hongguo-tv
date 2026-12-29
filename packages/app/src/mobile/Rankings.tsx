@@ -1,13 +1,14 @@
 import { cleanup, signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Filter, TrendingUp } from 'nsh-icon-lucide';
-import { Notice } from '../../../ui/src/index';
+
 import {
   MOBILE_RADIUS,
   MobileButton,
   MobileCardGroup,
   mobileCardStyle,
   MobileChoiceChips,
+  mobileColor,
   MobileCover,
   MobileEmpty,
   MobileIconButton,
@@ -15,6 +16,7 @@ import {
   MobileSheet,
   MobileText,
   MobileTextButton,
+  Notice,
 } from '../../../ui/src/mobile';
 import { PageScroll } from './PageScroll';
 import { MobilePageHeader } from './PageHeader';
@@ -25,6 +27,7 @@ import { HONGGUO_PROVIDER_ID } from '../content-identity';
 import {
   type RankingChoices,
   rankingGroups,
+  rankingRows,
   type RankingSelection,
   rankingTestID,
 } from '../rankings';
@@ -147,8 +150,9 @@ export function Rankings(props: { store: Store }) {
       toast.set('');
     }, 1800);
   };
-  const top = () => items().slice(0, 3);
-  const rest = () => items().slice(3);
+  const rows = () => rankingRows(items());
+  const top = () => rows().filter((row) => row.rank !== undefined && row.rank <= 3);
+  const rest = () => rows().filter((row) => row.rank === undefined || row.rank > 3);
   const providers = () => props.store.pageProviderOptions('rankings');
   return (
     <View class='flex-1 min-h-0'>
@@ -171,10 +175,6 @@ export function Rankings(props: { store: Store }) {
             </If>
           }
         />
-        <View class='flex-row items-baseline justify-between' style={{ gap: 10 }}>
-          <MobileText role='page'>{t('mobile.rankings.title')}</MobileText>
-          <MobileText role='caption' tone='muted'>{t('mobile.rankings.updated')}</MobileText>
-        </View>
         <If when={providers().length > 1}>
           <MobileProviderFilter
             value={rankings.provider()}
@@ -232,10 +232,10 @@ export function Rankings(props: { store: Store }) {
         </If>
         <If when={top().length > 0}>
           <View class='flex-row items-end' style={{ gap: 10 }} testID='rankings-podium'>
-            <Each of={top()} key={(item) => info(item).testID}>
-              {(item) => {
-                const current = () => info(item());
-                const rank = () => info(item()).testID && top().indexOf(item()) + 1;
+            <Each of={top()} key={(row) => info(row.item).testID}>
+              {(row) => {
+                const current = () => info(row().item);
+                const rank = () => row().rank;
                 return (
                   <View
                     testID={current().testID}
@@ -260,8 +260,7 @@ export function Rankings(props: { store: Store }) {
                           width: 26,
                           height: 26,
                           borderRadius: 9999,
-                          backgroundColor: '#FFFFFF',
-                          boxShadow: [{ x: 0, y: 4, blur: 10, color: 'rgba(0,0,0,0.22)' }],
+                          backgroundColor: mobileColor('accent'),
                         }}
                       >
                         <MobileText role='meta' tone='accent' weight='bold'>
@@ -285,24 +284,25 @@ export function Rankings(props: { store: Store }) {
         </If>
         <If when={rest().length > 0}>
           <MobileCardGroup testID='rankings-list'>
-            <Each of={rest()} key={(item) => info(item).testID}>
-              {(item) => {
-                const current = () => info(item());
-                const rank = () => rest().indexOf(item()) + 4;
+            <Each of={rest()} key={(row) => info(row.item).testID}>
+              {(row) => {
+                const current = () => info(row().item);
                 return (
                   <MobileListRow
-                    divided={rank() > 4}
+                    divided={rest()[0]?.item !== row().item}
                     testID={current().testID}
                     title={current().title}
-                    meta={item().heat
-                      ? [current().meta, item().heat].filter(Boolean).join(' · ')
+                    meta={row().item.heat
+                      ? [current().meta, row().item.heat].filter(Boolean).join(' · ')
                       : current().meta}
                     cover={current().cover}
                     leading={
                       <View style={{ width: 24, alignItems: 'center' }}>
-                        <MobileText role='section' tone={rank() === 4 ? 'accent' : 'muted'} serif>
-                          {String(rank())}
-                        </MobileText>
+                        <If when={row().rank !== undefined}>
+                          <MobileText role='numeric' tone='muted' weight='semibold'>
+                            {String(row().rank)}
+                          </MobileText>
+                        </If>
                       </View>
                     }
                     onPress={current().open}

@@ -579,49 +579,56 @@ fn sample_entries(product: Target) -> Vec<(&'static str, String)> {
             "Focus.tsx",
             "FocusCompositions",
             "../../../../packages/ui/dev/FocusCompositions.tsx",
-            true,
         ),
         (
             "Dates.tsx",
             "CalendarChoices",
             "../../../../packages/ui/dev/CalendarChoices.tsx",
-            false,
         ),
         (
             "Seasons.tsx",
             "SeasonChoices",
             "../../../../packages/ui/dev/SeasonChoices.tsx",
-            false,
         ),
         (
             "Rankings.tsx",
             "RankingRows",
             "../../../../packages/ui/dev/RankingRows.tsx",
-            true,
         ),
         (
             "Remote.tsx",
             "RemoteCompositions",
             "../../../../packages/ui/dev/RemoteCompositions.tsx",
-            true,
         ),
     ];
     samples
         .into_iter()
-        .map(|(file, component, module, targeted)| {
-            let target = if targeted {
-                format!(" target=\"{product_name}\"")
-            } else {
-                String::new()
-            };
+        .map(|(file, component, module)| {
             (
                 file,
                 format!(
-                    "import {{mount}} from 'nsh';\nimport {{UiTarget}} from '../../../../packages/ui/src/index.tsx';\nimport {{{component}}} from '{module}';\nmount(() => <UiTarget.Provider value={{() => '{product_name}'}}><{component}{target} /></UiTarget.Provider>);\n"
+                    "import {{mount}} from 'nsh';\nimport {{{component}}} from '{module}';\nmount(() => <{component} target=\"{product_name}\" />);\n"
                 ),
             )
         })
         .collect()
+}
+
+fn account_presentation_entries() -> Vec<(&'static str, String)> {
+    [
+        ("AccountPresentationDesktop.tsx", "DesktopAccountPresentationStateFixture"),
+        ("AccountPresentationTv.tsx", "TvAccountPresentationStateFixture"),
+    ]
+    .into_iter()
+    .map(|(file, component)| {
+        (
+            file,
+            format!(
+                "import {{mount}} from 'nsh';\nimport {{{component}}} from '../../../../packages/app/test/AccountPresentationState';\nmount({component});\n"
+            ),
+        )
+    })
+    .collect()
 }
 
 fn copy_tree(from: &Path, to: &Path) -> Result<()> {
@@ -788,7 +795,10 @@ fn prepare_project(
         assets.join(LOGO),
     )
     .with_context(|| format!("copy {} logo", product.as_str()))?;
-    for (file, source) in sample_entries(product) {
+    for (file, source) in sample_entries(product)
+        .into_iter()
+        .chain(account_presentation_entries())
+    {
         write_text(&project.join(file), &source)?;
     }
     Ok(())
@@ -1467,28 +1477,54 @@ mod tests {
     }
 
     #[test]
-    fn samples_mount_inside_the_product_target_scope() {
-        for product in [Target::Desktop, Target::Tv] {
+    fn samples_mount_real_components_with_explicit_targets() {
+        let fixtures = [
+            ("Focus.tsx", "FocusCompositions", "FocusCompositions"),
+            ("Dates.tsx", "CalendarChoices", "CalendarChoices"),
+            ("Seasons.tsx", "SeasonChoices", "SeasonChoices"),
+            ("Rankings.tsx", "RankingRows", "RankingRows"),
+            ("Remote.tsx", "RemoteCompositions", "RemoteCompositions"),
+        ];
+        for product in [Target::Desktop, Target::Tv, Target::Mobile] {
             let samples = sample_entries(product);
-            let names = samples.iter().map(|(name, _)| *name).collect::<Vec<_>>();
-            assert_eq!(names[0], "Focus.tsx");
-            assert!(names.contains(&"Dates.tsx"));
-            for (name, source) in samples {
-                assert!(
-                    source.contains(
-                        "import {UiTarget} from '../../../../packages/ui/src/index.tsx';"
-                    ),
-                    "{name}: {source}"
-                );
-                assert!(
-                    source.contains(&format!(
-                        "<UiTarget.Provider value={{() => '{}'}}>",
+            assert_eq!(samples.len(), fixtures.len());
+            for ((name, source), (expected_file, component, module)) in
+                samples.into_iter().zip(fixtures)
+            {
+                assert_eq!(name, expected_file);
+                assert_eq!(
+                    source,
+                    format!(
+                        "import {{mount}} from 'nsh';\nimport {{{component}}} from '../../../../packages/ui/dev/{module}.tsx';\nmount(() => <{component} target=\"{}\" />);\n",
                         product.as_str()
-                    )),
-                    "{name}: {source}"
+                    ),
+                    "{name}"
                 );
+                assert!(!source.contains("UiTarget"), "{name}: {source}");
+                assert!(!source.contains("packages/ui/src/"), "{name}: {source}");
                 assert!(!source.contains("@hongguo/"), "{name}: {source}");
             }
+        }
+    }
+
+    #[test]
+    fn account_presentation_entries_mount_concrete_presenters() {
+        let entries = account_presentation_entries();
+        assert_eq!(entries.len(), 2);
+        for ((name, source), (file, component)) in entries.into_iter().zip([
+            (
+                "AccountPresentationDesktop.tsx",
+                "DesktopAccountPresentationStateFixture",
+            ),
+            (
+                "AccountPresentationTv.tsx",
+                "TvAccountPresentationStateFixture",
+            ),
+        ]) {
+            assert_eq!(name, file);
+            assert!(source.contains("../../../../packages/app/test/AccountPresentationState"));
+            assert!(source.contains(&format!("mount({component});")));
+            assert!(!source.contains("UiTarget"));
         }
     }
 

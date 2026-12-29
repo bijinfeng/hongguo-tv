@@ -2,7 +2,7 @@ import { cleanup, signal, View } from 'nsh';
 import { Button } from 'nsh-ui';
 import { UiText } from '../../ui/src/index';
 import { configureTransport } from '../../core-client/src/index';
-import { createStore } from '../src/store';
+import { createTvStore } from '../src/tv/navigation';
 
 /** Small store fixture: the page owns local disclosure, the store owns route/back priority. */
 export function CalendarBackStateFixture() {
@@ -28,7 +28,7 @@ export function CalendarBackStateFixture() {
       throw new Error(`Unexpected calendar back read: ${path}`);
     },
   });
-  const store = createStore('tv');
+  const store = createTvStore();
   const announcement = signal(true);
   const calls = signal(0);
   const closed = signal(0);

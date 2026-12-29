@@ -1,31 +1,38 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { Button } from 'nsh-ui';
+import {
+  Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  Skeleton,
+} from 'nsh-ui';
 import {
   CardControl,
   CardControls,
   ContentArrival,
   Cover,
   radius,
+  SkeletonRegion,
   space,
   UiText,
-} from '../../../ui/src/index';
-import { List, View } from 'nsh';
-import { ChevronRight, RefreshCw } from 'nsh-icon-lucide';
-import { FollowNotice } from '../FollowAction';
+} from '../../../ui/src/desktop';
+import { List, View, type ViewProps } from 'nsh';
+import { Bell, ChevronRight, RefreshCw } from 'nsh-icon-lucide';
+import { FollowNotice } from './FollowAction';
 import { SignedOut } from '../SignedOut';
 import { PageScroll } from './PageScroll';
 import { businessCover } from '../business-row';
 import { dramaTitle } from '../content-labels';
+import { followCaption } from '../pages/following/model';
 import {
   createFollowingPageState,
-  followCaption,
-  FollowingEmpty,
   type FollowingPageState,
   type FollowingRegister,
-  FollowingSkeleton,
   followRowActions,
-} from '../pages/Following';
+} from './following-state';
 
 import type { FollowItem } from '../../../core-client/src/index';
 import type { Store } from '../store';
@@ -34,6 +41,62 @@ const rowFrame = () => ({
   class: 'flex-row items-center rounded-xl bg-surface-subtle',
   style: { gap: space('md'), paddingHorizontal: space('md'), paddingVertical: space('sm') },
 });
+
+function FollowingSkeleton(props: {
+  frame: { class?: string; style?: ViewProps['style'] };
+  cover: ViewProps['style'];
+  paddingVertical?: number;
+}) {
+  return (
+    <SkeletonRegion
+      label={t('following.loading')}
+      testID='following-pending'
+      class='flex-col'
+      style={{ gap: space('sm'), paddingVertical: props.paddingVertical }}
+    >
+      <Each of={[0, 1, 2]}>
+        {() => (
+          <View class={props.frame.class} style={props.frame.style} accessibilityElementsHidden>
+            <Skeleton style={props.cover} />
+            <View class='flex-1' style={{ gap: space('xs') }}>
+              <Skeleton style={{ width: '40%', height: 16 }} />
+              <Skeleton style={{ width: '26%', height: 12 }} />
+            </View>
+          </View>
+        )}
+      </Each>
+    </SkeletonRegion>
+  );
+}
+
+function FollowingEmpty(props: { page: FollowingPageState }) {
+  return (
+    <View class='rounded-xl bg-surface-subtle'>
+      <Empty testID='following-empty'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <Icon icon={Bell} />
+          </EmptyMedia>
+          <EmptyTitle>
+            {t(props.page.follow.stale() ? 'following.empty.stale' : 'following.empty.none')}
+          </EmptyTitle>
+          <EmptyDescription>{t('following.benefit')}</EmptyDescription>
+        </EmptyHeader>
+        <View class='items-start'>
+          <Button
+            variant='outline'
+            testID='following-empty-discover'
+            ref={props.page.emptyRef}
+            onPress={props.page.discover}
+            accessibilityLabel={t('library.action.browse')}
+          >
+            {t('library.action.browse')}
+          </Button>
+        </View>
+      </Empty>
+    </View>
+  );
+}
 
 /**
  * Desktop following composition: the page scrolls, so the heading and the rows travel together.

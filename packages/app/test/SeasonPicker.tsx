@@ -1,7 +1,9 @@
 import { Scroll, signal, View } from 'nsh';
 import { Button } from 'nsh-ui';
 import { UiText } from '../../ui/src/index';
-import { SeasonPicker } from '../src/SeasonPicker';
+import { SeasonPicker as DesktopSeasonPicker } from '../src/desktop/SeasonPicker';
+import { SeasonPicker as TvSeasonPicker } from '../src/tv/SeasonPicker';
+import { SeasonPicker as MobileSeasonPicker } from '../src/mobile/SeasonPicker';
 import { createSeasons } from '../src/seasons';
 
 import type { Drama, SeriesSeason } from '../../core-client/src/index';
@@ -25,7 +27,12 @@ const rows: SeriesSeason[] = [
   { drama: drama('400'), playable: false, upcoming: false },
 ];
 
-function PickerFacts() {
+function PickerFacts(props: { target: 'desktop' | 'tv' | 'mobile' }) {
+  const SeasonPicker = props.target === 'tv'
+    ? TvSeasonPicker
+    : props.target === 'mobile'
+    ? MobileSeasonPicker
+    : DesktopSeasonPicker;
   const active = signal(true);
   const changes = signal<string[]>([]);
   const reads = signal(0);
@@ -160,11 +167,11 @@ function PickerFacts() {
 }
 
 /** Real-controller preview composed only from the UI package's public controls. */
-export function SeasonComponents() {
+export function SeasonComponents(props: { target?: 'desktop' | 'tv' | 'mobile' } = {}) {
   return (
     <>
       <View class='flex-1 bg-background p-8 gap-4'>
-        <PickerFacts />
+        <PickerFacts target={props.target ?? 'desktop'} />
       </View>
     </>
   );

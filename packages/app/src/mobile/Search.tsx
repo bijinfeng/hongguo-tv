@@ -2,7 +2,7 @@ import { Scroll, signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { ChevronLeft, Search as SearchIcon, Trash2 } from 'nsh-icon-lucide';
-import { Notice } from '../../../ui/src/index';
+
 import {
   MOBILE_RADIUS,
   mobileCardStyle,
@@ -13,12 +13,13 @@ import {
   MobileIconButton,
   MobilePosterCard,
   MobileText,
+  Notice,
 } from '../../../ui/src/mobile';
-import { LoadMore } from '../LoadMore';
+import { LoadMore } from './LoadMore';
 import { errorMessage } from '../error-messages';
 import { resolveText } from '../i18n';
-import { SearchForm } from '../SearchForm';
-import { createSearchPage } from '../pages/Search';
+import { SearchForm } from './SearchForm';
+import { createSearchPage } from './search-page';
 import { dramaTitle } from '../content-labels';
 import { dramaIdentity, providerId } from '../content-identity';
 import {
@@ -56,6 +57,7 @@ export function Search(props: { store: Store }) {
   const submitTerm = (term: string) => {
     props.store.setSearchDraft(term);
     props.store.submit();
+    props.store.blurSearchInput();
   };
   const hotItems = () => {
     const seen = new Set<string>();
@@ -103,7 +105,7 @@ export function Search(props: { store: Store }) {
           onPress={props.store.back}
         />
         <View class='flex-1 min-w-0'>
-          <SearchForm store={props.store} target='mobile' />
+          <SearchForm store={props.store} />
         </View>
       </View>
       <Scroll
@@ -135,6 +137,7 @@ export function Search(props: { store: Store }) {
                       accessibilityDescription={suggestionMeta(item())}
                       onPress={() => {
                         const action = suggestionAction(item());
+                        props.store.blurSearchInput();
                         if (action === 'actor' && item().actor_id) {
                           props.store.openActor(
                             item().actor_id!,
@@ -157,9 +160,11 @@ export function Search(props: { store: Store }) {
                       }}
                     >
                       <Icon icon={SearchIcon} size={17} class='text-muted-foreground' />
-                      <MobileText role='body' weight='medium' lines={1}>
-                        {item().name}
-                      </MobileText>
+                      <View class='flex-1 min-w-0'>
+                        <MobileText role='body' weight='medium' lines={1}>
+                          {item().name}
+                        </MobileText>
+                      </View>
                     </View>
                   )}
                 </Each>
@@ -167,7 +172,7 @@ export function Search(props: { store: Store }) {
             </If>
           </View>
         </If>
-        <If when={!props.store.query()}>
+        <If when={!props.store.query() && !showSuggestions()}>
           <If when={recent.items().length > 0}>
             <View style={{ gap: 12 }}>
               <SectionTitle
@@ -280,7 +285,7 @@ export function Search(props: { store: Store }) {
             </If>
           </View>
         </If>
-        <If when={!!props.store.query()}>
+        <If when={!!props.store.query() && !showSuggestions()}>
           <View style={{ gap: 12 }}>
             <If when={props.store.searchProviderOptions().length > 2}>
               <MobileChoiceChips

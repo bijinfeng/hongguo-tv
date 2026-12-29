@@ -2,7 +2,7 @@ import type { JSX } from 'nsh';
 import { t } from 'nsh/i18n';
 import { createDiscoverPageModel, type DiscoverPageModel } from './discover/model';
 
-import type { CollectionProps } from './collection/state';
+import type { CollectionProps } from './collection/contracts';
 import type { Store } from '../store';
 
 export { createDiscoverPageModel, discoverDimensions } from './discover/model';

@@ -1,27 +1,22 @@
-import { Pages as SharedPages } from '../shell/Pages';
+import { View } from 'nsh';
+import { NavPage, NavStack } from 'nsh/base';
 import { Browse } from './Browse';
 import { Detail } from './Detail';
 import { Actor } from './Actor';
 import { Player } from './Player';
 import { Settings } from './Settings';
 
-import type { Store } from '../store';
+import type { Route, Store } from '../store';
 import type { Updates } from '../updates';
-import type { TargetRouteRenderer } from '../shared/page-contract';
 
+/** TV owns its retained pages, remote Back and route-active handoff. */
 export function Pages(props: { store: Store; updates?: Updates }) {
-  const renderRoute: TargetRouteRenderer = (route, active) => {
+  const renderRoute = (route: Route, active: () => boolean) => {
     switch (route.name) {
       case 'browse':
         return <Browse store={props.store} />;
       case 'detail':
-        return (
-          <Detail
-            drama={route.drama}
-            store={props.store}
-            active={active()}
-          />
-        );
+        return <Detail drama={route.drama} store={props.store} active={active} />;
       case 'actor':
         return (
           <Actor
@@ -29,7 +24,7 @@ export function Pages(props: { store: Store; updates?: Updates }) {
             actorId={route.actorId}
             title={route.title}
             store={props.store}
-            active={active()}
+            active={active}
           />
         );
       case 'player':
@@ -44,7 +39,7 @@ export function Pages(props: { store: Store; updates?: Updates }) {
       case 'stats':
         return <></>;
       case 'settings':
-        return <Settings store={props.store} updates={props.updates} />;
+        return <Settings store={props.store} updates={props.updates} active={active} />;
       case 'account':
         return (
           <Settings
@@ -52,9 +47,53 @@ export function Pages(props: { store: Store; updates?: Updates }) {
             updates={props.updates}
             initialPanel='account'
             openLogin={route.openLogin}
+            active={active}
+          />
+        );
+      case 'account-login':
+        return (
+          <Settings
+            store={props.store}
+            updates={props.updates}
+            initialPanel='account'
+            openLogin
+            active={active}
           />
         );
     }
   };
-  return <SharedPages store={props.store} renderRoute={renderRoute} />;
+  return (
+    <NavStack
+      state={props.store.nav}
+      class='flex-1 min-h-0'
+      onChange={() => props.store.restoreFocus()}
+    >
+      {(route) => {
+        const active = () => props.store.nav.routes().at(-1) === route;
+        return (
+          <NavPage
+            class='flex-1 min-h-0 bg-background'
+            headerVisible={false}
+            popOnBack={route.name !== 'player' && route.name !== 'browse'}
+            onBackPress={() => {
+              if (active() && (route.name === 'player' || route.name === 'browse')) {
+                props.store.back();
+              }
+            }}
+            animation='none'
+          >
+            <View
+              testID={`navigation-page-${props.store.nav.routes().indexOf(route)}`}
+              class='flex-1 min-h-0 bg-background'
+              style={{ visibility: active() ? 'visible' : 'hidden' }}
+              accessibilityElementsHidden={!active()}
+              disabled={!active()}
+            >
+              {renderRoute(route, active)}
+            </View>
+          </NavPage>
+        );
+      }}
+    </NavStack>
+  );
 }

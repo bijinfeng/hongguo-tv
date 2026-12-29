@@ -21,6 +21,7 @@ import { registerPlayerWindowTests } from './player-window.test';
 import { registerProviderPageScopeTests } from './provider-page-scope.test';
 import { registerProviderSearchTests } from './provider-search.test';
 import { registerReservationsClientTests } from './reservations-client.test';
+import { registerRankingOrderTests } from './ranking-order.test';
 import { registerSearchDiscoveryProviderTests } from './search-discovery-provider.test';
 import { registerSeasonValidationTests } from './season-validation.test';
 import { registerSettingsStateTests } from './settings-state.test';
@@ -53,6 +54,7 @@ export function registerBusinessTests() {
   registerProviderPageScopeTests();
   registerProviderSearchTests();
   registerReservationsClientTests();
+  registerRankingOrderTests();
   registerSearchDiscoveryProviderTests();
   registerSettingsStateTests();
   registerTvLayoutTests();

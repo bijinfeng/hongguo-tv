@@ -1,7 +1,8 @@
 import { cleanup, effect, signal, Text, untracked, View } from 'nsh';
 import { Button } from 'nsh-ui';
 import { configureTransport, type HistoryChange, type Library } from '../../core-client/src/index';
-import { createStore, type Store } from '../src/store';
+import type { Store } from '../src/store';
+import { createDesktopStore } from '../src/desktop/navigation';
 
 /** Retained diagnostics around real store owners; synthetic writes require explicit completion. */
 export function LibraryLifecycleFixture() {
@@ -125,7 +126,7 @@ export function LibraryLifecycleFixture() {
   };
   function Owner(props: { id: 'old' | 'new' }) {
     const id = props.id;
-    const store = createStore('desktop');
+    const store = createDesktopStore();
     if (id === 'old') oldStore = store;
     store.registerPlayerCheckpoint(() => {
       record(`${id}-checkpoint`);

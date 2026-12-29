@@ -1,7 +1,7 @@
-import { space } from '../../../ui/src/index';
+import { space } from '../../../ui/src/desktop';
 import { View } from 'nsh';
-import { DesktopNavigation } from '../shell/Navigation';
-import { desktopSidebarGutter, desktopSidebarWidth } from '../shell/ContentColumn';
+import { DesktopNavigation } from './NavigationView';
+import { desktopSidebarGutter, desktopSidebarWidth } from './ContentColumn';
 import { AccountButton } from './AccountButton';
 import { DesktopUpdate } from './DesktopUpdate';
 

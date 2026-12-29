@@ -1,7 +1,7 @@
 import { cleanup, effect, type JSX, Scroll, type ScrollRef, View } from 'nsh';
-import { contentInset } from '../shell/poster-grid';
+import { contentInset } from './poster-grid';
 
-import type { scrollPagination } from '../browse-pagination';
+import type { scrollPagination } from './browse-pagination';
 
 /**
  * The scroll body of a Desktop content page.

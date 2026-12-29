@@ -1,11 +1,12 @@
 import { type App, expect } from 'nsh/test';
 import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
-import { controlMetrics, space, tvSpace } from '../../ui/src/foundation';
+import { controlMetrics, space } from '../../ui/src/foundation';
+import { tvSpace } from '../../ui/src/tv';
 import { ACCOUNT_AVATAR_SIZE } from '../src/desktop/sidebar-metrics';
-import { desktopSidebarGutter, desktopSidebarWidth } from '../src/shell/ContentColumn';
+import { desktopSidebarGutter, desktopSidebarWidth } from '../src/desktop/ContentColumn';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
-import { tvInsets } from '../src/shell/tv-layout';
+import { tvInsets } from '../src/tv/layout';
 import { businessCover } from '../src/business-row';
 
 /**

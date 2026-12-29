@@ -1,26 +1,11 @@
 import { t } from 'nsh/i18n';
-import {
-  Button,
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from 'nsh-ui';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-ui';
 import { Icon } from 'nsh-icon';
-import { focusClass, space } from '../../ui/src/index';
+import { space } from '../../ui/src/index';
 import { Bell, BellRing, CalendarDays } from 'nsh-icon-lucide';
-import type { JSX, ViewRef } from 'nsh';
-import type { Store } from './store';
-import { createPersonalPageFocus, personalAccountScope } from './business-row';
+import type { JSX } from 'nsh';
 
-/**
- * What a personal page holds, drawn as its own subject: the bell a reader presses on a detail
- * page to follow, the calendar they press to reserve, the bell that rings on a new episode.
- * The icon is the page's own noun, so a reader who has never signed in can still recognise the
- * page from three metres away.
- */
+/** The subject metadata and passive empty-state content are identical across callers. */
 const subjects = {
   following: { labelKey: 'following.title', icon: Bell },
   reservations: { labelKey: 'reminders.title', icon: CalendarDays },
@@ -29,19 +14,18 @@ const subjects = {
 
 export type PersonalSubject = keyof typeof subjects;
 
-/** A guest-only page: its subject and what signing in makes available here. */
+/** A passive guest state. The target supplies its own action and owns its interaction lifetime. */
 export function SignedOut(props: {
   subject: PersonalSubject;
   /** What signing in makes available here, in one sentence. */
   benefit: string;
   /** The block's selector, so a suite can assert the state without naming its copy. */
   testID?: string;
-  /** The layout's own way into the sign-in flow; a layout without one leaves it out. */
+  /** The target's action is a slot, never constructed by this shared content leaf. */
   action?: JSX.Element;
   layout?: 'inline';
 }) {
   const subject = () => subjects[props.subject];
-  const action = props.action;
   return (
     <Empty
       testID={props.testID}
@@ -63,56 +47,11 @@ export function SignedOut(props: {
           {props.benefit}
         </EmptyDescription>
       </EmptyHeader>
-      <If when={action}>
+      <If when={props.action}>
         <EmptyContent class={props.layout === 'inline' ? 'w-auto shrink-0' : undefined}>
-          {action}
+          {props.action}
         </EmptyContent>
       </If>
     </Empty>
-  );
-}
-
-/** Opens the guest page's sign-in dialog; the target owns where the button sits in its focus order. */
-export function SignedOutLogin(props: {
-  store: Pick<Store, 'account' | 'accountPage' | 'focusGuard' | 'noteFocusIntent'>;
-  subject: PersonalSubject;
-  active: boolean;
-  entryRef: (ref: ViewRef) => void;
-  size?: 'lg';
-}) {
-  const focus = createPersonalPageFocus({
-    scope: () => personalAccountScope(props.store.account()),
-    present: () => props.active,
-    intent: props.store.focusGuard,
-  });
-  let login: ViewRef | undefined;
-  return (
-    <Button
-      class={focusClass()}
-      variant='outline'
-      size={props.size}
-      testID={`${props.subject}-login`}
-      ref={(ref) => {
-        login = ref;
-        props.entryRef(ref);
-      }}
-      onPress={() => {
-        if (!focus.active() || props.store.account()?.logged_in) return;
-        props.store.noteFocusIntent();
-        const source = focus.stamp();
-        let returned = false;
-        props.store.accountPage(
-          () => {
-            if (returned || !focus.active() || !source.current()) return;
-            returned = true;
-            login?.focus();
-          },
-          { openLogin: true },
-        );
-      }}
-      accessibilityLabel={t('account.signInButton')}
-    >
-      {t('account.signInButton')}
-    </Button>
   );
 }

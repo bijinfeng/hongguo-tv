@@ -1,6 +1,5 @@
 use std::env;
 use std::fs::{self, OpenOptions};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::thread;
@@ -13,9 +12,11 @@ use url::Url;
 
 use crate::cli::Target;
 use crate::live::{
-    Interrupt, STOP_GRACE, api_binary, encode_uri_component, host_environment, iso_now, now_millis,
+    Interrupt, STOP_GRACE, api_binary, append_host_line, browser_ack_deadline,
+    browser_startup_deadline, encode_uri_component, host_environment, iso_now, now_millis,
     random_uuid, require_macos, sha256_hex, sha256_path, slug_now, stop_live_host,
-    stream_child_lines, wait_child, wait_for_ready_origin, wrapper_binary, write_json_file,
+    stream_child_lines, wait_child, wait_for_browser_request, wait_for_ready_origin,
+    wrapper_binary, write_json_file,
 };
 use crate::process::{
     SpawnOptions, executable, nsh_version, output_path, root, runtime_config, rust_environment,
@@ -204,15 +205,6 @@ fn is_loopback_origin(origin: &str) -> bool {
         && url.username().is_empty()
         && url.password().is_none()
         && origin == format!("http://127.0.0.1:{port}")
-}
-
-fn append_line(path: &Path, line: &str) -> Result<()> {
-    let mut file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .with_context(|| format!("cannot open {}", path.display()))?;
-    writeln!(file, "{line}").with_context(|| format!("cannot write {}", path.display()))
 }
 
 fn checkpoint(snapshot: &Value, index: usize, candidates: &[Value]) -> Result<()> {
@@ -554,7 +546,7 @@ impl History {
             .to_string_lossy()
             .into_owned();
         let nonce = random_uuid()?;
-        let handshake_deadline = deadline.min(now_millis() + 20_000);
+        let startup_deadline = browser_startup_deadline(deadline, now_millis());
         let browser =
             env::var("HONGGUO_LIVE_BROWSER").unwrap_or_else(|_| DEFAULT_BROWSER.to_string());
         let group = self.target == "web";
@@ -575,7 +567,7 @@ impl History {
             ("HONGGUO_LIVE_HANDSHAKE", handshake.clone()),
             ("HONGGUO_LIVE_NONCE", nonce.clone()),
             ("HONGGUO_LIVE_BROWSER", browser),
-            ("HONGGUO_LIVE_DEADLINE", handshake_deadline.to_string()),
+            ("HONGGUO_LIVE_DEADLINE", startup_deadline.to_string()),
         ])?;
         let mut host = spawn_in(
             executable("nsh"),
@@ -592,23 +584,14 @@ impl History {
         let mut completed = false;
         let loop_result: Result<()> = (|| {
             if self.target == "web" {
-                let limit = handshake_deadline;
-                let request_path = format!("{handshake}.request.json");
-                let request = loop {
-                    if now_millis() >= limit || host.try_wait()?.is_some() {
-                        bail!("Browser origin handshake did not start");
-                    }
-                    match fs::read_to_string(&request_path) {
-                        Ok(text) => {
-                            break serde_json::from_str::<Value>(&text)
-                                .context("Browser origin request is not valid JSON")?;
-                        }
-                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                            thread::sleep(Duration::from_millis(25));
-                        }
-                        Err(error) => return Err(error.into()),
-                    }
-                };
+                let request = wait_for_browser_request(
+                    &mut host,
+                    &receiver,
+                    Path::new(&format!("{handshake}.request.json")),
+                    startup_deadline,
+                    &self.interrupt,
+                    &log_path,
+                )?;
                 let request_nonce = request.get("nonce").and_then(Value::as_str).unwrap_or("");
                 let request_pid = request.get("nshPid").and_then(Value::as_i64).unwrap_or(-1);
                 let request_origin = request.get("origin").and_then(Value::as_str).unwrap_or("");
@@ -619,7 +602,11 @@ impl History {
                     bail!("Browser origin handshake identity differs");
                 }
                 let origin = request_origin.to_string();
-                self.authorize_browser(&origin, file, limit)?;
+                self.authorize_browser(
+                    &origin,
+                    file,
+                    browser_ack_deadline(startup_deadline, now_millis()),
+                )?;
                 let temporary = format!("{handshake}.ack.tmp");
                 fs::write(
                     &temporary,
@@ -633,7 +620,7 @@ impl History {
                 match receiver.recv_timeout(Duration::from_millis(25)) {
                     Ok(event) => {
                         println!("{}", event.line);
-                        append_line(&log_path, &event.line)?;
+                        append_host_line(&log_path, &event.line)?;
                         let marker = "LIVE_HISTORY:";
                         if let Some(index) = event.line.find(marker) {
                             let record: Value =

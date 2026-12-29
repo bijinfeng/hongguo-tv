@@ -40,6 +40,17 @@ export function rankingTestID(item: RankItem): string {
     : `ranking-${entry.kind}:${provider}:${native}`;
 }
 
+/** Never fill gaps in a source-ranked board with visible list positions. */
+export function rankingRows(items: readonly RankItem[]) {
+  const ranked = items.some((item) => Number.isInteger(item.rank) && (item.rank ?? 0) > 0);
+  return items.map((item, index) => ({
+    item,
+    rank: ranked
+      ? Number.isInteger(item.rank) && (item.rank ?? 0) > 0 ? item.rank : undefined
+      : index + 1,
+  }));
+}
+
 function normalizeItem(item: RankItem, provider: string): RankItem | undefined {
   if (item.entry.kind === 'drama') {
     const drama = { ...item.entry.drama, provider_id: item.entry.drama.provider_id ?? provider };

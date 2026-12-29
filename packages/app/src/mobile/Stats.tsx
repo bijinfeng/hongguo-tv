@@ -1,7 +1,13 @@
 import { effect, Text, View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { Notice } from '../../../ui/src/index';
-import { MobileCardGroup, mobileCardStyle, mobileColor, MobileText } from '../../../ui/src/mobile';
+
+import {
+  MobileCardGroup,
+  mobileCardStyle,
+  mobileColor,
+  MobileText,
+  Notice,
+} from '../../../ui/src/mobile';
 import { PageScroll } from './PageScroll';
 import { MobilePageHeader } from './PageHeader';
 import type { Store } from '../store';
@@ -33,6 +39,7 @@ export function Stats(props: { store: Store }) {
   effect(() => {
     void state.ensure();
   });
+  const waiting = () => state.loading() && !state.snapshot();
   const dayMap = () => {
     const map = new Map<string, number>();
     for (const day of state.snapshot()?.days ?? []) map.set(day.day, day.duration_ms);
@@ -76,6 +83,9 @@ export function Stats(props: { store: Store }) {
     return sum;
   };
   const weekDelta = () => {
+    if (weekTotal() === 0 && previousWeekTotal() === 0) {
+      return t('mobile.stats.weekNoRecord');
+    }
     const diff = weekTotal() - previousWeekTotal();
     if (Math.abs(diff) < 60_000) return t('mobile.stats.weekSame');
     const minutes = Math.round(Math.abs(diff) / 60_000);
@@ -114,6 +124,15 @@ export function Stats(props: { store: Store }) {
     const cells = heat();
     return Array.from({ length: 16 }, (_, column) => cells.slice(column * 7, column * 7 + 7));
   };
+  const heatSummary = () => {
+    const active = heat().filter((cell) => cell.ms > 0);
+    if (!active.length) return t('mobile.stats.heatEmpty');
+    const longest = Math.max(...active.map((cell) => cell.ms));
+    return t('mobile.stats.heatSummary', {
+      days: active.length,
+      duration: minutesLabel(longest),
+    });
+  };
   const heatColor = (level: number) =>
     level === 0
       ? mobileColor('surface-strong')
@@ -130,155 +149,173 @@ export function Stats(props: { store: Store }) {
       <If when={!!state.error()}>
         <Notice error message={state.error()} retry={() => void state.refetch()} />
       </If>
-      <View
-        testID='stats-hero'
-        style={[
-          mobileCardStyle({ radius: 22 }),
-          { padding: 18, gap: 12 },
-        ]}
-      >
-        <MobileText role='caption' tone='muted'>
-          {t('mobile.stats.week')}
-        </MobileText>
-        <View class='flex-row flex-wrap items-baseline' style={{ gap: 10 }}>
-          <MobileText role='display'>{minutesLabel(weekTotal())}</MobileText>
-          <If when={!!state.snapshot()}>
-            <MobileText role='meta' tone='muted'>{weekDelta()}</MobileText>
-          </If>
-        </View>
-        <View class='flex-row items-end justify-between' style={{ height: 92 }}>
-          <Each of={weekBars()} key={(bar) => bar.day}>
-            {(bar) => {
-              const height = Math.max(4, Math.round((bar().ms / maxWeek()) * 66));
-              const isToday = () => bar().day === dayKey(today);
-              return (
-                <View class='items-center' style={{ gap: 5, flex: 1 }}>
-                  <View
-                    style={{
-                      width: 14,
-                      height,
-                      borderRadius: 6,
-                      backgroundColor: isToday()
-                        ? mobileColor('primary')
-                        : mobileColor('mobile-accent-soft-2'),
-                    }}
-                  />
-                  <MobileText role='caption' tone='muted'>{bar().label}</MobileText>
-                </View>
-              );
-            }}
-          </Each>
-        </View>
-      </View>
-      <View class='flex-row' style={{ gap: 10 }}>
+      <If when={waiting()}>
         <View
-          testID='stats-today'
-          style={[
-            mobileCardStyle({ radius: 16 }),
-            { flex: 1, padding: 12, gap: 2, alignItems: 'center' },
-          ]}
+          testID='stats-loading'
+          style={[mobileCardStyle({ radius: 22 }), { padding: 18, alignItems: 'center' }]}
         >
-          <Text
-            style={{
-              fontSize: 20,
-              lineHeight: 24,
-              fontWeight: 700,
-              color: mobileColor('foreground'),
-              textAlign: 'center',
-            }}
-          >
-            {String(Math.round(todayMs() / 60_000))}
-          </Text>
-          <MobileText role='caption' tone='muted' align='center'>
-            {t('mobile.stats.todayMinutes')}
-          </MobileText>
+          <MobileText role='body' tone='muted'>{t('history.stats.loading')}</MobileText>
         </View>
-        <View
-          testID='stats-streak'
-          style={[
-            mobileCardStyle({ radius: 16 }),
-            { flex: 1, padding: 12, gap: 2, alignItems: 'center' },
-          ]}
-        >
-          <Text
-            style={{
-              fontSize: 20,
-              lineHeight: 24,
-              fontWeight: 700,
-              color: mobileColor('foreground'),
-              textAlign: 'center',
-            }}
+      </If>
+      <If when={!waiting()}>
+        <View style={{ gap: 16 }}>
+          <View
+            testID='stats-hero'
+            style={[mobileCardStyle({ radius: 22 }), { padding: 18, gap: 12 }]}
           >
-            {t('mobile.stats.daysValue', { days: streak() })}
-          </Text>
-          <MobileText role='caption' tone='muted' align='center'>
-            {t('mobile.stats.streak')}
-          </MobileText>
-        </View>
-        <View
-          testID='stats-total'
-          style={[
-            mobileCardStyle({ radius: 16 }),
-            { flex: 1, padding: 12, gap: 2, alignItems: 'center' },
-          ]}
-        >
-          <Text
-            style={{
-              fontSize: 20,
-              lineHeight: 24,
-              fontWeight: 700,
-              color: mobileColor('foreground'),
-              textAlign: 'center',
-            }}
-          >
-            {totalHours()}
-          </Text>
-          <MobileText role='caption' tone='muted' align='center'>
-            {t('mobile.stats.totalHours')}
-          </MobileText>
-        </View>
-      </View>
-      <MobileCardGroup testID='stats-heat-card' style={{ padding: 16, gap: 12 }}>
-        <MobileText role='section'>{t('mobile.stats.heat')}</MobileText>
-        <View class='flex-row' style={{ gap: 3 }}>
-          <Each of={heatColumns()} key={(column) => column[0]?.day ?? ''}>
-            {(column) => (
-              <View style={{ gap: 3 }}>
-                <Each of={column()} key={(cell) => cell.day}>
-                  {(cell) => (
-                    <View
-                      style={{
-                        width: 11,
-                        height: 11,
-                        borderRadius: 3,
-                        backgroundColor: heatColor(cell().level),
-                      }}
-                    />
+            <MobileText role='caption' tone='muted'>{t('mobile.stats.week')}</MobileText>
+            <View class='flex-row flex-wrap items-baseline' style={{ gap: 10 }}>
+              <MobileText role='display'>{minutesLabel(weekTotal())}</MobileText>
+              <If when={!!state.snapshot()}>
+                <MobileText role='meta' tone='muted'>{weekDelta()}</MobileText>
+              </If>
+            </View>
+            <View class='flex-row items-end justify-between' style={{ height: 92 }}>
+              <Each of={weekBars()} key={(bar) => bar.day}>
+                {(bar) => {
+                  const height = Math.max(4, Math.round((bar().ms / maxWeek()) * 66));
+                  const isToday = () => bar().day === dayKey(today);
+                  return (
+                    <View class='items-center' style={{ gap: 5, flex: 1 }}>
+                      <View
+                        role='image'
+                        accessibilityLabel={t('mobile.stats.barLabel', {
+                          day: bar().label,
+                          duration: minutesLabel(bar().ms),
+                        })}
+                        style={{
+                          width: 14,
+                          height,
+                          borderRadius: 6,
+                          backgroundColor: isToday()
+                            ? mobileColor('primary')
+                            : mobileColor('mobile-accent-soft-2'),
+                        }}
+                      />
+                      <View accessibilityElementsHidden>
+                        <MobileText role='caption' tone='muted'>{bar().label}</MobileText>
+                      </View>
+                    </View>
+                  );
+                }}
+              </Each>
+            </View>
+          </View>
+          <View class='flex-row' style={{ gap: 10 }}>
+            <View
+              testID='stats-today'
+              style={[
+                mobileCardStyle({ radius: 16 }),
+                { flex: 1, padding: 12, gap: 2, alignItems: 'center' },
+              ]}
+            >
+              <Text
+                style={{
+                  fontSize: 20,
+                  lineHeight: 24,
+                  fontWeight: 700,
+                  color: mobileColor('foreground'),
+                  textAlign: 'center',
+                }}
+              >
+                {String(Math.round(todayMs() / 60_000))}
+              </Text>
+              <MobileText role='caption' tone='muted' align='center'>
+                {t('mobile.stats.todayMinutes')}
+              </MobileText>
+            </View>
+            <View
+              testID='stats-streak'
+              style={[
+                mobileCardStyle({ radius: 16 }),
+                { flex: 1, padding: 12, gap: 2, alignItems: 'center' },
+              ]}
+            >
+              <Text
+                style={{
+                  fontSize: 20,
+                  lineHeight: 24,
+                  fontWeight: 700,
+                  color: mobileColor('foreground'),
+                  textAlign: 'center',
+                }}
+              >
+                {t('mobile.stats.daysValue', { days: streak() })}
+              </Text>
+              <MobileText role='caption' tone='muted' align='center'>
+                {t('mobile.stats.streak')}
+              </MobileText>
+            </View>
+            <View
+              testID='stats-total'
+              style={[
+                mobileCardStyle({ radius: 16 }),
+                { flex: 1, padding: 12, gap: 2, alignItems: 'center' },
+              ]}
+            >
+              <Text
+                style={{
+                  fontSize: 20,
+                  lineHeight: 24,
+                  fontWeight: 700,
+                  color: mobileColor('foreground'),
+                  textAlign: 'center',
+                }}
+              >
+                {totalHours()}
+              </Text>
+              <MobileText role='caption' tone='muted' align='center'>
+                {t('mobile.stats.totalHours')}
+              </MobileText>
+            </View>
+          </View>
+          <MobileCardGroup testID='stats-heat-card' style={{ padding: 16, gap: 12 }}>
+            <MobileText role='section'>{t('mobile.stats.heat')}</MobileText>
+            <View
+              role='image'
+              accessibilityLabel={heatSummary()}
+              class='flex-row'
+              style={{ gap: 3 }}
+            >
+              <View accessibilityElementsHidden class='flex-row' style={{ gap: 3 }}>
+                <Each of={heatColumns()} key={(column) => column[0]?.day ?? ''}>
+                  {(column) => (
+                    <View style={{ gap: 3 }}>
+                      <Each of={column()} key={(cell) => cell.day}>
+                        {(cell) => (
+                          <View
+                            style={{
+                              width: 11,
+                              height: 11,
+                              borderRadius: 3,
+                              backgroundColor: heatColor(cell().level),
+                            }}
+                          />
+                        )}
+                      </Each>
+                    </View>
                   )}
                 </Each>
               </View>
-            )}
-          </Each>
+            </View>
+            <View class='flex-row items-center justify-end' style={{ gap: 4 }}>
+              <MobileText role='caption' tone='muted'>{t('mobile.stats.less')}</MobileText>
+              <Each of={[0, 1, 2, 3, 4]} key={(level) => level}>
+                {(level) => (
+                  <View
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 3,
+                      backgroundColor: heatColor(level()),
+                    }}
+                  />
+                )}
+              </Each>
+              <MobileText role='caption' tone='muted'>{t('mobile.stats.more')}</MobileText>
+            </View>
+          </MobileCardGroup>
         </View>
-        <View class='flex-row items-center justify-end' style={{ gap: 4 }}>
-          <MobileText role='caption' tone='muted'>{t('mobile.stats.less')}</MobileText>
-          <Each of={[0, 1, 2, 3, 4]} key={(level) => level}>
-            {(level) => (
-              <View
-                style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: 3,
-                  backgroundColor: heatColor(level()),
-                }}
-              />
-            )}
-          </Each>
-          <MobileText role='caption' tone='muted'>{t('mobile.stats.more')}</MobileText>
-        </View>
-      </MobileCardGroup>
-      <If when={state.loading() && !state.snapshot()}>
-        <MobileText role='meta' tone='muted'>{t('search.loading')}</MobileText>
       </If>
     </PageScroll>
   );

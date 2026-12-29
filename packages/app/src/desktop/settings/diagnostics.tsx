@@ -1,15 +1,23 @@
+import { signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { View } from 'nsh';
-import { SettingsSection, SettingsToggleRow, space } from '../../../../ui/src/index';
+import { Select } from 'nsh-ui';
+import {
+  SettingsSection,
+  SettingsSectionHeadings,
+  SettingsToggleRow,
+  space,
+  UiText,
+} from '../../../../ui/src/desktop';
 import { diagnosticsAvailable } from '../../diagnostics';
-import { SettingsPlaybackDiagnostics } from '../../pages/settings/playback-diagnostics';
+import { playbackDiagnosticRows } from '../../playback-diagnostics';
+import {
+  PlaybackDiagnosticsReadout,
+  PlaybackDiagnosticsRule,
+} from '../../playback-diagnostics-view';
 
 import type { Store } from '../../store';
 
-/**
- * Diagnostics reporting is off until the user turns it on, and only hosts that can receive a
- * report show the row: elsewhere the switch would promise something nothing implements.
- */
+/** Opt-in reporting and local summaries compose in the desktop diagnostics panel. */
 export function SettingsDiagnostics(props: { store: Store }) {
   const settings = props.store.settings;
   return (
@@ -23,7 +31,6 @@ export function SettingsDiagnostics(props: { store: Store }) {
             testID='settings-diagnostics'
             checked={settings.diagnosticsReporting()}
             disabled={!settings.loaded()}
-            tv={false}
             onChange={(checked) => {
               void settings.setDiagnosticsReporting(checked);
             }}
@@ -32,6 +39,95 @@ export function SettingsDiagnostics(props: { store: Store }) {
         </SettingsSection>
       </If>
       <SettingsPlaybackDiagnostics store={props.store} />
+    </View>
+  );
+}
+
+/** Desktop owns session selection and its anchored selector; the readout is passive. */
+export function SettingsPlaybackDiagnostics(props: { store: Store }) {
+  const diagnostics = props.store.playbackDiagnostics;
+  const selected = signal('');
+  const headings = SettingsSectionHeadings();
+  const sessions = () => diagnostics.history();
+  const sessionId = (session: ReturnType<typeof sessions>[number]) =>
+    `${session.started_at}:${session.recorded_at ?? ''}`;
+  const index = () =>
+    Math.max(0, sessions().findIndex((session) => sessionId(session) === selected()));
+  const current = () => sessions()[index()];
+  const rows = () =>
+    playbackDiagnosticRows(current(), (providerId) => props.store.providerName(providerId));
+  const multiple = () => sessions().length > 1;
+  const select = (value: string) => {
+    const next = sessions()[Number(value)];
+    if (next) selected.set(sessionId(next));
+  };
+  return (
+    <View testID='settings-playback-diagnostics' style={{ gap: space('xs') }}>
+      <SettingsSection title={t('settings.diagnostics.playback.title')}>
+        <View class='w-full min-w-0' style={{ padding: space('md'), gap: space('md') }}>
+          <If when={!headings || multiple()}>
+            <>
+              <View
+                class='w-full min-w-0 flex-row flex-wrap items-center justify-between'
+                style={{ gap: space('sm') }}
+              >
+                <If when={!headings}>
+                  <UiText role='title' accessibilityLevel={2}>
+                    {t('settings.diagnostics.playback.title')}
+                  </UiText>
+                </If>
+                <If when={multiple()}>
+                  <View
+                    testID='settings-playback-diagnostics-session-row'
+                    class='flex-row flex-wrap items-center'
+                    style={{ gap: space('sm') }}
+                  >
+                    <UiText role='meta' tone='muted'>
+                      {t('settings.diagnostics.playback.session')}
+                    </UiText>
+                    <Select
+                      value={String(index())}
+                      onChange={({ value }) => select(value ?? '')}
+                      testID='settings-playback-diagnostics-session'
+                      style={{ minWidth: 200 }}
+                      accessibilityLabel={t('settings.diagnostics.playback.session')}
+                      items={sessions().map((_session, sessionIndex) => ({
+                        value: String(sessionIndex),
+                        title: t('settings.diagnostics.playback.sessionOption', {
+                          index: sessionIndex + 1,
+                        }),
+                      }))}
+                    />
+                  </View>
+                </If>
+              </View>
+              <PlaybackDiagnosticsRule
+                testID={multiple() ? 'settings-playback-diagnostics-session-divider' : undefined}
+              />
+            </>
+          </If>
+          <If
+            when={sessions().length > 0}
+            else={
+              <View
+                testID={diagnostics.loaded()
+                  ? 'settings-playback-diagnostics-empty'
+                  : 'settings-playback-diagnostics-loading'}
+                class='w-full min-w-0'
+                style={{ paddingVertical: space('xs') }}
+              >
+                <UiText role='body' tone='muted'>
+                  {diagnostics.loaded()
+                    ? t('settings.diagnostics.playback.empty')
+                    : t('settings.diagnostics.playback.loading')}
+                </UiText>
+              </View>
+            }
+          >
+            <PlaybackDiagnosticsReadout rows={rows} idPrefix='settings-playback-diagnostic' />
+          </If>
+        </View>
+      </SettingsSection>
     </View>
   );
 }

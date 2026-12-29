@@ -90,7 +90,6 @@ export function createCalendar(
   const pages = signal<Record<string, CalendarPage>>({});
   const loading = signal(false);
   const errorState = signal<LocalizedText | undefined>(undefined);
-  const selected = signal('');
   const providerState = signal(provider());
   const snapshots = new Map<
     string,
@@ -101,7 +100,6 @@ export function createCalendar(
       schema?: CalendarSchema;
       defaultDate: string;
       pages: Record<string, CalendarPage>;
-      selected: string;
     }
   >();
   const key = () =>
@@ -129,7 +127,6 @@ export function createCalendar(
       schema: schema(),
       defaultDate: defaultDate(),
       pages: pages(),
-      selected: selected(),
     });
     const restored = snapshots.get(next);
     batch(() => {
@@ -141,7 +138,6 @@ export function createCalendar(
       schema.set(restored?.schema);
       defaultDate.set(restored?.defaultDate ?? '');
       pages.set(restored?.pages ?? {});
-      selected.set(restored?.selected ?? '');
       errorState.set(undefined);
     });
   };
@@ -279,7 +275,6 @@ export function createCalendar(
     batch(() => {
       cancel();
       apply();
-      selected.set('');
       errorState.set(undefined);
     });
   return {
@@ -291,7 +286,6 @@ export function createCalendar(
     data,
     loading,
     error: () => resolveText(errorState()),
-    selected,
     key,
     effectiveDate,
     setMode(value: CalendarMode) {
@@ -320,10 +314,10 @@ export function createCalendar(
       });
     },
     retry() {
-      void read(!!data());
+      return read(!!data());
     },
     loadMore() {
-      void read(true);
+      return read(true);
     },
   };
 }

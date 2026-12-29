@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { Button } from 'nsh-ui';
+import { Button, Skeleton } from 'nsh-ui';
 import {
   CardControl,
   CardControls,
@@ -8,15 +8,18 @@ import {
   controlMetrics,
   Cover,
   Notice,
+  SkeletonRegion,
   space,
   tvFocusClass,
   UiText,
-} from '../../../ui/src/index';
-import { effect, fontScale, List, View } from 'nsh';
+} from '../../../ui/src/tv';
+import { cleanup, effect, fontScale, List, View, type ViewProps, type ViewRef } from 'nsh';
 import { RefreshCw } from 'nsh-icon-lucide';
-import { ReservationNotice } from '../ReservationAction';
-import { SignedOut, SignedOutLogin } from '../SignedOut';
+import { ReservationNotice } from './ReservationAction';
+import { SignedOut } from '../SignedOut';
+import { SignedOutLogin } from './SignedOut';
 import { PageFrame } from './PageFrame';
+import { useTvPresentation } from './presentation';
 import { businessCover } from '../business-row';
 import { dramaTitle } from '../content-labels';
 import {
@@ -24,8 +27,7 @@ import {
   reservationRowActions,
   type ReservationsPageState,
   type ReservationsRegister,
-  ReservationsSkeleton,
-} from '../pages/Reservations';
+} from './reservations-state';
 import {
   reservationItemDrama,
   reservationItemId,
@@ -42,16 +44,49 @@ const rowFrame = () => ({
   style: { gap: space('sm'), paddingHorizontal: space('sm'), paddingVertical: space('sm') },
 });
 
+function ReservationsSkeleton(props: {
+  frame: { class?: string; style?: ViewProps['style'] };
+  cover: ViewProps['style'];
+}) {
+  return (
+    <SkeletonRegion
+      label={t('reminders.loading')}
+      testID='reservations-pending'
+      class='flex-col'
+      style={{ gap: space('sm'), paddingVertical: space('xs') }}
+    >
+      <Each of={[0, 1, 2]}>
+        {() => (
+          <View class={props.frame.class} style={props.frame.style} accessibilityElementsHidden>
+            <Skeleton style={props.cover} />
+            <View class='flex-1' style={{ gap: space('xs') }}>
+              <Skeleton style={{ width: '40%', height: 16 }} />
+              <Skeleton style={{ width: '26%', height: 12 }} />
+            </View>
+          </View>
+        )}
+      </Each>
+    </SkeletonRegion>
+  );
+}
+
 /**
  * TV reservations composition. The list is its own scroll lane, and a remote lands on the
  * selected group's own button.
  */
 export function Reservations(props: { store: Store }) {
   const page = createReservationsPageState(props);
+  const presentation = useTvPresentation();
+  let releasePrimary: (() => void) | undefined;
+  const setPrimary = (ref: ViewRef) => {
+    releasePrimary?.();
+    releasePrimary = presentation.primaryRef('reservations', ref);
+  };
+  cleanup(() => releasePrimary?.());
   effect(() => {
     if (!page.active()) return;
     const primary = page.modeButton(page.mode());
-    if (primary) props.store.primaryRef('reservations', primary);
+    if (primary) setPrimary(primary);
   });
   return (
     <PageFrame testID='reservations-page'>
@@ -92,7 +127,7 @@ export function Reservations(props: { store: Store }) {
                       control.ref(controlNode);
                       page.modeRef(value(), controlNode);
                       if (page.mode() === value()) {
-                        props.store.primaryRef('reservations', controlNode);
+                        setPrimary(controlNode);
                       }
                     }}
                     onFocus={() => {
@@ -118,7 +153,7 @@ export function Reservations(props: { store: Store }) {
                 store={props.store}
                 subject='reservations'
                 active={page.active()}
-                entryRef={(ref) => props.store.primaryRef('reservations', ref)}
+                entryRef={(ref) => setPrimary(ref)}
               />
             }
             testID='reservations-signed-out'

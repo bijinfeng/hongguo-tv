@@ -122,10 +122,10 @@ export function MobilePosterCard(props: {
             style={{
               boxShadow: [{
                 x: 0,
-                y: 10,
-                blur: 22,
-                spread: -16,
-                color: 'rgba(0,0,0,0.35)',
+                y: 8,
+                blur: 18,
+                spread: -12,
+                color: mobileColor('mobile-card-shadow'),
               }],
             }}
           />
@@ -254,7 +254,7 @@ export function MobileListRow(props: {
         gap: 12,
         padding: 14,
         borderTopWidth: includeTrailing && props.divided ? 1 : 0,
-        borderColor: mobileColor('border'),
+        borderColor: mobileColor('divider-subtle'),
       }}
     >
       <If when={!!props.cover}>
@@ -302,7 +302,7 @@ export function MobileListRow(props: {
         class='w-full flex-row items-center'
         style={{
           borderTopWidth: props.divided ? 1 : 0,
-          borderColor: mobileColor('border'),
+          borderColor: mobileColor('divider-subtle'),
         }}
       >
         <CardRoot
@@ -326,7 +326,7 @@ export function MobileListRow(props: {
       onPress={props.onPress}
       class='w-full active:opacity-90'
     >
-      {content(false)}
+      {content(true)}
     </CardRoot>
   );
 }
@@ -373,7 +373,7 @@ export function MobileCoverRow(props: {
         gap: 12,
         padding: 14,
         borderTopWidth: props.divided ? 1 : 0,
-        borderColor: mobileColor('border'),
+        borderColor: mobileColor('divider-subtle'),
       }}
     >
       <If
@@ -394,10 +394,7 @@ export function MobileCoverRow(props: {
   );
 }
 
-/**
- * Discover's filter entry card: a quiet opaque card with a neutral icon tile and a trailing
- * chevron that opens the filter sheet.
- */
+/** A compact filter entry with one quiet surface and a trailing disclosure chevron. */
 export function MobileFilterCard(props: {
   icon: string;
   title: string;
@@ -414,23 +411,13 @@ export function MobileFilterCard(props: {
       accessibilityDescription={props.subtitle}
       onPress={props.onPress}
       class='w-full active:opacity-85'
-      style={mobileCardStyle({ radius: MOBILE_RADIUS.card })}
+      style={mobileCardStyle({ radius: MOBILE_RADIUS.field })}
     >
       <View
         class='w-full flex-row items-center'
-        style={{ gap: 12, paddingHorizontal: 14, paddingVertical: 12 }}
+        style={{ gap: 10, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10 }}
       >
-        <View
-          class='shrink-0 items-center justify-center'
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: MOBILE_RADIUS.iconTile,
-            backgroundColor: mobileColor('surface-strong'),
-          }}
-        >
-          <Icon icon={props.icon} size={MOBILE_ICON.md} class='text-muted-foreground' />
-        </View>
+        <Icon icon={props.icon} size={MOBILE_ICON.md} class='text-muted-foreground' />
         <View class='flex-1 min-w-0' style={{ gap: 1 }}>
           <MobileText role='body' weight='semibold'>{props.title}</MobileText>
           <If when={!!props.subtitle}>
@@ -546,26 +533,26 @@ export function MobileMenuRow(props: {
       <View
         class='w-full flex-row items-center'
         style={{
-          gap: compact() ? 10 : 12,
-          paddingHorizontal: compact() ? 12 : 14,
-          paddingVertical: compact() ? 6 : 12,
-          minHeight: compact() ? 48 : undefined,
+          gap: compact() ? 10 : 10,
+          paddingHorizontal: compact() ? 12 : 12,
+          paddingVertical: compact() ? 6 : 9,
+          minHeight: compact() ? 48 : 54,
           borderTopWidth: props.divided ? 1 : 0,
-          borderColor: mobileColor('border'),
+          borderColor: mobileColor('divider-subtle'),
         }}
       >
         <View
           class='shrink-0 items-center justify-center'
           style={{
-            width: compact() ? 30 : 36,
-            height: compact() ? 30 : 36,
-            borderRadius: compact() ? 10 : MOBILE_RADIUS.iconTile,
+            width: compact() ? 30 : 32,
+            height: compact() ? 30 : 32,
+            borderRadius: compact() ? 10 : 11,
             backgroundColor: mobileColor('accent'),
           }}
         >
           <Icon
             icon={props.icon}
-            size={compact() ? 16 : MOBILE_ICON.md}
+            size={compact() ? 16 : 17}
             class='text-accent-foreground'
           />
         </View>
@@ -601,7 +588,7 @@ export function MobileStatTile(props: {
       class='flex-1 min-w-0 active:opacity-90'
       style={mobileCardStyle({ radius: MOBILE_RADIUS.card })}
     >
-      <View style={{ paddingHorizontal: 16, paddingVertical: 14, gap: 6 }}>
+      <View style={{ paddingHorizontal: 14, paddingVertical: 11, gap: 5 }}>
         <View class='flex-row items-center' style={{ gap: 6 }}>
           <Icon icon={props.icon} size={15} class='text-muted-foreground' />
           <MobileText role='caption' tone='muted' lines={2} class='flex-1 min-w-0'>

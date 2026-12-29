@@ -1,17 +1,12 @@
 import { t } from 'nsh/i18n';
 import { PageScroll } from './PageScroll';
-import { PosterCollection } from './PosterCollection';
-import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
-import { posterGap } from '../shell/poster-grid';
-import { SearchHistory } from '../pages/search/SearchHistory';
-import {
-  createSearchPage,
-  SearchResultCollection,
-  SearchResultColumn,
-  SearchSourceTabs,
-} from '../pages/Search';
+import { PosterGridSkeleton } from './PosterGridSkeleton';
+import { posterGap } from './poster-grid';
+import { SearchHistory } from './SearchHistory';
+import { createSearchPage } from './search-page';
+import { SearchResultCollection, SearchResultColumn, SearchSourceTabs } from './SearchResults';
 import { Button } from 'nsh-ui';
-import { BackButton, space, UiText } from '../../../ui/src/index';
+import { BackButton, space, UiText } from '../../../ui/src/desktop';
 import { platform, Text, View } from 'nsh';
 
 import type { Store } from '../store';
@@ -24,10 +19,7 @@ export function Search(props: { store: Store }) {
       store={props.store}
       page={page}
       resultsTestID='results-grid'
-      moreInlineError
-      moreCentered
       onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}
-      collection={(collection) => <PosterCollection {...collection} />}
     />
   );
   return (
@@ -41,7 +33,6 @@ export function Search(props: { store: Store }) {
         <BackButton
           testID='search-back'
           label={props.store.backLabel()}
-          target='desktop'
           onPress={props.store.back}
         />
       </If>
@@ -71,10 +62,10 @@ export function Search(props: { store: Store }) {
                   </Button>
                 </If>
               </View>
-              <SearchSourceTabs store={props.store} target='desktop' />
+              <SearchSourceTabs store={props.store} />
             </View>
           }
-          history={<SearchHistory store={props.store} target='desktop' />}
+          history={<SearchHistory store={props.store} />}
           stale={
             <UiText role='meta' tone='muted'>
               {page.staleMessage()}

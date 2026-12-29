@@ -1,28 +1,30 @@
 import { cleanup, effect, type ImageAsset, signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { BackHandler } from 'nsh/mobile';
-import { ConfirmDialog, SafeFrame, tvSpace } from '../../../ui/src/index';
-import { UpdateDialog } from '../pages/updates/UpdateDialog';
+import { ConfirmDialog, SafeFrame, tvSpace } from '../../../ui/src/tv';
+import { UpdateDialog } from './UpdateDialog';
 import { Pages } from './Pages';
 import { TvHeader } from './TvHeader';
 import { type LocalizedText, resolveText, text } from '../i18n';
-import { tvInsets } from '../shell/tv-layout';
+import { tvInsets } from './layout';
 import { canPromptUpdate } from '../updates-flow';
+import { useTvPresentation } from './presentation';
 
 import type { Store } from '../store';
 import type { Updates } from '../updates';
 
 /** One page tree for the session: playback only changes chrome and safe-area presentation. */
 export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: Updates }) {
+  const presentation = useTvPresentation();
   const rootPage = () => props.store.nav.routes().at(-1)?.name === 'browse';
   const edgeToEdge = () => rootPage() && props.store.section() === 'home';
   const exiting = signal(false);
   const exitError = signal<LocalizedText | undefined>(undefined);
   // An actionable startup update prompts once, never over playback.
   effect(() => {
-    if (!props.updates || props.store.updateDialogOpen()) return;
+    if (!props.updates || presentation.updateDialogOpen()) return;
     if (!canPromptUpdate(props.updates.phase()) || props.store.playing()) return;
-    props.store.promptUpdateDialog();
+    presentation.promptUpdateDialog();
   });
   // The Web runtime does not expose native back listeners.
   if (typeof BackHandler?.on === 'function') {
@@ -48,7 +50,7 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
         </View>
       </SafeFrame>
       <ConfirmDialog
-        open={props.store.exitConfirmation()}
+        open={presentation.exitConfirmation()}
         title={t('shell.tvExit.title')}
         description={t('shell.tvExit.description')}
         confirmLabel={t('shell.tvExit.confirm')}
@@ -56,7 +58,7 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
         pending={exiting()}
         error={resolveText(exitError())}
         onOpenChange={({ open }) => {
-          props.store.setExitConfirmation(open);
+          presentation.setExitConfirmation(open);
           if (!open) exitError.set(undefined);
         }}
         returnFocus={props.store.focusPrimary}
@@ -77,8 +79,8 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
         {() => (
           <UpdateDialog
             updates={props.updates!}
-            open={props.store.updateDialogOpen()}
-            onClose={() => props.store.closeUpdateDialog()}
+            open={presentation.updateDialogOpen()}
+            onClose={() => presentation.closeUpdateDialog()}
           />
         )}
       </If>

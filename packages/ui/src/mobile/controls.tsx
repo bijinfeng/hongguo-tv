@@ -470,11 +470,14 @@ export function MobileActButton(props: {
   loading?: boolean;
   /** Horizontal, full-width pill for the stacked enlarged-text detail layout. */
   wide?: boolean;
+  /** Hide the visible label while keeping it available to accessibility. */
+  iconOnly?: boolean;
   onPress: () => void;
   testID?: string;
   accessibilityLabel?: string;
 }) {
   const wide = () => props.wide === true;
+  const iconOnly = () => props.iconOnly === true && !wide();
   return (
     <ThemeScope
       tokens={{
@@ -494,6 +497,7 @@ export function MobileActButton(props: {
         shape='round'
         disabled={props.disabled}
         loading={props.loading}
+        selected={props.selected}
         testID={props.testID}
         accessibilityLabel={props.accessibilityLabel ?? props.label}
         onPress={props.onPress}
@@ -509,7 +513,7 @@ export function MobileActButton(props: {
             gap: 6,
           }
           : {
-            width: 54,
+            width: iconOnly() ? 50 : 54,
             height: 50,
             paddingHorizontal: 0,
             paddingVertical: 0,
@@ -524,13 +528,15 @@ export function MobileActButton(props: {
           size={MOBILE_ICON.md}
           class={props.selected ? 'text-accent-foreground' : 'text-foreground'}
         />
-        <MobileText
-          role={wide() ? 'meta' : 'caption'}
-          tone={props.selected ? 'accent' : (wide() ? 'ink' : 'muted')}
-          weight={props.selected || wide() ? 'semibold' : 'regular'}
-        >
-          {props.label}
-        </MobileText>
+        <If when={!iconOnly()}>
+          <MobileText
+            role={wide() ? 'meta' : 'caption'}
+            tone={props.selected ? 'accent' : (wide() ? 'ink' : 'muted')}
+            weight={props.selected || wide() ? 'semibold' : 'regular'}
+          >
+            {props.label}
+          </MobileText>
+        </If>
       </Button>
     </ThemeScope>
   );
@@ -630,11 +636,19 @@ export function MobilePlayerGlassButton(props: {
         ...PILL_SCOPE,
         'button-outline': mobileGlassTier() === 'system'
           ? 'transparent'
-          : mobileColor('mobile-player-glass-tint'),
+          : mobileColor(
+            mobileGlassTier() === 'opaque'
+              ? 'cinema-control'
+              : 'mobile-player-glass-tint',
+          ),
         'button-outline-foreground': mobileColor('cinema-foreground'),
         'button-outline-border': mobileGlassTier() === 'system'
           ? 'transparent'
-          : mobileColor('mobile-player-glass-border'),
+          : mobileColor(
+            mobileGlassTier() === 'opaque'
+              ? 'cinema-active'
+              : 'mobile-player-glass-border',
+          ),
         'button-outline-hover': mobileColor('mobile-player-glass-hi'),
         'button-outline-hover-foreground': mobileColor('cinema-foreground'),
       }}
@@ -655,7 +669,9 @@ export function MobilePlayerGlassButton(props: {
           height: 44,
           paddingHorizontal: 0,
           paddingVertical: 0,
-          backdropFilter: 'blur(24px) saturate(1.75)',
+          ...(mobileGlassTier() === 'opaque'
+            ? {}
+            : { backdropFilter: 'blur(24px) saturate(1.75)' }),
           ...(mobileGlassTier() === 'system'
             ? {
               glassEffect: 'regular interactive' as const,

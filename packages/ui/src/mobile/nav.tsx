@@ -1,6 +1,6 @@
 import { Icon } from 'nsh-icon';
 import { Button, ThemeScope } from 'nsh-ui';
-import { PanResponder, reduceMotion, signal, Text, View, type ViewStyle } from 'nsh';
+import { PanResponder, signal, Text, View, type ViewStyle } from 'nsh';
 import {
   effectiveNavStyle,
   MOBILE_NAV,
@@ -11,6 +11,7 @@ import {
   type MobileNavStyle,
   mobileNumber,
 } from './foundation';
+import { safeFrameInsets } from '../safe-frame';
 
 export interface MobileNavItem {
   value: string;
@@ -24,11 +25,9 @@ function clamp(value: number, min: number, max: number) {
 }
 
 /**
- * The floating bottom navigation capsule from the confirmed V1 design: 58 high, 22 side
- * margins, 28 bottom clearance, at most 388 wide. Tapping switches; dragging horizontally
- * moves the selected droplet and snap-switches on release (with a selection haptic); the
- * chosen style "glass" degrades to "classic" when the host has no backdrop blur (API < 31)
- * or the user picked classic. Pages render with bottom clearance so content scrolls under it.
+ * Compact floating bottom navigation: a glass base with a restrained moving selection line.
+ * Tapping switches immediately; horizontal dragging previews the next tab and snap-switches on
+ * release with a selection haptic. Glass degrades to classic when the host has no blur support.
  */
 export function MobileNavBar(props: {
   items: readonly MobileNavItem[];
@@ -107,38 +106,6 @@ export function MobileNavBar(props: {
     return mobileGlassStyle({ radius: MOBILE_PILL, interactive: true });
   };
 
-  const dropStyle = (): ViewStyle => {
-    const classic = navStyle() === 'classic';
-    const offset = MOBILE_NAV.padding + itemWidth() * position();
-    const scaleX = dragging() ? 1.06 : 1;
-    const scaleY = dragging() ? 1.09 : 1;
-    const animate = !dragging() && !reduceMotion();
-    return {
-      position: 'absolute',
-      top: MOBILE_NAV.padding,
-      bottom: MOBILE_NAV.padding,
-      left: 0,
-      width: itemWidth(),
-      borderRadius: MOBILE_PILL,
-      borderCurve: 'circular',
-      backgroundColor: classic ? mobileColor('accent') : mobileColor('mobile-nav-drop'),
-      borderWidth: 1,
-      borderColor: classic ? mobileColor('accent') : mobileColor('mobile-nav-drop-border'),
-      boxShadow: classic
-        ? undefined
-        : [{
-          x: 0,
-          y: dragging() ? 4 : 2,
-          blur: dragging() ? 12 : 8,
-          color: mobileColor('mobile-glass-shadow-soft'),
-        }],
-      transform: `translateX(${offset}px) scale(${scaleX}, ${scaleY})`,
-      transitionProperty: animate ? 'transform, box-shadow' : 'none',
-      transitionDuration: animate ? 280 : 0,
-      transitionTimingFunction: 'cubic-bezier(0.32, 1.18, 0.5, 1)',
-    };
-  };
-
   return (
     <View
       testID={props.testID}
@@ -162,10 +129,15 @@ export function MobileNavBar(props: {
           capsuleStyle(),
         ]}
       >
-        <View style={dropStyle()} />
         <Each of={props.items} key={(item) => item.value}>
           {(item) => {
             const selected = () => item().value === props.value;
+            const itemIndex = () =>
+              props.items.findIndex((candidate) => candidate.value === item().value);
+            const active = () =>
+              dragging()
+                ? Math.round(position()) === itemIndex()
+                : selected();
             return (
               <ThemeScope
                 tokens={{
@@ -189,35 +161,51 @@ export function MobileNavBar(props: {
                     props.onChange(item().value);
                   }}
                   class='flex-1'
+                  hitSlop={Math.max(0, (mobileNumber('mobile-touch-target') - 40) / 2)}
                   style={{
-                    height: 48,
+                    height: 40,
                     paddingHorizontal: 0,
                     paddingVertical: 0,
-                    gap: 2,
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    gap: 0,
+                    position: 'relative',
                     borderRadius: MOBILE_PILL,
                     backgroundColor: 'transparent',
                   }}
                 >
-                  <Icon
-                    icon={item().icon}
-                    size={MOBILE_NAV.icon}
-                    class={selected() ? 'text-accent-foreground' : 'text-muted-foreground'}
-                  />
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      lineHeight: 15,
-                      fontWeight: selected() ? 700 : 500,
-                      color: selected()
-                        ? mobileColor('accent-foreground')
-                        : mobileColor('muted-foreground'),
-                    }}
+                  <View
+                    class='items-center justify-center'
+                    style={{ height: 36, gap: 2, transform: 'translateY(1px)' }}
                   >
-                    {item().label}
-                  </Text>
+                    <Icon
+                      icon={item().icon}
+                      size={MOBILE_NAV.icon}
+                      class={selected() ? 'text-accent-foreground' : 'text-muted-foreground'}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        lineHeight: 14,
+                        fontWeight: selected() ? 700 : 500,
+                        color: selected()
+                          ? mobileColor('accent-foreground')
+                          : mobileColor('muted-foreground'),
+                      }}
+                    >
+                      {item().label}
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      position: 'absolute',
+                      alignSelf: 'center',
+                      bottom: 1,
+                      width: active() ? 16 : 0,
+                      height: 2,
+                      borderRadius: MOBILE_PILL,
+                      backgroundColor: mobileColor('accent'),
+                      opacity: active() ? 1 : 0,
+                    }}
+                  />
                 </Button>
               </ThemeScope>
             );
@@ -337,7 +325,7 @@ export function MobileNavRail(props: {
   );
 }
 
-/** The absolute dock that places the capsule over scrolling content above the safe area. */
+/** The bottom dock reserves its own space so the capsule never covers the page's first viewport. */
 export function MobileNavDock(props: {
   children?: import('nsh').JSX.Element;
   testID?: string;
@@ -347,14 +335,13 @@ export function MobileNavDock(props: {
       testID={props.testID}
       style={{
         pointerEvents: 'box-none',
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
+        flexShrink: 0,
+        height: mobileNumber('mobile-nav-height') + MOBILE_NAV.bottom + safeFrameInsets().bottom,
         alignItems: 'center',
+        justifyContent: 'flex-end',
         paddingLeft: MOBILE_NAV.side,
         paddingRight: MOBILE_NAV.side,
-        paddingBottom: `calc(env(safe-area-inset-bottom) + ${MOBILE_NAV.bottom}px)`,
+        paddingBottom: MOBILE_NAV.bottom + safeFrameInsets().bottom,
       }}
     >
       {props.children}

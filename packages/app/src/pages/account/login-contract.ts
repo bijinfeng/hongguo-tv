@@ -1,10 +1,8 @@
 import { t, type TranslationKey } from 'nsh/i18n';
 import type { AccountUiState, createAccountState } from '../../account-state';
 
-/** Both login views consume the page's one attempt owner. */
-export type LoginDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+/** Controlled auth data and semantic commands, with no overlay or route lifecycle. */
+export type LoginBodyProps = {
   view: AccountUiState;
   flow: ReturnType<typeof createAccountState>;
   qrAllowed: boolean;
@@ -12,7 +10,6 @@ export type LoginDialogProps = {
   blocked: boolean;
   failure: string;
   onRetry: () => void;
-  returnFocus: () => void;
 };
 
 const loginStatus: Record<string, TranslationKey> = {

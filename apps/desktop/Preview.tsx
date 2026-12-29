@@ -22,6 +22,7 @@ import { LibraryStateFixture } from '../../packages/app/test/LibraryState';
 import { NativeStartupFixture } from '../../packages/app/test/NativeStartup';
 import { NotificationsStateFixture } from '../../packages/app/test/NotificationsState';
 import { ControlPreview, PlayerControlPreview } from '../../packages/app/test/Preview';
+import { ProviderFocusStateFixture } from '../../packages/app/test/ProviderFocusState';
 import { RankingsStateFixture } from '../../packages/app/test/RankingsState';
 import { RecentSearchStateFixture } from '../../packages/app/test/RecentSearchState';
 import { ReservationStateFixture } from '../../packages/app/test/ReservationState';
@@ -105,6 +106,8 @@ mount(() => {
       return <CalendarBackStateFixture />;
     case 'category':
       return <CategoryStateFixture />;
+    case 'provider-focus':
+      return <ProviderFocusStateFixture />;
     case 'library-lifecycle':
       return <LibraryLifecycleFixture />;
     case 'native-startup':
@@ -122,9 +125,9 @@ mount(() => {
     case 'return-focus':
       return <ReturnFocusStateFixture />;
     case 'card-controls':
-      return <CardControlsStateFixture />;
+      return <CardControlsStateFixture target={target} />;
     case 'source-controls':
-      return <SourceControlsStateFixture />;
+      return <SourceControlsStateFixture target={target} />;
     case 'discovery-state':
       return <DiscoveryStateFixture />;
     case 'recent-search':
@@ -136,7 +139,7 @@ mount(() => {
     case 'search-focus':
       return <SearchFocusStateFixture />;
     case 'controls':
-      return <ControlPreview />;
+      return <ControlPreview target={target} />;
     case 'player-controls':
       return <PlayerControlPreview target={target} />;
     default:

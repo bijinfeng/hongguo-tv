@@ -31,8 +31,8 @@ export function playbackForeground(
   return !reallyBackground(lifecycle, window);
 }
 
-export function retainBackgroundPlayback(options: {
-  target: 'desktop' | 'tv' | 'mobile';
+/** Session eligibility follows the capability supplied by its host, not a product name. */
+export function canRetainPlayback(options: {
   supported: boolean;
   enabled: boolean;
   pageActive: boolean;
@@ -43,8 +43,7 @@ export function retainBackgroundPlayback(options: {
   completed: boolean;
   failed: boolean;
 }): boolean {
-  return options.target === 'desktop'
-    && options.supported
+  return options.supported
     && options.enabled
     && options.pageActive
     && options.started

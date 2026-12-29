@@ -1,16 +1,17 @@
-import { View } from 'nsh';
+import { cleanup, effect, signal, untracked, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { ChevronDown, ChevronUp, Plus, RefreshCw, Trash2 } from 'nsh-icon-lucide';
-import { ConfirmDialog, Notice, RemoteTextEntry } from '../../../../ui/src/index';
 import {
+  ConfirmDialog,
   MobileButton,
   MobileCardGroup,
   mobileColor,
   MobileSettingRow,
   MobileSheet,
   MobileSwitchRow,
-  MobileTag,
   MobileText,
+  Notice,
+  RemoteTextEntry,
 } from '../../../../ui/src/mobile';
 import { resolveText } from '../../i18n';
 import {
@@ -31,33 +32,113 @@ function DetailItem(props: { label: string; value: string }) {
 }
 
 /** Mobile content-source management: touch cards, native switches and a bottom install sheet. */
-export function MobileProviders(props: { store: Store }) {
+export function MobileProviders(props: { store: Store; active?: () => boolean }) {
   const controller = createProvidersController(props);
   const {
-    expanded,
-    installOpen,
-    installTarget,
-    manifest,
-    signature,
-    approveKeyChange,
     formError,
     submitting,
-    enableTarget,
-    removeTarget,
     dialogError,
     notice,
     busy,
     info,
     displayName,
-    openInstall,
-    closeInstall,
-    submitInstall,
-    setEnabled,
-    confirmEnable,
-    confirmRemove,
     retryInfo,
     enableDescription,
   } = controller;
+  const active = () => props.active?.() !== false;
+  const expanded = signal('');
+  const installOpen = signal(false);
+  const installTarget = signal('');
+  const manifest = signal('');
+  const signature = signal('');
+  const approveKeyChange = signal(false);
+  const enableTarget = signal('');
+  const removeTarget = signal('');
+  let editorRevision = 0;
+  let actionRevision = 0;
+  const openInstall = (target = '') => {
+    if (!active() || busy()) return;
+    editorRevision++;
+    installTarget.set(target);
+    manifest.set('');
+    signature.set('');
+    approveKeyChange.set(false);
+    controller.resetInstallFeedback();
+    installOpen.set(true);
+  };
+  const closeInstall = () => {
+    if (!installOpen()) return;
+    editorRevision++;
+    installOpen.set(false);
+    controller.resetInstallFeedback();
+  };
+  const submitInstall = async () => {
+    if (!active() || !installOpen()) return;
+    const owner = editorRevision;
+    const accepted = await controller.submitInstall({
+      providerId: installTarget() || undefined,
+      manifest: manifest(),
+      signature: signature(),
+      approveKeyChange: approveKeyChange(),
+    });
+    if (!accepted || owner !== editorRevision || !active()) return;
+    editorRevision++;
+    installOpen.set(false);
+    manifest.set('');
+    signature.set('');
+    approveKeyChange.set(false);
+  };
+  const setEnabled = async (id: string, enabled: boolean) => {
+    if (!active() || busy()) return;
+    const owner = ++actionRevision;
+    if (!enabled) return controller.disable(id);
+    if (await controller.prepareEnable(id) && owner === actionRevision && active()) {
+      enableTarget.set(id);
+    }
+  };
+  const openRemove = (id: string) => {
+    if (!active() || busy()) return;
+    actionRevision++;
+    controller.resetActionFeedback();
+    removeTarget.set(id);
+  };
+  const closeEnable = () => {
+    actionRevision++;
+    enableTarget.set('');
+    controller.resetActionFeedback();
+  };
+  const closeRemove = () => {
+    actionRevision++;
+    removeTarget.set('');
+    controller.resetActionFeedback();
+  };
+  const confirmEnable = async () => {
+    const owner = actionRevision;
+    const id = enableTarget();
+    if (active() && await controller.confirmEnable(id) && owner === actionRevision && active()) {
+      enableTarget.set('');
+    }
+  };
+  const confirmRemove = async () => {
+    const owner = actionRevision;
+    const id = removeTarget();
+    if (active() && await controller.confirmRemove(id) && owner === actionRevision && active()) {
+      removeTarget.set('');
+      expanded.set('');
+    }
+  };
+  effect(() => {
+    if (active()) return;
+    untracked(() => {
+      closeInstall();
+      closeEnable();
+      closeRemove();
+    });
+  });
+  cleanup(() => {
+    editorRevision++;
+    actionRevision++;
+  });
   const inputStyle = () => ({
     minHeight: 44,
     borderRadius: 14,
@@ -128,8 +209,7 @@ export function MobileProviders(props: { store: Store }) {
                 >
                   <MobileSettingRow
                     label={value().display_name}
-                    description={`${value().publisher} · v${value().version}`}
-                    trailing={<MobileTag label={t('sources.builtin.status')} />}
+                    description={t('sources.builtin.meta', { version: value().version })}
                   />
                 </If>
               </View>
@@ -196,11 +276,7 @@ export function MobileProviders(props: { store: Store }) {
                         name: value().display_name,
                       })}
                       disabled={busy()}
-                      onPress={() => {
-                        dialogError.set(undefined);
-                        notice.set(undefined);
-                        removeTarget.set(id());
-                      }}
+                      onPress={() => openRemove(id())}
                     />
                   </View>
                 </View>
@@ -301,7 +377,6 @@ export function MobileProviders(props: { store: Store }) {
             label={t('sources.install.manifestLabel')}
             value={manifest()}
             onChange={({ value }) => manifest.set(value)}
-            activation='direct'
             placeholder={t('sources.install.manifestPlaceholder')}
             disabled={submitting()}
             autoCorrect={false}
@@ -319,7 +394,6 @@ export function MobileProviders(props: { store: Store }) {
             label={t('sources.install.signatureLabel')}
             value={signature()}
             onChange={({ value }) => signature.set(value)}
-            activation='direct'
             placeholder={t('sources.install.signaturePlaceholder')}
             disabled={submitting()}
             autoCorrect={false}
@@ -357,10 +431,7 @@ export function MobileProviders(props: { store: Store }) {
         pending={busy()}
         error={resolveText(dialogError())}
         onOpenChange={({ open }) => {
-          if (!open) {
-            enableTarget.set('');
-            dialogError.set(undefined);
-          }
+          if (!open) closeEnable();
         }}
         onConfirm={() => void confirmEnable()}
       />
@@ -375,10 +446,7 @@ export function MobileProviders(props: { store: Store }) {
         pending={busy()}
         error={resolveText(dialogError())}
         onOpenChange={({ open }) => {
-          if (!open) {
-            removeTarget.set('');
-            dialogError.set(undefined);
-          }
+          if (!open) closeRemove();
         }}
         onConfirm={() => void confirmRemove()}
       />

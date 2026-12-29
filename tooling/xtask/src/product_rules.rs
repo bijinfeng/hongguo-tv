@@ -156,6 +156,17 @@ fn all_app_manifests_use_the_approved_name_and_the_same_square_brand_png() {
 }
 
 #[test]
+fn mobile_debug_host_is_isolated_without_rewriting_release_identity() {
+    let app = root().join("apps/mobile");
+    let metadata = read_json(&app.join("nsh.json"));
+    assert_eq!(metadata["id"], "dev.hongguo.mobile");
+    let host = fs::read_to_string(app.join("android/app/build.gradle")).unwrap();
+    assert!(host.contains("applicationId appMetadata.id"));
+    assert!(host.contains("applicationIdSuffix '.debug'"));
+    assert!(host.contains("appMetadata.name + '（开发）'"));
+}
+
+#[test]
 fn brand_png_is_transparent_outside_its_rounded_tile() {
     let png = fs::read(root().join("packages/ui/assets/brand/app-icon.png")).unwrap();
     let icon = decode_rgba(&png);

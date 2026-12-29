@@ -2,8 +2,8 @@ mod discovery;
 mod history;
 
 use std::env;
-use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Read};
+use std::fs::{self, File, OpenOptions};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Child;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -219,6 +219,74 @@ pub fn stream_child_lines(child: &mut Child) -> Result<mpsc::Receiver<StreamLine
         });
     }
     Ok(receiver)
+}
+
+// NSH can compile a cold Web runtime before invoking --browser. Only the ACK, not
+// that build, belongs to the short origin-authorization budget. Both remain bounded.
+pub fn browser_startup_deadline(stage_deadline: u64, now: u64) -> u64 {
+    stage_deadline.min(now.saturating_add(120_000))
+}
+
+pub fn browser_ack_deadline(stage_deadline: u64, now: u64) -> u64 {
+    stage_deadline.min(now.saturating_add(20_000))
+}
+
+pub fn append_host_line(path: &Path, line: &str) -> Result<()> {
+    let mut file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .with_context(|| format!("cannot open {}", path.display()))?;
+    writeln!(file, "{line}").with_context(|| format!("cannot write {}", path.display()))
+}
+
+pub fn wait_for_browser_request(
+    child: &mut Child,
+    receiver: &mpsc::Receiver<StreamLine>,
+    request_path: &Path,
+    deadline: u64,
+    interrupt: &Interrupt,
+    log_path: &Path,
+) -> Result<Value> {
+    let mut exited = None;
+    loop {
+        if let Ok(event) = receiver.recv_timeout(Duration::from_millis(25)) {
+            println!("{}", event.line);
+            append_host_line(log_path, &event.line)?;
+        }
+        for event in receiver.try_iter() {
+            println!("{}", event.line);
+            append_host_line(log_path, &event.line)?;
+        }
+        if interrupt.is_set() {
+            bail!("Live acceptance interrupted during browser host startup");
+        }
+        if let Some(status) = exited {
+            bail!(
+                "Browser host exited before origin handshake ({status}); see {}",
+                log_path.display()
+            );
+        }
+        if let Some(status) = child.try_wait()? {
+            // Give the pipe readers one more turn to retain the final compiler/launcher error.
+            exited = Some(status);
+            continue;
+        }
+        if now_millis() >= deadline {
+            bail!(
+                "Browser host startup timed out before origin handshake; see {}",
+                log_path.display()
+            );
+        }
+        match fs::read_to_string(request_path) {
+            Ok(text) => {
+                return serde_json::from_str(&text)
+                    .context("Browser origin request is not valid JSON");
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -476,6 +544,147 @@ mod tests {
     use super::*;
     #[cfg(unix)]
     use crate::process::{SpawnOptions, root, spawn_in};
+
+    #[test]
+    fn browser_startup_and_origin_ack_have_separate_bounded_budgets() {
+        let stage_deadline = 121_000;
+        let startup = browser_startup_deadline(stage_deadline, 1_000);
+        assert_eq!(startup, stage_deadline);
+        assert_eq!(browser_startup_deadline(u64::MAX, 1_000), 121_000);
+        // A cold runtime taking longer than the old 20s limit can still announce.
+        assert_eq!(browser_ack_deadline(startup, 66_000), 86_000);
+        assert_eq!(browser_ack_deadline(startup, 116_000), stage_deadline);
+        assert_eq!(browser_startup_deadline(5_000, 1_000), 5_000);
+    }
+
+    #[cfg(unix)]
+    fn startup_interrupt() -> Interrupt {
+        Interrupt {
+            flag: Arc::new(AtomicBool::new(false)),
+            pids: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn browser_startup_wait_retains_build_logs_before_the_origin_request() {
+        let dir = tempfile::tempdir().unwrap();
+        let request_path = dir.path().join("browser.request.json");
+        let log_path = dir.path().join("host.log");
+        let mut child = spawn_in(
+            "/bin/sh",
+            &[
+                "-c",
+                "printf 'building runtime\\n'; sleep 0.075; printf '{\"origin\":\"http://127.0.0.1:43210\"}' > \"$1\"; exec sleep 30",
+                "startup-contract",
+                request_path.to_str().unwrap(),
+            ],
+            root(),
+            &[],
+            SpawnOptions::new(Stdio::null(), Stdio::piped(), Stdio::piped(), true),
+        )
+        .unwrap();
+        let receiver = stream_child_lines(&mut child).unwrap();
+        let result = wait_for_browser_request(
+            &mut child,
+            &receiver,
+            &request_path,
+            now_millis() + 5_000,
+            &startup_interrupt(),
+            &log_path,
+        );
+        let errors = stop_live_host(&mut child, true);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(result.unwrap()["origin"], "http://127.0.0.1:43210");
+        assert!(
+            fs::read_to_string(log_path)
+                .unwrap()
+                .contains("building runtime")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn browser_host_exit_is_not_reported_as_an_origin_timeout() {
+        let dir = tempfile::tempdir().unwrap();
+        let log_path = dir.path().join("host.log");
+        let mut child = spawn_in(
+            "/bin/sh",
+            &["-c", "printf 'runtime build failed\\n' >&2; exit 7"],
+            root(),
+            &[],
+            SpawnOptions::new(Stdio::null(), Stdio::piped(), Stdio::piped(), false),
+        )
+        .unwrap();
+        let receiver = stream_child_lines(&mut child).unwrap();
+        let result = wait_for_browser_request(
+            &mut child,
+            &receiver,
+            &dir.path().join("missing.request.json"),
+            now_millis() + 5_000,
+            &startup_interrupt(),
+            &log_path,
+        );
+        let errors = stop_live_host(&mut child, false);
+        assert!(errors.is_empty(), "{errors:?}");
+        let error = result.unwrap_err().to_string();
+        assert!(
+            error.contains("Browser host exited before origin handshake"),
+            "{error}"
+        );
+        assert!(error.contains('7'), "{error}");
+        assert!(!error.contains("timed out"), "{error}");
+        assert!(
+            fs::read_to_string(log_path)
+                .unwrap()
+                .contains("runtime build failed")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn browser_startup_timeout_keeps_build_logs() {
+        let dir = tempfile::tempdir().unwrap();
+        let log_path = dir.path().join("host.log");
+        let mut child = spawn_in(
+            "/bin/sh",
+            &["-c", "printf 'building runtime\\n'; exec sleep 30"],
+            root(),
+            &[],
+            SpawnOptions::new(Stdio::null(), Stdio::piped(), Stdio::piped(), true),
+        )
+        .unwrap();
+        let receiver = stream_child_lines(&mut child).unwrap();
+        let result = (|| {
+            // Process/pipe-reader scheduling is not part of the timeout contract. Confirm
+            // real fixture output, then queue it for the helper before its short deadline.
+            let ready = receiver
+                .recv_timeout(Duration::from_secs(5))
+                .context("startup fixture did not emit its build log")?;
+            let (sender, queued) = mpsc::channel();
+            sender.send(ready)?;
+            let result = wait_for_browser_request(
+                &mut child,
+                &queued,
+                &dir.path().join("missing.request.json"),
+                now_millis() + 100,
+                &startup_interrupt(),
+                &log_path,
+            );
+            drop(sender);
+            result
+        })();
+        let errors = stop_live_host(&mut child, true);
+        assert!(errors.is_empty(), "{errors:?}");
+        let error = result.unwrap_err().to_string();
+        assert!(error.contains("Browser host startup timed out"), "{error}");
+        assert!(!error.contains("host exited"), "{error}");
+        assert!(
+            fs::read_to_string(log_path)
+                .unwrap()
+                .contains("building runtime")
+        );
+    }
 
     struct FakeHost {
         stopped: bool,

@@ -7,7 +7,7 @@ import {
   type WatchStatisticsScope,
 } from '../src/watch-statistics';
 import { createWatchStatisticsState } from '../src/watch-statistics-state';
-import { retainBackgroundPlayback } from '../src/playback';
+import { canRetainPlayback } from '../src/playback';
 
 const accountFor = (ownerId: string, ownerEpoch: string) =>
   ({ owner_id: ownerId, owner_epoch: ownerEpoch }) as unknown as Account;
@@ -39,8 +39,7 @@ export function registerWatchStatisticsTests() {
       send: async (batch) => batches.push(batch),
       day: () => '2026-12-23',
     });
-    const active = retainBackgroundPlayback({
-      target: 'desktop',
+    const active = canRetainPlayback({
       supported: true,
       enabled: true,
       pageActive: true,

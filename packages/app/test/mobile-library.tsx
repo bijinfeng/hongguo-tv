@@ -232,6 +232,18 @@ export function registerMobileLibraryTests(entry = './App.tsx', artifacts?: stri
         publish_text: '上线时间待定',
         tags: [],
       },
+      {
+        reservation_id: '703',
+        series_id: '703',
+        online: true,
+        title: '已上线作品',
+        cover: '',
+        cover_fallback: '',
+        intro: '',
+        publish_text: '已上线',
+        tags: [],
+        drama: drama('703', '已上线作品'),
+      },
     ];
     const writes = { follow: 0, reservations: 0 };
     const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
@@ -343,6 +355,11 @@ export function registerMobileLibraryTests(entry = './App.tsx', artifacts?: stri
       await app.waitFor('id:history-page');
       await app.press('id:library-tab-following');
       await app.waitFor('id:following-row-201', { timeout: 20_000 });
+      expect(app.shows('id:following-cancel-201')).toBe(true);
+      if (artifacts) {
+        await app.wait(350);
+        await app.screenshot(`${artifacts}/library-following.png`);
+      }
       await app.press('id:history-manage');
       await app.waitFor('id:library-manage-bar');
       await app.waitFor('id:following-select-201');
@@ -355,6 +372,8 @@ export function registerMobileLibraryTests(entry = './App.tsx', artifacts?: stri
       expect(app.texts().some((text) => text.includes('1'))).toBe(true);
       await app.press('id:history-select-all');
       await app.press('id:history-delete-selected');
+      await app.waitFor('id:library-batch-confirm');
+      await app.press('id:library-batch-confirm-confirm');
       await app.waitFor('id:following-row-201', { state: 'gone' });
       await app.waitFor('id:library-following-empty');
       await app.waitFor('id:library-manage-bar', { state: 'gone' });
@@ -370,20 +389,31 @@ export function registerMobileLibraryTests(entry = './App.tsx', artifacts?: stri
       }
       await app.press('id:history-select-all');
       await app.press('id:history-delete-selected');
+      await app.waitFor('id:library-batch-confirm');
+      await app.press('id:library-batch-confirm-confirm');
       await app.waitFor('id:library-reservation-item-701', { state: 'gone' });
       await app.waitFor('id:library-reservations-empty');
       await app.waitFor('id:library-manage-bar', { state: 'gone' });
       expect(writes.reservations).toBe(2);
+      await app.press('id:library-reservation-mode-online');
+      await app.waitFor('id:library-reservation-item-703', { timeout: 20_000 });
+      expect(app.shows('id:history-manage')).toBe(false);
+      if (artifacts) {
+        await app.wait(350);
+        await app.screenshot(`${artifacts}/library-reservations-online.png`);
+      }
 
       await app.press('id:mobile-tab-mine');
       await app.waitFor('id:mine-account');
       await app.press('id:mine-account');
       await app.waitFor('id:account-sync-row', { timeout: 20_000 });
-      await app.waitFor('id:account-history');
-      await app.waitFor('id:account-favorites');
-      await app.waitFor('id:account-following');
       await app.waitFor('id:account-logout');
       await app.waitFor('id:account-sync-state');
+      expect(app.shows('id:account-history')).toBe(false);
+      expect(app.shows('id:account-favorites')).toBe(false);
+      expect(app.shows('id:account-following')).toBe(false);
+      expect(app.shows('id:account-reservations')).toBe(false);
+      expect(app.shows('id:account-notifications')).toBe(false);
       if (artifacts) {
         await app.wait(300);
         await app.waitFor('id:account-content');

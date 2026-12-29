@@ -1,62 +1,72 @@
-import { Image, View } from 'nsh';
+import { cleanup, effect, Image, signal, untracked, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
+import { Download, RefreshCw, UserRound } from 'nsh-icon-lucide';
 import {
-  Bell,
-  BellRing,
-  Bookmark,
-  CalendarDays,
-  Download,
-  History,
-  RefreshCw,
-  UserRound,
-} from 'nsh-icon-lucide';
-import { Notice } from '../../../../ui/src/index';
-import {
+  ConfirmDialog,
   MOBILE_PILL,
   MOBILE_RADIUS,
   MobileButton,
   MobileCardGroup,
   mobileCardStyle,
   mobileColor,
-  MobileMenuRow,
   MobileText,
+  Notice,
 } from '../../../../ui/src/mobile';
-import {
-  AccountImportDialog,
-  AccountImportFeedback,
-  AccountLibraryFailure,
-} from '../../pages/account/card';
 import { createAccountPageState } from '../../pages/account/page-state';
-import { accountContentLabels } from '../../pages/account/content';
-import { LoginDialog } from '../LoginDialog';
 import { MobilePageHeader } from '../PageHeader';
 import { PageScroll } from '../PageScroll';
-import { GroupLabel } from './common';
 import type { Store } from '../../store';
 import type { Updates } from '../../updates';
 
-/** The mobile account page: the same account/library actions on native touch surfaces. */
+/** Mobile account page: identity, sync and local-library import only. */
 export function MobileAccountPage(props: {
   store: Store;
   updates?: Updates;
   openLogin?: boolean;
+  active?: () => boolean;
 }) {
-  const page = createAccountPageState({
-    store: props.store,
-    openLogin: props.openLogin,
-    openUpdates: props.updates ? (restore) => props.store.openUpdatesEntry(restore) : undefined,
-    openNotifications: () => {
-      props.store.navigate('notifications');
-      props.store.restoreFocus();
-    },
-    active: () => {
-      const route = props.store.nav.routes().at(-1)?.name;
-      return route === 'settings' || route === 'account';
-    },
+  const active = () => props.active?.() ?? true;
+  const page = createAccountPageState({ store: props.store, active });
+  const openLogin = () => {
+    if (active()) props.store.accountLoginPage();
+  };
+  let initialLogin = props.openLogin === true;
+  effect(() => {
+    const ready = active() && !page.identity.unready() && !page.identity.signedIn();
+    if (ready && initialLogin) {
+      initialLogin = false;
+      untracked(openLogin);
+    }
   });
   const identity = page.identity;
   const library = page.library;
+  const confirmation = signal<string | undefined>(undefined);
+  let disposed = false;
+  cleanup(() => {
+    disposed = true;
+  });
+  effect(() => {
+    const owner = library.ownerKey();
+    const ready = active() && identity.signedIn();
+    untracked(() => {
+      if (!ready || (confirmation() && confirmation() !== owner)) confirmation.set(undefined);
+    });
+  });
+  const openImport = () => {
+    if (!active() || library.importDisabled()) return;
+    library.clearFailure();
+    confirmation.set(library.ownerKey());
+  };
+  const closeImport = () => confirmation.set(undefined);
+  const confirmImport = () => {
+    const owner = confirmation();
+    if (!owner) return;
+    void library.importHistory(owner).then((accepted) => {
+      if (accepted && !disposed && confirmation() === owner) confirmation.set(undefined);
+    });
+  };
+  const failureShown = () => !!library.failure() && !confirmation();
   const displayName = () => {
     if (identity.unready()) return t('account.identity.loading');
     return identity.signedIn()
@@ -71,16 +81,45 @@ export function MobileAccountPage(props: {
       : t('account.identity.signedOutHint');
   const initial = () => identity.name()?.trim().slice(0, 1) || t('mobile.mine.avatarFallback');
   const feedbackShown = () =>
-    Boolean(library.resultMessage() || library.reconciled() || library.failureShown());
+    Boolean(library.resultMessage() || library.reconciled() || failureShown());
   const rowBorder = () => ({
     borderTopWidth: 1,
     borderColor: mobileColor('border'),
   });
-  return (
+  const actionRow = (
+    icon: string,
+    title: string,
+    subtitle: string,
+    button: import('nsh').JSX.Element,
+    subtitleTestID?: string,
+  ) => (
+    <View
+      class='flex-row items-center'
+      style={[rowBorder(), { paddingHorizontal: 14, paddingVertical: 12, gap: 12 }]}
+    >
+      <View
+        class='shrink-0 items-center justify-center'
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: MOBILE_RADIUS.iconTile,
+          backgroundColor: mobileColor('accent'),
+        }}
+      >
+        <Icon icon={icon} size={18} class='text-accent-foreground' />
+      </View>
+      <View class='flex-1 min-w-0' style={{ gap: 2 }}>
+        <MobileText role='body' weight='semibold'>{title}</MobileText>
+        <MobileText role='caption' tone='muted' testID={subtitleTestID}>{subtitle}</MobileText>
+      </View>
+      {button}
+    </View>
+  );
+  const accountBody = () => (
     <PageScroll testID='settings-content' gap={20}>
       <MobilePageHeader
         store={props.store}
-        title={t('mobile.mine.accountPrivacy')}
+        title={t('mobile.account.title')}
         testID='account-settings'
         backTestID='settings-back'
       />
@@ -88,7 +127,7 @@ export function MobileAccountPage(props: {
         testID='account-summary'
         style={[
           mobileCardStyle({ radius: MOBILE_RADIUS.cardLarge }),
-          { padding: 18, gap: 12 },
+          { padding: 18 },
         ]}
       >
         <View class='flex-row items-center' style={{ gap: 14 }}>
@@ -121,8 +160,11 @@ export function MobileAccountPage(props: {
               />
             </If>
           </View>
-          <View class='flex-1 min-w-0'>
+          <View class='flex-1 min-w-0' style={{ gap: 2 }}>
             <MobileText role='section' weight='bold' lines={1}>{displayName()}</MobileText>
+            <If when={!!hint()}>
+              <MobileText role='caption' tone='muted'>{hint()}</MobileText>
+            </If>
           </View>
           <If
             when={identity.signedIn()}
@@ -134,7 +176,7 @@ export function MobileAccountPage(props: {
                 testID='account-login-open'
                 disabled={page.blocked() || identity.unready()}
                 loading={page.blocked()}
-                onPress={page.openLogin}
+                onPress={openLogin}
               />
             }
           >
@@ -149,67 +191,34 @@ export function MobileAccountPage(props: {
             />
           </If>
         </View>
-        <If when={!!hint()}>
-          <MobileText role='caption' tone='muted'>{hint()}</MobileText>
-        </If>
       </View>
 
-      <View testID='account-library' style={{ gap: 8 }}>
-        <GroupLabel>{library.title()}</GroupLabel>
-        <MobileCardGroup>
-          <MobileMenuRow
-            icon={History}
-            title={t('history.title')}
-            testID='account-history'
-            onPress={() => library.openLibrary('history')}
-          />
-          <MobileMenuRow
-            icon={Bookmark}
-            title={t('favorites.title')}
-            divided
-            testID='account-favorites'
-            onPress={() => library.openLibrary('favorites')}
-          />
-          <If when={library.signedIn()}>
-            <View
-              testID='account-sync-row'
-              style={[rowBorder(), { paddingHorizontal: 14, paddingVertical: 12, gap: 8 }]}
-            >
-              <View class='flex-row items-center' style={{ gap: 12 }}>
-                <View class='flex-1 min-w-0' style={{ gap: 2 }}>
-                  <MobileText role='body' weight='semibold'>
-                    {t('account.syncLabel')}
-                  </MobileText>
-                  <MobileText role='caption' tone='muted' testID='account-sync-state'>
-                    {library.syncLabel()}
-                  </MobileText>
-                </View>
+      <If when={library.signedIn()}>
+        <View testID='account-content' style={{ gap: 8 }}>
+          <MobileCardGroup>
+            <View testID='account-sync-row'>
+              {actionRow(
+                RefreshCw,
+                t('account.syncLabel'),
+                library.syncLabel(),
                 <MobileButton
                   variant='soft'
                   size='sm'
-                  icon={RefreshCw}
                   label={library.syncActionLabel()}
                   testID='account-sync'
                   loading={library.syncPending()}
                   disabled={library.syncDisabled()}
                   onPress={library.sync}
-                />
-              </View>
+                />,
+                'account-sync-state',
+              )}
             </View>
             <If when={library.available() > 0}>
-              <View
-                testID='account-import-row'
-                style={[rowBorder(), { paddingHorizontal: 14, paddingVertical: 12, gap: 8 }]}
-              >
-                <View class='flex-row items-center' style={{ gap: 12 }}>
-                  <View class='flex-1 min-w-0' style={{ gap: 2 }}>
-                    <MobileText role='body' weight='semibold'>
-                      {t('library.import.rowLabel')}
-                    </MobileText>
-                    <MobileText role='caption' tone='muted'>
-                      {t('library.import.rowValue', { count: library.available() })}
-                    </MobileText>
-                  </View>
+              <View testID='account-import-row'>
+                {actionRow(
+                  Download,
+                  t('library.import.rowLabel'),
+                  t('library.import.rowValue', { count: library.available() }),
                   <MobileButton
                     variant='soft'
                     size='sm'
@@ -217,61 +226,31 @@ export function MobileAccountPage(props: {
                     testID='account-import-open'
                     disabled={library.importDisabled()}
                     loading={library.importing()}
-                    onPress={() => library.openImport(() => {})}
-                  />
-                </View>
+                    onPress={openImport}
+                  />,
+                )}
               </View>
             </If>
             <If when={feedbackShown()}>
               <View
                 style={[rowBorder(), { paddingHorizontal: 14, paddingVertical: 12, gap: 8 }]}
               >
-                <AccountImportFeedback library={library} />
-                <AccountLibraryFailure library={library} />
+                <If when={library.resultMessage()}>
+                  <Notice message={library.resultMessage()} />
+                </If>
+                <If when={library.reconciled()}>
+                  <Notice message={t('library.import.unconfirmed')} />
+                </If>
+                <If when={failureShown()}>
+                  <Notice error message={library.failure()} retry={library.retryFailure} />
+                </If>
               </View>
             </If>
-          </If>
-        </MobileCardGroup>
-      </View>
+          </MobileCardGroup>
+        </View>
+      </If>
 
-      <View testID='account-content' style={{ gap: 8 }}>
-        <GroupLabel>{t('account.content.title')}</GroupLabel>
-        <MobileCardGroup>
-          <MobileMenuRow
-            icon={Bell}
-            title={t(accountContentLabels.following)}
-            testID='account-following'
-            onPress={page.content.onFollowing}
-          />
-          <MobileMenuRow
-            icon={CalendarDays}
-            title={t(accountContentLabels.reservations)}
-            divided
-            testID='account-reservations'
-            onPress={page.content.onReservations}
-          />
-          <If when={!!page.content.onNotifications}>
-            <MobileMenuRow
-              icon={BellRing}
-              title={t(accountContentLabels.notifications)}
-              divided
-              testID='account-notifications'
-              onPress={() => page.content.onNotifications?.()}
-            />
-          </If>
-          <If when={!!page.content.onUpdates}>
-            <MobileMenuRow
-              icon={Download}
-              title={t(accountContentLabels.updates)}
-              divided
-              testID='account-updates'
-              onPress={() => page.content.onUpdates?.(() => {})}
-            />
-          </If>
-        </MobileCardGroup>
-      </View>
-
-      <If when={page.failure() && !page.dialogOpen()}>
+      <If when={page.failure()}>
         <Notice
           error
           message={page.failure()}
@@ -280,21 +259,23 @@ export function MobileAccountPage(props: {
           }}
         />
       </If>
-      <AccountImportDialog library={library} />
-      <LoginDialog
-        open={page.dialogOpen()}
-        onOpenChange={(open) => page.dialogOpen.set(open)}
-        view={page.view()}
-        flow={page.flow}
-        qrAllowed={page.qrAllowed()}
-        phoneAllowed={page.phoneAllowed()}
-        blocked={page.blocked()}
-        failure={page.failure()}
-        onRetry={() => {
-          void page.refresh();
+      <ConfirmDialog
+        open={!!confirmation()}
+        title={t('library.import.confirmTitle')}
+        description={library.importDescription()}
+        confirmLabel={t('library.import.confirmAction')}
+        cancelLabel={library.importing() ? t('library.action.close') : t('library.action.cancel')}
+        pending={library.importing()}
+        error={library.failure()}
+        testID='account-import'
+        onOpenChange={({ open }) => {
+          if (!open) closeImport();
         }}
-        returnFocus={() => page.restoreLoginSource(() => {})}
+        onConfirm={confirmImport}
       />
     </PageScroll>
   );
+  return accountBody();
 }
+
+export { MobileAccountPage as SettingsAccount };

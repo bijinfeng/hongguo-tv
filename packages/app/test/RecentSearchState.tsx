@@ -1,7 +1,8 @@
 import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from 'nsh-ui';
 import { configureTransport, type SearchHistoryChange } from '../../core-client/src/index';
-import { createStore, type Store } from '../src/store';
+import type { Store } from '../src/store';
+import { createDesktopStore } from '../src/desktop/navigation';
 
 /** Deliberately ignores cancellation to exercise mounted keyword ownership. */
 export function RecentSearchStateFixture() {
@@ -51,7 +52,7 @@ export function RecentSearchStateFixture() {
     },
   });
   function Owner() {
-    const owned = createStore('desktop');
+    const owned = createDesktopStore();
     store = owned;
     cleanup(() => {
       store = undefined;

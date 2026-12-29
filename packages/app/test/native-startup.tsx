@@ -2,6 +2,35 @@ import { expect, test } from 'nsh/test';
 import { open } from './open';
 
 export function registerNativeStartupTests(entry = './Preview.tsx') {
+  test('shared native bootstrap delegates startup rendering and hands one store off until drain completion', async () => {
+    const app = await open(entry, {
+      host: { params: { preview: 'native-startup', scenario: 'bootstrap-contract' } },
+    });
+    await app.waitFor('加载失败：记录暂时无法读写，请检查可用空间和访问权限后重试');
+    expect(app.shows('id:bootstrap-startup')).toBe(true);
+    expect(app.shows('id:bootstrap-ready')).toBe(false);
+    expect(app.texts().some((value) => value.includes('store-created'))).toBe(false);
+    await app.press('重试');
+    await app.waitFor('id:bootstrap-ready');
+    expect(app.shows('id:bootstrap-startup')).toBe(false);
+    const readyEvents = app.texts().find((value) => value.includes('store-created')) ?? '';
+    expect(readyEvents.split('store-created').length - 1).toBe(1);
+    expect(readyEvents.split('opened').length - 1).toBe(2);
+    expect(readyEvents.includes('ready')).toBe(true);
+    await app.press('移除应用');
+    await app.waitFor('id:bootstrap-ready', { state: 'gone' });
+    const draining = app.texts().find((value) => value.includes('draining')) ?? '';
+    expect(draining.includes('draining')).toBe(true);
+    expect(draining.includes('closed')).toBe(false);
+    expect(draining.includes('session-disposed')).toBe(false);
+    await app.press('完成关闭');
+    await app.waitFor('text:closed:1 · disposed:1');
+    const closed = app.texts().find((value) => value.includes('session-disposed')) ?? '';
+    expect(closed.split('store-created').length - 1).toBe(1);
+    expect(closed.split('closed').length - 1).toBe(1);
+    expect(closed.split('session-disposed').length - 1).toBe(1);
+    expect(app.requests().some((request) => request.url.includes('/api/v1'))).toBe(false);
+  });
   test('native startup preserves failure, retries into shared UI and closes its owned session', async () => {
     const app = await open(entry, {
       host: { params: { preview: 'native-startup', scenario: 'failure' } },

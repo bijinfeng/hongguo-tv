@@ -98,6 +98,7 @@ export function registerSettingsTests(
   target: 'desktop' | 'tv' = 'desktop',
   entry = './App.tsx',
   mode: TestMode = 'all',
+  previewEntry = './SuitePreview.tsx',
 ) {
   const { shared } = hostTests(mode);
   const selectPanel = async (app: Awaited<ReturnType<typeof open>>, panel: string) => {
@@ -1261,6 +1262,184 @@ export function registerSettingsTests(
     await app.waitFor('id:settings-page');
     app.dispose();
   });
+
+  const openProviderFocus = () => open(previewEntry, {
+    ...dimensions,
+    platform: target === 'tv' ? 'android' : 'macos',
+    host: { params: { preview: 'provider-focus', target } },
+    clock: {},
+    reducedMotion: false,
+    network: {},
+  });
+  type ProviderFocusAction = 'install' | 'update' | 'enable' | 'remove';
+  const beginProviderFocus = async (
+    app: Awaited<ReturnType<typeof open>>,
+    action: ProviderFocusAction,
+    commit = true,
+  ) => {
+    await app.waitFor('id:settings-provider-focus-plugin');
+    if (action === 'install' || action === 'update') {
+      await app.press(
+        action === 'install'
+          ? 'id:settings-provider-add'
+          : 'id:settings-provider-focus-plugin-update',
+      );
+      await app.waitFor('id:settings-provider-install');
+      if (!commit) return;
+      for (const [field, value] of [['manifest', '{}'], ['signature', 'fixture-signature']]) {
+        if (target === 'tv') await app.press(`id:settings-provider-${field}-activate`);
+        await app.type(`id:settings-provider-${field}`, value);
+        if (target === 'tv') await app.keyboard.press('escape');
+      }
+      await app.press('id:settings-provider-install-confirm');
+    } else {
+      await app.press(
+        `id:settings-provider-focus-plugin-${action === 'enable' ? 'toggle' : 'remove'}`,
+      );
+      await app.waitFor(`id:settings-provider-${action}-confirm`);
+      if (commit) await app.press(`id:settings-provider-${action}-confirm-confirm`);
+    }
+  };
+  const expectProviderReturn = async (
+    app: Awaited<ReturnType<typeof open>>,
+    action: ProviderFocusAction,
+  ) => {
+    await app.keyboard.press('enter');
+    await app.waitFor(
+      action === 'enable'
+        ? 'id:settings-provider-focus-plugin-permissions'
+        : 'id:settings-provider-install',
+    );
+  };
+  shared(
+    'provider focus: completion and dismissal return once to the surviving local source',
+    async () => {
+      for (const action of ['install', 'update', 'enable', 'remove'] as const) {
+        const app = await openProviderFocus();
+        try {
+          await beginProviderFocus(app, action);
+          await app.host.send('provider-focus-complete', null);
+          await app.wait(600);
+          await expectProviderReturn(app, action);
+        } finally {
+          app.dispose();
+        }
+      }
+      for (const action of ['update', 'enable', 'remove'] as const) {
+        const app = await openProviderFocus();
+        try {
+          await beginProviderFocus(app, action, false);
+          await app.back();
+          await app.wait(600);
+          await expectProviderReturn(app, action === 'remove' ? 'enable' : action);
+        } finally {
+          app.dispose();
+        }
+      }
+    },
+    60_000,
+  );
+  shared(
+    'provider focus: background completion waits and foreground rejects a newer input intent',
+    async () => {
+      for (const action of ['update', 'enable', 'remove'] as const) {
+        for (const state of ['inactive', 'background'] as const) {
+          const app = await openProviderFocus();
+          try {
+            await beginProviderFocus(app, action);
+            await app.setLifecycle(state);
+            app.clock!.pause();
+            await app.host.send('provider-focus-complete', null);
+            await app.clock!.runFor(32);
+            await app.host.send('provider-focus-native', null);
+            await app.clock!.runFor(600);
+            expect(app.texts('id:provider-focus-state')[0]).toContain('alternate:true');
+            // A native focus handoff is not an input revision; this is the newer user decision.
+            await app.host.send('provider-focus-intent', null);
+            await app.setLifecycle('active');
+            await app.clock!.runFor(100);
+            expect(app.texts('id:provider-focus-state')[0]).toContain('alternate:true');
+            await app.keyboard.press('enter');
+            expect(app.texts('id:provider-focus-state')[0]).toContain('presses:1');
+            expect(app.shows('id:settings-provider-install')).toBe(false);
+          } finally {
+            app.dispose();
+          }
+        }
+      }
+    },
+    60_000,
+  );
+  shared(
+    'provider focus: delayed dismissal never captures a newer intent at its callback',
+    async () => {
+      for (const action of ['update', 'enable', 'remove'] as const) {
+        const app = await openProviderFocus();
+        try {
+          await beginProviderFocus(app, action, false);
+          app.clock!.pause();
+          await app.back();
+          await app.host.send('provider-focus-intent', null);
+          await app.clock!.runFor(600);
+          await app.setLifecycle('inactive');
+          await app.setLifecycle('active');
+          await app.clock!.runFor(100);
+          expect(app.texts('id:provider-focus-state')[0]).toContain('alternate:true');
+          await app.keyboard.press('enter');
+          expect(app.texts('id:provider-focus-state')[0]).toContain('presses:1');
+        } finally {
+          app.dispose();
+        }
+      }
+    },
+    60_000,
+  );
+  shared(
+    'provider focus: pending return retains its close identity across source and owner removal',
+    async () => {
+      for (
+        const boundary of [
+          'survives',
+          'removed-source',
+          'inactive-owner',
+          'disposed-owner',
+        ] as const
+      ) {
+        const app = await openProviderFocus();
+        try {
+          await beginProviderFocus(app, 'update');
+          await app.setLifecycle('background');
+          app.clock!.pause();
+          await app.host.send('provider-focus-complete', null);
+          await app.clock!.runFor(32);
+          await app.host.send('provider-focus-native', null);
+          await app.clock!.runFor(600);
+          if (boundary === 'removed-source') await app.host.send('provider-focus-drop', null);
+          if (boundary === 'inactive-owner') await app.host.send('provider-focus-active', false);
+          if (boundary === 'disposed-owner') await app.host.send('provider-focus-mounted', false);
+          await app.setLifecycle('active');
+          await app.clock!.runFor(100);
+          if (boundary === 'survives' || boundary === 'removed-source') {
+            expect(app.texts('id:provider-focus-state')[0]).toContain('alternate:false');
+            await app.keyboard.press('enter');
+            await app.clock!.runFor(600);
+            await app.waitFor('id:settings-provider-install');
+            const copy = app.texts().join(' ');
+            expect(copy.includes('更新焦点测试来源')).toBe(boundary === 'survives');
+          } else {
+            // Reactivation/remount is a new lifetime, never permission to replay the old close.
+            if (boundary === 'inactive-owner') await app.host.send('provider-focus-active', true);
+            if (boundary === 'disposed-owner') await app.host.send('provider-focus-mounted', true);
+            await app.clock!.runFor(100);
+            expect(app.texts('id:provider-focus-state')[0]).toContain('alternate:true');
+          }
+        } finally {
+          app.dispose();
+        }
+      }
+    },
+    60_000,
+  );
 
   shared('settings: invalid plugin signatures surface localized recovery copy', async () => {
     const network = (request: StubRequest): StubResponse => {

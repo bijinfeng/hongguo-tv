@@ -11,9 +11,10 @@ use url::Url;
 
 use crate::cli::Target;
 use crate::live::{
-    Interrupt, STOP_GRACE, api_binary, consume_host, encode_uri_component, host_environment,
-    iso_now, now_millis, random_uuid, sha256_path, slug_now, stop_live_host, stream_child_lines,
-    wait_for_ready_origin, wrapper_binary, write_json_file,
+    Interrupt, STOP_GRACE, api_binary, append_host_line, browser_ack_deadline,
+    browser_startup_deadline, consume_host, encode_uri_component, host_environment, iso_now,
+    now_millis, random_uuid, sha256_path, slug_now, stop_live_host, stream_child_lines,
+    wait_for_browser_request, wait_for_ready_origin, wrapper_binary, write_json_file,
 };
 use crate::process::{
     SpawnOptions, executable, root, run_cargo, runtime_config, spawn_in, terminate_child,
@@ -492,7 +493,7 @@ pub fn run(args: &[String]) -> Result<()> {
             .to_string_lossy()
             .into_owned();
         let nonce = random_uuid()?;
-        let deadline = now_millis() + 20_000;
+        let startup_deadline = browser_startup_deadline(u64::MAX, now_millis());
         let browser =
             env::var("HONGGUO_LIVE_BROWSER").unwrap_or_else(|_| DEFAULT_BROWSER.to_string());
         let group = target == "web";
@@ -512,7 +513,7 @@ pub fn run(args: &[String]) -> Result<()> {
             ("HONGGUO_LIVE_HANDSHAKE", handshake.clone()),
             ("HONGGUO_LIVE_NONCE", nonce.clone()),
             ("HONGGUO_LIVE_BROWSER", browser),
-            ("HONGGUO_LIVE_DEADLINE", deadline.to_string()),
+            ("HONGGUO_LIVE_DEADLINE", startup_deadline.to_string()),
         ])?;
         let arg_refs = nsh_args.iter().map(String::as_str).collect::<Vec<_>>();
         let mut child = spawn_in(
@@ -523,28 +524,24 @@ pub fn run(args: &[String]) -> Result<()> {
             SpawnOptions::new(Stdio::null(), Stdio::piped(), Stdio::piped(), group),
         )?;
         interrupt.track(child.id(), group);
+        let receiver = stream_child_lines(&mut child)?;
+        host = Some(child);
+        let log_path = artifacts.join("live-discovery.log");
         if target == "web" {
-            let request_path = format!("{handshake}.request.json");
-            let request = loop {
-                if now_millis() >= deadline || child.try_wait()?.is_some() {
-                    bail!("Browser origin handshake did not start");
-                }
-                match fs::read_to_string(&request_path) {
-                    Ok(text) => {
-                        break serde_json::from_str::<Value>(&text)
-                            .context("Browser origin request is not valid JSON")?;
-                    }
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                        std::thread::sleep(Duration::from_millis(25));
-                    }
-                    Err(error) => return Err(error.into()),
-                }
-            };
+            let request = wait_for_browser_request(
+                host.as_mut().expect("host child"),
+                &receiver,
+                Path::new(&format!("{handshake}.request.json")),
+                startup_deadline,
+                &interrupt,
+                &log_path,
+            )?;
+            let ack_deadline = browser_ack_deadline(startup_deadline, now_millis());
             let request_nonce = request.get("nonce").and_then(Value::as_str).unwrap_or("");
             let request_pid = request.get("nshPid").and_then(Value::as_i64).unwrap_or(-1);
             let request_origin = request.get("origin").and_then(Value::as_str).unwrap_or("");
             if request_nonce != nonce
-                || request_pid != child.id() as i64
+                || request_pid != host.as_ref().expect("host child").id() as i64
                 || !is_loopback_origin(request_origin)
             {
                 bail!("Browser origin handshake identity differs");
@@ -559,14 +556,21 @@ pub fn run(args: &[String]) -> Result<()> {
             if next != origin {
                 bail!("Rust API origin changed");
             }
+            let remaining = ack_deadline.saturating_sub(now_millis());
+            if remaining == 0 {
+                bail!("Browser origin authorization timed out");
+            }
             let response = client
                 .get(format!("{origin}/api/v1/library"))
                 .header("Origin", request_origin)
-                .timeout(Duration::from_secs(5))
+                .timeout(Duration::from_millis(remaining.min(5000)))
                 .send()
                 .context("Browser origin policy request failed")?;
             if response.status().as_u16() != 200 {
                 bail!("Browser origin was not accepted");
+            }
+            if now_millis() >= ack_deadline {
+                bail!("Browser origin authorization timed out");
             }
             let temporary = format!("{handshake}.ack.tmp");
             fs::write(
@@ -575,8 +579,6 @@ pub fn run(args: &[String]) -> Result<()> {
             )?;
             fs::rename(&temporary, format!("{handshake}.ack.json"))?;
         }
-        let receiver = stream_child_lines(&mut child)?;
-        host = Some(child);
         let mut captured = BTreeSet::new();
         if let Some(child) = host.as_mut() {
             consume_host(
@@ -593,6 +595,7 @@ pub fn run(args: &[String]) -> Result<()> {
                 },
                 |event| {
                     println!("{}", event.line);
+                    append_host_line(&log_path, &event.line)?;
                     let marker = "LIVE_DISCOVERY_REQUESTS:";
                     if let Some(index) = event.line.find(marker) {
                         let record: Value =

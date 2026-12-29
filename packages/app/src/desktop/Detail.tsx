@@ -11,44 +11,47 @@ import {
   posterCoverHeight,
   space,
   UiText,
-} from '../../../ui/src/index';
+} from '../../../ui/src/desktop';
 import { Lock, Play } from 'nsh-icon-lucide';
 import { Scroll, View, type ViewRef } from 'nsh';
-import { FollowAction } from '../FollowAction';
+import { FollowAction } from './FollowAction';
 import { dramaTitle } from '../content-labels';
-import { SeasonPicker } from '../SeasonPicker';
-import { desktopContentFrame } from '../shell/ContentColumn';
-import { contentGridWidth } from '../shell/poster-grid';
-import { DetailFavoriteButton } from '../pages/detail/actions';
+import { SeasonPicker } from './SeasonPicker';
+import { desktopContentFrame } from './ContentColumn';
+import { contentGridWidth } from './poster-grid';
+import { DetailFavoriteButton } from './DetailActions';
 import {
   DetailActionFeedback,
   DetailBrowseFeedback,
   DetailEmptyEpisodes,
   DetailExtrasSection,
   DetailSeasonAvailability,
-} from '../pages/detail/feedback';
+} from './DetailFeedback';
 import {
   episodeAccessibilityLabel,
   episodeIdentity,
   episodeMatches,
   visibleEpisodes,
 } from '../pages/detail/episode-model';
-import {
-  createDetailPageState,
-  type DetailPageProps,
-  type DetailPageState,
-} from '../pages/detail/state';
+import { createDetailPage, type DetailPageProps, type DetailPageState } from './detail-page';
 import { dramaIdentity } from '../content-identity';
 
 /** Desktop detail composition: one page scroll owns story, episodes and discovery extras. */
 export function Detail(props: DetailPageProps) {
-  const page = createDetailPageState(props);
+  const page = createDetailPage(props);
   let startRef: ViewRef | undefined;
   const current = () => page.current();
   const coverWidth = () => Math.max(88, Math.min(176, Math.floor(contentGridWidth() / 5)));
   const storyInset = () => space(contentGridWidth() < 480 ? 'sm' : 'lg');
   const play = (episode: Parameters<DetailPageState['play']>[0], source?: ViewRef) =>
-    page.play(episode, source);
+    page.play(
+      episode,
+      source
+        ? () => {
+          if (page.active()) source.focus();
+        }
+        : undefined,
+    );
 
   return (
     <Scroll
@@ -61,8 +64,9 @@ export function Detail(props: DetailPageProps) {
           <BackButton
             testID='detail-back'
             label={page.store.backLabel()}
-            target='desktop'
-            onPress={() => page.store.back()}
+            onPress={() => {
+              if (page.active()) page.store.back();
+            }}
           />
           <View
             testID='detail-story'
@@ -117,7 +121,7 @@ export function Detail(props: DetailPageProps) {
                   <Icon icon={Play} size={controlMetrics('lg').iconSize} />
                   {page.startLabel()}
                 </Button>
-                <DetailFavoriteButton favorite={page.favorite} appearance='desktop' />
+                <DetailFavoriteButton favorite={page.favorite} />
                 <If when={page.store.providerSupports(page.current().provider_id, 'account')}>
                   <FollowAction
                     store={page.store}
@@ -145,7 +149,6 @@ export function Detail(props: DetailPageProps) {
           <UiText role='section'>{t('episode.episodes')}</UiText>
           <SeasonPicker
             seasons={page.seasons}
-            target='desktop'
             resume={page.store.resume}
             onChange={page.onSeasonChange}
           />
@@ -155,7 +158,7 @@ export function Detail(props: DetailPageProps) {
           </If>
         </View>
         <DetailEmptyEpisodes page={page} />
-        <DetailExtrasSection page={page} layout='desktop' />
+        <DetailExtrasSection page={page} />
       </View>
     </Scroll>
   );

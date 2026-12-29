@@ -2,7 +2,12 @@ import { cleanup, effect, host, Scroll, signal, Text, untracked, View } from 'ns
 import { Button } from 'nsh-ui';
 import { configureTransport, type HistoryChange } from '../../core-client/src/index';
 import { AppRoot } from '../src/shared/AppRoot';
-import { createStore, type Store } from '../src/store';
+import type { Store } from '../src/store';
+import { createDesktopStore } from '../src/desktop/navigation';
+import { DesktopPresentationContext } from '../src/desktop/presentation';
+import { createTvStore } from '../src/tv/navigation';
+import { TvPresentationContext, useTvPresentation } from '../src/tv/presentation';
+import { canPromptUpdate } from '../src/updates-flow';
 import {
   type AppUpdate,
   createUpdates,
@@ -12,14 +17,28 @@ import {
 } from '../src/updates';
 import { SettingsUpdates as DesktopSettingsUpdates } from '../src/desktop/settings/updates';
 import { SettingsUpdates as TvSettingsUpdates } from '../src/tv/settings/updates';
-import { SettingsAbout } from '../src/pages/settings/about';
-import { UpdateDialog } from '../src/pages/updates/UpdateDialog';
-import { UpdateInlineActions } from '../src/pages/updates/UpdateInline';
+import { SettingsAbout } from '../src/desktop/settings/about';
+import { UpdateDialog } from '../src/tv/UpdateDialog';
+import { UpdateInlineActions } from '../src/desktop/UpdateInline';
 import { Sidebar } from '../src/desktop/Sidebar';
 
 function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params) {
   const events = signal<string[]>([]);
   const log = (value: string) => events.update((all) => [...all, value]);
+  // Backend events can finish under the real modal; fixture buttons are never pressed through it.
+  const hostEventTimers = new Set<ReturnType<typeof setTimeout>>();
+  const scheduleHostEvent = (event: string, delay: number, run: () => void) => {
+    const timer = setTimeout(() => {
+      hostEventTimers.delete(timer);
+      log(event);
+      run();
+    }, delay);
+    hostEventTimers.add(timer);
+  };
+  cleanup(() => {
+    for (const timer of hostEventTimers) clearTimeout(timer);
+    hostEventTimers.clear();
+  });
   let resolveCheck: (value: AppUpdate | null) => void = () => {};
   let rejectCheck: () => void = () => {};
   let resolveDownload: () => void = () => {};
@@ -88,6 +107,12 @@ function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params
       return new Promise((resolve, reject) => {
         resolveDownload = resolve;
         rejectDownload = () => reject(new Error('下载已取消'));
+        if (params.timedHostEvents === true) {
+          scheduleHostEvent('host-download-complete', 400, () => {
+            receive(1024, 1024);
+            resolve();
+          });
+        }
       });
     },
     cancel: params.presentation && !params.tv
@@ -102,6 +127,11 @@ function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params
       if (desktop) return 'staged';
       if (!permissionGranted) return 'permission';
       installStarted = true;
+      if (params.timedHostEvents === true) {
+        scheduleHostEvent('host-version-matched', 1000, () => {
+          installed = true;
+        });
+      }
       return 'installing';
     },
     ...(desktop
@@ -121,6 +151,11 @@ function createUpdateAdapterFixture(desktop: boolean, params: typeof host.params
     },
     async openPermission() {
       log('permission');
+      if (params.timedHostEvents === true) {
+        scheduleHostEvent('host-permission-granted', 250, () => {
+          permissionGranted = true;
+        });
+      }
     },
     async openRelease() {
       log('release');
@@ -205,7 +240,10 @@ export function UpdatesStateFixture() {
   const visible = signal(true);
   const fixture = createUpdateAdapterFixture(host.params.desktop === true, host.params);
   configureFixtureTransport();
-  const store = createStore('desktop');
+  const tv = host.params.tv === true;
+  const desktopStore = tv ? undefined : createDesktopStore();
+  const tvStore = tv ? createTvStore() : undefined;
+  const store = (desktopStore ?? tvStore)!;
   // A fixture-supplied timing overrides the store only for the presentation check.
   const contentTiming = () =>
     host.params.contentTiming === 'off'
@@ -225,115 +263,117 @@ export function UpdatesStateFixture() {
     });
   }
   return (
-    <>
-      <View class='flex-1 bg-background'>
-        <If when={!host.params.presentation}>
-          <Text testID='state'>{`phase:${updates.phase()}`}</Text>
-          <Text>{`bytes:${updates.received()}`}</Text>
-          <Text>{fixture.events().join(',')}</Text>
-          <View class='flex-row flex-wrap gap-2'>
-            <Button
-              variant='outline'
-              onPress={() => fixture.controls.completeCheck()}
-              accessibilityLabel='完成检查'
-            >
-              {'完成检查'}
-            </Button>
-            <Button
-              variant='outline'
-              onPress={() => fixture.controls.manualUpdate()}
-              accessibilityLabel='手动更新'
-            >
-              {'手动更新'}
-            </Button>
-            <Button
-              variant='outline'
-              onPress={() => fixture.controls.rejectCheck()}
-              accessibilityLabel='检查失败'
-            >
-              {'检查失败'}
-            </Button>
-            <Button
-              variant='outline'
-              onPress={() => {
-                void updates.check();
-              }}
-              accessibilityLabel='重复检查'
-            >
-              {'重复检查'}
-            </Button>
-            <Button
-              variant='outline'
-              onPress={() => fixture.controls.completeDownload()}
-              accessibilityLabel='完成下载'
-            >
-              {'完成下载'}
-            </Button>
-            <Button
-              variant='outline'
-              onPress={() => fixture.controls.lateProgress()}
-              accessibilityLabel='迟到进度'
-            >
-              {'迟到进度'}
-            </Button>
-            <Button
-              variant='outline'
-              onPress={() => fixture.controls.progress()}
-              accessibilityLabel='下载进度'
-            >
-              {'下载进度'}
-            </Button>
-            <Button
-              variant='outline'
-              onPress={() => fixture.controls.allowSave()}
-              accessibilityLabel='允许保存'
-            >
-              {'允许保存'}
-            </Button>
-            <Button
-              variant='outline'
-              onPress={() => fixture.controls.grantPermission()}
-              accessibilityLabel='授权完成'
-            >
-              {'授权完成'}
-            </Button>
-            <Button
-              variant='outline'
-              onPress={() => fixture.controls.matchVersion()}
-              accessibilityLabel='实际版本匹配'
-            >
-              {'实际版本匹配'}
-            </Button>
-            <Button
-              variant='outline'
-              onPress={() => visible.update((value) => !value)}
-              accessibilityLabel='切换页面'
-            >
-              {'切换页面'}
-            </Button>
-          </View>
-        </If>
-        {/* TV renders the shared dialog; desktop renders the inline settings flow. */}
-        <If
-          when={host.params.tv === true}
-          else={
-            <Scroll
-              testID='updates-settings-scroll'
-              class='flex-1 min-h-0'
-              contentStyle={{ padding: 40, alignItems: 'flex-start', gap: 24 }}
-            >
-              <View class='w-full gap-6' style={{ maxWidth: 800 }}>
-                <AboutUpdatesFixture updates={updates} store={store} />
-              </View>
-            </Scroll>
-          }
-        >
-          {() => (
-            <UpdateDialog updates={updates} open={visible()} onClose={() => visible.set(false)} />
-          )}
-        </If>
-      </View>
-    </>
+    <DesktopPresentationContext.Provider value={desktopStore?.presentation}>
+      <TvPresentationContext.Provider value={tvStore?.presentation}>
+        <View class='flex-1 bg-background'>
+          <If when={!host.params.presentation}>
+            <Text testID='state'>{`phase:${updates.phase()}`}</Text>
+            <Text>{`bytes:${updates.received()}`}</Text>
+            <Text>{fixture.events().join(',')}</Text>
+            <View class='flex-row flex-wrap gap-2'>
+              <Button
+                variant='outline'
+                onPress={() => fixture.controls.completeCheck()}
+                accessibilityLabel='完成检查'
+              >
+                {'完成检查'}
+              </Button>
+              <Button
+                variant='outline'
+                onPress={() => fixture.controls.manualUpdate()}
+                accessibilityLabel='手动更新'
+              >
+                {'手动更新'}
+              </Button>
+              <Button
+                variant='outline'
+                onPress={() => fixture.controls.rejectCheck()}
+                accessibilityLabel='检查失败'
+              >
+                {'检查失败'}
+              </Button>
+              <Button
+                variant='outline'
+                onPress={() => {
+                  void updates.check();
+                }}
+                accessibilityLabel='重复检查'
+              >
+                {'重复检查'}
+              </Button>
+              <Button
+                variant='outline'
+                onPress={() => fixture.controls.completeDownload()}
+                accessibilityLabel='完成下载'
+              >
+                {'完成下载'}
+              </Button>
+              <Button
+                variant='outline'
+                onPress={() => fixture.controls.lateProgress()}
+                accessibilityLabel='迟到进度'
+              >
+                {'迟到进度'}
+              </Button>
+              <Button
+                variant='outline'
+                onPress={() => fixture.controls.progress()}
+                accessibilityLabel='下载进度'
+              >
+                {'下载进度'}
+              </Button>
+              <Button
+                variant='outline'
+                onPress={() => fixture.controls.allowSave()}
+                accessibilityLabel='允许保存'
+              >
+                {'允许保存'}
+              </Button>
+              <Button
+                variant='outline'
+                onPress={() => fixture.controls.grantPermission()}
+                accessibilityLabel='授权完成'
+              >
+                {'授权完成'}
+              </Button>
+              <Button
+                variant='outline'
+                onPress={() => fixture.controls.matchVersion()}
+                accessibilityLabel='实际版本匹配'
+              >
+                {'实际版本匹配'}
+              </Button>
+              <Button
+                variant='outline'
+                onPress={() => visible.update((value) => !value)}
+                accessibilityLabel='切换页面'
+              >
+                {'切换页面'}
+              </Button>
+            </View>
+          </If>
+          {/* TV renders the shared dialog; desktop renders the inline settings flow. */}
+          <If
+            when={host.params.tv === true}
+            else={
+              <Scroll
+                testID='updates-settings-scroll'
+                class='flex-1 min-h-0'
+                contentStyle={{ padding: 40, alignItems: 'flex-start', gap: 24 }}
+              >
+                <View class='w-full gap-6' style={{ maxWidth: 800 }}>
+                  <AboutUpdatesFixture updates={updates} store={store} />
+                </View>
+              </Scroll>
+            }
+          >
+            {() => (
+              <UpdateDialog updates={updates} open={visible()} onClose={() => visible.set(false)} />
+            )}
+          </If>
+        </View>
+      </TvPresentationContext.Provider>
+    </DesktopPresentationContext.Provider>
   );
 }
 
@@ -341,14 +381,46 @@ function UpdatesAppRootFixture() {
   configureFixtureTransport();
   const tv = host.params.tv === true;
   const fixture = createUpdateAdapterFixture(!tv, host.params);
+  if (tv) {
+    return (
+      <AppRoot
+        createStore={createTvStore}
+        updates={fixture.adapter}
+        logoMark={{ url: '', size: { width: 1, height: 1 } }}
+        render={(store, updates) => (
+          <TvPresentationContext.Provider value={store.presentation}>
+            <UpdatesAppContent store={store} updates={updates!} fixture={fixture} tv />
+          </TvPresentationContext.Provider>
+        )}
+      />
+    );
+  }
   return (
     <AppRoot
-      target={tv ? 'tv' : 'desktop'}
+      createStore={createDesktopStore}
       updates={fixture.adapter}
       logoMark={{ url: '', size: { width: 1, height: 1 } }}
       render={(store, updates) => (
-        <UpdatesAppContent store={store} updates={updates!} fixture={fixture} tv={tv} />
+        <DesktopPresentationContext.Provider value={store.presentation}>
+          <UpdatesAppContent store={store} updates={updates!} fixture={fixture} tv={false} />
+        </DesktopPresentationContext.Provider>
       )}
+    />
+  );
+}
+
+/** Mirror the TV shell's prompt ownership without mounting a second business/update controller. */
+function TvFixtureUpdateDialog(props: { updates: Updates }) {
+  const presentation = useTvPresentation();
+  effect(() => {
+    if (!canPromptUpdate(props.updates.phase()) || presentation.updateDialogOpen()) return;
+    presentation.promptUpdateDialog();
+  });
+  return (
+    <UpdateDialog
+      updates={props.updates}
+      open={presentation.updateDialogOpen()}
+      onClose={presentation.closeUpdateDialog}
     />
   );
 }
@@ -380,7 +452,12 @@ function UpdatesAppContent(props: {
         >
           {() => <TvSettingsUpdates store={props.store} />}
         </If>
-        <UpdateInlineActions updates={props.updates} />
+        <If
+          when={props.tv}
+          else={<UpdateInlineActions updates={props.updates} />}
+        >
+          <TvFixtureUpdateDialog updates={props.updates} />
+        </If>
         <View class='flex-row flex-wrap gap-2'>
           <Button
             variant='outline'
@@ -445,7 +522,7 @@ function SaveFixture() {
       } as T;
     },
   });
-  const store = createStore('desktop');
+  const store = createDesktopStore();
   const drama = { series_id: '123', title: '测试剧', cover: '', intro: '', episode_count: 2 };
   return (
     <View>

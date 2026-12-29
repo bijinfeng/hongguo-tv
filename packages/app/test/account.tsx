@@ -16,7 +16,7 @@ const guestEpoch = 'a'.repeat(32);
 const accountEpoch = 'b'.repeat(32);
 const accountId = '9007199254740993';
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
-const guest = (owner_epoch = guestEpoch): Account => ({
+export const guest = (owner_epoch = guestEpoch): Account => ({
   logged_in: false,
   sync: { state: 'local', pending: 0 },
   owner_id: '',
@@ -24,7 +24,7 @@ const guest = (owner_epoch = guestEpoch): Account => ({
   qr_login_available: true,
   phone_login_available: true,
 });
-const library = (owner_id = ''): Library => ({
+export const library = (owner_id = ''): Library => ({
   owner_id,
   favorites: [],
   entries: [
@@ -57,7 +57,7 @@ const phone = (): AccountLogin => ({
   expires_at: Number.MAX_SAFE_INTEGER,
   phone: '+86 138****8000',
 });
-function accountFixture(
+export function accountFixture(
   command: (
     input: AccountCommandRequest,
     state: {
@@ -110,7 +110,7 @@ function accountFixture(
   };
   return { state, commands, network, recoveries: () => recoveries };
 }
-const signedIn = (): Account => ({
+export const signedIn = (): Account => ({
   logged_in: true,
   sync: { state: 'local', pending: 0 },
   owner_id: accountId,
@@ -357,6 +357,252 @@ export function registerAccountTests(
     await openHistory(app, target);
     await app.waitFor('id:history-101');
     expect(app.shows('id:history-202')).toBe(false);
+  });
+
+  const presenterEntry = target === 'desktop'
+    ? './AccountPresentationDesktop.tsx'
+    : './AccountPresentationTv.tsx';
+  const openPresenter = () => open(presenterEntry, {
+    ...dimensions,
+    platform: 'macos',
+    clock: {},
+    reducedMotion: true,
+  });
+
+  test('authenticated source login completes its exact admitted origin even when no dialog ever opens', async () => {
+    const app = await openPresenter();
+    try {
+      await app.press('id:presenter-admit-source');
+      expect(app.texts('id:presenter-current')).toEqual(['destination']);
+      expect(app.texts('id:presenter-depth')).toEqual(['3']);
+      await app.press('id:presenter-init-source');
+      await app.waitFor('id:presenter-mounted');
+      await app.waitUntil(() => app.texts('id:presenter-current')[0] === 'origin');
+      expect(app.texts('id:presenter-depth')).toEqual(['2']);
+      expect(app.texts('id:presenter-openings')).toEqual(['0']);
+      expect(app.texts('id:presenter-dialog-open')).toEqual(['false']);
+      expect(app.texts('id:presenter-commands')).toEqual(['[]']);
+      expect(app.shows('role:dialog')).toBe(false);
+      // The duplicate-name origin survives, not just a similarly named replacement page.
+      await app.press('id:presenter-back');
+      expect(app.texts('id:presenter-depth')).toEqual(['1']);
+      expect(app.texts('id:presenter-current')).toEqual(['other']);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  test('authenticated presenter cannot complete a newer same-name route while its admitted destination is covered', async () => {
+    const app = await openPresenter();
+    try {
+      await app.press('id:presenter-admit-source');
+      expect(app.texts('id:presenter-current')).toEqual(['destination']);
+      expect(app.texts('id:presenter-signed-in')).toEqual(['true']);
+      expect(app.texts('id:presenter-account-owner')).toEqual(['9007199254740993']);
+      await app.press('id:presenter-cover-route');
+      await app.press('id:presenter-init-source');
+      await app.waitFor('id:presenter-mounted');
+      await app.wait(100);
+      expect(app.texts('id:presenter-current')).toEqual(['other']);
+      expect(app.texts('id:presenter-depth')).toEqual(['4']);
+      expect(app.texts('id:presenter-openings')).toEqual(['0']);
+      await app.press('id:presenter-back');
+      await app.waitUntil(() => app.texts('id:presenter-current')[0] === 'origin');
+      expect(app.texts('id:presenter-depth')).toEqual(['2']);
+      expect(app.texts('id:presenter-openings')).toEqual(['0']);
+      expect(app.texts('id:presenter-commands')).toEqual(['[]']);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  for (const outcome of ['cancel', 'dismiss', 'success'] as const) {
+    test(`target auth ${outcome} captures return intent before delayed native close and cannot steal newer focus`, async () => {
+      const app = await openPresenter();
+      try {
+        await app.press('id:presenter-mount-inline');
+        await app.waitFor('id:presenter-mounted');
+        await app.press('id:presenter-open');
+        expect(app.texts('id:presenter-dialog-open')).toEqual(['true']);
+        await app.press(`id:presenter-${outcome}`);
+        await app.waitUntil(() => app.texts('id:presenter-dialog-open')[0] === 'false');
+        await app.press('id:presenter-new-intent');
+        await app.press('id:presenter-closed');
+        await app.wait(100);
+        expect(app.texts('id:presenter-focus')).toEqual(['[]']);
+        expect(app.texts('id:presenter-current')).toEqual(['origin']);
+        expect(app.texts('id:presenter-commands')).toEqual(['[]']);
+      } finally {
+        app.dispose();
+      }
+    });
+  }
+
+  test('visible inactive auth close defers focus once and expires that plan if newer input arrives before foreground', async () => {
+    for (const newerInput of [false, true]) {
+      const app = await openPresenter();
+      try {
+        await app.press('id:presenter-mount-inline');
+        await app.waitFor('id:presenter-mounted');
+        await app.press('id:presenter-open');
+        await app.setLifecycle('inactive');
+        await app.press('id:presenter-success');
+        await app.waitUntil(() => app.texts('id:presenter-dialog-open')[0] === 'false');
+        await app.press('id:presenter-closed');
+        await app.wait(100);
+        expect(app.texts('id:presenter-focus')).toEqual(['[]']);
+        if (newerInput) await app.press('id:presenter-new-intent');
+        await app.setLifecycle('active');
+        await app.wait(100);
+        expect(app.texts('id:presenter-focus')).toEqual([newerInput ? '[]' : '["logout"]']);
+        await app.press('id:presenter-closed');
+        await app.wait(100);
+        expect(app.texts('id:presenter-focus')).toEqual([newerInput ? '[]' : '["logout"]']);
+      } finally {
+        app.dispose();
+      }
+    }
+  });
+
+  test('a QR poll may succeed in background but neither native close nor foreground can revive its hidden return plan', async () => {
+    const app = await openPresenter();
+    try {
+      await app.press('id:presenter-mount-inline');
+      await app.waitFor('id:presenter-mounted');
+      await app.press('id:presenter-open');
+      await app.press('id:presenter-start-qr');
+      await app.waitUntil(() => app.texts('id:presenter-commands')[0] === '["qr_start"]');
+      await app.setLifecycle('background');
+      await app.wait(1900);
+      // A received poll is not a committed login: require the real Store's owner transition too.
+      await app.waitUntil(() => app.texts('id:presenter-signed-in')[0] === 'true');
+      expect(app.texts('id:presenter-account-owner')).toEqual(['9007199254740993']);
+      expect(app.texts('id:presenter-library-owner')).toEqual(['9007199254740993']);
+      expect(app.texts('id:presenter-failure').join('')).toBe('');
+      await app.waitUntil(() => app.texts('id:presenter-dialog-open')[0] === 'false');
+      expect(app.texts('id:presenter-commands')).toEqual(['["qr_start","qr_poll"]']);
+      await app.press('id:presenter-closed');
+      await app.wait(100);
+      expect(app.texts('id:presenter-focus')).toEqual(['[]']);
+      await app.setLifecycle('active');
+      await app.wait(100);
+      expect(app.texts('id:presenter-focus')).toEqual(['[]']);
+      expect(app.texts('id:presenter-current')).toEqual(['origin']);
+      expect(app.texts('id:presenter-commands')).toEqual(['["qr_start","qr_poll"]']);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  test('target login cancellation and native dismissal cancel each attempt once and return to the login source', async () => {
+    let starts = 0;
+    const fixture = accountFixture(({ command }, state) => {
+      if (command.action === 'qr_start') {
+        state.account = { ...guest(), login: { ...qr(), id: `dialog-attempt-${++starts}` } };
+      } else if (command.action === 'cancel') {
+        expect(command.id).toBe(state.account.login?.id);
+        state.account = guest();
+      } else {
+        return { error: 'A dismissed target login must not poll or start another command' };
+      }
+      return ok(state);
+    });
+    const app = await open(entry, {
+      ...dimensions,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      network: { '*': fixture.network, 'POST *': fixture.network },
+    });
+    try {
+      await openAccount(app, target);
+      await app.press('id:account-login-open');
+      for (const dismissal of ['cancel-action', 'escape', 'close-button'] as const) {
+        await app.waitFor('id:account-login-dialog');
+        await app.press('id:account-qr-start');
+        await app.waitFor('请用红果短剧 App 扫码');
+        if (dismissal === 'cancel-action') await app.press('role:button[取消登录]');
+        else if (dismissal === 'escape') await app.keyboard.press('escape');
+        else await app.press('role:button[Close]');
+        await app.waitFor('id:account-login-dialog', { state: 'gone' });
+        await app.waitUntil(() => app.enabled('id:account-login-open'));
+        await app.wait(2200);
+        expect(fixture.commands.filter(({ command }) => command.action === 'cancel').length).toBe(
+          starts,
+        );
+        expect(fixture.commands.some(({ command }) => command.action === 'qr_poll')).toBe(false);
+        expect(app.shows('id:account-summary')).toBe(true);
+        // The modal's original trigger survives: Enter reopens it, without a pointer press.
+        await app.keyboard.press('enter');
+        await app.waitFor('id:account-login-dialog');
+        expect(fixture.commands.filter(({ command }) => command.action === 'qr_start').length).toBe(
+          starts,
+        );
+      }
+      await app.keyboard.press('escape');
+      await app.waitFor('id:account-login-dialog', { state: 'gone' });
+      expect(
+        fixture.commands.filter(({ command }) => command.action === 'cancel').map(({ command }) =>
+          command
+        ),
+      ).toEqual([
+        { action: 'cancel', id: 'dialog-attempt-1' },
+        { action: 'cancel', id: 'dialog-attempt-2' },
+        { action: 'cancel', id: 'dialog-attempt-3' },
+      ]);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  test('target login success does not cancel and restores focus to logout after the guest trigger is replaced', async () => {
+    const fixture = accountFixture(({ command }, state) => {
+      if (command.action === 'qr_start') state.account = { ...guest(), login: qr() };
+      else if (command.action === 'qr_poll') {
+        state.account = signedIn();
+        state.library = library(accountId);
+      } else if (command.action === 'logout') {
+        state.account = guest('c'.repeat(32));
+        state.library = library();
+      } else {
+        return { error: 'Successful login must not be turned into cancellation' };
+      }
+      return ok(state);
+    });
+    const app = await open(entry, {
+      ...dimensions,
+      platform: 'macos',
+      clock: {},
+      reducedMotion: true,
+      network: { '*': fixture.network, 'POST *': fixture.network },
+    });
+    try {
+      await openAccount(app, target);
+      await app.press('id:account-login-open');
+      await app.press('id:account-qr-start');
+      await app.waitFor('请用红果短剧 App 扫码');
+      await app.wait(1800);
+      await app.waitFor('id:account-login-dialog', { state: 'gone' });
+      await app.waitUntil(() => app.enabled('id:account-logout'));
+      expect(app.shows('id:account-login-open')).toBe(false);
+      expect(fixture.commands.map(({ command }) => command.action)).toEqual([
+        'qr_start',
+        'qr_poll',
+      ]);
+      await app.wait(80);
+      // Enter must hit the surviving identity action, not Back or a removed login ref.
+      await app.keyboard.press('enter');
+      await app.waitFor('id:account-login-open');
+      expect(app.shows('id:account-summary')).toBe(true);
+      expect(app.shows('id:account-history')).toBe(true);
+      expect(fixture.commands.map(({ command }) => command.action)).toEqual([
+        'qr_start',
+        'qr_poll',
+        'logout',
+      ]);
+    } finally {
+      app.dispose();
+    }
   });
 
   test('expired phone login keeps its explanation and can restart with visible failure feedback', async () => {

@@ -203,7 +203,8 @@ fn is_titlebar_input(path: &str) -> bool {
             "packages/app/src/desktop/Topbar.tsx",
             "packages/app/src/desktop/index.ts",
             "packages/app/src/desktop/title-bar-metrics.ts",
-            "packages/app/src/shell/ContentColumn.tsx",
+            "packages/app/src/desktop/ContentColumn.tsx",
+            "packages/app/src/desktop/SearchForm.tsx",
             "packages/app/test/title-bar.tsx",
             "packages/ui/src/branding.tsx",
             "packages/ui/src/foundation.ts",
@@ -1034,6 +1035,8 @@ mod tests {
             "packages/app/src/desktop/Topbar.tsx",
             "packages/app/src/desktop/index.ts",
             "packages/app/src/desktop/title-bar-metrics.ts",
+            "packages/app/src/desktop/ContentColumn.tsx",
+            "packages/app/src/desktop/SearchForm.tsx",
             "packages/ui/src/branding.tsx",
             "packages/ui/src/foundation.ts",
             "packages/ui/src/index.tsx",
@@ -1064,21 +1067,23 @@ mod tests {
             );
         }
         for path in [
-            "packages/app/src/SearchForm.tsx",
-            "packages/app/src/shell/ContentColumn.tsx",
-            "packages/app/test/title-bar.tsx",
+            "packages/ui/src/foundation.ts",
+            "packages/ui/src/typography.ts",
         ] {
             let selection = select(&[path.to_string()]);
-            assert_eq!(
-                selection,
-                Selection::ALL,
-                "{path} must keep the full matrix"
-            );
+            assert!(selection.desktop && selection.tv && selection.mobile && selection.ui);
             assert!(
                 selection.titlebar,
                 "{path} must keep the native title bar host"
             );
+            assert!(!selection.rust && !selection.android && !selection.security);
         }
+        let selection = select(&["packages/app/test/title-bar.tsx".to_string()]);
+        assert_eq!(
+            selection,
+            Selection::ALL,
+            "shared test inputs retain the full matrix"
+        );
     }
 
     #[test]

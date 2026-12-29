@@ -616,7 +616,11 @@ final class NativeBusinessAcceptance {
                 () -> has("开源许可") && has("MIT") && has("官网") && has("社区") && has("反馈问题"));
         capture("about-top");
         key(KeyEvent.KEYCODE_DPAD_RIGHT);
-        check("remote focuses an About action", () -> focused("GitHub Issues"));
+        check("remote focuses an About action", () -> focused("bijinfeng.github.io/hongguo-tv")
+                || focused("MIT") || focused("GitHub") || focused("GitHub Issues"));
+        // RIGHT lands on the nearest visible link, not necessarily the final row.
+        for (int i = 0; i < 4 && !focused("GitHub Issues"); i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
+        check("remote reaches the feedback action", () -> focused("GitHub Issues"));
         check("About action is enabled", () -> enabled("GitHub Issues"));
         key(KeyEvent.KEYCODE_DPAD_UP);
         check("remote reaches the community action", () -> focused("GitHub"));

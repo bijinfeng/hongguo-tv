@@ -19,11 +19,12 @@ import {
   tvFocusClass,
   tvSpace,
   UiText,
-} from '../../../ui/src/index';
+} from '../../../ui/src/tv';
 import { createDiscoverPage, DiscoverResults } from '../pages/Discover';
 import { PosterPage } from './PosterPage';
-import { BrowsePaginationTail } from '../LoadMore';
-import { tvColumns } from '../shell/tv-layout';
+import { BrowsePaginationTail } from './LoadMore';
+import { bindBrowsePagination } from './browse-pagination';
+import { tvColumns } from './layout';
 
 import type { CategoryDimension } from '../category';
 import type { Store } from '../store';
@@ -42,7 +43,6 @@ function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscover
       ?? t('category.filter.all');
   const filterGroup = (key: CategoryDimension, label: string) => (
     <LabeledChoiceList
-      target='tv'
       compactLabel
       title={label}
       label={label}
@@ -112,7 +112,6 @@ function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscover
           returnFocus={returnToTheme}
         >
           <ChoiceList
-            target='tv'
             label={t('category.dimension.theme')}
             testID='filter-category_dim_theme'
             value={category.selection().category_dim_theme}
@@ -135,7 +134,15 @@ function TvFilters(props: { store: Store; page: ReturnType<typeof createDiscover
 /** TV owns remote-first filters, live feedback and bounded shelf chrome. */
 export function Discover(props: { store: Store }) {
   const page = createDiscoverPage(props.store);
+  const paging = bindBrowsePagination(page.paging);
   const category = page.category;
+  const clearFilters = () => {
+    if (!props.store.activePage('discover')) return;
+    props.store.noteFocusIntent();
+    const valid = props.store.focusGuard();
+    page.clearFilters();
+    if (valid() && props.store.activePage('discover')) props.store.focusPrimary();
+  };
   const tvGridWidth = signal(0);
   const tvCount = () => tvColumns('collection', tvGridWidth());
   const tvCardWidth = () =>
@@ -143,7 +150,6 @@ export function Discover(props: { store: Store }) {
   const header = () => (
     <View style={{ gap: space('md') }}>
       <ProviderFilter
-        target='tv'
         value={category.provider()}
         items={props.store.pageProviderOptions('discover')}
         onChange={(value) => props.store.setPageProvider('discover', value)}
@@ -198,7 +204,7 @@ export function Discover(props: { store: Store }) {
               testID='category-clear'
               class={tvFocusClass()}
               variant='ghost'
-              onPress={page.clearFilters}
+              onPress={clearFilters}
               accessibilityLabel={t('browse.clearFilters')}
             >
               {t('browse.clearFilters')}
@@ -213,9 +219,8 @@ export function Discover(props: { store: Store }) {
   );
   const footer = () => (
     <BrowsePaginationTail
-      paging={page.paging}
+      paging={paging}
       testID='category-more'
-      tv
       focusGuard={props.store.focusGuard}
     />
   );
@@ -226,7 +231,7 @@ export function Discover(props: { store: Store }) {
       header={header}
       footer={footer}
       pageView={(collection) => (
-        <PosterPage {...collection} tvFrame={{ gap: tvSpace('page') }} pagination={page.paging} />
+        <PosterPage {...collection} tvFrame={{ gap: tvSpace('page') }} pagination={paging} />
       )}
     />
   );

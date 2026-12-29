@@ -11,12 +11,8 @@ import {
   MobileSwitchRow,
   MobileText,
 } from '../../../../ui/src/mobile';
-import {
-  isUpdateBusy,
-  updatePrimaryAction,
-  updateStatusCopy,
-  updateTitles,
-} from '../../updates-flow';
+import { isUpdateBusy, updateStatusCopy, updateTitles } from '../../updates-flow';
+import { updatePrimaryAction } from '../update-actions';
 import type { Updates } from '../../updates';
 import type { Store } from '../../store';
 
@@ -51,7 +47,7 @@ function inlineAction(state: Updates) {
     };
   }
   if (isUpdateBusy(state.phase())) return undefined;
-  return updatePrimaryAction(state.phase(), false);
+  return updatePrimaryAction(state.phase());
 }
 
 function AboutLinkRow(props: {
@@ -129,9 +125,13 @@ export function MobileAbout(props: { store: Store; updates?: Updates }) {
       <MobileCardGroup>
         <MobileSettingRow
           testID='settings-about-version-row'
-          label={appInfo().name || '红果短剧'}
-          value={update()?.version() || appInfo().version
-            || t('settings.about.versionUnavailable')}
+          label={t('mobile.brand')}
+          value={(() => {
+            const version = update()?.version() || appInfo().version;
+            return version && version !== '0.0.0'
+              ? version
+              : t('settings.about.versionUnavailable');
+          })()}
         />
         <If when={!!update()}>
           <View testID='mobile-about-auto-update-row'>

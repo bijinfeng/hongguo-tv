@@ -1,11 +1,9 @@
 import { t } from 'nsh/i18n';
-import { Notice } from '../../ui/src/index';
 import { observeAccountLibraryState } from './account-library-observer';
-
 import type { Store } from './store';
 
-/** A committed local membership never implies a completed cloud round. */
-export function LibrarySyncNotice(props: { store: Store; active: boolean; testID: string }) {
+/** Shared committed sync status only; each target owns feedback and its navigation action. */
+export function createLibrarySyncNotice(props: { store: Store; active: boolean }) {
   observeAccountLibraryState(props.store, () => props.active);
   const sync = () => props.store.account()?.sync;
   const visible = () =>
@@ -20,18 +18,5 @@ export function LibrarySyncNotice(props: { store: Store; active: boolean; testID
       : sync()?.pending
       ? t('library.sync.pendingNotice', { count: sync()?.pending ?? 0 })
       : t('library.sync.inProgress');
-  return (
-    <If when={visible()}>
-      <Notice
-        testID={props.testID}
-        message={message()}
-        error={sync()?.state === 'error'}
-        retryLabel={t('library.sync.view')}
-        retry={() => {
-          props.store.accountPage();
-          props.store.restoreFocus();
-        }}
-      />
-    </If>
-  );
+  return { visible, message, error: () => sync()?.state === 'error' };
 }

@@ -516,6 +516,39 @@ final class TvRemote extends View {
         return false;
     }
 
+    private View ancestor(View view, String id) {
+        for (View candidate = view; candidate != null;) {
+            AccessibilityNodeInfo node = candidate.createAccessibilityNodeInfo();
+            if (node != null && id.equals(node.getViewIdResourceName())) return candidate;
+            android.view.ViewParent parent = candidate.getParent();
+            candidate = parent instanceof View ? (View) parent : null;
+        }
+        return null;
+    }
+
+    /** About links exit their content column to its selected category, not another link. */
+    private View aboutCategory(List<View> targets) {
+        if (currentScope != null || pageRoot == null || !targets.contains(current)
+                || !within(current, pageRoot)) return null;
+        AccessibilityNodeInfo source = current.createAccessibilityNodeInfo();
+        String id = source == null ? null : source.getViewIdResourceName();
+        if (!"settings-about-website-open".equals(id) && !"settings-about-license-open".equals(id)
+                && !"settings-about-community-open".equals(id) && !"settings-about-feedback-open".equals(id)) return null;
+        View content = ancestor(current, "settings-content");
+        View settings = ancestor(current, "settings-page");
+        if (content == null || settings == null || !within(content, settings)
+                || !within(settings, pageRoot)) return null;
+        for (View target : targets) {
+            AccessibilityNodeInfo node = target.createAccessibilityNodeInfo();
+            if (node == null || !"settings-panel-about".equals(node.getViewIdResourceName())
+                    || !node.isEnabled() || !node.isClickable() || !node.isSelected()) continue;
+            View navigation = ancestor(target, "settings-navigation");
+            if (navigation != null && within(navigation, settings)
+                    && ancestor(target, "settings-page") == settings) return target;
+        }
+        return null;
+    }
+
     private View primary(View view) {
         String id = view.createAccessibilityNodeInfo().getViewIdResourceName();
         if (id != null && id.startsWith("navigation-primary-")) return view;
@@ -681,6 +714,13 @@ final class TvRemote extends View {
                 }
             }
             return true;
+        }
+        if (key == KeyEvent.KEYCODE_DPAD_LEFT) {
+            View category = aboutCategory(targets);
+            if (category != null) {
+                select(category, targets);
+                return true;
+            }
         }
         // A named reading region is an explicit stop. Its text scrolls before navigation leaves it.
         if (namedReadingRegion(current, currentNode) && scrollRegion(current, key)) return true;

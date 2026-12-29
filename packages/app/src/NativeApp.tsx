@@ -1,16 +1,20 @@
-import { cleanup, type JSX, resource, View } from 'nsh';
-import { t } from 'nsh/i18n';
+import { cleanup, type JSX, resource } from 'nsh';
 import { configureClient, configureTransport, CoreError } from '../../core-client/src/index';
 import { createNativeTransport, type NativeSession } from '../../core-client/src/native';
-import { Toaster } from 'nsh-ui';
-import { ErrorToasts, Notice, type ProductTarget } from '../../ui/src/index';
 import { errorMessage } from './error-messages';
-import { type LocalizedText, resolveText, text } from './i18n';
+import { type LocalizedText, text } from './i18n';
 import type { AppProps } from './shared/AppRoot';
 
 export type NativeAppProps = Omit<AppProps, 'onReady' | 'onShutdown'> & {
   runtime: { mode: string; coreOrigin?: string };
   openCore: () => Promise<NativeSession>;
+};
+
+/** Startup lifecycle facts; the target owns all feedback and its presentation policy. */
+export type NativeStartupState = {
+  loading: () => boolean;
+  error: () => unknown;
+  retry: () => void;
 };
 
 function configurationError(): CoreError {
@@ -39,7 +43,7 @@ function initializationError(error: unknown): Error {
 }
 
 /** Map a failed startup to catalog copy; the original failure stays in diagnostics and console. */
-function startupErrorText(error: unknown): LocalizedText {
+export function startupErrorText(error: unknown): LocalizedText {
   const code = error instanceof CoreError ? error.code : undefined;
   if (code === 'NATIVE_DATA_UNAVAILABLE') return text('startup.dataUnavailable');
   if (code === 'NATIVE_CONFIGURATION_INVALID') return text('startup.configurationInvalid');
@@ -52,8 +56,8 @@ function startupErrorText(error: unknown): LocalizedText {
 /** Own one native core for the mounted application; failed opens never select an HTTP fallback. */
 export function NativeApp(
   props: NativeAppProps & {
-    target: ProductTarget;
     renderApp: (props: AppProps) => JSX.Element;
+    renderStartup: (state: NativeStartupState) => JSX.Element;
   },
 ) {
   let transport: ReturnType<typeof createNativeTransport> | undefined;
@@ -91,34 +95,16 @@ export function NativeApp(
   cleanup(() => {
     if (!handedOff) transport?.close();
   });
-  const startupMessage = () => {
-    if (ready.loading()) return t('startup.opening');
-    const error = ready.error();
-    return error ? resolveText(startupErrorText(error)) : t('startup.opening');
+  const startup: NativeStartupState = {
+    loading: ready.loading,
+    error: ready.error,
+    retry: () => void ready.refetch(),
   };
   return (
     <>
       <If
         when={ready()}
-        else={
-          <ErrorToasts.Provider value={props.target === 'desktop'}>
-            <View
-              testID='native-startup'
-              class='flex-1 items-center justify-center bg-background p-10'
-            >
-              <View class='w-full max-w-2xl'>
-                <Notice
-                  message={startupMessage()}
-                  error={!ready.loading() && !!ready.error()}
-                  retry={ready.error() && !ready.loading() ? ready.refetch : undefined}
-                />
-              </View>
-            </View>
-            <If when={props.target === 'desktop'}>
-              <Toaster />
-            </If>
-          </ErrorToasts.Provider>
-        }
+        else={props.renderStartup(startup)}
       >
         {() => {
           const owner = transport;

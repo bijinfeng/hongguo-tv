@@ -1,7 +1,7 @@
 import { cleanup, signal, View, windowSize } from 'nsh';
 import { t } from 'nsh/i18n';
 import { CalendarDays, SlidersHorizontal } from 'nsh-icon-lucide';
-import { Notice } from '../../../ui/src/index';
+
 import {
   MOBILE_RADIUS,
   MobileButton,
@@ -15,8 +15,9 @@ import {
   MobileSheet,
   MobileText,
   MobileTextButton,
+  Notice,
 } from '../../../ui/src/mobile';
-import { ReservationNotice } from '../ReservationAction';
+import { ReservationNotice } from './ReservationAction';
 import { calendarDateLabel, calendarItemId, calendarPublishLabel } from '../calendar';
 import { sameReservationTarget } from '../pages/reservation-labels';
 import { MobileProviderFilter } from './ProviderFilter';
@@ -156,7 +157,7 @@ export function Calendar(props: { store: Store }) {
       <PageScroll testID='release-calendar'>
         <MobilePageHeader
           store={props.store}
-          title={t('mobile.calendar.title')}
+          title={calendar.mode() === 'new' ? t('nav.newReleases') : t('mobile.calendar.title')}
           testID='calendar'
           action={
             <MobileIconButton
@@ -170,7 +171,6 @@ export function Calendar(props: { store: Store }) {
             />
           }
         />
-        <MobileText role='page'>{t('mobile.calendar.title')}</MobileText>
         <If when={providers().length > 1}>
           <MobileProviderFilter
             value={calendar.provider()}
@@ -269,7 +269,9 @@ export function Calendar(props: { store: Store }) {
         <If when={calendar.data() && items().length === 0}>
           <MobileEmpty
             icon={CalendarDays}
-            title={t('mobile.calendar.empty')}
+            title={calendar.mode() === 'new'
+              ? t('calendar.empty.new')
+              : t('calendar.empty.day')}
             testID='calendar-empty'
           />
         </If>

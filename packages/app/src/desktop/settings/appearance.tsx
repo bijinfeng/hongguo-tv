@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Select } from 'nsh-ui';
-import { SettingsDivider, SettingsRow, SettingsSection } from '../../../../ui/src/index';
+import { SettingsDivider, SettingsRow, SettingsSection } from '../../../../ui/src/desktop';
 import { languageOptions, themeOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';

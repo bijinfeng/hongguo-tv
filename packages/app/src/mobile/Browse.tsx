@@ -6,8 +6,6 @@ import { Library } from './Library';
 import { Mine } from './Mine';
 import { Rankings } from './Rankings';
 import { Calendar } from './Calendar';
-import { Following } from './Following';
-import { Reservations } from './Reservations';
 import { Notifications } from './Notifications';
 import type { Section, Store } from '../store';
 
@@ -19,12 +17,10 @@ const sections: Section[] = [
   'search',
   'rankings',
   'calendar',
-  'following',
-  'reservations',
   'notifications',
 ];
 
-export function Browse(props: { store: Store; updates?: import('../updates').Updates }) {
+export function Browse(props: { store: Store }) {
   const render = (section: Section) => {
     switch (section) {
       case 'home':
@@ -34,7 +30,7 @@ export function Browse(props: { store: Store; updates?: import('../updates').Upd
       case 'history':
         return <Library store={props.store} />;
       case 'mine':
-        return <Mine store={props.store} updates={props.updates} />;
+        return <Mine store={props.store} />;
       case 'search':
         return <Search store={props.store} />;
       case 'rankings':
@@ -42,9 +38,8 @@ export function Browse(props: { store: Store; updates?: import('../updates').Upd
       case 'calendar':
         return <Calendar store={props.store} />;
       case 'following':
-        return <Following store={props.store} />;
       case 'reservations':
-        return <Reservations store={props.store} />;
+        return <Library store={props.store} />;
       case 'notifications':
         return <Notifications store={props.store} />;
     }

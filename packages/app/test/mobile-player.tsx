@@ -144,6 +144,12 @@ export function registerMobilePlayerTests(entry = './App.tsx', artifacts?: strin
       await app.press('id:drama-123');
       await app.waitFor('id:detail-watch');
       await app.waitUntil(() => app.enabled('id:detail-watch'));
+      await app.press('id:detail-follow');
+      await app.waitFor('id:account-login-page');
+      expect(app.shows('id:account-summary')).toBe(false);
+      await app.press('id:account-login-back');
+      await app.waitFor('id:detail-watch');
+      expect(app.enabled('id:detail-watch')).toBe(true);
       await app.press('id:detail-watch');
       await app.waitFor('id:player-phone-stage', { timeout: 20_000 });
       await app.waitFor('id:player-phone-top');
@@ -166,15 +172,19 @@ export function registerMobilePlayerTests(entry = './App.tsx', artifacts?: strin
       await app.press('id:player-speed-close');
       await app.waitFor('id:player-speed-card', { state: 'gone' });
 
-      // Episodes glass sheet: real 3-episode fixture with range tabs absent under 30. real 3-episode fixture with range tabs absent under 30.
+      // Selecting the current episode closes only this page's sheet, without preparing a new owner.
       await app.press('id:player-episodes');
       await app.waitFor('id:player-episodes-sheet');
       await app.waitFor('id:player-episode-456');
       await app.waitFor('id:player-episode-457');
       expect(app.enabled('id:player-episode-458')).toBe(false);
       if (artifacts) await app.screenshot(`${artifacts}/player-episodes-sheet.png`);
-      await app.keyboard.press('escape');
+      const preparations = () =>
+        app.requests().filter((request) => new URL(request.url).pathname === '/api/v1/play/info');
+      const beforeSelection = preparations().length;
+      await app.press('id:player-episode-456');
       await app.waitFor('id:player-episodes-sheet', { state: 'gone' });
+      expect(preparations().length).toBe(beforeSelection);
 
       // More sheet: aspect ratio, autoplay switches.
       await app.press('id:player-more');

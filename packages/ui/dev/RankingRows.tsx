@@ -3,7 +3,8 @@ import { batch, Scroll, signal, View, type ViewRef } from 'nsh';
 import { CardControls } from '../src/card-controls';
 import { UiText } from '../src/display';
 import { type ProductTarget } from '../src/foundation';
-import { RankingCard } from '../src/ranking-card';
+import { RankingCard as DesktopRankingCard } from '../src/desktop';
+import { RankingCard as TvRankingCard } from '../src/tv';
 
 const rows = [
   { key: 'drama:42', title: '春日来信', kind: 'drama', rank: 1, action: '查看短剧' },
@@ -106,21 +107,42 @@ export function RankingRows(props: { target: ProductTarget }) {
             <CardControls label='榜单示例' vertical>
               <Each of={rows}>
                 {(row) => (
-                  <RankingCard
-                    title={row().title}
-                    kind={row().kind}
-                    rank={row().rank}
-                    subtitle={row().kind === 'actor' ? '演员' : '短剧'}
-                    metadata={row().key === 'drama:42' ? '都市' : undefined}
-                    selected={selected() === row().key}
-                    actionLabel={row().action}
-                    testID={`ranking-row-${row().key}`}
-                    buttonRef={(ref) => {
-                      if (row().key === 'drama:42') first = ref;
-                    }}
-                    onFocus={() => focused.set(row().key)}
-                    onPress={() => choose(row().key)}
-                  />
+                  <If
+                    when={target() === 'tv'}
+                    else={
+                      <DesktopRankingCard
+                        title={row().title}
+                        kind={row().kind}
+                        rank={row().rank}
+                        subtitle={row().kind === 'actor' ? '演员' : '短剧'}
+                        metadata={row().key === 'drama:42' ? '都市' : undefined}
+                        selected={selected() === row().key}
+                        actionLabel={row().action}
+                        testID={`ranking-row-${row().key}`}
+                        buttonRef={(ref) => {
+                          if (row().key === 'drama:42') first = ref;
+                        }}
+                        onFocus={() => focused.set(row().key)}
+                        onPress={() => choose(row().key)}
+                      />
+                    }
+                  >
+                    <TvRankingCard
+                      title={row().title}
+                      kind={row().kind}
+                      rank={row().rank}
+                      subtitle={row().kind === 'actor' ? '演员' : '短剧'}
+                      metadata={row().key === 'drama:42' ? '都市' : undefined}
+                      selected={selected() === row().key}
+                      actionLabel={row().action}
+                      testID={`ranking-row-${row().key}`}
+                      buttonRef={(ref) => {
+                        if (row().key === 'drama:42') first = ref;
+                      }}
+                      onFocus={() => focused.set(row().key)}
+                      onPress={() => choose(row().key)}
+                    />
+                  </If>
                 )}
               </Each>
             </CardControls>

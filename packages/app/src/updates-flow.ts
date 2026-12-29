@@ -154,71 +154,78 @@ export function updateCandidateLine(update: AppUpdate | undefined): string {
     : t('updates.candidate.withoutSize', { version: update.version });
 }
 
+export type UpdateActionKind =
+  | 'download'
+  | 'downloadAgain'
+  | 'install'
+  | 'installAgain'
+  | 'restart'
+  | 'permission'
+  | 'release'
+  | 'checkAgain'
+  | 'retry'
+  | 'check';
+
+/** The command plan needs no update resources, host refs or presentation state. */
+export type UpdateActionCommands = Pick<
+  Updates,
+  'download' | 'install' | 'restart' | 'permission' | 'openRelease' | 'check'
+>;
+
+/** Shared command metadata; each target owns the label and the control that presents it. */
 export interface UpdatePrimaryAction {
-  label: string;
+  kind: UpdateActionKind;
   /** Quiet checks read as row actions; install and download carry the primary treatment. */
   variant: 'primary' | 'quiet';
-  run: (state: Updates) => void;
+  run: (state: UpdateActionCommands) => void;
 }
 
 /**
  * The stable primary action for a phase; `undefined` means an operation owns the button and it
  * renders the phase title disabled instead.
  */
-export function updatePrimaryAction(
-  phase: UpdatePhase,
-  tv: boolean,
-  restartable = false,
-): UpdatePrimaryAction | undefined {
+export function updatePrimaryAction(phase: UpdatePhase): UpdatePrimaryAction | undefined {
   switch (phase) {
     case 'available':
       return {
-        label: t('updates.action.downloadUpdate'),
+        kind: 'download',
         variant: 'primary',
         run: (state) => void state.download(),
       };
     case 'downloadError':
       return {
-        label: t('updates.action.downloadAgain'),
+        kind: 'downloadAgain',
         variant: 'primary',
         run: (state) => void state.download(),
       };
     case 'ready':
       return {
-        label: tv
-          ? t('updates.action.installUpdate')
-          : restartable
-          ? t('updates.action.installAndRestart')
-          : t('updates.action.prepareInstall'),
+        kind: 'install',
         variant: 'primary',
         run: (state) => void state.install(),
       };
     case 'installError':
     case 'saveError':
       return {
-        label: tv
-          ? t('updates.action.installAgain')
-          : restartable
-          ? t('updates.action.installAndRestart')
-          : t('updates.action.retryInstall'),
+        kind: 'installAgain',
         variant: 'primary',
         run: (state) => void state.install(),
       };
     case 'staged':
       return {
-        label: t('updates.action.restartUpdate'),
+        kind: 'restart',
         variant: 'primary',
         run: (state) => void state.restart(),
       };
     case 'permission':
       return {
-        label: t('updates.action.openSettings'),
+        kind: 'permission',
         variant: 'primary',
         run: (state) => void state.permission(),
       };
     case 'manual':
       return {
-        label: t('updates.action.openRelease'),
+        kind: 'release',
         variant: 'primary',
         run: (state) => void state.openRelease(),
       };
@@ -226,13 +233,13 @@ export function updatePrimaryAction(
     case 'latest':
     case 'interrupted':
       return {
-        label: t('updates.action.checkAgain'),
+        kind: 'checkAgain',
         variant: 'quiet',
         run: (state) => void state.check(),
       };
     case 'checkError':
       return {
-        label: t('updates.action.retry'),
+        kind: 'retry',
         variant: 'primary',
         run: (state) => void state.check(),
       };
@@ -240,7 +247,7 @@ export function updatePrimaryAction(
       return isUpdateBusy(phase)
         ? undefined
         : {
-          label: t('updates.action.checkForUpdates'),
+          kind: 'check',
           variant: 'quiet',
           run: (state) => void state.check(),
         };

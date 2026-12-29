@@ -1,7 +1,10 @@
 import { cleanup, effect, host, type ImageAsset, signal, Text, untracked, View } from 'nsh';
 import { Button } from 'nsh-ui';
 import { configureTransport } from '../../core-client/src/index';
-import { createStore } from '../src/store';
+import { createDesktopStore } from '../src/desktop/navigation';
+import { AppRoot } from '../src/shared/AppRoot';
+import { NativeApp as NativeCore, startupErrorText } from '../src/NativeApp';
+import { resolveText } from '../src/i18n';
 import { progressSession } from '../src/playback';
 import { NativeApp } from './TargetApp';
 
@@ -17,6 +20,10 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
   const record = (value: string) => events.update((all) => [...all, value]);
   let attempts = 0;
   let finish: (() => void) | undefined;
+  let finishDrain = () => {};
+  const drainGate = new Promise<void>((resolve) => {
+    finishDrain = () => resolve();
+  });
   const session = (): NativeSession => ({
     origin: () => 'http://127.0.0.1:18765',
     start(path) {
@@ -40,7 +47,7 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
   const openCore = async () => {
     attempts += 1;
     record('opened');
-    if (scenario === 'failure' && attempts === 1) {
+    if ((scenario === 'failure' || scenario === 'bootstrap-contract') && attempts === 1) {
       throw new Error(
         JSON.stringify({
           status: 500,
@@ -74,19 +81,74 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
           >
             {'完成启动'}
           </Button>
+          <If when={scenario === 'bootstrap-contract'}>
+            <Button variant='outline' onPress={finishDrain} accessibilityLabel='完成关闭'>
+              {'完成关闭'}
+            </Button>
+          </If>
         </View>
         <Text testID='native-events'>{events().join('|') || 'none'}</Text>
+        <If when={scenario === 'bootstrap-contract'}>
+          <Text testID='native-close-counts'>
+            {`closed:${events().filter((event) => event === 'closed').length} · disposed:${
+              events().filter((event) => event === 'session-disposed').length
+            }`}
+          </Text>
+        </If>
       </If>
       <If when={shown()}>
         {() => (
-          <NativeApp
-            target={host.params.target === 'tv' ? 'tv' : 'desktop'}
-            logoMark={props.logoMark}
-            runtime={scenario === 'http-preview'
-              ? { mode: 'http-preview', coreOrigin: 'http://127.0.0.1:18997' }
-              : { mode: scenario === 'invalid' ? 'unknown' : 'native' }}
-            openCore={openCore}
-          />
+          <If
+            when={scenario === 'bootstrap-contract'}
+            else={
+              <NativeApp
+                target={host.params.target === 'tv' ? 'tv' : 'desktop'}
+                logoMark={props.logoMark}
+                runtime={scenario === 'http-preview'
+                  ? { mode: 'http-preview', coreOrigin: 'http://127.0.0.1:18997' }
+                  : { mode: scenario === 'invalid' ? 'unknown' : 'native' }}
+                openCore={openCore}
+              />
+            }
+          >
+            <NativeCore
+              logoMark={props.logoMark}
+              runtime={{ mode: 'native' }}
+              openCore={openCore}
+              renderStartup={(state) => (
+                <View testID='bootstrap-startup'>
+                  <Text>
+                    {state.loading() ? '正在打开…' : resolveText(startupErrorText(state.error()))}
+                  </Text>
+                  <If when={!state.loading() && !!state.error()}>
+                    <Button onPress={state.retry} accessibilityLabel='重试'>{'重试'}</Button>
+                  </If>
+                </View>
+              )}
+              renderApp={(app) => (
+                <AppRoot
+                  {...app}
+                  createStore={(options) => {
+                    record('store-created');
+                    return createDesktopStore(options);
+                  }}
+                  onReady={() => {
+                    record('ready');
+                    app.onReady?.();
+                  }}
+                  onShutdown={(drained) => {
+                    record('draining');
+                    app.onShutdown?.(Promise.all([drained, drainGate]).then(() => {}));
+                  }}
+                  render={(store) => (
+                    <View testID='bootstrap-ready'>
+                      <Text>{`library:${store.library.state()}`}</Text>
+                    </View>
+                  )}
+                />
+              )}
+            />
+          </If>
         )}
       </If>
     </View>
@@ -129,7 +191,7 @@ function StoreDrainFixture() {
     },
   });
   function Watching() {
-    const store = createStore('desktop');
+    const store = createDesktopStore();
     const drama = { series_id: '11', title: '合成短剧', intro: '', cover: '' };
     const episode = { index: 1, video_id: '22', locked: false };
     const progress = progressSession((position, duration, completed) => {

@@ -1,7 +1,7 @@
 import { t } from 'nsh/i18n';
-import { View } from 'nsh';
+import { signal, View, type ViewRef } from 'nsh';
 import { Avatar, Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-ui';
-import { BackButton, ExpandableText, Notice, space, UiText } from '../../../ui/src/index';
+import { BackButton, ExpandableText, Notice, space, UiText } from '../../../ui/src/tv';
 import { Icon } from 'nsh-icon';
 import { Clapperboard } from 'nsh-icon-lucide';
 import { PosterPage } from './PosterPage';
@@ -10,14 +10,30 @@ import { type ActorPageProps, createActorPageState } from '../pages/actor/state'
 /** TV actor page: profile chrome stays above the remote-owned poster lane. */
 export function Actor(props: ActorPageProps) {
   const page = createActorPageState(props);
+  const selected = signal('');
+  const onNavigate = () => {
+    if (page.active()) props.store.noteFocusIntent();
+  };
+  const open = (drama: Parameters<typeof page.open>[0], restore: () => void) => {
+    if (!page.active()) return;
+    selected.set(`${drama.provider_id ?? props.providerId}:${drama.series_id}`);
+    page.open(drama, restore);
+  };
+  let back: ViewRef | undefined;
+  const focusBack = () => {
+    if (page.active()) back?.focus();
+  };
   const header = () => (
     <View style={{ gap: space('sm') }}>
       <BackButton
-        buttonRef={page.setBack}
+        buttonRef={(ref) => {
+          back = ref;
+        }}
         testID='actor-back'
         label={props.store.backLabel()}
-        target='tv'
-        onPress={() => props.store.back()}
+        onPress={() => {
+          if (page.active()) props.store.back();
+        }}
       />
       <View
         testID='actor-profile'
@@ -79,20 +95,20 @@ export function Actor(props: ActorPageProps) {
   );
   return (
     <PosterPage
-      onEmptyFocus={page.focusBack}
-      active={props.active}
+      onEmptyFocus={focusBack}
+      active={page.active()}
       testID='actor-results'
       pageTestID='actor-works'
       collection={`${props.providerId}:${props.actorId}`}
       label={t('actor.worksLabel')}
       items={page.data()?.items ?? []}
-      selected={page.selected()}
-      onNavigate={page.onNavigate}
-      focusGuard={page.focusGuard}
+      selected={selected()}
+      onNavigate={onNavigate}
+      focusGuard={props.store.focusGuard}
       tvFrame={{ top: space('xxs'), gap: space('md') }}
       caption={(drama) =>
         drama.episode_count ? t('episode.count', { count: drama.episode_count ?? 0 }) : undefined}
-      onOpen={page.open}
+      onOpen={open}
       header={header}
     />
   );

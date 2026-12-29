@@ -8,16 +8,11 @@ import {
   space,
   tvFocusClass,
   tvSpace,
-} from '../../../ui/src/index';
-import { SearchForm } from '../SearchForm';
-import { SearchHistory } from '../pages/search/SearchHistory';
-import {
-  createSearchPage,
-  SearchResultCollection,
-  SearchResultColumn,
-  SearchSourceTabs,
-} from '../pages/Search';
-import { PosterCollection } from './PosterCollection';
+} from '../../../ui/src/tv';
+import { SearchForm } from './SearchForm';
+import { SearchHistory } from './SearchHistory';
+import { createSearchPage } from './search-page';
+import { SearchResultCollection, SearchResultColumn, SearchSourceTabs } from './SearchResults';
 
 import type { Store } from '../store';
 
@@ -46,10 +41,7 @@ export function Search(props: { store: Store }) {
       store={props.store}
       page={page}
       resultsTestID='results'
-      moreInlineError={false}
-      moreCentered={false}
       onFocusedRemoval={platform.os === 'macos' ? page.terminalFocus : undefined}
-      collection={(collection) => <PosterCollection {...collection} density='search' />}
     />
   );
   return (
@@ -58,7 +50,6 @@ export function Search(props: { store: Store }) {
         <BackButton
           testID='search-back'
           label={props.store.backLabel()}
-          target='tv'
           onPress={props.store.back}
         />
       </If>
@@ -73,7 +64,6 @@ export function Search(props: { store: Store }) {
         >
           <SearchForm
             store={props.store}
-            target='tv'
             onArrowDown={() => keyboardFirst?.focus()}
           />
           <Scroll
@@ -82,7 +72,7 @@ export function Search(props: { store: Store }) {
             contentStyle={{ gap: tvSpace('section'), padding: space('xxs') }}
           >
             <SearchKeyboard store={props.store} firstRef={(ref) => (keyboardFirst = ref)} />
-            <SearchHistory store={props.store} target='tv' />
+            <SearchHistory store={props.store} />
           </Scroll>
         </View>
         <SearchResultColumn
@@ -96,7 +86,7 @@ export function Search(props: { store: Store }) {
               class='flex-row flex-wrap items-center justify-between'
               style={{ gap: space('xs') }}
             >
-              <SearchSourceTabs store={props.store} target='tv' />
+              <SearchSourceTabs store={props.store} />
               <If when={props.store.query()}>
                 <Button
                   testID='clear-query'

@@ -1,0 +1,9 @@
+# Application boundaries
+
+Shared business controllers own requests, validation, cancellation/revision fencing, identities, committed state and domain commands. They do not own target JSX, view refs, gesture/key bindings, layout measurements, tab selection or overlay/focus lifecycles. NSH signals and effects are valid in controllers; styled UI and native window APIs are not. Lifecycle quiescence is not input dispatch: updates and account-owner transitions pause through the session contract, independent of focused controls or open overlays.
+
+`src/desktop`, `src/tv` and `src/mobile` own their production page trees and interaction state. Resolve the real route and caller before editing: a pass-through target wrapper is not separation. Shared stack mechanics may preserve route lifetime, but login completion/cancellation, page Back, dialog dismissal and focus restoration are distinct contracts. Use the owning route's active guard, not a route-name approximation.
+
+Do not add `mobile`/`tv`/`desktop`, product-target switches or expanding component dictionaries to a shared presenter to accommodate a new layout. Keep a shared domain model with small semantic commands and let each target compose its own view. Repeated simple JSX is acceptable; duplicate playback/authentication/persistence owners are not.
+
+Legacy mixed modules are migration debt, not a template. When touching one, extract the affected target concern and tighten its boundary regression; do not increase its target-dependent responsibilities or exempt new code to make lint pass. Preserve retained state, cancellation, source identity and existing unrelated dirty work. For extraction, verify the real entry, affected behavioral tests and target dependency graph; type-checking alone does not establish interaction correctness.

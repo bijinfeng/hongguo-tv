@@ -1,7 +1,8 @@
 import { Scroll, type ScrollRef, signal, View, type ViewRef } from 'nsh';
 import { Button } from 'nsh-ui';
 import { type ProductTarget, UiText } from '../../ui/src/index';
-import { DetailExtras } from '../src/DetailExtras';
+import { DetailExtras as DesktopDetailExtras } from '../src/desktop/DetailExtras';
+import { DetailExtras as TvDetailExtras } from '../src/tv/DetailExtras';
 
 import type { Drama, SeriesDetail } from '../../core-client/src/index';
 
@@ -36,6 +37,7 @@ const detail: SeriesDetail = {
  * The guard matches createStore's revision rule; routing, transport and native focus are tested separately by the host suite.
  */
 export function DetailExtrasStateFixture(props: { target: ProductTarget }) {
+  const DetailExtras = props.target === 'tv' ? TvDetailExtras : DesktopDetailExtras;
   const active = signal(true);
   const mounted = signal(true);
   const count = signal(related.length);
@@ -49,9 +51,8 @@ export function DetailExtrasStateFixture(props: { target: ProductTarget }) {
   let origin: (() => void) | undefined;
   const ports: Pick<
     Store,
-    'target' | 'noteFocusIntent' | 'focusGuard' | 'rememberSource' | 'open' | 'openActor'
+    'noteFocusIntent' | 'focusGuard' | 'rememberSource' | 'open' | 'openActor'
   > = {
-    target: props.target,
     noteFocusIntent() {
       intent++;
     },

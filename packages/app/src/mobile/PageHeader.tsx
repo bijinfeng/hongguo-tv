@@ -6,9 +6,12 @@ import type { Store } from '../store';
 /** Pushed-page top bar: plain back control + compact 17-point title. */
 export function MobilePageHeader(props: {
   store: Store;
-  title: string;
+  /** Omit when the page body already renders the large title. */
+  title?: string;
   testID: string;
   backTestID?: string;
+  /** A retained page may not navigate while another route owns the surface. */
+  active?: () => boolean;
   /** Optional trailing control (filters/options) kept in the top bar. */
   action?: JSX.Element;
 }) {
@@ -20,10 +23,14 @@ export function MobilePageHeader(props: {
         variant='plain'
         size='md'
         testID={props.backTestID ?? `${props.testID}-back`}
-        onPress={props.store.back}
+        onPress={() => {
+          if (props.active?.() !== false) props.store.back();
+        }}
       />
       <View class='flex-1 min-w-0'>
-        <MobileText role='section' lines={1}>{props.title}</MobileText>
+        <If when={!!props.title}>
+          <MobileText role='section' lines={1}>{props.title ?? ''}</MobileText>
+        </If>
       </View>
       {props.action}
     </View>

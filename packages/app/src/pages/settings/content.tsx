@@ -1,16 +1,7 @@
 import { Database, Info, Monitor, Play, Server, ShieldCheck, UserRound } from 'nsh-icon-lucide';
-import { type JSX, View } from 'nsh';
 import { t, type TranslationKey } from 'nsh/i18n';
-import { SettingsPanels } from '../../../../ui/src/index';
 import { diagnosticsAvailable } from '../../diagnostics';
 import { playbackDiagnosticsAvailable } from '../../playback-diagnostics';
-import { SettingsAccount } from './account';
-import { SettingsLocalData } from './local-data';
-import { SettingsProviders } from './providers';
-
-import type { Store } from '../../store';
-import type { Updates } from '../../updates';
-import type { LoginDialogProps } from '../account/login-contract';
 import {
   PLAYBACK_QUALITIES,
   PLAYBACK_RATES,
@@ -101,60 +92,4 @@ export function updateContentTimingOptions(): {
     { value: 'before', label: t('settings.updates.contentTimingBefore') },
     { value: 'after', label: t('settings.updates.contentTimingAfter') },
   ];
-}
-
-export type SettingsSectionProps = { store: Store; updates?: Updates };
-export type SettingsSectionRenderer = (props: SettingsSectionProps) => JSX.Element;
-
-/** Target pages supply only the controls that differ; common sections stay here. */
-export type SettingsSectionRenderers = {
-  appearance: SettingsSectionRenderer;
-  playback: SettingsSectionRenderer;
-  about: SettingsSectionRenderer;
-  diagnostics: SettingsSectionRenderer;
-};
-
-export type SettingsContentProps = SettingsSectionProps & {
-  panel: SettingsPanel;
-  sections: SettingsSectionRenderers;
-  sectionGap: number;
-  openLogin?: boolean;
-  loginDialog: (props: LoginDialogProps) => JSX.Element;
-};
-
-/** Shared settings state/content contract; target modules choose only presentation variants. */
-export function SettingsContent(props: SettingsContentProps) {
-  return (
-    <SettingsPanels.Provider value={true}>
-      <View style={{ gap: props.sectionGap }}>
-        <If when={props.panel === 'appearance'}>
-          {() => props.sections.appearance({ store: props.store, updates: props.updates })}
-        </If>
-        <If when={props.panel === 'playback'}>
-          {() => props.sections.playback({ store: props.store, updates: props.updates })}
-        </If>
-        <If when={props.panel === 'providers'}>
-          <SettingsProviders store={props.store} />
-        </If>
-        <If when={props.panel === 'account'}>
-          <SettingsAccount
-            store={props.store}
-            updates={props.updates}
-            openLogin={props.openLogin}
-            active={() => props.panel === 'account'}
-            loginDialog={props.loginDialog}
-          />
-        </If>
-        <If when={props.panel === 'local-data'}>
-          <SettingsLocalData store={props.store} />
-        </If>
-        <If when={props.panel === 'diagnostics'}>
-          {() => props.sections.diagnostics({ store: props.store, updates: props.updates })}
-        </If>
-        <If when={props.panel === 'about'}>
-          {() => props.sections.about({ store: props.store, updates: props.updates })}
-        </If>
-      </View>
-    </SettingsPanels.Provider>
-  );
 }

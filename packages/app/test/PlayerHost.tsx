@@ -273,6 +273,13 @@ export function registerPlayerHost(
       await app.press('id:episode-range-1');
       await app.waitFor('id:player-episode-1058');
       expect(app.enabled('第 60 集 · 未开放')).toBe(false);
+      if (wideRail) {
+        // Geometry bindings must not rebuild the episode owner and reset the selected range.
+        await app.setViewport(1380, 960);
+        await app.waitFor('id:player-episode-1058');
+        await app.setViewport(1440, 1000);
+        await app.waitFor('id:player-episode-1058');
+      }
       if (target !== 'android' && !reducedMotion) {
         expect(app.layout('id:player-episode-1059')?.clipped).toBe(false);
       }

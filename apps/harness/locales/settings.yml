@@ -552,6 +552,10 @@ sources.builtin.status:
   zh: "内置来源 · 始终启用"
   en: "Built-in source · Always enabled"
 
+sources.builtin.meta:
+  zh: "内置来源 · v%{version}"
+  en: "Built-in source · v%{version}"
+
 sources.pendingConsent:
   zh: "权限或签名已变化，请重新确认后启用。"
   en: "Permissions or signatures changed. Review and enable again."

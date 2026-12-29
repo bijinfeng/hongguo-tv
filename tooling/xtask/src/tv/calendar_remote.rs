@@ -113,7 +113,7 @@ pub fn run(args: &[String]) -> Result<()> {
         bail!("Fixture reverse mapping already owned");
     }
     let inputs = hash_inputs(&[
-        "packages/app/src/pages/Calendar.tsx",
+        "packages/app/src/tv/CalendarContent.tsx",
         "packages/ui/theme.tv.json",
         "apps/tv/nsh.json",
         "apps/tv/focus.ts",
@@ -124,7 +124,7 @@ pub fn run(args: &[String]) -> Result<()> {
         "tooling/xtask/src/tv/calendar_remote.rs",
         "tooling/xtask/src/tv/remote.rs",
     ])?;
-    let source_sha256 = inputs["packages/app/src/pages/Calendar.tsx"]
+    let source_sha256 = inputs["packages/app/src/tv/CalendarContent.tsx"]
         .as_str()
         .unwrap_or("")
         .to_string();

@@ -1,6 +1,7 @@
 import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from 'nsh-ui';
 import { calendarItemId, createCalendar, validCalendarDate } from '../src/calendar';
+import { type BrowseCursor, createBrowseCursor } from '../src/browse-pagination';
 
 import type { CalendarItem, CalendarResult, NewSeriesResult } from '../../core-client/src/index';
 
@@ -31,6 +32,7 @@ export function CalendarStateFixture() {
   >();
   let number = 0;
   let calendar: ReturnType<typeof createCalendar> | undefined;
+  let paging: BrowseCursor | undefined;
   function Owner() {
     const owned = createCalendar(async <T,>(path: string, abort?: AbortSignal, body?: unknown) => {
       if (body !== undefined) throw new Error('Calendar cannot write');
@@ -41,9 +43,20 @@ export function CalendarStateFixture() {
         pending.set(id, { path, resolve, reject: () => reject(new Error('合成失败')) })
       ) as Promise<T>;
     }, active);
+    const cursor = createBrowseCursor({
+      data: owned.data,
+      key: owned.key,
+      stale: () => false,
+      loading: owned.loading,
+      error: owned.error,
+      loadMore: owned.loadMore,
+      retry: owned.retry,
+    }, active);
     calendar = owned;
+    paging = cursor;
     cleanup(() => {
       calendar = undefined;
+      paging = undefined;
     });
     return (
       <View testID='calendar-owner'>
@@ -52,6 +65,8 @@ export function CalendarStateFixture() {
         <Text>{`dates:${owned.schema()?.dates.join(',') ?? ''}`}</Text>
         <Text>{`effective:${owned.effectiveDate()}`}</Text>
         <Text>{`loading:${owned.loading()}`}</Text>
+        <Text>{`calendar-paging-busy:${cursor.busy()}`}</Text>
+        <Text>{`calendar-shared-selection:${'selected' in owned}`}</Text>
         <Text>{owned.error() ? 'calendar-error' : 'no-error'}</Text>
         <Text>
           {`cursor:${owned.data()?.next_offset ?? '-'}:${
@@ -241,6 +256,16 @@ export function CalendarStateFixture() {
         </Button>
         <Button variant='outline' onPress={() => calendar?.retry()} accessibilityLabel='重试日历'>
           {'重试日历'}
+        </Button>
+        <Button
+          variant='outline'
+          onPress={() => paging?.append()}
+          accessibilityLabel='追加日历游标'
+        >
+          {'追加日历游标'}
+        </Button>
+        <Button variant='outline' onPress={() => paging?.retry()} accessibilityLabel='重试日历游标'>
+          {'重试日历游标'}
         </Button>
         <Button variant='outline' onPress={() => shown.set(false)} accessibilityLabel='移除日历'>
           {'移除日历'}

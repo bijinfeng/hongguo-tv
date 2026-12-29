@@ -4,7 +4,7 @@ import { Icon } from 'nsh-icon';
 import { Minus, Square, X } from 'nsh-icon-lucide';
 import { currentWindow, isAvailable, titleBar } from 'nsh/desktop';
 import { controlMetrics, space } from '../../../ui/src/index';
-import { contentGutter, desktopSidebarGutter } from '../shell/ContentColumn';
+import { contentGutter, desktopSidebarGutter } from './ContentColumn';
 import { TITLE_BAR_HEIGHT } from './title-bar-metrics';
 
 export { TITLE_BAR_HEIGHT } from './title-bar-metrics';

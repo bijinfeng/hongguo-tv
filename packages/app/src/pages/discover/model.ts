@@ -1,5 +1,5 @@
 import { t } from 'nsh/i18n';
-import { browsePagination } from '../../browse-pagination';
+import { createBrowseCursor } from '../../browse-pagination';
 
 import type { CategoryDimension } from '../../category';
 import type { Store } from '../../store';
@@ -31,13 +31,10 @@ export const discoverDimensions: { key: CategoryDimension; label: string }[] = [
  */
 export function createDiscoverPageModel(store: Store) {
   const category = store.category;
-  const paging = browsePagination(category, () => store.activePage('discover'));
+  // The shared model owns one domain cursor; target pages bind their own loading and feedback UI.
+  const paging = createBrowseCursor(category, () => store.activePage('discover'));
   const hasFilters = () => Object.values(category.selection()).some(Boolean);
-  const clearFilters = () => {
-    store.noteFocusIntent();
-    category.clear();
-    store.focusPrimary();
-  };
+  const clearFilters = () => category.clear();
   const pending = () => category.loading() && !category.data();
   const empty = () => category.data() && !category.data()!.items.length && !category.loading();
   const emptyTitle = () =>

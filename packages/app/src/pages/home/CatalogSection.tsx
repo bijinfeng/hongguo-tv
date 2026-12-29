@@ -1,5 +1,4 @@
 import { t } from 'nsh/i18n';
-import { Notice } from '../../../../ui/src/index';
 
 import type { Drama } from '../../../../core-client/src/index';
 import type { SourceRestore } from '../../shared/page-contract';
@@ -7,9 +6,8 @@ import type { Store } from '../../store';
 
 export const homePosterTestIDPrefix = 'home-poster';
 
-/** The grid and shelf share the visible catalog state, not their layout or scroll. */
+/** The neutral catalog projection shared by target home pages; layout and failure UI are target-owned. */
 export function createHomeCatalogSection(store: Pick<Store, 'homeCatalog' | 'open'>) {
-  // The Store's catalog owns filters, cursors and the retained pages.
   const catalog = store.homeCatalog;
   const data = () => catalog.data();
   const items = () => data()?.items ?? [];
@@ -49,16 +47,3 @@ export function createHomeCatalogSection(store: Pick<Store, 'homeCatalog' | 'ope
 }
 
 export type HomeCatalogSection = ReturnType<typeof createHomeCatalogSection>;
-
-/** A failed catalog keeps its filters above and offers one retry in place. */
-export function CatalogFailure(props: { section: HomeCatalogSection }) {
-  return (
-    <Notice
-      title={t('home.catalog.failedTitle')}
-      message={props.section.failure()}
-      error
-      retry={props.section.retry}
-      testID='home-catalog-retry'
-    />
-  );
-}

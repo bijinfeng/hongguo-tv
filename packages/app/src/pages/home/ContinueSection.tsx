@@ -1,11 +1,10 @@
 import { t } from 'nsh/i18n';
 import { computed } from 'nsh';
-import { Notice } from '../../../../ui/src/index';
 import { errorMessage } from '../../error-messages';
 import { playbackTime } from '../../format';
 import { resolveText } from '../../i18n';
 import { dramaTitle } from '../../content-labels';
-import { historyLabel } from '../History';
+import { historyLabel } from '../history/model';
 
 import type { Library } from '../../../../core-client/src/index';
 import type { SourceRestore } from '../../shared/page-contract';
@@ -20,13 +19,12 @@ export type ContinueRailSource = Pick<
   | 'open'
   | 'openLibrary'
   | 'navigate'
-  | 'restoreFocus'
   | 'providerName'
   | 'providerAvailable'
   | 'settingsPage'
 >;
 
-/** One projection of the current library. The view supplies only the number of slots it fits. */
+/** Neutral continue-rail data and commands. Target home pages own failure UI and focus restore. */
 export function createContinueRail(store: ContinueRailSource, limit: () => number) {
   const library = store.library;
   const entries = computed(() => store.entries().slice(0, limit()));
@@ -45,11 +43,9 @@ export function createContinueRail(store: ContinueRailSource, limit: () => numbe
     retry: () => library.refetch(),
     showAll() {
       store.openLibrary('history');
-      store.restoreFocus();
     },
     discover() {
       store.navigate('discover');
-      store.restoreFocus();
     },
   };
 }
@@ -116,16 +112,3 @@ function createContinueEntry(
 }
 
 export type ContinueEntry = ReturnType<typeof createContinueEntry>;
-
-/** A failed, still-empty library: say what failed and keep the retry in place. */
-export function ContinueFailure(props: { rail: ContinueRail }) {
-  return (
-    <Notice
-      title={t('home.continue.failedTitle')}
-      message={props.rail.failure()}
-      error
-      retry={props.rail.retry}
-      testID='home-continue-retry'
-    />
-  );
-}

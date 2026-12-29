@@ -1,7 +1,8 @@
 import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from 'nsh-ui';
 import { configureTransport, type SearchDiscovery } from '../../core-client/src/index';
-import { createStore, type Store } from '../src/store';
+import type { Store } from '../src/store';
+import { createDesktopStore } from '../src/desktop/navigation';
 
 /** Deliberately ignores abort to verify the resource's ownership boundary. */
 export function DiscoveryStateFixture() {
@@ -48,7 +49,7 @@ export function DiscoveryStateFixture() {
     pending.delete(id);
   };
   function Owner() {
-    const owned = createStore('desktop');
+    const owned = createDesktopStore();
     store = owned;
     cleanup(() => {
       store = undefined;

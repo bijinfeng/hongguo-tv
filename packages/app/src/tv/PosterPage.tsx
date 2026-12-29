@@ -1,10 +1,10 @@
 import type { JSX } from 'nsh';
 import { PageFrame } from './PageFrame';
-import { tvSpace } from '../../../ui/src/index';
+import { tvSpace } from '../../../ui/src/tv';
 import { PosterCollection } from './PosterCollection';
 
-import type { BrowsePagination } from '../browse-pagination';
-import type { CollectionProps } from '../pages/collection/state';
+import type { BrowsePagination } from './browse-pagination';
+import type { CollectionProps } from './collection-state';
 
 export interface TvPosterPageProps extends CollectionProps {
   /** The lane's test id; the page's own is `pageTestID` when a page needs both. */

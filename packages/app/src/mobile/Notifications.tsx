@@ -11,14 +11,13 @@ import {
   MobileTag,
 } from '../../../ui/src/mobile';
 import { MobileSignedOut } from './SignedOut';
+import { createNotificationsPageState } from './notifications-state';
+import { notificationDetail, notificationTitle } from '../pages/Notifications';
 import {
-  createNotificationsPageState,
-  notificationDetail,
   NotificationsFailure,
   NotificationsSkeleton,
   NotificationsStale,
-  notificationTitle,
-} from '../pages/Notifications';
+} from './notification-views';
 import { PageScroll } from './PageScroll';
 import { MobilePageHeader } from './PageHeader';
 import type { Store } from '../store';

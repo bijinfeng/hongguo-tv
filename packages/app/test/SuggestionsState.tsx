@@ -6,7 +6,8 @@ import {
   type SearchSuggestions,
 } from '../../core-client/src/index';
 import { createSearchSuggestions } from '../src/search-suggestions';
-import { createStore, type FocusSource } from '../src/store';
+import type { FocusSource } from '../src/store';
+import { createDesktopStore } from '../src/desktop/navigation';
 import { suggestionInput, validateSearchInput } from '../src/search-input';
 
 /** Abort-insensitive transport makes late completion guards observable. */
@@ -166,13 +167,15 @@ export function ReturnFocusStateFixture() {
     }),
   });
   function Owner() {
-    const store = createStore('desktop', undefined, (receive) => {
-      receiveFocus = receive;
-      subscriptions.update((value) => value + 1);
-      return () => {
-        receiveFocus = undefined;
-        subscriptions.update((value) => value - 1);
-      };
+    const store = createDesktopStore({
+      subscribeFocus(receive) {
+        receiveFocus = receive;
+        subscriptions.update((value) => value + 1);
+        return () => {
+          receiveFocus = undefined;
+          subscriptions.update((value) => value - 1);
+        };
+      },
     });
     return (
       <View>
@@ -201,7 +204,7 @@ export function ReturnFocusStateFixture() {
         >
           {'宿主焦点意图'}
         </Button>
-        <Text>{`host-focus:${store.hostFocus()}`}</Text>
+        <Text>{`host-focus:${store.presentation.hostFocus()}`}</Text>
         <Button
           variant='outline'
           onPress={() =>

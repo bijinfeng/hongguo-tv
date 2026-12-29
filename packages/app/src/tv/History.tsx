@@ -11,28 +11,29 @@ import {
   space,
   tvFocusClass,
   tvSpace,
-} from '../../../ui/src/index';
+} from '../../../ui/src/tv';
 import { fontScale, List, Scroll, signal, View, type ViewRef } from 'nsh';
-import { LibrarySyncNotice } from '../LibrarySyncNotice';
+import { LibrarySyncNotice } from './LibrarySyncNotice';
 import { dramaTitle } from '../content-labels';
 import { PageFrame } from './PageFrame';
 import { businessCover } from '../business-row';
 import {
-  createHistoryPageState,
-  createHistoryRow,
-  HistoryConfirmation,
   historyItemTestID,
   historyLabel,
+  type LibraryItem,
+  libraryTabs,
+} from '../pages/history/model';
+import { createHistoryPageState, type HistoryPageState } from './history-state';
+import {
+  createHistoryRow,
+  HistoryConfirmation,
   HistoryManageBar,
   HistoryOperation,
-  type HistoryPageState,
   HistoryRowActions,
   HistoryRowSummary,
-  type LibraryItem,
   LibraryStatus,
-  libraryTabs,
   WatchStatisticsPanel,
-} from '../pages/History';
+} from './history-views';
 
 import type { Store } from '../store';
 
@@ -114,7 +115,6 @@ export function History(props: { store: Store }) {
           value={page.providerFilter()}
           items={page.providerOptions()}
           onChange={page.changeProvider}
-          target='tv'
           onNavigate={props.store.noteFocusIntent}
           onSource={(restore) => props.store.rememberSource(restore)}
           testID='history-provider'

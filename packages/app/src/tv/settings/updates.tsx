@@ -1,9 +1,10 @@
 import { t } from 'nsh/i18n';
 import { Button } from 'nsh-ui';
-import { focusClass, SettingsToggleRow } from '../../../../ui/src/index';
+import { SettingsToggleRow, tvFocusClass } from '../../../../ui/src/tv';
 import { updateStatusCopy } from '../../updates-flow';
 
-import type { ViewRef } from 'nsh';
+import { cleanup, type ViewRef } from 'nsh';
+import { useTvPresentation } from '../presentation';
 import type { Store } from '../../store';
 import type { Updates } from '../../updates';
 
@@ -22,7 +23,6 @@ export function SettingsUpdates(props: { store: Store }) {
       testID='settings-auto-updates'
       checked={props.store.settings.autoUpdate()}
       disabled={!props.store.settings.loaded()}
-      tv
       onChange={(checked) => props.store.settings.setAutoUpdate(checked)}
       error={props.store.settings.failedKey() === 'autoUpdate'
         ? props.store.settings.error()
@@ -34,17 +34,21 @@ export function SettingsUpdates(props: { store: Store }) {
 }
 
 /** The TV entry uses the default remote-sized control; the dialog owns the whole flow. */
-export function TvUpdateEntry(props: { store: Store }) {
+export function TvUpdateEntry(_props: { store: Store }) {
+  const presentation = useTvPresentation();
   let entry: ViewRef | undefined;
+  cleanup(() => {
+    entry = undefined;
+  });
   return (
     <Button
-      class={focusClass()}
+      class={tvFocusClass()}
       testID='settings-check-updates'
       ref={(ref) => {
         entry = ref;
       }}
       variant='ghost'
-      onPress={() => props.store.openUpdateDialog(() => entry?.focus())}
+      onPress={() => presentation.openUpdateDialog(() => entry?.focus())}
       accessibilityLabel={t('settings.updates.check')}
     >
       {t('settings.updates.check')}
