@@ -28,6 +28,11 @@ fn now_ms() -> u64 {
 }
 
 #[cfg_attr(not(unix), allow(dead_code))]
+fn ack_deadline(startup_deadline: u64, now: u64) -> u64 {
+    startup_deadline.min(now.saturating_add(20_000))
+}
+
+#[cfg_attr(not(unix), allow(dead_code))]
 fn parse_listeners(output: &str) -> Result<String> {
     let addresses = output
         .lines()
@@ -98,6 +103,9 @@ fn run() -> Result<()> {
             "origin": origin,
             "nshPid": parent,
         }))?;
+        // The parent bounds NSH's cold build/startup separately. Start the short,
+        // fail-closed ACK wait only when the origin is ready to be announced.
+        let deadline = ack_deadline(deadline, now_ms());
         fs::write(&temporary, request)
             .with_context(|| format!("cannot write {}", temporary.display()))?;
         fs::rename(&temporary, &request_path)
@@ -145,6 +153,14 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn origin_ack_gets_a_short_budget_after_cold_host_startup() {
+        let startup_deadline = 120_000;
+        let wrapper_started = 65_000;
+        assert_eq!(ack_deadline(startup_deadline, wrapper_started), 85_000);
+        assert_eq!(ack_deadline(startup_deadline, 115_000), startup_deadline);
+    }
 
     #[test]
     fn listener_parser_requires_one_exact_loopback_port() {

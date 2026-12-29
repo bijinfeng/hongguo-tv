@@ -1,23 +1,14 @@
-import { appInfo, View } from 'nsh';
+import { View } from 'nsh';
 import { t } from 'nsh/i18n';
-import {
-  Bell,
-  Calendar,
-  Clock,
-  Download,
-  Heart,
-  Settings,
-  Shield,
-  TrendingUp,
-  UserRound,
-} from 'nsh-icon-lucide';
-import { Notice } from '../../../ui/src/index';
+import { Bell, Clock, Heart, Info, Settings, TrendingUp, UserRound } from 'nsh-icon-lucide';
+
 import {
   MobileAccountCard,
   MobileCardGroup,
   MobileMenuRow,
   MobileStatTile,
   MobileText,
+  Notice,
 } from '../../../ui/src/mobile';
 import { createAccountIdentity } from '../pages/account/identity';
 import { openPersonalDestination } from '../pages/account/content';
@@ -25,11 +16,9 @@ import { PageScroll } from './PageScroll';
 import { isLandscapePhone } from './layout';
 import { errorMessage } from '../error-messages';
 import { resolveText } from '../i18n';
-import { updateStatusCopy } from '../updates-flow';
 import type { Store } from '../store';
-import type { Updates } from '../updates';
 
-export function Mine(props: { store: Store; updates?: Updates }) {
+export function Mine(props: { store: Store }) {
   const identity = createAccountIdentity(props.store.account);
   const name = () =>
     identity.unready()
@@ -37,7 +26,6 @@ export function Mine(props: { store: Store; updates?: Updates }) {
       : identity.signedIn()
       ? identity.name() || t('account.identity.signedIn')
       : t('mobile.mine.signedOut');
-  const updateLabel = () => (props.updates ? updateStatusCopy(props.updates) : undefined);
   const avatar = () =>
     identity.signedIn()
       ? (identity.name()?.slice(0, 1) ?? t('mobile.mine.avatarFallback'))
@@ -55,7 +43,10 @@ export function Mine(props: { store: Store; updates?: Updates }) {
       accessibilityLabel={t(
         identity.signedIn() ? 'account.identity.signedIn' : 'account.signInButton',
       )}
-      onPress={() => props.store.accountPage(() => {})}
+      onPress={() => {
+        if (identity.signedIn()) props.store.accountPage(() => {});
+        else props.store.accountPage(() => {}, { openLogin: true });
+      }}
     />
   );
   const accountError = () => (
@@ -73,82 +64,61 @@ export function Mine(props: { store: Store; updates?: Updates }) {
     <View class='flex-row' style={{ gap: 10 }}>
       <MobileStatTile
         icon={Heart}
-        label={t('mobile.mine.favorites')}
-        value={String(props.store.favorites().length)}
+        label={t('favorites.title')}
+        value={props.store.library() ? String(props.store.favorites().length) : '—'}
         unit={t('mobile.mine.unit')}
         testID='mine-favorites'
         onPress={() => props.store.openLibrary('favorites')}
       />
       <MobileStatTile
         icon={Clock}
-        label={t('mobile.mine.watched')}
-        value={String(props.store.entries().length)}
+        label={t('history.title')}
+        value={props.store.library() ? String(props.store.entries().length) : '—'}
         unit={t('mobile.mine.unit')}
         testID='mine-history'
         onPress={() => props.store.openLibrary('history')}
       />
     </View>
   );
-  const personalRows = (compact: boolean) => (
+  const menuRows = (compact: boolean) => (
     <>
-      <MobileMenuRow
-        compact={compact}
-        icon={Calendar}
-        title={t('mobile.mine.reservations')}
-        testID='mine-reservations'
-        onPress={() => openPersonalDestination(props.store, 'reservations', () => {})}
-      />
-      <MobileMenuRow
-        compact={compact}
-        icon={Bell}
-        title={t('notifications.title')}
-        divided
-        testID='mine-notifications'
-        onPress={() => openPersonalDestination(props.store, 'notifications', () => {})}
-      />
-      <MobileMenuRow
-        compact={compact}
-        icon={Shield}
-        title={t('mobile.mine.accountPrivacy')}
-        divided
-        testID='mine-account-privacy'
-        onPress={() => props.store.accountPage(() => {})}
-      />
+      <If when={identity.signedIn()}>
+        <MobileMenuRow
+          compact={compact}
+          icon={Bell}
+          title={t('notifications.title')}
+          testID='mine-notifications'
+          onPress={() => {
+            props.store.noteFocusIntent();
+            openPersonalDestination(props.store, 'notifications', () => {});
+            props.store.restoreFocus();
+          }}
+        />
+      </If>
       <MobileMenuRow
         compact={compact}
         icon={TrendingUp}
         title={t('mobile.mine.watchStats')}
-        divided
+        divided={identity.signedIn()}
         testID='mine-stats'
         onPress={() => props.store.openStats()}
       />
-    </>
-  );
-  const settingsRows = (compact: boolean) => (
-    <>
       <MobileMenuRow
         compact={compact}
         icon={Settings}
         title={t('settings.title')}
+        divided
         testID='mine-settings'
         onPress={() => props.store.settingsPage()}
       />
-      <If when={!!props.updates}>
-        <MobileMenuRow
-          compact={compact}
-          icon={Download}
-          title={t('mobile.mine.checkUpdate')}
-          subtitle={t('mobile.mine.checkUpdateSub', {
-            version: props.updates?.version() || appInfo().version || '',
-          })}
-          value={updateLabel()}
-          divided
-          testID='mine-check-update'
-          onPress={() => {
-            if (props.updates) void props.updates.check().catch(() => {});
-          }}
-        />
-      </If>
+      <MobileMenuRow
+        compact={compact}
+        icon={Info}
+        title={t('mobile.settings.aboutLinks')}
+        divided
+        testID='mine-about'
+        onPress={() => props.store.settingsPage(() => {}, 'about')}
+      />
     </>
   );
   const landscapeLayout = () => (
@@ -161,9 +131,15 @@ export function Mine(props: { store: Store; updates?: Updates }) {
           {accountError()}
         </View>
         <View class='min-w-0' style={{ flex: 1.08 }}>
-          <MobileCardGroup>
-            {personalRows(true)}
-            {settingsRows(true)}
+          <MobileCardGroup
+            style={{
+              borderWidth: 0,
+              borderRadius: 0,
+              backgroundColor: 'transparent',
+              boxShadow: [],
+            }}
+          >
+            {menuRows(true)}
           </MobileCardGroup>
         </View>
       </View>
@@ -175,16 +151,20 @@ export function Mine(props: { store: Store; updates?: Updates }) {
       {accountCard()}
       {accountError()}
       {stats()}
-      <MobileCardGroup>{personalRows(false)}</MobileCardGroup>
-      <MobileCardGroup>{settingsRows(false)}</MobileCardGroup>
+      <MobileCardGroup
+        style={{
+          borderWidth: 0,
+          borderRadius: 0,
+          backgroundColor: 'transparent',
+          boxShadow: [],
+        }}
+      >
+        {menuRows(false)}
+      </MobileCardGroup>
     </>
   );
   return (
-    <PageScroll
-      testID='mine-scroll'
-      rail
-      gap={isLandscapePhone() ? 12 : 16}
-    >
+    <PageScroll testID='mine-scroll' rail gap={isLandscapePhone() ? 12 : 16}>
       <If when={isLandscapePhone()} else={portraitLayout()}>
         {() => landscapeLayout()}
       </If>

@@ -13,13 +13,14 @@ import {
   ThemeScope,
   Tooltip,
 } from 'nsh-ui';
-import { controlMetrics, space, useErrorToast } from '../../../ui/src/index';
+import { controlMetrics, space, useErrorToast } from '../../../ui/src/desktop';
 import { Icon } from 'nsh-icon';
 import { Globe, SunMoon, User } from 'nsh-icon-lucide';
-import { signal, token, View, type ViewRef } from 'nsh';
+import { cleanup, signal, token, View, type ViewRef } from 'nsh';
 
 import { ACCOUNT_AVATAR_SIZE } from './sidebar-metrics';
-import { desktopSidebarGutter, desktopSidebarWidth } from '../shell/ContentColumn';
+import { desktopSidebarGutter, desktopSidebarWidth } from './ContentColumn';
+import { useDesktopPresentation } from './presentation';
 import { languageOptions, themeOptions } from '../pages/settings/content';
 import { errorMessage } from '../error-messages';
 import { resolveText } from '../i18n';
@@ -33,6 +34,7 @@ import type { LanguagePreference } from '../i18n';
  * left axis, the label follows it, and the trailing chevron names the menu affordance.
  */
 export function AccountButton(props: { store: Store }) {
+  const presentation = useDesktopPresentation();
   const account = () => props.store.account();
   const profile = () => account()?.profile;
   const signedIn = () => account()?.logged_in === true;
@@ -50,6 +52,11 @@ export function AccountButton(props: { store: Store }) {
     }
   };
   let source: ViewRef | undefined;
+  let releasePrimary: (() => void) | undefined;
+  cleanup(() => {
+    releasePrimary?.();
+    source = undefined;
+  });
   return (
     <ThemeScope
       tokens={{ 'link-hover-underline': 0 }}
@@ -91,7 +98,8 @@ export function AccountButton(props: { store: Store }) {
             accessibilityState={{ current: current() ? 'page' : undefined }}
             ref={(ref) => {
               source = ref;
-              props.store.primaryRef('settings', ref);
+              releasePrimary?.();
+              releasePrimary = presentation.primaryRef('settings', ref);
             }}
           >
             <View

@@ -7,7 +7,7 @@ export function registerMobileNavigationTests() {
   test('mobile navigation returns secondary destinations to their parent tab', () => {
     let section: Section = 'rankings';
     let searchSource: Section = 'discover';
-    const restore = () => {};
+    const restore = { navigationSource: true as const };
     const context: BackContext = {
       routes: () => [{ name: 'browse' }] as Route[],
       section: () => section,

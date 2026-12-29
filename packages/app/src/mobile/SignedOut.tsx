@@ -29,7 +29,7 @@ export function MobileSignedOut(props: {
       actionLabel={t('account.signInButton')}
       actionTestID={props.loginTestID}
       minHeight={props.minHeight}
-      onAction={() => props.store.accountPage(() => {}, { openLogin: true })}
+      onAction={() => props.store.accountLoginPage()}
       testID={props.testID}
     />
   );

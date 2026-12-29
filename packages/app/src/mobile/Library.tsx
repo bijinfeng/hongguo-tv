@@ -10,8 +10,9 @@ import {
   Heart,
   Play,
 } from 'nsh-icon-lucide';
-import { Notice } from '../../../ui/src/index';
+
 import {
+  ConfirmDialog,
   MOBILE_PILL,
   MOBILE_RADIUS,
   MobileButton,
@@ -25,8 +26,10 @@ import {
   MobileListRow,
   MobilePosterCard,
   MobileSectionTabs,
+  MobileSegmented,
   MobileText,
   MobileTextButton,
+  Notice,
 } from '../../../ui/src/mobile';
 import { MobileSignedOut } from './SignedOut';
 import { isLandscapePhone } from './layout';
@@ -34,15 +37,9 @@ import { dramaTitle } from '../content-labels';
 import { playbackTime } from '../format';
 import { errorMessage } from '../error-messages';
 import { resolveText } from '../i18n';
-import { LibrarySyncNotice } from '../LibrarySyncNotice';
-import {
-  createHistoryPageState,
-  HistoryConfirmation,
-  historyItemTestID,
-  historyLabel,
-  HistoryOperation,
-  type LibraryItem,
-} from '../pages/History';
+import { LibrarySyncNotice } from './LibrarySyncNotice';
+import { createHistoryPageState, HistoryConfirmation, HistoryOperation } from './history-state';
+import { historyItemTestID, historyLabel, type LibraryItem } from '../pages/History';
 import { followCaption } from '../pages/Following';
 import {
   reservationItemId,
@@ -52,6 +49,7 @@ import {
 import { PageScroll } from './PageScroll';
 import { MobileProviderFilter } from './ProviderFilter';
 import type { Store } from '../store';
+import { useMobilePresentation } from './presentation';
 
 type LibraryTab = 'history' | 'favorites' | 'following' | 'reservations';
 
@@ -185,12 +183,15 @@ function ManageRow(props: {
 }
 
 export function Library(props: { store: Store }) {
+  const presentation = useMobilePresentation();
   const page = createHistoryPageState(props);
   const gridWidth = signal(0);
   const otherManaging = signal(false);
+  const reservationMode = signal<'upcoming' | 'online'>('upcoming');
   const followingSelected = signal<ReadonlySet<string>>(new Set());
   const reservationSelected = signal<ReadonlySet<string>>(new Set());
   const batchBusy = signal(false);
+  const confirmCancel = signal<'following' | 'reservations' | undefined>(undefined);
   const landscape = () => isLandscapePhone();
   const favoriteColumns = () => landscape() ? 4 : 2;
   const favoriteWidth = () => {
@@ -200,7 +201,7 @@ export function Library(props: { store: Store }) {
   };
   const emptyHeight = () => landscape() ? 292 : undefined;
   const entries = () => page.entries();
-  const tab = () => props.store.mobileLibraryTab() as LibraryTab;
+  const tab = () => presentation.libraryTab() as LibraryTab;
   const historyTab = () => tab() === 'history';
   const favoritesTab = () => tab() === 'favorites';
   const followingTab = () => tab() === 'following';
@@ -212,8 +213,10 @@ export function Library(props: { store: Store }) {
       : undefined;
   const signedIn = () => props.store.account()?.logged_in === true;
   const followItems = () => props.store.follow.snapshot()?.items ?? [];
+  const allReservationItems = () => props.store.reservations.snapshot()?.items ?? [];
+  const upcomingReservations = () => allReservationItems().filter((item) => !item.online);
   const reservationItems = () =>
-    (props.store.reservations.snapshot()?.items ?? []).filter((item) => !item.online);
+    allReservationItems().filter((item) => item.online === (reservationMode() === 'online'));
   const reservationPending = (
     item: typeof reservationItems extends () => (infer T)[] ? T : never,
   ) =>
@@ -226,13 +229,15 @@ export function Library(props: { store: Store }) {
       ? page.enabled() && (manageActive() || entries().length > 0)
       : signedIn()
         && (manageActive()
-          || (followingTab() ? followItems().length > 0 : reservationItems().length > 0));
+          || (followingTab()
+            ? followItems().length > 0
+            : reservationMode() === 'upcoming' && upcomingReservations().length > 0));
   const selectedFollowing = () => {
     const ids = new Set(followItems().map((item) => item.series_id));
     return new Set([...followingSelected()].filter((id) => ids.has(id)));
   };
   const selectedReservations = () => {
-    const ids = new Set(reservationItems().map(reservationItemId));
+    const ids = new Set(upcomingReservations().map(reservationItemId));
     return new Set([...reservationSelected()].filter((id) => ids.has(id)));
   };
   const selectedIds = () =>
@@ -246,7 +251,7 @@ export function Library(props: { store: Store }) {
       ? page.availableIds()
       : followingTab()
       ? followItems().map((item) => item.series_id)
-      : reservationItems().map(reservationItemId);
+      : upcomingReservations().map(reservationItemId);
   const allSelected = () =>
     availableIds().length > 0 && selectedIds().length === availableIds().length;
   const select = (id: string, checked: boolean) => {
@@ -288,19 +293,28 @@ export function Library(props: { store: Store }) {
     reservationSelected.set(new Set());
     otherManaging.set(false);
     if (libraryTabs() && page.managing()) void page.toggleManaging();
-    props.store.setMobileLibraryTab(next);
+    if (next === 'reservations') reservationMode.set('upcoming');
+    presentation.setLibraryTab(next);
     if ((next === 'history' || next === 'favorites') && page.category() !== next) {
       page.changeKind(next);
     }
+  };
+  const changeReservationMode = (value: string) => {
+    const next = value === 'online' ? 'online' : 'upcoming';
+    if (next === reservationMode()) return;
+    props.store.noteFocusIntent();
+    otherManaging.set(false);
+    reservationSelected.set(new Set());
+    reservationMode.set(next);
   };
   // Real weekly summary for the history tab: the same device statistics the Stats page owns.
   effect(() => {
     if (historyTab() && page.present()) void props.store.watchStatistics.ensure();
   });
   effect(() => {
-    props.store.setLibraryManaging(manageActive() && page.present());
+    presentation.setLibraryManaging(manageActive() && page.present());
   });
-  cleanup(() => props.store.setLibraryManaging(false));
+  cleanup(() => presentation.setLibraryManaging(false));
   const weekDays = () => {
     const snapshot = props.store.watchStatistics.snapshot();
     const values = new Map((snapshot?.days ?? []).map((day) => [day.day, day.duration_ms]));
@@ -582,15 +596,17 @@ export function Library(props: { store: Store }) {
                   cover={cover()}
                   onPress={item().drama ? () => props.store.open(item().drama!) : undefined}
                   trailing={
-                    <MobileIconButton
-                      icon={ChevronRight}
-                      label={t('library.action.viewDetails')}
-                      variant='accent'
+                    <MobileButton
+                      variant='outline'
                       size='sm'
-                      testID={`following-open-${item().series_id}`}
-                      disabled={!item().drama}
+                      label={t('following.action.unfollow')}
+                      testID={`following-cancel-${item().series_id}`}
+                      disabled={props.store.follow.busy() || props.store.follow.stale()
+                        || !props.store.follow.snapshot()}
+                      loading={props.store.follow.mutation()?.series_id === item().series_id
+                        && props.store.follow.mutation()?.state === 'pending'}
                       onPress={() => {
-                        if (item().drama) props.store.open(item().drama!);
+                        void props.store.follow.set(item().series_id, false).catch(() => {});
                       }}
                     />
                   }
@@ -646,15 +662,29 @@ export function Library(props: { store: Store }) {
           retry={() => void props.store.reservations.retry()}
         />
       </If>
-      <If when={signedIn() && !!props.store.reservations.snapshot() && !reservationItems().length}>
+      <If
+        when={signedIn() && !!props.store.reservations.snapshot() && !reservationItems().length}
+      >
         <MobileEmpty
           icon={CalendarIcon}
-          title={t('mobile.library.emptyReservationsTitle')}
-          description={t('mobile.library.emptyReservationsText')}
-          actionLabel={t('mobile.library.goDiscover')}
+          title={t(
+            reservationMode() === 'online'
+              ? 'mobile.library.emptyOnlineReservationsTitle'
+              : 'mobile.library.emptyReservationsTitle',
+          )}
+          description={t(
+            reservationMode() === 'online'
+              ? 'mobile.library.emptyOnlineReservationsText'
+              : 'mobile.library.emptyReservationsText',
+          )}
+          actionLabel={reservationMode() === 'upcoming'
+            ? t('mobile.library.goDiscover')
+            : undefined}
           onAction={() => props.store.navigate('discover')}
           minHeight={emptyHeight()}
-          testID='library-reservations-empty'
+          testID={reservationMode() === 'online'
+            ? 'library-online-reservations-empty'
+            : 'library-reservations-empty'}
         />
       </If>
       <If when={reservationItems().length > 0}>
@@ -673,30 +703,37 @@ export function Library(props: { store: Store }) {
                   meta={reservationPublishLabel(item())}
                   cover={cover()}
                   onPress={item().drama ? () => props.store.open(item().drama!) : undefined}
-                  trailing={
-                    <If when={!!item().reservation_id}>
-                      <MobileButton
-                        variant='outline'
-                        size='sm'
-                        label={t('mobile.calendar.reserved')}
-                        testID={`reservations-cancel-${id()}`}
-                        disabled={props.store.reservations.loading()
-                          || props.store.reservations.busy()
-                          || props.store.reservations.stale()}
-                        loading={reservationPending(item())}
-                        style={{
-                          backgroundColor: mobileColor('secondary'),
-                          borderColor: 'transparent',
-                        }}
-                        onPress={() =>
-                          void props.store.reservations.set(reservationItemTarget(item()), false)}
+                  trailing={reservationMode() === 'online'
+                    ? (
+                      <Icon
+                        icon={ChevronRight}
+                        size={16}
+                        class='text-muted-foreground'
                       />
-                    </If>
-                  }
+                    )
+                    : (
+                      <If when={!!item().reservation_id}>
+                        <MobileButton
+                          variant='outline'
+                          size='sm'
+                          label={t('reminders.action.cancel')}
+                          testID={`reservations-cancel-${id()}`}
+                          disabled={props.store.reservations.loading()
+                            || props.store.reservations.busy()
+                            || props.store.reservations.stale()}
+                          loading={reservationPending(item())}
+                          onPress={() =>
+                            void props.store.reservations.set(reservationItemTarget(item()), false)}
+                        />
+                      </If>
+                    )}
                 />
               );
               return (
-                <If when={otherManaging()} else={normalRow}>
+                <If
+                  when={otherManaging() && reservationMode() === 'upcoming'}
+                  else={normalRow}
+                >
                   <SelectRow
                     divided={reservationItems().indexOf(item()) > 0}
                     testID={`library-reservation-${id()}`}
@@ -717,17 +754,26 @@ export function Library(props: { store: Store }) {
   );
 
   const selectedCount = () => selectedIds().length;
-  const removeSelected = async () => {
+  const removeSelected = () => {
     if (libraryTabs()) {
       page.removeSelected();
       return;
     }
     if (batchBusy() || !selectedIds().length) return;
     props.store.noteFocusIntent();
+    confirmCancel.set(followingTab() ? 'following' : 'reservations');
+  };
+  const confirmRemoveSelected = async () => {
+    const kind = confirmCancel();
+    const ids = selectedIds();
+    if (!kind || batchBusy() || !ids.length) {
+      confirmCancel.set(undefined);
+      return;
+    }
     batchBusy.set(true);
     try {
-      if (followingTab()) {
-        for (const id of selectedIds()) {
+      if (kind === 'following') {
+        for (const id of ids) {
           await props.store.follow.set(id, false);
           if (followItems().some((item) => item.series_id === id)) break;
           if (props.store.follow.stale() || props.store.follow.mutation()) break;
@@ -735,26 +781,34 @@ export function Library(props: { store: Store }) {
         followingSelected.set(new Set());
         if (!followItems().length) otherManaging.set(false);
       } else {
-        for (const id of selectedIds()) {
-          const item = reservationItems().find((entry) => reservationItemId(entry) === id);
+        for (const id of ids) {
+          const item = allReservationItems().find((entry) => reservationItemId(entry) === id);
           if (!item) break;
           await props.store.reservations.set(reservationItemTarget(item), false);
-          if (reservationItems().some((entry) => reservationItemId(entry) === id)) break;
+          if (allReservationItems().some((entry) => reservationItemId(entry) === id)) break;
           if (props.store.reservations.stale() || props.store.reservations.mutation()) break;
         }
         reservationSelected.set(new Set());
-        if (!reservationItems().length) otherManaging.set(false);
+        if (!upcomingReservations().length) otherManaging.set(false);
       }
     } finally {
       batchBusy.set(false);
+      confirmCancel.set(undefined);
     }
   };
+  const deleteLabel = () =>
+    followingTab()
+      ? t('following.action.unfollow')
+      : reservationsTab()
+      ? t('reminders.action.cancel')
+      : t('mobile.library.delete');
   return (
     <View class='flex-1 min-h-0'>
       <PageScroll
         testID='history-page'
         rail
         gap={landscape() ? 12 : 22}
+        bottomInset={landscape() && manageActive() ? 72 : 0}
         onScrollSettled={page.captureAnchor}
       >
         <If
@@ -804,6 +858,26 @@ export function Library(props: { store: Store }) {
               />
             </If>
           </View>
+        </If>
+        <If when={reservationsTab() && signedIn()}>
+          <MobileSegmented
+            accessibilityLabel={t('mobile.library.reservationMode')}
+            testID='library-reservation-mode'
+            value={reservationMode()}
+            onChange={changeReservationMode}
+            options={[
+              {
+                value: 'upcoming',
+                label: t('reminders.mode.upcoming'),
+                testID: 'library-reservation-mode-upcoming',
+              },
+              {
+                value: 'online',
+                label: t('reminders.mode.online'),
+                testID: 'library-reservation-mode-online',
+              },
+            ]}
+          />
         </If>
         <If when={libraryTabs()}>
           <If when={page.providerOptions().length > 1}>
@@ -864,7 +938,7 @@ export function Library(props: { store: Store }) {
             <MobileButton
               variant='accent'
               size='sm'
-              label={t('mobile.library.delete')}
+              label={deleteLabel()}
               testID='history-delete-selected'
               loading={batchBusy()}
               disabled={!selectedCount()}
@@ -874,6 +948,25 @@ export function Library(props: { store: Store }) {
           </MobileGlass>
         </View>
       </If>
+      <ConfirmDialog
+        open={!!confirmCancel()}
+        testID='library-batch-confirm'
+        destructive
+        title={confirmCancel() === 'following'
+          ? t('mobile.library.confirmUnfollowTitle', { count: selectedCount() })
+          : t('mobile.library.confirmReservationsTitle', { count: selectedCount() })}
+        description={confirmCancel() === 'following'
+          ? t('mobile.library.confirmUnfollowDescription')
+          : t('mobile.library.confirmReservationsDescription')}
+        confirmLabel={confirmCancel() === 'following'
+          ? t('following.action.unfollow')
+          : t('reminders.action.cancel')}
+        pending={batchBusy()}
+        onOpenChange={({ open }) => {
+          if (!open && !batchBusy()) confirmCancel.set(undefined);
+        }}
+        onConfirm={() => void confirmRemoveSelected()}
+      />
     </View>
   );
 }

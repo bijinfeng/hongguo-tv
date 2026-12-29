@@ -52,13 +52,13 @@ export const MOBILE_ICON = {
   xxl: 24,
 } as const;
 
-/** Bottom navigation capsule geometry: 58 high, 22 side, 28 bottom, max 388 wide. */
+/** Bottom navigation geometry: compact 52 high, 18 side, 20 bottom, max 388 wide. */
 export const MOBILE_NAV = {
-  side: 22,
-  bottom: 28,
-  padding: 5,
-  gap: 2,
-  icon: 21,
+  side: 18,
+  bottom: 20,
+  padding: 6,
+  gap: 0,
+  icon: 19,
 } as const;
 
 export const MOBILE_GLASS_BACKDROP = 'blur(24px) saturate(1.6)';
@@ -181,9 +181,9 @@ export function mobileCardStyle(options: { radius?: number } = {}): ViewStyle {
     borderRadius: options.radius ?? MOBILE_RADIUS.card,
     backgroundColor: mobileColor('card'),
     borderWidth: 1,
-    borderColor: mobileColor('border'),
+    borderColor: mobileColor('divider-subtle'),
     boxShadow: [
-      { x: 0, y: 12, blur: 28, spread: -16, color: mobileColor('mobile-card-shadow') },
+      { x: 0, y: 8, blur: 22, spread: -14, color: mobileColor('mobile-card-shadow') },
       { x: 0, y: 1, blur: 2, color: mobileColor('mobile-card-shadow-soft') },
     ],
   };
@@ -202,12 +202,13 @@ export function mobileMediaChipStyle(): ViewStyle {
       backdropFilter: 'blur(16px) saturate(1.6)',
     };
   }
+  const opaque = tier === 'opaque';
   return {
     borderRadius: MOBILE_PILL,
     borderCurve: 'circular',
     borderWidth: 1,
-    borderColor: mobileColor('mobile-glass-border'),
-    backgroundColor: mobileColor('mobile-glass-tint'),
-    backdropFilter: 'blur(16px) saturate(1.6)',
+    borderColor: mobileColor(opaque ? 'cinema-active' : 'mobile-glass-border'),
+    backgroundColor: mobileColor(opaque ? 'cinema-control' : 'mobile-glass-tint'),
+    ...(opaque ? {} : { backdropFilter: 'blur(16px) saturate(1.6)' }),
   };
 }

@@ -1,20 +1,15 @@
 import { fontScale, List, signal, View } from 'nsh';
-import {
-  compactPosterWidth,
-  posterCoverHeight,
-  space,
-  textLineHeight,
-} from '../../../ui/src/index';
-import { tvColumns } from '../shell/tv-layout';
-import { measureLaneTarget } from '../pages/collection/lane-target';
+import { compactPosterWidth, posterCoverHeight, space, textLineHeight } from '../../../ui/src/tv';
+import { tvColumns } from './layout';
+import { measureLaneTarget } from './lane-target';
 import {
   type CollectionProps,
   CollectionRow,
   CollectionViewport,
   createCollectionState,
-} from '../pages/collection/state';
+} from './collection-state';
 
-import type { BrowsePagination } from '../browse-pagination';
+import type { BrowsePagination } from './browse-pagination';
 
 export interface TvPosterCollectionProps extends CollectionProps {
   /** TV lays more results in fewer, wider cards so an answer stays readable across the room. */
@@ -30,8 +25,8 @@ export interface TvPosterCollectionProps extends CollectionProps {
 
 /**
  * TV's own scrolling lane: a poster grid or a horizontal shelf that the remote scrolls inside its
- * frame, so the chrome above it stays put. Identity, the reading anchor and focus recovery are
- * the shared collection's; this view owns the lane's geometry, its scrolling and its cursor.
+ * frame, so the chrome above it stays put. The TV collection state owns identity, the reading anchor
+ * and focus recovery; this view owns the lane's geometry, its scrolling and its cursor.
  */
 export function PosterCollection(props: TvPosterCollectionProps) {
   return (

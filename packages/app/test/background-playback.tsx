@@ -7,7 +7,8 @@ export function registerBackgroundPlaybackTests(preview: string, mode: TestMode)
   const { shared } = hostTests(mode);
   const start = async (
     options: {
-      target?: 'desktop' | 'tv';
+      target?: 'desktop' | 'tv' | 'mobile';
+      sessionOnly?: boolean;
       supported?: boolean;
       enabled?: boolean;
       autoplayNext?: boolean;
@@ -37,6 +38,30 @@ export function registerBackgroundPlaybackTests(preview: string, mode: TestMode)
   };
   const calls = (app: Awaited<ReturnType<typeof open>>) =>
     app.texts().find((value) => value.startsWith('prepare:'));
+
+  shared('playback lifecycle pause stops the session without a product input handler', async () => {
+    const app = await start({ target: 'mobile', sessionOnly: true });
+    expect(app.texts().includes('playing')).toBe(true);
+    await app.press('id:background-progress');
+    await app.press('id:background-progress');
+    await app.press('id:background-update');
+    await app.waitFor('text:update:ready');
+    expect(app.texts().includes('paused')).toBe(true);
+    expect(app.texts().some((value) => value.includes('"position":20'))).toBe(true);
+    await app.press('id:background-end');
+    await app.wait(200);
+    expect(calls(app)).toBe('prepare:456');
+  });
+
+  shared('playback lifecycle pause cancels pending automatic media recovery', async () => {
+    const app = await start({ target: 'mobile', sessionOnly: true });
+    await app.press('id:background-recoverable-error');
+    await app.press('id:background-update');
+    await app.waitFor('text:update:ready');
+    await app.wait(2000);
+    expect(calls(app)).toBe('prepare:456');
+    expect(app.texts().includes('paused')).toBe(true);
+  });
 
   shared(
     'player buffering intent retains media in background without fabricated checkpoints',

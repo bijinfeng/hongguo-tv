@@ -1,8 +1,8 @@
 import { t } from 'nsh/i18n';
 import { Select } from 'nsh-ui';
-import { SettingsDivider, SettingsRow, SettingsToggleRow } from '../../../../ui/src/index';
+import { SettingsDivider, SettingsRow, SettingsToggleRow } from '../../../../ui/src/desktop';
 import { updateContentTimingOptions } from '../../pages/settings/content';
-import { UpdateInlineFacts } from '../../pages/updates/UpdateInline';
+import { UpdateInlineFacts } from '../UpdateInline';
 
 import type { UpdateContentTiming } from '../../settings';
 import type { Store } from '../../store';
@@ -42,7 +42,6 @@ export function SettingsUpdates(props: { store: Store; updates: Updates }) {
         testID='settings-auto-updates'
         checked={settings.autoUpdate()}
         disabled={!settings.loaded()}
-        tv={false}
         onChange={(checked) => settings.setAutoUpdate(checked)}
         error={settings.failedKey() === 'autoUpdate'
           ? settings.error()

@@ -1,14 +1,16 @@
 import { Image, signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Film } from 'nsh-icon-lucide';
-import { ExpandableText, Notice } from '../../../ui/src/index';
+
 import {
+  ExpandableText,
   MOBILE_RADIUS,
   mobileCardStyle,
   mobileColor,
   MobileEmpty,
   MobilePosterCard,
   MobileText,
+  Notice,
 } from '../../../ui/src/mobile';
 import { type ActorPageProps, createActorPageState } from '../pages/actor/state';
 import { dramaTitle } from '../content-labels';
@@ -29,9 +31,9 @@ export function Actor(props: ActorPageProps) {
     <PageScroll testID='actor-works'>
       <MobilePageHeader
         store={props.store}
-        title={page.name()}
         testID='actor'
         backTestID='actor-back'
+        active={props.active}
       />
       <View
         testID='actor-profile'
@@ -122,7 +124,11 @@ export function Actor(props: ActorPageProps) {
                   ? t('episode.count', { count: drama().episode_count ?? 0 })
                   : undefined}
                 testID={`drama-${drama().series_id}`}
-                onPress={() => page.open(drama(), () => {})}
+                onPress={() => {
+                  if (!page.active()) return;
+                  props.store.noteFocusIntent();
+                  page.open(drama(), () => {});
+                }}
               />
             )}
           </Each>

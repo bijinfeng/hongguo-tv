@@ -1,6 +1,6 @@
 import { expect, test } from 'nsh/test';
 import { collectionTargetVisible } from '../../src/collection-visibility';
-import { type TvCollectionKind, tvGridColumns } from '../../src/shell/tv-layout-metrics';
+import { type TvCollectionKind, tvGridColumns } from '../../src/tv/layout-metrics';
 
 export function registerTvLayoutTests() {
   test('return focus accepts a viewport-filling large row while rejecting clipped ordinary rows', () => {

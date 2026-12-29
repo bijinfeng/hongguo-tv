@@ -1,5 +1,5 @@
 import { type JSX, View } from 'nsh';
-import { tvSpace } from '../../../ui/src/index';
+import { tvSpace } from '../../../ui/src/tv';
 
 /**
  * TV's bounded page frame. A remote moves focus between lanes rather than dragging a page, so a

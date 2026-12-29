@@ -1,7 +1,7 @@
 import { Logo, space } from '../../../ui/src/index';
 import { type ImageAsset, View } from 'nsh';
-import { SearchForm } from '../SearchForm';
-import { desktopSidebarWidth } from '../shell/ContentColumn';
+import { SearchForm } from './SearchForm';
+import { desktopSidebarWidth } from './ContentColumn';
 import { titleBarContentInset } from './TitleBar';
 
 import type { Store } from '../store';

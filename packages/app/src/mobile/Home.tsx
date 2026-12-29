@@ -1,9 +1,9 @@
 import { fontScale, Scroll, signal, View, windowSize } from 'nsh';
 import { t } from 'nsh/i18n';
 import { RefreshCw } from 'nsh-icon-lucide';
-import { Notice } from '../../../ui/src/index';
+
 import {
-  MobileBrand,
+  mobileCardStyle,
   MobileChoiceChips,
   MobileContinueCard,
   MobileHeroCard,
@@ -13,11 +13,16 @@ import {
   MobileSectionHeading,
   MobileSectionTabs,
   MobileText,
+  Notice,
 } from '../../../ui/src/mobile';
-import { BrowsePaginationTail } from '../LoadMore';
-import { browsePagination } from '../browse-pagination';
-import { CatalogFailure, createHomeCatalogSection } from '../pages/home/CatalogSection';
-import { ContinueFailure, createContinueRail } from '../pages/home/ContinueSection';
+import { BrowsePaginationTail } from './LoadMore';
+import { browsePagination } from './browse-pagination';
+import {
+  CatalogFailure,
+  ContinueFailure,
+  createContinueRail,
+  createHomeCatalogSection,
+} from './home-state';
 import { dramaIdentity } from '../content-identity';
 import { dramaTitle } from '../content-labels';
 import type { LibraryItem } from '../pages/History';
@@ -170,19 +175,36 @@ export function Home(props: { store: Store }) {
       focusGuard={props.store.focusGuard}
     />
   );
+  const catalogLoading = (landscapeMode: boolean) => (
+    <If when={section.blank()}>
+      <View
+        testID='home-catalog-loading'
+        style={[
+          mobileCardStyle({ radius: landscapeMode ? 22 : 26 }),
+          {
+            height: landscapeMode ? 292 : 250,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+        ]}
+      >
+        <MobileText role='body' tone='muted'>{t('browse.loading')}</MobileText>
+      </View>
+    </If>
+  );
+  const homeSearch = (compact: boolean) => (
+    <MobileSearchPill
+      quiet
+      compact={compact}
+      testID='mobile-search'
+      placeholder={t('mobile.search.placeholder')}
+      onPress={() => props.store.openSearch()}
+    />
+  );
   const landscapeLayout = () => (
     <>
-      <View class='flex-row items-center' style={{ gap: 14, height: 44 }}>
-        <MobileBrand name={t('mobile.brand')} />
-        <View class='flex-1 min-w-0'>
-          <MobileSearchPill
-            compact
-            testID='mobile-search'
-            placeholder={t('mobile.search.placeholder')}
-            onPress={() => props.store.navigate('search')}
-          />
-        </View>
-      </View>
+      {homeSearch(true)}
+      {catalogLoading(true)}
       <View class='flex-row' style={{ gap: 14, height: 292 }}>
         <View class='min-w-0' style={{ flex: 1.42 }}>{heroRail(true)}</View>
         <View class='min-w-0' style={{ flex: 1, gap: 6 }}>
@@ -191,7 +213,10 @@ export function Home(props: { store: Store }) {
               <MobileSectionHeading
                 title={t('home.continue.title')}
                 actionLabel={t('mobile.home.all')}
-                onAction={rail.showAll}
+                onAction={() => {
+                  rail.showAll();
+                  props.store.restoreFocus();
+                }}
               />
               <View style={{ gap: 8 }}>
                 <Each
@@ -212,6 +237,7 @@ export function Home(props: { store: Store }) {
                   label={t('mobile.home.refresh')}
                   variant='plain'
                   size='sm'
+                  compact
                   testID='home-refresh'
                   onPress={refreshCatalog}
                 />
@@ -246,19 +272,18 @@ export function Home(props: { store: Store }) {
   );
   const portraitLayout = () => (
     <>
-      <MobileBrand name={t('mobile.brand')} />
-      <MobileSearchPill
-        testID='mobile-search'
-        placeholder={t('mobile.search.placeholder')}
-        onPress={() => props.store.navigate('search')}
-      />
+      {homeSearch(false)}
+      {catalogLoading(false)}
       {heroRail(false)}
       <If when={rail.status() === 'ready'}>
         <View style={{ gap: 10 }} testID='home-continue'>
           <MobileSectionHeading
             title={t('home.continue.title')}
             actionLabel={t('mobile.home.all')}
-            onAction={rail.showAll}
+            onAction={() => {
+              rail.showAll();
+              props.store.restoreFocus();
+            }}
           />
           <Scroll
             horizontal
@@ -301,6 +326,7 @@ export function Home(props: { store: Store }) {
             label={t('mobile.home.refresh')}
             variant='soft'
             size='sm'
+            compact
             testID='home-refresh'
             onPress={refreshCatalog}
           />

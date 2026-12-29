@@ -1,13 +1,13 @@
 import { t } from 'nsh/i18n';
 import { Button, Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-ui';
-import { FilterChoices, Notice, ProviderFilter, space, UiText } from '../../../ui/src/index';
+import { FilterChoices, Notice, ProviderFilter, space, UiText } from '../../../ui/src/desktop';
 import { Icon } from 'nsh-icon';
 import { View } from 'nsh';
 import { createDiscoverPage, discoverDimensions, DiscoverResults } from '../pages/Discover';
 import { POSTER_PAGE_ROW_GAP, PosterPage } from './PosterPage';
-import { PosterGridSkeleton } from '../shell/PosterGridSkeleton';
-import { BrowsePaginationTail } from '../LoadMore';
-import { scrollPagination } from '../browse-pagination';
+import { PosterGridSkeleton } from './PosterGridSkeleton';
+import { BrowsePaginationTail } from './LoadMore';
+import { bindBrowsePagination, scrollPagination } from './browse-pagination';
 
 import type { Store } from '../store';
 import { SearchX } from 'nsh-icon-lucide';
@@ -45,8 +45,16 @@ function DesktopFilters(props: { store: Store; page: ReturnType<typeof createDis
 /** Desktop discovery keeps filters and the full result grid in one parent page scroll. */
 export function Discover(props: { store: Store }) {
   const page = createDiscoverPage(props.store);
-  const scroll = scrollPagination(page.paging);
+  const paging = bindBrowsePagination(page.paging);
+  const scroll = scrollPagination(paging);
   const category = page.category;
+  const clearFilters = () => {
+    if (!props.store.activePage('discover')) return;
+    props.store.noteFocusIntent();
+    const valid = props.store.focusGuard();
+    page.clearFilters();
+    if (valid() && props.store.activePage('discover')) props.store.focusPrimary();
+  };
   const header = () => (
     <View style={{ gap: space('md') }}>
       <View class='flex-row flex-wrap items-center justify-between' style={{ gap: space('xs') }}>
@@ -89,7 +97,7 @@ export function Discover(props: { store: Store }) {
               <Button
                 variant='outline'
                 testID='category-clear'
-                onPress={page.clearFilters}
+                onPress={clearFilters}
                 accessibilityLabel={t('browse.clearFilters')}
               >
                 {t('browse.clearFilters')}
@@ -105,7 +113,7 @@ export function Discover(props: { store: Store }) {
   );
   const footer = () => (
     <BrowsePaginationTail
-      paging={page.paging}
+      paging={paging}
       testID='category-more'
       focusGuard={props.store.focusGuard}
     />

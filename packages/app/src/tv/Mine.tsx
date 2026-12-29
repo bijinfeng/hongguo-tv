@@ -9,7 +9,7 @@ import {
   tvFocusClass,
   tvSpace,
   UiText,
-} from '../../../ui/src/index';
+} from '../../../ui/src/tv';
 import {
   Bell,
   BellRing,
@@ -159,8 +159,11 @@ export function Mine(props: { store: Store }) {
                         }}
                         onFocus={bindings.onFocus}
                         onBlur={bindings.onBlur}
-                        onPress={() =>
-                          openPersonalDestination(props.store, destination().id, restore)}
+                        onPress={() => {
+                          props.store.noteFocusIntent();
+                          openPersonalDestination(props.store, destination().id, restore);
+                          props.store.restoreFocus();
+                        }}
                         accessibilityLabel={t(destination().labelKey)}
                       >
                         <View

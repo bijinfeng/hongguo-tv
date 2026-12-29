@@ -2,23 +2,19 @@ import { t } from 'nsh/i18n';
 import { Bell, BellRing, Bookmark, CalendarDays, Download, History } from 'nsh-icon-lucide';
 import { Scroll, View, type ViewRef } from 'nsh';
 import { Button } from 'nsh-ui';
-import { ActionRow, BackButton, Notice, space, UiText } from '../../../ui/src/index';
-import type { AccountLibraryState } from '../AccountLibrary';
+import { ActionRow, BackButton, Notice, space, UiText } from '../../../ui/src/desktop';
+import type { AccountLibraryState } from './account/parts';
 import {
   AccountCard,
   AccountImportDialog,
   AccountImportFeedback,
   AccountLibraryFailure,
-} from '../pages/account/card';
-import { createAccountPageState } from '../pages/account/page-state';
-import {
-  AccountIdentityAction,
-  type AccountIdentityActionProps,
-  AccountIdentitySubject,
-} from '../pages/account/identity';
+} from './account/parts';
+import { AccountIdentityAction, type AccountIdentityActionProps } from './account/parts';
+import { AccountIdentitySubject } from '../pages/account/identity';
 import { type AccountContentActions, accountContentLabels } from '../pages/account/content';
-import { LoginDialog } from './account/LoginDialog';
-import { desktopContentFrame } from '../shell/ContentColumn';
+import { createAccountPresentation, LoginDialog } from './account/LoginDialog';
+import { desktopContentFrame } from './ContentColumn';
 
 import type { Store } from '../store';
 
@@ -169,12 +165,11 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
 export function Account(props: {
   store: Store;
   openLogin?: boolean;
+  active?: () => boolean;
   openUpdates?: (restore: () => void) => void;
   openNotifications: () => void;
 }) {
-  const page = createAccountPageState(props);
-  let loginEntry: ViewRef | undefined;
-  let logoutEntry: ViewRef | undefined;
+  const page = createAccountPresentation(props);
   return (
     <View class='flex-1'>
       <Scroll
@@ -187,7 +182,6 @@ export function Account(props: {
             <BackButton
               testID='account-back'
               label={props.store.backLabel()}
-              target='desktop'
               onPress={props.store.back}
             />
             <UiText role='page'>{t('account.title')}</UiText>
@@ -195,12 +189,8 @@ export function Account(props: {
           <AccountIdentity
             identity={page.identity}
             busy={page.blocked()}
-            loginRef={(ref) => {
-              loginEntry = ref;
-            }}
-            logoutRef={(ref) => {
-              logoutEntry = ref;
-            }}
+            loginRef={page.loginRef}
+            logoutRef={page.logoutRef}
             onLogin={page.openLogin}
             onLogout={page.logout}
           />
@@ -225,7 +215,8 @@ export function Account(props: {
       </Scroll>
       <LoginDialog
         open={page.dialogOpen()}
-        onOpenChange={(open) => page.dialogOpen.set(open)}
+        onCancel={page.cancelLogin}
+        onDismiss={page.dismissLogin}
         view={page.view()}
         flow={page.flow}
         qrAllowed={page.qrAllowed()}
@@ -235,8 +226,7 @@ export function Account(props: {
         onRetry={() => {
           void page.refresh();
         }}
-        returnFocus={() =>
-          page.restoreLoginSource((signedIn) => (signedIn ? logoutEntry : loginEntry)?.focus())}
+        returnFocus={page.returnLoginFocus}
       />
     </View>
   );

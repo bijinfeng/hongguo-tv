@@ -1,9 +1,9 @@
 import { Input as OfficialInput, type InputRef } from 'nsh-ui';
 import { type InputHostProps } from 'nsh';
 import { t } from 'nsh/i18n';
-import { type ControlSize, tvFocusClass } from './foundation';
+import { type ControlSize } from './foundation';
 
-/** Shared application-search input; the caller supplies the current validation explanation. */
+/** Controlled application-search input; the caller supplies the current validation explanation. */
 export interface SearchInputProps {
   value: string;
   onChange: (value: string) => void;
@@ -15,8 +15,6 @@ export interface SearchInputProps {
   invalid?: boolean;
   description?: string;
   placeholder?: string;
-  /** TV focus is the field's own edge, with a caret; desktop keeps the official input state. */
-  tv?: boolean;
   onFocus?: () => void;
   onBlur?: () => void;
   onCompositionChange?: InputHostProps['onCompositionChange'];
@@ -40,7 +38,7 @@ export function SearchInput(props: SearchInputProps) {
       placeholder={props.placeholder ?? t('ui.search.placeholder')}
       accessibilityLabel={t('ui.search.inputLabel')}
       accessibilityDescription={props.description}
-      class={`flex-1 min-w-0 ${props.tv ? tvFocusClass('input') : ''}`}
+      class='flex-1 min-w-0'
     />
   );
 }

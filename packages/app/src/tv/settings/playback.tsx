@@ -8,13 +8,13 @@ import {
   SettingsToggleRow,
   tvFocusClass,
   tvSpace,
-} from '../../../../ui/src/index';
+} from '../../../../ui/src/tv';
 import {
   playbackQualityOptions,
   playbackRateOptions,
   playbackSeekStepOptions,
 } from '../../pages/settings/content';
-import { PlaybackShortcuts } from '../../pages/settings/playback-shortcuts';
+import { PlaybackShortcuts } from './playback-shortcuts';
 
 import type { Store } from '../../store';
 import {
@@ -47,7 +47,6 @@ export function SettingsPlayback(props: { store: Store }) {
           testID='settings-autoplay'
           checked={settings.autoplayNext()}
           disabled={!settings.loaded()}
-          tv
           onChange={(checked) => settings.setAutoplayNext(checked)}
           error={rowError('autoplayNext')}
           onRetry={settings.retry}
@@ -60,7 +59,6 @@ export function SettingsPlayback(props: { store: Store }) {
           testID='settings-autoplay-season'
           checked={settings.autoplayNextSeason()}
           disabled={!settings.loaded()}
-          tv
           onChange={(checked) => settings.setAutoplayNextSeason(checked)}
           error={rowError('autoplayNextSeason')}
           onRetry={settings.retry}
@@ -73,7 +71,6 @@ export function SettingsPlayback(props: { store: Store }) {
           testID='settings-remember'
           checked={settings.rememberPosition()}
           disabled={!settings.loaded()}
-          tv
           onChange={(checked) => settings.setRememberPosition(checked)}
           error={rowError('rememberPosition')}
           onRetry={settings.retry}
@@ -183,14 +180,13 @@ export function SettingsPlayback(props: { store: Store }) {
           testID='settings-remember-volume'
           checked={settings.rememberVolume()}
           disabled={!settings.loaded()}
-          tv
           onChange={(checked) => settings.setRememberVolume(checked)}
           error={rowError('rememberVolume')}
           onRetry={settings.retry}
           retryLabel={t('settings.action.retrySave')}
         />
       </SettingsSection>
-      <PlaybackShortcuts store={props.store} />
+      <PlaybackShortcuts />
     </View>
   );
 }

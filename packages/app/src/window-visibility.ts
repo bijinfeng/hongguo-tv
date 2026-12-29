@@ -17,9 +17,13 @@ export function windowVisible(lifecycle: string): boolean {
   return lifecycle !== 'background';
 }
 
-/** Keyboard/remote input and focus acquisition are valid only while the window has focus. */
-export function windowFocused(lifecycle: string): boolean {
-  return lifecycle === 'active';
+/** Native window flags, when available, must also permit keyboard/remote focus acquisition. */
+export function windowFocused(
+  lifecycle: string,
+  window?: WindowVisibilityState | null,
+): boolean {
+  return lifecycle === 'active' && window?.focused !== false && window?.visible !== false
+    && window?.minimized !== true;
 }
 
 /**

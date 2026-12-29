@@ -8,8 +8,8 @@
 
 | 边界       | 决策                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 页面与业务 | `packages/app` 共享业务、动作和页面状态；Desktop／TV 页面编排与输入布局按目标归属                                                          |
-| 基础组件   | 单一 `packages/ui` 拥有样式、主题、图标、动效与公共交互，不复制双端控制器                                                                  |
+| 页面与业务 | `packages/app` 共享业务模型与命令；Desktop／TV／Mobile 各自拥有页面树、导航呈现、输入状态与弹层生命周期                                    |
+| 基础组件   | `packages/ui` 共享中性控件、设计基础和确实一致的行为；差异化复合 UI 按端归属，不为统一 API 强行合并交互                                    |
 | 核心协议   | `crates/core` 只拥有 DTO、wire schema 和协议常量，不包含可执行逻辑；通用 SPI、校验与错误语义在 `crates/provider-runtime`，平台实现各自独立 |
 | 验收宿主   | Rust HTTP 适配层调用同一 core；`apps/harness` 承载真实 API 页面回归与浏览器证据，不是发行端                                                |
 | 原生       | Desktop mixed 与 Android/JNI 调用共享 native bridge；业务进程内运行，媒体字节不经 TSX 复制                                                 |
@@ -48,9 +48,13 @@ docs/                      按任务导航、契约与当前状态
 
 App／UI／Client 为源码依赖，harness→API 为网络调用，bridge→协议与实现 crate 为进程内调用。harness 注入 HTTP transport，原生入口打开生成的原生会话并注入结构化 native transport；adapter 共用 CoreClient 及错误／取消语义。原生媒体需要 URL 时只开放必要 loopback 媒体路由，业务调用不必绕回 HTTP。
 
-- `packages/app` 内部分层：共享状态与动作归 `src/shared/`，Desktop 页面编排归 `src/desktop/`，TV 页面编排归 `src/tv/`，Mobile 页面编排归 `src/mobile/`；仍含端型分支的 `src/pages/` 和混合文件按共享影响处理。页面组合官方控件与 `packages/ui` 业务组件。目标归属和 CI 分类以 [`boundaries.rs`](../tooling/xtask/src/boundaries.rs)、[`ci.rs`](../tooling/xtask/src/ci.rs) 为准。
-- 导航返回、根退出、搜索/日历/个人页回退、更新呈现和 suggestions 活跃范围由端型 `TargetPolicy` 决定；日历局部返回、播放器回退与 NavStack 弹栈仍是 store 的通用前置阶段。`src/navigation-policy.ts` 只定义中性上下文/决策与兼容工厂，`desktop/navigation.ts`／`tv/navigation.ts`／`mobile/navigation.ts` 提供生产策略；策略读取当前 getter，不持有端型布尔或渲染期快照。
+- `packages/app` 内部分层：共享业务状态、动作和请求控制器留在中性模块，Desktop／TV／Mobile 页面编排分别归 `src/desktop/`、`src/tv/`、`src/mobile/`。`src/pages/` 和 `src/shared/` 的路径名称本身不构成中性证明：它们只能承载领域模型、契约、被动显示或确实一致的机制，不承接目标端页面树和交互生命周期。页面组合官方控件与对应目标的 `packages/ui` 控件。目标归属和 CI 分类以 [`boundaries.rs`](../tooling/xtask/src/boundaries.rs)、[`ci.rs`](../tooling/xtask/src/ci.rs) 为准。
+- 导航语义由显式注入的 `TargetPolicy` 决定，`src/navigation-policy.ts` 只定义上下文、决策与通用前置顺序，不保留按产品身份分派的兼容工厂。三端 `navigation.ts` 创建唯一业务 store；各端 `presentation.ts` 拥有宿主焦点、refs、实际来源登记、延迟恢复、退出／更新弹层及移动页签。store 仅持有不透明来源令牌与路由／意图围栏，并通过语义端口请求呈现动作。
 - 生产入口分别以相对路径导入 `packages/app/src/desktop/index`／`packages/app/src/tv/index`／`packages/app/src/mobile/index`，各自拥有 App 和路由映射；根出口仅提供中性 API，不重导出端型页面。共享 AppRoot／NativeApp 拥有单次挂载的业务与 Core 生命周期，通过 renderer 注入端型视图；测试与交互预览按目标导入对应入口。目标层可依赖 shared，shared 不可反向依赖目标层，各目标不可互相依赖。
+- 业务 controller 只暴露可响应的数据、验证后的命令和生命周期契约，不持有目标 JSX、视图 refs、手势／按键绑定、布局测量和弹层开关。目标 presenter 自己拥有这些状态；登录成功、取消、页面返回、Dialog 关闭与焦点恢复分别表达，不以同一回调混用。路由活跃性由路由实例身份提供，不按同名路由推断。
+- 跨端复用不以 JSX 比例为目标。共享模块不通过产品身份开关或不断扩大的组件字典容纳三套交互；少量目标端 JSX 重复可以接受，播放／认证／持久化业务 owner 仍只有一套。共享 UI 产品分派已无存量额度：门禁同时约束 import 方向、产品分派、核心 controller 的 UI 依赖和生产入口依赖图，不允许通过新增豁免恢复混合所有者。
+- 播放业务由 `src/shared/player/session.ts` 统一拥有媒体 lease、进度、统计和连播；目标 presenter 仅注入实际宿主能力与导航命令。更新和账号归属切换通过独立生命周期暂停契约停止播放，不借用会受焦点或弹层阻挡的输入命令。三端 `Player.tsx` 独立拥有页面树与交互：Desktop 的窗口／键鼠／侧栏，TV 的全屏舞台／遥控分层／焦点，Mobile 的手势／控制层／倍速卡／Sheet。媒体 adapter 和只读诊断 HUD 不创建业务 owner，也不接管目标端的弹层、导航或焦点恢复；生产依赖图禁止任何端重新依赖已退役的共享播放页。
+- `packages/ui/src/index.tsx` 只导出中性值、被动显示与确实一致的 primitive；Desktop／TV／Mobile 交互控件从各自目标入口导入。中性根不依赖或重导出目标控件，目标入口使用显式中性 allowlist；通用 List 回收／读取锚点机制不依赖 Drama 或产品身份，卡片、viewport、测量和输入策略由目标端拥有。
 - 入口仅负责 mount、配置和平台能力注入；共享包不反向导入 `apps/*`，不在模块顶层启动宿主。
 - UI 不请求业务接口；core-client 不依赖 NSH、Node 或宿主生成模块。原生 Session 的打开／关闭由装配层拥有。
 - contracts 只承载 wire DTO，不包含 UI 状态或接口实现。产品 TS/TSX 包使用相对路径导入源码，不依赖 npm `exports` 或 `workspace:*`；包边界由 Rust `xtask` 检查。

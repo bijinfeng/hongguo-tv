@@ -1,9 +1,8 @@
 import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from 'nsh-ui';
 import type { ProductTarget } from '../../ui/src/index';
-import { Rankings } from '../src/pages/Rankings';
-import { desktopRankingsLayout } from '../src/desktop/Rankings';
-import { tvRankingsLayout } from '../src/tv/Rankings';
+import { RankingsContent as DesktopRankingsContent } from '../src/desktop/RankingsContent';
+import { RankingsContent as TvRankingsContent } from '../src/tv/RankingsContent';
 import { createRankings, type RankingDimension, rankingIdentity } from '../src/rankings';
 
 import type { RankItem, RankOption, RankResult } from '../../core-client/src/index';
@@ -390,6 +389,7 @@ export function RankingsStateFixture() {
 
 /** Dense valid selectors exercise the production viewport without a second page implementation. */
 function RankingsLayoutFixture(props: { target: ProductTarget }) {
+  const RankingsContent = props.target === 'tv' ? TvRankingsContent : DesktopRankingsContent;
   let child = option('sub-8', '子榜8', true);
   for (let depth = 7; depth >= 1; depth--) {
     child = { ...option(`sub-${depth}`, `子榜${depth}`, true), children: [child] };
@@ -431,9 +431,8 @@ function RankingsLayoutFixture(props: { target: ProductTarget }) {
   return (
     <>
       <View class='flex-1 bg-background'>
-        <Rankings
+        <RankingsContent
           rankings={rankings}
-          layout={props.target === 'tv' ? tvRankingsLayout : desktopRankingsLayout}
           active
           onOpen={(item) => opened.set(`opened:drama:${item.series_id}`)}
           onActor={(id) => opened.set(`opened:actor:${id}`)}

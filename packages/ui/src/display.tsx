@@ -1,33 +1,7 @@
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-  Button,
-  type IconName,
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemMedia,
-  ItemTitle,
-  Progress as OfficialProgress,
-  Skeleton as OfficialSkeleton,
-  Spinner,
-} from 'nsh-ui';
+import { Progress as OfficialProgress, Skeleton as OfficialSkeleton } from 'nsh-ui';
 import { type JSX, Text, View, type ViewProps } from 'nsh';
 import { t } from 'nsh/i18n';
-import {
-  focusClass,
-  focusTextClass,
-  type ProductTarget,
-  space,
-  UiTarget,
-  weight,
-} from './foundation';
-import { Icon } from 'nsh-icon';
-import { Check } from 'nsh-icon-lucide';
-import { useErrorToast } from './error-toast';
+import { space, weight } from './foundation';
 
 import {
   textLetterSpacing,
@@ -38,20 +12,6 @@ import {
 } from './typography';
 
 const INLINE_IMAGE_MIN_HEIGHT = 180;
-
-export function SelectionMark(props: { selected?: boolean; target?: ProductTarget }) {
-  const target = UiTarget();
-  return (
-    <If when={(props.target ?? target()) === 'tv'}>
-      <Icon
-        icon={Check}
-        size={14}
-        class={props.selected ? undefined : 'opacity-0'}
-        accessibilityElementsHidden
-      />
-    </If>
-  );
-}
 
 export type { TextRole } from './typography';
 /** Semantic foregrounds; consumers cannot supply fonts or colors. */
@@ -120,125 +80,13 @@ export function UiText(props: UiTextProps) {
         }}
         class={`${props.role === 'numeric' ? 'tabular-nums' : ''} ${
           textTone(props.tone, props.role)
-        } selection:bg-accent ${props.tone === 'error' ? '' : focusTextClass()}`}
+        } selection:bg-accent ${
+          props.tone === 'error' ? '' : 'group-focus/tv-focus:text-background'
+        }`}
       >
         {props.children}
       </Text>
     </View>
-  );
-}
-
-/** Inline feedback retains the caller's result and its recovery action. */
-export interface InlineStatusProps {
-  message: string;
-  status?: 'info' | 'loading' | 'success' | 'error';
-  action?: { label: string; onPress: () => void };
-  testID?: string;
-}
-
-/** Only a settled status that carries a mark draws one; a plain message keeps the text column. */
-const statusIcon = (status?: InlineStatusProps['status']): IconName | undefined =>
-  status === 'success' ? 'circle-check' : status === 'error' ? 'triangle-alert' : undefined;
-
-/** Displays a readable state beside the relevant object, with an optional explicit recovery. */
-export function InlineStatus(props: InlineStatusProps) {
-  // A running task is a busy indicator rather than a notice: the official spinner keeps turning
-  // with reduced motion and names itself for screen readers, which the alert's decorative icon
-  // cannot express. It stands where the alert's icon would, so the state keeps one shape.
-  const loading = () => props.status === 'loading';
-  return (
-    <Alert
-      testID={props.testID}
-      variant={props.status === 'error' ? 'destructive' : 'default'}
-      role='summary'
-      icon={statusIcon(props.status)}
-    >
-      <AlertDescription
-        class={loading() ? 'flex-row items-center' : undefined}
-        style={loading() ? { gap: space('sm') } : undefined}
-      >
-        <If when={loading()}>
-          <Spinner size='md' />
-        </If>
-        {props.message}
-      </AlertDescription>
-      <If when={props.action}>
-        <AlertAction>
-          <Button
-            class={focusClass()}
-            onPress={() => props.action?.onPress()}
-            variant='ghost'
-            accessibilityLabel={props.action!.label}
-          >
-            {props.action!.label}
-          </Button>
-        </AlertAction>
-      </If>
-    </Alert>
-  );
-}
-
-/** Legacy message/retry props remain supported while callers adopt explicit title and detail. */
-export interface NoticeProps {
-  message: string;
-  title?: string;
-  error?: boolean;
-  retry?: () => void;
-  retryLabel?: string;
-  retryTestID?: string;
-  testID?: string;
-  /** `cinema` pairs the notice with the dark playback surface it sits on. */
-  tone?: 'page' | 'cinema';
-}
-
-/** An in-place notice keeps error copy and retry together; it never animates on value changes. */
-export function Notice(props: NoticeProps) {
-  const cinema = () => props.tone === 'cinema';
-  const toastErrors = useErrorToast(
-    () => (props.error ? props.message : undefined),
-    () => ({ title: props.title, testID: props.testID ? `${props.testID}-toast` : undefined }),
-  );
-  const retry = () => (
-    <Button
-      class={focusClass('primary')}
-      testID={props.retryTestID}
-      onPress={() => props.retry?.()}
-      variant={cinema() || toastErrors ? 'ghost' : undefined}
-      accessibilityLabel={props.retryLabel ?? t('ui.action.retry')}
-    >
-      {props.retryLabel ?? t('ui.action.retry')}
-    </Button>
-  );
-  return (
-    <If
-      when={!toastErrors || !props.error}
-      else={
-        <If when={props.retry}>
-          <View testID={props.testID} class='items-start shrink-0'>
-            {retry()}
-          </View>
-        </If>
-      }
-    >
-      <Alert
-        testID={props.testID}
-        variant={props.error ? 'destructive' : 'default'}
-        role='summary'
-        icon={props.error ? 'triangle-alert' : undefined}
-        iconClass={cinema() && props.error ? 'text-destructive' : undefined}
-        class={`shrink-0 min-w-0${cinema() ? ' bg-cinema-control text-cinema-foreground' : ''}`}
-      >
-        <If when={props.title}>
-          <AlertTitle>{props.title}</AlertTitle>
-        </If>
-        <AlertDescription class={cinema() ? 'text-cinema-foreground' : undefined}>
-          {props.message}
-        </AlertDescription>
-        <If when={props.retry}>
-          <AlertAction>{retry()}</AlertAction>
-        </If>
-      </Alert>
-    </If>
   );
 }
 
@@ -316,7 +164,6 @@ export interface MediaProgressProps {
 
 /** Native range semantics and bounded motion; unknown totals never produce a percentage. */
 export function MediaProgress(props: MediaProgressProps) {
-  const target = UiTarget();
   const max = () => props.max ?? props.duration ?? 100;
   const value = () => props.value ?? props.position;
   const unknown = () =>
@@ -341,8 +188,8 @@ export function MediaProgress(props: MediaProgressProps) {
         </View>
       </If>
       <OfficialProgress
-        class={target() === 'tv' ? 'group-focus/tv-focus:bg-background/20' : undefined}
-        indicatorClass={target() === 'tv' ? 'group-focus/tv-focus:bg-background' : undefined}
+        class='group-focus/tv-focus:bg-background/20'
+        indicatorClass='group-focus/tv-focus:bg-background'
         accessibilityLabel={props.accessibilityLabel ?? props.label ?? t('ui.progress.label')}
         value={percentage()}
         indeterminate={unknown()}
@@ -351,58 +198,5 @@ export function MediaProgress(props: MediaProgressProps) {
         <UiText role='meta'>{props.detail}</UiText>
       </If>
     </View>
-  );
-}
-
-/** A stable row frame; domain actions and data remain with its caller. */
-export interface ResultRowProps {
-  title: string;
-  description?: string;
-  leading?: JSX.Element;
-  children?: JSX.Element;
-  action?: { label: string; onPress: () => void };
-  selected?: boolean;
-  testID?: string;
-}
-
-/** Gives identity, copy and trailing actions consistent lanes without nesting press targets. */
-export function ResultRow(props: ResultRowProps) {
-  return (
-    <Item
-      testID={props.testID}
-      size='md'
-      class={props.selected ? 'bg-surface-selected' : 'bg-card'}
-    >
-      <If when={props.leading}>
-        <ItemMedia>{props.leading}</ItemMedia>
-      </If>
-      <ItemContent>
-        <ItemTitle>
-          <UiText role='title' tone={props.selected ? 'selected' : 'default'}>
-            {props.title}
-          </UiText>
-        </ItemTitle>
-        <If when={props.description}>
-          <ItemDescription class='line-clamp-none'>
-            <UiText role='meta' tone={props.selected ? 'selected' : 'muted'}>
-              {props.description}
-            </UiText>
-          </ItemDescription>
-        </If>
-      </ItemContent>
-      <ItemActions class='flex-wrap'>
-        {props.children}
-        <If when={props.action}>
-          <Button
-            variant='outline'
-            class={focusClass()}
-            onPress={() => props.action?.onPress()}
-            accessibilityLabel={props.action!.label}
-          >
-            {props.action!.label}
-          </Button>
-        </If>
-      </ItemActions>
-    </Item>
   );
 }

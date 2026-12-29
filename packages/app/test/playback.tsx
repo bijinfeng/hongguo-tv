@@ -11,21 +11,20 @@ import {
 } from '../../core-client/src/index';
 import { createNativeTransport, type NativeCall } from '../../core-client/src/native';
 import {
+  canRetainPlayback,
   isPlaybackCommand,
   playbackActivity,
   playbackLease,
   playbackSuccessor,
   progressSession,
-  retainBackgroundPlayback,
 } from '../src/playback';
 import { prepareErrorCodes } from '../src/pages/player/media';
 import { pictureEdgeMask, pictureSideBars } from '../src/pages/player/layout';
 import { createPlaybackCacheState, formatPlaybackCacheBytes } from '../src/playback-cache';
 
 export function registerPlaybackTests() {
-  test('player background retention requires verified desktop capability and already active playback intent', () => {
+  test('player background retention requires verified host capability and already active playback intent', () => {
     const intent = {
-      target: 'desktop' as const,
       supported: true,
       enabled: true,
       pageActive: true,
@@ -35,9 +34,8 @@ export function registerPlaybackTests() {
       completed: false,
       failed: false,
     };
-    expect(retainBackgroundPlayback(intent)).toBe(true);
+    expect(canRetainPlayback(intent)).toBe(true);
     for (const boundary of [
-      { target: 'tv' as const },
       { supported: false },
       { enabled: false },
       { pageActive: false },
@@ -48,7 +46,10 @@ export function registerPlaybackTests() {
       { completed: true },
       { failed: true },
       { window: { focused: true, placement: { mode: 'fullScreen' } } },
-    ]) expect(retainBackgroundPlayback({ ...intent, ...boundary })).toBe(false);
+    ]) {
+      const next = { ...intent, ...boundary };
+      expect(canRetainPlayback(next)).toBe(false);
+    }
   });
   test('unsupported HLS features keep their classified playback error', async () => {
     expect(prepareErrorCodes.has('PLAYBACK_UNSUPPORTED_MEDIA_KIND')).toBe(true);

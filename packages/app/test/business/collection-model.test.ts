@@ -1,8 +1,8 @@
 import type { ListRef, ViewRef } from 'nsh';
 import { expect, test } from 'nsh/test';
 import type { Drama } from '../../../core-client/src/index';
-import { measureLaneTarget } from '../../src/pages/collection/lane-target';
-import { collectionRows, createCollectionModel } from '../../src/pages/collection/model';
+import { measureLaneTarget } from '../../src/tv/lane-target';
+import { createListReader, groupListRows } from '../../../ui/src/index';
 import { deferred, settle } from './support';
 
 const item = (id: string | number): Drama => ({
@@ -13,6 +13,8 @@ const item = (id: string | number): Drama => ({
 });
 const range = (count: number, first = 5000) =>
   Array.from({ length: count }, (_, index) => item(first + index));
+const collectionRows = (items: readonly Drama[], size: number) =>
+  groupListRows(items, size, (drama) => drama.series_id);
 const anchored = (index: number, offset: number) => ({
   index,
   viewOffset: -offset,
@@ -31,6 +33,7 @@ const frame = (x: number, y: number, width: number, height: number): Frame => ({
 const shown = () => frame(0, 50, 200, 300);
 
 type CollectionOptions = {
+  identity?: (drama: Drama) => string;
   rowSize?: number;
   axis?: 'x' | 'y';
   viewport?: 'own' | 'parent';
@@ -71,8 +74,10 @@ function collection(options: CollectionOptions = {}) {
       return lane.bounds();
     },
   };
-  const model = createCollectionModel({
+  const identity = options.identity ?? ((drama: Drama) => drama.series_id);
+  const reader = createListReader<Drama>({
     items: () => page.items,
+    identity,
     collection: () => page.collection,
     active: () => page.active,
     rowSize: () => page.rowSize,
@@ -84,8 +89,6 @@ function collection(options: CollectionOptions = {}) {
       const owned = page.epoch;
       return () => owned === page.epoch;
     },
-    onOpen: (drama, restore) => events.push(['open', drama.series_id, restore]),
-    onSource: (restore) => events.push(['source', restore]),
     onEmptyFocus: () => events.push(['empty']),
     frame: (work) => {
       frames.set(++serial, work);
@@ -95,6 +98,20 @@ function collection(options: CollectionOptions = {}) {
       frames.delete(handle);
     },
   });
+  const model = {
+    ...reader,
+    focus: (id: string) => {
+      const source = reader.focus(id);
+      if (source) events.push(['source', source.restore]);
+      return source;
+    },
+    open: (drama: Drama) => {
+      const source = reader.remember(identity(drama));
+      if (!source) return;
+      events.push(['source', source.restore]);
+      events.push(['open', drama.series_id, source.restore]);
+    },
+  };
   model.attachList(lane as unknown as ListRef);
   /** The scroll owner reports where the reader is once a gesture settles. */
   const read = async (index: number, offset: number) => {
@@ -161,6 +178,24 @@ function collection(options: CollectionOptions = {}) {
 type Host = ReturnType<typeof collection>;
 
 export function registerCollectionModelTests() {
+  test('list source restoration qualifies overlapping native IDs by provider', async () => {
+    const host = collection({
+      identity: (drama) => `${drama.provider_id ?? 'hongguo'}:${drama.series_id}`,
+    });
+    host.page.items = [
+      { ...item('7'), provider_id: 'hongguo' },
+      { ...item('7'), provider_id: 'hema' },
+    ];
+    host.card('hongguo:7');
+    host.card('hema:7');
+    const source = host.focus('hema:7');
+    expect(source?.remaining).toBe(0);
+    source?.restore();
+    await host.run();
+    expect(host.focused).toEqual(['hema:7']);
+    expect(host.model.rows()[0].id).toBe('hongguo:7');
+  });
+
   test('rows are named by the item that leads them, so a recycled row keeps its identity', () => {
     const items = range(10);
     const rows = collectionRows(items, 4);

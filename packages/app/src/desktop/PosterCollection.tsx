@@ -1,12 +1,12 @@
 import { List, View } from 'nsh';
-import { posterCoverHeight, space } from '../../../ui/src/index';
-import { posterGap, posterGrid } from '../shell/poster-grid';
+import { posterCoverHeight, space } from '../../../ui/src/desktop';
+import { posterGap, posterGrid } from './poster-grid';
 import {
   type CollectionProps,
   CollectionRow,
   CollectionViewport,
   createCollectionState,
-} from '../pages/collection/state';
+} from './collection-state';
 
 export interface DesktopPosterCollectionProps extends CollectionProps {
   testID?: string;
@@ -23,7 +23,7 @@ export interface DesktopPosterCollectionProps extends CollectionProps {
  * chrome; the list still recycles rows near the page's viewport. The page is the only scroll
  * owner: it reports the reading position through `onCapture`, and paging is its own.
  *
- * Identity, the reading anchor and focus recovery are the shared collection's.
+ * The Desktop collection state owns identity, the reading anchor and focus recovery.
  */
 export function PosterCollection(props: DesktopPosterCollectionProps) {
   return (

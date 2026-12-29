@@ -155,7 +155,7 @@ fn mobile_theme_owns_desktop_neutral_palette_and_glass_material() {
         "mobile:theme"
     );
     assert_eq!(mobile["theme"]["mobile-touch-target"], "48px");
-    assert_eq!(mobile["theme"]["mobile-nav-height"], "58px");
+    assert_eq!(mobile["theme"]["mobile-nav-height"], "52px");
     assert_eq!(mobile["theme"]["mobile-nav-max-width"], "388px");
     assert_eq!(
         TEXT_ROLES

@@ -1,8 +1,9 @@
 import { fontScale, Image, Scroll, signal, Text, View, windowSize } from 'nsh';
 import { t } from 'nsh/i18n';
-import { ChevronLeft, Heart, Play } from 'nsh-icon-lucide';
-import { ExpandableText } from '../../../ui/src/index';
+import { ChevronLeft, Play } from 'nsh-icon-lucide';
+
 import {
+  ExpandableText,
   MOBILE_RADIUS,
   MOBILE_SERIF_FONT,
   MobileActButton,
@@ -19,13 +20,13 @@ import {
 import { actionIcons } from '../action-icons';
 import { dramaTitle } from '../content-labels';
 import { dramaIdentity, HONGGUO_PROVIDER_ID, validSeriesId } from '../content-identity';
-import { SeasonPicker } from '../SeasonPicker';
+import { SeasonPicker } from './SeasonPicker';
 import {
   DetailActionFeedback,
   DetailBrowseFeedback,
   DetailEmptyEpisodes,
   DetailSeasonAvailability,
-} from '../pages/detail/feedback';
+} from './DetailFeedback';
 import {
   episodeAccessibilityLabel,
   episodeIdentity,
@@ -45,6 +46,16 @@ export function Detail(props: DetailPageProps) {
     return width > 0 ? (width - 32) / 5 : '18%' as const;
   };
   const rangeChoice = signal<number | undefined>(undefined);
+  const play = (episode: Parameters<typeof page.play>[0]) => {
+    if (!page.active()) return;
+    props.store.noteFocusIntent();
+    page.play(episode);
+  };
+  const onSeasonChange = () => {
+    if (!page.active()) return;
+    props.store.noteFocusIntent();
+    rangeChoice.set(undefined);
+  };
   const ranges = () => {
     const count = page.episodes().length;
     const total = Math.ceil(count / RANGE_SIZE);
@@ -100,8 +111,7 @@ export function Detail(props: DetailPageProps) {
         if (blocked() || !summary) return;
         props.store.noteFocusIntent();
         if (!signedIn()) {
-          props.store.accountPage();
-          props.store.restoreFocus();
+          props.store.accountLoginPage();
           return;
         }
         void controller.set(summary.series_id, !membership()).catch(() => {});
@@ -110,6 +120,10 @@ export function Detail(props: DetailPageProps) {
   };
   const favoriteLabel = () =>
     page.favorite.selected() ? t('detail.favorite.favorited') : t('detail.favorite.favorite');
+  const favoriteIcon = () =>
+    page.favorite.selected()
+      ? actionIcons.favoriteBookmark.selected
+      : actionIcons.favoriteBookmark.idle;
   const cover = () => current().cover_fallback || current().cover;
   const title = () => dramaTitle(current().title);
   const savedEpisode = () => page.saved();
@@ -118,10 +132,7 @@ export function Detail(props: DetailPageProps) {
     if (availability === 'upcoming') return t('season.status.upcoming');
     if (availability === 'unavailable') return t('season.status.unavailable');
     const count = page.episodes().length || current().episode_count || 0;
-    return [
-      count ? t('mobile.card.episodes', { count }) : '',
-      ...(current().tags ?? []).slice(0, 1),
-    ].filter(Boolean).join(' · ');
+    return count ? t('mobile.card.episodes', { count }) : '';
   };
   const watchLabel = () => {
     const episode = page.startEpisode();
@@ -143,7 +154,7 @@ export function Detail(props: DetailPageProps) {
       style={{ height: 50 }}
       onPress={() => {
         const episode = page.startEpisode();
-        if (episode) page.play(episode);
+        if (episode) play(episode);
       }}
       class='w-full'
     />
@@ -158,6 +169,7 @@ export function Detail(props: DetailPageProps) {
       loading={page.favorite.pending()}
       disabled={page.favorite.disabled()}
       wide={wide}
+      iconOnly={!wide}
       testID='detail-favorite-action'
       onPress={() => void page.favorite.press()}
     />
@@ -170,6 +182,7 @@ export function Detail(props: DetailPageProps) {
       loading={follow().pending()}
       disabled={follow().disabled()}
       wide={wide}
+      iconOnly={!wide}
       testID='detail-follow'
       onPress={follow().press}
     />
@@ -179,7 +192,7 @@ export function Detail(props: DetailPageProps) {
       <Scroll
         testID='detail-scroll'
         class='flex-1 min-h-0'
-        contentStyle={{ paddingBottom: 48 }}
+        contentStyle={{ paddingBottom: `calc(env(safe-area-inset-bottom) + 48px)` }}
         onScroll={({ offset }) => scrolled.set(offset.y > 170)}
       >
         <View
@@ -218,12 +231,15 @@ export function Detail(props: DetailPageProps) {
               label={props.store.backLabel()}
               variant='glass'
               testID='detail-back'
-              onPress={props.store.back}
+              onPress={() => {
+                if (page.active()) props.store.back();
+              }}
             />
             <MobileIconButton
-              icon={Heart}
+              icon={favoriteIcon()}
               label={favoriteLabel()}
               variant='glass'
+              disabled={page.favorite.disabled() || page.favorite.pending()}
               testID='detail-favorite'
               onPress={() => void page.favorite.press()}
             />
@@ -235,12 +251,12 @@ export function Detail(props: DetailPageProps) {
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
             backgroundColor: mobileColor('background'),
-            paddingHorizontal: 20,
+            paddingHorizontal: 16,
             paddingBottom: 24,
             gap: 20,
           }}
         >
-          <View class='flex-row' style={{ gap: 14, paddingTop: 4 }}>
+          <View class='flex-row' style={{ gap: 14, paddingTop: 12 }}>
             <View
               class='shrink-0 overflow-hidden'
               style={{
@@ -303,8 +319,7 @@ export function Detail(props: DetailPageProps) {
           <SeasonPicker
             seasons={page.seasons}
             resume={page.store.resume}
-            onChange={page.onSeasonChange}
-            target='mobile'
+            onChange={onSeasonChange}
           />
           <DetailSeasonAvailability page={page} />
           <DetailBrowseFeedback page={page} />
@@ -347,7 +362,7 @@ export function Detail(props: DetailPageProps) {
                       selected={episode().video_id === savedEpisode()?.video_id}
                       disabled={episode().locked}
                       testID={`episode-${episode().video_id}`}
-                      onPress={() => page.play(episode())}
+                      onPress={() => play(episode())}
                     />
                   </View>
                 )}
@@ -376,15 +391,18 @@ export function Detail(props: DetailPageProps) {
                 label={props.store.backLabel()}
                 variant='plain'
                 testID='detail-back-sticky'
-                onPress={props.store.back}
+                onPress={() => {
+                  if (page.active()) props.store.back();
+                }}
               />
               <View class='flex-1 min-w-0'>
                 <MobileText role='body' weight='bold' lines={1}>{title()}</MobileText>
               </View>
               <MobileIconButton
-                icon={Heart}
+                icon={favoriteIcon()}
                 label={favoriteLabel()}
                 variant='plain'
+                disabled={page.favorite.disabled() || page.favorite.pending()}
                 testID='detail-favorite-sticky'
                 onPress={() => void page.favorite.press()}
               />
@@ -440,7 +458,7 @@ function DetailExtras(
                 const letter = () =>
                   actor().name.trim().slice(0, 1) || t('mobile.mine.avatarFallback');
                 const open = () => {
-                  if (!usable()) return;
+                  if (!props.page.active() || !usable()) return;
                   props.store.openActor(
                     actor().actor_id!,
                     actor().name,
@@ -525,7 +543,11 @@ function DetailExtras(
                   <View
                     role='button'
                     accessibilityLabel={dramaTitle(drama().title)}
-                    onPress={() => props.store.open(drama())}
+                    onPress={() => {
+                      if (props.page.active()) {
+                        props.store.open(drama());
+                      }
+                    }}
                     style={{ gap: 6 }}
                   >
                     <MobileCover

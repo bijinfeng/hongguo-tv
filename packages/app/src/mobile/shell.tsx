@@ -3,10 +3,11 @@ import { BackHandler, isAvailable } from 'nsh/mobile';
 import { t } from 'nsh/i18n';
 import { Compass, House, Library, UserRound } from 'nsh-icon-lucide';
 import { Toaster } from 'nsh-ui';
-import { ConfirmDialog, ErrorToasts } from '../../../ui/src/index';
-import { MobileNavBar, MobileNavDock, MobileNavRail } from '../../../ui/src/mobile';
+import { ErrorToasts } from '../../../ui/src/index';
+import { ConfirmDialog, MobileNavBar, MobileNavDock, MobileNavRail } from '../../../ui/src/mobile';
 import { type MobileTab, mobileTab } from './navigation';
 import { isLandscapePhone } from './layout';
+import { useMobilePresentation } from './presentation';
 import { Pages } from './Pages';
 import type { Store } from '../store';
 import type { Updates } from '../updates';
@@ -19,10 +20,11 @@ const destinations = [
 ] as const;
 
 export function MobileShell(props: { store: Store; updates?: Updates }) {
+  const presentation = useMobilePresentation();
   const exiting = signal(false);
   const exitError = signal<string | undefined>(undefined);
   const showNavigation = () =>
-    !props.store.libraryManaging()
+    !presentation.libraryManaging()
     && props.store.nav.routes().length === 1
     && ['home', 'discover', 'history', 'mine'].includes(props.store.section());
   const select = (value: MobileTab) => {
@@ -31,7 +33,7 @@ export function MobileShell(props: { store: Store; updates?: Updates }) {
     else props.store.navigate(value);
   };
   return (
-    <ErrorToasts.Provider value={true}>
+    <ErrorToasts.Provider value={false}>
       <View class='flex-1 min-h-0 bg-background'>
         <Pages store={props.store} updates={props.updates} />
         <If when={showNavigation()}>
@@ -85,7 +87,7 @@ export function MobileShell(props: { store: Store; updates?: Updates }) {
       </View>
       <If when={isAvailable}>
         <ConfirmDialog
-          open={props.store.exitConfirmation()}
+          open={presentation.exitConfirmation()}
           title={t('mobile.exit.title')}
           description={t('mobile.exit.description')}
           confirmLabel={t('mobile.exit.confirm')}
@@ -94,7 +96,7 @@ export function MobileShell(props: { store: Store; updates?: Updates }) {
           error={exitError()}
           returnFocus={props.store.focusPrimary}
           onOpenChange={({ open }) => {
-            props.store.setExitConfirmation(open);
+            presentation.setExitConfirmation(open);
             if (!open) exitError.set(undefined);
           }}
           onConfirm={() => {

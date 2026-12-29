@@ -16,20 +16,41 @@ Button 的文案是 children，等待用 `loading`，原生引用用 `ref`；Sel
 
 完整基础 API 以各入口生成的 `.nsh/types/nsh-ui.d.ts` 为准；[官方组件说明](https://github.com/native-shell/nsh-ui/tree/eecc489a88380abb39e5d07a77f4a8a261301714/docs/components)是设计与行为依据。不要编辑 `.nsh/`。
 
+## 入口与所有权
+
+- [`src`](./src/index.tsx) 只导出中性值、文字、封面、骨架、静态影院几何，以及行为确实相同的直接搜索输入、搜索浮层和集合成员原语。不转出端内交互组合。
+- [`src/desktop`](./src/desktop/index.ts) 拥有键鼠、hover、编辑、焦点与弹层组合。
+- [`src/tv`](./src/tv/index.ts) 拥有遥控焦点、确认编辑、屏幕键盘和原生 remote scope。
+- [`src/mobile`](./src/mobile/index.tsx) 拥有触摸组合。手机不借用 Desktop／TV 的交互 owner。
+
+```tsx
+import { space, UiText } from './src';
+import {
+  CardControls,
+  CinemaEpisodeButton,
+  EpisodeRange,
+  SearchInput,
+  SeasonChoice,
+} from './src/desktop';
+// TV 页面从 './src/tv' 导入同名契约，不传 tv／desktop／target 标志。
+```
+
+内部模块直接导入自己的 owner，不经过包入口。共享的是值、事件、样式和真实宿主能力，不是按产品身份切换的 renderer；没有 `UiTarget` 或隐式目标回落。`textSize`／`textLineHeight` 继续读取各入口装配的主题角色，字号与 fontScale 不靠产品标志推断。
+
 ## 本包保留什么
 
-| 业务／官方缺失能力                              | 代码 owner                                                                                                                                                        |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 中文内容字号、业务状态与错误／提示              | [UiText](./src/display.tsx)；Notice／InlineStatus 是官方 Alert 的业务组合                                                                                         |
-| 影视骨架、共享海报几何与状态组合                | [ContentSkeleton、MediaProgress](./src/display.tsx)，内部使用官方 Skeleton／Progress；`posterCoverHeight`／`compactPosterWidth` 供卡片、骨架和虚拟列表共用        |
-| 搜索建议与提交、TV 确认编辑／遥控键盘           | [SearchInput](./src/search-input.tsx)、[SearchField／RemoteTextEntry](./src/remote-text-entry.tsx)、[RemoteKeyboard](./src/remote-keyboard.tsx)                   |
-| TV 预览／应用／取消调整                         | [RemoteSlider](./src/remote-slider.tsx)；普通滑杆直接用官方 Slider                                                                                                |
-| 目的地、来源和集合方向键                        | [NavigationItem](./src/navigation-item.tsx)、[CardControls](./src/card-controls.tsx)、[SourceFocus](./src/source-focus.tsx)；后两者只管理业务焦点，不绘制基础控件 |
-| 异步确认、官方 Sheet 上的侧板、工具栏与折叠内容 | [overlay](./src/overlay.tsx)；确认使用官方 AlertDialog，侧板使用官方 Sheet，普通 Dialog／Popover／DropdownMenu／Tooltip／Toaster 直接使用官方组件                 |
-| 设置、筛选、日期、选季与榜单                    | 对应 SettingsRow／SettingsSection／FilterChoices／ChoiceList／DateChoice／SeasonChoice／RankingCard 源文件                                                        |
-| 影视封面、继续观看、选集与影院布局              | [content](./src/content.tsx)、[player](./src/player.tsx)；内部动作和滑杆使用官方组件                                                                              |
+| 业务／官方缺失能力                          | 代码 owner                                                                                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 中文字号、影视骨架、进度值                  | [display](./src/display.tsx)；Notice／InlineStatus／ResultRow 的动作由各端 display 拥有                                                                                  |
+| 共享封面和海报几何                          | [content](./src/content.tsx)；`posterCoverHeight`／`compactPosterWidth` 供卡片、骨架和虚拟列表共用                                                                       |
+| 搜索建议与提交                              | 中性 [SearchInput](./src/search-input.tsx)／[SearchPicker](./src/search-picker.tsx)；TV 输入和建议行在 [tv](./src/tv/index.ts)                                           |
+| TV 确认编辑、遥控键盘、预览／应用／取消调整 | [RemoteTextEntry](./src/tv/remote-text-entry.tsx)、[RemoteKeyboard](./src/tv/remote-keyboard.tsx)、[RemoteSlider](./src/tv/remote-slider.tsx)；普通滑杆直接用官方 Slider |
+| 目的地、来源和集合方向键                    | 各端 NavigationItem；[CardControls](./src/card-controls.tsx)／[SourceFocus](./src/source-focus.tsx) 是相同的成员和来源原语，不绘制端内控件                               |
+| 异步确认、侧板、工具栏与折叠内容            | 各端 overlay；官方 AlertDialog／Sheet 承担基础弹层行为，TV owner 才注册 [RemoteFocusScope](./src/tv/remote-focus-scope.tsx)                                              |
+| 设置、筛选、日期、选季与榜单                | Desktop／TV 入口内的对应模块；手机 [SeasonChoice](./src/mobile/season-choice.tsx) 不注册遥控集合                                                                         |
+| 继续观看、选集与影院动作                    | 各端 content／episode-range／player；中性 [player](./src/player.tsx) 只保留文字、画面与静态布局                                                                          |
 
-TV 采用「反色轻抬」。`AppRoot`／预览入口通过 `UiTarget` 提供产品作用域，共享控件使用 `focusClass(role)`，只用于 TV 的组合使用 `tvFocusClass(role)`；桌面采用官方默认。动作、图标、chip、键盘和播控反色并轻抬 1.04，整行反色不缩放；子内容用 `focusTextClass()` 同步前景。导航与有选中表面的选项不在文字前重复加勾选，也不保留空图标位；选择语义和功能图标保留。`SelectionMark` 仅用于海报独立角标。`PosterCard` 只描封面边缘并轻抬；输入保留错误边界，滑杆改变轨道／滑块。减少动效去掉缩放与过渡。页面不另画外环，原生 `TvRemote` 只绘制阅读停靠提示。二元设置使用 `SettingsToggleRow`：整行是 switch 焦点，右侧官方 Switch 只显示状态，确认键切换。业务预览的「遥控焦点」组合覆盖焦点、选择、禁用、只读、错误及弹层返回。
+TV 采用「反色轻抬」，由 TV owner 显式使用 `tvFocusClass(role)`／`tvFocusTextClass()`；桌面采用官方默认。动作、图标、chip、键盘和播控反色并轻抬 1.04，整行反色不缩放。中性文字与进度只响应祖先的焦点样式，不判断产品。导航与有选中表面的选项不在文字前重复加勾选，也不保留空图标位；选择语义和功能图标保留。TV `SelectionMark` 仅用于海报独立角标。`PosterCard` 只描封面边缘并轻抬；输入保留错误边界，滑杆改变轨道／滑块。减少动效去掉缩放与过渡。页面不另画外环，原生 `TvRemote` 只绘制阅读停靠提示。TV `SettingsToggleRow` 的整行是 switch 焦点，右侧官方 Switch 只显示状态，确认键切换；Desktop 由官方 Switch 自己承担输入。业务预览的「遥控焦点」组合装配各端真实 owner，覆盖焦点、选择、禁用、只读、错误及弹层返回。
 
 图标直接从 `nsh-icon` 导入 `Icon`，从 `nsh-icon-lucide` 导入图标常量；不经本包包装或转出。与 nsh-ui 控件的有限 `IconName` 区分，尺寸和颜色规则见 [统一图标](../../DESIGN.md#统一图标)。
 
@@ -51,6 +72,7 @@ TV 采用「反色轻抬」。`AppRoot`／预览入口通过 `UiTarget` 提供�
 - 控件组合：`MobileButton`（accent／soft／cream／glass／outline／ghost 五种变体与三档尺寸）、`MobileIconButton`、`MobileChip`、`MobileChoiceChips`（墨色／强调色与单行横滑）、`MobileSegmented`、`MobileSectionTabs`、`MobileSwitch`／`MobileSwitchRow`（页面／影院色调）、`MobileProgressBar`（页面／影院色调）、`MobileSearchPill`、`MobileTextButton`、`MobileActButton`、`MobileEpisodeButton`、`MobilePlayerGlassButton`。
 - 内容组合：`MobileCover`、`MobilePosterCard`、`MobileContinueCard`、`MobileListRow`、`MobileCoverRow`、`MobileMenuRow`、`MobileFilterCard`、`MobileSettingRow`、`MobileCardGroup`、`MobileHeroCard`、`MobileBrand`、`MobileStatTile`、`MobileAccountCard`、`MobileEmpty`、`MobileText`／`MobileTag`／`MobileSectionHeading`。
 - 外壳组合：`MobileNavBar`（58 高、最大宽 388、侧距 22、底距 28；点击或横向拖动切换，选中水滴指示器带触感；玻璃／经典共用同一可访问语义）与 `MobileNavDock`（绝对定位在安全区上方，页面底部预留 138 清除高度）；`MobileSheet` 基于官方 `Sheet` 的底部玻璃面板，内容区独立滚动并可传 `footer` 固定底部操作行；`tone='cinema'` 时内容使用深色影院主题与播放器玻璃 token。
+- 保留页面语义：`Notice`、`ConfirmDialog`、`ExpandableText`、`RemoteTextEntry`／`SearchField`、`SeasonChoice` 是移动端自己持有的既有外观与事件契约；输入直接编辑，不接收 activation，不注册遥控 scope／集合。动作和输入根在桌面 Web 宿主也至少 44pt，随 fontScale 增高；选季状态仍在动作外自然增高。
 
 `packages/ui/dev/MobileBoard.tsx` 是组件板（`cargo xtask ui preview --target mobile` 的「业务组合 → 手机组件」），对应设计稿 V1 的「组件与玻璃」与各页基础元素；`packages/app/test/mobile-components.tsx` 在 Web harness 中驱动其选择、切换、弹层、底栏点击与拖拽。移动端主题色板与玻璃材质 token 在 `theme.mobile.json`，由 `tooling/xtask/src/design_tokens.rs` 校验；官方语义 seed 由移动端主题覆盖以得到桌面同源的中性明暗表面与玫红强调色，不复制官方组件 token；玻璃材质按 NSH 官方 Liquid Glass 指引使用 `glassEffect`/`glassTintColor`，Web 与旧宿主使用中性模糊回退。
 

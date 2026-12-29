@@ -85,6 +85,40 @@ export function registerCalendarTests(entry = './Preview.tsx', mode: TestMode = 
     },
   );
   shared(
+    'calendar domain excludes overlay selection and continuation stays busy until delayed append and retry settle',
+    async () => {
+      const app = await open(entry, { host: { params: { preview: 'calendar' } } });
+      await app.press('激活日历');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('read1:')));
+      await app.press('完成首屏');
+      await app.waitFor('text:ids:released-1,released-2,upcoming-1');
+      expect(app.shows('text:calendar-shared-selection:false')).toBe(true);
+      await app.press('追加日历游标');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('read2:')));
+      await app.waitFor('text:calendar-paging-busy:true');
+      // The transport resolves only on command. A void controller adapter would clear busy in
+      // the first microtask, well before the target's 250ms waiting feedback can appear.
+      await app.wait(300);
+      expect(app.shows('text:calendar-paging-busy:true')).toBe(true);
+      expect(app.shows('text:loading:true')).toBe(true);
+      await app.press('失败当前');
+      await app.waitFor('text:calendar-error');
+      await app.waitFor('text:calendar-paging-busy:false');
+      await app.press('重试日历游标');
+      await app.waitUntil(() => app.texts().some((text) => text.includes('read3:')));
+      await app.waitFor('text:calendar-paging-busy:true');
+      await app.wait(300);
+      expect(app.shows('text:calendar-paging-busy:true')).toBe(true);
+      const events = app.texts().find((text) => text.includes('read3:'))!;
+      expect(events.match(/read2:([^|]+)/)?.[1]).toBe(events.match(/read3:([^|]+)/)?.[1]);
+      await app.press('完成末页');
+      await app.waitFor('text:calendar-paging-busy:false');
+      expect(app.shows('text:loading:false')).toBe(true);
+      expect(app.shows('text:ids:released-1,released-2,upcoming-1')).toBe(true);
+      app.dispose();
+    },
+  );
+  shared(
     'calendar caches completed modes and dates while replacing pending selection work',
     async () => {
       const app = await open(entry, { host: { params: { preview: 'calendar' } } });

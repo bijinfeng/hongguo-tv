@@ -11,7 +11,7 @@ import {
   type NotificationSnapshot,
 } from '../../core-client/src/index';
 import { createNotificationsState } from '../src/notifications-state';
-import { createNotificationsPageState } from '../src/pages/Notifications';
+import { createNotificationsPageState } from '../src/mobile/notifications-state';
 
 const owner = '9007199254740993';
 const itemId = 'follow:9007199254740993:2';

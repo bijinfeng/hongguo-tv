@@ -1,57 +1,42 @@
 import { cleanup, effect, signal, untracked } from 'nsh';
-import { type AccountUiState, createAccountState } from '../../account-state';
+import {
+  type AccountUiState,
+  createAccountIdentity,
+  createAccountState,
+} from '../../account-state';
 import { createAccountLibrary } from '../../AccountLibrary';
 import { errorMessage } from '../../error-messages';
 import { resolveText } from '../../i18n';
-import { type AccountContentActions, createAccountContentActions } from './content';
-import { createAccountIdentity } from './identity';
 
 import type { Store } from '../../store';
 
-const emptyAccountView: AccountUiState = {
-  method: 'qr',
-  busy: false,
-  error: undefined,
-  country: '+86',
-  phone: '',
-  code: '',
-  retryIn: 0,
-  expired: false,
-};
-
-/** One account page state owner shared by both product layouts. */
-export function createAccountPageState(props: {
+/** Account requests and attempt state; target pages own presentation and focus. */
+export function createAccountSessionState(props: {
   store: Store;
-  openLogin?: boolean;
-  openUpdates?: AccountContentActions['onUpdates'];
-  openNotifications?: () => void;
+  /** Production callers pass the exact owning route, not its name. */
   active?: () => boolean;
+  /** A guest attempt is admitted only while its target-owned login surface is active. */
+  authActive?: () => boolean;
 }) {
   const store = props.store;
   const identity = createAccountIdentity(store.account);
-  const dialogOpen = signal(false);
-  const view = signal<AccountUiState>({ ...emptyAccountView });
+  const pageActive = () => props.active?.() ?? true;
+  const attemptActive = () =>
+    pageActive() && (identity.signedIn() || (props.authActive?.() ?? false));
   const flow = createAccountState({
     account: store.account,
     command: store.accountCommand,
+    active: attemptActive,
     onChange: (state) => view.set(state),
   });
-  const pageActive = props.active
-    ?? (() => store.nav.routes().at(-1)?.name === 'account');
-  let openLogin = props.openLogin === true;
+  const view = signal<AccountUiState>(flow.state());
+  effect(() => {
+    const active = attemptActive();
+    untracked(() => flow.setActive(active));
+  });
   effect(() => {
     const active = pageActive();
-    const signedIn = identity.signedIn();
-    const dialog = dialogOpen();
-    untracked(() => {
-      if (active && openLogin) {
-        openLogin = false;
-        if (!signedIn) dialogOpen.set(true);
-      }
-      if (!active || signedIn) dialogOpen.set(false);
-      // Authenticated page actions stay active; only an open dialog owns a guest attempt.
-      flow.setActive(active && (signedIn || dialog));
-    });
+    if (active) untracked(() => store.account.refetch());
   });
   cleanup(() => flow.dispose());
   const failure = () =>
@@ -62,41 +47,39 @@ export function createAccountPageState(props: {
         'errors.operation.accountAction',
       ),
     );
-  const blocked = () => view().busy || identity.loading();
+  const blocked = () => !pageActive() || view().busy || identity.loading();
   const qrAllowed = () => store.account()?.qr_login_available === true;
   const phoneAllowed = () => store.account()?.phone_login_available === true;
   const refresh = async () => {
+    if (!pageActive()) return;
     try {
       await flow.cancel();
-      store.account.refetch();
+      if (pageActive()) store.account.refetch();
     } catch {
-      // The controller keeps an unconfirmed cancellation sealed for the next explicit retry.
+      // Unconfirmed cancellation stays sealed until an explicit retry confirms it.
     }
   };
-  const library = createAccountLibrary(store, { active: pageActive, signedIn: identity.signedIn });
-  const content = createAccountContentActions(
-    store,
-    !!props.openNotifications,
-    props.openUpdates ? (restore) => props.openUpdates?.(restore) : undefined,
-  );
   return {
-    dialogOpen,
     view,
     flow,
     identity,
-    library,
     failure,
     blocked,
     qrAllowed,
     phoneAllowed,
     refresh,
-    content,
-    openLogin: () => dialogOpen.set(true),
-    logout: () => void flow.logout(),
-    restoreLoginSource(restore: (signedIn: boolean) => void) {
-      if (!pageActive()) return;
-      if (props.openLogin) store.back();
-      else restore(identity.signedIn());
+    logout: () => {
+      if (pageActive()) void flow.logout();
     },
   };
+}
+
+/** Account content composes the same session owner, not another authentication flow. */
+export function createAccountPageState(props: Parameters<typeof createAccountSessionState>[0]) {
+  const session = createAccountSessionState(props);
+  const library = createAccountLibrary(props.store, {
+    active: () => props.active?.() ?? true,
+    signedIn: session.identity.signedIn,
+  });
+  return { ...session, library };
 }

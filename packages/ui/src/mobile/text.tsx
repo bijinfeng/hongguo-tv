@@ -153,8 +153,9 @@ export function MobileTag(props: { label: string; tone?: MobileTagTone; testID?:
           tone: tone() === 'accent' ? 'accent' : tone() === 'onMedia' ? 'onMedia' : 'muted',
           weight: 'medium',
         }),
-        height: 24,
-        lineHeight: 22,
+        minHeight: 24,
+        lineHeight: 20,
+        paddingVertical: 2,
         paddingHorizontal: 10,
         borderRadius: 9999,
         backgroundColor: background(),
@@ -180,11 +181,12 @@ export function MobileSectionHeading(props: {
       class='flex-row items-center justify-between'
       style={{ gap: 12 }}
     >
-      <Text style={mobileTextStyle('section')}>{props.title}</Text>
+      <Text class='flex-1 min-w-0' style={mobileTextStyle('section')}>{props.title}</Text>
       <If when={props.actionLabel}>
         <Button
           variant='ghost'
           size='sm'
+          class='shrink-0'
           style={{ paddingHorizontal: 8, gap: 2, height: 40 }}
           hitSlop={4}
           accessibilityLabel={props.actionLabel}

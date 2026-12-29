@@ -129,8 +129,8 @@ account.error.invalidPhone:
   en: "Enter a valid phone number."
 
 account.error.requestCode:
-  zh: "先获取验证码，或选择使用 App 已有验证码。"
-  en: "Get a verification code first, or use a code from the app."
+  zh: "先获取验证码，或继续使用已有验证码。"
+  en: "Get a verification code first, or continue with one you already have."
 
 account.error.invalidCode:
   zh: "请输入正确的验证码。"
@@ -165,8 +165,8 @@ account.phone.retryIn:
   en: "Retry in %{seconds}s"
 
 account.phone.existingCode:
-  zh: "使用 App 已有验证码"
-  en: "Use code from the app"
+  zh: "我已有验证码"
+  en: "I already have a code"
 
 account.code.label:
   zh: "验证码"

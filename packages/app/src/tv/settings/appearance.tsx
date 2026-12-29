@@ -1,11 +1,6 @@
 import { t } from 'nsh/i18n';
 import { ToggleGroup, ToggleGroupItem } from 'nsh-ui';
-import {
-  SettingsDivider,
-  SettingsRow,
-  SettingsSection,
-  tvFocusClass,
-} from '../../../../ui/src/index';
+import { SettingsDivider, SettingsRow, SettingsSection, tvFocusClass } from '../../../../ui/src/tv';
 import { languageOptions, themeOptions } from '../../pages/settings/content';
 
 import type { Store } from '../../store';

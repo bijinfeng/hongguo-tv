@@ -164,6 +164,18 @@ export function registerCalendarHostTests(
           await app.waitFor('这天暂未安排上新');
           expect(app.shows('id:calendar-announcement-close')).toBe(false);
           await capture(app, 'empty-date');
+          await app.press('id:calendar-date-20261114');
+          await app.waitFor('id:calendar-upcoming-301');
+          // Cached query data may return, but an announcement is not part of that snapshot.
+          expect(app.shows('id:calendar-announcement-close')).toBe(false);
+          await app.press('id:calendar-upcoming-301');
+          await app.waitFor('id:calendar-announcement-close');
+          await app.press('id:calendar-mode-new');
+          await app.waitFor('id:calendar-released-201');
+          expect(app.shows('id:calendar-announcement-close')).toBe(false);
+          await app.press('id:calendar-mode-calendar');
+          await app.waitFor('id:calendar-upcoming-301');
+          expect(app.shows('id:calendar-announcement-close')).toBe(false);
           readonly(source);
           app.dispose();
         });
@@ -251,6 +263,13 @@ export function registerCalendarHostTests(
             );
           }
           await app.waitUntil(() => source.terminalReads() === 1);
+          if (product === 'desktop') {
+            // The cursor's waiting feedback must outlive the adapter call and remain until the
+            // delayed network read settles; wrapping a void controller method loses this state.
+            await app.wait(300);
+            expect(app.shows('text:正在加载…')).toBe(true);
+            expect(app.shows('id:calendar-released-102')).toBe(false);
+          }
           if (newerIntent) {
             await app.press('id:calendar-date-20261115');
             await app.waitFor('id:calendar-upcoming-311');

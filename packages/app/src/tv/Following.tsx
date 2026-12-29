@@ -1,23 +1,31 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { Button } from 'nsh-ui';
-import { Cover, focusClass, space, tvSpace, UiText } from '../../../ui/src/index';
-import { effect, fontScale, List, signal, View } from 'nsh';
-import { RefreshCw } from 'nsh-icon-lucide';
-import { FollowNotice } from '../FollowAction';
-import { SignedOut, SignedOutLogin } from '../SignedOut';
+import {
+  Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  Skeleton,
+} from 'nsh-ui';
+import { Cover, SkeletonRegion, space, tvFocusClass, tvSpace, UiText } from '../../../ui/src/tv';
+import { cleanup, effect, fontScale, List, signal, View, type ViewProps, type ViewRef } from 'nsh';
+import { Bell, RefreshCw } from 'nsh-icon-lucide';
+import { FollowNotice } from './FollowAction';
+import { SignedOut } from '../SignedOut';
+import { SignedOutLogin } from './SignedOut';
 import { PageFrame } from './PageFrame';
+import { useTvPresentation } from './presentation';
 import { businessCover } from '../business-row';
 import { dramaTitle } from '../content-labels';
+import { followCaption } from '../pages/following/model';
 import {
   createFollowingPageState,
-  followCaption,
-  FollowingEmpty,
   type FollowingPageState,
   type FollowingRegister,
-  FollowingSkeleton,
   followRowActions,
-} from '../pages/Following';
+} from './following-state';
 
 import type { FollowItem } from '../../../core-client/src/index';
 import type { Store } from '../store';
@@ -27,12 +35,95 @@ const rowFrame = () => ({
   style: { gap: tvSpace('heading'), paddingHorizontal: space('md'), paddingVertical: space('sm') },
 });
 
+function FollowingSkeleton(props: {
+  frame: { class?: string; style?: ViewProps['style'] };
+  cover: ViewProps['style'];
+  columns?: number;
+  gap?: number;
+}) {
+  const count = () => props.columns ?? 3;
+  return (
+    <SkeletonRegion
+      label={t('following.loading')}
+      testID='following-pending'
+      class={count() > 1 ? 'flex-row flex-wrap' : 'flex-col'}
+      style={{ gap: props.gap ?? tvSpace('heading'), paddingVertical: tvSpace('content') }}
+    >
+      <Each of={Array.from({ length: count() }, (_, index) => index)}>
+        {() => (
+          <View class={props.frame.class} style={props.frame.style} accessibilityElementsHidden>
+            <Skeleton style={props.cover} />
+            <View class='flex-1' style={{ gap: space('xs') }}>
+              <Skeleton style={{ width: '40%', height: 16 }} />
+              <Skeleton style={{ width: '26%', height: 12 }} />
+            </View>
+          </View>
+        )}
+      </Each>
+    </SkeletonRegion>
+  );
+}
+
+function FollowingEmpty(props: {
+  page: FollowingPageState;
+  layout?: 'inline';
+  actionSize?: 'lg';
+}) {
+  return (
+    <View class='rounded-xl bg-surface-subtle'>
+      <Empty
+        testID='following-empty'
+        class={props.layout === 'inline' ? 'flex-row flex-wrap justify-between' : undefined}
+        style={props.layout === 'inline'
+          ? { padding: tvSpace('page'), gap: tvSpace('heading') }
+          : undefined}
+      >
+        <EmptyHeader
+          class={props.layout === 'inline' ? 'items-start flex-1 min-w-0 max-w-none' : undefined}
+        >
+          <If when={props.layout !== 'inline'}>
+            <EmptyMedia variant='icon'>
+              <Icon icon={Bell} />
+            </EmptyMedia>
+          </If>
+          <EmptyTitle class={props.layout === 'inline' ? 'text-left' : undefined}>
+            {t(props.page.follow.stale() ? 'following.empty.stale' : 'following.empty.none')}
+          </EmptyTitle>
+          <EmptyDescription class={props.layout === 'inline' ? 'text-left' : undefined}>
+            {t('following.benefit')}
+          </EmptyDescription>
+        </EmptyHeader>
+        <View class={props.layout === 'inline' ? 'w-auto shrink-0' : undefined}>
+          <Button
+            class={tvFocusClass('action')}
+            variant='outline'
+            size={props.actionSize}
+            testID='following-empty-discover'
+            ref={props.page.emptyRef}
+            onPress={props.page.discover}
+            accessibilityLabel={t('library.action.browse')}
+          >
+            {t('library.action.browse')}
+          </Button>
+        </View>
+      </Empty>
+    </View>
+  );
+}
+
 /**
  * TV following composition. The list is its own scroll lane, and a remote lands on the first
  * row's own action rather than on the refresh utility.
  */
 export function Following(props: { store: Store }) {
   const page = createFollowingPageState(props);
+  const presentation = useTvPresentation();
+  let releasePrimary: (() => void) | undefined;
+  const setPrimary = (ref: ViewRef) => {
+    releasePrimary?.();
+    releasePrimary = presentation.primaryRef('following', ref);
+  };
+  cleanup(() => releasePrimary?.());
   const width = signal(0);
   const columns = () =>
     page.items().length > 1 && width() >= 2 * 360 * fontScale() + tvSpace('heading') ? 2 : 1;
@@ -42,10 +133,10 @@ export function Following(props: { store: Store }) {
     if (!first) return;
     const primary = page.rowRef(`${first.drama ? 'open' : 'cancel'}:${first.series_id}`);
     if (!primary) return;
-    props.store.primaryRef('following', primary);
+    setPrimary(primary);
     // The pending entry plan is consumed once, and rows register after mount: telling the store the
     // target is ready here is what actually moves focus onto it.
-    props.store.primaryReady('following');
+    presentation.primaryReady('following');
   };
   const register: FollowingRegister = (key, ref, previous) => {
     page.register(key, ref, previous);
@@ -62,8 +153,8 @@ export function Following(props: { store: Store }) {
     // A guest page has no rows to land on; its own sign-in action publishes the entry instead.
     const recovery = page.recoveryRef();
     if (!page.signedIn() || !recovery) return;
-    props.store.primaryRef('following', recovery);
-    props.store.primaryReady('following');
+    setPrimary(recovery);
+    presentation.primaryReady('following');
   });
   return (
     <PageFrame testID='following-page'>
@@ -77,7 +168,7 @@ export function Following(props: { store: Store }) {
             permanently disabled button next to the page's one real action only competes with it. */}
         <If when={page.signedIn()}>
           <Button
-            class={focusClass()}
+            class={tvFocusClass()}
             variant='outline'
             size='lg'
             testID='following-refresh'
@@ -85,7 +176,7 @@ export function Following(props: { store: Store }) {
             disabled={!page.active() || page.mutationPending()}
             ref={(ref) => {
               page.refreshRef(ref);
-              props.store.primaryRef('following', ref);
+              setPrimary(ref);
             }}
             onPress={page.refresh}
             accessibilityLabel={t('library.action.refresh')}
@@ -104,7 +195,7 @@ export function Following(props: { store: Store }) {
                 subject='following'
                 size='lg'
                 active={page.active()}
-                entryRef={(ref) => props.store.primaryRef('following', ref)}
+                entryRef={(ref) => setPrimary(ref)}
               />
             }
             testID='following-signed-out'
@@ -217,7 +308,7 @@ function TvFollowRow(props: {
       <View class='shrink-0' style={{ gap: tvSpace('content') }}>
         <If when={props.item.drama}>
           <Button
-            class={focusClass()}
+            class={tvFocusClass()}
             variant='ghost'
             testID={`following-open-${props.item.series_id}`}
             onPress={() => void props.page.openDetail(props.item)}
@@ -230,7 +321,7 @@ function TvFollowRow(props: {
           </Button>
         </If>
         <Button
-          class={focusClass()}
+          class={tvFocusClass()}
           variant='outline'
           testID={`following-cancel-${props.item.series_id}`}
           loading={props.page.pending(props.item.series_id)}

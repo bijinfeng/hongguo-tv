@@ -43,11 +43,26 @@ interface AccountStateOptions {
   account: () => Account | undefined;
   command: (command: AccountCommand, abort?: AbortSignal) => Promise<Account>;
   onChange: (state: AccountUiState) => void;
+  /** The exact mounted owner's guard also fences commands before reactive effects run. */
+  active?: () => boolean;
   now?: () => number;
   schedule?: (work: () => void, delay: number) => ReturnType<typeof setTimeout>;
   clear?: (timer: ReturnType<typeof setTimeout>) => void;
 }
 const terminal = new Set(['expired', 'cancelled', 'failed']);
+
+/** Reads the authoritative account without retaining another identity or any view state. */
+export function createAccountIdentity(
+  account: (() => Account | undefined) & { loading: () => boolean },
+) {
+  return {
+    name: () => account()?.profile?.name,
+    avatar: () => account()?.profile?.avatar ?? undefined,
+    signedIn: () => account()?.logged_in === true,
+    loading: () => account.loading(),
+    unready: () => !account() && account.loading(),
+  };
+}
 
 /** Owns attempts, never credentials or the authoritative account/library snapshots. */
 export function createAccountState(options: AccountStateOptions) {
@@ -62,7 +77,7 @@ export function createAccountState(options: AccountStateOptions) {
     expired: false,
   };
   let generation = 0;
-  let active = true;
+  let active = options.active?.() ?? true;
   let disposed = false;
   let attempt: Account['login'];
   let controller: AbortController | undefined;
@@ -79,18 +94,21 @@ export function createAccountState(options: AccountStateOptions) {
     state = { ...state, ...next };
     options.onChange(state);
   };
-  const owns = (owned: number) => !disposed && active && generation === owned;
+  const allowed = () => !disposed && active && (options.active?.() ?? true);
+  const owns = (owned: number) => allowed() && generation === owned;
   const clearTimers = () => {
     if (pollTimer !== undefined) clear(pollTimer);
     if (tickTimer !== undefined) clear(tickTimer);
     pollTimer = tickTimer = undefined;
   };
-  const invalidate = () => {
+  const invalidate = (reconcile = false) => {
     generation++;
     controller?.abort();
     controller = undefined;
     clearTimers();
-    const previous = attempt ?? options.account()?.login;
+    // Retained inactive pages must never cancel an attempt owned by a newer route.
+    // Only a new explicit command reconciles a leftover core attempt before replacing it.
+    const previous = attempt ?? (reconcile ? options.account()?.login : undefined);
     attempt = undefined;
     update({
       busy: false,
@@ -185,8 +203,8 @@ export function createAccountState(options: AccountStateOptions) {
     }
   };
   const replace = async (command: AccountCommand) => {
-    if (!active || disposed) return;
-    const cancelled = invalidate();
+    if (!allowed()) return;
+    const cancelled = invalidate(true);
     const owned = generation;
     update({ busy: true });
     try {
@@ -268,6 +286,7 @@ export function createAccountState(options: AccountStateOptions) {
     },
     dispose() {
       if (disposed) return;
+      active = false;
       void invalidate().catch(() => {});
       disposed = true;
     },

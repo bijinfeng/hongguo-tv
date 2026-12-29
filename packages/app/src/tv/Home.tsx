@@ -11,6 +11,7 @@ import {
   ContinueCardSkeleton,
   controlMetrics,
   Cover,
+  Notice,
   posterCoverHeight,
   ProviderFilter,
   radius,
@@ -23,30 +24,28 @@ import {
   tvFocusClass,
   tvSpace,
   UiText,
-} from '../../../ui/src/index';
-import { BrowsePaginationTail } from '../LoadMore';
-import { browsePagination } from '../browse-pagination';
-// TV's own scrolling lane; the shared collection supplies identity, anchors and focus recovery.
+} from '../../../ui/src/tv';
+import { BrowsePaginationTail } from './LoadMore';
+import { browsePagination } from './browse-pagination';
+// TV's own scrolling lane; the target collection state supplies identity, anchors and focus recovery.
 import { PosterCollection } from './PosterCollection';
 import { createHomeHero, type HomeHero as HomeHeroState } from '../pages/home/HomeHero';
 import {
   type ContinueEntry,
-  ContinueFailure,
   type ContinueRail,
   type ContinueRailSource,
   createContinueRail,
 } from '../pages/home/ContinueSection';
 import {
-  CatalogFailure,
   createHomeCatalogSection,
   type HomeCatalogSection,
   homePosterTestIDPrefix,
 } from '../pages/home/CatalogSection';
-import { TvContentColumn } from '../shell/ContentColumn';
-import { tvColumns, tvInsets } from '../shell/tv-layout';
+import { TvContentColumn } from './ContentColumn';
+import { tvColumns, tvInsets } from './layout';
 
-import type { BrowsePagination } from '../browse-pagination';
-import type { CollectionProps } from '../pages/collection/state';
+import type { BrowsePagination } from './browse-pagination';
+import type { CollectionProps } from './collection-state';
 import type { Store } from '../store';
 
 const tvCoverWidth = 96;
@@ -272,7 +271,7 @@ function ContinueTile(props: { entry: ContinueEntry; width: number }) {
   );
 }
 
-function ContinueEmpty(props: { rail: ContinueRail }) {
+function ContinueEmpty(props: { rail: ContinueRail; onDiscover: () => void }) {
   return (
     <Card>
       <CardContent>
@@ -294,7 +293,7 @@ function ContinueEmpty(props: { rail: ContinueRail }) {
             variant='default'
             size='md'
             testID='home-continue-discover'
-            onPress={props.rail.discover}
+            onPress={props.onDiscover}
             accessibilityLabel={t('home.continue.discover')}
             icon='search'
           >
@@ -334,12 +333,24 @@ function ContinueSkeleton(props: { width: number; count: number }) {
   );
 }
 
+function ContinueFailure(props: { rail: ContinueRail }) {
+  return (
+    <Notice
+      title={t('home.continue.failedTitle')}
+      message={props.rail.failure()}
+      error
+      retry={props.rail.retry}
+      testID='home-continue-retry'
+    />
+  );
+}
+
 /**
  * “继续观看” rail from the home draft. Mine reuses it without the library link; its columns
  * follow the width it is actually laid out at, never the panel's resolution.
  */
 export function ContinueSection(props: {
-  store: ContinueRailSource;
+  store: ContinueRailSource & Pick<Store, 'restoreFocus'>;
   showAll?: boolean;
   testID?: string;
   columns?: (width: number) => number;
@@ -351,6 +362,14 @@ export function ContinueSection(props: {
       Math.min(2, Math.floor((width() + space('md')) / (320 * fontScale() + space('md')))),
     );
   const rail = createContinueRail(props.store, count);
+  const showAll = () => {
+    rail.showAll();
+    props.store.restoreFocus();
+  };
+  const discover = () => {
+    rail.discover();
+    props.store.restoreFocus();
+  };
   return (
     <View
       testID={props.testID ?? 'home-continue-section'}
@@ -368,7 +387,7 @@ export function ContinueSection(props: {
             class={tvFocusClass()}
             variant='ghost'
             size='sm'
-            onPress={rail.showAll}
+            onPress={showAll}
             accessibilityLabel={t('home.continue.all')}
             iconEnd='chevron-right'
           >
@@ -393,7 +412,7 @@ export function ContinueSection(props: {
         <ContinueFailure rail={rail} />
       </If>
       <If when={rail.status() === 'empty'}>
-        <ContinueEmpty rail={rail} />
+        <ContinueEmpty rail={rail} onDiscover={discover} />
       </If>
     </View>
   );
@@ -456,6 +475,18 @@ function CatalogEmpty(props: { section: HomeCatalogSection }) {
   );
 }
 
+function CatalogFailure(props: { section: HomeCatalogSection }) {
+  return (
+    <Notice
+      title={t('home.catalog.failedTitle')}
+      message={props.section.failure()}
+      error
+      retry={props.section.retry}
+      testID='home-catalog-retry'
+    />
+  );
+}
+
 /** “今晚，想看什么”: a vertical grid of loaded recommendations inside the page scroll. */
 function CatalogSection(
   props:
@@ -496,7 +527,6 @@ function CatalogSection(
             <BrowsePaginationTail
               paging={props.paging}
               testID='home-catalog-more'
-              tv
               focusGuard={props.focusGuard}
             />
           )}
@@ -519,7 +549,6 @@ function CatalogSection(
         <BrowsePaginationTail
           paging={props.paging}
           testID='home-catalog-more'
-          tv
           focusGuard={props.focusGuard}
         />
       </If>
@@ -558,7 +587,6 @@ export function Home(props: { store: Store }) {
     >
       <TvContentColumn testID='home-content'>
         <ProviderFilter
-          target='tv'
           value={store.homeCatalog.provider()}
           items={store.pageProviderOptions('home')}
           onChange={(value) => store.setPageProvider('home', value)}

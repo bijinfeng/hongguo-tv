@@ -1,5 +1,5 @@
 import { cleanup, effect, type JSX, Scroll, type ScrollRef, View } from 'nsh';
-import type { scrollPagination } from '../browse-pagination';
+import type { scrollPagination } from './browse-pagination';
 import { isLandscapePhone } from './layout';
 
 export function PageScroll(props: {
@@ -15,6 +15,8 @@ export function PageScroll(props: {
   onScrollSettled?: () => void;
   /** Root tab page in landscape: inset for the floating side rail instead of bottom chrome. */
   rail?: boolean;
+  /** Additional bottom clearance for a page-owned overlay action bar. */
+  bottomInset?: number;
 }) {
   let scroll: ScrollRef | undefined;
   let frame = 0;
@@ -33,7 +35,7 @@ export function PageScroll(props: {
         paddingLeft: props.rail ? 96 : 20,
         paddingRight: 20,
         paddingTop: props.rail ? 14 : 10,
-        paddingBottom: props.rail ? 14 : 24,
+        paddingBottom: props.rail ? 14 + (props.bottomInset ?? 0) : 24,
         gap: props.gap ?? 12,
       };
     }

@@ -19,6 +19,47 @@ export function registerRemoteCompositionTests(
     network: {},
   });
 
+  if (target === 'tv') {
+    test('activation refs focus confirm-mode entries before their editor refs exist', async () => {
+      const app = await open(entry, settings());
+      expect(app.shows('id:remote-title')).toBe(false);
+      expect(app.shows('id:remote-search')).toBe(false);
+      expect(app.count('id:remote-title-activate')).toBe(1);
+      expect(app.count('id:remote-search-activate')).toBe(1);
+      await app.waitFor('text:inputRefs:title:false · search:false');
+
+      await app.press('id:remote-title-focus-activation');
+      await app.keyboard.press('enter');
+      await app.waitFor('id:remote-title');
+      expect(app.shows('id:remote-title-activate')).toBe(false);
+      expect(app.count('id:remote-title')).toBe(1);
+      await app.waitFor('text:inputRefs:title:true · search:false');
+      await app.type('id:remote-title', '续写');
+      await app.keyboard.press('escape');
+      await app.waitFor('id:remote-title-activate');
+      expect(app.shows('id:remote-title')).toBe(false);
+
+      // A new activation root is reported after editing closes, not a stale input proxy.
+      await app.press('id:remote-title-focus-activation');
+      await app.keyboard.press('enter');
+      await app.waitFor('id:remote-title');
+      expect(app.value('id:remote-title')).toBe('春山不负续写');
+      await app.keyboard.press('escape');
+      await app.waitFor('id:remote-title-activate');
+
+      // SearchField forwards the same activation/editor ref contract through its frame.
+      await app.press('id:remote-search-focus-activation');
+      await app.keyboard.press('enter');
+      await app.waitFor('id:remote-search');
+      expect(app.shows('id:remote-search-activate')).toBe(false);
+      expect(app.count('id:remote-search')).toBe(1);
+      await app.waitFor('text:inputRefs:title:true · search:true');
+      await app.keyboard.press('escape');
+      await app.waitFor('id:remote-search-activate');
+      app.dispose();
+    });
+  }
+
   test('search composition keeps its controlled value, clear, pending and error feedback', async () => {
     const app = await open(entry, settings());
     if (target === 'tv') await app.press('id:remote-search-activate');

@@ -1,10 +1,8 @@
-import { context, platform, reduceMotion, token } from 'nsh';
+import { platform, token } from 'nsh';
 import { textWeight } from './typography';
 
 /** Product input/density family, independent of the host operating system. */
 export type ProductTarget = 'desktop' | 'tv' | 'mobile';
-
-export const UiTarget = context<() => ProductTarget>(() => 'desktop');
 
 /** The official size scale; pointer/touch density comes from NSH, not the product target. */
 export type ControlSize = import('nsh-ui').Size;
@@ -72,18 +70,6 @@ export type SpaceToken = keyof typeof spaceSteps;
 /** One step of the spacing scale in the current theme. */
 export const space = (name: SpaceToken) => token('spacing') * spaceSteps[name];
 
-const tvSpacingSteps = {
-  page: 'lg',
-  section: 'xl',
-  heading: 'md',
-  control: 'sm',
-  content: 'xs',
-} as const;
-
-export type TvSpacingRole = keyof typeof tvSpacingSteps;
-
-export const tvSpace = (role: TvSpacingRole) => space(tvSpacingSteps[role]);
-
 const radiusOffsets = {
   sm: -4,
   md: -2,
@@ -107,63 +93,6 @@ export function focusRingClass(offset?: 2 | 4, tone: 'ring' | 'cinema-focus' = '
   if (platform.os === 'android') return 'focus-visible:outline-0';
   const width = 'focus-visible:outline-2 focus-visible:outline-' + tone;
   return offset === undefined ? width : `${width} focus-visible:outline-offset-${offset}`;
-}
-
-/** TV focus roles: the component that owns the state chooses its own visual language. */
-export type TvFocusRole =
-  | 'action'
-  | 'primary'
-  | 'secondary'
-  | 'icon'
-  | 'chip'
-  | 'row'
-  | 'back'
-  | 'key'
-  | 'player'
-  | 'avatar'
-  | 'slider'
-  | 'input';
-
-const TV_FOCUS_RESET = 'focus:outline-0 focus:ring-0 focus-visible:outline-0 focus-visible:ring-0';
-
-const TV_FOCUS_FILL =
-  `group/tv-focus ${TV_FOCUS_RESET} focus:bg-foreground focus:text-background focus:border-foreground focus-visible:border-foreground active:opacity-85`;
-
-const TV_FOCUS_CLASSES: Record<TvFocusRole, string> = {
-  action: TV_FOCUS_FILL,
-  primary: `${TV_FOCUS_FILL} focus:ring-2 focus:ring-background focus:ring-inset`,
-  secondary: TV_FOCUS_FILL,
-  icon: TV_FOCUS_FILL,
-  chip: TV_FOCUS_FILL,
-  row: TV_FOCUS_FILL,
-  back: TV_FOCUS_FILL,
-  key: TV_FOCUS_FILL,
-  player: TV_FOCUS_FILL,
-  avatar: TV_FOCUS_FILL,
-  slider: TV_FOCUS_RESET,
-  input:
-    `${TV_FOCUS_RESET} focus:outline-2 focus:outline-foreground focus:outline-offset-0 focus:border-foreground focus-visible:outline-2 focus-visible:outline-foreground focus-visible:outline-offset-0 invalid:border-destructive invalid:focus:border-destructive invalid:focus:outline-destructive`,
-};
-
-/**
- * TV focus visuals: the component changes itself instead of drawing a detached ring.
- * Android remote focus sets `focus:` (not `focus-visible` when the D-pad adapter moves it);
- * the Web TV preview uses the same classes so both hosts show one language.
- */
-export function tvFocusClass(role: TvFocusRole = 'action') {
-  return `${TV_FOCUS_CLASSES[role]} ${
-    role === 'row' || role === 'input' || role === 'slider' || reduceMotion()
-      ? ''
-      : 'focus:scale-[1.04] transition-transform duration-100'
-  }`;
-}
-
-export function focusClass(role: TvFocusRole = 'action') {
-  return UiTarget()() === 'tv' ? tvFocusClass(role) : '';
-}
-
-export function focusTextClass() {
-  return UiTarget()() === 'tv' ? 'group-focus/tv-focus:text-background' : '';
 }
 
 /** The two label weights the type scale defines. */

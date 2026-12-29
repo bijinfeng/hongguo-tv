@@ -3,7 +3,11 @@ import { playbackLease } from '../../playback';
 import { errorMessage } from '../../error-messages';
 import { type LocalizedText, text } from '../../i18n';
 import { reportFailure } from '../../diagnostics';
-import { type Media, prepareErrorCodes, type Representation } from './media';
+import {
+  type Media,
+  prepareErrorCodes,
+  type Representation,
+} from '../../shared/player/media-model';
 
 /** The writable media signals the lease owns; the page only reads them. */
 export interface MediaLeaseSink {

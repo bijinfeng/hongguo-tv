@@ -1,5 +1,5 @@
 import { Sheet, SheetContent, ThemeScope } from 'nsh-ui';
-import { type JSX, Scroll, View, type ViewStyle, windowSize } from 'nsh';
+import { effect, type JSX, Scroll, View, type ViewStyle, windowSize } from 'nsh';
 import { X } from 'nsh-icon-lucide';
 import { MobileIconButton } from './button';
 import { MOBILE_RADIUS, mobileColor, mobileGlassStyle } from './foundation';
@@ -76,14 +76,13 @@ export function MobileSheet(props: {
     return size.width > size.height && size.height < 560;
   };
   const sheetWidth = () => Math.min(680, windowSize().width - 24);
-  const maxContentHeight = () => {
-    const size = windowSize();
-    const total = landscape() ? size.height - 20 : size.height * 0.72;
-    const chrome = props.footer
-      ? (landscape() ? 140 : 148)
-      : (landscape() ? 96 : 102);
-    return Math.max(150, total - chrome);
-  };
+  let previousLandscape = landscape();
+  effect(() => {
+    const nextLandscape = landscape();
+    if (nextLandscape === previousLandscape) return;
+    previousLandscape = nextLandscape;
+    if (props.open) props.onOpenChange(false);
+  });
   return (
     <Sheet
       open={props.open}
@@ -94,39 +93,37 @@ export function MobileSheet(props: {
       <SheetContent
         side='bottom'
         showCloseButton={false}
+        class={landscape()
+          ? 'pb-[calc(env(safe-area-inset-bottom)+14px)]'
+          : 'pb-[calc(env(safe-area-inset-bottom)+22px)]'}
         style={[
           mobileGlassStyle({ radius: MOBILE_RADIUS.sheet, tone: props.tone }),
           landscape()
             ? {
               left: (windowSize().width - sheetWidth()) / 2,
-              bottom: 10,
               width: sheetWidth(),
               paddingLeft: 18,
               paddingRight: 18,
               paddingTop: 6,
-              paddingBottom: 14,
               maxHeight: windowSize().height - 20,
             }
             : {
               left: 10,
               right: 10,
-              bottom: 10,
               width: 'auto',
               paddingLeft: 18,
               paddingRight: 18,
               paddingTop: 8,
-              paddingBottom: 22,
-              maxHeight: '72%',
             },
         ]}
         overlayStyle={{ backgroundColor: mobileColor('mobile-scrim') }}
       >
         <If
           when={props.tone === 'cinema'}
-          else={<SheetBody {...props} maxContentHeight={maxContentHeight()} />}
+          else={<SheetBody {...props} />}
         >
           <ThemeScope appearance='dark'>
-            <SheetBody {...props} maxContentHeight={maxContentHeight()} />
+            <SheetBody {...props} />
           </ThemeScope>
         </If>
       </SheetContent>
@@ -143,12 +140,11 @@ function SheetBody(props: {
   testID?: string;
   onOpenChange: (open: boolean) => void;
   footer?: JSX.Element;
-  maxContentHeight?: number;
   children?: JSX.Element;
 }) {
   const cinema = () => props.tone === 'cinema';
   return (
-    <View testID={props.testID} style={{ gap: 12 }}>
+    <View testID={props.testID} class='min-h-0' style={{ gap: 12, flexShrink: 1 }}>
       <View
         class='self-center'
         style={{
@@ -160,15 +156,15 @@ function SheetBody(props: {
             : mobileColor('border'),
         }}
       />
-      <View class='flex-row items-center' style={{ gap: 8 }}>
-        <View class='flex-1 min-w-0 flex-row items-baseline' style={{ gap: 8 }}>
+      <View class='flex-row items-center' style={{ gap: 12, flexShrink: 0 }}>
+        <View class='flex-1 min-w-0' style={{ gap: 2 }}>
           <If when={!!props.title}>
             <MobileText role='section' tone={cinema() ? 'onMedia' : undefined}>
               {props.title}
             </MobileText>
           </If>
           <If when={!!props.subtitle}>
-            <MobileText role='caption' tone={cinema() ? 'onMediaMuted' : 'muted'} lines={1}>
+            <MobileText role='caption' tone={cinema() ? 'onMediaMuted' : 'muted'} lines={2}>
               {props.subtitle}
             </MobileText>
           </If>
@@ -183,6 +179,7 @@ function SheetBody(props: {
             label={props.closeLabel}
             size='sm'
             variant='plain'
+            class='shrink-0'
             onPress={() => props.onOpenChange(false)}
           />
         </ThemeScope>
@@ -190,14 +187,14 @@ function SheetBody(props: {
       <If when={!!props.children}>
         <Scroll
           class='min-h-0'
-          style={{ maxHeight: props.maxContentHeight ?? 460 }}
+          style={{ flexShrink: 1 }}
           contentStyle={{ gap: 12, paddingBottom: 2 }}
         >
           {props.children}
         </Scroll>
       </If>
       <If when={!!props.footer}>
-        <View style={{ gap: 10 }}>{props.footer}</View>
+        <View style={{ gap: 10, flexShrink: 0 }}>{props.footer}</View>
       </If>
     </View>
   );

@@ -330,7 +330,7 @@ pub fn run(args: &[String]) -> Result<()> {
         errors.push(format!("{error:#}"));
     }
 
-    let source_sha256 = sha256_file(&root().join("packages/app/src/pages/Calendar.tsx"))?;
+    let source_sha256 = sha256_file(&root().join("packages/app/src/tv/CalendarContent.tsx"))?;
     let had_errors = !errors.is_empty();
     attempt(&mut errors, &mut cleanup, "capture-failure", || {
         if !had_errors {

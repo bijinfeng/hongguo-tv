@@ -13,37 +13,33 @@ import {
   tvFocusClass,
   tvSpace,
   UiText,
-} from '../../../ui/src/index';
+} from '../../../ui/src/tv';
 import { Lock, Play } from 'nsh-icon-lucide';
 import { cleanup, effect, lifecycle, Scroll, Text, View, type ViewRef } from 'nsh';
-import { FollowAction } from '../FollowAction';
+import { FollowAction } from './FollowAction';
 import { dramaTitle } from '../content-labels';
-import { SeasonPicker } from '../SeasonPicker';
-import { tvColumns } from '../shell/tv-layout';
-import { DetailFavoriteButton } from '../pages/detail/actions';
+import { SeasonPicker } from './SeasonPicker';
+import { tvColumns } from './layout';
+import { DetailFavoriteButton } from './DetailActions';
 import {
   DetailActionFeedback,
   DetailBrowseFeedback,
   DetailEmptyEpisodes,
   DetailExtrasSection,
   DetailSeasonAvailability,
-} from '../pages/detail/feedback';
+} from './DetailFeedback';
 import {
   episodeAccessibilityLabel,
   episodeIdentity,
   episodeMatches,
   visibleEpisodes,
 } from '../pages/detail/episode-model';
-import {
-  createDetailPageState,
-  type DetailPageProps,
-  type DetailPageState,
-} from '../pages/detail/state';
+import { createDetailPage, type DetailPageProps, type DetailPageState } from './detail-page';
 import { dramaIdentity } from '../content-identity';
 
 /** TV detail composition: the page keeps its story above a remote-sized inline season/grid row. */
 export function Detail(props: DetailPageProps) {
-  const page = createDetailPageState(props);
+  const page = createDetailPage(props);
   let startRef: ViewRef | undefined;
   let primaryFocused = false;
   let focusFrame = 0;
@@ -71,7 +67,14 @@ export function Detail(props: DetailPageProps) {
 
   const current = () => page.current();
   const play = (episode: Parameters<DetailPageState['play']>[0], source?: ViewRef) =>
-    page.play(episode, source);
+    page.play(
+      episode,
+      source
+        ? () => {
+          if (page.active()) source.focus();
+        }
+        : undefined,
+    );
 
   return (
     <Scroll
@@ -90,8 +93,9 @@ export function Detail(props: DetailPageProps) {
           <BackButton
             testID='detail-back'
             label={page.store.backLabel()}
-            target='tv'
-            onPress={() => page.store.back()}
+            onPress={() => {
+              if (page.active()) page.store.back();
+            }}
           />
           <View
             testID='detail-story'
@@ -145,7 +149,7 @@ export function Detail(props: DetailPageProps) {
                   <Icon icon={Play} size={controlMetrics('lg').iconSize} />
                   {page.startLabel()}
                 </Button>
-                <DetailFavoriteButton favorite={page.favorite} appearance='tv' />
+                <DetailFavoriteButton favorite={page.favorite} />
                 <If when={page.store.providerSupports(page.current().provider_id, 'account')}>
                   <FollowAction
                     store={page.store}
@@ -172,7 +176,6 @@ export function Detail(props: DetailPageProps) {
           <UiText role='section'>{t('episode.episodes')}</UiText>
           <SeasonPicker
             seasons={page.seasons}
-            target='tv'
             resume={page.store.resume}
             onChange={page.onSeasonChange}
           />
@@ -182,7 +185,7 @@ export function Detail(props: DetailPageProps) {
           </If>
         </View>
         <DetailEmptyEpisodes page={page} />
-        <DetailExtrasSection page={page} layout='tv' />
+        <DetailExtrasSection page={page} />
       </View>
     </Scroll>
   );

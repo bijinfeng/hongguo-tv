@@ -1,6 +1,6 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { Button, Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from 'nsh-ui';
+import { Button, Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle, Skeleton } from 'nsh-ui';
 import {
   CardControl,
   CardControls,
@@ -8,12 +8,13 @@ import {
   controlMetrics,
   Cover,
   radius,
+  SkeletonRegion,
   space,
   UiText,
-} from '../../../ui/src/index';
-import { List, View } from 'nsh';
+} from '../../../ui/src/desktop';
+import { List, View, type ViewProps } from 'nsh';
 import { CalendarDays, ChevronRight, RefreshCw } from 'nsh-icon-lucide';
-import { ReservationNotice } from '../ReservationAction';
+import { ReservationNotice } from './ReservationAction';
 import { SignedOut } from '../SignedOut';
 import { PageScroll } from './PageScroll';
 import { businessCover } from '../business-row';
@@ -23,8 +24,7 @@ import {
   reservationRowActions,
   type ReservationsPageState,
   type ReservationsRegister,
-  ReservationsSkeleton,
-} from '../pages/Reservations';
+} from './reservations-state';
 import {
   reservationItemDrama,
   reservationItemId,
@@ -40,6 +40,33 @@ const rowFrame = () => ({
   class: 'flex-row items-center rounded-xl bg-surface-subtle',
   style: { gap: space('md'), paddingHorizontal: space('md'), paddingVertical: space('sm') },
 });
+
+function ReservationsSkeleton(props: {
+  frame: { class?: string; style?: ViewProps['style'] };
+  cover: ViewProps['style'];
+  paddingVertical?: number;
+}) {
+  return (
+    <SkeletonRegion
+      label={t('reminders.loading')}
+      testID='reservations-pending'
+      class='flex-col'
+      style={{ gap: space('sm'), paddingVertical: props.paddingVertical }}
+    >
+      <Each of={[0, 1, 2]}>
+        {() => (
+          <View class={props.frame.class} style={props.frame.style} accessibilityElementsHidden>
+            <Skeleton style={props.cover} />
+            <View class='flex-1' style={{ gap: space('xs') }}>
+              <Skeleton style={{ width: '40%', height: 16 }} />
+              <Skeleton style={{ width: '26%', height: 12 }} />
+            </View>
+          </View>
+        )}
+      </Each>
+    </SkeletonRegion>
+  );
+}
 
 /**
  * Desktop reservations composition: the page scrolls, so the groups, notices and rows travel

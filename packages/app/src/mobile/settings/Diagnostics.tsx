@@ -1,6 +1,6 @@
 import { signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { Notice } from '../../../../ui/src/index';
+import { Notice } from '../../../../ui/src/mobile';
 import {
   MobileCardGroup,
   MobileChoiceChips,
@@ -33,9 +33,12 @@ const KNOWN_KEYS: readonly string[] = [
 export function MobileDiagnostics(props: { store: Store }) {
   const settings = props.store.settings;
   const diagnostics = props.store.playbackDiagnostics;
-  const selected = signal(0);
+  const selected = signal('');
   const sessions = () => diagnostics.history();
-  const index = () => Math.min(selected(), Math.max(0, sessions().length - 1));
+  const sessionId = (session: ReturnType<typeof sessions>[number]) =>
+    `${session.started_at}:${session.recorded_at ?? ''}`;
+  const index = () =>
+    Math.max(0, sessions().findIndex((session) => sessionId(session) === selected()));
   const current = () => sessions()[index()];
   const rows = () =>
     playbackDiagnosticRows(current(), (providerId) => props.store.providerName(providerId));
@@ -103,9 +106,8 @@ export function MobileDiagnostics(props: { store: Store }) {
             value={String(index())}
             onChange={(value) => {
               const next = Number(value);
-              if (Number.isInteger(next) && next >= 0 && next < sessions().length) {
-                selected.set(next);
-              }
+              const session = sessions()[next];
+              if (Number.isInteger(next) && session) selected.set(sessionId(session));
             }}
             options={sessions().map((_session, sessionIndex) => ({
               value: String(sessionIndex),

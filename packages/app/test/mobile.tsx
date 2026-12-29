@@ -101,10 +101,10 @@ export function registerMobileTests(
     });
     try {
       await app.waitFor('id:home-hero-detail', { timeout: 45_000 });
-      const expectedBrand = locale === 'en-US' ? 'Hongguo Theater' : '红果剧场';
-      const unexpectedBrand = locale === 'en-US' ? '红果剧场' : 'Hongguo Theater';
-      await app.waitUntil(() => app.texts().some((text) => text.includes(expectedBrand)));
-      expect(app.texts().some((text) => text.includes(unexpectedBrand))).toBe(false);
+      const expectedSearch = locale === 'en-US' ? 'Search titles' : '搜索剧名或关键词';
+      const unexpectedSearch = locale === 'en-US' ? '搜索剧名或关键词' : 'Search titles';
+      await app.waitUntil(() => app.texts().some((text) => text.includes(expectedSearch)));
+      expect(app.texts().some((text) => text.includes(unexpectedSearch))).toBe(false);
       await app.press('id:mobile-tab-library');
       await app.waitFor('id:history-page');
       const expectedLibrary = locale === 'en-US' ? 'Library' : '片单';
@@ -226,8 +226,9 @@ export function registerMobileTests(
       await app.press('id:settings-back');
       await app.waitFor('id:mine-account');
       await app.press('id:mine-account');
-      await app.waitFor('id:account-login-open', { timeout: 20_000 });
-      await app.press('id:settings-back');
+      await app.waitFor('id:account-login-page', { timeout: 20_000 });
+      await app.press('id:account-login-back');
+      await app.waitFor('id:mine-scroll');
       await app.waitFor('id:mine-scroll');
     } finally {
       app.dispose();

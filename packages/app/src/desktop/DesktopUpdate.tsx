@@ -19,7 +19,7 @@ import {
   textLineHeight,
   textSize,
   UiText,
-} from '../../../ui/src/index';
+} from '../../../ui/src/desktop';
 import { updateTitles } from '../updates-flow';
 import { ReleaseNotes } from '../pages/updates/ReleaseNotes';
 

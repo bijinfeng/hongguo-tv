@@ -27,6 +27,7 @@
         "seoali.zqkanshu.com"
       ]
     },
+    "statusBar": true,
     "openUrl": {
       "schemes": [
         "https"

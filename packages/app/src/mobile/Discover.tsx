@@ -1,7 +1,7 @@
 import { cleanup, signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Calendar as CalendarIcon, Filter, Search, TrendingUp } from 'nsh-icon-lucide';
-import { Notice } from '../../../ui/src/index';
+
 import {
   MOBILE_RADIUS,
   MobileButton,
@@ -15,10 +15,12 @@ import {
   MobileSearchPill,
   MobileSheet,
   MobileText,
+  Notice,
 } from '../../../ui/src/mobile';
-import { BrowsePaginationTail } from '../LoadMore';
+import { BrowsePaginationTail } from './LoadMore';
 import { createDiscoverPage, discoverDimensions } from '../pages/Discover';
 import { PageScroll } from './PageScroll';
+import { bindBrowsePagination } from './browse-pagination';
 import { MobileFilterToast } from './FilterToast';
 import { isLandscapePhone } from './layout';
 import { dramaIdentity } from '../content-identity';
@@ -31,6 +33,7 @@ const selectionValue = (value: string) => (value === ALL ? '' : value);
 
 export function Discover(props: { store: Store }) {
   const page = createDiscoverPage(props.store);
+  const paging = bindBrowsePagination(page.paging);
   const category = page.category;
   let capture: (() => void) | undefined;
   const landscape = () => isLandscapePhone();
@@ -91,7 +94,14 @@ export function Discover(props: { store: Store }) {
     draft.set(currentDraft());
     filtersOpen.set(true);
   };
+  const clearFilters = () => {
+    if (!props.store.activePage('discover')) return;
+    props.store.noteFocusIntent();
+    page.clearFilters();
+    filtersOpen.set(false);
+  };
   const clearApplied = () => {
+    if (!props.store.activePage('discover')) return;
     for (const dimension of discoverDimensions) {
       if ((category.selection()[dimension.key] ?? '') !== '') {
         category.change(dimension.key, '');
@@ -146,59 +156,60 @@ export function Discover(props: { store: Store }) {
     if (count > 0) return t('mobile.discover.caption', { count });
     return tag;
   };
-  const header = landscape()
-    ? (
-      <View class='flex-row items-center' style={{ gap: 10, height: 44 }}>
-        <MobileText role='page'>{t('mobile.tabs.discover')}</MobileText>
-        <View class='flex-1 min-w-0'>
-          <MobileSearchPill
-            compact
-            placeholder={t('mobile.discover.searchPlaceholder')}
-            testID='discover-search'
-            onPress={() => props.store.navigate('search')}
-          />
-        </View>
-        <MobileButton
-          icon={TrendingUp}
-          variant='outline'
-          size='sm'
-          label={t('nav.rankings')}
-          testID='discover-rankings'
-          style={{ paddingHorizontal: 14 }}
-          onPress={() => props.store.navigate('rankings')}
-        />
-        <MobileButton
-          icon={CalendarIcon}
-          variant='outline'
-          size='sm'
-          label={t('nav.calendar')}
-          testID='discover-calendar'
-          style={{ paddingHorizontal: 14 }}
-          onPress={() => props.store.navigate('calendar')}
-        />
-      </View>
-    )
-    : (
-      <View class='flex-row items-center justify-between' style={{ gap: 12 }}>
-        <MobileText role='page'>{t('mobile.tabs.discover')}</MobileText>
-        <View class='flex-row items-center' style={{ gap: 8 }}>
-          <MobileIconButton
+  const header = () =>
+    landscape()
+      ? (
+        <View class='flex-row items-center' style={{ gap: 10, height: 44 }}>
+          <MobileText role='page'>{t('mobile.tabs.discover')}</MobileText>
+          <View class='flex-1 min-w-0'>
+            <MobileSearchPill
+              compact
+              placeholder={t('mobile.discover.searchPlaceholder')}
+              testID='discover-search'
+              onPress={() => props.store.openSearch()}
+            />
+          </View>
+          <MobileButton
             icon={TrendingUp}
+            variant='outline'
+            size='sm'
             label={t('nav.rankings')}
-            variant='soft'
             testID='discover-rankings'
+            style={{ paddingHorizontal: 14 }}
             onPress={() => props.store.navigate('rankings')}
           />
-          <MobileIconButton
+          <MobileButton
             icon={CalendarIcon}
+            variant='outline'
+            size='sm'
             label={t('nav.calendar')}
-            variant='soft'
             testID='discover-calendar'
+            style={{ paddingHorizontal: 14 }}
             onPress={() => props.store.navigate('calendar')}
           />
         </View>
-      </View>
-    );
+      )
+      : (
+        <View class='flex-row items-center justify-between' style={{ gap: 12 }}>
+          <MobileText role='page'>{t('mobile.tabs.discover')}</MobileText>
+          <View class='flex-row items-center' style={{ gap: 8 }}>
+            <MobileIconButton
+              icon={TrendingUp}
+              label={t('nav.rankings')}
+              variant='soft'
+              testID='discover-rankings'
+              onPress={() => props.store.navigate('rankings')}
+            />
+            <MobileIconButton
+              icon={CalendarIcon}
+              label={t('nav.calendar')}
+              variant='soft'
+              testID='discover-calendar'
+              onPress={() => props.store.navigate('calendar')}
+            />
+          </View>
+        </View>
+      );
   const activeSummary = () => summaryText();
   return (
     <View class='flex-1 min-h-0'>
@@ -208,7 +219,14 @@ export function Discover(props: { store: Store }) {
         gap={landscape() ? 10 : 22}
         onScrollSettled={() => capture?.()}
       >
-        {header}
+        {header()}
+        <If when={!landscape()}>
+          <MobileSearchPill
+            placeholder={t('mobile.discover.searchPlaceholder')}
+            testID='discover-search'
+            onPress={() => props.store.openSearch()}
+          />
+        </If>
         <If when={genres().length > 1}>
           <MobileChoiceChips
             singleRow
@@ -221,7 +239,7 @@ export function Discover(props: { store: Store }) {
           />
         </If>
         <If
-          when={landscape()}
+          when={landscape() || appliedInfo().count > 0}
           else={
             <MobileFilterCard
               icon={Filter}
@@ -269,7 +287,7 @@ export function Discover(props: { store: Store }) {
             icon={Search}
             title={page.emptyTitle()}
             actionLabel={page.hasFilters() ? t('browse.clearFilters') : undefined}
-            onAction={page.clearFilters}
+            onAction={clearFilters}
             testID='discover-empty'
           />
         </If>
@@ -301,7 +319,7 @@ export function Discover(props: { store: Store }) {
           </Each>
         </View>
         <BrowsePaginationTail
-          paging={page.paging}
+          paging={paging}
           testID='category-more'
           focusGuard={props.store.focusGuard}
         />

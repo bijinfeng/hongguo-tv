@@ -1,8 +1,10 @@
 import { t } from 'nsh/i18n';
+import { isAvailable } from 'nsh/mobile';
 import { type BackContext, createTargetPolicy } from '../navigation-policy';
 import { sectionLabels } from '../sections';
 import { windowVisible } from '../window-visibility';
-import type { Section } from '../store';
+import { createStore, type Section, type Store, type TargetStoreOptions } from '../store';
+import { createMobilePresentation, type MobilePresentation } from './presentation';
 
 export type MobileTab = 'home' | 'discover' | 'library' | 'mine';
 
@@ -25,8 +27,7 @@ function rootDestination(context: BackContext): Section {
 }
 
 export const createMobileNavigationPolicy = (canExit: boolean) => createTargetPolicy({
-  target: 'mobile',
-  updatePresentation: 'settings',
+  loginDestination: () => ({ name: 'account-login' }),
   suggestionsActive: (context) =>
     context.route()?.name === 'browse'
     && context.section() === 'search'
@@ -47,3 +48,34 @@ export const createMobileNavigationPolicy = (canExit: boolean) => createTargetPo
       : sectionLabels[name],
   rootDestination,
 });
+
+export type MobileStore = Store & { presentation: MobilePresentation };
+export type MobileStoreOptions = TargetStoreOptions & { canExit?: boolean };
+
+/** Phone tabs and keyboard stay in the phone owner; all business data uses the same store. */
+export function createMobileStore(options: MobileStoreOptions = {}): MobileStore {
+  let presentation: MobilePresentation;
+  const store: Store = createStore({
+    target: 'mobile',
+    policy: createMobileNavigationPolicy(options.canExit ?? isAvailable),
+    defaultAutoUpdate: false,
+    subscribePlayerCommands: options.subscribePlayerCommands,
+    collectionActive: (collection) => presentation.activeLibraryCollection(collection),
+    presentation: {
+      focusSearchInput: () => presentation.focusSearchInput(),
+      blurSearchInput: () => presentation.blurSearchInput(),
+      focusPrimary: () => presentation.focusPrimary(),
+      focusSettings: () => presentation.focusSettings(),
+      restoreFocus: () => presentation.restoreFocus(),
+      rememberSource: (restore) => presentation.rememberSource(restore),
+      captureSource: (restore) => presentation.captureSource(restore),
+      restoreSource: (source) => presentation.restoreSource(source),
+      clearSources: () => presentation.clearSources(),
+      confirmExit: () => presentation.confirmExit(),
+      openUpdatesEntry: (restore) => store.settingsPage(restore),
+      openLibrary: (kind) => presentation.setLibraryTab(kind),
+    },
+  });
+  presentation = createMobilePresentation(store, options);
+  return Object.assign(store, { presentation });
+}

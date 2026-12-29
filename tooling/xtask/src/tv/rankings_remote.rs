@@ -484,9 +484,9 @@ pub fn run(args: &[String]) -> Result<()> {
         bail!("Fixture reverse mapping already owned");
     }
     let inputs = hash_inputs(&[
-        "packages/app/src/pages/Rankings.tsx",
-        "packages/app/src/pages/rankings/RankingsList.tsx",
-        "packages/app/src/pages/rankings/RankingsToolbar.tsx",
+        "packages/app/src/tv/RankingsContent.tsx",
+        "packages/app/src/tv/RankingsList.tsx",
+        "packages/app/src/tv/RankingsToolbar.tsx",
         "packages/app/src/index.tsx",
         "packages/app/src/tv/Detail.tsx",
         "packages/app/src/tv/PosterCollection.tsx",
@@ -502,7 +502,7 @@ pub fn run(args: &[String]) -> Result<()> {
         "tooling/xtask/src/tv/rankings_remote.rs",
         "tooling/xtask/src/tv/remote.rs",
     ])?;
-    let source_sha256 = inputs["packages/app/src/pages/Rankings.tsx"]
+    let source_sha256 = inputs["packages/app/src/tv/RankingsContent.tsx"]
         .as_str()
         .unwrap_or("")
         .to_string();

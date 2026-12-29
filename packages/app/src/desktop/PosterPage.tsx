@@ -2,8 +2,8 @@ import type { JSX } from 'nsh';
 import { PageScroll } from './PageScroll';
 import { PosterCollection } from './PosterCollection';
 
-import type { scrollPagination } from '../browse-pagination';
-import type { CollectionProps } from '../pages/collection/state';
+import type { scrollPagination } from './browse-pagination';
+import type { CollectionProps } from './collection-state';
 
 /** Space between the rows of a page grid: narrower than the gap between the cards in a row. */
 export const POSTER_PAGE_ROW_GAP = 12;

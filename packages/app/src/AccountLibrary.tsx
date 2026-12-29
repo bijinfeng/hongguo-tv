@@ -1,39 +1,28 @@
-import { cleanup, computed, linkedSignal, signal } from 'nsh';
+import { cleanup, computed, effect, linkedSignal, signal } from 'nsh';
 import { t } from 'nsh/i18n';
 import { errorMessage } from './error-messages';
 import { type LocalizedText, resolveText } from './i18n';
 import { observeAccountLibraryState } from './account-library-observer';
 
 import type { GuestHistoryImportResult } from '../../core-client/src/index';
-
 import type { Store } from './store';
 
-type ImportSource = {
-  scope: string;
-  owns: () => boolean;
-  restore: (source: 'import' | 'history') => void;
-};
-
-/** The library action state for one account page. The Store still owns every admitted command. */
+/** Scoped library operations only. Target views own confirmation, navigation and focus. */
 export function createAccountLibrary(
   store: Store,
   guards: { active: () => boolean; signedIn: () => boolean },
 ) {
-  const { active, signedIn } = guards;
+  const active = guards.active;
+  const signedIn = guards.signedIn;
   const busy = signal<'sync' | 'import' | undefined>(undefined);
-  let returnSource: ImportSource | undefined;
   let disposed = false;
+  let operation: { owner: string; controller: AbortController } | undefined;
   const account = store.account;
   const scope = () => {
     const snapshot = account();
     return JSON.stringify([snapshot?.owner_id, snapshot?.owner_epoch]);
   };
   const scopeKey = computed(scope);
-  const actionKey = computed(() => JSON.stringify([scopeKey(), active(), signedIn()]));
-  const confirmation = linkedSignal<string | undefined>(() => {
-    actionKey();
-    return undefined;
-  });
   const failureText = linkedSignal<LocalizedText | undefined>(() => {
     scopeKey();
     return undefined;
@@ -46,65 +35,68 @@ export function createAccountLibrary(
     scopeKey();
     return false;
   });
-  const blocked = () => !!busy() || store.account.loading();
+  const blocked = () => disposed || !active() || !signedIn() || !!busy() || account.loading();
   const available = () => account()?.guest_history?.available ?? 0;
   const syncState = () => account()?.sync.state;
   observeAccountLibraryState(store, active);
+  effect(() => {
+    const ready = active() && signedIn();
+    const owner = scopeKey();
+    if (!ready || (operation && operation.owner !== owner)) operation?.controller.abort();
+  });
   cleanup(() => {
     disposed = true;
+    operation?.controller.abort();
   });
-  const refreshReturnGuard = () => {
-    if (returnSource?.scope === scope() && active()) returnSource.owns = store.focusGuard();
-  };
   const runSync = async () => {
-    if (blocked() || !signedIn()) return;
-    const owned = scope();
+    if (blocked()) return;
+    const current = { owner: scope(), controller: new AbortController() };
+    operation = current;
     busy.set('sync');
     failureText.set(undefined);
     try {
-      await store.accountCommand({ action: 'sync' });
+      await store.accountCommand({ action: 'sync' }, current.controller.signal);
     } catch (cause) {
-      if (!disposed && scope() === owned) {
+      if (
+        !disposed && active() && !current.controller.signal.aborted && scope() === current.owner
+      ) {
         failureText.set(errorMessage(cause, 'errors.operation.sync'));
       }
     } finally {
+      if (operation === current) operation = undefined;
       if (!disposed) busy.set(undefined);
     }
   };
-  const runImport = async () => {
-    const owned = confirmation();
-    if (!owned || owned !== scope() || blocked() || !active() || !signedIn()) return;
-    refreshReturnGuard();
+  const runImport = async (owned: string): Promise<boolean> => {
+    if (owned !== scope() || blocked()) return false;
+    const current = { owner: owned, controller: new AbortController() };
+    operation = current;
     busy.set('import');
     failureText.set(undefined);
     result.set(undefined);
     reconciled.set(false);
     try {
-      const imported = await store.importGuestHistory();
-      if (!disposed && scope() === owned) {
+      // The Store reconciles already-admitted writes even if this view no longer accepts a receipt.
+      const imported = await store.importGuestHistory(current.controller.signal);
+      if (!disposed && active() && !current.controller.signal.aborted && scope() === owned) {
         result.set(imported);
         reconciled.set(imported === undefined);
-        confirmation.set(undefined);
+        return true;
       }
     } catch (cause) {
-      if (!disposed && scope() === owned) {
+      if (!disposed && active() && !current.controller.signal.aborted && scope() === owned) {
         failureText.set(errorMessage(cause, 'errors.operation.mergeUnconfirmed'));
       }
     } finally {
+      if (operation === current) operation = undefined;
       if (!disposed) busy.set(undefined);
     }
-  };
-  /** Validate the source; only the mounted view knows which nodes are focusable. */
-  const returnImportFocus = () => {
-    const source = returnSource;
-    returnSource = undefined;
-    if (source && !disposed && active() && source.scope === scope() && source.owns()) {
-      source.restore(available() > 0 ? 'import' : 'history');
-    }
+    return false;
   };
   return {
     signedIn,
-    title: () => (signedIn() ? t('library.title.signedIn') : t('library.title.local')),
+    ownerKey: scopeKey,
+    title: () => signedIn() ? t('library.title.signedIn') : t('library.title.local'),
     syncLabel: () => {
       const sync = account()?.sync;
       if (sync?.state === 'syncing') return t('library.sync.syncing');
@@ -133,29 +125,20 @@ export function createAccountLibrary(
     },
     reconciled,
     failure: () => resolveText(failureText()),
-    failureShown: () => !!failureText() && !confirmation(),
-    retryFailure: () => void store.refreshAccountLibraryState().catch(() => {}),
-    openLibrary(kind: 'history' | 'favorites') {
-      store.openLibrary(kind);
-      store.restoreFocus();
-    },
-    openImport(restore: ImportSource['restore']) {
-      failureText.set(undefined);
+    clearFailure: () => failureText.set(undefined),
+    retryFailure() {
+      if (disposed || !active()) return;
       const owned = scope();
-      returnSource = { scope: owned, owns: store.focusGuard(), restore };
-      confirmation.set(owned);
+      void store.refreshAccountLibraryState(() => !disposed && active() && scope() === owned).catch(
+        () => {},
+      );
     },
-    closeImport() {
-      refreshReturnGuard();
-      confirmation.set(undefined);
-    },
-    importHistory: () => void runImport(),
-    importOpen: () => !!confirmation(),
+    /** The target confirms this opaque owner identity; no callback or view ref enters the DTO. */
+    importHistory: runImport,
     importing: () => busy() === 'import',
     importDisabled: blocked,
     importActionLabel: () => t('library.import.action', { count: available() }),
     importDescription: () => t('library.import.description', { count: available() }),
-    returnImportFocus,
   };
 }
 

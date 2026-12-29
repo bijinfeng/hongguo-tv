@@ -1,19 +1,21 @@
-import { appInfo, cleanup, signal, View } from 'nsh';
+import { cleanup, effect, signal, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { ChevronRight } from 'nsh-icon-lucide';
+import { Check, ChevronRight, Database, Languages, Server, ShieldCheck } from 'nsh-icon-lucide';
 import { Select } from 'nsh-ui';
 import {
   MOBILE_RADIUS,
   MobileCardGroup,
   mobileColor,
+  MobileListRow,
+  MobileMenuRow,
   MobileSegmented,
   MobileSettingRow,
   MobileSheet,
   MobileSwitchRow,
   MobileText,
+  Notice,
 } from '../../../ui/src/mobile';
-import { Notice } from '../../../ui/src/index';
 import {
   languageOptions,
   playbackQualityOptions,
@@ -32,15 +34,13 @@ import {
   type ThemeMode,
 } from '../settings';
 import { MobileAbout } from './settings/About';
-import { MobileAccountPage } from './settings/Account';
-import { NavRow, SettingsGroup, SubpageHeader } from './settings/common';
+import { SettingsAccount } from './settings/Account';
+import { SettingsGroup, SubpageHeader } from './settings/common';
 import { MobileDiagnostics } from './settings/Diagnostics';
 import { MobileLocalData } from './settings/LocalData';
 import { MobileProviders } from './settings/Providers';
 import { PageScroll } from './PageScroll';
 import { MobilePageHeader } from './PageHeader';
-import type { LanguagePreference } from '../i18n';
-import { updateStatusCopy } from '../updates-flow';
 import type { Store } from '../store';
 import type { Updates } from '../updates';
 
@@ -53,132 +53,139 @@ const aspectLabel = (value: PlaybackAspect) =>
     ? t('mobile.player.aspect.stretch')
     : t('mobile.player.aspect.cover');
 
-const updateLabel = (updates?: Updates) => updates ? updateStatusCopy(updates) : '';
-
 export function Settings(props: {
   store: Store;
   updates?: Updates;
   initialPanel?: SettingsPanel;
   openLogin?: boolean;
+  /** The owning route instance's guard; omitted only by isolated fixtures. */
+  active?: () => boolean;
 }) {
-  const subpage = signal<Subpage | undefined>(undefined);
+  const routeActive = () => props.active?.() !== false;
+  const initialSubpage = props.initialPanel;
+  const subpage = signal<Subpage | undefined>(
+    initialSubpage === 'providers' || initialSubpage === 'local-data'
+      || initialSubpage === 'diagnostics' || initialSubpage === 'about'
+      ? initialSubpage
+      : undefined,
+  );
+  const mainActive = () => routeActive() && !subpage();
   if (props.initialPanel === 'account') {
     return (
-      <MobileAccountPage
+      <SettingsAccount
         store={props.store}
         updates={props.updates}
         openLogin={props.openLogin}
+        active={() => routeActive() && props.initialPanel === 'account'}
       />
     );
   }
   cleanup(props.store.registerSettingsBack(() => {
-    if (!subpage()) return false;
+    if (!routeActive() || !subpage()) return false;
+    if (props.initialPanel === 'about') {
+      props.store.navigate('mine');
+      return true;
+    }
     subpage.set(undefined);
     return true;
   }));
   const hasDiagnostics = visibleSettingsPanels().some((panel) => panel.id === 'diagnostics');
+  const languageOpen = signal(false);
+  effect(() => {
+    if (!mainActive()) languageOpen.set(false);
+  });
+  const languageLabel = () =>
+    languageOptions().find((option) => option.value === props.store.settings.language())?.label
+      ?? t('settings.language.system');
   const main = (
-    <PageScroll testID='settings-content' gap={20}>
-      <MobilePageHeader store={props.store} title={t('settings.title')} testID='settings' />
-      <If when={props.store.settings.error() && !props.store.settings.failedKey()}>
-        <Notice
-          error
-          message={props.store.settings.error()}
-          retry={props.store.settings.retry}
-          testID='settings-save-error'
-        />
-      </If>
-      <AppearanceGroup store={props.store} />
-      <PlaybackGroup store={props.store} />
-      <SettingsGroup label={t('mobile.settings.accountData')} testID='settings-account-data-group'>
-        <NavRow
-          label={t('mobile.mine.accountPrivacy')}
-          testID='settings-account-privacy'
-          onPress={() => props.store.accountPage(() => {})}
-        />
-        <NavRow
-          divided
-          label={t('mobile.mine.watchStats')}
-          testID='settings-stats'
-          onPress={() => props.store.openStats()}
-        />
-      </SettingsGroup>
-      <SettingsGroup label={t('mobile.settings.about')} testID='settings-about-group'>
-        <MobileSettingRow
-          label={t('mobile.settings.version')}
-          value={props.updates?.version() || appInfo().version
-            || t('settings.about.versionUnavailable')}
-          testID='settings-version-row'
-        />
-        <If when={!!props.updates}>
-          <View testID='settings-check-update-row'>
-            <NavRow
-              divided
-              label={t('mobile.settings.checkUpdate')}
-              value={updateLabel(props.updates)}
-              testID='settings-check-update'
+    <>
+      <PageScroll testID='settings-content' gap={20}>
+        <MobilePageHeader store={props.store} title={t('settings.title')} testID='settings' />
+        <If when={props.store.settings.error() && !props.store.settings.failedKey()}>
+          <Notice
+            error
+            message={props.store.settings.error()}
+            retry={props.store.settings.retry}
+            testID='settings-save-error'
+          />
+        </If>
+        <AppearanceGroup store={props.store} />
+        <PlaybackGroup store={props.store} active={mainActive} />
+        <SettingsGroup label={t('mobile.settings.general')} testID='settings-general-group'>
+          <View testID='settings-language-row'>
+            <MobileMenuRow
+              icon={Languages}
+              title={t('settings.language.label')}
+              subtitle={t('mobile.settings.languageSub')}
+              value={languageLabel()}
+              accessibilityLabel={`${t('settings.language.label')} · ${languageLabel()}`}
+              testID='settings-language'
               onPress={() => {
-                subpage.set('about');
-                if (props.updates) void props.updates.check().catch(() => {});
+                props.store.noteFocusIntent();
+                languageOpen.set(true);
               }}
             />
           </View>
-        </If>
-      </SettingsGroup>
-      <SettingsGroup label={t('mobile.settings.more')} testID='settings-more-group'>
-        <View
-          testID='settings-language-row'
-          style={{
-            paddingHorizontal: 14,
-            paddingVertical: 12,
-            gap: 8,
-          }}
-        >
-          <MobileText role='body' weight='semibold'>
-            {t('settings.language.label')}
-          </MobileText>
-          <Select
-            class='w-full'
-            value={props.store.settings.language()}
-            disabled={!props.store.settings.loaded()}
-            onChange={({ value }) =>
-              props.store.settings.setLanguage((value as LanguagePreference) ?? 'system')}
-            testID='settings-language'
-            accessibilityLabel={t('settings.language.label')}
-            items={languageOptions().map((option) => ({
-              value: option.value,
-              title: option.label,
-            }))}
-          />
-        </View>
-        <NavRow
-          divided
-          label={t('settings.panel.providers')}
-          testID='settings-providers'
-          onPress={() => subpage.set('providers')}
-        />
-        <NavRow
-          divided
-          label={t('settings.panel.localData')}
-          testID='settings-local-data'
-          onPress={() => subpage.set('local-data')}
-        />
-        <If when={hasDiagnostics}>
-          <NavRow
+          <MobileMenuRow
+            icon={Server}
+            title={t('settings.panel.providers')}
+            subtitle={t('mobile.settings.providersSub')}
             divided
-            label={t('settings.panel.diagnostics')}
-            testID='settings-diagnostics'
-            onPress={() => subpage.set('diagnostics')}
+            testID='settings-providers'
+            onPress={() => subpage.set('providers')}
           />
-        </If>
-        <NavRow
-          divided
-          label={t('mobile.settings.aboutLinks')}
-          testID='settings-about-links'
-          onPress={() => subpage.set('about')}
-        />
-      </SettingsGroup>
-    </PageScroll>
+          <MobileMenuRow
+            icon={Database}
+            title={t('settings.panel.localData')}
+            subtitle={t('mobile.settings.localDataSub')}
+            divided
+            testID='settings-local-data'
+            onPress={() => subpage.set('local-data')}
+          />
+          <If when={hasDiagnostics}>
+            <MobileMenuRow
+              icon={ShieldCheck}
+              title={t('settings.panel.diagnostics')}
+              subtitle={t('mobile.settings.diagnosticsSub')}
+              divided
+              testID='settings-diagnostics'
+              onPress={() => subpage.set('diagnostics')}
+            />
+          </If>
+        </SettingsGroup>
+      </PageScroll>
+      <MobileSheet
+        open={languageOpen()}
+        onOpenChange={(open) => languageOpen.set(open)}
+        title={t('settings.language.label')}
+        closeLabel={t('ui.action.close')}
+        testID='settings-language-sheet'
+      >
+        <MobileCardGroup>
+          <Each of={languageOptions()} key={(option) => option.value}>
+            {(option) => {
+              const selected = () => props.store.settings.language() === option().value;
+              return (
+                <MobileListRow
+                  divided={option().value !== 'system'}
+                  hideChevron
+                  title={option().label}
+                  testID={`settings-language-${option().value}`}
+                  trailing={selected()
+                    ? <Icon icon={Check} size={18} class='text-accent-foreground' />
+                    : undefined}
+                  onPress={() => {
+                    props.store.noteFocusIntent();
+                    props.store.settings.setLanguage(option().value);
+                    languageOpen.set(false);
+                  }}
+                />
+              );
+            }}
+          </Each>
+        </MobileCardGroup>
+      </MobileSheet>
+    </>
   );
   return (
     <If when={subpage()} else={main}>
@@ -187,8 +194,11 @@ export function Settings(props: {
           store={props.store}
           updates={props.updates}
           subpage={current()}
-          openLogin={props.openLogin}
-          onBack={() => subpage.set(undefined)}
+          active={routeActive}
+          onBack={() => {
+            if (props.initialPanel === 'about') props.store.navigate('mine');
+            else subpage.set(undefined);
+          }}
         />
       )}
     </If>
@@ -199,7 +209,7 @@ function SettingsSubpage(props: {
   store: Store;
   updates?: Updates;
   subpage: Subpage;
-  openLogin?: boolean;
+  active: () => boolean;
   onBack: () => void;
 }) {
   const title = () => {
@@ -218,10 +228,16 @@ function SettingsSubpage(props: {
     <PageScroll testID='settings-content' gap={20}>
       <SubpageHeader title={title()} onBack={props.onBack} />
       <If when={props.subpage === 'providers'}>
-        <MobileProviders store={props.store} />
+        <MobileProviders
+          store={props.store}
+          active={() => props.active() && props.subpage === 'providers'}
+        />
       </If>
       <If when={props.subpage === 'local-data'}>
-        <MobileLocalData store={props.store} />
+        <MobileLocalData
+          store={props.store}
+          active={() => props.active() && props.subpage === 'local-data'}
+        />
       </If>
       <If when={props.subpage === 'diagnostics'}>
         <MobileDiagnostics store={props.store} />
@@ -322,9 +338,12 @@ function AppearanceGroup(props: { store: Store }) {
   );
 }
 
-function PlaybackGroup(props: { store: Store }) {
+function PlaybackGroup(props: { store: Store; active: () => boolean }) {
   const settings = props.store.settings;
   const moreOpen = signal(false);
+  effect(() => {
+    if (!props.active()) moreOpen.set(false);
+  });
   return (
     <>
       <SettingsGroup label={t('mobile.settings.playback')} testID='settings-playback-group'>
@@ -357,7 +376,7 @@ function PlaybackGroup(props: { store: Store }) {
         />
       </SettingsGroup>
       <If
-        when={!!settings.failedKey() && settings.failedKey() !== 'theme'
+        when={!moreOpen() && !!settings.failedKey() && settings.failedKey() !== 'theme'
           && settings.failedKey() !== 'mobileNavStyle'}
       >
         <Notice
@@ -374,6 +393,17 @@ function PlaybackGroup(props: { store: Store }) {
         closeLabel={t('ui.action.close')}
         testID='settings-playback-sheet'
       >
+        <If
+          when={moreOpen() && !!settings.failedKey() && settings.failedKey() !== 'theme'
+            && settings.failedKey() !== 'mobileNavStyle'}
+        >
+          <Notice
+            error
+            message={settings.error() ?? ''}
+            retry={settings.retry}
+            testID='settings-playback-sheet-error'
+          />
+        </If>
         <View style={{ gap: 8 }}>
           <MobileText role='caption' tone='muted' weight='semibold'>
             {t('mobile.settings.defaultAspect')}
@@ -432,6 +462,7 @@ function PlaybackGroup(props: { store: Store }) {
               trailing={
                 <Select
                   value={String(settings.seekStep())}
+                  size='lg'
                   disabled={!settings.loaded()}
                   onChange={({ value }) => {
                     const step = Number(value) as PlaybackSeekStep;
@@ -456,6 +487,7 @@ function PlaybackGroup(props: { store: Store }) {
               trailing={
                 <Select
                   value={settings.defaultQuality()}
+                  size='lg'
                   disabled={!settings.loaded()}
                   onChange={({ value }) =>
                     settings.setDefaultQuality((value as PlaybackQuality) ?? 'auto')}
@@ -476,6 +508,7 @@ function PlaybackGroup(props: { store: Store }) {
               trailing={
                 <Select
                   value={settings.defaultRate()}
+                  size='lg'
                   disabled={!settings.loaded()}
                   onChange={({ value }) => settings.setDefaultRate((value as PlaybackRate) ?? '1')}
                   testID='settings-rate'

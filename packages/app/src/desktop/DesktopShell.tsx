@@ -1,7 +1,7 @@
 import { effect, type ImageAsset, platform, View } from 'nsh';
 import { currentWindow, isAvailable } from 'nsh/desktop';
 import { Toaster } from 'nsh-ui';
-import { ErrorToasts, radius } from '../../../ui/src/index';
+import { ErrorToasts, radius } from '../../../ui/src/desktop';
 import { Pages } from './Pages';
 import { Sidebar } from './Sidebar';
 import { TITLE_BAR_HEIGHT, TitleBar } from './TitleBar';

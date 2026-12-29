@@ -17,14 +17,12 @@ type PersonalDestination = 'history' | 'favorites' | Activity;
 
 /** Use the Store's library tab and navigation policy; the view supplies its actual source. */
 export function openPersonalDestination(
-  store: Pick<Store, 'openLibrary' | 'navigate' | 'noteFocusIntent' | 'restoreFocus'>,
+  store: Pick<Store, 'openLibrary' | 'navigate'>,
   id: PersonalDestination,
   restore?: SourceRestore,
 ) {
-  store.noteFocusIntent();
   if (id === 'history' || id === 'favorites') store.openLibrary(id, restore);
   else store.navigate(id, restore);
-  store.restoreFocus();
 }
 
 export interface AccountContentActions {
@@ -33,20 +31,4 @@ export interface AccountContentActions {
   onNotifications?: () => void;
   /** Closing updates returns to the control that invoked it. */
   onUpdates?: (restore: SourceRestore) => void;
-}
-
-export function createAccountContentActions(
-  store: Pick<Store, 'navigate' | 'openLibrary' | 'noteFocusIntent' | 'restoreFocus'>,
-  hasNotifications: boolean,
-  openUpdates?: AccountContentActions['onUpdates'],
-): AccountContentActions {
-  const open = (id: Activity) => () => {
-    openPersonalDestination(store, id);
-  };
-  return {
-    onFollowing: open('following'),
-    onReservations: open('reservations'),
-    onNotifications: hasNotifications ? open('notifications') : undefined,
-    onUpdates: openUpdates,
-  };
 }

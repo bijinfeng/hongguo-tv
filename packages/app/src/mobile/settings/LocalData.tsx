@@ -1,19 +1,31 @@
-import { effect, signal, untracked, View } from 'nsh';
+import { cleanup, effect, signal, untracked, View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
 import { Database } from 'nsh-icon-lucide';
-import { ConfirmDialog, Notice } from '../../../../ui/src/index';
+import { ConfirmDialog, Notice } from '../../../../ui/src/mobile';
 import { MobileButton, MobileCardGroup, mobileColor, MobileText } from '../../../../ui/src/mobile';
 import { createPlaybackCacheState, formatPlaybackCacheBytes } from '../../playback-cache';
 import type { Store } from '../../store';
 
 /** Mobile on-device data page: cache usage and the reset action as native grouped rows. */
-export function MobileLocalData(props: { store: Store }) {
+export function MobileLocalData(props: { store: Store; active?: () => boolean }) {
   const settings = props.store.settings;
   const cache = createPlaybackCacheState();
   const confirm = signal(false);
   const pending = signal(false);
   const failed = signal(false);
+  const active = () => props.active?.() !== false;
+  let resetRevision = 0;
+  let disposed = false;
+  cleanup(() => {
+    disposed = true;
+    resetRevision++;
+  });
+  effect(() => {
+    if (active()) return;
+    resetRevision++;
+    confirm.set(false);
+  });
   effect(() => {
     untracked(() => void cache.refresh());
   });
@@ -99,17 +111,21 @@ export function MobileLocalData(props: { store: Store }) {
           <View class='flex-row items-center' style={{ gap: 12 }}>
             <View class='flex-1 min-w-0' style={{ gap: 2 }}>
               <MobileText role='body' weight='semibold'>
-                {t('settings.localData.reset')}
+                {t('mobile.settings.resetPreferences')}
+              </MobileText>
+              <MobileText role='caption' tone='muted'>
+                {t('mobile.settings.resetPreferencesSub')}
               </MobileText>
             </View>
             <MobileButton
               variant='outline'
               size='sm'
-              label={t('settings.localData.reset')}
+              label={t('mobile.settings.resetPreferencesAction')}
               testID='settings-reset'
               disabled={settings.isDefault()}
               loading={pending()}
               onPress={() => {
+                resetRevision++;
                 failed.set(false);
                 confirm.set(true);
               }}
@@ -126,12 +142,19 @@ export function MobileLocalData(props: { store: Store }) {
         confirmLabel={t('settings.localData.reset')}
         pending={pending()}
         error={failed() ? settings.error() : undefined}
-        onOpenChange={({ open }) => confirm.set(open)}
+        onOpenChange={({ open }) => {
+          resetRevision++;
+          confirm.set(open);
+        }}
         onConfirm={() => {
+          if (!active() || pending()) return;
+          const owner = resetRevision;
           pending.set(true);
           settings.reset();
           void settings.flush().then(() => {
+            if (disposed) return;
             pending.set(false);
+            if (owner !== resetRevision || !active()) return;
             const failure = settings.error();
             failed.set(!!failure);
             if (!failure) confirm.set(false);

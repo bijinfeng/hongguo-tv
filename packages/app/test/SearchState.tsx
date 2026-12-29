@@ -1,9 +1,11 @@
 import { cleanup, signal, Text, View } from 'nsh';
 import { Button } from 'nsh-ui';
 import { configureTransport } from '../../core-client/src/index';
-import { createStore, type Store } from '../src/store';
+import type { Store } from '../src/store';
+import { createDesktopStore } from '../src/desktop/navigation';
+import { DesktopPresentationContext } from '../src/desktop/presentation';
 import { Search } from '../src/desktop/Search';
-import { SearchForm } from '../src/SearchForm';
+import { SearchForm } from '../src/desktop/SearchForm';
 
 /** Explicit synthetic transport ignores abort so lifetime guards are exercised independently. */
 export function SearchStateFixture(props: { focus?: boolean } = {}) {
@@ -69,7 +71,7 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
     },
   });
   function Owner() {
-    const owned = createStore('desktop');
+    const owned = createDesktopStore();
     store = owned;
     if (props.focus) {
       const focus = owned.focusSearchInput;
@@ -82,20 +84,22 @@ export function SearchStateFixture(props: { focus?: boolean } = {}) {
       store = undefined;
     });
     return (
-      <View class='flex-1'>
-        <If when={props.focus}>
-          <SearchForm store={owned} />
-          <If when={owned.activePage('search')}>
-            <Search store={owned} />
+      <DesktopPresentationContext.Provider value={owned.presentation}>
+        <View class='flex-1'>
+          <If when={props.focus}>
+            <SearchForm store={owned} />
+            <If when={owned.activePage('search')}>
+              <Search store={owned} />
+            </If>
           </If>
-        </If>
-        <Text testID='search-state'>
-          {owned
-            .catalog()
-            ?.items.map((item) => item.series_id)
-            .join(',') || 'empty'}
-        </Text>
-      </View>
+          <Text testID='search-state'>
+            {owned
+              .catalog()
+              ?.items.map((item) => item.series_id)
+              .join(',') || 'empty'}
+          </Text>
+        </View>
+      </DesktopPresentationContext.Provider>
     );
   }
   return (

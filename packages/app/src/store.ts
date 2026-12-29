@@ -1,6 +1,5 @@
-import type { InputRef } from 'nsh-ui';
-import { batch, cleanup, effect, lifecycle, resource, signal, untracked, type ViewRef } from 'nsh';
-import type { ProductTarget } from '../../ui/src/index';
+import { batch, cleanup, effect, lifecycle, resource, signal, untracked } from 'nsh';
+import type { ProductTarget } from './shared/product-target';
 import { createNavStack } from 'nsh/base';
 import {
   type Account,
@@ -38,16 +37,47 @@ import { createRankings } from './rankings';
 import { isPlaybackCommand, type PlaybackCommand, type PlaybackCommandSource } from './playback';
 import { createWatchStatisticsState } from './watch-statistics-state';
 import { resolveResumeTarget } from './resume-target';
-import { windowFocused, windowVisible } from './window-visibility';
-import {
-  type BackContext,
-  createCompatibilityPolicy,
-  resolveBackPreflight,
-  type TargetPolicy,
-} from './navigation-policy';
+import { windowVisible } from './window-visibility';
+import { type BackContext, resolveBackPreflight, type TargetPolicy } from './navigation-policy';
 
 // Native focus adapters report stable public IDs; undefined is a newer user navigation intent.
 export type FocusSource = (receive: (id: string | undefined) => void) => () => void;
+
+/** Opaque return intent; only the mounted target owner can resolve it to a host action. */
+export type NavigationSource = { readonly navigationSource: true };
+
+/** Semantic requests only: host refs, overlays and deferred focus belong to the target owner. */
+export type NavigationPresentationPort = {
+  focusSearchInput: () => void;
+  blurSearchInput: () => void;
+  focusPrimary: () => void;
+  focusSettings: () => void;
+  restoreFocus: () => void;
+  rememberSource: (restore: () => void) => void;
+  captureSource: (restore: () => void) => NavigationSource;
+  restoreSource: (source: NavigationSource) => void;
+  clearSources: () => void;
+  confirmExit: () => void;
+  openUpdatesEntry: (restore?: () => void) => void;
+  openLibrary: (kind: 'history' | 'favorites') => void;
+};
+
+export type StoreOptions = {
+  /** Identity is metadata for provider/update contracts, never a presentation dispatch key. */
+  target: ProductTarget;
+  policy: TargetPolicy;
+  defaultAutoUpdate: boolean;
+  subscribePlayerCommands?: PlaybackCommandSource;
+  presentation: NavigationPresentationPort;
+  /** Additional mounted collection consumers, independent of how their target presents them. */
+  collectionActive?: (collection: 'following' | 'reservations') => boolean;
+};
+
+/** Host inputs accepted by target-owned store factories. */
+export type TargetStoreOptions = {
+  subscribePlayerCommands?: PlaybackCommandSource;
+  subscribeFocus?: FocusSource;
+};
 
 export type Section =
   | 'home'
@@ -67,36 +97,27 @@ export type Route =
   | { name: 'actor'; providerId: string; actorId: string; title: string }
   | { name: 'player'; drama: Drama; episode: Episode; backgroundContinuation?: boolean }
   | { name: 'account'; openLogin?: boolean }
+  | { name: 'account-login' }
   | { name: 'settings'; panel?: SettingsPanel }
   | { name: 'stats' };
 
-/** One navigation stack and resource lifetime per mounted application. */
-export function createStore(
-  target: ProductTarget,
-  subscribePlayerCommands?: PlaybackCommandSource,
-  subscribeFocus?: FocusSource,
-  policy?: TargetPolicy,
-) {
+/** One business/session owner; production and tests enter through an explicit target factory. */
+export function createStore(options: StoreOptions) {
   const request = captureRequest();
   const nav = createNavStack<Route>([{ name: 'browse' }]);
-  const targetPolicy = policy ?? createCompatibilityPolicy(target);
+  const targetPolicy = options.policy;
+  const presentation = options.presentation;
   // The host owns the reporter, so turning the switch on asks it first and keeps its refusal.
   const settings = createSettings({
     applyDiagnosticsConsent: setDiagnosticsConsent,
-    defaultAutoUpdate: target !== 'mobile',
+    defaultAutoUpdate: options.defaultAutoUpdate,
   });
   const playbackDiagnostics = createPlaybackDiagnostics();
   const section = signal<Section>('home');
-  const exitConfirmation = signal(false);
   const libraryKind = signal<'history' | 'favorites'>('history');
-  const mobileLibraryTab = signal<'history' | 'favorites' | 'following' | 'reservations'>(
-    'history',
-  );
-  const libraryManaging = signal(false);
   const activePage = (name: Section) =>
     nav.routes().at(-1)?.name === 'browse' && section() === name;
   const playing = () => nav.routes().at(-1)?.name === 'player';
-  const sources = new Map<number, () => void>();
   let watchRevision = 0;
   let watchAbort: AbortController | undefined;
   const cancelWatch = () => {
@@ -106,43 +127,36 @@ export function createStore(
   };
   cleanup(cancelWatch);
   // Root personal pages share a route depth; detail-card sources must not replace Mine's origin.
-  let personalReturn: (() => void) | undefined;
-  /** The TV update dialog is app-root state: it can open over any page, including from home. */
-  const updateDialogOpen = signal(false);
-  let updateDialogRestore: (() => void) | undefined;
-  // One automatic prompt per session; the user decides about the same candidate afterwards.
-  let updateAutoPrompted = false;
-  const primary = new Map<Section | 'settings', ViewRef>();
-  let frame = 0;
+  let personalReturn: NavigationSource | undefined;
   let focusIntent = 0;
-  let pendingPrimary: { name: Section; intent: number; epoch?: string } | undefined;
-  const hostFocus = signal('');
-  if (subscribeFocus) {
-    cleanup(
-      subscribeFocus((id) => {
-        // A focus intent announces a move (key or touch) before the host picks its target; the
-        // later focus-identity reports where focus actually landed. Clearing the identity here
-        // would dismiss an open editor before a remote Down could reach its own suggestion row.
-        if (id === undefined) focusIntent++;
-        else hostFocus.set(id);
-      }),
-    );
-  }
-  let searchInput: InputRef | undefined;
   let playerCheckpoint: (() => void) | undefined;
+  let playerPause: (() => void) | undefined;
   let playerBack: (() => void) | undefined;
   let calendarBack: (() => boolean) | undefined;
   let settingsBack: (() => boolean) | undefined;
+  let accountBack: (() => boolean) | undefined;
+  const accountLoginBack = new Map<Route, () => void>();
+  let loginReturn: { origin: Route; destination: Route } | undefined;
+  effect(() => {
+    const retained = nav.routes();
+    for (const route of accountLoginBack.keys()) {
+      if (!retained.includes(route)) accountLoginBack.delete(route);
+    }
+    if (loginReturn && !retained.includes(loginReturn.destination)) loginReturn = undefined;
+  });
+  cleanup(() => {
+    accountLoginBack.clear();
+    loginReturn = undefined;
+  });
   let playerCommand: ((command: PlaybackCommand) => void) | undefined;
   // Listen for the app lifetime so a command on a browse page cannot queue for a future player.
-  if (subscribePlayerCommands) {
+  if (options.subscribePlayerCommands) {
     cleanup(
-      subscribePlayerCommands((command) => {
+      options.subscribePlayerCommands((command) => {
         if (playing() && isPlaybackCommand(command)) playerCommand?.(command);
       }),
     );
   }
-  cleanup(() => cancelAnimationFrame(frame));
   const searchSelection = signal('');
   const providerSyncs: (() => void)[] = [];
   const registerProviderSync = (sync: () => void) => providerSyncs.push(sync);
@@ -212,9 +226,15 @@ export function createStore(
   const handleCalendarBack = () => activePage('calendar') && (calendarBack?.() ?? false);
   const handleSettingsBack = () =>
     nav.routes().at(-1)?.name === 'settings' && (settingsBack?.() ?? false);
+  const handleAccountBack = () =>
+    nav.routes().at(-1)?.name === 'account' && (accountBack?.() ?? false);
+  const handleAccountLoginBack = () => {
+    const route = nav.routes().at(-1);
+    if (route?.name === 'account-login') accountLoginBack.get(route)?.();
+  };
   let searchSource: Section = 'home';
-  let categorySource: { restore: () => void; key: string } | undefined;
-  let searchReturn: (() => void) | undefined;
+  let categorySource: { source: NavigationSource; key: string } | undefined;
+  let searchReturn: NavigationSource | undefined;
   const draft = signal('');
   const query = signal('');
   const search = createProviderSearch({
@@ -291,7 +311,7 @@ export function createStore(
   const followOwned = () =>
     activePage('following')
     || nav.routes().at(-1)?.name === 'detail'
-    || (target === 'mobile' && activePage('history') && mobileLibraryTab() === 'following');
+    || (activePage('history') && !!options.collectionActive?.('following'));
   const follow = createFollowState(
     request,
     account,
@@ -304,7 +324,7 @@ export function createStore(
     activePage('reservations')
     || activePage('calendar')
     || (nav.routes().at(-1)?.name === 'detail' && reservationDetailActive())
-    || (target === 'mobile' && activePage('history') && mobileLibraryTab() === 'reservations');
+    || (activePage('history') && !!options.collectionActive?.('reservations'));
   const reservations = createReservationState(
     request,
     account,
@@ -377,7 +397,7 @@ export function createStore(
         );
       }
       if (abort?.aborted) throw cancelledAccountCommand();
-      playerCommand?.('pause');
+      playerPause?.();
       playerCheckpoint?.();
       let failure: unknown;
       await history.transitionOwner(
@@ -458,16 +478,13 @@ export function createStore(
     );
   const navigate = (next: Section, returnToMine?: () => void) => {
     cancelWatch();
-    personalReturn =
-      target === 'tv' && ['history', 'following', 'reservations', 'notifications'].includes(next)
-        ? returnToMine
-        : undefined;
+    personalReturn = returnToMine ? presentation.captureSource(returnToMine) : undefined;
     suggestions.dismiss();
     batch(() => {
       if (nav.routes().length > 1) nav.popToRoot();
       section.set(next);
     });
-    sources.clear();
+    presentation.clearSources();
     if (next === 'history') library.refetch();
   };
   const discovery = resource(
@@ -515,22 +532,7 @@ export function createStore(
     return failure?.raw === draft() ? resolveText(failure.message) : '';
   };
   const warning = history.warning;
-  const restoreFocus = () => {
-    const owned = focusIntent;
-    pendingPrimary = undefined;
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        if (owned !== focusIntent || !windowFocused(lifecycle())) return;
-        const source = sources.get(nav.routes().length);
-        if (source) source();
-        else if (nav.routes().length === 1) {
-          pendingPrimary = { name: section(), intent: owned, epoch: account()?.owner_epoch };
-          primary.get(section())?.focus();
-        }
-      });
-    });
-  };
+  const restoreFocus = presentation.restoreFocus;
   const backContext = (): BackContext => ({
     routes: () => nav.routes(),
     section: () => section(),
@@ -540,17 +542,17 @@ export function createStore(
     personalReturn: () => personalReturn,
     libraryKind: () => libraryKind(),
   });
+  const accountLoginPage = (restore?: () => void) => {
+    const origin = nav.routes().at(-1);
+    if (!origin || loginReturn?.destination === origin) return;
+    cancelWatch();
+    suggestions.dismiss();
+    if (restore) presentation.rememberSource(restore);
+    nav.push(targetPolicy.loginDestination());
+    loginReturn = { origin, destination: nav.routes().at(-1)! };
+  };
   return {
-    target,
-    libraryManaging: () => libraryManaging(),
-    setLibraryManaging(open: boolean) {
-      libraryManaging.set(open);
-    },
-    mobileLibraryTab: () => (target === 'mobile' ? mobileLibraryTab() : libraryKind()),
-    setMobileLibraryTab(tab: 'history' | 'favorites' | 'following' | 'reservations') {
-      mobileLibraryTab.set(tab);
-      if (tab === 'history' || tab === 'favorites') libraryKind.set(tab);
-    },
+    target: options.target,
     openStats() {
       cancelWatch();
       suggestions.dismiss();
@@ -569,23 +571,17 @@ export function createStore(
       untracked(() => reservationDetailActive.set(active));
     },
     retryFavorite: history.retryFavorite,
-    hostFocus: () => hostFocus(),
-    hostOwnsFocus: !!subscribeFocus,
     nav,
     settings,
     playbackDiagnostics,
     section: () => section(),
-    exitConfirmation: () => exitConfirmation(),
-    setExitConfirmation(open: boolean) {
-      exitConfirmation.set(open);
-    },
     libraryKind: () => libraryKind(),
     setLibraryKind(kind: 'history' | 'favorites') {
       libraryKind.set(kind);
     },
     openLibrary(kind: 'history' | 'favorites', returnToMine?: () => void) {
       libraryKind.set(kind);
-      if (kind === 'history' || kind === 'favorites') mobileLibraryTab.set(kind);
+      presentation.openLibrary(kind);
       navigate('history', returnToMine);
     },
     activePage,
@@ -593,9 +589,12 @@ export function createStore(
     request,
     navigate,
     handleCalendarBack,
+    handleAccountBack,
+    handleAccountLoginBack,
     back() {
       cancelWatch();
-      if (handleSettingsBack()) return;
+      if (handleSettingsBack() || handleAccountBack()) return;
+      handleAccountLoginBack();
       const preflight = resolveBackPreflight({
         calendarBack: handleCalendarBack,
         playing,
@@ -613,11 +612,11 @@ export function createStore(
       }
       const decision = targetPolicy.decideBack(backContext());
       if (decision.kind === 'confirm-exit') {
-        exitConfirmation.set(true);
+        presentation.confirmExit();
         return;
       }
       navigate(decision.destination);
-      if (decision.restore) sources.set(1, decision.restore);
+      if (decision.restore) presentation.restoreSource(decision.restore);
       restoreFocus();
     },
     /** Names what `back()` returns to, so one back entry can serve every route. */
@@ -628,6 +627,12 @@ export function createStore(
       playerCheckpoint = handler;
       return () => {
         if (playerCheckpoint === handler) playerCheckpoint = undefined;
+      };
+    },
+    registerPlayerPause(handler: () => void) {
+      playerPause = handler;
+      return () => {
+        if (playerPause === handler) playerPause = undefined;
       };
     },
     async shutdown() {
@@ -645,7 +650,7 @@ export function createStore(
       }
     },
     async prepareUpdate() {
-      playerCommand?.('pause');
+      playerPause?.();
       playerCheckpoint?.();
       await history.drain();
       // Retry inside the same queue; an update cannot bypass uncommitted progress.
@@ -674,6 +679,20 @@ export function createStore(
         if (settingsBack === handler) settingsBack = undefined;
       };
     },
+    registerAccountBack(handler: () => boolean) {
+      accountBack = handler;
+      return () => {
+        if (accountBack === handler) accountBack = undefined;
+      };
+    },
+    /** Notify the owning route before Back pops it; success completion bypasses cancellation. */
+    registerAccountLoginBack(handler: () => void, owner = nav.routes().at(-1)) {
+      if (!owner) return () => {};
+      accountLoginBack.set(owner, handler);
+      return () => {
+        if (accountLoginBack.get(owner) === handler) accountLoginBack.delete(owner);
+      };
+    },
     registerPlayerCommand(handler: (command: PlaybackCommand) => void) {
       playerCommand = handler;
       return () => {
@@ -690,17 +709,17 @@ export function createStore(
     rankings,
     searchFromCategory: () => section() === 'search' && searchSource === 'discover',
     categorySource(restore: () => void) {
-      categorySource = { restore, key: category.key() };
+      categorySource = { source: presentation.captureSource(restore), key: category.key() };
     },
     openSearch() {
       if (section() !== 'search') {
         searchSource = section();
         searchReturn = section() === 'discover' && categorySource?.key === category.key()
-          ? categorySource.restore
+          ? categorySource.source
           : undefined;
       }
       navigate('search');
-      searchInput?.focus();
+      presentation.focusSearchInput();
     },
     discovery,
     discoveryData,
@@ -763,39 +782,16 @@ export function createStore(
       query.set('');
       draft.set('');
       searchSelection.set('');
-      searchInput?.focus();
+      presentation.focusSearchInput();
     },
-    searchInputRef(ref: InputRef) {
-      searchInput = ref;
-    },
-    focusSearchInput() {
-      searchInput?.focus();
-    },
+    focusSearchInput: presentation.focusSearchInput,
+    blurSearchInput: presentation.blurSearchInput,
     catalog,
     loadMore,
     loadingMore: search.loadingMore,
     moreError: search.moreError,
     entries,
-    focusPrimary() {
-      primary.get(section())?.focus();
-    },
-    primaryRef(name: Section | 'settings', ref: ViewRef) {
-      primary.set(name, ref);
-    },
-    primaryReady(name: Section) {
-      const plan = pendingPrimary;
-      if (!plan || plan.name !== name) return;
-      pendingPrimary = undefined;
-      if (
-        plan.intent === focusIntent
-        && plan.epoch === account()?.owner_epoch
-        && activePage(name)
-        // Focus restoration is foreground-only; it must never steal focus while inactive.
-        && lifecycle() === 'active'
-      ) {
-        primary.get(name)?.focus();
-      }
-    },
+    focusPrimary: presentation.focusPrimary,
     noteFocusIntent() {
       focusIntent++;
     },
@@ -804,53 +800,35 @@ export function createStore(
       return () => owned === focusIntent;
     },
     restoreFocus,
-    rememberSource(restore: () => void) {
-      sources.set(nav.routes().length, restore);
-    },
-    play(drama: Drama, episode: Episode, origin?: ViewRef) {
+    rememberSource: presentation.rememberSource,
+    play(drama: Drama, episode: Episode, origin?: () => void) {
       cancelWatch();
-      if (origin) sources.set(nav.routes().length, () => origin.focus());
+      if (origin) presentation.rememberSource(origin);
       nav.push({ name: 'player', drama, episode });
     },
-    updateDialogOpen: () => updateDialogOpen(),
-    openUpdateDialog(restore?: () => void) {
-      updateDialogRestore = restore;
-      updateDialogOpen.set(true);
-    },
-    closeUpdateDialog() {
-      if (!updateDialogOpen()) return;
-      updateDialogOpen.set(false);
-      const restore = updateDialogRestore;
-      updateDialogRestore = undefined;
-      restore?.();
-    },
-    // TV only: the startup auto-check pops once per session when an actionable update appears.
-    promptUpdateDialog() {
-      if (updateAutoPrompted || updateDialogOpen()) return;
-      updateAutoPrompted = true;
-      updateDialogRestore = undefined;
-      updateDialogOpen.set(true);
-    },
-    // The account page's entry is target policy: TV opens in place, desktop routes to settings.
-    openUpdatesEntry(restore?: () => void) {
-      if (targetPolicy.updatePresentation === 'dialog') {
-        updateDialogRestore = restore;
-        updateDialogOpen.set(true);
-      } else {
-        if (restore) sources.set(nav.routes().length, restore);
-        // Desktop has no update dialog: its sidebar row and account entry land on About,
-        // where the version, the release-note preference and the update action live.
-        nav.push({ name: 'settings', panel: 'about' });
-      }
-    },
+    openUpdatesEntry: presentation.openUpdatesEntry,
     accountPage(restore?: () => void, options?: { openLogin: boolean }) {
-      account.refetch();
-      if (restore) sources.set(nav.routes().length, restore);
-      nav.push({ name: 'account', openLogin: options?.openLogin });
+      if (options?.openLogin) {
+        accountLoginPage(restore);
+        return;
+      }
+      if (restore) presentation.rememberSource(restore);
+      nav.push({ name: 'account' });
     },
-    settingsPage(restore?: () => void) {
-      sources.set(nav.routes().length, restore ?? (() => primary.get('settings')?.focus()));
-      nav.push({ name: 'settings' });
+    accountLoginPage,
+    /** Login success returns only its admitted route instance to its retained origin. */
+    completeAccountLogin() {
+      const plan = loginReturn;
+      const routes = nav.routes();
+      if (!plan || routes.at(-1) !== plan.destination) return;
+      loginReturn = undefined;
+      const origin = routes.indexOf(plan.origin);
+      if (origin < 0) return;
+      nav.setRoutes(routes.slice(0, origin + 1));
+    },
+    settingsPage(restore?: () => void, panel?: SettingsPanel) {
+      presentation.rememberSource(restore ?? presentation.focusSettings);
+      nav.push({ name: 'settings', panel });
     },
     draft: () => draft(),
     setSearchDraft(value: string) {
@@ -863,10 +841,10 @@ export function createStore(
     account,
     watchStatistics,
     accountCommand,
-    async importGuestHistory(): Promise<GuestHistoryImportResult | undefined> {
+    async importGuestHistory(abort?: AbortSignal): Promise<GuestHistoryImportResult | undefined> {
       const result = await accountCommandResult(
         { action: 'import_guest_history' },
-        undefined,
+        abort,
         true,
       );
       return result.import_history;
@@ -898,7 +876,7 @@ export function createStore(
       if (!q) {
         if (error) {
           suggestions.dismiss();
-          searchInput?.focus();
+          presentation.focusSearchInput();
         }
         return false;
       }
@@ -906,7 +884,7 @@ export function createStore(
         if (section() !== 'search') {
           searchSource = section();
           searchReturn = section() === 'discover' && categorySource?.key === category.key()
-            ? categorySource.restore
+            ? categorySource.source
             : undefined;
         }
         navigate('search');
@@ -920,14 +898,14 @@ export function createStore(
     open(drama: Drama, origin?: () => void) {
       cancelWatch();
       suggestions.dismiss();
-      if (origin) sources.set(nav.routes().length, origin);
+      if (origin) presentation.rememberSource(origin);
       nav.push({ name: 'detail', drama });
     },
     /** Resolves what to play and opens the player directly, falling back to detail for recovery. */
     async watch(drama: Drama, origin?: () => void) {
       cancelWatch();
       suggestions.dismiss();
-      if (origin) sources.set(nav.routes().length, origin);
+      if (origin) presentation.rememberSource(origin);
       const revision = watchRevision;
       const depth = nav.routes().length;
       const route = nav.routes().at(-1);
@@ -964,7 +942,7 @@ export function createStore(
     openActor(actorId: string, title: string, origin?: () => void, providerId = 'hongguo') {
       cancelWatch();
       suggestions.dismiss();
-      if (origin) sources.set(nav.routes().length, origin);
+      if (origin) presentation.rememberSource(origin);
       nav.push({ name: 'actor', providerId, actorId, title });
     },
     resume: resumeEntry,

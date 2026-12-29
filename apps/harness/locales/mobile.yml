@@ -76,6 +76,10 @@ mobile.mine.signedInSub:
   zh: "已登录"
   en: "Signed in"
 
+mobile.account.title:
+  zh: "账号"
+  en: "Account"
+
 mobile.mine.favorites:
   zh: "本机收藏"
   en: "Saved on device"
@@ -181,8 +185,8 @@ mobile.settings.navStyle:
   en: "Tab bar style"
 
 mobile.settings.navStyleSub:
-  zh: "玻璃底栏使用系统玻璃材质；Android 12 及以下自动回退经典样式。"
-  en: "Glass uses the system glass material; Android 12 and below falls back to classic."
+  zh: "通透玻璃底栏；旧系统自动使用经典样式。"
+  en: "Translucent glass bar; older systems fall back to classic."
 
 mobile.settings.glass:
   zh: "玻璃"
@@ -404,6 +408,18 @@ mobile.library.emptyReservationsText:
   zh: "去发现页看看近期即将上线的短剧。"
   en: "Find upcoming dramas on Discover."
 
+mobile.library.emptyOnlineReservationsTitle:
+  zh: "还没有已上线的预约"
+  en: "No released reservations yet"
+
+mobile.library.emptyOnlineReservationsText:
+  zh: "预约的剧集上线后会出现在这里。"
+  en: "Reserved dramas appear here once they release."
+
+mobile.library.reservationMode:
+  zh: "预约状态"
+  en: "Reservation status"
+
 mobile.library.goDiscover:
   zh: "去发现"
   en: "Discover"
@@ -425,8 +441,8 @@ mobile.mine.checkUpdate:
   en: "Check for updates"
 
 mobile.mine.checkUpdateSub:
-  zh: "红果独立版 · 当前版本 %{version}"
-  en: "Hongguo standalone · Version %{version}"
+  zh: "红果短剧 · 当前版本 %{version}"
+  en: "Hongguo · Version %{version}"
 
 mobile.detail.episodesMeta:
   zh: "全 %{total} 集"
@@ -708,6 +724,18 @@ mobile.settings.defaultAspect:
   zh: "默认画面比例"
   en: "Default aspect"
 
+mobile.settings.resetPreferences:
+  zh: "默认偏好"
+  en: "Default preferences"
+
+mobile.settings.resetPreferencesSub:
+  zh: "外观、底栏与播放偏好；保留观看记录和账号数据。"
+  en: "Appearance, navigation and playback; watch history and account data stay."
+
+mobile.settings.resetPreferencesAction:
+  zh: "恢复默认"
+  en: "Restore"
+
 mobile.settings.accountData:
   zh: "账号与数据"
   en: "Account & data"
@@ -719,6 +747,30 @@ mobile.settings.hint:
 mobile.settings.more:
   zh: "更多设置"
   en: "More settings"
+
+mobile.settings.general:
+  zh: "通用"
+  en: "General"
+
+mobile.settings.languageSub:
+  zh: "应用显示语言"
+  en: "App display language"
+
+mobile.settings.providersSub:
+  zh: "内置与扩展来源"
+  en: "Built-in and added sources"
+
+mobile.settings.localDataSub:
+  zh: "缓存与默认偏好"
+  en: "Cache and default preferences"
+
+mobile.settings.diagnosticsSub:
+  zh: "本机播放摘要"
+  en: "On-device playback summaries"
+
+mobile.settings.versionSub:
+  zh: "版本 %{version}"
+  en: "Version %{version}"
 
 mobile.settings.playbackMore:
   zh: "播放设置"
@@ -796,6 +848,22 @@ mobile.stats.weekSame:
   zh: "与上周持平"
   en: "Same as last week"
 
+mobile.stats.weekNoRecord:
+  zh: "上周暂无记录"
+  en: "No watch time last week"
+
+mobile.stats.barLabel:
+  zh: "%{day}：%{duration}"
+  en: "%{day}: %{duration}"
+
+mobile.stats.heatSummary:
+  zh: "%{days} 天有观看记录，单日最长 %{duration}"
+  en: "%{days} days with watch time; longest day %{duration}"
+
+mobile.stats.heatEmpty:
+  zh: "近 16 周暂无观看记录"
+  en: "No watch time in the last 16 weeks"
+
 mobile.library.watchingEpisode:
   zh: "看到第 %{episode} 集 · %{time} / %{total}"
   en: "Episode %{episode} · %{time} / %{total}"
@@ -823,6 +891,22 @@ mobile.library.selectedCount:
 mobile.library.delete:
   zh: "删除"
   en: "Delete"
+
+mobile.library.confirmUnfollowTitle:
+  zh: "取消追更 %{count} 部作品？"
+  en: "Unfollow %{count} dramas?"
+
+mobile.library.confirmUnfollowDescription:
+  zh: "它们会从追更列表移除，可随时重新追更。"
+  en: "They'll be removed from Following. You can follow them again anytime."
+
+mobile.library.confirmReservationsTitle:
+  zh: "取消 %{count} 个预约？"
+  en: "Cancel %{count} reminders?"
+
+mobile.library.confirmReservationsDescription:
+  zh: "上线时将不再提醒，可重新预约。"
+  en: "You won't be reminded when they release. You can reserve again anytime."
 
 mobile.library.deleteCount:
   zh: "删除 (%{count})"

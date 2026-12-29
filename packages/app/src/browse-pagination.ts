@@ -1,8 +1,13 @@
-import { cleanup, type ScrollEvent, signal } from 'nsh';
+import { cleanup, signal } from 'nsh';
 
-type Page = { items: readonly unknown[]; has_more: boolean; next_offset: number };
-type CursorSource = {
-  data: () => Page | undefined;
+export type BrowsePage = {
+  items: readonly unknown[];
+  has_more: boolean;
+  next_offset: number;
+};
+
+export type BrowseCursorSource = {
+  data: () => BrowsePage | undefined;
   key: () => string;
   stale: () => boolean;
   loading: () => boolean;
@@ -11,133 +16,81 @@ type CursorSource = {
   retry: () => Promise<void>;
 };
 
-/** Continuation presentation and triggers over the existing cursor owner. */
-export function browsePagination(source: CursorSource, active: () => boolean) {
+/** An accepted continuation, fenced to the original query and request revision. */
+export type BrowseCursorRequest = {
+  key: string;
+  revision: number;
+  done: Promise<void>;
+};
+
+/** One continuation owner over an existing resource; target bindings own all input and feedback. */
+export function createBrowseCursor(source: BrowseCursorSource, active: () => boolean) {
   const busy = signal(false);
-  const waiting = signal(false);
-  const actionPending = signal(false);
-  const requestKey = signal('');
-  const manualCursor = signal<Page | undefined>(undefined);
+  const manualCursor = signal<BrowsePage | undefined>(undefined);
   let run = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let frame = 0;
-  let lastCard: { key: string; restore: () => void } | undefined;
-  const page = () => (active() && !source.stale() ? source.data() : undefined);
+  let disposed = false;
+  const page = () => (!disposed && active() && !source.stale() ? source.data() : undefined);
   const hasMore = () => page()?.has_more === true;
-  const error = () => (hasMore() ? source.error() : '');
-  const needsAction = () => {
+  const requiresExplicitRequest = () => {
     const current = page();
     return !!current?.has_more && (current.items.length === 0 || current === manualCursor());
   };
-  const request = async (explicit: boolean) => {
+  const request = (explicit: boolean): BrowseCursorRequest | undefined => {
     const startingPage = page();
     if (!startingPage?.has_more || source.loading() || busy()) return;
-    if (!explicit && (error() || needsAction())) return;
+    if (!explicit && (source.error() || requiresExplicitRequest())) return;
     const revision = ++run;
     const key = source.key();
-    const owns = () => revision === run && active() && source.key() === key && !source.stale();
+    const owns = () =>
+      !disposed && revision === run && active() && source.key() === key && !source.stale();
     busy.set(true);
-    requestKey.set(key);
-    actionPending.set(explicit);
-    timer = setTimeout(() => {
-      if (owns()) waiting.set(true);
-    }, 250);
-    try {
-      await (explicit && error() ? source.retry() : source.loadMore());
-      // A sparse page can advance the cursor without adding a card. Try the next cursor
-      // while the user is still here, with a manual continuation if several pages are sparse.
-      for (let remaining = 2; owns() && remaining > 0 && !source.error(); remaining--) {
+    const done = (async () => {
+      try {
+        await (explicit && source.error() ? source.retry() : source.loadMore());
+        // A sparse answer can advance the cursor without adding an item. Continue at most twice
+        // more, then require an explicit request rather than silently walking an unbounded chain.
+        for (let remaining = 2; owns() && remaining > 0 && !source.error(); remaining--) {
+          const next = page();
+          if (
+            !next?.has_more
+            || next.items.length !== startingPage.items.length
+            || next.next_offset <= startingPage.next_offset
+          ) {
+            break;
+          }
+          await source.loadMore();
+        }
         const next = page();
         if (
-          !next?.has_more
-          || next.items.length !== startingPage.items.length
-          || next.next_offset <= startingPage.next_offset
+          owns()
+          && !source.error()
+          && next?.has_more
+          && next.items.length === startingPage.items.length
         ) {
-          break;
+          manualCursor.set(next);
         }
-        await source.loadMore();
+      } finally {
+        if (!disposed && revision === run) busy.set(false);
       }
-      const next = page();
-      if (
-        owns()
-        && !source.error()
-        && next?.has_more
-        && next.items.length === startingPage.items.length
-      ) {
-        manualCursor.set(next);
-      }
-    } finally {
-      clearTimeout(timer);
-      waiting.set(false);
-      busy.set(false);
-      actionPending.set(false);
-    }
+    })();
+    return { key, revision, done };
   };
   cleanup(() => {
+    disposed = true;
     run++;
-    cancelAnimationFrame(frame);
-    clearTimeout(timer);
+    busy.set(false);
   });
   return {
-    error,
-    busy,
-    waiting: () => page() && requestKey() === source.key() && waiting(),
-    actionPending: () => page() && requestKey() === source.key() && actionPending(),
-    needsAction,
-    append: () => void request(false),
-    onCardFocus(remaining: number, distance: number, restore: () => void) {
-      if (!page()) return;
-      lastCard = { key: source.key(), restore };
-      if (remaining < distance) void request(false);
-    },
-    retry(ownsFocus: () => boolean) {
-      const card = lastCard;
-      return request(true).then(() => {
-        if (
-          !card
-          || !ownsFocus()
-          || !active()
-          || card.key !== source.key()
-          || source.error()
-          || needsAction()
-        ) {
-          return;
-        }
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => {
-          if (ownsFocus() && active() && card.key === source.key()) card.restore();
-        });
-      });
-    },
+    page,
+    key: () => source.key(),
+    revision: () => run,
+    hasMore,
+    error: () => source.error(),
+    busy: () => busy(),
+    requiresExplicitRequest,
+    append: () => request(false),
+    retry: () => request(true),
   };
 }
 
-export type BrowsePagination = ReturnType<typeof browsePagination>;
-
-/** Desktop Scroll reports metrics during a gesture and requests only after it settles. */
-export function scrollPagination(paging: BrowsePagination) {
-  let nearEnd = false;
-  let viewportHeight = 0;
-  let contentHeight = 0;
-  const fillViewport = () => {
-    if (contentHeight > 0 && viewportHeight > 0 && contentHeight <= viewportHeight) paging.append();
-  };
-  return {
-    /** Re-run the fill check after a board change that kept the measured height. */
-    check: fillViewport,
-    onScroll({ offset, contentSize, size }: ScrollEvent) {
-      nearEnd = size.height > 0 && contentSize.height - offset.y - size.height <= size.height / 2;
-    },
-    onScrollEnd() {
-      if (nearEnd) paging.append();
-    },
-    onViewportLayout(height: number) {
-      viewportHeight = height;
-      fillViewport();
-    },
-    onContentLayout(height: number) {
-      contentHeight = height;
-      fillViewport();
-    },
-  };
-}
+export type BrowseCursor = ReturnType<typeof createBrowseCursor>;

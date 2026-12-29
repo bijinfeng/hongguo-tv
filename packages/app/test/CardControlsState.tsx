@@ -1,9 +1,18 @@
 import { Button } from 'nsh-ui';
-import { CardControl, CardControls, CardRoot, FilterChoices, PosterCard } from '../../ui/src/index';
+import { CardControl, CardControls, CardRoot } from '../../ui/src/index';
+import {
+  FilterChoices as DesktopFilterChoices,
+  PosterCard as DesktopPosterCard,
+} from '../../ui/src/desktop';
+import { FilterChoices as TvFilterChoices, PosterCard as TvPosterCard } from '../../ui/src/tv';
 import { keymap, signal, Text, View, type ViewRef } from 'nsh';
 
-/** Exercises the shared card group's public focus and disposal contract. */
-export function CardControlsStateFixture() {
+interface FixtureProps {
+  target?: 'desktop' | 'tv';
+}
+
+/** Exercises the shared card group's public focus and disposal contract with real target cards. */
+export function CardControlsStateFixture(props: FixtureProps = {}) {
   const shown = signal(true);
   const ids = signal(['1', '2', '3']);
   const events = signal<string[]>([]);
@@ -19,12 +28,24 @@ export function CardControlsStateFixture() {
         <CardControls label='测试卡片'>
           <Each of={ids()} key={(id) => id}>
             {(id) => (
-              <PosterCard
-                buttonRef={(ref) => refs.set(id(), ref)}
-                testID={`card-${id()}`}
-                title={`卡片${id()}`}
-                onPress={() => record(id())}
-              />
+              <If
+                when={props.target === 'tv'}
+                else={
+                  <DesktopPosterCard
+                    buttonRef={(ref) => refs.set(id(), ref)}
+                    testID={`card-${id()}`}
+                    title={`卡片${id()}`}
+                    onPress={() => record(id())}
+                  />
+                }
+              >
+                <TvPosterCard
+                  buttonRef={(ref) => refs.set(id(), ref)}
+                  testID={`card-${id()}`}
+                  title={`卡片${id()}`}
+                  onPress={() => record(id())}
+                />
+              </If>
             )}
           </Each>
         </CardControls>
@@ -70,7 +91,7 @@ export function CardControlsStateFixture() {
 }
 
 /** Source groups must follow rendered order, identities and enabled state. */
-export function SourceControlsStateFixture() {
+export function SourceControlsStateFixture(props: FixtureProps = {}) {
   const disabled = signal(false);
   const event = signal('none');
   const choices = signal(['a', 'b', 'c']);
@@ -168,20 +189,40 @@ export function SourceControlsStateFixture() {
       <Button variant='outline' onPress={() => disabled.set(false)} accessibilityLabel='启用命令C'>
         {'启用命令C'}
       </Button>
-      <FilterChoices
-        label='题材'
-        testID='source-topic'
-        active
-        value={value()}
-        items={choices().map((id) => ({ value: id, title: `题材${id}` }))}
-        onChange={(id) => {
-          value.set(id);
-          event.set(id);
-        }}
-        onSource={(source) => {
-          restore = source;
-        }}
-      />
+      <If
+        when={props.target === 'tv'}
+        else={
+          <DesktopFilterChoices
+            label='题材'
+            testID='source-topic'
+            active
+            value={value()}
+            items={choices().map((id) => ({ value: id, title: `题材${id}` }))}
+            onChange={(id) => {
+              value.set(id);
+              event.set(id);
+            }}
+            onSource={(source) => {
+              restore = source;
+            }}
+          />
+        }
+      >
+        <TvFilterChoices
+          label='题材'
+          testID='source-topic'
+          active
+          value={value()}
+          items={choices().map((id) => ({ value: id, title: `题材${id}` }))}
+          onChange={(id) => {
+            value.set(id);
+            event.set(id);
+          }}
+          onSource={(source) => {
+            restore = source;
+          }}
+        />
+      </If>
       <Button
         variant='outline'
         onPress={() => choices.set(['c', 'a', 'b'])}

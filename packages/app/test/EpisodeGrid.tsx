@@ -1,7 +1,7 @@
 import { signal, View } from 'nsh';
 import { Button } from 'nsh-ui';
 import { UiText } from '../../ui/src/index';
-import { Episodes } from '../src/pages/player/SeasonEpisodes';
+import { Episodes } from '../src/tv/SeasonEpisodes';
 
 import type { Drama } from '../../core-client/src/index';
 
@@ -28,7 +28,6 @@ export function EpisodeGridFixture() {
       <Episodes
         drama={drama}
         current={episodes[playing()]}
-        target='tv'
         onSelect={(episode) => selected.set(episode.index)}
       />
     </View>

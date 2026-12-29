@@ -8,7 +8,7 @@ import {
   test,
 } from 'nsh/test';
 import { open } from './open';
-import { tvInsets } from '../src/shell/tv-layout';
+import { tvInsets } from '../src/tv/layout';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
 import { PLAYBACK_DIAGNOSTICS_STORAGE_KEY } from '../src/playback-diagnostics';
 import { layoutContains } from './layout-geometry';
@@ -201,7 +201,7 @@ const screens: Screen[] = [
     open: async (app) => {
       await section(app, 'nav-home');
       await openFeaturedDetail(app);
-      await app.waitUntil(() => app.enabled('id:detail-start'), { timeout: 35_000 });
+      await requirePlayableDetail(app);
       await app.press('id:detail-start');
       await app.waitFor('id:player-controls-back', { timeout: 10_000 });
     },
@@ -212,7 +212,7 @@ const screens: Screen[] = [
     open: async (app) => {
       await section(app, 'nav-home');
       await openFeaturedDetail(app);
-      await app.waitUntil(() => app.enabled('id:detail-start'), { timeout: 35_000 });
+      await requirePlayableDetail(app);
       await app.press('id:detail-start');
       await app.waitFor('id:player-episode-panel', { timeout: 10_000 });
       await app.press('id:player-episode-panel');
@@ -229,6 +229,22 @@ async function openFeaturedDetail(app: App) {
   await app.waitFor('id:home-hero-detail', { timeout: 20_000 });
   await app.press('id:home-hero-detail');
   await app.waitFor('id:detail-scroll', { timeout: 20_000 });
+}
+
+/** Retry the same live detail once through its visible recovery action; never substitute data. */
+async function requirePlayableDetail(app: App) {
+  await app.waitUntil(
+    () => app.enabled('id:detail-start') || app.shows('id:detail-episodes-error'),
+    { timeout: 35_000 },
+  );
+  if (!app.enabled('id:detail-start')) {
+    console.warn(
+      'LIVE_DETAIL_RETRY same production detail, attempt 1',
+      app.texts().filter((value) => /失败|暂时|无法|不匹配|重试/.test(value)),
+    );
+    await app.press('id:detail-episodes-error >> role:button');
+  }
+  await app.waitUntil(() => app.enabled('id:detail-start'), { timeout: 35_000 });
 }
 
 /** Same production pages and live API data, with the desktop shell's destinations and viewport. */
@@ -278,7 +294,7 @@ export function registerDesktopVisualSweep(
       open: async (app) => {
         await section(app, 'nav-home');
         await openFeaturedDetail(app);
-        await app.waitUntil(() => app.enabled('id:detail-start'), { timeout: 35_000 });
+        await requirePlayableDetail(app);
         await app.press('id:detail-start');
       },
       ready: 'id:player-back',
@@ -864,7 +880,7 @@ export function registerLocalizationSweep(
       await app.waitFor('id:home-hero-detail', { timeout: 10_000 });
       await app.keyboard.press('enter');
       await app.waitFor('id:detail-scroll', { timeout: 15_000 });
-      await app.waitUntil(() => app.enabled('id:detail-start'), { timeout: 35_000 });
+      await requirePlayableDetail(app);
       await app.press('id:detail-start');
       if (tv) {
         await app.waitFor('id:player-controls-back', { timeout: 15_000 });

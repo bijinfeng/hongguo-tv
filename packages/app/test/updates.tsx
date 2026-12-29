@@ -475,25 +475,44 @@ export function registerUpdateTests(entry = './Preview.tsx') {
   });
   test('TV resumes automatic installation after the system permission is granted', async () => {
     const app = await open(entry, {
-      host: { params: { preview: 'updates', appRoot: true, tv: true } },
+      host: { params: { preview: 'updates', appRoot: true, tv: true, timedHostEvents: true } },
       clock: {},
     });
     await app.waitFor('text:phase:checking');
     expect(app.texts().includes('自动更新')).toBe(true);
     await app.press('完成检查');
     await app.waitFor('text:phase:downloading');
-    await app.press('完成下载');
+    expect(app.shows('id:update-dialog')).toBe(true);
+    // Download completion is a host event, not a press on controls behind the real dialog.
+    await app.wait(500);
     await app.waitFor('text:phase:permission');
+    expect(app.shows('id:update-dialog')).toBe(true);
+    const awaitingPermission = app.texts().find((value) => value.startsWith('check-1')) ?? '';
+    expect(awaitingPermission.split(',')).not.toContain('permission');
+    expect(awaitingPermission).not.toContain('host-permission-granted');
+    // Only the real modal action opens system permission; the mock host responds afterwards.
     await app.press('id:navigation-primary-update');
-    await app.press('授权完成');
     await app.wait(800);
     await app.waitFor('text:phase:installing');
-    await app.press('实际版本匹配');
-    await app.wait(800);
+    expect(app.shows('id:update-dialog')).toBe(true);
+    await app.wait(2000);
     await app.waitFor('text:phase:success');
     const events = app.texts().find((value) => value.startsWith('check-1')) ?? '';
-    expect(events.split(',').filter((value) => value === 'install')).toHaveLength(2);
-    expect(events).toContain('permission');
+    const observed = events.split(',');
+    expect(observed.filter((value) => value === 'install')).toHaveLength(2);
+    expect(observed.filter((value) => value === 'permission')).toHaveLength(1);
+    expect(observed.filter((value) => value === 'host-download-complete')).toHaveLength(1);
+    expect(observed.filter((value) => value === 'host-permission-granted')).toHaveLength(1);
+    expect(observed.filter((value) => value === 'host-version-matched')).toHaveLength(1);
+    expect(observed.indexOf('host-permission-granted')).toBeGreaterThan(
+      observed.indexOf('permission'),
+    );
+    expect(observed.lastIndexOf('install')).toBeGreaterThan(
+      observed.indexOf('host-permission-granted'),
+    );
+    expect(observed.indexOf('host-version-matched')).toBeGreaterThan(
+      observed.lastIndexOf('install'),
+    );
     expect(events).not.toContain('restart');
   });
   test('updates render generated release notes as sections instead of raw Markdown', async () => {

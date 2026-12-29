@@ -1,29 +1,121 @@
 import { t } from 'nsh/i18n';
 import { Icon } from 'nsh-icon';
-import { Badge, Button } from 'nsh-ui';
-import { ContentArrival, Cover, space, tvFocusClass, UiText } from '../../../ui/src/index';
-import { effect, fontScale, List, View, type ViewRef } from 'nsh';
-import { RefreshCw } from 'nsh-icon-lucide';
-import { SignedOut, SignedOutLogin } from '../SignedOut';
+import {
+  Badge,
+  Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  Skeleton,
+} from 'nsh-ui';
+import {
+  ContentArrival,
+  Cover,
+  Notice,
+  SkeletonRegion,
+  space,
+  tvFocusClass,
+  UiText,
+} from '../../../ui/src/tv';
+import { cleanup, effect, fontScale, List, View, type ViewProps, type ViewRef } from 'nsh';
+import { BellRing, RefreshCw } from 'nsh-icon-lucide';
+import { SignedOut } from '../SignedOut';
+import { SignedOutLogin } from './SignedOut';
 import { PageFrame } from './PageFrame';
+import { useTvPresentation } from './presentation';
 import { businessCover } from '../business-row';
 import {
-  createNotificationsPageState,
   notificationDetail,
   notificationRepeatsEpisode,
+  notificationTitle,
+} from '../pages/notifications/model';
+import {
+  createNotificationsPageState,
   notificationRowActions,
-  NotificationsEmpty,
-  NotificationsFailure,
-  NotificationsMarkAll,
   type NotificationsPageState,
   type NotificationsRegister,
-  NotificationsSkeleton,
-  NotificationsStale,
-  notificationTitle,
-} from '../pages/Notifications';
+} from './notifications-state';
 
 import type { NotificationItem } from '../../../core-client/src/index';
 import type { Store } from '../store';
+
+function NotificationsSkeleton(props: {
+  frame: { class?: string; style?: ViewProps['style'] };
+  cover: ViewProps['style'];
+}) {
+  return (
+    <SkeletonRegion
+      label={t('notifications.loading')}
+      testID='notifications-pending'
+      class='flex-col'
+      style={{ gap: space('sm'), paddingVertical: space('xs') }}
+    >
+      <Each of={[0, 1, 2]}>
+        {() => (
+          <View class={props.frame.class} style={props.frame.style} accessibilityElementsHidden>
+            <Skeleton style={props.cover} />
+            <View class='flex-1' style={{ gap: space('xs') }}>
+              <Skeleton style={{ width: '45%', height: 16 }} />
+              <Skeleton style={{ width: '30%', height: 12 }} />
+            </View>
+          </View>
+        )}
+      </Each>
+    </SkeletonRegion>
+  );
+}
+
+function NotificationsFailure(props: { page: NotificationsPageState }) {
+  return (
+    <Notice
+      testID='notifications-error'
+      error
+      message={props.page.notifications.error()}
+      retry={props.page.retry}
+    />
+  );
+}
+
+function NotificationsStale(props: { page: NotificationsPageState }) {
+  return <Notice message={t('notifications.stale')} retry={props.page.refresh} />;
+}
+
+function NotificationsEmpty(props: { description: string }) {
+  return (
+    <View class='rounded-xl bg-surface-subtle'>
+      <Empty testID='notifications-empty'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <Icon icon={BellRing} />
+          </EmptyMedia>
+          <EmptyTitle>{t('notifications.empty.title')}</EmptyTitle>
+          <EmptyDescription>{props.description}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    </View>
+  );
+}
+
+function NotificationsMarkAll(props: { page: NotificationsPageState; class?: string }) {
+  const page = props.page;
+  return (
+    <If when={page.signedIn() && page.items().some((item) => !item.read)}>
+      <Button
+        variant='ghost'
+        class={props.class}
+        testID='notifications-mark-all'
+        loading={page.notifications.mutation()?.all === true}
+        disabled={page.notifications.busy() || !page.active()}
+        onPress={page.markAll}
+        accessibilityLabel={t('notifications.markAllRead')}
+      >
+        {t('notifications.markAllRead')}
+      </Button>
+    </If>
+  );
+}
 
 const rowFrame = (unread = false) => ({
   class: `flex-row min-w-0 items-center rounded-xl ${
@@ -38,11 +130,18 @@ const rowFrame = (unread = false) => ({
  */
 export function Notifications(props: { store: Store }) {
   const page = createNotificationsPageState(props);
+  const presentation = useTvPresentation();
+  let releasePrimary: (() => void) | undefined;
+  const setPrimary = (ref: ViewRef) => {
+    releasePrimary?.();
+    releasePrimary = presentation.primaryRef('notifications', ref);
+  };
+  cleanup(() => releasePrimary?.());
   let refresh: ViewRef | undefined;
   const claimEntry = () => {
     if (!page.active()) return;
     if (!page.signedIn()) {
-      props.store.primaryReady('notifications');
+      presentation.primaryReady('notifications');
       return;
     }
     const first = page.items()[0];
@@ -50,8 +149,8 @@ export function Notifications(props: { store: Store }) {
       ? page.actionRef(first.id, first.read ? 'detail' : 'read')
       : refresh;
     if (!primary) return;
-    props.store.primaryRef('notifications', primary);
-    if (!page.notifications.loading()) props.store.primaryReady('notifications');
+    setPrimary(primary);
+    if (!page.notifications.loading()) presentation.primaryReady('notifications');
   };
   const register: NotificationsRegister = (key, ref, previous) => {
     page.register(key, ref, previous);
@@ -107,7 +206,7 @@ export function Notifications(props: { store: Store }) {
                 store={props.store}
                 subject='notifications'
                 active={page.active()}
-                entryRef={(ref) => props.store.primaryRef('notifications', ref)}
+                entryRef={(ref) => setPrimary(ref)}
               />
             }
             testID='notifications-signed-out'

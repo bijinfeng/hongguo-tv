@@ -5,7 +5,7 @@ import {
   CoreError,
   type Library,
 } from '../../../core-client/src/index';
-import { createStore } from '../../src/store';
+import { createDesktopStore } from '../../src/desktop/navigation';
 import { deferred, rejection, settle } from './support';
 
 const flush = () => settle(30);
@@ -104,12 +104,34 @@ function fixture(handler?: Handler) {
       throw new Error(`Unexpected synthetic request: ${path}`);
     },
   });
-  return { store: createStore('desktop'), calls };
+  return { store: createDesktopStore(), calls };
 }
 
 const codeOf = (error: unknown) => (error as { code?: string }).code;
 
 export function registerAccountLibraryStoreTests() {
+  test('playback lifecycle pause precedes update drains and account transitions without input dispatch', async () => {
+    const f = fixture((path, _abort, _body, current) => {
+      if (path === '/api/v1/account/command') {
+        return { ...current, import_history: { imported: 0, remaining: 0 } };
+      }
+    });
+    await flush();
+    const events: string[] = [];
+    const stale = f.store.registerPlayerPause(() => events.push('stale'));
+    const unregister = f.store.registerPlayerPause(() => events.push('pause'));
+    f.store.registerPlayerCheckpoint(() => events.push('checkpoint'));
+    f.store.registerPlayerCommand(() => events.push('input'));
+    stale();
+    await f.store.prepareUpdate();
+    expect(events).toEqual(['pause', 'checkpoint']);
+    await f.store.importGuestHistory();
+    expect(events).toEqual(['pause', 'checkpoint', 'pause', 'checkpoint']);
+    unregister();
+    await f.store.prepareUpdate();
+    expect(events).toEqual(['pause', 'checkpoint', 'pause', 'checkpoint', 'checkpoint']);
+  });
+
   test('guest import drains the existing writer and preserves the original import receipt', async () => {
     const write = deferred<unknown>();
     const receipt = { imported: 2, remaining: 0 };
@@ -141,6 +163,114 @@ export function registerAccountLibraryStoreTests() {
     });
     await saving;
     expect(await importing).toEqual(receipt);
+  });
+
+  test('an aborted or queued guest import never dispatches an unaccepted command', async () => {
+    for (const queued of [false, true]) {
+      const sync = deferred<unknown>();
+      const f = fixture((path, _abort, body) => {
+        if (path === '/api/v1/account/command' && body.command.action === 'sync') {
+          return sync.promise;
+        }
+      });
+      await flush();
+      const account = f.store.account();
+      const library = f.store.library();
+      const syncing = queued ? f.store.accountCommand({ action: 'sync' }) : undefined;
+      if (syncing) await flush();
+      const controller = new AbortController();
+      if (!queued) controller.abort();
+      const cancelled = rejection(f.store.importGuestHistory(controller.signal));
+      controller.abort();
+      await flush();
+      expect(
+        f.calls.filter(({ path, body }) =>
+          path === '/api/v1/account/command' && body.command.action === 'import_guest_history'
+        ).length,
+      ).toBe(0);
+      if (syncing) {
+        sync.resolve({ account, library });
+        await syncing;
+      }
+      expect(codeOf(await cancelled)).toBe('CORE_CANCELLED');
+      expect(f.calls.filter(({ path }) => path === '/api/v1/account/state').length).toBe(0);
+      expect(f.store.account()).toBe(account);
+      expect(f.store.library()).toBe(library);
+    }
+  });
+
+  test('aborting import while the accepted writer drains preserves its receipt and reconciles without import dispatch', async () => {
+    const write = deferred<unknown>();
+    const committed = {
+      ...snapshot().library,
+      favorites: [{ drama: card, favorite_at: 1 }],
+    } as Library;
+    let operationPath: string | undefined;
+    const f = fixture((path, _abort, _body, current) => {
+      if (path.includes('/operation?')) {
+        operationPath = path;
+        return write.promise;
+      }
+      if (path === '/api/v1/account/state') return { ...current, library: committed };
+    });
+    await flush();
+    const saving = f.store.setFavorite(card, true);
+    await flush();
+    const controller = new AbortController();
+    const importing = f.store.importGuestHistory(controller.signal);
+    await flush();
+    controller.abort();
+    expect(f.calls.filter(({ path }) => path === '/api/v1/account/command').length).toBe(0);
+    expect(f.calls.filter(({ path }) => path === '/api/v1/account/state').length).toBe(0);
+    write.resolve({
+      session_id: 'b'.repeat(32),
+      operation_id: new URL(operationPath!, 'http://synthetic').searchParams.get('operation_id'),
+      outcome: { status: 'committed', library: committed },
+    });
+    await saving;
+    expect(await importing).toBeUndefined();
+    expect(f.calls.filter(({ path }) => path.includes('/operation?')).length).toBe(1);
+    expect(f.calls.filter(({ path }) => path === '/api/v1/account/command').length).toBe(0);
+    expect(f.calls.filter(({ path }) => path === '/api/v1/account/state').length).toBe(1);
+    expect(f.store.library()).toBe(committed);
+    expect(f.store.isFavorite(card)).toBe(true);
+    expect(f.store.library.state()).toBe('ready');
+  });
+
+  test('an accepted import aborted during delivery reconciles authoritative state without rollback or invented receipt counts', async () => {
+    const command = deferred<unknown>();
+    const authoritative = snapshot();
+    authoritative.account.guest_history = { available: 0, total: 3 };
+    let admittedAbort: AbortSignal | undefined;
+    const f = fixture((path, abort) => {
+      if (path === '/api/v1/account/command') {
+        admittedAbort = abort;
+        return command.promise;
+      }
+      if (path === '/api/v1/account/state') {
+        expect(abort).toBeUndefined();
+        return { ...authoritative, import_history: { imported: 999, remaining: 0 } };
+      }
+    });
+    await flush();
+    const controller = new AbortController();
+    const importing = f.store.importGuestHistory(controller.signal);
+    await flush();
+    expect(admittedAbort).toBe(controller.signal);
+    expect(admittedAbort!.aborted).toBe(false);
+    controller.abort();
+    expect(admittedAbort!.aborted).toBe(true);
+    command.reject(
+      new CoreError('Synthetic accepted request lost its receipt', 'CORE_CANCELLED', 499),
+    );
+    expect(await importing).toBeUndefined();
+    expect(f.calls.filter(({ path }) => path === '/api/v1/account/command').length).toBe(1);
+    expect(f.calls.filter(({ path }) => path === '/api/v1/account/state').length).toBe(1);
+    expect(f.store.account()).toBe(authoritative.account);
+    expect(f.store.library()).toBe(authoritative.library);
+    expect(f.store.account()!.guest_history).toEqual({ available: 0, total: 3 });
+    await f.store.setFavorite(card, true);
+    expect(f.store.favoriteOperation()!.status).toBe('complete');
   });
 
   test('lost import receipt publishes authoritative state without inventing original counts', async () => {

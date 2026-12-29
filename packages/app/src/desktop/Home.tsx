@@ -13,6 +13,7 @@ import {
   Cover,
   focusRingClass,
   MediaProgress,
+  Notice,
   posterCoverHeight,
   ProviderFilter,
   radius,
@@ -20,27 +21,25 @@ import {
   space,
   textLineHeight,
   UiText,
-} from '../../../ui/src/index';
-import { BrowsePaginationTail } from '../LoadMore';
-import { browsePagination, scrollPagination } from '../browse-pagination';
+} from '../../../ui/src/desktop';
+import { BrowsePaginationTail } from './LoadMore';
+import { browsePagination, scrollPagination } from './browse-pagination';
 import {
   type ContinueEntry,
-  ContinueFailure,
   type ContinueRail,
   createContinueRail,
 } from '../pages/home/ContinueSection';
 import {
-  CatalogFailure,
   createHomeCatalogSection,
   type HomeCatalogSection,
   homePosterTestIDPrefix,
 } from '../pages/home/CatalogSection';
 import { createHomeHero, type HomeHero as HomeHeroState } from '../pages/home/HomeHero';
-import { DesktopContentColumn } from '../shell/ContentColumn';
-import { contentGridWidth, posterGap, posterGrid } from '../shell/poster-grid';
+import { DesktopContentColumn } from './ContentColumn';
+import { contentGridWidth, posterGap, posterGrid } from './poster-grid';
 import { PosterCollection } from './PosterCollection';
 
-import type { BrowsePagination } from '../browse-pagination';
+import type { BrowsePagination } from './browse-pagination';
 import type { Store } from '../store';
 
 /** The copy determines the height above this floor when titles or system text grow. */
@@ -289,7 +288,7 @@ function ContinueTile(props: { entry: ContinueEntry; onNavigate: () => void }) {
   );
 }
 
-function ContinueEmpty(props: { rail: ContinueRail }) {
+function ContinueEmpty(props: { rail: ContinueRail; onDiscover: () => void }) {
   return (
     <Card>
       <CardContent>
@@ -310,7 +309,7 @@ function ContinueEmpty(props: { rail: ContinueRail }) {
             variant='default'
             size='sm'
             testID='home-continue-discover'
-            onPress={props.rail.discover}
+            onPress={props.onDiscover}
             accessibilityLabel={t('home.continue.discover')}
             icon='search'
           >
@@ -363,8 +362,32 @@ function ContinueSkeleton() {
 }
 
 /** “继续观看” rail with the library link. */
-function ContinueSection(props: { rail: ContinueRail; onNavigate: () => void }) {
+function ContinueFailure(props: { rail: ContinueRail }) {
+  return (
+    <Notice
+      title={t('home.continue.failedTitle')}
+      message={props.rail.failure()}
+      error
+      retry={props.rail.retry}
+      testID='home-continue-retry'
+    />
+  );
+}
+
+function ContinueSection(props: {
+  rail: ContinueRail;
+  onNavigate: () => void;
+  onRestoreFocus: () => void;
+}) {
   const rail = props.rail;
+  const showAll = () => {
+    rail.showAll();
+    props.onRestoreFocus();
+  };
+  const discover = () => {
+    rail.discover();
+    props.onRestoreFocus();
+  };
   return (
     <View>
       <View
@@ -375,7 +398,7 @@ function ContinueSection(props: { rail: ContinueRail; onNavigate: () => void }) 
         <Button
           variant='ghost'
           size='sm'
-          onPress={rail.showAll}
+          onPress={showAll}
           accessibilityLabel={t('home.continue.all')}
           iconEnd='chevron-right'
         >
@@ -403,7 +426,7 @@ function ContinueSection(props: { rail: ContinueRail; onNavigate: () => void }) 
         <ContinueFailure rail={rail} />
       </If>
       <If when={rail.status() === 'empty'}>
-        <ContinueEmpty rail={rail} />
+        <ContinueEmpty rail={rail} onDiscover={discover} />
       </If>
     </View>
   );
@@ -524,6 +547,18 @@ function CatalogEmpty(props: { section: HomeCatalogSection }) {
   );
 }
 
+function CatalogFailure(props: { section: HomeCatalogSection }) {
+  return (
+    <Notice
+      title={t('home.catalog.failedTitle')}
+      message={props.section.failure()}
+      error
+      retry={props.section.retry}
+      testID='home-catalog-retry'
+    />
+  );
+}
+
 /** “短剧片库”: filter chips, the page poster grid and the paging action at its end. */
 function CatalogSection(props: {
   section: HomeCatalogSection;
@@ -618,7 +653,11 @@ export function Home(props: { store: Store }) {
           />
         </View>
         <HomeHero hero={hero} onNavigate={store.noteFocusIntent} />
-        <ContinueSection rail={rail} onNavigate={store.noteFocusIntent} />
+        <ContinueSection
+          rail={rail}
+          onNavigate={store.noteFocusIntent}
+          onRestoreFocus={store.restoreFocus}
+        />
         <CatalogSection
           section={catalog}
           paging={paging}

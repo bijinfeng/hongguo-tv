@@ -9,28 +9,29 @@ import {
   ResultCard,
   space,
   UiText,
-} from '../../../ui/src/index';
+} from '../../../ui/src/desktop';
 import { List, View } from 'nsh';
-import { LibrarySyncNotice } from '../LibrarySyncNotice';
+import { LibrarySyncNotice } from './LibrarySyncNotice';
 import { dramaTitle } from '../content-labels';
 import { PageScroll } from './PageScroll';
 import { businessCover } from '../business-row';
 import {
-  createHistoryPageState,
-  createHistoryRow,
-  HistoryConfirmation,
   historyItemTestID,
   historyLabel,
+  type LibraryItem,
+  libraryTabs,
+} from '../pages/history/model';
+import { createHistoryPageState, type HistoryPageState } from './history-state';
+import {
+  createHistoryRow,
+  HistoryConfirmation,
   HistoryManageBar,
   HistoryOperation,
-  type HistoryPageState,
   HistoryRowActions,
   HistoryRowSummary,
-  type LibraryItem,
   LibraryStatus,
-  libraryTabs,
   WatchStatisticsPanel,
-} from '../pages/History';
+} from './history-views';
 
 import type { Store } from '../store';
 
