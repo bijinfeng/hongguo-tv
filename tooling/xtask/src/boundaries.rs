@@ -1418,11 +1418,11 @@ const raw = `mobile tv desktop ui.Button props.mobilePage`;
                 );
             }
         }
+        let product_identity =
+            Regex::new(r"\bProductTarget\b|\bprops\.target\b|\btarget=").unwrap();
         for (path, text) in &source {
             assert!(
-                !Regex::new(r"\bProductTarget\b|\bprops\.target\b|\btarget=")
-                    .unwrap()
-                    .is_match(text),
+                !product_identity.is_match(text),
                 "{path} must not route product identity"
             );
             assert!(
@@ -1483,12 +1483,12 @@ const raw = `mobile tv desktop ui.Button props.mobilePage`;
                 "neutral root must not import or export {target} interaction owners"
             );
         }
+        let wildcard_root_exports =
+            Regex::new(r#"export\s+\*\s+from\s+['"]\.\./index['"]"#).unwrap();
         for target in ["desktop", "tv"] {
             let entry = fs::read_to_string(ui.join(target).join("index.ts")).unwrap();
             assert!(
-                !Regex::new(r#"export\s+\*\s+from\s+['"]\.\./index['"]"#)
-                    .unwrap()
-                    .is_match(&entry),
+                !wildcard_root_exports.is_match(&entry),
                 "{target} must expose an explicit neutral allowlist, not inherit future root exports"
             );
         }
