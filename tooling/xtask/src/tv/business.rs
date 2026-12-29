@@ -188,18 +188,19 @@ fn instrument(
             artifacts.join(&file).to_string_lossy().as_ref(),
         ])?;
     }
-    let count = if settings {
-        17
-    } else if phase == "watch" {
-        18
-    } else {
-        7
-    };
-    let expected_report = format!("TV native business {phase}: {count} checks passed");
-    if !report.contains(&expected_report) || report.contains("FAIL ") {
+    if !native_report_ok(phase, &report) {
         bail!("{appearance} native {phase} acceptance failed");
     }
     Ok(())
+}
+
+fn native_report_ok(phase: &str, report: &str) -> bool {
+    let count = match phase {
+        "settings" | "settings-accessibility" | "watch" => 18,
+        _ => 7,
+    };
+    let expected = format!("TV native business {phase}: {count} checks passed");
+    report.contains(&expected) && !report.contains("FAIL ")
 }
 
 fn durable(
@@ -493,6 +494,30 @@ fn sha256_bytes(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_settings_report_requires_every_remote_traversal_check() {
+        for phase in ["settings", "settings-accessibility"] {
+            let complete = format!("TV native business {phase}: 18 checks passed");
+            assert!(native_report_ok(phase, &complete));
+            assert!(!native_report_ok(
+                phase,
+                &format!("TV native business {phase}: 17 checks passed")
+            ));
+            assert!(!native_report_ok(
+                phase,
+                &format!("{complete}\nFAIL category return")
+            ));
+        }
+        assert!(native_report_ok(
+            "watch",
+            "TV native business watch: 18 checks passed"
+        ));
+        assert!(native_report_ok(
+            "resume",
+            "TV native business resume: 7 checks passed"
+        ));
+    }
 
     #[test]
     fn business_suite_arguments_are_strict() {
