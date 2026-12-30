@@ -590,6 +590,20 @@ mod tests {
     }
 
     #[test]
+    fn ci_ui_and_mobile_jobs_keep_scope_and_cache_contracts() {
+        let base = crate::process::root();
+        let ci = fs::read_to_string(base.join(".github/workflows/ci.yml")).unwrap();
+        assert!(ci.contains("apps/harness/target/describe"));
+        assert!(ci.contains("key: ui-nsh-v5-${{ runner.os }}-"));
+        assert!(ci.contains("restore-keys: ui-nsh-v5-${{ runner.os }}-"));
+        assert!(ci.contains("ui test --target desktop-tv"));
+        assert!(ci.contains("ui test --target desktop\n"));
+        assert!(ci.contains("ui test --target tv\n"));
+        assert!(ci.contains("ui test --target mobile"));
+        assert!(ci.contains("if: needs.checks.outputs.rust != 'true'"));
+    }
+
+    #[test]
     fn ci_watchdog_skips_only_a_queued_pr_macos_runner() {
         let base = crate::process::root();
         let ci = fs::read_to_string(base.join(".github/workflows/ci.yml")).unwrap();

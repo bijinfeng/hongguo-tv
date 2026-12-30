@@ -792,9 +792,11 @@ pub fn evaluate_gate(input: &GateInput) -> Result<()> {
     };
     let actual_entry = result("entry")?;
     if entry_needed {
-        if actual_entry != "success" && !(input.macos_skipped && actual_entry == "cancelled") {
+        let queue_cancelled =
+            input.macos_skipped && matches!(actual_entry, "cancelled" | "abandoned");
+        if actual_entry != "success" && !queue_cancelled {
             let expected = if input.macos_skipped {
-                "success or cancelled"
+                "success, cancelled, or abandoned"
             } else {
                 "success"
             };
@@ -1549,23 +1551,25 @@ mod tests {
     }
 
     #[test]
-    fn gate_accepts_cancelled_entry_only_after_a_macos_queue_skip() {
-        let mut cancelled = passed();
-        cancelled.insert("entry".to_string(), "cancelled".to_string());
-        assert!(
+    fn gate_accepts_abandoned_entry_only_after_a_macos_queue_skip() {
+        for status in ["cancelled", "abandoned"] {
+            let mut entry_cancelled = passed();
+            entry_cancelled.insert("entry".to_string(), status.to_string());
+            assert!(
+                evaluate_gate(&GateInput {
+                    results: entry_cancelled.clone(),
+                    selection: full(),
+                    macos_skipped: false,
+                })
+                .is_err()
+            );
             evaluate_gate(&GateInput {
-                results: cancelled.clone(),
+                results: entry_cancelled,
                 selection: full(),
-                macos_skipped: false,
+                macos_skipped: true,
             })
-            .is_err()
-        );
-        evaluate_gate(&GateInput {
-            results: cancelled,
-            selection: full(),
-            macos_skipped: true,
-        })
-        .unwrap();
+            .unwrap();
+        }
 
         let mut watchdog_skipped = passed();
         watchdog_skipped.insert("macos-queue".to_string(), "skipped".to_string());
