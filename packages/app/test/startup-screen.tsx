@@ -6,12 +6,12 @@ import { open } from './open';
 const OPENING = '正在打开…';
 const STARTUP_ERROR = '加载失败：记录暂时无法读写，请检查可用空间和访问权限后重试';
 
-function startupHost(scenario: string, locale?: 'en' | 'zh') {
+function startupHost(scenario: string, locale: 'en' | 'zh' = 'zh') {
   return {
     params: {
       preview: 'native-startup',
       scenario,
-      ...(locale ? { locale } : {}),
+      locale,
       presentation: true,
     },
   };
@@ -55,7 +55,7 @@ export function registerTvStartupScreenTests(
       expect(rail.width).toBe(240);
       expect(rail.height).toBe(2);
       if (artifacts) await app.screenshot(`${artifacts}/startup-tv-loading-light.png`);
-      await app.wait(600);
+      await app.host.send('startup-fail', null);
       await app.waitFor(STARTUP_ERROR);
       const failedLogo = app.layout('id:native-startup-logo')!;
       expect(failedLogo.x).toBe(logo.x);
@@ -99,7 +99,7 @@ export function registerTvStartupScreenTests(
       await app.wait(250);
       await app.waitFor('id:native-startup-progress');
       if (artifacts) await app.screenshot(`${artifacts}/startup-tv-loading-dark.png`);
-      await app.wait(600);
+      await app.host.send('startup-fail', null);
       await app.waitFor(STARTUP_ERROR);
       const insets = tvInsets(false, { top: 0, right: 0, bottom: 0, left: 0 });
       const logo = app.layout('id:native-startup-logo')!;
@@ -178,7 +178,7 @@ export function registerMobileStartupScreenTests(
       expect(rail.height).toBe(2);
       expect(rail.y + rail.height).toBe(820);
       if (artifacts) await app.screenshot(`${artifacts}/startup-mobile-loading-light.png`);
-      await app.wait(600);
+      await app.host.send('startup-fail', null);
       await app.waitFor(STARTUP_ERROR);
       const failedBrand = app.layout('id:native-startup-brand')!;
       expect(failedBrand.x).toBe(brand.x);

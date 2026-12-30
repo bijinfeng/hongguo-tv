@@ -34,6 +34,13 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset; target?: Pro
   const record = (value: string) => events.update((all) => [...all, value]);
   let attempts = 0;
   let finish: (() => void) | undefined;
+  let failDelayed: (() => void) | undefined;
+  if (scenario === 'delayed-failure') {
+    cleanup(host.on('startup-fail', () => {
+      failDelayed?.();
+      failDelayed = undefined;
+    }));
+  }
   let finishDrain = () => {};
   const drainGate = new Promise<void>((resolve) => {
     finishDrain = () => resolve();
@@ -71,7 +78,7 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset; target?: Pro
     }
     if (scenario === 'delayed-failure' && attempts === 1) {
       return new Promise<NativeSession>((_resolve, reject) => {
-        setTimeout(() => {
+        failDelayed = () =>
           reject(
             new Error(
               JSON.stringify({
@@ -83,7 +90,6 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset; target?: Pro
               }),
             ),
           );
-        }, 1000);
       });
     }
     if (scenario === 'late') {
