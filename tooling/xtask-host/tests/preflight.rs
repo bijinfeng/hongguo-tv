@@ -1,7 +1,7 @@
+//! Integration coverage for tool preflight boundaries.
+
 #![cfg(unix)]
 #![allow(clippy::disallowed_methods)] // The integration boundary must spawn the real host binary.
-
-//! Integration coverage for tool preflight boundaries.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
