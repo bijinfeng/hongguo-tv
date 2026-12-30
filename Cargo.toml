@@ -25,6 +25,7 @@ members = [
   "services/core-api",
   "services/status",
   "tooling/xtask",
+  "tooling/xtask-host",
 ]
 exclude = ["fuzz"]
 resolver = "3"

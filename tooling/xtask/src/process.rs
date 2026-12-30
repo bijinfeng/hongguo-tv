@@ -16,6 +16,8 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value, json};
 
 use crate::cli::Target;
+pub(crate) use crate::executor::{Job, parallel};
+use crate::scheduler::{ResourceClass, cargo_jobs_override};
 
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 static CRYPTO_PROVIDER: Once = Once::new();
@@ -371,6 +373,9 @@ fn wasm_environment_with(
 
 pub fn rust_environment() -> Result<Vec<(String, String)>> {
     let mut environment = env::vars().collect::<Vec<_>>();
+    if let Some(jobs) = cargo_jobs_override() {
+        env_set(&mut environment, "CARGO_BUILD_JOBS", jobs.to_string());
+    }
     let cargo = find_on_path("cargo").unwrap_or_else(|| PathBuf::from(executable_name("cargo")));
     let cargo = if cargo.components().count() == 1 {
         find_on_path("rustup")
@@ -713,7 +718,8 @@ pub fn nsh_spec(
         executable("nsh"),
         &command_args,
     )
-    .cwd(root().join("apps").join(target.as_str()));
+    .cwd(root().join("apps").join(target.as_str()))
+    .resource(ResourceClass::Compile);
     for (key, value) in environment {
         job = job.env(key, value);
     }
@@ -887,110 +893,6 @@ pub fn acceptance_command(
         );
     }
     Ok(report)
-}
-
-#[derive(Clone, Debug)]
-pub struct Job {
-    pub name: String,
-    pub command: PathBuf,
-    pub args: Vec<String>,
-    pub cwd: PathBuf,
-    pub env: Vec<(String, String)>,
-}
-
-impl Job {
-    pub fn new(name: impl Into<String>, command: impl Into<PathBuf>, args: &[&str]) -> Self {
-        Self {
-            name: name.into(),
-            command: command.into(),
-            args: args.iter().map(|value| (*value).to_string()).collect(),
-            cwd: root().to_path_buf(),
-            env: Vec::new(),
-        }
-    }
-
-    pub fn cwd(mut self, cwd: impl Into<PathBuf>) -> Self {
-        self.cwd = cwd.into();
-        self
-    }
-
-    pub fn env(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
-        self.env.push((key.into(), value.into()));
-        self
-    }
-}
-
-fn run_job(job: &Job) -> (String, Result<()>, f64) {
-    let started = Instant::now();
-    let mut process = Command::new(&job.command);
-    process
-        .args(&job.args)
-        .current_dir(&job.cwd)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    for (key, value) in &job.env {
-        process.env(key, value);
-    }
-    let result = match process.output() {
-        Ok(output) => {
-            let _ = std::io::stdout().write_all(&output.stdout);
-            let _ = std::io::stderr().write_all(&output.stderr);
-            if output.status.success() {
-                Ok(())
-            } else {
-                Err(anyhow!(
-                    "{} exited with {}",
-                    job.command.display(),
-                    output.status
-                ))
-            }
-        }
-        Err(error) => Err(anyhow!("cannot start {}: {error}", job.command.display())),
-    };
-    (job.name.clone(), result, started.elapsed().as_secs_f64())
-}
-
-pub fn parallel(jobs: &[Job], serial_first: bool) -> Result<()> {
-    if jobs.is_empty() {
-        return Ok(());
-    }
-    let mut results = Vec::new();
-    if serial_first {
-        results.push(run_job(&jobs[0]));
-    }
-    let rest = if serial_first { &jobs[1..] } else { jobs };
-    let rest_results = thread::scope(|scope| {
-        let handles = rest
-            .iter()
-            .map(|job| scope.spawn(move || run_job(job)))
-            .collect::<Vec<_>>();
-        handles
-            .into_iter()
-            .map(|handle| handle.join().expect("parallel job thread panicked"))
-            .collect::<Vec<_>>()
-    });
-    results.extend(rest_results);
-    for (name, result, seconds) in &results {
-        println!(
-            "{} {name} {seconds:.1}s",
-            if result.is_ok() { "ok" } else { "FAILED" }
-        );
-    }
-    let failures = results
-        .iter()
-        .filter_map(|(name, result, _)| {
-            result
-                .as_ref()
-                .err()
-                .map(|error| format!("{name}: {error:#}"))
-        })
-        .collect::<Vec<_>>();
-    if failures.is_empty() {
-        Ok(())
-    } else {
-        bail!("failed tasks:\n{}", failures.join("\n"))
-    }
 }
 
 pub fn runtime_mode(target: Target, env: &BTreeMap<String, String>) -> Result<String> {

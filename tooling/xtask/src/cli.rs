@@ -9,8 +9,21 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
     about = "Repository engineering commands for Hongguo"
 )]
 pub struct Cli {
+    /// Balance memory use and throughput for parallel tasks.
+    #[arg(long, global = true, value_enum, default_value = "balanced")]
+    pub profile: PerformanceProfile,
+    /// Override the maximum number of concurrently scheduled tasks.
+    #[arg(long, global = true)]
+    pub jobs: Option<usize>,
     #[command(subcommand)]
     pub command: Command,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+pub enum PerformanceProfile {
+    LowMemory,
+    Balanced,
+    Throughput,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
@@ -207,6 +220,9 @@ pub struct VerifyArgs {
     /// Include the isolated site and status Web Node checks.
     #[arg(long)]
     pub all: bool,
+    /// Print the selected verification stages without running them.
+    #[arg(long)]
+    pub plan: bool,
     #[arg(long, value_enum)]
     pub target: Option<Target>,
 }

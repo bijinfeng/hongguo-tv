@@ -109,7 +109,7 @@ macOS 使用 Xcode CLT／SDK 与签名工具；Windows 使用匹配的 MSVC／SD
 
 ## 命令与 CI
 
-命令责任由 `tooling/xtask` 定义；常用入口与参数见[开发运行手册](./development.md)。所有命令必须有稳定退出码、清晰阶段／目标日志，不能“没安装工具就跳过并返回通过”；调用系统命令时使用参数数组和明确 cwd。
+命令责任由 `tooling/xtask` 与 `tooling/xtask-host` 定义；前者只链接轻量检查和调度代码，后者承载 UI／TV／设备／实时宿主与发行逻辑。常用入口与参数见[开发运行手册](./development.md)。所有命令必须有稳定退出码、清晰阶段／目标日志，不能“没安装工具就跳过并返回通过”；调用系统命令时使用参数数组和明确 cwd。
 
 `cargo xtask verify` 是产品完整门禁：doctor→格式→lint→契约／依赖／发布版本／workflow 检查→check→build→test→ui test（`--target harness` 只覆盖 harness 入口）；不默认要求其他操作系统的 SDK，CI 汇聚所有支持目标的结果才构成全产品门禁。`verify --quick` 只做本地预热，不跑 build 或行为套件，不能作为合并或发布证据；`verify --all` 额外显式覆盖隔离的 `apps/site` 与 status Web。`security`、`package`、`release` 的边界以 xtask 实现为准。`coverage ui` 只汇总入口 headless TSX 覆盖和 JUnit，workspace 模块不进入 LCOV，不是产品总覆盖率或宿主验收。
 

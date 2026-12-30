@@ -1,2 +1,2 @@
 [alias]
-xtask = "run --locked --package xtask --"
+xtask = "run --locked --config build.jobs=2 --package xtask --"

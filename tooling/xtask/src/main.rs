@@ -1,31 +1,25 @@
-#![allow(missing_docs)]
+#![allow(dead_code, missing_docs, unused_imports)]
 
 mod agent_contract;
 mod boundaries;
-mod build;
 mod ci;
 mod cli;
 mod codegen;
 mod deps;
-mod design_tokens;
-mod dev;
-mod doctor;
-mod fixtures;
+mod executor;
 mod format;
 mod hooks;
-mod hosts;
 mod i18n;
 mod lint;
-mod live;
 mod process;
-mod product_rules;
-mod release;
-mod tools;
-mod tv;
-mod ui;
+mod scheduler;
+mod tool_manifest;
+mod verify_plan;
 mod workflows;
 
-use anyhow::Result;
+use std::ffi::OsString;
+
+use anyhow::{Context, Result};
 use clap::Parser;
 
 use crate::cli::{Cli, Command};
@@ -39,33 +33,41 @@ fn main() {
 
 fn run() -> Result<()> {
     process::init_crypto_provider();
+    let raw_args = std::env::args_os().skip(1).collect::<Vec<_>>();
     let cli = Cli::parse();
+    scheduler::configure(cli.profile, cli.jobs);
     match cli.command {
-        Command::Setup(args) => tools::setup(args),
-        Command::Doctor(args) => doctor::run(args),
-        Command::Tools(args) => tools::run(args),
-        Command::Prepare(args) => tools::prepare(args),
         Command::Fmt(args) => format::run(args),
         Command::Lint => lint::run(),
-        Command::Check(args) => build::check(args),
-        Command::Build(args) => build::build(args),
-        Command::Test(args) => build::test(args),
-        Command::Coverage(args) => build::coverage(args),
-        Command::Verify(args) => build::verify(args),
-        Command::Security => build::security(),
-        Command::Codegen(args) => build::codegen(args),
+        Command::Codegen(args) => codegen::run(args),
         Command::Deps(args) => deps::run(args),
         Command::I18n(args) => i18n::run(args),
         Command::Ci(args) => ci::run(args),
         Command::Hooks(args) => hooks::run(args),
-        Command::Dev(args) => dev::dev(args),
-        Command::Api(args) => dev::api(args),
-        Command::Ui(args) => ui::run(args),
-        Command::Package(args) => release::package(args),
-        Command::Release(args) => release::run(args),
-        Command::Tv(args) => tv::run(args),
-        Command::Host(args) => hosts::run(args),
         Command::Workflows(args) => workflows::run(args),
-        Command::Fuzz => build::fuzz(),
+        Command::Verify(args) if args.plan => verify_plan::print(&args),
+        _ => run_host(&raw_args),
     }
+}
+
+fn run_host(raw_args: &[OsString]) -> Result<()> {
+    let mut args = vec![
+        OsString::from("run"),
+        OsString::from("--locked"),
+        OsString::from("--config"),
+        OsString::from("build.jobs=2"),
+        OsString::from("--package"),
+        OsString::from("xtask-host"),
+        OsString::from("--bin"),
+        OsString::from("xtask-host"),
+        OsString::from("--"),
+    ];
+    args.extend(raw_args.iter().cloned());
+    process::run_in(
+        process::executable("cargo"),
+        &args,
+        process::root(),
+        &process::rust_environment()?,
+    )
+    .with_context(|| "host command runner failed")
 }

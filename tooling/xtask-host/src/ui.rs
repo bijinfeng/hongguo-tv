@@ -12,8 +12,8 @@ use crate::process::{
 };
 
 const LOGO: &str = "hongguo-logo.png";
-const TV_PREVIEW_KEYS: &str = include_str!("../assets/tv-preview-keys.mjs");
-const PREVIEW_REMOTE: &str = include_str!("../assets/preview-remote.tsx");
+const TV_PREVIEW_KEYS: &str = include_str!("../../xtask/assets/tv-preview-keys.mjs");
+const PREVIEW_REMOTE: &str = include_str!("../../xtask/assets/preview-remote.tsx");
 const DEFAULT_PREVIEW_PORT: u16 = 8798;
 
 #[derive(Clone, Debug)]
