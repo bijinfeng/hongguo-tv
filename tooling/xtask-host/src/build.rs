@@ -208,16 +208,9 @@ pub fn test(args: TestArgs) -> Result<()> {
         return run_rust_suites(true, &[]);
     }
 
-    let mut excluded = Vec::new();
-    for target in &selected {
-        match target {
-            Target::Desktop => excluded.push("hongguo-desktop-native"),
-            Target::Tv => excluded.push("hongguo-tv-native"),
-            Target::Mobile => excluded.push("hongguo-mobile-native"),
-            Target::Harness => {}
-        }
+    if args.target.is_none() {
+        run_rust_suites(true, &[])?;
     }
-    run_rust_suites(false, &excluded)?;
     run_nsh_tests(&args, &selected)
 }
 

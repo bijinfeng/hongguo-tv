@@ -118,6 +118,7 @@ macOS 使用 Xcode CLT／SDK 与签名工具；Windows 使用匹配的 MSVC／SD
 CI 由 `.github/workflows/` 和 `cargo xtask ci jobs`／`cargo xtask ci gate` 实现。原则：
 
 - 只有可证明无产品影响的路径（`docs/`、`design/`、`openspec/`、`upstream/`、根级声明文档）跳过产品构建；其他变更按范围触发，无法判定时回退完整矩阵。
+- `services/status` 的独立 Web runner 只在 status 服务或 Web 测试变化时运行；状态服务源码仍同时进入 Rust workspace 门禁。
 - `required` 同时校验两个方向：应跑的 job 必须成功，不适用 job 必须 skipped；实际跑了但 scope 判定不需要也算失败。
 - PR 的 macOS runner 若在 `MACOS_QUEUE_TIMEOUT_SECONDS`（默认 600 秒）内仍未分配，`macos-queue` 会取消该矩阵行并显式记为跳过；`required` 只接受这种带标记的取消，其他 entry 失败仍阻塞。
 - 已接通并验收的目标才宣称受支持；支持目标失败不能用 allow-failure。新增目标先完成工作流和验收，再加入矩阵。
@@ -162,7 +163,7 @@ PR 使用 fuzz corpus 回归；定期运行限时 cargo-fuzz，nightly 与主 Ru
 
 - 使用 Conventional Commits；PR 标题是 squash 后进入 `master` 的提交标题。面向用户的 `feat`／`fix`／`perf` 提交用中文 `Release-Note:` trailer 写更新文案（见[更新说明](./RELEASE.md#更新说明)）。一个 PR 只对应一个用户问题、缺陷或可独立验收的技术目标；重构、依赖升级、格式化和无关清理分开。
 - 优先使用 merge queue；受保护 `master` 由 required checks 决定，禁强推和删除。发布 tag 和正式产物锚定 squash 后进入 `master` 的确切 SHA。
-- Git 钩子由 `cargo xtask hooks install|check|run` 管理：pre-commit 取代原先 lint-staged 自动格式化并重新暂存的做法，只读检查暂存内容，格式不符时直接失败并提示运行 `cargo xtask fmt`；commit-msg 校验 Conventional Commits，pre-push 运行 `cargo xtask verify`。hooks 不执行 `git add`、不隐式 `--fix`、不批量 stash/reset。AI Agent 同样保留无关 dirty 改动、只提交本任务文件，并报告是否推送；不绕过 hooks／CI，不把模型自查当成人工 review。
+- Git 钩子由 `cargo xtask hooks install|check|run` 管理：pre-commit 取代原先 lint-staged 自动格式化并重新暂存的做法，只读检查暂存内容，格式不符时直接失败并提示运行 `cargo xtask fmt`；commit-msg 校验 Conventional Commits，pre-push 运行 `cargo xtask verify --quick`，完整门禁由远端 required checks 负责。hooks 不执行 `git add`、不隐式 `--fix`、不批量 stash/reset。AI Agent 同样保留无关 dirty 改动、只提交本任务文件，并报告是否推送；不绕过 hooks／CI，不把模型自查当成人工 review。
 - 交付源码在用户当前主项目工作区修改、验收和提交。临时目录只承载构建缓存或可再生验收产物；旧 worktree 的通过记录和构建缓存不能算交付证据。
 
 文档职责与阅读入口见[docs/README](./README.md)。契约、当前状态和验收分别维护；产品不复制 API／状态机／任务，变更技术方案归 OpenSpec，只有重要架构取舍写入 [ARCHITECTURE](./ARCHITECTURE.md#关键取舍)。现行文档只维护长期事实；每批开发只为受影响状态行和一份证据摘要改文档，内部重构或同条件重跑不改文档。历史、证据和清理边界按[docs/README 维护规则](./README.md#维护规则)执行。

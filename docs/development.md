@@ -69,7 +69,7 @@ setup／check 保留合法已有 runtime 配置，dev／package 每次覆盖为�
 
 ## 定向验证
 
-check／build／test 可加 `--target harness|desktop|tv|mobile`，省略时会选择四个工程（包括不发行的 Harness）；`dev`／`package` 接受 `desktop|tv|mobile`，Web 预览用 `ui preview`，harness 不发行。开发中运行改动层的专项检查；批次代码稳定后由一个执行者运行完整 verify，要求见 [ENGINEERING：验收与安全](./ENGINEERING.md#验收与安全)。纯文档调整只检查格式、链接和适用的 OpenSpec，不重跑产品构建。
+check／build／test 可加 `--target harness|desktop|tv|mobile`，省略时会选择四个工程（包括不发行的 Harness）；目标化 `test` 只跑对应 TSX 入口，Rust workspace 套件显式使用 `test --rust` 或不带目标的完整 `test`。`dev`／`package` 接受 `desktop|tv|mobile`，Web 预览用 `ui preview`，harness 不发行。开发中运行改动层的专项检查；批次代码稳定后由一个执行者运行完整 verify，要求见 [ENGINEERING：验收与安全](./ENGINEERING.md#验收与安全)。纯文档调整只检查格式、链接和适用的 OpenSpec，不重跑产品构建。
 
 本地预检用 `cargo xtask verify --quick`：默认跑 doctor、格式、lint、契约与依赖检查、发布版本检查和 xtask 单测；加 `--target` 时再跑 workspace Clippy 与对应 NSH 类型检查。轻量静态命令和 `verify --plan` 不会加载 UI／TV／发布宿主；需要完整门禁时才由 `xtask-host` 接管。它不跑 build 或三端行为套件，不能替代完整 verify。
 
@@ -119,7 +119,7 @@ TV 套件统一从 `cargo xtask tv <suite>` 进入；suite 为
 - 低内存 TV 验收先不启模拟器运行 `cargo xtask package --target tv`，再启动 AVD 跑 instrumentation；中断或失败时清理本轮残留的构建、验收和日志进程。把实际 API／ABI、输入配置、内存条件和限制写进验收记录。
 - Agent 低内存开发可固定使用 `HONGGUO_TASK_JOBS=1 CARGO_BUILD_JOBS=2`。前者限制 `cargo xtask` 在 check／build／test／verify 里同时启动的任务数，后者限制 Cargo 编译线程；未设置前者时，任务调度会复用 `CARGO_BUILD_JOBS` 作为并发上限。这样可以避免四个 NSH 任务和多个 Cargo 编译器同时占满内存，代价是耗时增加。
 - `cargo xtask` 也提供统一的调度档位：`cargo xtask --profile low-memory verify --target desktop` 固定单任务低内存模式，`--profile balanced` 默认最多两个任务，`--profile throughput` 放开任务并发。`--jobs N` 可覆盖任务数；`HONGGUO_TASK_RESOURCE_UNITS` 可进一步限制资源权重，设备任务权重高于编译任务。
-- 一轮变更只做一次完整门禁：开发阶段用 `cargo xtask verify --quick --target <target>` 和定向行为测试，提交前让正常 `pre-push` 执行完整 `cargo xtask verify`。不要在推送前再手动重复一遍完整 verify；PR／合并由远端 required checks 复用同一提交的结果。
+- 一轮变更只做一次完整门禁：开发阶段用 `cargo xtask verify --quick --target <target>` 和定向行为测试，pre-push 只执行 `verify --quick`，完整矩阵交给远端 required checks。不要在推送前再手动重复一遍完整 verify；PR／合并由远端 required checks 复用同一提交的结果。
 
 ## 发行与迁移对照
 

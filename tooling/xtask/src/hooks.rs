@@ -304,7 +304,7 @@ fn run_commit_msg(args: &[String]) -> Result<()> {
 }
 
 fn run_pre_push() -> Result<()> {
-    run_cargo(&["xtask", "verify"])
+    run_cargo(&["xtask", "verify", "--quick"])
 }
 
 pub fn run(args: HooksArgs) -> Result<()> {
