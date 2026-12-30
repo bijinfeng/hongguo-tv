@@ -1,3 +1,4 @@
+import { Icon } from 'nsh-icon';
 import { Button, Switch } from 'nsh-ui';
 import { fontScale, type JSX, signal, Text, token, View } from 'nsh';
 import { t } from 'nsh/i18n';
@@ -24,6 +25,8 @@ function settingsSurfaceHeight() {
  */
 export interface SettingsRowProps {
   label: string;
+  /** Optional Lucide glyph before the label, matching the link rows' leading icon. */
+  leadingIcon?: string;
   description?: string;
   value?: string;
   error?: string;
@@ -45,6 +48,7 @@ export interface SettingsRowProps {
  */
 export function SettingsRow(props: SettingsRowProps) {
   const panel = SettingsPanels();
+  const iconSize = token('icon-size-md');
   const toastErrors = useErrorToast(
     () => props.error,
     () => ({ title: props.label }),
@@ -114,11 +118,25 @@ export function SettingsRow(props: SettingsRowProps) {
         class={`flex-1 min-w-0 items-center ${stacked() ? 'flex-col' : 'flex-row justify-between'}`}
         style={{ gap: space(panel && stacked() ? 'sm' : 'lg') }}
       >
-        <View class='flex-1 min-w-0'>
-          <Text style={label()}>{props.label}</Text>
-          <If when={props.description}>
-            <Text class='line-clamp-none' style={hint()}>{props.description}</Text>
+        <View
+          class={`flex-1 min-w-0 flex-row ${props.description ? 'items-start' : 'items-center'}`}
+          style={{ gap: space('xs') }}
+        >
+          <If when={props.leadingIcon}>
+            <View
+              testID={props.testID ? `${props.testID}-icon` : undefined}
+              class='shrink-0 items-center justify-center'
+              style={{ minHeight: textLineHeight('body') }}
+            >
+              <Icon icon={props.leadingIcon!} size={iconSize} class='text-muted-foreground' />
+            </View>
           </If>
+          <View class='flex-1 min-w-0'>
+            <Text style={label()}>{props.label}</Text>
+            <If when={props.description}>
+              <Text class='line-clamp-none' style={hint()}>{props.description}</Text>
+            </If>
+          </View>
         </View>
         <View
           class={`flex-row flex-wrap items-center justify-end ${stacked() ? 'w-full' : ''}`}

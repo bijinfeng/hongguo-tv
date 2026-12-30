@@ -1,3 +1,4 @@
+import { Icon } from 'nsh-icon';
 import {
   Button,
   Item,
@@ -10,7 +11,7 @@ import {
 } from 'nsh-ui';
 import { fontScale, type JSX, signal, Text, token, View } from 'nsh';
 import { t } from 'nsh/i18n';
-import { controlMetrics, space } from '../foundation';
+import { border, controlMetrics, space } from '../foundation';
 import { UiText } from '../display';
 import { textLineHeight, textSize, textWeight } from '../typography';
 import { SettingsPanels } from '../settings-section';
@@ -28,6 +29,8 @@ function settingsRowHeight() {
  */
 export interface SettingsRowProps {
   label: string;
+  /** Optional Lucide glyph before the label, matching the link rows' leading icon. */
+  leadingIcon?: string;
   description?: string;
   value?: string;
   error?: string;
@@ -50,6 +53,7 @@ export interface SettingsRowProps {
 export function SettingsRow(props: SettingsRowProps) {
   const panel = SettingsPanels();
   const rowHeight = settingsRowHeight;
+  const iconSize = token('icon-size-md');
   const toastErrors = useErrorToast(
     () => props.error,
     () => ({ title: props.label }),
@@ -88,16 +92,35 @@ export function SettingsRow(props: SettingsRowProps) {
         }`}
         style={{ minHeight: rowHeight(), gap: space(panel && stacked() ? 'sm' : 'lg') }}
       >
-        <ItemContent>
-          <ItemTitle>
-            <Text style={label()}>{props.label}</Text>
-          </ItemTitle>
-          <If when={props.description}>
-            <ItemDescription class='line-clamp-none'>
-              <Text style={hint()}>{props.description}</Text>
-            </ItemDescription>
+        <View
+          class={`flex-1 min-w-0 flex-row ${props.description ? 'items-start' : 'items-center'}`}
+          style={{
+            gap: space('xs'),
+            // Item keeps a hairline border; pull an icon row out by it so its glyph and label
+            // line up with the SettingsLinkRows above.
+            marginLeft: props.leadingIcon ? -border : undefined,
+          }}
+        >
+          <If when={props.leadingIcon}>
+            <View
+              testID={props.testID ? `${props.testID}-icon` : undefined}
+              class='shrink-0 items-center justify-center'
+              style={{ minHeight: textLineHeight('body') }}
+            >
+              <Icon icon={props.leadingIcon!} size={iconSize} class='text-muted-foreground' />
+            </View>
           </If>
-        </ItemContent>
+          <ItemContent>
+            <ItemTitle>
+              <Text style={label()}>{props.label}</Text>
+            </ItemTitle>
+            <If when={props.description}>
+              <ItemDescription class='line-clamp-none'>
+                <Text style={hint()}>{props.description}</Text>
+              </ItemDescription>
+            </If>
+          </ItemContent>
+        </View>
         <ItemActions
           class={`flex-wrap items-center justify-end ${stacked() ? 'w-full' : ''}`}
           style={{

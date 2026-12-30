@@ -3,7 +3,7 @@ import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
 import { PLAYBACK_DIAGNOSTICS_STORAGE_KEY } from '../src/playback-diagnostics';
-import { space } from '../../ui/src/foundation';
+import { controlMetrics, space } from '../../ui/src/foundation';
 import { tvSpace } from '../../ui/src/tv';
 
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
@@ -537,6 +537,28 @@ export function registerSettingsTests(
       expect(app.texts().some((text) => text.includes('2 条可合并'))).toBe(true);
       expect(app.shows('id:account-sync')).toBe(true);
       expect(app.shows('id:account-import-open')).toBe(true);
+      // Sync and merge carry a leading icon like the destination rows above them, and their
+      // labels sit on the same text edge.
+      const iconSize = controlMetrics('md', 'pointer').iconSize;
+      const historyLabel = app.layout('id:account-history >> text:观看记录');
+      const favoritesLabel = app.layout('id:account-favorites >> text:收藏');
+      const syncLabel = app.layout('id:account-sync-row >> text:账号与同步');
+      const importLabel = app.layout('id:account-import-row >> text:登录前观看记录');
+      const syncIcon = app.layout('id:account-sync-row-icon');
+      const importIcon = app.layout('id:account-import-row-icon');
+      expect(historyLabel && favoritesLabel && syncLabel && importLabel).toBeTruthy();
+      expect(syncIcon && importIcon).toBeTruthy();
+      expect(syncIcon!.width).toBe(iconSize);
+      expect(importIcon!.width).toBe(iconSize);
+      expect(syncIcon!.height).toBeGreaterThanOrEqual(iconSize);
+      expect(importIcon!.height).toBeGreaterThanOrEqual(iconSize);
+      const centerY = (box: { y: number; height: number }) => box.y + box.height / 2;
+      expect(Math.abs(centerY(syncIcon!) - centerY(syncLabel!))).toBeLessThanOrEqual(1);
+      expect(Math.abs(centerY(importIcon!) - centerY(importLabel!))).toBeLessThanOrEqual(1);
+      expect(syncLabel!.x).toBe(historyLabel!.x);
+      expect(importLabel!.x).toBe(favoritesLabel!.x);
+      expect(syncLabel!.x - (syncIcon!.x + syncIcon!.width)).toBe(space('xs'));
+      expect(importLabel!.x - (importIcon!.x + importIcon!.width)).toBe(space('xs'));
 
       const surface = app.layout('id:account-library')!;
       const order = [
