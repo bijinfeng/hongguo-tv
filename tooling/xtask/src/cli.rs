@@ -95,7 +95,7 @@ pub enum Command {
     Check(TargetArgs),
     /// Build Rust and selected NSH apps.
     Build(TargetArgs),
-    /// Run Rust and TSX suites.
+    /// Run workspace Rust suites and/or target TSX suites.
     Test(TestArgs),
     /// Generate coverage and JUnit reports.
     Coverage(CoverageArgs),

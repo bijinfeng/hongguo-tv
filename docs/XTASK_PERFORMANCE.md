@@ -12,7 +12,7 @@
 2. **子进程输出整批缓存**：`process.output()` 会把每个并发任务的 stdout/stderr 留在内存，失败时才一次性写回；长编译日志会与编译内存叠加。
 3. **冷启动依赖过宽**：原 `xtask` 单二进制同时包含 `axum`、`reqwest`、`rusqlite`、`zip`、`nsh-updater`、TV／UI／发布代码。格式、依赖锁校验或计划模式也要为这些代码付编译和链接成本。
 4. **验收阶段重复工作**：`verify` 的只读阶段原本运行 xtask 单测，后面的 workspace test 又会运行同一批 xtask 单测。
-5. **本地与远端职责混杂**：pre-push、完整 verify、CI required gate 都承担门禁职责，缺少明确的“本地定向检查→一次完整门禁→远端复用提交结果”边界。
+5. **修复前本地与远端职责混杂**：pre-push、完整 verify、CI required gate 都承担门禁职责，缺少明确的“本地定向检查→一次完整门禁→远端复用提交结果”边界。
 
 ## 已实施的架构
 
@@ -51,16 +51,20 @@
 - `.cargo/config.toml` 的 `xtask` alias 在冷启动编译时固定 `build.jobs=2`；CLI profile 在 xtask 运行后继续约束子进程。
 - `verify --plan` 只打印阶段、资源类别和预算，不启动 doctor、Cargo、NSH、Node 或设备任务。
 - 完整 verify 的只读阶段不再运行 xtask 单测；`verify --quick` 仍保留 xtask 单测，完整 `test` 阶段负责一次 workspace 测试。
+- 目标化 `test --target <target>` 只运行对应 NSH/TSX 入口；workspace Rust 套件由不带目标的完整测试或 `test --rust` 显式触发，避免 UI 改动扫全 workspace。
+- pre-push 改为 `verify --quick`，完整 build、workspace test 和 UI 矩阵只由远端 required checks 运行一次。
+- Android CI 复用 `package --target tv` 已完成的 `assembleDebug`／`lintDebug`，后续 Gradle 步骤只补 `assembleDebugAndroidTest`。
+- macOS desktop entry 保留宿主行为测试，生产 `nsh check`／`nsh build` 由 UI job 独占，避免两个 job 重复编译。
 
 ## 开发到合并链路
 
-| 阶段     | 推荐责任                                                       | 内存策略                                                      |
-| -------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
-| 开发     | `verify --quick --target <target>`、定向 UI／宿主测试          | 只跑受影响目标；低内存用 `--profile low-memory`               |
-| 测试     | `check`、`build`、`test`；需要时指定一个 `--target`            | NSH 任务按资源批次运行，Cargo 线程继承 profile                |
-| 验收     | `ui test`、`tv <suite>`、`host <suite>`、真实入口和真实数据    | 设备任务独占资源；fixture 只覆盖边界，不替代真实流程          |
-| 提交     | pre-commit 只读检查暂存内容，commit-msg 校验标题               | 不自动改 index，不 stash/reset，不再额外启动完整编译          |
-| PR／合并 | 远端 required checks 按 `ci jobs` 选择矩阵，`ci gate` 汇聚结果 | CI runner 使用 `throughput`，本地结果不冒充远端或真实宿主证据 |
+| 阶段     | 推荐责任                                                            | 内存策略                                                      |
+| -------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 开发     | `verify --quick --target <target>`、定向 UI／宿主测试               | 只跑受影响目标；低内存用 `--profile low-memory`               |
+| 测试     | `check`、`build`、目标化 `test`；Rust workspace 用 `test --rust`    | NSH 任务按资源批次运行，Cargo 线程继承 profile                |
+| 验收     | `ui test`、`tv <suite>`、`host <suite>`、真实入口和真实数据         | 设备任务独占资源；fixture 只覆盖边界，不替代真实流程          |
+| 提交     | pre-commit 只读检查暂存内容，commit-msg 校验标题，pre-push 快速门禁 | 不自动改 index，不 stash/reset，不再额外启动完整编译          |
+| PR／合并 | 远端 required checks 按 `ci jobs` 选择矩阵，`ci gate` 汇聚结果      | CI runner 使用 `throughput`，本地结果不冒充远端或真实宿主证据 |
 
 代码和报告已完成本地验证；提交、推送、PR 和合并状态由本次交付流程单独记录。
 

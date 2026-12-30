@@ -23,7 +23,7 @@ that a test stub cannot provide (images, sockets, media), or device and host orc
 | `cargo xtask setup`, `doctor`, `prepare`                                  | Prepare targets, report missing or mismatched tools, or only write runtime configuration.                             |
 | `cargo xtask tools install`, `tools version <name>`, `tools path <name>`  | Install, read or locate a pinned tool from `tooling/tools.json`.                                                      |
 | `cargo xtask fmt [--check]`, `lint`                                       | dprint + rustfmt, package boundaries and agent contract checks; `nsh check` covers TSX.                               |
-| `cargo xtask check`, `build`, `test`                                      | Clippy, NSH check/build and the Rust/TSX suites.                                                                      |
+| `cargo xtask check`, `build`, `test`                                      | Clippy, NSH check/build and the Rust/TSX suites; `test --target` is target-only and `test --rust` is workspace Rust.  |
 | `cargo xtask test --rust`                                                 | Run only the Rust workspace suites.                                                                                   |
 | `cargo xtask verify [--quick]`, `verify --all`, `verify --plan`           | Repository quality gate; `--plan` prints stages, `--all` adds the isolated site and status Web suites.                |
 | `cargo xtask security`                                                    | Runs `cargo deny --locked --config tooling/deny.toml check`.                                                          |

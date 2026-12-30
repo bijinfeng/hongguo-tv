@@ -287,15 +287,16 @@ jobs:
       # to build. `nsh check`/`build` write it, but this job runs `nsh test` directly.
       - run: cargo xtask prepare
       # Windows stops after check/build: it proves the target still compiles on that host, and
-      # the Web UI suite owns cross-platform page behavior. macOS runs the full native behavior
-      # suite. Windows has no other compile gate (workspace runs on Ubuntu only), so it
+      # the Web UI suite owns cross-platform page behavior. macOS runs the native behavior suite;
+      # the UI job owns the macOS production check/build so the same desktop bundle is not
+      # compiled twice. Windows has no other compile gate (workspace runs on Ubuntu only), so it
       # checks/builds even when the scope also selected rust.
       - name: Target check
-        if: matrix.os != 'macos-15' || needs.checks.outputs.rust != 'true'
+        if: matrix.os != 'macos-15'
         working-directory: apps/${{ matrix.target }}
         run: nsh check
       - name: Target build
-        if: matrix.os != 'macos-15' || needs.checks.outputs.rust != 'true'
+        if: matrix.os != 'macos-15'
         working-directory: apps/${{ matrix.target }}
         run: nsh build
       # NSH's native check may refresh its working tree on a cold runner. Recreate the ignored
@@ -440,7 +441,7 @@ jobs:
       - run: rustup show active-toolchain
       - name: Package the production TV entry
         run: cargo xtask package --target tv
-      - name: Build and lint the Android host with strict dependency verification
+      - name: Build the Android test APK with strict dependency verification
         working-directory: apps/tv/android
         env:
           TV_BUILD_TOOLS: ${{ steps.tv-env.outputs.build_tools }}
@@ -449,7 +450,7 @@ jobs:
           set -euo pipefail
           export JAVA_HOME="$TV_JAVA_HOME"
           ./gradlew --no-daemon --dependency-verification=strict \
-            :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+            :app:assembleDebugAndroidTest
           test -s app/build/outputs/apk/debug/app-debug.apk
           test -s app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           test -s "$GITHUB_WORKSPACE/apps/tv/.nsh/out/$TV_APK_NAME"
