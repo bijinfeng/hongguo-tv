@@ -159,16 +159,15 @@ jobs:
       - run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # v2: this cache now also holds the two app crates' `nsh check` output. `cargo xtask check`
-          # spent 627s on a cold runner — 7m53s and 8m57s of `nsh` compiling `apps/*/target` —
-          # while clippy alone finished in 63s from the same cache. `cache-directories` is what
-          # keeps them: the action prunes its workspace `target/` to packages of the root
-          # workspace, and the app crates are built from `apps/<app>/.nsh/rust` instead. It also
-          # does not contribute to the key, so the generation moves with the contents.
-          shared-key: v2-ubuntu-24.04
+          # All four app checks run here. Keep desktop/TV targets and add only the
+          # mobile/harness describe profiles. cache-directories is not part of the key,
+          # so expanded coverage needs its own namespace; only workspace writes it.
+          shared-key: workspace-v3-ubuntu-24.04
           cache-directories: |
             ${{ github.workspace }}/apps/desktop/target
             ${{ github.workspace }}/apps/tv/target
+            ${{ github.workspace }}/apps/mobile/target/describe
+            ${{ github.workspace }}/apps/harness/target/describe
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - name: Install the pinned formatter
         run: cargo xtask tools install --tool dprint
@@ -188,14 +187,8 @@ jobs:
       # commands reuse the clippy/test artifacts in the same cache.
       - run: cargo test --locked --workspace --all-targets
       - run: cargo test --locked --workspace --doc
-      # The cache entry above saves `apps/*/target`; a check that builds somewhere else would
-      # make every run cold while all of this still passed. `web` has no Rust crate, so only the
-      # two native apps are asserted.
-      #
-      # NSH 0.9 builds `nsh check` under its own `describe` profile, so the crate lands in
-      # `target/describe/deps` rather than `target/debug/deps`. Match the profile directory
-      # instead of its name: every profile under `target/` is inside what the cache saves, and
-      # staying inside the cache is the property this assertion exists to protect.
+      # desktop/TV cache every target profile; mobile/harness cache only describe.
+      # Assert artifacts inside those exact cache boundaries, not an uncached debug build.
       - name: Assert the app checks landed in the cached directories
         run: |
           set -euo pipefail
@@ -204,6 +197,14 @@ jobs:
             if ! compgen -G "apps/$app/target/*/deps/*nsh_app*" > /dev/null; then
               echo "::error::nsh check for $app did not build into apps/$app/target"
               find "apps/$app" .nsh -maxdepth 4 -name '*nsh_app*' -print 2>/dev/null | head
+              missing=1
+            fi
+          done
+          for app in mobile harness; do
+            deps="apps/$app/target/describe/deps"
+            found=$(find "$deps" -maxdepth 1 -type f -name '*nsh_app*' ! -name '*.d' -print -quit 2>/dev/null || true)
+            if [ -z "$found" ]; then
+              echo "::error::nsh check for $app did not build into $deps"
               missing=1
             fi
           done
@@ -273,8 +274,17 @@ jobs:
       # now also keeps the foreground title bar host's reusable Rust deps/rlibs beside the
       # headless runner. v2 moves the key because the old entries held only the headless build;
       # v2 falls back to the old generation until master has written the upgraded entry.
+      # One immutable snapshot per PR and dependency generation, not per source commit.
+      # New generations can still grow usage; this is no hard byte cap or eviction guarantee.
+      # Only same-repository PRs use this namespace; no cross-PR/old-toolchain fallback.
+      - id: desktop-pr-target
+        if: matrix.target == 'desktop' && matrix.os == 'macos-15' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/apps/desktop/target
+          key: macos-desktop-pr-v1-${{ github.event.pull_request.number }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/Cargo.toml', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**/Cargo.toml') }}
       - id: desktop-target
-        if: matrix.target == 'desktop' && matrix.os == 'macos-15'
+        if: matrix.target == 'desktop' && matrix.os == 'macos-15' && steps.desktop-pr-target.outputs.cache-hit != 'true'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}/apps/desktop/target
@@ -307,6 +317,7 @@ jobs:
         if: matrix.os == 'macos-15'
         run: cargo xtask prepare --target ${{ matrix.target }}
       - name: Behavior in ${{ matrix.target }} on macOS
+        id: desktop-behavior
         if: matrix.os == 'macos-15'
         working-directory: apps/${{ matrix.target }}
         run: nsh test
@@ -346,9 +357,17 @@ jobs:
           rm -f apps/desktop/target/debug/nsh-app-*-macos-host*
           trap 'rm -f apps/desktop/target/debug/nsh-app-*-macos-host*' EXIT
           cargo xtask host titlebar
+      # Save a PR snapshot even after a base hit, but never after an incomplete suite.
+      - name: Save PR macOS desktop target cache
+        if: matrix.target == 'desktop' && matrix.os == 'macos-15' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.desktop-pr-target.outputs.cache-hit != 'true' && steps.desktop-behavior.outcome == 'success' && steps.titlebar.outcome == 'success'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        continue-on-error: true
+        with:
+          path: ${{ github.workspace }}/apps/desktop/target
+          key: ${{ steps.desktop-pr-target.outputs.cache-primary-key }}
       # Save after the foreground host so master caches both runners' Rust outputs together. A
       # skipped title bar run must not pin a headless-only target to the upgraded key; an exact
-      # hit needs no save either. PR runs only restore, so generations stay master-owned.
+      # hit needs no save either. The base generations stay master-owned.
       - name: Save macOS desktop target cache
         if: matrix.target == 'desktop' && matrix.os == 'macos-15' && github.ref == 'refs/heads/master' && steps.desktop-target.outputs.cache-hit != 'true' && steps.titlebar.outcome == 'success'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -475,11 +494,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nsh
+      # NSH 0.11.1 writes the app check profile under target/describe, while the
+      # headless runner still uses the debug directories below.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            # NSH 0.11.1 writes the app check profile under target/describe, while the
-            # headless runner still uses the debug directories below.
             apps/harness/target/describe
             apps/harness/target/debug/deps
             apps/harness/target/debug/build
@@ -487,16 +506,16 @@ jobs:
             apps/harness/target/debug/nsh-app-*
           key: ui-nsh-v5-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.nsh-version', 'rust-toolchain.toml', 'apps/harness/nsh.lock', 'apps/harness/native/**') }}
           restore-keys: ui-nsh-v5-${{ runner.os }}-
-      # Same generation and directories as `workspace`: both jobs compile the app crates, and
-      # two keys would make each one cold. `workspace` owns the write when it runs; a UI-only
-      # master run has no `workspace` writer, so this job saves that cache instead.
+      # Keep UI's existing desktop/TV generation warm in its independent namespace.
+      # workspace now writes workspace-v3 with four-app coverage; this job owns the
+      # UI native cache write on master, whether or not workspace also runs.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: v2-ubuntu-24.04
           cache-directories: |
             ${{ github.workspace }}/apps/desktop/target
             ${{ github.workspace }}/apps/tv/target
-          save-if: ${{ github.ref == 'refs/heads/master' && needs.checks.outputs.rust != 'true' }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: rustup show active-toolchain
       # App.tsx imports the gitignored runtime config; generate it before the headless suite
       # because this job does not pass through the entry matrix's prepare step.
