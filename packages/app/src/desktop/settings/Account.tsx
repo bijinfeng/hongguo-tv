@@ -1,6 +1,14 @@
 import { View, type ViewRef } from 'nsh';
 import { t } from 'nsh/i18n';
-import { Bell, BellRing, Bookmark, CalendarDays, Download, History } from 'nsh-icon-lucide';
+import {
+  Bell,
+  BellRing,
+  Bookmark,
+  CalendarDays,
+  Download,
+  History,
+  RefreshCw,
+} from 'nsh-icon-lucide';
 import { Button } from 'nsh-ui';
 import {
   Notice,
@@ -8,6 +16,7 @@ import {
   SettingsLinkRow,
   SettingsRow,
   SettingsSection,
+  SettingsSectionStack,
   space,
   UiText,
 } from '../../../../ui/src/desktop';
@@ -93,7 +102,11 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
       />
       <If when={library.signedIn()}>
         <SettingsDivider />
-        <SettingsRow label={t('account.syncLabel')} testID='account-sync-row'>
+        <SettingsRow
+          label={t('account.syncLabel')}
+          leadingIcon={RefreshCw}
+          testID='account-sync-row'
+        >
           <UiText role='meta' tone='muted' testID='account-sync-state'>
             {library.syncLabel()}
           </UiText>
@@ -112,6 +125,7 @@ function AccountLibrary(props: { library: AccountLibraryState }) {
           <SettingsDivider />
           <SettingsRow
             label={t('library.import.rowLabel')}
+            leadingIcon={Download}
             value={t('library.import.rowValue', { count: library.available() })}
             testID='account-import-row'
           >
@@ -166,7 +180,7 @@ export function SettingsAccount(props: SettingsAccountProps) {
       : t('account.identity.signedOutHint');
   return (
     <>
-      <View testID='account-scroll' style={{ gap: space('lg') }}>
+      <SettingsSectionStack testID='account-scroll'>
         <SettingsSection title={t('settings.account.title')} testID='account-summary'>
           <View
             class='flex-row flex-wrap items-center justify-between'
@@ -198,7 +212,7 @@ export function SettingsAccount(props: SettingsAccountProps) {
             }}
           />
         </If>
-      </View>
+      </SettingsSectionStack>
       <AccountImportDialog library={page.library} />
       <LoginDialog
         open={page.dialogOpen()}

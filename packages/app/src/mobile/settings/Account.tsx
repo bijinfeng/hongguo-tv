@@ -16,6 +16,7 @@ import {
 import { createAccountPageState } from '../../pages/account/page-state';
 import { MobilePageHeader } from '../PageHeader';
 import { PageScroll } from '../PageScroll';
+import { SETTINGS_GROUP_GAP } from './common';
 import type { Store } from '../../store';
 import type { Updates } from '../../updates';
 
@@ -116,7 +117,7 @@ export function MobileAccountPage(props: {
     </View>
   );
   const accountBody = () => (
-    <PageScroll testID='settings-content' gap={20}>
+    <PageScroll testID='settings-content' gap={SETTINGS_GROUP_GAP}>
       <MobilePageHeader
         store={props.store}
         title={t('mobile.account.title')}

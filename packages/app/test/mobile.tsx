@@ -6,6 +6,7 @@ import { registerMobileComponentTests } from './mobile-components';
 import { registerMobilePlayerTests } from './mobile-player';
 import { registerMobileSecondaryTests } from './mobile-secondary';
 import { registerMobileLibraryTests } from './mobile-library';
+import { registerMobileStartupScreenTests } from './startup-screen';
 
 type Options = { locale?: 'zh-CN' | 'en-US' };
 
@@ -28,6 +29,7 @@ export function registerMobileTests(
     registerMobilePlayerTests(entry, artifacts);
     registerMobileSecondaryTests(entry, artifacts);
     registerMobileLibraryTests(entry, artifacts);
+    registerMobileStartupScreenTests('./SuitePreview.tsx', artifacts);
   }
   for (const [width, height] of [[390, 844], [360, 800], [844, 390]] as const) {
     for (const colorScheme of ['light', 'dark'] as const) {

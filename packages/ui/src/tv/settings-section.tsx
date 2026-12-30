@@ -14,6 +14,15 @@ export interface SettingsSectionProps {
   testID?: string;
 }
 
+/** Owns the vertical rhythm between sibling settings sections. */
+export function SettingsSectionStack(props: { children?: JSX.Element; testID?: string }) {
+  return (
+    <View testID={props.testID} style={{ gap: tvSpace('section') }}>
+      {props.children}
+    </View>
+  );
+}
+
 /** @description Groups setting rows under one heading without prescribing row content. */
 export function SettingsSection(props: SettingsSectionProps) {
   const panel = SettingsPanels();

@@ -1,12 +1,11 @@
-import { View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { Select, Switch } from 'nsh-ui';
 import {
   SettingsDivider,
   SettingsRow,
   SettingsSection,
+  SettingsSectionStack,
   SettingsToggleRow,
-  space,
 } from '../../../../ui/src/desktop';
 import {
   playbackQualityOptions,
@@ -42,8 +41,8 @@ export function SettingsPlayback(props: { store: Store; active?: () => boolean }
       | 'quietWatching',
   ) => settings.failedKey() === key ? settings.error() : undefined;
   return (
-    <View style={{ gap: space('sm') }}>
-      <SettingsSection title={t('settings.playback.title')}>
+    <SettingsSectionStack>
+      <SettingsSection title={t('settings.playback.title')} testID='settings-playback-section'>
         <SettingsToggleRow
           label={t('settings.playback.autoplayNext')}
           rowTestID='settings-autoplay-row'
@@ -206,6 +205,6 @@ export function SettingsPlayback(props: { store: Store; active?: () => boolean }
         </SettingsRow>
       </SettingsSection>
       <PlaybackShortcuts store={props.store} active={props.active} />
-    </View>
+    </SettingsSectionStack>
   );
 }

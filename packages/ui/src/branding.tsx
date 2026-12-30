@@ -8,31 +8,39 @@ import { textWeight } from './typography';
  */
 const MARK_SIZE = 28;
 const MARK_SIZE_COMPACT = 24;
+const MARK_SIZE_LAUNCH = 64;
 const WORDMARK_SIZE = 26;
 const WORDMARK_SIZE_COMPACT = 20;
+const WORDMARK_SIZE_LAUNCH = 36;
 
 /** The caller supplies the approved brand bitmap; its accessible name stays stable. */
 export function Logo(
-  props: { mark: ImageAsset; class?: string; size?: 'default' | 'compact'; testID?: string },
+  props: {
+    mark: ImageAsset;
+    class?: string;
+    size?: 'default' | 'compact' | 'launch';
+    testID?: string;
+  },
 ) {
   const compact = () => props.size === 'compact';
+  const launch = () => props.size === 'launch';
+  const markSize = () => launch() ? MARK_SIZE_LAUNCH : compact() ? MARK_SIZE_COMPACT : MARK_SIZE;
+  const wordmarkSize = () =>
+    launch() ? WORDMARK_SIZE_LAUNCH : compact() ? WORDMARK_SIZE_COMPACT : WORDMARK_SIZE;
   return (
     <View
       accessibilityLabel='红果短剧'
       class={`flex-row items-center ${props.class ?? ''}`}
-      style={{ gap: space('xs') }}
+      style={{ gap: launch() ? space('md') : space('xs') }}
     >
       <Image
         testID={props.testID}
         src={props.mark}
-        style={{
-          width: compact() ? MARK_SIZE_COMPACT : MARK_SIZE,
-          height: compact() ? MARK_SIZE_COMPACT : MARK_SIZE,
-        }}
+        style={{ width: markSize(), height: markSize() }}
       />
       <Text
         style={{
-          fontSize: compact() ? WORDMARK_SIZE_COMPACT : WORDMARK_SIZE,
+          fontSize: wordmarkSize(),
           lineHeight: undefined,
           fontWeight: textWeight('title'),
           color: token('foreground'),

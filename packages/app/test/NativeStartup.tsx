@@ -1,4 +1,5 @@
 import { cleanup, effect, host, type ImageAsset, signal, Text, untracked, View } from 'nsh';
+import { setLocale } from 'nsh/i18n';
 import { Button } from 'nsh-ui';
 import { configureTransport } from '../../core-client/src/index';
 import { createDesktopStore } from '../src/desktop/navigation';
@@ -9,10 +10,23 @@ import { progressSession } from '../src/playback';
 import { NativeApp } from './TargetApp';
 
 import type { NativeSession } from '../../core-client/src/native';
+import type { ProductTarget } from '../../ui/src/index';
 
 /** Synthetic lifecycle fixture, never a product entry or installed-business acceptance. */
-export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
+export function NativeStartupFixture(props: { logoMark: ImageAsset; target?: ProductTarget }) {
   if (host.params.scenario === 'drain') return <StoreDrainFixture />;
+  // The Web host's system locale follows the browser, so fixtures name the device language.
+  if (host.params.locale === 'en' || host.params.locale === 'zh') {
+    const locale = host.params.locale;
+    effect(() => setLocale(locale));
+    cleanup(() => setLocale(null));
+  }
+  const target: ProductTarget = props.target
+    ?? (host.params.target === 'tv'
+      ? 'tv'
+      : host.params.target === 'mobile'
+      ? 'mobile'
+      : 'desktop');
   const events = signal<string[]>([]);
   const shown = signal(true);
   const pending = signal(false);
@@ -20,6 +34,13 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
   const record = (value: string) => events.update((all) => [...all, value]);
   let attempts = 0;
   let finish: (() => void) | undefined;
+  let failDelayed: (() => void) | undefined;
+  if (scenario === 'delayed-failure') {
+    cleanup(host.on('startup-fail', () => {
+      failDelayed?.();
+      failDelayed = undefined;
+    }));
+  }
   let finishDrain = () => {};
   const drainGate = new Promise<void>((resolve) => {
     finishDrain = () => resolve();
@@ -54,6 +75,22 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
           body: { code: 'LIBRARY_STORAGE_UNAVAILABLE', error: '观看记录暂时无法读取，请重试' },
         }),
       );
+    }
+    if (scenario === 'delayed-failure' && attempts === 1) {
+      return new Promise<NativeSession>((_resolve, reject) => {
+        failDelayed = () =>
+          reject(
+            new Error(
+              JSON.stringify({
+                status: 500,
+                body: {
+                  code: 'LIBRARY_STORAGE_UNAVAILABLE',
+                  error: '观看记录暂时无法读取，请重试',
+                },
+              }),
+            ),
+          );
+      });
     }
     if (scenario === 'late') {
       pending.set(true);
@@ -102,7 +139,7 @@ export function NativeStartupFixture(props: { logoMark: ImageAsset }) {
             when={scenario === 'bootstrap-contract'}
             else={
               <NativeApp
-                target={host.params.target === 'tv' ? 'tv' : 'desktop'}
+                target={target}
                 logoMark={props.logoMark}
                 runtime={scenario === 'http-preview'
                   ? { mode: 'http-preview', coreOrigin: 'http://127.0.0.1:18997' }

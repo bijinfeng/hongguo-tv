@@ -35,7 +35,12 @@ import {
 } from '../settings';
 import { MobileAbout } from './settings/About';
 import { SettingsAccount } from './settings/Account';
-import { SettingsGroup, SubpageHeader } from './settings/common';
+import {
+  SETTINGS_GROUP_GAP,
+  SettingsGroup,
+  SettingsGroupStack,
+  SubpageHeader,
+} from './settings/common';
 import { MobileDiagnostics } from './settings/Diagnostics';
 import { MobileLocalData } from './settings/LocalData';
 import { MobileProviders } from './settings/Providers';
@@ -91,15 +96,19 @@ export function Settings(props: {
   }));
   const hasDiagnostics = visibleSettingsPanels().some((panel) => panel.id === 'diagnostics');
   const languageOpen = signal(false);
+  const playbackOpen = signal(false);
   effect(() => {
     if (!mainActive()) languageOpen.set(false);
+  });
+  effect(() => {
+    if (!mainActive()) playbackOpen.set(false);
   });
   const languageLabel = () =>
     languageOptions().find((option) => option.value === props.store.settings.language())?.label
       ?? t('settings.language.system');
   const main = (
     <>
-      <PageScroll testID='settings-content' gap={20}>
+      <PageScroll testID='settings-content' gap={SETTINGS_GROUP_GAP}>
         <MobilePageHeader store={props.store} title={t('settings.title')} testID='settings' />
         <If when={props.store.settings.error() && !props.store.settings.failedKey()}>
           <Notice
@@ -110,7 +119,11 @@ export function Settings(props: {
           />
         </If>
         <AppearanceGroup store={props.store} />
-        <PlaybackGroup store={props.store} active={mainActive} />
+        <PlaybackGroup
+          store={props.store}
+          open={playbackOpen}
+          onOpenChange={playbackOpen.set}
+        />
         <SettingsGroup label={t('mobile.settings.general')} testID='settings-general-group'>
           <View testID='settings-language-row'>
             <MobileMenuRow
@@ -154,6 +167,11 @@ export function Settings(props: {
           </If>
         </SettingsGroup>
       </PageScroll>
+      <PlaybackMoreSheet
+        store={props.store}
+        open={playbackOpen}
+        onOpenChange={playbackOpen.set}
+      />
       <MobileSheet
         open={languageOpen()}
         onOpenChange={(open) => languageOpen.set(open)}
@@ -225,7 +243,7 @@ function SettingsSubpage(props: {
     }
   };
   return (
-    <PageScroll testID='settings-content' gap={20}>
+    <PageScroll testID='settings-content' gap={SETTINGS_GROUP_GAP}>
       <SubpageHeader title={title()} onBack={props.onBack} />
       <If when={props.subpage === 'providers'}>
         <MobileProviders
@@ -338,12 +356,12 @@ function AppearanceGroup(props: { store: Store }) {
   );
 }
 
-function PlaybackGroup(props: { store: Store; active: () => boolean }) {
+function PlaybackGroup(props: {
+  store: Store;
+  open: () => boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const settings = props.store.settings;
-  const moreOpen = signal(false);
-  effect(() => {
-    if (!props.active()) moreOpen.set(false);
-  });
   return (
     <>
       <SettingsGroup label={t('mobile.settings.playback')} testID='settings-playback-group'>
@@ -371,12 +389,12 @@ function PlaybackGroup(props: { store: Store; active: () => boolean }) {
           label={t('mobile.settings.defaultAspect')}
           value={aspectLabel(settings.defaultAspect())}
           testID='settings-aspect-row'
-          onPress={() => moreOpen.set(true)}
+          onPress={() => props.onOpenChange(true)}
           trailing={<Icon icon={ChevronRight} size={16} class='text-muted-foreground' />}
         />
       </SettingsGroup>
       <If
-        when={!moreOpen() && !!settings.failedKey() && settings.failedKey() !== 'theme'
+        when={!props.open() && !!settings.failedKey() && settings.failedKey() !== 'theme'
           && settings.failedKey() !== 'mobileNavStyle'}
       >
         <Notice
@@ -386,15 +404,28 @@ function PlaybackGroup(props: { store: Store; active: () => boolean }) {
           testID='settings-playback-error'
         />
       </If>
-      <MobileSheet
-        open={moreOpen()}
-        onOpenChange={(open) => moreOpen.set(open)}
-        title={t('mobile.settings.playbackMore')}
-        closeLabel={t('ui.action.close')}
-        testID='settings-playback-sheet'
-      >
+    </>
+  );
+}
+
+/** Sheet lives beside the scroll so its modal root never adds a gap between groups. */
+function PlaybackMoreSheet(props: {
+  store: Store;
+  open: () => boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const settings = props.store.settings;
+  return (
+    <MobileSheet
+      open={props.open()}
+      onOpenChange={(open) => props.onOpenChange(open)}
+      title={t('mobile.settings.playbackMore')}
+      closeLabel={t('ui.action.close')}
+      testID='settings-playback-sheet'
+    >
+      <SettingsGroupStack>
         <If
-          when={moreOpen() && !!settings.failedKey() && settings.failedKey() !== 'theme'
+          when={props.open() && !!settings.failedKey() && settings.failedKey() !== 'theme'
             && settings.failedKey() !== 'mobileNavStyle'}
         >
           <Notice
@@ -404,7 +435,7 @@ function PlaybackGroup(props: { store: Store; active: () => boolean }) {
             testID='settings-playback-sheet-error'
           />
         </If>
-        <View style={{ gap: 8 }}>
+        <View testID='settings-playback-aspect-group' style={{ gap: 8 }}>
           <MobileText role='caption' tone='muted' weight='semibold'>
             {t('mobile.settings.defaultAspect')}
           </MobileText>
@@ -435,7 +466,10 @@ function PlaybackGroup(props: { store: Store; active: () => boolean }) {
             ]}
           />
         </View>
-        <MobileCardGroup style={{ borderRadius: MOBILE_RADIUS.card }}>
+        <MobileCardGroup
+          testID='settings-playback-options-group'
+          style={{ borderRadius: MOBILE_RADIUS.card }}
+        >
           <View testID='settings-remember-row'>
             <MobileSwitchRow
               label={t('settings.playback.rememberPosition')}
@@ -522,7 +556,7 @@ function PlaybackGroup(props: { store: Store; active: () => boolean }) {
             />
           </View>
         </MobileCardGroup>
-      </MobileSheet>
-    </>
+      </SettingsGroupStack>
+    </MobileSheet>
   );
 }

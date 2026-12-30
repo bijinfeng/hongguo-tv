@@ -298,7 +298,7 @@ fn sweep_test_entries(product: Target, artifacts: &Path) -> Vec<(String, String)
     let artifacts =
         serde_json::to_string(&artifacts.display().to_string()).expect("artifacts JSON string");
     if product == Target::Tv {
-        return ["light", "dark"]
+        let mut entries: Vec<(String, String)> = ["light", "dark"]
             .into_iter()
             .map(|scheme| {
                 (
@@ -309,6 +309,13 @@ fn sweep_test_entries(product: Target, artifacts: &Path) -> Vec<(String, String)
                 )
             })
             .collect();
+        entries.push((
+            "Startup".to_string(),
+            format!(
+                "import {{ registerTvStartupScreenTests }} from '../../../../packages/app/test/startup-screen.tsx';\nregisterTvStartupScreenTests('./SuitePreview.tsx', {artifacts});\n"
+            ),
+        ));
+        return entries;
     }
     [(1180, 780), (1440, 1000)]
         .into_iter()
@@ -505,7 +512,8 @@ registerTvCollectionTests('./SuitePreview.tsx', 'shared');
     if include_core {
         entries.push((
             "SharedCore".to_string(),
-            r#"import {
+            format!(
+                r#"import {{
   registerCalendarBackTests,
   registerCalendarTests,
   registerDiagnosticsTests,
@@ -517,17 +525,17 @@ registerTvCollectionTests('./SuitePreview.tsx', 'shared');
   registerRankingsTests,
   registerUpdateTests,
   registerWatchStatisticsTests,
-} from '../../../../packages/app/test/index.tsx';
-import { registerBusinessTests } from '../../../../packages/app/test/business/index.ts';
-import { registerCategoryTests } from '../../../../packages/app/test/category.tsx';
-import { registerControlPreviewTests } from '../../../../packages/app/test/control-previews.tsx';
-import { registerReservationStateTests } from '../../../../packages/app/test/reservations-state.tsx';
-import { registerSeasonDetailTests } from '../../../../packages/app/test/season-detail.tsx';
-import { registerSeasonsTests } from '../../../../packages/app/test/seasons.tsx';
+}} from '../../../../packages/app/test/index.tsx';
+import {{ registerBusinessTests }} from '../../../../packages/app/test/business/index.ts';
+import {{ registerCategoryTests }} from '../../../../packages/app/test/category.tsx';
+import {{ registerControlPreviewTests }} from '../../../../packages/app/test/control-previews.tsx';
+import {{ registerReservationStateTests }} from '../../../../packages/app/test/reservations-state.tsx';
+import {{ registerSeasonDetailTests }} from '../../../../packages/app/test/season-detail.tsx';
+import {{ registerSeasonsTests }} from '../../../../packages/app/test/seasons.tsx';
 registerCalendarTests('./SuitePreview.tsx', 'shared');
 registerCalendarBackTests('./SuitePreview.tsx');
 registerRankingsTests('./SuitePreview.tsx', 'shared');
-registerNativeStartupTests('./SuitePreview.tsx');
+registerNativeStartupTests('./SuitePreview.tsx', '{product_name}');
 registerLibraryLifecycleTests('./SuitePreview.tsx');
 registerDiagnosticsTests();
 registerLibraryTests('./SuitePreview.tsx');
@@ -541,8 +549,9 @@ registerReservationStateTests('./SuitePreview.tsx');
 registerCategoryTests('./SuitePreview.tsx', 'shared');
 registerBusinessTests();
 registerControlPreviewTests('./SuitePreview.tsx', 'shared');
-"#
-            .to_string(),
+"#,
+                product_name = product_name
+            ),
         ));
     }
     entries.push((
@@ -554,7 +563,7 @@ registerControlPreviewTests('./SuitePreview.tsx', 'shared');
     if product == Target::Tv {
         entries.push((
             "SharedLayout".to_string(),
-            "import { registerLayoutContractTests } from '../../../../packages/app/test/index.tsx';\nregisterLayoutContractTests('./App.tsx', 'shared');\n".to_string(),
+            "import { registerLayoutContractTests } from '../../../../packages/app/test/index.tsx';\nimport { registerTvStartupScreenTests } from '../../../../packages/app/test/startup-screen.tsx';\nregisterLayoutContractTests('./App.tsx', 'shared');\nregisterTvStartupScreenTests('./SuitePreview.tsx');\n".to_string(),
         ));
     }
     entries.push((
@@ -784,6 +793,13 @@ fn prepare_project(
                 .join("Preview.tsx"),
         )?),
     )?;
+    if product == Target::Mobile {
+        // The copied Mobile Preview entry loads its HTTP preview runtime from beside itself.
+        write_json(
+            &project.join("runtime.generated.json"),
+            &json!({ "mode": "http-preview", "coreOrigin": api.origin }),
+        )?;
+    }
     let assets = project.join("assets");
     fs::create_dir_all(&assets)?;
     fs::copy(
@@ -1403,8 +1419,13 @@ mod tests {
         assert!(
             headless_sweep.contains("registerLocalizationSweep('desktop', './App.tsx', undefined)")
         );
-        for (_, source) in sweep_test_entries(Target::Tv, Path::new("/tmp/out")) {
-            assert!(source.contains("../../../../packages/app/test/visual-sweep.tsx"));
+        for (name, source) in sweep_test_entries(Target::Tv, Path::new("/tmp/out")) {
+            let module = if name == "Startup" {
+                "../../../../packages/app/test/startup-screen.tsx"
+            } else {
+                "../../../../packages/app/test/visual-sweep.tsx"
+            };
+            assert!(source.contains(module), "{name}");
         }
     }
 
@@ -1659,13 +1680,18 @@ mod tests {
         let tv = sweep_test_entries(Target::Tv, Path::new("/tmp/artifacts"));
         assert_eq!(
             tv.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(),
-            vec!["Pages-light", "Pages-dark"]
+            vec!["Pages-light", "Pages-dark", "Startup"]
         );
-        for (name, source) in &tv {
+        for (name, source) in tv.iter().filter(|(name, _)| name.starts_with("Pages-")) {
             let scheme = name.strip_prefix("Pages-").unwrap();
             assert!(source.contains("registerVisualSweep"), "{name}");
             assert!(source.contains(&format!("scheme: '{scheme}'")), "{name}");
         }
+        let startup = &tv.iter().find(|(name, _)| name == "Startup").unwrap().1;
+        assert!(
+            startup
+                .contains("registerTvStartupScreenTests('./SuitePreview.tsx', \"/tmp/artifacts\")")
+        );
     }
 
     #[test]

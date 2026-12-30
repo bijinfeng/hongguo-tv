@@ -18,7 +18,13 @@ export {
 export { Logo } from '../branding';
 export { SafeFrame, safeFrameInsets, type SafeFrameProps } from '../safe-frame';
 export { textLineHeight, textSize, textWeight } from '../typography';
-export { ContentArrival, Controls } from '../layout';
+export {
+  ContentArrival,
+  Controls,
+  DelayedReveal,
+  SLOW_REVEAL_DELAY,
+  StatusArrival,
+} from '../layout';
 export { CardControl, CardControls, CardRoot } from '../card-controls';
 export { SearchPicker } from '../search-picker';
 export {

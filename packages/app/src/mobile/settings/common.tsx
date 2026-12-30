@@ -9,6 +9,18 @@ import {
   MobileText,
 } from '../../../../ui/src/mobile';
 
+/** Vertical rhythm between sibling settings groups on every mobile settings surface. */
+export const SETTINGS_GROUP_GAP = 20;
+
+/** Owns the vertical gap between sibling settings groups; group-internal rhythm stays inside. */
+export function SettingsGroupStack(props: { testID?: string; children?: JSX.Element }) {
+  return (
+    <View testID={props.testID} style={{ gap: SETTINGS_GROUP_GAP }}>
+      {props.children}
+    </View>
+  );
+}
+
 /** Shared mobile settings section chrome: heading + opaque grouped card. */
 export function GroupLabel(props: { children?: JSX.Element; testID?: string }) {
   return (
@@ -57,7 +69,11 @@ export function NavRow(props: {
 
 export function SubpageHeader(props: { title: string; onBack: () => void }) {
   return (
-    <View class='flex-row items-center' style={{ gap: 4, marginLeft: -12 }}>
+    <View
+      testID='settings-subpage-header'
+      class='flex-row items-center'
+      style={{ gap: 4, marginLeft: -12 }}
+    >
       <MobileIconButton
         icon={ChevronLeft}
         label={t('mobile.settings.back')}

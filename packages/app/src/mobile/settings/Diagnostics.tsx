@@ -11,6 +11,7 @@ import {
 } from '../../../../ui/src/mobile';
 import { diagnosticsAvailable } from '../../diagnostics';
 import { type PlaybackDiagnosticRow, playbackDiagnosticRows } from '../../playback-diagnostics';
+import { SettingsGroupStack } from './common';
 import type { Store } from '../../store';
 
 const KNOWN_KEYS: readonly string[] = [
@@ -68,9 +69,9 @@ export function MobileDiagnostics(props: { store: Store }) {
   const provider = () => byKey()['provider'];
   const recorded = () => byKey()['recorded'];
   return (
-    <View style={{ gap: 16 }}>
+    <SettingsGroupStack>
       <If when={diagnosticsAvailable()}>
-        <MobileCardGroup>
+        <MobileCardGroup testID='settings-diagnostics-reporting-group'>
           <View testID='settings-diagnostics-row'>
             <MobileSwitchRow
               label={t('settings.diagnostics.send')}
@@ -293,6 +294,6 @@ export function MobileDiagnostics(props: { store: Store }) {
           </MobileCardGroup>
         </If>
       </View>
-    </View>
+    </SettingsGroupStack>
   );
 }

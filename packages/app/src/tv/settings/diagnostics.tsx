@@ -4,10 +4,10 @@ import { ToggleGroup, ToggleGroupItem } from 'nsh-ui';
 import {
   SettingsSection,
   SettingsSectionHeadings,
+  SettingsSectionStack,
   SettingsToggleRow,
   space,
   tvFocusClass,
-  tvSpace,
   UiText,
 } from '../../../../ui/src/tv';
 import { diagnosticsAvailable } from '../../diagnostics';
@@ -23,9 +23,12 @@ import type { Store } from '../../store';
 export function SettingsDiagnostics(props: { store: Store }) {
   const settings = props.store.settings;
   return (
-    <View style={{ gap: tvSpace('section') }}>
+    <SettingsSectionStack>
       <If when={diagnosticsAvailable()}>
-        <SettingsSection title={t('settings.diagnostics.title')}>
+        <SettingsSection
+          title={t('settings.diagnostics.title')}
+          testID='settings-diagnostics-section'
+        >
           <SettingsToggleRow
             label={t('settings.diagnostics.send')}
             description={t('settings.diagnostics.sendDescription')}
@@ -41,7 +44,7 @@ export function SettingsDiagnostics(props: { store: Store }) {
         </SettingsSection>
       </If>
       <SettingsPlaybackDiagnostics store={props.store} />
-    </View>
+    </SettingsSectionStack>
   );
 }
 
