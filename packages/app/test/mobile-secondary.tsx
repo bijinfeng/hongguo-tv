@@ -1,6 +1,7 @@
 import { expect, type StubRequest, type StubResponse, test } from 'nsh/test';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
 import { PLAYBACK_DIAGNOSTICS_STORAGE_KEY } from '../src/playback-diagnostics';
+import { SETTINGS_GROUP_GAP } from '../src/mobile/settings/common';
 import { open } from './open';
 import { accountFixture, guest, library, signedIn } from './account';
 
@@ -393,6 +394,106 @@ export function registerMobileSecondaryTests(entry = './App.tsx', artifacts?: st
         await app.wait(250);
         await app.screenshot(`${artifacts}/settings-diagnostics-failed.png`);
       }
+    } finally {
+      app.dispose();
+    }
+  }, 120_000);
+
+  test('mobile settings groups keep one section gap across pages and sheets', async () => {
+    const fixture = mobileLoginFixture(true);
+    const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
+    const network = (request: StubRequest): StubResponse => {
+      if (new URL(request.url).pathname === '/api/v1/play/cache') {
+        return ok({ used_bytes: 0, reclaimable_entries: 0 });
+      }
+      return fixture.network(request);
+    };
+    const app = await open(entry, {
+      width: 390,
+      height: 844,
+      clock: {},
+      reducedMotion: true,
+      network: { '*': network, 'POST *': network },
+      storage: {
+        [SETTINGS_STORAGE_KEY]: JSON.stringify({
+          theme: 'light',
+          mobileNavStyle: 'glass',
+          language: 'zh',
+        }),
+      },
+    });
+    const gapAfter = (firstId: string, secondId: string) => {
+      const first = app.layout(`id:${firstId}`);
+      const second = app.layout(`id:${secondId}`);
+      expect(first && second).toBeTruthy();
+      return second!.y - (first!.y + first!.height);
+    };
+    try {
+      expect(SETTINGS_GROUP_GAP).toBe(20);
+      await app.waitFor('id:mobile-tab-mine');
+      await app.press('id:mobile-tab-mine');
+      await app.waitFor('id:mine-settings');
+      await app.press('id:mine-settings');
+      await app.waitFor('id:settings-appearance-group');
+      await app.waitFor('id:settings-playback-group');
+      await app.waitFor('id:settings-general-group');
+      expect(gapAfter('settings-appearance-group', 'settings-playback-group'))
+        .toBe(SETTINGS_GROUP_GAP);
+      expect(gapAfter('settings-playback-group', 'settings-general-group'))
+        .toBe(SETTINGS_GROUP_GAP);
+
+      await app.press('id:settings-aspect-row');
+      await app.waitFor('id:settings-playback-aspect-group');
+      await app.waitFor('id:settings-playback-options-group');
+      expect(gapAfter('settings-playback-aspect-group', 'settings-playback-options-group'))
+        .toBe(SETTINGS_GROUP_GAP);
+      await app.keyboard.press('escape');
+      await app.waitFor('id:settings-playback-sheet', { state: 'gone' });
+
+      await app.press('id:settings-back');
+      await app.waitFor('id:mine-scroll');
+      await app.press('id:mine-account');
+      await app.waitFor('id:account-summary');
+      await app.waitFor('id:account-content');
+      expect(gapAfter('account-summary', 'account-content')).toBe(SETTINGS_GROUP_GAP);
+      await app.press('id:settings-back');
+      await app.waitFor('id:mine-scroll');
+
+      await app.press('id:mine-about');
+      await app.waitFor('id:settings-about-app-group');
+      await app.waitFor('id:settings-about-links-group');
+      expect(gapAfter('settings-about-app-group', 'settings-about-links-group'))
+        .toBe(SETTINGS_GROUP_GAP);
+      await app.press('id:settings-sub-back');
+      await app.waitFor('id:mine-scroll');
+
+      await app.press('id:mine-settings');
+      await app.waitFor('id:settings-content');
+      await app.scroll('id:settings-content', 1000);
+      await app.waitFor('id:settings-providers');
+      await app.press('id:settings-providers');
+      await app.waitFor('id:settings-provider-add');
+      await app.waitFor('id:settings-provider-hongguo');
+      expect(gapAfter('settings-provider-add', 'settings-provider-hongguo'))
+        .toBe(SETTINGS_GROUP_GAP);
+      await app.press('id:settings-sub-back');
+      await app.waitFor('id:settings-content');
+      await app.scroll('id:settings-content', 1000);
+      await app.waitFor('id:settings-diagnostics');
+      await app.press('id:settings-diagnostics');
+      await app.waitFor('id:settings-subpage-header');
+      await app.waitFor('id:settings-playback-diagnostics');
+      // Web has no diagnostics host, so only the local playback group is visible; its top edge
+      // still proves the subpage scroll uses the shared settings group gap.
+      expect(gapAfter('settings-subpage-header', 'settings-playback-diagnostics'))
+        .toBe(SETTINGS_GROUP_GAP);
+      await app.press('id:settings-sub-back');
+      await app.waitFor('id:settings-content');
+      await app.scroll('id:settings-content', 1000);
+      await app.waitFor('id:settings-local-data');
+      await app.press('id:settings-local-data');
+      await app.waitFor('id:settings-local-data-page');
+      await app.waitFor('id:settings-cache-row');
     } finally {
       app.dispose();
     }

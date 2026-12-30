@@ -55,7 +55,7 @@ export function MobileLocalData(props: { store: Store; active?: () => boolean })
     return !!usage && usage.reclaimable_entries > 0 && !cache.clearing();
   };
   return (
-    <View testID='settings-local-data-page' style={{ gap: 12 }}>
+    <View testID='settings-local-data-page'>
       <MobileCardGroup>
         <View testID='settings-cache-row' style={{ padding: 14, gap: 10 }}>
           <View class='flex-row items-center' style={{ gap: 12 }}>

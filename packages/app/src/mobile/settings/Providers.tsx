@@ -20,6 +20,7 @@ import {
   permissions,
   trustDescription,
 } from '../../pages/settings/providers-controller';
+import { SettingsGroupStack } from './common';
 import type { Store } from '../../store';
 
 function DetailItem(props: { label: string; value: string }) {
@@ -146,7 +147,7 @@ export function MobileProviders(props: { store: Store; active?: () => boolean })
     borderColor: mobileColor('border'),
   });
   return (
-    <View testID='settings-providers-page' style={{ gap: 16 }}>
+    <SettingsGroupStack testID='settings-providers-page'>
       <MobileButton
         variant='accent'
         size='md'
@@ -450,6 +451,6 @@ export function MobileProviders(props: { store: Store; active?: () => boolean })
         }}
         onConfirm={() => void confirmRemove()}
       />
-    </View>
+    </SettingsGroupStack>
   );
 }

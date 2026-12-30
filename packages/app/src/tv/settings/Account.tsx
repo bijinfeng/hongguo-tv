@@ -8,8 +8,8 @@ import {
   SettingsLinkRow,
   SettingsRow,
   SettingsSection,
+  SettingsSectionStack,
   space,
-  tvSpace,
   UiText,
 } from '../../../../ui/src/tv';
 import type { AccountLibraryState } from '../account/parts';
@@ -167,7 +167,7 @@ export function SettingsAccount(props: SettingsAccountProps) {
       : t('account.identity.signedOutHint');
   return (
     <>
-      <View testID='account-scroll' style={{ gap: tvSpace('section') }}>
+      <SettingsSectionStack testID='account-scroll'>
         <SettingsSection title={t('settings.account.title')} testID='account-summary'>
           <View
             class='flex-row flex-wrap items-center justify-between'
@@ -199,7 +199,7 @@ export function SettingsAccount(props: SettingsAccountProps) {
             }}
           />
         </If>
-      </View>
+      </SettingsSectionStack>
       <AccountImportDialog library={page.library} />
       <LoginDialog
         open={page.dialogOpen()}

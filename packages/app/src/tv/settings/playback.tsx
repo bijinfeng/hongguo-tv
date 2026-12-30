@@ -1,13 +1,12 @@
-import { View } from 'nsh';
 import { t } from 'nsh/i18n';
 import { ToggleGroup, ToggleGroupItem } from 'nsh-ui';
 import {
   SettingsDivider,
   SettingsRow,
   SettingsSection,
+  SettingsSectionStack,
   SettingsToggleRow,
   tvFocusClass,
-  tvSpace,
 } from '../../../../ui/src/tv';
 import {
   playbackQualityOptions,
@@ -39,8 +38,8 @@ export function SettingsPlayback(props: { store: Store }) {
       | 'rememberVolume',
   ) => settings.failedKey() === key ? settings.error() : undefined;
   return (
-    <View style={{ gap: tvSpace('section') }}>
-      <SettingsSection title={t('settings.playback.title')}>
+    <SettingsSectionStack>
+      <SettingsSection title={t('settings.playback.title')} testID='settings-playback-section'>
         <SettingsToggleRow
           label={t('settings.playback.autoplayNext')}
           rowTestID='settings-autoplay-row'
@@ -187,6 +186,6 @@ export function SettingsPlayback(props: { store: Store }) {
         />
       </SettingsSection>
       <PlaybackShortcuts />
-    </View>
+    </SettingsSectionStack>
   );
 }

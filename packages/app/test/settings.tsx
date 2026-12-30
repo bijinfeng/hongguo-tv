@@ -3,6 +3,8 @@ import { open } from './open';
 import { hostTests, type TestMode } from './host-tests';
 import { SETTINGS_STORAGE_KEY } from '../src/settings';
 import { PLAYBACK_DIAGNOSTICS_STORAGE_KEY } from '../src/playback-diagnostics';
+import { space } from '../../ui/src/foundation';
+import { tvSpace } from '../../ui/src/tv';
 
 const ok = (data: unknown): StubResponse => ({ body: { ok: true, data } });
 
@@ -108,6 +110,7 @@ export function registerSettingsTests(
     width: target === 'tv' ? 1920 : 1440,
     height: target === 'tv' ? 1080 : 1000,
   };
+  const sectionGap = target === 'tv' ? tvSpace('section') : space('sm');
   const openSettings = async (
     options: {
       storage?: Record<string, string>;
@@ -478,8 +481,8 @@ export function registerSettingsTests(
         expect(content!.y).toBeGreaterThanOrEqual(library!.y + library!.height);
         const gapAfterSummary = library!.y - (summary!.y + summary!.height);
         const gapAfterLibrary = content!.y - (library!.y + library!.height);
-        expect(gapAfterSummary).toBeGreaterThan(0);
-        expect(gapAfterLibrary).toBe(gapAfterSummary);
+        expect(gapAfterSummary).toBe(sectionGap);
+        expect(gapAfterLibrary).toBe(sectionGap);
 
         // Destination rows share one height and stay inside the surface that owns them.
         const heights = links.map((id) => app.layout(`id:${id}`)!.height);
@@ -609,6 +612,29 @@ export function registerSettingsTests(
         expect(style?.borderWidths ?? null).toBeNull();
         expect(style?.backgroundColor).toBeTruthy();
       }
+    } finally {
+      app.dispose();
+    }
+  });
+
+  shared('settings: playback and diagnostics keep the target section gap', async () => {
+    const app = await openSettings({
+      host: { handlers: { 'diagnostics.consent': true, 'diagnostics.report': null } },
+    });
+    try {
+      await selectPanel(app, 'playback');
+      await app.waitFor('id:settings-playback-section');
+      await app.waitFor('id:settings-shortcuts-editor');
+      const playback = app.layout('id:settings-playback-section')!;
+      const shortcuts = app.layout('id:settings-shortcuts-editor')!;
+      expect(shortcuts.y - (playback.y + playback.height)).toBe(sectionGap);
+
+      await selectPanel(app, 'diagnostics');
+      await app.waitFor('id:settings-diagnostics-section');
+      await app.waitFor('id:settings-playback-diagnostics');
+      const reporting = app.layout('id:settings-diagnostics-section')!;
+      const diagnostics = app.layout('id:settings-playback-diagnostics')!;
+      expect(diagnostics.y - (reporting.y + reporting.height)).toBe(sectionGap);
     } finally {
       app.dispose();
     }

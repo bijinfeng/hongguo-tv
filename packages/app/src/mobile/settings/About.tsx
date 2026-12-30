@@ -13,6 +13,7 @@ import {
 } from '../../../../ui/src/mobile';
 import { isUpdateBusy, updateStatusCopy, updateTitles } from '../../updates-flow';
 import { updatePrimaryAction } from '../update-actions';
+import { SettingsGroupStack } from './common';
 import type { Updates } from '../../updates';
 import type { Store } from '../../store';
 
@@ -121,8 +122,8 @@ export function MobileAbout(props: { store: Store; updates?: Updates }) {
     if (state && current) current.run(state);
   };
   return (
-    <View testID='settings-about' style={{ gap: 12 }}>
-      <MobileCardGroup>
+    <SettingsGroupStack testID='settings-about'>
+      <MobileCardGroup testID='settings-about-app-group'>
         <MobileSettingRow
           testID='settings-about-version-row'
           label={t('mobile.brand')}
@@ -184,7 +185,7 @@ export function MobileAbout(props: { store: Store; updates?: Updates }) {
         </If>
       </MobileCardGroup>
 
-      <MobileCardGroup>
+      <MobileCardGroup testID='settings-about-links-group'>
         <AboutLinkRow
           rowTestID='settings-about-website-row'
           openTestID='settings-about-website-open'
@@ -217,6 +218,6 @@ export function MobileAbout(props: { store: Store; updates?: Updates }) {
           url={feedbackUrl}
         />
       </MobileCardGroup>
-    </View>
+    </SettingsGroupStack>
   );
 }
