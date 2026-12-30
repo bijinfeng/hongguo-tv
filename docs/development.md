@@ -31,7 +31,8 @@ Web runtime 需要支持 `wasm32` 后端的 clang 和 llvm-ar；Apple clang 不�
 
 ```sh
 cargo xtask ui preview              # 真实 Rust core；可切换桌面／TV 与浅深主题，切到 TV 启用遥控器，内置 mock 更新流程
-cargo xtask ui test                 # Desktop／TV headless，Mobile Web；真实 Rust API
+cargo xtask ui test                 # 默认 Desktop／TV headless，Mobile Web；真实 Rust API
+cargo xtask ui test --target desktop-tv # Desktop + TV 联合运行，共享套件只注册一次
 cargo xtask ui test --filter 日期   # 只跑名称匹配的用例
 cargo xtask ui test --target desktop --filter 观看记录 # 只验桌面相关行为
 cargo xtask ui capture --target tv  # 按需 Web 截图，供效果审阅，不作为门禁

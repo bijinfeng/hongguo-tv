@@ -690,14 +690,22 @@ pub fn nsh(args: &[&str], target: Option<Target>) -> Result<()> {
     run_in(executable("nsh"), args, &cwd, &environment)
 }
 
-pub fn prepare_nsh(target: Target) -> Result<()> {
-    let cli = executable("nsh");
-    let version = output_path(&cli, &["--version"])?;
-    let actual = version.split_whitespace().nth(1).unwrap_or(&version);
-    let expected = nsh_version()?;
+pub fn validate_nsh_version_output(version: &str, expected: &str) -> Result<()> {
+    let actual = version.split_whitespace().nth(1).unwrap_or(version);
     if actual != expected {
         bail!("Expected NSH {expected}: {version}");
     }
+    Ok(())
+}
+
+pub fn validate_nsh() -> Result<()> {
+    let cli = executable("nsh");
+    let version = output_path(&cli, &["--version"])?;
+    validate_nsh_version_output(&version, &nsh_version()?)
+}
+
+pub fn prepare_nsh(target: Target) -> Result<()> {
+    validate_nsh()?;
     runtime_config(target, None, None, root())?;
     Ok(())
 }

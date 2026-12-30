@@ -11,7 +11,7 @@ use crate::cli::{
 };
 use crate::process::{
     executable, find_on_path, nsh_spec, prepare_nsh, read_text, root, run_cargo, run_in,
-    rust_environment,
+    rust_environment, validate_nsh,
 };
 use crate::scheduler::{ResourceClass, ScheduleBudget, batches};
 use crate::verify_plan::{VerifyStage, stages as verify_stages};
@@ -84,11 +84,19 @@ fn parallel_tasks(tasks: Vec<ScheduledTask>) -> Result<()> {
     }
 }
 
+fn validate_selected_nsh(selected: &[Target]) -> Result<()> {
+    if !selected.is_empty() {
+        validate_nsh()?;
+    }
+    Ok(())
+}
+
 pub fn check(args: TargetArgs) -> Result<()> {
+    let selected = args.selected();
+    validate_selected_nsh(&selected)?;
     let mut cargo_args = scoped_rust_args("clippy", args.target);
     cargo_args.extend(["--all-targets", "--", "-D", "warnings"].map(str::to_string));
     run_cargo(&cargo_args.iter().map(String::as_str).collect::<Vec<_>>())?;
-    let selected = args.selected();
     for target in &selected {
         prepare_nsh(*target)?;
     }
@@ -100,9 +108,10 @@ pub fn check(args: TargetArgs) -> Result<()> {
 }
 
 pub fn build(args: TargetArgs) -> Result<()> {
+    let selected = args.selected();
+    validate_selected_nsh(&selected)?;
     let cargo_args = scoped_rust_args("build", args.target);
     run_cargo(&cargo_args.iter().map(String::as_str).collect::<Vec<_>>())?;
-    let selected = args.selected();
     for target in &selected {
         prepare_nsh(*target)?;
     }
@@ -208,6 +217,10 @@ pub fn test(args: TestArgs) -> Result<()> {
         return run_rust_suites(true, &[]);
     }
 
+    // The Rust-only form is intentionally independent of NSH. Every mixed/TSX test
+    // validates NSH before the workspace Cargo suites so a version mismatch cannot
+    // spend time compiling work that will be discarded.
+    validate_selected_nsh(&selected)?;
     if args.target.is_none() {
         run_rust_suites(true, &[])?;
     }
@@ -416,6 +429,13 @@ pub fn fuzz() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wrong_nsh_version_is_rejected_at_preflight_boundary() {
+        let error =
+            crate::process::validate_nsh_version_output("nsh 0.11.0", "0.11.1").unwrap_err();
+        assert!(error.to_string().contains("Expected NSH 0.11.1"));
+    }
 
     #[test]
     fn target_commands_do_not_build_other_product_crates() {

@@ -319,6 +319,8 @@ pub struct ApiArgs {
 pub enum UiTarget {
     Desktop,
     Tv,
+    /// Run the shared Desktop and TV suite in one invocation.
+    DesktopTv,
     Mobile,
     All,
 }

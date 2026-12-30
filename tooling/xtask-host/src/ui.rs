@@ -50,9 +50,13 @@ fn selected_products(command: &str, target: Option<UiTarget>) -> Result<Vec<Targ
             }
             vec![Target::Desktop]
         }
+        Some(UiTarget::DesktopTv) if command == "preview" => {
+            bail!("Preview needs desktop|tv|mobile")
+        }
         None | Some(UiTarget::All) => vec![Target::Desktop, Target::Tv, Target::Mobile],
         Some(UiTarget::Desktop) => vec![Target::Desktop],
         Some(UiTarget::Tv) => vec![Target::Tv],
+        Some(UiTarget::DesktopTv) => vec![Target::Desktop, Target::Tv],
         Some(UiTarget::Mobile) => vec![Target::Mobile],
     };
     Ok(products)
@@ -1238,6 +1242,24 @@ mod tests {
             selected_products("test", Some(UiTarget::Tv)).unwrap(),
             vec![Target::Tv]
         );
+        assert_eq!(
+            selected_products("test", Some(UiTarget::DesktopTv)).unwrap(),
+            vec![Target::Desktop, Target::Tv]
+        );
+        assert!(selected_products("preview", Some(UiTarget::DesktopTv)).is_err());
+    }
+
+    #[test]
+    fn desktop_tv_registers_shared_suite_once_and_excludes_mobile() {
+        let products = selected_products("test", Some(UiTarget::DesktopTv)).unwrap();
+        let shared_core_count = products
+            .iter()
+            .enumerate()
+            .flat_map(|(index, product)| shared_test_entries(*product, index == 0))
+            .filter(|(suite, _)| suite == "SharedCore")
+            .count();
+        assert_eq!(shared_core_count, 1);
+        assert!(!products.contains(&Target::Mobile));
     }
 
     #[test]
