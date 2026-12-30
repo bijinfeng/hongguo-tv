@@ -603,6 +603,413 @@ mod tests {
         assert!(ci.contains("if: needs.checks.outputs.rust != 'true'"));
     }
 
+    fn ci_steps(document: &Value, job: &str) -> Vec<Value> {
+        document["jobs"][job]["steps"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{job} steps"))
+            .clone()
+    }
+
+    fn native_cache(steps: &[Value]) -> &Value {
+        let caches = steps
+            .iter()
+            .filter(|step| {
+                step["uses"]
+                    .as_str()
+                    .is_some_and(|uses| uses.starts_with("Swatinem/rust-cache@"))
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(caches.len(), 1, "one native cache per job");
+        caches[0]
+    }
+
+    #[test]
+    fn ci_workspace_cache_namespaces_and_writers() {
+        let document = parse_yaml(&root().join(".github/workflows/ci.yml")).unwrap();
+        let master = "${{ github.ref == 'refs/heads/master' }}";
+        for (job, key, paths) in [
+            (
+                "workspace",
+                "workspace-v3-ubuntu-24.04",
+                vec![
+                    "desktop/target",
+                    "tv/target",
+                    "mobile/target/describe",
+                    "harness/target/describe",
+                ],
+            ),
+            ("ui", "v2-ubuntu-24.04", vec!["desktop/target", "tv/target"]),
+            (
+                "mobile",
+                "v2-ubuntu-24.04",
+                vec!["mobile/target", "harness/target"],
+            ),
+        ] {
+            let steps = ci_steps(&document, job);
+            let cache = native_cache(&steps);
+            assert!(cache.get("if").is_none(), "{job} cache must always restore");
+            let config = &cache["with"];
+            assert_eq!(config["shared-key"], key, "{job} namespace");
+            assert_eq!(config["save-if"], master, "{job} writer");
+            let actual = config["cache-directories"]
+                .as_str()
+                .unwrap()
+                .lines()
+                .collect::<Vec<_>>();
+            let expected = paths
+                .iter()
+                .map(|path| format!("${{{{ github.workspace }}}}/apps/{path}"))
+                .collect::<Vec<_>>();
+            // Exact paths also reject whole new targets, .nsh, and global directories.
+            assert_eq!(actual, expected, "{job} cache directories");
+        }
+        let ui = ci_steps(&document, "ui");
+        let harness = ui
+            .iter()
+            .find(|step| {
+                step["with"]["key"]
+                    .as_str()
+                    .is_some_and(|key| key.starts_with("ui-nsh-v5-"))
+            })
+            .expect("UI-specific v5 cache");
+        assert_eq!(
+            harness["with"]["key"],
+            "ui-nsh-v5-${{ runner.os }}-${{ hashFiles('Cargo.lock', '.nsh-version', 'rust-toolchain.toml', 'apps/harness/nsh.lock', 'apps/harness/native/**') }}"
+        );
+        assert_eq!(
+            harness["with"]["restore-keys"],
+            "ui-nsh-v5-${{ runner.os }}-"
+        );
+        assert_eq!(
+            harness["with"]["path"]
+                .as_str()
+                .unwrap()
+                .lines()
+                .collect::<Vec<_>>(),
+            [
+                "apps/harness/target/describe",
+                "apps/harness/target/debug/deps",
+                "apps/harness/target/debug/build",
+                "apps/harness/target/debug/.fingerprint",
+                "apps/harness/target/debug/nsh-app-*",
+            ]
+        );
+        let entry = ci_steps(&document, "entry");
+        let restore = entry
+            .iter()
+            .find(|step| step["id"] == "desktop-target")
+            .unwrap();
+        let save = entry
+            .iter()
+            .find(|step| step["name"] == "Save macOS desktop target cache")
+            .unwrap();
+        assert_eq!(
+            restore["with"]["path"],
+            "${{ github.workspace }}/apps/desktop/target"
+        );
+        assert_eq!(
+            restore["if"],
+            "matrix.target == 'desktop' && matrix.os == 'macos-15' && steps.desktop-pr-target.outputs.cache-hit != 'true'"
+        );
+        assert_eq!(
+            restore["uses"],
+            "actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830"
+        );
+        assert_eq!(
+            restore["with"]["key"],
+            "macos-desktop-target-v2-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/**', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**') }}"
+        );
+        assert_eq!(
+            restore["with"]["restore-keys"],
+            "macos-desktop-target-v2-\nmacos-desktop-target-\n"
+        );
+        assert_eq!(
+            save["uses"],
+            "actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830"
+        );
+        assert_eq!(save["continue-on-error"], true);
+        assert_eq!(
+            save["with"],
+            serde_json::json!({"path": restore["with"]["path"], "key": restore["with"]["key"]})
+        );
+        assert_eq!(
+            save["if"],
+            "matrix.target == 'desktop' && matrix.os == 'macos-15' && github.ref == 'refs/heads/master' && steps.desktop-target.outputs.cache-hit != 'true' && steps.titlebar.outcome == 'success'"
+        );
+        let host = entry.iter().find(|step| step["id"] == "titlebar").unwrap();
+        assert_eq!(
+            host["run"],
+            "set -euo pipefail\nrm -f apps/desktop/target/debug/nsh-app-*-macos-host*\ntrap 'rm -f apps/desktop/target/debug/nsh-app-*-macos-host*' EXIT\ncargo xtask host titlebar\n"
+        );
+    }
+
+    #[test]
+    fn ci_desktop_pr_target_cache_contract() {
+        let document = parse_yaml(&root().join(".github/workflows/ci.yml")).unwrap();
+        let steps = ci_steps(&document, "entry");
+        let pr_index = steps
+            .iter()
+            .position(|step| step["id"] == "desktop-pr-target")
+            .expect("PR target restore step");
+        let base_index = steps
+            .iter()
+            .position(|step| step["id"] == "desktop-target")
+            .unwrap();
+        let behavior_index = steps
+            .iter()
+            .position(|step| step["id"] == "desktop-behavior")
+            .expect("stable behavior id");
+        let host_index = steps
+            .iter()
+            .position(|step| step["id"] == "titlebar")
+            .unwrap();
+        let save_index = steps
+            .iter()
+            .position(|step| step["name"] == "Save PR macOS desktop target cache")
+            .expect("PR target save step");
+        assert!(pr_index < base_index && base_index < behavior_index);
+        assert!(behavior_index < host_index && host_index < save_index);
+        let restore = &steps[pr_index];
+        let save = &steps[save_index];
+        assert_eq!(
+            restore["uses"],
+            "actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830"
+        );
+        // Exact conjunctions protect every atom: forks/other events never restore or write;
+        // failed/skipped suites and exact PR hits never write. No always() bypass.
+        assert_eq!(
+            restore["if"],
+            "matrix.target == 'desktop' && matrix.os == 'macos-15' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository"
+        );
+        // Exact config rejects restore-keys, source SHA, .rs/.tsx and broad source globs.
+        assert_eq!(
+            restore["with"],
+            serde_json::json!({
+                "path": "${{ github.workspace }}/apps/desktop/target",
+                "key": "macos-desktop-pr-v1-${{ github.event.pull_request.number }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.nsh-version', 'apps/desktop/native/Cargo.toml', 'apps/desktop/nsh.json', 'apps/desktop/nsh.lock', 'crates/**/Cargo.toml') }}"
+            })
+        );
+        assert_eq!(
+            steps[base_index]["if"],
+            "matrix.target == 'desktop' && matrix.os == 'macos-15' && steps.desktop-pr-target.outputs.cache-hit != 'true'"
+        );
+        assert_eq!(steps[behavior_index]["run"], "nsh test");
+        assert_eq!(steps[behavior_index]["if"], "matrix.os == 'macos-15'");
+        assert_eq!(
+            steps[behavior_index]["working-directory"],
+            "apps/${{ matrix.target }}"
+        );
+        assert_eq!(
+            save["uses"],
+            "actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830"
+        );
+        assert_eq!(save["continue-on-error"], true);
+        assert_eq!(
+            save["if"],
+            "matrix.target == 'desktop' && matrix.os == 'macos-15' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.desktop-pr-target.outputs.cache-hit != 'true' && steps.desktop-behavior.outcome == 'success' && steps.titlebar.outcome == 'success'"
+        );
+        assert_eq!(
+            save["with"],
+            serde_json::json!({
+                "path": restore["with"]["path"],
+                "key": "${{ steps.desktop-pr-target.outputs.cache-primary-key }}"
+            })
+        );
+        assert!(restore.get("continue-on-error").is_none());
+        assert!(steps[behavior_index].get("continue-on-error").is_none());
+        assert!(steps[host_index].get("continue-on-error").is_none());
+        assert_eq!(
+            document["permissions"],
+            serde_json::json!({"contents": "read"})
+        );
+        assert!(document["jobs"]["entry"].get("permissions").is_none());
+        assert!(document["on"].get("pull_request_target").is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ci_workspace_cache_assert_executes_real_profile_checks() {
+        let document = parse_yaml(&root().join(".github/workflows/ci.yml")).unwrap();
+        let steps = ci_steps(&document, "workspace");
+        let step = steps
+            .iter()
+            .find(|step| step["name"] == "Assert the app checks landed in the cached directories")
+            .unwrap();
+        let shell = step["run"].as_str().unwrap();
+        assert!(!shell.contains("${{"), "fixture must run the actual shell");
+        // The process wrapper retains stderr on failure; forward the real shell's
+        // diagnostics without changing any of its assertions.
+        let script = format!("exec 1>&2\n{shell}");
+        let fixture = tempfile::tempdir().unwrap();
+        for app in ["desktop", "tv", "mobile", "harness"] {
+            for profile in ["describe", "debug"] {
+                let deps = fixture
+                    .path()
+                    .join(format!("apps/{app}/target/{profile}/deps"));
+                fs::create_dir_all(&deps).unwrap();
+                fs::write(deps.join("libnsh_app_fixture.rlib"), b"fixture").unwrap();
+                fs::write(deps.join("libnsh_app_fixture.d"), b"dep-info").unwrap();
+            }
+        }
+        fs::create_dir(fixture.path().join(".nsh")).unwrap();
+        let execute = || {
+            crate::process::output_path_in(
+                Path::new("/usr/bin/env"),
+                &["-i", "PATH=/usr/bin:/bin", "/bin/bash", "-c", &script],
+                fixture.path(),
+                &[],
+            )
+        };
+        execute().expect("all four cached profiles pass");
+        for app in ["desktop", "tv", "mobile", "harness"] {
+            let target = fixture.path().join(format!("apps/{app}/target"));
+            // desktop/TV cache every profile; the new apps cache describe only.
+            let source = if matches!(app, "desktop" | "tv") {
+                target
+            } else {
+                target.join("describe")
+            };
+            let detached = fixture.path().join("detached");
+            fs::rename(&source, &detached).unwrap();
+            let error = execute()
+                .expect_err("missing cached artifact must fail")
+                .to_string();
+            assert!(error.contains(&format!("nsh check for {app}")), "{error}");
+            fs::rename(&detached, &source).unwrap();
+            execute().expect("restored cached profile passes");
+        }
+        for app in ["mobile", "harness"] {
+            let artifact = fixture.path().join(format!(
+                "apps/{app}/target/describe/deps/libnsh_app_fixture.rlib"
+            ));
+            let detached = fixture.path().join("detached-artifact");
+            fs::rename(&artifact, &detached).unwrap();
+            let error = execute()
+                .expect_err("dep-info and uncached debug artifacts cannot satisfy describe")
+                .to_string();
+            assert!(error.contains(&format!("nsh check for {app}")), "{error}");
+            fs::rename(&detached, &artifact).unwrap();
+            execute().expect("restored real describe artifact passes");
+        }
+    }
+
+    #[test]
+    fn ci_contract_parses_mobile_conditions_and_ui_target_dispatch() {
+        let base = crate::process::root();
+        let document = parse_yaml(&base.join(".github/workflows/ci.yml")).unwrap();
+        let jobs = document["jobs"].as_object().expect("jobs mapping");
+        let mobile_steps = jobs["mobile"]["steps"].as_array().expect("mobile steps");
+
+        for command in [
+            "cargo xtask check --target mobile",
+            "cargo xtask build --target mobile",
+        ] {
+            let step = mobile_steps
+                .iter()
+                .find(|step| step.get("run").and_then(Value::as_str) == Some(command))
+                .unwrap_or_else(|| panic!("mobile must run `{command}`"));
+            assert_eq!(
+                step.get("if").and_then(Value::as_str),
+                Some("needs.checks.outputs.rust != 'true'"),
+                "mobile {command} must defer duplicate workspace work"
+            );
+        }
+        let mobile_ui = mobile_steps
+            .iter()
+            .find(|step| {
+                step.get("run")
+                    .and_then(Value::as_str)
+                    .is_some_and(|run| run.contains("ui test --target mobile"))
+            })
+            .expect("mobile UI gate must remain");
+        assert!(mobile_ui.get("if").is_none(), "mobile UI must always run");
+
+        let workspace_steps = jobs["workspace"]["steps"]
+            .as_array()
+            .expect("workspace steps");
+        for command in ["cargo xtask check", "cargo xtask build"] {
+            let step = workspace_steps
+                .iter()
+                .find(|step| step.get("run").and_then(Value::as_str) == Some(command))
+                .unwrap_or_else(|| panic!("workspace must run the unscoped `{command}`"));
+            assert!(
+                step.get("if").is_none(),
+                "workspace gate must not skip {command}"
+            );
+        }
+
+        let ui_steps = jobs["ui"]["steps"].as_array().expect("UI steps");
+        let ui_dispatch = ui_steps
+            .iter()
+            .find(|step| {
+                step.get("run")
+                    .and_then(Value::as_str)
+                    .is_some_and(|run| run.contains("ui test --target desktop-tv"))
+            })
+            .and_then(|step| step.get("run"))
+            .and_then(Value::as_str)
+            .expect("UI dispatch shell");
+        assert!(
+            ui_steps.iter().any(|step| {
+                step.get("run")
+                    .and_then(Value::as_str)
+                    .is_some_and(|run| run.contains("ui test --target desktop"))
+            }),
+            "UI dispatch must retain desktop-only branch"
+        );
+        assert!(
+            ui_steps.iter().any(|step| {
+                step.get("run")
+                    .and_then(Value::as_str)
+                    .is_some_and(|run| run.contains("ui test --target tv"))
+            }),
+            "UI dispatch must retain TV-only branch"
+        );
+        // Execute the actual workflow branches, replacing only the external command
+        // with a shell function. No real Cargo/NSH or inherited BASH_ENV can run.
+        #[cfg(unix)]
+        for (desktop, tv, expected) in [
+            ("true", "true", vec!["ui test --target desktop-tv"]),
+            ("true", "false", vec!["ui test --target desktop"]),
+            ("false", "true", vec!["ui test --target tv"]),
+            ("false", "false", vec![]),
+        ] {
+            let dispatch = ui_dispatch
+                .replace("${{ needs.checks.outputs.desktop }}", desktop)
+                .replace("${{ needs.checks.outputs.tv }}", tv)
+                .replace("cargo xtask", "fixture_xtask");
+            assert!(!dispatch.contains("${{"), "unresolved workflow expression");
+            let script = format!("fixture_xtask() {{ printf '%s\\n' \"$*\"; }}\n{dispatch}");
+            let directory = tempfile::tempdir().expect("CI dispatch fixture directory");
+            let stdout = crate::process::output_path_in(
+                Path::new("/usr/bin/env"),
+                &["-i", "PATH=/usr/bin:/bin", "/bin/bash", "-c", &script],
+                directory.path(),
+                &[],
+            )
+            .expect("execute isolated CI dispatch fixture");
+            assert_eq!(
+                stdout.lines().collect::<Vec<_>>(),
+                expected,
+                "wrong command list for desktop={desktop}, tv={tv}"
+            );
+        }
+        assert!(
+            !ui_dispatch.contains("mobile"),
+            "mobile is not part of desktop/TV UI dispatch"
+        );
+        assert!(
+            ui_steps
+                .iter()
+                .filter(|step| step
+                    .get("run")
+                    .and_then(Value::as_str)
+                    .is_some_and(|run| run.contains("ui test --target")))
+                .all(|step| step.get("if").is_none()),
+            "UI dispatch must not have a step-level condition"
+        );
+    }
+
     #[test]
     fn ci_watchdog_skips_only_a_queued_pr_macos_runner() {
         let base = crate::process::root();
