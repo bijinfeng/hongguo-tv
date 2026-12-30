@@ -1,5 +1,4 @@
-#![allow(clippy::disallowed_methods)]
-//! Browser launcher for NSH live acceptance runs; announces the loopback origin before exec.
+#![allow(clippy::disallowed_methods, missing_docs)]
 
 use std::env;
 #[cfg(unix)]

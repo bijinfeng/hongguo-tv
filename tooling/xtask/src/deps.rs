@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use crate::cli::{DepsArgs, DepsCommand};
 use crate::process::{read_json, read_text, root};
-use crate::tools::tools_manifest;
+use crate::tool_manifest::tools_manifest;
 
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 const NSH_UI_REPO: &str = "https://github.com/native-shell/nsh-ui";

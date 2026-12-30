@@ -13,7 +13,7 @@
 | 核心协议   | `crates/core` 只拥有 DTO、wire schema 和协议常量，不包含可执行逻辑；通用 SPI、校验与错误语义在 `crates/provider-runtime`，平台实现各自独立 |
 | 验收宿主   | Rust HTTP 适配层调用同一 core；`apps/harness` 承载真实 API 页面回归与浏览器证据，不是发行端                                                |
 | 原生       | Desktop mixed 与 Android/JNI 调用共享 native bridge；业务进程内运行，媒体字节不经 TSX 复制                                                 |
-| 编排与缓存 | `cargo xtask` 编排各语言工具；复用 Cargo／NSH 缓存，不增加无收益任务层                                                                     |
+| 编排与缓存 | `cargo xtask` 由轻量 CLI、executor、scheduler 和独立 `xtask-host` 分层编排各语言工具；任务按资源权重调度并复用 Cargo／NSH 缓存             |
 
 ## 目录与依赖
 
@@ -41,7 +41,7 @@ crates/native-bridge/      原生会话、取消／销毁与媒体监听
 crates/updater/            独立发行清单验签／下载，不调用内容服务
 services/core-api/         Tokio 进程、loopback 监听及关闭，只服务验收与 http-preview
 services/status/           VPS 状态 canary、维护者页面、SQLite 证据、只读 API 与 MCP
-tooling/                   工程编排及其回归，不进入 UI bundle
+tooling/                   工程编排及其回归，不进入 UI bundle；`xtask` 负责轻量命令，`xtask-host` 隔离 UI／TV／发布重依赖
 contracts/                 OpenAPI 与去敏 fixture 说明
 docs/                      按任务导航、契约与当前状态
 ```

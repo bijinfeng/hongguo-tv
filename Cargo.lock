@@ -4946,6 +4946,24 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "clap",
+ "oas3",
+ "regex",
+ "rustix",
+ "rustls",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+ "tempfile",
+ "toml",
+ "walkdir",
+]
+
+[[package]]
+name = "xtask-host"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
  "axum",
  "base64 0.22.1",
  "chrono",
@@ -4972,7 +4990,6 @@ dependencies = [
  "toml",
  "url",
  "walkdir",
- "webpki-roots",
  "zip",
 ]
 

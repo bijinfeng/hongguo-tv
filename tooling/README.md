@@ -1,8 +1,12 @@
 # Tooling
 
 `tooling/xtask` is the single engineering entry point for the product workspace; run it as
-`cargo xtask <command>`. It is written in Rust so product engineering no longer depends on
-Node or pnpm. Node and pnpm are isolated to `apps/site` and the status Web UI test.
+`cargo xtask <command>`. The default `xtask` binary is a lightweight router for checks and
+static repository work. Commands that need UI, TV, device, live or release code are delegated to the
+separate `xtask-host` package, so those dependencies are not linked into every local check. Node and
+pnpm are isolated to `apps/site` and the status Web UI test.
+
+Task scheduling defaults to the `balanced` profile and the Cargo alias keeps the runner's cold-start build at two jobs. Use `cargo xtask --profile low-memory <command>` on a constrained machine, `--profile throughput` on a dedicated CI runner, or `--jobs N` for an explicit task limit. `verify --plan` is handled by the lightweight router and prints the stages and resource classes without starting them.
 
 Official toolchains come first: `nsh check`/`build`/`test` own TSX diagnostics and behavior tests,
 `cargo fmt`/`clippy`/`test` own Rust, and no Oxlint or `cargo-nextest` is installed. `dprint` remains
@@ -21,7 +25,7 @@ that a test stub cannot provide (images, sockets, media), or device and host orc
 | `cargo xtask fmt [--check]`, `lint`                                       | dprint + rustfmt, package boundaries and agent contract checks; `nsh check` covers TSX.                               |
 | `cargo xtask check`, `build`, `test`                                      | Clippy, NSH check/build and the Rust/TSX suites.                                                                      |
 | `cargo xtask test --rust`                                                 | Run only the Rust workspace suites.                                                                                   |
-| `cargo xtask verify [--quick]`, `verify --all`                            | Repository quality gate; includes headless UI suites; `--all` adds the isolated site and status Web suites.           |
+| `cargo xtask verify [--quick]`, `verify --all`, `verify --plan`           | Repository quality gate; `--plan` prints stages, `--all` adds the isolated site and status Web suites.                |
 | `cargo xtask security`                                                    | Runs `cargo deny --locked --config tooling/deny.toml check`.                                                          |
 | `cargo xtask coverage ui`, `coverage rust`                                | Collect UI or Rust coverage and JUnit reports.                                                                        |
 | `cargo xtask codegen [--check]`                                           | Regenerate or verify the OpenAPI and TypeScript contract files.                                                       |
@@ -40,20 +44,22 @@ that a test stub cannot provide (images, sockets, media), or device and host orc
 
 | Module                                                       | Responsibility                                                                                     |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `cli.rs`, `main.rs`                                          | clap command surface shared by every subcommand.                                                   |
-| `process.rs`                                                 | Process spawning, cancellation, environment and tool-directory resolution.                         |
-| `tools.rs`, `doctor.rs`                                      | Pinned tool manifest, installation, version checks and `doctor` reports.                           |
+| `cli.rs`, `main.rs`, `verify_plan.rs`                        | clap command surface, lightweight dispatch, scheduling profile and verify planning.                |
+| `process.rs`, `executor.rs`, `scheduler.rs`                  | Workspace context, process execution, cancellation and resource-aware task scheduling.             |
+| `tool_manifest.rs`                                           | Lightweight parsing and validation of the pinned tool manifest.                                    |
+| `tooling/xtask-host/src/tools.rs`, `doctor.rs`               | Pinned tool manifest, installation, version checks and `doctor` reports.                           |
 | `format.rs`, `lint.rs`, `boundaries.rs`, `agent_contract.rs` | Formatting, import boundaries and repository contract checks; `nsh check` owns TSX diagnostics.    |
 | `design_tokens.rs`                                           | Theme token and product surface rules.                                                             |
 | `deps.rs`, `codegen.rs`                                      | Cargo/NSH lockfile policy and OpenAPI/TypeScript contract generation.                              |
 | `i18n.rs`                                                    | Locale catalog parsing, sync/check across apps and the hardcoded Chinese scan.                     |
-| `build.rs`                                                   | `check`, `build`, `test`, `coverage`, `verify`, `security` orchestration.                          |
+| `tooling/xtask-host/src/build.rs`                            | `check`, `build`, `test`, `coverage`, `verify`, `security` orchestration.                          |
 | `ci.rs`, `workflows.rs`                                      | CI path classification, required gate evaluation and workflow invariants.                          |
 | `hooks.rs`                                                   | Managed Git hooks; validation is read-only and never rewrites the index or worktree.               |
-| `dev.rs`, `ui.rs`, `hosts.rs`, `fixtures.rs`                 | Development hosts, Web UI suites, host suites and boundary fixtures.                               |
-| `live.rs`, `live/`                                           | Real anonymous upstream discovery/history hosts and the Rust browser wrapper.                      |
-| `tv.rs`, `tv/`                                               | Android TV environment, emulator, host and device acceptance suites.                               |
-| `release.rs`                                                 | Version sync, metadata, release records, update manifests, archive/installer checks and packaging. |
+| `tooling/xtask-host/src/{dev,ui,hosts,fixtures}.rs`          | Development hosts, Web UI suites, host suites and boundary fixtures.                               |
+| `tooling/xtask-host/src/live.rs`, `live/`                    | Real anonymous upstream discovery/history hosts and the Rust browser wrapper.                      |
+| `tooling/xtask-host/src/tv.rs`, `tv/`                        | Android TV environment, emulator, host and device acceptance suites.                               |
+| `tooling/xtask-host/src/release.rs`                          | Version sync, metadata, release records, update manifests, archive/installer checks and packaging. |
+| `tooling/xtask-host/src/main.rs`                             | Heavy host runner; it imports the lightweight core modules and owns the heavy command graph.       |
 
 ## Release and updates
 

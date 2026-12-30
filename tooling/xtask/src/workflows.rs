@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::cli::WorkflowsArgs;
 use crate::process::root;
-use crate::tools::tools_manifest;
+use crate::tool_manifest::tools_manifest;
 
 pub const REQUIRED_CI_JOBS: [&str; 9] = [
     "checks",

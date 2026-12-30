@@ -13,8 +13,10 @@ use crate::process::{
     executable, find_on_path, nsh_spec, prepare_nsh, read_text, root, run_cargo, run_in,
     rust_environment,
 };
+use crate::scheduler::{ResourceClass, ScheduleBudget, batches};
+use crate::verify_plan::{VerifyStage, stages as verify_stages};
 
-fn run_task(name: &str, task: impl FnOnce() -> Result<()>) -> (String, Result<()>, f64) {
+fn run_task(name: &str, task: &dyn Fn() -> Result<()>) -> (String, Result<()>, f64) {
     let started = Instant::now();
     let result = task();
     (name.to_string(), result, started.elapsed().as_secs_f64())
@@ -22,17 +24,44 @@ fn run_task(name: &str, task: impl FnOnce() -> Result<()>) -> (String, Result<()
 
 type ParallelTask = Box<dyn Fn() -> Result<()> + Send + Sync>;
 
-fn parallel_tasks(tasks: Vec<(&'static str, ParallelTask)>) -> Result<()> {
-    let results = thread::scope(|scope| {
-        let handles = tasks
-            .into_iter()
-            .map(|(name, task)| scope.spawn(move || run_task(name, &task)))
-            .collect::<Vec<_>>();
-        handles
-            .into_iter()
-            .map(|handle| handle.join().expect("parallel task panicked"))
-            .collect::<Vec<_>>()
-    });
+struct ScheduledTask {
+    name: &'static str,
+    task: ParallelTask,
+    resource: ResourceClass,
+}
+
+impl ScheduledTask {
+    fn new(name: &'static str, task: ParallelTask, resource: ResourceClass) -> Self {
+        Self {
+            name,
+            task,
+            resource,
+        }
+    }
+}
+
+fn parallel_tasks(tasks: Vec<ScheduledTask>) -> Result<()> {
+    if tasks.is_empty() {
+        return Ok(());
+    }
+    let mut results = Vec::with_capacity(tasks.len());
+    let budget = ScheduleBudget::from_environment(tasks.len());
+    for batch in batches(&tasks, budget, |task| task.resource.weight()) {
+        let batch_results = thread::scope(|scope| {
+            let handles = batch
+                .iter()
+                .map(|index| {
+                    let task = &tasks[*index];
+                    scope.spawn(move || run_task(task.name, &*task.task))
+                })
+                .collect::<Vec<_>>();
+            handles
+                .into_iter()
+                .map(|handle| handle.join().expect("parallel task panicked"))
+                .collect::<Vec<_>>()
+        });
+        results.extend(batch_results);
+    }
     for (name, result, seconds) in &results {
         println!(
             "{} {name} {seconds:.1}s",
@@ -212,29 +241,48 @@ pub fn coverage(args: CoverageArgs) -> Result<()> {
     }
 }
 
-fn verify_read_only() -> Result<()> {
-    parallel_tasks(vec![
-        (
+fn verify_read_only(include_xtask_tests: bool) -> Result<()> {
+    let mut tasks = vec![
+        ScheduledTask::new(
             "format",
             Box::new(|| crate::format::run(FormatArgs { check: true })),
+            ResourceClass::Light,
         ),
-        ("lint", Box::new(crate::lint::run)),
-        (
+        ScheduledTask::new("lint", Box::new(crate::lint::run), ResourceClass::Light),
+        ScheduledTask::new(
             "codegen",
             Box::new(|| crate::codegen::run(CodegenArgs { check: true })),
+            ResourceClass::Light,
         ),
-        ("deps", Box::new(|| crate::deps::check_all(root()))),
-        ("i18n", Box::new(|| crate::i18n::check(root()))),
-        ("release", Box::new(crate::release::check_version)),
-        (
+        ScheduledTask::new(
+            "deps",
+            Box::new(|| crate::deps::check_all(root())),
+            ResourceClass::Light,
+        ),
+        ScheduledTask::new(
+            "i18n",
+            Box::new(|| crate::i18n::check(root())),
+            ResourceClass::Light,
+        ),
+        ScheduledTask::new(
+            "release",
+            Box::new(crate::release::check_version),
+            ResourceClass::Light,
+        ),
+        ScheduledTask::new(
             "workflows",
             Box::new(|| crate::workflows::check(crate::process::root())),
+            ResourceClass::Light,
         ),
-        (
+    ];
+    if include_xtask_tests {
+        tasks.push(ScheduledTask::new(
             "xtask tests",
             Box::new(|| run_cargo(&["test", "--locked", "-p", "xtask"])),
-        ),
-    ])
+            ResourceClass::Compile,
+        ));
+    }
+    parallel_tasks(tasks)
 }
 
 fn require_node() -> Result<()> {
@@ -287,49 +335,20 @@ fn verify_isolated_node_suites() -> Result<()> {
     run_in(&node, &refs, root(), &rust_environment()?)
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum VerifyStage {
-    Doctor,
-    ReadOnly,
-    Check,
-    Build,
-    Test,
-    UiTest,
-    IsolatedNodeSuites,
-}
-
-fn verify_stages(args: &VerifyArgs) -> Result<Vec<VerifyStage>> {
-    if args.quick && args.all {
-        bail!("--quick and --all are mutually exclusive");
-    }
-    let mut stages = vec![VerifyStage::Doctor, VerifyStage::ReadOnly];
-    if args.quick {
-        if args.target.is_some() {
-            stages.push(VerifyStage::Check);
-        }
-        return Ok(stages);
-    }
-    stages.push(VerifyStage::Check);
-    stages.push(VerifyStage::Build);
-    stages.push(VerifyStage::Test);
-    if args.target != Some(Target::Harness) {
-        stages.push(VerifyStage::UiTest);
-    }
-    if args.all {
-        stages.push(VerifyStage::IsolatedNodeSuites);
-    }
-    Ok(stages)
-}
-
 pub fn verify(args: VerifyArgs) -> Result<()> {
-    for stage in verify_stages(&args)? {
+    let stages = verify_stages(&args)?;
+    if args.plan {
+        crate::verify_plan::print(&args)?;
+        return Ok(());
+    }
+    for stage in stages {
         match stage {
             VerifyStage::Doctor => crate::doctor::run(crate::cli::DoctorArgs {
                 target: args.target,
                 all: false,
                 json: false,
             })?,
-            VerifyStage::ReadOnly => verify_read_only()?,
+            VerifyStage::ReadOnly => verify_read_only(args.quick)?,
             VerifyStage::Check => check(TargetArgs {
                 target: args.target,
             })?,
@@ -480,6 +499,7 @@ mod tests {
         let product = VerifyArgs {
             quick: false,
             all: false,
+            plan: false,
             target: None,
         };
         assert_eq!(
@@ -497,6 +517,7 @@ mod tests {
             verify_stages(&VerifyArgs {
                 quick: false,
                 all: false,
+                plan: false,
                 target: Some(Target::Harness),
             })
             .expect("harness plan"),
@@ -512,6 +533,7 @@ mod tests {
         let all = VerifyArgs {
             quick: false,
             all: true,
+            plan: false,
             target: None,
         };
         assert_eq!(
@@ -522,6 +544,7 @@ mod tests {
         let quick = VerifyArgs {
             quick: true,
             all: false,
+            plan: false,
             target: Some(Target::Desktop),
         };
         assert_eq!(
@@ -536,6 +559,7 @@ mod tests {
             verify_stages(&VerifyArgs {
                 quick: true,
                 all: true,
+                plan: false,
                 target: None,
             })
             .is_err()

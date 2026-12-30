@@ -69,9 +69,9 @@ setup／check 保留合法已有 runtime 配置，dev／package 每次覆盖为�
 
 ## 定向验证
 
-check／build／test 可加 `--target harness|desktop|tv|mobile`，默认三个产品工程；`dev`／`package` 接受 `desktop|tv|mobile`，Web 预览用 `ui preview`，harness 不发行。开发中运行改动层的专项检查；批次代码稳定后由一个执行者运行完整 verify，要求见 [ENGINEERING：验收与安全](./ENGINEERING.md#验收与安全)。纯文档调整只检查格式、链接和适用的 OpenSpec，不重跑产品构建。
+check／build／test 可加 `--target harness|desktop|tv|mobile`，省略时会选择四个工程（包括不发行的 Harness）；`dev`／`package` 接受 `desktop|tv|mobile`，Web 预览用 `ui preview`，harness 不发行。开发中运行改动层的专项检查；批次代码稳定后由一个执行者运行完整 verify，要求见 [ENGINEERING：验收与安全](./ENGINEERING.md#验收与安全)。纯文档调整只检查格式、链接和适用的 OpenSpec，不重跑产品构建。
 
-本地预检用 `cargo xtask verify --quick`：默认跑 doctor、格式、lint、契约与依赖检查、发布版本检查和 xtask 单测；加 `--target` 时再跑 workspace Clippy 与对应 NSH 类型检查。它不跑 build 或三端行为套件，不能替代完整 verify。
+本地预检用 `cargo xtask verify --quick`：默认跑 doctor、格式、lint、契约与依赖检查、发布版本检查和 xtask 单测；加 `--target` 时再跑 workspace Clippy 与对应 NSH 类型检查。轻量静态命令和 `verify --plan` 不会加载 UI／TV／发布宿主；需要完整门禁时才由 `xtask-host` 接管。它不跑 build 或三端行为套件，不能替代完整 verify。
 
 [`tooling/README.md`](../tooling/README.md) 按用途列出全部 xtask 子命令、fixture 和真机编排命令；新增子命令必须同步文档。能注册为 `*.test.tsx` 的行为不要新增独立脚本。
 
@@ -117,6 +117,9 @@ TV 套件统一从 `cargo xtask tv <suite>` 进入；suite 为
 - 低内存机器同一时刻只跑一个重任务（模拟器、Gradle、Rust／NSH 全量构建、`cargo xtask verify`、TV 验收套件）；内存充足时可并行构建与模拟器，但同一测试套件和 adb 设备仍串行。
 - 测试期间不开实时 `adb logcat`；失败后用 `adb logcat -d > 文件` 一次性取日志。低内存时设置 `CARGO_BUILD_JOBS=2`、`GRADLE_OPTS='-Dorg.gradle.jvmargs=-Xmx1024m -Dorg.gradle.workers.max=1'`；运行隔离站点或 status Web 测试时再加 `NODE_OPTIONS=--max-old-space-size=1536`。内存充足时按需放宽。
 - 低内存 TV 验收先不启模拟器运行 `cargo xtask package --target tv`，再启动 AVD 跑 instrumentation；中断或失败时清理本轮残留的构建、验收和日志进程。把实际 API／ABI、输入配置、内存条件和限制写进验收记录。
+- Agent 低内存开发可固定使用 `HONGGUO_TASK_JOBS=1 CARGO_BUILD_JOBS=2`。前者限制 `cargo xtask` 在 check／build／test／verify 里同时启动的任务数，后者限制 Cargo 编译线程；未设置前者时，任务调度会复用 `CARGO_BUILD_JOBS` 作为并发上限。这样可以避免四个 NSH 任务和多个 Cargo 编译器同时占满内存，代价是耗时增加。
+- `cargo xtask` 也提供统一的调度档位：`cargo xtask --profile low-memory verify --target desktop` 固定单任务低内存模式，`--profile balanced` 默认最多两个任务，`--profile throughput` 放开任务并发。`--jobs N` 可覆盖任务数；`HONGGUO_TASK_RESOURCE_UNITS` 可进一步限制资源权重，设备任务权重高于编译任务。
+- 一轮变更只做一次完整门禁：开发阶段用 `cargo xtask verify --quick --target <target>` 和定向行为测试，提交前让正常 `pre-push` 执行完整 `cargo xtask verify`。不要在推送前再手动重复一遍完整 verify；PR／合并由远端 required checks 复用同一提交的结果。
 
 ## 发行与迁移对照
 
