@@ -17,7 +17,7 @@ export {
 export { Logo } from './branding';
 export { SafeFrame, safeFrameInsets, type SafeFrameProps } from './safe-frame';
 export { textLineHeight, textSize, textWeight } from './typography';
-export { ContentArrival, Controls } from './layout';
+export { ContentArrival, Controls, DelayedReveal, SLOW_REVEAL_DELAY } from './layout';
 export { SearchInput, type SearchInputProps } from './search-input';
 export { CardControl, CardControls, CardRoot } from './card-controls';
 export { SearchPicker, SearchSuggestionRow } from './search-picker';

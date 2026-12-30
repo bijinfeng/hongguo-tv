@@ -1,6 +1,15 @@
 import { Icon } from 'nsh-icon';
 import { ChevronDown, ChevronRight, Heart, ImageOff, Play } from 'nsh-icon-lucide';
-import { Image, type JSX, linkedSignal, reduceMotion, View, type ViewStyle } from 'nsh';
+import {
+  Image,
+  type ImageAsset,
+  type JSX,
+  linkedSignal,
+  reduceMotion,
+  Text,
+  View,
+  type ViewStyle,
+} from 'nsh';
 import { CardRoot } from '../card-controls';
 import {
   MOBILE_ICON,
@@ -11,7 +20,7 @@ import {
 } from './foundation';
 import { MobileButton, MobileTextButton } from './button';
 import { MobileProgressBar } from './controls';
-import { MobileText } from './text';
+import { MobileText, mobileTextStyle } from './text';
 
 /** Cover image with an honest failure fallback; radius and aspect stay caller-owned. */
 export function MobileCover(props: {
@@ -656,25 +665,77 @@ export function MobileAccountCard(props: {
   );
 }
 
-/** Page brand mark: accent gradient tile with the play glyph and the serif wordmark. */
-export function MobileBrand(props: { name: string; testID?: string }) {
+const MOBILE_BRAND_MARK = 34;
+const MOBILE_BRAND_MARK_LAUNCH = 64;
+const MOBILE_BRAND_GAP = 9;
+const MOBILE_BRAND_GAP_LAUNCH = 14;
+const MOBILE_BRAND_WORDMARK_LAUNCH = 30;
+const MOBILE_BRAND_WORDMARK_LINE_LAUNCH = 36;
+
+/**
+ * Mobile brand lockup: the default row uses the accent tile; the launch stack uses the
+ * approved app bitmap and a larger serif wordmark.
+ */
+export function MobileBrand(props: {
+  name: string;
+  mark?: ImageAsset;
+  size?: 'default' | 'launch';
+  orientation?: 'row' | 'stack';
+  testID?: string;
+}) {
+  const launch = () => props.size === 'launch';
+  const stacked = () => props.orientation === 'stack';
+  const markSize = () => launch() ? MOBILE_BRAND_MARK_LAUNCH : MOBILE_BRAND_MARK;
+  const wordmarkStyle = () => {
+    const base = mobileTextStyle('brand');
+    return launch()
+      ? {
+        ...base,
+        fontSize: MOBILE_BRAND_WORDMARK_LAUNCH,
+        lineHeight: MOBILE_BRAND_WORDMARK_LINE_LAUNCH,
+      }
+      : base;
+  };
   return (
-    <View testID={props.testID} class='flex-row items-center' style={{ gap: 9 }}>
-      <View
-        class='items-center justify-center'
-        style={{
-          width: 34,
-          height: 34,
-          borderRadius: MOBILE_RADIUS.brand,
-          backgroundImage: `linear-gradient(145deg, ${mobileColor('mobile-brand-start')} 0%, ${
-            mobileColor('mobile-brand-end')
-          } 100%)`,
-          boxShadow: [{ x: 0, y: 8, blur: 18, spread: -8, color: mobileColor('mobile-brand-end') }],
-        }}
-      >
-        <Icon icon={Play} size={17} class='text-primary-foreground' />
+    <View
+      testID={props.testID}
+      class={stacked() ? 'items-center' : 'flex-row items-center'}
+      style={{ gap: stacked() ? MOBILE_BRAND_GAP_LAUNCH : MOBILE_BRAND_GAP }}
+    >
+      <View accessibilityElementsHidden class='shrink-0'>
+        <If
+          when={!!props.mark}
+          else={
+            <View
+              class='items-center justify-center'
+              style={{
+                width: markSize(),
+                height: markSize(),
+                borderRadius: launch() ? MOBILE_RADIUS.card : MOBILE_RADIUS.brand,
+                backgroundImage: `linear-gradient(145deg, ${
+                  mobileColor('mobile-brand-start')
+                } 0%, ${mobileColor('mobile-brand-end')} 100%)`,
+                boxShadow: [{
+                  x: 0,
+                  y: 8,
+                  blur: 18,
+                  spread: -8,
+                  color: mobileColor('mobile-brand-end'),
+                }],
+              }}
+            >
+              <Icon
+                icon={Play}
+                size={launch() ? MOBILE_ICON.xxl : 17}
+                class='text-primary-foreground'
+              />
+            </View>
+          }
+        >
+          <Image src={props.mark!} style={{ width: markSize(), height: markSize() }} />
+        </If>
       </View>
-      <MobileText role='brand'>{props.name}</MobileText>
+      <Text style={wordmarkStyle()}>{props.name}</Text>
     </View>
   );
 }

@@ -1,4 +1,5 @@
 /** Mobile product UI layer: neutral desktop palette with liquid-glass building blocks. */
+export { ContentArrival, DelayedReveal, SLOW_REVEAL_DELAY, StatusArrival } from '../layout';
 export * from './foundation';
 export * from './text';
 export * from './button';

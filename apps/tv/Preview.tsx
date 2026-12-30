@@ -77,7 +77,7 @@ mount(() => {
     case 'library-lifecycle':
       return <LibraryLifecycleFixture />;
     case 'native-startup':
-      return <NativeStartupFixture logoMark={logoMark} />;
+      return <NativeStartupFixture logoMark={logoMark} target='tv' />;
     case 'rankings':
       return <RankingsStateFixture />;
     case 'updates':
