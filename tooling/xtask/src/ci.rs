@@ -30,6 +30,7 @@ pub struct Selection {
     pub android: bool,
     pub security: bool,
     pub ui: bool,
+    pub status_web: bool,
 }
 
 impl Selection {
@@ -42,6 +43,7 @@ impl Selection {
         android: true,
         security: true,
         ui: true,
+        status_web: true,
     };
     pub const NONE: Self = Self {
         rust: false,
@@ -52,6 +54,7 @@ impl Selection {
         android: false,
         security: false,
         ui: false,
+        status_web: false,
     };
 
     pub fn merge(self, other: Self) -> Self {
@@ -64,6 +67,7 @@ impl Selection {
             android: self.android || other.android,
             security: self.security || other.security,
             ui: self.ui || other.ui,
+            status_web: self.status_web || other.status_web,
         }
     }
 }
@@ -177,6 +181,10 @@ fn is_rust_service_source(path: &str) -> bool {
         || path == "services/status/Cargo.toml"
 }
 
+fn is_status_web_test(path: &str) -> bool {
+    path.starts_with("services/status/web/test/")
+}
+
 fn is_shared_ui(path: &str) -> bool {
     path.starts_with("packages/ui/src/")
         || path.starts_with("packages/ui/dev/")
@@ -246,6 +254,12 @@ pub fn classify(path: &str) -> Option<Selection> {
     if is_shared_ci_action(&normalized) {
         return None;
     }
+    if is_status_web_test(&normalized) {
+        return Some(Selection {
+            status_web: true,
+            ..Selection::NONE
+        });
+    }
     if is_github_aux(&normalized)
         || is_fast_process(&normalized)
         || normalized == "product-version.json"
@@ -262,11 +276,15 @@ pub fn classify(path: &str) -> Option<Selection> {
         return Some(Selection {
             rust: true,
             security: true,
+            status_web: normalized.starts_with("services/status/"),
             ..Selection::NONE
         });
     }
     if normalized.starts_with("services/status/") {
-        return Some(Selection::NONE);
+        return Some(Selection {
+            status_web: true,
+            ..Selection::NONE
+        });
     }
     if normalized.starts_with("apps/mobile/")
         || normalized.starts_with("packages/ui/src/mobile/")
@@ -417,11 +435,14 @@ pub fn classify_reason(path: &str) -> Reason {
     if normalized.starts_with("apps/desktop/native/") || normalized.starts_with("apps/tv/native/") {
         return reason("shared", "Rust workspace member");
     }
+    if is_status_web_test(&normalized) {
+        return reason("status-web", "isolated status Web test");
+    }
     if is_rust_service_source(&normalized) {
         return reason("rust", "standalone Rust service");
     }
     if normalized.starts_with("services/status/") {
-        return reason("checks-only", "service docs, env or deployment files");
+        return reason("status-web", "status service or Web input");
     }
     if normalized.starts_with("apps/mobile/")
         || normalized.starts_with("packages/ui/src/mobile/")
@@ -664,6 +685,7 @@ fn jobs(args: CiJobsArgs) -> Result<()> {
         ("android", selection.android.to_string()),
         ("security", selection.security.to_string()),
         ("ui", selection.ui.to_string()),
+        ("status_web", selection.status_web.to_string()),
         ("entry", entry.clone()),
     ];
     if let Ok(file) = env::var("GITHUB_OUTPUT") {
@@ -685,6 +707,7 @@ fn jobs(args: CiJobsArgs) -> Result<()> {
         "android": selection.android,
         "security": selection.security,
         "ui": selection.ui,
+        "status_web": selection.status_web,
         "entry": entry_matrix(selection, event.as_deref()),
         "paths": paths,
         "reasons": reasons,
@@ -718,11 +741,9 @@ pub fn evaluate_gate(input: &GateInput) -> Result<()> {
             .and_then(Value::as_bool)
             .unwrap_or_else(|| selection.get(name).and_then(Value::as_str) == Some("true"))
     };
-    for always in ["checks", "status-web"] {
-        let actual = result(always)?;
-        if actual != "success" {
-            bail!("{always} must succeed, found {actual}");
-        }
+    let checks = result("checks")?;
+    if checks != "success" {
+        bail!("checks must succeed, found {checks}");
     }
     let queue = result("macos-queue")?;
     if !matches!(queue, "success" | "skipped") {
@@ -731,12 +752,19 @@ pub fn evaluate_gate(input: &GateInput) -> Result<()> {
     if input.macos_skipped && queue != "success" {
         bail!("macos-queue reported a skip without succeeding, found {queue}");
     }
-    for scoped in ["rust", "workspace", "android", "ui", "mobile"] {
+    for (scoped, selection_name) in [
+        ("rust", "rust"),
+        ("workspace", "workspace"),
+        ("android", "android"),
+        ("ui", "ui"),
+        ("mobile", "mobile"),
+        ("status-web", "status_web"),
+    ] {
         let needed = match scoped {
             // The supply-chain policy runs inside `workspace` now; keep `security` in the
             // condition so a future classifier that selects it without `rust` still runs it.
             "workspace" => selected("rust") || selected("security"),
-            _ => selected(scoped),
+            _ => selected(selection_name),
         };
         let expected = if needed { "success" } else { "skipped" };
         let actual = result(scoped)?;
@@ -834,6 +862,7 @@ mod tests {
             "android": "true",
             "security": "true",
             "ui": "true",
+            "status_web": "true",
             "entry": "{\"include\":[{\"target\":\"desktop\",\"os\":\"macos-15\"}]}"
         })
     }
@@ -848,6 +877,7 @@ mod tests {
             "android": "false",
             "security": "false",
             "ui": "false",
+            "status_web": "false",
             "entry": ""
         })
     }
@@ -984,6 +1014,22 @@ mod tests {
             Some(Selection {
                 rust: true,
                 security: true,
+                ..Selection::NONE
+            })
+        );
+        assert_eq!(
+            classify("services/status/web/status.js"),
+            Some(Selection {
+                rust: true,
+                security: true,
+                status_web: true,
+                ..Selection::NONE
+            })
+        );
+        assert_eq!(
+            classify("services/status/web/test/index.mjs"),
+            Some(Selection {
+                status_web: true,
                 ..Selection::NONE
             })
         );
@@ -1337,6 +1383,7 @@ mod tests {
             "android",
             "ui",
             "mobile",
+            "status-web",
         ] {
             results.insert(job.to_string(), "skipped".to_string());
         }
@@ -1410,10 +1457,11 @@ mod tests {
             "android": "true",
             "security": "false",
             "ui": "false",
+            "status_web": "false",
             "entry": ""
         });
         let mut results = passed();
-        for job in ["rust", "workspace", "entry", "ui", "mobile"] {
+        for job in ["rust", "workspace", "entry", "ui", "mobile", "status-web"] {
             results.insert(job.to_string(), "skipped".to_string());
         }
         evaluate_gate(&GateInput {
@@ -1438,7 +1486,7 @@ mod tests {
         let mut selection = docs();
         selection["mobile"] = json!("true");
         let mut results = passed();
-        for job in ["rust", "workspace", "entry", "android", "ui"] {
+        for job in ["rust", "workspace", "entry", "android", "ui", "status-web"] {
             results.insert(job.to_string(), "skipped".to_string());
         }
         evaluate_gate(&GateInput {
@@ -1476,10 +1524,11 @@ mod tests {
             "android": "false",
             "security": "true",
             "ui": "false",
+            "status_web": "false",
             "entry": ""
         });
         let mut results = passed();
-        for job in ["rust", "entry", "android", "ui", "mobile"] {
+        for job in ["rust", "entry", "android", "ui", "mobile", "status-web"] {
             results.insert(job.to_string(), "skipped".to_string());
         }
         evaluate_gate(&GateInput {

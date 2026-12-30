@@ -92,6 +92,7 @@ jobs:
       android: ${{ steps.select.outputs.android }}
       security: ${{ steps.select.outputs.security }}
       ui: ${{ steps.select.outputs.ui }}
+      status_web: ${{ steps.select.outputs.status_web }}
       entry: ${{ steps.select.outputs.entry }}
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -542,6 +543,8 @@ jobs:
       - run: cargo xtask ui test --target mobile
   status-web:
     name: Status Web UI tests
+    needs: [checks]
+    if: needs.checks.outputs.status_web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

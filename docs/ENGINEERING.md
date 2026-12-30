@@ -118,6 +118,7 @@ macOS 使用 Xcode CLT／SDK 与签名工具；Windows 使用匹配的 MSVC／SD
 CI 由 `.github/workflows/` 和 `cargo xtask ci jobs`／`cargo xtask ci gate` 实现。原则：
 
 - 只有可证明无产品影响的路径（`docs/`、`design/`、`openspec/`、`upstream/`、根级声明文档）跳过产品构建；其他变更按范围触发，无法判定时回退完整矩阵。
+- `services/status` 的独立 Web runner 只在 status 服务或 Web 测试变化时运行；状态服务源码仍同时进入 Rust workspace 门禁。
 - `required` 同时校验两个方向：应跑的 job 必须成功，不适用 job 必须 skipped；实际跑了但 scope 判定不需要也算失败。
 - PR 的 macOS runner 若在 `MACOS_QUEUE_TIMEOUT_SECONDS`（默认 600 秒）内仍未分配，`macos-queue` 会取消该矩阵行并显式记为跳过；`required` 只接受这种带标记的取消，其他 entry 失败仍阻塞。
 - 已接通并验收的目标才宣称受支持；支持目标失败不能用 allow-failure。新增目标先完成工作流和验收，再加入矩阵。

@@ -55,6 +55,7 @@
 - pre-push 改为 `verify --quick`，完整 build、workspace test 和 UI 矩阵只由远端 required checks 运行一次。
 - Android CI 复用 `package --target tv` 已完成的 `assembleDebug`／`lintDebug`，后续 Gradle 步骤只补 `assembleDebugAndroidTest`。
 - macOS desktop entry 保留宿主行为测试，生产 `nsh check`／`nsh build` 由 UI job 独占，避免两个 job 重复编译。
+- `status-web` 由 `ci jobs` 按 `services/status` 变更选择；应用或文档 PR 不再启动独立 Node runner。
 
 ## 开发到合并链路
 
