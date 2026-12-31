@@ -940,16 +940,64 @@ fn suite_args(
     args
 }
 
+// Mobile pure business state stays headless; rendered suites use Web.
+fn suite_groups<'a>(suites: &[&'a str], web: bool) -> Vec<(bool, Vec<&'a str>)> {
+    let (headless, browser): (Vec<_>, Vec<_>) = suites
+        .iter()
+        .copied()
+        .partition(|suite| !web || *suite == "SharedBusiness");
+    [(false, headless), (true, browser)]
+        .into_iter()
+        .filter(|(_, suites)| !suites.is_empty())
+        .collect()
+}
+
+// Command planning is kept pure so orchestration can be tested without starting NSH.
+fn suite_commands(
+    suites: &[&str],
+    web: bool,
+    browser: Option<&SelectedBrowser>,
+    filter: Option<&str>,
+    jobs: Option<usize>,
+) -> Vec<Vec<String>> {
+    suite_groups(suites, web)
+        .into_iter()
+        .map(|(web, suites)| {
+            let mut args = suite_args(suites[0], web, browser, filter, jobs);
+            args.splice(
+                2..2,
+                suites[1..].iter().map(|suite| format!("{suite}.test.tsx")),
+            );
+            args
+        })
+        .collect()
+}
+
+fn suite_records(suites: &[&str], web: bool, passed: bool) -> Vec<Value> {
+    // NSH's exit status is aggregate within this host group, not across the product.
+    suites.iter().map(|suite| json!({
+        "suite": suite,
+        "host": if web { "web" } else { "headless" },
+        "passed": passed,
+        "input": if web { "trusted browser pointer" } else { "test API" },
+        "data": if *suite == "SharedBusiness" { "pure state and explicit boundary fixtures" } else { "real Rust API and explicit boundary fixtures" },
+    })).collect()
+}
+
+fn suite_failure(product: Target, suites: &[&str], error: &anyhow::Error) -> String {
+    format!(
+        "{}/[{}] (combined NSH run): {error:#}",
+        product.as_str(),
+        suites.join(", ")
+    )
+}
+
 fn prepare_run_data(data_dir: &Path) -> Result<()> {
     if data_dir.exists() {
         fs::remove_dir_all(data_dir)
             .with_context(|| format!("cannot clear {}", data_dir.display()))?;
     }
     fs::create_dir_all(data_dir).with_context(|| format!("cannot create {}", data_dir.display()))
-}
-
-fn suite_uses_web(product: Target, suite: &str) -> bool {
-    product == Target::Mobile && suite != "SharedBusiness"
 }
 
 fn tests(args: UiTestArgs) -> Result<()> {
@@ -993,30 +1041,38 @@ fn tests(args: UiTestArgs) -> Result<()> {
             write_text(&project.join(format!("{suite}.test.tsx")), source)?;
         }
         let mut product_failures = Vec::new();
+        let suites = entries
+            .iter()
+            .map(|(suite, _)| suite.as_str())
+            .collect::<Vec<_>>();
         let mut suite_results = Vec::new();
-        for (suite, _) in &entries {
-            if let Ok(Some(status)) = api.child.try_wait() {
-                bail!("Rust API stopped unexpectedly ({status})");
-            }
-            let uses_web = suite_uses_web(product, suite);
+        for (uses_web, group_suites) in suite_groups(&suites, product == Target::Mobile) {
             let environment = if uses_web {
                 web.as_ref().expect("mobile Web environment")
             } else {
                 &headless
             };
-            let values = suite_args(suite, uses_web, None, args.filter.as_deref(), args.jobs);
-            let refs = values.iter().map(String::as_str).collect::<Vec<_>>();
-            let result = run_in(executable("nsh"), &refs, &project, environment);
-            suite_results.push(json!({
-                "suite": suite,
-                "host": if uses_web { "web" } else { "headless" },
-                "passed": result.is_ok(),
-                "input": if uses_web { "trusted browser pointer" } else { "test API" },
-                "data": if suite == "SharedBusiness" { "pure state and explicit boundary fixtures" } else { "real Rust API and explicit boundary fixtures" },
-            }));
-            if let Err(error) = result {
-                product_failures.push(format!("{}/{suite}: {error:#}", product.as_str()));
+            let mut passed = true;
+            for values in suite_commands(
+                &group_suites,
+                uses_web,
+                None,
+                args.filter.as_deref(),
+                args.jobs,
+            ) {
+                let result = (|| {
+                    if let Some(status) = api.child.try_wait()? {
+                        bail!("Rust API stopped unexpectedly ({status})");
+                    }
+                    let refs = values.iter().map(String::as_str).collect::<Vec<_>>();
+                    run_in(executable("nsh"), &refs, &project, environment)
+                })();
+                if let Err(error) = result {
+                    passed = false;
+                    product_failures.push(suite_failure(product, &group_suites, &error));
+                }
             }
+            suite_results.extend(suite_records(&group_suites, uses_web, passed));
         }
         let command = format!(
             "cargo xtask ui test --target {}{}",
@@ -1084,14 +1140,26 @@ fn capture(args: UiCaptureArgs) -> Result<()> {
             write_text(&project.join(format!("{suite}.test.tsx")), source)?;
         }
         let mut product_failures = Vec::new();
-        for (suite, _) in &entries {
-            if let Ok(Some(status)) = api.child.try_wait() {
-                bail!("Rust API stopped unexpectedly ({status})");
-            }
-            let values = suite_args(suite, true, browser.as_ref(), args.filter.as_deref(), None);
-            let refs = values.iter().map(String::as_str).collect::<Vec<_>>();
-            if let Err(error) = run_in(executable("nsh"), &refs, &project, &environment) {
-                product_failures.push(format!("{}/{suite}: {error:#}", product.as_str()));
+        let suites = entries
+            .iter()
+            .map(|(suite, _)| suite.as_str())
+            .collect::<Vec<_>>();
+        for values in suite_commands(
+            &suites,
+            true,
+            browser.as_ref(),
+            args.filter.as_deref(),
+            None,
+        ) {
+            let result = (|| {
+                if let Some(status) = api.child.try_wait()? {
+                    bail!("Rust API stopped unexpectedly ({status})");
+                }
+                let refs = values.iter().map(String::as_str).collect::<Vec<_>>();
+                run_in(executable("nsh"), &refs, &project, &environment)
+            })();
+            if let Err(error) = result {
+                product_failures.push(suite_failure(product, &suites, &error));
             }
         }
         let command = format!(
@@ -1294,10 +1362,13 @@ mod tests {
         assert_eq!(shared.len(), 1);
         assert_eq!(shared[0].0, "SharedBusiness");
         assert!(!shared[0].1.contains("SuitePreview"));
-        assert!(!suite_uses_web(Target::Mobile, "SharedBusiness"));
-        assert!(suite_uses_web(Target::Mobile, "Pages"));
-        assert!(suite_uses_web(Target::Mobile, "LocalizationEn"));
-        assert!(!suite_uses_web(Target::Desktop, "Pages"));
+        assert_eq!(
+            suite_groups(&["Pages", "LocalizationEn", "SharedBusiness"], true),
+            vec![
+                (false, vec!["SharedBusiness"]),
+                (true, vec!["Pages", "LocalizationEn"])
+            ]
+        );
         let preview = preview_test_entry(Target::Mobile, Path::new("/tmp/mobile"));
         assert!(preview.contains("id:mobile-phone-shell"));
         assert!(preview.contains("id:mobile-preview-components"));
@@ -1587,6 +1658,210 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn merged_failures_name_product_and_every_affected_suite() {
+        let message = suite_failure(
+            Target::Tv,
+            &["Business", "Pages"],
+            &anyhow::anyhow!("exit 1"),
+        );
+        assert!(message.contains("tv"), "{message}");
+        assert!(
+            message.contains("Business") && message.contains("Pages"),
+            "{message}"
+        );
+        assert!(message.contains("exit 1"), "{message}");
+    }
+
+    #[test]
+    fn merged_test_commands_keep_all_suites_filter_and_jobs() {
+        let suites = ["Business", "Pages", "LocalizationEn", "SharedBusiness"];
+        let commands = suite_commands(&suites, false, None, Some("a filter"), Some(3));
+        assert_eq!(commands.len(), 1, "one NSH invocation per product");
+        assert_eq!(
+            commands[0],
+            vec![
+                "test",
+                "Business.test.tsx",
+                "Pages.test.tsx",
+                "LocalizationEn.test.tsx",
+                "SharedBusiness.test.tsx",
+                "--jobs",
+                "3",
+                "--filter",
+                "a filter",
+            ]
+        );
+        assert!(suite_commands(&[], false, None, None, None).is_empty());
+    }
+
+    #[test]
+    fn merged_mobile_commands_split_pure_state_from_web_and_only_headless_gets_jobs() {
+        let commands = suite_commands(
+            &["Pages", "LocalizationEn", "SharedBusiness"],
+            true,
+            None,
+            Some("a filter"),
+            Some(3),
+        );
+        assert_eq!(
+            commands.len(),
+            2,
+            "Mobile needs one headless and one Web group"
+        );
+        assert_eq!(
+            commands[0],
+            vec![
+                "test",
+                "SharedBusiness.test.tsx",
+                "--jobs",
+                "3",
+                "--filter",
+                "a filter"
+            ]
+        );
+        assert_eq!(
+            commands[1],
+            vec![
+                "test",
+                "Pages.test.tsx",
+                "LocalizationEn.test.tsx",
+                "--target",
+                "web",
+                "--filter",
+                "a filter"
+            ]
+        );
+    }
+
+    #[test]
+    fn mobile_group_records_and_failures_keep_host_input_and_status_isolated() {
+        let suites = ["Pages", "LocalizationEn", "SharedBusiness"];
+        for failed_web in [false, true] {
+            let mut records = Vec::new();
+            let mut failures = Vec::new();
+            for (web, group_suites) in suite_groups(&suites, true) {
+                let passed = web != failed_web;
+                records.extend(suite_records(&group_suites, web, passed));
+                if !passed {
+                    failures.push(suite_failure(
+                        Target::Mobile,
+                        &group_suites,
+                        &anyhow::anyhow!("exit 1"),
+                    ));
+                }
+            }
+            assert_eq!(records.len(), 3);
+            let business = records
+                .iter()
+                .find(|record| record["suite"] == "SharedBusiness")
+                .unwrap();
+            assert_eq!(business["host"], "headless");
+            assert_eq!(business["input"], "test API");
+            assert_eq!(
+                business["data"],
+                "pure state and explicit boundary fixtures"
+            );
+            assert_eq!(business["passed"], failed_web);
+            for suite in ["Pages", "LocalizationEn"] {
+                let record = records
+                    .iter()
+                    .find(|record| record["suite"] == suite)
+                    .unwrap();
+                assert_eq!(record["host"], "web");
+                assert_eq!(record["input"], "trusted browser pointer");
+                assert_eq!(record["passed"], !failed_web);
+            }
+            assert_eq!(failures.len(), 1);
+            assert!(failures[0].contains("mobile"));
+            assert!(failures[0].contains("exit 1"));
+            assert_eq!(failures[0].contains("SharedBusiness"), !failed_web);
+            assert_eq!(failures[0].contains("Pages"), failed_web);
+            assert_eq!(failures[0].contains("LocalizationEn"), failed_web);
+        }
+    }
+
+    #[test]
+    fn merged_mobile_state_only_command_stays_headless_without_an_empty_web_run() {
+        assert_eq!(
+            suite_commands(&["SharedBusiness"], true, None, None, Some(2)),
+            vec![vec!["test", "SharedBusiness.test.tsx", "--jobs", "2"]]
+        );
+        assert_eq!(
+            suite_commands(&["Pages", "LocalizationEn"], true, None, None, Some(2)),
+            vec![vec![
+                "test",
+                "Pages.test.tsx",
+                "LocalizationEn.test.tsx",
+                "--target",
+                "web"
+            ]]
+        );
+    }
+
+    #[test]
+    fn merged_desktop_tv_commands_keep_one_headless_group_per_product() {
+        for product in [Target::Desktop, Target::Tv] {
+            let mut entries = vec![
+                ("Business".to_string(), business_test_entry(product)),
+                ("Pages".to_string(), pages_test_entry(product)),
+                (
+                    "LocalizationEn".to_string(),
+                    localization_sweep_entry(product, None),
+                ),
+            ];
+            entries.extend(shared_test_entries(product, true));
+            let suites = entries
+                .iter()
+                .map(|(suite, _)| suite.as_str())
+                .collect::<Vec<_>>();
+            let commands = suite_commands(&suites, false, None, Some("layout"), Some(2));
+            assert_eq!(commands.len(), 1, "{product:?} needs one headless group");
+            assert_eq!(commands[0].len(), suites.len() + 5);
+            assert_eq!(
+                &commands[0][commands[0].len() - 4..],
+                ["--jobs", "2", "--filter", "layout"]
+            );
+            assert!(!commands[0].iter().any(|arg| arg == "--target"));
+            for suite in suites {
+                assert!(commands[0].contains(&format!("{suite}.test.tsx")));
+            }
+        }
+    }
+
+    #[test]
+    fn merged_capture_commands_keep_paths_and_explicit_browser() {
+        let browser = SelectedBrowser {
+            executable: "/path/Google Chrome".to_string(),
+            version: "Chrome 1".to_string(),
+        };
+        for product in [Target::Desktop, Target::Tv, Target::Mobile] {
+            let mut entries = sweep_test_entries(product, Path::new("/tmp/capture"));
+            entries.push(("LocalizationEn".into(), String::new()));
+            entries.push(("Preview".into(), String::new()));
+            let suites = entries
+                .iter()
+                .map(|(suite, _)| suite.as_str())
+                .collect::<Vec<_>>();
+            let commands = suite_commands(&suites, true, Some(&browser), Some("capture"), Some(4));
+            assert_eq!(commands.len(), 1, "one Web invocation for {product:?}");
+            let mut expected = vec!["test".to_string()];
+            expected.extend(suites.iter().map(|suite| format!("{suite}.test.tsx")));
+            expected.extend(
+                [
+                    "--target",
+                    "web",
+                    "--browser",
+                    "/path/Google Chrome",
+                    "--filter",
+                    "capture",
+                ]
+                .map(String::from),
+            );
+            assert_eq!(commands[0], expected);
+        }
     }
 
     #[test]

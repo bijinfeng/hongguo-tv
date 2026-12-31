@@ -555,11 +555,25 @@ jobs:
       - uses: ./.github/actions/setup-nsh
         with:
           components: web
+      - name: Identify LLVM archive cache generation
+        id: llvm-cache
+        run: echo "image=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+      # Cache downloads, not /usr or dpkg state. apt still resolves packages from current,
+      # signed indexes and validates downloaded archives, including cache hits.
+      - name: Cache LLVM apt archives
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/llvm-apt/*.deb
+          key: llvm-apt-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.llvm-cache.outputs.image }}-clang-llvm
       - name: Install LLVM and the wasm32 Rust target for WebAssembly builds
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/llvm-apt"
           sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes clang llvm
+          sudo apt-get -o Dir::Cache::archives="$RUNNER_TEMP/llvm-apt" \
+            -o APT::Keep-Downloaded-Packages=true \
+            -o Binary::apt::APT::Keep-Downloaded-Packages=true \
+            install --no-install-recommends --yes clang llvm
           rustup target add wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:

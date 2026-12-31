@@ -353,7 +353,10 @@ fn check_site_contract(path: &Path, document: &Value, failures: &mut Vec<String>
     text.push_str(&runs.join("\n"));
     let source = fs::read_to_string(path)?;
     for forbidden in ["pnpm-workspace.yaml", "pnpm-lock.yaml"] {
-        if source.contains(forbidden) {
+        // Site-local cache inputs are allowed; bare/root references must still be rejected,
+        // including when the workflow also contains a valid site-local reference.
+        let without_site_paths = source.replace(&format!("apps/site/{forbidden}"), "");
+        if without_site_paths.contains(forbidden) {
             failures.push(format!(
                 "{}: site workflow must not depend on root `{forbidden}`",
                 path.display()
@@ -498,6 +501,46 @@ mod tests {
         ));
         assert!(!is_pinned_uses("actions/checkout@v6"));
         assert!(!is_pinned_uses("actions/checkout"));
+    }
+
+    fn site_contract_failures(reference: &str) -> Vec<String> {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("site.yml");
+        let source = format!(
+            "jobs:\n  build:\n    steps:\n      - run: cd apps/site && pnpm fetch:releases && pnpm check && pnpm test && pnpm build\n      - with:\n          cache-dependency-path: {reference}\n"
+        );
+        fs::write(&path, &source).unwrap();
+        let document = serde_saphyr::from_str(&source).unwrap();
+        let mut failures = Vec::new();
+        check_site_contract(&path, &document, &mut failures).unwrap();
+        failures
+    }
+
+    #[test]
+    fn site_contract_allows_site_scoped_dependency_cache_inputs() {
+        for reference in ["apps/site/pnpm-lock.yaml", "apps/site/pnpm-workspace.yaml"] {
+            let failures = site_contract_failures(reference);
+            assert!(failures.is_empty(), "{reference}: {failures:?}");
+        }
+    }
+
+    #[test]
+    fn site_contract_still_rejects_root_dependency_cache_inputs() {
+        for reference in [
+            "pnpm-lock.yaml",
+            "./pnpm-lock.yaml",
+            "$GITHUB_WORKSPACE/pnpm-lock.yaml",
+            "pnpm-workspace.yaml",
+            "apps/site/pnpm-lock.yaml,pnpm-lock.yaml",
+        ] {
+            let failures = site_contract_failures(reference);
+            assert!(
+                failures
+                    .iter()
+                    .any(|failure| failure.contains("must not depend on root")),
+                "{reference}: {failures:?}"
+            );
+        }
     }
 
     #[test]
