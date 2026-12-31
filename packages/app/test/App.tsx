@@ -132,6 +132,24 @@ export function registerBrowsingTests(
    * TV page no longer draws, and would have passed while the page showed nothing paging at all.
    */
   const episodeRange = () => (target === 'tv' ? 'id:episode-range-0' : 'id:episode-range');
+  if (target === 'tv') {
+    shared('TV back returns from detail to the active browse source', async () => {
+      const app = await open(entry, {
+        width: 1920,
+        height: 1080,
+        platform: 'macos',
+        network: { '*': fixture, 'POST *': fixture },
+      });
+      await app.press('id:nav-search');
+      await app.type('id:search-input', '重生');
+      await app.submit('id:search-input');
+      await app.press('id:drama-123');
+      await app.waitFor('开始观看');
+      await app.back();
+      await app.waitFor('id:search-input');
+      app.dispose();
+    });
+  }
   registerLibraryFavoritesTests(target, entry, mode);
   registerFollowingTests(target, entry, mode);
   registerReservationTests(target, entry, mode);

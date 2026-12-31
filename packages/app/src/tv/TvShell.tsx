@@ -28,7 +28,10 @@ export function TvShell(props: { store: Store; logoMark: ImageAsset; updates?: U
   });
   // The Web runtime does not expose native back listeners.
   if (typeof BackHandler?.on === 'function') {
-    cleanup(BackHandler.on('press', () => props.store.handleCalendarBack()));
+    cleanup(BackHandler.on('press', () => {
+      props.store.back();
+      return true;
+    }));
   }
   return (
     <View class='flex-1'>
