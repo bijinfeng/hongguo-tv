@@ -636,7 +636,7 @@ first row take its place:
 - reserve the native window controls' room with `titleBar()` / `title_bar()` (`left` for macOS's traffic lights,
   `right` for the Windows and Linux buttons) instead of hard-coded padding, and keep the bar's height from that API;
 - keep panels over the window clear of those buttons too: a side sheet starts below the title bar on the side that has
-  them ([Sheet](../elements/sheet.md#the-window-buttons)), so its close button never lies under the window's;
+  them ([Sheet](https://nsh.dev/elements/sheet.md#the-window-buttons)), so its close button never lies under the window's;
 - put real content in it: the sidebar's brand or navigation toggle, the page title, search, primary actions — not a
   second, empty header under the bar;
 - mark the bar's background `.window_drag(true)` and give interactive children `.window_drag(false)`; keep the

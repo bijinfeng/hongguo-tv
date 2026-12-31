@@ -94,6 +94,7 @@ import {
   Input,
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   type InputRef,
   Label,
   Popover,
