@@ -25,7 +25,7 @@
 | Component | TSX | Rust | Description |
 |---|---|---|---|
 | `Breadcrumb` | `<Breadcrumb>` | `breadcrumb()` | The navigation landmark around the trail |
-| `BreadcrumbList` | `<BreadcrumbList>` | `breadcrumb_list()` | The row of items and separators; wraps when too long |
+| `BreadcrumbList` | `<BreadcrumbList>` | `breadcrumb_list()` | The row of items and separators; wraps between them when too long |
 | `BreadcrumbItem` | `<BreadcrumbItem>` | `breadcrumb_item()` | One level: a link, the page, an ellipsis, or one of them with a menu |
 | `BreadcrumbLink` | `<BreadcrumbLink>` | `breadcrumb_link()` | A link to an ancestor level |
 | `BreadcrumbPage` | `<BreadcrumbPage>` | `breadcrumb_page()` | The current page: not a press target, announced as the current page |
@@ -56,6 +56,17 @@ Every part takes `class` and `style` (its root, merged last). No variants, no si
 
 `accessibilityLabel`, `accessibilityHint`, `testID` and the other host props reach the link (R1).
 
+As the `trigger` of an overlay (`DropdownMenu`, `Popover`, `Dialog`, ...) a press or a key opens or closes it, beside
+`onPress`, and the link keeps its hover color while it is open. What it is depends on `href`, read when it is made:
+
+| `href` | It is | A press |
+|---|---|---|
+| Left out: a level that opens a menu of the pages beside it | A `button` for screen readers, announced as opening a popup, expanded or not; the arrow cursor | Opens the overlay |
+| Given | The `link` it is elsewhere, with its hint and its hand | Goes there (`onOpen`) and opens the overlay |
+
+So leave out `href` where the press is the menu's. On desktops a `HoverCard`, which the pointer opens, takes no press:
+a link with `href` there only goes to its place.
+
 ### `BreadcrumbLink` events
 
 | TSX | Rust (`BreadcrumbLinkEvent`) | Payload | When |
@@ -65,7 +76,7 @@ Every part takes `class` and `style` (its root, merged last). No variants, no si
 
 ### `BreadcrumbPage` props
 
-`class`, `style` and `children`: the page's name. Not pressable, not a focus stop.
+`class`, `style` and `children` (string, elements): the page's name. Not pressable, not a focus stop.
 
 ### `BreadcrumbSeparator` props
 
@@ -99,7 +110,7 @@ TSX:
 import { Text } from "nsh";
 import {
   Breadcrumb, BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage,
-  BreadcrumbSeparator, Button, DropdownMenu, DropdownMenuItem,
+  BreadcrumbSeparator, Button, DropdownMenu, DropdownMenuItem, Icon,
 } from "nsh-ui";
 
 <Breadcrumb>
@@ -130,6 +141,21 @@ import {
     </BreadcrumbItem>
   </BreadcrumbList>
 </Breadcrumb>
+
+// A level that opens a menu of the pages beside it: no `href`.
+<BreadcrumbItem>
+  <DropdownMenu
+    trigger={
+      <BreadcrumbLink>
+        Components
+        <Icon name="chevron-down" />
+      </BreadcrumbLink>
+    }
+  >
+    <DropdownMenuItem onSelect={() => router.go("/docs/themes")}>Themes</DropdownMenuItem>
+    <DropdownMenuItem onSelect={() => router.go("/docs/guides")}>Guides</DropdownMenuItem>
+  </DropdownMenu>
+</BreadcrumbItem>
 
 // Another separator.
 <BreadcrumbSeparator><Text>/</Text></BreadcrumbSeparator>

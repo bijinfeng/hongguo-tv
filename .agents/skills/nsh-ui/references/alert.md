@@ -36,12 +36,13 @@
 | `icon` | `icon` | `IconName \| null` | — | An icon at its start, beside the title (the library's names: `"info"`, `"circle-check"`, `"triangle-alert"`, `"octagon-x"`, …), in the variant's icon color; decorative (hidden from screen readers) |
 | `role` | `role` | `AccessibilityRole \| null` | `"alert"` | What it is for screen readers, and so how they hear it as it shows (ARIA's implied live regions): `"alert"` at once (an assertive live region); `"summary"` (ARIA's `status`) once the user is idle (a polite one); any other role, `"none"` among them, not by itself (no live region), read where the reader reaches it. As `FieldError`'s (R2); declared because the component sets its own root's role, which a host `role` does not override |
 | `iconClass` / `iconStyle` | `icon_class` / `icon_style` | `string` / `StyleProp<ViewStyle>` | — | The `icon` part: the icon's `svg` |
-| `children` | `.child(..)` | `AlertTitle`, `AlertDescription`, `AlertAction` | | Its parts, in any order |
+| `children` | `.child(..)` | `AlertTitle`, `AlertDescription`, `AlertAction`, string, elements | | Its parts, in any order |
 | `class` / `style` | `class` / `style` | | | The root |
 
 No events, no controlled values, no ref. Every part is optional, `AlertTitle` at most once. The parts are the alert's
 children; anything else (the app's own text, a list) goes inside `AlertDescription`; placed beside the parts, it goes
-in the text's column, under them, in the alert's text styles but without the description's color.
+in the text's column, under them, in the alert's text styles but without the description's color. A string there or in
+`AlertAction` shows as the same words in a `Text` do (conventions.md, "Strings in a container").
 
 ### Parts
 

@@ -51,6 +51,10 @@ fn fixture_tools() -> (tempfile::TempDir, PathBuf) {
 fn wrong_nsh_version_prevents_check_build_and_mixed_test_from_running_cargo() {
     let (directory, tool_dir) = fixture_tools();
     let log = directory.path().join("cargo.log");
+    let expected_version =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.nsh-version"))
+            .expect("repository NSH version");
+    let expected_error = format!("Expected NSH {}", expected_version.trim());
     for args in [
         ["check", "--target", "desktop"].as_slice(),
         ["build", "--target", "desktop"].as_slice(),
@@ -60,7 +64,7 @@ fn wrong_nsh_version_prevents_check_build_and_mixed_test_from_running_cargo() {
         assert!(!output.status.success(), "{args:?} unexpectedly passed");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains("Expected NSH 0.11.1"),
+            stderr.contains(&expected_error),
             "{args:?} failed for the wrong reason: {stderr}"
         );
         assert!(

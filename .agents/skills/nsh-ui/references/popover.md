@@ -34,7 +34,8 @@
 
 | TSX | Rust | Type | Default | Description |
 |---|---|---|---|---|
-| `trigger` | `trigger` | element (slot) | — | What opens it and what it is placed against |
+| `trigger` | `trigger` | element (slot) | — | What opens it, and what it is placed against without an `anchor` |
+| `anchor` | `anchor` | `ViewRef \| null` / `Option<ElementTarget>` | — | An element elsewhere to place it against, in place of the trigger ("Another anchor"). `nsh/base`'s |
 | `open` | `open` | `boolean?` | uncontrolled | Controlled open state |
 | `defaultOpen` | `default_open` | `boolean` | `false` | Open at first, while `open` is not set |
 | `placement` | `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` (`Placement`) | `"bottom"` | The side of the trigger (the side); flipped when only the other side has room |
@@ -42,11 +43,28 @@
 | `closeOnEscape` | `close_on_escape` | `boolean` | `true` | Escape and back close it; `onCancel` hears them either way |
 | `closeOnPressOutside` | `close_on_press_outside` | `boolean` | `true` | A press outside closes it; `onCancel` hears it either way |
 | `class` / `style` | `class` / `style` | | | The panel (the popup's box), merged after its own look (see "Implementation") |
-| `children` | `.child(..)` | elements | — | The content, made on each opening |
+| `children` | `.child(..)` | string, elements | — | The content, made on each opening. A string shows as the same words in a `Text` do (conventions.md, "Strings in a container") |
 
 `offset` and `margin` are not props: they are the `popover-offset` (4) and `popover-margin`
 (4) tokens, the same across an app (as `Tooltip`'s). `popupStartingClass` / `popupEndingClass` are not exposed: the
 motion is the library's look (`popover-animate: 0` turns it off).
+
+### Another anchor
+
+`anchor` is for a popover that lines up with something other than what opens it: a button inside a field whose panel
+goes along the whole field, or no `trigger` at all, the app setting `open` and choosing the element. It says where the
+popup goes, and nothing else:
+
+- `placement`, `align`, `onPosition` and the motion are then about the anchor.
+- The trigger still opens and closes it, is the one announced as expanded, and takes the focus back.
+- A press on the anchor is a press outside: it closes the popover unless `closeOnPressOutside` is `false`.
+- Without a `trigger` no element takes the focus back as it closes: an app whose popover takes the focus gives it to an
+  element in `onCloseAutoFocus`.
+
+The anchor is in the same root view (the window, or the dialog the popover is in) and stays mounted while the popover
+is open; while the ref names nothing yet, the popover is placed against its trigger. In TSX a ref is a `ViewRef`, or
+for a component with methods its `node` (`anchor={input()?.node}`). In Rust, render the anchor before a popover that is
+open at first.
 
 ### Events
 
@@ -70,8 +88,19 @@ wrapped in a text that takes their styles. The popup is styled by `Popover`'s `c
 TSX:
 
 ```tsx
-import { signal, View } from "nsh";
-import { Button, Input, type InputRef, Label, Popover, PopoverDescription, PopoverHeader, PopoverTitle } from "nsh-ui";
+import { signal, View, type ViewRef } from "nsh";
+import {
+  Button,
+  Input,
+  InputGroup,
+  InputGroupAddon,
+  type InputRef,
+  Label,
+  Popover,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+} from "nsh-ui";
 
 const width = signal<InputRef>(); // read by the Label above it: kept in a signal
 const open = signal(false);
@@ -99,6 +128,24 @@ const open = signal(false);
 >
   …
 </Popover>
+
+// Opened by the button in a field, along the whole field.
+const field = signal<ViewRef | null>(null);
+
+<View ref={(r: ViewRef) => field.set(r)}>
+  <InputGroup>
+    <Input placeholder="Search issues" accessibilityLabel="Search issues" />
+    <InputGroupAddon align="inlineEnd">
+      <Popover
+        anchor={field()}
+        align="start"
+        trigger={<InputGroupButton iconOnly icon="chevron-down" accessibilityLabel="Search options" />}
+      >
+        …
+      </Popover>
+    </InputGroupAddon>
+  </InputGroup>
+</View>
 ```
 
 Rust:

@@ -67,12 +67,12 @@ hongguo-updater = { path = "crates/updater", version = "=0.1.0" }
 hongguo-watch-statistics = { path = "crates/watch-statistics", version = "=0.1.0" }
 libc = "0.2"
 md-5 = "=0.11.0"
-nsh-base = { version = "=0.11.1", default-features = false }
-nsh-core = "=0.11.1"
-nsh-dev = "=0.11.1"
-nsh-engine = { version = "=0.11.1", default-features = false }
-nsh-ui = { git = "https://github.com/native-shell/nsh-ui", rev = "eecc489a88380abb39e5d07a77f4a8a261301714", version = "0.2.0" }
-nsh-updater = "=0.11.1"
+nsh-base = { version = "=0.12.0", default-features = false }
+nsh-core = "=0.12.0"
+nsh-dev = "=0.12.0"
+nsh-engine = { version = "=0.12.0", default-features = false }
+nsh-ui = { git = "https://github.com/native-shell/nsh-ui", rev = "56c326dcb66de77c049fb2a1935a2d46cfc6c845", version = "0.3.0" }
+nsh-updater = "=0.12.0"
 oas3 = "=0.22.0"
 regex = "=1.13.1"
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
@@ -107,3 +107,7 @@ all = "warn"
 lto = "thin"
 codegen-units = 1
 strip = "debuginfo"
+
+# Stripping this proc-macro can produce an invalid Mach-O dylib on macOS.
+[profile.test.package.quickjs-jit-macro]
+strip = "none"

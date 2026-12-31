@@ -46,6 +46,16 @@ library draws the press feedback).
 | `onPress(e)` | `ToggleEvent::Press(PressEvent)`; `.on_press(move \|e: &PressEvent\| ..)` | Pressed, after each `onChange`, with [Button](button.md)'s `PressEvent` (`clickCount`, `pointerType`: `null` from the keyboard, ...). For what a press does besides the value (a toolbar's toggle pressed again) |
 | `onFocus` / `onBlur` | `ToggleEvent::Focus` / `Blur`; `.on_focus(..)` / `.on_blur(..)` | It took the keyboard focus (Tab, or an arrow in its group or toolbar) / lost it |
 
+As the `trigger` of an overlay (`Popover`, `DropdownMenu`, `Dialog`, ...) a press does both: it asks for the next
+value (`onChange`, then `onPress`) and opens or closes the overlay, as a toggle composed with a popover's trigger does
+elsewhere. The value stays the app's: closing the overlay by Escape or a press outside does not change it. For a
+toggle that shows whether its overlay is open, pass the overlay's open state as `pressed`; `onChange` is not needed,
+as the press already asks the overlay to open:
+
+```tsx
+<Popover open={open()} onOpenChange={(e) => open.set(e.open)} trigger={<Toggle pressed={open()}>Details</Toggle>}>…</Popover>
+```
+
 `onPress`, `onFocus` and `onBlur` are heard on the root, as Button's (button.md, NSH gaps G4). A
 `ToggleGroupItem` reports none of them: its group reports the value. A toggle's state is `pressed`, so it has no
 `selected`, `expanded` or `role` prop (`nsh/base`'s `Toggle` is a toggle button for screen readers).

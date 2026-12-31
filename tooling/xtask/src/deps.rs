@@ -10,8 +10,8 @@ use crate::tool_manifest::tools_manifest;
 
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 const NSH_UI_REPO: &str = "https://github.com/native-shell/nsh-ui";
-const NSH_UI_REV: &str = "eecc489a88380abb39e5d07a77f4a8a261301714";
-const NSH_UI_VERSION: &str = "0.2.0";
+const NSH_UI_REV: &str = "56c326dcb66de77c049fb2a1935a2d46cfc6c845";
+const NSH_UI_VERSION: &str = "0.3.0";
 const REVIEWED_ICON_VERSION: &str = "0.2.6";
 const REVIEWED_ICON_CHECKSUMS: [(&str, &str); 2] = [
     (

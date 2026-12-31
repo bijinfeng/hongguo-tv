@@ -43,7 +43,7 @@
 |---|---|---|---|---|
 | `variant` | `variant` | `"default"` \| `"outline"` \| `"muted"` (`ItemVariant`) | `"default"` | How it is drawn: `default` no edge and no fill; `outline` an edge; `muted` a faint fill (Variants) |
 | `size` | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` (`Size`) | `"md"` | Its padding, the gap between its parts, its text and its icons (Sizes) |
-| `children` | `.child(..)` | element | | Its parts |
+| `children` | `.child(..)` | string, elements | | Its parts |
 | `class` / `style` | `class` / `style` | | | The row |
 
 ### `ItemMedia`'s props
@@ -51,10 +51,13 @@
 | TSX | Rust | Type | Default | Description |
 |---|---|---|---|---|
 | `variant` | `variant` | `"default"` \| `"icon"` \| `"image"` (`ItemMediaVariant`) | `"default"` | How the media is drawn: `default` its content as it is; `icon` an icon in a bordered, tinted square; `image` an image cut to a square (Variants) |
-| `children` | `.child(..)` | element | | An `Icon`, an `Avatar`, an `Image` (with `class="size-full"`) |
+| `children` | `.child(..)` | string, elements | | An `Icon`, an `Avatar`, an `Image` (with `class="size-full"`) |
 | `class` / `style` | `class` / `style` | | | The media's box (the square with `icon` and `image`) |
 
 No events, no controlled values, no ref. Every part is optional; the order is the children's order.
+
+A string placed directly in `Item` or a part shows as the same words in a `Text` do, and wraps in the row where it is
+long (conventions.md, "Strings in a container"); not in `ItemGroup`, a list whose children are its items.
 
 ### Parts
 

@@ -176,6 +176,6 @@ wildcards = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# nsh-ui (formerly nsh-longbridge) has no 0.2.0 release tag and is pinned to a reviewed
-# revision by the manifests and lockfiles. NSH itself is a standard crates.io dependency.
+# nsh-ui (formerly nsh-longbridge) is pinned to the reviewed v0.3.0 release revision
+# by the manifests and lockfiles. NSH itself is a standard crates.io dependency.
 allow-git = ["https://github.com/native-shell/nsh-ui"]

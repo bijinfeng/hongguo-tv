@@ -22,7 +22,7 @@ line height of 1, in a row with icons or controls. Pressing a Label moves the fo
 
 | TSX | Rust | Type | Default | Notes |
 |---|---|---|---|---|
-| `children` | `.child(..)` / `.children(..)` | elements / text | — | The label: text, possibly with an icon or a Badge (spaced by `gap`) |
+| `children` | `.child(..)` / `.children(..)` | string, elements | — | The label: string children are its words, elements (an icon, a Badge) sit beside them, spaced by `gap`. Long words wrap ([Long labels](https://github.com/native-shell/nsh-ui/blob/main/docs/components/label.md#long-labels)) |
 | `htmlFor` | `html_for` | TSX: `InputRef \| TextareaRef \| SelectRef \| ComboboxRef \| CheckboxRef \| SwitchRef \| DatePickerRef \| NumberInputRef`; Rust: `FieldRef`, from a `ComponentRef` of one of those | — | What a press focuses or presses. Named as React's `htmlFor`. A Label before its control gets the ref through a signal (below). Inside a [Field](field.md), `FieldLabel` names the field's control without it |
 | `disabled` | `disabled` | `boolean` | `false` | Dimmed (`opacity-disabled`), presses do nothing. The Label is also dimmed while the control `htmlFor` names is disabled (by its own `disabled`, its `Field`'s or its `FieldSet`'s), as CSS's `peer-disabled` would do; NSH has no `peer-*`, so the control tells it (G3). Pass `disabled` for a label that names no control |
 | `class` | `class` | `string` | — | The root's classes, merged last |
@@ -52,7 +52,8 @@ a `View` with `onPress`.)
 ### Parts
 
 The root alone (a `view`, a row). The text styles (size, weight, color, line height) are set on the root and inherited
-by the `Text` inside, so `class` / `style` on the root restyle the text; there is no `textClass`.
+by the text inside (the one a string child is set in, or the app's `Text`), so `class` / `style` on the root restyle it;
+there is no `textClass`.
 
 ## Examples
 

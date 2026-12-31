@@ -37,10 +37,13 @@
 | TSX | Rust | Type | Default | Description |
 |---|---|---|---|---|
 | `variant` | `variant` | `"default"` \| `"icon"` (`EmptyMediaVariant`) | `"default"` | How the media is drawn: `default` its content as it is; `icon` an icon in a tinted square (Variants) |
-| `children` | `.child(..)` | element | | An `Icon`, an `Image`, an `AvatarGroup` |
+| `children` | `.child(..)` | string, elements | | An `Icon`, an `Image`, an `AvatarGroup` |
 | `class` / `style` | `class` / `style` | | | The media's box (the square with `icon`) |
 
 No events, no controlled values, no ref. Every part is optional; the order is the children's order.
+
+A string placed directly in `Empty`, `EmptyHeader`, `EmptyMedia` or `EmptyContent` shows as the same words in a `Text`
+do (conventions.md, "Strings in a container").
 
 ### Parts
 

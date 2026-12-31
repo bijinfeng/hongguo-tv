@@ -61,12 +61,13 @@ mode is not offered: a non-modal panel is a `Popover`.
 | TSX | Rust | Type | Default | Description |
 |---|---|---|---|---|
 | `placement` | `placement` | `"center" \| "top" \| "fullScreen"` / `DialogPlacement` | `"center"` | Where the panel is: in the middle of the window, `dialog-top-offset` (96) below its top whatever the panel's height, or the whole window (no margin, corners, border or shadow; `dialog-max-width` is not used). See "Placement" |
-| `showCloseButton` | `show_close_button` | `boolean` | `true` | `false`: no "×" button at the panel's top right; `true`: as `dialog-close-button-visible` says (shown, by default). It can take the "×" away, never add one the host leaves out (Decisions 16) |
+| `closeButton` | `close_button` | `boolean` | `true` | `false`: no "×" button at the panel's top right; `true`: as `dialog-close-button-visible` says (shown, by default). It can take the "×" away, never add one the host leaves out (Decisions 16) |
+| `showCloseButton` | `show_close_button` | `boolean` | `true` | **Deprecated**: use `closeButton`. It works as before; with both given, either one being `false` takes the "×" away |
 | `grabber` | `grabber` | `boolean` | `false` | A grabber at the panel's top, centered in its top padding: a short bar (`sheet-grabber`) saying the panel can be swiped down. Drawn only where it can: presented as a bottom sheet, in a `Dialog` whose `closeOnSwipe` lets the user swipe it closed. Decorative: screen readers close the dialog with Escape, back or the "×". `nsh/base`'s `Sheet`'s prop, as `SheetContent` takes it (Decisions 17) |
 | `class` / `style` | `class` / `style` | | | The panel, merged last |
 | `overlayClass` / `overlayStyle` | `overlay_class` / `overlay_style` | | | The overlay behind the panel |
 | `closeClass` / `closeStyle` | `close_class` / `close_style` | | | The "×" button |
-| `children` | `.child(..)` | elements | — | The panel's content: header, body, footer |
+| `children` | `.child(..)` | string, elements | — | The panel's content: header, body, footer |
 
 `DialogContent` outside a `Dialog` renders its panel in place (no modal) and logs a warning in development builds,
 as `CardAction` outside a `CardHeader`.
@@ -75,7 +76,9 @@ as `CardAction` outside a `CardHeader`.
 
 `DialogHeader`, `DialogTitle`, `DialogDescription` and `DialogFooter` take `children`, `class` and `style` (each part
 is a component, so there are no `headerClass`-like props, as `Card`'s). String children of `DialogTitle` and
-`DialogDescription` are wrapped in a text that takes their styles.
+`DialogDescription` are wrapped in a text that takes their styles; one placed directly in `DialogContent` or
+`DialogHeader` shows as the same words in a `Text` do (conventions.md, "Strings in a container"). `DialogFooter`'s
+children are its buttons: words there go in a `Text`.
 
 `DialogClose` takes `Button`'s props but `selected`, `expanded`, `role` and `hitSlop` (a close button is none of
 those, and takes the automatic press area): `variant` (defaulting to `"outline"`), `size`, `iconOnly`, `icon`,
@@ -140,12 +143,12 @@ const nameField = signal<InputRef>(); // read by the Label above it: kept in a s
 // Controlled, opened by the app, the first field focused once it is there.
 const open = signal(false);
 <Dialog open={open()} onOpenChange={({ open: next }) => open.set(next)} onOpen={() => nameField()?.focus()}>
-  <DialogContent showCloseButton={false}>…</DialogContent>
+  <DialogContent closeButton={false}>…</DialogContent>
 </Dialog>
 
 // At the top: a panel whose height follows its results keeps its top where it is.
 <Dialog trigger={<Button variant="outline">Search</Button>}>
-  <DialogContent placement="top" showCloseButton={false} class="p-0">
+  <DialogContent placement="top" closeButton={false} class="p-0">
     <Input placeholder="Search…" />
     {/* results */}
   </DialogContent>

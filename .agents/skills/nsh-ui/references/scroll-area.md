@@ -27,7 +27,7 @@
 | `scrollbarClass` / `scrollbarStyle` | `scrollbar_class` / `scrollbar_style` | | — | Each bar, its track: width (`w-4`), fill, padding; after its look |
 | `thumbClass` / `thumbStyle` | `thumb_class` / `thumb_style` | | — | Each thumb: fill (`bg-primary/40`), corners; after its look |
 | `class` / `style` | `class` / `style` | | — | The root: its size (`h-72 w-48`), edge (`rounded-md border`); merged last |
-| `children` | `.child(..)` | elements | — | The content that scrolls |
+| `children` | `.child(..)` | string, elements | — | The content that scrolls. A string shows as the same words in a `Text` do, in the color and size around the area, which sets none (conventions.md, "Strings in a container") |
 
 No events and no ref methods (Decisions 4). No `size` and no variants: the bars' sizes are tokens.
 

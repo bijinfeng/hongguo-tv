@@ -9,7 +9,8 @@ its label growing with `size`) are functions in `foundation`, and those function
 ## What NSH provides (the constraints)
 
 - An NSH token is a color (a light and a dark value), a number (points, or unitless) or a font family. Shadows,
-  gradients and easing curves cannot be tokens.
+  gradients and easing curves cannot be tokens. A component's shadow is a level (`card-shadow`), and a
+  style does without the rest: no token is added for one look.
 - A theme file is a `cssVars` object (`theme`, `light` and `dark` sections). `nsh.json`'s `"theme"` names it, over
   `nsh-base`'s default (the `neutral` palette). A name the theme adds is one of the app's own tokens.
 - A surface has one set of tokens, and reading one subscribes: after `setTheme` / `set_tokens`, the bindings that read
@@ -34,6 +35,7 @@ Tailwind 4's `--line-height` (`text-sm--line-height`).
 | `control-height-touch` | 40 | The same on a touch screen |
 | `duration` | 150 (ms) | `duration-fast/slow` |
 | `font-sans` / `font-mono` | The system's | Text |
+| `font-heading` | The font around it | The titles of `Card`, `Dialog`, `AlertDialog`, `Sheet` and `Empty`. The app's theme sets it; a `ThemeScope` holds no fonts |
 
 `radius: 0` squares the whole library; `control-height: 28` makes it compact.
 
@@ -43,8 +45,8 @@ Tailwind 4's `--line-height` (`text-sm--line-height`).
   `accent`, each with its `-foreground`, `destructive`, `border`, `input`, `ring`, `chart-1..5`, `sidebar-*`), and
   this library's additions: `destructive-foreground`, `success` / `warning` / `info` with their `-foreground`,
   `overlay` (behind a modal) and `shadow` (the color of drop shadows).
-- **Radii**: `radius-xs` = max(radius − 8, 0), `radius-sm` = radius − 4, `radius-md` = radius − 2, `radius-lg` =
-  radius, `radius-xl` = radius + 4 (`radius-xs` is Tailwind's `rounded-xs`, for the smallest parts).
+- **Radii**: `radius-xs` = max(radius − 8, 0), `radius-sm` = max(radius − 4, 0), `radius-md` = max(radius − 2, 0),
+  `radius-lg` = radius, `radius-xl` = radius + 4 (`radius-xs` is Tailwind's `rounded-xs`, for the smallest parts).
 - **Control heights**: `control-height-xs/sm/md/lg` = control-height − 8 / − 4 / ± 0 / + 4 (24 / 28 / 32 / 36);
   `control-height-touch-xs/sm/md/lg` = control-height-touch − 8 / − 4 / ± 0 / + 8 (32 / 36 / 40 / 48).
   `touch-target` (44) is the smallest target on a touch screen: a smaller control gets a hit slop, not a larger look.
@@ -89,7 +91,12 @@ Tailwind 4's `--line-height` (`text-sm--line-height`).
     `token("text-sm--line-height")` in TSX.
 - **Icons**: an icon in a control is paired with its type, `icon-size-xs/sm/md/lg` = text-control − 2 / ± 0 / + 2 /
   + 2 (12 / 14 / 16 / 16, by the control's `size`, buttons included). An icon without a size takes its control's; its
-  color is its text's.
+  color is its text's. `icon-stroke-width` 2 is how wide icons' lines are, a spinner's arc with them, in units of the
+  24-unit box they are drawn in, so an icon's proportions stay at every size: 1.5 is light, 2.5 heavy.
+  `icon-library` is the set the library's own icons are drawn from: 0 Lucide, 1 Tabler Icons, 2 Phosphor, 3 Remix Icon
+  (`IconLibrary`). Lucide's and Tabler's are lines, and take `icon-stroke-width`; the other two are shapes of one
+  weight. An app's own icons come from the set it imports, which the token does not change: choose the same one of
+  `nsh-icon`'s, and give it the width where it has one (`<Icon icon={Search} strokeWidth={…} />`).
 - **Lines and focus**: `border-width` 1, `ring-width` 3, `ring-opacity` 0.5 (`focus-visible:ring-ring/50
   ring-[3px]`).
 - **Invalid**: `ring-invalid` = `destructive` at 20% (40% in dark): the ring of a focused invalid field.
@@ -179,7 +186,8 @@ the block and the code the same.
   that appearance. What this library does not draw (the app's own Tailwind classes, NSH's native controls) is not
   affected.
 - A `ThemeScope` is a plain view the app's `class` and `style` lay out. Its scope reaches what is made inside it,
-  however deep, overlays opened from inside it included.
+  however deep, overlays opened from inside it included. A string placed directly in it shows as the same words in a
+  `Text` do.
 
 ### A scope without a view (Rust)
 
@@ -265,8 +273,8 @@ it shows (`link-hover-underline`, `accordion-trigger-hover-underline`); a choice
 | `link-cursor` | 1 | The arrow over a link | The pointing hand over a link | `Button`, `BreadcrumbLink` |
 | `link-hover-underline` | 1 | No underline on a link under the pointer | A link underlines under the pointer | `Button` |
 | `accordion-trigger-hover-underline` | 1 | No underline on an accordion's title under the pointer | An accordion's title underlines under the pointer | `AccordionTrigger` |
-| `dialog-close-button-visible` | 1 | No "×", whatever `showCloseButton` says | The "×" at the top right | `DialogContent` |
-| `sheet-close-button-visible` | 1 | No "×", whatever `showCloseButton` says | The "×" at the top right | `SheetContent` |
+| `dialog-close-button-visible` | 1 | No "×", whatever `closeButton` says | The "×" at the top right | `DialogContent` |
+| `sheet-close-button-visible` | 1 | No "×", whatever `closeButton` says | The "×" at the top right | `SheetContent` |
 | `dialog-close-tooltip-visible` | 0 | No tooltip on the "×" | "Close" in a tooltip over the "×" under the pointer | `DialogContent` |
 | `sheet-close-tooltip-visible` | 0 | No tooltip on the "×" | "Close" in a tooltip over the "×" under the pointer | `SheetContent`, `DatePicker` |
 | `table-row-stripe-visible` | 0 | No row filled; lines divide the rows | Every other body row filled with `table-row-stripe` | `TableRow`, `DataTable` |
@@ -276,6 +284,17 @@ it shows (`link-hover-underline`, `accordion-trigger-hover-underline`); a choice
 | `menu-sheet-grabber-visible` | 0 | No grabber on a list's sheet | A grabber at the top of a list's sheet | `DatePicker` |
 | `tabs-list-fill` | 0 | A segmented list is as wide as its tabs | A segmented list is as wide as its parent, its tabs sharing the width equally | `TabsList` |
 | `sheet-safe-area-overlap` | 0 | A bottom sheet's bottom padding comes after the bottom safe area | A bottom sheet's bottom padding and the bottom safe area overlap: the larger is the room under its buttons | `SheetFooter`, `DialogContent`, `AlertDialogContent` |
+
+#### `icon-library`
+
+Rust `IconLibrary`; read by `Icon`.
+
+| Value | Name | Draws | Default |
+|---|---|---|---|
+| 0 | `Lucide` | Lucide: lines with round ends | ✓ |
+| 1 | `Tabler` | Tabler Icons: lines, a little more angular |  |
+| 2 | `Phosphor` | Phosphor, in its regular weight |  |
+| 3 | `Remix` | Remix Icon, in its line style: square ends |  |
 
 #### `dialog-header-align`
 
@@ -466,9 +485,9 @@ Rust `RadioGroupItemIndicator`; read by `RadioGroupItem`.
 
 - Where a component has a prop for what a token here decides, the prop is one of two kinds (api-design.md D6), by
   whether a screen has a good reason to turn the part on, or to pick a value, whatever the host's convention:
-  - A platform's convention only (`showCloseButton`, `Toaster`'s and a toast's `closeButton`): the prop can only take
-    the part away. `false` leaves it out, and `true`, its default, leaves it to the token. Where toasts stack
-    (`toast-placement`) has no prop; a screen that needs another value sets the token in a `ThemeScope`.
+  - A platform's convention only (`DialogContent`'s, `SheetContent`'s, `Toaster`'s and a toast's `closeButton`): the
+    prop can only take the part away. `false` leaves it out, and `true`, its default, leaves it to the token. Where
+    toasts stack (`toast-placement`) has no prop; a screen that needs another value sets the token in a `ThemeScope`.
   - A screen's choice (`NumberInput`'s `controlsRight`, a compact control in a table cell; `DataTable`'s `stripe`,
     a table that wants its rows told apart; `Input`'s `cleanable`, a search or filter field; `TabsList`'s
     `overflow`, a list whose tabs must all stay in sight): the prop is optional. Left out, the token decides; given,
@@ -494,7 +513,7 @@ list's title, `"nsh-ui host conventions"`) and `tokens`, an entry per token: its
 `choice`), the Rust `enum` of a choice, its `doc`, its `values` (each a `value`, an UpperCamelCase `name`, the Rust
 variant's, `Off` and `On` for a switch, and a `doc`), its `default` and the components that read it (`read_by`). It has
 no version of its own: it is the library's at the commit or release tag it is read at, and what it holds only grows
-within a release line, `0.2.x` (the numbers below), so a host that pins a release reads the file at that release's tag.
+within a release line, `0.3.x` (the numbers below), so a host that pins a release reads the file at that release's tag.
 
 A choice's numbers are its Rust enum's discriminants, written out (`TopLeft = 0`). Where a prop chooses the same
 thing, the enum is that prop's own, so the token's numbers are the prop's values in order. The numbers are public API:

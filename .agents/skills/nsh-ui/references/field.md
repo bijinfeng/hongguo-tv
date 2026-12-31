@@ -53,7 +53,8 @@ No events: the control reports its own.
 
 ### `FieldLabel`
 
-`Label`'s props ([label.md](label.md)): `children`, `htmlFor`, `disabled`, `class` / `style`. Inside a `Field`:
+`Label`'s props ([label.md](label.md)): `children`, `htmlFor`, `disabled`, `class` / `style`. String children are its
+words, elements (a badge) sit beside them. Inside a `Field`:
 
 | TSX | Rust | Default inside a `Field` | Description |
 |---|---|---|---|
@@ -71,7 +72,7 @@ press moves no focus), so a radio group's arrows go on from the radio it checked
 | `FieldDescription` | `children`, `class` / `style` | Registers its element as the field's description (the first one, if several) |
 | `FieldError` | `children`, `errors`, `role`, `class` / `style` | Shows `children` if any, else `errors` (below); with neither it is hidden, taking no room and no gap. Registers its element as the field's error while it shows |
 | `FieldContent` | `children`, `class` / `style` | Tells its `Field` it is there (the row aligns to the top) |
-| `FieldTitle` | `children`, `class` / `style` | Follows the field's `invalid` and `disabled` as `FieldLabel` |
+| `FieldTitle` | `children`, `class` / `style` | String children are its words, elements (a badge) sit beside them. Follows the field's `invalid` and `disabled` as `FieldLabel` |
 
 `errors` (for validation libraries): TSX `({ message?: string | null } | null | undefined)[]`, Rust `FieldErrors`
 (`Vec<SharedString>`, from an iterator of messages). Messages are deduplicated in order and empty ones skipped; one
@@ -100,7 +101,7 @@ name on your passport."), the shown text unchanged.
 
 | Part | What | Customize with |
 |---|---|---|
-| Each component's root | A view (a text for `FieldDescription`, `FieldTitle`, `FieldLegend`) | Its `class` / `style` |
+| Each component's root | A view (a text for `FieldDescription`, `FieldLegend`) | Its `class` / `style` |
 | `FieldError`'s items | The rows of a list of several errors | `FieldError`'s `class` / `style` (their text inherits it) |
 | `FieldSeparator`'s content | The word on the line, on the page's fill | `contentClass` / `contentStyle` |
 

@@ -58,7 +58,7 @@ once, on the `Input`.
 |---|---|---|---|---|
 | `align` | `align` | `"inlineStart" \| "inlineEnd" \| "blockStart" \| "blockEnd"` / `InputGroupAlign` | `"inlineStart"` | Which edge it sits at: before or after the field in its row, or a row over or under it (the group becomes a column) |
 | `class` / `style` | `class` / `style` | | | The addon, merged last |
-| `children` | `.child(..)` | elements | | Its content: words, an `Icon`, a `Kbd`, a `Spinner`, `InputGroupButton`s. The addon sets the text style its words inherit; its children are not wrapped in a text part, so a button stays the addon's own child (its `first:` / `last:` place) |
+| `children` | `.child(..)` | string, elements | | Its content: words, an `Icon`, a `Kbd`, a `Spinner`, `InputGroupButton`s. The addon sets the text style its words inherit. A string is set in a text; any other child is not wrapped, so a button stays the addon's own child (its `first:` / `last:` place) and a `Text` lays itself out in the row (`flex-1`) |
 
 Its words and icons are `input-group-addon-foreground` (muted) at the group's text and icon size, `input-group-gap`
 apart. It is no control: no Tab stop, no press feedback, read by screen readers as text; a press on it moves the focus
@@ -81,6 +81,11 @@ into the field (as a `Label`), except while the field is disabled.
 
 Event: `onPress(e)` (Rust `InputGroupButtonEvent::Press(PressEvent)`, `.on_press(move |_: &_| ..)`), never while
 disabled, with [Button](button.md)'s `PressEvent` (`clickCount`, `pointerType`: `null` from the keyboard, ...).
+
+As the `trigger` of an overlay (`Popover`, `DropdownMenu`, `Dialog`, ...) it does what a `Button` there does: a press
+also opens or closes the overlay, it is lit while the overlay is open, and it is announced as opening a popup, expanded
+or not. Write it at the outer end of its addon: inside the overlay's own view it cannot tell its neighbors, so it
+always takes the inset of the button at the addon's edge.
 
 ### `InputGroupPasswordToggle` props
 
@@ -162,7 +167,8 @@ const query = signal("");
 </InputGroup>
 ```
 
-A string child goes in as it is: `<InputGroupAddon>https://</InputGroupAddon>`.
+Words are written as a string (`<InputGroupAddon>https://</InputGroupAddon>`), or as a `Text` to lay them out
+(`flex-1` above).
 
 Rust:
 
