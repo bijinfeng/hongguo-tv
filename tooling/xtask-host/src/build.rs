@@ -309,16 +309,75 @@ fn run_site_script(script: &str) -> Result<()> {
     )
 }
 
+const SITE_DEPENDENCY_MARKER: &str = "node_modules/.xtask-site-dependencies";
+
+fn site_dependency_marker(site: &Path, node: &str, pnpm: &str) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    // JSON frames each input unambiguously; schema, platform and install flags are part of the key.
+    let inputs = serde_json::to_vec(&(
+        "site-dependencies-v1",
+        "--frozen-lockfile --ignore-scripts",
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        fs::read(site.join("package.json"))?,
+        fs::read(site.join("pnpm-lock.yaml"))?,
+        node,
+        pnpm,
+    ))?;
+    Ok(Sha256::digest(inputs)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+fn site_dependencies_current(site: &Path, expected: &str) -> bool {
+    site.join("node_modules/.pnpm").is_dir()
+        && site.join("node_modules/.modules.yaml").is_file()
+        && fs::read_to_string(site.join(SITE_DEPENDENCY_MARKER))
+            .is_ok_and(|actual| actual == expected)
+}
+
+fn ensure_site_dependencies(
+    site: &Path,
+    marker: &str,
+    install: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    if site_dependencies_current(site, marker) {
+        println!("Site dependencies match the local marker; reusing node_modules");
+        return Ok(());
+    }
+    let path = site.join(SITE_DEPENDENCY_MARKER);
+    match fs::remove_file(&path) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    // Never leave a previously valid marker behind after a failed or interrupted install.
+    install()?;
+    let mut pending = tempfile::NamedTempFile::new_in(site.join("node_modules"))?;
+    std::io::Write::write_all(&mut pending, marker.as_bytes())?;
+    pending.persist(&path)?;
+    Ok(())
+}
+
 fn verify_isolated_node_suites() -> Result<()> {
     require_node()?;
     let pnpm =
         find_on_path("pnpm").ok_or_else(|| anyhow!("pnpm is required for the isolated site"))?;
-    run_in(
-        pnpm,
-        &["install", "--frozen-lockfile", "--ignore-scripts"],
-        &root().join("apps/site"),
-        &rust_environment()?,
-    )?;
+    let site = root().join("apps/site");
+    let environment = rust_environment()?;
+    let node_version =
+        crate::process::output_path_in(&executable("node"), &["--version"], &site, &environment)?;
+    let pnpm_version = crate::process::output_path_in(&pnpm, &["--version"], &site, &environment)?;
+    let marker = site_dependency_marker(&site, &node_version, &pnpm_version)?;
+    ensure_site_dependencies(&site, &marker, || {
+        run_in(
+            &pnpm,
+            &["install", "--frozen-lockfile", "--ignore-scripts"],
+            &site,
+            &environment,
+        )
+    })?;
     run_site_script("fetch:releases")?;
     run_site_script("check")?;
     run_site_script("test")?;
@@ -429,6 +488,187 @@ pub fn fuzz() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn site_fixture() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("package.json"),
+            r#"{"dependencies":{"astro":"1"}}"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("pnpm-lock.yaml"),
+            "lockfileVersion: '9.0'\n",
+        )
+        .unwrap();
+        dir
+    }
+
+    #[test]
+    fn site_marker_hits_only_with_installed_dependencies_and_matching_marker() {
+        let dir = site_fixture();
+        let site = dir.path();
+        let marker = site_dependency_marker(site, "v26.12.1", "12.28.0").unwrap();
+        assert!(!site_dependencies_current(site, &marker));
+        fs::create_dir_all(site.join("node_modules/.pnpm")).unwrap();
+        fs::write(site.join("node_modules/.modules.yaml"), "layoutVersion: 5").unwrap();
+        fs::write(site.join("node_modules/.xtask-site-dependencies"), &marker).unwrap();
+        assert!(site_dependencies_current(site, &marker));
+        fs::write(
+            site.join("node_modules/.xtask-site-dependencies"),
+            "corrupt",
+        )
+        .unwrap();
+        assert!(!site_dependencies_current(site, &marker));
+        fs::write(site.join("node_modules/.xtask-site-dependencies"), &marker).unwrap();
+        fs::remove_file(site.join("node_modules/.modules.yaml")).unwrap();
+        assert!(!site_dependencies_current(site, &marker));
+    }
+
+    #[test]
+    fn site_install_is_strict_on_miss_reused_on_hit_and_invalidated_before_failure() {
+        let dir = site_fixture();
+        let site = dir.path();
+        let marker = "expected";
+        ensure_site_dependencies(site, marker, || {
+            fs::create_dir_all(site.join("node_modules/.pnpm"))?;
+            fs::write(site.join("node_modules/.modules.yaml"), "installed")?;
+            Ok(())
+        })
+        .unwrap();
+        assert!(site_dependencies_current(site, marker));
+        ensure_site_dependencies(site, marker, || bail!("must not install on hit")).unwrap();
+        let error =
+            ensure_site_dependencies(site, "changed", || bail!("installation failed")).unwrap_err();
+        assert!(error.to_string().contains("installation failed"));
+        assert!(!site_dependencies_current(site, marker));
+        assert!(!site_dependencies_current(site, "changed"));
+    }
+
+    #[test]
+    fn site_marker_invalidates_each_dependency_and_toolchain_input() {
+        let dir = site_fixture();
+        let site = dir.path();
+        let initial = site_dependency_marker(site, "node-1", "pnpm-1").unwrap();
+        for (node, pnpm) in [("node-2", "pnpm-1"), ("node-1", "pnpm-2")] {
+            assert_ne!(initial, site_dependency_marker(site, node, pnpm).unwrap());
+        }
+        for name in ["package.json", "pnpm-lock.yaml"] {
+            let path = site.join(name);
+            let original = fs::read(&path).unwrap();
+            fs::write(&path, b"changed").unwrap();
+            assert_ne!(
+                initial,
+                site_dependency_marker(site, "node-1", "pnpm-1").unwrap()
+            );
+            fs::write(&path, original).unwrap();
+        }
+        fs::remove_file(site.join("pnpm-lock.yaml")).unwrap();
+        assert!(site_dependency_marker(site, "node-1", "pnpm-1").is_err());
+    }
+
+    fn yaml_file(path: &str) -> serde_json::Value {
+        serde_saphyr::from_str(&fs::read_to_string(root().join(path)).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn site_workflow_caches_pnpm_store_without_skipping_strict_install() {
+        let workflow = yaml_file(".github/workflows/site.yml");
+        let steps = workflow["jobs"]["build"]["steps"].as_array().unwrap();
+        let cache = steps
+            .iter()
+            .find(|step| step["name"] == "Cache pnpm store")
+            .expect("pnpm store cache");
+        assert_eq!(
+            cache["with"]["path"],
+            "${{ steps.pnpm-store.outputs.path }}"
+        );
+        let key = cache["with"]["key"].as_str().unwrap();
+        for input in [
+            "runner.os",
+            "runner.arch",
+            "apps/site/.node-version",
+            "apps/site/pnpm-lock.yaml",
+            "12.28.0",
+        ] {
+            assert!(key.contains(input), "missing cache input {input}");
+        }
+        let install = steps
+            .iter()
+            .find(|step| step["name"] == "Install site dependencies")
+            .unwrap();
+        assert!(
+            install.get("if").is_none(),
+            "cache must not skip frozen install"
+        );
+        assert_eq!(
+            install["run"],
+            "pnpm --dir \"$GITHUB_WORKSPACE/apps/site\" install --frozen-lockfile --ignore-scripts"
+        );
+        for command in ["pnpm check", "pnpm test", "pnpm build"] {
+            assert!(steps.iter().any(|step| step["run"] == command));
+        }
+    }
+
+    #[test]
+    fn android_action_caches_gradle_without_caching_project_outputs() {
+        let action = yaml_file(".github/actions/setup-tv/action.yml");
+        let steps = action["runs"]["steps"].as_array().unwrap();
+        let cache = steps
+            .iter()
+            .find(|step| step["name"] == "Cache Gradle wrapper and dependencies")
+            .expect("Gradle cache");
+        assert_eq!(
+            cache["with"]["path"],
+            "~/.gradle/wrapper\n~/.gradle/caches\n"
+        );
+        let key = cache["with"]["key"].as_str().unwrap();
+        for input in [
+            "runner.os",
+            "runner.arch",
+            "gradle_jdk",
+            "gradle-wrapper.properties",
+            "verification-metadata.xml",
+        ] {
+            assert!(key.contains(input), "missing cache input {input}");
+        }
+        let workflow = yaml_file(".github/workflows/ci.yml");
+        let android = workflow["jobs"]["android"]["steps"].as_array().unwrap();
+        assert!(android.iter().any(|step| {
+            step["run"]
+                .as_str()
+                .is_some_and(|run| run.contains("--dependency-verification=strict"))
+        }));
+    }
+
+    #[test]
+    fn mobile_llvm_cache_keeps_apt_resolution_and_platform_gates() {
+        let workflow = yaml_file(".github/workflows/ci.yml");
+        let steps = workflow["jobs"]["mobile"]["steps"].as_array().unwrap();
+        let cache = steps
+            .iter()
+            .find(|step| step["name"] == "Cache LLVM apt archives")
+            .expect("LLVM apt archive cache");
+        assert_eq!(cache["with"]["path"], "${{ runner.temp }}/llvm-apt/*.deb");
+        let install = steps
+            .iter()
+            .find(|step| {
+                step["name"] == "Install LLVM and the wasm32 Rust target for WebAssembly builds"
+            })
+            .unwrap();
+        assert!(install.get("if").is_none());
+        let run = install["run"].as_str().unwrap();
+        assert!(run.contains("apt-get update") && run.contains("clang llvm"));
+        assert!(
+            run.contains("Dir::Cache::archives=") && run.contains("Keep-Downloaded-Packages=true")
+        );
+        assert!(run.contains("rustup target add wasm32-unknown-unknown"));
+        assert!(steps.iter().any(|step| {
+            step["run"]
+                .as_str()
+                .is_some_and(|run| run.ends_with("ui test --target mobile"))
+        }));
+    }
 
     #[test]
     fn wrong_nsh_version_is_rejected_at_preflight_boundary() {

@@ -81,6 +81,45 @@ calendar, rankings, seasons and player fixtures live in `tooling/xtask/src/fixtu
 `apps/harness/native` anchors NSH acceptance hosts to the workspace Cargo lock. Generated UI
 projects reuse that assembly and `apps/harness/target`; the empty registry adds no business API.
 
+## Reusing local and CI work
+
+`ui test` batches generated `*.test.tsx` paths by product and host. Desktop/TV each use one
+headless `nsh test` invocation. Standalone Mobile uses two invocations instead of three:
+`SharedBusiness` runs once headless, while `Pages` and `LocalizationEn` share one Web run.
+When Mobile runs alongside Desktop/TV, the existing `SharedCore` covers pure business state
+and Mobile only needs the Web group; shared suites are not registered twice. `ui capture`
+continues to use one Web invocation per product and forwards the selected browser.
+Suite registration, selection and screenshot paths are unchanged. Each group receives
+`--filter`; only headless groups receive `--jobs`. Test manifests retain per-suite host/input
+and result records. A failed combined run conservatively marks only its group's suites as
+not passed and records the product, affected suite names and process error; another group's
+successful result is preserved. NSH's inherited output provides test diagnostics.
+Capture keeps screenshots and its manifest even when the combined command fails.
+
+The isolated site stage of `verify --all` reuses `apps/site/node_modules` only when the local
+`node_modules/.xtask-site-dependencies` marker matches and pnpm's `.modules.yaml` and `.pnpm`
+directory are present. The SHA-256 marker binds the exact `package.json` and `pnpm-lock.yaml`
+bytes, actual Node/pnpm versions, OS/architecture, marker schema and strict install flags.
+A first run, missing/corrupt marker, dependency change or toolchain change runs
+`pnpm install --frozen-lockfile --ignore-scripts`. The old marker is removed before installation
+and a new marker is published atomically only after success. It is local ignored state, not a
+lockfile replacement or an integrity audit of manually modified dependencies; delete the marker
+to force reinstallation. Release fetching, check, test and build always run. Node/pnpm stay in
+the isolated site/status workflows, not product workspaces.
+
+CI caches downloads independently of that local marker:
+
+- Site caches the pnpm store by OS, architecture, pinned pnpm version, Node version file and
+  lockfile; every run still performs the frozen, script-disabled install and all site gates.
+- `setup-tv` caches Gradle's user-home wrapper and caches keyed by OS/architecture, Gradle JDK
+  and Android Gradle/wrapper/verification inputs, not project outputs. Wrapper SHA-256 and
+  strict dependency verification remain enabled. JDK distributions and the NSH Android runtime
+  remain owned by setup-java and the official NSH action; pinned SDK/NDK provisioning is unchanged.
+- Mobile CI caches only LLVM apt `.deb` downloads, keyed by runner image/architecture and
+  package set. It never restores `/usr` or dpkg state: apt still refreshes signed indexes,
+  resolves and verifies packages and installs them. The wasm target and platform gates remain.
+  Cache misses or evictions affect reuse, not which checks run.
+
 ## Host and device acceptance
 
 These commands need a real platform host or device. They are not replaced by headless tests;
