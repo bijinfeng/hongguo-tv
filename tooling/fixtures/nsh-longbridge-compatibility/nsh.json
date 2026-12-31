@@ -5,7 +5,7 @@
   "dependencies": {
     "nsh-ui": {
       "github": "native-shell/nsh-ui",
-      "rev": "eecc489a88380abb39e5d07a77f4a8a261301714"
+      "rev": "56c326dcb66de77c049fb2a1935a2d46cfc6c845"
     }
   }
 }

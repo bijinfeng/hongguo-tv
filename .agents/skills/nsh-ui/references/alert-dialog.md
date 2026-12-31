@@ -59,14 +59,16 @@ No `closeOnBackdropPress`: an alert dialog is answered with a button, so a press
 | `size` | `size` | `Size` | `"md"` | `"sm"` (and `"xs"`): a narrow, centered alert with the buttons side by side; `"md"` (and `"lg"`): as wide as a dialog. Presented as a bottom sheet, both are as wide as the window; `sm` keeps its centered header and two equal columns |
 | `class` / `style` | `class` / `style` | | | The panel |
 | `overlayClass` / `overlayStyle` | `overlay_class` / `overlay_style` | | | The overlay |
-| `children` | `.child(..)` | elements | — | Header and footer |
+| `children` | `.child(..)` | string, elements | — | Header and footer |
 
 ### Other parts
 
 - `AlertDialogHeader`, `AlertDialogMedia`, `AlertDialogTitle`, `AlertDialogDescription`, `AlertDialogFooter`:
   `children`, `class`, `style`. `AlertDialogMedia`'s child is usually an `Icon`, which takes the media's icon size
   from context (`foundation::icon::provide_icon_side`; an `Icon` with its own `size` keeps it, and a control inside
-  the media gives its icons its own size).
+  the media gives its icons its own size). A string placed directly in `AlertDialogContent`, `AlertDialogHeader` or
+  `AlertDialogMedia` shows as the same words in a `Text` do (conventions.md, "Strings in a container");
+  `AlertDialogFooter`'s children are its buttons, and words there go in a `Text`.
 - `AlertDialogCancel`: `Button`'s props, `variant` defaulting to `"outline"`; a press requests `open: false` with
   `reason` `"cancel"`, then calls `onPress`.
 - `AlertDialogAction`: `Button`'s props, `variant` defaulting to `"default"` (`"destructive"` for a delete); a press

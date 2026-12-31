@@ -40,7 +40,7 @@
 | `placement` | `placement` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` (`Placement`) | `"bottom"` | The side of the trigger; flipped when only the other side has room |
 | `align` | `align` | `"start"` \| `"center"` \| `"end"` (`Align`) | `"center"` | Alignment along that side; start / end follow the layout direction |
 | `class` / `style` | `class` / `style` | | | The card (the panel inside the popup), merged after its own look (`w-80`, `p-0`, `{ width: 320 }`) |
-| `children` | `.child(..)` | elements | — | The content, made on each opening |
+| `children` | `.child(..)` | string, elements | — | The content, made on each opening. A string shows as the same words in a `Text` do (conventions.md, "Strings in a container") |
 
 ### Events
 

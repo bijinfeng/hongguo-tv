@@ -40,7 +40,8 @@
 | `invalid` | `invalid` | `boolean` | `false` | The app rejects the value: the field look's red edge and ring; screen readers say invalid |
 | `cleanable` | `cleanable` | `boolean` | `false` | A clear button while a value is set |
 | `creatable` | `creatable` | `boolean` | `false` | A last row, "Create “<query>”", while no item's title is the query: choosing it reports `onCreate` |
-| `showTrigger` | `show_trigger` | `boolean` | `true` | The chevron button at the end, hidden while the clear button shows. Read when made |
+| `triggerVisible` | `trigger_visible` | `boolean` | `true` | The chevron button at the end, hidden while the clear button shows; `false`: none (Decisions 16). Read when made |
+| `showTrigger` | `show_trigger` | `boolean` | `true` | **Deprecated**: use `triggerVisible`. It works as before; with both given, either one being `false` takes the chevron button away. Read when made |
 | `open` / `defaultOpen` | `open` / `default_open` | `boolean` | Uncontrolled / `false` | The list's open state |
 | `placement` | `placement` | `Placement` | `"bottom"` | Desktops: the side of the field |
 | `align` | `align` | `Align` | `"start"` | Desktops: the alignment along it |

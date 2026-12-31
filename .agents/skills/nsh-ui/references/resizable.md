@@ -40,7 +40,7 @@
 | `handleAccessibilityLabel` | `handle_accessibility_label` | `string` | — | What screen readers say for each handle: what it resizes ("Sidebar width") |
 | `handleClass` / `handleStyle` | `handle_class` / `handle_style` | | — | Each handle's line: thickness (`w-[3px]`), color; after its look |
 | `handleThumbClass` / `handleThumbStyle` | `handle_thumb_class` / `handle_thumb_style` | | — | Each handle's thumb (`nsh/base`'s): given, a thumb shows even without `handleThumb` (the app's alone, in place of the indicator); with it, after the library's grip. Drawn upright and turned a quarter on a vertical group, so one class fits both; `group-hover:` / `group-active:` restyle and transition it |
-| `class` / `style` | `class` / `style` | | — | The group, which fills its parent (`size-full`) unless its class says otherwise |
+| `class` / `style` | `class` / `style` | | — | The group, which fills its parent (`size-full`) unless its class says otherwise; its text is `foreground`, or the color of the library part or the panel around it (`class="text-muted-foreground"` sets another) |
 | `children` | `.child(..)` | `ResizablePanel`s | — | The panels, its direct children |
 
 | Event | Rust | Payload | When |
@@ -56,7 +56,7 @@
 | `maxSize` | `max_size` | `number \| null` | — (no limit) | The largest it gets |
 | `fixed` | `fixed` | `boolean` | `false` | It keeps its size when the group grows or shrinks (a sidebar, an inspector); its own handle still resizes it. It takes a `preferredSize`, and one panel of the group should not be fixed |
 | `class` / `style` | `class` / `style` | | — | The panel: its fill, padding (its size along the axis is the group's) |
-| `children` | `.child(..)` | elements | — | The content; a nested `ResizablePanelGroup` fills it |
+| `children` | `.child(..)` | string, elements | — | The content; a nested `ResizablePanelGroup` fills it. A string shows as the same words in a `Text` do, in the group's text color and the size around it (conventions.md, "Strings in a container") |
 
 | Event | Rust | Payload | When |
 |---|---|---|---|

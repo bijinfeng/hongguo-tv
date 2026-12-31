@@ -56,6 +56,7 @@
 | `placement` | `placement` | `Placement` | `"bottom"` | Desktops: the side of the field the popup goes on |
 | `align` | `align` | `Align` | `"start"` | Desktops: the alignment along it: the popup starts where the field does |
 | `trigger` | `trigger` | element (slot) | the library's field | The app's own trigger in place of the field (an icon `Button` in a toolbar); it is placed against and announced as the combobox |
+| `cleanable` | `cleanable` | `boolean` | `false` | A clear button at the field's end while a value is set, and Delete / Backspace on the focused closed field: clears to `null` without opening the popup; ignored with a custom `trigger` |
 | `accessibilityLabel` | `accessibility_label` | `string` | — | What screen readers call it; set it even beside a `Label` (Input's G1) |
 | `sheetTitle` | `sheet_title` | `string` / `Option<SharedString>` | `accessibilityLabel`, then `placeholder` | The title of the sheet's header row, shown only in a sheet whose host draws a header (`menu-sheet-header-visible`, The sheet's header); left out, `accessibilityLabel`, then `placeholder` (the app's, not the library's "Pick a date"); with none, the header shows only its "×" (if any) |
 | `timeAccessibilityLabel` | `time_accessibility_label` | `string` | "Time" (`labels`) | What screen readers call the time field |
@@ -64,7 +65,8 @@
 | `triggerClass` / `triggerStyle` | `trigger_class` / `trigger_style` | | | The field, merged over the field look |
 | `valueClass` / `valueStyle` | `value_class` / `value_style` | | | The field's text (the value or the placeholder) |
 | `iconClass` / `iconStyle` | `icon_class` / `icon_style` | | | The field's `calendar` icon |
-| `contentClass` / `contentStyle` | `content_class` / `content_style` | | | The popup or sheet surface, as Select's: `contentStyle` wins over the library's look, `contentClass` only adds to it |
+| `clearButtonClass` / `clearButtonStyle` | `clear_button_class` / `clear_button_style` | `string` / `Style` | — | The clear button (`cleanable`), after its own look |
+| `contentClass` / `contentStyle` | `content_class` / `content_style` | | | The popup or sheet surface, as Select's: `contentStyle` wins over the library's look, `contentClass` only adds to it; a width in either is the popup's, not the sheet's |
 | `calendarClass` / `calendarStyle` | `calendar_class` / `calendar_style` | | | The calendar's box in the popup |
 | `itemClass` / `itemStyle` | `item_class` / `item_style` | | | The calendar's items, as Calendar's |
 | `presetsClass` / `presetsStyle` | `presets_class` / `presets_style` | | | The presets' column (row in a sheet) |
@@ -76,8 +78,7 @@
 | `timeFieldClass` / `timeFieldStyle` | `time_field_class` / `time_field_style` | | | The time field (the field look around the segments) |
 | `segmentClass` / `segmentStyle` | `segment_class` / `segment_style` | | | Each segment of the time (hours, minutes, seconds, AM / PM) |
 
-Not exposed in P3, though `nsh/base` has them: `cleanable` and its clear button (as Select's: added later with a
-look; until then nothing clears the value from the keyboard, NSH gaps 16), `timeLabel` (the library's "Time"),
+Not exposed in P3, though `nsh/base` has them: `timeLabel` (the library's "Time"),
 `renderSegment`, the calendar's `headerClass` … `rowStyle` (the calendar look; `calendarClass` and `itemClass`
 reach what an app restyles), `popupStartingClass` / `popupEndingClass` (the library's motion; `popover-animate` 0 turns
 it off), `backdropClass` (the `overlay` token), `offset` / `margin` (the `popover-offset` / `popover-margin`
@@ -119,6 +120,7 @@ TSX: `ref={due}` gives a `DatePickerRef`, into a variable or a signal (`const du
 | trigger | The field: the icon and the value, or the app's `trigger` | `triggerClass` / `triggerStyle` |
 | value | The value in `dateFormat`, or the placeholder | `valueClass` / `valueStyle` |
 | icon | The `calendar` icon | `iconClass` / `iconStyle` |
+| clear button | With `cleanable`, the clear button at the field's end (`input-clear-button-foreground`, `field-button-*`) | `clearButtonClass` / `clearButtonStyle` |
 | content | The popup or the sheet | `contentClass` / `contentStyle` |
 | calendar | The calendar in it | `calendarClass` / `calendarStyle`, `itemClass` / `itemStyle`, `renderItem` |
 | presets, preset | The presets' column and each button | `presetsClass` / `presetsStyle`, `presetClass` / `presetStyle` |

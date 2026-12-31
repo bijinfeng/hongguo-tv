@@ -33,6 +33,10 @@ Particular to several lines:
 | TSX | Rust | Type | Default | Notes |
 |---|---|---|---|---|
 | `submitBehavior` | `submit_behavior` | NSH's `SubmitBehavior`: `"newline"` / `"submit"` / `"blurAndSubmit"` | `"newline"` | What Return does, passed through (the host's rules) |
+| `cleanable` | `cleanable` | `boolean` | `false` | A button at the field's top end that clears its text ([Clear button](#clear-button)). Read when the textarea is made; not drawn inside an `InputGroup` or with `variant="unstyled"` |
+| `inputTestID` | `input_test_id` | `string` | — | With `cleanable`, the id UI tests find the text input inside the frame by (`testID` is the frame's); unused without one. Read when the textarea is made |
+| `inputClass` / `inputStyle` | `input_class` / `input_style` | `string` / `InputPartStyle` | — | With `cleanable`, the text input inside the frame, after the library's look; `inputStyle` takes `placeholderColor`, `caretColor`, `selectionColor`. Unused without one (the root is the input) |
+| `clearButtonClass` / `clearButtonStyle` | `clear_button_class` / `clear_button_style` | `string` / `Style` | — | The clear button (`cleanable`), after its own look |
 
 No `rows` / `minRows` / `maxRows`: only `min-h-16` and the content's height. The app gives a
 maximum height with `class` (`max-h-40`) or `style` (`maxHeight`), past which the field scrolls inside. For a fixed
@@ -74,9 +78,30 @@ As Input ([Input's](input.md#inside-a-field)): the field's `invalid`, `disabled`
 As Input ([Input's](input.md#inside-an-inputgroup)): the group draws the frame and sets the size. In a group with a
 `blockStart` or `blockEnd` addon (a header, a toolbar) it spans the column and keeps growing with its text.
 
+### Clear button
+
+With `cleanable`, a square button with a cross sits at the field's top end, matching [Input's clear button](input.md#clear-button)
+(`field-button-*`, the ghost button's hover, the cross in `input-clear-button-foreground`, inset 4 from the top and
+end edges with a 4-point gap from the text). It shows while the field holds text and takes edits: not while it is
+empty, `disabled` or `readonly`.
+
+- A press reports `onChange` with `""`. A controlled textarea empties when the app sets that back; an uncontrolled one
+  at once.
+- The button takes no focus, so the keyboard stays in the textarea; screen readers name it "Clear" (`labels`).
+- With `cleanable` the root is a frame around a transparent textarea and the button, so `class`, `style`, `max-h-*`,
+  `h-*` and `testID` keep landing on what draws the look; the textarea's text styles go in `inputClass` /
+  `inputStyle`, and its test id in `inputTestID`. Without `cleanable` nothing changes: the root is the textarea.
+- Not drawn inside an `InputGroup` (whose addons are the place for buttons) or with `variant="unstyled"`.
+
 ### Parts
 
-The root alone, no `<part>Class` / `<part>Style` (as Input).
+Without `cleanable`, the root alone, no `<part>Class` / `<part>Style` (as Input).
+
+| Part | What | Class / style |
+|---|---|---|
+| root | The textarea; with `cleanable`, the frame around the textarea and the button | `class` / `style` |
+| input | With `cleanable`, the text input | `inputClass` / `inputStyle` |
+| clear button | With `cleanable`, the clear button | `clearButtonClass` / `clearButtonStyle` |
 
 ## Examples
 

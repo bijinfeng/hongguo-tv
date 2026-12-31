@@ -43,7 +43,7 @@ is `trigger={x}`, `<ContextMenuContent className>`'s children are `ContextMenu`'
 | `open` | `open` | `boolean` / `Prop<Option<bool>>` | Uncontrolled | Controlled: the app owns it and changes it in `onOpenChange`. Set true by the app with no request from the trigger, the menu opens below the trigger with its first enabled item focused |
 | `disabled` | `disabled` | `boolean` | `false` | No menu: the secondary button and a held finger do nothing here (on the web the browser's own menu shows) |
 | `size` | `size` | `Size` | `"md"` | The items' height, type, icon and padding ([DropdownMenu](dropdown-menu.md)'s sizes) |
-| `contentClass` / `contentStyle` | `content_class` / `content_style` | | | The popup (or sheet) surface, as `DropdownMenu`'s: `contentStyle` is merged after the library's look and wins (`{ width: 224 }`); `contentClass` adds (`w-56`) but does not override the surface's fill, edge, corners, padding and shadow, an inline look (Decisions 5) |
+| `contentClass` / `contentStyle` | `content_class` / `content_style` | | | The popup (or sheet) surface, as `DropdownMenu`'s: `contentStyle` is merged after the library's look and wins (`{ width: 224 }`); `contentClass` adds (`w-56`) but does not override the surface's fill, edge, corners, padding and shadow, an inline look (Decisions 5). A width in either is the popup's, not the sheet's |
 | `class` / `style` | `class` / `style` | | | The root (`nsh/base`'s wrapper around the trigger): layout only |
 
 There is no `placement` or `align`: the popup goes where the pointer is.

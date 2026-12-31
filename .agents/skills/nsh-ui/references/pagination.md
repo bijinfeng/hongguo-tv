@@ -35,7 +35,7 @@
 | `renderItem` | `render_item` | `(item: PaginationItemState) => element` / `Renderer<PaginationItemState>` | — | An item's content in place of the library's (a page in the app's words, a menu of the pages an ellipsis leaves out); the library still draws the item |
 | `itemClass` / `itemStyle` | `item_class` / `item_style` | | — | Each item, after the library's look |
 | `class` / `style` | `class` / `style` | | — | The row: a centered row as wide as its parent by default (`class="justify-end"` puts it at the end) |
-| `children` | `.child(..)` | string, elements | — | After the pages, before Next: "Page 3 of 12" while `compact`, a field to go to a page |
+| `children` | `.child(..)` | string, elements | — | After the pages, before Next: "Page 3 of 12" while `compact`, a field to go to a page. A string is set in a text, in the root's text style: `foreground`, or the color of the library part around it (`class="text-sm text-muted-foreground"` sets another), and wraps when long ([Long words](https://github.com/native-shell/nsh-ui/blob/main/docs/components/pagination.md#long-words)) |
 
 ### Events
 

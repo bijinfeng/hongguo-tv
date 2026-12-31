@@ -33,7 +33,7 @@
 | `defaultQuery` | `default_query` | `string` | — | The query at first while uncontrolled |
 | `searchable` | `searchable` | `boolean` | `true` | A search bar above the rows; without it every item shows and the command is one stop of Tab, letters highlighting by typeahead |
 | `filterable` | `filterable` | `boolean` | `true` | The query filters the items; `false` for results the app finds itself (`items`, `loading`), told by `onQueryChange` |
-| `placeholder` | `placeholder` | `string` | "Search" (`labels`) | What the empty search field shows, and its name for screen readers ("Type a command or search…") |
+| `placeholder` | `placeholder` | `string` | "Search" (`labels`) | What the empty search field shows, and its name for screen readers while `searchAccessibilityLabel` is left out ("Type a command or search…") |
 | `autoFocus` | `auto_focus` | `boolean` | `false` | The search field takes the keyboard focus once shown; a `CommandDialog` focuses it without it |
 | `loading` | `loading` | `boolean` | `false` | A search is under way: a spinner at the search bar's end, no empty state, the list busy for screen readers |
 | `separator` | `separator` | `boolean` | `true` | A separator between two groups shown |
@@ -43,6 +43,7 @@
 | `footer` | `footer` | element (slot) | — | What shows below the rows: the keys' hints, a count |
 | `renderItem` | `render_item` | `(entry: CommandEntry) => element` / `Renderer<CommandEntry>` | — | A row's content in place of its label (an icon and the label); the library still draws the row, the shortcut and the check. `entry` is what the item is (`id`, `label`, `keywords`, `group`, `shortcut`, `shortcutLabel`, `disabled`, `checked`), never its state |
 | `accessibilityLabel` | `accessibility_label` | `string` | — | What screen readers call the list of commands |
+| `searchAccessibilityLabel` | `search_accessibility_label` | `string` | The placeholder | What screen readers call the search field, where the placeholder is a hint ("Try a name, a code or a keyword") and not a name ("Search products") |
 | `class` / `style` | `class` / `style` | | | The root: the surface; its width (`w-[450px]`, `max-w-[640px]`) |
 | `searchBarClass` / `searchBarStyle` | `search_bar_class` / `search_bar_style` | | | The search bar: the magnifier, the field, the spinner, the line under them |
 | `searchClass` / `searchStyle` | `search_class` / `search_style` | | | The search field: `searchStyle` (text styles too: `color`, `fontSize`, `placeholderColor`) is merged after the library's look |
@@ -53,10 +54,9 @@
 | `separatorClass` / `separatorStyle` | `separator_class` / `separator_style` | | | Each separator between groups |
 | `shortcutClass` / `shortcutStyle` | `shortcut_class` / `shortcut_style` | | | Each row's shortcut |
 
-Not exposed, though `nsh/base` has them: `searchAccessibilityLabel` (the placeholder names the field, Select's
-Decisions 8), `searchPrefix` / `searchSuffix` (the library's magnifier and spinner), `renderGroup` (a heading shows
-its group's name), `groupClass` / `groupStyle` (named `labelClass` / `labelStyle`, as Select's and Combobox's group
-headings; Decisions 9 on its type).
+Not exposed, though `nsh/base` has them: `searchPrefix` / `searchSuffix` (the library's magnifier and spinner),
+`renderGroup` (a heading shows its group's name), `groupClass` / `groupStyle` (named `labelClass` / `labelStyle`, as
+Select's and Combobox's group headings; Decisions 9 on its type).
 
 ### `CommandItem` and `CommandEntry`
 

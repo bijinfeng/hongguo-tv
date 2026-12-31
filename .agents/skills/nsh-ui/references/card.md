@@ -29,6 +29,9 @@
 
 No events, no controlled values. Every part is optional; the order is the children's order.
 
+A string placed directly in `Card`, `CardHeader`, `CardAction`, `CardContent` or `CardFooter` shows as the same words
+in a `Text` do, in the card's color and the text size around it (conventions.md, "Strings in a container").
+
 ## Examples
 
 ```tsx

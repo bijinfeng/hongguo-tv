@@ -29,7 +29,7 @@ Lays several `Kbd`s out in a row (`Ctrl` `+` `B`), `kbd-group-gap` apart.
 
 | TSX | Rust | Type | Description |
 |---|---|---|---|
-| `children` | `.child(..)` | `Kbd`, text | Words between keys (`+`, `then`) are the app's own `text` |
+| `children` | `.child(..)` | `Kbd`, string, elements | Words between keys (`+`, `then`) are the app's own: a string shows as the same words in a `Text` do, in the color and size around the group (conventions.md, "Strings in a container") |
 | `class` / `style` | `class` / `style` | | The root |
 
 Neither has events or other parts (the cap is the root and the text is the children; no `textClass`).

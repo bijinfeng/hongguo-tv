@@ -60,7 +60,7 @@ those entries' `group`; `onValueChange` is `onChange`.
 | `valueClass` / `valueStyle` | `value_class` / `value_style` | | | The trigger's text (the title or the placeholder), or the box around what `renderValue` draws |
 | `iconClass` / `iconStyle` | `icon_class` / `icon_style` | | | The trigger's chevron and the clear button's cross |
 | `searchClass` / `searchStyle` | `search_class` / `search_style` | | | The search field: `searchStyle` (text styles too: `color`, `fontSize`, `placeholderColor`) is merged after the library's look and wins |
-| `contentClass` / `contentStyle` | `content_class` / `content_style` | | | The popup or sheet surface, as DropdownMenu's: `contentStyle` wins over the library's look, `contentClass` only adds to it |
+| `contentClass` / `contentStyle` | `content_class` / `content_style` | | | The popup or sheet surface, as DropdownMenu's: `contentStyle` wins over the library's look, `contentClass` only adds to it; a width in either is the popup's, not the sheet's |
 | `itemClass` / `itemStyle` | `item_class` / `item_style` | | | Each row: `itemStyle` is merged after the item look and wins; `itemClass` follows the library's highlight classes (NSH gaps 1) |
 | `labelClass` / `labelStyle` | `label_class` / `label_style` | | | Each group header |
 

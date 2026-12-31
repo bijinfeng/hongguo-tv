@@ -28,7 +28,7 @@
 | `trackClass` / `trackStyle` | `track_class` / `track_style` | | — | The track: height (`h-1`), radius, fill; after its look |
 | `indicatorClass` / `indicatorStyle` | `indicator_class` / `indicator_style` | | — | The indicator: its fill (`bg-success`); after its look |
 | `class` / `style` | `class` / `style` | | — | The root: width (`w-[60%]`), margins; merged last |
-| `children` | `.child(..)` | string, elements | — | Under the track: a label, the value as text; screen readers read them as the name |
+| `children` | `.child(..)` | string, elements | — | Under the track: a label, the value as text; screen readers read them as the name. A string is set in a text, in the root's text style: `foreground`, or the color of the library part around it (`class="text-sm text-muted-foreground"` sets another) |
 
 No events: the app owns the value. No `size` and no variants: one 8-point bar, its height a token or `trackClass`.
 Coming from a web progress bar whose root is its track: `<Progress value={33} className="w-[60%]" />` is the same
