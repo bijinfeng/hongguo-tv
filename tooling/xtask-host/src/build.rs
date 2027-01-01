@@ -443,6 +443,7 @@ pub fn verify(args: VerifyArgs) -> Result<()> {
                     command: UiCommand::Test(UiTestArgs {
                         target,
                         filter: None,
+                        suites: Vec::new(),
                         jobs: None,
                     }),
                 })?;
