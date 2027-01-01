@@ -644,6 +644,37 @@ fn account_presentation_entries() -> Vec<(&'static str, String)> {
     .collect()
 }
 
+fn write_text_if_changed(path: &Path, text: &str) -> Result<()> {
+    if fs::read(path).ok().as_deref() == Some(text.as_bytes()) {
+        return Ok(());
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("cannot create {}", parent.display()))?;
+    }
+    fs::write(path, text).with_context(|| format!("cannot write {}", path.display()))
+}
+
+fn write_json_if_changed(path: &Path, value: &Value) -> Result<()> {
+    let mut text = serde_json::to_string_pretty(value)?;
+    text.push('\n');
+    write_text_if_changed(path, &text)
+}
+
+fn copy_file_if_changed(source: &Path, destination: &Path) -> Result<()> {
+    let source_bytes = fs::read(source).with_context(|| format!("copy {}", source.display()))?;
+    if fs::read(destination).ok().as_deref() == Some(source_bytes.as_slice()) {
+        return Ok(());
+    }
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("cannot create {}", parent.display()))?;
+    }
+    fs::copy(source, destination).with_context(|| format!("copy {}", source.display()))?;
+    Ok(())
+}
+
+// Locales remain a full replacement; incremental copy and stale deletion are separate work.
 fn copy_tree(from: &Path, to: &Path) -> Result<()> {
     if to.exists() {
         fs::remove_dir_all(to).with_context(|| format!("cannot clear {}", to.display()))?;
@@ -745,22 +776,22 @@ fn prepare_project(
     if preview_remote {
         config.insert("web".to_string(), json!({ "host": "tv-preview-keys.mjs" }));
     }
-    write_json(&project.join("nsh.json"), &Value::Object(config))?;
-    write_json(
+    write_json_if_changed(&project.join("nsh.json"), &Value::Object(config))?;
+    write_json_if_changed(
         &project.join("tsconfig.json"),
         &json!({
             "extends": "./.nsh/tsconfig.json",
             "include": ["**/*.ts", "**/*.tsx"]
         }),
     )?;
-    fs::copy(
-        root().join("apps/harness/nsh.lock"),
-        project.join("nsh.lock"),
+    copy_file_if_changed(
+        &root().join("apps/harness/nsh.lock"),
+        &project.join("nsh.lock"),
     )
     .context("copy harness nsh.lock")?;
-    fs::copy(
-        root().join("apps/harness/assets").join(LOGO),
-        project.join("logo.png"),
+    copy_file_if_changed(
+        &root().join("apps/harness/assets").join(LOGO),
+        &project.join("logo.png"),
     )
     .context("copy harness logo")?;
     // The generated project is its own app root; NSH reads `locales/` beside its nsh.json.
@@ -773,22 +804,22 @@ fn prepare_project(
         ("tv", "theme.tv.json"),
         ("mobile", "theme.mobile.json"),
     ] {
-        fs::copy(
-            root().join("packages/ui").join(file),
-            project.join(format!("{layout}-theme.json")),
+        copy_file_if_changed(
+            &root().join("packages/ui").join(file),
+            &project.join(format!("{layout}-theme.json")),
         )
         .with_context(|| format!("copy {layout} theme"))?;
     }
-    write_text(&project.join("App.tsx"), &page_entry(origin, product))?;
+    write_text_if_changed(&project.join("App.tsx"), &page_entry(origin, product))?;
     if preview_remote {
-        write_text(&project.join("tv-preview-keys.mjs"), TV_PREVIEW_KEYS)?;
-        write_text(&project.join("preview-remote.tsx"), PREVIEW_REMOTE)?;
+        write_text_if_changed(&project.join("tv-preview-keys.mjs"), TV_PREVIEW_KEYS)?;
+        write_text_if_changed(&project.join("preview-remote.tsx"), PREVIEW_REMOTE)?;
     }
-    write_text(
+    write_text_if_changed(
         &project.join("Preview.tsx"),
         &preview_entry(origin, product, preview_remote, mock_updates),
     )?;
-    write_text(
+    write_text_if_changed(
         &project.join("SuitePreview.tsx"),
         &harness_preview_source(&read_text(
             &root()
@@ -799,27 +830,27 @@ fn prepare_project(
     )?;
     if product == Target::Mobile {
         // The copied Mobile Preview entry loads its HTTP preview runtime from beside itself.
-        write_json(
+        write_json_if_changed(
             &project.join("runtime.generated.json"),
             &json!({ "mode": "http-preview", "coreOrigin": api.origin }),
         )?;
     }
     let assets = project.join("assets");
     fs::create_dir_all(&assets)?;
-    fs::copy(
-        root()
+    copy_file_if_changed(
+        &root()
             .join("apps")
             .join(product.as_str())
             .join("assets")
             .join(LOGO),
-        assets.join(LOGO),
+        &assets.join(LOGO),
     )
     .with_context(|| format!("copy {} logo", product.as_str()))?;
     for (file, source) in sample_entries(product)
         .into_iter()
         .chain(account_presentation_entries())
     {
-        write_text(&project.join(file), &source)?;
+        write_text_if_changed(&project.join(file), &source)?;
     }
     Ok(())
 }
@@ -1000,43 +1031,143 @@ fn prepare_run_data(data_dir: &Path) -> Result<()> {
     fs::create_dir_all(data_dir).with_context(|| format!("cannot create {}", data_dir.display()))
 }
 
+fn select_suite_entries(
+    entries: &[Vec<(String, String)>],
+    requested: &[String],
+) -> Result<Vec<Vec<(String, String)>>> {
+    if requested.is_empty() {
+        return Ok(entries.to_vec());
+    }
+    let requested = requested.iter().collect::<std::collections::HashSet<_>>();
+    let available = entries
+        .iter()
+        .flatten()
+        .map(|(name, _)| name)
+        .collect::<std::collections::HashSet<_>>();
+    let missing = requested
+        .iter()
+        .filter(|name| !available.contains(*name))
+        .map(|name| name.as_str())
+        .collect::<Vec<_>>();
+    if !missing.is_empty() {
+        bail!("unknown UI suite(s): {}", missing.join(", "));
+    }
+    Ok(entries
+        .iter()
+        .map(|product| {
+            product
+                .iter()
+                .filter(|(name, _)| requested.contains(name))
+                .cloned()
+                .collect()
+        })
+        .collect())
+}
+
+fn ui_test_command(product: Target, filter: Option<&str>, suites: &[String]) -> String {
+    let mut command = format!(
+        "cargo xtask ui test --target {}{}",
+        product.as_str(),
+        filter
+            .map(|filter| format!(
+                " --filter {}",
+                serde_json::to_string(filter).unwrap_or_default()
+            ))
+            .unwrap_or_default()
+    );
+    for suite in suites {
+        command.push_str(&format!(
+            " --suite {}",
+            serde_json::to_string(suite).expect("suite JSON string")
+        ));
+    }
+    command
+}
+
+fn prepare_test_artifacts(
+    project: &Path,
+    artifacts: &Path,
+    product: Target,
+    command: &str,
+    empty: bool,
+) -> Result<()> {
+    if artifacts.exists() {
+        fs::remove_dir_all(artifacts)?;
+    }
+    fs::create_dir_all(artifacts)?;
+    clear_test_files(project)?;
+    if empty {
+        write_json(
+            &artifacts.join("manifest.json"),
+            &json!({
+                "host": "not-run",
+                "product": product.as_str(),
+                "command": command,
+                "skipped": true,
+                "reason": "No selected suites for this product",
+                "suites": [],
+                "screenshots": [],
+                "failures": [],
+            }),
+        )?;
+    }
+    Ok(())
+}
+
 fn tests(args: UiTestArgs) -> Result<()> {
     if args.jobs == Some(0) {
         bail!("--jobs must be at least 1");
     }
     let products = selected_products("test", args.target)?;
+    let generated = products
+        .iter()
+        .enumerate()
+        .map(|(index, product)| {
+            let mut entries = vec![
+                ("Pages".to_string(), pages_test_entry(*product)),
+                (
+                    "LocalizationEn".to_string(),
+                    localization_sweep_entry(*product, None),
+                ),
+            ];
+            if *product != Target::Mobile {
+                entries.insert(0, ("Business".to_string(), business_test_entry(*product)));
+            }
+            entries.extend(shared_test_entries(*product, index == 0));
+            entries
+        })
+        .collect::<Vec<_>>();
+    let selected = select_suite_entries(&generated, &args.suites)?;
+    // Record skipped targets even if data reset or API startup subsequently fails.
+    for (&product, entries) in products.iter().zip(&selected) {
+        if entries.is_empty() {
+            let project = project_directory("test", product, 0);
+            let artifacts = artifacts_directory("test", product);
+            let command = ui_test_command(product, args.filter.as_deref(), &args.suites);
+            prepare_test_artifacts(&project, &artifacts, product, &command, true)?;
+        }
+    }
     let data_dir = root().join(".local/data/ui-test");
     prepare_run_data(&data_dir)?;
     let origin = format!("http://127.0.0.1:{DEFAULT_PREVIEW_PORT}");
     let mut api = start_core_api(&origin, &data_dir, true)?;
     let mut failures = Vec::new();
-    for product in &products {
+    for (product, entries) in products.iter().zip(selected) {
+        if entries.is_empty() {
+            continue;
+        }
         let product = *product;
+        let project = project_directory("test", product, 0);
+        let artifacts = artifacts_directory("test", product);
+        let command = ui_test_command(product, args.filter.as_deref(), &args.suites);
+        prepare_test_artifacts(&project, &artifacts, product, &command, false)?;
         let headless = headless_environment()?;
         let web = if product == Target::Mobile {
             Some(web_environment()?)
         } else {
             None
         };
-        let project = project_directory("test", product, 0);
-        let artifacts = artifacts_directory("test", product);
-        if artifacts.exists() {
-            fs::remove_dir_all(&artifacts)?;
-        }
-        fs::create_dir_all(&artifacts)?;
         prepare_project(&project, &api, product, false, false, true)?;
-        clear_test_files(&project)?;
-        let mut entries = vec![
-            ("Pages".to_string(), pages_test_entry(product)),
-            (
-                "LocalizationEn".to_string(),
-                localization_sweep_entry(product, None),
-            ),
-        ];
-        if product != Target::Mobile {
-            entries.insert(0, ("Business".to_string(), business_test_entry(product)));
-        }
-        entries.extend(shared_test_entries(product, product == products[0]));
         for (suite, source) in &entries {
             write_text(&project.join(format!("{suite}.test.tsx")), source)?;
         }
@@ -1074,17 +1205,6 @@ fn tests(args: UiTestArgs) -> Result<()> {
             }
             suite_results.extend(suite_records(&group_suites, uses_web, passed));
         }
-        let command = format!(
-            "cargo xtask ui test --target {}{}",
-            product.as_str(),
-            args.filter
-                .as_deref()
-                .map(|filter| format!(
-                    " --filter {}",
-                    serde_json::to_string(filter).unwrap_or_default()
-                ))
-                .unwrap_or_default()
-        );
         let manifest = json!({
             "source": output("git", &["rev-parse", "HEAD"])?,
             "dirty": !output("git", &["status", "--porcelain"])?.is_empty(),
@@ -1310,6 +1430,208 @@ pub fn coverage(target: Option<Target>) -> Result<()> {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn write_text_if_changed_skips_identical_content_and_creates_parents() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("nested/generated.txt");
+
+        write_text_if_changed(&path, "same").unwrap();
+        let first_modified = fs::metadata(&path).unwrap().modified().unwrap();
+        write_text_if_changed(&path, "same").unwrap();
+        let second_modified = fs::metadata(&path).unwrap().modified().unwrap();
+
+        assert_eq!(fs::read_to_string(&path).unwrap(), "same");
+        assert_eq!(first_modified, second_modified);
+    }
+
+    #[test]
+    fn copy_file_if_changed_skips_identical_content_and_updates_differences() {
+        let dir = tempdir().unwrap();
+        let source = dir.path().join("source.txt");
+        let destination = dir.path().join("nested/destination.txt");
+        fs::write(&source, "first").unwrap();
+
+        copy_file_if_changed(&source, &destination).unwrap();
+        let first_modified = fs::metadata(&destination).unwrap().modified().unwrap();
+        copy_file_if_changed(&source, &destination).unwrap();
+        let second_modified = fs::metadata(&destination).unwrap().modified().unwrap();
+        assert_eq!(first_modified, second_modified);
+
+        fs::write(&source, "second").unwrap();
+        copy_file_if_changed(&source, &destination).unwrap();
+        assert_eq!(fs::read_to_string(&destination).unwrap(), "second");
+    }
+
+    #[test]
+    fn suite_selection_preserves_defaults_deduplicates_and_validates() {
+        let desktop = vec![
+            ("Business".into(), "".into()),
+            ("Pages".into(), "".into()),
+            ("SharedCore".into(), "".into()),
+        ];
+        let mobile = vec![
+            ("Pages".into(), "".into()),
+            ("SharedBusiness".into(), "".into()),
+        ];
+        assert_eq!(
+            select_suite_entries(std::slice::from_ref(&desktop), &[]).unwrap(),
+            vec![desktop.clone()]
+        );
+        assert_eq!(
+            select_suite_entries(std::slice::from_ref(&desktop), &["Pages".into()]).unwrap(),
+            vec![vec![("Pages".into(), "".into())]]
+        );
+        assert_eq!(
+            select_suite_entries(
+                std::slice::from_ref(&desktop),
+                &["Pages".into(), "Pages".into(), "Business".into()]
+            )
+            .unwrap(),
+            vec![vec![
+                ("Business".into(), "".into()),
+                ("Pages".into(), "".into())
+            ]]
+        );
+        let products = selected_products("test", Some(UiTarget::DesktopTv)).unwrap();
+        let generated = products
+            .iter()
+            .enumerate()
+            .map(|(index, product)| {
+                let mut entries = vec![
+                    ("Pages".into(), pages_test_entry(*product)),
+                    (
+                        "LocalizationEn".into(),
+                        localization_sweep_entry(*product, None),
+                    ),
+                ];
+                entries.insert(0, ("Business".into(), business_test_entry(*product)));
+                entries.extend(shared_test_entries(*product, index == 0));
+                entries
+            })
+            .collect::<Vec<_>>();
+        let selected = select_suite_entries(&generated, &["SharedCore".into()]).unwrap();
+        assert_eq!(
+            selected
+                .iter()
+                .flatten()
+                .filter(|(name, _)| name == "SharedCore")
+                .count(),
+            1
+        );
+        assert!(selected[1].is_empty());
+        assert!(select_suite_entries(&[mobile], &["SharedBusiness".into()]).unwrap()[0].len() == 1);
+        assert!(select_suite_entries(&[desktop], &["typo".into()]).is_err());
+    }
+
+    #[test]
+    fn review_manifest_default_command_has_no_suite() {
+        assert_eq!(
+            ui_test_command(Target::Desktop, None, &[]),
+            "cargo xtask ui test --target desktop"
+        );
+    }
+
+    #[test]
+    fn review_manifest_filter_only_keeps_json_encoding() {
+        assert_eq!(
+            ui_test_command(Target::Desktop, Some("case \"name\""), &[]),
+            "cargo xtask ui test --target desktop --filter \"case \\\"name\\\"\""
+        );
+    }
+
+    #[test]
+    fn review_manifest_desktop_command_preserves_suites_and_filter() {
+        let command = ui_test_command(
+            Target::Desktop,
+            Some("case \"name\""),
+            &["SharedCore".into(), "SharedCore".into()],
+        );
+        let manifest = json!({ "product": "desktop", "command": command });
+        assert_eq!(
+            manifest["command"],
+            "cargo xtask ui test --target desktop --filter \"case \\\"name\\\"\" --suite \"SharedCore\" --suite \"SharedCore\""
+        );
+    }
+
+    #[test]
+    fn review_empty_products_are_prepared_before_data_and_api_gates() {
+        // Check the real orchestration without starting an API or touching repository artifacts.
+        let source = include_str!("ui.rs");
+        let body = source
+            .split_once("fn tests(args: UiTestArgs) -> Result<()> {")
+            .unwrap()
+            .1
+            .split_once("\nfn ")
+            .unwrap()
+            .0;
+        let validation = body.find("select_suite_entries(").unwrap();
+        let preparation = body.find("prepare_test_artifacts(").unwrap();
+        let data_reset = body.find("prepare_run_data(").unwrap();
+        let api_start = body.find("start_core_api(").unwrap();
+        assert!(validation < preparation, "validate before artifact cleanup");
+        assert!(
+            preparation < data_reset,
+            "empty products must be prepared before data reset can fail"
+        );
+        assert!(
+            preparation < api_start,
+            "empty products must be prepared before API startup can fail"
+        );
+        let running = &body[api_start..];
+        let skip = running.find("continue;").unwrap();
+        let preparation = running.find("prepare_test_artifacts(").unwrap();
+        assert!(
+            skip < preparation,
+            "empty products must skip repeated preparation"
+        );
+    }
+
+    #[test]
+    fn review_manifest_empty_product_clears_only_its_artifacts_and_tests() {
+        let dir = tempdir().unwrap();
+        let project = dir.path().join("project/tv");
+        let artifacts = dir.path().join("artifacts/tv");
+        let other = dir.path().join("artifacts/mobile");
+        fs::create_dir_all(&project).unwrap();
+        fs::create_dir_all(&artifacts).unwrap();
+        fs::create_dir_all(&other).unwrap();
+        fs::write(project.join("Old.test.tsx"), "old test").unwrap();
+        fs::write(project.join("App.tsx"), "keep app").unwrap();
+        fs::write(artifacts.join("old.png"), "old screenshot").unwrap();
+        fs::write(artifacts.join("manifest.json"), "old manifest").unwrap();
+        fs::write(other.join("old.png"), "keep screenshot").unwrap();
+        let command = ui_test_command(Target::Tv, Some("case \"name\""), &["SharedCore".into()]);
+        prepare_test_artifacts(&project, &artifacts, Target::Tv, &command, true).unwrap();
+        assert!(!artifacts.join("old.png").exists());
+        assert!(!project.join("Old.test.tsx").exists());
+        assert_eq!(
+            fs::read_to_string(project.join("App.tsx")).unwrap(),
+            "keep app"
+        );
+        assert_eq!(
+            fs::read_to_string(other.join("old.png")).unwrap(),
+            "keep screenshot"
+        );
+        let manifest = read_json(&artifacts.join("manifest.json")).unwrap();
+        assert_eq!(manifest["host"], "not-run");
+        assert_eq!(manifest["product"], "tv");
+        assert_eq!(manifest["command"], command);
+        assert_eq!(manifest["skipped"], true);
+        assert_eq!(manifest["reason"], "No selected suites for this product");
+        for field in ["suites", "screenshots", "failures"] {
+            assert_eq!(manifest[field], json!([]));
+        }
+        assert_eq!(fs::read_dir(&artifacts).unwrap().count(), 1);
+        // A never-generated product also gets an explicit not-run manifest.
+        fs::remove_dir_all(&project).unwrap();
+        prepare_test_artifacts(&project, &artifacts, Target::Tv, &command, true).unwrap();
+        assert!(!project.exists());
+        assert_eq!(
+            read_json(&artifacts.join("manifest.json")).unwrap()["host"],
+            "not-run"
+        );
+    }
 
     #[test]
     fn targets_are_product_layouts_only() {

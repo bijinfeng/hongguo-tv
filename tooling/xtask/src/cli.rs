@@ -357,6 +357,8 @@ pub struct UiTestArgs {
     pub target: Option<UiTarget>,
     #[arg(long)]
     pub filter: Option<String>,
+    #[arg(long = "suite")]
+    pub suites: Vec<String>,
     #[arg(long)]
     pub jobs: Option<usize>,
 }

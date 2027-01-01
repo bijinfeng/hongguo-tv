@@ -88,6 +88,7 @@ cargo xtask doctor
 cargo xtask ui preview                  # Web UI，连接真实 Rust API；切到 TV 启用遥控器，内置 mock 更新流程
 cargo xtask ui test                     # 默认 Desktop、TV、Mobile 页面回归
 cargo xtask ui test --target desktop-tv # Desktop + TV 联合回归（共享套件只执行一次）
+cargo xtask ui test --suite Pages --suite SharedCore # suite 名对应生成的 .test.tsx 文件名；重复值去重并按注册顺序运行
 cargo xtask ui capture --target tv      # 按需生成 Web 截图，供效果审阅
 cargo xtask dev --target desktop        # 桌面宿主
 cargo xtask dev --target tv             # Android TV 宿主
